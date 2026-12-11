@@ -89,6 +89,8 @@ public sealed partial class GameSessionOwner
             later.Remove(item);
             // The original reads the live list per index: an item an earlier line gave away, moved or destroyed is not this holder's to take out and drop.
             if (IsItemDestroyed(item) || QueryHolderItems(holder)?.Any(listed => listed.Entity == item) != true) continue;
+            // ARC-SCRIPT-4540: an item of a broken container that no ground record admits is destroyed with the container (a recorded limit: no script of it runs, the plan keeps the planned run for one that has one).
+            if (line.Item.Destroy) { DestroyObject(item); continue; }
             if (placed is not null)
             {
                 // ARC-SCRIPT-4119: a seed item laid on another map than its holder's leaves the holder's list as a taken item does.
@@ -171,6 +173,42 @@ public sealed partial class GameSessionOwner
             return new(GameSessionDisposition.Changed, failure, Version) { Messages = messages };
         }
         finally { _walkingHolders.Remove(entity); }
+    }
+
+    private Func<ISessionItemScriptHost?>? _objectBreakScripts;
+
+    /// <summary>
+    /// ARC-SCRIPT-4540 (ledger IAT44): attaches the host that answers the remove-item scripts (28) of a broken container's items (the shown map's item script host, null when none is ready). A break of a container (0x43F1C0 → 0x463730 mode 1) walks its whole list last to
+    /// first and runs each item's 28 with the container as the triggerer before the destroy; over a host that applies at a line the session runs them per item at their lines. Not state: never saved, the host attaches it again after a restore; null detaches it,
+    /// and without one a broken container spills its items with no script run, as before.
+    /// </summary>
+    public void AttachObjectBreakScripts(Func<ISessionItemScriptHost?>? scripts)
+    {
+        ThrowIfDisposed();
+        _objectBreakScripts = scripts;
+    }
+
+    // The break's walk as per-item plans when any item's removal runs at its line (null: the planned spill stays). Only for a container of the shown map; an item that is destroyed with the container (no ground record admits it) must have no script to run.
+    private List<WalkLine>? BreakWalkAtLinePlan(SpillStep[] walk, SessionObjectTarget target)
+    {
+        if (walk.Length == 0 || target.Map != _actor.Map || _objectBreakScripts?.Invoke() is not { } scripts) return null;
+        var items = walk.Select(step => new BodyItem(step.Entity, step.Placed, step.Fate == SpillFate.Seed, step.Fate == SpillFate.Destroyed)).ToList();
+        if (WalkAtLinePlan(items, target.Map, target.Entity, target.Baseline.Cell, scripts, true, out var scripted, true) is not { } plan || !scripted) return null;
+        return plan.Any(line => line.Item.Destroy && line.Host is not null) ? null : plan;
+    }
+
+    // ARC-SCRIPT-4540: the break's walk item by item at its lines under the re-entry guard (a script destroy of the container from a line does nothing; a nested break walks what is still listed). Lines and the first failure come back.
+    private (GameSessionFailure Failure, List<SessionScriptMessage> Messages) BreakWalkAtLine(IReadOnlyList<WalkLine> plan, SessionObjectTarget target)
+    {
+        // A nested break of the same container (a line that breaks it again) walks what is still listed, as the original's does: it does not own the guard.
+        var owns = _walkingHolders.Add(target.Entity);
+        try
+        {
+            var result = WalkAtLine(plan, target.Map, target.Entity, target.Map, target.Baseline.Cell);
+            ThrowIfDisposed();
+            return result;
+        }
+        finally { if (owns) _walkingHolders.Remove(target.Entity); }
     }
 
     // The destroy of created critters over a host that applies at a line: for each critter its party links first, then its walk item by item (the critter's own destroy follows, as the original frees the object after the walk).

@@ -55,9 +55,9 @@ public sealed class DestroyRemoveScriptTests
     }
 
     // The holder's list: bread (no flag, with a point 28), relic and amulet (flag, point 28), glass (flag, no point), in that order.
-    private static GameSessionOwner With(SessionHolderKind kind)
+    private static GameSessionOwner With(SessionHolderKind kind, GameSessionLimits? limits = null)
     {
-        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() }).Owner!;
+        var owner = GameSessionOwner.Create(Descriptor(limits) with { Hero = HeroStateTests.HalfElf() }).Owner!;
         var plain = InventoryStateTests.Facts(SessionItemType.Generic, 5600);
         var scripted = plain with { ScriptPoints = [SessionScriptPoint.RemoveItem] };
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new(
@@ -221,6 +221,92 @@ public sealed class DestroyRemoveScriptTests
         Assert.AreEqual((long)SessionObjectCondition.Destroyed, Changed(owner, "holder", GameSessionOwner.ObjectConditionProperty)! & 0xFF, "destroyed from the break's write; the outer walk's final write finds it destroyed");
         Assert.IsTrue(Changed(owner, "holder", GameSessionOwner.ObjectConditionProperty)! >> 8 != 0, "the spill cell is recorded, which is what puts the unflagged bread (never walked) on the ground");
         Assert.IsFalse(owner.IsItemDestroyed("relic"));
+    }
+
+    private static SessionObjectTarget BreakTarget() => new(Exterior, "holder", new SessionObjectBaseline
+    {
+        Kind = Arcanum.Simulation.Combat.DamageableObjectKind.Container, Points = 6, Material = Arcanum.Simulation.Combat.ObjectMaterial.Cloth, Cell = Spot,
+        Openable = new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Container, 0, 0, 0),
+    });
+
+    // ARC-SCRIPT-4540 (ledger IAT44; exe 0x43F1C0 → 0x463730 mode 1 → 0x467860): a broken container's whole list is walked last to first with no object-flag filter, each item taken out and its remove-item script (28) run with the container as the triggerer
+    // before the next item is dropped, the container destroyed last. Over a host that applies at a line the session runs the walk that way; item k's script sees the items before it already on the ground.
+    [TestMethod]
+    public void A_broken_containers_whole_list_runs_each_items_remove_item_script_at_its_line_before_the_destroy()
+    {
+        using var owner = With(SessionHolderKind.Container);
+        var host = Hosted(owner, FlagAndPrint());
+        host.Numbers["bread"] = RemoveScript;
+        host.AtLine = true;
+        owner.AttachObjectBreakScripts(() => host);
+        var target = BreakTarget();
+        var seen = new Dictionary<string, (bool Amulet, bool Relic, bool Destroyed)>();
+        host.OnSlot = (code, point) =>
+        {
+            if (point != SessionScriptPoint.RemoveItem || seen.ContainsKey(code)) return;
+            seen[code] = (Changed(owner, "amulet", GameSessionOwner.ItemDroppedProperty) is not null, Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty) is not null,
+                owner.QueryObject(target).Condition == SessionObjectCondition.Destroyed);
+        };
+        var result = owner.DamageObject(owner.Version, target, 100);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, Arcanum.Simulation.Combat.ObjectBreak.ContainerSpilled), (result.Disposition, result.Failure, result.Hit?.Break));
+        CollectionAssert.AreEqual(new[] { "amulet", "relic", "bread" }, host.RemoveAsks, "last item first, the unflagged bread too (no 0x400000 filter)");
+        Assert.AreEqual((false, false), (seen["amulet"].Relic, seen["amulet"].Destroyed), "the first item's script sees no other item on the ground, the container whole");
+        Assert.AreEqual((true, false), (seen["relic"].Amulet, seen["relic"].Destroyed), "the second item's script sees the first on the ground, the container whole");
+        Assert.AreEqual((true, true, false), seen["bread"]);
+        Assert.AreEqual(3, result.Messages.Count, "the lines of every run reach the break's result");
+        Assert.AreEqual(true, ReadFlag(owner, 3));
+        Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObject(target).Condition, "destroyed after the walk");
+        foreach (var item in new[] { "bread", "relic", "amulet", "glass" }) Assert.IsNotNull(Changed(owner, item, GameSessionOwner.ItemDroppedProperty), item + " lies on the ground");
+        Assert.AreEqual(4, owner.QueryItemDecays().Count(decay => decay.Entity is "bread" or "relic" or "amulet" or "glass"), "each dropped item decays");
+    }
+
+    // ARC-SCRIPT-4540 (IAT44): a line that breaks the container again runs a nested break over the list as it stands (the line's own item is already out): every item's script runs once and the outer walk skips what the nested one took.
+    [TestMethod]
+    public void A_line_that_breaks_the_container_again_in_its_break_walk_runs_every_script_once_and_the_outer_walk_skips_what_the_nested_one_took()
+    {
+        using var owner = With(SessionHolderKind.Container);
+        var host = Hosted(owner, FlagAndPrint());
+        host.Numbers["bread"] = RemoveScript;
+        host.AtLine = true;
+        owner.AttachObjectBreakScripts(() => host);
+        var target = BreakTarget();
+        SessionObjectDamageResult? nested = null;
+        host.OnSlot = (code, point) =>
+        {
+            if (point == SessionScriptPoint.RemoveItem && code == "amulet" && nested is null) nested = owner.DamageObject(owner.Version, target, 100);
+        };
+        var result = owner.DamageObject(owner.Version, target, 100);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionDisposition.Changed), (result.Disposition, nested?.Disposition), result.Failure.ToString());
+        CollectionAssert.AreEqual(new[] { "amulet", "relic", "bread" }, host.RemoveAsks, "each item's script ran once, the nested break's walk took the rest");
+        Assert.AreEqual((1, 2), (result.Messages.Count, nested?.Messages.Count), "the outer walk printed its own item's line, the nested break its two");
+        Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObject(target).Condition);
+        foreach (var item in new[] { "bread", "relic", "amulet", "glass" }) Assert.IsNotNull(Changed(owner, item, GameSessionOwner.ItemDroppedProperty), item + " lies on the ground once");
+    }
+
+    // ARC-SCRIPT-4540 (review): the walk's drops and the break's own writes must fit the map's change budget together before anything is dropped; otherwise the planned spill stays (one write by the spill cell) and no script runs half way.
+    [TestMethod]
+    public void A_break_whose_walk_and_final_write_do_not_fit_the_change_budget_together_stays_the_planned_spill()
+    {
+        using var owner = With(SessionHolderKind.Container, new GameSessionLimits(maxChangesPerMap: 3));
+        var host = Hosted(owner, FlagAndPrint());
+        host.AtLine = true;
+        owner.AttachObjectBreakScripts(() => host);
+        var result = owner.DamageObject(owner.Version, BreakTarget(), 100);
+        Assert.AreEqual((GameSessionDisposition.Changed, 0, 0), (result.Disposition, result.Messages.Count, host.RemoveAsks.Length), result.Failure.ToString());
+        Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObject(BreakTarget()).Condition);
+        Assert.IsNull(Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty), "the spill cell carries the items: no per-item write");
+    }
+
+    // ARC-SCRIPT-4540: without an attached host (or one that does not apply at a line) the break spills as before and runs no script.
+    [TestMethod]
+    public void A_broken_container_without_a_line_host_spills_with_no_script_run()
+    {
+        using var owner = With(SessionHolderKind.Container);
+        var host = Hosted(owner, FlagAndPrint());
+        host.AtLine = false;
+        owner.AttachObjectBreakScripts(() => host);
+        var result = owner.DamageObject(owner.Version, BreakTarget(), 100);
+        Assert.AreEqual((GameSessionDisposition.Changed, 0, 0), (result.Disposition, result.Messages.Count, host.RemoveAsks.Length));
     }
 
     [TestMethod]

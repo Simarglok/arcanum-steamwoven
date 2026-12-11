@@ -418,6 +418,9 @@ public sealed class GeneratedOnceStateTests
         CollectionAssert.AreEqual(new[] { "ring" }, OnTheGround(owner));
     }
 
+    private static ScrProgram ClearFailureProgram() =>
+        WieldEventScriptTests.Program(WieldEventScriptTests.Do(WieldEventScriptTests.C(ScrCatalogue.Action.PrintLine, (3, 2), (3, 0))), WieldEventScriptTests.Do(WieldEventScriptTests.C(ScrCatalogue.Action.Damage, (0, 0), (3, 1), (3, 0))), WieldEventScriptTests.Do(WieldEventScriptTests.C(ScrCatalogue.Action.ReturnSkipDefault)));
+
     // ARC-SCRIPT-4521 (IAT43): the lines the regeneration's clear printed (the deleted axe's remove-item run) come back with the destroy's result, before the walk's own (the persistent ring's), on the planned and the at-line path.
     [TestMethod]
     [DataRow(false)]
@@ -442,7 +445,7 @@ public sealed class GeneratedOnceStateTests
         CollectionAssert.AreEqual(new[] { new SessionScriptMessage(705, 2, 0, "line 2 of 705"), new SessionScriptMessage(706, 3, 0, "line 3 of 706") }, result.Messages.ToArray(), "the clear's line, then the walk's");
     }
 
-    // ARC-SCRIPT-4521: a failure of the clear's own run (the deleted axe's script is missing from the host) reaches the destroy's result at its lines; the walk after it has nothing scripted.
+    // ARC-SCRIPT-4521: a failure of the clear's own run (the deleted axe's script is missing from the host) reaches the destroy's result at its lines; the walk after it has nothing scripted, so the destroy itself takes the planned path (ARC-SCRIPT-4536: this is the planned-path failure test; a failure arises only at a line).
     [TestMethod]
     public void A_script_destroyed_regenerating_containers_result_carries_the_failure_of_the_clears_run()
     {
@@ -453,12 +456,71 @@ public sealed class GeneratedOnceStateTests
         var host = new DestroyRemoveScriptTests.Host(owner, "axe") { AtLine = true };
         owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
         // The clear's run prints a line, then damages the container, a request the session does not apply at its line: the run ends in a failure after its line.
-        host.Programs[705] = WieldEventScriptTests.Program(WieldEventScriptTests.Do(WieldEventScriptTests.C(ScrCatalogue.Action.PrintLine, (3, 2), (3, 0))), WieldEventScriptTests.Do(WieldEventScriptTests.C(ScrCatalogue.Action.Damage, (0, 0), (3, 1), (3, 0))), WieldEventScriptTests.Do(WieldEventScriptTests.C(ScrCatalogue.Action.ReturnSkipDefault)));
+        host.Programs[705] = ClearFailureProgram();
         var result = owner.DestroyMapContainer(owner.Version, Exterior, "crate", CrateCell, junkPile: false, host);
         Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition);
         CollectionAssert.AreEqual(new[] { new SessionScriptMessage(705, 2, 0, "line 2 of 705") }, result.Messages.ToArray());
         Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, result.Failure, "the clear's run failed and the destroy says so");
         Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObjectCondition(Exterior, "crate", DamageableObjectKind.Container), "the destroy still ends");
+    }
+
+    // ARC-SCRIPT-4536 (IAT43, IAT44): the break of a regenerating container carries the clear's lines (the deleted axe's remove-item run) in its result, before the walk's own (the ring's, only where the walk runs at its lines).
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_broken_regenerating_containers_result_carries_the_clears_lines_before_the_walks(bool atLine)
+    {
+        var seed = Seed();
+        var scripted = new SessionMapInventorySeed(seed.Holders, seed.Items.Select(item => item.Entity is "axe" or "ring" ? item with { Facts = item.Facts with { ScriptPoints = [SessionScriptPoint.RemoveItem] } } : item).ToArray());
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() with { Background = HeroBackground } }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
+        var host = new DestroyRemoveScriptTests.Host(owner, "ring", "axe") { AtLine = atLine };
+        owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
+        if (atLine) owner.AttachObjectBreakScripts(() => host);
+        host.Numbers["ring"] = 706;
+        host.Programs[705] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 2), (Number, 0)), C(ScrCatalogue.Action.ReturnSkipDefault));
+        host.Programs[706] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 3), (Number, 0)), C(ScrCatalogue.Action.ReturnSkipDefault));
+        var result = owner.DamageObject(owner.Version, CrateTarget(), 100);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, ObjectBreak.ContainerSpilled), (result.Disposition, result.Failure, result.Hit?.Break));
+        var expected = atLine ? new[] { new SessionScriptMessage(705, 2, 0, "line 2 of 705"), new SessionScriptMessage(706, 3, 0, "line 3 of 706") } : [new SessionScriptMessage(705, 2, 0, "line 2 of 705")];
+        CollectionAssert.AreEqual(expected, result.Messages.ToArray(), "the clear's line, then the walk's");
+        if (atLine) CollectionAssert.AreEqual(new[] { "axe", "ring" }, host.RemoveAsks, "the clear's removal first, then the walk");
+    }
+
+    // ARC-SCRIPT-4536: a failure of the clear's own run reaches the break's result (the failure of a changed result), the lines it printed before it with it; the break still ends.
+    [TestMethod]
+    public void A_broken_regenerating_containers_result_carries_the_failure_of_the_clears_run()
+    {
+        var seed = Seed();
+        var scripted = new SessionMapInventorySeed(seed.Holders, seed.Items.Select(item => item.Entity is "axe" ? item with { Facts = item.Facts with { ScriptPoints = [SessionScriptPoint.RemoveItem] } } : item).ToArray());
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() with { Background = HeroBackground } }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
+        var host = new DestroyRemoveScriptTests.Host(owner, "axe") { AtLine = true };
+        owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
+        host.Programs[705] = ClearFailureProgram();
+        var result = owner.DamageObject(owner.Version, CrateTarget(), 100);
+        Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition);
+        CollectionAssert.AreEqual(new[] { new SessionScriptMessage(705, 2, 0, "line 2 of 705") }, result.Messages.ToArray());
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, result.Failure, "the clear's run failed and the break says so");
+        Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObjectCondition(Exterior, "crate", DamageableObjectKind.Container), "the break still ends");
+    }
+
+    // ARC-SCRIPT-4536 (ARC-SCRIPT-2887): the lines the made goods' get scripts print come back with the break's and the destroy's result, after the clear's.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_regenerating_containers_result_carries_the_made_goods_lines(bool broken)
+    {
+        using var owner = Owner();
+        var host = new DestroyRemoveScriptTests.Host(owner) { AtLine = false };
+        host.Programs[710] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 4), (Number, 0)), C(ScrCatalogue.Action.ReturnRunDefault));
+        owner.AttachItemScripts(prototype => prototype is > 9100 and < 9200 ? new SessionPrototypeScript[] { new(SessionScriptPoint.Get, 710, 0, 0) } : null);
+        owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
+        var result = broken ? owner.DamageObject(owner.Version, CrateTarget(), 100).Messages.ToArray() : owner.DestroyMapContainer(owner.Version, Exterior, "crate", CrateCell, junkPile: false, host).Messages.ToArray();
+        var goods = owner.QueryItemDecays().Count(decay => SessionMadeItem.Number(decay.Entity) is not null) + (broken ? 0 : Items(owner, "crate").Count(item => SessionMadeItem.Number(item.Entity) is not null && item.Facts.Kind.Type != SessionItemType.Gold));
+        Assert.IsTrue(result.Length > 0, "the goods' get-script lines reach the result");
+        Assert.IsTrue(result.All(line => line == new SessionScriptMessage(710, 4, 0, "line 4 of 710")), "only the goods' lines: " + string.Join(";", result.Select(line => line.Script)));
+        Assert.IsTrue(result.Length <= goods + 1, "one line per made item that has the point");
     }
 
     // ARC-WORLD-2502: a refused drop (the cell does not fit) comes before the generation: the container stays whole and ungenerated.

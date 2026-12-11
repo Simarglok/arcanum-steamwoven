@@ -217,12 +217,13 @@ public sealed partial class GameSessionOwner
         var hit = ObjectDamageRules.Hit(Facts(struck.Baseline, state.Condition), state.Damage, amount);
         var write = ObjectWrite(struck, hit, out var kept);
         if (write.Disposition == GameSessionDisposition.Rejected)
-            return new(Disposition(changed), GameSessionFailure.None, resolution, hit, null, null, null, SessionObjectHostSteps.None, write.Failure, Version) { Ammunition = spentAmmo, Shots = flying };
+            return new(Disposition(changed), GameSessionFailure.None, resolution, hit, null, null, null, SessionObjectHostSteps.None, write.Failure, Version) { Ammunition = spentAmmo, Shots = flying, BreakMessages = write.Messages };
         // ARC-AI-2084: the witness steps stay: 0x4AEE50 hears only a PC or a PC-led NPC's damage, which the host's rule decides (the AI host's GuardWitnesses leaves any other attacker out).
         var host = HostSteps(struck.Baseline, hit, kept);
         var wear = resolution.Wear is { Any: true }
             ? WearSteps(new SessionAttackWear { Resolution = resolution, Attacker = attackerSide, Target = objectSide, TargetBroken = hit.Broken })
             : null;
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, hit, null, null, wear, host, WearFailure(wear), Version) { Ammunition = spentAmmo, Shots = flying };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, hit, null, null, wear, host, write.Failure != GameSessionFailure.None ? write.Failure : WearFailure(wear), Version)
+        { Ammunition = spentAmmo, Shots = flying, BreakMessages = write.Messages };
     }
 }
