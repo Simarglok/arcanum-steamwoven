@@ -53,7 +53,7 @@ public partial class TerrainViewerApp
                 case AreaItemUseGate.Throw: message = $"not used: {name} is thrown (its use in a loot or steal window is NOT READY)"; break;
                 default:
                     if (UseNotReady(item, facts) is { } notReady) { message = notReady; break; }
-                    var world = new HeroItemUse(this, facts);
+                    var world = ItemAimHost.NewUse(facts);
                     var used = AiExecutorRules.UseItemNow(world, AiSchedulerRules.Pc, item, AreaItemUse.Target(source, shift));
                     step = used.Step;
                     message = world.Message ?? StepText(used, name);
@@ -73,30 +73,9 @@ public partial class TerrainViewerApp
         SyncAreaInventory(); RefreshReadyStatus();
     }
 
-    // What the viewer cannot run of this use, checked before anything changes: the magic branch and the scroll test need the map's cast
-    // host; a healing kit whose use or destroy script the session's heal refuses (the use script would already have run and charged).
-    private string? UseNotReady(string item, AreaItemUseFacts facts)
-    {
-        var spells = HeroItemSpells(item);
-        var magic = facts.Magical || spells is { Magical: true } || spells is { Charges: not 0 };
-        if ((magic || facts.Type == AreaItemUseFacts.ScrollType) && ItemTriggersNow() is not SessionItemTriggers)
-            return "not used: the item's magic needs the map's cast host";
-        if (magic || !facts.HealingKit) return null;
-        if (_inventoryHost!.HealingItem(_areaSession!, item, _areaKitHealing) is not { } kit) return "not used: the healing kit's facts do not read here";
-        return kit.ScriptPoints.Contains(SessionHealingItem.UseScript) || kit.ScriptPoints.Contains(SessionHealingItem.DestroyScript)
-            ? "not used: the healing kit's scripts do not run with the heal here" : null;
-    }
+    private string? UseNotReady(string item, AreaItemUseFacts facts) => ItemAimHost.NotReady(item, facts);
 
-    private static string StepText(AiItemUseResult used, string name) => used.Step switch
-    {
-        AiItemUseStep.ScrollTooHard => $"not used: {name} needs more intelligence",
-        AiItemUseStep.ScriptStopped => $"{name}: its use script stopped the use",
-        AiItemUseStep.NotLockable => $"nothing: {name} needs a lock to pick",
-        AiItemUseStep.Spent => $"used {name}" + (used.Spent ? " (used up)" : string.Empty),
-        AiItemUseStep.Magic => $"used {name}'s magic" + (used.Spent ? " (used up)" : string.Empty),
-        AiItemUseStep.Nothing => $"nothing: {name} does nothing when used",
-        _ => $"used {name}",
-    };
+    private static string StepText(AiItemUseResult used, string name) => AreaItemAimHost.StepText(used, name);
 
     /// <summary>The drop icon or a Drop button: the item leaves the hero onto its tile (0x461A70, IW6).</summary>
     private void DropToGround(string item)
@@ -141,93 +120,4 @@ public partial class TerrainViewerApp
         GameSessionFailure.DropTileUnfit => "the hero's tile is outside the map",
         var other => AreaInventoryHost.Refusal(other),
     };
-
-    /// <summary>
-    /// The hero's side of the item use (0x462CC0) from the inventory window. Each member runs where the original calls it; a step that
-    /// closes or re-renders the window waits in <see cref="After"/> until the use returns. A use script that cannot run here aborts the
-    /// use: nothing more happens and no action points are charged (<see cref="Aborted"/>).
-    /// </summary>
-    private sealed class HeroItemUse(TerrainViewerApp app, AreaItemUseFacts facts) : IItemUseTileWorld
-    {
-        public string? Message { get; private set; }
-        public Action? After { get; private set; }
-        public bool Aborted { get; private set; }
-
-        public AiUsedItem UsedItem(string user, string item) =>
-            AreaItemUse.Used(facts, app.HeroItemSpells(item), facts.Type == AreaItemUseFacts.ScrollType && app.SpellCasterNow()?.ScrollTooHard(item) == true);
-
-        public bool RunUseScript(string user, string item, string? target)
-        {
-            if (!facts.UseScript) return true;
-            // ARC-SCRIPT-2789: a written item's use (the use icon, a double click) is its reading, so a refused script lets it go on as the Read button does.
-            if (app.ItemUseScript(item, reading: facts.Type == AreaItemUseFacts.WrittenType, target: target) is not { } stopped) return true;
-            Message = stopped;
-            // ARC-SCRIPT-1481: a use script that ate the item itself (the food script 30282 destroys it and heals) used it, though its answer stops the original's tail.
-            if (app._areaSession!.IsItemDestroyed(item)) Message = "used: its use script used the item up";
-            // A script the viewer could not run did not stop the use: nothing more happens.
-            if (stopped.StartsWith("not used", StringComparison.Ordinal)) Aborted = true;
-            return false;
-        }
-
-        public void OpenTargeting(string user, string item)
-        {
-            // The targeting cursor (0x4EE060): lockpicks arm the viewer's lock pick (IA7); any other item opens the item cursor (ARC-DEV-365, IA3 to IA9).
-            if (facts.Lockpick) After = () => app.ArmLockpick(item);
-            else After = () => app.OpenItemAiming(item, facts);
-        }
-
-        // ARC-WORLD-124 (E6-b): a device with a slot-1 spell is placed; ARC-WORLD-125 (E6-c): a script trap (slot 1 empty) is armed on a portal, a container or a marker.
-        public void UseTrapDevice(string user, string item, string? target) =>
-            Message = app.PlaceTrapDeviceUse(item, target, null) ?? "not used: the trap device's use is NOT READY (the device stays)";
-
-        // ARC-DEV-365 (IA12, IA13): the tile forms. The trap device is placed or armed by the trap device use (ARC-WORLD-124, ARC-WORLD-125).
-        public void UseTrapDeviceOnTile(string user, string item, SpellLocation tile) =>
-            Message = app.PlaceTrapDeviceUse(item, null, tile) ?? "not used: the trap device's use on a tile is NOT READY (the device stays)";
-
-        public void UseItemMagicOnTile(string user, string item, SpellLocation tile)
-        {
-            if (app.ItemTileUseNow() is not { } triggers) { Message = "not used: the item's magic needs the map's cast host"; Aborted = true; return; }
-            var used = triggers.UseItemOnTile(item, tile);
-            GD.Print($"ARC-DEV-365 use-magic-tile item={item} outcome={used.Outcome} cast={used.Cast} spent={used.Spent}");
-            if (used.Outcome != SessionItemUseOutcome.Used) { Message = $"not used: {used.Outcome}"; Aborted = true; }
-        }
-
-        public void ReadWritten(string user, string item) => After = () => app.ReadItem(item, scriptRan: facts.UseScript);
-
-        // Only the hero is a target here, and a critter has no lock.
-        public bool Lockable(string target) => false;
-
-        public void StartSkillWithItem(string user, string item, string target, int skill)
-        {
-            if (skill == AiPassChoice.HealSkill) After = () => app.HealCritter(item, target, charged: true);
-            else Message = $"not used: skill {skill} with an item is NOT READY here";
-        }
-
-        public void UseItemMagic(string user, string item, string? target)
-        {
-            if (app.ItemTriggersNow() is not SessionItemTriggers triggers) { Message = "not used: the item's magic needs the map's cast host"; Aborted = true; return; }
-            var used = triggers.UseItem(item, target);
-            GD.Print($"ARC-UI-025 use-magic item={item} outcome={used.Outcome} cast={used.Cast} spent={used.Spent}");
-            if (used.Outcome != SessionItemUseOutcome.Used) { Message = $"not used: {used.Outcome}"; Aborted = true; }
-        }
-
-        public void SpendItem(string item)
-        {
-            // The magic branch's cast host already spent a used food or scroll; a use that could not run spends nothing.
-            var session = app._areaSession!;
-            if (Aborted || session.IsItemDestroyed(item)) return;
-            // ARC-SCRIPT-2881: the spend's removal runs the item's remove-item script (28) through the shown map's item script host, and the lines it printed are posted as any script's.
-            var spent = session.DestroyUsedItemWithLines(session.Version, item, app._inventoryHost?.ItemScripts(session));
-            if (spent.Disposition == GameSessionDisposition.Rejected) Message = $"not spent: {spent.Failure}";
-            else app.PostScriptLines(spent.Messages);
-        }
-
-        public bool InRound => app.InTurnBasedRound;
-        public string? RoundActor => app._areaSession!.QueryCombatRound() is { } round ? round.Actor.IsHero ? AiSchedulerRules.Pc : "npc" : null;
-
-        public void Consume(string id, int cost)
-        {
-            if (!Aborted) app.ChargeHeroAction(cost, "use");
-        }
-    }
 }
