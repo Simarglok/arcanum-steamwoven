@@ -94,7 +94,8 @@ public partial class TerrainViewerApp
         require(made.Disposition == GameSessionDisposition.Changed && AreaInventoryHost.Moved(_inventoryHost!.PickUp(owned, made.Item!)), $"the hero picked up a created item: {made.Failure}");
         var plain = made.Item!;
         var results = new List<object>();
-        foreach (var window in new[] { "inventory", "barter", "loot" })
+        // ARC-DEV-4447: one window kind; the table of the other kinds (barter, loot, the rest) is AreaHeroTeleportInterfaceTests.
+        foreach (var window in new[] { "inventory" })
         {
             var session = _areaSession!;
             for (long until = 0; (!InventoryActive || window == "barter" && _barterData?.Data is null) && SmokeWaiting(ref until);) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }

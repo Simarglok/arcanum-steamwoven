@@ -29,17 +29,7 @@ public partial class TerrainViewerApp
             results.Add("menu same map");
 
             await CaptureTeleportMenuAsync("1-menu-before-the-teleport");
-            // The options screen: another map and back, the screen left open and usable.
-            MainMenuCommand(() => _mainMenu!.Activate(2));
-            require(_mainMenu!.Window == AreaMenuWindow.Options, "the options screen is open: " + _mainMenu.Window);
-            await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToKnaTha, require);
-            require(MainMenuOpen && _mainMenu is { Window: AreaMenuWindow.Options }, "the options screen stays open over the new map: " + _mainMenu?.Window);
-            await CaptureTeleportMenuAsync("2-options-over-the-new-map");
-            await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
-            await SettleAfterTeleportAsync();
-            MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; });
-            require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.InPlay, "the options screen is usable: Back goes to the menu");
-            results.Add("options other map");
+            // ARC-DEV-4447: the options screen over another map is the table's row (AreaHeroTeleportInterfaceTests: the menu is carried across the load); the other-map teleport of the screens is proved below under the save window.
 
             // The quit question is the modal box: the teleport waits.
             MainMenuCommand(() => _mainMenu!.Activate(3));
