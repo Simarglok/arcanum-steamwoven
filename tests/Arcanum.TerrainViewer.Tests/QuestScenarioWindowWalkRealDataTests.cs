@@ -1,0 +1,77 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Traversal;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+using Arcanum.TerrainViewer.Core.Scenario;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.TerrainViewer.Tests;
+
+/// <summary>
+/// Opt-in ARC-DEV-4445 scenario (<c>DAT_ROOT</c>, the game folder): the game-state half of the windowed smoke stage <c>walk</c> (ARC-WORLD-042), headless. From the new-game start on the main map the hero
+/// walks the stage's sample route (701 cells, about ten window moves) to its goal over the route's windows, steered by <see cref="AreaWindowRouteSteer"/> and moved by the viewer's own
+/// <see cref="AreaMapStreamPolicy"/>: the follower never stops short, the actor's cell changes by no more than a second's walk a frame, the session holds the actor's cell at the end of every
+/// frame, every window move stands the actor on the cell it stood on inside the new core, a window never repeats its centre, the one session is carried, and no move is given up. What the
+/// window shows (the drawn window, the camera, the load running in the background) stays in the windowed stub of the stage. Ids and counts only; no game text is read or printed.
+/// </summary>
+[TestClass]
+public sealed class QuestScenarioWindowWalkRealDataTests
+{
+    internal const string Map = "Arcanum1-024-fixed";
+    internal static readonly AreaStepCell Start = new(92958, 82592);
+    // The stage's sample goal: route cell 700 of the full walk, about 10 window moves from the start.
+    internal static readonly AreaStepCell SampleGoal = new(92613, 82756);
+    private const int FrameLimit = 20000, StallFrames = 300;
+
+    [TestMethod, TestCategory("RealData")]
+    public void The_hero_walks_the_sample_route_through_every_window_move()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var walk = QuestWindowWalk.Open(root, Map, Start);
+        Assert.AreEqual(Start, walk.Cell, "the actor stands on the start");
+        var session = walk.Session;
+        var route = walk.PlanRoute(SampleGoal);
+        Assert.AreEqual(AreaWindowRouteStatus.Found, route.Status, "NO_ROUTE " + route.Detail);
+        var planSeconds = clock.Elapsed.TotalSeconds;
+        var steer = new AreaWindowRouteSteer(route.Cells, SampleGoal);
+
+        void Steer()
+        {
+            var grid = walk.Grid; var follower = walk.FollowerFor(grid);
+            var here = walk.Cell;
+            steer.Observe(here, follower.Status == RouteFollowStatus.Arrived && follower.Target is { } arrived ? grid.Chart.ToWorld(arrived) : null, walk.Frames);
+            Assert.AreNotEqual(RouteFollowStatus.Stopped, follower.Status, $"FOLLOWER_STOPPED {follower.StopReason} at={here} target={follower.Target} reached={steer.Reached}");
+            if (steer.NextTarget(grid.Chart, here, grid, follower.Status == RouteFollowStatus.Following) is { } target) follower.SetTarget(target, SimulationTime.At(walk.Frames));
+        }
+
+        Steer();
+        Assert.AreEqual(RouteFollowStatus.Following, walk.FollowerFor(walk.Grid).Status, "ROUTE_NOT_SET");
+        var previous = walk.Cell; var moves = 0; var maxSteps = 0L;
+        while (walk.Frames < FrameLimit)
+        {
+            walk.Frame(); Steer();
+            var cell = walk.Cell;
+            Assert.IsTrue(walk.SessionHoldsActor(), $"HERO_LOCATION frame={walk.Frames} grid={cell}");
+            var steps = Math.Max(Math.Abs(cell.X - previous.X), Math.Abs(cell.Y - previous.Y));
+            Assert.IsTrue(steps <= QuestWindowWalk.StepsPerFrame, $"SEAM frame={walk.Frames} from={previous} to={cell}");
+            previous = cell; maxSteps = Math.Max(maxSteps, steps);
+            if (walk.Moves.Count > moves)
+            {
+                // A window moved: it stood the actor on the cell it stood on and holds it in its core.
+                var move = walk.Moves[^1]; moves = walk.Moves.Count;
+                Assert.AreEqual(move.Actor, cell, $"SEAM_AT_MOVE {move.Actor} {cell}");
+                Assert.IsTrue(Math.Abs(move.To.X - (cell.X >> 6)) <= 1 && Math.Abs(move.To.Y - (cell.Y >> 6)) <= 1, $"ACTOR_OUTSIDE_CORE {move.To} {cell}");
+            }
+            if (walk.Grid.State.Phase == MovementPhase.Settled && cell == SampleGoal) break;
+            Assert.IsTrue(walk.Frames - steer.LastProgress < StallFrames, $"STALLED frame={walk.Frames} at={cell} reached={steer.Reached}/{steer.Count - 1}");
+        }
+        Assert.AreEqual(SampleGoal, walk.Cell, $"GOAL_NOT_REACHED frames={walk.Frames} reached={steer.Reached}/{steer.Count - 1}");
+        foreach (var move in walk.Moves) Assert.AreNotEqual(move.From, move.To, "CENTRE");
+        Assert.IsTrue(walk.Moves.Count >= 8, $"MOVES {walk.Moves.Count}");
+        Assert.AreEqual(0, walk.GivenUp, "MOVE_GIVEN_UP");
+        Assert.AreSame(session, walk.Session, "SESSION_NOT_CARRIED");
+        Console.WriteLine($"ARC-DEV-4445 walk routeCells={route.Cells.Count} windows={route.WindowLoads} planSeconds={planSeconds:F0} frames={walk.Frames} moves={walk.Moves.Count} maxSteps={maxSteps} retargets={steer.Retargets} seconds={clock.Elapsed.TotalSeconds:F0}");
+    }
+}

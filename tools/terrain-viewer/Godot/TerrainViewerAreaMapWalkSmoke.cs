@@ -8,6 +8,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
+// ARC-DEV-4445: the route steering and the window-move decisions are Arcanum.World's (AreaWindowRouteSteer, AreaMapStreamPolicy), headless-tested over the sample in QuestScenarioWindowWalkRealDataTests;
+// this stage keeps what needs the window: the drawn moved window (and, with --all, the whole route).
 // ARC-WORLD-042 native observation (the "walk" map-smoke stage, run only when named): from the new-game start on the main
 // map, the walk to the middle of the Shrouded Hills town sector (1409, 1314) through the generated wilderness. The route is
 // planned over the map's windows in the background (AreaWindowRoute); the walk is the production one: the route follower,
@@ -23,11 +25,12 @@ public partial class TerrainViewerApp
     private CancellationTokenSource? _walkPlanCancellation;
     private static readonly AreaStepCell WalkGoal = new(1409 * 64 + 32, 1314 * 64 + 32);
     // A second's walk is at most 6 steps: the run takes 9 steps in 1.578 s (ARC-WORLD-020 native smoke).
-    // ARC-DEV-395: unless ARC_SMOKE_ALL=1 (`./arcanum smoke ... --all`) the stage plans and walks only to WalkSampleGoal, a cell of the full route about 10 window moves from the start (the full route has 71), which
-    // leaves out the route's tail and the planner on the whole 88-sector route (225 s of the 525 s).
-    private const int WalkSampleMinMoves = 8;
-    private static readonly AreaStepCell WalkSampleGoal = new(92613, 82756); // route cell 700 of 3,106 on the full walk, about 10 of its 71 window moves from the start (--all logs which route cell it is)
-    private const int WalkFrameLimit = 20000, WalkStallFrames = 300, WalkStepsPerFrame = 6, ProgressAhead = 24, ProgressNear = 3;
+    // ARC-DEV-4445 (viewer rules S2b): unless ARC_SMOKE_ALL=1 (`./arcanum smoke ... --all`) the stage is a stub: it plans and walks only to WalkSampleGoal, route cell 71 of the full route, the first
+    // window move and its drawn window (the route over the windows, its steering, the move decisions and the actor's cell on each move are the headless QuestScenarioWindowWalkRealDataTests over the
+    // 700-cell sample of about 10 moves, on the same AreaMapStreamPolicy and AreaWindowRouteSteer). --all walks the whole route, 71 moves.
+    private const int WalkSampleMinMoves = 1;
+    private static readonly AreaStepCell WalkSampleGoal = new(92960, 82663); // route cell 71 of the full walk (--all logs which route cell it is): 40 cells beyond the start sector, one window move
+    private const int WalkFrameLimit = 20000, WalkStallFrames = 300, WalkStepsPerFrame = 6;
 
     private async Task RunAreaMapWalkSmokeAsync()
     {
@@ -67,12 +70,11 @@ public partial class TerrainViewerApp
             var path = route.Cells;
             // The sample goal is a cell of the full route; the full run says whether it still is (the map data or the planner changed otherwise).
             if (all) GD.Print($"ARC-DEV-395 walk sample goal {WalkSampleGoal} is route cell {path.Select((c, i) => (c, i)).Where(x => x.c == WalkSampleGoal).Select(x => x.i).DefaultIfEmpty(-1).First()} of {path.Count}");
-            var index = new Dictionary<AreaStepCell, int>(path.Count);
-            for (var i = 0; i < path.Count; i++) index.TryAdd(path[i], i);
+            var steer = new AreaWindowRouteSteer(path, goal);
             _mapStreamLog.Clear();
             var givenUp = _mapStreamGivenUp;
             var managedBefore = GC.GetTotalMemory(true);
-            var reached = 0; AreaGridSession? steered = null; var retargets = 0; var lastProgress = 0; var frames = 0;
+            var frames = 0;
             var previous = from; var drawnMoves = 0; var minVisible = int.MaxValue; var maxLoad = 0L; var maxSteps = 0L; var maxFrameMs = 0.0;
             // Each frame: on a new window or an arrived walk, the follower heads for the farthest route cell of the window that
             // the route reaches without leaving it.
@@ -80,25 +82,9 @@ public partial class TerrainViewerApp
             {
                 if (_worldActor.Session is not AreaGridSession walking || WorldRoute(walking) is not { } follower) return;
                 var here = walking.Chart.ToWorld(walking.State.CommittedCell);
-                if (follower.Status == RouteFollowStatus.Arrived && follower.Target is { } arrived && index.TryGetValue(walking.Chart.ToWorld(arrived), out var at) && at > reached)
-                { reached = at; lastProgress = frames; }
-                // The follower's own path may leave the route's cells (another path as short; since ARC-WORLD-073 the original's
-                // search breaks ties its own way): progress is the route cell it stands on, the route cell it arrived at, or a later
-                // route cell within ProgressNear cells of it (among the next ProgressAhead).
-                if (index.TryGetValue(here, out var on) && on > reached) { reached = on; lastProgress = frames; }
-                for (var i = Math.Min(path.Count - 1, reached + ProgressAhead); i > reached; i--)
-                    if (Math.Max(Math.Abs(path[i].X - here.X), Math.Abs(path[i].Y - here.Y)) <= ProgressNear) { reached = i; lastProgress = frames; break; }
-                if (follower.Status == RouteFollowStatus.Stopped) Require(false, $"FOLLOWER_STOPPED {follower.StopReason} at={here} target={follower.Target} hereIndex={(index.TryGetValue(here, out var hereAt) ? hereAt : -1)} reached={reached} targetIndex={(follower.Target is { } stopTarget && index.TryGetValue(walking.Chart.ToWorld(stopTarget), out var targetAt) ? targetAt : -1)} {DescribeWorldRoute(follower)} planMethod={follower.LastPlan?.Method} planFrom={follower.LastPlan?.From} planSteps={follower.LastPlan?.Steps.Count} corridor={follower.Corridor is not null}");
-                if (here == goal || ReferenceEquals(walking, steered) && follower.Status == RouteFollowStatus.Following) return;
-                bool Shown(int i) => walking.Chart.Contains(walking.Chart.ToChart(path[i]));
-                // The route's first cell inside the window from the progress on, then as far as the route stays inside it.
-                var first = reached;
-                while (first < path.Count - 1 && !Shown(first)) first++;
-                var next = first;
-                while (next + 1 < path.Count && Shown(next + 1)) next++;
-                steered = walking;
-                if (!Shown(next) || path[next] == here) return;
-                follower.SetTarget(walking.Chart.ToChart(path[next]), WorldTime); retargets++;
+                steer.Observe(here, follower.Status == RouteFollowStatus.Arrived && follower.Target is { } arrived ? walking.Chart.ToWorld(arrived) : null, frames);
+                if (follower.Status == RouteFollowStatus.Stopped) Require(false, $"FOLLOWER_STOPPED {follower.StopReason} at={here} target={follower.Target} hereIndex={steer.IndexOf(here)} reached={steer.Reached} targetIndex={(follower.Target is { } stopTarget ? steer.IndexOf(walking.Chart.ToWorld(stopTarget)) : -1)} {DescribeWorldRoute(follower)} planMethod={follower.LastPlan?.Method} planFrom={follower.LastPlan?.From} planSteps={follower.LastPlan?.Steps.Count} corridor={follower.Corridor is not null}");
+                if (steer.NextTarget(walking.Chart, here, walking, follower.Status == RouteFollowStatus.Following) is { } target) follower.SetTarget(target, WorldTime);
             }
             Steer();
             Require(WorldRoute((AreaGridSession)_worldActor.Session!)?.Status == RouteFollowStatus.Following, "ROUTE_NOT_SET");
@@ -138,11 +124,11 @@ public partial class TerrainViewerApp
                     drawnMoves++; minVisible = Math.Min(minVisible, _canvas.AreaVisibleCount); maxLoad = Math.Max(maxLoad, loadMs);
                 }
                 if (!MapStreamInFlight && now.State.Phase == MovementPhase.Settled && cell == goal && ReferenceEquals(now, _worldActor.Session)) break;
-                Require(frames - lastProgress < WalkStallFrames, $"STALLED frame={frames} at={cell} reached={reached}/{path.Count - 1} route={_worldRouteDiagnostic} status={_mapStreamStatus}");
+                Require(frames - steer.LastProgress < WalkStallFrames, $"STALLED frame={frames} at={cell} reached={steer.Reached}/{path.Count - 1} route={_worldRouteDiagnostic} status={_mapStreamStatus}");
             }
             var end = (AreaGridSession)_worldActor.Session!;
             var at = end.Chart.ToWorld(end.State.CommittedCell);
-            Require(at == goal, $"GOAL_NOT_REACHED frames={frames} at={at} reached={reached}/{path.Count - 1}");
+            Require(at == goal, $"GOAL_NOT_REACHED frames={frames} at={at} reached={steer.Reached}/{path.Count - 1}");
             foreach (var (fromCentre, to, _, _, session, _) in _mapStreamLog)
             {
                 Require(to != fromCentre, "CENTRE");
@@ -155,7 +141,7 @@ public partial class TerrainViewerApp
             GD.Print("ARC-WORLD-042 native-smoke walk PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Map = _readyMapName, From = from, To = goal, Sampled = !all, RouteCells = path.Count, RouteSectors = path.Select(c => (c.X >> 6, c.Y >> 6)).Distinct().Count(),
                 PlanWindows = route.WindowLoads, PlanExpansions = route.Expansions, PlanSeconds = Math.Round(planSeconds),
-                Frames = frames, MaxStepsPerFrame = maxSteps, MaxFrameMs = Math.Round(maxFrameMs, 1), Retargets = retargets, Moves = _mapStreamLog.Count, MaxLoadMs = maxLoad, MinVisible = minVisible,
+                Frames = frames, MaxStepsPerFrame = maxSteps, MaxFrameMs = Math.Round(maxFrameMs, 1), Retargets = steer.Retargets, Moves = _mapStreamLog.Count, MaxLoadMs = maxLoad, MinVisible = minVisible,
                 Centre = new { _mapWindowCentre!.Value.X, _mapWindowCentre.Value.Y }, Session = _areaSession?.Version.Revision, Carried = carried is not null,
                 ManagedBefore = managedBefore, ManagedAfter = managedAfter }));
         }

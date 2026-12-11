@@ -16,12 +16,12 @@ public sealed partial class AreaWorldObjectScriptTests
 
     private sealed record Ring(string Entity, SessionWearableItem Wearable);
 
-    private static (AreaItemScriptHost Items, Ring A, Ring B) RingsWith(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] a, (int Point, int Script)[] b)
+    private static (AreaItemScriptHost Items, Ring A, Ring B) RingsWith(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] a, (int Point, int Script)[] b, AreaScriptWorld? world = null)
     {
         // The use host's own item host (the one a script's destroy item named runs the item events through) is the same standing one.
         AreaUseScriptHost host = null!;
         var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
-        host = new AreaUseScriptHost(session, 1, [], [], content, World()) { ItemScripts = items };
+        host = new AreaUseScriptHost(session, 1, [], [], content, world ?? World()) { ItemScripts = items };
         session.AttachItemScripts(prototype => prototype == RingA.Prototype ? [.. a.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))]
             : prototype == RingB.Prototype ? [.. b.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))] : null);
         Ring Make(SessionItemKind kind, (int Point, int Script)[] scripts)
