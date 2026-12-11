@@ -327,7 +327,8 @@ public sealed partial class GameSessionOwner
     private IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? Throw(string item,
         IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? worn)
     {
-        PlaceHeroItem(item, _actor.Cell, decays: false);
+        // ARC-SCRIPT-4450: a lift that ran its scripts at their lines placed the item already.
+        if (_inventory.PlacedItem(item) is null) PlaceHeroItem(item, _actor.Cell, decays: false);
         return worn?.Where(pair => pair.Value.Entity != item).ToDictionary(pair => pair.Key, pair => pair.Value);
     }
 

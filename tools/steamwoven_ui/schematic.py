@@ -30,6 +30,7 @@ VENV_MARKER = ".schematic-venv"
 
 sys.path.insert(0, str(HERE))
 import prompt_library  # noqa: E402
+import schematic_context  # noqa: E402
 
 
 def replaceable_venv(environment: Path) -> bool:
@@ -89,6 +90,17 @@ def parse_record(text: str) -> tuple[int, Path]:
     return int(art), Path(path).expanduser()
 
 
+def parse_arts(text: str) -> set[int]:
+    """`ART,ART`: art numbers, an empty text is none."""
+    out = set()
+    for part in text.split(","):
+        if part.strip():
+            if not part.strip().isdigit():
+                raise ValueError(f"--changed {text!r}: give ART,ART")
+            out.add(int(part))
+    return out
+
+
 def parse_note(text: str) -> tuple[int, str]:
     art, sep, note = text.partition("=")
     if not sep or not art.isdigit() or not note.strip():
@@ -122,6 +134,9 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--pack", help="an installed HD pack folder, only for the review sheets (default: the player's installed one, if present)")
     build.add_argument("--key", default="border", help="the drawing's ground: border (default) or #RRGGBB")
     build.add_argument("--note", action="append", default=[], help="ART=TEXT: a known deviation of a record, written on its sheets and the overview")
+    build.add_argument("--decide", action="append", default=[], help="ART=TEXT: the FIRST LINE of that record's sheets, what the owner must decide (default: reference only, nothing to decide); the list pages always say reference")
+    build.add_argument("--changed", default="", help="ART,ART: the records the list pages label CHANGED THIS ROUND (no other row label)")
+    build.add_argument("--game-root", help="the player's installed game, read at run time for the sheets' context column (default: /Applications/Arcanum if present)")
     surface = sub.add_parser("surface", help="the window's background layers (ARC-UI-2933, schematic_surface.py)")
     surface.add_argument("--wood", required=True, help="the generated bare wood, 2:1")
     surface.add_argument("--paper", required=True, help="the generated blank sheet on a magenta ground")
@@ -147,8 +162,15 @@ def main(argv: list[str] | None = None) -> int:
         notes = dict(parse_note(n) for n in args.note)
         if set(notes) - {art for art, _ in records}:
             raise ValueError("--note names an art no --record builds")
+        decide = dict(parse_note(d) for d in args.decide)
+        if set(decide) - {art for art, _ in records}:
+            raise ValueError("--decide names an art no --record builds")
+        changed = parse_arts(args.changed)
+        if changed - {art for art, _ in records}:
+            raise ValueError("--changed names an art no --record builds")
         pack = Path(args.pack).expanduser() if args.pack else schematic_run.DEFAULT_PACK
-        return schematic_run.build(records, local_root, out, pack, args.key, notes)
+        game = Path(args.game_root).expanduser() if args.game_root else Path("/Applications/Arcanum")
+        return schematic_run.build(records, local_root, out, pack, args.key, notes, schematic_context.load(game if game.is_dir() else None), decide, frozenset(changed))
     except (ValueError, OSError, schematic_run.InputError) as error:
         print(f"schematic: {error}", file=sys.stderr)
         return 2

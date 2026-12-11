@@ -184,7 +184,7 @@ public static class AreaContainerLoot
         if (ran.Trap is { Cancels: true } trap)
             return new(trap.Rejected ? AreaContainerOpenOutcome.TrapRefused : trap.Outcome == SessionTrapOutcome.Spotted
                 ? AreaContainerOpenOutcome.TrapSpotted : AreaContainerOpenOutcome.TrapFired, null, false, "trap: " + trap.Describe()) { UseScript = ran };
-        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
+        if (!AreaUseScriptHost.AnswerStands(ran))
             return new(AreaContainerOpenOutcome.UseScriptUnsupported, null, false, $"use script {ran.Outcome}: {ran.Detail}") { UseScript = ran };
         if (ran.Run?.Stop == Arcanum.Scripting.Scr.ScrStop.TrapScript)
             return new(AreaContainerOpenOutcome.TrapScriptUnsupported, null, false, "use script: a native trap script") { UseScript = ran };

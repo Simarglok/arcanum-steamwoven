@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass, DoNotParallelize]
 public sealed class AreaImmediateHostRunTests
 {
-    private const int FadeSeconds = 2000, FadeThenCall = 920, CallThenFade = 921, FollowThenLoop = 922, ChosenFlag = 2350, KillThenFlag = 923, FlagThenKill = 924, ToggleThenRead = 925, DestroyThenFlag = 926;
+    private const int FadeSeconds = 2000, FadeThenCall = 920, CallThenFade = 921, FollowThenLoop = 922, ChosenFlag = 2350, KillThenFlag = 923, FlagThenKill = 924, ToggleThenRead = 925, DestroyThenFlag = 926, UnreadableCall = 927, BadFlag = 928;
 
     private static AreaUseScriptHost Host(GameSessionOwner session, Arcanum.Data.Scripts.ScriptContent content, params Arcanum.Data.Area.AreaObjectRecord[] shown) =>
         new(session, 1, shown, [], content, new AreaScriptWorld(() => new CellCoord(12, 20), _ => false, _ => null, () => null));
@@ -131,6 +131,33 @@ public sealed class AreaImmediateHostRunTests
         var clean = Go();
         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, clean.Outcome, clean.Detail);
         Assert.IsTrue(host.GlobalFlag(ChosenFlag));
+    });
+
+    // ARC-SCRIPT-4377: a run that applied a flag at its line and set a local flag, then stopped on an unreadable callee, keeps its own slot (the local flag), as a refused run does.
+    [TestMethod]
+    public void A_run_that_applied_lines_and_then_stopped_on_an_unreadable_callee_keeps_its_own_slot() => AreaHeartbeatScriptTests.WithContent(content =>
+    {
+        using var session = ConversationSessionFixture.Create();
+        var row = AreaHeartbeatScriptTests.Row(1, 16, UnreadableCall);
+        var host = Host(session, content, row);
+        var ran = host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
+        Assert.AreEqual(AreaScriptedUseOutcome.Refused, ran.Outcome, ran.Detail);
+        Assert.IsTrue(host.GlobalFlag(ChosenFlag), "the flag applied at its line stands (IAD4)");
+        Assert.AreEqual(1u << 1, host.Slot(AreaHeartbeatScriptTests.Ref(1), ScrPoint.Heartbeat)!.Value.LocalFlags & (1u << 1), "the local flag of the run is kept");
+    });
+
+    // ARC-SCRIPT-4377: the reason the failed apply gave is the refusal's, not cleared by the finish.
+    [TestMethod]
+    public void A_request_failed_at_its_line_keeps_the_applys_reason_in_the_record() => AreaHeartbeatScriptTests.WithContent(content =>
+    {
+        using var session = ConversationSessionFixture.Create();
+        var row = AreaHeartbeatScriptTests.Row(1, 16, BadFlag);
+        var host = Host(session, content, row);
+        ScrRefusalRecord.Shared.Clear();
+        var failed = host.RunHeartbeat(row, ScrPoint.Heartbeat, session.Rules.Scripts);
+        Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, failed.Outcome, failed.Detail);
+        var entry = ScrRefusalRecord.Shared.Entries().Single(e => e.Kind == ScrRecordKind.EffectsRejected && e.Script == BadFlag);
+        StringAssert.Contains(entry.Reason, "the session refused the story step", "the record carries the applier's reason");
     });
 
     [TestMethod]

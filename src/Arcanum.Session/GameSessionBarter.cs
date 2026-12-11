@@ -74,9 +74,6 @@ public sealed partial class GameSessionOwner
             return Refuse(GameSessionFailure.UnknownHolder);
         var stock = box is null ? [] : _inventory.Current(seed, box, entry => DroppedCell(map, seed, entry)).ToArray();
         var piles = stock.Where(entry => entry.Facts.Kind.Type == SessionItemType.Gold && (entry.Facts.Quantity ?? 0) != 0).ToArray();
-        // ARC-SCRIPT-2855 (BT11, NT1): each moved pile's insert-item script (21) runs first with the merchant as the triggerer, in the container's order.
-        var insert = piles.Length == 0 ? PileInsert.None : RunPileInserts(scripts, piles.Select(entry => entry.Entity).ToArray(), npc, npcTriggerer: true, container);
-        if (insert.Failure != GameSessionFailure.None) return Refuse(insert.Failure);
         var coins = piles.Sum(entry => (long)entry.Facts.Quantity!.Value);
         var target = piles.Length == 0 ? null : NpcPile(npc);
         if (target is { } grown && grown.Quantity + coins > int.MaxValue || target is null && coins > int.MaxValue) return Refuse(GameSessionFailure.BudgetExceeded);
@@ -94,23 +91,78 @@ public sealed partial class GameSessionOwner
             return Refuse(GameSessionFailure.BudgetExceeded);
         if (piles.Length == 0 && marked.Count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, 0, null, 0, Version);
         if (_revision == long.MaxValue) return Refuse(GameSessionFailure.RevisionExhausted);
+        // ARC-SCRIPT-2855 (BT11, NT1): each moved pile's insert-item script (21) runs first with the merchant as the triggerer, in the container's order.
+        var insert = piles.Length == 0 ? PileInsert.None : RunPileInserts(scripts, piles.Select(entry => entry.Entity).ToArray(), npc, npcTriggerer: true, container, stepwise: true);
+        if (insert.Failure != GameSessionFailure.None) return Refuse(insert.Failure);
+        // The checks above rest on the state before the runs (the original has no refusal after the event runs); over a host that applies at a line each run applies at its line.
         string? pile = target?.Entity;
         var report = new CreatedScripts { Defer = true };
+        SessionBarterOpenResult RefuseKept(InventoryMutationResult kept) => Refuse(kept.Failure) with { Messages = kept.Messages };
+        // ARC-SCRIPT-4449 (ledger IAT27; 0x572640 → 0x464830): over a host that applies at a line the first pile's insert-item (21) runs at its line before the merchant's new pile is made.
+        if (insert.Line is not null)
+        {
+            PileLineInsert(insert, piles[0].Entity, npc);
+            if (insert.Runs!.Failure != GameSessionFailure.None) return RefuseKept(insert.RefusedAfter(RejectItem(insert.Runs.Failure)));
+        }
+        // The merchant's pile is looked up after the first event (0x464830): a pile the run gave it is the one that grows.
+        if (insert.Line is not null)
+        {
+            target = NpcPile(npc);
+            pile = target?.Entity;
+        }
         if (piles.Length > 0 && target is null)
         {
             // 0x464830 creates the first pile with its coins and moves it in (0x4617F0); the later piles join it.
-            var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = piles[0].Facts.Quantity }, npcInsert, out var refusal, scripts: scripts, report: report, ground: true);
-            if (created is null) return Refuse(refusal!.Value.Failure) with { Messages = refusal.Value.Messages };
+            var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = piles[0].Facts.Quantity }, npcInsert, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = piles[0].Facts.Quantity!.Value, recordsFull: GoldRecordsFull);
+            if (created is null) return RefuseKept(insert.RefusedAfter(refusal!.Value));
             pile = created.Value.Entity;
             if (identify) marked.Add(pile);
         }
-        if (pile is not null) _inventory.Piles[pile] = (int)((target?.Quantity ?? 0) + coins);
-        insert.Runs?.Commit();
+        if (insert.Line is not null)
+        {
+            // Each pile finishes before the next is looked up: 21, the pile is destroyed (its remove-item, the container as the triggerer, runs inside), then the merchant's pile is read again and grows; a later pile's 21 reads what the earlier ones did.
+            report.CommitPending();
+            var movedCoins = 0L;
+            var movedPiles = 0;
+            long running = target?.Quantity ?? 0;
+            for (var index = 0; index < piles.Length; index++)
+            {
+                var entry = piles[index];
+                if (index > 0)
+                {
+                    PileLineInsert(insert, entry.Entity, npc);
+                    if (insert.Runs!.Failure != GameSessionFailure.None) break;
+                }
+                if (container is not null) PileLineRemoval(insert, entry.Entity, container);
+                if (!PileGone(insert, entry.Entity)) DestroyObject(entry.Entity);
+                movedCoins += entry.Facts.Quantity!.Value;
+                movedPiles++;
+                if (pile is not null && !IsItemDestroyed(pile))
+                {
+                    // The new pile of the first move holds nothing yet; an existing one is read as the runs left it (a pile a script destroyed is not written).
+                    if (target is null && index == 0) running = _inventory.Piles[pile];
+                    else
+                    {
+                        var held = NpcPile(npc) is { } now && now.Entity == pile ? now.Quantity : running;
+                        running = Math.Min(int.MaxValue, (long)held + entry.Facts.Quantity!.Value);
+                        _inventory.Piles[pile] = (int)running;
+                    }
+                }
+                Revise();
+                if (insert.Runs!.Failure != GameSessionFailure.None) break;
+            }
+            _inventory.Identified.UnionWith(marked);
+            Revise();
+            var end = insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version));
+            return new(GameSessionDisposition.Changed, end.Failure != GameSessionFailure.None ? end.Failure : report.Failure, (int)movedCoins, movedPiles, pile, marked.Count, Version) { Messages = [.. end.Messages, .. report.Messages] };
+        }
+        if (pile is not null && !IsItemDestroyed(pile)) _inventory.Piles[pile] = (int)((target?.Quantity ?? 0) + coins);
+        insert.CommitPlanned();
         report.CommitPending();
         foreach (var entry in piles) DestroyObject(entry.Entity);
         _inventory.Identified.UnionWith(marked);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, (int)coins, piles.Length, pile, marked.Count, Version) { Messages = [.. insert.Runs?.Messages ?? [], .. report.Messages] };
+        return new(GameSessionDisposition.Changed, report.Failure, (int)coins, piles.Length, pile, marked.Count, Version) { Messages = [.. insert.Runs?.Messages ?? [], .. report.Messages] };
     }
 
     /// <summary>ARC-WORLD-090: whether the session marked the item identified (item flag 0x1 a barter window set); the item's own
@@ -247,7 +299,7 @@ public sealed partial class GameSessionOwner
             if (_hero is null) return RejectItem(GameSessionFailure.GoldUnavailable);
             if (NpcPile(npc) is not { } pile || pile.Quantity < total) return RejectItem(GameSessionFailure.GoldShort);
             // ARC-SCRIPT-2855: the payment's insert-item script (21 on the merchant's pile) is tried before the item moves, so a run the session cannot apply refuses the sale with nothing moved; the payment runs it again for real.
-            if (RunPileInsert(scripts, pile.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, pile.Quantity == total ? npc : null) is { Failure: not GameSessionFailure.None } probe) return RejectItem(probe.Failure);
+            if (RunPileInsert(scripts, pile.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, pile.Quantity == total ? npc : null, probe: true) is { Failure: not GameSessionFailure.None } probe) return RejectItem(probe.Failure);
             if (_inventory.Gold + total > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
             if (pile.Quantity == total ? !_durability.Records.ContainsKey(pile.Entity) && _durability.Count >= _limits.MaxDurabilityRecords
                 : !_inventory.Piles.ContainsKey(pile.Entity) && _inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
@@ -336,11 +388,12 @@ public sealed partial class GameSessionOwner
             var source = ContainerStacks(container).First(pair => pair.Stack.Entity == item).Stack;
             if (source.Units < count) return RejectItem(GameSessionFailure.AmmoShort);
             // ARC-SCRIPT-2855 (AM4): the container's stack's insert-item script runs first with the hero as the triggerer.
+            var hero = HeroStackOfType(source.AmmoType);
+            if (UnitsRefusal(source, count, hero) is { } bad) return RejectItem(bad);
             var insert = RunPileInsert(scripts, source.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, source.Units == count ? container : null);
             if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
-            var hero = HeroStackOfType(source.AmmoType);
             var report = new CreatedScripts { Defer = true };
-            return MoveUnits(source, count, hero, hero is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report) : null, insert, report);
+            return MoveUnits(source, count, hero, hero is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report) : null, insert, report, () => HeroStackOfType(source.AmmoType));
         }
         if (_inventory.Lists.IsContainer(container) && _inventory.AddedTo(container).FirstOrDefault(added => added.Entity == item) is { Entity: not null } added)
             return Take(seed, new(item, _inventory.AddedFacts(added)), container, insertCheck, scripts);
@@ -359,10 +412,11 @@ public sealed partial class GameSessionOwner
         var source = _inventory.Ammo[stack];
         if (source.Units < count) return RejectItem(GameSessionFailure.AmmoShort);
         // ARC-SCRIPT-2855 (AM4): the hero's stack's insert-item script runs first with the container as the triggerer (no critter: the hero's reading of a printed line).
+        var into = ContainerStackOfType(holder, source.AmmoType);
+        if (UnitsRefusal(source, count, into) is { } bad) return RejectItem(bad);
         var insert = RunPileInsert(scripts, source.Entity, holder, npcTriggerer: false, source.Units == count ? SessionEventKinds.PlayerEntity : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
-        var into = ContainerStackOfType(holder, source.AmmoType);
         var report = new CreatedScripts { Defer = true };
-        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true) : null, insert, report);
+        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true) : null, insert, report, () => ContainerStackOfType(holder, source.AmmoType));
     }
 }

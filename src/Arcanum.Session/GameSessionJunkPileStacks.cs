@@ -58,15 +58,16 @@ public sealed partial class GameSessionOwner
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (source.Units < count) return RejectItem(GameSessionFailure.AmmoShort);
         // ARC-SCRIPT-2855 (AM4): the stack's insert-item script (21) runs first with the hero as the triggerer.
+        var into = HeroStackOfType(source.AmmoType);
+        if (UnitsRefusal(source, count, into) is { } bad) return RejectItem(bad);
         var insert = RunPileInsert(scripts, source.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, source.Units == count ? pile : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
-        var into = HeroStackOfType(source.AmmoType);
         var outer = _lootedPile;
         _lootedPile = found.Entity;
         try
         {
             var report = new CreatedScripts { Defer = true };
-            var result = MoveUnits(source, count, into, into is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report) : null, insert, report);
+            var result = MoveUnits(source, count, into, into is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report) : null, insert, report, () => HeroStackOfType(source.AmmoType));
             if (result.Disposition == GameSessionDisposition.Changed && source.Units == count) CancelDecay(item);
             return result;
         }

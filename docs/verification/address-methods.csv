@@ -131,6 +131,8 @@ src/Arcanum.Session/GameSessionHeroThrow.cs,SplitAmmoForThrow,pending,
 src/Arcanum.Session/GameSessionHeroThrow.cs,SplitAmmoRefusal,pending,
 src/Arcanum.Session/GameSessionHeroThrow.cs,ThrowAtLocation,exempt,host
 src/Arcanum.Session/GameSessionHeroThrow.cs,ThrowHeroItem,pending,
+src/Arcanum.Session/GameSessionHeroThrowAtLine.cs,GiveBackGoldAtLine,exempt,host
+src/Arcanum.Session/GameSessionHeroThrowAtLine.cs,ThrowScriptsAtLine,exempt,host
 src/Arcanum.Session/GameSessionHeroThrowScripts.cs,RunHeroThrowScripts,exempt,host
 src/Arcanum.Session/GameSessionHeroWieldScripts.cs,PlanHeroRewield,exempt,host
 src/Arcanum.Session/GameSessionHeroWieldScripts.cs,RewieldHeroAtLine,exempt,host
@@ -188,6 +190,7 @@ src/Arcanum.Session/GameSessionNpcPickup.cs,PickUpItemByNpc,exempt,host
 src/Arcanum.Session/GameSessionNpcRepair.cs,RepairByNpc,exempt,host
 src/Arcanum.Session/GameSessionNpcSkillRoll.cs,IsPlainNpcSkill,exempt,reference
 src/Arcanum.Session/GameSessionNpcSkillRoll.cs,RollNpcSkill,exempt,host
+src/Arcanum.Session/GameSessionNpcThrowAtLine.cs,NpcThrowScriptsAtLine,exempt,host
 src/Arcanum.Session/GameSessionNpcThrowLocation.cs,ThrowNpcAtLocation,exempt,host
 src/Arcanum.Session/GameSessionNpcThrowScripts.cs,RunNpcThrowScripts,exempt,host
 src/Arcanum.Session/GameSessionNpcTransfer.cs,GiveAmmoToNpc,pending,
@@ -644,6 +647,7 @@ src/Arcanum.World/AreaCompanionOrders.cs,Issue,pending,
 src/Arcanum.World/AreaCompanionRoster.cs,Facts,exempt,host
 src/Arcanum.World/AreaCompanions.cs,JumpTo,pending,
 src/Arcanum.World/AreaContainerLoot.cs,Close,pending,
+src/Arcanum.World/AreaContainerOpening.cs,UnlockScript,exempt,host
 src/Arcanum.World/AreaConversation.cs,PickClassLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,PickLine,exempt,host
 src/Arcanum.World/AreaConversation.cs,SayFollowerLine,exempt,host
@@ -706,6 +710,7 @@ src/Arcanum.World/AreaLootArt.cs,HolderPortrait,exempt,host
 src/Arcanum.World/AreaLootArt.cs,Release,pending,
 src/Arcanum.World/AreaLootArt.cs,RightRelease,pending,
 src/Arcanum.World/AreaLootArt.cs,ShownPortrait,exempt,host
+src/Arcanum.World/AreaMapChange.cs,TransferFacts,pending,
 src/Arcanum.World/AreaMapTransfers.cs,QueueDoorTeleport,exempt,reference
 src/Arcanum.World/AreaMapTransfers.cs,ScriptScenery,exempt,host
 src/Arcanum.World/AreaMessageEntry.cs,TrapName,exempt,host
@@ -985,7 +990,6 @@ tools/terrain-viewer/Godot/TerrainViewerAreaBarter.cs,BarterPointerStill,pending
 tools/terrain-viewer/Godot/TerrainViewerAreaBarter.cs,FollowerMenuFacts,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerAreaBarter.cs,Gamble,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs,CloseContainer,pending,
-tools/terrain-viewer/Godot/TerrainViewerAreaContainerLoot.cs,ContainerUnlockScript,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaContainerPick.cs,AiPickLockTarget,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaEncounters.cs,EncounterSiteNow,exempt,host
 tools/terrain-viewer/Godot/TerrainViewerAreaEncounters.cs,HandleEncounterNotices,exempt,host
@@ -1060,7 +1064,6 @@ tools/terrain-viewer/Godot/TerrainViewerCompanionOrders.cs,FollowerAimSpell,exem
 tools/terrain-viewer/Godot/TerrainViewerCompanionOrders.cs,FollowerPortraitClick,pending,
 tools/terrain-viewer/Godot/TerrainViewerCompanionOrders.cs,OpenFollowerSheet,exempt,reference
 tools/terrain-viewer/Godot/TerrainViewerCompanions.cs,LeaveFollowersCombatMode,pending,
-tools/terrain-viewer/Godot/TerrainViewerCompanions.cs,TransferFacts,pending,
 tools/terrain-viewer/Godot/TerrainViewerConversation.cs,ProcessConversationEnd,pending,
 tools/terrain-viewer/Godot/TerrainViewerConversation.cs,RequestTalkDialog,pending,
 tools/terrain-viewer/Godot/TerrainViewerConversation.cs,TryAreaTalk,pending,

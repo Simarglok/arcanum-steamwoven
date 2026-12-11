@@ -188,7 +188,16 @@ public static class ScrDispatcher
         /// <summary>ARC-SCRIPT-4217: the lines behind the collected requests.</summary>
         public IReadOnlyDictionary<object, ScrRequestOrigin>? Origins { get; init; }
 
-        internal ScrRunResult With(ScrWriteback? writeback, ScrObjectRef? destroy) => new(Result.Outcome, Result.Stop, Result.Script, Result.StopLine, Result.Trace,
+        // ARC-SCRIPT-4377: a dispatch a call ended collects no effects; the slot the run had reached travels apart from them (ScrRunResult.StoppedSlot).
+        internal ScrRunResult With(ScrWriteback? writeback, ScrObjectRef? destroy)
+        {
+            if (Result.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth or ScrStop.CallExPoint)) return Build(writeback, destroy);
+            var stopped = Build(null, null);
+            stopped.StoppedSlot = writeback;
+            return stopped;
+        }
+
+        private ScrRunResult Build(ScrWriteback? writeback, ScrObjectRef? destroy) => new(Result.Outcome, Result.Stop, Result.Script, Result.StopLine, Result.Trace,
             writeback is null && destroy is null && (Flags?.Count ?? 0) == 0 && Story is null && Dialog is null && (Calls?.Count ?? 0) == 0 && (Lines?.Count ?? 0) == 0
                 && (Sounds?.Count ?? 0) == 0 && (Teleports?.Count ?? 0) == 0 && (Schemes?.Count ?? 0) == 0 && (Schematics?.Count ?? 0) == 0 && (Readings?.Count ?? 0) == 0
                 && (SkillUses?.Count ?? 0) == 0 && (States?.Count ?? 0) == 0 && (EffectChanges?.Count ?? 0) == 0 && (EyeCandies?.Count ?? 0) == 0 && (SlotWrites?.Count ?? 0) == 0

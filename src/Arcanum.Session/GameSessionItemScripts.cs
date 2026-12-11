@@ -500,7 +500,11 @@ public sealed partial class GameSessionOwner
             _owner.ThrowIfDisposed();
             _runs.Add(new(point, attachee, run));
             if (immediate is not null) AppliedAtLine |= immediate.Applied;
-            Failure = immediate?.Failed == true ? GameSessionOwner.ItemScriptUnsupported(run, "a request of the run failed at its line; what applied before it stays (IAD4)")
+            // ARC-SCRIPT-4377: a run a call ended (an unreadable callee, the call bound, a bad call-ex point) collects no effects, but what applied at its lines stands and so does the slot the run had reached: it joins the move's slots, which
+            // the commit (or a refused move's KeepAppliedSlots) writes and a later run of the move reads.
+            if (immediate?.Applied == true && run.StoppedSlot is { Source: ScrSource.Object, Attachee: { } stoppedOwner } stopped && stoppedOwner.Map == _map && _items.ContainsKey(stoppedOwner.Code))
+                _slots[(stoppedOwner.Code, stopped.Point)] = stopped.Slot;
+            Failure = immediate?.Failed == true ? GameSessionOwner.ItemScriptUnsupported(run, "a request of the run failed at its line" + (immediate.FailedWhy is { } why ? $" ({why})" : "") + "; what applied before it stays (IAD4)")
                 : _reads.UnknownFlag ? GameSessionOwner.ItemScriptUnsupported(run, "the script reads a global flag the session does not know")
                 : _reads.UnknownObject ? GameSessionOwner.ItemScriptUnsupported(run, "the script names an object the session does not know")
                 : _reads.MidMoveQuestion ? GameSessionOwner.ItemScriptUnsupported(run, "a held, wielded, worn or portal question in an item script is not modelled")

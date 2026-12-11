@@ -92,7 +92,9 @@ public sealed class AreaScriptHooks(IScriptHooksLive live)
         if (host.Slot(new(map, npc), scrPoint) is not { Script: > 0 } slot) return true;
         live.HeartbeatStarting(npc, scrPoint, slot.Script);
         var ran = live.Taken(host, host.RunHeartbeat(row, scrPoint, session.Rules.Scripts));
-        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport) return true; // the run-time record has the refusal
+        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
+            // the run-time record has the refusal; ARC-SCRIPT-4463 (IAT33): a run refused after a line applied still has its script's answer (run default lets the tick go on, skip default ends it)
+            return RefusedHeartbeatGoesOn(ran);
         // ARC-SCRIPT-047: a heartbeat that called the NPC's dialog point with the PC asks for the conversation; it opens once the event pump that ran the tick returned.
         // ARC-SCRIPT-2760: a dialog start while a conversation is open returns silently (dropped, not kept); the run's other effects stay.
         if (ran.Dialog is { } talk)
@@ -106,6 +108,9 @@ public sealed class AreaScriptHooks(IScriptHooksLive live)
         if (states.Count > 0) live.HeartbeatStates(npc, scrPoint, ran);
         return ran.Run.Outcome == ScrOutcome.RunDefault;
     }
+
+    /// <summary>ARC-SCRIPT-4463 (IAT33): whether the tick goes on after a heartbeat run that was not applied whole: a run refused after a line applied at its line still has its script's answer (run default goes on, skip default ends the tick, as the original's dispatcher returns it); a run that applied nothing goes on as without a script.</summary>
+    public static bool RefusedHeartbeatGoesOn(AreaScriptedUse ran) => !AreaUseScriptHost.AnswerStands(ran) || ran.Run is not { } run || run.Outcome == ScrOutcome.RunDefault;
 
     /// <summary>The start-combat or end-combat script of an NPC in combat mode, its danger source ("pc" for the hero) the triggerer; the callers ignore the answer.</summary>
     public void CombatScript(AiScriptPoint point, string npc, string? triggerer)

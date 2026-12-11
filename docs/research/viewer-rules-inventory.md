@@ -185,6 +185,13 @@ Freed windowed time if every slice lands, as a soft upper bound (a stage may kee
 about 500 s (37 %) and S0 needs no rule move. Every slice also removes the smoke code it retires (up to about 20 k lines
 of the 53 k in total).
 
+**S2 status (ARC-DEV-4418, PR for slice S2a).** The stage reading found the plan's mapping too coarse: `talk-teleport` (71 s) is mostly the hero's teleport under every window and menu (inventory, barter, loot, Esc, options, save and load lists), which is the viewer's
+interface stack, so it stays windowed; `roundtrip`, `stream` and `walk` prove the window centre and the drawn window, `debug-travel` and `encounters` drive the world-map panel, `teleport-follow` and `follower-far` check portraits and drawn bodies, and the
+fade half of `transfer` counts black frames. Slice S2a moves the map-change decisions (`ChangeOfPlace` hosts, transfer facts, NPC ping, teleported marks) into `Arcanum.World` (`AreaMapChange`), gives the kit `QuestWorld.ApplyTransfer`, adds headless twins of the game-state half of
+`talk-teleport` and `roundtrip` (the stages stay windowed, #4446 and #4447), replaces `follower-home` with a headless test and cuts the windowed stage to the visitor's barter window. The rest of S2 is split into the issues listed under #4415.
+
+**S1 status (ARC-DEV-4417, slice S1a).** The stage reading found the plan's S1 estimate too coarse. `container-click` is 332 s for a sample of 8, almost all of it the pick (pixel search, hover, roof, the walk to the container); its game-state half already lived in `AreaContainerLoot` and the viewer only wired its two script callbacks. S1a moves that wiring into `Arcanum.World` (`AreaContainerOpening`, `IContainerOpeningLive`), gives the kit `QuestWorld.Containers/Admits/OpenContainer`, adds the headless `QuestScenarioContainerRealDataTests` over every container of the town window, and cuts the windowed sample to 3 (about 40 s). The other listed stages add up to about 55 s (`item-aim` 23, `inv-carry` 13, `take-return` 8, the rest under 3 each); the short ones (`inv-arrange`, `loot-room`, `loot-worn`, `container`, `inv-ui`) check button art frames and stay windowed. `item-aim` is #4455, `inv-carry`, `take-return`, `doc-bank` and `creature-item` are #4456.
+
 **Why this order.** S0 and S1 are the best value: the three heaviest stages are census and container-click (both nightly) and walk;
 S0 has no risk to rules. S2 comes next because `walk`, `talk-teleport` and the transfer stages are the next largest and the map-change
 rules are already mostly hosted in the session (`ChangeOfPlace` is the highest-value file in the sweep). S3 and S5 change original

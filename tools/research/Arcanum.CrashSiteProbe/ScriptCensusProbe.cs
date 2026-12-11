@@ -407,6 +407,22 @@ internal static partial class Program
                 by_point = admittedBySap, placed = new { attached = placedScripts.Length, admitted = placedScripts.Count(admitted.Contains) },
             },
             item_points = itemPoints, wield_pairs = wieldPairs,
+            // The condition and action types (numbers) of the scripts attached to items (types 5..14) at the points a throw runs (2, 25, 28): what a script there can read or do.
+            throw_scripts = walk.Hits.Where(h => h.Sap is 2 or 25 or 28 && h.Type is >= 5 and <= 14 && h.Kind != "aggregate").Select(h => (h.Sap, h.Type, h.Script)).Distinct().OrderBy(x => x.Sap).ThenBy(x => x.Script)
+                .Select(x => new
+                {
+                    x.Sap, x.Type, x.Script,
+                    lines = scripts.TryGetValue(x.Script, out var sc) ? sc.Lines.Count : -1,
+                    conditions = scripts.TryGetValue(x.Script, out var sc1) ? sc1.Lines.Select(l => l.Condition.Type).Distinct().Order().ToArray() : [],
+                    actions = scripts.TryGetValue(x.Script, out var sc2) ? sc2.Lines.SelectMany(l => new[] { l.True.Type, l.False.Type }).Distinct().Order().ToArray() : [],
+                }).ToArray(),
+            // ARC-SCRIPT-4467: the object type and kind of every attachment at the points a hero's throw touches (destroy 2, get 4, throw 6, insert item 21, remove item 28), numbers only.
+            throw_points = new[] { 2, 4, 6, 21, 28 }.Select(sap => new
+            {
+                sap,
+                by_type_kind = walk.Hits.Where(h => h.Sap == sap && h.Kind != "aggregate").GroupBy(h => (Type: h.Type ?? -1, h.Kind)).OrderBy(g => g.Key.Type).ThenBy(g => g.Key.Kind)
+                    .Select(g => new { type = g.Key.Type, kind = g.Key.Kind, slots = g.Count(), scripts = g.Select(h => h.Script).Distinct().Order().ToArray() }).ToArray(),
+            }).ToArray(),
             refusals = refusals.Snapshot(),
         };
         Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
