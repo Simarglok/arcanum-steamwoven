@@ -13,7 +13,7 @@ public partial class TerrainViewerApp
     // saved first (into a temporary save folder), so under the Steamwoven setting the original's dialog box (DialogueBox art, Lil_Accept and Lil_Cancel) asks over the faded-in slide
     // whether to load it (ARC-WORLD-120), its music going on; the pointer over Yes lights it, a left click on Yes loads the save while the slide fades out, and the loaded game, its
     // hero alive, fades in. What is game state moved to the headless QuestScenarioHeroDeathRealDataTests: the 5 s count, the picture's size and the voice from the installed data, the
-    // box offering this hero's save although another hero's is newer, the Yes loading a living hero, and the Original setting's reset without a box on Escape. The fall animation, the
+    // box offering this hero's save although another hero's is newer, the Yes loading a living hero, the loaded hero dying again, and the Original setting's decision to reset without a box on Escape (the reset's own effects are the slides stage's, the Escape key's mapping the viewer's). The fall animation, the
     // drawing, the sound and the cover's frozen frame stay here. ARC_AREA_DEATH_CAPTURE=PATH.png saves the shown slide with the box (original art: keep it out of git).
     private async Task RunAreaHeroDeathSmokeAsync()
     {

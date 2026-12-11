@@ -84,6 +84,16 @@ public sealed class QuestScenarioHeroDeathRealDataTests
             Assert.AreNotSame(game, world.Session, "the world moved to the loaded session");
             Assert.AreEqual(false, world.Session.QueryHeroLife()?.Status.IsDead, "the loaded hero lives");
             Assert.AreEqual(0, host.Resets, "a load resets nothing");
+
+            // The loaded hero dies again on the same death (the viewer rebases it on the loaded session, TickHeroDeath): it arms again and counts its 5 s afresh.
+            death.Rebase(host.HeroDead);
+            Assert.AreEqual(GameSessionDisposition.Changed, world.Session.Kill(world.Session.Version, SessionLifeTarget.Hero).Disposition, "kill the loaded hero");
+            death.Tick(50, host);
+            Assert.AreEqual(AreaDeathStage.Waiting, death.Stage, "the second death waits too");
+            Tick(death, host, AreaHeroDeath.DeathDelay - 150);
+            Assert.AreEqual(AreaDeathStage.Waiting, death.Stage, "its count is 5 s again");
+            Until(death, host, () => death.Stage != AreaDeathStage.Waiting, 400, "the second death came");
+            Assert.AreEqual(AreaDeathStage.FadeOut, death.Stage);
         }
         finally { Directory.Delete(directory, true); }
     }
