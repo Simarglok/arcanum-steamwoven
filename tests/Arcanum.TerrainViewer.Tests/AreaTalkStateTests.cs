@@ -117,6 +117,18 @@ public sealed class AreaTalkStateTests
                 Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag + 1))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            // 963..965 (ARC-SCRIPT-4461, ledger IAT26): a local flag set, a kill applied at its line, then a call that ends the run: 963 calls the unreadable 964, 965 (no kill) calls itself past the call bound.
+            Write("scr/00963killcall.scr", Program(
+                Do(new(ScrCatalogue.Action.SetLocalFlag, N(3))),
+                Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.CallScript, N(964), N(0), (Attachee, -1), (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00964unreadable.scr", [1, 2, 3]);
+            Write("scr/00965deep.scr", Program(
+                Do(new(ScrCatalogue.Action.SetLocalFlag, N(3))),
+                Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
+                Do(new(ScrCatalogue.Action.CallScript, N(965), N(0), (Attachee, -1), (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 828 (ARC-SCRIPT-3929, the installed altar tile script 2151's shape): kill the triggerer, the PC; the run goes on to a flag, skip default.
             Write("scr/00828killpc.scr", Program(
                 Do(new(ScrCatalogue.Action.Kill, (Triggerer, -1))),
@@ -1009,6 +1021,62 @@ public sealed class AreaTalkStateTests
             var attachee = talk.Host.Object(talk.Speaker);
             talk.Host.Abandon(atLine, run.Effects);
             Assert.AreEqual(1L << 3, talk.Host.Slot(attachee, ScrPoint.Dialog)!.Value.LocalFlags & (1L << 3), "the local flag the run set before the kill is stored");
+            Assert.IsTrue(atLine!.Closed);
+        });
+    }
+
+    // ARC-SCRIPT-4461 (ledger IAT26): a talk run a call ended (an unreadable callee, the call bound) collects no effects and is no failure, but what applied at its lines stands and so does the slot it had reached.
+    [TestMethod]
+    [DataRow(963, ScrStop.UnreadableScript)]
+    [DataRow(965, ScrStop.CallDepth)]
+    public void A_dialog_run_a_call_ended_keeps_its_own_slot_through_apply(int dialog, ScrStop stop)
+    {
+        WithContent(content =>
+        {
+            var kills = 0;
+            using var talk = Create(content, dialog, tune: w => w with { Kill = _ => { kills++; return true; } });
+            // the bound is lowered: at the default 16 the nested runs overflowed the Debug test host's stack (not investigated, no production path nests so deep)
+            var options = talk.Host.RunOptions(talk.Host.RunAdmission, out var atLine);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Dialog, talk.Host.Object(talk.Speaker), talk.Host.Pc, null), talk.Host, options with { MaxCallDepth = 3 });
+            var attachee = talk.Host.Object(talk.Speaker);
+            Assert.AreEqual(stop, run.Stop);
+            Assert.AreEqual(dialog == 963 ? 1 : 0, kills, "the kill of 963 applied at its line");
+            Assert.IsNotNull(run.StoppedSlot, "the slot the run had reached travels apart from the empty effects");
+            Assert.IsNull(run.Effects.Writeback);
+            Assert.IsTrue(talk.Host.Apply(run.Effects, atLine, run.StoppedSlot), talk.Host.LastRejection);
+            Assert.AreEqual(1L << 3, talk.Host.Slot(attachee, ScrPoint.Dialog)!.Value.LocalFlags & (1L << 3), "the local flag the run set before the call is stored");
+        });
+    }
+
+    [TestMethod]
+    public void A_dialog_run_a_call_ended_and_abandoned_keeps_its_own_slot()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 963, tune: w => w with { Kill = _ => true });
+            var run = RunAtLine(talk, out var atLine);
+            var attachee = talk.Host.Object(talk.Speaker);
+            talk.Host.Abandon(atLine, run.Effects, run.StoppedSlot);
+            Assert.AreEqual(1L << 3, talk.Host.Slot(attachee, ScrPoint.Dialog)!.Value.LocalFlags & (1L << 3), "the local flag the run set before the call is stored");
+            Assert.IsTrue(atLine!.Closed);
+        });
+    }
+
+    // A deferred call's run (ScrDispatcher.RunCall, at the use point) gives a slot only with its dialog action, so a call a call ended has no StoppedSlot and nothing to keep: its applied lines stand and the run is no failure.
+    [TestMethod]
+    public void A_deferred_call_run_a_call_ended_has_no_slot_to_keep_and_its_applied_line_stands()
+    {
+        WithContent(content =>
+        {
+            var kills = 0;
+            using var talk = Create(content, 963, tune: w => w with { Kill = _ => { kills++; return true; } });
+            var attachee = talk.Host.Object(talk.Speaker);
+            var run = ScrDispatcher.RunCall(new(963, 0, talk.Host.Pc, attachee), talk.Host, talk.Host.RunOptions(talk.Host.CallAdmission, out var atLine));
+            Assert.AreEqual(ScrStop.UnreadableScript, run.Stop);
+            Assert.IsNull(run.StoppedSlot);
+            Assert.AreEqual(1, kills);
+            Assert.IsTrue(talk.Host.Apply(run.Effects, atLine, run.StoppedSlot), talk.Host.LastRejection);
+            Assert.AreEqual(1, kills, "the finish does not kill again");
             Assert.IsTrue(atLine!.Closed);
         });
     }
