@@ -9,7 +9,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // ARC-DEV-4445: the route steering and the window-move decisions are Arcanum.World's (AreaWindowRouteSteer, AreaMapStreamPolicy), headless-tested over the sample in QuestScenarioWindowWalkRealDataTests;
-// this stage keeps what needs the window: the drawn moved window (and, with --all, the whole route).
+// this stage keeps what needs the window: the drawn moved window. ARC-DEV-4490: the whole route (71 moves) is the headless QuestScenarioWindowWalkRealDataTests, no longer walked here.
 // ARC-WORLD-042 native observation (the "walk" map-smoke stage, run only when named): from the new-game start on the main
 // map, the walk to the middle of the Shrouded Hills town sector (1409, 1314) through the generated wilderness. The route is
 // planned over the map's windows in the background (AreaWindowRoute); the walk is the production one: the route follower,
@@ -23,13 +23,12 @@ public partial class TerrainViewerApp
 {
     private const string WalkMap = "Arcanum1-024-fixed";
     private CancellationTokenSource? _walkPlanCancellation;
-    private static readonly AreaStepCell WalkGoal = new(1409 * 64 + 32, 1314 * 64 + 32);
     // A second's walk is at most 6 steps: the run takes 9 steps in 1.578 s (ARC-WORLD-020 native smoke).
-    // ARC-DEV-4445 (viewer rules S2b): unless ARC_SMOKE_ALL=1 (`./arcanum smoke ... --all`) the stage is a stub: it plans and walks only to WalkSampleGoal, route cell 71 of the full route, the first
+    // ARC-DEV-4445/4490 (viewer rules S2b): the stage is always a stub (--all does not change it): it plans and walks only to WalkSampleGoal, route cell 71 of the full route, the first
     // window move and its drawn window (the route over the windows, its steering, the move decisions and the actor's cell on each move are the headless QuestScenarioWindowWalkRealDataTests over the
-    // 700-cell sample of about 10 moves, on the same AreaMapStreamPolicy and AreaWindowRouteSteer). --all walks the whole route, 71 moves.
+    // 700-cell sample of about 10 moves, on the same AreaMapStreamPolicy and AreaWindowRouteSteer; the whole route of 71 moves is a second test there).
     private const int WalkSampleMinMoves = 1;
-    private static readonly AreaStepCell WalkSampleGoal = new(92960, 82663); // route cell 71 of the full walk (--all logs which route cell it is): 40 cells beyond the start sector, one window move
+    private static readonly AreaStepCell WalkSampleGoal = new(92960, 82663); // route cell 71 of the full walk (the headless full-route test plans it): 40 cells beyond the start sector, one window move
     private const int WalkFrameLimit = 20000, WalkStallFrames = 300, WalkStepsPerFrame = 6;
 
     private async Task RunAreaMapWalkSmokeAsync()
@@ -48,8 +47,7 @@ public partial class TerrainViewerApp
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest(); _mapStreamSmokeActive = true;
             var carried = _areaSession;
-            var all = SmokeAll;
-            var goal = all ? WalkGoal : WalkSampleGoal;
+            var goal = WalkSampleGoal;
             var start = (AreaGridSession)_worldActor.Session!;
             AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, start.Snapshot, start.Chart), start.State.CommittedCell);
             var placed = (AreaGridSession)_worldActor.Session!;
@@ -68,8 +66,6 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-WORLD-042 walk route {route.Status} {route.Detail} cells={route.Cells.Count} windows={route.WindowLoads} expansions={route.Expansions} seconds={planSeconds:F0}");
             Require(route.Status == AreaWindowRouteStatus.Found, "NO_ROUTE " + route.Detail);
             var path = route.Cells;
-            // The sample goal is a cell of the full route; the full run says whether it still is (the map data or the planner changed otherwise).
-            if (all) GD.Print($"ARC-DEV-395 walk sample goal {WalkSampleGoal} is route cell {path.Select((c, i) => (c, i)).Where(x => x.c == WalkSampleGoal).Select(x => x.i).DefaultIfEmpty(-1).First()} of {path.Count}");
             var steer = new AreaWindowRouteSteer(path, goal);
             _mapStreamLog.Clear();
             var givenUp = _mapStreamGivenUp;
@@ -135,11 +131,11 @@ public partial class TerrainViewerApp
                 Require(carried is null || ReferenceEquals(session, carried), "SESSION_NOT_CARRIED");
             }
             Require(carried is null || ReferenceEquals(_areaSession, carried), "SESSION_NOT_CARRIED");
-            Require(_mapStreamLog.Count >= (all ? 10 : WalkSampleMinMoves) && drawnMoves == _mapStreamLog.Count, $"MOVES {_mapStreamLog.Count}");
+            Require(_mapStreamLog.Count >= WalkSampleMinMoves && drawnMoves == _mapStreamLog.Count, $"MOVES {_mapStreamLog.Count}");
             Require(_mapStreamGivenUp == givenUp, $"MOVE_GIVEN_UP {_mapStreamGivenUp - givenUp}");
             var managedAfter = GC.GetTotalMemory(true);
             GD.Print("ARC-WORLD-042 native-smoke walk PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Map = _readyMapName, From = from, To = goal, Sampled = !all, RouteCells = path.Count, RouteSectors = path.Select(c => (c.X >> 6, c.Y >> 6)).Distinct().Count(),
+                Map = _readyMapName, From = from, To = goal, Sampled = true, RouteCells = path.Count, RouteSectors = path.Select(c => (c.X >> 6, c.Y >> 6)).Distinct().Count(),
                 PlanWindows = route.WindowLoads, PlanExpansions = route.Expansions, PlanSeconds = Math.Round(planSeconds),
                 Frames = frames, MaxStepsPerFrame = maxSteps, MaxFrameMs = Math.Round(maxFrameMs, 1), Retargets = steer.Retargets, Moves = _mapStreamLog.Count, MaxLoadMs = maxLoad, MinVisible = minVisible,
                 Centre = new { _mapWindowCentre!.Value.X, _mapWindowCentre.Value.Y }, Session = _areaSession?.Version.Revision, Carried = carried is not null,

@@ -42,7 +42,7 @@ class Zone:
 
 ZONES: dict[str, Zone] = {zone.name: zone for zone in (
     Zone(CORE, "every cheap stage, grouped into a few processes by configuration"),
-    Zone(WALK, "the walk over the main map's window moves (a stub of about 5 seconds, the first window move drawn; the whole route with --all: about 4 minutes)", stages=("walk",)),
+    Zone(WALK, "the walk over the main map's window moves (a stub of about 5 seconds, the first window move drawn; the whole route is the headless QuestScenarioWindowWalkRealDataTests, ARC-DEV-4490)", stages=("walk",)),
     Zone(CONTAINER_CLICK, "containers of the town window clicked as the player does (a sample of 3 containers, under a minute; every container with --all: about 10 minutes; the open rules of every container are the headless QuestScenarioContainerRealDataTests)",
          stages=("container-click",)),
     Zone(CRASH_SITE, "the Crash Site smoke: the pinned exterior and the cave", crash_site=True),

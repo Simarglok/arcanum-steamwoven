@@ -200,6 +200,8 @@ public sealed partial class AreaWorldObjectScriptTests
             // ARC-SCRIPT-4478 (IAT34): 973 damages the hero (the wield off of installed script 30077 does); 979 sets the flag when the hero's alignment reads 100.
             Write("scr/00973damagehero.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Player, -1), N(1), N(0))), Do(RunDefault)));
             Write("scr/00979readalign100.scr", Program(Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))), If(new(ScrCatalogue.Condition.Equal, (Local, 6), N(100)), setFlag, nothing), Do(RunDefault)));
+            // ARC-SCRIPT-4442 (IAT39): 980, a remove-item script that destroys its own item (name 7014).
+            Write("scr/00980destroyself14.scr", Program(Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7014), (Player, -1))), Do(RunDefault)));
             Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);

@@ -65,7 +65,7 @@ def settings_file(name: str) -> str:
 # ARC-DEV-395: the stages that check a sample unless --all (the viewer reads ALL_ENV: docs/workflow/toolchain.md#smoke-runner-arc-dev-061).
 # ARC-DEV-3116: `slides` is one of them: it ends each installed movie by the key skip after its checks, and plays every movie to its end with --all
 # (the complete run and the daily build always do).
-SAMPLED_STAGES = frozenset({"container-click", "slides", "walk"})
+SAMPLED_STAGES = frozenset({"container-click", "slides"})  # ARC-DEV-4490: `walk` is a stub always, its whole route a headless test
 ALL_ENV = "ARC_SMOKE_ALL"
 # ARC-RENDER-3107: `--env ARC_SMOKE_MODULE=Vormantown` runs a map smoke on another module of the installation (the launcher reads it; the viewer gets --module).
 MODULE_ENV = "ARC_SMOKE_MODULE"
@@ -82,7 +82,7 @@ BATTERY_MINUTES = 60.0  # a whole map battery (no stage list) runs about 2 minut
 # stage worth naming is its map load (about 20 s with start and exit) plus 0-2 s per cheap stage; the whole map battery
 # 25 s (declared with room for a loaded Mac); the self-test 24 s with a window and 12 s headless; the Crash Site smoke 98 s;
 # a project import 3 s warm; a viewer build 12 s warm, 45 s cold. The stages that stand out add their own time: `walk`
-# 525 s (72 window moves) and `container-click` on the town 675 s in full, and about a fifth of that as a sample (ARC-DEV-395:
+# (a stub of a few seconds since ARC-DEV-4490; its 525 s whole route is a headless test) and `container-click` on the town 675 s in full, and about a fifth of that as a sample (ARC-DEV-395:
 # the default; the sampled figures are estimates, not measured); `census` is a windowed sample of three maps since ARC-DEV-4416 (the
 # catalogue itself runs headless in AreaMapCensusRealDataTests) and takes 12 s (measured), so it is no slow stage.
 SLIDES_SKIP_SECONDS = 90.0  # ARC-DEV-3116: `slides` with the movies ended by the key skip (measured 89 s; about 232 s with every movie played to its end)
@@ -93,8 +93,8 @@ CRASH_SITE_SECONDS = 110.0
 SELF_TEST_SECONDS = {"window": 30.0, "quick": 15.0}
 BUILD_SECONDS, IMPORT_SECONDS = 30.0, 5.0
 IMPORT_MINUTES = 30.0  # a first import of a new checkout is not the warm 3 s (the limit the headless run had)
-SLOW_STAGES = {"walk": 540.0, "container-click": 700.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
-SAMPLED_SLOW_SECONDS = {"walk": 100.0, "container-click": 60.0, "slides": SLIDES_SKIP_SECONDS}  # as the sample they run by default
+SLOW_STAGES = {"container-click": 700.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
+SAMPLED_SLOW_SECONDS = {"container-click": 60.0, "slides": SLIDES_SKIP_SECONDS}  # as the sample they run by default
 
 
 def estimate(stages: Sequence[str], full: bool = False) -> float:
@@ -249,7 +249,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "map": _needs(portable=True), "resources": _needs(portable=True),
     "transfer": _needs(**_MAIN_ONLY, **_BOTH), "roundtrip": _needs(**_MAIN_ONLY, **_BOTH),
     "follower-home": _needs(**_MAIN_ONLY, **_BOTH), "stream": _needs(**_MAIN_ONLY), "worldmap": _needs(**_MAIN_ONLY),
-    "walk": _needs(**_MAIN_ONLY, only_sector=True, own=True),  # ~525 s; fails off the main map
+    "walk": _needs(**_MAIN_ONLY, only_sector=True, own=True),  # a stub of a few seconds (ARC-DEV-4490); fails off the main map
     "census": _needs(own=True),  # every map of the catalogue in turn
     "cast": _needs(), "turn-based": _needs(), "knockdown": _needs(portable=True), "ranged": _needs(), "container": _needs(),
     "junk": _needs(map=RUINS),  # the main map has no container with two items (NONE); the ruins have (ARC-DEV-396)
@@ -1163,7 +1163,7 @@ def configure(command: argparse.ArgumentParser) -> None:
         parser.add_argument("--env", action="append", metavar="NAME=VALUE",
                             help="one more variable for the viewer (a capture or probe switch); repeatable")
         parser.add_argument("--all", action="store_true", help="the sampled stages in full: container-click clicks every "
-                            "container, walk goes the whole route (default: a sample, a fifth to a third of the time)")
+                            "container (default: a sample, a fifth to a third of the time)")
 
     stages = "comma list of map smoke stages (ARC_AREA_MAP_SMOKE_ONLY; the viewer's MapSmokeStageNames)"
     pr = targets.add_parser("pr", help="the per-PR scope: only the map smoke stages the change touches or is directly "
