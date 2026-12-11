@@ -1247,6 +1247,47 @@ public sealed class SteamwovenKitTests
         Assert.IsNull(SteamwovenKitComposer.Fixture(set, "fixture.unknown"), "an id the table does not size");
     }
 
+    /// <summary>ARC-UI-4230: the schematic window's table of record pictures is the manifest's: each G15 record picture (1062 x 810 master px = 295 x 225 units at 3.6) by its source art, and no other.</summary>
+    [TestMethod]
+    public void The_schematic_record_table_is_the_manifest_s_record_pictures()
+    {
+        var rows = KitManifest().GetProperty("parts").EnumerateArray()
+            .Where(part => part.GetProperty("kind").GetString() == "picture" && part.GetProperty("used_by").EnumerateArray().Any(use => use.GetString() == "G15")
+                && part.GetProperty("size")[0].GetInt32() == SteamwovenKitTable.MasterOf(SteamwovenKitTable.SchematicRecordUnits.Width)).ToArray();
+        var expected = rows.SelectMany(part => part.GetProperty("source_arts").EnumerateArray().Select(art => (Art: int.Parse(art.GetString()!), Id: part.GetProperty("id").GetString()!))).OrderBy(pair => pair.Art).ToArray();
+        CollectionAssert.AreEqual(expected, SteamwovenKitTable.SchematicRecords.OrderBy(pair => pair.Key).Select(pair => (pair.Key, pair.Value)).ToArray());
+        Assert.AreEqual(134, expected.Length);
+        Assert.AreEqual(SteamwovenKitTable.MasterOf(SteamwovenKitTable.SchematicRecordUnits.Height), rows.First().GetProperty("size")[1].GetInt32());
+        Assert.AreEqual(1062, SteamwovenKitTable.MasterOf(295));
+        Assert.AreEqual(810, SteamwovenKitTable.MasterOf(225));
+        Assert.AreEqual(SteamwovenKitTable.SchematicRecords[513], SteamwovenKitTable.SchematicRecords[592], "arts 513 and 592 share one frame");
+        foreach (var id in SteamwovenKitTable.SchematicRecords.Values) Assert.AreEqual(SteamwovenKitTable.SchematicRecordUnits, SteamwovenKitTable.PartUnits(id), id);
+    }
+
+    /// <summary>ARC-UI-4230: the window draws the paper and the ruling in place of the old `fixture.schem_page`, which stays a manifest part (the cut's source) and is no longer a part the window draws.</summary>
+    [TestMethod]
+    public void The_schematic_window_draws_the_paper_and_the_ruling_and_no_longer_the_old_page()
+    {
+        var parts = SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Schematic);
+        CollectionAssert.Contains(parts.ToArray(), "fixture.schem_paper");
+        CollectionAssert.Contains(parts.ToArray(), "grid.schematic");
+        CollectionAssert.DoesNotContain(parts.ToArray(), "fixture.schem_page");
+        Assert.IsTrue(SteamwovenKitTable.FixtureUnits.ContainsKey("fixture.schem_page"), "the manifest part stays in the table of placed parts");
+    }
+
+    /// <summary>ARC-UI-4230: a record's picture is the set's part at the record's size at the step, else nothing (the record is drawn from its original art).</summary>
+    [TestMethod]
+    public void A_record_picture_is_the_set_s_part_at_the_record_size_else_nothing()
+    {
+        var step = SteamwovenStep.Half;
+        int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);
+        var set = SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new("picture.boost_mental_faculties_scheme", B(295), B(225)), new("picture.acid_scheme", B(295), B(225) + 1)]);
+        Assert.AreEqual("picture.boost_mental_faculties_scheme", SteamwovenKitComposer.Record(set, 514)?.Id);
+        Assert.IsNull(SteamwovenKitComposer.Record(set, 510), "a wrong sized part is left out");
+        Assert.IsNull(SteamwovenKitComposer.Record(set, 515), "a part the set lacks is left out");
+        Assert.IsNull(SteamwovenKitComposer.Record(set, 1), "an art that is no schematic record");
+    }
+
     /// <summary>ARC-UI-3321: each of the 21 needle frames has its own cell of 35 units inside the needle part (the largest frame is 31 x 28 units, drawn 2 units larger for its shadow).</summary>
     [TestMethod]
     public void The_needle_frames_lie_in_their_own_cells_of_the_needle_part()

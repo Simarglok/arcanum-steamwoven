@@ -81,11 +81,19 @@ public partial class AreaSchematicWindowView : Control
     /// <summary>ARC-DEV-3749: the arts of the buttons the pointer lights and holds now (the native smoke; a slot region has no button art).</summary>
     internal (int? Hovered, int? Held) PointerArtsForSelfTest => (_hovered is { Kind: not Kind.Slot } hit ? Place(hit).Art : null, _pressed is { } held ? Place(held).Art : null);
 
+    // ARC-UI-4230: the sheet's layers, bottom to top, each a child drawn behind the window's own draw: the kit's paper (mix), the record's ink (multiply) and the ruling (subtract); the arrows, slots and texts lie over all three.
+    private readonly AreaKitBlendLayer _paper = new("SheetPaper", CanvasItemMaterial.BlendModeEnum.Mix), _recordInk = new("RecordInk", CanvasItemMaterial.BlendModeEnum.Mul), _ruling = new("SheetRuling", CanvasItemMaterial.BlendModeEnum.Sub);
     private readonly AreaKitFaceLayer _kitFaces = new();
     private readonly AreaKitLensRingView _lensRing = new();
 
     /// <summary>ARC-UI-3341: the kit faces the window's page arrows show now (the native smoke).</summary>
     internal IReadOnlyList<AreaKitFaceLayer.Item> KitFacesForSelfTest => _kitFaces.ShownForSelfTest;
+
+    /// <summary>ARC-UI-4230: the layers the last draw laid, bottom to top (paper, record ink, ruling), for the self-test; the ink is empty when the record is drawn from its original art.</summary>
+    internal (IReadOnlyList<AreaKitBlendLayer.Piece> Paper, IReadOnlyList<AreaKitBlendLayer.Piece> Ink, IReadOnlyList<AreaKitBlendLayer.Piece> Ruling) SheetLayersForSelfTest => (_paper.ShownForSelfTest, _recordInk.ShownForSelfTest, _ruling.ShownForSelfTest);
+
+    /// <summary>ARC-UI-4230: the blend modes of the three layers, bottom to top, for the self-test.</summary>
+    internal (CanvasItemMaterial.BlendModeEnum Paper, CanvasItemMaterial.BlendModeEnum Ink, CanvasItemMaterial.BlendModeEnum Ruling) SheetBlendModesForSelfTest => (_paper.Mode, _recordInk.Mode, _ruling.Mode);
 
     private readonly List<int> _ownFaceArts = [];
 
@@ -114,6 +122,7 @@ public partial class AreaSchematicWindowView : Control
         TextureFilter = TextureFilterEnum.Nearest;
         Visible = false;
         AreaArtTextDraw.Prepare(this);
+        AddChild(_paper); AddChild(_recordInk); AddChild(_ruling);
         AddChild(_kitFaces);
         AddChild(_lensRing);
     }
@@ -278,6 +287,7 @@ public partial class AreaSchematicWindowView : Control
     {
         if (_fonts is not { } fonts || _view is not { } view) return;
         _drawnScale = DeviceScale();
+        var layered = ShowSheetLayers(view);
         DrawWindow();
         var faces = new List<AreaKitFaceLayer.Item>();
         _ownFaceArts.Clear();
@@ -294,7 +304,8 @@ public partial class AreaSchematicWindowView : Control
         _kitFaces.Show(faces);
 
         // The record: its art at its natural size, the discipline glyph of its product, the name and the wrapped description.
-        if (view.RecordArt > 0) DrawArt(view.RecordArt, AreaSchematicWindowLayout.RecordArtAt);
+        // ARC-UI-4230: a record with a constructor layer is the ink layer under the ruling (see ShowSheetLayers); any other is its original art, opaque with its own paper and ruling, as before.
+        if (view.RecordArt > 0 && !layered) DrawArt(view.RecordArt, AreaSchematicWindowLayout.RecordArtAt);
         if (view.Product is { Discipline: >= 0 } product)
             DrawText(fonts.Glyph, ((char)('0' + product.Discipline)).ToString(), AreaSchematicWindowLayout.GlyphAt.X, AreaSchematicWindowLayout.GlyphAt.Y);
         DrawText(fonts.Name, view.Name, AreaSchematicWindowLayout.NameAt.X, AreaSchematicWindowLayout.NameAt.Y);
@@ -312,6 +323,36 @@ public partial class AreaSchematicWindowView : Control
             _lensRing.UseArt();
             DrawTextureRect(lens, new Rect2(lensX, lensY, lens.GetWidth(), lens.GetHeight()), false);
         }
+    }
+
+    /// <summary>
+    /// ARC-UI-4230 (TRD "Schematic record constructor"): lays the sheet from the kit's layers while the kit's schematic background shows and the set holds both the paper and the ruling: layer 1 the paper at its place, layer 2 the record's ink (the
+    /// kit part of the record on show, <see cref="SteamwovenKitTable.SchematicRecords"/>) at the record's place, multiplied over the paper (<c>result = paper * ink</c>, the master opaque, white for no darkening), layer 3 the ruling over both,
+    /// subtracted (<c>result = max(0, below - drop * coverage)</c>); the window's own draw (tabs, arrows, slots, texts) follows. Returns true when the record is the ink layer; a record without a part in the set is drawn from its original art over the
+    /// paper and ruling (opaque, with its own ruling), and without the paper or the ruling in the set the window draws its stand-in sheet and every record from its art.
+    /// </summary>
+    private bool ShowSheetLayers(AreaSchematicsView view)
+    {
+        List<AreaKitBlendLayer.Piece> paper = [], ink = [], ruling = [];
+        var layered = false;
+        if (KitBackgroundShown && AreaKitFixtures.Layer(SteamwovenKitTable.SchematicPaper) is { } sheet && AreaKitFixtures.Layer(SteamwovenKitTable.SchematicGrid) is { } grid)
+        {
+            var (x, y) = SteamwovenKitTable.SchematicSheetAt;
+            var (width, height) = SteamwovenKitTable.PartUnits(SteamwovenKitTable.SchematicPaper)!.Value;
+            var rect = new Rect2(x, y, width, height);
+            paper.Add(new(sheet.Part, sheet.Texture, rect));
+            ruling.Add(new(grid.Part, grid.Texture, rect));
+            AreaKitFixtures.MarkDrawn(sheet.Part); AreaKitFixtures.MarkDrawn(grid.Part);
+            if (view.RecordArt > 0 && AreaKitFixtures.Record(view.RecordArt) is { } record)
+            {
+                var (recordX, recordY) = AreaSchematicWindowLayout.RecordArtAt;
+                ink.Add(new(record.Part, record.Texture, new Rect2(recordX, recordY, SteamwovenKitTable.SchematicRecordUnits.Width, SteamwovenKitTable.SchematicRecordUnits.Height)));
+                AreaKitFixtures.MarkDrawn(record.Part);
+                layered = true;
+            }
+        }
+        _paper.Show(paper); _recordInk.Show(ink); _ruling.Show(ruling);
+        return layered;
     }
 
     // The window art; with the round view under it the lens's square is left out.
