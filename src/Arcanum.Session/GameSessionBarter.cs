@@ -102,9 +102,9 @@ public sealed partial class GameSessionOwner
         var report = new CreatedScripts { Defer = true };
         SessionBarterOpenResult RefuseKept(InventoryMutationResult kept) => Refuse(kept.Failure) with { Messages = kept.Messages };
         // 0x464830 creates the first pile with its coins and moves it in (0x4617F0); the later piles join it. ARC-SCRIPT-4473: with the source already changed a refusal leaves the pile on the tile (ground) and the open stands as made.
-        SessionMadeItem? MakeMerchantPile(out InventoryMutationResult? refusal)
+        SessionMadeItem? MakeMerchantPile(out InventoryMutationResult? refusal, int pileIndex = 0)
         {
-            var firstCoins = piles[0].Facts.Quantity!.Value;
+            var firstCoins = piles[pileIndex].Facts.Quantity!.Value;
             return NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = firstCoins }, npcInsert, out refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = firstCoins, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst);
         }
         SessionBarterOpenResult SourceMovedEnd(InventoryMutationResult refusal, long movedCoins, int movedPiles)
@@ -139,6 +139,7 @@ public sealed partial class GameSessionOwner
             report.CommitPending();
             var movedCoins = 0L;
             var movedPiles = 0;
+            InventoryMutationResult? refusedPile = null;
             long running = target?.Quantity ?? 0;
             for (var index = 0; index < piles.Length; index++)
             {
@@ -152,17 +153,27 @@ public sealed partial class GameSessionOwner
                 if (!PileGone(insert, entry.Entity)) DestroyObject(entry.Entity);
                 movedCoins += entry.Facts.Quantity!.Value;
                 movedPiles++;
-                if (sourceFirst && target is null && index == 0)
+                // ARC-SCRIPT-4505 (0x572640 ignores the answer of 0x464830 and looks for the next pile): a merchant pile that could not be made does not end the open; the next pile makes it again (with the get and insert check run again).
+                var madeNow = false;
+                var onTile = false;
+                if (sourceFirst && target is null && pile is null)
                 {
-                    var created = MakeMerchantPile(out var refusal);
-                    if (created is null) return SourceMovedEnd(refusal!.Value, movedCoins, movedPiles);
-                    pile = created.Value.Entity;
-                    if (identify) marked.Add(pile);
+                    report.OnGround = false;
+                    var created = MakeMerchantPile(out var refusal, index);
+                    if (created is null) refusedPile ??= refusal!.Value;
+                    else
+                    {
+                        pile = created.Value.Entity;
+                        madeNow = true;
+                        // A pile that lies on the tile is not in the merchant's list: the next pile makes a new one (0x572640 looks the merchant's gold up again).
+                        onTile = report.OnGround;
+                        if (identify) marked.Add(pile);
+                    }
                 }
                 if (pile is not null && !IsItemDestroyed(pile))
                 {
                     // The new pile of the first move holds nothing yet; an existing one is read as the runs left it (a pile a script destroyed is not written).
-                    if (target is null && index == 0) running = _inventory.Piles[pile];
+                    if (madeNow) running = _inventory.Piles[pile];
                     else
                     {
                         var held = NpcPile(npc) is { } now && now.Entity == pile ? now.Quantity : running;
@@ -171,12 +182,14 @@ public sealed partial class GameSessionOwner
                     }
                 }
                 Revise();
+                if (onTile) pile = null;
                 if (insert.Runs!.Failure != GameSessionFailure.None) break;
             }
             _inventory.Identified.UnionWith(marked);
             Revise();
             var end = insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version));
-            return new(GameSessionDisposition.Changed, end.Failure != GameSessionFailure.None ? end.Failure : report.Failure, (int)movedCoins, movedPiles, pile, marked.Count, Version) { Messages = [.. end.Messages, .. report.Messages] };
+            var endFailure = end.Failure != GameSessionFailure.None ? end.Failure : report.Failure != GameSessionFailure.None ? report.Failure : refusedPile?.Failure ?? GameSessionFailure.None;
+            return new(GameSessionDisposition.Changed, endFailure, (int)movedCoins, movedPiles, pile, marked.Count, Version) { Messages = [.. end.Messages, .. report.Messages, .. refusedPile?.Messages ?? []] };
         }
         insert.CommitPlanned();
         report.CommitPending();

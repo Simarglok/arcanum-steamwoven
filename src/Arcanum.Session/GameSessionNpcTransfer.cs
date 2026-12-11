@@ -825,6 +825,10 @@ public sealed partial class GameSessionOwner
         bool ListFull() => mergeInto is null && DestinationListFull(npc, holder, hero);
         // ARC-SCRIPT-4473 (ledger IAT32): a refused new pile or stack lies on the tile when the move already changed its source (the original makes the object on the tile first, 0x464970 / 0x465A40): the hero's too. A merge keeps no object.
         var canGround = ground && mergeInto is null && (sourceMoved || !hero);
+        // ARC-SCRIPT-4505 (ledger IAT32): once the move changed its source the units must survive every refusal that follows (the original's object already exists on the tile and no run of its can abort the move, 0x461810; a map change is only
+        // requested, 0x4D3380): the tile of the map the move began on is noted now, and a refusal after the get script that is not the gate's own lays the object there (the failure named in the result) instead of losing the units.
+        var keepOnTile = sourceMoved && canGround ? (hero ? HeroGroundTarget() : GroundTarget(npc)) : null;
+        var keepMap = _actor.Map;
         if (ListFull())
         {
             refusal = RejectItem(GameSessionFailure.BudgetExceeded);
@@ -866,6 +870,9 @@ public sealed partial class GameSessionOwner
                 : RejectItem(failure, verdict) with { Scripts = runs?.Runs ?? [], Messages = failure == GameSessionFailure.InsertRefused ? runs?.Messages ?? [] : [] };
             var declined = false;
             var overFull = false;
+            // ARC-SCRIPT-4505: the failure that made the object lie on the noted tile instead of being refused (None when the object follows its normal course).
+            var kept = GameSessionFailure.None;
+            bool Keep(GameSessionFailure failure) { if (keepOnTile is null) return false; kept = failure; return true; }
             if (runs is not null && hasGet)
             {
                 var reservedBefore = _reservedMade;
@@ -877,13 +884,19 @@ public sealed partial class GameSessionOwner
                 if (atLine)
                 {
                     // The get script's lines moved the revision, the flags and maybe the map: what the checks below rest on is judged from after it.
-                    if (runs.Failure != GameSessionFailure.None) { refusal = Refused(runs.Failure); return null; }
-                    if (_actor.Map != map) { refusal = Refused(GameSessionFailure.StaleVersion); return null; }
-                    (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
-                    // The get script's lines may have filled the holder's list or the record store (they ran after the first budget check): the creation is refused as the budget refuses it, the lines stay (IE1).
-                    if (recordsFull?.Invoke() == true || ListFull() && !(sourceMoved && canGround)) { refusal = Refused(GameSessionFailure.BudgetExceeded); return null; }
-                    // ARC-SCRIPT-4473: a list the get script filled after the source changed leaves the new pile or stack on the tile.
-                    overFull = ListFull();
+                    // ARC-SCRIPT-4505: after the source changed a run that failed or a map the script left do not take the units with them: the object lies on the tile it was made on.
+                    if (runs.Failure != GameSessionFailure.None) { if (!Keep(runs.Failure)) { refusal = Refused(runs.Failure); return null; } }
+                    else if (_actor.Map != map) { if (!Keep(GameSessionFailure.StaleVersion)) { refusal = Refused(GameSessionFailure.StaleVersion); return null; } }
+                    else
+                    {
+                        (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
+                        // The get script's lines may have filled the holder's list or the record store (they ran after the first budget check): the creation is refused as the budget refuses it, the lines stay (IE1).
+                        // ARC-SCRIPT-4505 (limit, issue): a full gold record store cannot hold the coins of an object on the tile either, so a pile refused by it after the source changed still loses them.
+                        if (recordsFull?.Invoke() == true) { refusal = Refused(GameSessionFailure.BudgetExceeded); return null; }
+                        if (ListFull() && !(sourceMoved && canGround)) { refusal = Refused(GameSessionFailure.BudgetExceeded); return null; }
+                        // ARC-SCRIPT-4473: a list the get script filled after the source changed leaves the new pile or stack on the tile.
+                        overFull = ListFull();
+                    }
                 }
                 else
                 {
@@ -892,7 +905,7 @@ public sealed partial class GameSessionOwner
                 }
                 // Skip default: the move does not happen. A refused restock item is destroyed by 0x463E20, so it is refused here with the refusing run's own effects not applied (the documented limit of a refused move). A new pile or stack
                 // (ARC-SCRIPT-2911, <paramref name="ground"/>) is not destroyed: 0x461810 returns 0 and the object stays where 0x464970 / 0x4658E0 made it, on the holder's tile, and the call reports success (see GroundTarget).
-                if (gate?.Outcome == ScrOutcome.SkipDefault)
+                if (kept == GameSessionFailure.None && gate?.Outcome == ScrOutcome.SkipDefault)
                 {
                     if (canGround) declined = true;
                     else { refusal = Refused(GameSessionFailure.InsertRefused) with { DeclinedBy = SessionScriptPoint.Get }; return null; }
@@ -901,7 +914,8 @@ public sealed partial class GameSessionOwner
             // ARC-WORLD-085: the new object has its prototype's weight (the NPC's own weight is the host's insert check).
             var weight = CreatedWeight(kind.Prototype);
             SessionInsertVerdict? refusedVerdict = null, verdict = null;
-            if (overFull) refusedVerdict = SessionInsertVerdict.NoRoom;
+            if (kept != GameSessionFailure.None) { }
+            else if (overFull) refusedVerdict = SessionInsertVerdict.NoRoom;
             else if (!declined)
             {
                 verdict = mergeInto is { } stack ? insertCheck(new SessionInventoryItem(stack.Entity, facts))
@@ -909,8 +923,8 @@ public sealed partial class GameSessionOwner
                     ? HeroInsertVerdict(insertCheck(new SessionInventoryItem(entity, facts)), 0, new((int)kind.Type, weight.Weight, weight.MagicWeight, weight.Complexity, facts.Quantity ?? 0), room: NewItemRoom(entity, kind))
                     : insertCheck(new SessionInventoryItem(entity, facts with { Weight = weight.Weight, MagicWeight = weight.MagicWeight }));
                 ThrowIfDisposed();
-                if (Stale()) { refusal = Refused(GameSessionFailure.StaleVersion, verdict); return null; }
-                if (verdict != SessionInsertVerdict.Accepted)
+                if (Stale() && !Keep(GameSessionFailure.StaleVersion)) { refusal = Refused(GameSessionFailure.StaleVersion, verdict); return null; }
+                if (kept == GameSessionFailure.None && verdict != SessionInsertVerdict.Accepted)
                 {
                     if (!canGround) { refusal = Refused(GameSessionFailure.InsertRefused, verdict); return null; }
                     refusedVerdict = verdict;
@@ -918,11 +932,16 @@ public sealed partial class GameSessionOwner
             }
             // ARC-SCRIPT-2911: the refused new pile or stack lies on the holder's tile when the host knows it and the ground can hold it; else the move is refused as before (InsertRefused, nothing created).
             CellCoord? lying = null;
-            if (declined || refusedVerdict is not null)
+            var lyingMap = _actor.Map;
+            if (kept != GameSessionFailure.None) (lying, lyingMap) = (keepOnTile, keepMap);
+            else if (declined || refusedVerdict is not null)
             {
                 lying = hero ? HeroGroundTarget() : GroundTarget(npc);
                 ThrowIfDisposed();
-                if (Stale()) { refusal = Refused(GameSessionFailure.StaleVersion, refusedVerdict); return null; }
+                // ARC-SCRIPT-4505: a tile or room the get script took after the source changed: the object still lies on the tile noted before it ran.
+                if (lying is null && keepOnTile is not null) (lying, lyingMap, kept) = (keepOnTile, keepMap, GameSessionFailure.BudgetExceeded);
+                else if (Stale() && !Keep(GameSessionFailure.StaleVersion)) { refusal = Refused(GameSessionFailure.StaleVersion, refusedVerdict); return null; }
+                else if (kept != GameSessionFailure.None) (lying, lyingMap) = (keepOnTile, keepMap);
                 if (lying is null)
                 {
                     refusal = declined ? Refused(GameSessionFailure.InsertRefused) with { DeclinedBy = SessionScriptPoint.Get } : Refused(GameSessionFailure.InsertRefused, refusedVerdict);
@@ -944,7 +963,7 @@ public sealed partial class GameSessionOwner
             }
             var merging = mergeInto is not null;
             var made = merging ? new SessionMadeItem(entity, kind)
-                : lying is { } cell ? CreateMadeItem(new(entity, kind, SessionCreatePlace.Ground, weight, 0, null, _actor.Map, cell, SessionPlacedSource.Made))
+                : lying is { } cell ? CreateMadeItem(new(entity, kind, SessionCreatePlace.Ground, weight, 0, null, lyingMap, cell, SessionPlacedSource.Made))
                 : hero ? CreateMadeItem(new(entity, kind, SessionCreatePlace.HeroList, weight))
                 : CreateMadeItem(new(entity, kind, holder == SessionHolderKind.Container ? SessionCreatePlace.ContainerList : SessionCreatePlace.NpcList, weight, Holder: npc));
             if (!hero && !merging && lying is null) StoreInsertPlace(npc, made.Entity, container: holder == SessionHolderKind.Container);
@@ -964,6 +983,7 @@ public sealed partial class GameSessionOwner
                 if (merging) Discard(entity);
                 var planned = runs.Changes;
                 report!.Failure = runs.FinishAtLine();
+                if (report.Failure == GameSessionFailure.None) report.Failure = kept;
                 ThrowIfDisposed();
                 if ((runs.AppliedAtLine || planned) && _revision != long.MaxValue) Revise();
                 report.Runs.AddRange(runs.Runs);
