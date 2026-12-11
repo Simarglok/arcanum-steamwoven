@@ -1,9 +1,12 @@
+using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Scr;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using static Arcanum.Session.Tests.InsertItemScriptTests;
 using static Arcanum.Session.Tests.InventoryStateTests;
 using static Arcanum.Session.Tests.SessionFixtures;
 
@@ -386,6 +389,31 @@ public sealed class GeneratedOnceStateTests
         Assert.AreEqual(GameSessionDisposition.Changed, plain.DestroyMapContainer(plain.Version, Exterior, "crate", CrateCell, junkPile: false).Disposition);
         Assert.IsFalse(plain.QueryContainerGenerated(Exterior, "crate"));
         CollectionAssert.AreEquivalent(new[] { "axe", "ring" }, OnTheGround(plain));
+    }
+
+    // ARC-SCRIPT-4508 (ledger IAT43; exe 0x4639E0): over a host that applies at a line the regeneration (0x463B30) comes first, so the persistent item's remove-item script sees the clear done and the container not yet destroyed.
+    [TestMethod]
+    public void A_script_destroyed_regenerating_container_walks_at_its_lines_after_the_generation_with_the_condition_last()
+    {
+        var seed = Seed();
+        var scripted = new SessionMapInventorySeed(seed.Holders, seed.Items.Select(item => item.Entity is "axe" or "ring" ? item with { Facts = item.Facts with { Invulnerable = true, ScriptPoints = [SessionScriptPoint.RemoveItem] } } : item).ToArray());
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() with { Background = HeroBackground } }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
+        owner.GenerateOnceWorld = () => new World();
+        var host = new DestroyRemoveScriptTests.Host(owner, "ring", "axe") { AtLine = true };
+        host.Programs[705] = Program(C(ScrCatalogue.Action.ReturnSkipDefault));
+        var seen = new List<(string Item, bool Generated, bool AxeGone, bool Destroyed)>();
+        host.OnSlot = (code, point) =>
+        {
+            if (point == SessionScriptPoint.RemoveItem) seen.Add((code, owner.QueryContainerGenerated(Exterior, "crate"), owner.IsItemDestroyed("axe"),
+                owner.QueryObjectCondition(Exterior, "crate", DamageableObjectKind.Container) == SessionObjectCondition.Destroyed));
+        };
+        var result = owner.DestroyMapContainer(owner.Version, Exterior, "crate", CrateCell, junkPile: false, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
+        CollectionAssert.AreEqual(new[] { "ring" }, seen.Select(turn => turn.Item).ToArray(), "only the persistent ring survives the clear to be walked");
+        Assert.AreEqual((true, true, false), (seen[0].Generated, seen[0].AxeGone, seen[0].Destroyed), "generated first, destroyed last");
+        Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObjectCondition(Exterior, "crate", DamageableObjectKind.Container));
+        CollectionAssert.AreEqual(new[] { "ring" }, OnTheGround(owner));
     }
 
     // ARC-WORLD-2502: a refused drop (the cell does not fit) comes before the generation: the container stays whole and ungenerated.
