@@ -665,9 +665,8 @@ public sealed class TerrainLoaderTests
     [TestCategory("RealData")]
     public void RealData_crash_site_is_immutable_and_complete_when_explicit_inputs_are_supplied()
     {
-        var modulePath = Environment.GetEnvironmentVariable("ARCANUM_TERRAIN_MODULE");
-        var resourcePath = Environment.GetEnvironmentVariable("ARCANUM_TERRAIN_RESOURCE");
-        if (string.IsNullOrWhiteSpace(modulePath) || string.IsNullOrWhiteSpace(resourcePath)) Assert.Fail("ARCANUM_TERRAIN_MODULE and ARCANUM_TERRAIN_RESOURCE are required for this opt-in test.");
+        var modulePath = RealDataInputs.Required("ARCANUM_TERRAIN_MODULE", RealDataInputs.Module);
+        var resourcePath = RealDataInputs.Required("ARCANUM_TERRAIN_RESOURCE", RealDataInputs.TerrainResource);
         var moduleBefore = Hash(modulePath!); var resourceBefore = Hash(resourcePath!);
         var moduleSizeBefore = new FileInfo(modulePath!).Length; var resourceSizeBefore = new FileInfo(resourcePath!).Length;
         Assert.AreEqual(355938305L, moduleSizeBefore);

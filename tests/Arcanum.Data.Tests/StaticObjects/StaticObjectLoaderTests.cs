@@ -478,11 +478,9 @@ public sealed class StaticObjectLoaderTests
     [TestCategory("RealData")]
     public void RealData_opt_in_validation_reconciles_exact_selected_chains_and_identifier_only_prototype_evidence()
     {
-        var modulePath = Environment.GetEnvironmentVariable("ARCANUM_STATIC_MODULE");
-        var resourcePath = Environment.GetEnvironmentVariable("ARCANUM_STATIC_RESOURCE");
-        var prototypeRoot = Environment.GetEnvironmentVariable("ARCANUM_STATIC_PROTOTYPES");
-        if (string.IsNullOrWhiteSpace(modulePath) || string.IsNullOrWhiteSpace(resourcePath) || string.IsNullOrWhiteSpace(prototypeRoot))
-            Assert.Fail("ARCANUM_STATIC_MODULE, ARCANUM_STATIC_RESOURCE, and ARCANUM_STATIC_PROTOTYPES are required for this opt-in test.");
+        var modulePath = RealDataInputs.Required("ARCANUM_STATIC_MODULE", RealDataInputs.Module);
+        var resourcePath = RealDataInputs.Required("ARCANUM_STATIC_RESOURCE", RealDataInputs.TerrainResource);
+        var prototypeRoot = RealDataInputs.Required("ARCANUM_STATIC_PROTOTYPES", RealDataInputs.Prototypes);
         var validation = StaticObjectLoader.ValidateOriginalData(modulePath!, resourcePath!, prototypeRoot!);
         Assert.AreEqual(355938305L, validation.Module.Length);
         Assert.AreEqual("8bddf7ae4b8f0606efd64f9137f904cfa4787d80ef85fa04d06a3def9dadc76f", validation.Module.Sha256);
