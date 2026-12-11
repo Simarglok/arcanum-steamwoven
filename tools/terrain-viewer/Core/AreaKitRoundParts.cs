@@ -74,13 +74,13 @@ public static class AreaKitRoundParts
         [824] = new(28, 29, 13.35f, 13.0f, 12.8f),
     };
 
+    /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>
+    public static bool IsPageSocket(int art) => PageSockets.ContainsKey(art);
+
     /// <summary>
     /// ARC-UI-3347 (owner 2026-11-26): true for the note markers 145 to 148 and the cycle buttons 757 and 758, whose original art is a bare dome standing in a socket the screen paints. The kit's face stands at the socket's centre
     /// (<see cref="SocketShift"/>) and casts no shadow: the socket's ring lies around it.
     /// </summary>
-    /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>
-    public static bool IsPageSocket(int art) => PageSockets.ContainsKey(art);
-
     public static bool IsSocketDome(int art) => art is >= 145 and <= 148 or 757 or 758;
 
     // The centres of the sockets' gold rings (about 22 units inside, 26 outside) as the screens draw them, in units from the button's table position: fitted on the HD pack's arts 200, 765 and 825 at 4 px to the unit. The original arts' sockets
