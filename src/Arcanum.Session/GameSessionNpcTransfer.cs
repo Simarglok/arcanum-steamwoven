@@ -222,6 +222,11 @@ public sealed partial class GameSessionOwner
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         // The destination is looked up after the event (0x464830): a pile the run gave it is the one that grows.
         if (insert.Line is not null) target = NpcPile(to);
+        // ARC-SCRIPT-4537 (ledger IAT32): the run may have filled the gold record store (a Steamwoven limit the original lacks): asked again before the source changes, a pile that cannot be recorded is refused with the coins still in the source
+        // (otherwise NewNpcEntry finds the store full with nothing reserved, refuses after the source changed and the coins are lost).
+        if (sourceFirst && target is null &&
+            _inventory.Piles.Count - (emptied && _inventory.Piles.ContainsKey(source.Entity) ? 1 : 0) + (!emptied && !PileGone(insert, source.Entity) && !_inventory.Piles.ContainsKey(source.Entity) ? 1 : 0) >= _limits.MaxGoldRecords)
+            return insert.RefusedAfter(RejectItem(GameSessionFailure.BudgetExceeded));
         string targetPile;
         var report = new CreatedScripts { Defer = true };
         // The source is changed first (an emptied pile is destroyed with its remove-item inside), then the destination's pile is read again and credited.
@@ -294,6 +299,8 @@ public sealed partial class GameSessionOwner
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         // The destination is looked up after the event (0x464830): a pile the run gave the NPC is the one that grows.
         if (insert.Line is not null) pile = NpcPile(npc);
+        // ARC-SCRIPT-4537: the run may have filled the gold record store: refused before the hero's coins are taken (the hero's counter has no record of its own).
+        if (sourceFirst && pile is null && GoldRecordsFull()) return insert.RefusedAfter(RejectItem(GameSessionFailure.BudgetExceeded));
         // The hero's pile is the source: written (the count read before the event, 0x464830) or, when every coin goes, destroyed with its remove-item inside; then the NPC's pile is credited.
         void SourceChanged()
         {
