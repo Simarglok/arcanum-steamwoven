@@ -53,10 +53,14 @@ UNWIRED = {34: "#4227", 35: "#4227", 36: "#4227"}
 
 
 # Ring layers over buttons (#4295): {the kit part: the original arts of the buttons it is laid over}. The bottom strip's four round buttons (470-473), the top strip's round button (137), the menu strips' two (321, 323).
-STRICT_RINGS = frozenset({"hardware.hud_top_ring"})   # rings over a dark-disc plate: no fallback to the pocket's centre when the brass edge cannot be read (#4390)
+STRICT_RINGS = frozenset({"hardware.hud_top_ring", "hardware.menu_ring"})   # rings over a dark dome: no fallback to the pocket's centre when the brass edge cannot be read (#4390, #4391)
 RINGS = {"hardware.hud_ring": (470, 471, 472, 473), "hardware.hud_top_ring": (137,), "hardware.menu_ring": (321, 323)}
 # The size in original units of each of those buttons' arts (470-473 and 137 are socketed parts' arts; the menu strips' round buttons are 61 x 61: 146.4 px at 2.4 px a unit).
 BUTTON_UNITS = {470: 39, 471: 39, 472: 39, 473: 39, 137: 23, 321: 61, 323: 61}
+# Buttons with no plate in the kit (#4391): the menu strips' two round buttons are the pack's frames, whose visible dome (the olive face and its lit rim, up to the black gap) stands up and left of the art's middle. {art: (the dome's centre minus the art's
+# middle, original units)}: the circle fitted to the dome of the pack's 244 px frames over thresholds 10 to 24, idle and pressed (the hover frame is within 0.2 unit); the same numbers as `SteamwovenKitTable.MenuBackDisc` and `MenuNextDisc`
+# (a unit test compares them). The art is drawn at its unsnapped place. A ring over such a button is measured against that dome, not the art's rectangle; once a kit plate is drawn there, its own dome is measured instead.
+BUTTON_DOMES = {323: (-1.98, -2.49), 321: (-2.24, -2.86)}
 # Rings of the lens windows: the lens is in the window's surface, not in the capture, so they are counted and not measured.
 LENS_RINGS = ("hardware.lens_ring", "hardware.lens_ring_filled")
 GRID_PX = 0.5          # the layer is whole device pixels: the opening can stand up to half a pixel from the exact centre on each axis
@@ -373,6 +377,11 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
                     if drawn:
                         # What the player sees (#4390): the ring's opening against the centre of the dome as drawn, in every state the plate has; the worst state is the row.
                         state, px = max(((name, (centre[0] - at[0], centre[1] - at[1])) for name, at in drawn), key=lambda item: max(abs(item[1][0]), abs(item[1][1])))
+                if not state and art_of in BUTTON_DOMES:
+                    # What the player sees (#4391): the dome of the pack's frame of this button, at the art's own (unsnapped) rectangle.
+                    dome = button.middle[0] + BUTTON_DOMES[art_of][0] * ppu[0], button.middle[1] + BUTTON_DOMES[art_of][1] * ppu[1]
+                    px = centre[0] - dome[0], centre[1] - dome[1]
+                    state = "dome"
                 if plate is not None:
                     ex, ey = _expected(plate.circle, (100, 100))
                     shift = next((tuple(e.get("shift", (0, 0))) for e in capture["kit"] if e["label"] == plate.name and reference(art_of, _rect(e), capture["art"]) == button), (0.0, 0.0))

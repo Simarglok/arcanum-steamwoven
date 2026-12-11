@@ -16,8 +16,9 @@ public sealed record SteamwovenKitResult<T>(T? Value, IReadOnlyList<string> Miss
 /// <summary>A hardware layer of a strip: the part and where its top left lies, in master pixels from the strip's top left. A <c>Button</c> (the top left of the art of the round button (39 units; 23 for the top strip's two, ARC-UI-4390) the layer is the setting of,
 /// original units from the strip's corner) anchors the layer to that button instead (ARC-UI-4226): the layer keeps the size its grid position gives (so a baked step is laid 1:1) and is placed so that the centre of its opening
 /// (<see cref="SteamwovenKitComposer.RingOpeningX"/>, <see cref="SteamwovenKitComposer.RingOpeningY"/> master px in the part) stands on the centre of the button as the viewer draws it, the button's top left rounded to whole pixels as the
-/// engine snaps it: what is left of the centring is the opening's fraction of a device pixel, at most half a pixel.</summary>
-public readonly record struct SteamwovenKitLayer(string Part, int MasterX, int MasterY, (double X, double Y)? Button = null);
+/// engine snaps it: what is left of the centring is the opening's fraction of a device pixel, at most half a pixel. A <c>Disc</c> (ARC-UI-4391) is where the visible dome of the button stands against the centre of its art, original units (the menu strips'
+/// two buttons are the pack's frames, whose dome is up and left of their art's middle): the opening is put on the dome instead of the art's middle.</summary>
+public readonly record struct SteamwovenKitLayer(string Part, int MasterX, int MasterY, (double X, double Y)? Button = null, (double X, double Y)? Disc = null);
 
 /// <summary>The parts one strip is composed of: the strip art, its two end caps (SWI-LAY-12) and the hardware layers over it. A strip is drawn from the kit only when every one of them is in the set.</summary>
 public sealed record SteamwovenKitStripSpec(string Board, string CapLeft, string CapRight, IReadOnlyList<SteamwovenKitLayer> Layers);
@@ -256,6 +257,11 @@ public static class SteamwovenKitTable
         [330] = "backdrop.multiplayerback",
     };
 
+    /// <summary>ARC-UI-4391: the two round buttons of the bottom strip of the two-strip screens, art 323 (Back) and 321 (Next), 61 x 61 units, their top left in units from the strip's corner (the strip starts at <see cref="TwoStripBodyBottomUnits"/>), and where
+    /// the visible dome of each stands against the middle of its art (units): the circle fitted to the edge of the dome (the olive face and its lit rim, up to the black gap) of the pack's frames, 244 px, over thresholds 10 to 24 and states idle and pressed
+    /// (the hover frame is within 0.2 unit). The two frames differ by 0.26 and 0.37 unit and by 1.2 units in radius (Back 26.4, Next 25.2): the pack's redraw, not the original's, whose two frames are the same picture.</summary>
+    public static readonly (double X, double Y) MenuBackButton = (69.0, 55.0), MenuNextButton = (675.0, 55.0), MenuBackDisc = (-1.98, -2.49), MenuNextDisc = (-2.24, -2.86);
+
     /// <summary>ARC-UI-3260 (slice 2 of the hardware batch, kit.json: <c>board.charcreatetopbar</c> art 336, <c>board.charcreatebottombar</c> art 335): the hardware parts of the two strips of every two-strip screen, at the master positions of
     /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements in its draw order (the top strip's rivets are the HUD top strip's own part). A screen is drawn from the kit only with every one of them in the set.</summary>
     public static IReadOnlyList<SteamwovenKitLayer> MenuTopLayers { get; } =
@@ -267,7 +273,7 @@ public static class SteamwovenKitTable
     /// <summary>The bottom strip's hardware parts of the two-strip screens (<see cref="MenuTopLayers"/>): the message window's frame and the two round socket settings.</summary>
     public static IReadOnlyList<SteamwovenKitLayer> MenuBottomLayers { get; } =
     [
-        new("hardware.menu_window", 702, 180), new("hardware.menu_ring", 222, 174), new("hardware.menu_ring", 2406, 174)
+        new("hardware.menu_window", 702, 180), new("hardware.menu_ring", 222, 174, MenuBackButton, MenuBackDisc), new("hardware.menu_ring", 2406, 174, MenuNextButton, MenuNextDisc)
     ];
 
     /// <summary>
@@ -393,9 +399,23 @@ public static class SteamwovenKitComposer
     /// <summary>ARC-UI-4390: how far (original units) the visible dome of the top strip's round button plate stands from the plate's centre. The plate's rim is redrawn even all round (<c>tools/steamwoven_ui/plate_rim_even.py</c>), so the dome is concentric with the plate and the shift is 0; with the art's first rim (a brass crescent at the lower right) it was -0.60, -0.20.</summary>
     public const double TopRingDiscShiftX = 0.0, TopRingDiscShiftY = 0.0;
 
+    /// <summary>ARC-UI-4391: the same for <c>hardware.menu_ring</c> (258 x 258 master px; the opening centre is the circle fitted to the inner edge of its brass, 103.7 px in radius, which stands 0.25 unit left and 0.8 up of the transparent pocket's centroid: the inner shadow is
+    /// thick at the bottom) over the 61-unit arts 321 and 323 of the bottom strip of the two-strip screens.</summary>
+    public const double MenuRingOpeningX = 127.91, MenuRingOpeningY = 126.09, MenuRingButtonUnits = 61;
+
     /// <summary>The opening centre in master px and the button's side in units of an anchored ring part.</summary>
     private static (double X, double Y, double Units, double ShiftX, double ShiftY) RingOf(string part) =>
-        part == "hardware.hud_top_ring" ? (TopRingOpeningX, TopRingOpeningY, TopRingButtonUnits, TopRingDiscShiftX, TopRingDiscShiftY) : (RingOpeningX, RingOpeningY, RingButtonUnits, 0, 0);
+        part == "hardware.hud_top_ring" ? (TopRingOpeningX, TopRingOpeningY, TopRingButtonUnits, TopRingDiscShiftX, TopRingDiscShiftY)
+        : part == "hardware.menu_ring" ? (MenuRingOpeningX, MenuRingOpeningY, MenuRingButtonUnits, 0, 0) : (RingOpeningX, RingOpeningY, RingButtonUnits, 0, 0);
+
+    /// <summary>The top left of an anchored ring: the centre of its opening (<paramref name="ring"/>'s master px, scaled by the drawn size over the master size) on the centre of the button (its top left snapped to whole pixels,
+    /// <paramref name="unit"/> device px a unit) plus the shift of the dome (the layer's <paramref name="disc"/>, else the ring's own), rounded to whole device pixels (halves up).</summary>
+    private static (int Left, int Top) AnchoredAt(double buttonX, double buttonY, double unit, (double X, double Y, double Units, double ShiftX, double ShiftY) ring, (double X, double Y)? disc, int masterW, int masterH, int width, int height)
+    {
+        var (shiftX, shiftY) = disc ?? (ring.ShiftX, ring.ShiftY);
+        var half = ring.Units * unit / 2;
+        return ((int)Math.Floor(buttonX + half + shiftX * unit - ring.X / masterW * width + 0.5), (int)Math.Floor(buttonY + half + shiftY * unit - ring.Y / masterH * height + 0.5));
+    }
 
     /// <summary>The master length of a part of the set: its baked length over the step, exact.</summary>
     public static int Master(SteamwovenKitSet set, int bakedLength)
@@ -448,8 +468,7 @@ public static class SteamwovenKitComposer
                 var (buttonX, buttonY) = (Math.Floor(rect.X + button.X * unit + 0.5), Math.Floor(rect.Y + button.Y * unit + 0.5));
                 var ring = RingOf(layer.Part);
                 var half = ring.Units * unit / 2;
-                laidLeft = (int)Math.Floor(buttonX + half + ring.ShiftX * unit - ring.X / masterW * width + 0.5);
-                laidTop = (int)Math.Floor(buttonY + half + ring.ShiftY * unit - ring.Y / masterH * height + 0.5);
+                (laidLeft, laidTop) = AnchoredAt(buttonX, buttonY, unit, ring, layer.Disc, masterW, masterH, width, height);
             }
             var edges = PixelRect.FromEdges(laidLeft, laidTop, laidLeft + width, laidTop + height);
             placed.Add(Draw(p, edges, rect));
@@ -587,7 +606,7 @@ public static class SteamwovenKitComposer
             left = right;
         }
         var layerDraws = new List<SteamwovenKitDraw>();
-        void Lay(IReadOnlyList<SteamwovenKitLayer>? layers, SteamwovenKitPart?[] parts, SteamwovenKitPart strip, PixelRect rect)
+        void Lay(IReadOnlyList<SteamwovenKitLayer>? layers, SteamwovenKitPart?[] parts, SteamwovenKitPart strip, PixelRect rect, int stripUnitsY)
         {
             // The strip is drawn stretched to its rectangle, so its hardware is: a layer's master position and size scale by the strip's own ratio on each axis, the edges rounded one by one (halves up).
             long masterWidth = SteamwovenKitTable.CompositionMasterWidth, masterHeight = Master(set, strip.Height);
@@ -597,11 +616,19 @@ public static class SteamwovenKitComposer
                 int X(int master) => rect.X + (int)((2 * master * rect.Width + masterWidth) / (2 * masterWidth));   // exact integer arithmetic, halves up
                 int Y(int master) => rect.Y + (int)((2 * master * rect.Height + masterHeight) / (2 * masterHeight));
                 var edges = PixelRect.FromEdges(X(layer.MasterX), Y(layer.MasterY), X(layer.MasterX + Master(set, part.Width)), Y(layer.MasterY + Master(set, part.Height)));
+                if (layer.Button is { } button)
+                {
+                    // ARC-UI-4391: a ring anchored to its button. The button's art stands at the plate's corner plus its place in units (the strip starts at stripUnitsY) at the plate's own scale; unlike a strip button's it is not snapped
+                    // to whole pixels (the screen's view draws it at the fraction, measured on the render: the dome stands within 0.1 px of the unsnapped place). The ring keeps the size its grid position gives, and its opening goes on the dome.
+                    var (buttonX, buttonY) = (zone.X + button.X * plan.Factor, zone.Y + (stripUnitsY + button.Y) * plan.Factor);
+                    var (left, top) = AnchoredAt(buttonX, buttonY, plan.Factor, RingOf(layer.Part), layer.Disc, Master(set, part.Width), Master(set, part.Height), edges.Width, edges.Height);
+                    edges = PixelRect.FromEdges(left, top, left + edges.Width, top + edges.Height);
+                }
                 layerDraws.Add(Draw(part, edges, rect));
             }
         }
-        Lay(spec.TopLayers, topLayerParts, topPart, topRect);
-        Lay(spec.BottomLayers, bottomLayerParts, bottomPart, bottomRect);
+        Lay(spec.TopLayers, topLayerParts, topPart, topRect, 0);
+        Lay(spec.BottomLayers, bottomLayerParts, bottomPart, bottomRect, SteamwovenKitTable.TwoStripBodyBottomUnits);
         return new(new SteamwovenKitScreenPlan(Draw(topPart, topRect, topRect), bodyDraws[0], Draw(bottomPart, bottomRect, bottomRect), bodyDraws.Count > 1 ? bodyDraws.Skip(1).ToList() : null, layerDraws.Count > 0 ? layerDraws : null), []);
     }
 
