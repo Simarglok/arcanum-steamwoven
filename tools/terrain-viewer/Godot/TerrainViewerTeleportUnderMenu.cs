@@ -19,19 +19,11 @@ public partial class TerrainViewerApp
     private bool MenuSurfacesCarried => _menuCarriedSession is not null;
 
     /// <summary>What holds a script's teleport of the hero: the viewer's own surfaces, and a menu state in which the original runs no ping or the viewer's menu is no in-play window.</summary>
-    private bool ScriptTeleportHeld => PaletteOpen || ReportModalOpen || HeroDeathCovering || MovieCovering || _pendingLoad is not null || MenuHoldsScriptTeleport;
-
-    private bool MenuHoldsScriptTeleport
-    {
-        get
-        {
-            // A save window's question is the original's modal box (0x5416A0), whose loop runs no ping.
-            if (SaveListOpen && _saveList is { Prompt: not AreaSavePrompt.None }) return true;
-            if (_mainMenu is not { } menu) return false;
-            // The main menu and what it leads to stand over no game being played; the quit question is the modal box too; a menu between its own window and the save list's takes the teleport once one of them stands.
-            return menu.Root == AreaMenuWindow.Main || menu.QuitPending || _menuAwaitsScene || _menuLoadingSave || _menuDeferred is not null || (!MainMenuOpen && !SaveListOpen);
-        }
-    }
+    private bool ScriptTeleportHeld => AreaHeroTeleportInterface.Held(new(
+        PaletteOpen: PaletteOpen, ReportModalOpen: ReportModalOpen, HeroDeathCovering: HeroDeathCovering, MovieCovering: MovieCovering, LoadPending: _pendingLoad is not null,
+        MainMenuOpen: MainMenuOpen, SaveListOpen: SaveListOpen, SaveListAsksQuestion: _saveList is { Prompt: not AreaSavePrompt.None },
+        MenuExists: _mainMenu is not null, MenuOnMainRoot: _mainMenu?.Root == AreaMenuWindow.Main, QuitQuestionPending: _mainMenu?.QuitPending == true,
+        MenuAwaitsScene: _menuAwaitsScene, MenuLoadingSave: _menuLoadingSave, MenuDeferred: _menuDeferred is not null));
 
     /// <summary>A teleport was taken with the menu or a save list up, and its fades may still run.</summary>
     private bool _teleportUnderMenu;
@@ -54,7 +46,7 @@ public partial class TerrainViewerApp
     /// <summary>The map is about to load for a script's teleport: the open menu and save list are put aside, not ended, and come back over the new map (MT5). Their state, the selected row and the typed name stay.</summary>
     private void CarryMenuSurfacesAcrossLoad()
     {
-        if (_areaSession is not { } session || (!MainMenuOpen && !SaveListOpen)) return;
+        if (_areaSession is not { } session || !AreaHeroTeleportInterface.CarriesAcrossLoad(MainMenuOpen, SaveListOpen)) return;
         _menuCarriedSession = session;
         _menuCarried = MainMenuOpen;
         _saveListCarried = SaveListOpen;
@@ -109,8 +101,9 @@ public partial class TerrainViewerApp
     /// <summary>The hero was moved on the shown map or to another: an open save window's preview shows the place left.</summary>
     private void NoteTeleportUnderSaveList()
     {
-        if (MainMenuOpen || SaveListOpen) _teleportUnderMenu = true;
-        if (SaveListOpen && _saveList is { Mode: AreaSaveListMode.Save }) _saveListThumbnailStale = true;
+        var note = AreaHeroTeleportInterface.NoteUnderMenu(MainMenuOpen, SaveListOpen, _saveList is { Mode: AreaSaveListMode.Save });
+        if (note.TeleportUnderMenu) _teleportUnderMenu = true;
+        if (note.SaveThumbnailStale) _saveListThumbnailStale = true;
     }
 
     /// <summary>MT6: the original takes the preview at the save (0x403DD0). After a teleport the one taken at the window's open is of the place left, so a new one is taken now, with the menu and the window off the frame.</summary>
