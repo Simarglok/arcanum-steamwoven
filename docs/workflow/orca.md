@@ -515,5 +515,5 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   has no parent and shows at the top level of the sidebar. A review worker that
   was never released (`succeeded/exited/retained`) stays this way indefinitely:
   15 of them stayed after the cleanup of 2026-12-11 (14:22 UTC), which is why
-  the task worker releases its review worker (Release above). Otherwise this is
+  the task worker releases its review worker (the Release bullet). Otherwise this is
   expected: nothing is fixed by hand. `orca workspace cleanup report` shows the last runs.
