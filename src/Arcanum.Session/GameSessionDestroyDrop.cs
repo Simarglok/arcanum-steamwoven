@@ -270,17 +270,22 @@ public sealed partial class GameSessionOwner
         if (!RemovalChangesFit(removal, edits)) return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
 
         // 0x4639E0 regenerates a container with flag 0x200 first (0x463E20): the generation is one revision of its own, as the break's is.
+        // ARC-SCRIPT-4521: the lines and the failure of the regeneration's runs come back with the destroy's result, before the walk's own.
+        var regenerated = SessionRestockRegeneration.None;
         if (generation is not null)
         {
-            Regenerate(generation.World, map, generation.Plan);
+            regenerated = Regenerate(generation.World, map, generation.Plan);
             Revise();
         }
 
         removal.Runs?.Commit();
         var written = ApplyChanges(Version, null, edits);
-        if (written.Disposition != GameSessionDisposition.Changed || walk.Count == 0) return written;
-        DropWalk(walk, map, cell, worn: false);
-        Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version) { Messages = removal.Runs?.Messages ?? [] };
+        if (written.Disposition != GameSessionDisposition.Changed) return generation is null ? written : new(written.Disposition, written.Failure != GameSessionFailure.None ? written.Failure : regenerated.FirstFailure, Version) { Messages = regenerated.PrintedLines };
+        if (walk.Count > 0)
+        {
+            DropWalk(walk, map, cell, worn: false);
+            Revise();
+        }
+        return new(GameSessionDisposition.Changed, regenerated.FirstFailure, Version) { Messages = [.. regenerated.PrintedLines, .. removal.Runs?.Messages ?? []] };
     }
 }
