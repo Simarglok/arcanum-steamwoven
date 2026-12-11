@@ -143,7 +143,7 @@ def regenerable(root: Path) -> dict[Path, str]:
             found[path] = CACHE_NAMES[path.name]
         elif path.name == ".godot" and (path.parent / "project.godot").is_file():
             found[path] = "Godot import cache (recreated by a Godot import or run)"
-        else:
+        elif path.name not in SKIP_DIRS:
             _walk_named(path, found)
     for rel, how in REGENERABLE_PATHS.items():
         path = root / rel
@@ -223,10 +223,13 @@ def tidy(start: Path, apply: bool, strict: bool = False) -> tuple[int, list[str]
         lines.append(note)
     left = leftovers(root, planned)
     if apply:
-        for path in found:
-            shutil.rmtree(path)
-        if settings is not None:
-            settings.unlink()
+        try:
+            for path in found:
+                shutil.rmtree(path)
+            if settings is not None:
+                settings.unlink()
+        except OSError as error:
+            raise TidyError(f"removal failed: {error}") from error
     verb = "removed" if apply else "would remove"
     lines.append(f"TIDY {verb} {len(found) + (settings is not None)} paths, {total / 1e6:.1f} MB" + ("" if apply else " (dry run; --apply removes)"))
     for rel, size in left:

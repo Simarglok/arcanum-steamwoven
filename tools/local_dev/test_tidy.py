@@ -151,6 +151,26 @@ class TidyTests(unittest.TestCase):
         _, lines = tidy.tidy(self.wt, False, strict=True)
         self.assertNotIn("src/G", "\n".join(l for l in lines if l.startswith("blocks")))
 
+    def test_venv_and_symlinked_cache_untouched(self):
+        put(self.wt / ".venv/lib/__pycache__/m.pyc")
+        put(self.wt / "node_modules/x/__pycache__/m.pyc")
+        outside = Path(self.temp.name) / "outside"
+        put(outside / "keep")
+        (self.wt / "tools").mkdir(exist_ok=True)
+        (self.wt / "tools/__pycache__").symlink_to(outside)
+        tidy.tidy(self.wt, True)
+        for rel in [".venv/lib/__pycache__/m.pyc", "node_modules/x/__pycache__/m.pyc"]:
+            self.assertTrue((self.wt / rel).exists(), rel)
+        self.assertTrue((outside / "keep").exists())
+
+    def test_runs_from_subdirectory_and_without_main_settings(self):
+        put(self.wt / "src/A/__pycache__/m.pyc")
+        put(self.wt / ".claude/settings.json", "{}")
+        code, lines = tidy.tidy(self.wt / "src/A", True)
+        self.assertEqual(code, 0)
+        self.assertFalse((self.wt / "src/A/__pycache__").exists())
+        self.assertTrue((self.wt / ".claude/settings.json").exists())  # main has none
+
 
 if __name__ == "__main__":
     unittest.main()
