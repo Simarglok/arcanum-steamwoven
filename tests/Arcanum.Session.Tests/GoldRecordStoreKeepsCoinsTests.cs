@@ -22,17 +22,19 @@ public sealed class GoldRecordStoreKeepsCoinsTests
     {
         private readonly RemoveItemScriptTests.Host _inner;
         private readonly Action _probe;
-        public GetHost(GameSessionOwner owner, Action probe)
+        private readonly int _point;
+        public GetHost(GameSessionOwner owner, Action probe, int point = SessionScriptPoint.Get)
         {
             _inner = new(owner);
             _probe = probe;
+            _point = point;
             _inner.Programs[GetScript] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 1), (Number, 6)), C(ScrCatalogue.Action.ReturnRunDefault));
         }
         public SessionPrintedLine PrintedLine(int script, int line) { Probed = true; _probe(); return _inner.PrintedLine(script, line); }
         public SessionPrintedLine PrintedLineForNpc(int script, int line) { Probed = true; _probe(); return _inner.PrintedLineForNpc(script, line); }
         public bool Probed { get; private set; }
         public bool AppliesAtLine(int map) => true;
-        public ScrSlot? Slot(ScrObjectRef attachee, int point) => point == SessionScriptPoint.Get ? new ScrSlot(GetScript, 0, 0) : null;
+        public ScrSlot? Slot(ScrObjectRef attachee, int point) => point == _point ? new ScrSlot(GetScript, 0, 0) : null;
         public ScrScriptLookup Script(int number) => _inner.Script(number);
         public bool GlobalFlag(int index) => _inner.GlobalFlag(index);
         public int StoryState() => _inner.StoryState();
@@ -56,8 +58,13 @@ public sealed class GoldRecordStoreKeepsCoinsTests
         return owner;
     }
 
-    private static void ScriptGold(GameSessionOwner owner) =>
-        owner.AttachItemScripts(prototype => prototype == SessionHeroGrid.GoldKind.Prototype ? new SessionPrototypeScript[] { new(SessionScriptPoint.Get, GetScript, 0, 0) } : null);
+    private static void ScriptGold(GameSessionOwner owner, int point = SessionScriptPoint.Get) =>
+        owner.AttachItemScripts(prototype => prototype == SessionHeroGrid.GoldKind.Prototype ? new SessionPrototypeScript[] { new(point, GetScript, 0, 0) } : null);
+
+    private static void FillStore(GameSessionOwner owner)
+    {
+        if (!owner.QueryNpcHasGoldPile("c")) owner.GiveGoldToNpcFromNothing(owner.Version, "c", 5, OtherGold, Accept);
+    }
 
     [TestMethod]
     public void A_pile_move_between_npcs_keeps_the_coins_when_the_get_script_fills_the_record_store()
@@ -115,5 +122,103 @@ public sealed class GoldRecordStoreKeepsCoinsTests
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 42), (opened.Disposition, opened.Failure, opened.Coins));
         Assert.IsTrue(host.Probed);
         Assert.AreEqual(42, owner.QueryNpcGold("smith") ?? 0, "the merchant's new pile holds every coin of the container");
+    }
+
+    // ARC-SCRIPT-4537: the source pile's insert-item script runs before the destination's pile is recorded; when it fills the record store the move is refused with the coins still in the source (no reservation exists to keep them).
+    [TestMethod]
+    public void A_pile_move_whose_source_insert_item_script_fills_the_record_store_is_refused_with_the_coins_in_the_source()
+    {
+        using var owner = Session(2);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveGoldToNpcFromNothing(owner.Version, "a", 100, SessionHeroGrid.GoldKind, Accept).Disposition);
+        ScriptGold(owner, SessionScriptPoint.InsertItem);
+        var host = new GetHost(owner, () => FillStore(owner), SessionScriptPoint.InsertItem);
+        var moved = owner.MoveGoldBetweenNpcs(owner.Version, "a", "b", 60, SessionHeroGrid.GoldKind, Accept, host);
+        Assert.IsTrue(host.Probed, "the insert-item script ran");
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded), (moved.Disposition, moved.Failure));
+        Assert.AreEqual(100, owner.QueryNpcGold("a") ?? 0, "the coins stay in the source");
+        Assert.IsFalse(owner.QueryNpcHasGoldPile("b"));
+        Assert.AreEqual(5, owner.QueryNpcGold("c") ?? 0, "the script's own lines stay");
+        Assert.AreEqual(0, owner.QueryPlacedItems().Count, "no pile lies on the ground");
+    }
+
+    [TestMethod]
+    public void A_pile_move_that_empties_its_source_frees_a_record_for_the_new_pile_after_the_insert_item_script_filled_the_store()
+    {
+        using var owner = Session(2);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveGoldToNpcFromNothing(owner.Version, "a", 100, SessionHeroGrid.GoldKind, Accept).Disposition);
+        ScriptGold(owner, SessionScriptPoint.InsertItem);
+        var host = new GetHost(owner, () => FillStore(owner), SessionScriptPoint.InsertItem);
+        var moved = owner.MoveGoldBetweenNpcs(owner.Version, "a", "b", 100, SessionHeroGrid.GoldKind, Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (moved.Disposition, moved.Failure));
+        Assert.AreEqual((0, 100, 5), (owner.QueryNpcGold("a") ?? 0, owner.QueryNpcGold("b") ?? 0, owner.QueryNpcGold("c") ?? 0), "the emptied source's record goes, so the new pile is recorded");
+    }
+
+    [TestMethod]
+    public void A_gift_of_the_heros_coins_is_refused_with_the_coins_kept_when_the_hero_pile_insert_item_script_fills_the_record_store()
+    {
+        using var owner = Session(1);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveGoldToHero(owner.Version, 500).Disposition);
+        ScriptGold(owner, SessionScriptPoint.InsertItem);
+        var host = new GetHost(owner, () => FillStore(owner), SessionScriptPoint.InsertItem);
+        var coins = owner.QueryGold();
+        var given = owner.GiveGoldToNpc(owner.Version, "b", 100, SessionHeroGrid.GoldKind, Accept, host);
+        Assert.IsTrue(host.Probed, "the insert-item script ran");
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, coins), (given.Disposition, given.Failure, owner.QueryGold()));
+        Assert.IsFalse(owner.QueryNpcHasGoldPile("b"));
+    }
+
+    [TestMethod]
+    public void A_barter_opening_leaves_the_containers_pile_when_its_insert_item_script_fills_the_record_store()
+    {
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf(), Limits = new GameSessionLimits(maxGoldRecords: 1) }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new(
+            [new("smith", SessionHolderKind.Npc, false, true, [], []), new("chest", SessionHolderKind.Container, false, false, [], ["gold-a", "gold-b"]), new("c", SessionHolderKind.Npc, false, true, [], [])],
+            [new("gold-a", InventoryStateTests.Facts(SessionItemType.Gold, 3200, quantity: 30, scripts: SessionScriptPoint.InsertItem), null), new("gold-b", InventoryStateTests.Facts(SessionItemType.Gold, 3200, quantity: 12, scripts: SessionScriptPoint.InsertItem), null)])).Failure);
+        owner.AttachHolderCells(holder => new CellCoord(100, 200));
+        var gold = new SessionItemKind(SessionItemType.Gold, 3200, 3200, 33200);
+        var host = new GetHost(owner, () => FillStore(owner), SessionScriptPoint.InsertItem);
+        var opened = owner.OpenBarter(owner.Version, "smith", "chest", identify: false, gold, Accept, host);
+        Assert.IsTrue(host.Probed, "the insert-item script ran");
+        Assert.AreEqual((GameSessionFailure.BudgetExceeded, 0, 0), (opened.Failure, opened.Coins, opened.Piles), "no pile of the container moved");
+        Assert.IsFalse(owner.QueryNpcHasGoldPile("smith"));
+        Assert.IsFalse(owner.IsItemDestroyed("gold-a"), "the container's piles are not destroyed");
+    }
+
+    // ARC-SCRIPT-4537 / ARC-SCRIPT-4510 for the ammunition path (the same NewNpcEntry and UnitsRefusal): hero stack "made:1" of 20 units, the record store holding the seed stack's record and the hero's.
+    private static readonly SessionItemKind Bullets = new(SessionItemType.Ammo, 7059, 3301, 33301);
+
+    private static GameSessionOwner AmmoSession(int ammoRecords)
+    {
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf(), Limits = new GameSessionLimits(maxAmmoRecords: ammoRecords) }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new(
+            [new("a", SessionHolderKind.Npc, false, true, [], ["arrows"]), new("b", SessionHolderKind.Npc, false, true, [], []), new("c", SessionHolderKind.Npc, false, true, [], ["slugs"])],
+            [new("arrows", InventoryStateTests.Facts(SessionItemType.Ammo, 3301, quantity: 30) with { AmmoType = 1 }, null), new("slugs", InventoryStateTests.Facts(SessionItemType.Ammo, 3302, quantity: 9) with { AmmoType = 2 }, null)])).Failure);
+        owner.AttachHolderCells(_ => new CellCoord(100, 200));
+        Assert.AreEqual("made:1", owner.TakeAmmoFromNpc(owner.Version, "a", "arrows", 20, Bullets, Accept).Item);
+        return owner;
+    }
+
+    [TestMethod]
+    public void A_new_ammunition_stack_keeps_its_units_when_the_get_script_fills_the_record_store()
+    {
+        using var owner = AmmoSession(3);
+        owner.AttachItemScripts(prototype => prototype == Bullets.Prototype ? new SessionPrototypeScript[] { new(SessionScriptPoint.Get, GetScript, 0, 0) } : null);
+        var host = new GetHost(owner, () => owner.SpendAmmo(owner.Version, new("c"), 2, 1));
+        var given = owner.GiveAmmoToNpc(owner.Version, "b", "made:1", 5, Bullets, Accept, host);
+        Assert.IsTrue(host.Probed, "the get script ran");
+        Assert.AreEqual((GameSessionDisposition.Changed, "made:2"), (given.Disposition, given.Item));
+        Assert.AreEqual((15, 5), (owner.QueryAmmo("made:1")!.Value.Units, owner.QueryAmmo("made:2")!.Value.Units), "the new stack holds its units");
+    }
+
+    [TestMethod]
+    public void An_ammunition_move_whose_source_insert_item_script_fills_the_record_store_is_refused_with_the_units_in_the_source()
+    {
+        using var owner = AmmoSession(3);
+        owner.AttachItemScripts(prototype => prototype == Bullets.Prototype ? new SessionPrototypeScript[] { new(SessionScriptPoint.InsertItem, GetScript, 0, 0) } : null);
+        var host = new GetHost(owner, () => owner.SpendAmmo(owner.Version, new("c"), 2, 1), SessionScriptPoint.InsertItem);
+        var given = owner.GiveAmmoToNpc(owner.Version, "b", "made:1", 5, Bullets, Accept, host);
+        Assert.IsTrue(host.Probed, "the insert-item script ran");
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, 20), (given.Disposition, given.Failure, owner.QueryAmmo("made:1")!.Value.Units));
+        Assert.AreEqual(0, owner.QueryPlacedItems().Count);
     }
 }

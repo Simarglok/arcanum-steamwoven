@@ -151,6 +151,14 @@ public sealed partial class GameSessionOwner
                     PileLineInsert(insert, entry.Entity, npc);
                     if (insert.Runs!.Failure != GameSessionFailure.None) break;
                 }
+                // ARC-SCRIPT-4537 (ledger IAT32): a pile's insert-item run may have filled the gold record store: the merchant's new pile could not be recorded after the container's pile is gone, so the pile stays where it is (the open goes on with
+                // the next pile, as for any refused merchant pile) instead of its coins being lost.
+                if (sourceFirst && target is null && pile is null &&
+                    _inventory.Piles.Count - (_inventory.Piles.ContainsKey(entry.Entity) ? 1 : 0) >= _limits.MaxGoldRecords)
+                {
+                    refusedPile ??= RejectItem(GameSessionFailure.BudgetExceeded);
+                    continue;
+                }
                 if (container is not null) PileLineRemoval(insert, entry.Entity, container);
                 if (!PileGone(insert, entry.Entity)) DestroyObject(entry.Entity);
                 movedCoins += entry.Facts.Quantity!.Value;
