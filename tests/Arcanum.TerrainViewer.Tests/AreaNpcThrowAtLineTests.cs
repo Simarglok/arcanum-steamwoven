@@ -160,13 +160,13 @@ public sealed partial class AreaWorldObjectScriptTests
     }
 
     // A wielded dagger of the NPC (weapon slot, DefaultThrows): its row holds the given scripts, the NPC's critter fields train throwing.
-    private static (AreaItemScriptHost Items, SessionCritterCombat Combat, SessionNpcWieldScripts Wearer) NpcWieldingDagger(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] scripts, Func<int, Arcanum.Data.Characters.EffectRule?>? effectRules = null)
+    private static (AreaItemScriptHost Items, SessionCritterCombat Combat, SessionNpcWieldScripts Wearer) NpcWieldingDagger(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] scripts, Func<int, Arcanum.Data.Characters.EffectRule?>? effectRules = null, bool invulnerable = false)
     {
         var npcRow = ItemRow(7, NpcType);
         var kind = new SessionItemKind(SessionItemType.Weapon, 2001, 3001, 32001);
         var map = new AreaInventoryMap(1,
             new SessionMapInventorySeed([new SessionSeedHolder(ThrowNpc, SessionHolderKind.Npc, false, true, [], [Grenade])],
-                [new SessionSeedItem(Grenade, new SessionItemFacts(kind, 5, 0, (int)EquipmentSlot.Weapon, null, [.. scripts.Select(s => s.Point)]), null)]),
+                [new SessionSeedItem(Grenade, new SessionItemFacts(kind, 5, 0, (int)EquipmentSlot.Weapon, null, [.. scripts.Select(s => s.Point)]) { Invulnerable = invulnerable }, null)]),
             new Dictionary<string, AreaObjectRecord> { [ThrowNpc] = npcRow, [Grenade] = ItemRow(8, 5, scripts) });
         AreaUseScriptHost host = null!;
         var items = new AreaItemScriptHost(session, [map], content, effectRules, shownScripts: () => host);
