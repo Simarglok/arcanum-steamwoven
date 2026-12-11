@@ -1,7 +1,7 @@
 namespace Arcanum.TerrainViewer.Core;
 
 /// <summary>
-/// ARC-SCRIPT-4483 (ledger IAT41; 0x54ED30): what a left press with an item on the cursor names. A press on an object of any kind but a wall (door, scenery,
+/// ARC-SCRIPT-4483 (ledger IAT42; 0x54ED30): what a left press with an item on the cursor names. A press on an object of any kind but a wall (door, scenery,
 /// container, item on the ground, critter) is an object press: the original checks the hero before the lift and goes on after it, so nothing puts
 /// the item back; a press that names no object, and a wall (the pick leaves walls out, 0x552050 → 0x4F2830), is a location press. A critter's press also throws at its live cell (an NPC the AI walked
 /// stands on its own cell); every other object throws at its own location.

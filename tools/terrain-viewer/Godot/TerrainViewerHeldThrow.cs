@@ -185,7 +185,7 @@ public partial class TerrainViewerApp
             && (AreaHeldThrowPress.AimsAtLiveCell(row.Type, IsAreaCompanion(row.Key), row.WorldX is not null && row.WorldY is not null) ? NpcCell(row) : LiveCell(_areaSession, row)) is { } at)
         {
             tile = at;
-            // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT41): every pressed object but a wall is an
+            // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
             // object press (a door or scenery too), so a lift that left the hero down puts nothing back; only a critter is struck (HeldThrowStruck reads its type).
             if (AreaHeldThrowPress.NamesObject(row.Type)) pressed = key;
         }

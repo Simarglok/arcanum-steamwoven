@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.TerrainViewer.Tests;
 
-/// <summary>ARC-SCRIPT-4483 (ledger IAT41): a press on any object kind with an item on the cursor is an object press (0x54ED30), not only a press on a critter.</summary>
+/// <summary>ARC-SCRIPT-4483 (ledger IAT42): a press on any object kind with an item on the cursor is an object press (0x54ED30), not only a press on a critter.</summary>
 [TestClass]
 public sealed class AreaHeldThrowPressTests
 {

@@ -76,7 +76,7 @@ public sealed partial class GameSessionOwner
             answer = runs.Run(SessionScriptPoint.Throw, thrown, SessionEventKinds.PlayerEntity, null);
         var over = runs.Failure != GameSessionFailure.None || IsItemDestroyed(thrown) || _inventory.PlacedItem(thrown) is null || _actor.Map != map;
         if (over) return Ended(thrown, moved, GameSessionFailure.None, answer);
-        // ARC-SCRIPT-4483 (ledger IAT41; 0x54ED30 → 0x54F25B, 0x44D730, 0x424070, 0x435080): a press on an object clears the cursor and pushes the throw goal 37, but a hero the lift killed already runs the dying goal 31 (priority 5), which the
+        // ARC-SCRIPT-4483 (ledger IAT42; 0x54ED30 → 0x54F25B, 0x44D730, 0x424070, 0x435080): a press on an object clears the cursor and pushes the throw goal 37, but a hero the lift killed already runs the dying goal 31 (priority 5), which the
         // push's interrupt cannot end, so the goal is not pushed: no script 6, no throw. The original loses the item then (in no list, off the cursor: a technical bug, fixed in both modes); here it stays on the tile.
         // A knocked-out hero runs a knock-down goal 62 (priority 3) the interrupt ends, so the goal is pushed and the hero throws.
         if (!split && request.ObjectPress && HeroDeadNow()) return Ended(thrown, moved, GameSessionFailure.None, null);

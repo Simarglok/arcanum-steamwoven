@@ -144,7 +144,7 @@ public sealed partial class AreaWorldObjectScriptTests
     [TestMethod]
     public void A_press_on_an_object_after_a_lift_that_killed_the_hero_runs_no_throw_script_and_throws_nothing()
     {
-        // ARC-SCRIPT-4483 (IAT41; 0x54ED30 → 0x54F25B): the dying goal 31 (priority 5) refuses the push of the throw goal 37, so script 6 never runs; the item stays on the tile (the original loses it).
+        // ARC-SCRIPT-4483 (IAT42; 0x54ED30 → 0x54F25B): the dying goal 31 (priority 5) refuses the push of the throw goal 37, so script 6 never runs; the item stays on the tile (the original loses it).
         WithContent(content =>
         {
             using var session = HeroAt(HeroAlignmentStart);
