@@ -75,15 +75,14 @@ public sealed partial class AreaWorldObjectScriptTests
         WithContent(content =>
         {
             using var session = HeroAt(HeroAlignmentStart);
-            var blades = BladesWith(session, content, [(SessionScriptPoint.WieldOff, 990)], [(SessionScriptPoint.WieldOn, 990)]);
+            var blades = BladesWith(session, content, [(SessionScriptPoint.WieldOff, 990)], [(SessionScriptPoint.WieldOn, 991)]);
             Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, blades.A, EquipmentSlot.Weapon, blades.FactsA, (_, _) => true, AcceptInsert, blades.Items).Disposition);
             var result = BestBlade(session, blades, AcceptInsert);
             Assert.AreEqual(blades.B, Weapon(session));
             var show = AreaEquipBestShow.Of(result);
-            CollectionAssert.AreEqual(new[] { AreaMessageEntry.Text(AreaMessageKind.Message, "The blade hums."), AreaMessageEntry.Text(AreaMessageKind.Message, "The blade hums.") }, show.Lines.ToArray(),
+            CollectionAssert.AreEqual(new[] { AreaMessageEntry.Text(AreaMessageKind.Message, "The old blade fades."), AreaMessageEntry.Text(AreaMessageKind.Message, "The new blade hums.") }, show.Lines.ToArray(),
                 "the take-off's line, then the wield's");
-            Assert.AreEqual(2, show.EyeCandies.Count);
-            Assert.IsTrue(show.EyeCandies.All(request => request.Number == 30), "the scripts' eye candy for the host to play");
+            CollectionAssert.AreEqual(new[] { 30, 31 }, show.EyeCandies.Select(request => request.Number).ToArray(), "the scripts' eye candy for the host to play, in the same order");
             Assert.AreEqual(0, AreaEquipBestShow.Of(session.WieldBestWeapon(session.Version, blades.Lookup, (_, _) => true, AcceptInsert, null, blades.Items)).Lines.Count, "a choice that moves nothing shows nothing");
         });
     }
