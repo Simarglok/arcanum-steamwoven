@@ -2,6 +2,7 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.InsertItemScriptTests;
@@ -22,11 +23,18 @@ public sealed class DestroyRemoveScriptTests
     {
         public Dictionary<int, ScrProgram> Programs { get; } = [];
         public List<string> Asked { get; } = [];
+        // ARC-SCRIPT-4500: a host that applies at a line, and a probe called when a run asks for an item's script slot (the item's turn in the walk).
+        public bool AtLine { get; set; }
+        public Action<string, int>? OnSlot { get; set; }
+        // ARC-SCRIPT-4521: an item whose remove-item script is another number than the shared one.
+        public Dictionary<string, int> Numbers { get; } = [];
+        public bool AppliesAtLine(int map) => AtLine;
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point)
         {
             Asked.Add($"slot {attachee.Code} {point}");
-            return point == SessionScriptPoint.RemoveItem && scripted.Contains(attachee.Code) ? new ScrSlot(RemoveScript, 0, 0) : null;
+            OnSlot?.Invoke(attachee.Code, point);
+            return point == SessionScriptPoint.RemoveItem && scripted.Contains(attachee.Code) ? new ScrSlot(Numbers.GetValueOrDefault(attachee.Code, RemoveScript), 0, 0) : null;
         }
 
         public ScrScriptLookup Script(int number) => Programs.TryGetValue(number, out var program) ? ScrScriptLookup.Of(program) : ScrScriptLookup.Missing;
@@ -87,6 +95,35 @@ public sealed class DestroyRemoveScriptTests
         Assert.IsFalse(owner.IsItemDestroyed("relic"), "the script's answer (skip default) is ignored: the item is dropped, not deleted");
     }
 
+    // ARC-SCRIPT-4500 (ledger IAT40; exe 0x43CCA0 → 0x4639E0): over a host that applies at a line the destroyed flag is written after the walk, a line that destroys the NPC again does nothing, and an item an earlier line took out of the list is not dropped.
+    [TestMethod]
+    public void A_destroyed_npcs_walk_writes_the_destroyed_flag_last_ignores_a_nested_destroy_and_skips_an_item_an_earlier_line_removed()
+    {
+        using var owner = With(SessionHolderKind.Npc);
+        var host = Hosted(owner, FlagAndPrint());
+        host.AtLine = true;
+        var flagAtTurn = new Dictionary<string, long?>();
+        GameSessionMutationResult? nested = null;
+        host.OnSlot = (code, point) =>
+        {
+            if (point != SessionScriptPoint.RemoveItem || flagAtTurn.ContainsKey(code)) return;
+            flagAtTurn[code] = Changed(owner, "holder", GameSessionOwner.ObjectDestroyedProperty);
+            if (code != "amulet") return;
+            nested = owner.DestroyMapNpc(owner.Version, Exterior, "holder", Spot, scripts: host);
+            Assert.IsNull(owner.DestroyMapNpcRefusal(Exterior, "holder", Spot, host), "the refusal query of a walking holder asks nothing");
+            // The relic, walked after the amulet, is taken out of the list by the amulet's line.
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.RemoveItemFromNpc(owner.Version, "holder", "relic", host).Disposition);
+        };
+        var result = owner.DestroyMapNpc(owner.Version, Exterior, "holder", Spot, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure), result.Failure.ToString());
+        Assert.AreEqual(GameSessionDisposition.NoChange, nested?.Disposition, "a destroy of the walking holder does nothing");
+        Assert.IsNull(flagAtTurn["amulet"], "the destroyed flag is not written while the items' scripts run");
+        Assert.AreEqual(1L, Changed(owner, "holder", GameSessionOwner.ObjectDestroyedProperty), "it is written when the walk ended");
+        Assert.IsNotNull(Changed(owner, "amulet", GameSessionOwner.ItemDroppedProperty));
+        Assert.IsTrue(owner.IsItemDestroyed("relic"), "the amulet's line deleted the relic");
+        Assert.IsNull(Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty), "a deleted item is not dropped");
+    }
+
     [TestMethod]
     public void A_destroyed_containers_taken_out_items_run_their_script_with_the_container_as_the_triggerer()
     {
@@ -100,6 +137,54 @@ public sealed class DestroyRemoveScriptTests
         Assert.AreEqual(true, ReadFlag(owner, 3));
         Assert.IsNotNull(Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty));
         Assert.IsNull(Changed(owner, "bread", GameSessionOwner.ItemDroppedProperty));
+    }
+
+    // ARC-SCRIPT-4508 (ledger IAT43; exe 0x43CCA0 → 0x4639E0): over a host that applies at a line a container's walk runs per item (item k's 28 sees the items before it on the ground), the destroyed condition is written after the walk,
+    // a destroy of the walking container does nothing and an item an earlier line removed is not dropped.
+    [TestMethod]
+    public void A_destroyed_containers_walk_runs_per_item_at_its_lines_with_the_condition_last_and_skips_an_item_an_earlier_line_removed()
+    {
+        using var owner = With(SessionHolderKind.Container);
+        var host = Hosted(owner, FlagAndPrint());
+        host.AtLine = true;
+        var seen = new Dictionary<string, (bool AmuletLies, bool RelicLies, bool Destroyed)>();
+        GameSessionMutationResult? nested = null;
+        host.OnSlot = (code, point) =>
+        {
+            if (point != SessionScriptPoint.RemoveItem || seen.ContainsKey(code)) return;
+            seen[code] = (Changed(owner, "amulet", GameSessionOwner.ItemDroppedProperty) is not null, Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty) is not null,
+                Changed(owner, "holder", GameSessionOwner.ObjectConditionProperty) is not null);
+            if (code != "amulet") return;
+            nested = owner.DestroyMapContainer(owner.Version, Exterior, "holder", Spot, junkPile: false, host);
+            Assert.IsNull(owner.DestroyMapContainerRefusal(Exterior, "holder", Spot, junkPile: false, host), "the refusal query of a walking container asks nothing");
+        };
+        var result = owner.DestroyMapContainer(owner.Version, Exterior, "holder", Spot, junkPile: false, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure), result.Failure.ToString());
+        CollectionAssert.AreEqual(new[] { "amulet", "relic" }, host.RemoveAsks, "the list is walked from its last item");
+        Assert.AreEqual((false, false), (seen["amulet"].RelicLies, seen["amulet"].Destroyed), "the first item's script sees nothing else on the ground and the container not yet destroyed");
+        Assert.AreEqual((true, false), (seen["relic"].AmuletLies, seen["relic"].Destroyed), "the second item's script sees the first already on the ground");
+        Assert.AreEqual(GameSessionDisposition.NoChange, nested?.Disposition, "a destroy of the walking container does nothing");
+        Assert.AreEqual((long)SessionObjectCondition.Destroyed, Changed(owner, "holder", GameSessionOwner.ObjectConditionProperty), "written when the walk ended");
+        Assert.IsNotNull(Changed(owner, "glass", GameSessionOwner.ItemDroppedProperty));
+        Assert.IsNull(Changed(owner, "bread", GameSessionOwner.ItemDroppedProperty));
+        Assert.AreEqual(true, ReadFlag(owner, 3));
+    }
+
+    [TestMethod]
+    public void A_containers_line_that_removes_a_later_item_leaves_it_undropped()
+    {
+        using var owner = With(SessionHolderKind.Container);
+        var host = Hosted(owner, FlagAndPrint());
+        host.AtLine = true;
+        host.OnSlot = (code, point) =>
+        {
+            if (point == SessionScriptPoint.RemoveItem && code == "amulet") owner.DestroyItem(owner.Version, "relic", new ItemCondition(20, 0, 0, false));
+        };
+        var result = owner.DestroyMapContainer(owner.Version, Exterior, "holder", Spot, junkPile: false, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition, result.Failure.ToString());
+        Assert.IsTrue(owner.IsItemDestroyed("relic"));
+        Assert.IsNull(Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty));
+        Assert.IsNotNull(Changed(owner, "amulet", GameSessionOwner.ItemDroppedProperty));
     }
 
     [TestMethod]

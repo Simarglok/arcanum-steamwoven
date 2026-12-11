@@ -11,11 +11,14 @@ a compile error) runs as before and says so; `--take-focus` asks for the old beh
 """
 from __future__ import annotations
 
+import json
+import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
 import sys
-from typing import Callable, Mapping
+from typing import Callable, Mapping, Sequence
 
 SOURCE = Path(__file__).resolve().with_name("focus_guard_native") / "arcanum_nofocus.m"
 LIBRARY = "arcanum_nofocus.dylib"
@@ -78,3 +81,79 @@ def carry(environ: dict[str, str], library: Path | None) -> dict[str, str]:
 
 def reads(environ: Mapping[str, str]) -> str | None:
     return environ.get(CARRIER) or None
+
+
+# ARC-DEV-4498: dyld drops DYLD_INSERT_LIBRARIES for a hardened-runtime binary without this entitlement, so the guard is
+# silently not loaded. The check reads the binary's entitlements with codesign, cached per path, mtime and size.
+ENTITLEMENT = "com.apple.security.cs.allow-dyld-environment-variables"
+MACHO_MAGIC = (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca")
+
+
+def godot_binary(command: "Sequence[str]", environ: Mapping[str, str]) -> str | None:
+    """The Godot program a window command starts: a `GODOT=` word, else the first word whose file name starts with
+    `godot`, else the environment's GODOT. None when it cannot be told (nothing is then judged)."""
+    for word in command:
+        if word.startswith("GODOT="):
+            return word[len("GODOT="):] or None
+    for word in command:
+        if "=" not in word.split("/")[0] and Path(word).name.lower().startswith("godot") and Path(word).name != "godot_canonical":
+            return word
+    return environ.get("GODOT") or None
+
+
+def _has_entitlement(output: str) -> bool:
+    """True when the codesign dump (the `[Key]` listing or the XML plist) holds the key set to true."""
+    at = output.find(ENTITLEMENT)
+    if at < 0:
+        return False
+    rest = output[at + len(ENTITLEMENT):]
+    ends = [i for i in (rest.find("[Key]"), rest.find("<key>")) if i >= 0]
+    segment = rest[:min(ends)] if ends else rest
+    return "true" in segment.lower()
+
+
+def entitlement_state(binary: str, cache: Path | None = None, *, run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+                      which: Callable[[str], str | None] = shutil.which) -> tuple[bool | None, str]:
+    """(True | False | None, why): whether `binary` carries the dyld entitlement. None = not a Mach-O program or codesign
+    unavailable (not judged). A False answer names the fix. Never raises; cached in the JSON file `cache` by path, mtime, size."""
+    path = which(binary) or binary
+    try:
+        info = Path(path).stat()
+        with open(path, "rb") as handle:
+            if handle.read(4) not in MACHO_MAGIC:
+                return None, f"{path} is not a Mach-O program"
+    except OSError:
+        return None, f"cannot read {path}"
+    key = f"{Path(path).resolve()}|{info.st_mtime_ns}|{info.st_size}"
+    table: dict = {}
+    if cache is not None:
+        try:
+            table = json.loads(cache.read_text())
+        except (OSError, ValueError):
+            table = {}
+    if isinstance(table, dict) and isinstance(table.get(key), bool):
+        found = table[key]
+    else:
+        try:
+            done = run((which("codesign") or "codesign", "-dv", "--entitlements", "-", path), capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return None, "codesign is not available"
+        if done.returncode != 0 and "not signed" not in (done.stderr or ""):
+            return None, f"codesign could not read {path}"
+        text = (done.stdout or "") + (done.stderr or "")
+        # dyld drops DYLD_* only for a hardened-runtime binary: an unsigned or ad-hoc build without the runtime flag
+        # (a local scons build) loads the guard whatever its entitlements
+        hardened = done.returncode == 0 and re.search(r"flags=0x[0-9a-f]+\([^)]*\bruntime\b", text) is not None
+        found = (not hardened) or _has_entitlement(text)
+        if cache is not None:
+            try:
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                private = cache.with_name(f".{os.getpid()}-{cache.name}")
+                private.write_text(json.dumps({**(table if isinstance(table, dict) else {}), key: found}))
+                os.replace(private, cache)
+            except OSError:
+                pass
+    if found:
+        return True, ""
+    return False, (f"{path} lacks the {ENTITLEMENT} entitlement, so dyld drops {INSERT} and the guard is not loaded "
+                   f"(use the Godot app of /Applications, or re-sign this build with that entitlement)")

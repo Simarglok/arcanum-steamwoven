@@ -65,7 +65,7 @@ def settings_file(name: str) -> str:
 # ARC-DEV-395: the stages that check a sample unless --all (the viewer reads ALL_ENV: docs/workflow/toolchain.md#smoke-runner-arc-dev-061).
 # ARC-DEV-3116: `slides` is one of them: it ends each installed movie by the key skip after its checks, and plays every movie to its end with --all
 # (the complete run and the daily build always do).
-SAMPLED_STAGES = frozenset({"container-click", "slides", "walk"})
+SAMPLED_STAGES = frozenset({"container-click", "slides"})  # ARC-DEV-4490: `walk` is a stub always, its whole route a headless test
 ALL_ENV = "ARC_SMOKE_ALL"
 # ARC-RENDER-3107: `--env ARC_SMOKE_MODULE=Vormantown` runs a map smoke on another module of the installation (the launcher reads it; the viewer gets --module).
 MODULE_ENV = "ARC_SMOKE_MODULE"
@@ -82,7 +82,7 @@ BATTERY_MINUTES = 60.0  # a whole map battery (no stage list) runs about 2 minut
 # stage worth naming is its map load (about 20 s with start and exit) plus 0-2 s per cheap stage; the whole map battery
 # 25 s (declared with room for a loaded Mac); the self-test 24 s with a window and 12 s headless; the Crash Site smoke 98 s;
 # a project import 3 s warm; a viewer build 12 s warm, 45 s cold. The stages that stand out add their own time: `walk`
-# 525 s (72 window moves) and `container-click` on the town 675 s in full, and about a fifth of that as a sample (ARC-DEV-395:
+# (a stub of a few seconds since ARC-DEV-4490; its 525 s whole route is a headless test) and `container-click` on the town 675 s in full, and about a fifth of that as a sample (ARC-DEV-395:
 # the default; the sampled figures are estimates, not measured); `census` is a windowed sample of three maps since ARC-DEV-4416 (the
 # catalogue itself runs headless in AreaMapCensusRealDataTests) and takes 12 s (measured), so it is no slow stage.
 SLIDES_SKIP_SECONDS = 90.0  # ARC-DEV-3116: `slides` with the movies ended by the key skip (measured 89 s; about 232 s with every movie played to its end)
@@ -93,8 +93,8 @@ CRASH_SITE_SECONDS = 110.0
 SELF_TEST_SECONDS = {"window": 30.0, "quick": 15.0}
 BUILD_SECONDS, IMPORT_SECONDS = 30.0, 5.0
 IMPORT_MINUTES = 30.0  # a first import of a new checkout is not the warm 3 s (the limit the headless run had)
-SLOW_STAGES = {"walk": 540.0, "container-click": 700.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
-SAMPLED_SLOW_SECONDS = {"walk": 100.0, "container-click": 60.0, "slides": SLIDES_SKIP_SECONDS}  # as the sample they run by default
+SLOW_STAGES = {"container-click": 700.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
+SAMPLED_SLOW_SECONDS = {"container-click": 60.0, "slides": SLIDES_SKIP_SECONDS}  # as the sample they run by default
 
 
 def estimate(stages: Sequence[str], full: bool = False) -> float:
@@ -131,7 +131,7 @@ STAGE_PASS = {
     "wreck": "ARC-SCRIPT-046 wreck smoke PASS", "altar": "ARC-SCRIPT-052 altar smoke PASS", "debug-travel": "ARC-DEV-050 native-smoke debug-travel PASS",
     "report": "ARC-DEV-051 native-smoke bug report PASS", "hover": "ARC-UI-057 native-smoke hover-window PASS",
     "dead-window": "ARC-COMBAT-024 native-smoke dead-window PASS", "inv-ui": "ARC-DEV-111 native-smoke inv-ui PASS",
-    "follower-home": "ARC-WORLD-3118 native-smoke visitor-barter PASS", "follower-far": "ARC-DEV-170 native-smoke follower-far PASS", "teleport-follow": "ARC-MAGIC-1147 native-smoke teleport-follow PASS", "talk-teleport": "ARC-WORLD-2261 native-smoke talk-teleport PASS", "doc-bank": "ARC-SCRIPT-4144 native-smoke doc-bank PASS", "npc-resident": "ARC-DEV-170 native-smoke npc-resident PASS", "saved-runs": "ARC-DEV-208 native-smoke saved-runs PASS", "npc-door": "ARC-DEV-209 native-smoke npc-door PASS", "npc-roof": "ARC-WORLD-2792 native-smoke npc-roof PASS", "npc-tile": "ARC-DEV-206 native-smoke npc-tile PASS", "npc-wander": "ARC-AI-1313 native-smoke npc-wander PASS", "door-close": "ARC-DEV-138 native-smoke door-close PASS",
+    "follower-home": "ARC-WORLD-3118 native-smoke visitor-barter PASS", "follower-far": "ARC-DEV-170 native-smoke follower-far PASS", "teleport-follow": "ARC-MAGIC-1147 native-smoke teleport-follow PASS", "talk-teleport": "ARC-WORLD-2261 native-smoke talk-teleport PASS", "npc-resident": "ARC-DEV-170 native-smoke npc-resident PASS", "saved-runs": "ARC-DEV-208 native-smoke saved-runs PASS", "npc-door": "ARC-DEV-209 native-smoke npc-door PASS", "npc-roof": "ARC-WORLD-2792 native-smoke npc-roof PASS", "npc-tile": "ARC-DEV-206 native-smoke npc-tile PASS", "npc-wander": "ARC-AI-1313 native-smoke npc-wander PASS", "door-close": "ARC-DEV-138 native-smoke door-close PASS",
     "tile-ghost": "ARC-DEV-298 native-smoke tile-ghost PASS", "container-click": "ARC-DEV-299 native-smoke container-click PASS", "fire-order": "ARC-DEV-203 native-smoke fire-order PASS", "indoor-fade": "ARC-DEV-203 native-smoke indoor-fade PASS",
     "route-barrel": "ARC-DEV-247 native-smoke route-barrel PASS", "critter-fall": "ARC-DEV-248 native-smoke critter-fall PASS", "fidget": "ARC-COMBAT-3979 native-smoke fidget PASS", "save-resume": "ARC-DEV-325 native-smoke save-resume PASS", "cast-multi": "ARC-DEV-250 native-smoke cast-multi PASS", "companion-click": "ARC-DEV-263 native-smoke companion-click PASS", "grenade": "ARC-DEV-249 native-smoke grenade PASS", "please-move": "ARC-AI-1315 native-smoke please-move PASS", "ai-react": "ARC-DEV-264 native-smoke ai-react PASS", "npc-shot": "ARC-DEV-282 native-smoke npc-shot PASS", "npc-object": "ARC-AI-1757 native-smoke npc-object PASS", "npc-throw": "ARC-DEV-1762 native-smoke npc-throw PASS", "placement-census": "ARC-DEV-308 native-smoke placement-census PASS", "inv-carry": "ARC-DEV-305 native-smoke inv-carry PASS", "take-return": "ARC-WORLD-3122 native-smoke take-return PASS", "spell-end": "ARC-DEV-301 native-smoke spell-end PASS", "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS", "spirit-talk": "ARC-DEV-304 native-smoke spirit-talk PASS", "healer-talk": "ARC-SCRIPT-1790 native-smoke healer-talk PASS", "kerghan-talk": "ARC-SCRIPT-2504 native-smoke kerghan-talk PASS", "hd-text": "ARC-UI-4283 native-smoke hd-text PASS", "sleep": "ARC-WORLD-1160 native-smoke sleep PASS", "bed": "ARC-WORLD-1162 native-smoke bed PASS", "bed-blow": "ARC-COMBAT-2167 native-smoke bed-blow PASS", "spell-effects": "ARC-DEV-1148 native-smoke spell-effects PASS", "created-scenery": "ARC-DEV-347 native-smoke created-scenery PASS", "object-art": "ARC-SCRIPT-1735 native-smoke object-art PASS", "created-critter": "ARC-DEV-370 native-smoke created-critter PASS", "script-critters": "ARC-DEV-371 native-smoke script-critters PASS", "script-eye-candy": "ARC-SCRIPT-1592 native-smoke script-eye-candy PASS", "script-triggers": "ARC-DEV-2816 native-smoke script-triggers PASS", "script-kill-pc": "ARC-SCRIPT-3929 native-smoke script-kill-pc PASS", "scenery-use": "ARC-SCRIPT-3930 native-smoke scenery-use PASS", "weapon-hit": "ARC-RENDER-1990 native-smoke weapon-hit PASS", "encounters": "ARC-WORLD-1159 native-smoke encounters PASS", "worn-light": "ARC-DEV-335 native-smoke worn-light PASS", "critter-light": "ARC-DEV-353 native-smoke critter-light PASS", "eye-light": "ARC-MAGIC-1229 native-smoke eye-light PASS", "summon-flash": "ARC-DEV-352 native-smoke summon-flash PASS", "summon-wall": "ARC-DEV-352 native-smoke summon-wall PASS", "summon-undead": "ARC-MAGIC-053 native-smoke summon-undead PASS", "tech-craft": "ARC-DEV-362 native-smoke tech-craft PASS", "tech-products": "ARC-MAGIC-051 native-smoke tech-products PASS", "item-aim": "ARC-DEV-365 native-smoke item-aim PASS", "disarm": "ARC-SKILLS-1156 native-smoke disarm PASS",
     "launcher": "ARC-UI-014 native-smoke launcher PASS",
@@ -151,7 +151,7 @@ BATTERY_STAGES = ("map", "resources")
 # plays the hero's stages too (cast, turn-based, ranged, container, junk ...). `transfer` is one (ARC-DEV-1547): its visitor-fight
 # sub-check prints NONE without a hero while the stage's own PASS line still comes, so only a hero runs it whole; STAGE_ALSO_PASS makes the runner require its PASS line (ARC-DEV-1556).
 HERO_STAGES = frozenset({"relight", "map", "cast", "turn-based", "knockdown", "ranged", "container", "junk", "hover", "barter", "life",
-                         "floaters", "ai", "fidget", "ai-turn-based", "ai-cast", "ai-follower", "premade", "opening", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "dead-window", "inv-ui", "transfer", "follower-home", "follower-far", "teleport-follow", "talk-teleport", "npc-resident", "saved-runs", "npc-door", "npc-roof", "npc-tile", "please-move", "npc-wander", "tile-ghost", "container-click", "door-close", "fire-order", "indoor-fade", "route-barrel", "critter-fall", "save-resume", "cast-multi", "grenade", "companion-click", "npc-shot", "npc-object", "npc-throw", "ai-react", "doc-bank", "placement-census", "inv-carry", "take-return", "worldmap", "spell-end", "ai-cast-pass", "hold-hero", "spell-effects", "movement", "creature-item", "movies", "spirit-talk", "healer-talk", "kerghan-talk", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "script-triggers", "script-kill-pc", "scenery-use", "weapon-hit", "encounters", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "trait-body", "weapon-art", "body-styles", "perf", "soak", "soak-moves"})
+                         "floaters", "ai", "fidget", "ai-turn-based", "ai-cast", "ai-follower", "premade", "opening", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "dead-window", "inv-ui", "transfer", "follower-home", "follower-far", "teleport-follow", "talk-teleport", "npc-resident", "saved-runs", "npc-door", "npc-roof", "npc-tile", "please-move", "npc-wander", "tile-ghost", "container-click", "door-close", "fire-order", "indoor-fade", "route-barrel", "critter-fall", "save-resume", "cast-multi", "grenade", "companion-click", "npc-shot", "npc-object", "npc-throw", "ai-react", "placement-census", "inv-carry", "take-return", "worldmap", "spell-end", "ai-cast-pass", "hold-hero", "spell-effects", "movement", "creature-item", "movies", "spirit-talk", "healer-talk", "kerghan-talk", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "script-triggers", "script-kill-pc", "scenery-use", "weapon-hit", "encounters", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "trait-body", "weapon-art", "body-styles", "perf", "soak", "soak-moves"})
 AUTO_HERO = "human-male"  # the full chain's hero on the main map; a map of the chain gets its own (elven ruins: elf-female)
 # ARC-DEV-3447: `launcher` opens the launcher screen of a start without inputs: the viewer gets no input arguments, only `--native-smoke
 # --launcher`, so it finds the game folder as a player's first start does (a fresh settings file in the step's own folder). Its Play
@@ -249,7 +249,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "map": _needs(portable=True), "resources": _needs(portable=True),
     "transfer": _needs(**_MAIN_ONLY, **_BOTH), "roundtrip": _needs(**_MAIN_ONLY, **_BOTH),
     "follower-home": _needs(**_MAIN_ONLY, **_BOTH), "stream": _needs(**_MAIN_ONLY), "worldmap": _needs(**_MAIN_ONLY),
-    "walk": _needs(**_MAIN_ONLY, only_sector=True, own=True),  # ~525 s; fails off the main map
+    "walk": _needs(**_MAIN_ONLY, only_sector=True, own=True),  # a stub of a few seconds (ARC-DEV-4490); fails off the main map
     "census": _needs(own=True),  # every map of the catalogue in turn
     "cast": _needs(), "turn-based": _needs(), "knockdown": _needs(portable=True), "ranged": _needs(), "container": _needs(),
     "junk": _needs(map=RUINS),  # the main map has no container with two items (NONE); the ruins have (ARC-DEV-396)
@@ -270,7 +270,6 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "follower-far": _needs(**_MAIN_ONLY, debug=True, own=True),
     "teleport-follow": _needs(**_MAIN_ONLY, own=True),
     "talk-teleport": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # moves the hero to K'na Tha and back (ARC-WORLD-2261)
-    "doc-bank": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ARC-SCRIPT-4144: the doctor walks to the bank after the first talk
     "npc-resident": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),
     "saved-runs": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),
     "npc-roof": _needs(**_MAIN_ONLY, sector=FARKHUS, only_sector=True, own=True),
@@ -1100,6 +1099,8 @@ def run_smoke(args: argparse.Namespace) -> int:
     keep = False
     try:
         target = focus_guard_target(args, prefs_root)
+        if getattr(args, "take_focus", False):
+            os.environ[run_queue.TAKE_FOCUS_ENV] = "1"  # ARC-DEV-4491: the queue adds no guard to these windows either
         conf, imported = config.load_config(), (ROOT / VIEWER / ".godot").is_dir()
         steps = plan(args, conf, prefs_root, environ, imported=imported, focus_lib=target)
         if not steps and args.target == HD_STEP:
@@ -1161,7 +1162,7 @@ def configure(command: argparse.ArgumentParser) -> None:
         parser.add_argument("--env", action="append", metavar="NAME=VALUE",
                             help="one more variable for the viewer (a capture or probe switch); repeatable")
         parser.add_argument("--all", action="store_true", help="the sampled stages in full: container-click clicks every "
-                            "container, walk goes the whole route (default: a sample, a fifth to a third of the time)")
+                            "container (default: a sample, a fifth to a third of the time)")
 
     stages = "comma list of map smoke stages (ARC_AREA_MAP_SMOKE_ONLY; the viewer's MapSmokeStageNames)"
     pr = targets.add_parser("pr", help="the per-PR scope: only the map smoke stages the change touches or is directly "

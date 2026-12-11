@@ -89,6 +89,9 @@ public enum SessionRestockOutcome
 public sealed record SessionRestockRegeneration(string Holder, SessionRestockOutcome Outcome, int Removed, int Coins, string? Pile,
     IReadOnlyList<string> Created, int Refused, int Skipped)
 {
+    /// <summary>ARC-SCRIPT-4521: no regeneration ran.</summary>
+    internal static readonly SessionRestockRegeneration None = new("", SessionRestockOutcome.Unsupported, 0, 0, null, [], 0, 0);
+
     /// <summary>ARC-WORLD-103: an NPC's best-items wield after the regeneration (RK15); null for a container and for a regeneration that
     /// changed nothing.</summary>
     public SessionNpcWield? Wield { get; init; }
@@ -97,6 +100,15 @@ public sealed record SessionRestockRegeneration(string Holder, SessionRestockOut
 
     /// <summary>ARC-SCRIPT-2887: the lines the get and insert-item scripts of the created items printed, in order, for the host to show; empty when none (<see cref="ISessionRestockWorld.ItemScripts"/>).</summary>
     public IReadOnlyList<SessionScriptMessage> Messages { get; init; } = [];
+
+    /// <summary>ARC-SCRIPT-4521: the first failure the clear's removal runs or the made goods' scripts applied at their lines ended in (the clear's first); none when they all finished.</summary>
+    public GameSessionFailure ScriptFailure { get; init; }
+
+    /// <summary>ARC-SCRIPT-4521: every line the regeneration's runs printed in the order they ran: the clear's remove-item runs, then the made goods' scripts.</summary>
+    public IReadOnlyList<SessionScriptMessage> PrintedLines => [.. Removals.Messages, .. Messages];
+
+    /// <summary>ARC-SCRIPT-4521: <see cref="ScriptFailure"/>, else none.</summary>
+    internal GameSessionFailure FirstFailure => Removals.Failure != GameSessionFailure.None ? Removals.Failure : ScriptFailure;
 }
 
 /// <summary>ARC-UI-038: what a regeneration asked for directly did (<see cref="GameSessionOwner.RegenerateInventory"/>).</summary>
@@ -383,7 +395,7 @@ public sealed partial class GameSessionOwner
             else skipped++;
         }
         if (plan.Generates) _inventory.Generated.Add(new(map, plan.Holder));
-        return new(plan.Holder, plan.Outcome, plan.Deleted.Count, coins, pile, created.AsReadOnly(), refused, skipped) { Removals = removals.Result, Messages = report.Messages.AsReadOnly() };
+        return new(plan.Holder, plan.Outcome, plan.Deleted.Count, coins, pile, created.AsReadOnly(), refused, skipped) { Removals = removals.Result, Messages = report.Messages.AsReadOnly(), ScriptFailure = report.Failure };
     }
 
     private enum RestockCreation { Created, Refused, Skipped }
@@ -436,7 +448,7 @@ public sealed partial class GameSessionOwner
                 if ((long)into.Units + units > int.MaxValue || !_inventory.Ammo.ContainsKey(into.Entity) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords)
                     return RestockCreation.Skipped;
                 // ARC-SCRIPT-2909 (0x463E20 → 0x4617F0 → 0x466640's merge branch): the line's created ammunition object runs its get (4) and insert-item (21) scripts with the holder as the triggerer before it is destroyed and its units join the stack.
-                var incoming = NewNpcEntry(plan.Holder, item.Kind, InventoryDomain.MadeFacts(item.Kind) with { AmmoType = type, Quantity = units }, insert, out var mergeRefusal, plan.Kind, scripts, report, mergeInto: into, record: (_, _) => RaiseStack(into, units));
+                var incoming = NewNpcEntry(plan.Holder, item.Kind, InventoryDomain.MadeFacts(item.Kind) with { AmmoType = type, Quantity = units }, insert, out var mergeRefusal, plan.Kind, scripts, report, mergeInto: into, record: (_, _) => RaiseStack(into, units), destroyRefused: true);
                 if (incoming is null) return mergeRefusal?.Failure == GameSessionFailure.InsertRefused ? RestockCreation.Refused : RestockCreation.Skipped;
                 entity = into.Entity;
                 return RestockCreation.Created;
@@ -445,7 +457,7 @@ public sealed partial class GameSessionOwner
         }
         var facts = ammo ? InventoryDomain.MadeFacts(item.Kind) with { AmmoType = item.AmmoType, Quantity = item.Units } : InventoryDomain.MadeFacts(item.Kind);
         var created = NewNpcEntry(plan.Holder, item.Kind, facts, insert, out var refusal, plan.Kind, scripts, report,
-            record: ammo ? (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, item.AmmoType!.Value, item.Units!.Value) : null, recordsFull: ammo ? AmmoRecordsFull : null);
+            record: ammo ? (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, item.AmmoType!.Value, item.Units!.Value) : null, recordsFull: ammo ? AmmoRecordsFull : null, destroyRefused: true);
         if (created is null) return refusal?.Failure == GameSessionFailure.InsertRefused ? RestockCreation.Refused : RestockCreation.Skipped;
         entity = created.Value.Entity;
         return RestockCreation.Created;

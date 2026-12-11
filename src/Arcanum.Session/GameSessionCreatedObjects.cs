@@ -201,12 +201,21 @@ public sealed partial class GameSessionOwner
         SessionCreatedObjectResult Reject(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, null, new(_identity, _revision));
         if (!SessionValidation.Entity(entity) || SessionCreatedObject.KindOf(entity) is null) return Reject(GameSessionFailure.InvalidCreatedObject);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        if (_inventory.Objects.CreatedObject(entity) is not { } held) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, new(_identity, _revision));
+        // ARC-SCRIPT-4500: a line of the critter's own walk that destroys it again does nothing (the outer destroy ends it).
+        if (_inventory.Objects.CreatedObject(entity) is not { } held || _walkingHolders.Contains(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, new(_identity, _revision));
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // ARC-WORLD-2503: a critter's invulnerable items are taken out and dropped first (planned before anything changes, so a refusal destroys nothing).
         var drops = PlanCreatedCritterDrops([held], cell);
         if (drops.Refusal != GameSessionFailure.None) return Reject(drops.Refusal);
         // ARC-SCRIPT-2903 (IE3): the remove-item scripts of the dropped items, made and prepared before anything changes; a refusal destroys nothing.
+        if (CreatedWalkAtLinePlans(drops.Drops, scripts) is { } linePlans)
+        {
+            // ARC-SCRIPT-4500 (IAT40): over a host that applies at a line the party links go first and the walk runs per item at its lines, the critter's own destroy after it.
+            var (lineFailure, lineMessages) = CreatedWalksAtLine(linePlans);
+            if (_inventory.Objects.CreatedObject(entity) is not null) DestroyObject(entity);
+            if (_revision != long.MaxValue) Revise();
+            return new(GameSessionDisposition.Changed, lineFailure, held, new(_identity, _revision)) { Messages = lineMessages };
+        }
         var removal = RunCreatedDestroyRemovals(drops, scripts);
         if (removal.Done is { } refused) return Reject(refused.Failure);
         if (!RemovalChangesFit(removal, [])) return Reject(GameSessionFailure.BudgetExceeded);
@@ -223,7 +232,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(entity) || SessionCreatedObject.KindOf(entity) is null) return GameSessionFailure.InvalidCreatedObject;
-        if (_inventory.Objects.CreatedObject(entity) is not { } held) return null;
+        if (_inventory.Objects.CreatedObject(entity) is not { } held || _walkingHolders.Contains(entity)) return null;
         if (_revision >= long.MaxValue - 2) return GameSessionFailure.RevisionExhausted;
         var drops = PlanCreatedCritterDrops([held], cell);
         if (drops.Refusal != GameSessionFailure.None) return drops.Refusal;
@@ -245,13 +254,21 @@ public sealed partial class GameSessionOwner
         SessionCreatedObjectsResult Reject(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, [], new(_identity, _revision));
         if (entities.Count > SessionCreatedObject.MaxObjects || entities.Any(entity => !SessionValidation.Entity(entity) || SessionCreatedObject.KindOf(entity) is null)) return Reject(GameSessionFailure.InvalidCreatedObject);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        var held = entities.Distinct(StringComparer.Ordinal).Select(entity => _inventory.Objects.CreatedObject(entity)).OfType<SessionCreatedObject>().ToArray();
+        var held = entities.Distinct(StringComparer.Ordinal).Where(entity => !_walkingHolders.Contains(entity)).Select(entity => _inventory.Objects.CreatedObject(entity)).OfType<SessionCreatedObject>().ToArray();
         if (held.Length == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, [], new(_identity, _revision));
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // ARC-WORLD-2503: the critters' invulnerable items are dropped first, all planned before anything changes (the budgets count the whole list's drops).
         var drops = PlanCreatedCritterDrops(held, null);
         if (drops.Refusal != GameSessionFailure.None) return Reject(drops.Refusal);
         // ARC-SCRIPT-2903 (IE3): the remove-item scripts of all the dropped items, in one run set made and prepared before anything changes.
+        if (CreatedWalkAtLinePlans(drops.Drops, scripts) is { } linePlans)
+        {
+            // ARC-SCRIPT-4500 (IAT40): as DestroyCreatedObject, the critters' walks in the list's order.
+            var (lineFailure, lineMessages) = CreatedWalksAtLine(linePlans);
+            foreach (var made in held) if (_inventory.Objects.CreatedObject(made.Entity) is not null) DestroyObject(made.Entity);
+            if (_revision != long.MaxValue) Revise();
+            return new(GameSessionDisposition.Changed, lineFailure, Array.AsReadOnly(held), new(_identity, _revision)) { Messages = lineMessages };
+        }
         var removal = RunCreatedDestroyRemovals(drops, scripts);
         if (removal.Done is { } refused) return Reject(refused.Failure);
         if (!RemovalChangesFit(removal, [])) return Reject(GameSessionFailure.BudgetExceeded);

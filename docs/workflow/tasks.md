@@ -401,7 +401,7 @@ narrowed the same day in ARC-DEV-061):
   A diff no zone covers (documents, tests, research tools) runs no smoke and the
   run says so. `--zones` names zones by hand, `--stages` still adds stages
   ([smoke zones](toolchain.md#smoke-runner-arc-dev-061)).
-- `container-click` and `walk` check a sample unless `--all` (ARC-DEV-395, owner
+- `container-click` checks a sample unless `--all` (`walk` is a stub always since ARC-DEV-4490, its whole route a headless test) (ARC-DEV-395, owner
   decision 2026-11-11); run them with `--all` when the change touches what the
   sample no longer proves ([sampled stages](toolchain.md#smoke-runner-arc-dev-061)).
   `slides` (ARC-DEV-3116, owner decision 2026-11-24) ends each installed movie by the

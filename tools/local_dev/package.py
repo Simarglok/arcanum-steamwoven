@@ -36,6 +36,11 @@ import tempfile
 from typing import Callable, Sequence
 import zipfile
 
+try:  # imported by the launcher modules, or run as a script (python3 package.py)
+    from . import focus_guard
+except ImportError:
+    import focus_guard  # type: ignore[no-redef]
+
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = Path("tools/terrain-viewer/Godot")
 SOLUTION = PROJECT / "Arcanum.TerrainViewer.sln"
@@ -481,6 +486,13 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             if reason is not None:
                 raise PackageHeld(f"the native smoke did not start the exported app: the owner is playing ({reason}); nothing "
                                   f"is installed into {output / platform.folder}")
+            # ARC-DEV-4491: the exported app opens a real window too, so it gets the focus guard like every smoke window.
+            if smoke_environment.get("ARCANUM_TAKE_FOCUS") != "1" and focus_guard.supported():
+                library, why = focus_guard.build(work / "focus-guard" / focus_guard.LIBRARY)
+                if library is None:
+                    say(f"note: {why}; the native smoke window may take the focus")
+                else:
+                    smoke_environment[focus_guard.INSERT] = str(library)
             text = step("smoke-menu", [str(executable), "--", "--native-smoke"], source, smoke_environment, logs, runner, SMOKE_MINUTES)
             check_smoke_log(text, commit, platform.user_folder)
             smoked = f"PASS (launcher and main menu, own user folder {platform.user_folder})"

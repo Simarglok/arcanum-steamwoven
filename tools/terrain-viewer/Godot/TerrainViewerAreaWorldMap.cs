@@ -143,7 +143,7 @@ public partial class TerrainViewerApp
     {
         if (!WorldMapActive || !WindowCanOpen(InterfaceMode.WorldMap)) return;
         // ARC-WORLD-1159 (0x560720): the opener is refused (message 602) for 4,000 real milliseconds after an encounter.
-        if (_worldMapLockedUntilHostMs > _clockHostMs)
+        if (_encounterAftermath.Locked(_clockHostMs))
         {
             _worldMapStatus = "the world map cannot be opened right now (message 602)";
             GD.Print("ARC-WORLD-1159 world map refused after an encounter");

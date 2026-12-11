@@ -175,20 +175,56 @@ public sealed partial class GameSessionOwner
         var removing = deleted.Where(entity => HeldItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)).Select(entity => (entity, (IReadOnlyList<int>)[SessionScriptPoint.RemoveItem])).ToArray();
         ItemScriptRuns? removalRuns = null;
         var standing = false;
+        // ARC-SCRIPT-4501 (IAT41; 0x56E720): over a host that applies at a line every component goes in turn (component 1 with its remove-item script, 28, run at its lines and then deleted, then component 2), so the second one's script sees the first gone; the products come after both.
+        ISessionItemScriptHost? lineHost = null;
         if (removing.Length > 0)
         {
             var host = ResolveItemScripts(null, out standing);
             if (host is null) return RejectAssembly(GameSessionFailure.ItemScriptUnsupported, plan);
-            var removal = RunRemovalScripts(removing, null, host);
-            if (removal.Done is { } refusedRemoval) return RejectAssembly(refusedRemoval.Failure, plan);
-            removalRuns = removal.Runs;
-            if (_revision == long.MaxValue) return RejectAssembly(GameSessionFailure.RevisionExhausted, plan);
+            if (removing.All(item => RemovalAtLine(item.entity, null, item.Item2, host))) lineHost = host;
+            else
+            {
+                var removal = RunRemovalScripts(removing, null, host);
+                if (removal.Done is { } refusedRemoval) return RejectAssembly(refusedRemoval.Failure, plan);
+                removalRuns = removal.Runs;
+                if (_revision == long.MaxValue) return RejectAssembly(GameSessionFailure.RevisionExhausted, plan);
+            }
         }
-        removalRuns?.Commit();
-        foreach (var (entity, stack) in spent)
+        var lineFailure = GameSessionFailure.None;
+        if (lineHost is not null)
         {
-            if (stack is { Units: > 1 } s) _inventory.Ammo[entity] = s with { Units = s.Units - 1 };
-            else DestroyObject(entity);
+            var plannedNext = NextMadeNumber();
+            foreach (var (entity, stack) in spent)
+            {
+                // A component an earlier line deleted is gone (the original reserved both before deleting; the second search is not repeated here).
+                if (IsItemDestroyed(entity)) continue;
+                if (stack is { Units: > 1 } s) { _inventory.Ammo[entity] = s with { Units = s.Units - 1 }; continue; }
+                if (!removing.Any(item => item.entity == entity)) { DestroyObject(entity); continue; }
+                var (lineRuns, failure) = RunEmptiedAtLine(entity, null, lineHost, () => DestroyObject(entity));
+                if (lineFailure == GameSessionFailure.None) lineFailure = failure;
+                DeliverStanding(lineRuns);
+            }
+            // A line that made items took the numbers the plan chose for the products: they take the next free ones in the same order.
+            if (NextMadeNumber() != plannedNext)
+            {
+                var renumbered = new Dictionary<string, string>(StringComparer.Ordinal);
+                var next = NextMadeNumber();
+                for (var i = 0; i < units.Count; i++)
+                {
+                    if (!units[i].NewObject && !units[i].Ground && !renumbered.ContainsKey(units[i].Entity)) continue;
+                    if (!renumbered.TryGetValue(units[i].Entity, out var entity)) renumbered[units[i].Entity] = entity = SessionMadeItem.EntityOf((int)next++);
+                    units[i] = units[i] with { Entity = entity };
+                }
+            }
+        }
+        else
+        {
+            removalRuns?.Commit();
+            foreach (var (entity, stack) in spent)
+            {
+                if (stack is { Units: > 1 } s) _inventory.Ammo[entity] = s with { Units = s.Units - 1 };
+                else DestroyObject(entity);
+            }
         }
         foreach (var unit in units)
         {
@@ -199,7 +235,7 @@ public sealed partial class GameSessionOwner
         }
         Revise();
         if (standing) DeliverStanding(removalRuns);
-        return Assembled(plan, units, components, firstRefusal);
+        return Assembled(plan, units, components, firstRefusal) with { Failure = lineFailure };
     }
 
     /// <summary>

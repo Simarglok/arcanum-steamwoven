@@ -66,4 +66,29 @@ public sealed class ScrNestingPolicyTests
         held[0].Dispose();
         Assert.AreEqual(0, policy.Depth, "ending an outer script ends what it still holds");
     }
+
+    // ARC-SCRIPT-4475: a triggered-script chain on a stack too small for the depth bound is refused as the depth bound refuses it, not run into an overflow.
+    [TestMethod]
+    public void A_chain_on_a_stack_too_small_for_the_depth_bound_is_refused_as_depth_bound()
+    {
+        var policy = new ScrNestingPolicy();
+        ScrNestingVerdict refusal = ScrNestingVerdict.Run;
+        var entered = 0;
+        void Nest()
+        {
+            // Eight kilobytes a level stand for the frames of a host-nested run (about 25 KB in the game).
+            Span<byte> frame = stackalloc byte[8192];
+            frame[0] = (byte)entered;
+            using var lease = policy.Enter(ScrPoint.Use, "o" + entered);
+            if (lease.Verdict != ScrNestingVerdict.Run) { refusal = lease.Verdict; return; }
+            entered++;
+            Nest();
+            frame[1] = frame[0];
+        }
+        var thread = new Thread(Nest, 192 * 1024);
+        thread.Start();
+        thread.Join();
+        Assert.AreEqual(ScrNestingVerdict.DepthBound, refusal);
+        Assert.IsTrue(entered is > 0 and < ScrNestingPolicy.MaxDepth, $"the stack budget ended the chain at {entered} levels, before the depth bound");
+    }
 }

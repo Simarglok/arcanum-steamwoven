@@ -28,4 +28,22 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         return cell is { } found && DropCellFits(found) ? found : null;
     }
+
+    // ARC-SCRIPT-4473: the hero's own tile, where a refused new stack of a move the hero's source already changed lies (the original makes the object there, 0x4658E0 → 0x465A40); null when the ground cannot hold it or the hero's item budget is full.
+    private CellCoord? HeroGroundTarget() => _hero is null || _inventory.Held + 1 > _limits.MaxPcItems || !DropCellFits(_actor.Cell) ? null : _actor.Cell;
+
+    // ARC-SCRIPT-4473 (ledger IAT32): a pile or stack move over a host that applies at a line changes its source before the destination object is made, so the destination's budgets (its list, a made number) are asked before the source's insert-item run, as the original has no refusal after it.
+    // The order holds only when a refused destination can lie on the tile (the hero's own tile for the hero's stack, the holder's for another): after the source changed the object cannot vanish, so without a place for it the planned order stays (a refusal then changes nothing).
+    private bool SourceFirst(ISessionItemScriptHost? scripts, string holder, bool hero) =>
+        scripts is not null && scripts.AppliesAtLine(_actor.Map.RuntimeMap) && (hero ? HeroGroundTarget() : GroundTarget(holder)) is not null;
+
+    private GameSessionFailure? DestinationBudgetRefusal(bool sourceFirst, bool needsObject, string holder, SessionHolderKind kind, bool hero)
+    {
+        if (!sourceFirst || !needsObject) return null;
+        if (DestinationListFull(holder, kind, hero) || NextObjectEntity(SessionObjectOrigin.Made) is null) return GameSessionFailure.BudgetExceeded;
+        return null;
+    }
+
+    private bool DestinationListFull(string holder, SessionHolderKind kind, bool hero) =>
+        hero ? _inventory.Held >= _limits.MaxPcItems : _inventory.AddedTo(holder).Count + SeedItemCount(holder, kind) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems;
 }

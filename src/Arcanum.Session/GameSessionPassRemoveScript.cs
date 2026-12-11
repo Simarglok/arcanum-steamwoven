@@ -4,6 +4,9 @@ namespace Arcanum.Session;
 public sealed record SessionPassRemovals(IReadOnlyList<SessionItemScriptRun> Scripts, IReadOnlyList<SessionScriptMessage> Messages, int Skipped)
 {
     public static readonly SessionPassRemovals None = new([], [], 0);
+
+    /// <summary>ARC-SCRIPT-4521: the first failure a removal's runs applied at their lines ended in (the lines and the removal stay, IAD4); none when they all finished.</summary>
+    public GameSessionFailure Failure { get; init; }
 }
 
 public sealed partial class GameSessionOwner
@@ -22,6 +25,7 @@ public sealed partial class GameSessionOwner
         private readonly List<SessionItemScriptRun> _scripts = [];
         private readonly List<SessionScriptMessage> _messages = [];
         private int _skipped;
+        private GameSessionFailure _failure;
 
         internal void Run(string holder, string item, IReadOnlyList<int> points)
         {
@@ -34,6 +38,14 @@ public sealed partial class GameSessionOwner
                 _skipped++;
                 if (!points.Contains(SessionScriptPoint.RemoveItem)) return;
                 points = [.. points.Where(point => point != SessionScriptPoint.WieldOff)];
+            }
+            // ARC-SCRIPT-4501 (IAT41; 0x467860 per item in the walk of 0x463B30 / 0x463860): over a host that applies at a line the item's scripts run at their lines after its unlink (an NPC's worn item is taken off first), before the walk destroys or drops it.
+            if (owner.PassRemovalAtLine(item, holder, points, host, context))
+            {
+                var (lineRuns, lineFailure) = owner.RunPassRemovalAtLine(item, holder, points, host);
+                if (lineRuns is not null) { _scripts.AddRange(lineRuns.Runs); _messages.AddRange(lineRuns.Messages); }
+                if (lineFailure != GameSessionFailure.None) { _skipped++; if (_failure == GameSessionFailure.None) _failure = lineFailure; }
+                return;
             }
             var removal = owner.RunRemovalScript(item, holder, points, host, context);
             if (removal.Runs is not { } runs) { _skipped++; return; }
@@ -48,7 +60,33 @@ public sealed partial class GameSessionOwner
             catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return false; }
         }
 
-        internal SessionPassRemovals Result => _scripts.Count == 0 && _messages.Count == 0 && _skipped == 0 ? SessionPassRemovals.None : new(_scripts.AsReadOnly(), _messages.AsReadOnly(), _skipped);
+        internal SessionPassRemovals Result => _scripts.Count == 0 && _messages.Count == 0 && _skipped == 0 ? SessionPassRemovals.None : new(_scripts.AsReadOnly(), _messages.AsReadOnly(), _skipped) { Failure = _failure };
+    }
+
+    // ARC-SCRIPT-4501 (IAT41): whether a pass removal runs at its lines: the host answers, the item has the points the removal runs, a worn item has its wearer's context and a record to be taken off in.
+    private bool PassRemovalAtLine(string item, string holder, IReadOnlyList<int> points, ISessionItemScriptHost host, Func<string, SessionNpcWieldScripts?> context)
+    {
+        var worn = WornRemoval(item, holder, points);
+        if (!(points.Contains(SessionScriptPoint.RemoveItem) || worn) || !host.AppliesAtLine(_actor.Map.RuntimeMap) || _revision >= long.MaxValue - 4 - TransferMoveRevisions || ItemRowOfOtherMap(item, host)) return false;
+        if (!worn) return true;
+        if (!_inventory.NpcWorn.ContainsKey(holder) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return false;
+        try { return context(holder) is not null; }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return false; }
+    }
+
+    // The removal's scripts of one pass item at their lines: wield off (25) of a worn place after the item left it, then remove item (28) unless a line destroyed the item. The pass revises once.
+    private (ItemScriptRuns? Runs, GameSessionFailure Failure) RunPassRemovalAtLine(string item, string holder, IReadOnlyList<int> points, ISessionItemScriptHost host)
+    {
+        var worn = WornRemoval(item, holder, points);
+        if (worn) { UnwearNpcItem(holder, item); MarkCheckWield(holder); }
+        var complexity = _inventory.Weights.TryGetValue(item, out var weight) ? weight.Complexity : 0;
+        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { NpcTriggerer = KnownNpc(holder), AtLine = true };
+        if (worn) runs.Run(SessionScriptPoint.WieldOff, item, holder, null);
+        if (runs.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !IsItemDestroyed(item)) runs.Run(SessionScriptPoint.RemoveItem, item, holder, null);
+        ThrowIfDisposed();
+        var failure = runs.FinishAtLine();
+        ThrowIfDisposed();
+        return (runs, failure);
     }
 
     // ARC-SCRIPT-2885: whether the holder is an NPC wearing the item (the pass's pre-check of a worn wield-off point).
