@@ -92,7 +92,7 @@ public static class AreaPickPocket
         {
             if (catchingThief is null) return new(null, null, false, "catching-thief script: no script host (Not ready)");
             ran = catchingThief(victim);
-            if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport) return new(null, ran, false, $"catching-thief script {ran.Outcome}: {ran.Detail} (Not ready)");
+            if (!AreaUseScriptHost.AnswerStands(ran)) return new(null, ran, false, $"catching-thief script {ran.Outcome}: {ran.Detail} (Not ready)");
             runsDefault = ran.Run?.Outcome != Arcanum.Scripting.Scr.ScrOutcome.SkipDefault;
         }
         var stop = PickPocketRules.Caught(runsDefault, session.QueryCompanion(npc).LedByPc);

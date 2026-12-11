@@ -82,7 +82,7 @@ public sealed partial class GameSessionOwner
         if (triggers is not null && QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { Facts.Worn: true }) return;
         var facts = WithWieldScripts(entity, item.Facts, wearer.Host);
         var points = EquipmentDomain.MovePoints(facts.ScriptPoints);
-        // ARC-SCRIPT-4471 (ledger IAT33; exe 0x464C80 → 0x466E00 → 0x467860, 0x466640): over a host that applies at a line the item leaves its worn place first, then 25 and 28 run at their lines, then the item goes into the pack and 21 runs.
+        // ARC-SCRIPT-4471 (ledger IAT34; exe 0x464C80 → 0x466E00 → 0x467860, 0x466640): over a host that applies at a line the item leaves its worn place first, then 25 and 28 run at their lines, then the item goes into the pack and 21 runs.
         if (points.Count > 0 && wearer.Host.AppliesAtLine(_actor.Map.RuntimeMap) && _revision < long.MaxValue - 4 - TransferMoveRevisions)
         {
             TakeOffBrokenNpcAtLine(holder, entity, facts, points, wearer);
@@ -114,7 +114,7 @@ public sealed partial class GameSessionOwner
         catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
     }
 
-    // ARC-SCRIPT-4471 (IAT33): the NPC's accepted take-off in the original's order. The item is unworn and its place noted (check-wield bit, 0x467860) before 25 and 28; the pack insertion (0x466640: place, bit again) and
+    // ARC-SCRIPT-4471 (IAT34): the NPC's accepted take-off in the original's order. The item is unworn and its place noted (check-wield bit, 0x467860) before 25 and 28; the pack insertion (0x466640: place, bit again) and
     // point 21 follow. The original inserts into the holder captured before the scripts whatever they did; here an item a script destroyed or took out of the NPC's list is not inserted (a Steamwoven limit: the
     // list has no off-list state, so 25 and 28 see the item unworn in the pack). A script never undoes the move (IAD4).
     private void TakeOffBrokenNpcAtLine(string holder, string entity, SessionItemFacts facts, IReadOnlyList<int> points, SessionNpcWieldScripts wearer)

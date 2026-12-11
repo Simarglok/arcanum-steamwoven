@@ -3,7 +3,7 @@ using Arcanum.Simulation.Equipment;
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4471 (ledger IAT33): the removal scripts of a worn item the critical's "destroy weapon" step (or a deleting break) destroys, over a host that applies at a line. Contract: docs/research/ledger/scripts.md.
+/// ARC-SCRIPT-4471 (ledger IAT34): the removal scripts of a worn item the critical's "destroy weapon" step (or a deleting break) destroys, over a host that applies at a line. Contract: docs/research/ledger/scripts.md.
 /// </summary>
 public sealed partial class GameSessionOwner
 {
