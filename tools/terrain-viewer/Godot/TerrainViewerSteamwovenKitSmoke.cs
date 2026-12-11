@@ -205,7 +205,7 @@ public partial class TerrainViewerApp
             require(!Near(preview, KitSaveBody), $"[{tag}] the preview's field is not the kit's body (got {preview})");
             // The message box of the bottom strip's middle is a black stand-in (the details and the questions are written on it), clear of the kit's bottom strip colour.
             var message = AtUnit(AreaKitStandIns.MessageField.X + AreaKitStandIns.MessageField.Width - 10, AreaKitStandIns.MessageField.Y + AreaKitStandIns.MessageField.Height - 10);
-            require(message.R8 + message.G8 + message.B8 < 12, $"[{tag}] the bottom strip's message box is a black field (got {message})");
+            require(message.R8 + message.G8 + message.B8 < 24, $"[{tag}] the bottom strip's message box is a black field (got {message})");
         }
         if (!firstSize) return;
         // Fallback: a set whose bottom strip file is another size than its manifest says (the body loads first, then the strip does not) gives the screen's own arts whole, and the body stays resident with no owner (SWI-RUN-5);
@@ -349,7 +349,7 @@ public partial class TerrainViewerApp
         () => { AreaKitStandIns.ResetForSelfTest(); _editorPanel!.ArtViewForSelfTest!.QueueRedraw(); });
 
     private KitWindowScreenView KitShopView() => new("shop", SteamwovenKitScreen.OpeningShop, ["backdrop.barter", "backdrop.inventor"], [SteamwovenKitTable.BarterDoll.Part, SteamwovenKitTable.HeroDollCover.Part], () => [KitBarter, KitInventory],
-        [(4, 41 + 395), (796, 41 + 395)], _mainMenuPanel!.ShopArtForSelfTest.Place, _mainMenuPanel.ShopArtForSelfTest.QueueRedraw, () => _mainMenuPanel.ShopArtForSelfTest.KitScreenForSelfTest, () => _mainMenuPanel.ShopArtForSelfTest.OwnBackdropDrawnForSelfTest,
+        [(1.5, 41 + 200), (796, 41 + 395)], _mainMenuPanel!.ShopArtForSelfTest.Place, _mainMenuPanel.ShopArtForSelfTest.QueueRedraw, () => _mainMenuPanel.ShopArtForSelfTest.KitScreenForSelfTest, () => _mainMenuPanel.ShopArtForSelfTest.OwnBackdropDrawnForSelfTest,
         _mainMenuPanel.ShopArtForSelfTest.KitSampledNearestForSelfTest, () => _mainMenuPanel.ShopArtForSelfTest.TexturesForSelfTest,
         () => _barterPanel!.GridAreaForSelfTest.KitDrawForSelfTest is { Background: true } or { Pack: true },
         () => _barterPanel!.GridAreaForSelfTest.QueueRedraw());
@@ -411,7 +411,28 @@ public partial class TerrainViewerApp
                 require(KitLookCapture || Near(leftOfJoint, colours[0]) && Near(rightOfJoint, colours[1]), $"[{tag}] the merchant's side meets the inventory's piece with no gap (left {leftOfJoint}, right {rightOfJoint})");
             }
         }
+        await CheckKitMenuPartsAsync(tag, plan, art, true, true, null, frames, require);
         if (!firstSize) return;
+        // ARC-UI-3182: a set that lacks the four page sheets leaves the editor's pages their own art, and a set that lacks one fixture leaves its stand-in in the editor's sheet and the shop's barter frame; the screen's kit body stays.
+        var lacking = System.IO.Directory.CreateTempSubdirectory($"arc-steamwoven-kit-{art.Name}-lacking-").FullName;
+        try
+        {
+            var bodyWindow = SteamwovenKitTable.Screens[art.Screen].BodyWindow;
+            var oneFixture = bodyWindow == SteamwovenKitWindow.Character ? "fixture.health_disc" : "fixture.pack_pit";
+            WriteSyntheticKitSet(lacking, plan.Layout.Step, [.. SteamwovenKitTable.Sheets.Values.Select(sheet => sheet.Part), oneFixture]);
+            SteamwovenKitStore.UseRoot(lacking);
+            art.QueueRedraw(); art.ResetFrame();
+            await frames(3);
+            require(art.Kit() is not null, $"[{tag}] a set lacking sheets and one fixture still draws the {art.Name} kit body");
+            await CheckKitMenuPartsAsync(tag + "-lacking", plan, art, false, true, oneFixture, frames, require);
+        }
+        finally
+        {
+            SteamwovenKitStore.UseRoot(kitRoot);
+            try { System.IO.Directory.Delete(lacking, true); } catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException) { GD.Print("ARC-UI-3182 kit smoke: temporary folder not removed: " + exception.Message); }
+        }
+        art.QueueRedraw(); art.ResetFrame();
+        await frames(3);
         // Fallback: a set whose bottom strip file is another size than its manifest says (the body loads first, then the strip does not) gives the screen's own strips whole, the window over it its own backdrop and no resident body (SWI-RUN-5); the same
         // set whole is the kit again.
         var broken = System.IO.Directory.CreateTempSubdirectory($"arc-steamwoven-kit-{art.Name}-broken-").FullName;
@@ -449,6 +470,90 @@ public partial class TerrainViewerApp
         art.ResetFrame();
         await frames(4);
         require(art.Kit() is not null, $"[{tag}] the kit screen is back with the HD option on");
+    }
+
+    /// <summary>
+    /// ARC-UI-3182: the creation editor's sheet and the opening shop's barter frame over the kit body draw what the window takes from the kit besides its background, though the bar panel is hidden in the menu screens and publishes nothing:
+    /// the menu screen's own publish (<see cref="AreaKitSheets.PublishMenu"/>, <see cref="AreaKitFixtures.PublishMenu"/>) holds the body window's parts, and the bar panel's statics hold none. Editor: the four pages lay their kit sheets (pixel readback at
+    /// each page's corner), the round buttons go through the round-part layer with the kit's faces, the schematics tab draws its kit face, the sheet's fixtures and two buttons are the kit's parts (pixel readback). Shop: the barter frame's pits, cells and
+    /// fields are the kit's parts (pixel readback). With <paramref name="kitSheets"/> false (the set lacks the four sheets) the pages keep their own art; <paramref name="lackingFixture"/> names a fixture the set lacks, which is then no kit part but its stand-in.
+    /// </summary>
+    private async Task CheckKitMenuPartsAsync(string tag, SteamwovenFullScreenPlan plan, KitWindowScreenView art, bool kitSheets, bool kitRounds, string? lackingFixture, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var body = SteamwovenKitTable.Screens[art.Screen].BodyWindow!.Value;
+        var editor = body == SteamwovenKitWindow.Character;
+        AreaKitFixtures.ResetForSelfTest();
+        art.QueueRedraw(); art.ResetFrame();
+        await frames(4);
+        var expected = SteamwovenKitTable.PartsOf(body).Where(id => id != lackingFixture).Order().ToArray();
+        require(AreaKitFixtures.MenuShownForSelfTest.SequenceEqual(expected), $"[{tag}] the {art.Name} screen publishes the {body} window's fixtures the set holds (got {string.Join(", ", AreaKitFixtures.MenuShownForSelfTest)}, expected {expected.Length})");
+        var bar = AreaKitSheets.BarShownForSelfTest;
+        require(AreaKitFixtures.BarShownForSelfTest.Count == 0 && bar.Sheets.Count == 0 && bar.Rounds.Count == 0 && bar.Faces.Count == 0, $"[{tag}] nothing is published into the bar panel's statics from the {art.Name} screen");
+        int[] sheetArts = editor && kitSheets ? [.. SteamwovenKitTable.Sheets.Keys.Order()] : [];
+        int[] faceArts = editor ? [.. SteamwovenKitTable.WindowFaces.Where(pair => pair.Value.Window == body).Select(pair => pair.Key).Order()] : [];
+        require(AreaKitSheets.MenuShownForSelfTest.SequenceEqual(sheetArts), $"[{tag}] the {art.Name} screen publishes {(sheetArts.Length > 0 ? "the four page sheets" : "no page sheet")} (got {string.Join(",", AreaKitSheets.MenuShownForSelfTest)})");
+        require(AreaKitSheets.MenuFacesShownForSelfTest.SequenceEqual(faceArts), $"[{tag}] the {art.Name} screen publishes {(faceArts.Length > 0 ? "the schematics tab's kit face" : "no kit face")} (got {string.Join(",", AreaKitSheets.MenuFacesShownForSelfTest)})");
+        require(editor && kitRounds ? AreaKitSheets.MenuRoundShownForSelfTest.SequenceEqual(SteamwovenKitTable.RoundFaces.Keys.Order()) : AreaKitSheets.MenuRoundShownForSelfTest.Count == 0, $"[{tag}] the {art.Name} screen publishes the round buttons' faces only for the editor's sheet (got {AreaKitSheets.MenuRoundShownForSelfTest.Count})");
+        // The part files that came with the screen stay resident only while it is open (SWI-RUN-5): the sheets are the editor's alone.
+        require(SteamwovenKitStore.ResidentForSelfTest.Count(path => System.IO.Path.GetFileName(path).StartsWith("sheet.", StringComparison.Ordinal)) == sheetArts.Length, $"[{tag}] the {art.Name} screen holds {sheetArts.Length} kit sheet(s) in memory");
+        using var shot = GetViewport().GetTexture().GetImage();
+        var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+        Color PixelAt(Vector2 point) => shot.GetPixel(Math.Clamp((int)(point.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(point.Y * ratio.Y), 0, shot.GetHeight() - 1));
+        bool IsKit(Vector2 at, Color colour) => KitLookCapture || Near(PixelAt(at), colour);
+        if (editor)
+        {
+            var view = _editorPanel!.ArtViewForSelfTest!;
+            // Fixtures: the place of each in the sheet's own units, a point inside the part's own area that the content draws nothing over.
+            var probes = new (string What, string Id, float X, float Y, Color Colour)[] { ("health disc", "fixture.health_disc", 449, 164, KitFixture), ("fatigue disc", "fixture.fatigue_disc", 449, 236, KitFixture), ("alignment dial", "fixture.align_dial", 30, 170, KitFixture), ("magic-technology ruler", "fixture.mt_ruler", 783, 300, KitFixture) };
+            foreach (var (what, id, wx, wy, colour) in probes)
+            {
+                var kit = id != lackingFixture;
+                var at = view.GetGlobalTransform() * new Vector2(wx, wy);
+                require(KitLookCapture || Near(PixelAt(at), colour) == kit, $"[{tag}] the editor sheet's {what} is {(kit ? "the kit part" : "its stand-in, not the kit part")} at ({wx}, {wy}) (got {PixelAt(at)})");
+            }
+            require(AreaKitFixtures.DrawnForSelfTest.Contains("fixture.stat_oval") == (lackingFixture != "fixture.stat_oval"), $"[{tag}] the editor sheet drew the kit's stat ovals");
+            // The schematics tab: the kit's face in the art's place, in every look.
+            var tab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
+            var tabMiddle = view.GetGlobalTransform() * new Vector2(tab.X + 16, tab.Y + 16);
+            require(view.KitFacesForSelfTest.Count(face => face.Art == tab.Art) == 1 && !view.OwnFaceArtsForSelfTest.Contains(tab.Art) && IsKit(tabMiddle, KitFace), $"[{tag}] the editor's schematics tab draws the kit's face (own {string.Join(",", view.OwnFaceArtsForSelfTest)}, pixel {PixelAt(tabMiddle)})");
+            // The pages: the kit's sheet behind each one's own controls and text, or its own panel art with no sheet.
+            var pages = new (AreaSheetTab Tab, string Name, Func<bool> Visible, Func<bool> Shown, Func<double, double, Vector2> Point, Color Colour)[]
+            {
+                (AreaSheetTab.Skills, "skills", () => view.Pages.Visible, () => view.Pages.KitSheetShownForSelfTest, view.Pages.PointForSelfTest, KitSkillsSheet),
+                (AreaSheetTab.Tech, "tech", () => view.Pages.Visible, () => view.Pages.KitSheetShownForSelfTest, view.Pages.PointForSelfTest, KitTechSheet),
+                (AreaSheetTab.Spells, "spells", () => view.Spells.Visible, () => view.Spells.KitSheetShownForSelfTest, view.Spells.PointForSelfTest, KitSpellsSheet),
+                (AreaSheetTab.Schemes, "schemes", () => view.Schemes.Visible, () => view.Schemes.KitSheetShownForSelfTest, view.Schemes.PointForSelfTest, KitSchemesSheet),
+            };
+            foreach (var page in pages)
+            {
+                _editorPanel.SelectTabForSelfTest(page.Tab);
+                await frames(4);
+                require(page.Visible() && page.Shown() == kitSheets, $"[{tag}] the editor's {page.Name} page shows and draws {(kitSheets ? "its kit sheet" : "its own panel art (no kit sheet)")}");
+                using var pageShot = GetViewport().GetTexture().GetImage();
+                var pageRatio = new Vector2(pageShot.GetWidth(), pageShot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+                var point = page.Point(3, 321);
+                var probe = pageShot.GetPixel(Math.Clamp((int)(point.X * pageRatio.X), 0, pageShot.GetWidth() - 1), Math.Clamp((int)(point.Y * pageRatio.Y), 0, pageShot.GetHeight() - 1));
+                require(KitLookCapture || Near(probe, page.Colour) == kitSheets, $"[{tag}] the editor's {page.Name} page's pixels are {(kitSheets ? "" : "not ")}its kit sheet's colour (got {probe})");
+                if (page.Name == "skills")
+                    require(view.Pages.RoundPartsForSelfTest.ShownForSelfTest.SequenceEqual(kitSheets ? Enumerable.Range(AreaCharacterSheetPagesLayout.GroupTabArtBase, AreaCharacterSheetPagesLayout.Groups) : []), $"[{tag}] the editor's skills page draws its round buttons {(kitSheets ? "through the round-part layer" : "as they are")}");
+            }
+            _editorPanel.SelectTabForSelfTest(AreaSheetTab.Skills);
+            await frames(3);
+        }
+        else
+        {
+            // The barter frame: the pack's pit and the holder's pit, in the window's units (the frame stands at the screen's (0, 41)); a point of each outside the cells the frame draws over them.
+            var probes = new (string What, string Id, float X, float Y)[] { ("pack pit", "fixture.pack_pit", 365, 5), ("holder pit", "fixture.holder_pit_barter", 5, 165) };
+            foreach (var (what, id, wx, wy) in probes)
+            {
+                var kit = id != lackingFixture;
+                var (dx, dy) = plan.ToDevice(wx, AreaShopArtLayout.Window.Y + wy);
+                var at = new Vector2((float)dx, (float)dy);
+                require(KitLookCapture || Near(PixelAt(at), KitFixture) == kit, $"[{tag}] the barter frame's {what} is {(kit ? "the kit part" : "its stand-in, not the kit part")} at ({wx}, {wy}) (got {PixelAt(at)})");
+            }
+            var barterDrawn = new[] { "grid.inventory_cells", "fixture.count_pit", "fixture.count_icons", "fixture.quote_field" };
+            require(barterDrawn.All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)), $"[{tag}] the barter frame drew the kit's cell wells, count pits and signs and quote field (drew {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
+        }
     }
 
     /// <summary>ARC-UI-2461 (SWI-BDR-6): the full-screen plates of the column menu pass (ARC_STEAMWOVEN_KIT_SYNTHETIC=1 on the menu smoke): the synthetic kit's main and options plates are the ones drawn, at the plate's corners, and

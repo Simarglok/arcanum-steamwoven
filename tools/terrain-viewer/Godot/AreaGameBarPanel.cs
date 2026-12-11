@@ -829,7 +829,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     }
 
     /// <summary>A button's three textures in the original's frame order (idle, pressed, hover; a state the set lacks or that does not load is the idle face), or null when the idle face does not load.</summary>
-    private static Texture2D[]? LoadFace(SteamwovenKitSet set, SteamwovenKitFace face)
+    internal static Texture2D[]? LoadFace(SteamwovenKitSet set, SteamwovenKitFace face)
     {
         if (SteamwovenKitStore.Texture(set, face.Idle.Id) is not { } idle) return null;
         Texture2D State(SteamwovenKitPart? part) => part is { } known && SteamwovenKitStore.Texture(set, known.Id) is { } texture ? texture : idle;

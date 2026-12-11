@@ -416,7 +416,7 @@ public partial class AreaCharacterSheetArtView : Control
             if (Art(number, shown) is not { } texture) continue;
             var place = new Rect2(x, y, texture.GetWidth(), texture.GetHeight());
             // ARC-UI-3341: over the kit's background a tab the kit holds a face for (the schematics tab) draws that face in the art's place.
-            if (KitBackgroundShown && AreaKitSheets.Face(number, shown) is { } face) faces.Add(new(number, face, place));
+            if (KitBackgroundShown && AreaKitSheets.Face(number, shown) is { } face) faces.Add(new(number, face, number == AreaCharacterSheetArtLayout.SchemesTabArt ? new Rect2(place.Position + SchemesTabFaceShift, place.Size) : place));
             else
             {
                 DrawTextureRect(texture, place, false);
@@ -438,6 +438,9 @@ public partial class AreaCharacterSheetArtView : Control
         if (SteamwovenKitTable.SheetButtonOverlay(SteamwovenKitTable.SheetButtonName(hit.Index, hit.Kind == Kind.Plus), frame) is { } over) AreaKitFixtures.Draw(this, 1, over, x, y);
         return true;
     }
+
+    /// <summary>ARC-UI-3182: the schematics tab's kit face stands in the well the background master (BD-B, ARC-UI-2929) holds for it: the well's centre (769.67, 36.53) less the face's, which fills its art's rectangle at (754, 21) 32 x 32 (<c>page_sockets.py --check</c> compares it with the masters). The hit area stays the art's.</summary>
+    internal static readonly Vector2 SchemesTabFaceShift = new(-0.33f, -0.47f);
 
     /// <summary>
     /// ARC-UI-4488: a tab (arts 34, 35, 36) from the kit's layers over its socket: the dome (the face, its symbol and the overlay of the look in the art's frame order: 1 pressed, 2 hover), laid with its middle on the socket's centre, and over it the

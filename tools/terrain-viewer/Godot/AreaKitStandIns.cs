@@ -139,6 +139,7 @@ internal static class AreaKitStandIns
             Part(canvas, scale, "fixture.holder_pit_barter", 3, 163, () => Field(canvas, scale, 6, 166, 324, 228));
             Cells(canvas, scale, 8, 168, 10, 7);
             Part(canvas, scale, "fixture.quote_field", 79, 122, () => Field(canvas, scale, 82, 125, 267, 36));
+            ArrangeLegend(canvas, scale);
         }
         else
         {
@@ -158,14 +159,17 @@ internal static class AreaKitStandIns
             Cells(canvas, scale, 23, 107, 10, 9, farEdges: false);
         Part(canvas, scale, "fixture.weapon_frame", 21, 311, () => QuarterFrame(canvas, scale, 10, 400, 97, true));
         Part(canvas, scale, "fixture.shield_frame", 246, 311, () => QuarterFrame(canvas, scale, 358, 400, 97, false));
-        // The arrange legend (690, 192, 78, 32): scattered dots, a red arrow, a small grid.
+        ArrangeLegend(canvas, scale);
+    }
+
+    /// <summary>The arrange legend (690, 192, 78, 32) beside the arrange button (the inventory, and ARC-UI-3182 the barter window, whose original art holds it too): scattered dots, a red arrow, a small grid.</summary>
+    internal static void ArrangeLegend(CanvasItem canvas, float scale) =>
         Part(canvas, scale, "fixture.arrange_legend", 691, 193, () =>
         {
             foreach (var (dx, dy) in new (float, float)[] { (0, 4), (6, 0), (6, 9), (12, 5), (14, 12), (19, 1), (20, 9) }) Field(canvas, scale, 693 + dx, 197 + dy, 4, 4, Pale, edge: false);
             Arrow(canvas, scale, 721, 205, 17, 7, RedInk);
             for (var gx = 0; gx < 4; gx++) for (var gy = 0; gy < 4; gy++) Field(canvas, scale, 741 + gx * 5, 197 + gy * 5, 4, 4, Pale, edge: false);
         });
-    }
 
     /// <summary>ARC-UI-3299: the kit parts that carry the sheet's baked-in lettering in the old HD version's look (light silvery letters with their embossed edge and shadow; the dial's E&amp;G with its curls), cut from the player's HD frame by <c>tools/steamwoven_ui/label_parts.py</c>: part id and the place of its corner in the sheet's units.</summary>
     internal static readonly (string Id, int X, int Y)[] SheetLabelPartPlaces = [("fixture.sheet_stat_names_l", 120, 108), ("fixture.sheet_stat_names_r", 255, 108), ("fixture.sheet_dial_letters", 25, 146)];

@@ -372,6 +372,20 @@ public partial class TerrainViewerApp
                     await frames(2);
                     using var image = GetViewport().GetTexture().GetImage();
                     require(image.SavePng($"{capture}-column-{tag}.png") == Error.Ok, "the capture saved: " + tag);
+                    // ARC-UI-3182: the editor's other three pages too (the first capture is the skills page).
+                    if (name == "editor" && _editorPanel is { } editorPanel)
+                    {
+                        foreach (var page in new[] { AreaSheetTab.Tech, AreaSheetTab.Spells, AreaSheetTab.Schemes })
+                        {
+                            editorPanel.SelectTabForSelfTest(page);
+                            await frames(4);
+                            using var pageImage = GetViewport().GetTexture().GetImage();
+                            require(pageImage.SavePng($"{capture}-column-{tag}-{page.ToString().ToLowerInvariant()}.png") == Error.Ok, $"the {page} page capture saved: {tag}");
+                        }
+                        editorPanel.SelectTabForSelfTest(AreaSheetTab.Skills);
+                        await frames(3);
+                        await CaptureEditorTabStatesAsync(capture, tag, editorPanel, frames, require);
+                    }
                 }
                 cases++;
             }
@@ -392,6 +406,55 @@ public partial class TerrainViewerApp
             SteamwovenHud.Suspended = savedSuspended;
             await frames(4);
         }
+    }
+
+    /// <summary>
+    /// ARC-UI-3182: the round buttons of the editor's pages (the four skill groups, the eight disciplines) and the schematics tab, in each look, for the centring measure of a composite (local, never in git): a click selects tab k (its pressed face) and the pointer
+    /// then rests on tab k + 1 (its hover face), the others lie idle. Saves PREFIX-column-TAG-state-PAGE-k.png and PREFIX-column-TAG-states.json (the device position of each page's origin and of each button's art rectangle).
+    /// </summary>
+    private async Task CaptureEditorTabStatesAsync(string capture, string tag, AreaCharacterSheetPanel editor, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var view = editor.ArtViewForSelfTest!;
+        var entries = new List<string>();
+        async Task Tap(Vector2 at)
+        {
+            foreach (var down in new[] { true, false })
+                GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at, ButtonMask = down ? MouseButtonMask.Left : 0 }, true);
+            await frames(2);
+        }
+        async Task Move(Vector2 at) { GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true); await frames(2); }
+        void Save(string file) { using var image = GetViewport().GetTexture().GetImage(); require(image.SavePng($"{capture}-column-{tag}-{file}.png") == Error.Ok, "state capture saved: " + file); }
+        string Rect(int art, (int X, int Y) place, Func<double, double, Vector2> point) { var at = point(place.X, place.Y); var part = AreaKitRoundParts.Of(art)!.Value; return $"{{\"art\":{art},\"x\":{at.X:F3},\"y\":{at.Y:F3},\"w\":{part.Width},\"h\":{part.Height}}}"; }
+        foreach (var (tab, name, arts, places) in new (AreaSheetTab, string, int[], (int X, int Y)[])[]
+        {
+            (AreaSheetTab.Skills, "skills", [.. Enumerable.Range(AreaCharacterSheetPagesLayout.GroupTabArtBase, AreaCharacterSheetPagesLayout.Groups)], [.. Enumerable.Range(0, AreaCharacterSheetPagesLayout.Groups).Select(AreaCharacterSheetPagesLayout.GroupTab)]),
+            (AreaSheetTab.Tech, "tech", [.. Enumerable.Range(AreaCharacterSheetPagesLayout.DisciplineArtBase, AreaCharacterSheetPagesLayout.Disciplines)], [.. Enumerable.Range(0, AreaCharacterSheetPagesLayout.Disciplines).Select(AreaCharacterSheetPagesLayout.DisciplineTab)]),
+        })
+        {
+            editor.SelectTabForSelfTest(tab);
+            await frames(3);
+            Vector2 Centre(int k) { var part = AreaKitRoundParts.Of(arts[k])!.Value; return view.Pages.PointForSelfTest(places[k].X + part.Cx, places[k].Y + part.Cy); }
+            for (var k = 0; k < arts.Length; k++)
+            {
+                await Move(Centre(k)); await Tap(Centre(k));
+                await Move(Centre((k + 1) % arts.Length));
+                Save($"state-{name}-{k}");
+                var origin = view.Pages.PointForSelfTest(0, 0);
+                entries.Add($"{{\"file\":\"state-{name}-{k}\",\"page\":\"{name}\",\"pressed\":{k},\"hover\":{(k + 1) % arts.Length},\"origin\":[{origin.X:F3},{origin.Y:F3}],\"rects\":[{string.Join(",", arts.Select((art, i) => Rect(art, places[i], view.Pages.PointForSelfTest)))}]}}");
+            }
+        }
+        // The schematics tab: at rest (skills page), hovered (skills page) and shown (schemes page, its pressed face).
+        var schemes = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
+        var tabAt = view.PointForSelfTest(schemes.X + 16, schemes.Y + 16);
+        editor.SelectTabForSelfTest(AreaSheetTab.Skills); await frames(3);
+        await Move(new Vector2(tabAt.X, tabAt.Y + 400)); Save("state-568-idle");
+        await Move(tabAt); Save("state-568-hover");
+        editor.SelectTabForSelfTest(AreaSheetTab.Schemes); await frames(3);
+        await Move(new Vector2(tabAt.X, tabAt.Y + 400)); Save("state-568-pressed");
+        var schemesAt = view.PointForSelfTest(schemes.X, schemes.Y);
+        entries.Add($"{{\"file\":\"state-568\",\"page\":\"568\",\"rect568\":[{schemesAt.X:F3},{schemesAt.Y:F3}]}}");
+        editor.SelectTabForSelfTest(AreaSheetTab.Skills); await frames(3);
+        System.IO.File.WriteAllText($"{capture}-column-{tag}-states.json", "[" + string.Join(",\n", entries) + "]");
     }
 
     /// <summary>ARC-UI-2924: the shop strips' buttons (Accept and Back) as hit spots, for the opening shop and for the editor, which shares them.</summary>

@@ -96,8 +96,12 @@ public sealed class AreaKitRoundPartsTests
         foreach (var art in AreaKitRoundParts.ArtNumbers)
         {
             Assert.AreEqual(art is 145 or 146 or 147 or 148 or 757 or 758, AreaKitRoundParts.IsSocketDome(art), $"art {art}");
-            if (!AreaKitRoundParts.IsSocketDome(art)) Assert.AreEqual((0f, 0f), AreaKitRoundParts.SocketShift(art, 42, 281), $"art {art}");
+            if (!AreaKitRoundParts.IsSocketDome(art) && !AreaKitRoundParts.IsPageSocket(art)) Assert.AreEqual((0f, 0f), AreaKitRoundParts.SocketShift(art, 42, 281), $"art {art}");
         }
+        // ARC-UI-3182: a page's round button stands in its page master's socket (the skill group 302 at its tab (21, 17)), whatever the part table's dome centre says.
+        AssertCentre(302, 21, 17, (37.94f, 34.28f));
+        AssertCentre(11, 13, 15, (25.03f, 26.87f));
+        Assert.AreEqual(28, AreaKitRoundParts.ArtNumbers.Count(AreaKitRoundParts.IsPageSocket), "the twelve skill and technology buttons and sixteen college rings");
 
         static void AssertCentre(int art, int x, int y, (float X, float Y) socket)
         {
