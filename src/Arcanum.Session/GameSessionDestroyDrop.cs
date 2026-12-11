@@ -280,7 +280,7 @@ public sealed partial class GameSessionOwner
 
         removal.Runs?.Commit();
         var written = ApplyChanges(Version, null, edits);
-        if (written.Disposition != GameSessionDisposition.Changed) return generation is null ? written : written with { Messages = regenerated.PrintedLines };
+        if (written.Disposition != GameSessionDisposition.Changed) return generation is null ? written : new(written.Disposition, written.Failure != GameSessionFailure.None ? written.Failure : regenerated.FirstFailure, Version) { Messages = regenerated.PrintedLines };
         if (walk.Count > 0)
         {
             DropWalk(walk, map, cell, worn: false);

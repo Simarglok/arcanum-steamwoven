@@ -430,14 +430,16 @@ public sealed class GeneratedOnceStateTests
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
         var host = new DestroyRemoveScriptTests.Host(owner, "ring", "axe") { AtLine = atLine };
         owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
+        // The clear's axe prints line 2 of script 705, the walk's ring line 3 of script 706: the order of the lines tells the order of the runs.
+        host.Numbers["ring"] = 706;
         host.Programs[705] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 2), (Number, 0)), C(ScrCatalogue.Action.ReturnSkipDefault));
+        host.Programs[706] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 3), (Number, 0)), C(ScrCatalogue.Action.ReturnSkipDefault));
         var result = owner.DestroyMapContainer(owner.Version, Exterior, "crate", CrateCell, junkPile: false, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
         // The planned path prepares the walk's runs before the generation and commits them after it; the lines come back in the original's order all the same.
         if (atLine) CollectionAssert.AreEqual(new[] { "axe", "ring" }, host.RemoveAsks, "the clear's removal first, then the walk");
         else CollectionAssert.AreEquivalent(new[] { "axe", "ring" }, host.RemoveAsks);
-        var line = new SessionScriptMessage(705, 2, 0, "line 2 of 705");
-        CollectionAssert.AreEqual(new[] { line, line }, result.Messages.ToArray(), "one line of the clear, one of the walk");
+        CollectionAssert.AreEqual(new[] { new SessionScriptMessage(705, 2, 0, "line 2 of 705"), new SessionScriptMessage(706, 3, 0, "line 3 of 706") }, result.Messages.ToArray(), "the clear's line, then the walk's");
     }
 
     // ARC-SCRIPT-4521: a failure of the clear's own run (the deleted axe's script is missing from the host) reaches the destroy's result at its lines; the walk after it has nothing scripted.
@@ -455,7 +457,7 @@ public sealed class GeneratedOnceStateTests
         var result = owner.DestroyMapContainer(owner.Version, Exterior, "crate", CrateCell, junkPile: false, host);
         Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition);
         CollectionAssert.AreEqual(new[] { new SessionScriptMessage(705, 2, 0, "line 2 of 705") }, result.Messages.ToArray());
-        Assert.AreNotEqual(GameSessionFailure.None, result.Failure, "the clear's run failed and the destroy says so");
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, result.Failure, "the clear's run failed and the destroy says so");
         Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObjectCondition(Exterior, "crate", DamageableObjectKind.Container), "the destroy still ends");
     }
 
