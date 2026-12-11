@@ -26,6 +26,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -1269,8 +1270,7 @@ def command_environment(kind: str, seq: int, base: dict[str, str] | None = None)
 # `./arcanum smoke` already puts it into its Godot commands; any other window or solo run (an ad-hoc `run --kind window`, a lab, a probe,
 # a capture script) gets it from the queue through the child's environment. The history line says which: field `focusGuard`.
 TAKE_FOCUS_ENV = "ARCANUM_TAKE_FOCUS"  # 1: the run may take the focus (`run --take-focus`, `smoke --take-focus`)
-GUARD_STATES = ("smoke", "queue", "owner", "take-focus", "other-os")  # guarded, or a run that is not to be
-UNGUARDED_STATES = ("replaced", "none")
+UNGUARDED_STATES = ("replaced", "none", "sip")  # sip: the guard was set but a system program as the command drops it
 
 
 def guard_library(*, build: Callable[..., tuple[Path | None, str]] = focus_guard.build) -> tuple[Path | None, str]:
@@ -1298,12 +1298,13 @@ def apply_focus_guard(kind: str, command: Sequence[str], priority: int, environm
                       ) -> tuple[str | None, str]:
     """(state, note) for a window or solo run (None for any other kind), and the guard in `environment` when the queue adds
     it. States: `smoke` (the command carries the guard itself), `queue` (added here), `owner` (the owner's own launch),
-    `take-focus`, `other-os`, and the two unguarded ones: `replaced` (the command loads another library) and `none` (the
-    guard could not be built; the note says why)."""
+    `take-focus`, `other-os`, and the unguarded ones: `replaced` (the command loads another library), `none` (the
+    guard could not be built; the note says why) and `sip` (set, but the command is a system program that drops it)."""
     if kind not in ("window", "solo"):
         return None, ""
     text = " ".join(command)
-    if focus_guard.LIBRARY in text or focus_guard.LIBRARY in environment.get(focus_guard.INSERT, ""):
+    if (f"{focus_guard.INSERT}=" in text and focus_guard.LIBRARY in text) \
+            or focus_guard.LIBRARY in environment.get(focus_guard.INSERT, ""):
         return "smoke", ""
     if priority == FRONT:
         return "owner", ""
@@ -1318,7 +1319,20 @@ def apply_focus_guard(kind: str, command: Sequence[str], priority: int, environm
         return "none", why
     previous = environment.get(focus_guard.INSERT)
     environment[focus_guard.INSERT] = f"{path}:{previous}" if previous else str(path)
+    if _system_program(command[0] if command else ""):
+        return "sip", (f"{command[0]} is a system program: dyld drops {focus_guard.INSERT} when it starts one, so the guard "
+                       "reaches a Godot below it only if the command sets it again (env X=... godot)")
     return "queue", ""
+
+
+SIP_FOLDERS = ("/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/System/")
+
+
+def _system_program(name: str) -> bool:
+    """A program of a folder System Integrity Protection guards (bash, sh, env, the system python): dyld removes the
+    DYLD_* variables from its environment, so a guard set for it never reaches what it starts."""
+    path = shutil.which(name) or name
+    return path.startswith(SIP_FOLDERS)
 
 
 def entry_guard(entry: dict[str, Any]) -> str | None:
@@ -1329,7 +1343,7 @@ def entry_guard(entry: dict[str, Any]) -> str | None:
     if isinstance(entry.get("focusGuard"), str):
         return entry["focusGuard"]
     text = str(entry.get("command", ""))
-    if focus_guard.LIBRARY in text:
+    if f"{focus_guard.INSERT}=" in text and focus_guard.LIBRARY in text:
         return "smoke"
     return "owner" if str(entry.get("label", "")).startswith("owner ") else "unrecorded"
 
@@ -1354,13 +1368,13 @@ def unguarded_report(day: str | None = None) -> list[str]:
         if state is None or not isinstance(stamp, (int, float)) or datetime.fromtimestamp(stamp).strftime("%Y-%m-%d") != day:
             continue
         counts[state] = counts.get(state, 0) + 1
-        if state in UNGUARDED_STATES or state == "unrecorded":
+        if state in (*UNGUARDED_STATES, "unrecorded"):
             key = (Path(str(entry.get("cwd", ""))).name or "?", state, str(entry.get("command", ""))[:110])
             found[key] = found.get(key, 0) + 1
     if not counts:
         return [f"{day}: no window or solo run"]
     out = [f"{day}: {sum(counts.values())} window/solo runs: " + ", ".join(f"{name} {counts[name]}" for name in sorted(counts))]
-    bad = sum(count for key, count in found.items())
+    bad = sum(found.values())
     out.append(f"unguarded: {bad}" + ("" if bad else " (none)"))
     out.extend(f"  {count}x {checkout} [{state}] {command}" for (checkout, state, command), count in sorted(found.items(), key=lambda item: -item[1]))
     return out

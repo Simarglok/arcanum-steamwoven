@@ -146,8 +146,12 @@ history held about 500 runs of such copies of one template).
   **Every automated window run is guarded (ARC-DEV-4491).** Besides `./arcanum smoke`, the queue itself loads the guard into
   every `window` and `solo` run that does not carry it (an ad-hoc `./arcanum run --kind window|solo -- ...`, a lab, a probe,
   a validator, a capture script): the wrapper adds `DYLD_INSERT_LIBRARIES` to the command's environment (the library is built
-  once per version of its source into the queue folder, `run-queue/focus-guard/`; only an app process, Godot or an exported
-  player, is changed by it, anything else ignores it). `./arcanum package` loads it into the exported app of its native smoke
+  once per version of its source into the queue folder, `run-queue/focus-guard/`; it changes only a process named `Godot*` or
+  `Arcanum Steamwoven*`, anything else loads it and does nothing). dyld drops `DYLD_*` when it starts a system program
+  (`/bin/sh`, `bash`, `env`, `/usr/bin/python3`), so the command must start Godot or a non-system interpreter itself, or set the
+  variable again below the system program (`env DYLD_INSERT_LIBRARIES=... godot`, as the smokes do): a queued run whose command
+  is a system program is recorded as `sip` and listed as unguarded. `solo` runs are guarded too; a measurement that must not run
+  as a background-only window takes `--take-focus`. `./arcanum package` loads it into the exported app of its native smoke
   (a window the queue's `export` run opened unguarded before; the library guards any `.app` main executable, not only
   `Godot*`). Not guarded: the owner's own launches (priority front), a run with `--take-focus` (`./arcanum run --take-focus`,
   `./arcanum smoke --take-focus`, or `ARCANUM_TAKE_FOCUS=1`), a run on another system, a run whose command sets its own
@@ -155,9 +159,9 @@ history held about 500 runs of such copies of one template).
   the reason on its line); headless, quick, dotnet and export runs open no window. A wrapper of a checkout before this change
   does not add the guard to an ad-hoc run (its smokes carry their own, from ARC-DEV-403).
   **Seeing the unguarded runs.** Each `window` and `solo` line of `history.jsonl` in the queue folder has `focusGuard`: `smoke`
-  (the command carried it), `queue` (the wrapper added it), `owner`, `take-focus`, `other-os`, `replaced` or `none`.
+  (the command carried it), `queue` (the wrapper added it), `owner`, `take-focus`, `other-os`, `replaced`, `none` or `sip`.
   `./arcanum queue --unguarded [YYYY-MM-DD]` counts a day's runs per state and lists those that were not guarded
-  (`replaced`, `none`, and `unrecorded`: a line from before the field whose command does not show the guard) by checkout and
+  (`replaced`, `none`, `sip`, and `unrecorded`: a line from before the field whose command does not show the guard) by checkout and
   command. A Godot window that did not go through the queue is not in it: its process shows as `Foreground` (not
   `BackgroundOnly`) in `lsappinfo list` while it runs, which is how the guard is checked by hand (the frontmost application is
   not a reading while the Mac is at its login window).

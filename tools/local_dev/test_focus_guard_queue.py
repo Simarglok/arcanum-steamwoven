@@ -55,6 +55,13 @@ class ApplyFocusGuardTests(unittest.TestCase):
         self.assertEqual((state, note), ("none", "no clang"))
         self.assertNotIn(focus_guard.INSERT, environment)
 
+    def test_a_system_program_as_the_command_drops_the_guard_and_is_listed_unguarded(self) -> None:
+        for program in ("/bin/sh", "/usr/bin/env", "/usr/bin/python3"):
+            (state, note), _ = self.apply("window", (program, "-c", "godot"))
+            self.assertEqual(state, "sip", program)
+            self.assertIn("system program", note)
+        self.assertIn("sip", run_queue.UNGUARDED_STATES)
+
     def test_runs_that_are_not_automated_windows_get_none(self) -> None:
         for kind in ("headless", "dotnet", "quick", "export"):
             (state, _), environment = self.apply(kind)
@@ -164,7 +171,7 @@ class UnguardedReportTests(unittest.TestCase):
                    {**base}, {**base},  # unrecorded and unguarded
                    {**base, "focusGuard": "none", "cwd": "/w/arc-y", "command": "godot --y"},
                    {**base, "kind": "dotnet"}, {**base, "startedAt": now - 3 * 86400, "focusGuard": "none"})
-        lines = run_queue.unguarded_report("2026-12-11")
+        lines = run_queue.unguarded_report("2026-12-11")  # (the second entry names the library without setting the variable)
         self.assertIn("5 window/solo runs", lines[0])
         self.assertIn("queue 1", lines[0])
         self.assertIn("smoke 1", lines[0])
