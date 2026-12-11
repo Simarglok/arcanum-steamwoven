@@ -191,9 +191,15 @@ public sealed partial class AreaWorldObjectScriptTests
             // ARC-SCRIPT-4449 (IAT27): 971 sets the flag when the PC still has 500 coins (an insert-item before the pile changed); 972 sets it when the PC has no coin (a remove-item after the source was changed).
             Write("scr/00971hasgold500.scr", Program(If(new(ScrCatalogue.Condition.HasGold, (Player, -1), N(500)), setFlag, nothing), Do(RunDefault)));
             Write("scr/00972hasnogold.scr", Program(If(new(ScrCatalogue.Condition.HasGold, (Player, -1), N(1)), nothing, setFlag), Do(RunDefault)));
-            // ARC-SCRIPT-4478 (IAT34): 973 damages the hero (the wield off of installed script 30077 does); 975 sets the flag when the hero's alignment reads 100.
+            // ARC-SCRIPT-4411 (IAT36): 975 puts the strength effect (number 221, +1 strength) on the triggerer; 976 reads the triggerer's strength and sets the flag when it reads 9 (8 stored and the effect).
+            Write("scr/00975addstrength.scr", Program(Do(new(ScrCatalogue.Action.AddEffect, (Triggerer, -1), N(221), N(5))), Do(RunDefault)));
+            Write("scr/00976readstrength9.scr", Program(Do(new(ScrCatalogue.Action.GetStat, N(0), (Triggerer, -1), (Local, 6))), If(new(ScrCatalogue.Condition.Equal, (Local, 6), N(9)), setFlag, nothing), Do(RunDefault)));
+            // 977 sets global flag 2353 and 978 sets the at-line flag when it reads that flag set (an NPC wearer's run meets the hero as another object, so the hero's alignment is no channel here).
+            Write("scr/00977setflag2353.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2353))), Do(RunDefault)));
+            Write("scr/00978readflag2353.scr", Program(If(new(ScrCatalogue.Condition.GlobalFlag, N(2353)), setFlag, nothing), Do(RunDefault)));
+            // ARC-SCRIPT-4478 (IAT34): 973 damages the hero (the wield off of installed script 30077 does); 979 sets the flag when the hero's alignment reads 100.
             Write("scr/00973damagehero.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Player, -1), N(1), N(0))), Do(RunDefault)));
-            Write("scr/00975readalign100.scr", Program(Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))), If(new(ScrCatalogue.Condition.Equal, (Local, 6), N(100)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00979readalign100.scr", Program(Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))), If(new(ScrCatalogue.Condition.Equal, (Local, 6), N(100)), setFlag, nothing), Do(RunDefault)));
             Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);

@@ -160,7 +160,7 @@ public sealed partial class AreaWorldObjectScriptTests
     }
 
     // A wielded dagger of the NPC (weapon slot, DefaultThrows): its row holds the given scripts, the NPC's critter fields train throwing.
-    private static (AreaItemScriptHost Items, SessionCritterCombat Combat, SessionNpcWieldScripts Wearer) NpcWieldingDagger(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] scripts)
+    private static (AreaItemScriptHost Items, SessionCritterCombat Combat, SessionNpcWieldScripts Wearer) NpcWieldingDagger(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] scripts, Func<int, Arcanum.Data.Characters.EffectRule?>? effectRules = null)
     {
         var npcRow = ItemRow(7, NpcType);
         var kind = new SessionItemKind(SessionItemType.Weapon, 2001, 3001, 32001);
@@ -169,8 +169,10 @@ public sealed partial class AreaWorldObjectScriptTests
                 [new SessionSeedItem(Grenade, new SessionItemFacts(kind, 5, 0, (int)EquipmentSlot.Weapon, null, [.. scripts.Select(s => s.Point)]), null)]),
             new Dictionary<string, AreaObjectRecord> { [ThrowNpc] = npcRow, [Grenade] = ItemRow(8, 5, scripts) });
         AreaUseScriptHost host = null!;
-        var items = new AreaItemScriptHost(session, [map], content, shownScripts: () => host);
-        host = new AreaUseScriptHost(session, 1, [npcRow], [], content, World()) { ItemScripts = items };
+        var items = new AreaItemScriptHost(session, [map], content, effectRules, shownScripts: () => host);
+        // ARC-SCRIPT-4411: the use host puts an effect on the wearer through its life target when the test gives rules.
+        SessionLifeTarget? life = null;
+        host = new AreaUseScriptHost(session, 1, [npcRow], [], content, effectRules is null ? World() : World() with { NpcEffectTarget = entity => entity == ThrowNpc ? life : null }) { ItemScripts = items };
         Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), map.Seed).Disposition);
         var stats = new int[28];
         for (var i = 0; i < 8; i++) stats[i] = 8;
@@ -186,6 +188,7 @@ public sealed partial class AreaWorldObjectScriptTests
             new CombatNpcFields(0, 0, 0, 0, 0, 0, 0, [new(0, 0), new(0, 0), new(0, 0), new(0, 0), new(0, 0)]));
         var build = SessionCritterCombat.From(ThrowNpc, fields, [dagger]);
         Assert.AreEqual(SessionCritterCombatFailure.None, build.Failure);
+        life = build.Combat!.Target;
         return (items, build.Combat!, new SessionNpcWieldScripts(items, build.Combat!.Target, new int[SessionCritterIndexedWrites.StatCount]));
     }
 

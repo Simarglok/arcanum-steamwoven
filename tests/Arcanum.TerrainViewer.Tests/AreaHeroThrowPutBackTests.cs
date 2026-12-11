@@ -21,7 +21,7 @@ public sealed partial class AreaWorldObjectScriptTests
         WithContent(content =>
         {
             using var session = HeroAt(HeroAlignmentStart);
-            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 973), (SessionScriptPoint.WieldOn, 961), (SessionScriptPoint.InsertItem, 975), (SessionScriptPoint.Throw, 966)], [], HeroKillingWorld(session));
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 973), (SessionScriptPoint.WieldOn, 961), (SessionScriptPoint.InsertItem, 979), (SessionScriptPoint.Throw, 966)], [], HeroKillingWorld(session));
             Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
             Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19));
             Assert.IsFalse(items.GlobalFlag(AtLineFlag));

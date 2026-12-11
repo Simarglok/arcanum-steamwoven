@@ -360,7 +360,7 @@ public sealed partial class GameSessionOwner
         /// effect list the runs so far left, as the character rules derive them from the NPC's stored stats; null for the hero as wearer and for stored values or a list the rules refuse.
         /// </summary>
         internal NpcChooserReads? ChooserReads() =>
-            _npc is { } npc && _owner.NpcScriptSnapshot(npc, _entries, _definitions) is { } snapshot
+            _npc is { } npc && NpcList() is var (entries, definitions) && _owner.NpcScriptSnapshot(npc, entries, definitions) is { } snapshot
                 ? new(snapshot.GetEffective(CharacterStat.DamageBonus), snapshot.GetEffective(CharacterStat.MagickTechAptitude), snapshot.GetEffective(CharacterStat.Intelligence) >= CharacterStatRules.ExtraordinaryThreshold,
                     snapshot.GetEffective(CharacterStat.Dexterity), snapshot.GetEffective(CharacterStat.Perception))
                 : null;
@@ -995,6 +995,7 @@ public sealed partial class GameSessionOwner
         private GameSessionFailure PlanNpc(ScrEffectRequest change, List<SessionEffect> entries, Dictionary<int, SessionEffectDefinition> definitions, List<NpcEffectOp> ops, bool wearer)
         {
             var number = change.Effect;
+            if (wearer) SyncNpcList();
             if (change.Change != ScrEffectChange.Add)
             {
                 var index = entries.FindIndex(entry => entry.Number == number);
@@ -1018,8 +1019,38 @@ public sealed partial class GameSessionOwner
             return GameSessionFailure.None;
         }
 
+        // ARC-SCRIPT-4411 (IAT36): the NPC wearer's effect list as its reads and its planned actions see it. A run applied at its line (Live) changes the NPC's own list through the host, so the copy made at construction (the planned runs'
+        // list, which only the runs' own actions change) goes stale: while Live the copy is rebuilt from the list as the session holds it, with the actions this move left collected (the host could not apply them at their line) replayed over it.
+        private (IReadOnlyList<SessionEffect> Entries, IReadOnlyDictionary<int, SessionEffectDefinition> Definitions) NpcList()
+        {
+            SyncNpcList();
+            return (_entries, _definitions);
+        }
+
+        private void SyncNpcList()
+        {
+            if (!Live || _npc is not { } npc || _owner.QueryNpcEffects(npc.Target) is not { } view) return;
+            _entries.Clear();
+            _entries.AddRange(view.Entries);
+            _definitions.Clear();
+            foreach (var rule in view.Definitions) _definitions[rule.Number] = rule;
+            foreach (var op in _npcOps)
+            {
+                if (op.Add is { } added)
+                {
+                    _definitions[added.Number] = added;
+                    _entries.Add(new SessionEffect(added.Number, op.AddCause));
+                }
+                else if (op.RemoveNumber is { } number && _entries.FindIndex(entry => entry.Number == number) is var index and >= 0) _entries.RemoveAt(index);
+            }
+        }
+
+        private int? NpcAptitude(NpcWearer npc) { var (entries, definitions) = NpcList(); return _owner.NpcScriptAptitude(npc, entries, definitions); }
+
+        private int? NpcStat(NpcWearer npc, int stat) { var (entries, definitions) = NpcList(); return _owner.NpcScriptStat(npc, stat, entries, definitions); }
+
         // The wearer's magick/tech aptitude under the effect list the runs left.
-        private int Aptitude() => _npc is { } npc ? _owner.NpcScriptAptitude(npc, _entries, _definitions) ?? 0
+        private int Aptitude() => _npc is { } npc ? NpcAptitude(npc) ?? 0
             : _steps.Count == 0 && HeroStored is null ? _owner.HeroAptitude() : _owner.TrialAptitude(_entries, _definitions, HeroStored);
 
         /// <summary>
@@ -1029,7 +1060,7 @@ public sealed partial class GameSessionOwner
         internal int? Stat(ScrObjectRef obj, int stat) =>
             obj.Map != _map ? null : obj.Code == Wearer ? WearerStat(stat) : OtherStat(obj, stat);
 
-        private int? WearerStat(int stat) => _npc is { } npc ? _owner.NpcScriptStat(npc, stat, _entries, _definitions)
+        private int? WearerStat(int stat) => _npc is { } npc ? NpcStat(npc, stat)
             : _steps.Count == 0 && HeroStored is null ? _owner.QueryHeroScriptStat(stat) : _owner.TrialScriptStat(stat, _entries, _definitions, HeroStored);
 
         /// <summary>WE2: an item of the move and its owner's power ratio (0x461540): the hero's aptitude for the PC, 100 for an owner that is
@@ -1039,7 +1070,7 @@ public sealed partial class GameSessionOwner
             // A complexity beyond the wear rules' bound is not one the rules compute (none installed: items are within ±100).
             if (item.Map != _map || !_items.TryGetValue(item.Code, out var complexity) || owner.Map != _map ||
                 complexity is < -EquipmentLimits.MaxMagnitude or > EquipmentLimits.MaxMagnitude) return null;
-            if (_npc is not null && owner.Code == _npc.Entity) return _owner.NpcScriptAptitude(_npc, _entries, _definitions) is { } npcAptitude ? EquipmentRules.EffectivePowerRatio(complexity, npcAptitude) : null;
+            if (_npc is not null && owner.Code == _npc.Entity) return NpcAptitude(_npc) is { } npcAptitude ? EquipmentRules.EffectivePowerRatio(complexity, npcAptitude) : null;
             if (owner.Code == SessionEventKinds.PlayerEntity && _npc is null) return _owner._hero is null ? null : EquipmentRules.EffectivePowerRatio(complexity, Aptitude());
             return _items.ContainsKey(owner.Code) ? 100 : null;
         }
