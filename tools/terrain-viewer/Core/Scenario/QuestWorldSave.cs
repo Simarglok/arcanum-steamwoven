@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
@@ -91,12 +92,17 @@ public sealed partial class QuestWorld
     }
 
     /// <summary>ARC-DEV-4456: the same session over another window of a map (the debug travel's Teleport: the window rebuilds over the session carried), a new world with a new inventory host. This world is spent.</summary>
-    public QuestWorld MoveWindow(string mapName, CellCoord arrival)
+    public QuestWorld MoveWindow(string mapName, CellCoord arrival) => MoveWindow(mapName, arrival, null);
+
+    /// <summary>ARC-DEV-4448: the same, around a sector with no arrival tile (the debug teleport's landing): the load stands the hero on the walkable tile nearest the sector's middle.</summary>
+    public QuestWorld MoveWindowToSector(string mapName, AreaSectorCoordinate sector) => MoveWindow(mapName, default, sector);
+
+    private QuestWorld MoveWindow(string mapName, CellCoord arrival, AreaSectorCoordinate? sector)
     {
-        var next = Open(_root, mapName, arrival, loaded: Session, carry: AreaInventoryCarry.Of(Inventory, Session));
+        var next = Open(_root, mapName, arrival, loaded: Session, carry: AreaInventoryCarry.Of(Inventory, Session), sector: sector);
         foreach (var (frame, @event) in Log.Events) next.Log.Add(frame, @event);
         next.FrameCount = FrameCount;
-        next.Note(new("window-moved", mapName, $"{arrival.X},{arrival.Y}"));
+        next.Note(new("window-moved", mapName, $"{next.HeroCell.X},{next.HeroCell.Y}"));
         return next;
     }
 
