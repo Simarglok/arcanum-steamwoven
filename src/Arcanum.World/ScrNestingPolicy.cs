@@ -46,7 +46,7 @@ public sealed class ScrNestingPolicy
         ArgumentNullException.ThrowIfNull(obj);
         if (point == ScrPoint.TakingDamage && IsRunning(point)) return ScrNestingVerdict.DamageGuard;
         if (point is ScrPoint.Destroy or ScrPoint.Unlock && IsRunning(point, obj)) return ScrNestingVerdict.SameObject;
-        return _running.Count >= MaxDepth ? ScrNestingVerdict.DepthBound : ScrNestingVerdict.Run;
+        return _running.Count >= MaxDepth || !ScrStackBudget.HasRoom ? ScrNestingVerdict.DepthBound : ScrNestingVerdict.Run;
     }
 
     /// <summary>Starts the script when <see cref="Check"/> allows it; disposing the answer ends it. A refused answer holds nothing.</summary>
