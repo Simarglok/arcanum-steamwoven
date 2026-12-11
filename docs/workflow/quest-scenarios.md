@@ -171,7 +171,7 @@ record resolver and the AI host as the viewer's `SyncCreatedCritters` does, and 
 | `Teleport_to_the_farthest_area_lands_there_without_discovery_or_time_and_the_far_save_moves_the_window_back` | `debug-travel` (ARC-DEV-050, ARC-WORLD-120) | `AreaWorldMap.Teleport` on the farthest placed area lands the start map around it with the session carried, within 64 tiles, no area discovered, under one game hour; the save made before lies beyond the window and its load opens the window around the saved cell with the actor there |
 
 Windowed stubs: `encounters` keeps the roll with the world map panel open (the panel closes, W is refused with message 602, the goods of the made critters are taken: 7.1 s to 0.5 s); the 4,000 ms lock running out and the opener opening after it are the model's (`Locked`), not run in the window. `debug-travel` keeps the debug mark of
-a save's location, the Ctrl+Shift+F10 toggle, the panel's area list and Teleport button, and the load's hand-off (4.1 s to 2.7 s). The rest window's closing is the model's with a flag; the viewer's closer (`EndSleep`) is not run by the stub.
+a save's location, the Ctrl+Shift+F10 toggle, the panel's area list and Teleport button, and the load's hand-off (4.1 s to 2.7 s). Covered only by the model and the kit, no window: the viewer's own landing of a journey's roll (`LandJourneyAtMarker` into `LandWorldMap`: the panel closed, the load's hand-off, no travel step pending) is not run by any stage now, the kit opens the landing window with `MoveWindow`. The rest window's closing is the model's with a flag; the viewer's closer (`EndSleep`) is not run by the stub.
 
 ## Items across windows and maps (`QuestScenarioInventoryRealDataTests`, ARC-DEV-4456, viewer rules slice S1c)
 

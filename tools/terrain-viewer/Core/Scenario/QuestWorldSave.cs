@@ -102,7 +102,7 @@ public sealed partial class QuestWorld
         var next = Open(_root, mapName, arrival, loaded: Session, carry: AreaInventoryCarry.Of(Inventory, Session), sector: sector);
         foreach (var (frame, @event) in Log.Events) next.Log.Add(frame, @event);
         next.FrameCount = FrameCount;
-        next.Note(new("window-moved", mapName, $"{next.HeroCell.X},{next.HeroCell.Y}"));
+        next.Note(new("window-moved", mapName, sector is null ? $"{arrival.X},{arrival.Y}" : $"{next.HeroCell.X},{next.HeroCell.Y}"));
         return next;
     }
 

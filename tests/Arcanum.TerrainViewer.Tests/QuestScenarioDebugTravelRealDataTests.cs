@@ -68,6 +68,7 @@ public sealed class QuestScenarioDebugTravelRealDataTests
             Assert.AreEqual(savedCell, loaded.HeroCell, "the actor stands on the saved cell");
             var around = loaded.Area.Snapshot.Sectors.Where(s => s.Scope == AreaScope.Core && s.Present).Select(s => s.Coordinate).ToArray();
             Assert.IsTrue(AreaQuickSave.InShownSectors(around, savedCell), "the window opened around the saved cell");
+            Assert.IsTrue((around.Min(c => c.X) + around.Max(c => c.X)) / 2 == savedCell.X >> 6 && (around.Min(c => c.Y) + around.Max(c => c.Y)) / 2 == savedCell.Y >> 6, "the window is centred on the sector of the saved cell");
             Assert.AreEqual(savedCell, new Arcanum.Simulation.Movement.CellCoord(checked((int)loaded.Session.QueryActor().Cell.X), checked((int)loaded.Session.QueryActor().Cell.Y)), "the loaded session has the actor there");
         }
         finally { try { Directory.Delete(saves, true); } catch (IOException) { } }
