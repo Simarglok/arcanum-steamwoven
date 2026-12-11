@@ -57,9 +57,9 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2912 (ledger TQ19): the new item moves in through the fresh path 0x4617F0 → 0x461810 → 0x466640, as a restock item or a new pile does: its get (4) script runs before the insert check and its insert-item (21) script
         // at the end, both with the NPC as the triggerer and from the prototype's array (NewNpcEntry); a refused or stale move reports the runs it made.
         var report = new CreatedScripts();
-        var made = NewNpcEntry(npc, kind, InventoryDomain.MadeFacts(kind), insertCheck, out var refusal, scripts: scripts, report: report);
+        var made = NewNpcEntry(npc, kind, InventoryDomain.MadeFacts(kind), insertCheck, out var refusal, scripts: scripts, report: report,
+            record: ammo is { } kept ? (item, _) => _inventory.Ammo[item.Entity] = new(item.Entity, kept.AmmoType, kept.Units) : null, recordsFull: ammo is not null ? AmmoRecordsFull : null);
         if (made is null) return refusal!.Value;
-        if (ammo is { } kept) _inventory.Ammo[made.Value.Entity] = new(made.Value.Entity, kept.AmmoType, kept.Units);
         Revise();
         return report.Apply(new(GameSessionDisposition.Changed, GameSessionFailure.None, made.Value.Entity, SessionInsertVerdict.Accepted, Version));
     }
@@ -72,11 +72,8 @@ public sealed partial class GameSessionOwner
         if (!_inventory.Ammo.ContainsKey(stack.Entity) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         var report = new CreatedScripts();
-        var incoming = NewNpcEntry(npc, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = stack.AmmoType, Quantity = units }, insertCheck, out var refusal, scripts: scripts, report: report, mergeInto: stack);
+        var incoming = NewNpcEntry(npc, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = stack.AmmoType, Quantity = units }, insertCheck, out var refusal, scripts: scripts, report: report, mergeInto: stack, record: (_, _) => RaiseStack(stack, units));
         if (incoming is null) return refusal!.Value;
-        // The runs' effects are applied: the stack is read again, as the move adds its units to what it holds now.
-        var current = _inventory.Ammo.TryGetValue(stack.Entity, out var held) ? held : stack;
-        _inventory.Ammo[stack.Entity] = current with { Units = current.Units + units };
         Revise();
         return report.Apply(new(GameSessionDisposition.Changed, GameSessionFailure.None, stack.Entity, SessionInsertVerdict.Accepted, Version));
     }

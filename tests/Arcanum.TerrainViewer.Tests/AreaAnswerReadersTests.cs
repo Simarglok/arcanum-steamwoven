@@ -10,7 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.TerrainViewer.Tests;
 
-/// <summary>ARC-SCRIPT-4463 (ledger IAT32, IAD4, IAT28): the readers of a run's skip-default answer other than the destroy, dying, damage, will-KOS and examine readers of #4378 read the answer of a run the host refused after a line applied at
+/// <summary>ARC-SCRIPT-4463 (ledger IAT33, IAD4, IAT28): the readers of a run's skip-default answer other than the destroy, dying, damage, will-KOS and examine readers of #4378 read the answer of a run the host refused after a line applied at
 /// its line, as the original's dispatcher returns it (0x441980 has no refusal). Scripts: 870 sets flag 2370, asks for a teleport of its attachee (refused by this host after the flag applied) and skips the default; 871 the same with
 /// flag 2371 and run default; 872 asks the teleport first (nothing applied before the refusal); 873 sets a flag, then calls the unreadable 874 (a call stop after an applied line: no answer of the script) and ends run default.</summary>
 [TestClass]

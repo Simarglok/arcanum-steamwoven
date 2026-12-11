@@ -2248,7 +2248,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     /// <summary>
-    /// ARC-SCRIPT-4378, ARC-SCRIPT-4463 (ledger IAD4, IAT28, IAT32): whether the answer of the run (0 skip default, 1 run default) is read at all. A run the host applied (NoTeleport) answers; so does a run refused at a later line after earlier lines applied at their line:
+    /// ARC-SCRIPT-4378, ARC-SCRIPT-4463 (ledger IAD4, IAT28, IAT33): whether the answer of the run (0 skip default, 1 run default) is read at all. A run the host applied (NoTeleport) answers; so does a run refused at a later line after earlier lines applied at their line:
     /// the original has no refusal (the interpreter applies every line live and the dispatcher returns what it answered, ledger IAT26), so what the applied lines did stands and the answer with it. A run refused before anything applied has no answer to read; neither has a run a call ended (an unreadable callee, the call bound): the original skips such a callee and goes on (IAT26), so the SkipDefault our interpreter fills in at the stop is no answer of the script.
     /// </summary>
     public static bool AnswerStands(AreaScriptedUse ran) =>
