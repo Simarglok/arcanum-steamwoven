@@ -63,8 +63,8 @@ public partial class TerrainViewerApp
         _homes = new AreaHomeDirectory(new AreaMapHomes(arguments, MapCompanionFacts));
         foreach (var read in kept) _homes.Remember(read);
         // ARC-DEV-1151: taken (and cleared) before any early return, so a scene that binds no host does not leave the list to a later one.
-        var unreadLeft = keepLeft ? _unreadCarriedLeft : [];
-        _unreadCarriedLeft = [];
+        var carry = keepLeft ? _inventoryLeft : AreaInventoryCarry.None;
+        _inventoryLeft = AreaInventoryCarry.None;
         if (_areaSession is not { } session || result.Area is not { } area || result.AreaStepSnapshot is not { } steps) return;
         var sources = new List<(string Name, AreaSnapshot Snapshot, Arcanum.Data.Traversal.AreaStepSnapshot Steps)> { ("exterior", area.Snapshot, steps) };
         if (result.Cave is { } cave) sources.Add(("cave", cave.Area.Snapshot, cave.Steps));
@@ -81,23 +81,18 @@ public partial class TerrainViewerApp
         // demand from the game folder. Only maps a whole-map plan admits are read: a home on the main world map (a window) is not (NOT READY).
         // ARC-DEV-075 (MIG2): the maps the run left at its last map change answer first (a window of the main map included), so a companion
         // carried from the main map into the cave has its home record there.
-        var left = keepLeft ? _recordMapsLeft : [];
-        _recordMapsLeft = [];
-        var heldLeft = keepLeft ? _heldRowsLeft : new Dictionary<string, AreaHeldRow>();
-        _heldRowsLeft = new Dictionary<string, AreaHeldRow>();
         // The map just loaded is remembered, so a companion carried from it needs no read. A map the resolver reads on demand is read through
         // the same directory (a window of the main map around a stored cell the session recorded).
         if (arguments.AreaMapName is not null && maps.Count == 1) _homes.Remember(AreaHomeRead.Of(maps[0], _ownCompanionTemplates, area.Frames, area.Snapshot));
-        var host = new AreaInventoryHost(maps, scripts: content.Content, records: new AreaRememberedRecords(left,
+        var host = new AreaInventoryHost(maps, scripts: content.Content, records: new AreaRememberedRecords(carry.RecordMaps,
             new AreaMapRecords(arguments, _homes, map => _areaSession is { } owner ? AreaVisitors.HomeWindow(owner, map) : null,
                 // ARC-DEV-337 (B52): the window of one companion is read around his own stored cell.
                 (map, entity) => _areaSession is { } holder ? AreaCompanionPlacement.HomeCell(holder, new(map), entity) : null)),
             // ARC-DEV-305 (B36, B01): the facts of an item the session made come from its prototype in the same content stack.
             prototypeFields: prototype => PrototypeItems()?.Fields(prototype));
         // ARC-DEV-314 (B01): the rows of the items the hero holds, read from the host of the window the run left (a window of the main map is runtime map 1 each time).
-        host.Retain(heldLeft);
+        carry.Hand(host);
         // ARC-DEV-1151: and the items whose row the last host could not read, so a map change does not ask for them again.
-        host.RetainUnread(unreadLeft);
         AdoptAreaInventory(host);
     }
 
@@ -137,20 +132,14 @@ public partial class TerrainViewerApp
         BindAreaCombat(host);
     }
 
-    // ARC-DEV-075: the record maps of the host a map change tore down, for the next scene of the same run (a new run starts with none).
-    private IReadOnlyList<AreaInventoryMap> _recordMapsLeft = [];
-    // ARC-DEV-314: the rows and weights of the items the hero held when a map change tore the host down.
-    private IReadOnlyDictionary<string, AreaHeldRow> _heldRowsLeft = new Dictionary<string, AreaHeldRow>();
-    // ARC-DEV-1151: the carried items (and the origin map asked) whose row the host a map change tore down could not read.
-    private IReadOnlyCollection<(string Entity, int Origin)> _unreadCarriedLeft = [];
+    // ARC-DEV-075, ARC-DEV-314, ARC-DEV-1151: what the host a map change tore down hands to the next scene of the same run (a new run starts with none).
+    private AreaInventoryCarry _inventoryLeft = AreaInventoryCarry.None;
 
     private void UnbindAreaInventory()
     {
         if (_inventoryHost is { } leaving)
         {
-            _recordMapsLeft = leaving.Resolver.Maps;
-            _heldRowsLeft = _areaSession is { } holding ? leaving.HeldRows(holding) : new Dictionary<string, AreaHeldRow>();
-            _unreadCarriedLeft = _areaSession is { } asking ? leaving.UnreadCarried(asking) : [];
+            _inventoryLeft = AreaInventoryCarry.Of(leaving, _areaSession);
         }
         EndInventory();
         DropInventoryOpenWarm();
@@ -189,11 +178,8 @@ public partial class TerrainViewerApp
             _inventoryHiddenStamp = stamp;
             var shown = _inventoryHidden;
             var current = AreaMapInventoryNow(_areaSession, CurrentAreaMap);
-            _inventoryHidden = _inventoryHost!.Taken(_areaSession, CurrentAreaMap, current);
-            // ARC-COMBAT-008: the objects an attack destroyed or switched off are not drawn either.
-            if (ObjectTargets()?.Gone(_areaSession) is { Count: > 0 } gone) _inventoryHidden = _inventoryHidden.Concat(gone).ToHashSet();
-            // ARC-WORLD-063: a map item swept into a junk pile is drawn as the pile, not where it lay.
-            if (_inventoryHost.Piled(CurrentAreaMap, current) is { Count: > 0 } piled) _inventoryHidden = _inventoryHidden.Concat(piled).ToHashSet();
+            // ARC-DEV-4456: the taken, destroyed or switched off (ARC-COMBAT-008) and piled (ARC-WORLD-063) objects are the host's one decision, which the headless scenarios call too.
+            _inventoryHidden = _inventoryHost!.Hidden(_areaSession, CurrentAreaMap, current, ObjectTargets()?.Gone(_areaSession));
             // ARC-RENDER-3126: the session's revision moves with every AI tick; an unchanged hidden set keeps its reference, so the canvas does not submit the view again for it.
             if (shown is not null && shown.SetEquals(_inventoryHidden)) _inventoryHidden = shown;
         }

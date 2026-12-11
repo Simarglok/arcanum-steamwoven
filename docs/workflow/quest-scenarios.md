@@ -157,6 +157,22 @@ route planned over the windows (`AreaMapWalk.Plan`): the progress count and the 
 9 s plan) and asserts what the stage asserted without a window: the follower never stops, at most 6 steps a frame, the session holds the actor at every frame end, each move stands the actor on its cell inside the new core, no centre repeats, the session is one, no move is given up,
 the goal is reached. Not modelled: the drawn window and the camera (the windowed `walk` stub, first window move, 4 s), the load running in the background while the viewer draws, panels that hold a move (`StreamHeld`). The whole route to the town sector (88 sectors, 71 moves) is the second test (`The_hero_walks_the_full_route_to_the_town_through_every_window_move`, about 99 s with the plan, ARC-DEV-4490); the windowed stage never walks it, `--all` included.
 
+## Items across windows and maps (`QuestScenarioInventoryRealDataTests`, ARC-DEV-4456, viewer rules slice S1c)
+
+The hero's items across a window move, a quick save and load, a map change and a load into another window run in the kit through the host's own decisions: `AreaInventoryHost.Hidden` (taken, destroyed, switched off and piled
+objects: the call the viewer's per-frame sync makes), `Target`, `View`, `Wearable`, `UseFacts`, `Loot`, `PickUp`, `AreaDropMap.Now` (the viewer's drop map composition) and `AreaInventoryCarry` (the record maps, the held
+items' rows and the unread list one host hands to the next, as the viewer's `UnbindAreaInventory`/`BindAreaInventory` do). The kit gives `QuestWorld.MoveWindow` (the debug travel's Teleport: the same session over another window,
+with the carry), `QuickSave`/`LoadInto` (F7, and F8 into another window with a new host that is handed no rows), `Hidden()`, `DropMap()` and `MapInventory()`; `Open` now builds the host with the prototype facts a made item is read
+from, as the viewer's does. The window's drawing, the pick, the use icon opening the reading window and the Take all button stay in the windowed stubs.
+
+| Test | Twin of (game-state half) | Observation |
+| --- | --- | --- |
+| `The_heros_items_and_worn_slots_are_unchanged_across_a_window_move_a_save_and_a_map_change` | `inv-carry` (ARC-DEV-305, ARC-DEV-314, ARC-DEV-336, ARC-DEV-354) | the multiset of (prototype, units, place) of the hero's items, the worn slots, the window's list and text of every held item (a catalogue-less text: no hover names), the made item's wear facts and the note's use facts are unchanged after the window move, the quick load, the other map, the quick load there, the way back and a load into another window (the note's row read by identity) |
+| `Taken_and_looted_items_stay_hidden_and_no_pickup_target_across_map_changes_and_window_moves` | `take-return` (ARC-WORLD-3122) | up to three taken ground items and three looted holder items (one given on to a living NPC) stay in the taken set, hidden, no pickup target and off the session's ground after two exits out and back and a window move away and back; an item not taken is still a target |
+
+The stage `doc-bank` (ARC-SCRIPT-4144) is retired: its observation (Doc leaves the house with the hero on the only way out of it and reaches the bank by the first talk alone) is the Shrouded Hills scenario's steps
+"#4144 Doc leaves the house at once" and "Doc reaches the bank front". `creature-item` stays windowed: the flight of the thrown item is the viewer's projectile host (#4515).
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the viewer's Core)
