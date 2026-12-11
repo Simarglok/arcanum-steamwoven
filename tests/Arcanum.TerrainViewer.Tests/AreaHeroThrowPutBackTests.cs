@@ -97,6 +97,7 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, false), (thrown.Disposition, thrown.Failure, thrown.AtLocation), thrown.Failure.ToString());
             Assert.IsFalse(Listed(session, a.Entity), "on the tile");
             Assert.AreEqual(before, session.QueryHeroStoredStat(19), "no script ran");
+            Assert.AreEqual(1, session.QueryItemDecays().Count(decay => decay.Entity == a.Entity), "the tile fallback schedules the decay (0x466E50 → 0x468090)");
         });
     }
 
@@ -116,6 +117,23 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, false), (thrown.Disposition, thrown.Failure, thrown.AtLocation), thrown.Failure.ToString());
             Assert.AreEqual(cell, session.QueryHeroGrid().Items.Single(held => held.Entity == ring).Slot, "the old cell, not the first free one");
             Assert.AreEqual(HeroAlignmentStart + 10, session.QueryHeroStoredStat(19), "insert item ran, the throw script (-100) did not");
+        });
+    }
+
+    [TestMethod]
+    public void A_press_on_an_object_puts_nothing_back_after_a_lift_that_left_the_hero_down()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 973), (SessionScriptPoint.WieldOn, 961), (SessionScriptPoint.InsertItem, 966)], [], HeroKillingWorld(session));
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            var before = session.QueryHeroStoredStat(19);
+            var thrown = session.ThrowHeroItem(session.Version, ThrowOf(session, items, a.Entity, RingA) with { ObjectPress = true });
+            Assert.IsFalse(thrown.ScriptDeclined, "no put-back");
+            Assert.AreEqual(0, session.QueryEquipment().Worn.Count, "the ring is not worn again");
+            Assert.IsFalse(Listed(session, a.Entity), "it stays on the tile");
+            Assert.AreEqual(before, session.QueryHeroStoredStat(19), "no wield on and no insert item");
         });
     }
 }

@@ -472,7 +472,7 @@ public partial class TerrainViewerApp
         var wearable = _inventoryHost.Wearable(owner, held.Item, _areaKitWear);
         var request = new SessionHeroThrow(held.Item, facts, tile)
         {
-            Count = held.Count, SplitKind = held.StackKind,
+            Count = held.Count, SplitKind = held.StackKind, ObjectPress = pressed is not null,
             Combat = wearable?.Item, Throwable = wearable?.Throwable == true,
             HeroWorn = AreaCombatHost.HeroWorn(owner, _areaKitDurability), DropMap = AreaDropMapNow(), ItemTriggers = ItemTriggersNow(),
             // ARC-COMBAT-1955: the removal's and the throw script (point 6) of the item run through the shown map's item script host.
