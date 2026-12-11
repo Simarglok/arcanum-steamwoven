@@ -188,24 +188,31 @@ public sealed partial class GameSessionOwner
         var worn = request.ThrowerWorn?.Values.Any(item => item.Entity == request.Item) == true;
         ItemScriptRuns? runs = null;
         var applied = false;
-        if (listed.Facts.HasScript(SessionScriptPoint.Throw) || listed.Facts.HasScript(SessionScriptPoint.RemoveItem) || worn && listed.Facts.HasScript(SessionScriptPoint.WieldOff))
-        {
-            var scripted = RunNpcThrowScripts(expected, request, listed.Facts, worn, generic, struck);
-            if (scripted.Done is { } done) return done;
-            (runs, applied) = (scripted.Runs, scripted.Applied);
-            expected = Version;
-        }
+        // ARC-SCRIPT-4451: the lifted item the throw's wear checks accept lives only inside this throw, whatever it came to (a nested throw leaves the outer one's as it was).
+        var outerLift = _liftedNpcThrow;
         SessionNpcThrowResult result;
-        try { result = ThrowNpcPlanned(expected, request, generic, struck); }
-        finally { _liftedNpcThrow = null; }
+        try
+        {
+            if (listed.Facts.HasScript(SessionScriptPoint.Throw) || listed.Facts.HasScript(SessionScriptPoint.RemoveItem) || worn && listed.Facts.HasScript(SessionScriptPoint.WieldOff))
+            {
+                var scripted = RunNpcThrowScripts(expected, request, listed.Facts, worn, generic, struck);
+                if (scripted.Done is { } done) return done;
+                (runs, applied) = (scripted.Runs, scripted.Applied);
+                expected = Version;
+            }
+            result = ThrowNpcPlanned(expected, request, generic, struck);
+        }
+        finally { _liftedNpcThrow = outerLift; }
         if (runs is null) return result;
         // What the scripts did stays whatever the throw came to: a refusal after them is a changed session with the failure named (the original removed the item before it threw).
         // The lines and eye candy of the scripts are the host's to show only once they took effect: a refused throw whose scripts changed nothing shows none.
         var rejected = result.Disposition == GameSessionDisposition.Rejected;
         if (rejected && !applied) return result with { Scripts = runs.Runs };
+        // ARC-SCRIPT-4451: a thrower a line left inactive throws nothing (NoChange), but the lift and the lines changed the session.
+        var changedBefore = rejected || applied && result.Disposition == GameSessionDisposition.NoChange;
         return result with
         {
-            Disposition = rejected ? GameSessionDisposition.Changed : result.Disposition,
+            Disposition = changedBefore ? GameSessionDisposition.Changed : result.Disposition,
             Messages = runs.Messages, EyeCandies = runs.EyeCandies, Scripts = runs.Runs,
         };
     }

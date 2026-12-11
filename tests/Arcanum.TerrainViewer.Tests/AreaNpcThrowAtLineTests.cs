@@ -158,4 +158,54 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(0, session.QueryEquipment().Worn.Count, "the weapon left its place");
         });
     }
+
+    // A wielded dagger of the NPC (weapon slot, DefaultThrows): its row holds the given scripts, the NPC's critter fields train throwing.
+    private static (AreaItemScriptHost Items, SessionCritterCombat Combat, SessionNpcWieldScripts Wearer) NpcWieldingDagger(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] scripts)
+    {
+        var npcRow = ItemRow(7, NpcType);
+        var kind = new SessionItemKind(SessionItemType.Weapon, 2001, 3001, 32001);
+        var map = new AreaInventoryMap(1,
+            new SessionMapInventorySeed([new SessionSeedHolder(ThrowNpc, SessionHolderKind.Npc, false, true, [], [Grenade])],
+                [new SessionSeedItem(Grenade, new SessionItemFacts(kind, 5, 0, (int)EquipmentSlot.Weapon, null, [.. scripts.Select(s => s.Point)]), null)]),
+            new Dictionary<string, AreaObjectRecord> { [ThrowNpc] = npcRow, [Grenade] = ItemRow(8, 5, scripts) });
+        AreaUseScriptHost host = null!;
+        var items = new AreaItemScriptHost(session, [map], content, shownScripts: () => host);
+        host = new AreaUseScriptHost(session, 1, [npcRow], [], content, World()) { ItemScripts = items };
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), map.Seed).Disposition);
+        var stats = new int[28];
+        for (var i = 0; i < 8; i++) stats[i] = 8;
+        stats[17] = 1; stats[25] = 20;
+        var skills = new int[12];
+        skills[(int)BasicCombatSkill.Throwing] = 5;
+        var dagger = new CombatFields(CombatFieldOrigin.AreaObject, new CombatObjectFields(5, 5000, 0, 0, 0, 0, 0, 10, 0, 0, 4, [0, 0, 0, 0, 0], 0),
+            new CombatItemFields(0, 15, 1, 0, 0, 0, (int)EquipmentSlot.Weapon, [10000, 10000, 10000, 10000, 10000], 0, 0, CombatItemArt.ItemArtType << 28, 0),
+            new CombatWeaponFields(CombatWeaponFlags.DefaultThrows, CombatWeaponSkill.Melee, 0, 0, [new(2, 6), new(0, 0), new(0, 0), new(0, 0), new(0, 0)],
+                [0, 0, 0, 0, 0], 10, 0, 1, 0, 0, 0, 10000, 0, 0, 0, 0, 0, 0, 0), null, null, null, null, null);
+        var fields = new CombatFields(CombatFieldOrigin.AreaObject, new CombatObjectFields(16, 17102, 0, 0, 0, 0, 0, 1, 2, 0, 4, [0, 0, 0, 0, 0], 0), null, null, null, null, null,
+            new CombatCritterFields(0, 0, stats, skills, new int[4], new int[25], 0, 0, 0, 1, 0, 0),
+            new CombatNpcFields(0, 0, 0, 0, 0, 0, 0, [new(0, 0), new(0, 0), new(0, 0), new(0, 0), new(0, 0)]));
+        var build = SessionCritterCombat.From(ThrowNpc, fields, [dagger]);
+        Assert.AreEqual(SessionCritterCombatFailure.None, build.Failure);
+        return (items, build.Combat!, new SessionNpcWieldScripts(items, build.Combat!.Target, new int[SessionCritterIndexedWrites.StatCount]));
+    }
+
+    [TestMethod]
+    public void An_npc_s_wielded_weapon_thrown_at_a_location_runs_wield_off_remove_item_and_the_throw_script_at_their_lines_and_leaves_no_lift_behind()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, combat, wearer) = NpcWieldingDagger(session, content, [(SessionScriptPoint.WieldOff, 961), (SessionScriptPoint.RemoveItem, 966), (SessionScriptPoint.Throw, 962)]);
+            var hero = session.QueryActor().Cell;
+            var worn = new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Weapon] = new(Grenade, new(20, 0, 0, false)) };
+            var thrown = session.ThrowByNpc(session.Version, new SessionNpcThrow(combat, Grenade, 15, new CellCoord(hero.X - 4, hero.Y), hero) { ThrowerWorn = worn, Scripts = wearer });
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (thrown.Disposition, thrown.Failure), thrown.Failure.ToString());
+            Assert.AreEqual(HeroAlignmentStart - 100 + 10, session.QueryHeroStoredStat(19), "wield off and remove item applied at their lines");
+            Assert.IsFalse(items.GlobalFlag(AtLineFlag), "the throw script read 210, not 200");
+            Assert.IsFalse(InNpcList(session), "the weapon left the NPC's list");
+            Assert.AreEqual(3, thrown.Scripts.Count);
+            // The lift's exemption ended with the throw: a wear check of the NPC that names the dropped weapon refuses it.
+            Assert.AreEqual(GameSessionFailure.InvalidWear, session.ApplyArmorWear(session.Version, new SessionWearSide { Life = combat.Target, Worn = worn }).Failure);
+        });
+    }
 }

@@ -35,6 +35,8 @@ public sealed partial class GameSessionOwner
         // A refusal of the throw itself that no script can change is made before anything is lifted, so a refused throw leaves nothing applied and the AI's next try does not run the scripts again.
         var preflight = NpcThrowPreflight(request, generic, struck);
         if (preflight != GameSessionFailure.None) return Stop(Refused(preflight));
+        // A declined throw's give-back adds the item to the NPC's list again: a full list would leave it on the tile, so it is refused before anything is lifted.
+        if (facts.HasScript(SessionScriptPoint.Throw) && _inventory.NpcHeld >= _limits.MaxNpcItems) return Stop(Refused(GameSessionFailure.BudgetExceeded));
         var item = request.Item;
         var map = _actor.Map;
         var failure = LandNpcItem(item, request.ThrowerCell);
@@ -56,14 +58,12 @@ public sealed partial class GameSessionOwner
         if (ended)
         {
             // What applied stays and the lift is made: the throw ends here with the failure named.
-            _liftedNpcThrow = null;
             return Stop(new(GameSessionDisposition.Changed, finished != GameSessionFailure.None ? finished : GameSessionFailure.ItemNotAvailable, null, null, Version)
                 { Messages = runs.Messages, EyeCandies = runs.EyeCandies, Scripts = runs.Runs });
         }
         if (answer?.Outcome != ScrOutcome.SkipDefault) return new(null, runs, true);
         // The throw script refused: the item is taken back from the tile (0x4617F0), which sets the NPC's re-wield bit and runs its get (4) and insert-item (21) scripts at their lines.
         var back = PickUpItemByNpc(Version, npc, item, _ => SessionInsertVerdict.Accepted, null, scripts.Host);
-        _liftedNpcThrow = null;
         return Stop(new(GameSessionDisposition.Changed, back is { Disposition: GameSessionDisposition.Rejected, Failure: not GameSessionFailure.None and var refused } ? refused : GameSessionFailure.None, null, null, Version)
             { ScriptDeclined = true, Messages = [.. runs.Messages, .. back.Messages], EyeCandies = runs.EyeCandies, Scripts = [.. runs.Runs, .. back.Scripts] });
     }

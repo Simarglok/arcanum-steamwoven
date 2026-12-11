@@ -271,10 +271,17 @@ public sealed partial class GameSessionOwner
                 var lineHost = heroHost;
                 if (_revision >= long.MaxValue - 2 - TransferMoveRevisions) { failure = GameSessionFailure.RevisionExhausted; Skip(SessionCriticalStepOutcome.Unknown); return side; }
                 var wornAtDrop = _equipment.Worn[slot];
-                PlaceHeroItem(item.Entity, landed);
+                PlaceHeroItem(item.Entity, landed, decays: false);
                 var lineRuns = new ItemScriptRuns(this, lineHost, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = wornAtDrop.Item.MagickTechComplexity }) { AtLine = true };
                 var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, SessionEventKinds.PlayerEntity, wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.WieldOff), wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.RemoveItem));
                 if (lineFailure != GameSessionFailure.None) failure = lineFailure;
+                // ARC-WORLD-063, ARC-WORLD-062: the placement (0x466E50, after the removal) settles into a junk pile and schedules the decay, unless a line took the item off the ground.
+                if (!IsItemDestroyed(item.Entity) && _inventory.PlacedItem(item.Entity) is { } stillThere && stillThere.Cell == landed && stillThere.Map == _actor.Map && _revision != long.MaxValue)
+                {
+                    SettleDrop(item.Entity, stillThere.Map, landed);
+                    ScheduleDecay(item.Entity, stillThere.Map);
+                    Revise();
+                }
                 try { ItemRunOutput?.Invoke(lineRuns.Messages, lineRuns.EyeCandies); }
                 catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
                 steps.Add(new(kind, whose, slot, item.Entity, SessionCriticalStepOutcome.Dropped, landed));
@@ -313,7 +320,8 @@ public sealed partial class GameSessionOwner
                 if (lineFailure != GameSessionFailure.None) failure = lineFailure;
                 MarkCheckWield(side.Life.Entity);
                 NoteDropForAi(side.Life.Entity!, seedItem.Facts.Kind.Type);
-                if (!IsItemDestroyed(item.Entity))
+                // A line that took the item off the ground (a give, a transfer, a destroy) leaves nothing to settle.
+                if (!IsItemDestroyed(item.Entity) && Dropped(item.Entity))
                 {
                     SettleDrop(item.Entity, _actor.Map, landed);
                     ScheduleDecay(item.Entity, _actor.Map);
