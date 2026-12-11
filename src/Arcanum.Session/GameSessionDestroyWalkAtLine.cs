@@ -16,7 +16,7 @@ public sealed partial class GameSessionOwner
     /// The walk's per-item plan when its removal scripts run at their lines (null: the planned run stays). Over a host that answers <see cref="ISessionItemScriptHost.AppliesAtLine"/> for the shown map, with at least one item that has a script to run,
     /// rows the host reads, a wearer's context for a worn item's 25, revisions and map changes to spare. Nothing here changes the session.
     /// </summary>
-    private List<WalkLine>? WalkAtLinePlan(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, CellCoord cell, ISessionItemScriptHost? scripts, bool destroyEdit, out bool scripted)
+    private List<WalkLine>? WalkAtLinePlan(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, CellCoord cell, ISessionItemScriptHost? scripts, bool destroyEdit, out bool scripted, bool container = false)
     {
         scripted = false;
         if (scripts is null || walk.Count == 0 || !scripts.AppliesAtLine(_actor.Map.RuntimeMap)) return null;
@@ -44,12 +44,12 @@ public sealed partial class GameSessionOwner
             plan.Add(new(walk[i], wieldOff, remove, host, npc, _inventory.Weights.TryGetValue(walk[i].Entity, out var weight) ? weight.Complexity : 0));
         }
         var edits = walk.Where(item => item.Seed && item.Placed is null).Select(item => new MapChangeEdit(map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(cell))).ToList();
-        if (destroyEdit) edits.Add(new(map, MapChangeKey.ForEntity(holder, ObjectDestroyedProperty), 1));
+        if (destroyEdit) edits.Add(container ? new(map, MapChangeKey.ForEntity(holder, ObjectConditionProperty), (long)SessionObjectCondition.Destroyed) : new(map, MapChangeKey.ForEntity(holder, ObjectDestroyedProperty), 1));
         return ChangesFit(EffectiveChanges(edits)) ? plan : null;
     }
 
-    private List<WalkLine>? WalkAtLinePlan(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, CellCoord cell, ISessionItemScriptHost? scripts, bool destroyEdit) =>
-        WalkAtLinePlan(walk, map, holder, cell, scripts, destroyEdit, out var scripted) is { } plan && scripted ? plan : null;
+    private List<WalkLine>? WalkAtLinePlan(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, CellCoord cell, ISessionItemScriptHost? scripts, bool destroyEdit, bool container = false) =>
+        WalkAtLinePlan(walk, map, holder, cell, scripts, destroyEdit, out var scripted, container) is { } plan && scripted ? plan : null;
 
     // The created critters' drops as per-item plans when any item's removal runs at its line (null: the planned run stays). The runs act on the shown map, so a critter of another map keeps the planned run (which refuses).
     private List<(WalkLine[] Plan, SessionMapId Map, CellCoord Cell, string Holder)>? CreatedWalkAtLinePlans(List<(SessionMapId Map, CellCoord Cell, List<BodyItem> Walk, string Holder)> drops, ISessionItemScriptHost? scripts)
@@ -137,6 +137,31 @@ public sealed partial class GameSessionOwner
                 var written = ApplyChanges(Version, null, [new(map, MapChangeKey.ForEntity(entity, ObjectDestroyedProperty), 1)]);
                 if (written.Disposition == GameSessionDisposition.Changed) EndGoalsOfDestroyed(entity);
                 else if (failure == GameSessionFailure.None) failure = written.Failure;
+            }
+            if (_revision != long.MaxValue) Revise();
+            return new(GameSessionDisposition.Changed, failure, Version) { Messages = messages };
+        }
+        finally { _walkingHolders.Remove(entity); }
+    }
+
+    // ARC-SCRIPT-4508 (IAT42; exe 0x43CCA0 → 0x4639E0): DestroyMapContainer over a host that applies at a line: the regeneration of a never generated 0x200 container first (0x463B30, a revision of its own), then the walk item by item, the destroyed condition last.
+    // The same re-entry guard as the NPC's: a line that destroys the container again reaches this destroy with the walk running, which does nothing.
+    private GameSessionMutationResult DestroyMapContainerAtLine(IReadOnlyList<WalkLine> plan, BreakGeneration? generation, SessionMapId map, string entity, CellCoord cell)
+    {
+        if (!_walkingHolders.Add(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
+        try
+        {
+            if (generation is not null)
+            {
+                Regenerate(generation.World, map, generation.Plan);
+                Revise();
+            }
+            var (failure, messages) = WalkAtLine(plan, map, entity, map, cell);
+            ThrowIfDisposed();
+            if (!ContainerDestroyed(map, entity))
+            {
+                var written = ApplyChanges(Version, null, [new(map, MapChangeKey.ForEntity(entity, ObjectConditionProperty), (long)SessionObjectCondition.Destroyed)]);
+                if (written.Disposition != GameSessionDisposition.Changed && failure == GameSessionFailure.None) failure = written.Failure;
             }
             if (_revision != long.MaxValue) Revise();
             return new(GameSessionDisposition.Changed, failure, Version) { Messages = messages };

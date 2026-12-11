@@ -49,10 +49,10 @@ public sealed partial class GameSessionOwner
 
     // ARC-SCRIPT-2880 (IE3; 0x467860 through 0x466E00): every item the walk takes out of the dying holder's list goes through the removal, which runs the item's remove-item script (point 28) with the dying object as the triggerer. The runs are made and prepared before anything
     // applies (a run the session cannot apply refuses the destroy whole); without a script host an item with the point refuses it, never dropped with the script skipped. The script points are the seed row's and the slots the session kept or the made item inherits.
-    private RemovalScripted RunDestroyRemovals(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, ISessionItemScriptHost? scripts, CellCoord? atLineCell = null)
+    private RemovalScripted RunDestroyRemovals(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, ISessionItemScriptHost? scripts, CellCoord? atLineCell = null, bool container = false)
     {
         // ARC-SCRIPT-4500 (IAT40): over a host that applies at a line the NPC's walk runs per item at its lines, so nothing is planned for it.
-        if (atLineCell is { } cell && WalkAtLinePlan(walk, map, holder, cell, scripts, true) is not null) return new(null, null);
+        if (atLineCell is { } cell && WalkAtLinePlan(walk, map, holder, cell, scripts, true, container) is not null) return new(null, null);
         var items = RemovalItems(walk, map, holder);
         if (scripts is not null) return RunRemovalScripts(items.Select(item => (item.Entity, item.Points)).ToArray(), holder, scripts);
         return items.Any(item => item.Points.Contains(SessionScriptPoint.RemoveItem)) ? new(RejectItem(GameSessionFailure.ItemScriptUnsupported), null) : new(null, null);
@@ -218,11 +218,11 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (!SessionValidation.Entity(entity)) return GameSessionFailure.InvalidObject;
         if (_revision >= long.MaxValue - 3) return GameSessionFailure.RevisionExhausted;
-        if (ContainerDestroyed(map, entity) || junkPile) return null;
+        if (ContainerDestroyed(map, entity) || junkPile || _walkingHolders.Contains(entity)) return null;
         var (_, walk, refusal) = PlanContainerDestroy(map, entity, cell);
         if (refusal != GameSessionFailure.None) return refusal;
         // ARC-SCRIPT-2880: the dry run of the taken-out items' remove-item scripts, as for an NPC.
-        return RunDestroyRemovals(walk, map, entity, scripts).Done is { } dry ? dry.Failure : null;
+        return RunDestroyRemovals(walk, map, entity, scripts, cell, container: true).Done is { } dry ? dry.Failure : null;
     }
 
     // The container's destroy as planned before anything changes: the regeneration a never generated 0x200 container runs first (null when none) and the walk after it.
@@ -251,7 +251,7 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(entity)) return new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidObject, Version);
         if (!IsCurrent(expected)) return new(GameSessionDisposition.Rejected, GameSessionFailure.StaleVersion, Version);
         if (_revision >= long.MaxValue - 3) return new(GameSessionDisposition.Rejected, GameSessionFailure.RevisionExhausted, Version);
-        if (ContainerDestroyed(map, entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
+        if (ContainerDestroyed(map, entity) || _walkingHolders.Contains(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
 
         var destroyed = new MapChangeEdit(map, MapChangeKey.ForEntity(entity, ObjectConditionProperty), (long)SessionObjectCondition.Destroyed);
         if (junkPile) return ApplyChanges(Version, null, [destroyed]);
@@ -259,6 +259,8 @@ public sealed partial class GameSessionOwner
         // The walk is planned over what the regeneration keeps, so a refused destroy has changed nothing.
         var (generation, walk, refusal) = PlanContainerDestroy(map, entity, cell);
         if (refusal != GameSessionFailure.None) return new(GameSessionDisposition.Rejected, refusal, Version);
+        // ARC-SCRIPT-4508 (IAT42): over a host that applies at a line the regeneration comes first and the walk runs per item at its lines, the destroyed condition last (0x4639E0).
+        if (WalkAtLinePlan(walk, map, entity, cell, scripts, true, container: true) is { } linePlan) return DestroyMapContainerAtLine(linePlan, generation, map, entity, cell);
         var removal = RunDestroyRemovals(walk, map, entity, scripts);
         if (removal.Done is { } refused) return new(GameSessionDisposition.Rejected, refused.Failure, Version);
 
