@@ -98,7 +98,7 @@ public sealed partial class GameSessionOwner
         var emptied = source.Units == count;
         if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return GameSessionFailure.BudgetExceeded;
         var freed = emptied ? 1 : 0;
-        if (_inventory.Ammo.Count - freed + 1 > _limits.MaxAmmoRecords || _inventory.Held - freed + 1 > _limits.MaxPcItems) return GameSessionFailure.BudgetExceeded;
+        if (AmmoRecordCount - freed + 1 > _limits.MaxAmmoRecords || _inventory.Held - freed + 1 > _limits.MaxPcItems) return GameSessionFailure.BudgetExceeded;
         return NextObjectEntity(SessionObjectOrigin.Made) is null ? GameSessionFailure.BudgetExceeded : GameSessionFailure.None;
     }
 
@@ -122,7 +122,7 @@ public sealed partial class GameSessionOwner
     {
         if (kind is not { Type: SessionItemType.Gold } || count <= 0) return GameSessionFailure.InvalidItem;
         if (_inventory.Gold < count) return GameSessionFailure.GoldShort;
-        if (_inventory.Piles.Count >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems) return GameSessionFailure.BudgetExceeded;
+        if (GoldRecordCount >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems) return GameSessionFailure.BudgetExceeded;
         return NextObjectEntity(SessionObjectOrigin.Made) is null ? GameSessionFailure.BudgetExceeded : GameSessionFailure.None;
     }
 

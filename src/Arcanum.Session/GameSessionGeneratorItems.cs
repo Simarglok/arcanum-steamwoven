@@ -31,7 +31,7 @@ public sealed partial class GameSessionOwner
             if (ammo && (facts.AmmoType is not { } type || type is < 0 or >= SessionAmmoRecord.AmmoTypes || facts.Quantity is not >= 0)) continue;
             if (gold && facts.Quantity is not >= 1) continue;
             if (_inventory.AddedTo(copy).Count + SeedItemCount(copy) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems ||
-                ammo && _inventory.Ammo.Count >= _limits.MaxAmmoRecords || gold && _inventory.Piles.Count >= _limits.MaxGoldRecords) break;
+                ammo && AmmoRecordCount >= _limits.MaxAmmoRecords || gold && GoldRecordCount >= _limits.MaxGoldRecords) break;
             if (NextObjectEntity(SessionObjectOrigin.Made) is not { } entity) break;
             var made = CreateMadeItem(new(entity, facts.Kind, SessionCreatePlace.NpcList, _inventory.Weights.TryGetValue(source.Entity, out var tracked) ? tracked : facts.WeightFacts, facts.Complexity, Holder: copy));
             if (ammo) _inventory.Ammo[made.Entity] = new(made.Entity, facts.AmmoType!.Value, facts.Quantity!.Value);

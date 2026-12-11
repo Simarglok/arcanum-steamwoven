@@ -102,10 +102,10 @@ public sealed partial class GameSessionOwner
         var report = new CreatedScripts { Defer = true };
         SessionBarterOpenResult RefuseKept(InventoryMutationResult kept) => Refuse(kept.Failure) with { Messages = kept.Messages };
         // 0x464830 creates the first pile with its coins and moves it in (0x4617F0); the later piles join it. ARC-SCRIPT-4473: with the source already changed a refusal leaves the pile on the tile (ground) and the open stands as made.
-        SessionMadeItem? MakeMerchantPile(out InventoryMutationResult? refusal, int pileIndex = 0)
+        SessionMadeItem? MakeMerchantPile(out InventoryMutationResult? refusal, int pileIndex = 0, bool slotReserved = false)
         {
             var firstCoins = piles[pileIndex].Facts.Quantity!.Value;
-            return NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = firstCoins }, npcInsert, out refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = firstCoins, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst);
+            return NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = firstCoins }, npcInsert, out refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = firstCoins, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst, slotReserved: slotReserved);
         }
         SessionBarterOpenResult SourceMovedEnd(InventoryMutationResult refusal, long movedCoins, int movedPiles)
         {
@@ -154,13 +154,20 @@ public sealed partial class GameSessionOwner
                 // ARC-SCRIPT-4537 (ledger IAT32): a pile's insert-item run may have filled the gold record store: the merchant's new pile could not be recorded after the container's pile is gone, so the pile stays where it is (the open goes on with
                 // the next pile, as for any refused merchant pile) instead of its coins being lost.
                 if (sourceFirst && target is null && pile is null &&
-                    _inventory.Piles.Count - (_inventory.Piles.ContainsKey(entry.Entity) ? 1 : 0) >= _limits.MaxGoldRecords)
+                    GoldRecordCount - (_inventory.Piles.ContainsKey(entry.Entity) ? 1 : 0) >= _limits.MaxGoldRecords)
                 {
                     refusedPile ??= RejectItem(GameSessionFailure.BudgetExceeded);
                     continue;
                 }
-                if (container is not null) PileLineRemoval(insert, entry.Entity, container);
-                if (!PileGone(insert, entry.Entity)) DestroyObject(entry.Entity);
+                // ARC-SCRIPT-4547 (ledger IAT32): the pile's remove-item (28) run may fill the record store as well: the merchant's new pile's record is held from before the removal (NewNpcEntry takes it over), so its coins are never lost.
+                var holdSlot = sourceFirst && target is null && pile is null;
+                void RemovePile()
+                {
+                    if (container is not null) PileLineRemoval(insert, entry.Entity, container);
+                    if (!PileGone(insert, entry.Entity)) DestroyObject(entry.Entity);
+                }
+                if (holdSlot) ChangeSourceHolding(gold: true, RemovePile);
+                else RemovePile();
                 movedCoins += entry.Facts.Quantity!.Value;
                 movedPiles++;
                 // ARC-SCRIPT-4505 (0x572640 ignores the answer of 0x464830 and looks for the next pile): a merchant pile that could not be made does not end the open; the next pile makes it again (with the get and insert check run again).
@@ -169,7 +176,7 @@ public sealed partial class GameSessionOwner
                 if (sourceFirst && target is null && pile is null)
                 {
                     report.OnGround = false;
-                    var created = MakeMerchantPile(out var refusal, index);
+                    var created = MakeMerchantPile(out var refusal, index, slotReserved: true);
                     if (created is null) refusedPile ??= refusal!.Value;
                     else
                     {
@@ -269,11 +276,11 @@ public sealed partial class GameSessionOwner
             if (NpcPile(npc) is { } pile)
             {
                 if (pile.Quantity + total > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-                if (!_inventory.Piles.ContainsKey(pile.Entity) && _inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+                if (!_inventory.Piles.ContainsKey(pile.Entity) && GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
             }
             else
             {
-                if (_inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+                if (GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
                 if (_inventory.AddedTo(npc).Count + SeedItemCount(npc) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems)
                     return RejectItem(GameSessionFailure.BudgetExceeded);
             }
@@ -355,7 +362,7 @@ public sealed partial class GameSessionOwner
             if (RunPileInsert(scripts, pile.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, pile.Quantity == total ? npc : null, probe: true) is { Failure: not GameSessionFailure.None } probe) return RejectItem(probe.Failure);
             if (_inventory.Gold + total > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
             if (pile.Quantity == total ? !_durability.Records.ContainsKey(pile.Entity) && _durability.Count >= _limits.MaxDurabilityRecords
-                : !_inventory.Piles.ContainsKey(pile.Entity) && _inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+                : !_inventory.Piles.ContainsKey(pile.Entity) && GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         }
         var into = container ?? npc;
         var kind = container is null ? SessionHolderKind.Npc : SessionHolderKind.Container;
