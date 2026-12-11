@@ -70,6 +70,25 @@ public sealed partial class AreaWorldObjectScriptTests
     }
 
     [TestMethod]
+    public void The_lines_and_eye_candy_the_wield_scripts_print_reach_the_host_in_the_order_the_moves_ran_them_ARC_SCRIPT_4495()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var blades = BladesWith(session, content, [(SessionScriptPoint.WieldOff, 990)], [(SessionScriptPoint.WieldOn, 990)]);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, blades.A, EquipmentSlot.Weapon, blades.FactsA, (_, _) => true, AcceptInsert, blades.Items).Disposition);
+            var result = BestBlade(session, blades, AcceptInsert);
+            Assert.AreEqual(blades.B, Weapon(session));
+            var show = AreaEquipBestShow.Of(result);
+            CollectionAssert.AreEqual(new[] { AreaMessageEntry.Text(AreaMessageKind.Message, "The blade hums."), AreaMessageEntry.Text(AreaMessageKind.Message, "The blade hums.") }, show.Lines.ToArray(),
+                "the take-off's line, then the wield's");
+            Assert.AreEqual(2, show.EyeCandies.Count);
+            Assert.IsTrue(show.EyeCandies.All(request => request.Number == 30), "the scripts' eye candy for the host to play");
+            Assert.AreEqual(0, AreaEquipBestShow.Of(session.WieldBestWeapon(session.Version, blades.Lookup, (_, _) => true, AcceptInsert, null, blades.Items)).Lines.Count, "a choice that moves nothing shows nothing");
+        });
+    }
+
+    [TestMethod]
     public void A_refused_check_puts_both_weapons_back_with_the_scripts_of_both_insertions_run_again()
     {
         WithContent(content =>

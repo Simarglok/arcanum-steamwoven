@@ -54,6 +54,7 @@ public partial class TerrainViewerApp
             ? new SessionWieldTarget(checked((int)Chebyshev(hint, (cell.X, cell.Y))), magneticInversion) : null;
         var result = owner.WieldBestWeapon(owner.Version, entity => host.Wearable(owner, entity, _areaKitWear), (_, _) => true, host.InsertCheck, target, host.ItemScripts(owner));
         var wielded = result.Steps.FirstOrDefault(step => step.Wielded is not null)?.Wielded;
+        ShowEquipBest(result);
         GD.Print($"ARC-COMBAT-1720 auto-switch why={why} hint={hint?.Key.ToString() ?? "none"} target={(target is { } t ? $"{t.Distance}/{t.MagneticInversion}" : "none")} disposition={result.Disposition} failure={result.Failure}"
             + $" wielded={wielded} unsupported=[{string.Join(",", result.Steps.Where(step => step.Unsupported is not null).Select(step => step.Unsupported))}]");
         return wielded;
