@@ -1293,25 +1293,37 @@ def guard_library(*, build: Callable[..., tuple[Path | None, str]] = focus_guard
         private.unlink(missing_ok=True)
 
 
+def _entitled(binary: str) -> tuple[bool | None, str]:
+    return focus_guard.entitlement_state(binary, _open_folder() / "focus-guard" / "entitlements.json")
+
+
 def apply_focus_guard(kind: str, command: Sequence[str], priority: int, environment: dict[str, str], *,
-                      platform: str = sys.platform, library: Callable[[], tuple[Path | None, str]] | None = None
-                      ) -> tuple[str | None, str]:
+                      platform: str = sys.platform, library: Callable[[], tuple[Path | None, str]] | None = None,
+                      entitled: Callable[[str], tuple[bool | None, str]] | None = None) -> tuple[str | None, str]:
     """(state, note) for a window or solo run (None for any other kind), and the guard in `environment` when the queue adds
     it. States: `smoke` (the command carries the guard itself), `queue` (added here), `owner` (the owner's own launch),
     `take-focus`, `other-os`, and the unguarded ones: `replaced` (the command loads another library), `none` (the
-    guard could not be built; the note says why) and `sip` (set, but the command is a system program that drops it)."""
+    guard could not be built, or the Godot build lacks the dyld entitlement, ARC-DEV-4498; the note says why) and `sip` (set, but the command is a system program that drops it)."""
     if kind not in ("window", "solo"):
         return None, ""
     text = " ".join(command)
-    if (f"{focus_guard.INSERT}=" in text and focus_guard.LIBRARY in text) \
-            or focus_guard.LIBRARY in environment.get(focus_guard.INSERT, ""):
-        return "smoke", ""
-    if priority == FRONT:
-        return "owner", ""
-    if environment.get(TAKE_FOCUS_ENV) == "1":
-        return "take-focus", ""
+    carried = (f"{focus_guard.INSERT}=" in text and focus_guard.LIBRARY in text) \
+        or focus_guard.LIBRARY in environment.get(focus_guard.INSERT, "")
+    if not carried:
+        if priority == FRONT:
+            return "owner", ""
+        if environment.get(TAKE_FOCUS_ENV) == "1":
+            return "take-focus", ""
     if not focus_guard.supported(platform):
-        return "other-os", ""
+        return ("smoke", "") if carried else ("other-os", "")
+    if not (carried and environment.get(TAKE_FOCUS_ENV) == "1"):  # ARC-DEV-4498: a Godot without the entitlement drops the guard
+        binary = focus_guard.godot_binary(command, environment)
+        if binary is not None:
+            found, why = (entitled or _entitled)(binary)
+            if found is False:
+                return "none", why
+    if carried:
+        return "smoke", ""
     if f"{focus_guard.INSERT}=" in text:
         return "replaced", f"the command sets {focus_guard.INSERT} itself, so the focus guard is not loaded"
     path, why = (library or guard_library)()
