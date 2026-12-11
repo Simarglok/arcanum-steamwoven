@@ -146,7 +146,7 @@ history held about 500 runs of such copies of one template).
   pays nothing after the first), and a build without the entitlement is recorded as `focusGuard: none` with the reason, the
   run prints `focus guard NOT loaded (none): ...` and `./arcanum queue --unguarded` lists it. The run still runs, smokes
   included: refusing would stop every lane on a wrong build. Fix: use the Godot app of `/Applications`, or re-sign the build with
-  `com.apple.security.cs.allow-dyld-environment-variables` (never by changing the installed app). A script or a missing
+  `com.apple.security.cs.allow-dyld-environment-variables` (never by changing the installed app). Only a hardened-runtime build needs the entitlement: an unsigned or ad-hoc build without the `runtime` flag (a local scons build) loads the guard and counts as entitled. A script or a missing
   file as the Godot command is not judged), and a `--env DYLD_INSERT_LIBRARIES=...` replaces it. Smokes of
   other checkouts get the guard once their branch has this change.
   **Every automated window run is guarded (ARC-DEV-4491).** Besides `./arcanum smoke`, the queue itself loads the guard into

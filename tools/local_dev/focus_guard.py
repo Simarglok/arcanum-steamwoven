@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -134,12 +135,16 @@ def entitlement_state(binary: str, cache: Path | None = None, *, run: Callable[.
         found = table[key]
     else:
         try:
-            done = run((which("codesign") or "codesign", "-d", "--entitlements", "-", path), capture_output=True, text=True, timeout=30)
+            done = run((which("codesign") or "codesign", "-dv", "--entitlements", "-", path), capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.SubprocessError):
             return None, "codesign is not available"
         if done.returncode != 0 and "not signed" not in (done.stderr or ""):
             return None, f"codesign could not read {path}"
-        found = done.returncode == 0 and _has_entitlement((done.stdout or "") + (done.stderr or ""))
+        text = (done.stdout or "") + (done.stderr or "")
+        # dyld drops DYLD_* only for a hardened-runtime binary: an unsigned or ad-hoc build without the runtime flag
+        # (a local scons build) loads the guard whatever its entitlements
+        hardened = done.returncode == 0 and re.search(r"flags=0x[0-9a-f]+\([^)]*\bruntime\b", text) is not None
+        found = (not hardened) or _has_entitlement(text)
         if cache is not None:
             try:
                 cache.parent.mkdir(parents=True, exist_ok=True)

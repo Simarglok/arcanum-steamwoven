@@ -66,9 +66,10 @@ class EntitlementTests(unittest.TestCase):
 class EntitlementStateTests(unittest.TestCase):
     """focus_guard.entitlement_state on synthetic binaries and a fake codesign (no installed Godot is touched)."""
 
-    PLIST_YES = "[Dict]\n\t[Key] com.apple.security.cs.allow-jit\n\t[Value]\n\t\t[Bool] true\n\t[Key] " + focus_guard.ENTITLEMENT + "\n\t[Value]\n\t\t[Bool] true\n"
-    PLIST_FALSE = "[Dict]\n\t[Key] " + focus_guard.ENTITLEMENT + "\n\t[Value]\n\t\t[Bool] false\n\t[Key] other\n\t[Value]\n\t\t[Bool] true\n"
-    PLIST_NO = "[Dict]\n\t[Key] com.apple.security.cs.allow-jit\n\t[Value]\n\t\t[Bool] true\n"
+    RT = "flags=0x10000(runtime)\n"
+    PLIST_YES = RT + "[Dict]\n\t[Key] com.apple.security.cs.allow-jit\n\t[Value]\n\t\t[Bool] true\n\t[Key] " + focus_guard.ENTITLEMENT + "\n\t[Value]\n\t\t[Bool] true\n"
+    PLIST_FALSE = RT + "[Dict]\n\t[Key] " + focus_guard.ENTITLEMENT + "\n\t[Value]\n\t\t[Bool] false\n\t[Key] other\n\t[Value]\n\t\t[Bool] true\n"
+    PLIST_NO = RT + "[Dict]\n\t[Key] com.apple.security.cs.allow-jit\n\t[Value]\n\t\t[Bool] true\n"
 
     def binary(self, folder: str, magic: bytes = b"\xcf\xfa\xed\xfe") -> str:
         path = Path(folder) / "Godot"
@@ -89,7 +90,10 @@ class EntitlementStateTests(unittest.TestCase):
                 found, why = focus_guard.entitlement_state(path, None, run=self.fake(output), which=lambda name: None)
                 self.assertIs(found, expected, output)
                 self.assertEqual(bool(why), not expected)
-            found, why = focus_guard.entitlement_state(path, None, run=self.fake("code object is not signed at all", 1), which=lambda n: None)
+            for output, code in (("code object is not signed at all", 1), ("flags=0x2(adhoc)\n[Dict]\n", 0)):
+                found, why = focus_guard.entitlement_state(path, None, run=self.fake(output, code), which=lambda n: None)
+                self.assertIs(found, True, output)  # no hardened runtime: dyld keeps DYLD_INSERT_LIBRARIES
+            found, why = focus_guard.entitlement_state(path, None, run=self.fake(self.PLIST_NO), which=lambda n: None)
             self.assertIs(found, False)
             self.assertIn(focus_guard.ENTITLEMENT, why)
 
@@ -111,7 +115,8 @@ class ApplyFocusGuardTests(unittest.TestCase):
     def apply(self, kind: str, command=("godot", "--path", "x"), priority: int = run_queue.NORMAL, environment=None,
               platform: str = "darwin", library=fake_library):
         environment = {} if environment is None else environment
-        return run_queue.apply_focus_guard(kind, command, priority, environment, platform=platform, library=library), environment
+        return run_queue.apply_focus_guard(kind, command, priority, environment, platform=platform, library=library,
+                                           entitled=entitled(None)), environment
 
     def test_every_automated_window_and_solo_run_gets_the_guard_on_macos(self) -> None:
         for kind in ("window", "solo"):
