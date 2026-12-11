@@ -840,6 +840,7 @@ public sealed partial class GameSessionOwner
         // The new item answers as the made item it will be while its scripts run (it is created after them, like a split throw's stack).
         var pendingBefore = _pendingMade;
         _pendingMade = (entity, kind);
+        var recordReserved = false;
         ItemScriptRuns? runs = null;
         try
         {
@@ -878,6 +879,13 @@ public sealed partial class GameSessionOwner
             {
                 var reservedBefore = _reservedMade;
                 if (atLine) _reservedMade = entity;
+                // ARC-SCRIPT-4510 (ledger IAT32): the original's object already holds its coins when its get script runs (0x464970, 0x465A40). Once the source changed, the object's record is written before the get script, so its lines can no
+                // longer fill the record store (a Steamwoven limit with no counterpart in the original) and a refusal after them still has the object lie on the tile with its units; the record goes again if the object is never made.
+                if (atLine && sourceMoved && canGround && record is not null && recordsFull is not null && !recordsFull())
+                {
+                    record(new SessionMadeItem(entity, kind), false);
+                    recordReserved = true;
+                }
                 ScrRunResult? gate;
                 try { gate = runs.Run(SessionScriptPoint.Get, entity, npc, null); }
                 finally { _reservedMade = reservedBefore; }
@@ -892,8 +900,8 @@ public sealed partial class GameSessionOwner
                     {
                         (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
                         // The get script's lines may have filled the holder's list or the record store (they ran after the first budget check): the creation is refused as the budget refuses it, the lines stay (IE1).
-                        // ARC-SCRIPT-4505 (limit, issue): a full gold record store cannot hold the coins of an object on the tile either, so a pile refused by it after the source changed still loses them.
-                        if (recordsFull?.Invoke() == true) { refusal = Refused(GameSessionFailure.BudgetExceeded); return null; }
+                        // ARC-SCRIPT-4510: a record written before the get script (above) is never refused by the store afterwards.
+                        if (!recordReserved && recordsFull?.Invoke() == true) { refusal = Refused(GameSessionFailure.BudgetExceeded); return null; }
                         if (ListFull() && !(sourceMoved && canGround)) { refusal = Refused(GameSessionFailure.BudgetExceeded); return null; }
                         // ARC-SCRIPT-4473: a list the get script filled after the source changed leaves the new pile or stack on the tile.
                         overFull = ListFull();
@@ -1006,9 +1014,15 @@ public sealed partial class GameSessionOwner
                 if (merging) Discard(entity);
             }
             if (!atLine) record?.Invoke(made, merging);
+            recordReserved = false;
             return made;
         }
-        finally { _pendingMade = pendingBefore; }
+        finally
+        {
+            _pendingMade = pendingBefore;
+            // The object was never made: the record written for it goes (its entity is fresh, nothing else holds it).
+            if (recordReserved) { _inventory.Piles.Remove(entity); _inventory.Ammo.Remove(entity); }
+        }
     }
 
     // The NPC's first gold pile in its list order: its seed piles still in its list (in every attached seed that lists it), then the
