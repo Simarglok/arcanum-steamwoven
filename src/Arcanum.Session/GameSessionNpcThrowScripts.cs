@@ -29,7 +29,7 @@ public sealed partial class GameSessionOwner
         SessionNpcThrowResult Refused(GameSessionFailure failure, ItemScriptRuns? made = null) => new(GameSessionDisposition.Rejected, failure, null, null, Version) { Scripts = made?.Runs ?? [] };
         NpcThrowScripted Stop(SessionNpcThrowResult done) => new(done, null, false);
         if (request.Scripts is not { } scripts || request.Thrower.Entity is not { } npc) return Stop(Refused(GameSessionFailure.ItemScriptUnsupported));
-        // ARC-SCRIPT-4451 (IAT30): over a host that applies at a line the item is lifted first and its scripts run at their lines.
+        // ARC-SCRIPT-4451 (IAT31): over a host that applies at a line the item is lifted first and its scripts run at their lines.
         if (scripts.Host.AppliesAtLine(_actor.Map.RuntimeMap)) return NpcThrowScriptsAtLine(expected, request, facts, worn, generic, struck, scripts);
         var resolved = Resolve(request.Thrower.Target, out var record, out var lifeFacts, out _);
         if (resolved != GameSessionFailure.None) return Stop(Refused(resolved));

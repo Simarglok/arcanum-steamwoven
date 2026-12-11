@@ -264,7 +264,7 @@ public sealed partial class GameSessionOwner
         if (hero)
         {
             // ARC-SCRIPT-2886 (PI2, VP11, TQ20; 0x461AB0 → 0x466E00 → 0x467860): the removal runs the wield-off script (25) of the worn item and its remove-item script (28) with the hero as the triggerer, planned here and applied with the drop (as the hero's own drop does).
-            // ARC-SCRIPT-4451 (ledger IAT30): over a host that applies at a line the item leaves its worn place first and the scripts run at their lines after it.
+            // ARC-SCRIPT-4451 (ledger IAT31): over a host that applies at a line the item leaves its worn place first and the scripts run at their lines after it.
             var heroHost = HeroDropHost(slot);
             if (heroHost?.AppliesAtLine(_actor.Map.RuntimeMap) == true)
             {
@@ -306,7 +306,7 @@ public sealed partial class GameSessionOwner
             // An item the session added to the NPC (ARC-WORLD-055) lies in no seed: not ready until a store holds it.
             if (NpcItemSeed(side.Life.Entity!, item.Entity) is not { } seedItem) { Skip(SessionCriticalStepOutcome.NotSeedItem, landed); return side; }
             // ARC-SCRIPT-2856 (PI2, VP1, VP6, TQ20; 0x461AB0 → 0x466E00 → 0x467860): the removal runs the wield-off script (25) of the worn item and its remove-item script (28) with the NPC as the triggerer and the wearer, planned here and applied with the drop.
-            // ARC-SCRIPT-4451 (ledger IAT30): over a host that applies at a line the item leaves the NPC first (it lies on the chosen cell) and the scripts run at their lines after it.
+            // ARC-SCRIPT-4451 (ledger IAT31): over a host that applies at a line the item leaves the NPC first (it lies on the chosen cell) and the scripts run at their lines after it.
             var npcContext = NpcDropContext(side.Life.Entity!, seedItem.Facts);
             if (npcContext?.Host.AppliesAtLine(_actor.Map.RuntimeMap) == true)
             {
@@ -426,7 +426,7 @@ public sealed partial class GameSessionOwner
         return runs.Failure != GameSessionFailure.None ? (null, GameSessionFailure.None, true) : (runs, GameSessionFailure.None, false);
     }
 
-    // ARC-SCRIPT-4451 (IAT30): the host that runs the hero's worn item's wield-off and remove-item scripts, asked once; null when it has none or no host answers.
+    // ARC-SCRIPT-4451 (IAT31): the host that runs the hero's worn item's wield-off and remove-item scripts, asked once; null when it has none or no host answers.
     private ISessionItemScriptHost? HeroDropHost(EquipmentSlot slot)
     {
         var worn = _equipment.Worn[slot];
@@ -437,7 +437,7 @@ public sealed partial class GameSessionOwner
         return host;
     }
 
-    // ARC-SCRIPT-4451 (IAT30): the same for an NPC's item (the NPC as the wearer, through NpcWearerScripts), asked once.
+    // ARC-SCRIPT-4451 (IAT31): the same for an NPC's item (the NPC as the wearer, through NpcWearerScripts), asked once.
     private SessionNpcWieldScripts? NpcDropContext(string npc, SessionItemFacts facts)
     {
         if (!facts.HasScript(SessionScriptPoint.WieldOff) && !facts.HasScript(SessionScriptPoint.RemoveItem)) return null;
@@ -447,7 +447,7 @@ public sealed partial class GameSessionOwner
         return scripts;
     }
 
-    // ARC-SCRIPT-4451 (IAT30; 0x467860): the removal's scripts of a drop, run after the item left its place: wield off (25), then remove item (28) unless the item is gone, each applying every effect group at its line. What applied stays whatever the runs came to (IAD4); returns the failure of a run
+    // ARC-SCRIPT-4451 (IAT31; 0x467860): the removal's scripts of a drop, run after the item left its place: wield off (25), then remove item (28) unless the item is gone, each applying every effect group at its line. What applied stays whatever the runs came to (IAD4); returns the failure of a run
     // the session cannot finish, None when they ended whole.
     private GameSessionFailure RunDropRemovalAtLine(ItemScriptRuns runs, string item, string triggerer, bool wieldOff, bool removeOwn)
     {

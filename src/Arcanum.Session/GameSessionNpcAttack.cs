@@ -173,7 +173,7 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2397 (IV15, IV18; throw node 0x42AB90): an item whose flags & 3 is not 0 is refused: a script's toggle or the map data's own off bit (a thrown item in flight is not in a list). Nothing is removed (the grenade path's item stays in the list).
         if (QueryItemOff(_actor.Map, request.Item, listed.Facts.OffInData)) return Refused(GameSessionFailure.ItemNotAvailable);
         // ARC-COMBAT-1761: the scripts the throw runs (the removal's wield off 25 and remove-item 28, the throw's own 6) are run below under a host; a script point the session does not model on a throw (get, drop, hit, insert-item ...) stays refused.
-        // ARC-SCRIPT-4451 (IAT30): over a host that applies at a line a declined throw's give-back runs the item's get (4) and insert-item (21) scripts too.
+        // ARC-SCRIPT-4451 (IAT31): over a host that applies at a line a declined throw's give-back runs the item's get (4) and insert-item (21) scripts too.
         var givesBack = request.Scripts?.Host.AppliesAtLine(_actor.Map.RuntimeMap) == true;
         if (listed.Facts.ScriptPoints.Any(point => point is not (SessionScriptPoint.Throw or SessionScriptPoint.RemoveItem or SessionScriptPoint.WieldOff) && !(givesBack && point is SessionScriptPoint.Get or SessionScriptPoint.InsertItem))) return Refused(GameSessionFailure.ItemScriptUnsupported);
         // ARC-DEV-258 (MIG13 S14n): a generic item (a grenade) is not a wielded weapon: it flies to the location as a projectile.

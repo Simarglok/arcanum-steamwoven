@@ -73,7 +73,7 @@ public sealed class CardinalTraversalOriginalDataTests
         for (var i = 0; i < paths.Length; i++) { Assert.AreEqual(prototypesBefore[i], Fingerprint(paths[i])); TestContext.WriteLine($"before_after aid={Expected[i].Aid} length={Expected[i].Length} sha256={Expected[i].Sha} equality=PASS"); }
         TestContext.WriteLine($"before_after module_length={moduleBefore.Length} module_sha256={moduleBefore.Sha} resource_length={resourceBefore.Length} resource_sha256={resourceBefore.Sha} equality=PASS loader_ID_SHA={original.PrototypeAggregateSha256} historical_ID_length_SHA={historical}");
     }
-    private static string Required(string name) { var value = Environment.GetEnvironmentVariable(name); if (string.IsNullOrWhiteSpace(value)) Assert.Fail(name + " is required (missing inputs fail, not skip)."); return value!; }
+    private static string Required(string name) => RealDataInputs.Required(name);
     private static (long Length, string Sha) Fingerprint(string path) { using var f = File.OpenRead(path); return (f.Length, Convert.ToHexString(SHA256.HashData(f)).ToLowerInvariant()); }
     private static string ShaText(string text) => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(text))).ToLowerInvariant();
 }

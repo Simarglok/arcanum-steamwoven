@@ -315,11 +315,9 @@ public sealed class StaticObstructionInspectorTests
     [TestCategory("RealData")]
     public void RealData_production_component_matches_literal_census_rows_and_authenticated_inputs()
     {
-        var module = Environment.GetEnvironmentVariable("ARCANUM_STATIC_MODULE");
-        var resource = Environment.GetEnvironmentVariable("ARCANUM_STATIC_RESOURCE");
-        var prototypes = Environment.GetEnvironmentVariable("ARCANUM_STATIC_PROTOTYPES");
-        if (string.IsNullOrWhiteSpace(module) || string.IsNullOrWhiteSpace(resource) || string.IsNullOrWhiteSpace(prototypes))
-            Assert.Fail("ARCANUM_STATIC_MODULE, ARCANUM_STATIC_RESOURCE and ARCANUM_STATIC_PROTOTYPES are required.");
+        var module = RealDataInputs.Required("ARCANUM_STATIC_MODULE", RealDataInputs.Module);
+        var resource = RealDataInputs.Required("ARCANUM_STATIC_RESOURCE", RealDataInputs.TerrainResource);
+        var prototypes = RealDataInputs.Required("ARCANUM_STATIC_PROTOTYPES", RealDataInputs.Prototypes);
         var report = StaticObstructionInspector.ValidateOriginalData(module!,resource!,prototypes!);
         Assert.IsNotNull(report.InputIdentity);
         Assert.AreEqual(355938305L, report.InputIdentity.Module.Length);

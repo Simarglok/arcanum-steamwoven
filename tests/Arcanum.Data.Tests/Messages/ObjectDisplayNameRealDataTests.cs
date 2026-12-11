@@ -81,10 +81,5 @@ public sealed class ObjectDisplayNameRealDataTests
         }
     }
 
-    private static string Required(string name)
-    {
-        var value = Environment.GetEnvironmentVariable(name);
-        if (string.IsNullOrWhiteSpace(value)) Assert.Fail(name + " is required for this opt-in check (missing inputs fail, not skip).");
-        return value!;
-    }
+    private static string Required(string name) => RealDataInputs.Required(name);
 }

@@ -4,7 +4,7 @@ using Arcanum.Simulation.Combat;
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4451 (ledger IAT30): the item scripts of an NPC's throw over a host that applies at a line, in the original's order. Contract: docs/world/ai-host.md (Session throw), docs/research/ledger/scripts.md.
+/// ARC-SCRIPT-4451 (ledger IAT31): the item scripts of an NPC's throw over a host that applies at a line, in the original's order. Contract: docs/world/ai-host.md (Session throw), docs/research/ledger/scripts.md.
 /// </summary>
 public sealed partial class GameSessionOwner
 {
@@ -12,7 +12,7 @@ public sealed partial class GameSessionOwner
     private string? _liftedNpcThrow;
 
     /// <summary>
-    /// ARC-SCRIPT-4451 (ledger IAT30; exe read 0x42AB90 → 0x4B3C00 → 0x466E00 → 0x467860, 0x467CB0, 0x441980, 0x4415C0, 0x4617F0 → 0x461810 → 0x466640): the original takes the item out of the NPC's list and its worn place first, then runs the wield-off
+    /// ARC-SCRIPT-4451 (ledger IAT31; exe read 0x42AB90 → 0x4B3C00 → 0x466E00 → 0x467860, 0x467CB0, 0x441980, 0x4415C0, 0x4617F0 → 0x461810 → 0x466640): the original takes the item out of the NPC's list and its worn place first, then runs the wield-off
     /// script (25, only for a worn item), the remove-item script (28), each with the NPC as the triggerer and the item as the attachee after the item left, then the throw script (6, 0x441980); only then the item is placed on the thrower's tile (0x4415C0) and the
     /// shot starts. Here the lift is made as the throw lands the item on the thrower's tile (<see cref="LandNpcItem"/>: worn no more, no decay), and every effect group of each script applies at its line, in action order (<see cref="ItemScriptRuns.AtLine"/>); a later
     /// script reads what the earlier ones did, and no script undoes the lift (IAD4). A run that fails after lines applied, an item a script destroyed, or a thrower a script moved to another map ends the throw with the lift made and the failure named. A throw
