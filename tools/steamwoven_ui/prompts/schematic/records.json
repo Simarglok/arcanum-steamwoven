@@ -1,0 +1,208 @@
+{
+ "note": "ARC-UI-2486: per-record lines of the schematic record prompt (TRD 'Schematic record constructor'). Text only. The prompt of a record is record.txt with {subject}, {details} from 'records', {references}, {priority}, {style} from 'variants' ('pack' when the installed HD pack has a frame of the record, else 'original') and {ground}, {ground_rule} from 'grounds'. 'retry' replaces subject and details in the second and last attempt after a moderation refusal (owner decision 2026-12-08). 'no_pack' drops the PACK reference where the pack frame reads the object wrongly. Slices 2-6 add their arts here.",
+ "variants": {
+  "pack": {
+   "references": "References: ORIGINAL (the layout truth: the original record picture enlarged 4 times; it shows the object over aged paper with a ruled grid), PACK (an earlier higher-resolution redraw of the same record: a sample of how the details of this object read).",
+   "priority": " If the PACK differs from the ORIGINAL in any shape, follow the ORIGINAL.",
+   "style": "a full, detailed illustration like the PACK reference: a hand-painted technical drawing with fine material detail (worn metal, glass reflections, material grain, milled edges), muted antique colours, the light and the dark areas placed as in the ORIGINAL. Painted, not a photograph; no hard black outlines; no gloss beyond the PACK."
+  },
+  "original": {
+   "references": "References: ORIGINAL (the layout truth: the original record picture enlarged 4 times; it shows the object over aged paper with a ruled grid).",
+   "priority": " The ORIGINAL is small and soft: render its shapes crisply, but invent no new parts or ornament.",
+   "style": "a full, detailed illustration: a hand-painted technical drawing with fine material detail (worn metal, glass reflections, material grain), muted antique brown, brass and iron colours, the light and the dark areas placed as in the ORIGINAL (parts that are pale there stay pale, parts that are dark stay dark). Painted, not a photograph; no hard black outlines; no gloss."
+  }
+ },
+ "grounds": {
+  "magenta": {
+   "ground": "pure magenta (#FF00FF)",
+   "ground_rule": "Glass and pale parts of the object are painted with their own solid colour; no magenta shows through them, and the object itself has no magenta, pink or purple."
+  },
+  "green": {
+   "ground": "pure green (#00FF00)",
+   "ground_rule": "Glass and pale parts of the object are painted with their own solid colour; no green shows through them, and the object itself has no green at all: use browns, tans, greys and brass."
+  }
+ },
+ "records": {
+  "366": {
+   "ground": "green",
+   "subject": "a mechanical clockwork arachnid, a jointed metal creature standing on its legs, seen from the front and slightly above.",
+   "details": "the pointed dark central body with its small cap on top; the row of round discs and the small bent hose under the body; every leg with its joints, spring sections and curved blade-like claw; the one leg that hangs down in front of the middle and ends in a small hook; the thin separate hooks beside the left and right legs. Do not add or remove a leg."
+  },
+  "510": {
+   "ground": "magenta",
+   "subject": "a squat round-bodied glass bottle of corrosive liquid, seen from slightly above and from the side, standing on a threaded screw-shaped stem; its clear glass walls continue ABOVE the liquid level up to a short neck, and a flat milled ring cap SITS on the neck, connected to the bottle (not floating apart).",
+   "details": "composition to keep: the dark liquid fills only the lower part of the body with a level surface seen as a shallow horizontal ellipse; ABOVE the liquid the pale clear glass walls are drawn with a clear thin outline and soft glass highlights, rising without a gap to the neck; the ring cap with its small teeth sits on the neck; the threaded screw stem under the base as in the ORIGINAL; no gap between cap and bottle. The knurled ring cap is seated directly ON the top of the neck, touching it, with NO visible gap or air between the cap and the glass; the glass walls end exactly under the cap."
+  },
+  "511": {
+   "ground": "green",
+   "no_pack": true,
+   "subject": "a glass bottle with a faceted square body seen at a three-quarter angle, one lower corner pointing down, with a tall metal stopper: a collar plate, a ball, a narrow neck and a round knob at the top.",
+   "details": "the bottle is a faceted square glass with flat walls; in the middle of the bottle, inside the U-shaped metal loop, show a little of the pale BACK wall of the glass and the far facet edge, light and clear, NOT a dark triangle; the front and side faces meet in straight clean edges so the vessel reads as a solid glass box with real walls; the arch-shaped metal loop like an upside-down U, its two legs reaching into the liquid; the stem from the cap ends at the top of the U and does NOT continue below it. The liquid fills the lower part; the facet edges of the glass stay visible above the liquid. MEASURED GEOMETRY of the ORIGINAL (keep it): the bottle is a square-sectioned faceted bottle seen slightly from above and from a corner, so its lower outline is a shallow V whose lowest point (the nearest vertical corner) lies at about 62 percent of the bottle width from the left; the liquid fills about 66 percent of the body height measured from the bottom, so the liquid level is HIGH, well above the middle of the body and about at the lower tip of the U-shaped loop's legs' middle; the liquid surface is the top face of a box of liquid seen from above at that same corner view: a rhombus whose edges are parallel to the edges of the bottle's lower outline (the same V), the back corner a little left of the centre and the front corner lower and right of the centre; never a flat horizontal band, never tilted like a plane seen from the side."
+  },
+  "512": {
+   "ground": "green",
+   "subject": "a rounded glass bottle of scent liquid (a mixture of two aromatic liquids) with a wide round-shouldered body and a large rounded knob stopper on top.",
+   "details": "the volume of the bottle must read as a round vessel: broad soft darkening towards both sides of the body, a pale core, a curved shoulder and a curved base, the liquid surface as a curved ellipse with a darker front edge; the band round the knob; the two thin flanges at the neck; the rod that goes down inside the bottle to the liquid; the liquid filling the lower half is smooth and even, with no blotches, speckles, bubbles or mottling; at the foot of the rod, just to its right at the liquid surface, a soft pale round spot. MEASURED GEOMETRY of the ORIGINAL (keep it): the bottle is a round cylinder seen slightly from above. Every horizontal circle of it (the base, the liquid surface and the shoulder line where the body begins to narrow) is the SAME ellipse: the vertical sag of the base arc at its centre is about 22 percent of the body's half width, so the lower edge of the bottle is a clearly curved arc; the arc across the front at the start of the narrowing and the liquid surface have exactly that same curvature (same radius family); the narrowing starts at that arc and runs smoothly into the shoulder. THE FRONT ARC IS REQUIRED AND MUST BE VISIBLE: across the front of the glass, exactly where the straight sides of the body end and the narrowing into the shoulder begins, draw ONE clear thin curved line (a visible half-ellipse, a darker thin line with a light line beside it, as the glass edge of the shoulder ring), curved downwards like the liquid surface below it and exactly as curved as the liquid surface; without that arc the picture is wrong.",
+   "extra_files": [
+    {
+     "path": "refs-extra/512-geometry-sketch.png",
+     "label": "GEOMETRY SKETCH",
+     "text": "GEOMETRY SKETCH (a plain schematic of the required curvature: the base, the liquid surface and the front arc at the start of the narrowing are the same ellipse, drawn so in the picture; take the geometry, not the style)."
+    }
+   ]
+  },
+  "513": {
+   "ground": "green",
+   "no_pack": true,
+   "subject": "a wide oval metal casing like a squat drum (a booster apparatus), with a small valve wheel on a stem on top.",
+   "details": "the five raised rounded vertical ribs across the front; the toothed collar under the stem; the flat lid and the base rim; at the top several very thin, barely visible hairline tubes (at least four on each side, each drawn as a clear fine pale line 1 to 2 px wide at full size, never omitted): each starts at the central top part (the plate and collar under the valve stem) and runs outwards and down, left and right, to the lid of the casing where it ends touching the lid; the tubes are extremely thin, faint and pale, thinner than any rib line, and none floats loose or ends in the air."
+  },
+  "514": {
+   "ground": "green",
+   "no_pack": true,
+   "subject": "a laboratory rig for a mind-sharpening serum, seen at a slight angle from above: TWO clear glass flasks of the same make lying nearly horizontally and converging towards the right, one behind and higher, one in front and lower; the glass of each is a plain cylinder exactly as wide as its end caps (no narrower tube between the caps), each cap a round toothed-rim cap; above them an inhaler-like apparatus: a wide funnel-shaped mouthpiece at the upper left, a ribbed round bulb to its right joined by a short arm, a small saucer-like saddle pad on a bent tube under the funnel, a curled tube with a second saddle pad under the bulb.",
+   "details": "study the 3D SKETCH (the measured arrangement as two glass cylinders with their caps, axes and the view direction: follow its axis lines, angles, positions and its cap faces) and the ORIGINAL: exactly two glass flasks of the same make and the same diameter that CONVERGE towards the right: both rise gently to the right, the rear one starts higher at the left and ends higher, small and far away, in a small toothed cup with a dark round hole that sits below and to the right of the bulb; the front one is longer, lower, and ends at the right edge in a large toothed cap; at the left end the two big toothed caps overlap, rear cap upper left of the front cap; each flask is a plain cylinder of glass AS WIDE AS ITS END CAPS; at the MIDDLE of each flask sits one curved round pad (a saddle, a short curved collar following the glass) and in the centre of that pad a flexible tube is attached; exactly TWO tubes in all, one per flask, and BOTH of them join the CENTRAL BLOCK of the inhaler (the short dark metal body between the arm and the bulb, see the 3D SKETCH); neither tube goes to the funnel (the mask): tube 1 rises from the rear saddle to the left underside of the central block, tube 2 curls up from the front saddle to its right underside; soft clear pale glass, soft shadow beneath the front flask; no extra parts, no third flask. THE CAPS (important, see the 3D SKETCH): the view is from the left, in front and above, looking along the flasks to the right. At the two LEFT ends you see the OUTER faces of the caps: a dark brass disc, with the toothed rim band beside it on the glass side. At the two RIGHT ends the cap is an OPAQUE solid brass cap with real THICKNESS: a brass skirt (a short band about as long as a quarter of the flask diameter) fits OVER the end of the glass cylinder, covering the glass edge, with a visible rim where the skirt ends on the glass; you see its INNER face as a plain brass disc closing the glass and its toothed rim stands out behind and to the right of it; the cap is NEVER transparent; it is NOT a mirrored copy of a left cap, and there is no outer face with a hole to be seen at the right ends (the dark hole is not visible). VERTICAL EXTENT (measured on the original, keep it): the whole object spans from y = 0.05 of the picture height (the top rim of the funnel) to y = 0.89 of it (the lowest point of the front flask's left cap), and from x = 0.02 to x = 0.96 of the picture width; the flasks are slightly less tall (flatter, smaller diameter relative to their length) than a plain cylinder would be: the front flask is about 0.25 of the picture height in diameter at its left end, the rear flask about 0.22; leave a clear margin of ground above the funnel and below the lowest cap (about 0.05 and 0.11 of the height). COLOUR: the glass is neutral warm pale grey-white and clear with soft white highlights; there is NO green tint, no green reflection and no green cast on the glass, the cap faces or the metal anywhere (the ground colour must not tint the object).",
+   "extra_files": [
+    {
+     "path": "refs-extra/514-3d-sketch-v19.png",
+     "label": "3D SKETCH",
+     "text": "3D SKETCH (a plain diagram of the MEASURED 3D arrangement: two glass cylinders with end caps, the flask axes, the view from the left front above; LEFT caps show their outer faces, RIGHT caps are opaque brass with a skirt over the glass edge and show their inner faces; the saddle pads in red, the two tubes in blue ending at the CENTRAL BLOCK of the inhaler (purple box); take positions, angles, proportions, cap structure and tube ends from it, not its style, and not its labels)."
+    }
+   ]
+  },
+  "515": {
+   "ground": "green",
+   "subject": "a clockwork toy-like machine: a large round riveted drum with concentric rings at the upper left, a dark plate housing with screws, a ribbed horn-like funnel pointing right, small gears, and under it a jointed support with rods and rounded ends.",
+   "details": "the legs of the mechanism at the bottom: two or three thin jointed rods that splay downwards from under the housing and end in rounded feet, drawn clearly and not cut off; the holes through the dark plate housing: a pale oval hole near its upper right and another lower down, plus a small round hole in each side plate; at the top of the drum the pale perforated places and cut-outs where the original is washed out almost to white must still show as open pale holes inside the rings; the small separate levers above the housing; the gaps between the parts."
+  },
+  "516": {
+   "ground": "magenta",
+   "subject": "a shallow round stone tray seen at an angle from above, with five small domed caps with short open necks standing on it.",
+   "details": "five small domed caps standing on the tray, one larger in the middle towards the back and four smaller around it, each with its oval holes; the necks of ALL five point STRAIGHT UP, none leans or bends to the left or to any side (not like a teapot spout), and each neck narrows GRADUALLY from the wide dome in one smooth cone-like slope into a short neck, with no sharp chimney or collar and no flared rim; the thick rounded rim of the tray; the tray is one solid opaque object, its pale floor painted as pale stone."
+  },
+  "517": {
+   "ground": "green",
+   "subject": "a drawstring sack of coarse cloth, full and rounded, with a gathered neck and an open frayed mouth.",
+   "details": "the cord tied round the neck and its two loose ends hanging down on the right side, the outer one thin and long, drawn solid and unbroken; the vertical folds."
+  },
+  "518": {
+   "ground": "green",
+   "subject": "a mechanical glove of metal plates and leather worn on a hand, shown alone and empty: the ringed forearm cuff at the left, the hand stretched to the lower right.",
+   "details": "the banded cuff rings; the round studs and holes on the back of the hand; the four segmented fingers and the thumb, each separate with the gaps between them as in the ORIGINAL. The glove is solid: the round marks on the back of the hand are raised studs or shallow dark dimples, never see-through holes; the ground colour shows only outside the glove and between the fingers."
+  },
+  "519": {
+   "ground": "magenta",
+   "subject": "an old electric light on a stand: a round glass bulb with a small tip on top, on two thin glass tubes over a turned metal socket on a round base.",
+   "details": "the pear-shaped inner loop in the bulb; the two thin vertical tubes with the gap between them as in the ORIGINAL; the two small terminal screws; the two long thin wavy wires leading out to the left and to the right, solid and unbroken over their whole length."
+  },
+  "520": {
+   "ground": "green",
+   "subject": "an old-fashioned long fantasy hunting gun shown as a catalogue picture, lying diagonally from the lower left to the upper right, with a wooden shoulder stock and a flared muzzle.",
+   "details": "the wooden stock at the lower left; the side lock with its curved lever and the trigger guard; the several ring bands along the barrel; the thin rod under the barrel; the small hooks on the bands.",
+   "retry": {
+    "subject": "a fictional hunting gun prop of the fantasy game, a purely decorative picture of an imaginary antique for its catalogue page. Paint only its outer look: one long slanting shape with a brown wooden stock at the lower left and a wide round end at the upper right.",
+    "details": "the outline and the slant as in the ORIGINAL; the ring-like bands along the long upper part; the curved ornaments near the middle; the thin line running under the long part."
+   }
+  },
+  "521": {
+   "ground": "green",
+   "subject": "a suit of plate-and-mail armour for the upper body, shown alone without a head, arms or stand, seen in a three-quarter view: the front faces the viewer's right, the side plane is turned to the left.",
+   "details": "Study the PROJECTION SKETCH first (a plain diagram of the torso: outline, FRONT plane and SIDE plane, the front centre line, the seam between side and front, the neck opening, the belt and the regions; take the placement and the front/side logic from it, not its colours, not its labels) and the ORIGINAL. REGIONS (positions as fractions of the picture width W and height H): (1) COLLAR: an open round neck opening at the top centre (x 0.50-0.62, y 0.03-0.10), dark inside, thick rim; a small square plate block on the collar front. (2) A thick rounded strap from that block diagonally down the chest to the heart area, darker than the plates, along the seam between the side plane and the front plane. (3) LEFT SHOULDER (viewer's left, on the side plane): layered curved plate bands riveted over a MAIL sleeve, the mail showing between and below the bands: a COMBINATION of plates and mail, exactly the look of the SHOULDER LOOK picture. (4) RIGHT SHOULDER: a rounded plate cap with a row of studs over mail, mail around it and down the sleeve: also a combination, not a solid plate. (5) CHEST on the front plane: a convex central plate with a sternum ridge (x 0.42-0.62, y 0.35-0.62), plates overlapping downwards. (6) BELT: a riveted band at the waist (y 0.68) across the whole width. (7) BOTTOM (y 0.70-0.97): hanging MAIL (a loose open mesh of linked rings) with a ragged lower edge, symmetrical about the front centre line, NOT plate; at most a narrow plate trim at the belt. (8) SLEEVES: short, from the shoulders down to y 0.55, MAIL. The mail must read as in the EXTRA pictures: a loose open diamond mesh of linked rings, thin dark ring outlines, pale centres; gaps filled with dark brown shadow, never the background, no green or teal tint. Keep the clean symmetric bottom, the riveted details and the overall proportions of a plain, well-ordered armour.",
+   "extra": {
+    "art": 553,
+    "text": "EXTRA 1 (the mail itself, an earlier ingredient of this armour, whole picture) and EXTRA 2 (a close-up of its mail texture): study how the mail is drawn there: a loose open mesh of small linked rings in a diamond pattern, each ring a thin dark outline with a pale centre, the mail hanging in soft folds. Copy this kind of coarse mesh for the mail parts of the armour, not a fine fabric."
+   },
+   "extra2": {
+    "art": 553,
+    "box": [
+     40,
+     10,
+     190,
+     130
+    ]
+   },
+   "extra_files": [
+    {
+     "path": "refs-extra/521-projection-sketch.png",
+     "label": "PROJECTION SKETCH",
+     "text": "PROJECTION SKETCH (a plain diagram of the torso in a three-quarter view: its outline, the FRONT plane and the SIDE plane, the seam between them, the front centre line, the neck opening, the belt, and which regions are plate and which are MAIL; take placement and the front/side logic from it, not its colours and not its labels)."
+    },
+    {
+     "path": "refs-extra/521-shoulder-look-s1k.png",
+     "label": "SHOULDER LOOK",
+     "text": "SHOULDER LOOK (an earlier drawing of this armour that the owner liked for its shoulders and its mail skirt: copy how the shoulders combine layered plate bands with mail, and that the bottom is mail; the rest of the layout comes from the sketch and the original)."
+    }
+   ]
+  },
+  "522": {
+   "ground": "magenta",
+   "subject": "a tall metal flask with a screw-thread neck and a domed metal shoulder, its sides open as two curved windows showing the glass inside.",
+   "details": "the threaded neck; the two curved rivet-lined edges of the windows with their small curled tips; in the right window the dark liquid in the glass cylinder up to its level; in the left window the glass cylinder holds pale grey liquid up to a clearly visible level line (the grey liquid and its level must be drawn, like the dark liquid on the right but lighter), the glass above it painted as solid pale glass; the base rim."
+  },
+  "523": {
+   "ground": "green",
+   "subject": "a fictional grenade item as pictured in the game's catalogue: an upright cluster of rounded ribs covered with rows of small pointed teeth, under a dark rounded top, with thin curved straps rising from it.",
+   "details": "the rows of small teeth, pale at the front and dark at the right; the loop standing on the top; the long thin curved strap and thin wire reaching to the upper left, drawn solid and unbroken to their tips; the rounded lower ends. The dark rounded tops sit a little LOWER than in a typical rendition: their upper edge is at the same height as in the ORIGINAL, measured against the top of the tooth rows, not above it."
+  },
+  "524": {
+   "ground": "green",
+   "subject": "a bulb-shaped vessel like an incense burner: a rounded lower bowl, a domed upper part with oval openings and a short narrow neck.",
+   "details": "the three thin straight sticks standing out of the neck, drawn thin but solid to their tips, and the small knob beside them; the oval openings; the rim between the bowl and the dome. Between the sticks, just above the neck, there is one very faint short thin stroke (a pale hairline about a third as long as the sticks); draw it, faint but present."
+  },
+  "525": {
+   "ground": "green",
+   "no_pack": true,
+   "subject": "a square wooden box with compartments, open, seen at an angle from above: three small compartments in a row at the front and one large compartment behind them that takes about 60 percent of the box.",
+   "details": "composition to keep: the box walls and compartments in the same places and the stepped back-left outline, a small block with a pointed hinge at the upper left; THREE small cells in a row at the front and ONE big cell behind them taking about 60 percent of the whole box floor; fill the cells from the EXTRA inventory pictures of the game's herbs: the big cell holds two roots like the 'long forked root' and the 'cut root' pictures, lying in clearly different directions, the larger with its thick end resting on the rim at the left, none crossing into the small cells; the three small cells hold coca leaves (green), tobacco leaves (yellow-brown) and a leafy twig, as in those pictures, each a small tidy heap; contents painted in the colours and shapes of those pictures but softly, no sharper than the ORIGINAL; dark hollows and shadows as in the ORIGINAL.",
+   "extra_files": [
+    {
+     "path": "refs-extra/525-inventory-icons.png",
+     "label": "INVENTORY",
+     "text": "INVENTORY (the game's own inventory pictures of the herbs: use their shapes and colours to fill the box cells)."
+    }
+   ]
+  },
+  "526": {
+   "ground": "green",
+   "subject": "an old-fashioned fantasy pistol shown as a catalogue picture, with a curved wooden grip at the left and the barrel pointing right.",
+   "details": "the flared base of the grip; the loop of the trigger guard; the tall thin lever above the back; the drum with round holes on top of the middle; the flared muzzle; the small ring on the thin rod under the muzzle.",
+   "retry": {
+    "subject": "a fictional antique pistol prop of the fantasy game, a purely decorative picture of an imaginary curio for its catalogue page. Paint only its outer look: a curved wooden grip at the left, ornamented metal fittings, a long round front end pointing right.",
+    "details": "the outline as in the ORIGINAL; the rounded block with round holes on top; the oval loop below; the thin upright piece at the back; the small ring at the lower right."
+   }
+  },
+  "527": {
+   "ground": "magenta",
+   "subject": "two upright cylinders standing side by side, a banded metal can of kerosene on the left and a glass jar of soapy liquid on the right, joined on top by a bent tube wound with a coil.",
+   "details": "copy the proportions and positions of the ORIGINAL closely: the ring bands of the can at the same heights, the toothed round disc on top of the jar and the toothed base edge at its lower right, the coil round the tube with the same number of turns and the same bend, the clear glass of the jar painted as solid pale glass with the liquid level at the same height."
+  },
+  "528": {
+   "ground": "magenta",
+   "subject": "a fictional grenade item as pictured in the game's catalogue: a small bundle of upright pale tubes with dark round rims on top, held together by wavy bands, with thin curved wires rising to the upper left.",
+   "details": "the number and order of the tubes and their round rims; the wavy bands round the lower part; the thin curved wires reaching to the upper left, drawn solid and unbroken to their tips; the ring standing on top; the pale lower ends of the tubes.",
+   "retry": {
+    "subject": "a fictional flash grenade item of the fantasy game, a purely decorative picture of an imaginary object for its catalogue page, with no working parts shown. Paint only its outer look: a small bundle of pale glass tubes with dark round rims, tied with wavy bands, with thin curved cords rising to the upper left.",
+    "details": "the outline as in the ORIGINAL; the number and order of the tubes and rims; the wavy bands; the thin cords drawn solid and unbroken to their tips."
+   }
+  },
+  "529": {
+   "ground": "green",
+   "subject": "an old-fashioned fantasy long gun shown folded as a catalogue picture: a long tube slanting up from the lower left, a short horizontal middle part across the top, and a hollow frame-shaped shoulder stock hanging down on the right.",
+   "details": "the outline and the angles as in the ORIGINAL; the fitting at the lower end of the slanting tube; the round joint at the top left; the thin ornament pointing right at the top right; the shoulder stock is a hollow frame with a plain solid metal plate in the lower middle of the frame: NO hole through the middle of the stock and NO separate riveted element under the plate, only a soft shadow under it; the metal rail that runs along the top of the slanting folded barrel continues along the lower part of the barrel down to its fitting.",
+   "retry": {
+    "subject": "a fictional folding long gun of the fantasy game, as it is pictured in the game's in-game item catalogue (an invented item, a purely decorative illustration): a slanting tube with a metal rail along its top on the left, a short bar across the top, and a hollow frame-shaped shoulder stock hanging down on the right with a metal plate in its lower middle.",
+    "details": "the outline and the angles as in the ORIGINAL; the fitting at the lower end of the slanting tube; the round joint at the top left; the thin ornament pointing right at the top right; the shoulder stock is a hollow frame with a plain solid metal plate in the lower middle of the frame: NO hole through the middle of the stock and NO separate riveted element under the plate, only a soft shadow under it; the metal rail that runs along the top of the slanting folded barrel continues along the lower part of the barrel down to its fitting."
+   }
+  },
+  "530": {
+   "ground": "green",
+   "subject": "a plain flat leather holder for flasks lying horizontally, like a cartridge belt or strap: a long strip square at the left end and rounded at the right end with a round hole, crossed by three leather loops, each loop holding a small flask (a round-bellied bottle seen as a dark soft block) whose ends stick out a little above and below the strip.",
+   "details": "a plain smooth strap with NO engraving, NO floral ornament and NO buckle; the three loops across it at the places of the ORIGINAL; the three flasks are dark soft blocks like in the ORIGINAL, not detailed glass and without cork heads; the round hole near the rounded right end showing the ground colour."
+  },
+  "531": {
+   "ground": "green",
+   "subject": "a glass bottle of dark liquid, standing upright, seen from the front: a wide straight-sided body, a long narrow pale glass neck rising from it, and a tapered cork stopper sitting IN the mouth at the top of the neck; all one connected bottle, nothing floating.",
+   "details": "composition to keep: the dark brown-black liquid fills the lower two thirds of the body; the light comes from the LOWER RIGHT (see LIGHT AND HIGHLIGHT below); the left side of the body is the darkest; no pale notch or cut-out in the lower right, no bite; above the liquid the body glass is pale and barely visible, with a faint outline; the narrow neck is clear glass with a faint thin outline; the cork sits in the mouth at the top of the neck, dark at its upper left, its lower part inside the neck is seen through the glass and looks paler and different; something lies in the liquid and sticks out above the liquid level, bending over at its top inside the neck (do not name or detail it: a thin bent object); the liquid itself is smooth and even, with no darker blotch, no speckles, no ragged dark patches, no variation of tone at the left. LIGHT AND HIGHLIGHT (important): the bottle holds DARK brown-black liquid and a lamp shines on it from the LOWER RIGHT. The glass at the lower right of the body therefore carries ONE CLEAR, BRIGHT SPECULAR STREAK: a smooth vertical light reflection on the glass, close to the right edge of the body, from the lower shoulder down to the base, about one eighth of the body width wide, nearly white at its core (clearly the brightest thing on the bottle) and fading softly at both ends and sideways; right beside it, the edge of the liquid at the lower right is slightly LIT, a warmer lighter amber that fades into the dark liquid towards the centre, like light on curved glass in front of dark liquid. The liquid around the streak stays DARK, the liquid next to it is only slightly lighter towards the right; no blown-out black or white spot, no white band across the bottle, no wavy or S-shaped reflections, no lumpy or dented glass at the right side: the right side of the glass is smooth and even apart from the one streak. The shading across the liquid is GENTLE: the left side of the liquid is only slightly darker than its centre (never a dark band or dark edge at the left), and the liquid stays one even dark brown with a smooth soft gradient. The thin bent object that lies in the liquid is only just visible INSIDE the liquid: a little lighter or at most a little darker than the liquid, never black, no dark column or dark streak in the liquid; it shows clearly only where it rises above the liquid level. The thin bent object is a reasonably thick rod (about as thick as the neck wall), clearly visible where it stands in the neck and rises above the liquid; the neck shows the rod and the lower part of the cork seen through the glass, not empty glass. The rest of the liquid stays dark and uniform."
+  }
+ }
+}
