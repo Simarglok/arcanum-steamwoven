@@ -273,15 +273,16 @@ internal static class AreaKitStandIns
     internal static void Schematic(CanvasItem canvas)
     {
         Drawn.Add(SteamwovenKitWindow.Schematic);
-        // ARC-UI-3474: the kit's page holds its ruling, the two slot boxes and the bracket to them; the stand-in draws them itself.
-        Part(canvas, 1, "fixture.schem_page", 193, 6, () =>
+        // ARC-UI-4230: with the kit's paper and ruling the sheet is the window's own layers (paper, the record's ink multiplied, the ruling subtracted, behind the window's draw); without them the plain stand-in sheet: a ruled field and the two component boxes.
+        if (!AreaKitFixtures.HasSheetLayers)
         {
             Field(canvas, 1, 201, 13, 506, 367, Paper, edge: false);
             for (var x = 227f; x < 707; x += 32) canvas.DrawLine(new Vector2(x, 13), new Vector2(x, 380), Rule, 1);
             for (var y = 22f; y < 380; y += 32) canvas.DrawLine(new Vector2(201, y), new Vector2(707, y), Rule, 1);
             Field(canvas, 1, 577, 179, 103, 71, Paper);
             Field(canvas, 1, 577, 275, 103, 71, Paper);
-        });
+            foreach (var id in new[] { SteamwovenKitTable.SchematicPaper, SteamwovenKitTable.SchematicGrid }) if (AreaSourceProbe.On) Missing(canvas, 1, id, 193, 6);
+        }
         Part(canvas, 1, "fixture.schem_channel", 33, 315, () => Field(canvas, 1, 39, 334, 126, 30));
         // The legends: a dark oval, a gear and its sign (the mortarboard of the learned list, the scroll of the found list).
         Part(canvas, 1, "fixture.gear_hat", 71, 141, () =>
