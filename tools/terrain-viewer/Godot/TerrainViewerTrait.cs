@@ -58,10 +58,10 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-MAGIC-046 trait-equipment {_traitEquipmentResult}");
     }
 
-    // TR6: the best items for every slot again (the starting kit's choice); an item with a move script or item spells is not worn (the session's policy, named by its step).
+    // TR6: the best items for every slot again (the starting kit's choice); over the shown map's use host the moves run their item scripts at their lines (ARC-SCRIPT-4412); an item with item spells is not worn (named by its step).
     private void ChooseHeroItems(GameSessionOwner session, AreaInventoryHost host)
     {
-        var result = session.EquipBest(session.Version, entity => host.Wearable(session, entity, _areaKitWear), (_, _) => true, host.InsertCheck);
+        var result = session.EquipBest(session.Version, entity => host.Wearable(session, entity, _areaKitWear), (_, _) => true, host.InsertCheck, host.ItemScripts(session));
         _traitEquipmentResult = $"best {result.Disposition} {result.Failure} steps={result.Steps.Count} worn={session.QueryEquipment().Worn.Count}";
         GD.Print($"ARC-MAGIC-046 trait-equipment {_traitEquipmentResult} wielded=[{string.Join(",", result.Steps.Where(s => s.Wielded is not null).Select(s => $"{s.Slot}:{s.Wielded}"))}] "
             + $"unsupported=[{string.Join(",", result.Steps.Where(s => s.Unsupported is not null).Select(s => s.Unsupported))}]");

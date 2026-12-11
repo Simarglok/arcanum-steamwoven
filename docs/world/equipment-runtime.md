@@ -102,7 +102,7 @@ before the game starts, and the AI does it for NPCs. `EquipmentChoice` holds the
 | Weapon score (`WeaponScore`) | null without the ammunition for one use; else the sum over the five types of the average of the wielder's damage range (`AttackRules.WeaponDamageRange`: melee DamageBonus, magic adjustments, caps), times the attack effectiveness of the weapon's skill / 100; a skill at level 0 other than melee, or an effectiveness of 0, counts −1 |
 | Choice (`ChooseBest`) | weapon slot: the eligible weapon with the highest score, a tie to the later candidate (the original compares object handles, which the session has not; candidates come in creation order); with a target the best weapon that reaches it wins; other slots: the eligible item worn nowhere with a strictly higher worth than the kept item and every earlier one |
 
-`GameSessionOwner.EquipBest(expected, items, artCheck, insertCheck)` runs the slots 1000..1008 in order on a plan and
+`GameSessionOwner.EquipBest(expected, items, artCheck, insertCheck, scripts)` runs the slots 1000..1008 in order on a plan and
 commits once (one revision; NoChange when the worn items end as they were): a slot's item that still passes the wear check
 stays on, and outside the weapon slot it is the worth to beat (ARC-SCRIPT-4039, ledger IV110: a worn weapon competes as any
 candidate and chosen again nothing moves; with no weapon chosen it is taken off at the end); any other comes off at the start
@@ -267,8 +267,8 @@ Plan slice S8 of the [dispatcher research](../research/scr-event-dispatcher.md#1
 - **Which points run.** A worn item keeps the item event points it carries (`SessionWornItem.ScriptPoints`: 21, 24, 25 and 28 of
   the host's `SessionWearableItem.ScriptPoints`), and a move runs only those; the host's `Slot` answers each, so a point without a
   slot ends `NoScript`. Without a host, an item or an occupant with item event points is refused (`ItemScriptUnsupported`) as before;
-  a move of items without them runs nothing either way. `EquipBest` runs no scripts: a worn item with item event points stays in its
-  slot (its step names it as unsupported), and a chosen item with them stays in the pack, as before.
+  a move of items without them runs nothing either way. `EquipBest` and the other best-wield calls run no scripts without a host that applies at a line: a worn item with item event points stays in its
+  slot (its step names it as unsupported), and a chosen item with them stays in the pack; over such a host (the shown map's use host, `scripts` argument) each slot's moves are `Unequip` and `Equip` at their lines (ledger IAT38, ARC-SCRIPT-4412).
 - **What a run may do.** `SessionItemScripts.Admission` (S6 without dialog, story state and deferred calls, plus the item-effect
   commands of [set S14](../scripting/scr-dispatcher-runtime.md#item-effects-arc-script-042-set-s14) and play sound). The session
   applies, with the move and in one revision: the global flags; the printed lines (`EquipmentMutationResult.Messages`); the effect

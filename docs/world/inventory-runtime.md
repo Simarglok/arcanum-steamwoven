@@ -188,7 +188,7 @@ wield off 299 + 59 slots, 52 scripts, 1 admitted. The wield pair needs add and r
 call-ex (81) and the conditions identified (47) and items being rewielded (50); with them (ARC-SCRIPT-042) 43 wield-on and 50
 wield-off scripts are admitted, the other counts stay.
 
-**Not ready.** The wield-on and wield-off events of `EquipBest` and the rewield (`Equip` and `Unequip` run them since
+**Not ready.** The wield-on and wield-off events of `EquipBest` without a shown map's use host and the NPC best-items wield (`Equip` and `Unequip` run them since
 ARC-SCRIPT-042, [wield events](equipment-runtime.md#wield-events-arc-script-042)); the drop event of the critical drops of
 [placed items](#placed-items-arc-world-059) (no installed drop script; the player's drop runs it since ARC-UI-025,
 [hero drop](#hero-drop-and-inventory-use-arc-ui-025)); the buy event (no barter);
