@@ -1,0 +1,133 @@
+using Arcanum.Data.Area;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+
+namespace Arcanum.TerrainViewer.Core.Scenario;
+
+/// <summary>
+/// ARC-DEV-4515 (viewer rules slice S3b): the kit's projectiles. The rules are <see cref="AreaProjectileFlights"/> (Arcanum.World), the viewer's own; this world is their host program: the NPCs' arrows and thrown items launch
+/// through them, the projectile host steps the flights in the frame step, and what a flight leaves for the screen (status line, drawn bodies, floaters) is not shown here. The hero's own shots, a trap's shot, the item event
+/// of a shot's end (no cast host) and a weapon's flight pace (no weapon eye-candy list) are not hosted: the kit has no hero attack.
+/// </summary>
+public sealed partial class QuestWorld
+{
+    private AreaProjectileFlights? _flights;
+    private AreaProjectileHost? _projectileHost;
+    private (long Frame, AreaLineOfFire? Map)? _lineOfFire;
+
+    /// <summary>The projectile rules over this world.</summary>
+    public AreaProjectileFlights Flights => _flights ??= new(new KitProjectileLive(this));
+
+    /// <summary>The projectiles in flight now.</summary>
+    public int ProjectilesInFlight => _projectileHost is { } host && ReferenceEquals(host.Session, Session) ? host.Projectiles.Count : 0;
+
+    /// <summary>The projectile host of this world's session (built on first use).</summary>
+    internal AreaProjectileHost ProjectileHostNow()
+    {
+        if (_projectileHost is { } host && ReferenceEquals(host.Session, Session)) return host;
+        _projectileHost?.LoseAll("the session changed");
+        return _projectileHost = new(Session, Flights);
+    }
+
+    internal AreaObjectTargets? ObjectTargetsNow() => _portals is null ? null : _objectTargets ??= AreaObjectTargets.From(Area.Snapshot, _portals, Map);
+
+    /// <summary>The viewer's line-of-fire ask (<c>AiLineOfFire</c>): the map as the line reads it now, built once a frame.</summary>
+    internal AreaLineOfFire? LineOfFireNow()
+    {
+        if (_lineOfFire is { } cached && cached.Frame == FrameCount) return cached.Map;
+        var map = AreaLineOfFireNow.Build(Hero.Session as AreaGridSession, Area.Snapshot.Objects, Session, PcOverlay.Pc(), _bodies?.Group, _ai, ObjectTargetsNow(), Combat, Area.Snapshot.RuntimeMap, _portals);
+        _lineOfFire = (FrameCount, map);
+        return map;
+    }
+
+    /// <summary>The AI scene with the viewer's projectile ports: an NPC's arrow or thrown item flies as a projectile, and a blocker of its line of fire takes the shot.</summary>
+    private AreaAiScene WithProjectiles(AreaAiScene scene) => scene with
+    {
+        LineOfFire = LineOfFireNow,
+        LaunchThrown = Flights.AiLaunchThrown,
+        LaunchShot = Flights.AiLaunchShot,
+        ObjectTarget = row => !IsCompanionRow(row.Key) ? ObjectTargetsNow()?.Target(Session, row.Key, row => Use.IsTrap(row) == true) : null,
+        LaunchShotAtObject = Flights.AiLaunchShotAtObject,
+        ObjectStruck = (shooter, row, target, result) => Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}")),
+    };
+
+    private bool IsCompanionRow(AreaObjectKey key) => _bodies?.Group?.Companions.Any(c => c.Speaker.Row.Key == key) == true;
+
+    /// <summary>The kit's side of the projectile rules: the world's session, map and hosts; the effects on a screen are not shown.</summary>
+    private sealed class KitProjectileLive(QuestWorld world) : IProjectileLive
+    {
+        public GameSessionOwner? Session => world.Session;
+        public int Map => world.MapNumber;
+        public AreaProjectileHost Host() => world.ProjectileHostNow();
+        public AreaProjectileHost? ProjectileHostOrNull => world._projectileHost;
+        public AreaProjectileHost? ShownHost => world._projectileHost is { } host && ReferenceEquals(host.Session, world.Session) ? host : null;
+        public AreaInventoryMap? MapRows => world.Inventory.Map(world.MapNumber);
+        public IReadOnlyList<AreaObjectRecord> Rows => world.Area.Snapshot.Objects;
+        public AreaCombatHost? Combat => world.Combat;
+        public AreaAiHost? Ai => world._ai;
+        public AreaAiHost? AiBuilt => world._ai;
+        public AreaObjectTargets? ObjectTargets => world.ObjectTargetsNow();
+        public bool Trapped(AreaObjectRecord row) => world.Use.IsTrap(row) == true;
+        public bool IsCompanion(AreaObjectKey key) => world.IsCompanionRow(key);
+        public CellCoord? HeroCell => world.HeroCell;
+
+        public IEnumerable<AreaObjectRecord> CompanionsAt(CellCoord tile)
+        {
+            if (world._bodies?.Group is not { } group) yield break;
+            foreach (var companion in group.Companions)
+            {
+                var (x, y) = group.WorldCell(companion.Speaker);
+                if (x == tile.X && y == tile.Y) yield return companion.Speaker.Row;
+            }
+        }
+
+        public AreaLineOfFire? LineOfFire() => world.LineOfFireNow();
+
+        public CellCoord NpcCell(AreaObjectRecord row) => LiveCell(row) is var (x, y) ? new(checked((int)x), checked((int)y)) : default;
+
+        // The viewer's LiveWorldCell: a companion at its live cell, an NPC the AI walked on its own cell, anything else at its map cell.
+        private (long X, long Y) LiveCell(AreaObjectRecord row) =>
+            world._bodies?.Group is { } group && group.Companions.FirstOrDefault(c => c.Speaker.Row.Key == row.Key) is { } companion ? group.WorldCell(companion.Speaker) :
+            world._ai?.Scene.Npcs.FirstOrDefault(n => n.Row.Key == row.Key) is { } npc && world._ai.Movers.IsMoved(npc.Entity) && world._ai.Movers.Of(npc.Entity) is { } mover
+                ? (mover.Cell.X, mover.Cell.Y) : (row.WorldX!.Value, row.WorldY!.Value);
+
+        public bool CritterDead(GameSessionOwner owner, int map, AreaObjectRecord row) => AreaPcOverlay.CritterDead(world.Combat, owner, map, row.Key);
+
+        public CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row)
+        {
+            if (world._bodies?.Group is { } group && group.Companions.FirstOrDefault(c => c.Speaker.Row.Key == row.Key) is { } companion)
+            {
+                var (x, y) = group.WorldCell(companion.Speaker);
+                return new(checked((int)x), checked((int)y));
+            }
+            if (row.Key == AreaProjectileFlights.HeroRow.Key) return world.HeroCell;
+            if (world.ObjectTargetsNow()?.IsGone(owner, row.Key) == true) return null;
+            if (row.Type is 15 or 16 && row.WorldX is not null && row.WorldY is not null) return NpcCell(row);
+            return row.WorldX is { } wx && row.WorldY is { } wy ? new(checked((int)wx), checked((int)wy)) : null;
+        }
+
+        // The kit has no cast host for a shot's end item event: an item with a spell at a flight's end fires nothing here.
+        public SessionSpellCaster? Caster => null;
+        public AreaUseScriptHost? UseScripts => world.Use;
+        public AreaScriptedUse EventRun(AreaUseScriptHost host, AreaScriptedUse ran) => ran; // no awards, printed lines or creations in the kit
+        public string ScriptCodeOfCast(string castId) => castId;
+        public int WeaponFlightSteps(int? weaponPrototype) => ProjectileRules.DefaultStepsPerTick;
+        public uint? ItemArt(AreaObjectRecord itemRow) => itemRow.EffectiveFields.FirstOrDefault(f => f.Slot == 0 && f.Presence == AreaPresence.Value)?.Number is { } art ? unchecked((uint)art) : null;
+        public AreaPrototypeItems? PrototypeItems() => null;
+        public string? Notice { set { } }
+        public void RefreshStatus() { }
+        public void BodiesChanged() { }
+        public void GroundChanged() { }
+        public void AfterItemEvents() { }
+        public void Log(string line) => world.Note(new("projectile", "-", line));
+        public void FlightPace(int stepsPerTick) { }
+        public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) { }
+        public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result) => world.Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}"));
+        public ProjectileCrossResult HeroStrike(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck) => throw new InvalidOperationException("QUEST_HERO_SHOT_NOT_HOSTED");
+        public void HeroReturned(AreaProjectile projectile, bool goalEnd) { }
+        public void WhileAiLent(Action respond) => respond();
+        public ProjectileCrossResult TrapShotEnd(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord? struck) => throw new InvalidOperationException("QUEST_TRAP_SHOT_NOT_HOSTED");
+    }
+}

@@ -1,3 +1,4 @@
+using Arcanum.Session;
 using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using Arcanum.Data.Area;
@@ -134,4 +135,34 @@ public sealed class AreaLineOfFire : ILineOfFireMap<AreaObjectRecord>
 
     private static uint Flags(AreaObjectRecord row, int slot) =>
         unchecked((uint)(row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number ?? 0));
+}
+
+/// <summary>
+/// ARC-DEV-4515 (viewer rules slice S3b): the shown map as the line of fire reads it now (ARC-COMBAT-012), assembled the same way for the viewer and the quest kit: the step evidence's tiles, the map's rows less what the session
+/// destroyed or switched off, the dead as the session and the map data know them, the doors' and windows' session state, the companions on their live cells and the NPCs the AI walked on theirs (ARC-WORLD-092).
+/// </summary>
+public static class AreaLineOfFireNow
+{
+    /// <summary>The line-of-fire map of the shown map; null without a hero grid, a session or the map's rows.</summary>
+    public static AreaLineOfFire? Build(AreaGridSession? session, IReadOnlyList<AreaObjectRecord>? objects, GameSessionOwner? owner, AreaOccupancy? occupancy, AreaCompanionGroup? companions, AreaAiHost? ai,
+        AreaObjectTargets? targets, AreaCombatHost? combat, int map, AreaPortals? portals)
+    {
+        if (session is null || objects is null || owner is null) return null;
+        occupancy ??= AreaOccupancy.None;
+        var live = new Dictionary<CellCoord, AreaObjectRecord>();
+        if (companions is { } group)
+            foreach (var companion in group.Companions)
+            {
+                var (x, y) = group.WorldCell(companion.Speaker);
+                live.TryAdd(new(checked((int)x), checked((int)y)), companion.Speaker.Row);
+            }
+        // ARC-WORLD-092: the NPCs the AI walked stand on their cells now.
+        if (ai is not null)
+            foreach (var npc in ai.Scene.Npcs)
+                if (ai.Movers.IsMoved(npc.Entity)) live.TryAdd(ai.Movers.Of(npc.Entity)!.Cell, npc.Row);
+        var gone = targets?.Gone(owner) ?? new HashSet<AreaObjectKey>();
+        return new(session.Snapshot, objects, occupancy.Moved, live, row => gone.Contains(row.Key), row => AreaPcOverlay.CritterDead(combat, owner, map, row.Key),
+            row => portals is not null && portals.TryGet(row.Key, out var portal) && owner.QueryOpenable(portals.Openable(portal), portal.Baseline) is var state
+                ? state.Open || (state.Flags & Arcanum.Simulation.Locks.LockRules.BustedBit) != 0 : null);
+    }
 }
