@@ -51,6 +51,9 @@ MANIFEST = Path(__file__).resolve().parent / "kit.json"
 # (the eight scroll cursors and `scroll_not`). `hoverover` (468) and `BlockedShot` (845) are NOT here: the pack serves them through the identical arts `hoverunder` and
 # `magic-tech-penalty` (the audit #3144 looked them up by name and listed them as frameless), and its redraws are better than a rule's. Art numbers of the census.
 ICON_RULE_ARTS = frozenset({"350", "351", "475", "476", "614", "615", "672", "673", "678", "679", "680", "681", "682", "683", "684", "685", "686"})
+# ARC-UI-2486 (B-SCHEMATIC): the record pictures with a constructor ink layer (a Codex drawing through `schematic.py`, TRD "Schematic record constructor"). They are
+# `generated`, not masters: the owner has not accepted them and the layer's runtime form is #4230. Slice 1; arts 520 and 526 were refused and are not here.
+SCHEMATIC_GENERATED_ARTS = frozenset({"366", "510", "511", "512", "513", "514", "515", "516", "517", "518", "519", "521", "522", "523", "524", "525", "527", "528", "529", "530", "531"})
 PLATE_STATES = ["idle", "hover", "pressed", "disabled"]  # SWI-KIT-5: one button size's states are generated together
 FAMILY_OF_BATCH = {"B-BOARD": "BOARD", **{f"BD-{c}": f"BD-{c}" for c in "ABCDEFGH"}}
 
@@ -448,6 +451,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["provenance"], part["status"] = f"rule:icon_rule:{ident}", "master"
             part["note"] = ("by rule from the original's own frames (icon_rule.py upscale, no Codex), square or smooth colour, exact alpha; "
                             "HD frames at x4 of each original frame (ARC-UI-2485)")
+        if batch == "B-SCHEMATIC" and SCHEMATIC_GENERATED_ARTS.intersection(part["source_arts"]):
+            part["provenance"], part["status"] = f"codex:schematic:{ident}", "generated"
         if ident in SQUARE_HUD_PLATES:
             part["status"], part["provenance"] = "master", f"fit:{ident}"
             part["note"] = "the empty square plate: one Codex item (plate-square-hud), fitted to this part; the symbol, its states and the lit faces are made by rule (button_kit.py, ARC-UI-2482)"

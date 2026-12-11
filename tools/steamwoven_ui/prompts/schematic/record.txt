@@ -1,0 +1,19 @@
+This is concept art for a fantasy video game set in an invented 19th-century world. The picture is an illustration of a fictional item in the game's in-game catalogue. It has no real-world use and shows no construction details.
+
+Draw one object: {subject}
+
+{references}
+
+Draw ONLY the object. Remove the paper, the grid lines, any frame and any shadow on the paper. The grid lines that cross the object in the references are NOT part of the object: do not draw any of them.
+
+Geometry is strict: the picture is 4:3 and corresponds exactly to the ORIGINAL reference. Keep the object at the same position, the same size, the same angle and the same perspective: every outline of your object must lie on the outline of the object in the ORIGINAL when the two pictures are laid over each other. Do not enlarge, centre, straighten, rotate or redesign it. Do not add parts the ORIGINAL does not show and do not drop any.{priority}
+
+Keep these details: {details}
+
+Ground: everything that is not the object, including every gap and hole between its parts, is one flat {ground}, real flat colour, no alpha, no gradient, no checkerboard. {ground_rule} The object has a clean edge with no glow and no halo.
+
+No text, letters, numbers, labels, dimension lines, arrows or watermarks.
+
+Style: {style}
+
+Output: one PNG, 4:3, as large as you can.

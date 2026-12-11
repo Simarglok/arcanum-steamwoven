@@ -11,6 +11,7 @@ from PIL import Image
 import census
 import pngio
 import schematic_core as core
+import schematic_context
 import schematic_sheet as sheet
 from schematic_core import InputError
 
@@ -70,7 +71,7 @@ def build_record(art: int, drawing: Path, picture: np.ndarray, template: np.ndar
     ring = core.MIRRORED_RINGS.get(art)
     if ring:                                            # after the fit: the region is in units of the picture
         cutout, plain = core.mirror_rows(cutout, ring), core.mirror_rows(plain, ring)
-    ink, colour = core.recolour(cutout, picture, template, mask, art in core.FLAT_EMBLEMS)
+    ink, colour = core.recolour(cutout, picture, template, mask, art in core.FLAT_EMBLEMS, core.GAIN_BOUNDS.get(art, core.BROAD_GAIN), core.TAIL_FLOOR.get(art, 0.0))
     layer = core.multiply_layer(ink, cutout)
     canvas = page.compose(layer)
     shape = core.measure(cutout, picture, template, mask, page.record(canvas))
@@ -86,7 +87,7 @@ def build_record(art: int, drawing: Path, picture: np.ndarray, template: np.ndar
             "ink": layer, "rect": np.rint(page.rectangle(canvas)).astype(np.uint8), "preview": np.rint(page.record(canvas)).astype(np.uint8), "numbers": numbers}
 
 
-def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Path, key: str, notes: dict[int, str] | None = None) -> int:
+def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Path, key: str, notes: dict[int, str] | None = None, context: dict[int, dict] | None = None, decide: dict[int, str] | None = None, changed: frozenset = frozenset()) -> int:
     arts = schematic_arts()
     for art, drawing in records:
         if art not in arts:
@@ -109,12 +110,14 @@ def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Pa
             failed += 1
             print(f"{art} {arts[art]}: FAIL (not built)\n    {error}", flush=True)
             continue
-        made.update(art=art, name=arts[art], picture=picture, pack=pack_frame(pack, arts[art]), drawing=drawing.name, note=" ".join(filter(None, [core.RING_NOTE if art in core.MIRRORED_RINGS else None, (notes or {}).get(art)])) or None)
+        made.update(art=art, name=arts[art], picture=picture, pack=pack_frame(pack, arts[art]), drawing=drawing.name,
+                    note=" ".join(filter(None, [core.RING_NOTE if art in core.MIRRORED_RINGS else None, (notes or {}).get(art)])) or None,
+                    context=schematic_context.text_of(context, art) if context and art in context else None)
         folder.mkdir(exist_ok=True)
         Image.fromarray(made["cutout"], "RGBA").save(folder / "cutout.png")
         Image.fromarray(made["ink"], "RGB").save(folder / "ink.png")
         Image.fromarray(made["preview"]).save(folder / "preview.png")
-        written += sheet.write_record_sheets(made, out / "sheets")
+        written += sheet.write_record_sheets(made, out / "sheets", (decide or {}).get(art))
         for large in ("cutout", "plain", "ink", "preview"):
             del made[large]                           # a batch of every record must not hold them all
         failures = made["numbers"]["failures"]
@@ -128,6 +131,6 @@ def build(records: list[tuple[int, Path]], local_root: Path, out: Path, pack: Pa
     built = {str(r["art"]): {"name": r["name"], "drawing": r["drawing"], "note": r["note"], **r["numbers"]} for r in results}
     metrics = {"template_records": used, "bounds": core.BOUNDS, "records": {**built, **refused}}
     (out / "metrics.json").write_text(json.dumps(metrics, indent=1) + "\n")
-    written += sheet.write_overviews(results, out / "sheets")
+    written += sheet.write_overviews(results, out / "sheets", changed)
     print(f"wrote {len(results)} of {len(records)} records, metrics.json and {written} sheets into {out}")
     return 1 if failed else 0
