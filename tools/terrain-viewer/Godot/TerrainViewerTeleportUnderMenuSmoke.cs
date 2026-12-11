@@ -29,7 +29,17 @@ public partial class TerrainViewerApp
             results.Add("menu same map");
 
             await CaptureTeleportMenuAsync("1-menu-before-the-teleport");
-            // ARC-DEV-4447: the options screen over another map is the table's row (AreaHeroTeleportInterfaceTests: the menu is carried across the load); the other-map teleport of the screens is proved below under the save window.
+            // The options screen: another map and back, the screen left open and usable (the one menu on another map; ARC-DEV-4447 cut the save window's other-map move).
+            MainMenuCommand(() => _mainMenu!.Activate(2));
+            require(_mainMenu!.Window == AreaMenuWindow.Options, "the options screen is open: " + _mainMenu.Window);
+            await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToKnaTha, require);
+            require(MainMenuOpen && _mainMenu is { Window: AreaMenuWindow.Options }, "the options screen stays open over the new map: " + _mainMenu?.Window);
+            await CaptureTeleportMenuAsync("2-options-over-the-new-map");
+            await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
+            await SettleAfterTeleportAsync();
+            MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; });
+            require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.InPlay, "the options screen is usable: Back goes to the menu");
+            results.Add("options other map");
 
             // The quit question is the modal box: the teleport waits.
             MainMenuCommand(() => _mainMenu!.Activate(3));
@@ -40,12 +50,12 @@ public partial class TerrainViewerApp
             require(MainMenuOpen, "the menu stays after the answer");
             results.Add("quit question waits");
 
-            // The save window opened from the menu: another map, then a save of the new place.
+            // The save window opened from the menu: the same map (ARC-DEV-4447: its other-map move is the options screen's path in the table), then a save of the new place.
             await OpenSaveWindowFromMenuAsync(require);
             var rows = _saveList!.RowCount;
             await CaptureTeleportMenuAsync("0-save-window-before-the-teleport");
-            await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToKnaTha, require);
-            require(SaveListOpen && _saveList is { Mode: AreaSaveListMode.Save } && _saveList.RowCount == rows && _saveListThumbnailStale, "the save window stays over the new map with its rows");
+            await ApplyScriptTeleportAsync(NearbyTeleport(), require);
+            require(SaveListOpen && _saveList is { Mode: AreaSaveListMode.Save } && _saveList.RowCount == rows && _saveListThumbnailStale, "the save window stays over the new place with its rows");
             // The load screen's fade-in ends and the new map is drawn, as before a player's click.
             await SettleAfterTeleportAsync();
             await CaptureTeleportMenuAsync("3-save-window-over-the-new-map");
@@ -56,9 +66,7 @@ public partial class TerrainViewerApp
             var first = SaveLibrary.Latest()!;
             require(DisplayServer.GetName() == "headless" || first.HasThumbnail, "the save has a preview");
             if (TeleportCaptureDirectory is { } shots && SaveLibrary.ReadThumbnail(first.Name) is { } preview) System.IO.File.WriteAllBytes(System.IO.Path.Combine(shots, "4-preview-of-the-save.png"), preview);
-            await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
-            await SettleAfterTeleportAsync();
-            results.Add("save window other map");
+            results.Add("save window same map");
 
             // The load window: the same map.
             OpenMainMenu(texts, AreaMenuWindow.InPlay);
@@ -72,7 +80,7 @@ public partial class TerrainViewerApp
             await RequireTeleportWaitsAsync("the delete question", require);
             SaveListCommand(() => _saveList!.Answer(false));
             await RequireQueuedTeleportAppliesAsync(require);
-            // A load of the save made on the other map: the hero is on the saved map and cell, and the load takes a waiting teleport with it.
+            // A load of the save just made: the hero is on the saved map and cell, and the load takes a waiting teleport with it.
             SaveListCommand(() => { _saveList!.Select(0); return _saveList.RequestDelete(); });
             var waiting = _mapTransfers!.QueueScriptTeleport(NearbyTeleport());
             require(_mapTransfers.Pending is { ByTalkScript: true }, $"a teleport waits under the question: {waiting.Outcome}");
@@ -86,8 +94,6 @@ public partial class TerrainViewerApp
             results.Add("load drops the waiting teleport");
 
             // The overwrite question waits; the preview of an overwrite after the teleport is a new one.
-            await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, require);
-            await SettleAfterTeleportAsync();
             OpenMainMenu(texts, AreaMenuWindow.InPlay);
             await OpenSaveWindowFromMenuAsync(require);
             SaveListCommand(() => { _saveList!.Select(1); return _saveList.Confirm(); });

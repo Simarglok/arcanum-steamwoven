@@ -40,6 +40,7 @@ public sealed class AreaHeroTeleportInterfaceTests
         }, order.ToArray());
         // The loot window closes through the inventory step; every window kind is closed by the order (the loot one by its family).
         foreach (var w in Windows.Where(w => w != HeroTeleportSurface.Loot)) CollectionAssert.Contains(order.ToArray(), w);
+        foreach (var step in order) Assert.AreEqual(HeroTeleportFate.Closes, AreaHeroTeleportInterface.Fate(step, sameMap: false), step.ToString());
         Assert.IsFalse(order.Contains(HeroTeleportSurface.MainMenu) || order.Contains(HeroTeleportSurface.SaveList));
         // The inventory family and the dialog go first, in the original's order (0x573590, then 0x568830).
         Assert.IsTrue(order.ToList().IndexOf(HeroTeleportSurface.Inventory) < order.ToList().IndexOf(HeroTeleportSurface.Dialog));

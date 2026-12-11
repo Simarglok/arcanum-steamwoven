@@ -98,11 +98,11 @@ public partial class TerrainViewerApp
         foreach (var window in new[] { "inventory" })
         {
             var session = _areaSession!;
-            for (long until = 0; (!InventoryActive || window == "barter" && _barterData?.Data is null) && SmokeWaiting(ref until);) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            for (long until = 0; !InventoryActive && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             // The same map: the window stays open and its held item goes back.
             Open(window, require);
             var stack = StackText();
-            var grid0 = window == "barter" ? _barterPanel!.GridAreaForSelfTest : _inventoryPanel!.GridAreaForSelfTest;
+            var grid0 = _inventoryPanel!.GridAreaForSelfTest;
             grid0.Hold(new(plain, null, 0));
             require(grid0.Held is not null, $"{window}: an item is held on the window's cursor");
             var map = _mapTransfers!.Map;
@@ -129,30 +129,11 @@ public partial class TerrainViewerApp
         results.Add(new { Window = "game cursor", PutBack = true });
         return results;
 
-        bool WindowShown(string window) => window switch { "inventory" => WindowOpen(InterfaceMode.Inventory), "barter" => BarterOpen, _ => WindowOpen(InterfaceMode.Loot) };
+        bool WindowShown(string window) => WindowOpen(InterfaceMode.Inventory);
 
         void Open(string window, Action<bool, string> need)
         {
-            var session = _areaSession!;
-            if (window == "inventory") OpenInventory();
-            else if (window == "barter")
-            {
-                var template = _companionTemplates.First(t => t.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(t.Speaker) && session.QueryCompanion(t.Entity).Standing == CompanionStanding.Free);
-                var speaker = _conversationHost!.Speakers.ToList().FindIndex(s => s.ScriptId == template.Speaker.ScriptId);
-                var (barter, refusal) = BarterModel(_conversationHost!, template.Entity, speaker, substitute: false, "ARC-SCRIPT-3603 smoke barter");
-                need(barter is not null, "the barter model of a town speaker: " + refusal);
-                OpenBarterWindow(barter!);
-            }
-            else
-            {
-                var gold = GoldPileKind();
-                var first = session.DropHeroGold(session.Version, 1, gold);
-                var second = session.DropHeroGold(session.Version, 1, gold);
-                need(first.Disposition == GameSessionDisposition.Changed && second.Disposition == GameSessionDisposition.Changed, $"two coins dropped: {first.Failure} {second.Failure}");
-                var pile = session.QueryJunkPiles().FirstOrDefault(p => p.Items.Any(i => i.Entity == second.Item));
-                need(pile is not null, "the two drops made a junk pile");
-                OpenInventory(pile!.Entity);
-            }
+            OpenInventory();
             need(WindowShown(window), $"the {window} window opened: {StackText()}");
         }
     }
