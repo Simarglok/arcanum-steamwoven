@@ -24,11 +24,27 @@ internal static class AreaKitFixtures
 
     internal static bool Has(string id) => Held.ContainsKey(id);
 
+    /// <summary>ARC-UI-4230: a layer of the window (not drawn by <see cref="Draw"/>) laid the part <paramref name="id"/>; the self-test counts it as drawn.</summary>
+    internal static void MarkDrawn(string id) => Drawn.Add(id);
+
     internal static bool Same(IReadOnlyDictionary<string, Texture2D>? fixtures) =>
         Held.Count == (fixtures?.Count ?? 0) && (fixtures is null || fixtures.All(pair => Held.TryGetValue(pair.Key, out var held) && ReferenceEquals(held, pair.Value)));
 
-    internal static void Publish(IReadOnlyDictionary<string, Texture2D>? fixtures)
+    private static Func<int, (Texture2D Texture, string Part)?>? _records;
+
+    /// <summary>ARC-UI-4230: the constructor layer of the schematic record with art <paramref name="art"/> (the record's ink, an opaque multiply master) while the schematic window's kit background shows and the set holds that record's part at the
+    /// record's size; null: the record is drawn from its original art. One record's texture is resident at a time (<see cref="SteamwovenKitStore.Record"/>).</summary>
+    internal static (Texture2D Texture, string Part)? Record(int art) => _records?.Invoke(art);
+
+    /// <summary>ARC-UI-4230: the kit holds both layers of the sheet, the paper and the ruling; without one of them the window draws its old stand-in sheet (a ruled field) and every record from its original art.</summary>
+    internal static bool HasSheetLayers => Held.ContainsKey(SteamwovenKitTable.SchematicPaper) && Held.ContainsKey(SteamwovenKitTable.SchematicGrid);
+
+    /// <summary>ARC-UI-4230: the held part <paramref name="id"/> with its id, or null.</summary>
+    internal static (Texture2D Texture, string Part)? Layer(string id) => Held.TryGetValue(id, out var texture) ? (texture, id) : null;
+
+    internal static void Publish(IReadOnlyDictionary<string, Texture2D>? fixtures, Func<int, (Texture2D Texture, string Part)?>? records = null)
     {
+        _records = records;
         Held.Clear();
         HeldPremultiplied.Clear();
         if (fixtures is not null) foreach (var pair in fixtures) Held[pair.Key] = pair.Value;

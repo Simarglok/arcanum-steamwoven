@@ -60,7 +60,8 @@ public partial class AreaGameBarPanel : CanvasLayer
     /// <summary>ARC-UI-3032: the kit background or its covers changed; the windows over it redraw.</summary>
     internal static event Action? KitBackgroundChanged;
 
-    private static void PublishKitBackground(SteamwovenKitWindow? window, IReadOnlyDictionary<int, Texture2D>? covers, IReadOnlyDictionary<string, Texture2D>? fixtures = null, IReadOnlyDictionary<string, Texture2D>? lensRings = null)
+    private static void PublishKitBackground(SteamwovenKitWindow? window, IReadOnlyDictionary<int, Texture2D>? covers, IReadOnlyDictionary<string, Texture2D>? fixtures = null, IReadOnlyDictionary<string, Texture2D>? lensRings = null,
+        Func<int, (Texture2D Texture, string Part)?>? records = null)
     {
         var same = s_kitWindowShown == window && KitCovers.Count == (covers?.Count ?? 0) && (covers is null || covers.All(pair => KitCovers.TryGetValue(pair.Key, out var held) && ReferenceEquals(held, pair.Value))) && AreaKitFixtures.Same(fixtures) && AreaKitLensRing.Same(lensRings);
         if (same) return;
@@ -68,7 +69,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         AreaLensPlace.Unified = window is not null;
         AreaLensPlace.Surface = AreaKitLens.CornerOf(window); // ARC-UI-3101: a composed surface puts the lens at its own place
         AreaKitLensRing.Publish(lensRings); // ARC-UI-3296: the lens ring parts go out with the background, before the windows redraw
-        AreaKitFixtures.Publish(fixtures); // ARC-UI-3098: the window's fixtures (the baked pits, dials, signs) go out with its background, before the windows redraw
+        AreaKitFixtures.Publish(fixtures, records); // ARC-UI-4230: the schematic records' constructor layers (the part of the record on show is loaded when asked); ARC-UI-3098: the window's fixtures (the baked pits, dials, signs) go out with its background, before the windows redraw
         s_kitWindowShown = window; KitCovers.Clear();
         if (covers is not null) foreach (var pair in covers) KitCovers[pair.Key] = pair.Value;
         KitBackgroundChanged?.Invoke();
@@ -819,7 +820,10 @@ public partial class AreaGameBarPanel : CanvasLayer
             }
         }
         SteamwovenKitStore.Retain("window", set, held);
-        PublishKitBackground(loaded is not null ? _kitWindow : null, covers, loaded is not null ? fixtures : null, loaded is not null ? lensRings : null);
+        // ARC-UI-4230: the schematic window asks for the part of the record on show; the others are not read.
+        Func<int, (Texture2D Texture, string Part)?>? records = loaded is not null && _kitWindow == SteamwovenKitWindow.Schematic
+            ? art => SteamwovenKitComposer.Record(set, art) is { } part && SteamwovenKitStore.Record(set, part.Id) is { } texture ? (texture, part.Id) : null : null;
+        PublishKitBackground(loaded is not null ? _kitWindow : null, covers, loaded is not null ? fixtures : null, loaded is not null ? lensRings : null, records);
         AreaKitSheets.Publish(loaded is not null ? sheets : null, loaded is not null ? rounds : null, loaded is not null ? faces : null);
         return loaded;
     }
