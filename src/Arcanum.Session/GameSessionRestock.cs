@@ -335,8 +335,8 @@ public sealed partial class GameSessionOwner
         if (_durability.Count + records > _limits.MaxDurabilityRecords) return false;
         var lines = plans.Sum(plan => plan.Set?.Lines.Count + 1 ?? 0);
         var freed = plans.SelectMany(plan => plan.Deleted).Count(item => _inventory.NpcOf(item) is not null);
-        return _inventory.NpcHeld - freed + lines <= _limits.MaxNpcItems && _inventory.Piles.Count + plans.Count <= _limits.MaxGoldRecords &&
-            _inventory.Ammo.Count + lines <= _limits.MaxAmmoRecords && _inventory.Generated.Count + plans.Count(plan => plan.Generates) <= SessionInventoryState.MaxGenerated &&
+        return _inventory.NpcHeld - freed + lines <= _limits.MaxNpcItems && GoldRecordCount + plans.Count <= _limits.MaxGoldRecords &&
+            AmmoRecordCount + lines <= _limits.MaxAmmoRecords && _inventory.Generated.Count + plans.Count(plan => plan.Generates) <= SessionInventoryState.MaxGenerated &&
             // ARC-WORLD-103: and the record of every NPC its wield dresses.
             _inventory.NpcWorn.Count + plans.Count(plan => plan.Kind == SessionHolderKind.Npc && plan.Outcome != SessionRestockOutcome.Unsupported &&
                 !_inventory.NpcWorn.ContainsKey(plan.Holder)) <= SessionInventoryState.MaxNpcWorn;
@@ -408,7 +408,7 @@ public sealed partial class GameSessionOwner
         if (plan.Kept.FirstOrDefault(item => item.Facts.Kind.Type == SessionItemType.Gold) is { } kept)
         {
             var held = _inventory.Piles.TryGetValue(kept.Entity, out var tracked) ? tracked : kept.Facts.Quantity ?? 0;
-            if ((long)held + coins > int.MaxValue || !_inventory.Piles.ContainsKey(kept.Entity) && _inventory.Piles.Count >= _limits.MaxGoldRecords)
+            if ((long)held + coins > int.MaxValue || !_inventory.Piles.ContainsKey(kept.Entity) && GoldRecordCount >= _limits.MaxGoldRecords)
                 return RestockCreation.Skipped;
             var (revision, seeds) = (_revision, _inventory.SeedGeneration);
             var verdict = insert(new(kept.Entity, InventoryDomain.MadeFacts(pileKind) with { Quantity = coins }));
@@ -420,7 +420,7 @@ public sealed partial class GameSessionOwner
             pile = kept.Entity;
             return RestockCreation.Created;
         }
-        if (_inventory.Piles.Count >= _limits.MaxGoldRecords) return RestockCreation.Skipped;
+        if (GoldRecordCount >= _limits.MaxGoldRecords) return RestockCreation.Skipped;
         var created = NewNpcEntry(plan.Holder, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = coins }, insert, out var refusal, plan.Kind, scripts, report, record: (made, _) => _inventory.Piles[made.Entity] = coins, recordsFull: GoldRecordsFull);
         if (created is null) return refusal?.Failure == GameSessionFailure.InsertRefused ? RestockCreation.Refused : RestockCreation.Skipped;
         pile = created.Value.Entity;
@@ -445,7 +445,7 @@ public sealed partial class GameSessionOwner
                 : ContainerStackOfType(plan.Holder, type);
             if (stack is { } into)
             {
-                if ((long)into.Units + units > int.MaxValue || !_inventory.Ammo.ContainsKey(into.Entity) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords)
+                if ((long)into.Units + units > int.MaxValue || !_inventory.Ammo.ContainsKey(into.Entity) && AmmoRecordCount >= _limits.MaxAmmoRecords)
                     return RestockCreation.Skipped;
                 // ARC-SCRIPT-2909 (0x463E20 → 0x4617F0 → 0x466640's merge branch): the line's created ammunition object runs its get (4) and insert-item (21) scripts with the holder as the triggerer before it is destroyed and its units join the stack.
                 var incoming = NewNpcEntry(plan.Holder, item.Kind, InventoryDomain.MadeFacts(item.Kind) with { AmmoType = type, Quantity = units }, insert, out var mergeRefusal, plan.Kind, scripts, report, mergeInto: into, record: (_, _) => RaiseStack(into, units), destroyRefused: true);
@@ -453,7 +453,7 @@ public sealed partial class GameSessionOwner
                 entity = into.Entity;
                 return RestockCreation.Created;
             }
-            if (_inventory.Ammo.Count >= _limits.MaxAmmoRecords) return RestockCreation.Skipped;
+            if (AmmoRecordCount >= _limits.MaxAmmoRecords) return RestockCreation.Skipped;
         }
         var facts = ammo ? InventoryDomain.MadeFacts(item.Kind) with { AmmoType = item.AmmoType, Quantity = item.Units } : InventoryDomain.MadeFacts(item.Kind);
         var created = NewNpcEntry(plan.Holder, item.Kind, facts, insert, out var refusal, plan.Kind, scripts, report,

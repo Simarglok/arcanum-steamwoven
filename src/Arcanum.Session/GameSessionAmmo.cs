@@ -87,7 +87,7 @@ public sealed partial class GameSessionOwner
             return new(GameSessionDisposition.Rejected, GameSessionFailure.AmmoShort, stack?.Entity, stack?.Units ?? 0, false, Version);
         var removed = left.Destroyed;
         if (removed ? !_durability.Records.ContainsKey(found.Entity) && _durability.Count >= _limits.MaxDurabilityRecords
-            : !_inventory.Ammo.ContainsKey(found.Entity) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords) return RejectAmmo(GameSessionFailure.BudgetExceeded);
+            : !_inventory.Ammo.ContainsKey(found.Entity) && AmmoRecordCount >= _limits.MaxAmmoRecords) return RejectAmmo(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectAmmo(GameSessionFailure.RevisionExhausted);
         // ARC-SCRIPT-2900 (IE3, AM4; 0x4658E0 → 0x43CCA0 → 0x466E00 → 0x467860): the emptied stack is destroyed out of the holder's list, which runs its remove-item script (28) with the holder as the triggerer (the destroy script, point 2, comes first and is not run: #2759).
         // Planned before any write: a stack with the script and no host, a row of another map or a run the session cannot apply refuses the spend whole. The runs commit with the deletion, one revision.

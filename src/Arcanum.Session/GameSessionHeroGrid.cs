@@ -270,7 +270,7 @@ public sealed partial class GameSessionOwner
     {
         ground = default;
         if (!DropCellFits(_actor.Cell)) return GameSessionFailure.DropTileUnfit;
-        if (_inventory.Piles.Count + extraRecords >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems) return GameSessionFailure.BudgetExceeded;
+        if (GoldRecordCount + extraRecords >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems) return GameSessionFailure.BudgetExceeded;
         if (NextObjectEntity(SessionObjectOrigin.Made) is not { } entity) return GameSessionFailure.BudgetExceeded;
         ground = new(entity, kind, CreatedWeight(kind.Prototype));
         return GameSessionFailure.None;

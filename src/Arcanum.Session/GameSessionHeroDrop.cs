@@ -160,7 +160,7 @@ public sealed partial class GameSessionOwner
         if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         // The new stack's record and item; an emptied source's go.
         var freed = emptied ? 1 : 0;
-        if (_inventory.Ammo.Count - freed + 1 > _limits.MaxAmmoRecords || _inventory.Held - freed + 1 > _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (AmmoRecordCount - freed + 1 > _limits.MaxAmmoRecords || _inventory.Held - freed + 1 > _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (NextObjectEntity(SessionObjectOrigin.Made) is not { } entity) return RejectItem(GameSessionFailure.BudgetExceeded);
         // ARC-SCRIPT-2900 (exe read 0x578EA0 → 0x4658E0 → 0x43CCA0 → 0x466E00 → 0x467860): a whole stack's drop destroys the source, which runs its remove-item script (28) with the hero as the triggerer; no drop script (point 5) runs for ammunition.
         // ARC-SCRIPT-4501 (IAT41): over a host that applies at a line 28 runs at its lines first (the stack still holds its units), then the source is deleted, then the new stack is made (0x578EA0).
@@ -173,12 +173,12 @@ public sealed partial class GameSessionOwner
             var keptSource = false;
             (runs, lineFailure) = RunEmptiedAtLine(source.Entity, null, lineHost, () =>
             {
-                if (NextObjectEntity(SessionObjectOrigin.Made) is null || _inventory.Ammo.Count > _limits.MaxAmmoRecords || _inventory.Held > _limits.MaxPcItems) keptSource = true;
+                if (NextObjectEntity(SessionObjectOrigin.Made) is null || AmmoRecordCount > _limits.MaxAmmoRecords || _inventory.Held > _limits.MaxPcItems) keptSource = true;
                 else DestroyObject(source.Entity);
             });
             standing = lineStanding;
             // A line that made items took the number peeked above: the new stack takes the next free one (the budgets were checked before the lines).
-            if (keptSource || NextObjectEntity(SessionObjectOrigin.Made) is not { } next || _inventory.Ammo.Count + 1 > _limits.MaxAmmoRecords || _inventory.Held + 1 > _limits.MaxPcItems)
+            if (keptSource || NextObjectEntity(SessionObjectOrigin.Made) is not { } next || AmmoRecordCount + 1 > _limits.MaxAmmoRecords || _inventory.Held + 1 > _limits.MaxPcItems)
             {
                 if (standing) DeliverStanding(runs);
                 if (_revision != long.MaxValue) Revise();
@@ -229,7 +229,7 @@ public sealed partial class GameSessionOwner
         if (_inventory.Gold < count) return RejectItem(GameSessionFailure.GoldShort);
         var cell = _actor.Cell;
         if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit);
-        if (_inventory.Piles.Count >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (GoldRecordCount >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (NextObjectEntity(SessionObjectOrigin.Made) is not { } entity) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         var weight = CreatedWeight(pileKind.Prototype); // the host callback runs before the first change
@@ -242,7 +242,7 @@ public sealed partial class GameSessionOwner
             (runs, lineFailure) = WithHeroGoldObject(() => RunEmptiedAtLine(SessionHeroGrid.GoldEntity, null, lineHost, () => { }));
             standing = lineStanding;
             // ARC-SCRIPT-4518 (IAT41): when the lines left no room for the new pile (the original has no such limit and loses no coins), the coins stay in the hero's pile.
-            if (NextObjectEntity(SessionObjectOrigin.Made) is not { } next || _inventory.Piles.Count >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems)
+            if (NextObjectEntity(SessionObjectOrigin.Made) is not { } next || GoldRecordCount >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems)
             {
                 if (standing) DeliverStanding(runs);
                 if (_revision != long.MaxValue) Revise();

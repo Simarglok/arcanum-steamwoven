@@ -53,7 +53,7 @@ public sealed partial class GameSessionOwner
             return RejectItem(GameSessionFailure.InvalidAmmo);
         if (ammo is { } units && NpcStacks(npc).Where(pair => pair.Prototype == kind.Prototype).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault() is { } stack)
             return MergeIntoNpc(npc, stack, units.Units, insertCheck, kind, scripts);
-        if (ammo is not null && _inventory.Ammo.Count >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (ammo is not null && AmmoRecordCount >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         // ARC-SCRIPT-2912 (ledger TQ19): the new item moves in through the fresh path 0x4617F0 → 0x461810 → 0x466640, as a restock item or a new pile does: its get (4) script runs before the insert check and its insert-item (21) script
         // at the end, both with the NPC as the triggerer and from the prototype's array (NewNpcEntry); a refused or stale move reports the runs it made.
         var report = new CreatedScripts();
@@ -69,7 +69,7 @@ public sealed partial class GameSessionOwner
     private InventoryMutationResult MergeIntoNpc(string npc, SessionAmmoRecord stack, int units, SessionInsertCheck insertCheck, SessionItemKind kind, ISessionItemScriptHost? scripts)
     {
         if ((long)stack.Units + units > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-        if (!_inventory.Ammo.ContainsKey(stack.Entity) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (!_inventory.Ammo.ContainsKey(stack.Entity) && AmmoRecordCount >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         var report = new CreatedScripts();
         var incoming = NewNpcEntry(npc, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = stack.AmmoType, Quantity = units }, insertCheck, out var refusal, scripts: scripts, report: report, mergeInto: stack, record: (_, _) => RaiseStack(stack, units));
