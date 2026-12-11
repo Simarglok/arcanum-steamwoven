@@ -11,7 +11,8 @@ public sealed class AreaHeldThrowPressTests
     [TestMethod]
     public void Every_pressed_object_kind_is_an_object_press()
     {
-        for (var type = 0; type <= 16; type++) Assert.IsTrue(AreaHeldThrowPress.NamesObject(type), $"type {type}");
+        for (var type = 1; type <= 16; type++) Assert.IsTrue(AreaHeldThrowPress.NamesObject(type), $"type {type}");
+        Assert.IsFalse(AreaHeldThrowPress.NamesObject(0), "a wall is a location press");
     }
 
     [TestMethod]

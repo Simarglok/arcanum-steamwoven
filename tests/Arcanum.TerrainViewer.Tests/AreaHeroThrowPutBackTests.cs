@@ -169,6 +169,8 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
             var before = session.QueryHeroStoredStat(19);
             var thrown = session.ThrowHeroItem(session.Version, ThrowOf(session, items, a.Entity, RingA, SessionScriptPoint.Throw) with { ObjectPress = true });
+            var life = session.QueryHeroLife()!.Value.Status;
+            Assert.IsTrue(life.IsUnconscious && !life.IsDead, "knocked out, not dead");
             Assert.IsFalse(thrown.ScriptDeclined, "no put-back");
             Assert.AreNotEqual(before, session.QueryHeroStoredStat(19), "the throw script ran");
         });
