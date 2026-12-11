@@ -87,6 +87,8 @@ public partial class TerrainViewerApp
         session.AttachItemNoDrop(prototype => PrototypeItems()?.Item(prototype)?.NoDrop == true);
         // ARC-SCRIPT-2644 (TD2): a break that destroys a door, container, trap or busted scenery runs the object's destroy point first, which can keep it.
         session.AttachObjectDestroyGate(target => ObjectBreakMayDestroy(session, target));
+        // ARC-SCRIPT-4540 (IAT44): a broken container's items run their remove-item scripts (28) at their lines over the shown map's item script host.
+        session.AttachObjectBreakScripts(() => ReferenceEquals(_areaSession, session) ? _inventoryHost?.ItemScripts(session) : null);
         // ARC-SCRIPT-2722 (OD12, TD2): and an item's deleting break runs the item's destroy point first.
         session.AttachItemDestroyGate(entity => ItemBreakMayDestroy(session, entity));
         // ARC-SCRIPT-4206 (OD15): the first break of a worn or held item runs its BUST point after the take-off; its lines and awards are shown from the frame (ShowDestroyPointRuns).

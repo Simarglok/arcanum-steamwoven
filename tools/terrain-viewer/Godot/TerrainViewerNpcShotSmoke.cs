@@ -13,8 +13,6 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // ARC-DEV-282: the NPC arrows launched and the strikes the AI host landed, for the npc-shot stage.
-    private readonly List<(long Shot, bool Hit, string Shooter)> _npcShotLaunchesForSelfTest = [];
-    private readonly List<(long Shot, string Struck, GameSessionDisposition Disposition, int? Damage)> _npcShotStrikesForSelfTest = [];
 
     // ARC-DEV-282 native observation (stage "npc-shot", only when named, map mode with --hero): an NPC of the map that wields a bow or firearm with a projectile art (a real archer of the installed data, no lent weapon)
     // and the hero five cells from it with a clear line; the NPC is told of the hero's attack and fights. Its attack is decided at the swing's action frame, its arrow flies as a projectile of its own (the stage sees the

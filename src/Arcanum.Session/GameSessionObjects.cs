@@ -133,7 +133,13 @@ public readonly record struct SessionObjectState(int Damage, int HitPoints, Sess
 /// witnesses of an attacker are not in it, there is no attacker).
 /// </summary>
 public sealed record SessionObjectDamageResult(GameSessionDisposition Disposition, GameSessionFailure Failure, ObjectHitOutcome? Hit,
-    SessionObjectHostSteps Host, GameSessionVersion Version);
+    SessionObjectHostSteps Host, GameSessionVersion Version)
+{
+    private readonly IReadOnlyList<SessionScriptMessage>? _messages;
+
+    /// <summary>ARC-SCRIPT-4536, ARC-SCRIPT-4540: the lines the item scripts of a container's break printed (a regeneration's runs, then the walk's remove-item 28 per item), in order, for the host to show; empty when none. A script failure of those runs is <see cref="Failure"/> of a changed result.</summary>
+    public IReadOnlyList<SessionScriptMessage> Messages { get => _messages ?? Array.Empty<SessionScriptMessage>(); init => _messages = value; }
+}
 
 /// <summary>
 /// One attack of the hero on a non-critter object (<see cref="GameSessionOwner.AttackObject"/>): a portal, container, scenery or trap
@@ -212,6 +218,10 @@ public sealed record SessionObjectAttackResult(GameSessionDisposition Dispositio
     GameSessionFailure StepFailure, GameSessionVersion Version)
 {
     private readonly IReadOnlyList<SessionCriticalStep>? _criticals;
+    private readonly IReadOnlyList<SessionScriptMessage>? _breakMessages;
+
+    /// <summary>ARC-SCRIPT-4536, ARC-SCRIPT-4540: the lines the item scripts of a container's break printed (a regeneration's runs, then the walk's remove-item 28 per item), in order, for the host to show; empty when none. Their script failure is <see cref="StepFailure"/>.</summary>
+    public IReadOnlyList<SessionScriptMessage> BreakMessages { get => _breakMessages ?? Array.Empty<SessionScriptMessage>(); init => _breakMessages = value; }
 
     /// <summary>The critical item steps of a critical self-hit on the hero (ARC-COMBAT-009); empty otherwise.</summary>
     public IReadOnlyList<SessionCriticalStep> Criticals { get => _criticals ?? Array.Empty<SessionCriticalStep>(); init => _criticals = value; }
@@ -357,10 +367,10 @@ public sealed partial class GameSessionOwner
         if (target.Baseline is { Kind: DamageableObjectKind.Scenery, Respawning: true } && !RespawnFits()) return RejectDamage(GameSessionFailure.EventBudgetExceeded);
         var hit = ObjectDamageRules.Hit(Facts(target.Baseline, state.Condition), state.Damage, Math.Min(amount, ItemDurabilityLimits.MaxDamageStep));
         var write = ObjectWrite(target, hit, out var kept);
-        if (write.Disposition == GameSessionDisposition.Rejected) return RejectDamage(write.Failure);
+        if (write.Disposition == GameSessionDisposition.Rejected) return RejectDamage(write.Failure) with { Messages = write.Messages };
         var host = HostSteps(target.Baseline, hit, kept);
         if (!attacked) host &= ~(SessionObjectHostSteps.WitnessesHearAttack | SessionObjectHostSteps.WitnessesHearBreak);
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, hit, host, Version);
+        return new(GameSessionDisposition.Changed, write.Failure, hit, host, Version) { Messages = write.Messages };
     }
 
     private SessionObjectDamageResult RejectDamage(GameSessionFailure failure) =>
@@ -515,6 +525,8 @@ public sealed partial class GameSessionOwner
         ItemDurabilityResult? itemResult = null;
         var host = SessionObjectHostSteps.None;
         bool broken;
+        var breakFailure = GameSessionFailure.None;
+        IReadOnlyList<SessionScriptMessage> breakMessages = [];
         if (attack.Target is { } struck)
         {
             var state = ObjectState(struck);
@@ -523,9 +535,11 @@ public sealed partial class GameSessionOwner
             var write = ObjectWrite(struck, hit, out var kept);
             if (write.Disposition == GameSessionDisposition.Rejected)
                 return new(Disposition(changed), GameSessionFailure.None, resolution, hit, null, null, null, SessionObjectHostSteps.None, write.Failure, Version)
-                { Ammunition = ammunition, Shots = flying };
+                { Ammunition = ammunition, Shots = flying, BreakMessages = write.Messages };
             broken = hit.Broken;
             host = HostSteps(struck.Baseline, hit, kept);
+            breakFailure = write.Failure;
+            breakMessages = write.Messages;
         }
         else
         {
@@ -548,8 +562,8 @@ public sealed partial class GameSessionOwner
         var wear = resolution.Wear is { Any: true }
             ? WearSteps(new SessionAttackWear { Resolution = resolution, Attacker = heroSide, Target = objectSide, TargetBroken = broken })
             : null;
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, hit, itemResult, null, wear, host, WearFailure(wear), Version)
-        { Ammunition = ammunition, Shots = flying };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, hit, itemResult, null, wear, host, breakFailure != GameSessionFailure.None ? breakFailure : WearFailure(wear), Version)
+        { Ammunition = ammunition, Shots = flying, BreakMessages = breakMessages };
     }
 
     // The original's respawn event (kind 33; 0x43F5F0): the scenery is switched on again (its off state and respawn mark cleared).
@@ -604,9 +618,11 @@ public sealed partial class GameSessionOwner
         // ARC-WORLD-1301 (VPG6): a container with flag 0x200 never generated is regenerated by the break's drop (0x463730 → 0x463E20) before its list
         // is walked, so the goods are in the walk (the whole list spills, ARC-WORLD-1306). The generation is one revision of its own: a break the
         // walk's budgets then refuse leaves the container generated and whole, as a first open would.
+        // ARC-SCRIPT-4536: the regeneration's lines and failure (the clear's remove-item 28, the made goods' scripts) come first in the break's result, the walk's after them.
+        var regenerated = SessionRestockRegeneration.None;
         if (hit.Break == ObjectBreak.ContainerSpilled && PlanBreakGeneration(target) is { } generation)
         {
-            Regenerate(generation.World, target.Map, generation.Plan);
+            regenerated = Regenerate(generation.World, target.Map, generation.Plan);
             Revise();
         }
         // ARC-WORLD-1306 (VPG7): the whole list spills, so the budgets of every item come first: a break that cannot take them all is refused whole.
@@ -615,35 +631,56 @@ public sealed partial class GameSessionOwner
             planSeed.Holders.TryGetValue(target.Entity, out var planned))
         {
             walk = SpillWalk(planSeed, planned, target.Map, target.Baseline.Cell, out var refusal);
-            if (walk is null) return new(GameSessionDisposition.Rejected, refusal, Version);
+            if (walk is null) return new(GameSessionDisposition.Rejected, refusal, Version) { Messages = regenerated.PrintedLines };
+        }
+        // ARC-SCRIPT-4540 (IAT44; 0x463730 mode 1 → 0x467860): over a host that applies at a line the walk runs per item at its line before the gate and the destroyed write.
+        var linePlan = walk is null ? null : BreakWalkAtLinePlan(walk, target);
+        // The walk's changes and the break's own (the hit's damage, the condition with its spill cell) must fit together before anything is dropped: a walk the final write could not follow stays the planned run, which refuses whole.
+        if (linePlan is not null && !ChangesFit(EffectiveChanges([.. edits, .. walk!.Where(step => step.Fate == SpillFate.Seed).Select(step => new MapChangeEdit(target.Map, MapChangeKey.ForEntity(step.Entity, ItemDroppedProperty), DroppedValue(target.Baseline.Cell))),
+            new(target.Map, MapChangeKey.ForEntity(target.Entity, ObjectConditionProperty), (long)SessionObjectCondition.Destroyed | SpillValue(target.Baseline.Cell))]))) linePlan = null;
+        var failure = regenerated.FirstFailure;
+        IReadOnlyList<SessionScriptMessage> messages = regenerated.PrintedLines;
+        if (linePlan is not null)
+        {
+            var (walked, walkLines) = BreakWalkAtLine(linePlan, target);
+            if (failure == GameSessionFailure.None) failure = walked;
+            if (walkLines.Count > 0) messages = [.. messages, .. walkLines];
         }
         // ARC-SCRIPT-2644 (TD2): the destroy branches of the break call the object destroy (0x43CCA0), whose destroy point (2) can answer 0: the object then stays as it was
         // (a container has spilled all the same, its items are on the ground, and the sound or eye candy still plays).
         var beforeGate = ObjectState(target);
         var mayDestroy = BreakMayDestroy(target, hit);
+        GameSessionMutationResult Result(GameSessionDisposition disposition, GameSessionFailure own) => new(disposition, failure != GameSessionFailure.None ? failure : own, Version) { Messages = messages };
         // The destroy point may itself hurt, spill or destroy its own object (its nested break wrote the state already): the planned hit and walk are stale then, so the outer break writes nothing more.
         if (ObjectState(target) != beforeGate)
         {
             kept = ObjectState(target).Condition != SessionObjectCondition.Destroyed;
-            return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
+            return Result(GameSessionDisposition.Changed, GameSessionFailure.None);
         }
         if (!mayDestroy)
         {
-            kept = true;
+            kept = beforeGate.Condition != SessionObjectCondition.Destroyed;
             condition = beforeGate.Condition;
         }
         // The kept container is no spilled one: its seed items lie loose where the break dropped them (the item.dropped change, as the script destroy of a container writes it).
-        if (kept && walk is not null)
+        if (kept && walk is not null && linePlan is null)
             foreach (var step in walk)
                 if (step.Fate == SpillFate.Seed) edits.Add(new(target.Map, MapChangeKey.ForEntity(step.Entity, ItemDroppedProperty), DroppedValue(target.Baseline.Cell)));
         edits.Add(new(target.Map, MapChangeKey.ForEntity(target.Entity, ObjectConditionProperty),
             condition == SessionObjectCondition.Whole ? null : (long)condition | (hit.Break == ObjectBreak.ContainerSpilled && !kept ? SpillValue(target.Baseline.Cell) : 0)));
         var applied = ApplyChanges(Version, null, edits);
+        // The walk has dropped items already: a final write that was refused all the same (the budget a line used up) is not a refused break but a break that ended with its failure, as the destroy's at-line walk reports it.
+        if (linePlan is not null && applied.Disposition == GameSessionDisposition.Rejected)
+        {
+            kept = true;
+            if (_revision != long.MaxValue) Revise();
+            return Result(GameSessionDisposition.Changed, applied.Failure);
+        }
         // ARC-WORLD-062: a spilled container's items lie on the ground and decay (0x463730 drops each through the placement, ledger ID7);
         // ARC-WORLD-063: one by one, the last first (0x463730 walks the list down), so from the second item on they gather into a
         // junk pile on the container's cell (JP1). ARC-WORLD-1306 (VPG7): the walk is the whole list, the items a barter window sold into
         // the container (the end of its list) first.
-        if (applied.Disposition == GameSessionDisposition.Changed && walk is not null)
+        if (applied.Disposition == GameSessionDisposition.Changed && walk is not null && linePlan is null)
         {
             var later = walk.Where(step => step.Fate != SpillFate.Destroyed).Select(step => step.Entity).ToHashSet(StringComparer.Ordinal);
             foreach (var step in walk)
@@ -661,13 +698,14 @@ public sealed partial class GameSessionOwner
                 ScheduleDecay(step.Entity, target.Map);
             }
         }
-        if (applied.Disposition != GameSessionDisposition.Changed || hit.Break != ObjectBreak.SceneryRespawns) return applied;
+        if (applied.Disposition == GameSessionDisposition.Rejected && (failure != GameSessionFailure.None || messages.Count > 0)) return Result(applied.Disposition, applied.Failure);
+        if (applied.Disposition != GameSessionDisposition.Changed || hit.Break != ObjectBreak.SceneryRespawns) return failure == GameSessionFailure.None && messages.Count == 0 ? applied : Result(applied.Disposition, applied.Failure);
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
         var delay = ObjectDamageRules.RespawnDelayMs(target.Baseline.RespawnDelay);
         var scheduled = _events.ScheduleAfter(SessionEventKinds.ObjectRespawn,
             GameEventPayload.Of([new(target.Map.RuntimeMap, target.Entity)], now, delay), delay, EventClocks(now));
         if (scheduled.Disposition != GameEventScheduleDisposition.Added) throw new InvalidOperationException("An admitted respawn event could not be scheduled.");
-        return applied;
+        return failure == GameSessionFailure.None && messages.Count == 0 ? applied : Result(applied.Disposition, applied.Failure);
     }
 
     private enum SpillFate { Seed, Placed, Destroyed }

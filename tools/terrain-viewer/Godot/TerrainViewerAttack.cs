@@ -954,28 +954,8 @@ public partial class TerrainViewerApp
     /// <summary>ARC-COMBAT-012: the shown map as the line of fire reads it now: the step evidence's tiles, the map's rows less what the
     /// session destroyed or switched off, the dead as the session and the map data know them, the doors' and windows' session state,
     /// and the companions on their live cells.</summary>
-    private AreaLineOfFire? AreaLineOfFireNow()
-    {
-        if (_worldActor.Session is not AreaGridSession session || _readyArea is not { } area || _areaSession is not { } owner) return null;
-        var occupancy = AreaPcOccupancy() ?? AreaOccupancy.None;
-        var live = new Dictionary<CellCoord, AreaObjectRecord>();
-        if (_areaCompanions is { } group)
-            foreach (var companion in group.Companions)
-            {
-                var (x, y) = group.WorldCell(companion.Speaker);
-                live.TryAdd(new(checked((int)x), checked((int)y)), companion.Speaker.Row);
-            }
-        // ARC-WORLD-092: the NPCs the AI walked stand on their cells now.
-        if (_aiHost is { } ai)
-            foreach (var npc in ai.Scene.Npcs)
-                if (ai.Movers.IsMoved(npc.Entity)) live.TryAdd(ai.Movers.Of(npc.Entity)!.Cell, npc.Row);
-        var gone = ObjectTargets()?.Gone(owner) ?? new HashSet<AreaObjectKey>();
-        var map = CurrentAreaMap;
-        var portals = _areaPortals;
-        return new(session.Snapshot, area.Snapshot.Objects, occupancy.Moved, live, row => gone.Contains(row.Key), row => AreaCritterDead(owner, map, row),
-            row => portals is not null && portals.TryGet(row.Key, out var portal) && owner.QueryOpenable(portals.Openable(portal), portal.Baseline) is var state
-                ? state.Open || (state.Flags & Arcanum.Simulation.Locks.LockRules.BustedBit) != 0 : null);
-    }
+    private AreaLineOfFire? AreaLineOfFireNow() =>
+        Arcanum.World.AreaLineOfFireNow.Build(_worldActor.Session as AreaGridSession, _readyArea?.Snapshot.Objects, _areaSession, AreaPcOccupancy(), _areaCompanions, _aiHost, ObjectTargets(), _combatHost, CurrentAreaMap, _areaPortals);
 
     /// <summary>ARC-COMBAT-012: the shot strikes the object that stopped the line of fire: an NPC through the critter attack (its own
     /// rolls), a door, window, container, scenery or trap through the object attack, and since ARC-COMBAT-015 a wall, which takes the
