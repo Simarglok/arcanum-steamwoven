@@ -82,6 +82,12 @@ public sealed partial class GameSessionOwner
         if (triggers is not null && QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { Facts.Worn: true }) return;
         var facts = WithWieldScripts(entity, item.Facts, wearer.Host);
         var points = EquipmentDomain.MovePoints(facts.ScriptPoints);
+        // ARC-SCRIPT-4471 (ledger IAT33; exe 0x464C80 → 0x466E00 → 0x467860, 0x466640): over a host that applies at a line the item leaves its worn place first, then 25 and 28 run at their lines, then the item goes into the pack and 21 runs.
+        if (points.Count > 0 && wearer.Host.AppliesAtLine(_actor.Map.RuntimeMap) && _revision < long.MaxValue - 4 - TransferMoveRevisions)
+        {
+            TakeOffBrokenNpcAtLine(holder, entity, facts, points, wearer);
+            return;
+        }
         ItemScriptRuns? runs = null;
         if (points.Count > 0 && _revision < long.MaxValue - 2)
         {
@@ -104,6 +110,35 @@ public sealed partial class GameSessionOwner
         MarkCheckWield(holder);
         if (_revision != long.MaxValue) Revise();
         if (runs is null) return;
+        try { ItemRunOutput?.Invoke(runs.Messages, runs.EyeCandies); }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+    }
+
+    // ARC-SCRIPT-4471 (IAT33): the NPC's accepted take-off in the original's order. The item is unworn and its place noted (check-wield bit, 0x467860) before 25 and 28; the pack insertion (0x466640: place, bit again) and
+    // point 21 follow. The original inserts into the holder captured before the scripts whatever they did; here an item a script destroyed or took out of the NPC's list is not inserted (a Steamwoven limit: the
+    // list has no off-list state, so 25 and 28 see the item unworn in the pack). A script never undoes the move (IAD4).
+    private void TakeOffBrokenNpcAtLine(string holder, string entity, SessionItemFacts facts, IReadOnlyList<int> points, SessionNpcWieldScripts wearer)
+    {
+        UnwearNpcItem(holder, entity);
+        MarkCheckWield(holder);
+        Revise();
+        var runs = new ItemScriptRuns(this, wearer.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = facts.Complexity }) { NpcTriggerer = true, AtLine = true };
+        bool Listed() => !IsItemDestroyed(entity) && QueryHolderItems(holder)?.Any(held => held.Entity == entity) == true;
+        if (points.Contains(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, entity, holder, null);
+        if (runs.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !IsItemDestroyed(entity)) runs.Run(SessionScriptPoint.RemoveItem, entity, holder, null);
+        ThrowIfDisposed();
+        if (runs.Failure == GameSessionFailure.None && Listed())
+        {
+            StoreInsertPlace(holder, entity);
+            MarkCheckWield(holder);
+            if (_revision != long.MaxValue) Revise();
+            if (points.Contains(SessionScriptPoint.InsertItem)) runs.Run(SessionScriptPoint.InsertItem, entity, holder, null);
+        }
+        ThrowIfDisposed();
+        var planned = runs.Changes;
+        runs.FinishAtLine();
+        ThrowIfDisposed();
+        if (planned && _revision != long.MaxValue) Revise();
         try { ItemRunOutput?.Invoke(runs.Messages, runs.EyeCandies); }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
     }
