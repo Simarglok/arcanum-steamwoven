@@ -69,7 +69,7 @@ internal static class SteamwovenKitStore
     public static void Reset()
     {
         // The textures are not disposed: a node may still draw one, and the engine frees it with its last reference.
-        Sets.Clear(); Reported.Clear(); Textures.Clear(); Retained.Clear(); _current = null; _skips = new(line => GD.Print(line));
+        Sets.Clear(); Reported.Clear(); Textures.Clear(); Retained.Clear(); _record = null; _current = null; _skips = new(line => GD.Print(line));
     }
 
     /// <summary>The baked set of a step, read once; null with no folder, no manifest or a manifest of another step.</summary>
@@ -131,6 +131,20 @@ internal static class SteamwovenKitStore
             _skips.Report(id, set.Step, $"did not load: {exception.Message}");
         }
         Textures[key] = texture;
+        return texture;
+    }
+
+    private static (string Key, Texture2D? Texture)? _record;
+
+    /// <summary>ARC-UI-4230: the texture of a schematic record's part, loaded when first asked and kept as the only resident record picture (a window that pages through the 134 records never holds more than one; each is 1062 x 810 master px at the top
+    /// step); null (reported once) when the part does not load.</summary>
+    public static Texture2D? Record(SteamwovenKitSet set, string id)
+    {
+        var key = Key(set, id);
+        if (_record is { } held && held.Key == key) return held.Texture;
+        var texture = Texture(set, id);
+        Textures.Remove(key);
+        _record = (key, texture);
         return texture;
     }
 
