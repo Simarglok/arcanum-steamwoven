@@ -197,6 +197,9 @@ public sealed partial class AreaWorldObjectScriptTests
             // 977 sets global flag 2353 and 978 sets the at-line flag when it reads that flag set (an NPC wearer's run meets the hero as another object, so the hero's alignment is no channel here).
             Write("scr/00977setflag2353.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2353))), Do(RunDefault)));
             Write("scr/00978readflag2353.scr", Program(If(new(ScrCatalogue.Condition.GlobalFlag, N(2353)), setFlag, nothing), Do(RunDefault)));
+            // ARC-SCRIPT-4478 (IAT34): 973 damages the hero (the wield off of installed script 30077 does); 979 sets the flag when the hero's alignment reads 100.
+            Write("scr/00973damagehero.scr", Program(Do(new(ScrCatalogue.Action.Damage, (Player, -1), N(1), N(0))), Do(RunDefault)));
+            Write("scr/00979readalign100.scr", Program(Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))), If(new(ScrCatalogue.Condition.Equal, (Local, 6), N(100)), setFlag, nothing), Do(RunDefault)));
             Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
