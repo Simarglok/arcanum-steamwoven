@@ -62,7 +62,7 @@ public sealed partial class QuestWorld
             run => Note(new("change-of-place", transfer.To.Runtime.ToString(), run.Status.ToString())));
         if (submitted.Status != AreaMapChange.SubmitStatus.Awaiting || carry is null)
             throw new InvalidOperationException("QUEST_TRANSFER_REFUSED " + submitted.Refusal);
-        var next = Open(_root, transfer.To.Name, new(checked((int)transfer.Arrival.X), checked((int)transfer.Arrival.Y)), loaded: Session);
+        var next = Open(_root, transfer.To.Name, new(checked((int)transfer.Arrival.X), checked((int)transfer.Arrival.Y)), loaded: Session, carry: AreaInventoryCarry.Of(Inventory, Session));
         foreach (var (frame, @event) in Log.Events) next.Log.Add(frame, @event);
         next.FrameCount = FrameCount;
         // The viewer's arrival: the cell the map admitted for it (its start when the authored one is not admitted), then the session's resume writes the travellers.

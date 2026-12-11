@@ -489,6 +489,16 @@ public sealed class AreaInventoryHost
         return current.JunkPiles.SelectMany(pile => pile.Items).Where(item => map.TryGetRow(item.Entity, out _)).Select(item => map.Row(item.Entity).Key).ToHashSet();
     }
 
+    /// <summary>ARC-DEV-4456 (viewer rules S1c): the objects of this map that are not drawn and are no pickup target now: the taken ones, the ones an attack destroyed or switched off (<paramref name="gone"/>,
+    /// ARC-COMBAT-008) and the ones swept into a junk pile (ARC-WORLD-063). The viewer's per-frame sync and the headless scenarios call this one decision.</summary>
+    public IReadOnlySet<AreaObjectKey> Hidden(GameSessionOwner session, int runtimeMap, SessionMapInventory? current, IReadOnlyCollection<AreaObjectKey>? gone)
+    {
+        var hidden = Taken(session, runtimeMap, current);
+        if (gone is { Count: > 0 }) hidden = hidden.Concat(gone).ToHashSet();
+        if (Piled(runtimeMap, current) is { Count: > 0 } piled) hidden = hidden.Concat(piled).ToHashSet();
+        return hidden;
+    }
+
     public InventoryMutationResult PickUp(GameSessionOwner session, string item)
     {
         ArgumentNullException.ThrowIfNull(session);
