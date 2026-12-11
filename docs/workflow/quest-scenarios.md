@@ -201,6 +201,19 @@ The windowed stage `item-aim` stays as a stub (24.4 s to 0.6 s): the use icon op
 The stage `doc-bank` (ARC-SCRIPT-4144) is retired: its observation (Doc leaves the house with the hero on the only way out of it and reaches the bank by the first talk alone) is the Shrouded Hills scenario's steps
 "#4144 Doc leaves the house at once" and "Doc reaches the bank front". `creature-item` stays windowed: the flight of the thrown item is the viewer's projectile host (#4515).
 
+
+## NPC throw (`QuestScenarioNpcThrowRealDataTests`, ARC-DEV-4515, viewer rules slice S3b)
+
+The projectile rules left the viewer: `AreaProjectileFlights` (`src/Arcanum.World/AreaProjectileFlights.cs`, over the narrow `IProjectileLive`) holds the launches of an NPC's arrow, bullet and thrown item (`AiLaunchShot`, `AiLaunchShotAtObject`, `AiLaunchThrown`), the tile left (`CrossTile`: 0x4B2870), the strike of an NPC's shot (`Strike`, `NpcShotOnObject`), the ends of a flight with the thrown item's landing and the weapon's scripts (`EndProjectile`, `EndOnTile`, `RunShotEndScripts`, `FireShotEnd`), the boomerang's turn and return (`TurnBack`, `StruckEnd`, `BoomerangReturned`) and the line-of-fire map's assembly (`AreaLineOfFireNow`). The viewer (`TerrainViewerProjectiles.cs`, `ProjectileLive`) and the kit (`QuestWorldProjectiles.cs`, `KitProjectileLive`) are its two host programs; the hero's own strike (`HeroStrike`), its response to a returned boomerang and a trap's shot stay the viewer's.
+
+| Test | Twin of (game-state half) | Observation |
+| --- | --- | --- |
+| `A_free_NPC_throws_its_lent_dagger_which_flies_lands_and_hurts_by_the_decided_check` | `npc-throw` (ARC-DEV-1762, ARC-COMBAT-2425, ARC-COMBAT-2523) | a free NPC of the town sector whose worn weapon is a seed item is lent the installed throwing dagger's fields (prototype 6072), the hero stands four to six cells away and the NPC is told of the hero's attack: the throw launches as a projectile (the dagger gone from the NPC's hand, hidden on its cell while it flies), the flight ends with nothing struck by name, the dagger lies on the ground where it landed without decay, no shot is left, a hit lands on the hero's tile and hurts nobody, a miss lands within its scatter |
+
+The windowed stage `npc-throw` stays as a stub of one throw (13.2 s to 1.3 s): the viewer's own wiring of an NPC's throw (the ports the AI scene gets) and the dagger drawn again where it landed.
+
+Limits of the kit's side: no cast host for a shot's end item event (a thrown item with a spell fires nothing), no weapon eye-candy list (every flight has the default pace of four steps a tick), no hero shot, no trap's shot, no floaters, status line or drawn bodies, and an NPC's object hit (`NpcObjectHit`) is only noted.
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the viewer's Core)
