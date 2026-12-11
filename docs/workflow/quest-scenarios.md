@@ -148,6 +148,15 @@ Only `follower-home` is cut by this slice (its homecoming and return trip are th
 | `An_exit_used_on_the_main_map_leads_out_and_an_exit_there_leads_back` | `roundtrip` | the use of an exit, then of an exit back; the session is the one carried; the arrival cells (the window centre stays windowed) |
 | `A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping` | `follower-home` | a visitor carried by the exit gets its teleport map and no mark; released, the forced pass asks for its change of place and the ping carries it out; its mark waits on the home map and the hero's return notifies it |
 
+## Window walk (`QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4445, viewer rules slice S2b-1)
+
+The hero's walk over the main map's windows runs in the kit through the viewer's own decisions. `AreaMapStreamPolicy` (`Arcanum.World`) holds when a window moves (`Decide`: the actor `StreamMargin` = 16 cells beyond the centre sector; a failed sector waits for the centre
+sector), the move given up when the loaded window no longer holds the actor (`Admits`) and the goal a move hands on (`HandOnGoal`); the viewer's `ProcessAreaMapStream` and `StreamMapWindowAsync` call it. `AreaWindowRouteSteer` (`Arcanum.World`) is the steering along a
+route planned over the windows (`AreaMapWalk.Plan`): the progress count and the follower's next target, used by the native walk stage too. `QuestWindowWalk` (kit) is the walker: one session, a grid actor and a route follower per window, the window load
+(`AreaLoadOperation`), `AreaMapGoalHandOff.Resume` on each move; a load runs in one go and the actor walks `MeanwhileFrames` = 1 frame meanwhile (the stage's frame a second of load). The one test walks the stage's former sample (701 route cells, 11 moves, about 19 s with the
+9 s plan) and asserts what the stage asserted without a window: the follower never stops, at most 6 steps a frame, the session holds the actor at every frame end, each move stands the actor on its cell inside the new core, no centre repeats, the session is one, no move is given up,
+the goal is reached. Not modelled: the drawn window and the camera (the windowed `walk` stub, first window move, 4 s), the load running in the background while the viewer draws, panels that hold a move (`StreamHeld`). The `--all` run still walks the whole route windowed (S2b-2).
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the viewer's Core)
