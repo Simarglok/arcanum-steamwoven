@@ -195,7 +195,7 @@ public sealed class AreaAnswerReadersTests
         });
     }
 
-    // ReadingGoesOn of a written item reads the answer of an effects-rejected or refused-teleport run after an applied line, as of an applied one.
+    // ReadingGoesOn of a written item reads the answer of an effects-rejected run after an applied line, as of an applied one; a refused teleport keeps the reading stopped (NpcItemUseGoesOn does the same).
     [TestMethod]
     public void A_reading_goes_on_as_the_answer_of_a_refused_run_after_an_applied_line_says()
     {
@@ -208,7 +208,9 @@ public sealed class AreaAnswerReadersTests
                 var host = Host(session, content, row);
                 var ran = host.RunUseScript(E(row), host.Pc, host.Pc, session.Rules.Scripts);
                 Assert.IsTrue(ran.AppliedAtLine, ran.Detail);
-                Assert.AreEqual(goesOn, AreaUseScriptHost.ReadingGoesOn(ran), $"{script}: {ran.Outcome}");
+                Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+                Assert.AreEqual(goesOn, AreaUseScriptHost.ReadingGoesOn(ran), $"{script}: an effects-rejected run after an applied line answers as its script does");
+                Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(ran with { Outcome = AreaScriptedUseOutcome.TeleportRefused }), $"{script}: a refused teleport stops the reading whatever the answer");
             }
             using var untouched = ConversationSessionFixture.CreateWithHero();
             var first = PointRow(1, Scenery, ScrPoint.Use, 872);

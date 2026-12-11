@@ -2661,11 +2661,13 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-2789: whether the reading of a written item goes on after its use script's run (<see cref="RunItemUse"/>). The original has no refused run: its interpreter runs every script to an end (the dispatcher answers 0 "skip default" or 1 "run default", ledger IU rows) and the
     /// reading (item use) goes on unless the answer is 0, so a script this host refuses (a command outside the set, a question it cannot answer, a script file it cannot read) is only a gap of the model, never the original's stop. A refused run applied nothing at the finish (ARC-SCRIPT-4372, IAD4: the lines it applied at their line before the refusal stay applied),
     /// so the reading goes on without its other effects (as a door's use and a bed's rest hook go on, <see cref="UseStops"/>, <see cref="AreaBedAnswer.NotModelled"/>); a run that applied goes on with run default and stops with skip default. Effects the host rejected
-    /// (<see cref="AreaScriptedUseOutcome.EffectsRejected"/>) or a refused teleport after a line applied at its line (ARC-SCRIPT-4463, <see cref="AnswerStands"/>) answer as their script does; without such a line, and for a changed script file, they leave the reading stopped as before: part of the run is known to have been wanted.
+    /// (<see cref="AreaScriptedUseOutcome.EffectsRejected"/>) after a line applied at its line (ARC-SCRIPT-4463, <see cref="AnswerStands"/>) answers as its script does; without such a line, for a changed script file and for a refused teleport (the run wanted the hero elsewhere, as <see cref="NpcItemUseGoesOn"/>) the reading stays stopped as before: part of the run is known to have been wanted.
     /// </summary>
     public static bool ReadingGoesOn(AreaScriptedUse ran)
     {
         ArgumentNullException.ThrowIfNull(ran);
+        // a refused teleport keeps the reading stopped, as NpcItemUseGoesOn does (ARC-SCRIPT-4372): the run wanted the hero elsewhere
+        if (ran.Outcome == AreaScriptedUseOutcome.TeleportRefused) return false;
         return ran.Outcome is AreaScriptedUseOutcome.Teleport || AnswerStands(ran) ? ran.Run?.Outcome != ScrOutcome.SkipDefault : ran.Outcome == AreaScriptedUseOutcome.Refused;
     }
 
