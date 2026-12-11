@@ -409,9 +409,8 @@ public sealed partial class GameSessionOwner
             return RestockCreation.Created;
         }
         if (_inventory.Piles.Count >= _limits.MaxGoldRecords) return RestockCreation.Skipped;
-        var created = NewNpcEntry(plan.Holder, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = coins }, insert, out var refusal, plan.Kind, scripts, report);
+        var created = NewNpcEntry(plan.Holder, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = coins }, insert, out var refusal, plan.Kind, scripts, report, record: (made, _) => _inventory.Piles[made.Entity] = coins);
         if (created is null) return refusal?.Failure == GameSessionFailure.InsertRefused ? RestockCreation.Refused : RestockCreation.Skipped;
-        _inventory.Piles[created.Value.Entity] = coins;
         pile = created.Value.Entity;
         return RestockCreation.Created;
     }
@@ -437,21 +436,26 @@ public sealed partial class GameSessionOwner
                 if ((long)into.Units + units > int.MaxValue || !_inventory.Ammo.ContainsKey(into.Entity) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords)
                     return RestockCreation.Skipped;
                 // ARC-SCRIPT-2909 (0x463E20 → 0x4617F0 → 0x466640's merge branch): the line's created ammunition object runs its get (4) and insert-item (21) scripts with the holder as the triggerer before it is destroyed and its units join the stack.
-                var incoming = NewNpcEntry(plan.Holder, item.Kind, InventoryDomain.MadeFacts(item.Kind) with { AmmoType = type, Quantity = units }, insert, out var mergeRefusal, plan.Kind, scripts, report, mergeInto: into);
+                var incoming = NewNpcEntry(plan.Holder, item.Kind, InventoryDomain.MadeFacts(item.Kind) with { AmmoType = type, Quantity = units }, insert, out var mergeRefusal, plan.Kind, scripts, report, mergeInto: into, record: (_, _) => RaiseStack(into, units));
                 if (incoming is null) return mergeRefusal?.Failure == GameSessionFailure.InsertRefused ? RestockCreation.Refused : RestockCreation.Skipped;
-                var current = _inventory.Ammo.TryGetValue(into.Entity, out var held) ? held : into;
-                _inventory.Ammo[into.Entity] = current with { Units = current.Units + units };
                 entity = into.Entity;
                 return RestockCreation.Created;
             }
             if (_inventory.Ammo.Count >= _limits.MaxAmmoRecords) return RestockCreation.Skipped;
         }
         var facts = ammo ? InventoryDomain.MadeFacts(item.Kind) with { AmmoType = item.AmmoType, Quantity = item.Units } : InventoryDomain.MadeFacts(item.Kind);
-        var created = NewNpcEntry(plan.Holder, item.Kind, facts, insert, out var refusal, plan.Kind, scripts, report);
+        var created = NewNpcEntry(plan.Holder, item.Kind, facts, insert, out var refusal, plan.Kind, scripts, report,
+            record: ammo ? (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, item.AmmoType!.Value, item.Units!.Value) : null);
         if (created is null) return refusal?.Failure == GameSessionFailure.InsertRefused ? RestockCreation.Refused : RestockCreation.Skipped;
-        if (ammo) _inventory.Ammo[created.Value.Entity] = new(created.Value.Entity, item.AmmoType!.Value, item.Units!.Value);
         entity = created.Value.Entity;
         return RestockCreation.Created;
+    }
+
+    // The units of a created ammunition object join the holder's stack (0x466640's merge branch): the stack is read as the runs left it, and a stack a script destroyed is not written.
+    private void RaiseStack(SessionAmmoRecord stack, int units)
+    {
+        var current = _inventory.Ammo.TryGetValue(stack.Entity, out var held) ? held : stack;
+        _inventory.Ammo[stack.Entity] = current with { Units = current.Units + units };
     }
 
     // The clear's destruction of one item (0x43CCA0): the durability deletion; a made item leaves no deleted-item record (no seed lists

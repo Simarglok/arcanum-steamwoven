@@ -113,7 +113,7 @@ public sealed partial class GameSessionOwner
         if (piles.Length > 0 && target is null)
         {
             // 0x464830 creates the first pile with its coins and moves it in (0x4617F0); the later piles join it.
-            var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = piles[0].Facts.Quantity }, npcInsert, out var refusal, scripts: scripts, report: report, ground: true);
+            var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = piles[0].Facts.Quantity }, npcInsert, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = piles[0].Facts.Quantity!.Value);
             if (created is null) return RefuseKept(insert.RefusedAfter(refusal!.Value));
             pile = created.Value.Entity;
             if (identify) marked.Add(pile);
@@ -140,9 +140,13 @@ public sealed partial class GameSessionOwner
                 if (pile is not null && !IsItemDestroyed(pile))
                 {
                     // The new pile of the first move holds nothing yet; an existing one is read as the runs left it (a pile a script destroyed is not written).
-                    var held = target is null && index == 0 ? 0 : NpcPile(npc) is { } now && now.Entity == pile ? now.Quantity : running;
-                    running = Math.Min(int.MaxValue, (long)held + entry.Facts.Quantity!.Value);
-                    _inventory.Piles[pile] = (int)running;
+                    if (target is null && index == 0) running = _inventory.Piles[pile];
+                    else
+                    {
+                        var held = NpcPile(npc) is { } now && now.Entity == pile ? now.Quantity : running;
+                        running = Math.Min(int.MaxValue, (long)held + entry.Facts.Quantity!.Value);
+                        _inventory.Piles[pile] = (int)running;
+                    }
                 }
                 Revise();
                 if (insert.Runs!.Failure != GameSessionFailure.None) break;
