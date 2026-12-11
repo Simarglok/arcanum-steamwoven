@@ -173,7 +173,9 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2397 (IV15, IV18; throw node 0x42AB90): an item whose flags & 3 is not 0 is refused: a script's toggle or the map data's own off bit (a thrown item in flight is not in a list). Nothing is removed (the grenade path's item stays in the list).
         if (QueryItemOff(_actor.Map, request.Item, listed.Facts.OffInData)) return Refused(GameSessionFailure.ItemNotAvailable);
         // ARC-COMBAT-1761: the scripts the throw runs (the removal's wield off 25 and remove-item 28, the throw's own 6) are run below under a host; a script point the session does not model on a throw (get, drop, hit, insert-item ...) stays refused.
-        if (listed.Facts.ScriptPoints.Any(point => point is not (SessionScriptPoint.Throw or SessionScriptPoint.RemoveItem or SessionScriptPoint.WieldOff))) return Refused(GameSessionFailure.ItemScriptUnsupported);
+        // ARC-SCRIPT-4451 (IAT31): over a host that applies at a line a declined throw's give-back runs the item's get (4) and insert-item (21) scripts too.
+        var givesBack = request.Scripts?.Host.AppliesAtLine(_actor.Map.RuntimeMap) == true;
+        if (listed.Facts.ScriptPoints.Any(point => point is not (SessionScriptPoint.Throw or SessionScriptPoint.RemoveItem or SessionScriptPoint.WieldOff) && !(givesBack && point is SessionScriptPoint.Get or SessionScriptPoint.InsertItem))) return Refused(GameSessionFailure.ItemScriptUnsupported);
         // ARC-DEV-258 (MIG13 S14n): a generic item (a grenade) is not a wielded weapon: it flies to the location as a projectile.
         var generic = listed.Facts.Kind.Type == SessionItemType.Generic;
         if (!generic)
@@ -186,22 +188,31 @@ public sealed partial class GameSessionOwner
         var worn = request.ThrowerWorn?.Values.Any(item => item.Entity == request.Item) == true;
         ItemScriptRuns? runs = null;
         var applied = false;
-        if (listed.Facts.HasScript(SessionScriptPoint.Throw) || listed.Facts.HasScript(SessionScriptPoint.RemoveItem) || worn && listed.Facts.HasScript(SessionScriptPoint.WieldOff))
+        // ARC-SCRIPT-4451: the lifted item the throw's wear checks accept lives only inside this throw, whatever it came to (a nested throw leaves the outer one's as it was).
+        var outerLift = _liftedNpcThrow;
+        SessionNpcThrowResult result;
+        try
         {
-            var scripted = RunNpcThrowScripts(expected, request, listed.Facts, worn, generic, struck);
-            if (scripted.Done is { } done) return done;
-            (runs, applied) = (scripted.Runs, scripted.Applied);
-            expected = Version;
+            if (listed.Facts.HasScript(SessionScriptPoint.Throw) || listed.Facts.HasScript(SessionScriptPoint.RemoveItem) || worn && listed.Facts.HasScript(SessionScriptPoint.WieldOff))
+            {
+                var scripted = RunNpcThrowScripts(expected, request, listed.Facts, worn, generic, struck);
+                if (scripted.Done is { } done) return done;
+                (runs, applied) = (scripted.Runs, scripted.Applied);
+                expected = Version;
+            }
+            result = ThrowNpcPlanned(expected, request, generic, struck);
         }
-        var result = ThrowNpcPlanned(expected, request, generic, struck);
+        finally { _liftedNpcThrow = outerLift; }
         if (runs is null) return result;
         // What the scripts did stays whatever the throw came to: a refusal after them is a changed session with the failure named (the original removed the item before it threw).
         // The lines and eye candy of the scripts are the host's to show only once they took effect: a refused throw whose scripts changed nothing shows none.
         var rejected = result.Disposition == GameSessionDisposition.Rejected;
         if (rejected && !applied) return result with { Scripts = runs.Runs };
+        // ARC-SCRIPT-4451: a thrower a line left inactive throws nothing (NoChange), but the lift and the lines changed the session.
+        var changedBefore = rejected || applied && result.Disposition == GameSessionDisposition.NoChange;
         return result with
         {
-            Disposition = rejected ? GameSessionDisposition.Changed : result.Disposition,
+            Disposition = changedBefore ? GameSessionDisposition.Changed : result.Disposition,
             Messages = runs.Messages, EyeCandies = runs.EyeCandies, Scripts = runs.Runs,
         };
     }

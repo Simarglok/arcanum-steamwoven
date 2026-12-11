@@ -264,7 +264,32 @@ public sealed partial class GameSessionOwner
         if (hero)
         {
             // ARC-SCRIPT-2886 (PI2, VP11, TQ20; 0x461AB0 → 0x466E00 → 0x467860): the removal runs the wield-off script (25) of the worn item and its remove-item script (28) with the hero as the triggerer, planned here and applied with the drop (as the hero's own drop does).
-            var (heroRuns, heroRunsFailure, heroRunsUnsupported) = PlanHeroDropRemoval(item.Entity, slot);
+            // ARC-SCRIPT-4451 (ledger IAT31): over a host that applies at a line the item leaves its worn place first and the scripts run at their lines after it.
+            var heroHost = HeroDropHost(slot);
+            if (heroHost?.AppliesAtLine(_actor.Map.RuntimeMap) == true)
+            {
+                var lineHost = heroHost;
+                if (_revision >= long.MaxValue - 2 - TransferMoveRevisions) { failure = GameSessionFailure.RevisionExhausted; Skip(SessionCriticalStepOutcome.Unknown); return side; }
+                var wornAtDrop = _equipment.Worn[slot];
+                PlaceHeroItem(item.Entity, landed, decays: false);
+                var lineRuns = new ItemScriptRuns(this, lineHost, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = wornAtDrop.Item.MagickTechComplexity }) { AtLine = true };
+                var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, SessionEventKinds.PlayerEntity, wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.WieldOff), wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.RemoveItem));
+                if (lineFailure != GameSessionFailure.None) failure = lineFailure;
+                // ARC-WORLD-063, ARC-WORLD-062: the placement (0x466E50, after the removal) settles into a junk pile and schedules the decay, unless a line took the item off the ground.
+                if (!IsItemDestroyed(item.Entity) && _inventory.PlacedItem(item.Entity) is { } stillThere && stillThere.Cell == landed && stillThere.Map == _actor.Map && _revision != long.MaxValue)
+                {
+                    SettleDrop(item.Entity, stillThere.Map, landed);
+                    ScheduleDecay(item.Entity, stillThere.Map);
+                    Revise();
+                }
+                try { ItemRunOutput?.Invoke(lineRuns.Messages, lineRuns.EyeCandies); }
+                catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+                steps.Add(new(kind, whose, slot, item.Entity, SessionCriticalStepOutcome.Dropped, landed));
+                var leftAtLine = new Dictionary<EquipmentSlot, SessionWearItem>(side.Worn);
+                leftAtLine.Remove(slot);
+                return side with { Worn = leftAtLine };
+            }
+            var (heroRuns, heroRunsFailure, heroRunsUnsupported) = PlanHeroDropRemoval(item.Entity, slot, heroHost);
             if (heroRunsUnsupported) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
             if (heroRunsFailure != GameSessionFailure.None) { failure = heroRunsFailure; Skip(SessionCriticalStepOutcome.Unknown); return side; }
             heroRuns?.Commit();
@@ -281,7 +306,34 @@ public sealed partial class GameSessionOwner
             // An item the session added to the NPC (ARC-WORLD-055) lies in no seed: not ready until a store holds it.
             if (NpcItemSeed(side.Life.Entity!, item.Entity) is not { } seedItem) { Skip(SessionCriticalStepOutcome.NotSeedItem, landed); return side; }
             // ARC-SCRIPT-2856 (PI2, VP1, VP6, TQ20; 0x461AB0 → 0x466E00 → 0x467860): the removal runs the wield-off script (25) of the worn item and its remove-item script (28) with the NPC as the triggerer and the wearer, planned here and applied with the drop.
-            var (runs, runsFailure, runsUnsupported) = PlanNpcDropRemoval(side.Life.Entity!, item.Entity, seedItem.Facts);
+            // ARC-SCRIPT-4451 (ledger IAT31): over a host that applies at a line the item leaves the NPC first (it lies on the chosen cell) and the scripts run at their lines after it.
+            var npcContext = NpcDropContext(side.Life.Entity!, seedItem.Facts);
+            if (npcContext?.Host.AppliesAtLine(_actor.Map.RuntimeMap) == true)
+            {
+                var lineScripts = npcContext;
+                if (_revision >= long.MaxValue - 4 - TransferMoveRevisions) { failure = GameSessionFailure.RevisionExhausted; Skip(SessionCriticalStepOutcome.Unknown); return side; }
+                var lifted = ApplyChanges(Version, null, [new(_actor.Map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(landed))]);
+                if (lifted.Disposition == GameSessionDisposition.Rejected) { failure = lifted.Failure; Skip(SessionCriticalStepOutcome.Unknown); return side; }
+                _inventory.Unwear(item.Entity);
+                var lineRuns = new ItemScriptRuns(this, lineScripts.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = seedItem.Facts.Complexity }) { NpcTriggerer = true, AtLine = true };
+                var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, side.Life.Entity!, seedItem.Facts.HasScript(SessionScriptPoint.WieldOff), seedItem.Facts.HasScript(SessionScriptPoint.RemoveItem));
+                if (lineFailure != GameSessionFailure.None) failure = lineFailure;
+                MarkCheckWield(side.Life.Entity);
+                NoteDropForAi(side.Life.Entity!, seedItem.Facts.Kind.Type);
+                // A line that took the item off the ground (a give, a transfer, a destroy) leaves nothing to settle.
+                if (!IsItemDestroyed(item.Entity) && Dropped(item.Entity))
+                {
+                    SettleDrop(item.Entity, _actor.Map, landed);
+                    ScheduleDecay(item.Entity, _actor.Map);
+                }
+                try { ItemRunOutput?.Invoke(lineRuns.Messages, lineRuns.EyeCandies); }
+                catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+                steps.Add(new(kind, whose, slot, item.Entity, SessionCriticalStepOutcome.Dropped, landed));
+                var leftNpc = new Dictionary<EquipmentSlot, SessionWearItem>(side.Worn);
+                leftNpc.Remove(slot);
+                return side with { Worn = leftNpc };
+            }
+            var (runs, runsFailure, runsUnsupported) = PlanNpcDropRemoval(side.Life.Entity!, item.Entity, seedItem.Facts, npcContext);
             if (runsUnsupported) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
             if (runsFailure != GameSessionFailure.None) { failure = runsFailure; Skip(SessionCriticalStepOutcome.Unknown); return side; }
             var written = ApplyChanges(Version, null, [new(_actor.Map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(landed))]);
@@ -335,13 +387,10 @@ public sealed partial class GameSessionOwner
     // ARC-SCRIPT-2856 (ledger PI2, VP1, VP11; exe read 0x467860, 0x467CB0): the item event scripts of the removal an NPC's drop makes of a worn item, planned and not applied: wield off (25) then remove item (28), the item as the attachee and the NPC as the
     // triggerer, read from the NPC's stats and changing its effect list (<see cref="NpcWearerScripts"/>). Nothing to run (no such script on the item) is a null plan; no host context for the NPC, or a run the session cannot apply, is Unsupported (the item
     // stays, as a drop script no host ran); a host callback that moved the session is a stale version. The runs' changes are applied by the caller with the drop.
-    private (ItemScriptRuns? Runs, GameSessionFailure Failure, bool Unsupported) PlanNpcDropRemoval(string npc, string item, SessionItemFacts facts)
+    private (ItemScriptRuns? Runs, GameSessionFailure Failure, bool Unsupported) PlanNpcDropRemoval(string npc, string item, SessionItemFacts facts, SessionNpcWieldScripts? scripts)
     {
         var (wieldOff, removeOwn) = (facts.HasScript(SessionScriptPoint.WieldOff), facts.HasScript(SessionScriptPoint.RemoveItem));
         if (!wieldOff && !removeOwn) return (null, GameSessionFailure.None, false);
-        SessionNpcWieldScripts? scripts;
-        try { scripts = NpcWearerScripts?.Invoke(npc); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { scripts = null; }
         if (scripts is null) return (null, GameSessionFailure.None, true);
         // The drop's own write and the runs' commit take a revision each, after the one the drop checked.
         if (_revision >= long.MaxValue - 2) return (null, GameSessionFailure.RevisionExhausted, false);
@@ -359,14 +408,11 @@ public sealed partial class GameSessionOwner
     // ARC-SCRIPT-2886 (ledger PI2, VP11, TQ20; exe read 0x467860, 0x467CB0): the item event scripts of the removal the hero's critical drop makes of the worn item in <paramref name="slot"/>, planned and not applied: wield off (25) then remove item (28), the item as the attachee
     // and the hero as the triggerer (the runs of <see cref="DropHero"/>). Nothing to run (no such script on the worn item) is a null plan; no host context (<see cref="HeroWearerScripts"/>) or a run the session cannot apply is Unsupported (the item stays, as a drop script no
     // host ran); a host callback that moved the session is a stale version. The caller commits the runs with the drop.
-    private (ItemScriptRuns? Runs, GameSessionFailure Failure, bool Unsupported) PlanHeroDropRemoval(string item, EquipmentSlot slot)
+    private (ItemScriptRuns? Runs, GameSessionFailure Failure, bool Unsupported) PlanHeroDropRemoval(string item, EquipmentSlot slot, ISessionItemScriptHost? host)
     {
         var worn = _equipment.Worn[slot];
         var (wieldOff, removeOwn) = (worn.ScriptPoints.Contains(SessionScriptPoint.WieldOff), worn.ScriptPoints.Contains(SessionScriptPoint.RemoveItem));
         if (!wieldOff && !removeOwn) return (null, GameSessionFailure.None, false);
-        ISessionItemScriptHost? host;
-        try { host = HeroWearerScripts?.Invoke(); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { host = null; }
         if (host is null) return (null, GameSessionFailure.None, true);
         // Kept clear of the revision limit for the placement and a run's write, after the revision the drop checked.
         if (_revision >= long.MaxValue - 2) return (null, GameSessionFailure.RevisionExhausted, false);
@@ -378,6 +424,42 @@ public sealed partial class GameSessionOwner
         if (_revision != revision || _actor.Map != map || _inventory.SeedGeneration != seeds || _flags.Version != flagVersion) return (null, GameSessionFailure.StaleVersion, false);
         if (runs.Failure == GameSessionFailure.None) runs.Prepare();
         return runs.Failure != GameSessionFailure.None ? (null, GameSessionFailure.None, true) : (runs, GameSessionFailure.None, false);
+    }
+
+    // ARC-SCRIPT-4451 (IAT31): the host that runs the hero's worn item's wield-off and remove-item scripts, asked once; null when it has none or no host answers.
+    private ISessionItemScriptHost? HeroDropHost(EquipmentSlot slot)
+    {
+        var worn = _equipment.Worn[slot];
+        if (!worn.ScriptPoints.Contains(SessionScriptPoint.WieldOff) && !worn.ScriptPoints.Contains(SessionScriptPoint.RemoveItem)) return null;
+        ISessionItemScriptHost? host;
+        try { host = HeroWearerScripts?.Invoke(); }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { host = null; }
+        return host;
+    }
+
+    // ARC-SCRIPT-4451 (IAT31): the same for an NPC's item (the NPC as the wearer, through NpcWearerScripts), asked once.
+    private SessionNpcWieldScripts? NpcDropContext(string npc, SessionItemFacts facts)
+    {
+        if (!facts.HasScript(SessionScriptPoint.WieldOff) && !facts.HasScript(SessionScriptPoint.RemoveItem)) return null;
+        SessionNpcWieldScripts? scripts;
+        try { scripts = NpcWearerScripts?.Invoke(npc); }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { scripts = null; }
+        return scripts;
+    }
+
+    // ARC-SCRIPT-4451 (IAT31; 0x467860): the removal's scripts of a drop, run after the item left its place: wield off (25), then remove item (28) unless the item is gone, each applying every effect group at its line. What applied stays whatever the runs came to (IAD4); returns the failure of a run
+    // the session cannot finish, None when they ended whole.
+    private GameSessionFailure RunDropRemovalAtLine(ItemScriptRuns runs, string item, string triggerer, bool wieldOff, bool removeOwn)
+    {
+        var moved = _revision;
+        if (wieldOff) runs.Run(SessionScriptPoint.WieldOff, item, triggerer, null);
+        if (runs.Failure == GameSessionFailure.None && removeOwn && !IsItemDestroyed(item)) runs.Run(SessionScriptPoint.RemoveItem, item, triggerer, null);
+        ThrowIfDisposed();
+        var planned = runs.Changes;
+        var finished = runs.FinishAtLine();
+        ThrowIfDisposed();
+        if ((_revision != moved || planned) && _revision != long.MaxValue) Revise();
+        return finished;
     }
 
     private bool _inDropScript;
