@@ -700,6 +700,15 @@ src/Arcanum.World/AreaInventoryHost.cs,FirstLockpicks,exempt,reference
 src/Arcanum.World/AreaInventoryHost.cs,HolderPortrait,exempt,host
 src/Arcanum.World/AreaInventoryHost.cs,Name,pending,
 src/Arcanum.World/AreaInventoryHost.cs,SubstituteContainer,pending,
+src/Arcanum.World/AreaItemAimHost.cs,Apply,exempt,host
+src/Arcanum.World/AreaItemAimHost.cs,AskUse,exempt,host
+src/Arcanum.World/AreaItemAimHost.cs,AskUseOnTile,exempt,host
+src/Arcanum.World/AreaItemAimHost.cs,HealCritter,pending,
+src/Arcanum.World/AreaItemAimHost.cs,Open,exempt,host
+src/Arcanum.World/AreaItemAimHost.cs,PlaceScriptTrapUse,pending,
+src/Arcanum.World/AreaItemAimHost.cs,PlaceTrapDeviceUse,pending,
+src/Arcanum.World/AreaItemAimHost.cs,Press,pending,
+src/Arcanum.World/AreaItemAimHost.cs,Use,exempt,host
 src/Arcanum.World/AreaItemAiming.cs,ApplyOnTile,pending,
 src/Arcanum.World/AreaItemScriptHost.cs,IsIdentified,exempt,host
 src/Arcanum.World/AreaItemUse.cs,Gate,pending,

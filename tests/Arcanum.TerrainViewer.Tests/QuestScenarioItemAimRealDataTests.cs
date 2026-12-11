@@ -213,7 +213,7 @@ public sealed class QuestScenarioItemAimRealDataTests
         Assert.IsTrue(pick.Disposition != GameSessionDisposition.Rejected && pick.Outcome is not null, $"the session ran the pick: {pick.Disposition} {pick.Failure}");
         var opened = pick.Outcome!.Value.Result == Arcanum.Simulation.Skills.PickLockResult.Unlocked;
         var attempt = session.AttemptOpen(new(mapId, locked.Entity), AreaObjectTargets.ContainerBaseline(locked.Row, Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(locked.Row).Fields!), false);
-        Assert.AreEqual(opened, attempt != OpenAttempt.Locked, $"the container's open attempt follows the pick ({pick.Outcome.Value.Result})");
+        Assert.AreEqual(opened, attempt == OpenAttempt.Opens, $"the container's open attempt follows the pick ({pick.Outcome.Value.Result})");
         Assert.IsTrue(Distance(world.HeroCell, WorldOf(locked.Row)) <= 2, "the hero stands next to the container");
     }
 }
