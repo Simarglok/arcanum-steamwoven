@@ -93,7 +93,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return Refuse(GameSessionFailure.RevisionExhausted);
         // ARC-SCRIPT-2855 (BT11, NT1): each moved pile's insert-item script (21) runs first with the merchant as the triggerer, in the container's order.
         // ARC-SCRIPT-4473 (ledger IAT32): over a host that applies at a line the first pile is destroyed before the merchant's new pile is made, so the new pile's get (4) and insert-item (21) see the reduced container.
-        var sourceFirst = piles.Length > 0 && SourceFirst(scripts);
+        var sourceFirst = piles.Length > 0 && SourceFirst(scripts, npc, hero: false);
         if (DestinationBudgetRefusal(sourceFirst, target is null, npc, SessionHolderKind.Npc, hero: false) is { } noRoom) return Refuse(noRoom);
         var insert = piles.Length == 0 ? PileInsert.None : RunPileInserts(scripts, piles.Select(entry => entry.Entity).ToArray(), npc, npcTriggerer: true, container, stepwise: true);
         if (insert.Failure != GameSessionFailure.None) return Refuse(insert.Failure);
@@ -109,9 +109,10 @@ public sealed partial class GameSessionOwner
         }
         SessionBarterOpenResult SourceMovedEnd(InventoryMutationResult refusal, long movedCoins, int movedPiles)
         {
+            _inventory.Identified.UnionWith(marked);
             Revise();
             var ended = insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version));
-            return new(GameSessionDisposition.Changed, ended.Failure != GameSessionFailure.None ? ended.Failure : refusal.Failure, (int)movedCoins, movedPiles, null, 0, Version) { Messages = [.. ended.Messages, .. refusal.Messages, .. report.Messages] };
+            return new(GameSessionDisposition.Changed, ended.Failure != GameSessionFailure.None ? ended.Failure : refusal.Failure, (int)movedCoins, movedPiles, null, marked.Count, Version) { Messages = [.. ended.Messages, .. refusal.Messages, .. report.Messages] };
         }
         // ARC-SCRIPT-4449 (ledger IAT27; 0x572640 → 0x464830): over a host that applies at a line the first pile's insert-item (21) runs at its line before the merchant's new pile is made.
         if (insert.Line is not null)
@@ -419,7 +420,7 @@ public sealed partial class GameSessionOwner
             // ARC-SCRIPT-2855 (AM4): the container's stack's insert-item script runs first with the hero as the triggerer.
             var hero = HeroStackOfType(source.AmmoType);
             if (UnitsRefusal(source, count, hero) is { } bad) return RejectItem(bad);
-            var sourceFirst = SourceFirst(scripts);
+            var sourceFirst = SourceFirst(scripts, SessionEventKinds.PlayerEntity, hero: true);
             if (DestinationBudgetRefusal(sourceFirst, hero is null, SessionEventKinds.PlayerEntity, SessionHolderKind.Npc, hero: true) is { } noRoom) return RejectItem(noRoom);
             var insert = RunPileInsert(scripts, source.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, source.Units == count ? container : null);
             if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
@@ -445,7 +446,7 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2855 (AM4): the hero's stack's insert-item script runs first with the container as the triggerer (no critter: the hero's reading of a printed line).
         var into = ContainerStackOfType(holder, source.AmmoType);
         if (UnitsRefusal(source, count, into) is { } bad) return RejectItem(bad);
-        var sourceFirst = SourceFirst(scripts);
+        var sourceFirst = SourceFirst(scripts, holder, hero: false);
         if (DestinationBudgetRefusal(sourceFirst, into is null, holder, kind, hero: false) is { } noRoom) return RejectItem(noRoom);
         var insert = RunPileInsert(scripts, source.Entity, holder, npcTriggerer: false, source.Units == count ? SessionEventKinds.PlayerEntity : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));

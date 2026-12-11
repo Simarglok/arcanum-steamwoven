@@ -33,7 +33,9 @@ public sealed partial class GameSessionOwner
     private CellCoord? HeroGroundTarget() => _hero is null || _inventory.Held + 1 > _limits.MaxPcItems || !DropCellFits(_actor.Cell) ? null : _actor.Cell;
 
     // ARC-SCRIPT-4473 (ledger IAT32): a pile or stack move over a host that applies at a line changes its source before the destination object is made, so the destination's budgets (its list, a made number) are asked before the source's insert-item run, as the original has no refusal after it.
-    private bool SourceFirst(ISessionItemScriptHost? scripts) => scripts is not null && scripts.AppliesAtLine(_actor.Map.RuntimeMap);
+    // The order holds only when a refused destination can lie on the tile (the hero's own tile for the hero's stack, the holder's for another): after the source changed the object cannot vanish, so without a place for it the planned order stays (a refusal then changes nothing).
+    private bool SourceFirst(ISessionItemScriptHost? scripts, string holder, bool hero) =>
+        scripts is not null && scripts.AppliesAtLine(_actor.Map.RuntimeMap) && (hero ? HeroGroundTarget() : GroundTarget(holder)) is not null;
 
     private GameSessionFailure? DestinationBudgetRefusal(bool sourceFirst, bool needsObject, string holder, SessionHolderKind kind, bool hero)
     {

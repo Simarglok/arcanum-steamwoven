@@ -12,6 +12,13 @@ namespace Arcanum.TerrainViewer.Tests;
 /// The order is read through the host's insert check (it runs after the get script and before the object is made) and through a script that reads the reduced source. On main the destination was made first.</summary>
 public sealed partial class AreaWorldObjectScriptTests
 {
+    // The viewer attaches the holders' cells; the source-first order holds only where a refused destination can lie on the tile.
+    private static (AreaItemScriptHost Items, string Npc) ItemHostOnTile(GameSessionOwner session, ScriptContent content, SessionItemKind kind, (int Point, int Script)[] scripts, bool arrows = false, int npcCoins = 0)
+    {
+        session.AttachHolderCells(_ => new Arcanum.Simulation.Movement.CellCoord(40, 40));
+        return ItemHostWithHolders(session, content, kind, scripts, arrows, npcCoins);
+    }
+
     private static readonly SessionInsertCheck RefusingNoRoom = _ => SessionInsertVerdict.NoRoom;
 
     [TestMethod]
@@ -20,7 +27,7 @@ public sealed partial class AreaWorldObjectScriptTests
         WithContent(content =>
         {
             using var session = HeroWithGold(500);
-            var (items, npc) = ItemHostWithHolders(session, content, SessionHeroGrid.GoldKind, [(SessionScriptPoint.InsertItem, 972)]);
+            var (items, npc) = ItemHostOnTile(session, content, SessionHeroGrid.GoldKind, [(SessionScriptPoint.InsertItem, 972)]);
             var seen = -1;
             var given = session.GiveGoldToNpc(session.Version, npc, 500, SessionHeroGrid.GoldKind, _ => { seen = session.QueryGold(); return SessionInsertVerdict.Accepted; }, items);
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (given.Disposition, given.Failure));
@@ -36,7 +43,7 @@ public sealed partial class AreaWorldObjectScriptTests
         WithContent(content =>
         {
             using var session = HeroWithGold(0);
-            var (items, npc) = ItemHostWithHolders(session, content, SessionHeroGrid.GoldKind, [(SessionScriptPoint.Get, 961)], npcCoins: 100);
+            var (items, npc) = ItemHostOnTile(session, content, SessionHeroGrid.GoldKind, [(SessionScriptPoint.Get, 961)], npcCoins: 100);
             var seen = -1;
             var moved = session.MoveGoldBetweenNpcs(session.Version, npc, "npc2", 100, SessionHeroGrid.GoldKind, _ => { seen = session.QueryNpcGold(npc) ?? 0; return SessionInsertVerdict.Accepted; }, items);
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (moved.Disposition, moved.Failure));
@@ -51,8 +58,7 @@ public sealed partial class AreaWorldObjectScriptTests
         WithContent(content =>
         {
             using var session = HeroWithGold(0);
-            var (items, npc) = ItemHostWithHolders(session, content, SessionHeroGrid.GoldKind, [(SessionScriptPoint.Get, 961)], npcCoins: 100);
-            session.AttachHolderCells(_ => new Arcanum.Simulation.Movement.CellCoord(40, 40));
+            var (items, npc) = ItemHostOnTile(session, content, SessionHeroGrid.GoldKind, [(SessionScriptPoint.Get, 961)], npcCoins: 100);
             var moved = session.MoveGoldBetweenNpcs(session.Version, npc, "npc2", 60, SessionHeroGrid.GoldKind, RefusingNoRoom, items);
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (moved.Disposition, moved.Failure));
             Assert.AreEqual(40, session.QueryNpcGold(npc) ?? 0, "the source stays reduced");
@@ -67,7 +73,7 @@ public sealed partial class AreaWorldObjectScriptTests
         WithContent(content =>
         {
             using var session = HeroWithGold(0);
-            var (items, _) = ItemHostWithHolders(session, content, Bullets, [(SessionScriptPoint.Get, 961)], arrows: true);
+            var (items, _) = ItemHostOnTile(session, content, Bullets, [(SessionScriptPoint.Get, 961)], arrows: true);
             var seen = -1;
             var taken = session.TakeAmmoFromNpc(session.Version, "npc", "arrows", 30, Bullets, _ => { seen = session.QueryAmmo("arrows")!.Value.Units; return SessionInsertVerdict.Accepted; }, items);
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure));
@@ -82,7 +88,7 @@ public sealed partial class AreaWorldObjectScriptTests
         WithContent(content =>
         {
             using var session = HeroWithGold(0);
-            var (items, _) = ItemHostWithHolders(session, content, Bullets, [(SessionScriptPoint.Get, 961)], arrows: true);
+            var (items, _) = ItemHostOnTile(session, content, Bullets, [(SessionScriptPoint.Get, 961)], arrows: true);
             var taken = session.TakeAmmoFromNpc(session.Version, "npc", "arrows", 30, Bullets, RefusingNoRoom, items);
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure), "the move stands");
             Assert.AreEqual(10, session.QueryAmmo("arrows")!.Value.Units, "the source stays reduced");
@@ -98,7 +104,7 @@ public sealed partial class AreaWorldObjectScriptTests
         WithContent(content =>
         {
             using var session = HeroWithGold(0);
-            var (items, _) = ItemHostWithHolders(session, content, Bullets, [(SessionScriptPoint.Get, 961)], arrows: true);
+            var (items, _) = ItemHostOnTile(session, content, Bullets, [(SessionScriptPoint.Get, 961)], arrows: true);
             var stack = session.TakeAmmoFromNpc(session.Version, "npc", "arrows", 30, Bullets, AcceptInsert, items).Item!;
             var seen = true;
             var given = session.GiveAmmoToNpc(session.Version, "npc2", stack, 30, Bullets, _ => { seen = session.QueryAmmo(stack) is not null; return SessionInsertVerdict.Accepted; }, items);
@@ -116,6 +122,7 @@ public sealed partial class AreaWorldObjectScriptTests
             AreaUseScriptHost host = null!;
             var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
             host = new AreaUseScriptHost(session, 1, [], [], content, World()) { ItemScripts = items };
+            session.AttachHolderCells(_ => new Arcanum.Simulation.Movement.CellCoord(40, 40));
             var facts = new SessionItemFacts(SessionHeroGrid.GoldKind, 1, 0, 0, 50, []);
             Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), new SessionMapInventorySeed([new SessionSeedHolder("npc", SessionHolderKind.Npc, false, false, [], []), new SessionSeedHolder("chest", SessionHolderKind.Container, false, false, [], ["g1"])],
                 [new SessionSeedItem("g1", facts, null)])).Disposition);
@@ -126,6 +133,57 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (opened.Disposition, opened.Failure));
             Assert.AreEqual(0, chestPilesSeen, "the merchant's new pile was made after the container's pile was destroyed");
             Assert.AreEqual(50, session.QueryNpcGold("npc") ?? 0);
+        });
+    }
+
+    [TestMethod]
+    public void A_barter_opening_over_a_scripted_container_pile_makes_the_merchants_pile_after_the_pile_was_destroyed()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroWithGold(0);
+            AreaUseScriptHost host = null!;
+            var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
+            host = new AreaUseScriptHost(session, 1, [], [], content, World()) { ItemScripts = items };
+            session.AttachHolderCells(_ => new Arcanum.Simulation.Movement.CellCoord(40, 40));
+            var facts = new SessionItemFacts(SessionHeroGrid.GoldKind, 1, 0, 0, 50, [SessionScriptPoint.InsertItem]);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), new SessionMapInventorySeed([new SessionSeedHolder("npc", SessionHolderKind.Npc, false, false, [], []), new SessionSeedHolder("chest", SessionHolderKind.Container, false, false, [], ["g1"])],
+                [new SessionSeedItem("g1", facts, null)])).Disposition);
+            session.AttachItemScripts(prototype => prototype == SessionHeroGrid.GoldKind.Prototype ? [new SessionPrototypeScript(SessionScriptPoint.InsertItem, 961, 0, 0)] : null);
+            var seen = -1;
+            var opened = session.OpenBarter(session.Version, "npc", "chest", identify: true, SessionHeroGrid.GoldKind,
+                _ => { seen = session.QueryHolderItems("chest")?.Count ?? 0; return SessionInsertVerdict.Accepted; }, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (opened.Disposition, opened.Failure));
+            Assert.AreEqual(0, seen, "the new pile's check saw the container's pile destroyed");
+            Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19), "the new pile's insert-item ran at its line (the seed pile's own script is the map data's, not this host's)");
+            Assert.AreEqual(50, session.QueryNpcGold("npc") ?? 0);
+        });
+    }
+
+    [TestMethod]
+    public void A_move_whose_new_destination_has_no_place_on_the_tile_keeps_the_planned_order_and_a_refusal_changes_nothing()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroWithGold(0);
+            var (items, npc) = ItemHostWithHolders(session, content, SessionHeroGrid.GoldKind, [(SessionScriptPoint.Get, 961)], npcCoins: 100);
+            var moved = session.MoveGoldBetweenNpcs(session.Version, npc, "npc2", 60, SessionHeroGrid.GoldKind, RefusingNoRoom, items);
+            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused), (moved.Disposition, moved.Failure));
+            Assert.AreEqual(100, session.QueryNpcGold(npc) ?? 0, "without a tile for the object the source is not touched");
+        });
+    }
+
+    [TestMethod]
+    public void A_refused_hero_stack_of_a_gold_gift_lies_on_the_npcs_tile_with_the_hero_s_coins_gone()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroWithGold(500);
+            var (items, npc) = ItemHostOnTile(session, content, SessionHeroGrid.GoldKind, [(SessionScriptPoint.Get, 961)]);
+            var given = session.GiveGoldToNpc(session.Version, npc, 500, SessionHeroGrid.GoldKind, RefusingNoRoom, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (given.Disposition, given.Failure));
+            Assert.AreEqual(0, session.QueryGold());
+            Assert.AreEqual(1, session.QueryPlacedItems().Count);
         });
     }
 
@@ -149,7 +207,7 @@ public sealed partial class AreaWorldObjectScriptTests
         WithContent(content =>
         {
             using var session = HeroWithGold(0);
-            var (items, _) = ItemHostWithHolders(session, content, RingA, [(SessionScriptPoint.Destroy, 961)]);
+            var (items, _) = ItemHostOnTile(session, content, RingA, [(SessionScriptPoint.Destroy, 961)]);
             var done = session.RegenerateInventory(session.Version, "npc", new RefusedLineWorld(items, RingA));
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (done.Disposition, done.Failure));
             Assert.AreEqual(1, done.Regeneration!.Refused, "the line item was refused");

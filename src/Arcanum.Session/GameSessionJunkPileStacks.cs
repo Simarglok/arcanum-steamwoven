@@ -60,7 +60,7 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2855 (AM4): the stack's insert-item script (21) runs first with the hero as the triggerer.
         var into = HeroStackOfType(source.AmmoType);
         if (UnitsRefusal(source, count, into) is { } bad) return RejectItem(bad);
-        var sourceFirst = SourceFirst(scripts);
+        var sourceFirst = SourceFirst(scripts, SessionEventKinds.PlayerEntity, hero: true);
         if (DestinationBudgetRefusal(sourceFirst, into is null, SessionEventKinds.PlayerEntity, SessionHolderKind.Npc, hero: true) is { } noRoom) return RejectItem(noRoom);
         var insert = RunPileInsert(scripts, source.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, source.Units == count ? pile : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
