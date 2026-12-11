@@ -149,7 +149,7 @@ public sealed partial class GameSessionOwner
             _inventory.NpcHeld - addedConsumed + (long)inList > _limits.MaxNpcItems || _inventory.Held + (long)ground > _limits.MaxPcItems)
             return RejectAssembly(GameSessionFailure.BudgetExceeded, plan);
         var keptStacks = consumed.Except(deleted).Count(entity => !_inventory.Ammo.ContainsKey(entity));
-        if (ammo is not null && _inventory.Ammo.Count + keptStacks + (long)units.Count(u => u.NewObject) +
+        if (ammo is not null && AmmoRecordCount + keptStacks + (long)units.Count(u => u.NewObject) +
             (into is { } i && !_inventory.Ammo.ContainsKey(i.Entity) ? 1 : 0) > _limits.MaxAmmoRecords)
             return RejectAssembly(GameSessionFailure.BudgetExceeded, plan);
         if (ammo is { } added && (into is { } t ? t.Units - (consumed.Contains(t.Entity) ? 1 : 0) : 0L) + (long)added.Units * units.Count(u => !u.Ground) > int.MaxValue)

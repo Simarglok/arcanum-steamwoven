@@ -209,7 +209,7 @@ public sealed partial class GameSessionOwner
         if (target is { } grown && (long)grown.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         // The pile records after the move: the source's goes when it is destroyed or stays when it keeps coins, the target's is added unless held.
-        var records = _inventory.Piles.Count - (emptied && _inventory.Piles.ContainsKey(source.Entity) ? 1 : 0)
+        var records = GoldRecordCount - (emptied && _inventory.Piles.ContainsKey(source.Entity) ? 1 : 0)
             + (!emptied && !_inventory.Piles.ContainsKey(source.Entity) ? 1 : 0)
             + (target is null || !_inventory.Piles.ContainsKey(target.Value.Entity) ? 1 : 0);
         if (records > _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
@@ -843,7 +843,7 @@ public sealed partial class GameSessionOwner
         SessionHolderKind holder = SessionHolderKind.Npc, ISessionItemScriptHost? scripts = null, CreatedScripts? report = null, bool hero = false, SessionAmmoRecord? mergeInto = null, bool ground = false, Action<SessionMadeItem, bool>? record = null, Func<bool>? recordsFull = null, bool sourceMoved = false, bool destroyRefused = false, bool slotReserved = false)
     {
         refusal = null;
-        // ARC-SCRIPT-4547: the slot held for this object's record is handed over; from here the record is written before the get script or before the insert-item script, so nothing refills the store in between.
+        // ARC-SCRIPT-4547: the slot held for this object's record is handed over; from here the record is written before the get script or before the insert-item script, so the store is not refilled by a script in between (the host insert check is the one callback in that window and makes no objects).
         if (slotReserved) ReleaseRecordSlot(kind.Type == SessionItemType.Gold);
         // ARC-SCRIPT-2857 (NT2, IE2): the new object moves in through 0x4617F0 → 0x461810. It has no parent, so 0x461810 does not forward to the parented transfer 0x461CA0: the holder's transfer script (point 32) is never
         // run for it, whatever the holder's scripts. ARC-SCRIPT-2887: the fresh path runs the new item's own get script (point 4) with the holder as the triggerer before the insert check, and at the end of the insert 0x466640 its insert-item script (21), also

@@ -78,7 +78,7 @@ public sealed partial class GameSessionOwner
         var target = piles.Length == 0 ? null : NpcPile(npc);
         if (target is { } grown && grown.Quantity + coins > int.MaxValue || target is null && coins > int.MaxValue) return Refuse(GameSessionFailure.BudgetExceeded);
         // The pile records after the move: the moved piles' go, the merchant's pile gets one unless it has one.
-        var records = _inventory.Piles.Count - piles.Count(entry => _inventory.Piles.ContainsKey(entry.Entity)) +
+        var records = GoldRecordCount - piles.Count(entry => _inventory.Piles.ContainsKey(entry.Entity)) +
             (piles.Length > 0 && (target is null || !_inventory.Piles.ContainsKey(target.Value.Entity)) ? 1 : 0);
         if (records > _limits.MaxGoldRecords) return Refuse(GameSessionFailure.BudgetExceeded);
         if (_durability.Count + piles.Count(entry => !_durability.Records.ContainsKey(entry.Entity)) > _limits.MaxDurabilityRecords) return Refuse(GameSessionFailure.BudgetExceeded);
