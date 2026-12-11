@@ -141,7 +141,13 @@ history held about 500 runs of such copies of one template).
   window (none of the smokes does); watch a smoke by hand with `--take-focus`, which runs the old way. Off macOS the run is unchanged and silent; without
   clang or when the build fails, it prints `SMOKE note: ...; the smoke windows may take the focus` and goes on without
   the guard. The guard needs the Godot build's `allow-dyld-environment-variables` entitlement (the app in `/Applications` has it; a
-  `GODOT=` override without it silently runs unguarded), and a `--env DYLD_INSERT_LIBRARIES=...` replaces it. Smokes of
+  `GODOT=` override without it would run unguarded, so ARC-DEV-4498 checks it: the queue reads the Godot binary's entitlements
+  with `codesign -d --entitlements` (cached by path, mtime and size in `run-queue/focus-guard/entitlements.json`, so a run
+  pays nothing after the first), and a build without the entitlement is recorded as `focusGuard: none` with the reason, the
+  run prints `focus guard NOT loaded (none): ...` and `./arcanum queue --unguarded` lists it. The run still runs, smokes
+  included: refusing would stop every lane on a wrong build. Fix: use the Godot app of `/Applications`, or re-sign the build with
+  `com.apple.security.cs.allow-dyld-environment-variables` (never by changing the installed app). A script or a missing
+  file as the Godot command is not judged), and a `--env DYLD_INSERT_LIBRARIES=...` replaces it. Smokes of
   other checkouts get the guard once their branch has this change.
   **Every automated window run is guarded (ARC-DEV-4491).** Besides `./arcanum smoke`, the queue itself loads the guard into
   every `window` and `solo` run that does not carry it (an ad-hoc `./arcanum run --kind window|solo -- ...`, a lab, a probe,

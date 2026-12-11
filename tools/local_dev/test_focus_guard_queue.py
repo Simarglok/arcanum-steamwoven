@@ -24,6 +24,89 @@ def no_library() -> tuple[Path | None, str]:
     return None, "no clang"
 
 
+def entitled(value):
+    return lambda binary: (value, "" if value else f"{binary} lacks the entitlement")
+
+
+class EntitlementTests(unittest.TestCase):
+    """ARC-DEV-4498: a Godot build without allow-dyld-environment-variables runs unguarded and is recorded as `none`."""
+
+    def test_a_build_without_the_entitlement_is_none_with_the_reason_even_when_the_command_carries_the_guard(self) -> None:
+        smoke = ("env", f"{focus_guard.INSERT}=/x/{focus_guard.LIBRARY}", "/opt/Godot", "--path", "v")
+        for command in (smoke, ("/opt/Godot", "--path", "v")):
+            environment: dict[str, str] = {}
+            state, note = run_queue.apply_focus_guard("window", command, run_queue.NORMAL, environment, platform="darwin",
+                                                      library=fake_library, entitled=entitled(False))
+            self.assertEqual(state, "none")
+            self.assertIn("lacks the entitlement", note)
+            self.assertNotIn(focus_guard.INSERT, environment)
+
+    def test_a_build_with_it_or_an_unknown_one_is_judged_as_before(self) -> None:
+        smoke = ("env", f"{focus_guard.INSERT}=/x/{focus_guard.LIBRARY}", "/opt/Godot", "--path", "v")
+        for value in (True, None):
+            self.assertEqual(run_queue.apply_focus_guard("window", smoke, run_queue.NORMAL, {}, platform="darwin",
+                                                         library=fake_library, entitled=entitled(value)), ("smoke", ""))
+            self.assertEqual(run_queue.apply_focus_guard("window", ("/opt/Godot",), run_queue.NORMAL, {}, platform="darwin",
+                                                         library=fake_library, entitled=entitled(value)), ("queue", ""))
+
+    def test_the_owner_and_take_focus_runs_are_not_checked(self) -> None:
+        def boom(binary):
+            raise AssertionError("checked")
+        self.assertEqual(run_queue.apply_focus_guard("window", ("/opt/Godot",), run_queue.FRONT, {}, entitled=boom)[0], "owner")
+        self.assertEqual(run_queue.apply_focus_guard("window", ("/opt/Godot",), run_queue.NORMAL, {run_queue.TAKE_FOCUS_ENV: "1"},
+                                                     entitled=boom)[0], "take-focus")
+
+    def test_godot_binary_from_the_command_or_environment(self) -> None:
+        self.assertEqual(focus_guard.godot_binary(("env", "A=b", "/o/Godot", "--path"), {}), "/o/Godot")
+        self.assertEqual(focus_guard.godot_binary(("env", "GODOT=/g/Godot", "sh"), {}), "/g/Godot")
+        self.assertEqual(focus_guard.godot_binary(("python3", "x.py"), {"GODOT": "/e/Godot"}), "/e/Godot")
+        self.assertIsNone(focus_guard.godot_binary(("python3", "x.py"), {}))
+
+
+class EntitlementStateTests(unittest.TestCase):
+    """focus_guard.entitlement_state on synthetic binaries and a fake codesign (no installed Godot is touched)."""
+
+    PLIST_YES = "[Dict]\n\t[Key] com.apple.security.cs.allow-jit\n\t[Value]\n\t\t[Bool] true\n\t[Key] " + focus_guard.ENTITLEMENT + "\n\t[Value]\n\t\t[Bool] true\n"
+    PLIST_FALSE = "[Dict]\n\t[Key] " + focus_guard.ENTITLEMENT + "\n\t[Value]\n\t\t[Bool] false\n\t[Key] other\n\t[Value]\n\t\t[Bool] true\n"
+    PLIST_NO = "[Dict]\n\t[Key] com.apple.security.cs.allow-jit\n\t[Value]\n\t\t[Bool] true\n"
+
+    def binary(self, folder: str, magic: bytes = b"\xcf\xfa\xed\xfe") -> str:
+        path = Path(folder) / "Godot"
+        path.write_bytes(magic + b"\0" * 16)
+        return str(path)
+
+    def fake(self, output: str, code: int = 0, calls: list | None = None):
+        def run(command, **kwargs):
+            if calls is not None:
+                calls.append(command)
+            return mock.Mock(returncode=code, stdout="", stderr=output)
+        return run
+
+    def test_with_and_without_the_entitlement(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = self.binary(folder)
+            for output, expected in ((self.PLIST_YES, True), (self.PLIST_FALSE, False), (self.PLIST_NO, False)):
+                found, why = focus_guard.entitlement_state(path, None, run=self.fake(output), which=lambda name: None)
+                self.assertIs(found, expected, output)
+                self.assertEqual(bool(why), not expected)
+            found, why = focus_guard.entitlement_state(path, None, run=self.fake("code object is not signed at all", 1), which=lambda n: None)
+            self.assertIs(found, False)
+            self.assertIn(focus_guard.ENTITLEMENT, why)
+
+    def test_a_script_or_missing_file_is_not_judged_and_codesign_runs_once_per_binary_version(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            nothing = lambda name: None
+            self.assertIsNone(focus_guard.entitlement_state(self.binary(folder, b"#!/bi"), None, run=self.fake(""), which=nothing)[0])
+            self.assertIsNone(focus_guard.entitlement_state(str(Path(folder) / "none"), None, run=self.fake(""), which=nothing)[0])
+            path, cache, calls = self.binary(folder), Path(folder) / "c" / "e.json", []
+            for _ in range(2):
+                self.assertIs(focus_guard.entitlement_state(path, cache, run=self.fake(self.PLIST_YES, calls=calls), which=nothing)[0], True)
+            self.assertEqual(len(calls), 1)
+            os.utime(path, ns=(1, 1))  # a changed build is read again
+            focus_guard.entitlement_state(path, cache, run=self.fake(self.PLIST_NO, calls=calls), which=nothing)
+            self.assertEqual(len(calls), 2)
+
+
 class ApplyFocusGuardTests(unittest.TestCase):
     def apply(self, kind: str, command=("godot", "--path", "x"), priority: int = run_queue.NORMAL, environment=None,
               platform: str = "darwin", library=fake_library):
