@@ -196,6 +196,36 @@ public sealed class SteamwovenKitTests
         }
     }
 
+    /// <summary>ARC-UI-4391: the two rings of the bottom strip of the two-strip screens (Back, art 323 at 69, 55 and Next, art 321 at 675, 55 units from the strip's corner, 61 units) stand on the visible dome of their buttons to half a device pixel on
+    /// each axis: the dome is up and left of the art's middle by the layer's Disc (units); the art is drawn at its unsnapped place.</summary>
+    [TestMethod]
+    [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
+    [DataRow(1920, 1080, SteamwovenStep.Half)]
+    [DataRow(1024, 768, SteamwovenStep.Third)]
+    public void TwoStripScreenRingsStandOnTheDomeOfTheirButtons(int width, int height, SteamwovenStep step)
+    {
+        (double X, double Y)[] buttons = [(69.0, 55.0), (675.0, 55.0)];       // Back 323, Next 321
+        (double X, double Y)[] discs = [(-1.98, -2.49), (-2.24, -2.86)];
+        var plan = Screen(width, height);
+        var composed = SteamwovenKitComposer.Screen(plan, Full(step), SteamwovenKitScreen.NewCharacter).Value!;
+        var spec = SteamwovenKitTable.MenuBottomLayers;
+        var rings = Enumerable.Range(0, spec.Count).Where(i => spec[i].Part == "hardware.menu_ring").ToList();
+        Assert.AreEqual(buttons.Length, rings.Count);
+        var drawn = composed.Layers!.Where(layer => layer.PartId == "hardware.menu_ring").OrderBy(layer => layer.Rect.X).ToList();
+        var zone = plan.Zone;
+        var unit = plan.Factor;
+        for (var k = 0; k < rings.Count; k++)
+        {
+            Assert.AreEqual(buttons[k], spec[rings[k]].Button, "ring " + k + " is anchored to its button");
+            Assert.AreEqual(discs[k], spec[rings[k]].Disc, "ring " + k + " is centred on the dome of its button");
+            var draw = drawn[k].Rect;
+            var (openX, openY) = (draw.X + SteamwovenKitComposer.MenuRingOpeningX / 258 * draw.Width, draw.Y + SteamwovenKitComposer.MenuRingOpeningY / 258 * draw.Height);
+            var (domeX, domeY) = (zone.X + (buttons[k].X + SteamwovenKitComposer.MenuRingButtonUnits / 2 + discs[k].X) * unit,
+                zone.Y + (SteamwovenKitTable.TwoStripBodyBottomUnits + buttons[k].Y + SteamwovenKitComposer.MenuRingButtonUnits / 2 + discs[k].Y) * unit);
+            Assert.IsTrue(Math.Abs(openX - domeX) <= 0.5 + 1e-6 && Math.Abs(openY - domeY) <= 0.5 + 1e-6, $"ring {k} at {width}x{height}: ({openX - domeX:F2}, {openY - domeY:F2}) px off the dome of its button");
+        }
+    }
+
     [TestMethod]
     [DataRow(3840, 2160, SteamwovenStep.One)]
     [DataRow(1920, 1080, SteamwovenStep.Half)]
@@ -1030,7 +1060,9 @@ public sealed class SteamwovenKitTests
             Assert.IsTrue(draw.Clip.Width > 0 && draw.Clip.Height > 0, draw.PartId + " shows");
             Assert.IsTrue(draw.Rect.X >= strip.Rect.X && draw.Rect.Right <= strip.Rect.Right && draw.Rect.Y >= strip.Rect.Y && draw.Rect.Bottom <= strip.Rect.Bottom, draw.PartId + " lies inside its strip");
             // The strip is stretched to its rectangle, so its hardware is: the position scales by the strip's ratio on each axis.
-            Assert.IsTrue(Math.Abs(draw.Rect.X - (strip.Rect.X + laid.MasterX * sx)) <= 1 && Math.Abs(draw.Rect.Y - (strip.Rect.Y + laid.MasterY * sy)) <= 1, $"{draw.PartId} at ({laid.MasterX}, {laid.MasterY}) is at {draw.Rect}");
+            // An anchored ring stands by the dome of its button (TwoStripScreenRingsStandOnTheDomeOfTheirButtons), not by its grid position.
+            if (laid.Button is null)
+                Assert.IsTrue(Math.Abs(draw.Rect.X - (strip.Rect.X + laid.MasterX * sx)) <= 1 && Math.Abs(draw.Rect.Y - (strip.Rect.Y + laid.MasterY * sy)) <= 1, $"{draw.PartId} at ({laid.MasterX}, {laid.MasterY}) is at {draw.Rect}");
         }
         foreach (var gone in new[] { "hardware.menu_plate_left", "hardware.menu_ring", "hardware.hud_top_rivet" })
         {

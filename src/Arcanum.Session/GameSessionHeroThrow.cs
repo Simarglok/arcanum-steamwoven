@@ -27,7 +27,7 @@ public sealed record SessionHeroThrow(string Item, SessionGridMoveItem Facts, Ce
     public SessionItemKind? SplitKind { get; init; }
     public EquipmentItem? Combat { get; init; }
     public bool Throwable { get; init; }
-    /// <summary>ARC-SCRIPT-4478 (ledger IAT35): the throw is the press on an object (0x54ED30, which checks the hero before the lift and puts nothing back), not a press on a location or the default-throw click (0x54DE50, which puts the lifted item back when the lift left the hero down).</summary>
+    /// <summary>ARC-SCRIPT-4478 (ledger IAT36): the throw is the press on an object (0x54ED30, which checks the hero before the lift and puts nothing back), not a press on a location or the default-throw click (0x54DE50, which puts the lifted item back when the lift left the hero down).</summary>
     public bool ObjectPress { get; init; }
     public SessionCritterCombat? Struck { get; init; }
     public CellCoord? StruckCell { get; init; }
