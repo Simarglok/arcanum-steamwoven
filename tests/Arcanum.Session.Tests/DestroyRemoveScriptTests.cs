@@ -137,7 +137,7 @@ public sealed class DestroyRemoveScriptTests
         Assert.IsNull(Changed(owner, "bread", GameSessionOwner.ItemDroppedProperty));
     }
 
-    // ARC-SCRIPT-4508 (ledger IAT42; exe 0x43CCA0 → 0x4639E0): over a host that applies at a line a container's walk runs per item (item k's 28 sees the items before it on the ground), the destroyed condition is written after the walk,
+    // ARC-SCRIPT-4508 (ledger IAT43; exe 0x43CCA0 → 0x4639E0): over a host that applies at a line a container's walk runs per item (item k's 28 sees the items before it on the ground), the destroyed condition is written after the walk,
     // a destroy of the walking container does nothing and an item an earlier line removed is not dropped.
     [TestMethod]
     public void A_destroyed_containers_walk_runs_per_item_at_its_lines_with_the_condition_last_and_skips_an_item_an_earlier_line_removed()

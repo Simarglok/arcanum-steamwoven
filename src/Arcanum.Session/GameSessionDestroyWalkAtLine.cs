@@ -144,7 +144,7 @@ public sealed partial class GameSessionOwner
         finally { _walkingHolders.Remove(entity); }
     }
 
-    // ARC-SCRIPT-4508 (IAT42; exe 0x43CCA0 → 0x4639E0): DestroyMapContainer over a host that applies at a line: the regeneration of a never generated 0x200 container first (0x463B30, a revision of its own), then the walk item by item, the destroyed condition last.
+    // ARC-SCRIPT-4508 (IAT43; exe 0x43CCA0 → 0x4639E0): DestroyMapContainer over a host that applies at a line: the regeneration of a never generated 0x200 container first (0x463B30, a revision of its own), then the walk item by item, the destroyed condition last.
     // The same re-entry guard as the NPC's: a line that destroys the container again reaches this destroy with the walk running, which does nothing.
     private GameSessionMutationResult DestroyMapContainerAtLine(IReadOnlyList<WalkLine> plan, BreakGeneration? generation, SessionMapId map, string entity, CellCoord cell)
     {

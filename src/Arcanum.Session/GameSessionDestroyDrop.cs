@@ -259,7 +259,7 @@ public sealed partial class GameSessionOwner
         // The walk is planned over what the regeneration keeps, so a refused destroy has changed nothing.
         var (generation, walk, refusal) = PlanContainerDestroy(map, entity, cell);
         if (refusal != GameSessionFailure.None) return new(GameSessionDisposition.Rejected, refusal, Version);
-        // ARC-SCRIPT-4508 (IAT42): over a host that applies at a line the regeneration comes first and the walk runs per item at its lines, the destroyed condition last (0x4639E0).
+        // ARC-SCRIPT-4508 (IAT43): over a host that applies at a line the regeneration comes first and the walk runs per item at its lines, the destroyed condition last (0x4639E0).
         if (WalkAtLinePlan(walk, map, entity, cell, scripts, true, container: true) is { } linePlan) return DestroyMapContainerAtLine(linePlan, generation, map, entity, cell);
         var removal = RunDestroyRemovals(walk, map, entity, scripts);
         if (removal.Done is { } refused) return new(GameSessionDisposition.Rejected, refused.Failure, Version);

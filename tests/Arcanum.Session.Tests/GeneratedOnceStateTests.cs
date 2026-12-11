@@ -391,7 +391,7 @@ public sealed class GeneratedOnceStateTests
         CollectionAssert.AreEquivalent(new[] { "axe", "ring" }, OnTheGround(plain));
     }
 
-    // ARC-SCRIPT-4508 (ledger IAT42; exe 0x4639E0): over a host that applies at a line the regeneration (0x463B30) comes first, so the persistent item's remove-item script sees the clear done and the container not yet destroyed.
+    // ARC-SCRIPT-4508 (ledger IAT43; exe 0x4639E0): over a host that applies at a line the regeneration (0x463B30) comes first, so the persistent item's remove-item script sees the clear done and the container not yet destroyed.
     [TestMethod]
     public void A_script_destroyed_regenerating_container_walks_at_its_lines_after_the_generation_with_the_condition_last()
     {

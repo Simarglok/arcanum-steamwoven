@@ -252,10 +252,8 @@ public partial class TerrainViewerApp
     private string? DeadHeroSave()
     {
         if (_areaSession is not { } session) return null;
-        var list = SaveLibrary.List();
-        var hero = AreaSaveList.Summary(session, "", "");
-        var found = list.Failure == GameSaveFailure.None ? AreaSaveList.HeroSave(list.Entries, hero) : null;
-        GD.Print($"ARC-WORLD-120 hero death save hero={hero.HeroName} portrait={hero.Portrait} listed={list.Entries.Count} list={list.Failure} found={found?.Name ?? "-"}");
+        var found = AreaSaveList.DeadHeroSave(session, SaveLibrary, out var listed, out var failure, out var hero);
+        GD.Print($"ARC-WORLD-120 hero death save hero={hero?.HeroName} portrait={hero?.Portrait} listed={listed} list={failure} found={found?.Name ?? "-"}");
         return found?.Name;
     }
 
