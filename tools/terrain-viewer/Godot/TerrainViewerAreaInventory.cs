@@ -411,41 +411,10 @@ public partial class TerrainViewerApp
                // the hero's doll toggle is set.
                HeroRatings = _combatHost?.HeroDollRatings(_areaSession!) };
 
-    // The last heal's message, for the item cursor's notice (the cursor reads it after the use returns; no window is open then).
-    private string? _healMessage;
     /// <summary>The last heal's target and the session's answer, for the smoke.</summary>
-    internal (string Target, SessionHealResult Result)? LastHealForSelfTest { get; private set; }
+    internal (string Target, SessionHealResult Result)? LastHealForSelfTest => ItemAimHost.LastHeal;
 
-    /// <summary>ARC-SKILLS-005: the hero uses a healing item on a critter: itself (the inventory use passes the user as the target, as the
-    /// original's inventory window does) or, since ARC-UI-1127 (E8-g), another critter the item cursor picked (a follower, an NPC). ARC-UI-025: the item use (0x462CC0) reaches it as the heal skill with the item and has charged
-    /// the use's action points already, so the heal charges none (<paramref name="charged"/>). The answer is the HUD message; an open inventory window shows it too.</summary>
-    private void HealCritter(string item, string target, bool charged = false)
-    {
-        if (_areaSession is not { } session) return;
-        var shown = InventoryOpen && InventoryActive;
-        var holder = shown ? _inventoryPanel!.Holder : null;
-        var healing = _inventoryHost!.HealingItem(session, item, _areaKitHealing);
-        var life = target == AiSchedulerRules.Pc ? SessionLifeTarget.Hero : SpellCasterNow()?.LifeTarget(target);
-        string message;
-        if (healing is null) message = "not used: not a healing item the hero holds";
-        else if (life is null) message = "not used: the target has no life record here";
-        else
-        {
-            ResumeLoadedRound();
-            var result = session.HealWithItem(session.Version, life, healing, charged ? null : CombatWorldOrNull());
-            LastHealForSelfTest = (target, result);
-            message = result.Disposition == GameSessionDisposition.Rejected ? $"not used: {result.Failure}"
-                : (result.Check!.Success ? $"healed {result.Heal!.Value.HitPoints} hit point(s){(result.Heal.Value.Cure ? " and cured an injury" : string.Empty)}" : "the heal failed")
-                + (result.ItemDestroyed ? "; the item is used up" : $"; {result.UsesLeft} use(s) left") + (result.FateUsed ? " (fate point)" : string.Empty);
-            GD.Print($"ARC-SKILLS-005 heal target={target} disposition={result.Disposition} failure={result.Failure} success={result.Check?.Success} critical={result.Check?.Critical} " +
-                $"healed={result.Heal?.HitPoints} cure={result.Heal?.Cure} uses-left={result.UsesLeft?.ToString() ?? "-"} destroyed={result.ItemDestroyed} " +
-                $"hp-damage={session.QueryHeroLife()?.Record.State.HitPointDamage}");
-            if (!life.IsHero && result.Disposition != GameSessionDisposition.Rejected) message = $"{target}: {message}";
-        }
-        _healMessage = message;
-        if (shown) { _inventoryStatus = message; _inventoryPanel!.Render(InventoryView(holder), message); }
-        RefreshReadyStatus();
-    }
+    private void HealCritter(string item, string target, bool charged = false) => ItemAimHost.HealCritter(item, target, charged);
 
     /// <summary>ARC-SKILLS-006: lockpicks chosen in the window: it closes and the next left press on a door or window picks its
     /// lock (the original's use of lockpicks on an object, 0x571CB0); a press elsewhere cancels.</summary>

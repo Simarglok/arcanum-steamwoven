@@ -187,6 +187,42 @@ public sealed class DestroyRemoveScriptTests
         Assert.IsNotNull(Changed(owner, "amulet", GameSessionOwner.ItemDroppedProperty));
     }
 
+    // ARC-SCRIPT-4522 (ledger IAT44; exe 0x43F1C0 → 0x463730 mode 1 → 0x43CCA0): a line of the walk that breaks the walking container goes through the break path, which has no walking guard
+    // (the original has none either: only the destroyed bit gates). The break spills the items the walk has not reached, the walk's own item is dropped by the outer walk afterwards, and the container's
+    // condition is written once (the outer walk's final write finds it destroyed). No item is dropped twice or lost, and the line that broke the container runs once.
+    [TestMethod]
+    public void A_line_that_breaks_the_walking_container_spills_the_unwalked_items_once_and_the_outer_walk_drops_its_own_item_and_writes_nothing_more()
+    {
+        using var owner = With(SessionHolderKind.Container);
+        var host = Hosted(owner, FlagAndPrint());
+        host.AtLine = true;
+        var target = new SessionObjectTarget(Exterior, "holder", new SessionObjectBaseline
+        {
+            Kind = Arcanum.Simulation.Combat.DamageableObjectKind.Container, Points = 6, Material = Arcanum.Simulation.Combat.ObjectMaterial.Cloth, Cell = Spot,
+            Openable = new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Container, 0, 0, 0),
+        });
+        SessionObjectDamageResult? broke = null;
+        bool? relicLiesAtBreak = null;
+        host.OnSlot = (code, point) =>
+        {
+            if (point != SessionScriptPoint.RemoveItem || code != "amulet" || broke is not null) return;
+            relicLiesAtBreak = Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty) is not null;
+            broke = owner.DamageObject(owner.Version, target, 100);
+        };
+        var result = owner.DestroyMapContainer(owner.Version, Exterior, "holder", Spot, junkPile: false, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, broke?.Disposition, "the break went through");
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure), result.Failure.ToString());
+        Assert.AreEqual(false, relicLiesAtBreak, "at the break the walk is at the amulet: the relic is not reached yet");
+        Assert.AreEqual(2, result.Messages.Count, "the amulet's and the relic's runs printed once each");
+        Assert.AreEqual(true, ReadFlag(owner, 3));
+        CollectionAssert.AreEqual(new[] { "amulet", "relic" }, host.RemoveAsks, "each flagged item's line ran once, the breaking line too; the break path itself runs none (the original's break runs every item's 28, found: ledger IAT44)");
+        foreach (var item in new[] { "glass", "amulet", "relic" }) Assert.IsNotNull(Changed(owner, item, GameSessionOwner.ItemDroppedProperty), item + " was dropped by the walk or the break, once");
+        Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObject(target).Condition);
+        Assert.AreEqual((long)SessionObjectCondition.Destroyed, Changed(owner, "holder", GameSessionOwner.ObjectConditionProperty)! & 0xFF, "destroyed from the break's write; the outer walk's final write finds it destroyed");
+        Assert.IsTrue(Changed(owner, "holder", GameSessionOwner.ObjectConditionProperty)! >> 8 != 0, "the spill cell is recorded, which is what puts the unflagged bread (never walked) on the ground");
+        Assert.IsFalse(owner.IsItemDestroyed("relic"));
+    }
+
     [TestMethod]
     public void Without_a_script_host_an_invulnerable_item_with_a_remove_item_script_refuses_the_destroy_whole()
     {

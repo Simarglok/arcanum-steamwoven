@@ -206,7 +206,7 @@ public sealed partial class QuestWorld : IDisposable
         });
         var heroPortals = _portals; var heroDoors = _doors;
         WorldAssembly.BindHeroPassages((AreaGridSession)Hero.Session!, heroPortals, session);
-        Actions = new QuestHeroLive(session, Hero, entity => CellOf(entity), key => PcOverlay.CritterDead(key),
+        Actions = new QuestHeroLive(session, Hero, entity => CellOf(entity), key => PcOverlay.CritterDead(key), itemAim: () => _itemAim, targetCells: TargetCells, lockpickAsked: (target, item) => LockpickAsked = (target, item), advanced:
             // The viewer's NoteMapPortals after the hero's advance: the closed doors its steps cross open.
             advance =>
             {
@@ -317,6 +317,7 @@ public sealed partial class QuestWorld : IDisposable
             var report = Driver.Tick(_hostMs += 50, menuOpen: false);
             GoalStepsRun += report.GoalSteps.Count; GoalStepsRefused += report.GoalStepsRefused; GoalStepsUnhandled += report.GoalStepsUnhandled;
             Actions.Frame(++FrameCount);
+            _itemAim?.ProcessPending(); // the viewer's frame safe point of the item use goals (ARC-DEV-4455)
             // The viewer's AreaAiHostNow (asked at each use): a changed set of companions builds the AI host again, lazily, on the next use after the group was bound again (CompanionsChanged).
             if (_ai is not null && _aiStale) { _aiStale = false; BuildAi(); }
             DriveCompanions();
