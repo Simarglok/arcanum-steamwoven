@@ -160,4 +160,32 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(2, result.Scripts.Count);
         });
     }
+
+    [TestMethod]
+    public void A_chosen_weapon_with_item_spells_is_named_unsupported_and_nothing_moves()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var blades = BladesWith(session, content, [], [(SessionScriptPoint.WieldOn, 966)]);
+            var spelled = blades.FactsB with { HasItemSpells = true };
+            var result = session.WieldBestWeapon(session.Version, entity => entity == blades.A ? blades.FactsA : entity == blades.B ? spelled : null, (_, _) => true, AcceptInsert, null, blades.Items);
+            var step = result.Steps.Single();
+            Assert.AreEqual((blades.B, GameSessionFailure.ItemEffectUnsupported), (step.Unsupported, step.Failure));
+            Assert.AreEqual(HeroAlignmentStart, session.QueryHeroStoredStat(19), "no script ran");
+        });
+    }
+
+    [TestMethod]
+    public void The_start_best_wield_into_an_empty_weapon_slot_runs_its_wield_on_at_its_line()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var blades = BladesWith(session, content, [], [(SessionScriptPoint.WieldOn, 966)]);
+            var result = session.WieldStartBest(session.Version, blades.Lookup, (_, _) => true, AcceptInsert, blades.Items);
+            Assert.AreEqual((GameSessionDisposition.Changed, blades.B), (result.Disposition, Weapon(session)));
+            Assert.AreEqual(HeroAlignmentStart + 10, session.QueryHeroStoredStat(19));
+        });
+    }
 }

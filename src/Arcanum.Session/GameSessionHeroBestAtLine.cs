@@ -11,7 +11,7 @@ public sealed partial class GameSessionOwner
     /// first and its item scripts run at their lines (ledger IAT23), and the choice of a slot is made over the lists, worn items and values the earlier moves' scripts left, as the original reads them
     /// live. A step the rules or the insert check refuse leaves its slot as it is and the call goes on. A script run refused after lines applied keeps them and never undoes the move (IAD4): the call
     /// goes on and names the first such failure. A chosen item with item spells is not wielded (their executors need the item trigger host, not given here): its step names it and, when an item was
-    /// taken off for it, the slot stays empty, since the take-off's scripts ran. A failure that leaves the session unable to go on (stale version, no revisions left) ends the call there.
+    /// taken off first (it failed the wear check, as in the original), the slot stays empty. Difference: the original reads the list's count once before the take-off, this re-reads the list. A failure that leaves the session unable to go on (stale version, no revisions left) ends the call there.
     /// </summary>
     private EquipBestResult BestAtLine(SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck, IReadOnlyList<EquipmentSlot> slots, bool emptyOnly,
         SessionWieldTarget? target, ISessionItemScriptHost scripts)
@@ -81,7 +81,8 @@ public sealed partial class GameSessionOwner
                 {
                     var stop = TakeOff(slot, current.Entity, step);
                     if (stop != GameSessionFailure.None) return stop;
-                    if (_equipment.Worn.ContainsKey(slot)) return GameSessionFailure.None;
+                    // A refused take-off (no room, no-drop) does not end the slot: the original clears the bar to beat, chooses and wields, and the move swaps the occupant out (0x465170, 0x464AE0).
+                    if (_equipment.Worn.TryGetValue(slot, out var left) && left.Entity != current.Entity) return GameSessionFailure.None;
                 }
                 else if (slot != EquipmentSlot.Weapon) keptWorth = EquipmentChoice.Worth(plan.Candidate(current.Entity));
             }
@@ -101,7 +102,7 @@ public sealed partial class GameSessionOwner
             var facts = plan.Facts[entity];
             var wield = Equip(Version, entity, slot, facts, artCheck, insertCheck, scripts);
             Absorb(wield);
-            if (wield.Disposition == GameSessionDisposition.Rejected) return Refusal(wield, step, facts.HasItemSpells || occupant is null ? entity : occupant.Entity);
+            if (wield.Disposition == GameSessionDisposition.Rejected) return Refusal(wield, step, facts.HasItemSpells || occupant is not { ItemSpells: true } ? entity : occupant.Entity);
             if (wield.RolledBack) step.Verdict = wield.Verdict;
             if (wield.Displaced is { } displaced && !_equipment.Worn.Values.Any(worn => worn.Entity == displaced)) step.TakenOff ??= displaced;
             if (_equipment.Worn.TryGetValue(slot, out var now) && now.Entity == entity) step.Wielded = entity;
