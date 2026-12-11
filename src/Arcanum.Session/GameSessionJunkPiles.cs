@@ -191,10 +191,12 @@ public sealed partial class GameSessionOwner
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         // ARC-SCRIPT-2899 (0x463540 → 0x466E00): the one item the pile releases runs its remove-item script (28) with the pile as the triggerer before the pile is destroyed. The loot window's close (refuse) refuses the whole close when the script cannot run
         // (the pile stays); an NPC's pickup, which cannot be taken back, goes on without it.
-        var release = items.Length == 1 ? PlanPileRelease(items[0], target.Map, target.Entity, scripts ?? _passWorld?.ItemScriptHost) : default;
+        // ARC-SCRIPT-4530 (IAT41; 0x463540 → 0x467860): over a host that applies at a line the item's 28 runs at its lines first (the pile still stands and holds the item), then the pile is destroyed and the item dropped, as for a pile the session made (ApplyDissolve).
+        var release = items.Length == 1 ? PlanPileRelease(items[0], target.Map, target.Entity, scripts ?? _passWorld?.ItemScriptHost, atLine: true) : default;
         if (release.Failure != GameSessionFailure.None && refuse) return new(GameSessionDisposition.Rejected, release.Failure, Version);
-        var applied = ApplyChanges(expected, null, [new(target.Map, MapChangeKey.ForEntity(target.Entity, ObjectConditionProperty),
-            (long)SessionObjectCondition.Destroyed | SpillValue(target.Baseline.Cell))]);
+        var edit = new MapChangeEdit(target.Map, MapChangeKey.ForEntity(target.Entity, ObjectConditionProperty), (long)SessionObjectCondition.Destroyed | SpillValue(target.Baseline.Cell));
+        if (release.LineHost is { } lineHost) return DissolveMapJunkPileAtLine(target, items[0], edit, lineHost);
+        var applied = ApplyChanges(expected, null, [edit]);
         if (applied.Disposition != GameSessionDisposition.Changed) return applied;
         // The map change above is applied first (it may still be refused), so the script's effects come after it; its reads were taken before (the plan), as the restock's and the body's runs.
         var runs = release.Failure == GameSessionFailure.None ? release.Runs : null;
@@ -206,6 +208,30 @@ public sealed partial class GameSessionOwner
         }
         DeliverStanding(runs);
         return applied;
+    }
+
+    // ARC-SCRIPT-4530 (IAT41): the at-line dissolve of a pile of the map's data. The lines of 28 apply while the pile stands, so the revision they take is the one the destroy change then builds on; a line that destroyed the pile itself leaves it as it is.
+    private GameSessionMutationResult DissolveMapJunkPileAtLine(SessionObjectTarget target, string item, MapChangeEdit edit, ISessionItemScriptHost lineHost)
+    {
+        // Refused before any line applies (the destroy change must fit once the lines ran).
+        if (!ChangesFit(EffectiveChanges([edit]))) return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
+        var (runs, failure) = RunEmptiedAtLine(item, target.Entity, lineHost, () => { }, keepAsk: true);
+        // A line that destroyed the released item (its nested destroy ran nothing while 28 ran): it is deleted now and not dropped.
+        if (DestroyAskedAtLine(item) && !IsItemDestroyed(item)) DestroyObject(item);
+        // The lines changed the session, so the result is Changed from here on; a refusal after them is named in it (as the container walk's).
+        // A line that destroyed the pile itself leaves the item in its list, off the ground: the original drops it (0x466E00 unlinked it before 28), a project limit (the item has no ground cell without the pile's spill).
+        if (ObjectState(target).Condition == SessionObjectCondition.Whole)
+        {
+            var written = ApplyChanges(Version, null, [edit]);
+            if (written.Disposition != GameSessionDisposition.Changed && failure == GameSessionFailure.None) failure = written.Failure;
+            else if (written.Disposition == GameSessionDisposition.Changed && !IsItemDestroyed(item))
+            {
+                SettleDrop(item, target.Map, target.Baseline.Cell);
+                ScheduleDecay(item, target.Map);
+            }
+        }
+        DeliverStanding(runs);
+        return new(GameSessionDisposition.Changed, failure, Version);
     }
 
     // Loot from a junk pile of the actor's map (0x461CA0 from a container, ledger JP6): the item leaves the pile for the PC's list as
