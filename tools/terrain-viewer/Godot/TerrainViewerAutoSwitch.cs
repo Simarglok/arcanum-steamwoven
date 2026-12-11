@@ -52,7 +52,7 @@ public partial class TerrainViewerApp
         if (_areaSession is not { } owner || _inventoryHost is not { } host) return null;
         SessionWieldTarget? target = hint is not null && _worldActor.Session is AreaGridSession session && session.Chart.ToWorld(session.State.CommittedCell) is var cell
             ? new SessionWieldTarget(checked((int)Chebyshev(hint, (cell.X, cell.Y))), magneticInversion) : null;
-        var result = owner.WieldBestWeapon(owner.Version, entity => host.Wearable(owner, entity, _areaKitWear), (_, _) => true, host.InsertCheck, target);
+        var result = owner.WieldBestWeapon(owner.Version, entity => host.Wearable(owner, entity, _areaKitWear), (_, _) => true, host.InsertCheck, target, host.ItemScripts(owner));
         var wielded = result.Steps.FirstOrDefault(step => step.Wielded is not null)?.Wielded;
         GD.Print($"ARC-COMBAT-1720 auto-switch why={why} hint={hint?.Key.ToString() ?? "none"} target={(target is { } t ? $"{t.Distance}/{t.MagneticInversion}" : "none")} disposition={result.Disposition} failure={result.Failure}"
             + $" wielded={wielded} unsupported=[{string.Join(",", result.Steps.Where(step => step.Unsupported is not null).Select(step => step.Unsupported))}]");
