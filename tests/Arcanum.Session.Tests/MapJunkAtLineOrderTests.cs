@@ -30,7 +30,7 @@ public sealed class MapJunkAtLineOrderTests
         {
             _inner = new(owner);
             foreach (var item in scripted) _inner.Slots[(item, SessionScriptPoint.RemoveItem)] = RemoveScript;
-            _inner.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 1), (Number, 6)),  C(ScrCatalogue.Action.ReturnRunDefault));
+            _inner.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 1), (Number, 6)), C(ScrCatalogue.Action.ReturnRunDefault));
             Probe = probe;
         }
         public Action Probe { get; }
@@ -73,7 +73,7 @@ public sealed class MapJunkAtLineOrderTests
     private sealed record Seen(SessionObjectCondition Condition, int RagOnGround, int RagDecays);
 
     private static Seen Look(GameSessionOwner owner) => new(owner.QueryObject(MapPile()).Condition,
-        owner.QueryMapInventory(Exterior)!.Ground.Count(ground => ground.Item.Entity == "rag"), owner.QueryItemDecays().Count(decay => decay.Entity == "rag")));
+        owner.QueryMapInventory(Exterior)!.Ground.Count(ground => ground.Item.Entity == "rag"), owner.QueryItemDecays().Count(decay => decay.Entity == "rag"));
 
     private static void AssertAfter(GameSessionOwner owner)
     {
