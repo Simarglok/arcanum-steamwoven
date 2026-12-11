@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 import zipfile
 
-from tools.local_dev import daily, package, run_queue
+from tools.local_dev import daily, focus_guard, package, run_queue
 
 
 class PackageTests(unittest.TestCase):
@@ -222,12 +222,16 @@ class PackageTests(unittest.TestCase):
         line = f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {self.commit[:10]} · 2026-10-28 user=/Users/p/Library/Application Support/"
         passes = "ARC-UI-014 native-smoke launcher PASS\nARC-UI-011 native-smoke main menu PASS\n"
         self.smoke_text = line + "Arcanum Steamwoven Game\n" + passes
-        self.run_package(smoke_folder=self.root)
+        with mock.patch.object(focus_guard, "supported", return_value=True), \
+                mock.patch.object(focus_guard, "build", return_value=(Path("/x") / focus_guard.LIBRARY, "")):
+            self.run_package(smoke_folder=self.root)
         self.assertIn("smoke PASS", (self.root / "out" / "macos" / "BUILD.txt").read_text())
         smoke_command, smoke_environment = self.calls[-1]
         self.assertEqual(smoke_command[1:], ["--", "--native-smoke"])
         self.assertEqual(smoke_environment["ARC_AREA_MAP_SMOKE_ONLY"], "menu")
         self.assertTrue(smoke_environment["LAUNCHER_SETTINGS_TEST_PATH"].endswith("launcher.cfg"))
+        # ARC-DEV-4491: the exported app's window gets the focus guard on macOS, unless the run may take the focus
+        self.assertIn(focus_guard.LIBRARY, smoke_environment.get(focus_guard.INSERT, ""))
         for text, error in ((line + "Godot/app_userdata/Arcanum Terrain Viewer\n" + passes, "user folder"),
                             (line.replace("alpha · main", "alpha · main x") + "Arcanum Steamwoven Game\n" + passes, "package of"),
                             (line + "Arcanum Steamwoven Game\nARC-UI-014 native-smoke launcher PASS\n", "main menu PASS")):

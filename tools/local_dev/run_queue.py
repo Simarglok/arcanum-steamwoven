@@ -20,11 +20,13 @@ import ctypes
 from datetime import datetime
 import errno
 import fcntl
+import hashlib
 import json
 import math
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -32,7 +34,7 @@ import threading
 import time
 from typing import Any, Callable, Sequence
 
-from . import config, memory_state, menubar, run_log, sleep_state, start_check
+from . import config, focus_guard, memory_state, menubar, run_log, sleep_state, start_check
 
 SCHEMA = "arcanum-run-queue-v1"
 KINDS = ("window", "headless", "export", "dotnet", "quick", "solo")
@@ -1264,6 +1266,127 @@ def command_environment(kind: str, seq: int, base: dict[str, str] | None = None)
     return environment
 
 
+# ARC-DEV-4491: every automated `window` and `solo` run loads the focus guard (docs/workflow/toolchain.md#smoke-windows-and-focus-arc-dev-403).
+# `./arcanum smoke` already puts it into its Godot commands; any other window or solo run (an ad-hoc `run --kind window`, a lab, a probe,
+# a capture script) gets it from the queue through the child's environment. The history line says which: field `focusGuard`.
+TAKE_FOCUS_ENV = "ARCANUM_TAKE_FOCUS"  # 1: the run may take the focus (`run --take-focus`, `smoke --take-focus`)
+UNGUARDED_STATES = ("replaced", "none", "sip")  # sip: the guard was set but a system program as the command drops it
+
+
+def guard_library(*, build: Callable[..., tuple[Path | None, str]] = focus_guard.build) -> tuple[Path | None, str]:
+    """The guard library the queue loads, built once per version of its source into the queue folder (a second of clang,
+    to a private name, then renamed, so two runs starting together never read half a file)."""
+    digest = hashlib.sha256(focus_guard.SOURCE.read_bytes()).hexdigest()[:10] if focus_guard.SOURCE.is_file() else "none"
+    target = _open_folder() / "focus-guard" / f"{digest}-{focus_guard.LIBRARY}"
+    if target.is_file():
+        return target, ""
+    private = target.with_name(f".{os.getpid()}-{focus_guard.LIBRARY}")
+    try:
+        built, why = build(private)
+        if built is None:
+            return None, why
+        os.replace(private, target)
+        return target, ""
+    except OSError as error:
+        return None, f"the focus guard could not be stored: {error}"
+    finally:
+        private.unlink(missing_ok=True)
+
+
+def apply_focus_guard(kind: str, command: Sequence[str], priority: int, environment: dict[str, str], *,
+                      platform: str = sys.platform, library: Callable[[], tuple[Path | None, str]] | None = None
+                      ) -> tuple[str | None, str]:
+    """(state, note) for a window or solo run (None for any other kind), and the guard in `environment` when the queue adds
+    it. States: `smoke` (the command carries the guard itself), `queue` (added here), `owner` (the owner's own launch),
+    `take-focus`, `other-os`, and the unguarded ones: `replaced` (the command loads another library), `none` (the
+    guard could not be built; the note says why) and `sip` (set, but the command is a system program that drops it)."""
+    if kind not in ("window", "solo"):
+        return None, ""
+    text = " ".join(command)
+    if (f"{focus_guard.INSERT}=" in text and focus_guard.LIBRARY in text) \
+            or focus_guard.LIBRARY in environment.get(focus_guard.INSERT, ""):
+        return "smoke", ""
+    if priority == FRONT:
+        return "owner", ""
+    if environment.get(TAKE_FOCUS_ENV) == "1":
+        return "take-focus", ""
+    if not focus_guard.supported(platform):
+        return "other-os", ""
+    if f"{focus_guard.INSERT}=" in text:
+        return "replaced", f"the command sets {focus_guard.INSERT} itself, so the focus guard is not loaded"
+    path, why = (library or guard_library)()
+    if path is None:
+        return "none", why
+    previous = environment.get(focus_guard.INSERT)
+    environment[focus_guard.INSERT] = f"{path}:{previous}" if previous else str(path)
+    if _system_program(command[0] if command else ""):
+        return "sip", (f"{command[0]} is a system program: dyld drops {focus_guard.INSERT} when it starts one, so the guard "
+                       "reaches a Godot below it only if the command sets it again (env X=... godot)")
+    return "queue", ""
+
+
+SIP_FOLDERS = ("/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/System/")
+
+
+def _system_program(name: str) -> bool:
+    """A program of a folder System Integrity Protection guards (bash, sh, env, the system python): dyld removes the
+    DYLD_* variables from its environment, so a guard set for it never reaches what it starts."""
+    path = shutil.which(name) or name
+    if path.startswith(SIP_FOLDERS):
+        return True
+    try:  # a script whose `#!` line names a system interpreter (/bin/bash, /usr/bin/env) is run through it
+        with open(path, "rb") as handle:
+            first = handle.readline(200)
+    except OSError:
+        return False
+    return first.startswith(b"#!") and first[2:].decode("utf-8", "replace").strip().startswith(SIP_FOLDERS)
+
+
+def entry_guard(entry: dict[str, Any]) -> str | None:
+    """The guard state of a history entry: the field, or for an entry from before ARC-DEV-4491 what its command shows
+    (unrecorded: not known to be guarded)."""
+    if entry.get("kind") not in ("window", "solo"):
+        return None
+    if isinstance(entry.get("focusGuard"), str):
+        return entry["focusGuard"]
+    text = str(entry.get("command", ""))
+    if f"{focus_guard.INSERT}=" in text and focus_guard.LIBRARY in text:
+        return "smoke"
+    return "owner" if str(entry.get("label", "")).startswith("owner ") else "unrecorded"
+
+
+def unguarded_report(day: str | None = None) -> list[str]:
+    """Lines for ./arcanum queue --unguarded [YYYY-MM-DD]: the window and solo runs of a day (default today) that were not
+    guarded, by checkout and command, after the count of every state."""
+    day = day or datetime.now().strftime("%Y-%m-%d")
+    try:
+        lines = (_open_folder() / "history.jsonl").read_text(errors="replace").splitlines()
+    except FileNotFoundError:
+        return ["no finished runs yet"]
+    counts: dict[str, int] = {}
+    found: dict[tuple[str, str, str], int] = {}
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        state = entry_guard(entry) if isinstance(entry, dict) else None
+        stamp = entry.get("startedAt") if isinstance(entry, dict) else None
+        if state is None or not isinstance(stamp, (int, float)) or datetime.fromtimestamp(stamp).strftime("%Y-%m-%d") != day:
+            continue
+        counts[state] = counts.get(state, 0) + 1
+        if state in (*UNGUARDED_STATES, "unrecorded"):
+            key = (Path(str(entry.get("cwd", ""))).name or "?", state, str(entry.get("command", ""))[:110])
+            found[key] = found.get(key, 0) + 1
+    if not counts:
+        return [f"{day}: no window or solo run"]
+    out = [f"{day}: {sum(counts.values())} window/solo runs: " + ", ".join(f"{name} {counts[name]}" for name in sorted(counts))]
+    bad = sum(found.values())
+    out.append(f"unguarded: {bad}" + ("" if bad else " (none)"))
+    out.extend(f"  {count}x {checkout} [{state}] {command}" for (checkout, state, command), count in sorted(found.items(), key=lambda item: -item[1]))
+    return out
+
+
 def shutdown_build_servers(environment: dict[str, str], live: Sequence[dict[str, Any]], own_seq: int,
                            call: Callable[..., Any] = subprocess.run) -> str | None:
     """ARC-DEV-300: `dotnet build-server shutdown` with the pinned SDK of `environment` (never the first `dotnet` on the
@@ -1377,6 +1500,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     previous = {number: signal.signal(number, stop) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
     exit_code = 1
     environment: dict[str, str] = {}
+    guard: str | None = None  # ARC-DEV-4491: how the focus guard was loaded (window and solo runs)
     memory: memory_state.MemoryState | None = None
     refused = False
     watch: sleep_state.Watch | None = None
@@ -1387,6 +1511,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         say(f"start ticket={ticket['seq']} kind={kind} waited={waited:.0f}s")
         environment = command_environment(kind, ticket["seq"])
         notes: list[str] = []
+        guard, guard_note = apply_focus_guard(kind, command, priority, environment)  # ARC-DEV-4491
+        if guard in UNGUARDED_STATES:
+            say(f"ticket={ticket['seq']} focus guard NOT loaded ({guard}): {guard_note}; this window may take the focus")
         if kind == "solo":  # ARC-DEV-3681: read at the start of the run, not when it was queued
             memory, notes, refused = memory_note(strict_memory, read_memory)
             for line in notes:
@@ -1458,6 +1585,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         if entry["startedAt"] and kind in HOLD_KINDS:  # ARC-DEV-400: what a red run is compared by, per lane
             entry.update({"lane": ticket.get("lane", kind), "peersStart": ticket.get("peers"),
                           "peersEnd": _peers_now(ticket["seq"]), "loadStart": ticket.get("loadStart"), "loadEnd": _load()})
+        if guard is not None:
+            entry["focusGuard"] = guard
         if memory is not None:
             entry["memory"] = memory.describe()
         if slept is not None:

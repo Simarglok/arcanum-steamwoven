@@ -1100,6 +1100,8 @@ def run_smoke(args: argparse.Namespace) -> int:
     keep = False
     try:
         target = focus_guard_target(args, prefs_root)
+        if getattr(args, "take_focus", False):
+            os.environ[run_queue.TAKE_FOCUS_ENV] = "1"  # ARC-DEV-4491: the queue adds no guard to these windows either
         conf, imported = config.load_config(), (ROOT / VIEWER / ".godot").is_dir()
         steps = plan(args, conf, prefs_root, environ, imported=imported, focus_lib=target)
         if not steps and args.target == HD_STEP:
