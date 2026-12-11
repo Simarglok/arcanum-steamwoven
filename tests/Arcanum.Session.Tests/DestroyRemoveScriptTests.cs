@@ -26,13 +26,15 @@ public sealed class DestroyRemoveScriptTests
         // ARC-SCRIPT-4500: a host that applies at a line, and a probe called when a run asks for an item's script slot (the item's turn in the walk).
         public bool AtLine { get; set; }
         public Action<string, int>? OnSlot { get; set; }
+        // ARC-SCRIPT-4521: an item whose remove-item script is another number than the shared one.
+        public Dictionary<string, int> Numbers { get; } = [];
         public bool AppliesAtLine(int map) => AtLine;
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point)
         {
             Asked.Add($"slot {attachee.Code} {point}");
             OnSlot?.Invoke(attachee.Code, point);
-            return point == SessionScriptPoint.RemoveItem && scripted.Contains(attachee.Code) ? new ScrSlot(RemoveScript, 0, 0) : null;
+            return point == SessionScriptPoint.RemoveItem && scripted.Contains(attachee.Code) ? new ScrSlot(Numbers.GetValueOrDefault(attachee.Code, RemoveScript), 0, 0) : null;
         }
 
         public ScrScriptLookup Script(int number) => Programs.TryGetValue(number, out var program) ? ScrScriptLookup.Of(program) : ScrScriptLookup.Missing;

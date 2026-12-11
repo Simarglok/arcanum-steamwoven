@@ -34,6 +34,8 @@ public sealed class GeneratedOnceStateTests
             ["smith"] = new(RestockHolderKind.Npc, CrateSource, false, false, 0, false),
         };
         public SessionGeneratedOnceFacts? Once { get; set; } = new(TileX, Name);
+        public ISessionItemScriptHost? ItemScriptHost { get; set; }
+        public ISessionItemScriptHost? ItemScripts(SessionMapId map) => ItemScriptHost;
         public Dictionary<int, SessionRestockSet> Sets { get; } = new() { [CrateSource] = new(SessionRestockSetStatus.Read, CrateSet) };
 
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
@@ -414,6 +416,49 @@ public sealed class GeneratedOnceStateTests
         Assert.AreEqual((true, true, false), (seen[0].Generated, seen[0].AxeGone, seen[0].Destroyed), "generated first, destroyed last");
         Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObjectCondition(Exterior, "crate", DamageableObjectKind.Container));
         CollectionAssert.AreEqual(new[] { "ring" }, OnTheGround(owner));
+    }
+
+    // ARC-SCRIPT-4521 (IAT43): the lines the regeneration's clear printed (the deleted axe's remove-item run) come back with the destroy's result, before the walk's own (the persistent ring's), on the planned and the at-line path.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_script_destroyed_regenerating_containers_result_carries_the_clears_lines_before_the_walks(bool atLine)
+    {
+        var seed = Seed();
+        var scripted = new SessionMapInventorySeed(seed.Holders, seed.Items.Select(item => item.Entity is "axe" or "ring" ? item with { Facts = item.Facts with { Invulnerable = item.Entity == "ring", ScriptPoints = [SessionScriptPoint.RemoveItem] } } : item).ToArray());
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() with { Background = HeroBackground } }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
+        var host = new DestroyRemoveScriptTests.Host(owner, "ring", "axe") { AtLine = atLine };
+        owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
+        // The clear's axe prints line 2 of script 705, the walk's ring line 3 of script 706: the order of the lines tells the order of the runs.
+        host.Numbers["ring"] = 706;
+        host.Programs[705] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 2), (Number, 0)), C(ScrCatalogue.Action.ReturnSkipDefault));
+        host.Programs[706] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 3), (Number, 0)), C(ScrCatalogue.Action.ReturnSkipDefault));
+        var result = owner.DestroyMapContainer(owner.Version, Exterior, "crate", CrateCell, junkPile: false, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
+        // The planned path prepares the walk's runs before the generation and commits them after it; the lines come back in the original's order all the same.
+        if (atLine) CollectionAssert.AreEqual(new[] { "axe", "ring" }, host.RemoveAsks, "the clear's removal first, then the walk");
+        else CollectionAssert.AreEquivalent(new[] { "axe", "ring" }, host.RemoveAsks);
+        CollectionAssert.AreEqual(new[] { new SessionScriptMessage(705, 2, 0, "line 2 of 705"), new SessionScriptMessage(706, 3, 0, "line 3 of 706") }, result.Messages.ToArray(), "the clear's line, then the walk's");
+    }
+
+    // ARC-SCRIPT-4521: a failure of the clear's own run (the deleted axe's script is missing from the host) reaches the destroy's result at its lines; the walk after it has nothing scripted.
+    [TestMethod]
+    public void A_script_destroyed_regenerating_containers_result_carries_the_failure_of_the_clears_run()
+    {
+        var seed = Seed();
+        var scripted = new SessionMapInventorySeed(seed.Holders, seed.Items.Select(item => item.Entity is "axe" ? item with { Facts = item.Facts with { ScriptPoints = [SessionScriptPoint.RemoveItem] } } : item).ToArray());
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() with { Background = HeroBackground } }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
+        var host = new DestroyRemoveScriptTests.Host(owner, "axe") { AtLine = true };
+        owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
+        // The clear's run prints a line, then damages the container, a request the session does not apply at its line: the run ends in a failure after its line.
+        host.Programs[705] = WieldEventScriptTests.Program(WieldEventScriptTests.Do(WieldEventScriptTests.C(ScrCatalogue.Action.PrintLine, (3, 2), (3, 0))), WieldEventScriptTests.Do(WieldEventScriptTests.C(ScrCatalogue.Action.Damage, (0, 0), (3, 1), (3, 0))), WieldEventScriptTests.Do(WieldEventScriptTests.C(ScrCatalogue.Action.ReturnSkipDefault)));
+        var result = owner.DestroyMapContainer(owner.Version, Exterior, "crate", CrateCell, junkPile: false, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition);
+        CollectionAssert.AreEqual(new[] { new SessionScriptMessage(705, 2, 0, "line 2 of 705") }, result.Messages.ToArray());
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, result.Failure, "the clear's run failed and the destroy says so");
+        Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObjectCondition(Exterior, "crate", DamageableObjectKind.Container), "the destroy still ends");
     }
 
     // ARC-WORLD-2502: a refused drop (the cell does not fit) comes before the generation: the container stays whole and ungenerated.
