@@ -62,6 +62,7 @@ public partial class TerrainViewerApp
     private void ChooseHeroItems(GameSessionOwner session, AreaInventoryHost host)
     {
         var result = session.EquipBest(session.Version, entity => host.Wearable(session, entity, _areaKitWear), (_, _) => true, host.InsertCheck, host.ItemScripts(session));
+        ShowEquipBest(result);
         _traitEquipmentResult = $"best {result.Disposition} {result.Failure} steps={result.Steps.Count} worn={session.QueryEquipment().Worn.Count}";
         GD.Print($"ARC-MAGIC-046 trait-equipment {_traitEquipmentResult} wielded=[{string.Join(",", result.Steps.Where(s => s.Wielded is not null).Select(s => $"{s.Slot}:{s.Wielded}"))}] "
             + $"unsupported=[{string.Join(",", result.Steps.Where(s => s.Unsupported is not null).Select(s => s.Unsupported))}]");

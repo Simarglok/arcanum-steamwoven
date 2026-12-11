@@ -170,6 +170,14 @@ public partial class TerrainViewerApp
         foreach (var entry in AreaScriptMessages.Entries(lines.Select(message => new AreaPrintedLine(message.Kind, message.Text)))) PostMessage(entry, "script line");
     }
 
+    // ARC-SCRIPT-4495: the printed lines and eye candy of the item scripts a best-wield of the hero ran, as a follower's rewield shows them.
+    private void ShowEquipBest(EquipBestResult result)
+    {
+        var show = AreaEquipBestShow.Of(result);
+        foreach (var entry in show.Lines) PostMessage(entry, "script line");
+        _queuedScriptEyeCandies.AddRange(show.EyeCandies);
+    }
+
     // ARC-COMBAT-4127: the hero's followers, following or waiting, that are no group companion here (nor a companion row of the shown map).
     private string[] AiLedOut(GameSessionOwner session, AreaInventoryMap map, IReadOnlySet<AreaObjectKey> companions)
     {
