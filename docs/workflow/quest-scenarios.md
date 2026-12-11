@@ -155,7 +155,7 @@ sector), the move given up when the loaded window no longer holds the actor (`Ad
 route planned over the windows (`AreaMapWalk.Plan`): the progress count and the follower's next target, used by the native walk stage too. `QuestWindowWalk` (kit) is the walker: one session, a grid actor and a route follower per window, the window load
 (`AreaLoadOperation`), `AreaMapGoalHandOff.Resume` on each move; a load runs in one go and the actor walks `MeanwhileFrames` = 1 frame meanwhile (the stage's frame a second of load). The one test walks the stage's former sample (701 route cells, 11 moves, about 19 s with the
 9 s plan) and asserts what the stage asserted without a window: the follower never stops, at most 6 steps a frame, the session holds the actor at every frame end, each move stands the actor on its cell inside the new core, no centre repeats, the session is one, no move is given up,
-the goal is reached. Not modelled: the drawn window and the camera (the windowed `walk` stub, first window move, 4 s), the load running in the background while the viewer draws, panels that hold a move (`StreamHeld`). The `--all` run still walks the whole route windowed (S2b-2).
+the goal is reached. Not modelled: the drawn window and the camera (the windowed `walk` stub, first window move, 4 s), the load running in the background while the viewer draws, panels that hold a move (`StreamHeld`). The whole route to the town sector (88 sectors, 71 moves) is the second test (`The_hero_walks_the_full_route_to_the_town_through_every_window_move`, about 99 s with the plan, ARC-DEV-4490); the windowed stage never walks it, `--all` included.
 
 ## Where the headless twin can drift from the viewer
 

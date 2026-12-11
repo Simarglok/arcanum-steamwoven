@@ -22,20 +22,27 @@ public sealed class QuestScenarioWindowWalkRealDataTests
     internal static readonly AreaStepCell Start = new(92958, 82592);
     // The stage's sample goal: route cell 700 of the full walk, about 10 window moves from the start.
     internal static readonly AreaStepCell SampleGoal = new(92613, 82756);
+    // ARC-DEV-4490: the stage's full goal, the middle of the Shrouded Hills town sector (1409, 1314): 88 sectors, 71 window moves (the windowed stage no longer walks it).
+    internal static readonly AreaStepCell FullGoal = new(1409 * 64 + 32, 1314 * 64 + 32);
     private const int FrameLimit = 20000, StallFrames = 300;
 
     [TestMethod, TestCategory("RealData")]
-    public void The_hero_walks_the_sample_route_through_every_window_move()
+    public void The_hero_walks_the_sample_route_through_every_window_move() => WalkRoute(SampleGoal, 8, "sample");
+
+    [TestMethod, TestCategory("RealData")]
+    public void The_hero_walks_the_full_route_to_the_town_through_every_window_move() => WalkRoute(FullGoal, 60, "full");
+
+    private static void WalkRoute(AreaStepCell goal, int minMoves, string label)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var walk = QuestWindowWalk.Open(root, Map, Start);
         Assert.AreEqual(Start, walk.Cell, "the actor stands on the start");
         var session = walk.Session;
-        var route = walk.PlanRoute(SampleGoal);
+        var route = walk.PlanRoute(goal);
         Assert.AreEqual(AreaWindowRouteStatus.Found, route.Status, "NO_ROUTE " + route.Detail);
         var planSeconds = clock.Elapsed.TotalSeconds;
-        var steer = new AreaWindowRouteSteer(route.Cells, SampleGoal);
+        var steer = new AreaWindowRouteSteer(route.Cells, goal);
 
         void Steer()
         {
@@ -64,14 +71,14 @@ public sealed class QuestScenarioWindowWalkRealDataTests
                 Assert.AreEqual(move.Actor, cell, $"SEAM_AT_MOVE {move.Actor} {cell}");
                 Assert.IsTrue(Math.Abs(move.To.X - (cell.X >> 6)) <= 1 && Math.Abs(move.To.Y - (cell.Y >> 6)) <= 1, $"ACTOR_OUTSIDE_CORE {move.To} {cell}");
             }
-            if (walk.Grid.State.Phase == MovementPhase.Settled && cell == SampleGoal) break;
+            if (walk.Grid.State.Phase == MovementPhase.Settled && cell == goal) break;
             Assert.IsTrue(walk.Frames - steer.LastProgress < StallFrames, $"STALLED frame={walk.Frames} at={cell} reached={steer.Reached}/{steer.Count - 1}");
         }
-        Assert.AreEqual(SampleGoal, walk.Cell, $"GOAL_NOT_REACHED frames={walk.Frames} reached={steer.Reached}/{steer.Count - 1}");
+        Assert.AreEqual(goal, walk.Cell, $"GOAL_NOT_REACHED frames={walk.Frames} reached={steer.Reached}/{steer.Count - 1}");
         foreach (var move in walk.Moves) Assert.AreNotEqual(move.From, move.To, "CENTRE");
-        Assert.IsTrue(walk.Moves.Count >= 8, $"MOVES {walk.Moves.Count}");
+        Assert.IsTrue(walk.Moves.Count >= minMoves, $"MOVES {walk.Moves.Count}");
         Assert.AreEqual(0, walk.GivenUp, "MOVE_GIVEN_UP");
         Assert.AreSame(session, walk.Session, "SESSION_NOT_CARRIED");
-        Console.WriteLine($"ARC-DEV-4445 walk routeCells={route.Cells.Count} windows={route.WindowLoads} planSeconds={planSeconds:F0} frames={walk.Frames} moves={walk.Moves.Count} maxSteps={maxSteps} retargets={steer.Retargets} seconds={clock.Elapsed.TotalSeconds:F0}");
+        Console.WriteLine($"ARC-DEV-4445 walk {label} routeCells={route.Cells.Count} windows={route.WindowLoads} planSeconds={planSeconds:F0} frames={walk.Frames} moves={walk.Moves.Count} maxSteps={maxSteps} retargets={steer.Retargets} seconds={clock.Elapsed.TotalSeconds:F0}");
     }
 }
