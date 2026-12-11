@@ -390,5 +390,61 @@ class RingTest(unittest.TestCase):
         self.assertIn("# Rings over buttons", table.read_text())
 
 
+class MenuRingTest(unittest.TestCase):
+    """#4391: the menu strips' rings stand on the dome of the pack's frame of their button (up and left of the art's middle), not on the art's rectangle."""
+    SIDE = 61 * 2.4
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._temp.cleanup)
+        self.root = Path(self._temp.name)
+        (self.root / "baked" / "x1").mkdir(parents=True)
+        (self.root / "captures").mkdir()
+        size = 80
+        image = pngio.Image(size, size, bytearray(size * size * 4))
+        for y in range(size):
+            for x in range(size):
+                if 24 <= math.hypot(x + 0.5 - 40, y + 0.5 - 40) < 32:
+                    image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((200, 150, 60, 255))
+        pngio.write(self.root / "baked" / "x1" / "hardware.menu_ring.png", image)
+
+    def capture(self, art: int, dx_px: float = 0.0, on_dome: bool = True):
+        dx, dy = centring_check.BUTTON_DOMES[art] if on_dome else (0.0, 0.0)
+        ring_side = self.SIDE * 1.2
+        button = {"label": f"art {art}", "x": 100.0, "y": 50.0, "w": self.SIDE, "h": self.SIDE}
+        ring = {"label": "hardware.menu_ring", "x": 100.0 + self.SIDE / 2 + dx * 2.4 - ring_side / 2 + dx_px, "y": 50.0 + self.SIDE / 2 + dy * 2.4 - ring_side / 2, "w": ring_side, "h": ring_side}
+        (self.root / "captures" / "new-character.json").write_text(json.dumps({"schema": 1, "window": "new-character", "size": [2560, 1440], "step": "x1", "kit": [ring], "art": [button]}))
+        return centring_check.check_rings(self.root / "captures", self.root / "baked")[0]
+
+    def test_a_ring_on_the_dome_passes_and_one_on_the_art_middle_fails(self):
+        for art in (321, 323):
+            (row,) = self.capture(art)
+            self.assertEqual("dome", row.state)
+            self.assertEqual("pass", row.result, row)
+            self.assertAlmostEqual(0.0, row.distance, places=6)
+            (row,) = self.capture(art, on_dome=False)   # the rectangle's middle: 2.6 to 3.6 units off the dome
+            self.assertEqual("FAIL", row.result)
+            self.assertGreater(row.distance, 2.5)
+
+    def test_half_a_pixel_is_the_recorded_grid_exception_and_a_whole_one_fails(self):
+        (row,) = self.capture(321, dx_px=0.5)
+        self.assertEqual("grid", row.result)
+        (row,) = self.capture(321, dx_px=1.0)
+        self.assertEqual("FAIL", row.result)
+
+    def test_the_menu_ring_has_no_fallback_to_the_pocket(self):
+        pngio.write(self.root / "baked" / "x1" / "hardware.menu_ring.png", pngio.Image(8, 8, bytearray(8 * 8 * 4)))
+        rows = self.capture(321)
+        self.assertTrue(all(row.result == "FAIL" for row in rows))
+        self.assertTrue(any("opening unreadable" in row.note for row in rows))
+
+    def test_the_domes_are_the_composers_discs(self):
+        """The numbers of the check and of `SteamwovenKitTable` (the composer puts the ring on them) are one."""
+        import re
+        source = (Path(centring_check.__file__).resolve().parents[2] / "tools" / "terrain-viewer" / "Core" / "SteamwovenKitComposer.cs").read_text()
+        found = {name: (float(x), float(y)) for name, x, y in re.findall(r"(MenuBackDisc|MenuNextDisc) = \((-?[\d.]+), (-?[\d.]+)\)", source)}
+        self.assertEqual({"MenuBackDisc": centring_check.BUTTON_DOMES[323], "MenuNextDisc": centring_check.BUTTON_DOMES[321]}, found)
+
+
 if __name__ == "__main__":
     unittest.main()
