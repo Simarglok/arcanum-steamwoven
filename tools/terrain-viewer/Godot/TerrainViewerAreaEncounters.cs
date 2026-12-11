@@ -16,10 +16,8 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private (AreaWorldMapData Data, AreaEncounterHost Host)? _encounterHost;
-    // 0x560720: the world map's opener is refused until this host time (real milliseconds); 0 for none.
-    private long _worldMapLockedUntilHostMs;
     /// <summary>The real time the world map stays refused after an encounter (0x560720, the UI action 13 delay).</summary>
-    internal const long WorldMapEncounterLockMs = 4000;
+    internal const long WorldMapEncounterLockMs = AreaEncounterAftermath.WorldMapLockMs;
 
     /// <summary>The encounter host of the pass world: the tables of the loaded world-map data; null until it is loaded (no event is armed before).</summary>
     private AreaEncounterHost? EncounterHostNow()
@@ -31,55 +29,47 @@ public partial class TerrainViewerApp
         return held.Host;
     }
 
-    /// <summary>The place the Random Encounters hook acts at, or null when it does nothing (0x5595B0): not the start map, or the hero in a named area (0x4CB6A0).</summary>
-    private SessionEncounterSite? EncounterSiteNow()
-    {
-        if (_areaSession is null || _readyArea is not { } area || _worldMapData is not { Data: { } data } || _worldActor.Session is not AreaGridSession grid) return null;
-        if (area.Snapshot.RuntimeMap != data.StartRuntime) return null;
-        var hero = PcCell();
-        var heroCell = new CellCoord(checked((int)hero.X), checked((int)hero.Y));
-        if ((AreaStartMapAreas.AreaAt(data, area.Snapshot.Sectors, heroCell) ?? 0) != 0) return null;
-        // 0x566CC0: the world-map marker while the party travels with the map open, else the hero.
-        var location = WorldMapOpen && _worldMap is { Travelling: true } map ? WorldTravelGeometry.Location(map.Position, data.Width) : new TravelLocation(hero.X, hero.Y);
-        var sector = WorldTravelGeometry.Sector(location);
-        var word = new TerrainWord(data.Sectors.TerrainWordAt(sector.X, sector.Y));
-        var outside = word.Value == TerrainWord.OutsideGrid;
-        var place = new EncounterPlace(location, outside ? -1 : word.Base, outside ? -1 : word.Second, AreaStartMapAreas.InTownMapSector(data, area.Snapshot.Sectors, location), SleepOpen);
-        var steps = grid.Snapshot;
-        return new(new SessionMapId(CurrentAreaMap), place, heroCell)
-        {
-            DropMap = AreaDropMapNow(),
-            // 0x4D7110, as far as the shown window's terrain tells (a tile outside it cannot be judged and counts as free).
-            Blocked = cell => steps.Terrain(new(cell.X, cell.Y))?.Disposition == CardinalTraversalDisposition.Blocked,
-        };
-    }
+    /// <summary>The place the Random Encounters hook acts at, or null when it does nothing (0x5595B0): the decision is <see cref="AreaEncounterSites"/>'s, the viewer's live side is <see cref="ViewerEncounterLive"/>.</summary>
+    private SessionEncounterSite? EncounterSiteNow() => AreaEncounterSites.At(new ViewerEncounterLive(this));
 
-    /// <summary>After a pass: logs what the Random Encounters events did and acts on a fired one as the hook does (0x5595B0). The opener of the world map refuses while the lock runs.</summary>
+    /// <summary>After a pass: logs what the Random Encounters events did and acts on a fired one as the hook does (0x5595B0): <see cref="AreaEncounterAftermath"/>. The opener of the world map refuses while the lock runs.</summary>
     private void HandleEncounterNotices(long hostMs)
     {
         if (_areaSession is not { } session) return;
-        foreach (var notice in session.TakeEncounterNotices())
-        {
+        var notices = session.TakeEncounterNotices();
+        if (notices.Count == 0) return;
+        _encounterAftermath.Handle(notices, hostMs, new ViewerEncounterLive(this), notice =>
             GD.Print($"ARC-WORLD-1159 encounter outcome={notice.Outcome} roll={notice.Roll} table={notice.Table} row={notice.Row} made={notice.Made.Count} lost={notice.Lost} rearmed={notice.Rearmed}"
-                + (notice.Place is { } place ? $" at=({place.Location.X},{place.Location.Y}) rest={place.RestWindowOpen}" : ""));
-            _lastEncounterNotice = notice;
-            if (notice.Outcome != SessionEncounterOutcome.Fired) continue;
-            _encountersFired++;
-            // RK16 (0x442260): the creature's creation finish runs the restock body, so a made critter's goods are generated from the frame as a script-made critter's are.
-            foreach (var made in notice.Made) QueueCreatedInventory(made.Entity);
-            if (WorldMapOpen && _worldMap is { } map)
-            {
-                _worldMapLockedUntilHostMs = hostMs + WorldMapEncounterLockMs;
-                if (map.Travelling) LandWorldMap(map.Cancel(), "random encounter");
-                else EndWorldMap();
-            }
-            else if (SleepOpen) EndSleep();
-        }
+                + (notice.Place is { } place ? $" at=({place.Location.X},{place.Location.Y}) rest={place.RestWindowOpen}" : "")));
+    }
+
+    // ARC-DEV-4448: the count of fired rolls, the last notice and the world map's lock after one are the aftermath record's (Arcanum.World).
+    private readonly AreaEncounterAftermath _encounterAftermath = new();
+
+    /// <summary>The viewer's live side of the encounter place and aftermath: its area session, the window's sectors, the world map panel, the rest window and the created-inventory queue.</summary>
+    private sealed class ViewerEncounterLive(TerrainViewerApp app) : IEncounterSiteLive, IEncounterAftermathLive
+    {
+        public AreaWorldMapData? Data => app._worldMapData?.Data;
+        public int? ShownMap => app._areaSession is null || app._readyArea is not { } area || app._worldActor.Session is not AreaGridSession ? null : area.Snapshot.RuntimeMap;
+        public IReadOnlyList<Arcanum.Data.Area.AreaSectorRecord> Sectors => app._readyArea!.Snapshot.Sectors;
+        public (long X, long Y) HeroTile => app.PcCell();
+        public TravelLocation? Marker => app.WorldMapOpen && app._worldMap is { Travelling: true } map && app._worldMapData?.Data is { } data ? WorldTravelGeometry.Location(map.Position, data.Width) : null;
+        public bool RestWindowOpen => app.SleepOpen;
+        public SessionMapId Map => new(app.CurrentAreaMap);
+        public Arcanum.Simulation.Items.IDropMap? DropMap => app.AreaDropMapNow();
+        // 0x4D7110, as far as the shown window's terrain tells (a tile outside it cannot be judged and counts as free).
+        public bool Blocked(CellCoord cell) => ((AreaGridSession)app._worldActor.Session!).Snapshot.Terrain(new(cell.X, cell.Y))?.Disposition == CardinalTraversalDisposition.Blocked;
+        public bool WorldMapOpen => app.WorldMapOpen && app._worldMap is not null;
+        public bool Travelling => app._worldMap is { Travelling: true };
+        public void QueueCreatedInventory(string entity) => app.QueueCreatedInventory(entity);
+        public void LandJourneyAtMarker() => app.LandWorldMap(app._worldMap!.Cancel(), "random encounter");
+        public void CloseWorldMap() => app.EndWorldMap();
+        public void CloseRestWindow() => app.EndSleep();
     }
 
     // The stage "encounters" turns the encounters on in a native smoke run (they are off for every other stage).
     private bool _encountersForSmoke;
-    private SessionEncounterNotice? _lastEncounterNotice;
-    private int _encountersFired;
-    internal long WorldMapLockedUntilForSelfTest => _worldMapLockedUntilHostMs;
+    internal long WorldMapLockedUntilForSelfTest => _encounterAftermath.LockedUntilMs;
+    internal int EncountersFiredForSelfTest => _encounterAftermath.Fired;
+    internal SessionEncounterNotice? LastEncounterNoticeForSelfTest => _encounterAftermath.Last;
 }
