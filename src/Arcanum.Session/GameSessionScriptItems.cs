@@ -149,7 +149,7 @@ public sealed partial class GameSessionOwner
         var wornWieldOff = item.Worn && item.ScriptPoints.Contains(SessionScriptPoint.WieldOff) && (scripts is null || holder is null || !KnownNpc(holder));
         if (scripts is null && item.ScriptPoints.Contains(SessionScriptPoint.RemoveItem) || item.ScriptPoints.Contains(Arcanum.Scripting.Scr.ScrPoint.Destroy) || wornWieldOff)
             return new(item, $"destroy item named {name} would run a destroy, remove-item or wield-off script of {item.Entity}, which is not modelled", GameSessionFailure.ItemScriptUnsupported);
-        if (scripts is not null && RunRemovalScript(item.Entity, holder, item.ScriptPoints, scripts).Done is { } dry)
+        if (scripts is not null && !RemovalAtLine(item.Entity, holder, item.ScriptPoints, scripts) && RunRemovalScript(item.Entity, holder, item.ScriptPoints, scripts).Done is { } dry)
             return new(item, $"destroy item named {name}: the wield-off or remove-item script of {item.Entity} cannot be applied ({dry.Failure})", dry.Failure);
         if (HasItemRuns(item.Entity) || item.Worn && item.ItemSpells)
             return new(item, $"destroy item named {name}: {item.Entity} is the source of a running spell or carries worn item spells", GameSessionFailure.ItemEffectUnsupported);
@@ -173,6 +173,8 @@ public sealed partial class GameSessionOwner
         if (plan.Refusal is not null) return RejectItem(plan.Failure);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         // ARC-SCRIPT-2854 (IE3): the removal's remove-item script (28) with the holder as the triggerer, made and prepared before anything applies, committed with the destroy (the original destroys after the removal ran it).
+        // ARC-SCRIPT-4442 (IAT39): over a host that applies at a line the item is deleted after its remove-item script ran at its line.
+        if (RemovalAtLine(item.Entity, holder, item.ScriptPoints, scripts)) return DestroyAtLine(item.Entity, holder, scripts!);
         var removal = scripts is null ? new RemovalScripted(null, null) : RunRemovalScript(item.Entity, holder, item.ScriptPoints, scripts);
         if (removal.Done is { } refused) return refused;
         removal.Runs?.Commit();

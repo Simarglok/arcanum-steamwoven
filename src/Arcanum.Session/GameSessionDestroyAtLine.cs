@@ -1,0 +1,45 @@
+namespace Arcanum.Session;
+
+/// <summary>
+/// ARC-SCRIPT-4442 (ledger IAT39; exe 0x43CCA0 → 0x466E00 → 0x467860 → 0x467CB0): the removal run of an item a script or a use destroys out of a holder's list, over a host that applies at a line. The original takes the item out of the list, runs the
+/// remove-item script (28, the holder as the triggerer, the answer unused) and only then places and flags the item destroyed; a script never undoes the destroy. Contract: docs/research/ledger/scripts.md.
+/// </summary>
+public sealed partial class GameSessionOwner
+{
+    /// <summary>
+    /// Whether the removal of <paramref name="entity"/> out of <paramref name="holder"/> (null: the hero) runs its remove-item script at its line: a host that answers <see cref="ISessionItemScriptHost.AppliesAtLine"/> for the shown map, an item with
+    /// point 28, a row the host reads, revisions to spare. A worn item of an NPC (its wield-off 25 needs the wearer's context) keeps the planned run.
+    /// </summary>
+    private bool RemovalAtLine(string entity, string? holder, IReadOnlyList<int> points, ISessionItemScriptHost? scripts) =>
+        scripts is not null && points.Contains(SessionScriptPoint.RemoveItem) && scripts.AppliesAtLine(_actor.Map.RuntimeMap)
+        && _revision < long.MaxValue - 4 - TransferMoveRevisions
+        && !(holder is not null && points.Contains(SessionScriptPoint.WieldOff) && KnownNpc(holder) && NpcItemWorn(holder, entity))
+        && !ItemRowOfOtherMap(entity, scripts);
+
+    /// <summary>
+    /// The destroy of an item whose removal runs at its line (<see cref="RemovalAtLine"/>): remove item (28) applies every effect group at its line, then the item is deleted (unless a line destroyed it), one revision for the destroy. The item stays in the
+    /// holder's list while 28 runs (the session has no off-list state), and its destroy script (2) is not run here. A run refused after lines applied keeps them and the destroy (the result is Changed with the failure named).
+    /// </summary>
+    private InventoryMutationResult DestroyAtLine(string entity, string? holder, ISessionItemScriptHost scripts)
+    {
+        // The item stays in its list while 28 runs, so a line that destroys its own item reaches this destroy again: the nested one is the outer destroy's (it deletes the item when 28 ended), and runs nothing.
+        if (!_removingAtLine.Add(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, entity, null, Version);
+        try { return DestroyAtLineCore(entity, holder, scripts); }
+        finally { _removingAtLine.Remove(entity); }
+    }
+
+    private readonly HashSet<string> _removingAtLine = new(StringComparer.Ordinal);
+
+    private InventoryMutationResult DestroyAtLineCore(string entity, string? holder, ISessionItemScriptHost scripts)
+    {
+        var complexity = _inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0;
+        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { NpcTriggerer = holder is not null && KnownNpc(holder), AtLine = true, ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
+        runs.Run(SessionScriptPoint.RemoveItem, entity, holder ?? SessionEventKinds.PlayerEntity, null);
+        ThrowIfDisposed();
+        if (!IsItemDestroyed(entity)) DestroyObject(entity);
+        var failure = runs.FinishAtLine();
+        ThrowIfDisposed();
+        if (_revision != long.MaxValue) Revise();
+        return new(GameSessionDisposition.Changed, failure, entity, null, Version) { Scripts = runs.Runs, Messages = runs.Messages };
+    }
+}
