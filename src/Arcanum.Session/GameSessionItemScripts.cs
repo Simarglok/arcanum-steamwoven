@@ -995,6 +995,7 @@ public sealed partial class GameSessionOwner
         private GameSessionFailure PlanNpc(ScrEffectRequest change, List<SessionEffect> entries, Dictionary<int, SessionEffectDefinition> definitions, List<NpcEffectOp> ops, bool wearer)
         {
             var number = change.Effect;
+            if (wearer) SyncNpcList();
             if (change.Change != ScrEffectChange.Add)
             {
                 var index = entries.FindIndex(entry => entry.Number == number);
@@ -1018,12 +1019,31 @@ public sealed partial class GameSessionOwner
             return GameSessionFailure.None;
         }
 
-        // ARC-SCRIPT-4411 (IAT36): the NPC wearer's effect list as its reads see it. A run applied at its line (Live) changes the NPC's own list through the host, so the reads take the list as the session holds it now, every time; the copy made at
-        // construction is the planned runs' list, which only the runs' own actions change. A run that left collected actions on the NPC's list (the host could not apply them at their line) keeps the copy, which holds them.
-        private (IReadOnlyList<SessionEffect> Entries, IReadOnlyDictionary<int, SessionEffectDefinition> Definitions) NpcList() =>
-            Live && _npc is { } npc && _npcOps.Count == 0 && _owner.QueryNpcEffects(npc.Target) is { } view
-                ? (view.Entries, view.Definitions.ToDictionary(rule => rule.Number))
-                : (_entries, _definitions);
+        // ARC-SCRIPT-4411 (IAT36): the NPC wearer's effect list as its reads and its planned actions see it. A run applied at its line (Live) changes the NPC's own list through the host, so the copy made at construction (the planned runs'
+        // list, which only the runs' own actions change) goes stale: while Live the copy is rebuilt from the list as the session holds it, with the actions this move left collected (the host could not apply them at their line) replayed over it.
+        private (IReadOnlyList<SessionEffect> Entries, IReadOnlyDictionary<int, SessionEffectDefinition> Definitions) NpcList()
+        {
+            SyncNpcList();
+            return (_entries, _definitions);
+        }
+
+        private void SyncNpcList()
+        {
+            if (!Live || _npc is not { } npc || _owner.QueryNpcEffects(npc.Target) is not { } view) return;
+            _entries.Clear();
+            _entries.AddRange(view.Entries);
+            _definitions.Clear();
+            foreach (var rule in view.Definitions) _definitions[rule.Number] = rule;
+            foreach (var op in _npcOps)
+            {
+                if (op.Add is { } added)
+                {
+                    _definitions[added.Number] = added;
+                    _entries.Add(new SessionEffect(added.Number, op.AddCause));
+                }
+                else if (op.RemoveNumber is { } number && _entries.FindIndex(entry => entry.Number == number) is var index and >= 0) _entries.RemoveAt(index);
+            }
+        }
 
         private int? NpcAptitude(NpcWearer npc) { var (entries, definitions) = NpcList(); return _owner.NpcScriptAptitude(npc, entries, definitions); }
 

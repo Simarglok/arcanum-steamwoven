@@ -178,7 +178,6 @@ public sealed partial class GameSessionOwner
     /// stays whatever a run comes to (IAD4). Runs is null when no worn item has a wield script (or the NPC is not listed: ItemScriptUnsupported); otherwise the runs (their lines and eye candy are the caller's to show) and the failure of a run the session could
     /// not finish. One revision when anything applied or was committed.
     /// </summary>
-    [OriginalFunction(0x465530, OriginalFunctionScope.Partial)]
     internal (GameSessionFailure Failure, ItemScriptRuns? Runs) RewieldNpcAtLine(SessionMapId map, SessionLifeTarget target, string npc, IReadOnlyList<int> stored, ISessionItemScriptHost host)
     {
         ThrowIfDisposed();
