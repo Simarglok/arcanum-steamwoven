@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>ARC-SCRIPT-4463 (ledger IAT32, IAD4, IAT28): the readers of a run's skip-default answer other than the destroy, dying, damage, will-KOS and examine readers of #4378 read the answer of a run the host refused after a line applied at
 /// its line, as the original's dispatcher returns it (0x441980 has no refusal). Scripts: 870 sets flag 2370, asks for a teleport of its attachee (refused by this host after the flag applied) and skips the default; 871 the same with
-/// flag 2371 and run default; 872 asks the teleport first (nothing applied before the refusal); 873 sets a flag, then calls an unreadable script (a call stop after an applied line) and skips the default.</summary>
+/// flag 2371 and run default; 872 asks the teleport first (nothing applied before the refusal); 873 sets a flag, then calls the unreadable 874 (a call stop after an applied line: no answer of the script) and ends run default.</summary>
 [TestClass]
 public sealed class AreaAnswerReadersTests
 {
@@ -55,6 +55,8 @@ public sealed class AreaAnswerReadersTests
             var skip = ScrCatalogue.Action.ReturnSkipDefault;
             Write("scr/00870refusedskip.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2370))), Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(skip))));
             Write("scr/00871refuseddefault.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2371))), Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00873callstop.scr", Program(0, Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2373))), Do(new(ScrCatalogue.Action.CallScript, N(874), N(0), (Attachee, -1), (Attachee, -1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            Write("scr/00874unreadable.scr", [1, 2, 3]);
             Write("scr/00872refusedfirst.scr", Program(0, Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(skip))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
@@ -119,8 +121,6 @@ public sealed class AreaAnswerReadersTests
     [TestMethod]
     public void A_bed_run_refused_after_a_line_answers_as_its_script_does()
     {
-        Check("bed", Scenery, ScrPoint.Use, (h, r, s) => h.RunBed(r, s.Rules.Scripts).Use, ran => ran.Run is null ? AreaBedAnswer.NotModelled : ran.Run.Outcome == ScrOutcome.RunDefault ? AreaBedAnswer.RunDefault : AreaBedAnswer.SkipDefault,
-            AreaBedAnswer.SkipDefault, AreaBedAnswer.RunDefault, AreaBedAnswer.SkipDefault);
         WithContent(content =>
         {
             foreach (var (script, expected) in new[] { (870, AreaBedAnswer.SkipDefault), (871, AreaBedAnswer.RunDefault) })
@@ -164,22 +164,73 @@ public sealed class AreaAnswerReadersTests
                 Assert.IsTrue(caught.Script!.AppliedAtLine, $"{script}: {caught.Script.Detail}");
                 Assert.AreEqual(!stops, caught.AttackEvent, $"{script}: the script's own answer is read ({caught.Detail})");
             }
+            using var untouched = ConversationSessionFixture.CreateWithHero();
+            var first = PointRow(1, Npc, AreaUseScriptHost.CatchingThiefPoint, 872);
+            var firstHost = Host(untouched, content, first);
+            var notReady = AreaPickPocket.Caught(untouched, first, E(first), row => firstHost.RunCatchingThief(row, untouched.Rules.Scripts), _ => { });
+            Assert.IsFalse(notReady.Script!.AppliedAtLine);
+            Assert.IsFalse(notReady.AttackEvent, "nothing applied before the refusal: Not ready, no answer");
+        });
+    }
+
+    // A run a call ended applied its lines, but the answer is not the script's (the original skips the callee and goes on), so no reader takes it: the door opens, the reading goes on, the death goes on.
+    [TestMethod]
+    public void A_run_a_call_ended_after_an_applied_line_has_no_answer_at_any_reader()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var row = PointRow(1, Scenery, ScrPoint.Use, 873);
+            var host = Host(session, content, row);
+            var ran = host.RunUseScript(E(row), host.Pc, host.Pc, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.Refused, ran.Outcome, ran.Detail);
+            Assert.AreEqual(ScrStop.UnreadableScript, ran.Run!.Stop);
+            Assert.IsTrue(ran.AppliedAtLine);
+            Assert.IsTrue(host.GlobalFlag(2373), "the flag applied at its line");
+            Assert.IsFalse(AreaUseScriptHost.AnswerStands(ran));
+            Assert.IsFalse(AreaUseScriptHost.UseStops(ran));
+            Assert.IsFalse(AreaUseScriptHost.DyingStops(ran));
+            Assert.IsTrue(AreaUseScriptHost.ReadingGoesOn(ran));
+            Assert.IsTrue(AreaScriptHooks.RefusedHeartbeatGoesOn(ran));
+        });
+    }
+
+    // ReadingGoesOn of a written item reads the answer of an effects-rejected or refused-teleport run after an applied line, as of an applied one.
+    [TestMethod]
+    public void A_reading_goes_on_as_the_answer_of_a_refused_run_after_an_applied_line_says()
+    {
+        WithContent(content =>
+        {
+            foreach (var (script, goesOn) in new[] { (870, false), (871, true) })
+            {
+                using var session = ConversationSessionFixture.CreateWithHero();
+                var row = PointRow(1, Scenery, ScrPoint.Use, script);
+                var host = Host(session, content, row);
+                var ran = host.RunUseScript(E(row), host.Pc, host.Pc, session.Rules.Scripts);
+                Assert.IsTrue(ran.AppliedAtLine, ran.Detail);
+                Assert.AreEqual(goesOn, AreaUseScriptHost.ReadingGoesOn(ran), $"{script}: {ran.Outcome}");
+            }
+            using var untouched = ConversationSessionFixture.CreateWithHero();
+            var first = PointRow(1, Scenery, ScrPoint.Use, 872);
+            var firstHost = Host(untouched, content, first);
+            var firstRan = firstHost.RunUseScript(E(first), firstHost.Pc, firstHost.Pc, untouched.Rules.Scripts);
+            Assert.IsFalse(firstRan.AppliedAtLine);
+            Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(firstRan), $"nothing applied: {firstRan.Outcome} stops the reading as before");
         });
     }
 
     [TestMethod]
-    public void A_refused_run_with_a_script_stop_after_an_applied_line_keeps_its_answer_and_a_reading_goes_on_as_it_says()
+    public void The_answer_of_a_refused_run_with_a_run_stands_only_after_an_applied_line()
     {
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero();
             var row = PointRow(1, Scenery, ScrPoint.Use, 870);
             var ran = Host(session, content, row).RunUseScript(E(row), null, null, session.Rules.Scripts);
-            var refused = new AreaScriptedUse(AreaScriptedUseOutcome.Refused, null, [], ran.Run, "a call stop") { AppliedAtLine = true };
+            var refused = new AreaScriptedUse(AreaScriptedUseOutcome.Refused, null, [], ran.Run, "an absent dialog NPC") { AppliedAtLine = true };
             Assert.IsTrue(AreaUseScriptHost.AnswerStands(refused), "refused after an applied line, with a run");
             Assert.IsFalse(AreaUseScriptHost.ReadingGoesOn(refused), "skip default stops the reading");
             Assert.IsFalse(AreaUseScriptHost.AnswerStands(refused with { AppliedAtLine = false }), "nothing applied: no answer");
-            Assert.IsTrue(AreaUseScriptHost.ReadingGoesOn(refused with { AppliedAtLine = false }));
             Assert.IsFalse(AreaUseScriptHost.AnswerStands(refused with { Run = null }), "an early refusal has no run");
         });
     }
