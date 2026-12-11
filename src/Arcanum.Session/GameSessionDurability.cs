@@ -237,7 +237,7 @@ public sealed partial class GameSessionOwner
                 }
             }
             // ARC-SCRIPT-4471 (ledger IAT33; 0x43CCA0 → 0x466E00 → 0x467860): the destroy of a worn item takes it out of its place first and runs its wield-off (25) and remove-item (28) scripts at their lines.
-            if (!_durability.Destroyed.Contains(entity)) DestroyWornAtLine(entity, slot);
+            if (!_durability.Destroyed.Contains(entity)) DestroyWornAtLine(entity, _equipment.SlotOf(entity));  // the destroy point's script may have moved the item: its slot is read again
             if (!_durability.Destroyed.Contains(entity)) DestroyObject(entity);
             Revise();
             return new(GameSessionDisposition.Changed, GameSessionFailure.None, null, ItemBreakStep.Deleted, slot, Version);

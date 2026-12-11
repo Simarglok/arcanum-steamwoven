@@ -26,6 +26,8 @@ public sealed partial class GameSessionOwner
         var npc = _inventory.NpcOf(entity) ?? _inventory.Seeds.Values.Select(listing => listing.HolderOf.GetValueOrDefault(entity)).FirstOrDefault(of => of is not null);
         if (npc is null || QueryHolderItems(npc)?.FirstOrDefault(listed => listed.Entity == entity) is not { } item || !item.Facts.Worn) return false;
         var facts = item.Facts;
+        // The unwear needs the NPC's worn record, as the take-off does: one that does not fit the saved budget runs nothing.
+        if (!_inventory.NpcWorn.ContainsKey(npc) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return false;
         var context = NpcDropContext(npc, facts);
         if (context is null || !context.Host.AppliesAtLine(_actor.Map.RuntimeMap)) return false;
         return RunDestroyRemoval(entity, context.Host, npc, facts.Complexity, facts.HasScript(SessionScriptPoint.WieldOff), facts.HasScript(SessionScriptPoint.RemoveItem), npc, true);
