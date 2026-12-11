@@ -62,6 +62,14 @@ class ApplyFocusGuardTests(unittest.TestCase):
             self.assertIn("system program", note)
         self.assertIn("sip", run_queue.UNGUARDED_STATES)
 
+    def test_a_script_with_a_system_interpreter_line_counts_as_a_system_program(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            script, plain = Path(temp) / "run.sh", Path(temp) / "tool"
+            script.write_text("#!/bin/bash\necho\n")
+            plain.write_text("#!/Users/me/venv/bin/python\n")
+            self.assertEqual(self.apply("window", (str(script),))[0][0], "sip")
+            self.assertEqual(self.apply("window", (str(plain),))[0][0], "queue")
+
     def test_runs_that_are_not_automated_windows_get_none(self) -> None:
         for kind in ("headless", "dotnet", "quick", "export"):
             (state, _), environment = self.apply(kind)
@@ -171,7 +179,7 @@ class UnguardedReportTests(unittest.TestCase):
                    {**base}, {**base},  # unrecorded and unguarded
                    {**base, "focusGuard": "none", "cwd": "/w/arc-y", "command": "godot --y"},
                    {**base, "kind": "dotnet"}, {**base, "startedAt": now - 3 * 86400, "focusGuard": "none"})
-        lines = run_queue.unguarded_report("2026-12-11")  # (the second entry names the library without setting the variable)
+        lines = run_queue.unguarded_report("2026-12-11")
         self.assertIn("5 window/solo runs", lines[0])
         self.assertIn("queue 1", lines[0])
         self.assertIn("smoke 1", lines[0])

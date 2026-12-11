@@ -1332,7 +1332,14 @@ def _system_program(name: str) -> bool:
     """A program of a folder System Integrity Protection guards (bash, sh, env, the system python): dyld removes the
     DYLD_* variables from its environment, so a guard set for it never reaches what it starts."""
     path = shutil.which(name) or name
-    return path.startswith(SIP_FOLDERS)
+    if path.startswith(SIP_FOLDERS):
+        return True
+    try:  # a script whose `#!` line names a system interpreter (/bin/bash, /usr/bin/env) is run through it
+        with open(path, "rb") as handle:
+            first = handle.readline(200)
+    except OSError:
+        return False
+    return first.startswith(b"#!") and first[2:].decode("utf-8", "replace").strip().startswith(SIP_FOLDERS)
 
 
 def entry_guard(entry: dict[str, Any]) -> str | None:

@@ -152,8 +152,8 @@ history held about 500 runs of such copies of one template).
   variable again below the system program (`env DYLD_INSERT_LIBRARIES=... godot`, as the smokes do): a queued run whose command
   is a system program is recorded as `sip` and listed as unguarded. `solo` runs are guarded too; a measurement that must not run
   as a background-only window takes `--take-focus`. `./arcanum package` loads it into the exported app of its native smoke
-  (a window the queue's `export` run opened unguarded before; the library guards any `.app` main executable, not only
-  `Godot*`). Not guarded: the owner's own launches (priority front), a run with `--take-focus` (`./arcanum run --take-focus`,
+  (a window the queue's `export` run opened unguarded before; the library guards a process named `Godot*` or
+  `Arcanum Steamwoven*`). Not guarded: the owner's own launches (priority front), a run with `--take-focus` (`./arcanum run --take-focus`,
   `./arcanum smoke --take-focus`, or `ARCANUM_TAKE_FOCUS=1`), a run on another system, a run whose command sets its own
   `DYLD_INSERT_LIBRARIES=` (state `replaced`, said on the run's line) and a run whose guard could not be built (state `none`,
   the reason on its line); headless, quick, dotnet and export runs open no window. A wrapper of a checkout before this change
