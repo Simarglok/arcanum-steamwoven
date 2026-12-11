@@ -86,6 +86,52 @@ public sealed class CreatedCritterDestroyRemoveScriptTests
         Assert.IsFalse(owner.IsItemDestroyed("relic"), "the script's answer (skip default) is ignored: the item is dropped, not deleted");
     }
 
+    // ARC-SCRIPT-4500 (ledger IAT40; exe 0x43CCA0 → 0x45E180 → 0x4639E0 → 0x467860 → 0x466E50): over a host that applies at a line the walk drops each item right after its scripts, so an item's remove-item script runs with the items walked before it already on the ground.
+    // On main the scripts were planned before anything moved and the drops came after them all.
+    [TestMethod]
+    public void A_destroyed_created_critters_item_runs_remove_item_with_the_items_walked_before_it_already_dropped()
+    {
+        var (owner, critters, host) = With();
+        using var _ = owner;
+        Script(host, FlagAndPrint());
+        host.AtLine = true;
+        var lying = new Dictionary<string, string[]>();
+        host.OnSlot = (code, point) => { if (point == SessionScriptPoint.RemoveItem) lying[code] = [.. owner.QueryPlacedItems().Select(placed => placed.Entity).OrderBy(name => name, StringComparer.Ordinal)]; };
+        var result = owner.DestroyCreatedObject(owner.Version, critters[0].Entity, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure), result.Failure.ToString());
+        CollectionAssert.AreEqual(new[] { "amulet", "relic" }, host.RemoveAsks.Distinct().ToArray(), "the list is walked from its last item");
+        CollectionAssert.AreEqual(new[] { "amulet", "glass" }, lying["amulet"], "the glass, walked first, lies on the ground when the amulet's script runs (the amulet itself is off the list already)");
+        CollectionAssert.AreEqual(new[] { "amulet", "glass", "relic" }, lying["relic"], "and both lie when the relic's runs");
+        CollectionAssert.AreEquivalent(new[] { "relic", "amulet", "glass" }, owner.QueryPlacedItems().Select(placed => placed.Entity).ToArray());
+        Assert.AreEqual(true, ReadFlag(owner, 3), "the runs' flag write applied");
+        Assert.AreEqual(2, result.Messages.Count, "the lines of both runs reach the caller");
+        Assert.IsNull(owner.QueryCreatedObject(critters[0].Entity), "the critter is destroyed after its walk");
+        Assert.AreEqual(3, owner.QueryItemDecays().Count, "each dropped item has its decay");
+    }
+
+    [TestMethod]
+    public void A_nested_destroy_of_the_walking_created_critter_does_nothing_and_its_items_are_all_dropped()
+    {
+        var (owner, critters, host) = With();
+        using var _ = owner;
+        Script(host, FlagAndPrint());
+        host.AtLine = true;
+        SessionCreatedObjectResult? nested = null;
+        SessionCreatedObjectsResult? nestedList = null;
+        host.OnSlot = (code, point) =>
+        {
+            if (point != SessionScriptPoint.RemoveItem || code != "relic" || nested is not null) return;
+            nested = owner.DestroyCreatedObject(owner.Version, critters[0].Entity, scripts: host);
+            nestedList = owner.DestroyCreatedObjects(owner.Version, [critters[0].Entity], host);
+            Assert.IsNull(owner.DestroyCreatedObjectRefusal(critters[0].Entity, scripts: host));
+        };
+        var result = owner.DestroyCreatedObject(owner.Version, critters[0].Entity, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure), result.Failure.ToString());
+        Assert.AreEqual((GameSessionDisposition.NoChange, GameSessionDisposition.NoChange), (nested?.Disposition, nestedList?.Disposition));
+        CollectionAssert.AreEquivalent(new[] { "relic", "amulet", "glass" }, owner.QueryPlacedItems().Select(placed => placed.Entity).ToArray(), "the nested destroy discarded nothing");
+        Assert.IsNull(owner.QueryCreatedObject(critters[0].Entity));
+    }
+
     [TestMethod]
     public void A_list_of_destroyed_created_critters_runs_the_scripts_critter_by_critter_in_one_step()
     {

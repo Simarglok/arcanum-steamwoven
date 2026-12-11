@@ -202,6 +202,9 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00979readalign100.scr", Program(Do(new(ScrCatalogue.Action.GetStat, N(19), (Player, -1), (Local, 6))), If(new(ScrCatalogue.Condition.Equal, (Local, 6), N(100)), setFlag, nothing), Do(RunDefault)));
             // ARC-SCRIPT-4442 (IAT39): 980, a remove-item script that destroys its own item (name 7014).
             Write("scr/00980destroyself14.scr", Program(Do(new(ScrCatalogue.Action.DestroyItemNamed, N(7014), (Player, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4500 (IAT40): 985 sets the flag when the triggerer no longer has the item named 7022 (the walk took it out and dropped it before this item's turn); 986 sets it when the triggerer follows the PC no more (the party links go before the walk).
+            Write("scr/00985lacks7022.scr", Program(If(new(ScrCatalogue.Condition.HasItemNamed, (Triggerer, -1), N(7022)), nothing, setFlag), Do(RunDefault)));
+            Write("scr/00986notfollowing.scr", Program(If(new(ScrCatalogue.Condition.FollowingPc, (Triggerer, -1), (Player, -1)), nothing, setFlag), Do(RunDefault)));
             Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
