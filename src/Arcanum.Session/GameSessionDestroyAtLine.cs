@@ -22,8 +22,18 @@ public sealed partial class GameSessionOwner
     /// </summary>
     private InventoryMutationResult DestroyAtLine(string entity, string? holder, ISessionItemScriptHost scripts)
     {
+        // The item stays in its list while 28 runs, so a line that destroys its own item reaches this destroy again: the nested one is the outer destroy's (it deletes the item when 28 ended), and runs nothing.
+        if (!_removingAtLine.Add(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, entity, null, Version);
+        try { return DestroyAtLineCore(entity, holder, scripts); }
+        finally { _removingAtLine.Remove(entity); }
+    }
+
+    private readonly HashSet<string> _removingAtLine = new(StringComparer.Ordinal);
+
+    private InventoryMutationResult DestroyAtLineCore(string entity, string? holder, ISessionItemScriptHost scripts)
+    {
         var complexity = _inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0;
-        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { NpcTriggerer = holder is not null && KnownNpc(holder), AtLine = true };
+        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { NpcTriggerer = holder is not null && KnownNpc(holder), AtLine = true, ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
         runs.Run(SessionScriptPoint.RemoveItem, entity, holder ?? SessionEventKinds.PlayerEntity, null);
         ThrowIfDisposed();
         if (!IsItemDestroyed(entity)) DestroyObject(entity);

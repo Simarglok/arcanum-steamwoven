@@ -68,6 +68,19 @@ public sealed partial class AreaWorldObjectScriptTests
     }
 
     [TestMethod]
+    public void An_item_whose_remove_item_script_destroys_itself_is_deleted_once_and_the_run_ends()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, entity) = HeroItemWith(session, content, SpentGeneric, 980);
+            var result = session.DestroyNamedItem(session.Version, null, SpentGeneric.Name, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure), result.Failure.ToString());
+            Assert.IsTrue(session.IsItemDestroyed(entity));
+        });
+    }
+
+    [TestMethod]
     public void An_npc_s_deleted_item_runs_remove_item_at_its_lines_before_it_is_deleted()
     {
         WithContent(content =>
