@@ -27,6 +27,10 @@ Return at most 40 lines: `PASS` or `FINDINGS`, then the findings most severe
 first with `file:line`, the failure and a suggested fix, then what you did not
 check. Report only what you verified in the files.
 
+If you built or ran anything (dotnet, Godot, tests), run
+`./arcanum tidy --apply --strict` in your own workspace before the report
+([cleanup](../../docs/workflow/orca.md#cleanup)).
+
 ## Lessons
 
 Your memory folder is `~/.claude/agent-memory/arc-reviewer/`; apply the lessons its

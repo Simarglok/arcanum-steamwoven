@@ -7,6 +7,7 @@ import json
 import math
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from tools.steamwoven_ui import centring_check, pngio, socket_check
@@ -138,9 +139,10 @@ class CentringTest(unittest.TestCase):
         path = self.root / "captures" / "play.json"
         capture = json.loads(path.read_text())
         capture["art"].append({"label": f"art {PART.art}", "x": 500.0, "y": 50.0, "w": 39.0, "h": 39.0})
-        capture["art"].append({"label": "art 34", "x": 700.0, "y": 50.0, "w": 39.0, "h": 39.0})   # known unwired (#4227)
+        capture["art"].append({"label": "art 34", "x": 700.0, "y": 50.0, "w": 39.0, "h": 39.0})   # a known unwired art (none now: the three sheet tabs are wired, #4488; the table is patched)
         path.write_text(json.dumps(capture))
-        rows, _, _ = centring_check.check(self.root / "captures", self.root / "baked")
+        with unittest.mock.patch.dict(centring_check.UNWIRED, {34: "#test"}):
+            rows, _, _ = centring_check.check(self.root / "captures", self.root / "baked")
         missing = [row for row in rows if row.state == "missing"]
         self.assertEqual([PART.name], [row.part for row in missing])
         self.assertFalse(missing[0].passed)
@@ -444,6 +446,40 @@ class MenuRingTest(unittest.TestCase):
         source = (Path(centring_check.__file__).resolve().parents[2] / "tools" / "terrain-viewer" / "Core" / "SteamwovenKitComposer.cs").read_text()
         found = {name: (float(x), float(y)) for name, x, y in re.findall(r"(MenuBackDisc|MenuNextDisc) = \((-?[\d.]+), (-?[\d.]+)\)", source)}
         self.assertEqual({"MenuBackDisc": centring_check.BUTTON_DOMES[323], "MenuNextDisc": centring_check.BUTTON_DOMES[321]}, found)
+
+
+class SheetTabRingTest(unittest.TestCase):
+    """ARC-UI-4488: the sheet tabs' ring is read by the half rise of each ray's brightness (its lower right brass is dark), no fallback to the pocket."""
+
+    def ring(self, dark_side: bool = True, shadow_offset: float = 0.0) -> pngio.Image:
+        size = 120
+        image = pngio.Image(size, size, bytearray(size * size * 4))
+        for y in range(size):
+            for x in range(size):
+                px, py = x + 0.5 - 60, y + 0.5 - 60
+                r = math.hypot(px, py)
+                # the opaque ring from 30 px: a dark shadow 6 px wide (0.7 px wider at the lower right), then the brass to 44 px; the brass is lit from the upper left
+                inner = 30 + shadow_offset * (px + py) / 85
+                if inner <= r < 44:
+                    lit = 1.0 if not dark_side else 0.45 + 0.55 * (1 - (px + py) / 170)
+                    value = 12 if r < inner + 6 else int(200 * lit)
+                    image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((value, int(value * 0.75), int(value * 0.4), 255))
+        return image
+
+    def test_the_fit_finds_the_edge_of_the_brass_where_a_fixed_colour_fails(self):
+        image = self.ring()
+        fit = centring_check.relative_inner_fit(image, (58.0, 61.0))
+        self.assertIsNotNone(fit)
+        self.assertAlmostEqual(60.0, fit[0], delta=0.3)
+        self.assertAlmostEqual(60.0, fit[1], delta=0.3)
+        self.assertAlmostEqual(36.0, fit[2], delta=1.0)
+
+    def test_the_opening_of_a_ring_with_no_band_is_none_and_the_sheet_ring_is_listed(self):
+        self.assertIsNone(centring_check.relative_inner_fit(pngio.Image(40, 40, bytearray(40 * 40 * 4)), (20, 20)))
+        self.assertEqual((34, 35, 36), centring_check.RINGS["hardware.sheet_tab_ring"])
+        self.assertIn("hardware.sheet_tab_ring", centring_check.RELATIVE_RINGS)
+        self.assertEqual({34: 39, 35: 39, 36: 39}, {art: centring_check.BUTTON_UNITS[art] for art in (34, 35, 36)})
+        self.assertEqual({}, centring_check.UNWIRED)
 
 
 if __name__ == "__main__":
