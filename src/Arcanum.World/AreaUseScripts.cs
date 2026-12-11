@@ -1787,7 +1787,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             var attachee = new ScrObjectRef(_shownMap, entity);
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, Pc, extra), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, Pc, extra), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, teleportRefusal, writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: takesDialog, immediate: scope);
         }
         finally { _clicked = null; }
@@ -1810,7 +1810,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             var attachee = new ScrObjectRef(_shownMap, entity);
-            var run = ScrDispatcher.RunObject(new(CatchingThiefPoint, attachee, thief ?? Pc, guarded), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(CatchingThiefPoint, attachee, thief ?? Pc, guarded), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a catching-thief script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false, immediate: scope);
         }
         finally { _clicked = null; }
@@ -1833,7 +1833,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (thief, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.CaughtThief, attachee, victim, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.CaughtThief, attachee, victim, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a caught-thief script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -1884,7 +1884,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (entity, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.WillKos, attachee, candidate, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.WillKos, attachee, candidate, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a will-KOS script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -1919,7 +1919,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (victim, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.TakingDamage, attachee, attacker, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.TakingDamage, attachee, attacker, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a taking-damage script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -1940,9 +1940,11 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         using var _host = ScrRefusalRecord.ForHost("use-script RunCombatPoint");
         ArgumentNullException.ThrowIfNull(rules);
         if (point is not (ScrPoint.Hit or ScrPoint.CritterHits or ScrPoint.CriticalHit or ScrPoint.Miss or ScrPoint.CriticalMiss or ScrPoint.Drop)) throw new ArgumentOutOfRangeException(nameof(point), "Not a combat point.");
-        var previousItem = _itemUse;
+        var (previousItem, previousUser) = (_itemUse, _itemUser);
         // An item the host was not given a map of is read by identity, as an item's use is; every other object is a row of a loaded map.
         _itemUse = attachee;
+        // ARC-SCRIPT-4382: the user of an outer item use is no part of this run (a nested drop or hit run that destroys its own item removes it from its own holder).
+        _itemUser = null;
         try
         {
             if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
@@ -1951,12 +1953,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             _clicked = (attachee.Code, row);
             try
             {
-                var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, extra), this, ObjectImmediateRun(rules, out var scope));
+                var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, extra), this, ObjectImmediateRun(rules, out var scope, attachee));
                 return Finish(run, _ => "a teleport from a combat-point script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
             }
             finally { _clicked = previous; }
         }
-        finally { _itemUse = previousItem; }
+        finally { (_itemUse, _itemUser) = (previousItem, previousUser); }
     }
 
     /// <summary>
@@ -2014,7 +2016,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (follower, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderSleeping, attachee, Pc, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderSleeping, attachee, Pc, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a leader-sleeping script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2063,7 +2065,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (victim, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Dying, attachee, killer, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Dying, attachee, killer, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a dying script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2093,7 +2095,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (npc, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a danger-point script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2119,7 +2121,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (npc, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(point, attachee, triggerer, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a combat pass script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2145,7 +2147,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (follower, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderKilling, attachee, new ScrObjectRef(_shownMap, victim), leader), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.LeaderKilling, attachee, new ScrObjectRef(_shownMap, victim), leader), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a leader-killing script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2170,7 +2172,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (target, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Unlock, attachee, opener, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Unlock, attachee, opener, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from an unlock script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2208,7 +2210,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (target, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Raise, attachee, healer, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Raise, attachee, healer, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a raise script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2281,7 +2283,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
             using var nested = _nesting.Enter(ScrPoint.Bust, victim);
             if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "bust");
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Bust, attachee, breaker, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Bust, attachee, breaker, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             // ARC-SCRIPT-4275 (ledger BTP2): the teleport is only a request the script records (TT20), made by the next ping, after the break and the attack ended; the hero's is queued as the other hosts' are, an NPC's is recorded by Finish.
             var finished = Finish(run, HeroOnlyTeleportRefusal, writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
@@ -2341,7 +2343,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (victim, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Destroy, attachee, attachee, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Destroy, attachee, attachee, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a destroy script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2535,7 +2537,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (entity, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, triggerer, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, triggerer, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from a trap script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2582,7 +2584,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (Slot(attachee, ScrPoint.Examine) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
             if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
             if (!_content.VerifySeen()) return Early(AreaScriptedUseOutcome.ContentUnavailable, "a script or dialog file changed since it was first read");
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Examine, attachee, Pc, null), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Examine, attachee, Pc, null), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, _ => "a teleport from an examine script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, takesDialog: false, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2632,7 +2634,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _clicked = (target, row);
         try
         {
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, triggerer, extra), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, attachee, triggerer, extra), this, ObjectImmediateRun(rules, out var scope, attachee));
             return Finish(run, teleportRefusal ?? (_ => "a teleport from a use component's script is not modelled"), writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
         }
         finally { _clicked = previous; }
@@ -2700,7 +2702,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         try
         {
             if (Row(item) is null && !IsPrototypeItem(item)) return Early(AreaScriptedUseOutcome.Refused, "the item is not a row of a loaded map");
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, item, _itemUser ?? Pc, target is null ? null : target == AreaScriptHost.PcCode ? Pc : new ScrObjectRef(_shownMap, target)), this, ObjectImmediateRun(rules, out var scope));
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Use, item, _itemUser ?? Pc, target is null ? null : target == AreaScriptHost.PcCode ? Pc : new ScrObjectRef(_shownMap, target)), this, ObjectImmediateRun(rules, out var scope, item));
             var finished = Finish(run, HeroOnlyTeleportRefusal, writeback => WriteObjectSlot(writeback, item), item, takesDialog: false, immediate: scope);
             if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } asked }) _world!.RequestHeroTeleport!(asked);
             return finished;
@@ -2838,6 +2840,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-3915: a run nested in another's apply (a destroy point, a kill's dying script) is no part of the outer run's transform.
         var outer = _transforming;
         _transforming = null;
+        // ARC-SCRIPT-4382: the item in use and its user belong to the item-use run (or a run of that item) itself; a run nested in its apply (a dying or destroy script of a neighbour the line killed) has none, so the item's destruction
+        // does not skip its own slot write and its own item removals do not reach the outer user.
+        var (outerItem, outerUser, outerUsed) = (_itemUse, _itemUser, _usedItem);
+        if (outerItem is { } inUse && attachee != inUse) (_itemUse, _itemUser, _usedItem) = (null, null, null);
         // ARC-SCRIPT-4217: the refused request and the apply's reason are this run's; a nested run leaves the outer one's.
         var (outerRefused, outerWhy) = (RefusedRequest, _applyRefused);
         (RefusedRequest, _applyRefused) = (null, null);
@@ -2858,7 +2864,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                     ? FinishTransforming(run, teleportRefusal, write, attachee, takesSlides, takesDialog)
                     : FinishRun(run, teleportRefusal, write, attachee, takesSlides, takesDialog);
         }
-        finally { _transforming = outer; _runRemovalFrom = null; }
+        finally { _transforming = outer; _runRemovalFrom = null; (_itemUse, _itemUser, _usedItem) = immediate?.OuterItem ?? (outerItem, outerUser, outerUsed); }
         // A run that ended before its bracket (refused early) leaves no at-line line behind in the long-lived list.
         if (removalFrom is { } mark && _removalMessages.Count > mark) _removalMessages.RemoveRange(mark, _removalMessages.Count - mark);
         // ARC-SCRIPT-4359 (review): a run refused after some of its effects applied at their line keeps them (IAD4), so its own slot (its once-guard local flags and counters) is stored too, or the next run would apply them again.
@@ -3157,7 +3163,17 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     // every effect collected; every run of this host, the item use included (IAT19), uses ImmediateRun.
     /// <summary>ARC-SCRIPT-4370 (ledger IAT17): the options of an object-point run of the plain points (use, trap use, examine, catching thief, caught thief, will KOS, leader sleeping, danger, combat pass, leader killing, unlock, raise) as one immediate run:
     /// every effect group applies at its line through this host's own paths, in action order, and <paramref name="scope"/> goes to <see cref="Finish"/> as <c>immediate:</c>. ARC-SCRIPT-4371 (IAT18): the points whose finish nests a death or break script (dying, bust, destroy point, taking damage, hit, critical hit, miss, drop, critter hits) use it too; ARC-SCRIPT-4372 (IAT19): so does the item use (`RunItemUse`); the session-level item host is not this host's.</summary>
-    private ScrRunOptions ObjectImmediateRun(ScrRuleProfile rules, out ImmediateScope scope) => ImmediateRun(rules, scope = new ImmediateScope(_removalMessages.Count));
+    private ScrRunOptions ObjectImmediateRun(ScrRuleProfile rules, out ImmediateScope scope, ScrObjectRef attachee)
+    {
+        scope = new ImmediateScope(_removalMessages.Count);
+        // ARC-SCRIPT-4382: a run of another object than the item in use, begun inside an item use (the dying or destroy script of a neighbour a line killed), has no item in use or user while its own lines apply; Finish gives them back.
+        if (_itemUse is { } inUse && attachee != inUse)
+        {
+            scope.OuterItem = (_itemUse, _itemUser, _usedItem);
+            (_itemUse, _itemUser, _usedItem) = (null, null, null);
+        }
+        return ImmediateRun(rules, scope);
+    }
 
     /// <summary>ARC-SCRIPT-4358: what one immediate run (heartbeat, new-sector, tile, sector, slide) of this host keeps apart from the others, so a run nested in it (a script an at-line request raised) cannot take or leak its failure: where its
     /// remove-item lines start, and the first request that was planned but failed to apply at its line (the run is refused at its finish, the request is not collected again).</summary>
@@ -3169,6 +3185,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         public string? FailedWhy { get; set; }
         /// <summary>Whether anything of the run applied at its line (a refused run then still stores its own slot, see Finish).</summary>
         public bool Applied { get; set; }
+        /// <summary>ARC-SCRIPT-4382: the item in use and its user of the run this one is nested in, which the host cleared at its start (<see cref="ObjectImmediateRun"/>).</summary>
+        public (ScrObjectRef? Item, ScrObjectRef? User, ScrObjectRef? Used)? OuterItem { get; set; }
     }
 
     // ARC-SCRIPT-4093 (ledger IAT7-IAT10): the options of a heartbeat, tile, sector or new-sector run. As the dialog and deferred-call runs' (ARC-SCRIPT-4092), it also applies a fade (103) and a make follow (21)
