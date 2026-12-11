@@ -1138,8 +1138,6 @@ public partial class TerrainViewerApp
         FollowerAttackComments(result, notice.Npc, notice.Npc);
         GD.Print($"ARC-COMBAT-2693 ai-throw-self-hit npc={notice.Npc} disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome} recipient={result.Recipient}"
             + $" damage={result.Life?.HitPointDamage} events={result.Life?.Events} hp={life?.Status.HitPoints}/{life?.Status.MaxHitPoints} step={result.StepFailure}");
-        _npcThrowSelfHitsForSelfTest.Add((notice.Npc, result.Life?.HitPointDamage ?? 0, AreaCombatFloaters.Of(result, FloaterSideOf(notice.Npc), FloaterSideOf(notice.Npc)) is null ? 0 : 1, _aiNotice ?? ""));
-        if (_npcThrowSelfHitsForSelfTest.Count > 64) _npcThrowSelfHitsForSelfTest.RemoveAt(0);
         if (result.Life is { } took && took.Events.HasFlag(LifeEvents.Stunned) && notice.Npc == AiSchedulerRules.Pc) HeroStunned(owner);
         if (result.Life is { } dealt && dealt.Events.HasFlag(LifeEvents.Died)) _deathAnimations[(CurrentAreaMap, notice.Npc)] = DeathAnimationOf(dealt.Death);
         SyncAreaCombatBodies();
