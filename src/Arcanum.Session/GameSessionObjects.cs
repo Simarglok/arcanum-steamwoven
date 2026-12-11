@@ -672,6 +672,7 @@ public sealed partial class GameSessionOwner
         // The walk has dropped items already: a final write that was refused all the same (the budget a line used up) is not a refused break but a break that ended with its failure, as the destroy's at-line walk reports it.
         if (linePlan is not null && applied.Disposition == GameSessionDisposition.Rejected)
         {
+            kept = true;
             if (_revision != long.MaxValue) Revise();
             return Result(GameSessionDisposition.Changed, applied.Failure);
         }
