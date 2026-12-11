@@ -124,7 +124,7 @@ public sealed partial class QuestWorld
     // the heartbeat talks asked and the hits seen. The names, the watched heartbeats, the log and the frames are the world's and stay.
     private void ForgetSessionState()
     {
-        _ai = null; _aiStale = false;
+        _ai = null; _aiStale = false; _projectileHost = null; _lineOfFire = null; _flights = null;
         _residencyWanted = _residencyOpened = false; _viewAt = null;
         _pcOverlay = null; _objectTargets = null; _scriptHooks = null; _tileScripts = null; _canSpeak = null;
         _heroEntries = new(); _npcTiles = new();
