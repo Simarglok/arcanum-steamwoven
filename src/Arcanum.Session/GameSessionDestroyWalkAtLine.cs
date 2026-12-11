@@ -74,7 +74,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// The walk of 0x4639E0 per item (the list read last item first, as planned): the item leaves the holder's list and its worn place (the session keeps it in the list's records, lying on the cell), its wield-off 25 (a worn place) and remove-item 28
+    /// The original's inventory-on-destroy walk per item (the list read last item first, as planned): the item leaves the holder's list and its worn place (the session keeps it in the list's records, lying on the cell), its wield-off 25 (a worn place) and remove-item 28
     /// run with the holder as the triggerer and every effect group applied at its line, and the item is dropped at once (<see cref="SettleDrop"/>, its decay) unless a line took it off the ground or destroyed it, before the next item is taken. So item k's
     /// scripts see the items before it already on the ground. A run the session cannot finish keeps what applied and the walk goes on (the original ignores the answers); the first such failure is returned, with every line the runs printed.
     /// </summary>
@@ -87,6 +87,8 @@ public sealed partial class GameSessionOwner
         {
             var (item, placed, seed, _) = line.Item;
             later.Remove(item);
+            // The original reads the live list per index: an item an earlier line gave away, moved or destroyed is not this holder's to take out and drop.
+            if (IsItemDestroyed(item) || QueryHolderItems(holder)?.Any(listed => listed.Entity == item) != true) continue;
             if (placed is not null)
             {
                 // ARC-SCRIPT-4119: a seed item laid on another map than its holder's leaves the holder's list as a taken item does.

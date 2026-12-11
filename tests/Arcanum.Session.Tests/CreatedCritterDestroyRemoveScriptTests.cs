@@ -110,6 +110,29 @@ public sealed class CreatedCritterDestroyRemoveScriptTests
     }
 
     [TestMethod]
+    public void A_nested_destroy_of_the_walking_created_critter_does_nothing_and_its_items_are_all_dropped()
+    {
+        var (owner, critters, host) = With();
+        using var _ = owner;
+        Script(host, FlagAndPrint());
+        host.AtLine = true;
+        SessionCreatedObjectResult? nested = null;
+        SessionCreatedObjectsResult? nestedList = null;
+        host.OnSlot = (code, point) =>
+        {
+            if (point != SessionScriptPoint.RemoveItem || code != "relic" || nested is not null) return;
+            nested = owner.DestroyCreatedObject(owner.Version, critters[0].Entity, scripts: host);
+            nestedList = owner.DestroyCreatedObjects(owner.Version, [critters[0].Entity], host);
+            Assert.IsNull(owner.DestroyCreatedObjectRefusal(critters[0].Entity, scripts: host));
+        };
+        var result = owner.DestroyCreatedObject(owner.Version, critters[0].Entity, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure), result.Failure.ToString());
+        Assert.AreEqual((GameSessionDisposition.NoChange, GameSessionDisposition.NoChange), (nested?.Disposition, nestedList?.Disposition));
+        CollectionAssert.AreEquivalent(new[] { "relic", "amulet", "glass" }, owner.QueryPlacedItems().Select(placed => placed.Entity).ToArray(), "the nested destroy discarded nothing");
+        Assert.IsNull(owner.QueryCreatedObject(critters[0].Entity));
+    }
+
+    [TestMethod]
     public void A_list_of_destroyed_created_critters_runs_the_scripts_critter_by_critter_in_one_step()
     {
         var (owner, critters, host) = With(critters: 2);

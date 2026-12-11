@@ -201,7 +201,8 @@ public sealed partial class GameSessionOwner
         SessionCreatedObjectResult Reject(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, null, new(_identity, _revision));
         if (!SessionValidation.Entity(entity) || SessionCreatedObject.KindOf(entity) is null) return Reject(GameSessionFailure.InvalidCreatedObject);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        if (_inventory.Objects.CreatedObject(entity) is not { } held) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, new(_identity, _revision));
+        // ARC-SCRIPT-4500: a line of the critter's own walk that destroys it again does nothing (the outer destroy ends it).
+        if (_inventory.Objects.CreatedObject(entity) is not { } held || _walkingHolders.Contains(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, new(_identity, _revision));
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // ARC-WORLD-2503: a critter's invulnerable items are taken out and dropped first (planned before anything changes, so a refusal destroys nothing).
         var drops = PlanCreatedCritterDrops([held], cell);
@@ -231,7 +232,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(entity) || SessionCreatedObject.KindOf(entity) is null) return GameSessionFailure.InvalidCreatedObject;
-        if (_inventory.Objects.CreatedObject(entity) is not { } held) return null;
+        if (_inventory.Objects.CreatedObject(entity) is not { } held || _walkingHolders.Contains(entity)) return null;
         if (_revision >= long.MaxValue - 2) return GameSessionFailure.RevisionExhausted;
         var drops = PlanCreatedCritterDrops([held], cell);
         if (drops.Refusal != GameSessionFailure.None) return drops.Refusal;
@@ -253,7 +254,7 @@ public sealed partial class GameSessionOwner
         SessionCreatedObjectsResult Reject(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, [], new(_identity, _revision));
         if (entities.Count > SessionCreatedObject.MaxObjects || entities.Any(entity => !SessionValidation.Entity(entity) || SessionCreatedObject.KindOf(entity) is null)) return Reject(GameSessionFailure.InvalidCreatedObject);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        var held = entities.Distinct(StringComparer.Ordinal).Select(entity => _inventory.Objects.CreatedObject(entity)).OfType<SessionCreatedObject>().ToArray();
+        var held = entities.Distinct(StringComparer.Ordinal).Where(entity => !_walkingHolders.Contains(entity)).Select(entity => _inventory.Objects.CreatedObject(entity)).OfType<SessionCreatedObject>().ToArray();
         if (held.Length == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, [], new(_identity, _revision));
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // ARC-WORLD-2503: the critters' invulnerable items are dropped first, all planned before anything changes (the budgets count the whole list's drops).
