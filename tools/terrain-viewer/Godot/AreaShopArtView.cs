@@ -126,7 +126,15 @@ public partial class AreaShopArtView : Control
     {
         _kitShop.Release(); _kitEditor.Release();
         _ownBackdropDrawn = [];
+        PublishKitParts(null);
         PublishKitBody(null, null, null, null);
+    }
+
+    // ARC-UI-3182: only this view's kit gives the menu screen's parts out; the view that is hidden or switched away takes them back.
+    private static void PublishKitParts(AreaKitWindowParts? parts)
+    {
+        AreaKitFixtures.PublishMenu(parts?.Fixtures);
+        AreaKitSheets.PublishMenu(parts?.Sheets, parts?.Rounds, parts?.Faces);
     }
 
     private void PublishKitBody(SteamwovenKitWindow? window, AreaKitBackdrop? backdrop, Texture2D? lensRing, Vector2? lensCentre)
@@ -172,6 +180,8 @@ public partial class AreaShopArtView : Control
         var kit = Kit;
         kit.Compose(_zoned, GetViewportRect().Size, window);
         _ownBackdropDrawn = AreaCharacterArtDraw.Window(this, _art, -1, (kit, Position, Scale));
+        // ARC-UI-3182: the body window's sheets, faces and fixtures go out before the frame over it is told the body shows (the frame draws them at its next redraw); the bar panel's own statics are not touched.
+        PublishKitParts(kit.Active ? kit.WindowParts : null);
         PublishKitBody(kit.Active ? window : null, kit.Backdrop, kit.LensRing, kit.LensCentre);
         foreach (var button in AllButtons)
         {

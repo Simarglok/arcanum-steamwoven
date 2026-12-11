@@ -31,6 +31,10 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     /// kit is not the screen's backdrop or the body window has no overlays (a screen with a body part of its own).</summary>
     internal AreaKitBackdrop? Backdrop => _parts is not null ? _backdrop : null;
 
+    /// <summary>ARC-UI-3182: the sheets, faces and fixtures of the body's window that the set holds and that loaded (<see cref="AreaKitWindowParts"/>), for the view to publish to the window frame over the body; null while the kit is not the screen's backdrop.</summary>
+    internal AreaKitWindowParts? WindowParts => _parts is not null ? _windowParts : null;
+    private AreaKitWindowParts? _windowParts;
+
     /// <summary>ARC-UI-3296: the lens ring of the body's window while the kit is the screen's backdrop and the set holds it, else null.</summary>
     internal Texture2D? LensRing { get; private set; }
 
@@ -41,7 +45,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
     /// unowned unless it is released here).</summary>
     internal void Release(SteamwovenKitSet? loaded = null)
     {
-        _parts = null; _backdrop = null; LensRing = null; LensCentre = null;
+        _parts = null; _backdrop = null; _windowParts = null; LensRing = null; LensCentre = null;
         _sampled.Clear();
         if ((loaded ?? _held) is { } held) SteamwovenKitStore.Retain(owner, held, []);
         _held = null;
@@ -74,6 +78,9 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
                 if (SteamwovenKitComposer.Overlay(set, overlay) is { } part && SteamwovenKitStore.Texture(set, part.Id) is { } texture) { loadedOverlays[overlay.Part] = new(texture, overlay.UnitWidth, overlay.UnitHeight); held.Add(part.Id); }
             backdrop = new(loadedOverlays.GetValueOrDefault(SteamwovenKitTable.BarterDoll.Part), loadedOverlays.GetValueOrDefault(SteamwovenKitTable.HeroDollCover.Part));
         }
+        // ARC-UI-3182: the body window's sheets, faces and fixtures stay resident with the body (the bar panel is hidden here and loads none).
+        AreaKitWindowParts? windowParts = null;
+        if (SteamwovenKitTable.Screens[screen].BodyWindow is { } partsWindow) windowParts = AreaKitWindowParts.Load(set, bodyWindow ?? partsWindow, held);
         // ARC-UI-3296: a body that is a composed window surface with a lens (the creation editor's sheet) carries no ring: the window over it takes the kit's ring part.
         // The ring stands on the lens of the body piece as drawn (whole device pixels), which at a fractional scale is not where the window over it stands.
         Texture2D? ring = null;
@@ -88,7 +95,7 @@ internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string ow
             centre = new Vector2(body.X + (corner.X + half) * body.Width / (float)AreaShopArtLayout.Window.Width, body.Y + (corner.Y + half) * body.Height / (float)AreaShopArtLayout.Window.Height);
         }
         SteamwovenKitStore.Retain(owner, set, held);
-        _held = set; _backdrop = backdrop; LensRing = ring; LensCentre = centre;
+        _held = set; _backdrop = backdrop; _windowParts = windowParts; LensRing = ring; LensCentre = centre;
         // The sampled copies follow the textures drawn now (a rebaked set or another step gives new ones).
         foreach (var stale in _sampled.Keys.Where(key => loaded.All(item => !ReferenceEquals(item.Item1, key.Texture))).ToList()) _sampled.Remove(stale);
         _parts = loaded;

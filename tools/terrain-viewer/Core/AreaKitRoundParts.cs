@@ -78,6 +78,9 @@ public static class AreaKitRoundParts
     /// ARC-UI-3347 (owner 2026-11-26): true for the note markers 145 to 148 and the cycle buttons 757 and 758, whose original art is a bare dome standing in a socket the screen paints. The kit's face stands at the socket's centre
     /// (<see cref="SocketShift"/>) and casts no shadow: the socket's ring lies around it.
     /// </summary>
+    /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>
+    public static bool IsPageSocket(int art) => PageSockets.ContainsKey(art);
+
     public static bool IsSocketDome(int art) => art is >= 145 and <= 148 or 757 or 758;
 
     // The centres of the sockets' gold rings (about 22 units inside, 26 outside) as the screens draw them, in units from the button's table position: fitted on the HD pack's arts 200, 765 and 825 at 4 px to the unit. The original arts' sockets
@@ -94,11 +97,49 @@ public static class AreaKitRoundParts
     };
 
     /// <summary>
+    /// ARC-UI-3182: the centre of the black socket the character sheet's page master (skills, disciplines, spells) carries for each round button, in the page's units (<c>tools/steamwoven_ui/page_sockets.py</c> fits a disc to each and checks this table; it
+    /// is the page masters of ARC-UI-2929). The kit's face stands in that socket, not where the old art's dome stood: the table's dome centres (<see cref="Parts"/>) lie up to 1.2 units from it on the skill groups and the disciplines. Without it a face
+    /// sat off its socket by that rest plus the pixel snap of its node.
+    /// </summary>
+    private static readonly Dictionary<int, (float X, float Y)> PageSockets = new()
+    {
+        [11] = (25.03f, 26.87f),
+        [38] = (74.96f, 26.82f),
+        [44] = (49.97f, 26.83f),
+        [50] = (124.95f, 26.84f),
+        [56] = (173.94f, 26.85f),
+        [62] = (37.03f, 51.83f),
+        [68] = (61.99f, 51.82f),
+        [74] = (86.98f, 51.83f),
+        [80] = (160.94f, 51.79f),
+        [86] = (149.98f, 26.85f),
+        [92] = (99.96f, 26.82f),
+        [98] = (198.99f, 26.85f),
+        [104] = (111.98f, 51.83f),
+        [110] = (135.94f, 51.81f),
+        [116] = (185.96f, 51.82f),
+        [122] = (210.97f, 51.82f),
+        [302] = (37.94f, 34.28f),
+        [303] = (91.87f, 34.20f),
+        [304] = (146.17f, 34.13f),
+        [305] = (200.23f, 34.21f),
+        [306] = (23.64f, 22.48f),
+        [307] = (50.20f, 45.15f),
+        [308] = (78.45f, 23.30f),
+        [309] = (104.18f, 44.12f),
+        [310] = (131.92f, 22.36f),
+        [311] = (157.90f, 44.53f),
+        [312] = (186.74f, 22.21f),
+        [313] = (214.05f, 44.55f),
+    };
+
+    /// <summary>
     /// How far, in units, the kit's face of <paramref name="art"/> at the table position (<paramref name="x"/>, <paramref name="y"/>) moves so that its centre is the centre of the socket it stands in: nothing for a part that is no socket dome,
     /// and nothing for a cycle button at a position with no socket here.
     /// </summary>
     public static (float X, float Y) SocketShift(int art, float x, float y)
     {
+        if (PageSockets.TryGetValue(art, out var page) && Of(art) is { } pagePart) return (page.X - x - pagePart.Cx, page.Y - y - pagePart.Cy);
         if (!IsSocketDome(art) || Of(art) is not { } part) return (0f, 0f);
         if (art < 757) return (MarkerSocket.X - part.Cx, MarkerSocket.Y - part.Cy);
         return CycleSockets.TryGetValue(((int)MathF.Round(x), (int)MathF.Round(y)), out var socket) ? (socket.X - part.Cx, socket.Y - part.Cy) : (0f, 0f);
