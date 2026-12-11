@@ -22,7 +22,8 @@ public sealed class ScrObjectVariableTests
         public FakeHost Inner { get; } = inner;
         public Dictionary<ScrObjectRef, int> Types { get; } = new() { [Pc] = 15, [Npc] = 16, [Chest] = 2 };
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => Inner.Slot(attachee, point);
-        public ScrScriptLookup Script(int number) => Inner.Script(number);
+        public List<int> Looked { get; } = new();
+        public ScrScriptLookup Script(int number) { Looked.Add(number); return Inner.Script(number); }
         public bool GlobalFlag(int index) => Inner.GlobalFlag(index);
         public int StoryState() => Inner.StoryState();
         public HashSet<ScrObjectRef> Generators { get; } = new();
@@ -178,6 +179,44 @@ public sealed class ScrObjectVariableTests
         Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.CallDepth), (deep.Outcome, deep.Stop));
         Assert.AreSame(ScrEffects.None, deep.Effects);
     }
+    // Runs the action on a thread with a stated stack size and gives its result back (an overflow would end the test host, so these sizes are what the tests prove).
+    private static T OnStack<T>(int bytes, Func<T> run)
+    {
+        T result = default!;
+        Exception? failure = null;
+        var thread = new Thread(() => { try { result = run(); } catch (Exception e) { failure = e; } }, bytes);
+        thread.Start();
+        thread.Join();
+        if (failure is not null) throw new AssertFailedException("the run threw " + failure, failure);
+        return result;
+    }
+
+    // ARC-SCRIPT-4475: a chain of nested calls at the default depth limit (16) refuses by the limit on a stack of 512 KB. Before the nested run left Action's frame (about 25 KB a level) 16 levels took about 560 KB in Debug and overflowed.
+    [TestMethod]
+    public void A_call_chain_at_the_default_depth_refuses_by_the_limit_on_a_small_stack()
+    {
+        var host = With(Program(Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
+        host.Inner.Scripts[601] = ScrScriptLookup.Of(Program(Do(C(100, N(30))), Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
+        Assert.AreEqual(16, S12.MaxCallDepth);
+        var deep = OnStack(512 * 1024, () => Use(host, S12));
+        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.CallDepth), (deep.Outcome, deep.Stop));
+        Assert.AreSame(ScrEffects.None, deep.Effects);
+        // 16 levels are the limit: the caller plus 16 nested runs look the script up, the 17th call is refused before it looks anything up.
+        Assert.AreEqual(1 + 16, host.Looked.Count);
+    }
+
+    // ARC-SCRIPT-4475: the stack budget ends a chain the depth bound would allow when the thread's stack is too small for it (the depth bound is raised to its largest, 64).
+    [TestMethod]
+    public void A_call_chain_on_a_stack_too_small_for_its_depth_refuses_like_the_depth_bound()
+    {
+        var host = With(Program(Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
+        host.Inner.Scripts[601] = ScrScriptLookup.Of(Program(Do(C(100, N(30))), Do(C(7, N(601), N(0), (Triggerer, 0), (Attachee, 0))), Do(C(1))));
+        var deep = OnStack(192 * 1024, () => Use(host, S12 with { MaxCallDepth = 64 }));
+        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.CallDepth), (deep.Outcome, deep.Stop));
+        Assert.AreSame(ScrEffects.None, deep.Effects);
+        Assert.IsTrue(host.Looked.Count < 1 + 64, $"the budget ended the chain before the depth bound ({host.Looked.Count} lookups)");
+    }
+
     [TestMethod]
     public void Callee_gates_stops_and_refusals_cross_the_levels_as_specified()
     {
