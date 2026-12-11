@@ -37,7 +37,7 @@ public partial class TerrainViewerApp
     // Window moves given up (the actor walked off the new core) or loaded but not published; the walk smoke needs 0.
     private int _mapStreamGivenUp;
     /// <summary>Cells beyond the centre sector's edge (either axis) the actor stands before the window moves.</summary>
-    internal const int StreamMargin = 16;
+    internal const int StreamMargin = AreaMapStreamPolicy.StreamMargin; // ARC-DEV-4445: the decisions live in Arcanum.World (AreaMapStreamPolicy)
     // In a native smoke the window moves only in its own stage, so the other stages observe one fixed window.
     private bool _mapStreamSmokeActive;
 
@@ -56,8 +56,7 @@ public partial class TerrainViewerApp
     private bool MapStreamInFlight => _mapHandoff is { Kind: MapHandoffKind.Stream };
 
     /// <summary>How many cells the tile lies beyond the sector's square (the larger of the two axes; 0 inside it).</summary>
-    internal static long Beyond(AreaSectorCoordinate sector, AreaStepCell cell) =>
-        Math.Max(Math.Max(sector.OriginX - cell.X, cell.X - (sector.OriginX + 63)), Math.Max(Math.Max(sector.OriginY - cell.Y, cell.Y - (sector.OriginY + 63)), 0));
+    internal static long Beyond(AreaSectorCoordinate sector, AreaStepCell cell) => AreaMapStreamPolicy.Beyond(sector, cell);
 
     /// <summary>Per frame in map mode: starts the load of the window around the actor's sector when the actor has left the
     /// shown window's centre sector by the margin. A walk to use, talk or pick up, a pending transfer, combat mode or an open
@@ -67,11 +66,10 @@ public partial class TerrainViewerApp
         if (_mapWindowCentre is not { } centre || _mapHandoff is not null || StreamHeld || _readyMapName is null || _arguments is null
             || (_nativeSmoke && !_mapStreamSmokeActive)) return;
         var cell = session.Chart.ToWorld(session.State.CommittedCell);
-        var sector = new AreaSectorCoordinate(cell.X >> 6, cell.Y >> 6);
         // A sector whose window failed is tried again once the actor has stood in the centre sector again.
-        if (sector == centre) { _mapStreamFailedAt = null; return; }
-        if (sector == _mapStreamFailedAt || Beyond(centre, cell) < StreamMargin) return;
-        BeginMapStream(session, cell, sector);
+        var decision = AreaMapStreamPolicy.Decide(centre, _mapStreamFailedAt, cell);
+        if (decision.ClearFailed) _mapStreamFailedAt = null;
+        if (decision.Begin is { } sector) BeginMapStream(session, cell, sector);
     }
 
     /// <summary>What keeps the shown window: an intent the scene holds that a new scene would drop (a pending transfer, a walk
@@ -139,7 +137,7 @@ public partial class TerrainViewerApp
         if (_worldActor.Session is AreaGridSession walking)
         {
             var now = walking.Chart.ToWorld(walking.State.CommittedCell);
-            if (!chart.Contains(chart.ToChart(now)) || !result.AreaStepSnapshot!.IsAdmitted(now))
+            if (!AreaMapStreamPolicy.Admits(chart, result.AreaStepSnapshot!, now))
             {
                 EndMapStream(handoff);
                 _mapStreamStatus = $"window around ({sector.X},{sector.Y}) given up: the actor walked off it meanwhile"; _mapStreamGivenUp++;
@@ -153,8 +151,7 @@ public partial class TerrainViewerApp
             {
                 var heading = walking.Chart.ToWorld(target);
                 // Heading for (or already on) the cell nearest a far goal: the far goal is handed on. Another arrived walk ends.
-                if (_mapFarGoal is { } far && far.Toward == heading) goal = far.Goal;
-                else if (route.Status == RouteFollowStatus.Following) goal = heading;
+                goal = AreaMapStreamPolicy.HandOnGoal(_mapFarGoal, heading, route.Status == RouteFollowStatus.Following);
             }
         }
         var moved = handoff with { Facing = facing, OriginCell = at };
