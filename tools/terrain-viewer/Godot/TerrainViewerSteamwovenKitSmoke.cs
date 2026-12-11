@@ -1097,6 +1097,30 @@ public partial class TerrainViewerApp
         require(sheet.PointerArtsForSelfTest == (null, null), $"[{tag}] the release beside the schematics tab ends its press: {sheet.PointerArtsForSelfTest}");
         _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Schemes); await frames(4);
         Check("the shown schematics tab", sheet.KitFacesForSelfTest, sheet.OwnFaceArtsForSelfTest, tab.Art, 1, tabMiddle, KitFacePressed);
+        // ARC-UI-4488: the three tabs of the pages are the kit's domes with their one ring part (never the pack's frames) in every look.
+        require(sheet.KitTabsForSelfTest.SequenceEqual([34, 35, 36]), $"[{tag}] the sheet's three tabs are the kit's domes with the ring part, never the pack's frames (got {string.Join(",", sheet.KitTabsForSelfTest)})");
+        foreach (var art in new[] { 34, 35, 36 })
+        {
+            var (name, place) = (SteamwovenKitTable.SheetTabs[art], AreaCharacterSheetArtLayout.Tab((AreaSheetTab)(art - 34)));
+            var middle = sheet.GetGlobalTransform() * new Vector2(place.X + 20, place.Y + 20);
+            Move(sheet, beside);
+            await Outlive();
+            if (art == 34) await CaptureHudAsync("steamwoven-" + tag + "-faces-tabs-idle" + variant, frames);
+            Move(sheet, middle);
+            await Outlive();
+            require(sheet.PointerArtsForSelfTest.Hovered == art, $"[{tag}] the pointer on the {name} tab hovers it: {sheet.PointerArtsForSelfTest}");
+            await CaptureHudAsync("steamwoven-" + tag + "-faces-tab" + art + "-hover" + variant, frames);
+            Button(sheet, middle, true);
+            await Outlive();
+            await CaptureHudAsync("steamwoven-" + tag + "-faces-tab" + art + "-pressed" + variant, frames);
+            Move(sheet, beside);
+            Button(sheet, beside, false);
+            await Outlive();
+        }
+        require(sheet.PointerArtsForSelfTest == (null, null), $"[{tag}] the releases beside the tabs end their presses: {sheet.PointerArtsForSelfTest}");
+        // The page's own tab keeps the pressed look.
+        _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Tech); await frames(4);
+        await CaptureHudAsync("steamwoven-" + tag + "-faces-tabs-selected-tech" + variant, frames);
         EndSheet(); await frames(4);
         require(!SheetOpen && AreaKitSheets.FacesShownForSelfTest.Count == 0, $"[{tag}] the tab's kit face goes with the sheet");
 

@@ -1,0 +1,134 @@
+"""ARC-UI-4488: the sheet tabs' ringless domes and their ring part, on synthetic pictures only."""
+from __future__ import annotations
+
+import math
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.steamwoven_ui import centring_check, pngio, ring_retone, sheet_tab_kit as stk
+from tools.steamwoven_ui.test_ring_retone import synthetic
+
+
+def plate(offset: float = 0.0, size: int = 138) -> pngio.Image:   # 138 px is the master; a smaller one keeps the proportions (the tests are pure Python)
+    """A round plate of the kind of the generated one: a dark dome, a lit rim 4 px wide and a ragged alpha edge (radius 67.6 to 68.9); `offset` pushes the dome to the right."""
+    image = pngio.Image.blank(size, size)
+    mid, k = size / 2, size / 138
+    for y in range(size):
+        for x in range(size):
+            px, py = x + 0.5 - mid, y + 0.5 - mid
+            r = math.hypot(px, py)
+            edge = (68.2 + 0.6 * math.sin(math.atan2(py, px) * 5)) * k
+            if r > edge:
+                continue
+            d = math.hypot(px - offset * k, py)
+            if d < 60 * k:
+                colour = (30, 28, 12)
+            elif d < 64 * k:
+                colour = (140, 135, 110)
+            else:
+                colour = (60, 55, 30)
+            image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((*colour, 255))
+    return image
+
+
+class SheetTabKitTests(unittest.TestCase):
+    def test_the_three_sockets_stand_alike_half_a_unit_right_of_their_arts_middle(self) -> None:
+        self.assertEqual((0.5, 0.0), stk.socket_offset())
+        self.assertEqual(stk.TAB_MASTER, round(stk.TAB_UNITS * ring_retone.PER_UNIT / 6) * 6)   # 39 x 3.6 = 140.4 on the 6 px grid
+
+    def test_the_cut_is_one_smooth_circle_with_a_pixel_wide_edge(self) -> None:
+        source = plate(size=70)
+        cut = stk.clip_circle(source)
+        mid, radius = cut.w / 2, stk.CUT_RADIUS * 70 / stk.TAB_MASTER
+        for y in range(cut.h):
+            for x in range(cut.w):
+                r = math.hypot(x + 0.5 - mid, y + 0.5 - mid)
+                if r < radius - 1.0 and source.pixel(x, y)[3]:
+                    self.assertEqual(255, cut.pixel(x, y)[3], (x, y))
+                elif r > radius + 1.0:
+                    self.assertEqual(0, cut.pixel(x, y)[3], (x, y))
+
+    def test_the_dome_plate_has_its_dome_on_the_middle_and_a_smooth_edge(self) -> None:
+        made = stk.dome_plate(plate(offset=1.2, size=70))
+        circle = centring_check.face_circle(made)
+        assert circle is not None
+        self.assertAlmostEqual(0.0, circle[0] - made.w / 2, delta=0.1)
+        self.assertAlmostEqual(0.0, circle[1] - made.h / 2, delta=0.1)
+        self.assertAlmostEqual(stk.CUT_RADIUS * 70 / stk.TAB_MASTER - 0.5, circle[2], delta=0.6)   # the fit reads the edge pixels' centres, half a pixel inside the cut
+        dome = centring_check.visible_dome(made)
+        assert dome is not None
+        self.assertLess(math.hypot(dome[0] - made.w / 2, dome[1] - made.h / 2), 0.4)
+
+    def test_the_shrink_scales_radii_and_the_rim_follows_the_original_profile(self) -> None:
+        source = plate(size=70)
+        small = stk.shrink(source, 0.9)
+        mid = 35.0
+        # the lit rim (4 px wide at 60 px of 138, i.e. 26 px of 70) now stands at 0.9 of its radius
+        def rim_radius(image: pngio.Image) -> float:
+            best = max(((sum(image.pixel(x, y)[:3]), math.hypot(x + 0.5 - mid, y + 0.5 - mid)) for y in range(70) for x in range(70) if image.pixel(x, y)[3] and math.hypot(x + 0.5 - mid, y + 0.5 - mid) < 31), key=lambda t: t[0])
+            return best[1]
+        self.assertAlmostEqual(rim_radius(source) * 0.9, rim_radius(small), delta=1.2)
+        target = {15.75 + 0.5 * k: 60.0 for k in range(8)}
+        matched = stk.match_rim(source, target)
+        own = stk.luma_by_radius(matched, (35.0, 35.0), 70 / stk.TAB_UNITS, stk.RIM_FROM, stk.RIM_TO)
+        self.assertTrue(all(abs(v - 60.0) < 12 for k, v in own.items() if k >= 18.5), own)
+        self.assertEqual(bytes(source.data[3::4]), bytes(matched.data[3::4]))
+
+    def test_an_overlay_is_clipped_to_the_new_plate(self) -> None:
+        idle = plate(offset=1.2, size=70)
+        new = stk.dome_plate(idle)
+        over = pngio.Image.blank(70, 70)
+        for i in range(0, len(over.data), 4):
+            over.data[i:i + 4] = bytes((200, 40, 40, 180))
+        made = stk.overlay(over, idle, new)
+        self.assertEqual(0, made.pixel(0, 0)[3])
+        self.assertLessEqual(made.pixel(35, 35)[3], 180)
+        self.assertTrue(all(made.pixel(x, y)[3] <= new.pixel(x, y)[3] for y in range(70) for x in range(70)))
+
+    def test_the_ring_follows_the_target_and_keeps_its_alpha(self) -> None:
+        pre = synthetic()
+        target = {str(k): 140.0 - abs(k - 215) for k in range(186, 270)}
+        made = stk.ring(pre, target)
+        self.assertEqual((pre.w, pre.h), (made.w, made.h))
+        mean = ring_retone.radial_mean(made)
+        for k in (215, 235):
+            self.assertAlmostEqual(target[str(k)], mean[k], delta=12.0, msg=str(k))
+
+    def test_masters_of_the_three_tabs_are_measured(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in stk.NAMES:
+                pngio.write(root / f"plate.{name}.png", stk.clip_circle(plate()))
+            lines = stk.measure(root)
+        self.assertEqual(3, len(lines))
+        self.assertTrue(all("dome" in line for line in lines), lines)
+
+
+class PolarRetoneTests(unittest.TestCase):
+    def test_a_ring_is_scaled_to_the_target_by_radius_and_angle(self) -> None:
+        image = pngio.Image.blank(198, 192)
+        for y in range(192):
+            for x in range(198):
+                r = math.hypot(x + 0.5 - ring_retone.OPENING[0], y + 0.5 - ring_retone.OPENING[1]) / ring_retone.PER_UNIT
+                if 18.6 <= r <= 25.0:
+                    image.data[(y * 198 + x) * 4:(y * 198 + x) * 4 + 4] = bytes((100, 100, 100, 255))
+        table = [[50.0 + (40.0 if j < 12 else 0.0) for j in range(stk.POLAR_SECTORS)] for _ in range(stk.POLAR_RINGS)]
+        out = stk.angular(image, table)
+        have = stk.polar_mean(out)
+        # sectors 3 (angles from the left: the upper left) and 18 (the right, lower): 90 and 50 luma
+        self.assertAlmostEqual(have[12][3], 90.0, delta=6.0)
+        self.assertAlmostEqual(have[12][18], 50.0, delta=6.0)
+        # beyond the retone's end the picture is as it was
+        self.assertEqual(image.pixel(197, 96), out.pixel(197, 96))
+
+    def test_the_softened_table_keeps_a_constant_and_spreads_a_step(self) -> None:
+        flat = stk.soften([[40.0] * stk.POLAR_SECTORS for _ in range(stk.POLAR_RINGS)])
+        self.assertAlmostEqual(flat[10][5], 40.0, places=6)
+        step = stk.soften([[0.0 if k < 18 else 100.0] * stk.POLAR_SECTORS for k in range(stk.POLAR_RINGS)])
+        self.assertLess(step[16][0], step[18][0])
+        self.assertGreater(step[18][0], 40.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

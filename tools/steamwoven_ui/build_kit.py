@@ -185,6 +185,7 @@ def new_parts() -> list[dict]:
     parts.extend(round_hud_parts())
     parts.extend(hud_hardware_parts())
     parts.extend(lens_ring_parts())
+    parts.extend(sheet_tab_ring_parts())
     parts.append(wide_button_part())
     parts.extend(tab_pressed_parts())
     return parts
@@ -228,6 +229,15 @@ def lens_ring_parts() -> list[dict]:
     return [new_part(ident, "hardware", "window", used, None, "B-HARDWARE", hardware_kit.note_of(ident), master=True, provenance=hardware_kit.provenance_of(ident))
             for ident, used in (("hardware.lens_ring", ["G01", "G02", "G03", "G04", "G05", "G10", "G11", "G12", "G13", "G14", "G15", "G16", "G17", "H22", "M04", "M05", "M06", "M10"]),
                                 ("hardware.lens_ring_filled", []))]
+
+
+def sheet_tab_ring_parts() -> list[dict]:
+    """ARC-UI-4488 (owner decision 2026-12-11, option C of #2929): the one brass ring of each of the character sheet's three tabs (arts 34, 35, 36), a hardware part of its own like the strips' rings. The window background carries no ring and
+    the tab faces are domes with none; the part is the strips' generated ring re-toned to the profile of the original's socket ring in art 22 (`sheet_tab_kit.py`, `ring_retone.py`), 198 x 192 px (55 x 53 units) with its own shadow."""
+    return [new_part("hardware.sheet_tab_ring", "hardware", "window", ["G05", "G10", "M09"], "BD-B", "B-HARDWARE",
+                     "the brass ring of a character sheet tab (arts 34 to 36), over the tab's dome: the strips' ring re-toned to the original socket ring's profile, "
+                     "own shadow; sheet_tab_kit.py, ARC-UI-4488; 198 x 192 px",
+                     master=True, provenance="rule:sheet_tab_kit:hardware.sheet_tab_ring")]
 
 
 def square_hud_parts() -> list[dict]:
@@ -467,7 +477,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
                             "the empty round face (no ring: the strip draws the socket): one Codex item (plate-round-hud), fitted to this part; symbol and states by rule (round_kit.py, ARC-UI-3202)")
         if ident in SKILL_PLATES:
             part["status"], part["provenance"] = "master", f"fit:{ident}"
-            part["note"] = ("the empty round face of the character sheet's skill-group button: the very same plate as the bottom strip's round buttons (item plate-round-hud, fitted to this part); "
+            part["note"] = ("the round face of a character sheet tab: a dome with no ring (sheet_tab_kit.py, ARC-UI-4488; the ring is hardware.sheet_tab_ring), "
                             "symbol and states by rule (round_kit.py, ARC-UI-3203)")
         if ident in DISC_PLATES:
             part["status"], part["provenance"] = "master", f"fit:{ident}"
