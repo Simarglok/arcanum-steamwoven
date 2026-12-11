@@ -34,7 +34,7 @@ public sealed class AmmoJunkAtLineOrderTests
             _inner.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 1), (Number, 6)), C(ScrCatalogue.Action.ReturnRunDefault));
             Probe = probe;
         }
-        public Action Probe { get; set; }
+        public Action Probe { get; }
         public int Lines { get; private set; }
         public SessionPrintedLine PrintedLine(int script, int line) { Lines++; Probe(); return _inner.PrintedLine(script, line); }
         public SessionPrintedLine PrintedLineForNpc(int script, int line) { Lines++; Probe(); return _inner.PrintedLineForNpc(script, line); }
