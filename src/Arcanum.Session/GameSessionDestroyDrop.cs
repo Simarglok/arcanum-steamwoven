@@ -49,8 +49,10 @@ public sealed partial class GameSessionOwner
 
     // ARC-SCRIPT-2880 (IE3; 0x467860 through 0x466E00): every item the walk takes out of the dying holder's list goes through the removal, which runs the item's remove-item script (point 28) with the dying object as the triggerer. The runs are made and prepared before anything
     // applies (a run the session cannot apply refuses the destroy whole); without a script host an item with the point refuses it, never dropped with the script skipped. The script points are the seed row's and the slots the session kept or the made item inherits.
-    private RemovalScripted RunDestroyRemovals(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, ISessionItemScriptHost? scripts)
+    private RemovalScripted RunDestroyRemovals(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, ISessionItemScriptHost? scripts, CellCoord? atLineCell = null)
     {
+        // ARC-SCRIPT-4500 (IAT40): over a host that applies at a line the NPC's walk runs per item at its lines, so nothing is planned for it.
+        if (atLineCell is { } cell && WalkAtLinePlan(walk, map, holder, cell, scripts, true) is not null) return new(null, null);
         var items = RemovalItems(walk, map, holder);
         if (scripts is not null) return RunRemovalScripts(items.Select(item => (item.Entity, item.Points)).ToArray(), holder, scripts);
         return items.Any(item => item.Points.Contains(SessionScriptPoint.RemoveItem)) ? new(RejectItem(GameSessionFailure.ItemScriptUnsupported), null) : new(null, null);
@@ -79,7 +81,7 @@ public sealed partial class GameSessionOwner
         var (walk, refusal) = PlanHolderDestroyDrop(map, entity, cell, SessionHolderKind.Npc, dropMap: dropMap);
         if (refusal != GameSessionFailure.None) return refusal;
         // ARC-SCRIPT-2880: the dry run of the taken-out items' remove-item scripts finds a run the session cannot apply before the calling script applies anything.
-        return RunDestroyRemovals(walk, map, entity, scripts).Done is { } dry ? dry.Failure : null;
+        return RunDestroyRemovals(walk, map, entity, scripts, cell).Done is { } dry ? dry.Failure : null;
     }
 
     /// <summary>
@@ -105,6 +107,8 @@ public sealed partial class GameSessionOwner
 
         var (walk, refusal) = PlanHolderDestroyDrop(map, entity, cell, SessionHolderKind.Npc, dropMap: dropMap);
         if (refusal != GameSessionFailure.None) return new(GameSessionDisposition.Rejected, refusal, Version);
+        // ARC-SCRIPT-4500 (IAT40): over a host that applies at a line the party links go first and the walk runs per item at its lines, the destroyed flag last (0x43CCA0, 0x4639E0).
+        if (WalkAtLinePlan(walk, map, entity, cell, scripts, true) is { } linePlan) return DestroyMapNpcAtLine(linePlan, map, entity, cell, leaveLeaders, dropMap);
         var removal = RunDestroyRemovals(walk, map, entity, scripts);
         if (removal.Done is { } refused) return new(GameSessionDisposition.Rejected, refused.Failure, Version);
 
@@ -167,6 +171,8 @@ public sealed partial class GameSessionOwner
     /// </summary>
     private RemovalScripted RunCreatedDestroyRemovals((List<(SessionMapId Map, CellCoord Cell, List<BodyItem> Walk, string Holder)> Drops, GameSessionFailure Refusal) plan, ISessionItemScriptHost? scripts)
     {
+        // ARC-SCRIPT-4500 (IAT40): over a host that applies at a line each critter's walk runs per item at its lines, so nothing is planned for it.
+        if (CreatedWalkAtLinePlans(plan.Drops, scripts) is not null) return new(null, null);
         var items = new List<(string Item, string? Holder, IReadOnlyList<int> Points)>();
         foreach (var (map, _, walk, holder) in plan.Drops)
         {

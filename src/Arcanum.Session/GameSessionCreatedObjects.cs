@@ -207,6 +207,14 @@ public sealed partial class GameSessionOwner
         var drops = PlanCreatedCritterDrops([held], cell);
         if (drops.Refusal != GameSessionFailure.None) return Reject(drops.Refusal);
         // ARC-SCRIPT-2903 (IE3): the remove-item scripts of the dropped items, made and prepared before anything changes; a refusal destroys nothing.
+        if (CreatedWalkAtLinePlans(drops.Drops, scripts) is { } linePlans)
+        {
+            // ARC-SCRIPT-4500 (IAT40): over a host that applies at a line the party links go first and the walk runs per item at its lines, the critter's own destroy after it.
+            var (lineFailure, lineMessages) = CreatedWalksAtLine(linePlans);
+            if (_inventory.Objects.CreatedObject(entity) is not null) DestroyObject(entity);
+            if (_revision != long.MaxValue) Revise();
+            return new(GameSessionDisposition.Changed, lineFailure, held, new(_identity, _revision)) { Messages = lineMessages };
+        }
         var removal = RunCreatedDestroyRemovals(drops, scripts);
         if (removal.Done is { } refused) return Reject(refused.Failure);
         if (!RemovalChangesFit(removal, [])) return Reject(GameSessionFailure.BudgetExceeded);
@@ -252,6 +260,14 @@ public sealed partial class GameSessionOwner
         var drops = PlanCreatedCritterDrops(held, null);
         if (drops.Refusal != GameSessionFailure.None) return Reject(drops.Refusal);
         // ARC-SCRIPT-2903 (IE3): the remove-item scripts of all the dropped items, in one run set made and prepared before anything changes.
+        if (CreatedWalkAtLinePlans(drops.Drops, scripts) is { } linePlans)
+        {
+            // ARC-SCRIPT-4500 (IAT40): as DestroyCreatedObject, the critters' walks in the list's order.
+            var (lineFailure, lineMessages) = CreatedWalksAtLine(linePlans);
+            foreach (var made in held) if (_inventory.Objects.CreatedObject(made.Entity) is not null) DestroyObject(made.Entity);
+            if (_revision != long.MaxValue) Revise();
+            return new(GameSessionDisposition.Changed, lineFailure, Array.AsReadOnly(held), new(_identity, _revision)) { Messages = lineMessages };
+        }
         var removal = RunCreatedDestroyRemovals(drops, scripts);
         if (removal.Done is { } refused) return Reject(refused.Failure);
         if (!RemovalChangesFit(removal, [])) return Reject(GameSessionFailure.BudgetExceeded);
