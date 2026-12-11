@@ -72,10 +72,14 @@ public sealed partial class GameSessionOwner
             if (runs.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !IsItemDestroyed(thrown)) runs.Run(SessionScriptPoint.RemoveItem, thrown, SessionEventKinds.PlayerEntity, null);
         }
         ScrRunResult? answer = null;
-        if (runs.Failure == GameSessionFailure.None && throwScript && !IsItemDestroyed(thrown) && (split || request.ObjectPress || !HeroDownNow()) && _inventory.PlacedItem(thrown) is not null && _actor.Map == map)
+        if (runs.Failure == GameSessionFailure.None && throwScript && !IsItemDestroyed(thrown) && (split || (request.ObjectPress ? !HeroDeadNow() : !HeroDownNow())) && _inventory.PlacedItem(thrown) is not null && _actor.Map == map)
             answer = runs.Run(SessionScriptPoint.Throw, thrown, SessionEventKinds.PlayerEntity, null);
         var over = runs.Failure != GameSessionFailure.None || IsItemDestroyed(thrown) || _inventory.PlacedItem(thrown) is null || _actor.Map != map;
         if (over) return Ended(thrown, moved, GameSessionFailure.None, answer);
+        // ARC-SCRIPT-4483 (ledger IAT41; 0x54ED30 → 0x54F25B, 0x44D730, 0x424070, 0x435080): a press on an object clears the cursor and pushes the throw goal 37, but a hero the lift killed already runs the dying goal 31 (priority 5), which the
+        // push's interrupt cannot end, so the goal is not pushed: no script 6, no throw. The original loses the item then (in no list, off the cursor: a technical bug, fixed in both modes); here it stays on the tile.
+        // A knocked-out hero runs a knock-down goal 62 (priority 3) the interrupt ends, so the goal is pushed and the hero throws.
+        if (!split && request.ObjectPress && HeroDeadNow()) return Ended(thrown, moved, GameSessionFailure.None, null);
         // ARC-SCRIPT-4478 (ledger IAT34; 0x54DE50, 0x575770 → 0x575930): the press on a location checks the hero after the lift (0x45D790); a hero the wield off or remove item left inactive puts the item back at the click and the throw ends, script 6 never runs.
         // A press on an object checked the hero before the lift and goes on (nothing puts the item back).
         if (!split && !request.ObjectPress && HeroDownNow()) return new(PutBackLifted(request, worn, points, thrown, oldCell, runs, moved, scripts), null, true);
@@ -106,6 +110,8 @@ public sealed partial class GameSessionOwner
     }
 
     // The hero as the click's check sees it (0x45D790): dead (hit points below 1) or knocked out (fatigue below 1); the other inactive states (stunned, paralysed) are not part of that check.
+    private bool HeroDeadNow() { var life = _life.Hero!.Value.State; return LifeRules.Evaluate(life, HeroLifeFacts(life)).IsDead; }
+
     private bool HeroDownNow() { var life = _life.Hero!.Value.State; var status = LifeRules.Evaluate(life, HeroLifeFacts(life)); return status.IsDead || status.IsUnconscious; }
 
     /// <summary>

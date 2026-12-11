@@ -136,4 +136,55 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(before, session.QueryHeroStoredStat(19), "no wield on and no insert item");
         });
     }
+
+    // The world whose script damage knocks the hero out without killing it (fatigue gone, hit points left).
+    private static AreaScriptWorld HeroKnockingOutWorld(GameSessionOwner session) =>
+        World() with { ScriptDamage = (_, _, _, _) => { Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new Arcanum.Simulation.Combat.LifeDamage { Fatigue = 10000 }).Disposition); return "damaged"; } };
+
+    [TestMethod]
+    public void A_press_on_an_object_after_a_lift_that_killed_the_hero_runs_no_throw_script_and_throws_nothing()
+    {
+        // ARC-SCRIPT-4483 (IAT41; 0x54ED30 → 0x54F25B): the dying goal 31 (priority 5) refuses the push of the throw goal 37, so script 6 never runs; the item stays on the tile (the original loses it).
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 973), (SessionScriptPoint.Throw, 966), (SessionScriptPoint.InsertItem, 961)], [], HeroKillingWorld(session));
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            var before = session.QueryHeroStoredStat(19);
+            var thrown = session.ThrowHeroItem(session.Version, ThrowOf(session, items, a.Entity, RingA, SessionScriptPoint.Throw) with { ObjectPress = true });
+            Assert.AreEqual((GameSessionDisposition.Changed, false, false), (thrown.Disposition, thrown.AtLocation, thrown.ScriptDeclined));
+            Assert.AreEqual(before, session.QueryHeroStoredStat(19), "neither the throw script nor a put-back's scripts ran");
+            Assert.IsFalse(Listed(session, a.Entity), "the item stays on the tile");
+        });
+    }
+
+    [TestMethod]
+    public void A_press_on_an_object_after_a_lift_that_knocked_the_hero_out_still_throws_with_script_6()
+    {
+        // The knock-down goal 62 (priority 3) is ended by the push's interrupt: goal 37 is pushed and nothing tests the hero again (exe 0x424070, 0x44D730, goal 37's nodes).
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 973), (SessionScriptPoint.Throw, 966)], [], HeroKnockingOutWorld(session));
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            var before = session.QueryHeroStoredStat(19);
+            var thrown = session.ThrowHeroItem(session.Version, ThrowOf(session, items, a.Entity, RingA, SessionScriptPoint.Throw) with { ObjectPress = true });
+            Assert.IsFalse(thrown.ScriptDeclined, "no put-back");
+            Assert.AreNotEqual(before, session.QueryHeroStoredStat(19), "the throw script ran");
+        });
+    }
+
+    [TestMethod]
+    public void A_press_on_a_location_after_a_lift_that_knocked_the_hero_out_puts_the_item_back_without_script_6()
+    {
+        // The pre-fix behaviour a non-critter object press had (#4483): the same lift with a location press puts the item back.
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOff, 973), (SessionScriptPoint.Throw, 966)], [], HeroKnockingOutWorld(session));
+            Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, items, a, AcceptInsert).Disposition);
+            var thrown = session.ThrowHeroItem(session.Version, ThrowOf(session, items, a.Entity, RingA, SessionScriptPoint.Throw));
+            Assert.IsTrue(thrown.ScriptDeclined, "put back at the click");
+        });
+    }
 }
