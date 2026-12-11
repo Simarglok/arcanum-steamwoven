@@ -27,8 +27,9 @@ static void replace(Class cls, SEL selector, id block) {
 
 __attribute__((constructor)) static void arcanumNoFocus(void) {
     @autoreleasepool {
-        // The variable is inherited by anything Godot starts (dotnet, shells): only the Godot process itself is guarded.
-        if (![[[NSProcessInfo processInfo] processName] hasPrefix:@"Godot"]) return;
+        // The variable is inherited by anything Godot starts (dotnet, shells): only the Godot process itself is guarded, and
+        // an exported player app (ARC-DEV-4491: the package smoke starts one), which is an .app bundle's main executable.
+        if (![[[NSProcessInfo processInfo] processName] hasPrefix:@"Godot"] && ![[[NSBundle mainBundle] bundlePath] hasSuffix:@".app"]) return;
         replace([NSApplication class], @selector(activateIgnoringOtherApps:), ^(id self, BOOL flag) {});
         if ([NSApplication instancesRespondToSelector:@selector(activate)])
             replace([NSApplication class], @selector(activate), ^(id self) {});
