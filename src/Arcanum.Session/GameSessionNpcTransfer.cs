@@ -214,6 +214,9 @@ public sealed partial class GameSessionOwner
             + (target is null || !_inventory.Piles.ContainsKey(target.Value.Entity) ? 1 : 0);
         if (records > _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        // ARC-SCRIPT-4473 (ledger IAT32): over a host that applies at a line the source is changed before the destination's new pile is made, so its get (4) and insert-item (21) see the reduced source.
+        var sourceFirst = SourceFirst(scripts);
+        if (DestinationBudgetRefusal(sourceFirst, target is null, to, SessionHolderKind.Npc, hero: false) is { } noRoom) return RejectItem(noRoom);
         // ARC-SCRIPT-2855 (NT1): the source pile's insert-item script runs first with the destination NPC as the triggerer.
         var insert = RunPileInsert(scripts, source.Entity, to, npcTriggerer: true, source.Quantity == count ? from : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
@@ -221,21 +224,24 @@ public sealed partial class GameSessionOwner
         if (insert.Line is not null) target = NpcPile(to);
         string targetPile;
         var report = new CreatedScripts { Defer = true };
+        // The source is changed first (an emptied pile is destroyed with its remove-item inside), then the destination's pile is read again and credited.
+        void ChangeSource()
+        {
+            if (PileGone(insert, source.Entity)) return;
+            if (emptied) DestroyPile(insert, source.Entity);
+            else _inventory.Piles[source.Entity] = source.Quantity - count;
+        }
         if (target is { } existing) targetPile = existing.Entity;
         else
         {
-            var created = NewNpcEntry(to, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull);
-            if (created is null) return insert.RefusedAfter(refusal!.Value);
+            if (sourceFirst) ChangeSource();
+            var created = NewNpcEntry(to, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst);
+            if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.RefusedAfter(refusal!.Value);
             targetPile = created.Value.Entity;
         }
         insert.CommitPlanned();
         report.CommitPending();
-        // The source is changed first (an emptied pile is destroyed with its remove-item inside), then the destination's pile is read again and credited.
-        if (!PileGone(insert, source.Entity))
-        {
-            if (emptied) DestroyPile(insert, source.Entity);
-            else _inventory.Piles[source.Entity] = source.Quantity - count;
-        }
+        if (!(sourceFirst && target is null)) ChangeSource();
         // A destination a script destroyed is not written again.
         if (target is not null && !IsItemDestroyed(targetPile))
         {
@@ -281,6 +287,9 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         // The checks rest on the state before the run (a planned run changes nothing before the commit; the original has no refusal after the event runs, 0x464830).
         var held = _inventory.Gold;
+        // ARC-SCRIPT-4473 (ledger IAT32): over a host that applies at a line the hero's coins are taken before the NPC's new pile is made, so its get (4) and insert-item (21) see the reduced counter.
+        var sourceFirst = SourceFirst(scripts);
+        if (DestinationBudgetRefusal(sourceFirst, pile is null, npc, SessionHolderKind.Npc, hero: false) is { } noRoom) return RejectItem(noRoom);
         var insert = WithHeroGoldObject(() => RunPileInsert(scripts, SessionHeroGrid.GoldEntity, npc, npcTriggerer: true, held == count ? SessionEventKinds.PlayerEntity : null));
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         // The destination is looked up after the event (0x464830): a pile the run gave the NPC is the one that grows.
@@ -304,11 +313,19 @@ public sealed partial class GameSessionOwner
             return insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, existing.Entity, null, Version));
         }
         var report = new CreatedScripts { Defer = true };
-        var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull);
-        if (created is null) return insert.RefusedAfter(refusal!.Value);
-        if (insert.Line is null) CommitHeroGoldRuns(insert.Runs);
-        report.CommitPending();
-        SourceChanged();
+        if (sourceFirst)
+        {
+            if (insert.Line is null) CommitHeroGoldRuns(insert.Runs);
+            SourceChanged();
+        }
+        var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst);
+        if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.RefusedAfter(refusal!.Value);
+        if (!sourceFirst)
+        {
+            if (insert.Line is null) CommitHeroGoldRuns(insert.Runs);
+            report.CommitPending();
+            SourceChanged();
+        }
         Revise();
         return report.Apply(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, created.Value.Entity, SessionInsertVerdict.Accepted, Version)));
     }
@@ -618,11 +635,13 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2879: a stack that goes at its last unit is deleted (0x43CCA0, AM4) out of its holder, which runs the stack's remove-item script (28) with the holder as the triggerer, as for an emptied gold pile (NT1).
         var into = HeroStackOfType(source.AmmoType);
         if (UnitsRefusal(source, count, into) is { } bad) return RejectItem(bad);
+        var sourceFirst = SourceFirst(scripts);
+        if (DestinationBudgetRefusal(sourceFirst, into is null, SessionEventKinds.PlayerEntity, SessionHolderKind.Npc, hero: true) is { } noRoom) return RejectItem(noRoom);
         var insert = RunPileInsert(scripts, source.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, source.Units == count ? npc : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         // ARC-SCRIPT-2910: a new stack runs its own get and insert-item scripts after the source's insert-item (the original runs the source's 21 first), with the hero as the triggerer.
         var report = new CreatedScripts { Defer = true };
-        return MoveUnits(source, count, into, into is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report) : null, insert, report, () => HeroStackOfType(source.AmmoType));
+        return MoveUnits(source, count, into, into is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report, sourceFirst) : null, insert, report, () => HeroStackOfType(source.AmmoType), sourceFirst);
     }
 
     /// <summary>
@@ -648,10 +667,12 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2855 (AM4): the hero's stack's insert-item script (21) runs first with the NPC as the triggerer.
         var into = NpcStackOfType(npc, source.AmmoType);
         if (UnitsRefusal(source, count, into) is { } bad) return RejectItem(bad);
+        var sourceFirst = SourceFirst(scripts);
+        if (DestinationBudgetRefusal(sourceFirst, into is null, npc, SessionHolderKind.Npc, hero: false) is { } noRoom) return RejectItem(noRoom);
         var insert = RunPileInsert(scripts, source.Entity, npc, npcTriggerer: true, source.Units == count ? SessionEventKinds.PlayerEntity : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         var report = new CreatedScripts { Defer = true };
-        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(npc, newStackKind, source.AmmoType, count, insertCheck, scripts: scripts, report: report, ground: true) : null, insert, report, () => NpcStackOfType(npc, source.AmmoType));
+        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(npc, newStackKind, source.AmmoType, count, insertCheck, scripts: scripts, report: report, ground: true, sourceMoved: sourceFirst) : null, insert, report, () => NpcStackOfType(npc, source.AmmoType), sourceFirst);
     }
 
     /// <summary>ARC-WORLD-071: the kit and taken items the hero gave NPCs and that are still in an NPC's list, by entity in ordinal order.</summary>
@@ -690,27 +711,31 @@ public sealed partial class GameSessionOwner
     // The units' move after the source checks: into an existing stack (its units grow), or into a new stack the creator makes after its
     // insert check (null: refused, its result returned). The source goes at exactly the count.
     private InventoryMutationResult MoveUnits(SessionAmmoRecord source, int count, SessionAmmoRecord? into, Func<(SessionMadeItem? Created, InventoryMutationResult? Refusal)>? create, PileInsert insert = default,
-        CreatedScripts? report = null, Func<SessionAmmoRecord?>? lookup = null)
+        CreatedScripts? report = null, Func<SessionAmmoRecord?>? lookup = null, bool sourceFirst = false)
     {
         var emptied = source.Units == count;
         if (UnitsRefusal(source, count, into) is { } refused) return insert.RefusedAfter(RejectItem(refused));
         var destination = into?.Entity ?? "";
         SessionInsertVerdict? verdict = null;
+        // The source is changed first (0x4658E0: an emptied stack is destroyed with its remove-item inside), then the destination's stack is looked up again (0x465870) and credited.
+        void ChangeSource()
+        {
+            if (PileGone(insert, source.Entity)) return;
+            if (emptied) DestroyPile(insert, source.Entity);
+            else _inventory.Ammo[source.Entity] = source with { Units = source.Units - count };
+        }
+        // ARC-SCRIPT-4473 (ledger IAT32): over a host that applies at a line the source is changed before the new destination stack is made (its get and insert-item see the reduced source); a refusal then leaves the stack on the tile and the move stands.
+        if (sourceFirst && into is null) ChangeSource();
         if (into is null)
         {
             var (created, refusal) = create!();
-            if (created is null) return insert.RefusedAfter(refusal!.Value);
+            if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.RefusedAfter(refusal!.Value);
             destination = created.Value.Entity;
             verdict = SessionInsertVerdict.Accepted;
         }
         insert.CommitPlanned();
         report?.CommitPending();
-        // The source is changed first (0x4658E0: an emptied stack is destroyed with its remove-item inside), then the destination's stack is looked up again (0x465870) and credited.
-        if (!PileGone(insert, source.Entity))
-        {
-            if (emptied) DestroyPile(insert, source.Entity);
-            else _inventory.Ammo[source.Entity] = source with { Units = source.Units - count };
-        }
+        if (!(sourceFirst && into is null)) ChangeSource();
         if (into is { } stack)
         {
             var now = insert.Line is not null && lookup?.Invoke() is { } fresh ? fresh : stack;
@@ -727,9 +752,9 @@ public sealed partial class GameSessionOwner
     // complexity), its units recorded. ARC-SCRIPT-2910 (ledger TQ19): the new stack moves in through the same fresh path as an NPC's (0x4617F0 → 0x461810 → 0x466640), so its prototype's get (4) script runs before the insert check and its
     // insert-item (21) script at the end, both with the hero as the triggerer (NewNpcEntry, hero mode); the lines and runs go to <paramref name="report"/>.
     private (SessionMadeItem? Created, InventoryMutationResult? Refusal) NewHeroStack(SessionItemKind kind, int ammoType, int units, SessionInsertCheck insertCheck,
-        ISessionItemScriptHost? scripts = null, CreatedScripts? report = null)
+        ISessionItemScriptHost? scripts = null, CreatedScripts? report = null, bool sourceMoved = false)
     {
-        var created = NewNpcEntry(SessionEventKinds.PlayerEntity, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = ammoType, Quantity = units }, insertCheck, out var refusal, scripts: scripts, report: report, hero: true, record: (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, ammoType, units), recordsFull: AmmoRecordsFull);
+        var created = NewNpcEntry(SessionEventKinds.PlayerEntity, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = ammoType, Quantity = units }, insertCheck, out var refusal, scripts: scripts, report: report, hero: true, ground: sourceMoved, sourceMoved: sourceMoved, record: (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, ammoType, units), recordsFull: AmmoRecordsFull);
         if (created is null) return (null, refusal);
         return (created, null);
     }
@@ -739,9 +764,9 @@ public sealed partial class GameSessionOwner
     private bool AmmoRecordsFull() => _inventory.Ammo.Count >= _limits.MaxAmmoRecords;
 
     private (SessionMadeItem? Created, InventoryMutationResult? Refusal) NewNpcStack(string npc, SessionItemKind kind, int ammoType, int units, SessionInsertCheck insertCheck,
-        SessionHolderKind holder = SessionHolderKind.Npc, ISessionItemScriptHost? scripts = null, CreatedScripts? report = null, bool ground = false)
+        SessionHolderKind holder = SessionHolderKind.Npc, ISessionItemScriptHost? scripts = null, CreatedScripts? report = null, bool ground = false, bool sourceMoved = false)
     {
-        var created = NewNpcEntry(npc, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = ammoType, Quantity = units }, insertCheck, out var refusal, holder, scripts, report, ground: ground, record: (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, ammoType, units), recordsFull: AmmoRecordsFull);
+        var created = NewNpcEntry(npc, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = ammoType, Quantity = units }, insertCheck, out var refusal, holder, scripts, report, ground: ground, sourceMoved: sourceMoved, record: (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, ammoType, units), recordsFull: AmmoRecordsFull);
         if (created is null) return (null, refusal);
         return (created, null);
     }
@@ -787,7 +812,7 @@ public sealed partial class GameSessionOwner
     // A new made item at the end of the NPC's (ARC-WORLD-090: or a container's) list after the host's insert check for it (the
     // original's new object moved in by 0x4617F0); its own bookkeeping (gold or ammunition record, revision) is the caller's.
     private SessionMadeItem? NewNpcEntry(string npc, SessionItemKind kind, SessionItemFacts facts, SessionInsertCheck insertCheck, out InventoryMutationResult? refusal,
-        SessionHolderKind holder = SessionHolderKind.Npc, ISessionItemScriptHost? scripts = null, CreatedScripts? report = null, bool hero = false, SessionAmmoRecord? mergeInto = null, bool ground = false, Action<SessionMadeItem, bool>? record = null, Func<bool>? recordsFull = null)
+        SessionHolderKind holder = SessionHolderKind.Npc, ISessionItemScriptHost? scripts = null, CreatedScripts? report = null, bool hero = false, SessionAmmoRecord? mergeInto = null, bool ground = false, Action<SessionMadeItem, bool>? record = null, Func<bool>? recordsFull = null, bool sourceMoved = false, bool destroyRefused = false)
     {
         refusal = null;
         // ARC-SCRIPT-2857 (NT2, IE2): the new object moves in through 0x4617F0 → 0x461810. It has no parent, so 0x461810 does not forward to the parented transfer 0x461CA0: the holder's transfer script (point 32) is never
@@ -797,7 +822,9 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2909: <paramref name="mergeInto"/> is a created ammunition object that joins the holder's stack of its type (0x466640's merge branch, 0x462930): it runs the same two scripts, then is destroyed after its units are raised; no list place is
         // taken, so the list budgets do not apply, and the host's insert check answers for the stack. The caller adds the units; the returned item is the incoming one, never created. (A gold or ammunition move onto an existing pile or stack, 0x464830 and 0x4658E0, and
         // a restock's coins onto a persistent pile create no object at all: they run none of this.)
-        bool ListFull() => mergeInto is null && (hero ? _inventory.Held >= _limits.MaxPcItems : _inventory.AddedTo(npc).Count + SeedItemCount(npc, holder) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems);
+        bool ListFull() => mergeInto is null && DestinationListFull(npc, holder, hero);
+        // ARC-SCRIPT-4473 (ledger IAT32): a refused new pile or stack lies on the tile when the move already changed its source (the original makes the object on the tile first, 0x464970 / 0x465A40): the hero's too. A merge keeps no object.
+        var canGround = ground && mergeInto is null && (sourceMoved || !hero);
         if (ListFull())
         {
             refusal = RejectItem(GameSessionFailure.BudgetExceeded);
@@ -814,13 +841,27 @@ public sealed partial class GameSessionOwner
         {
             var hasGet = InheritedSlot(entity, SessionScriptPoint.Get) is not null;
             var hasInsert = InheritedSlot(entity, SessionScriptPoint.InsertItem) is not null;
+            // ARC-SCRIPT-4473 (ledger IAT32): a restock line item the insert refused is destroyed by 0x463E20, its destroy script (2) first; the object is made only for that run.
+            var hasDestroy = destroyRefused && scripts is not null && InheritedSlot(entity, SessionScriptPoint.Destroy) is not null;
             if ((hasGet || hasInsert) && scripts is null) { refusal = RejectItem(GameSessionFailure.ItemScriptUnsupported); return null; }
             // ARC-SCRIPT-4459 (ledger IAT32): over a host that applies at a line (and a caller that collects the result in <paramref name="report"/>) the created object's get (4) and insert-item (21) scripts apply every effect group at their lines in the original's order
             // (the object exists when its get script runs; the insert-item runs once it is listed and holds its quantity: <paramref name="record"/> is called first); otherwise they are planned and committed with the move as before.
-            var atLine = (hasGet || hasInsert) && report is not null && scripts!.AppliesAtLine(map.RuntimeMap);
-            if (hasGet || hasInsert) runs = new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = 0 }) { NpcTriggerer = !hero && holder == SessionHolderKind.Npc, WearerOnly = report is { Defer: true }, AtLine = atLine };
+            var atLine = (hasGet || hasInsert || hasDestroy) && report is not null && scripts!.AppliesAtLine(map.RuntimeMap);
+            if (hasGet || hasInsert || hasDestroy) runs = new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = 0 }) { NpcTriggerer = !hero && holder == SessionHolderKind.Npc, WearerOnly = report is { Defer: true }, AtLine = atLine };
             bool Stale() => _revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != map || _flags.Version != flagVersion;
-            InventoryMutationResult Refused(GameSessionFailure failure, SessionInsertVerdict? verdict = null) =>
+            InventoryMutationResult Refused(GameSessionFailure failure, SessionInsertVerdict? verdict = null)
+            {
+                if (atLine && hasDestroy && failure == GameSessionFailure.InsertRefused && runs!.Failure == GameSessionFailure.None)
+                {
+                    var reservedBefore = _reservedMade;
+                    _reservedMade = entity;
+                    try { runs.Run(SessionScriptPoint.Destroy, entity, npc, null); }
+                    finally { _reservedMade = reservedBefore; }
+                    ThrowIfDisposed();
+                }
+                return Refuse(failure, verdict);
+            }
+            InventoryMutationResult Refuse(GameSessionFailure failure, SessionInsertVerdict? verdict) =>
                 atLine ? GateKept(runs!, RejectItem(failure, verdict))
                 : RejectItem(failure, verdict) with { Scripts = runs?.Runs ?? [], Messages = failure == GameSessionFailure.InsertRefused ? runs?.Messages ?? [] : [] };
             var declined = false;
@@ -850,7 +891,7 @@ public sealed partial class GameSessionOwner
                 // (ARC-SCRIPT-2911, <paramref name="ground"/>) is not destroyed: 0x461810 returns 0 and the object stays where 0x464970 / 0x4658E0 made it, on the holder's tile, and the call reports success (see GroundTarget).
                 if (gate?.Outcome == ScrOutcome.SkipDefault)
                 {
-                    if (ground && !hero && mergeInto is null) declined = true;
+                    if (canGround) declined = true;
                     else { refusal = Refused(GameSessionFailure.InsertRefused) with { DeclinedBy = SessionScriptPoint.Get }; return null; }
                 }
             }
@@ -867,7 +908,7 @@ public sealed partial class GameSessionOwner
                 if (Stale()) { refusal = Refused(GameSessionFailure.StaleVersion, verdict); return null; }
                 if (verdict != SessionInsertVerdict.Accepted)
                 {
-                    if (!(ground && !hero && mergeInto is null)) { refusal = Refused(GameSessionFailure.InsertRefused, verdict); return null; }
+                    if (!canGround) { refusal = Refused(GameSessionFailure.InsertRefused, verdict); return null; }
                     refusedVerdict = verdict;
                 }
             }
@@ -875,7 +916,7 @@ public sealed partial class GameSessionOwner
             CellCoord? lying = null;
             if (declined || refusedVerdict is not null)
             {
-                lying = GroundTarget(npc);
+                lying = hero ? HeroGroundTarget() : GroundTarget(npc);
                 ThrowIfDisposed();
                 if (Stale()) { refusal = Refused(GameSessionFailure.StaleVersion, refusedVerdict); return null; }
                 if (lying is null)

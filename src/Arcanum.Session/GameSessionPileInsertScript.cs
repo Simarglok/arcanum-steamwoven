@@ -113,6 +113,17 @@ public sealed partial class GameSessionOwner
     }
 
     // ARC-SCRIPT-4449: a pile whose own insert-item script destroyed it at its line (only over a host that applies at a line): the move does not write it again.
+    /// <summary>
+    /// ARC-SCRIPT-4473 (ledger IAT32): the end of a move whose destination object was refused after the source was changed (the original changes the source first, 0x464830, 0x4658E0): the move stands as made (Changed, one revision) with the refusal's failure
+    /// named, and the source's runs end as they do for a finished move.
+    /// </summary>
+    private InventoryMutationResult SourceMovedRefusal(PileInsert insert, InventoryMutationResult refusal)
+    {
+        if (_revision != long.MaxValue) Revise();
+        var ended = insert.Result(refusal with { Disposition = GameSessionDisposition.Changed, Version = Version });
+        return ended with { Failure = ended.Failure != GameSessionFailure.None ? ended.Failure : refusal.Failure };
+    }
+
     private static bool PileGone(PileInsert insert, string pile) => insert.Gone?.Contains(pile) == true;
 
     // The run of one point of a pile at its line; the hero's counter pile answers as the gold object it is while it runs.
