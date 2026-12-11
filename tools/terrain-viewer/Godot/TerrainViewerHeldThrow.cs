@@ -182,11 +182,12 @@ public partial class TerrainViewerApp
         CellCoord tile;
         AreaObjectKey? pressed = null;
         if (AreaObjectAtScreen(screen) is { } key && _readyArea?.Snapshot.Objects.FirstOrDefault(row => row.Key == key) is { } row
-            && (row.Type is 15 or 16 && !IsAreaCompanion(row.Key) && row.WorldX is not null && row.WorldY is not null ? NpcCell(row) : LiveCell(_areaSession, row)) is { } at)
+            && (AreaHeldThrowPress.AimsAtLiveCell(row.Type, IsAreaCompanion(row.Key), row.WorldX is not null && row.WorldY is not null) ? NpcCell(row) : LiveCell(_areaSession, row)) is { } at)
         {
             tile = at;
-            // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target.
-            if (row.Type is 15 or 16) pressed = key;
+            // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
+            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; only a critter is struck (HeldThrowStruck reads its type).
+            if (AreaHeldThrowPress.NamesObject(row.Type)) pressed = key;
         }
         else
         {
