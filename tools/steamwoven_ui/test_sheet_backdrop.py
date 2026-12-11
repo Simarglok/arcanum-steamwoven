@@ -1,0 +1,141 @@
+"""ARC-UI-2929: tests of sheet_backdrop.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/sheet_backdrop.py self-test` (private venv of schematic.py)."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import numpy as np  # noqa: E402
+from PIL import Image  # noqa: E402
+
+import sheet_backdrop as s  # noqa: E402
+
+SMALL = (72, 36)     # a 20 x 10 unit plane at 3.6 px per unit
+
+
+class SheetBackdropTests(unittest.TestCase):
+    def test_pages_match_the_kit_manifest(self):
+        kit = json.loads((Path(__file__).resolve().parent / "kit.json").read_text())
+        rows = {p["id"]: p for p in kit["parts"]}
+        for ident in list(s.PAGE_FILES) + [s.BACKDROP]:
+            self.assertEqual(rows[ident]["batch"], "BD-B", ident)
+            self.assertEqual(rows[ident]["status"], "master", ident)
+        for ident in s.PAGE_FILES:
+            self.assertEqual(tuple(rows[ident]["size"]), s.PAGE_PX, ident)
+        self.assertEqual(tuple(rows[s.BACKDROP]["size"]), s.ZONE)
+
+    def test_build_kit_lists_the_same_parts(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        from tools.steamwoven_ui import build_kit
+        self.assertEqual(set(s.PAGE_FILES), set(build_kit.SHEET_PAGES))
+        self.assertEqual(s.BACKDROP, build_kit.SHEET_BACKDROP)
+
+    def test_page_px_is_the_page_at_the_master_scale(self):
+        self.assertEqual(s.PAGE_PX, (round(s.PAGE_UNITS[0] * s.K), round(s.PAGE_UNITS[1] * s.K)))
+        self.assertEqual(s.ZONE, (round(800 * s.K), round(400 * s.K)))
+
+    def test_cov_rect_is_exact_on_the_grid_and_partial_between(self):
+        cover = s.cov_rect((36, 72), (1.0, 1.0, 3.0, 2.0))
+        self.assertAlmostEqual(cover.sum(), 2 * 1 * s.K * s.K, places=6)
+        half = s.cov_rect((36, 72), (0.0, 0.0, 0.5 / s.K, 1.0))
+        self.assertAlmostEqual(half[:, 0].max(), 0.5, places=6)
+
+    def test_cov_ellipse_area_and_centre(self):
+        cover = s.cov_ellipse((72, 72), 10.0, 10.0, 4.0, 4.0)
+        self.assertAlmostEqual(cover.sum(), np.pi * (4 * s.K) ** 2, delta=3.0)
+        ys, xs = np.nonzero(cover > 0.5)
+        self.assertAlmostEqual((xs.mean() + 0.5) / s.K, 10.0, delta=0.05)
+        self.assertAlmostEqual((ys.mean() + 0.5) / s.K, 10.0, delta=0.05)
+
+    def test_pits_are_black_at_the_centres_and_leave_the_wood_alone(self):
+        wood = np.full((s.ZONE[1], s.ZONE[0], 3), 90.0)
+        out = s.pits(wood)
+
+        def at(x, y):
+            return out[int(y * s.K), int(x * s.K)]
+        for x, y in [(206.5, 126.0), (349.5, 246.0), (448.0, 154.0), (448.0, 224.0), (620.0, 200.0), (769.0, 36.0), (70.0 - 13, 207.0)]:
+            self.assertTrue((at(x, y) == 0).all(), (x, y))
+        for x, y in [(10.0, 10.0), (300.0, 104.0), (500.0, 200.0), (741.0, 200.0)]:
+            self.assertTrue((at(x, y) == 90).all(), (x, y))
+
+    def test_page_pit_leaves_a_unit_round_the_sheet(self):
+        x0, y0, x1, y1 = s.PAGE_PIT
+        self.assertEqual((503 - x0, 63 - y0, x1 - (503 + s.PAGE_UNITS[0]), y1 - (63 + s.PAGE_UNITS[1])), (1, 1, 1, 1))
+
+    def test_divider_ratio_has_a_dark_groove_and_a_light_lip_only_between_its_rows(self):
+        ratio = s.divider_ratio((int(400 * s.K), int(130 * s.K)))
+        row = int(180 * s.K)
+        column = ratio[row]
+        dark = int(s.DIVIDERS[0] * s.K)
+        self.assertLess(column[dark], 0.4)
+        self.assertGreater(column[int((s.DIVIDERS[0] + 1.0) * s.K)], 1.1)
+        self.assertEqual(ratio[int(10 * s.K), dark], 1.0)     # above the rows nothing is drawn
+        self.assertEqual(ratio[row, int(60 * s.K)], 1.0)
+
+    def test_inpaint_fills_the_hole_from_the_surround_only(self):
+        image = np.full((40, 40, 3), 50.0)
+        image[:, 20:] = 150.0
+        mask = np.zeros((40, 40), bool)
+        mask[15:25, 15:25] = True
+        image[mask] = 0.0
+        out = s.inpaint(image, mask)
+        self.assertTrue((out[~mask] == image[~mask]).all())
+        self.assertGreater(out[mask].min(), 45)
+        self.assertLess(out[mask].max(), 155)
+
+    def test_hole_alpha_makes_rectangles_of_the_original_holes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            frame = np.full((325, 235, 4), 255, np.uint8)
+            frame[10:20, 100:130, 3] = 0
+            frame[40:50, 100:130, 3] = 0
+            path = Path(tmp) / "f0.png"
+            Image.fromarray(frame, "RGBA").save(path)
+            alpha, count = s.hole_alpha(path)
+            self.assertEqual(count, 2)
+            self.assertEqual(alpha.shape, (s.PAGE_PX[1], s.PAGE_PX[0]))
+            self.assertEqual(alpha[int(15 * s.K), int(115 * s.K)], 0)
+            self.assertEqual(alpha[int(30 * s.K), int(115 * s.K)], 255)
+            self.assertAlmostEqual((255 - alpha).sum() / 255, 2 * 10 * 30 * s.K * s.K, delta=2.0)
+
+    def test_hole_alpha_refuses_a_hole_that_is_no_rectangle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            frame = np.full((325, 235, 4), 255, np.uint8)
+            frame[10:20, 100:130, 3] = 0
+            frame[10, 100, 3] = 255
+            path = Path(tmp) / "f0.png"
+            Image.fromarray(frame, "RGBA").save(path)
+            with self.assertRaises(s.SheetError):
+                s.hole_alpha(path)
+
+    def test_the_wood_target_ignores_the_boxes_of_parts(self):
+        original = np.full((400, 800, 3), 70.0)
+        original[150:200, 200:240] = 0.0           # inside NOT_WOOD
+        stats = s.wood_target(original)
+        self.assertAlmostEqual(stats["rgb_mean"][0], 70.0, places=1)
+
+
+    def test_punch_leaves_a_black_socket_at_the_original_centre_and_a_flat_surround(self):
+        page = np.full((1300, 940, 3), 60.0)
+        yy, xx = np.mgrid[0:1300, 0:940]
+        page[np.hypot(xx / 4 - 32.5, yy / 4 - 99.0) < 14.0] = 220.0      # a bright pack disc, 0.5 unit off the original's centre
+        out = s.punch(page, (32.5, 99.0), s.SKILL_DISC_ERASE, (32.0, 99.0), s.SKILL_DISC_PIT)
+        self.assertTrue((out[int(99.0 * 4), int(32.0 * 4)] == 0).all())
+        ring = np.hypot(xx / 4 - 32.5, yy / 4 - 99.0)
+        zone = (ring > s.SKILL_DISC_PIT + 1.2) & (ring < s.SKILL_DISC_ERASE + 0.3)
+        self.assertLess(abs(out[zone] - 60.0).max(), 1.0)                  # no bright remnant of the disc between the pit and the erased circle
+        self.assertTrue((out[ring > 20] == 60.0).all())
+
+    def test_tab_sockets_are_black_wells_with_no_ring(self):
+        plane = np.full((s.ZONE[1], s.ZONE[0], 3), 90.0)
+        out = s.tab_sockets(plane)
+        for cx, cy in s.TAB_SOCKETS:
+            self.assertTrue((out[int(cy * s.K), int(cx * s.K)] == 0).all())
+            self.assertTrue((out[int((cy + s.TAB_WELL - 1) * s.K), int(cx * s.K)] == 0).all())
+            self.assertTrue((out[int((cy + s.TAB_WELL + 1) * s.K), int(cx * s.K)] == 90).all())    # nothing but wood outside the well: no ring, no shadow
+        self.assertEqual(int((out != 90).any(2).sum()), int((out == 0).all(2).sum()) + int(((out != 90).any(2) & ~(out == 0).all(2)).sum()))
+        self.assertLess(int(((out != 90).any(2) & ~(out == 0).all(2)).sum()), 3 * 2 * 3.14 * s.TAB_WELL * s.K * 2)   # only the anti-aliased edge of the three discs
+
+
+if __name__ == "__main__":
+    unittest.main()
