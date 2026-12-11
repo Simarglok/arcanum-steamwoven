@@ -1,3 +1,4 @@
+using Arcanum.Session;
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Simulation.Items;
@@ -31,6 +32,20 @@ public sealed class AreaDropMap : IDropMap
     private readonly IReadOnlySet<CellCoord> _liveActors;
     private readonly Dictionary<CellCoord, List<AreaObjectRecord>> _rows = [];
     private readonly Dictionary<AreaObjectKey, AreaObjectRecord> _byKey = [];
+
+    /// <summary>
+    /// ARC-DEV-4456 (viewer rules S1c): the shown map as a drop reads it now (ARC-COMBAT-010): the step evidence with the doors' runtime passage, the map's rows less what the session destroyed or switched off
+    /// (<paramref name="gone"/>), the dead as the session and the map data know them, and the live cells of the hero, the companions (<paramref name="occupancy"/>) and the critters the session created
+    /// (ARC-DEV-371). The viewer's <c>AreaDropMapNow</c> and the headless scenarios call this one composition.
+    /// </summary>
+    public static AreaDropMap Now(AreaGridSession grid, IEnumerable<AreaObjectRecord> rows, GameSessionOwner owner, int map, AreaOccupancy occupancy, IReadOnlySet<AreaObjectKey> gone,
+        Func<AreaObjectRecord, bool> dead)
+    {
+        static CellCoord World(AreaGridSession s, CellCoord chart) { var w = s.Chart.ToWorld(chart); return new(checked((int)w.X), checked((int)w.Y)); }
+        var live = occupancy.Occupied.Select(c => World(grid, c)).Append(World(grid, grid.State.CommittedCell)).ToHashSet();
+        foreach (var made in owner.QueryCreatedObjects(new SessionMapId(map))) if (made.Kind == SessionCreatedKind.Critter) live.Add(made.Cell);
+        return new(grid.Snapshot, rows, occupancy.Moved, live, row => gone.Contains(row.Key), dead, grid.Portals);
+    }
 
     /// <param name="rows">The map's object rows; their world cells place them.</param>
     /// <param name="moved">T0 records the live overlay moved (companions; since ARC-WORLD-065 removed objects too, which

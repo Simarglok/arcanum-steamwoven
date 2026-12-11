@@ -10,15 +10,11 @@ namespace Arcanum.TerrainViewer;
 
 public partial class TerrainViewerApp
 {
-    // ARC-DEV-305 (B01, B36, smoke plan SM02) native observation (stage "inv-carry", only when named, with --hero and --debug-mode, at the Crash Site): the hero takes what a dead
-    // body of the map holds (at most six items, as the Take all button does), and an item the session makes (a copy of the kit's wearable, laid on the ground and picked up: a
-    // `made:` item, which has no object row in any map) is worn through the window's own wear step: the inventory host reads its wear facts from its prototype. The multiset of
-    // (prototype, units, place) of the hero's items is recorded; the hero's window moves to a far area of the main map (the debug travel's Teleport, the window rebuild that left
-    // the town unlisted), and F7, a step away and F8 bring the same hero back. After every step the multiset is unchanged, the inventory window opens and lists every held item,
-    // the worn slots are unchanged and the made item still has its wear facts. ARC-DEV-314 adds plan step 5, the report's own map change: the window moves to the Shrouded Hills town area, an exit object there is used into the
-    // Panarii temple map, F7 and F8 are done inside it, and the exit back is used; the same checks run after each, and the window's text of every held item stays the same.
-    // ARC-DEV-354 adds step 6, a load into another window as a fresh run does it: F7 in the town window, the window moves to the far area, and F8 opens the town window with a new
-    // host that was handed no rows; the note, which the town window does not list, has its row read from the window it was taken in, and the same checks pass.
+    // ARC-DEV-305 (B01, B36, smoke plan SM02) native observation (stage "inv-carry", only when named, with --hero and --debug-mode, at the Crash Site): a stub of one window move. The hero takes what a dead
+    // body of the map holds (at most six items, as the Take all button does) and the report's note, an item the session makes (a made item, which has no object row in any map) is worn through the window's own
+    // wear step, the window moves to a far area of the main map (the debug travel's Teleport), and the window's own list and text of every held item, the worn slots and the note's reading (the use icon opens the
+    // reading window) are checked after it. ARC-DEV-4456 (viewer rules S1c): the game-state observation, with the quick save and load, the Shrouded Hills town, the Panarii temple map and the load into another
+    // window, runs headless in QuestScenarioInventoryRealDataTests over the same host decisions (the viewer carries the host's rows through AreaInventoryCarry); only what shows in the window stays here.
     private const string ReportNoteEntity = "oid:385e7e885ab0ea9f85b35e3fb2b0fef166e70562766f5d163d7aa1ddcd72cc7a";
 
     private async Task RunAreaInvCarrySmokeAsync()
@@ -140,9 +136,6 @@ public partial class TerrainViewerApp
         }
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
-        var padSelected = false;
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-305-").FullName;
-        _saveLibraryForSelfTest = new(saves);
         try
         {
             // Step 3: the window moves to the farthest placed area of the main map (as the follower-far stage's does).
@@ -159,87 +152,10 @@ public partial class TerrainViewerApp
             Require(_mapHandoff is null && ReferenceEquals(_areaSession, session), "the far area loaded with the session carried");
             Settle();
             checks.Add(Check("after the window moved"));
-
-            // Step 4: the report's quick save and quick load there.
-            QuickKey(Key.F7);
-            Require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved: " + _quickSaveStatus);
-            for (var i = 0; i < 3; i++) AreaSmokeFrame();
-            var running = _areaSession;
-            QuickKey(Key.F8);
-            Require(_mapHandoff is not null || _quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
-            if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-            for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null, "the load published a new session: " + _quickSaveStatus);
-            Settle();
-            checks.Add(Check("after the quick load"));
-
-            // Step 5 (ARC-DEV-314, B01): the report's own map change: the Shrouded Hills town, into the Panarii temple map and back.
-            SelectSimulatedPadForSelfTest(); padSelected = true;
-            var town = Arcanum.Simulation.Travel.WorldTravelGeometry.AreaInRadius(data.TravelAreas, new Arcanum.Simulation.Travel.TravelLocation(90208, 84128), false, Arcanum.Simulation.Travel.TravelRuleProfile.Steamwoven);
-            Require(town > 0, "an area covers the Shrouded Hills town");
-            InventoryKey(Key.W);
-            Require(WorldMapOpen && _worldMap is not null, "W opened the world map before the town: " + _worldMapStatus);
-            var carried = _areaSession!;
-            _worldMapPanel!.TeleportForSelfTest(town);
-            Require(!WorldMapOpen && _mapHandoff is not null, "Teleport to the town started the load: " + _worldMapPanel.MessageForSelfTest);
-            for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, carried)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(_mapHandoff is null && ReferenceEquals(_areaSession, carried), "the town area loaded with the session carried");
-            Settle();
-            checks.Add(Check("in the town window"));
-            var homeRuntime = CurrentAreaMap;
-            bool Temple(Arcanum.Data.Maps.MapTransitionSite site) => _mapTransfers!.Destinations.Values.Any(d => d.Runtime == site.DestinationRuntime && d.Name.Contains("panarii temple", StringComparison.OrdinalIgnoreCase));
-            var inside = await UseMapExitAsync(Temple);
-            Require(inside is not null && _readyMapName?.Contains("panarii temple", StringComparison.OrdinalIgnoreCase) == true, $"the exit into the Panarii temple was used from {_readyMapName}: {inside?.To}");
-            Require(ReferenceEquals(_areaSession, carried), "the session was carried into the temple map");
-            Settle();
-            checks.Add(Check("in the temple map"));
-            QuickKey(Key.F7);
-            Require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved in the temple map: " + _quickSaveStatus);
-            for (var i = 0; i < 3; i++) AreaSmokeFrame();
-            running = _areaSession;
-            QuickKey(Key.F8);
-            Require(_mapHandoff is not null || _quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded in the temple map: " + _quickSaveStatus);
-            if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-            for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null && _readyMapName?.Contains("panarii temple", StringComparison.OrdinalIgnoreCase) == true, $"the load published a new session in the temple map: {_quickSaveStatus} {_readyMapName}");
-            Settle();
-            checks.Add(Check("after the quick load in the temple map"));
-            var outside = await UseMapExitAsync(site => site.DestinationRuntime == homeRuntime);
-            Require(outside is not null && _readyMapName?.Contains("panarii temple", StringComparison.OrdinalIgnoreCase) != true, $"the exit back to the town was used from {_readyMapName}: {outside?.To}");
-            Settle();
-            checks.Add(Check("back from the temple map"));
-
-            // Step 6 (ARC-DEV-354): a load into another window, as a fresh run loads the save: saved in the town window, loaded from the far one. The load
-            // opens the town window with a new host and no rows handed over (a quick load keeps none), and the town window does not list the note, so its
-            // row has to be read by identity from the window it was taken in.
-            QuickKey(Key.F7);
-            Require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved in the town window: " + _quickSaveStatus);
-            for (var i = 0; i < 3; i++) AreaSmokeFrame();
-            InventoryKey(Key.W);
-            Require(WorldMapOpen && _worldMap is not null, "W opened the world map before the far area again: " + _worldMapStatus);
-            var townSession = _areaSession!;
-            _worldMapPanel!.TeleportForSelfTest(target);
-            Require(!WorldMapOpen && _mapHandoff is not null, "Teleport to the far area started the load again: " + _worldMapPanel.MessageForSelfTest);
-            for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, townSession)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(_mapHandoff is null && ReferenceEquals(_areaSession, townSession), "the far area loaded again with the session carried");
-            Settle();
-            running = _areaSession;
-            QuickKey(Key.F8);
-            Require(_mapHandoff is not null, "F8 loads the town window's save with its window (a load into another window): " + _quickSaveStatus);
-            await (_lastLoad ?? Task.CompletedTask);
-            for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null, "the load into the town window published a new session: " + _quickSaveStatus);
-            Require(_inventoryHost is not null && !_inventoryHost.Maps.Any(shown => shown.TryGetRow(note, out _)), "the town window does not list the note (its row is read, not shown)");
-            Require(_inventoryHost!.KnownRow(note) is not null, "the note's row was read from the window it was taken in");
-            Settle();
-            checks.Add(Check("after a load into another window"));
         }
         finally
         {
             if (InventoryOpen) EndInventory();
-            if (padSelected) ReleaseSimulatedPadForSelfTest();
-            _saveLibraryForSelfTest = null; _quickKeys.Reset();
-            try { System.IO.Directory.Delete(saves, recursive: true); } catch (System.IO.IOException) { }
             if (WorldMapOpen) EndWorldMap();
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
         }

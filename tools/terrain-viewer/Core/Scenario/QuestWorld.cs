@@ -91,7 +91,7 @@ public sealed partial class QuestWorld : IDisposable
 
     /// <summary>Opens the shown map <paramref name="mapName"/> of the installed game in <paramref name="root"/> around the world cell <paramref name="arrival"/> and puts the hero there.</summary>
     /// <param name="loaded">ARC-SCRIPT-4294: a session the real load restored (<see cref="SaveAndLoad"/>) that the world is built over, as the viewer builds its hosts over a loaded session; null starts the invented hero's.</param>
-    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null)
+    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null)
     {
         var module = Path.Combine(root, "modules", "Arcanum.dat");
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
@@ -106,8 +106,17 @@ public sealed partial class QuestWorld : IDisposable
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
         var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence);
         var near = new EntityNear(arrival);
-        var inventory = new AreaInventoryHost([records], scripts: content, records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
+        // ARC-DEV-4456: the facts of an item the session made come from its prototype in the same content stack, as the viewer's host reads them (ARC-DEV-305, B36), and the session reads the prototypes' scripts and weights (ARC-DEV-099).
+        var prototypes = new AreaPrototypeItems(stack);
+        session.AttachItemScripts(prototype => prototypes.Item(prototype)?.Scripts);
+        session.AttachItemWeights(prototype => prototypes.Item(prototype)?.Weight);
+        // ARC-DEV-4456: what the host of the window the run left hands on (the record maps, the held items' rows, the unread list), as the viewer's BindAreaInventory takes it.
+        // An item the hero holds has no stored cell of its own: the map's mobile aggregate gives it one (ARC-DEV-354), as the viewer's source falls back to it; any other entity is read around the arrival.
+        var plainRecords = new AreaMapRecords(launch, nearEntity: (_, entity) => session.QueryPcInventory().Any(item => item.Entity == entity) ? null : near.Cell);
+        var inventory = new AreaInventoryHost([records], scripts: content, records: carry is null ? plainRecords : new AreaRememberedRecords(carry.RecordMaps, plainRecords), prototypeFields: prototype => prototypes.Fields(prototype));
+        carry?.Hand(inventory);
         if (WorldAssembly.AdoptLoaded(inventory, null, session).Refusal != WorldAssembly.LoadRefusal.None) throw new InvalidOperationException("QUEST_INVENTORY"); // the viewer's load adoption (ARC-SCRIPT-4323)
+        inventory.ReadCarriedRows(session); // ARC-DEV-354: the carried items whose row nothing handed over gives are read by identity from their origin map
         QuestWorld? self = null;
         // ARC-SCRIPT-4351: the combat host reads the world's session at each use, as the viewer's reads its area session.
         var combat = WorldAssembly.Combat(inventory, () => self!.Session);

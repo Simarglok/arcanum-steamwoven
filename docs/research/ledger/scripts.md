@@ -2018,7 +2018,7 @@ Sources: the installed dialog 1280 and scripts 1280 and 1342 (read through the c
 | DW2 | why Steamwoven waited for a second talk | The walk started (the starter answered "started"), but a Steamwoven NPC planned only around living critters (LR14 is the Original switch) and a hero or companion stood on the one way out of the house (in the log the companion's cell at the end of the first talk, (90214, 84152), closes it alone). The goal found no path and the standpoint step's retries found none either while the party stood there; the doctor left after the party had moved. Under Original the same replay walks at once. | Port choice that broke a quest |
 | DW3 | the change | Steamwoven keeps walking around the party where a way around exists. Where none exists the walk of an NPC that is no follower and not in combat mode is planned past the living critters, as the original plans it, and its held steps pass them while the stored path's end has no way around; the last step and a flight still refuse a critter (ARC-SCRIPT-4144, decided by the task worker after the coordinator left the question open). No saved state, no schema step. | Steamwoven rule |
 
-Checks: `./arcanum smoke pr --stages doc-bank` (the owner's data, opt-in: the town, the hero on cell (90214, 84152), the first talk alone, the doctor reaches the
+Checks: the Shrouded Hills scenario (`QuestScenarioShroudedHillsRealDataTests`, ARC-DEV-4456; the windowed stage `doc-bank` is retired) (the owner's data, opt-in: the town, the hero on cell (90214, 84152), the first talk alone, the doctor reaches the
 bank; it fails without DW3) and the synthetic corridor test `AreaAiRouteTests`.
 
 ## Script walks plan as the original (ARC-SCRIPT-4159)

@@ -49,20 +49,55 @@ public sealed partial class QuestWorld
         var directory = Directory.CreateTempSubdirectory("quest-save-").FullName;
         try
         {
-            _bodies.Group?.Record(Session);
-            var waiting = AreaQuickSave.SettleHeldWork(Session, () => Frames(1), () => _ai is { NpcChangeOfPlaceWaits: true } ? AreaQuickSave.NpcTeleportWaiting : _ai is { HasEnteredNotices: true } ? AreaQuickSave.TileScriptWaiting : null);
-            if (waiting is not null) throw new InvalidOperationException("QUEST_SAVE_WAITING " + waiting);
-            var cell = HeroCell;
-            var placement = new ActorPlacement(new(MapNumber), new(cell.X, cell.Y), ((AreaGridSession)Hero.Session!).State.Facing);
-            var slot = GameSessionSaveSlot.QuickSave(directory);
-            var saved = AreaQuickSave.Save(Session, placement, slot);
-            if (!saved.Saved) throw new InvalidOperationException("QUEST_SAVE " + saved.Status);
+            var slot = QuickSave(directory);
             var loaded = AreaQuickSave.Load(slot, Session, _ => null);
             var owner = loaded.Owner ?? throw new InvalidOperationException("QUEST_LOAD " + loaded.Status);
-            AdoptLoaded(owner, cell);
+            AdoptLoaded(owner, HeroCell);
             Note(new("loaded", "session", $"map {owner.QueryActor().Map.RuntimeMap}"));
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    /// <summary>
+    /// ARC-DEV-4456: the quick save alone (F7): the companions' places are recorded and the held work of the frame settles as in <see cref="SaveAndLoad"/>, and the session is written to a quick-save slot in
+    /// <paramref name="directory"/>. <see cref="LoadInto"/> reads it back into any window, as a fresh run's load does.
+    /// </summary>
+    public GameSessionSaveSlot QuickSave(string directory)
+    {
+        _bodies.Group?.Record(Session);
+        var waiting = AreaQuickSave.SettleHeldWork(Session, () => Frames(1), () => _ai is { NpcChangeOfPlaceWaits: true } ? AreaQuickSave.NpcTeleportWaiting : _ai is { HasEnteredNotices: true } ? AreaQuickSave.TileScriptWaiting : null);
+        if (waiting is not null) throw new InvalidOperationException("QUEST_SAVE_WAITING " + waiting);
+        var cell = HeroCell;
+        var placement = new ActorPlacement(new(MapNumber), new(cell.X, cell.Y), ((AreaGridSession)Hero.Session!).State.Facing);
+        var slot = GameSessionSaveSlot.QuickSave(directory);
+        var saved = AreaQuickSave.Save(Session, placement, slot);
+        if (!saved.Saved) throw new InvalidOperationException("QUEST_SAVE " + saved.Status);
+        return slot;
+    }
+
+    /// <summary>
+    /// ARC-DEV-4456: a load into another window, as a fresh run loads a save: the slot is read over this world's session and the window <paramref name="mapName"/> at <paramref name="arrival"/> is opened with a new inventory
+    /// host that is handed no rows (a quick load keeps none). This world is spent and its session released with the load's replacement; the loaded world is returned.
+    /// </summary>
+    public QuestWorld LoadInto(string mapName, CellCoord arrival, GameSessionSaveSlot slot)
+    {
+        var loaded = AreaQuickSave.Load(slot, Session, _ => null);
+        var owner = loaded.Owner ?? throw new InvalidOperationException("QUEST_LOAD " + loaded.Status);
+        var next = Open(_root, mapName, arrival, loaded: owner);
+        foreach (var (frame, @event) in Log.Events) next.Log.Add(frame, @event);
+        next.FrameCount = FrameCount;
+        next.Note(new("loaded", "session", $"window {mapName} {arrival.X},{arrival.Y}"));
+        return next;
+    }
+
+    /// <summary>ARC-DEV-4456: the same session over another window of a map (the debug travel's Teleport: the window rebuilds over the session carried), a new world with a new inventory host. This world is spent.</summary>
+    public QuestWorld MoveWindow(string mapName, CellCoord arrival)
+    {
+        var next = Open(_root, mapName, arrival, loaded: Session, carry: AreaInventoryCarry.Of(Inventory, Session));
+        foreach (var (frame, @event) in Log.Events) next.Log.Add(frame, @event);
+        next.FrameCount = FrameCount;
+        next.Note(new("window-moved", mapName, $"{arrival.X},{arrival.Y}"));
+        return next;
     }
 
     // The viewer's AdoptLoadedSession / ReplaceAreaSession for the kit's hosts: the shared replace (refusals first, then this world's rebind, then the replaced session released), with the hero placed at its saved cell.
