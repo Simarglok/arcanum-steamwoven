@@ -15,7 +15,7 @@ public sealed partial class AreaWorldObjectScriptTests
     // Script 860 (the hero teleported to another map) and 964 (an adjust and a queued slide: the run is refused after its first line applied) as the new pile's get script.
     private const int HeroAwayScript = 860, FailingRunScript = 964;
 
-    private static void AssertPileOnTile(GameSessionOwner session, int coins)
+    private static void AssertPileOnTile(GameSessionOwner session)
     {
         var lying = session.QueryPlacedItems();
         Assert.AreEqual(1, lying.Count, "the new pile lies on the tile");
@@ -34,7 +34,7 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, moved.Failure, "the failure is named");
             Assert.AreEqual(40, session.QueryNpcGold(npc) ?? 0);
             Assert.AreEqual(0, session.QueryNpcGold("npc2") ?? 0);
-            AssertPileOnTile(session, 60);
+            AssertPileOnTile(session);
         });
     }
 
@@ -67,7 +67,7 @@ public sealed partial class AreaWorldObjectScriptTests
             var moved = session.MoveGoldBetweenNpcs(session.Version, npc, "npc2", 60, SessionHeroGrid.GoldKind, _ => { tile = false; return SessionInsertVerdict.NoRoom; }, items);
             Assert.AreEqual(GameSessionDisposition.Changed, moved.Disposition);
             Assert.AreEqual(40, session.QueryNpcGold(npc) ?? 0);
-            AssertPileOnTile(session, 60);
+            AssertPileOnTile(session);
         });
     }
 
@@ -107,6 +107,25 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(100, opened.Coins);
             Assert.AreEqual(0, session.QueryHolderItems("chest")?.Count ?? 0, "the container is empty");
             Assert.AreEqual(2, session.QueryPlacedItems().Count, "each refused merchant pile lies on the tile: the next pile makes a new one");
+        });
+    }
+
+    [TestMethod]
+    public void A_barter_opening_without_a_tile_source_keeps_the_planned_order_and_credits_each_pile_once()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroWithGold(0);
+            AreaUseScriptHost host = null!;
+            var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
+            host = new AreaUseScriptHost(session, 1, [], [], content, World()) { ItemScripts = items };
+            var facts = new SessionItemFacts(SessionHeroGrid.GoldKind, 1, 0, 0, 50, [SessionScriptPoint.InsertItem]);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), new SessionMapInventorySeed([new SessionSeedHolder("npc", SessionHolderKind.Npc, false, false, [], []), new SessionSeedHolder("chest", SessionHolderKind.Container, false, false, [], ["g1", "g2"])],
+                [new SessionSeedItem("g1", facts, null), new SessionSeedItem("g2", facts, null)])).Disposition);
+            session.AttachItemScripts(prototype => prototype == SessionHeroGrid.GoldKind.Prototype ? [new SessionPrototypeScript(SessionScriptPoint.Get, 961, 0, 0)] : null);
+            var opened = session.OpenBarter(session.Version, "npc", "chest", identify: false, SessionHeroGrid.GoldKind, _ => SessionInsertVerdict.Accepted, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 100), (opened.Disposition, opened.Failure, opened.Coins));
+            Assert.AreEqual(100, session.QueryNpcGold("npc") ?? 0, "the first pile is not counted twice");
         });
     }
 }

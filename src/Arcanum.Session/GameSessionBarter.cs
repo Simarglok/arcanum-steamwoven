@@ -86,14 +86,14 @@ public sealed partial class GameSessionOwner
         var marked = !identify ? [] : _inventory.Current(merchantSeed, merchant, entry => DroppedCell(merchantMap, merchantSeed, entry)).Select(entry => entry.Entity)
             .Concat(stock.Select(entry => entry.Entity).Where(entity => !moved.Contains(entity)))
             .Where(entity => !_inventory.Identified.Contains(entity)).Distinct(StringComparer.Ordinal).ToList();
+        var sourceFirst = piles.Length > 0 && SourceFirst(scripts, npc, hero: false);
         // A new pile of the merchant's is identified too.
-        if (_inventory.Identified.Count + marked.Count + (identify && piles.Length > 0 && target is null ? 1 : 0) > SessionInventoryState.MaxIdentified)
+        if (_inventory.Identified.Count + marked.Count + (identify && piles.Length > 0 && target is null ? (sourceFirst ? piles.Length : 1) : 0) > SessionInventoryState.MaxIdentified)
             return Refuse(GameSessionFailure.BudgetExceeded);
         if (piles.Length == 0 && marked.Count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, 0, null, 0, Version);
         if (_revision == long.MaxValue) return Refuse(GameSessionFailure.RevisionExhausted);
         // ARC-SCRIPT-2855 (BT11, NT1): each moved pile's insert-item script (21) runs first with the merchant as the triggerer, in the container's order.
         // ARC-SCRIPT-4473 (ledger IAT32): over a host that applies at a line the first pile is destroyed before the merchant's new pile is made, so the new pile's get (4) and insert-item (21) see the reduced container.
-        var sourceFirst = piles.Length > 0 && SourceFirst(scripts, npc, hero: false);
         if (DestinationBudgetRefusal(sourceFirst, target is null, npc, SessionHolderKind.Npc, hero: false) is { } noRoom) return Refuse(noRoom);
         var insert = piles.Length == 0 ? PileInsert.None : RunPileInserts(scripts, piles.Select(entry => entry.Entity).ToArray(), npc, npcTriggerer: true, container, stepwise: true);
         if (insert.Failure != GameSessionFailure.None) return Refuse(insert.Failure);
@@ -141,6 +141,8 @@ public sealed partial class GameSessionOwner
             var movedPiles = 0;
             InventoryMutationResult? refusedPile = null;
             long running = target?.Quantity ?? 0;
+            // The merchant's pile made before the loop (the planned order) holds the first pile's coins already.
+            var freshFirst = !sourceFirst && target is null;
             for (var index = 0; index < piles.Length; index++)
             {
                 var entry = piles[index];
@@ -154,7 +156,7 @@ public sealed partial class GameSessionOwner
                 movedCoins += entry.Facts.Quantity!.Value;
                 movedPiles++;
                 // ARC-SCRIPT-4505 (0x572640 ignores the answer of 0x464830 and looks for the next pile): a merchant pile that could not be made does not end the open; the next pile makes it again (with the get and insert check run again).
-                var madeNow = false;
+                var madeNow = freshFirst && index == 0;
                 var onTile = false;
                 if (sourceFirst && target is null && pile is null)
                 {

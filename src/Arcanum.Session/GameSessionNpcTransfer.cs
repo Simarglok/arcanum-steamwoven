@@ -872,7 +872,8 @@ public sealed partial class GameSessionOwner
             var overFull = false;
             // ARC-SCRIPT-4505: the failure that made the object lie on the noted tile instead of being refused (None when the object follows its normal course).
             var kept = GameSessionFailure.None;
-            bool Keep(GameSessionFailure failure) { if (keepOnTile is null) return false; kept = failure; return true; }
+            // The tile also needs the placed list's room, which the get script's lines may have taken (a refusal then loses the units: #4510).
+            bool Keep(GameSessionFailure failure) { if (keepOnTile is null || _hero is null || _inventory.Held + 1 > _limits.MaxPcItems) return false; kept = failure; return true; }
             if (runs is not null && hasGet)
             {
                 var reservedBefore = _reservedMade;
@@ -939,7 +940,7 @@ public sealed partial class GameSessionOwner
                 lying = hero ? HeroGroundTarget() : GroundTarget(npc);
                 ThrowIfDisposed();
                 // ARC-SCRIPT-4505: a tile or room the get script took after the source changed: the object still lies on the tile noted before it ran.
-                if (lying is null && keepOnTile is not null) (lying, lyingMap, kept) = (keepOnTile, keepMap, GameSessionFailure.BudgetExceeded);
+                if (lying is null && keepOnTile is not null && Keep(GameSessionFailure.BudgetExceeded)) (lying, lyingMap) = (keepOnTile, keepMap);
                 else if (Stale() && !Keep(GameSessionFailure.StaleVersion)) { refusal = Refused(GameSessionFailure.StaleVersion, refusedVerdict); return null; }
                 else if (kept != GameSessionFailure.None) (lying, lyingMap) = (keepOnTile, keepMap);
                 if (lying is null)
@@ -982,8 +983,9 @@ public sealed partial class GameSessionOwner
                 ThrowIfDisposed();
                 if (merging) Discard(entity);
                 var planned = runs.Changes;
-                report!.Failure = runs.FinishAtLine();
-                if (report.Failure == GameSessionFailure.None) report.Failure = kept;
+                var finished = runs.FinishAtLine();
+                // The first failure of a report shared by several piles (the barter opening) stays.
+                if (report!.Failure == GameSessionFailure.None) report.Failure = finished != GameSessionFailure.None ? finished : kept;
                 ThrowIfDisposed();
                 if ((runs.AppliedAtLine || planned) && _revision != long.MaxValue) Revise();
                 report.Runs.AddRange(runs.Runs);
