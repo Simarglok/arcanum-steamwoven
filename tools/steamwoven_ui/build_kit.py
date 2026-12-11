@@ -416,6 +416,10 @@ POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
 # ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)
 FAMILY_BACKDROPS = frozenset({"backdrop.pdoll", "backdrop.loot", "backdrop.barter", "backdrop.barter_follower", "backdrop.inventor", "backdrop.barter_pd", "backdrop.loot_pd", "backdrop.pd_cover4inven"})
+# ARC-UI-2929 (BD-B): the character sheet's window background (wood and black sockets, no part) and its six right-hand pages (the HD pack's frames without the round buttons the game draws over them);
+# sheet_backdrop.py holds the places (that module needs numpy, so the ids are repeated here and a test pins them)
+SHEET_BACKDROP = "backdrop.char_maint"
+SHEET_PAGES = frozenset({"sheet.skills_window", "sheet.disciplines_window", "sheet.char_spells", "sheet.scheme_rot", "sheet.char_skill_comm", "sheet.char_skill_tech"})
 
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:
@@ -514,6 +518,13 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
         if ident in FAMILY_BACKDROPS:  # ARC-UI-2928 (BD-A): the inventory family's bare wood and its covers, crops of one generated wood (family_backdrop.py)
             part["status"], part["provenance"] = "master", f"codex:family_backdrop:{ident}"
             part["note"] = "method A (ARC-UI-2928): the family's one generated wood, tone fitted by family_backdrop.py; no kit part in it, the lens a plain stretch of wood the viewer opens"
+        if ident == SHEET_BACKDROP:  # ARC-UI-2929 (BD-B): the character sheet's bare wood with black sockets under the parts
+            part["status"], part["provenance"] = "master", f"codex:sheet_backdrop:{ident}"
+            part["note"] = "method A (ARC-UI-2929): the family's one generated wood fitted to art 22 by sheet_backdrop.py; no kit part in it, black sockets under them, the lens plain wood"
+        if ident in SHEET_PAGES:  # ARC-UI-2929 (BD-B): pack first, the HD pack's frame with the round buttons taken out
+            part["status"], part["provenance"] = "master", f"rule:sheet_backdrop:{ident}"
+            part["note"] = ("pack first (#3206): the old HD pack's frame resampled by area to the master, the round buttons the game draws over it replaced by black sockets "
+                            "at the original's centres where the page has any (sheet_backdrop.py, ARC-UI-2929)")
         if lead.kind == "board":
             part["status"], part["provenance"] = "master", f"fit:{part['id']}"
             part["note"] = "strip height is the grid choice 150 / 570 (units 147.6 / 572.4), fixed by #2927: the only heights that bake to the four steps exactly"

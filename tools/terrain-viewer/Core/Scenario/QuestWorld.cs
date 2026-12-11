@@ -22,6 +22,8 @@ namespace Arcanum.TerrainViewer.Core.Scenario;
 public sealed partial class QuestWorld : IDisposable
 {
     private readonly ContentStack _stack;
+    /// <summary>The content the world was opened over (the installed game's files).</summary>
+    public ContentStack Stack => _stack;
     private readonly ScriptContent _content;
     private AreaAiHost? _ai;
     private AreaMapTransfers? _transfers;
@@ -89,13 +91,15 @@ public sealed partial class QuestWorld : IDisposable
 
     /// <summary>Opens the shown map <paramref name="mapName"/> of the installed game in <paramref name="root"/> around the world cell <paramref name="arrival"/> and puts the hero there.</summary>
     /// <param name="loaded">ARC-SCRIPT-4294: a session the real load restored (<see cref="SaveAndLoad"/>) that the world is built over, as the viewer builds its hosts over a loaded session; null starts the invented hero's.</param>
-    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null)
+    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null, AreaSectorCoordinate? sector = null)
     {
         var module = Path.Combine(root, "modules", "Arcanum.dat");
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
             "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", mapName]);
-        var load = AreaLoadOperation.Execute(1, launch with { AreaMapArrival = new(arrival.X, arrival.Y) }, default);
+        // ARC-DEV-4448: a debug teleport's landing opens the window around a sector with no arrival tile (the load stands the hero on the walkable tile nearest the sector's middle).
+        var load = AreaLoadOperation.Execute(1, launch with { AreaMapArrival = sector is null ? new(arrival.X, arrival.Y) : null, AreaMapSector = sector }, default);
         var area = load.Area ?? throw new InvalidOperationException("QUEST_NO_AREA");
+        if (sector is not null) { var spawn = area.Plan.Chart.ToWorld(area.Plan.Chart.Spawn); arrival = new(checked((int)spawn.X), checked((int)spawn.Y)); }
         var steps = load.AreaStepSnapshot ?? throw new InvalidOperationException("QUEST_NO_STEPS");
         var stack = ContentStack.OpenShared(ContentMountPlan.Discover(root).Plan ?? throw new InvalidOperationException("QUEST_NO_MOUNT")).Stack
             ?? throw new InvalidOperationException("QUEST_NO_STACK");
@@ -104,9 +108,19 @@ public sealed partial class QuestWorld : IDisposable
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
         var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence);
         var near = new EntityNear(arrival);
-        var inventory = new AreaInventoryHost([records], scripts: content, records: new AreaMapRecords(launch, nearEntity: (_, _) => near.Cell));
+        // ARC-DEV-4456: the facts of an item the session made come from its prototype in the same content stack, as the viewer's host reads them (ARC-DEV-305, B36), and the session reads the prototypes' scripts and weights (ARC-DEV-099).
+        var prototypes = new AreaPrototypeItems(stack);
+        session.AttachItemScripts(prototype => prototypes.Item(prototype)?.Scripts);
+        session.AttachItemWeights(prototype => prototypes.Item(prototype)?.Weight);
+        // ARC-DEV-4456: what the host of the window the run left hands on (the record maps, the held items' rows, the unread list), as the viewer's BindAreaInventory takes it.
+        // An item the hero holds has no stored cell of its own: the map's mobile aggregate gives it one (ARC-DEV-354), as the viewer's source falls back to it; any other entity is read around the arrival.
+        QuestWorld? self = null; // read at use time, so a load's replaced session is not held by the record source
+        GameSessionOwner? opening = session; // only until the world exists: the record source must not hold the session a later load replaces
+        var plainRecords = new AreaMapRecords(launch, nearEntity: (_, entity) => (self?.Session ?? opening)!.QueryPcInventory().Any(item => item.Entity == entity) ? null : near.Cell);
+        var inventory = new AreaInventoryHost([records], scripts: content, records: carry is null ? plainRecords : new AreaRememberedRecords(carry.RecordMaps, plainRecords), prototypeFields: prototype => prototypes.Fields(prototype));
+        carry?.Hand(inventory);
         if (WorldAssembly.AdoptLoaded(inventory, null, session).Refusal != WorldAssembly.LoadRefusal.None) throw new InvalidOperationException("QUEST_INVENTORY"); // the viewer's load adoption (ARC-SCRIPT-4323)
-        QuestWorld? self = null;
+        inventory.ReadCarriedRows(session); // ARC-DEV-354: the carried items whose row nothing handed over gives are read by identity from their origin map
         // ARC-SCRIPT-4351: the combat host reads the world's session at each use, as the viewer's reads its area session.
         var combat = WorldAssembly.Combat(inventory, () => self!.Session);
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
@@ -118,12 +132,12 @@ public sealed partial class QuestWorld : IDisposable
         var worldMap = AreaWorldMap.LoadData(module);
         var entry = MapList.Read(stack).ByRuntime(area.Snapshot.RuntimeMap);
         var mapArea = entry is null ? ((int, bool)?)null : (entry.Area, MapList.Read(stack).OfType(MapListType.Start)?.Runtime == entry.Runtime);
-        var events = new AreaEventWorld(() => combat, () => self!.Talk, ai: () => self?._ai);
+        var events = new AreaEventWorld(() => combat, () => self!.Talk, ai: () => self?._ai, encounter: () => self?._encounterHost);
         // The tile scripts an AI-host mover enters run with it as the triggerer, as the viewer's StartMapTransfers wires them (ARC-SCRIPT-046): Doc Roberts' own exit tiles send him to the bank.
         var transfers = load.MapTransitions is { } transitions && load.MapDestinations is { } destinations
             ? new AreaMapTransfers(new(area.Snapshot, steps, area.Plan.Chart), transitions, destinations, load.MapTemplateScripts) : null;
         var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, events, hero, launch);
-        self = made; made._transfers = transfers; made._worldMap = worldMap; made._mapArea = mapArea; made._records = records;
+        self = made; opening = null; made._transfers = transfers; made._worldMap = worldMap; made._mapArea = mapArea; made._records = records;
         made.Dialog = new QuestDialogLive(made);
         made.BindSession();
         // The viewer's NPC sheet (AreaFollowerSheet): an NPC's advancement from its fields and the module's effect rules, which the heal and the plain skills of the AI host need (the invented hero keeps its own definition).
@@ -308,6 +322,7 @@ public sealed partial class QuestWorld : IDisposable
             DriveCompanions();
             // The viewer's TouchAreaView: each frame the hero's view square touches its sectors (once the map has a cache).
             if (_residencyOpened) NoteFolds(AreaResidency.TouchView(Session, new(MapNumber), _viewAt ?? HeroCell));
+            AfterFrameEncounters();
             Observe();
         }
     }

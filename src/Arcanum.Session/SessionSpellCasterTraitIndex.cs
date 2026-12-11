@@ -76,13 +76,25 @@ public sealed partial class SessionSpellCaster
         // Magick and tech points run the rewield (0x465530) after the store (ARC-MAGIC-1644, RM3c): the runs of the worn items' wield scripts are planned here over the stats with the new value laid in, and applied after the write.
         // Not ready (nothing written) when the NPC is not listed or a run cannot be applied.
         GameSessionOwner.ItemScriptRuns? rewield = null;
+        // ARC-SCRIPT-4411 (IAT36): over a host that applies at a line the store comes first and the rewield runs at its lines after it, as the setter does; nothing is planned. Not ready (nothing written) as before when the NPC is not listed or a scripted row is unreadable.
+        ISessionItemScriptHost? atLine = null;
+        IReadOnlyList<int>? laidStats = null;
         if (data.Index is 22 or 23)
         {
             var laid = stats.ToArray();
             laid[data.Index] = next;
-            var planned = _owner.PlanNpcRewield(map, critter.Combat.Target, obj.Id, laid, ItemScripts?.Invoke());
-            if (planned.Failure != GameSessionFailure.None) return null;
-            rewield = planned.Runs;
+            laidStats = laid;
+            if (ItemScripts?.Invoke() is { } lineHost && lineHost.AppliesAtLine(map.RuntimeMap))
+            {
+                if (_owner.CheckNpcRewieldAtLine(map, obj.Id, lineHost) != GameSessionFailure.None) return null;
+                atLine = lineHost;
+            }
+            else
+            {
+                var planned = _owner.PlanNpcRewield(map, critter.Combat.Target, obj.Id, laid, ItemScripts?.Invoke());
+                if (planned.Failure != GameSessionFailure.None) return null;
+                rewield = planned.Runs;
+            }
         }
         // Only the primary stats have skills keyed on them, and spells and degrees ask for intelligence and willpower alone.
         if (next < current && data.Index <= 7)
@@ -136,9 +148,11 @@ public sealed partial class SessionSpellCaster
         }
         var written = recorded is not null ? _owner.WriteNpcAdvancementStat(_owner.Version, map, obj.Id, data.Index, next) : _owner.WriteCritterStat(_owner.Version, map, obj.Id, data.Index, next);
         var outcome = Report(run, obj.Id, data, written);
+        if (atLine is not null && written.Disposition != GameSessionDisposition.Rejected)
+            rewield = _owner.RewieldNpcAtLine(map, critter.Combat.Target, obj.Id, laidStats!, atLine).Runs;
         if (rewield is not null && written.Disposition != GameSessionDisposition.Rejected)
         {
-            _owner.CommitRewield(rewield);
+            if (atLine is null) _owner.CommitRewield(rewield);
             // ARC-MAGIC-1745: the lines the rewielded items' wield scripts printed go to the message window (the run's lines are the NPC triggerer's reading, RM3c).
             foreach (var message in rewield.Messages) _log.Add(new(SpellCastEventKind.ItemScriptLine, run.Id, message.Kind, obj.Id, message.Script) { Text = message.Text });
             // ARC-MAGIC-1830: and the eye candy the same scripts made, played as any script's eye candy.

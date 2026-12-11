@@ -136,13 +136,41 @@ history held about 500 runs of such copies of one template).
   smoke with `DYLD_INSERT_LIBRARIES` (the Godot app's entitlements allow it; a headless run does not need it). The library
   turns those calls into a background-only process: it is never the active application, shows no Dock icon and no window
   on the screen, and keeps drawing, so the viewer's own frame readbacks (viewport textures) work as before; the smokes
-  drive the viewer with synthetic input and simulate the window focus themselves. Only smoke runs load it, no player
-  package or hand-started viewer does. What it does not cover: a check that reads the real screen or needs a visible
+  drive the viewer with synthetic input and simulate the window focus themselves. No player package or hand-started
+  viewer loads it (the owner's own `./arcanum map|area|...` launches, priority front, never do). What it does not cover: a check that reads the real screen or needs a visible
   window (none of the smokes does); watch a smoke by hand with `--take-focus`, which runs the old way. Off macOS the run is unchanged and silent; without
   clang or when the build fails, it prints `SMOKE note: ...; the smoke windows may take the focus` and goes on without
   the guard. The guard needs the Godot build's `allow-dyld-environment-variables` entitlement (the app in `/Applications` has it; a
-  `GODOT=` override without it silently runs unguarded), and a `--env DYLD_INSERT_LIBRARIES=...` replaces it. Smokes of
+  `GODOT=` override without it would run unguarded, so ARC-DEV-4498 checks it: the queue reads the Godot binary's entitlements
+  with `codesign -d --entitlements` (cached by path, mtime and size in `run-queue/focus-guard/entitlements.json`, so a run
+  pays nothing after the first), and a build without the entitlement is recorded as `focusGuard: none` with the reason, the
+  run prints `focus guard NOT loaded (none): ...` and `./arcanum queue --unguarded` lists it. The run still runs, smokes
+  included: refusing would stop every lane on a wrong build. Fix: use the Godot app of `/Applications`, or re-sign the build with
+  `com.apple.security.cs.allow-dyld-environment-variables` (never by changing the installed app). Only a hardened-runtime build needs the entitlement: an unsigned or ad-hoc build without the `runtime` flag (a local scons build) loads the guard and counts as entitled. A script or a missing
+  file as the Godot command is not judged), and a `--env DYLD_INSERT_LIBRARIES=...` replaces it. Smokes of
   other checkouts get the guard once their branch has this change.
+  **Every automated window run is guarded (ARC-DEV-4491).** Besides `./arcanum smoke`, the queue itself loads the guard into
+  every `window` and `solo` run that does not carry it (an ad-hoc `./arcanum run --kind window|solo -- ...`, a lab, a probe,
+  a validator, a capture script): the wrapper adds `DYLD_INSERT_LIBRARIES` to the command's environment (the library is built
+  once per version of its source into the queue folder, `run-queue/focus-guard/`; it changes only a process named `Godot*` or
+  `Arcanum Steamwoven*`, anything else loads it and does nothing). dyld drops `DYLD_*` when it starts a system program
+  (`/bin/sh`, `bash`, `env`, `/usr/bin/python3`), so the command must start Godot or a non-system interpreter itself, or set the
+  variable again below the system program (`env DYLD_INSERT_LIBRARIES=... godot`, as the smokes do): a queued run whose command
+  is a system program is recorded as `sip` and listed as unguarded. `solo` runs are guarded too; a measurement that must not run
+  as a background-only window takes `--take-focus`. `./arcanum package` loads it into the exported app of its native smoke
+  (a window the queue's `export` run opened unguarded before; the library guards a process named `Godot*` or
+  `Arcanum Steamwoven*`). Not guarded: the owner's own launches (priority front), a run with `--take-focus` (`./arcanum run --take-focus`,
+  `./arcanum smoke --take-focus`, or `ARCANUM_TAKE_FOCUS=1`), a run on another system, a run whose command sets its own
+  `DYLD_INSERT_LIBRARIES=` (state `replaced`, said on the run's line) and a run whose guard could not be built (state `none`,
+  the reason on its line); headless, quick, dotnet and export runs open no window. A wrapper of a checkout before this change
+  does not add the guard to an ad-hoc run (its smokes carry their own, from ARC-DEV-403).
+  **Seeing the unguarded runs.** Each `window` and `solo` line of `history.jsonl` in the queue folder has `focusGuard`: `smoke`
+  (the command carried it), `queue` (the wrapper added it), `owner`, `take-focus`, `other-os`, `replaced`, `none` or `sip`.
+  `./arcanum queue --unguarded [YYYY-MM-DD]` counts a day's runs per state and lists those that were not guarded
+  (`replaced`, `none`, `sip`, and `unrecorded`: a line from before the field whose command does not show the guard) by checkout and
+  command. A Godot window that did not go through the queue is not in it: its process shows as `Foreground` (not
+  `BackgroundOnly`) in `lsappinfo list` while it runs, which is how the guard is checked by hand (the frontmost application is
+  not a reading while the Mac is at its login window).
   **Sound.** An automated run of the viewer (a smoke, a windowed self-test) mutes the Master audio bus at start (the log
   line `ARC-DEV-403 automated run: Master bus muted`), so the tests are not heard: the audio device stays the real one,
   the sounds still start and play, and the audio checks (`audible=True`, the loop and voice "is playing" checks) hold, as
@@ -158,15 +186,14 @@ history held about 500 runs of such copies of one template).
   always runs `./arcanum smoke pr --stages map` and `./arcanum smoke self-test` (both, every such PR).
 - **Sampled stages (ARC-DEV-395, owner decision 2026-11-11; `slides` since ARC-DEV-3116, 2026-11-24).** `container-click` and `walk` took 675 s and 525 s of the
   one Godot slot in that report (600 s and 363 s on an idle Mac when re-measured here) (ARC-DEV-384, deleted; the result is in this section), so by default they check a
-  sample; `--all` (on `pr` and `map`, with a run of one of them by `--stages` or its zone; it sets the viewer's `ARC_SMOKE_ALL=1`) runs the
-  full stage; the nightly `complete` run and `--zones complete` always run both in full. `container-click` clicks at most 3 containers of the window (ARC-DEV-4417: one admitted rubbish bin, one locked container and one other opening one; the sample was 8 and took 332 s, it takes about 40 s), spread over the (prototype, admitted open
-  outcome) groups (every bin only with `--all`) (`ARC-DEV-395 container-click SAMPLE n of N` names them); `walk` plans and walks the
-  route to a goal about 10 window moves from the start (the full route has 71) instead of to the town sector. What the sample no longer proves: for
+  sample (since ARC-DEV-4490 `walk` is a stub in every run and its whole route a headless test); `--all` (on `pr` and `map`, with a run of one of them by `--stages` or its zone; it sets the viewer's `ARC_SMOKE_ALL=1`) runs the
+  full stage; the nightly `complete` run and `--zones complete` always run `container-click` (and `slides`) in full. `container-click` clicks at most 3 containers of the window (ARC-DEV-4417: one admitted rubbish bin, one locked container and one other opening one; the sample was 8 and took 332 s, it takes about 40 s), spread over the (prototype, admitted open
+  outcome) groups (every bin only with `--all`) (`ARC-DEV-395 container-click SAMPLE n of N` names them); `walk` (a stub always since ARC-DEV-4490, `--all` does not change it) plans and walks the
+  route to a goal one window move from the start; the whole route of 71 moves runs headless in `QuestScenarioWindowWalkRealDataTests` (opt-in `DAT_ROOT`, about 99 s). What the sample no longer proves: for
   `container-click`, the click path of the containers left out (a pick lost behind another object or a roof, a wrong
-  hover, a refused or locked answer of that container) and the "every rubbish bin opens" rule over the whole window (held headless by `QuestScenarioContainerRealDataTests`, ARC-DEV-4417: the loot open of every container of the town window against the session's open attempt, in about 6 s of the dotnet queue; the viewer's click calls the same `AreaContainerOpening`); for `walk`, the walk's tail (the 60 or so window moves after the tenth, the arrival at
-  the town, the planner on the full 88-sector route). Run `--all` when a change touches picking, containers or the click
-  path (`container-click`), or the route planner, the follower, the window loader or the far end of the route (`walk`),
-  and before reporting a stage that failed as sampled as fixed. The sampled run reads the same zones: `--auto` selects the `walk` and `container-click` zones as before and they run as a sample unless `--all`. `slides` is the third sampled stage (ARC-DEV-3116, owner decision 2026-11-24: the installed endings' movies play 148 s of its 230 s in real time): its PR run ends each installed movie by the real key-skip path of the movie cover once the movie's checks are done (frames drawn, clocks frozen, audio, frame size), about 90 s; it still asserts the queue, the end game, the slides and the reset, and the movies count as skipped, none as failed. With `--all`, `--env ARC_SMOKE_ALL=1`, the nightly `complete` run and so `./arcanum daily`, every movie plays to its own last frame and the stage asserts they ended by themselves (played, none skipped, none failed), about 230 s. The stage prints `slides smoke mode skip|full|movies passed over` and its PASS line carries `Mode`. What the skip run no longer proves: the movie's last frames and its natural end (the full run does). Without ffmpeg the movies are passed over in both modes, as before.
+  hover, a refused or locked answer of that container) and the "every rubbish bin opens" rule over the whole window (held headless by `QuestScenarioContainerRealDataTests`, ARC-DEV-4417: the loot open of every container of the town window against the session's open attempt, in about 6 s of the dotnet queue; the viewer's click calls the same `AreaContainerOpening`); for `walk`, nothing of the game state (the whole route is headless); the drawn window of moves after the first and the background load under a moving window are covered only by that one drawn move. Run `--all` when a change touches picking, containers or the click
+  path (`container-click`); a change to the route planner, the follower or the far end of the route runs `QuestScenarioWindowWalkRealDataTests` (opt-in `DAT_ROOT`),
+  and before reporting a stage that failed as sampled as fixed. The sampled run reads the same zones: `--auto` selects the `walk` and `container-click` zones as before; `container-click` runs as a sample unless `--all`, `walk` is the stub always. `slides` is the third sampled stage (ARC-DEV-3116, owner decision 2026-11-24: the installed endings' movies play 148 s of its 230 s in real time): its PR run ends each installed movie by the real key-skip path of the movie cover once the movie's checks are done (frames drawn, clocks frozen, audio, frame size), about 90 s; it still asserts the queue, the end game, the slides and the reset, and the movies count as skipped, none as failed. With `--all`, `--env ARC_SMOKE_ALL=1`, the nightly `complete` run and so `./arcanum daily`, every movie plays to its own last frame and the stage asserts they ended by themselves (played, none skipped, none failed), about 230 s. The stage prints `slides smoke mode skip|full|movies passed over` and its PASS line carries `Mode`. What the skip run no longer proves: the movie's last frames and its natural end (the full run does). Without ffmpeg the movies are passed over in both modes, as before.
 - **Scope** ([smoke scope](tasks.md#smoke-scope)). `pr` is the per-PR run: only the stages the change touches or is
   directly related to (`--stages`, the viewer's `ARC_AREA_MAP_SMOKE_ONLY` names; checked against its
   `MapSmokeStageNames` before anything waits for the queue) on `--map` and `--sector` when given, else on the
@@ -309,7 +336,7 @@ history held about 500 runs of such copies of one template).
   are several, `stages` when there is one), a *portable* stage (`map`, `resources`, `report`, `knockdown`, `inv-arrange`,
   `created-*`, `summon-*`, `disarm`) rides in a process that already exists on its map (else it gets one), and the stages that end a game, move
   the window, leave state behind or run long (the menu family, `walk`, `census`, `container-click`, `perf`,
-  `dead-window`, `critter-fall`, `tech-craft`, `tech-products`, `debug-travel`, `follower-far`, `teleport-follow`, `talk-teleport`, `doc-bank`, `inv-carry`) each get a process of
+  `dead-window`, `critter-fall`, `tech-craft`, `tech-products`, `debug-travel`, `follower-far`, `teleport-follow`, `talk-teleport`, `inv-carry`) each get a process of
   their own (`stages-main-walk`). `--map`, `--sector` and `--main-menu` pin that dimension for every stage; a pinned
   value a stage cannot pass in is refused before anything waits for the queue (`stage plants does not run at --sector
   1452,1291: it needs map ... at sector 1384,239`), and so is `--main-menu` with a stage that needs a hero or a session.
@@ -338,7 +365,7 @@ history held about 500 runs of such copies of one template).
 - **Smoke zones (ARC-DEV-396).** Option A of the smoke speed diagnosis (ARC-DEV-384, deleted),
   in `tools/local_dev/smoke_zones.py`. A zone is a set of stages a change can break together: `core` is every cheap stage (every
   stage no heavy zone holds, so a stage the viewer gains lands there until a heavy zone claims it; grouped by configuration into
-  about twenty processes at this base), and the heavy zones are `walk` (the stage `walk`, about 1 minute as a sample, about 6 with `--all`), `container-click`
+  about twenty processes at this base), and the heavy zones are `walk` (the stage `walk`, a stub of about 5 seconds since ARC-DEV-4445, with or without `--all`; the whole route is the headless `QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4490), `container-click`
   (the stage of that name, under a minute as a sample since ARC-DEV-4417, about 10 with `--all`), `crash-site` (the Crash Site smoke, not a stage) and `census` (the stage `census`, a windowed sample of three maps; the whole catalogue runs headless in `AreaMapCensusRealDataTests`, opt-in `DAT_ROOT`, ARC-DEV-4416).
   `--zones core,walk` runs those; `complete` stands for all of them and runs what `./arcanum smoke complete` runs: the Crash Site
   smoke and the batteries of `full`, then every stage but `map` and `resources` (the batteries vouch for those) grouped as
@@ -582,6 +609,7 @@ before it. It replaces the earlier
     ./arcanum run --kind window|headless|export|dotnet|quick|solo [--estimate SEC] [--timeout MIN] [--label TEXT] [--expect REGEX] [--start-within SEC] [--verbose] -- COMMAND [ARGS...]
     ./arcanum queue                 # the runs holding a place, then the waiters in order
     ./arcanum queue --history N     # the last N finished runs: waited, ran, exit
+    ./arcanum queue --unguarded [DAY]  # the window and solo runs of a day (default today) without the focus guard, by checkout and command (ARC-DEV-4491)
     ./arcanum queue --pause         # no waiting run starts (running ones finish), for every checkout, until --resume (ARC-DEV-1344)
     ./arcanum queue --resume
     ./arcanum queue --playing [--for MIN]   # the owner is playing: no window or solo run starts until --not-playing or the limit (default 4 h; ARC-DEV-2272)

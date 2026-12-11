@@ -148,6 +148,47 @@ Only `follower-home` is cut by this slice (its homecoming and return trip are th
 | `An_exit_used_on_the_main_map_leads_out_and_an_exit_there_leads_back` | `roundtrip` | the use of an exit, then of an exit back; the session is the one carried; the arrival cells (the window centre stays windowed) |
 | `A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping` | `follower-home` | a visitor carried by the exit gets its teleport map and no mark; released, the forced pass asks for its change of place and the ping carries it out; its mark waits on the home map and the hero's return notifies it |
 
+## Window walk (`QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4445, viewer rules slice S2b-1)
+
+The hero's walk over the main map's windows runs in the kit through the viewer's own decisions. `AreaMapStreamPolicy` (`Arcanum.World`) holds when a window moves (`Decide`: the actor `StreamMargin` = 16 cells beyond the centre sector; a failed sector waits for the centre
+sector), the move given up when the loaded window no longer holds the actor (`Admits`) and the goal a move hands on (`HandOnGoal`); the viewer's `ProcessAreaMapStream` and `StreamMapWindowAsync` call it. `AreaWindowRouteSteer` (`Arcanum.World`) is the steering along a
+route planned over the windows (`AreaMapWalk.Plan`): the progress count and the follower's next target, used by the native walk stage too. `QuestWindowWalk` (kit) is the walker: one session, a grid actor and a route follower per window, the window load
+(`AreaLoadOperation`), `AreaMapGoalHandOff.Resume` on each move; a load runs in one go and the actor walks `MeanwhileFrames` = 1 frame meanwhile (the stage's frame a second of load). The one test walks the stage's former sample (701 route cells, 11 moves, about 19 s with the
+9 s plan) and asserts what the stage asserted without a window: the follower never stops, at most 6 steps a frame, the session holds the actor at every frame end, each move stands the actor on its cell inside the new core, no centre repeats, the session is one, no move is given up,
+the goal is reached. Not modelled: the drawn window and the camera (the windowed `walk` stub, first window move, 4 s), the load running in the background while the viewer draws, panels that hold a move (`StreamHeld`). The whole route to the town sector (88 sectors, 71 moves) is the second test (`The_hero_walks_the_full_route_to_the_town_through_every_window_move`, about 99 s with the plan, ARC-DEV-4490); the windowed stage never walks it, `--all` included.
+
+## Random encounters and the debug travel (`QuestScenarioEncountersRealDataTests`, `QuestScenarioDebugTravelRealDataTests`, ARC-DEV-4448, viewer rules slice S2e)
+
+The Random Encounters event and the world map's debug Teleport run in the kit through the viewer's own decisions. `AreaEncounterSites.At` (`Arcanum.World`, over the narrow `IEncounterSiteLive`) is the place of a roll: not the start map or the hero in a named area is no roll,
+the world-map marker while the party travels with the map open, else the hero's tile. `AreaEncounterAftermath` (`Arcanum.World`, over `IEncounterAftermathLive`) is what a fired roll does: the made critters' goods are queued, an open world map closes (a journey ends in a landing
+where the marker stands) and its opener is refused for 4,000 real milliseconds (`Locked`), else an open rest window closes; it holds the count of fired rolls and the last notice (the viewer's `_encountersFired` and `_lastEncounterNotice` were these). The kit gives
+`QuestWorld.EnableEncounters(tables)` (the event's host over the world's `AreaEventWorld`), `OpenWorldMap`/`CloseWorldMap`/`JourneyStep` (the world's `AreaWorldMap`, the clock jump of the journey), `RestWindowOpen`, `Aftermath`, `Landing`, the created critters handed to the
+record resolver and the AI host as the viewer's `SyncCreatedCritters` does, and `MoveWindowToSector` / `Open(sector:)` (the window around a sector with no arrival tile: the debug Teleport's landing).
+
+| Test | Twin of (game-state half) | Observation |
+| --- | --- | --- |
+| `Four_forced_rolls_make_critters_close_the_windows_and_a_journey_roll_lands_at_the_marker` | `encounters` (ARC-WORLD-1159) | on the wilderness sector, with a synthetic table of one row of three module critters: the event armed 300 to 700 game minutes ahead; (1) a forced roll makes the critters on the ring spots, the session holds exactly them, the row's use count rose, the event re-armed, the AI host holds them and their goods are queued; (2) with the rest window open the roll takes the rest chance and the window closes; (3) with the world map open it closes and its opener is locked for 4,000 ms, which run out; (4) a journey's roll falls at the first step at the marker (not the hero's tile), the landing is there within 64 tiles with the session carried, and the landing window's AI host holds the critters |
+| `Teleport_to_the_farthest_area_lands_there_without_discovery_or_time_and_the_far_save_moves_the_window_back` | `debug-travel` (ARC-DEV-050, ARC-WORLD-120) | `AreaWorldMap.Teleport` on the farthest placed area lands the start map around it with the session carried, within 64 tiles, no area discovered, under one game hour; the save made before lies beyond the window and its load opens the window around the saved cell with the actor there |
+
+Windowed stubs: `encounters` keeps the roll with the world map panel open (the panel closes, W is refused with message 602, the goods of the made critters are taken: 7.1 s to 0.5 s); the 4,000 ms lock running out and the opener opening after it are the model's (`Locked`), not run in the window. `debug-travel` keeps the debug mark of
+a save's location, the Ctrl+Shift+F10 toggle, the panel's area list and Teleport button, and the load's hand-off (4.1 s to 2.7 s). Covered only by the model and the kit, no window: the viewer's own landing of a journey's roll (`LandJourneyAtMarker` into `LandWorldMap`: the panel closed, the load's hand-off, no travel step pending) is not run by any stage now, the kit opens the landing window with `MoveWindow`. The rest window's closing is the model's with a flag; the viewer's closer (`EndSleep`) is not run by the stub.
+
+## Items across windows and maps (`QuestScenarioInventoryRealDataTests`, ARC-DEV-4456, viewer rules slice S1c)
+
+The hero's items across a window move, a quick save and load, a map change and a load into another window run in the kit through the host's own decisions: `AreaInventoryHost.Hidden` (taken, destroyed, switched off and piled
+objects: the call the viewer's per-frame sync makes), `Target`, `View`, `Wearable`, `UseFacts`, `Loot`, `PickUp`, `AreaDropMap.Now` (the viewer's drop map composition) and `AreaInventoryCarry` (the record maps, the held
+items' rows and the unread list one host hands to the next, as the viewer's `UnbindAreaInventory`/`BindAreaInventory` do). The kit gives `QuestWorld.MoveWindow` (the debug travel's Teleport: the same session over another window,
+with the carry), `QuickSave`/`LoadInto` (F7, and F8 into another window with a new host that is handed no rows), `Hidden()`, `DropMap()` and `MapInventory()`; `Open` now builds the host with the prototype facts a made item is read
+from, as the viewer's does. The window's drawing, the pick, the use icon opening the reading window and the Take all button stay in the windowed stubs.
+
+| Test | Twin of (game-state half) | Observation |
+| --- | --- | --- |
+| `The_heros_items_and_worn_slots_are_unchanged_across_a_window_move_a_save_and_a_map_change` | `inv-carry` (ARC-DEV-305, ARC-DEV-314, ARC-DEV-336, ARC-DEV-354) | the multiset of (prototype, units, place) of the hero's items, the worn slots, the window's list and text of every held item (a catalogue-less text: no hover names), the made item's wear facts and the note's use facts are unchanged after the window move, the quick load, the other map, the quick load there, the way back and a load into another window (the note's row read by identity) |
+| `Taken_and_looted_items_stay_hidden_and_no_pickup_target_across_map_changes_and_window_moves` | `take-return` (ARC-WORLD-3122) | up to three taken ground items and three looted holder items (one given on to a living NPC) stay in the taken set, hidden, no pickup target and off the session's ground after two exits out and back and a window move away and back; an item not taken is still a target |
+
+The stage `doc-bank` (ARC-SCRIPT-4144) is retired: its observation (Doc leaves the house with the hero on the only way out of it and reaches the bank by the first talk alone) is the Shrouded Hills scenario's steps
+"#4144 Doc leaves the house at once" and "Doc reaches the bank front". `creature-item` stays windowed: the flight of the thrown item is the viewer's projectile host (#4515).
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the viewer's Core)

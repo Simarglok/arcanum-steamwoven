@@ -42,7 +42,7 @@ class Zone:
 
 ZONES: dict[str, Zone] = {zone.name: zone for zone in (
     Zone(CORE, "every cheap stage, grouped into a few processes by configuration"),
-    Zone(WALK, "the walk over the main map's window moves (a sample of about 1 minute, the whole route with --all: about 6 minutes)", stages=("walk",)),
+    Zone(WALK, "the walk over the main map's window moves (a stub of about 5 seconds, the first window move drawn; the whole route is the headless QuestScenarioWindowWalkRealDataTests, ARC-DEV-4490)", stages=("walk",)),
     Zone(CONTAINER_CLICK, "containers of the town window clicked as the player does (a sample of 3 containers, under a minute; every container with --all: about 10 minutes; the open rules of every container are the headless QuestScenarioContainerRealDataTests)",
          stages=("container-click",)),
     Zone(CRASH_SITE, "the Crash Site smoke: the pinned exterior and the cave", crash_site=True),
@@ -149,6 +149,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("src/Arcanum.World/AreaRoute*", (WALK,), "routes"), ("src/Arcanum.World/AreaResiden*", (WALK,), "residency"),
     ("src/Arcanum.World/AreaMapLoad*", (WALK,), "window load"), ("src/Arcanum.World/AreaLoad*", (WALK,), "window load"),
     ("src/Arcanum.World/AreaMapTransfers.cs", (WALK,), "window transfers"), ("src/Arcanum.World/AreaMapChange.cs", (WALK, CRASH_SITE), "map change decisions (ARC-DEV-4418)"), ("src/Arcanum.World/Terrain*", (WALK,), "terrain loader"),
+    ("src/Arcanum.World/AreaMapStreamPolicy.cs", (WALK,), "window move policy (ARC-DEV-4445)"), ("src/Arcanum.World/AreaWindowRouteSteer.cs", (WALK,), "route steering (ARC-DEV-4445)"),
     ("src/Arcanum.World/SectorTerrain.cs", (WALK,), "sector terrain"), ("src/Arcanum.World/LoadedSectorChart.cs", (WALK,), "sector chart"),
     ("src/Arcanum.World/AreaSectorChart.cs", (WALK,), "sector chart"), ("src/Arcanum.World/HeroRequests.cs", (WALK,), "hero requests"),
     ("src/Arcanum.World/GoalStepper.cs", (WALK,), "goal stepping"), ("src/Arcanum.World/MapResidentRows.cs", (WALK,), "resident rows"),

@@ -8,10 +8,11 @@ public partial class TerrainViewerApp
 {
     private const string TakeReturnCode = "ARC-WORLD-3122";
 
-    // ARC-WORLD-3122 (FR-WORLD-ITEM ground items) native observation (stage "take-return", only when named, with --hero and --debug-mode, on a main-map window with a map exit: the Crash Site): the hero takes up to three
-    // ground items the window draws and loots up to three items of the holders (a body, a container), and gives one taken ground item to a living NPC of the window (as the exchange with a companion does); the taken items
-    // are hidden and are no pickup target. The hero uses an exit into another map and the exit back, twice; then the window moves to the farthest area of the main map and back to the first one (the world map's Teleport).
-    // After each step the same items are still hidden (not drawn, not a pickup target, not on the session's ground) and an item not taken is still a pickup target.
+    // ARC-WORLD-3122 (FR-WORLD-ITEM ground items) native observation (stage "take-return", only when named, with --hero and --debug-mode, on a main-map window with a map exit: the Crash Site): a stub of one exit and back.
+    // The hero takes up to three ground items the window draws and loots up to three items of the holders (a body, a container), and gives one taken ground item to a living NPC of the window; the taken items are hidden
+    // (the drawn set the canvas gets) and are no pickup target. The hero uses an exit into another map and the exit back, and the same items are still hidden, and an item not taken is still a pickup target.
+    // ARC-DEV-4456 (viewer rules S1c): the second round, the window's move away and back and the session's ground checks of every leg run headless in QuestScenarioInventoryRealDataTests (the host's one decision,
+    // AreaInventoryHost.Hidden, is the one the viewer's per-frame sync calls); only what the window draws stays here.
     private async Task RunAreaTakeReturnSmokeAsync()
     {
         static void Require(bool value, string why)
@@ -78,11 +79,11 @@ public partial class TerrainViewerApp
 
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
-        var legs = 0; var windowMoved = false;
+        var legs = 0;
         try
         {
             // frames: counts rounds
-            for (var round = 1; round <= 2; round++)
+            for (var round = 1; round <= 1; round++)
             {
                 if (await UseMapExitAsync(site => site.DestinationRuntime != homeRuntime) is not { } there)
                 { GD.Print($"{TakeReturnCode} native-smoke take-return NONE (no usable exit to another map in the window)"); return; }
@@ -94,51 +95,11 @@ public partial class TerrainViewerApp
                 Hidden($"after the return {round} from {there.To}");
                 legs++;
             }
-            // AC2: the window moves away and back.
-            if (!DebugMode) GD.Print($"{TakeReturnCode} take-return window move skipped (needs --debug-mode)");
-            else
-            {
-                for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
-                Require(_worldMapData is { Status: AreaWorldMapDataStatus.Ready, Data: not null }, "world map data " + _worldMapData?.Status + " " + _worldMapData?.Detail);
-                var data = _worldMapData!.Data!;
-                void Settle()
-                {
-                    var grid = (AreaGridSession)_worldActor.Session!;
-                    AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, grid.Snapshot, grid.Chart), grid.State.CommittedCell);
-                    for (var i = 0; i < 10; i++) AreaSmokeFrame();
-                }
-                async Task TeleportAsync(int area, string what)
-                {
-                    InventoryKey(Key.W);
-                    Require(WorldMapOpen && _worldMap is not null, $"W opened the world map {what}: {_worldMapStatus}");
-                    var carried = _areaSession!;
-                    _worldMapPanel!.TeleportForSelfTest(area);
-                    Require(!WorldMapOpen && _mapHandoff is not null, $"Teleport {what} started the load: {_worldMapPanel.MessageForSelfTest}");
-                    for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, carried)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    Require(_mapHandoff is null && ReferenceEquals(_areaSession, carried), $"the area loaded {what} with the session carried");
-                    Settle();
-                }
-                InventoryKey(Key.W);
-                Require(WorldMapOpen && _worldMap is not null, "W opened the world map first: " + _worldMapStatus);
-                var map = _worldMap!;
-                var here = map.OnStartMap ? Arcanum.Simulation.Travel.WorldTravelGeometry.Location(map.Position, data.Width) : data.TravelAreas[1].Location;
-                var home = Arcanum.Simulation.Travel.WorldTravelGeometry.AreaInRadius(data.TravelAreas, here, false, Arcanum.Simulation.Travel.TravelRuleProfile.Steamwoven);
-                var far = Enumerable.Range(1, data.TravelAreas.Count - 1).Where(a => data.TravelAreas[a].Location != default)
-                    .OrderBy(a => Arcanum.Simulation.Travel.WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)).Last();
-                EndWorldMap();
-                Require(home > 0, "an area covers the hero's place");
-                await TeleportAsync(far, "to the far area");
-                await TeleportAsync(home, "back to the first area");
-                Require(CurrentAreaMap == homeRuntime, "the window is the first map's again");
-                Hidden("after the window moved away and back");
-                windowMoved = true;
-            }
         }
         finally
         {
-            if (WorldMapOpen) EndWorldMap();
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
         }
-        GD.Print("ARC-WORLD-3122 native-smoke take-return PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Taken = taken.Count, Looted = looted.Count, Given = gaveOn, StillLying = rest.Length, Returns = legs, WindowMoved = windowMoved }));
+        GD.Print("ARC-WORLD-3122 native-smoke take-return PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Taken = taken.Count, Looted = looted.Count, Given = gaveOn, StillLying = rest.Length, Returns = legs }));
     }
 }

@@ -159,7 +159,7 @@ public sealed partial class GameSessionOwner
         if (!DropCellFits(_actor.Cell)) return GameSessionFailure.DropTileUnfit;
         if (_revision >= long.MaxValue - 1) return GameSessionFailure.RevisionExhausted;
         if (scripts is null && HeroItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)) return GameSessionFailure.ItemScriptUnsupported;
-        if (scripts is not null && RunRemovalScript(entity, null, HeroItemPoints(entity), scripts).Done is { } dry) return dry.Failure;
+        if (scripts is not null && !RemovalAtLine(entity, null, HeroItemPoints(entity), scripts) && RunRemovalScript(entity, null, HeroItemPoints(entity), scripts).Done is { } dry) return dry.Failure;
         return null;
     }
 
@@ -175,6 +175,8 @@ public sealed partial class GameSessionOwner
         if (TransformedItemRefusalCore(entity) is { } refusal) return RejectItem(refusal);
         if (scripts is null && HeroItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        // ARC-SCRIPT-4442 (IAT39): over a host that applies at a line the old item is deleted after its remove-item script ran at its line.
+        if (RemovalAtLine(entity, null, HeroItemPoints(entity), scripts)) return DestroyAtLine(entity, null, scripts!);
         var removal = scripts is null ? new RemovalScripted(null, null) : RunRemovalScript(entity, null, HeroItemPoints(entity), scripts);
         if (removal.Done is { } refused) return refused;
         removal.Runs?.Commit();

@@ -100,7 +100,7 @@ public sealed class QuestScenarioMapChangeRealDataTests
     }
 
     // Uses the first exit object of the shown window whose site matches, from a cell the use rule accepts (a ring around the object); null when the window has none.
-    private static QuestWorld? UseExit(QuestWorld world, Func<MapTransitionSite, bool> wanted)
+    internal static QuestWorld? UseExit(QuestWorld world, Func<MapTransitionSite, bool> wanted)
     {
         var transfers = world.Transfers!;
         foreach (var key in transfers.Triggers)

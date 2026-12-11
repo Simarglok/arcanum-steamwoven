@@ -121,18 +121,34 @@ public partial class TerrainViewerApp
     /// </summary>
     private void LeaveInterfaceForHeroTeleport(bool sameMap)
     {
-        PutBackGameCursorItem("the hero was teleported");
-        _inventoryPanel?.PutBackHeld(); _barterPanel?.PutBackHeld(); _servicePanel?.PutBackHeld();
-        if (sameMap) return;
+        if (AreaHeroTeleportInterface.PutsHeldItemBack)
+        {
+            PutBackGameCursorItem("the hero was teleported");
+            _inventoryPanel?.PutBackHeld(); _barterPanel?.PutBackHeld(); _servicePanel?.PutBackHeld();
+        }
         var had = StackText();
-        if (InventoryOpen) EndInventory();
-        if (BarterOpen) EndBarter();
-        if (ItemServiceOpen) EndItemService();
-        if (ConversationOpen) EndConversation();
-        CancelTargetModes("the map changed");
-        if (WorldMapOpen) EndWorldMap();
-        CloseOtherInterfaceWindows();
+        foreach (var surface in AreaHeroTeleportInterface.ClosingOrder(sameMap)) CloseForHeroTeleport(surface);
         if (had != StackText()) GD.Print($"ARC-SCRIPT-3603 the change of map closed the interface (stack {had} -> {StackText()})");
+    }
+
+    /// <summary>ARC-DEV-4447: one step of <see cref="AreaHeroTeleportInterface.ClosingOrder"/>, with the viewer's own closer of the surface (each only when it is open; the target modes are always cancelled).</summary>
+    private void CloseForHeroTeleport(HeroTeleportSurface surface)
+    {
+        switch (surface)
+        {
+            case HeroTeleportSurface.Inventory: if (InventoryOpen) EndInventory(); break;
+            case HeroTeleportSurface.Barter: if (BarterOpen) EndBarter(); break;
+            case HeroTeleportSurface.ItemService: if (ItemServiceOpen) EndItemService(); break;
+            case HeroTeleportSurface.Dialog: if (ConversationOpen) EndConversation(); break;
+            case HeroTeleportSurface.TargetMode: CancelTargetModes("the map changed"); break;
+            case HeroTeleportSurface.WorldMap: if (WorldMapOpen) EndWorldMap(); break;
+            case HeroTeleportSurface.Sheet: if (SheetOpen) EndSheet(); break;
+            case HeroTeleportSurface.Logbook: if (LogbookOpen) CloseLogbookByPlayer(); break;
+            case HeroTeleportSurface.Schematics: if (SchematicsOpen) CloseSchematicsByPlayer(); break;
+            case HeroTeleportSurface.Reading: if (ReadingOpen) CloseReadingByPlayer(); break;
+            case HeroTeleportSurface.Sleep: if (SleepOpen) EndSleep(); break;
+            case HeroTeleportSurface.Fate: if (FateOpen) CloseFate(); break;
+        }
     }
 
     /// <summary>Closes the window through the stack: the leave step runs the hide given at the open.</summary>

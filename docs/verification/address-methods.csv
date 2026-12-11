@@ -87,6 +87,7 @@ src/Arcanum.Session/GameSessionCombatMode.cs,QueryCanExitCombatMode,pending,
 src/Arcanum.Session/GameSessionCreatedObjects.cs,CreateCritterNear,pending,
 src/Arcanum.Session/GameSessionCritterIndexedWrites.cs,QueryNpcEffectiveStat,exempt,reference
 src/Arcanum.Session/GameSessionDanger.cs,PurgeDangerEnemies,exempt,host
+src/Arcanum.Session/GameSessionDestroyWornAtLine.cs,DestroyWornAtLine,exempt,host
 src/Arcanum.Session/GameSessionEffects.cs,TakeBlessingReceipts,exempt,host
 src/Arcanum.Session/GameSessionEncounters.cs,ArmRandomEncounter,exempt,host
 src/Arcanum.Session/GameSessionEncounters.cs,TakeEncounterNotices,exempt,host
@@ -132,6 +133,7 @@ src/Arcanum.Session/GameSessionHeroThrow.cs,SplitAmmoRefusal,pending,
 src/Arcanum.Session/GameSessionHeroThrow.cs,ThrowAtLocation,exempt,host
 src/Arcanum.Session/GameSessionHeroThrow.cs,ThrowHeroItem,pending,
 src/Arcanum.Session/GameSessionHeroThrowAtLine.cs,GiveBackGoldAtLine,exempt,host
+src/Arcanum.Session/GameSessionHeroThrowAtLine.cs,PutBackLifted,exempt,host
 src/Arcanum.Session/GameSessionHeroThrowAtLine.cs,ThrowScriptsAtLine,exempt,host
 src/Arcanum.Session/GameSessionHeroThrowScripts.cs,RunHeroThrowScripts,exempt,host
 src/Arcanum.Session/GameSessionHeroWieldScripts.cs,PlanHeroRewield,exempt,host
@@ -203,6 +205,8 @@ src/Arcanum.Session/GameSessionNpcTransfer.cs,TakeAmmoFromNpc,pending,
 src/Arcanum.Session/GameSessionNpcTransfer.cs,TakeItemFromNpc,pending,
 src/Arcanum.Session/GameSessionNpcWear.cs,RewieldNpc,exempt,host
 src/Arcanum.Session/GameSessionNpcWear.cs,WieldNpcBest,pending,
+src/Arcanum.Session/GameSessionNpcWieldScripts.cs,CheckNpcRewieldAtLine,exempt,host
+src/Arcanum.Session/GameSessionNpcWieldScripts.cs,RewieldNpcAtLine,exempt,host
 src/Arcanum.Session/GameSessionObjectDestroyGate.cs,AttachObjectDestroyGate,exempt,host
 src/Arcanum.Session/GameSessionObjectFlags.cs,Assign,pending,
 src/Arcanum.Session/GameSessionObjectFlags.cs,AssignObjectFlag,pending,

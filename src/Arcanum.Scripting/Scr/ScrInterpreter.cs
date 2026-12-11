@@ -196,7 +196,7 @@ internal sealed class ScrInterpreter
                         _actionFailed = false;
                         if (!Admits(row, side, action)) failed = true;
                         else
-                            try { (step, target) = Action(action, line); failed = _actionFailed; }
+                            try { (step, target) = action.Type is ScrCatalogue.Action.CallScript or ScrCatalogue.Action.CallScriptEx ? CallAction(action, line) : Action(action, line); failed = _actionFailed; }
                             catch (LineFailedStop f) { Fail(new(line, side, ScrRefusalCode.ActionNotAdmitted, f.Type)); failed = true; }
                             catch (UnansweredStop) { Unanswered(line, side, action.Type); failed = true; }
                     }
@@ -230,6 +230,12 @@ internal sealed class ScrInterpreter
                 new ScrSlot(_changedNumber != -1 ? _changedNumber : _slot.Script, _localFlags, _counters));
         }
 
+        return Finish(stop, stopLine);
+    }
+
+    // ARC-SCRIPT-4475: the result of a finished run is built apart from Run, so the frame a nested run keeps on the stack stays small.
+    private ScrDispatcher.Run Finish(ScrStop stop, int? stopLine)
+    {
         var number = _slot.Script;
         // A return, or running past the last line, clears an auto-removing script (E8); a budget, a bad line or a
         // project bound does not (E9).
@@ -377,6 +383,28 @@ internal sealed class ScrInterpreter
     }
 
     private IReadOnlyList<ScrLineFailure> Failures() => _shared.Failures.Count == 0 ? Array.Empty<ScrLineFailure>() : Array.AsReadOnly(_shared.Failures.ToArray());
+
+    /// <summary>
+    /// ARC-SCRIPT-4475: the two actions that nest a run (call script, call script ex) stay out of <see cref="Action"/>, whose frame is the
+    /// largest of the interpreter (its many cases give it tens of kilobytes of stack); a nested run then costs this small frame, the callee's
+    /// <see cref="Run"/> and <see cref="Call"/>, so the call bound refuses long before the stack runs out. Same behaviour as when they were cases of it.
+    /// </summary>
+    private (Step, int) CallAction(ScrClause a, int line)
+    {
+        if (a.Type == ScrCatalogue.Action.CallScript)
+        {
+            // OV1: the script of operand 0 from the line of operand 1, with operand 2 the triggerer and operand 3 the attachee,
+            // no extra object, the callee's own header flags and counters and fresh variables; nothing it changes about
+            // itself is kept and its return code is ignored, so the caller goes on.
+            Call(Get(a, 0), Get(a, 1), OptionalObject(a, 2), OptionalObject(a, 3));
+        }
+        else
+        {
+            // WE3: the object whose attachment runs (operand 0), the point and the line (values), and the triggerer (operand 3).
+            CallEx(OptionalObject(a, 0), Get(a, 1), Get(a, 2), OptionalObject(a, 3), line);
+        }
+        return (Step.Next, 0);
+    }
 
     [OriginalFunction(0x45D0C0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x44B9B0, OriginalFunctionScope.Partial)]
@@ -589,14 +617,6 @@ internal sealed class ScrInterpreter
                 var reputation = Get(a, 1);
                 foreach (var obj in Objects(a, 0))
                     CollectOrApplyState(new(a.Type == ScrCatalogue.Action.AddReputation ? ScrStateKind.AddReputation : ScrStateKind.RemoveReputation, obj, reputation));
-                return (Step.Next, 0);
-            }
-            case ScrCatalogue.Action.CallScript:
-            {
-                // OV1: the script of operand 0 from the line of operand 1, with operand 2 the triggerer and operand 3 the attachee,
-                // no extra object, the callee's own header flags and counters and fresh variables; nothing it changes about
-                // itself is kept and its return code is ignored, so the caller goes on.
-                Call(Get(a, 0), Get(a, 1), OptionalObject(a, 2), OptionalObject(a, 3));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.AssignObject:
@@ -1171,12 +1191,6 @@ internal sealed class ScrInterpreter
                 foreach (var obj in Objects(a, 0)) CollectOrApply(new(ScrObjectStateChange.HealFatigue, obj, amount));
                 return (Step.Next, 0);
             }
-            case ScrCatalogue.Action.CallScriptEx:
-            {
-                // WE3: the object whose attachment runs (operand 0), the point and the line (values), and the triggerer (operand 3).
-                CallEx(OptionalObject(a, 0), Get(a, 1), Get(a, 2), OptionalObject(a, 3), line);
-                return (Step.Next, 0);
-            }
             case ScrCatalogue.Action.Random:
             {
                 // PG5: the bounds in either order, both included, into operand 2 (the session's generator stands in for the original's 15-bit
@@ -1381,7 +1395,7 @@ internal sealed class ScrInterpreter
     [OriginalFunction(0x44B030, OriginalFunctionScope.Partial)]
     private void Call(int script, int line, ScrObjectRef? triggerer, ScrObjectRef? attachee)
     {
-        if (_depth + 1 > _options.MaxCallDepth) throw new CallRefusedStop(ScrStop.CallDepth);
+        if (_depth + 1 > _options.MaxCallDepth || !ScrStackBudget.HasRoom) throw new CallRefusedStop(ScrStop.CallDepth);
         var lookup = _host.Script(script);
         // A missing script runs nothing (the original's runner returns); an unreadable one is not the original's missing file.
         if (ScrDispatcher.Unavailable(lookup) is { } unavailable)
@@ -1478,7 +1492,7 @@ internal sealed class ScrInterpreter
         if (point is < 0 or >= ScrPoint.Count || point == ScrPoint.DialogOverride) throw new CallRefusedStop(ScrStop.CallExPoint);
         if (point == ScrPoint.Use)
             throw new LineFailedStop(ScrCatalogue.Action.CallScriptEx);
-        if (_depth + 1 > _options.MaxCallDepth) throw new CallRefusedStop(ScrStop.CallDepth);
+        if (_depth + 1 > _options.MaxCallDepth || !ScrStackBudget.HasRoom) throw new CallRefusedStop(ScrStop.CallDepth);
         var slot = HeldSlot(obj, point);
         if (slot is not { Script: not 0 } own) return;
         var lookup = _host.Script(own.Script);

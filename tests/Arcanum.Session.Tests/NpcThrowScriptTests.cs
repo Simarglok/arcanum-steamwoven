@@ -40,10 +40,15 @@ public sealed class NpcThrowScriptTests
     {
         public Dictionary<int, ScrProgram> Programs { get; } = new() { [WieldOffScript] = Runs, [RemoveScript] = Runs, [ThrowScript] = Runs };
         public List<string> Asked { get; } = [];
+        // ARC-SCRIPT-4501: a host that applies at a line, and a probe called when a run asks for an item's script slot (the item's turn).
+        public bool AtLine { get; set; }
+        public Action<string, int>? OnSlot { get; set; }
+        public bool AppliesAtLine(int map) => AtLine;
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point)
         {
             Asked.Add($"slot {attachee.Code} {point}");
+            OnSlot?.Invoke(attachee.Code, point);
             return point switch
             {
                 SessionScriptPoint.WieldOff => new ScrSlot(WieldOffScript, 0, 0),

@@ -43,6 +43,9 @@ public sealed record EquipBestResult(GameSessionDisposition Disposition, GameSes
 
     /// <summary>ARC-MAGIC-1830: the eye candy requests of those scripts, in order, for the host to play.</summary>
     public IReadOnlyList<ScrEyeCandy> EyeCandies { get; init; } = [];
+
+    /// <summary>ARC-SCRIPT-4412 (ledger IAT38): the item scripts the hero's best-wield ran at their lines over a host that applies at a line, in order; empty otherwise.</summary>
+    public IReadOnlyList<SessionItemScriptRun> Scripts { get; init; } = [];
 }
 
 public sealed partial class GameSessionOwner
@@ -58,10 +61,14 @@ public sealed partial class GameSessionOwner
     /// goes on, as in the source. A chosen item with a move script or item spells is not wielded (project policy: the session runs no
     /// item script or spell; the original would wear it and run them): its step names it (<see cref="SessionEquipBestStep.Unsupported"/>)
     /// and the call goes on. One revision when the worn items changed; NoChange otherwise.
+    /// ARC-SCRIPT-4412 (ledger IAT38): with <paramref name="scripts"/> that apply at a line (the shown map's use host) the hero's moves are made one slot at a time, the way
+    /// the original's best-item call makes them (take-off 0x464C50 → 0x464C80, wield 0x464AE0): see <see cref="Unequip"/> and <see cref="Equip"/>; the item scripts of each move run
+    /// at their lines and the next slot is chosen over what they left. Without such a host (no shown map) the planned policy above stays.
     /// </summary>
     [OriginalFunction(0x4654F0, OriginalFunctionScope.Partial)]
-    public EquipBestResult EquipBest(GameSessionVersion expected, SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck) =>
-        Best(expected, items, artCheck, insertCheck, Enum.GetValues<EquipmentSlot>(), emptyOnly: false);
+    public EquipBestResult EquipBest(GameSessionVersion expected, SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck,
+        ISessionItemScriptHost? scripts = null) =>
+        Best(expected, items, artCheck, insertCheck, Enum.GetValues<EquipmentSlot>(), emptyOnly: false, scripts: scripts);
 
     /// <summary>
     /// ARC-COMBAT-1720 (ledger PI5, OH3; 0x4B83E0 → 0x465170): the hero's re-wield after losing its weapon: the weapon slot (1004) takes the best weapon the
@@ -73,8 +80,8 @@ public sealed partial class GameSessionOwner
     /// </summary>
     [OriginalFunction(0x4B83E0, OriginalFunctionScope.Partial)]
     public EquipBestResult WieldBestWeapon(GameSessionVersion expected, SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck,
-        SessionWieldTarget? target) =>
-        Best(expected, items, artCheck, insertCheck, [EquipmentSlot.Weapon], emptyOnly: false, target);
+        SessionWieldTarget? target, ISessionItemScriptHost? scripts = null) =>
+        Best(expected, items, artCheck, insertCheck, [EquipmentSlot.Weapon], emptyOnly: false, target, scripts);
 
     /// <summary>
     /// ARC-UI-036: the start of a new character's game (the original's menu close 0x5412E0 with the best-items flag 0x64C424 that the
@@ -83,8 +90,9 @@ public sealed partial class GameSessionOwner
     /// are. The same refusals, policy and revision as <see cref="EquipBest"/>.
     /// </summary>
     [OriginalFunction(0x5412E0, OriginalFunctionScope.Partial)]
-    public EquipBestResult WieldStartBest(GameSessionVersion expected, SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck) =>
-        Best(expected, items, artCheck, insertCheck, [EquipmentSlot.Weapon, EquipmentSlot.Armor], emptyOnly: true);
+    public EquipBestResult WieldStartBest(GameSessionVersion expected, SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck,
+        ISessionItemScriptHost? scripts = null) =>
+        Best(expected, items, artCheck, insertCheck, [EquipmentSlot.Weapon, EquipmentSlot.Armor], emptyOnly: true, scripts: scripts);
 
     /// <summary>
     /// ARC-UI-036: the wear rules (<see cref="EquipmentRules.CheckWear"/>) for <paramref name="item"/> in <paramref name="slot"/> on the
@@ -100,7 +108,7 @@ public sealed partial class GameSessionOwner
     }
 
     private EquipBestResult Best(GameSessionVersion expected, SessionWearableLookup items, SessionWearArtCheck artCheck, SessionInsertCheck insertCheck,
-        IReadOnlyList<EquipmentSlot> slots, bool emptyOnly, SessionWieldTarget? target = null)
+        IReadOnlyList<EquipmentSlot> slots, bool emptyOnly, SessionWieldTarget? target = null, ISessionItemScriptHost? scripts = null)
     {
         if (target is { Distance: < 0 }) throw new ArgumentOutOfRangeException(nameof(target));
         ThrowIfDisposed();
@@ -109,6 +117,9 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(insertCheck);
         if (!IsCurrent(expected)) return RejectBest(GameSessionFailure.StaleVersion);
         if (_hero is null) return RejectBest(GameSessionFailure.EquipmentUnavailable);
+        // ARC-SCRIPT-4412 (ledger IAT38): over a host that applies at a line the moves are made as they are chosen and their scripts run at their lines.
+        if (scripts is not null && scripts.AppliesAtLine(_actor.Map.RuntimeMap))
+            return BestAtLine(items, artCheck, insertCheck, slots, emptyOnly, target, scripts);
         var plan = new BestPlan(this, new(_equipment.Worn), HeroWearer(), HeroChooser(), artCheck,
             worn => HeroInsertVerdict(insertCheck(new SessionInventoryItem(worn.Entity, CarriedFacts(worn.Entity, worn.Item.MagickTechComplexity))),
                 worn.Item.MagickTechComplexity));
@@ -188,6 +199,8 @@ public sealed partial class GameSessionOwner
         EquipmentChooser wielder, SessionWearArtCheck artCheck, Func<SessionWornItem, SessionInsertVerdict> insert)
     {
         private readonly long _revision = owner._revision;
+        /// <summary>The session revision the plan read (ARC-SCRIPT-4412: the at-line best-wield reads again after a move).</summary>
+        internal long Revision => _revision;
         // ARC-WORLD-103: a seed attached from a callback changes the lists the plan read without a revision.
         private readonly long _seeds = owner._inventory.SeedGeneration;
 

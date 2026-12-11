@@ -65,7 +65,13 @@ In this order (TRD [Asset kit](steamwoven-interface-trd.md#asset-kit) and
    TRD); under them the ground is what the original shows (black cells, #3342, #3360). The lens ring is
    one part, `hardware.lens_ring` (#3296).
 7. **Rings.** A part has no ring of its own where the socket draws one (757/758 and 145 to 148, #3347);
-   centre it on the socket first, then compare diameters.
+   centre it on the socket first, then compare diameters. Every round button or tab in a brass-ringed
+   socket, in any window, has exactly one ring, drawn by a separate hardware ring part as on the bottom
+   strip (#4226), top strip (#4390/#4398) and menu strips (#4391; owner decision 2026-12-11, #2929). The
+   background carries no ring (clear it with `socket_arc_clean.py`); the button part is a ringless dome;
+   the ring part is retoned to the original's measured profile (`ring_retone.py`), anchored to its
+   button and centred by its inner brass edge on the visible dome. Baking the ring into the background
+   or into the button part is not an option.
 8. **Shadows.** The shared soft shadow (#3249); it grows with the part's diameter (#3348). Thin parts lying
    on a surface (needles, pointers) get a close sharp shadow whose strength is measured on the original
    (the alignment needle: 0.49, #3321).
