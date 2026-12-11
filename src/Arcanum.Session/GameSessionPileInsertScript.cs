@@ -114,7 +114,7 @@ public sealed partial class GameSessionOwner
 
     // ARC-SCRIPT-4449: a pile whose own insert-item script destroyed it at its line (only over a host that applies at a line): the move does not write it again.
     /// <summary>
-    /// ARC-SCRIPT-4473 (ledger IAT32): the end of a move whose destination object was refused after the source was changed (the original changes the source first, 0x464830, 0x4658E0): the move stands as made (Changed, one revision) with the refusal's failure
+    /// ARC-SCRIPT-4473 (ledger IAT32): the end of a move whose destination object was refused after the source was changed (the original changes the source first): the move stands as made (Changed, one revision) with the refusal's failure
     /// named, and the source's runs end as they do for a finished move.
     /// </summary>
     private InventoryMutationResult SourceMovedRefusal(PileInsert insert, InventoryMutationResult refusal)
