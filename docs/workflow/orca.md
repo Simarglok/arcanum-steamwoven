@@ -470,31 +470,34 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
 
 - A session never runs `orca worktree rm` or `orca workspace cleanup run`, unless
   the owner asks for it. A worker's workspace stays for the owner to open.
-- **Tidy before `worker_done`** (ARC-DEV-4427): after its PR is merged and before
-  `worker_done`, a task worker runs `./arcanum tidy --apply`. Orca keeps a merged
-  workspace while it holds git-ignored files (cause `ignored-files` in
-  `orca workspace cleanup report`), and nearly all of them are `bin/` and `obj/`;
-  without them "Delete merged workspaces" can apply. `tidy` (dry run without
-  `--apply`) removes only ignored `bin/` and `obj/` of that worktree and refuses
-  in the main checkout; `local/`, `artifacts/`, `research-private/` and
-  `toolkit/` are never touched, so a workspace holding `local/` is still kept.
+- **Tidy before `worker_done`** (ARC-DEV-4427, ARC-DEV-4541): after its PR is
+  merged and before `worker_done`, a task worker runs
+  `./arcanum tidy --apply --strict`. Orca keeps a merged workspace while it holds
+  any git-ignored file (cause `ignored-files` in `orca workspace cleanup report`).
+  `tidy` (dry run without `--apply`) removes the regenerable ones of that
+  worktree: `bin/`, `obj/`, `.godot/` beside a `project.godot`, `__pycache__/`,
+  `.pytest_cache/`, the tool virtual environments `local/original-oracle/venv` and
+  `local/hd-font/venv`, and `.claude/settings.json` when it equals the main
+  checkout's copy. Every other ignored path (`local/` data, `artifacts/`,
+  `research-private/`, `toolkit/`, a differing `settings.json`) is never removed;
+  it is printed as `blocks Orca cleanup` with its size and `--strict` then exits
+  1. The worker resolves each such path (task data goes to the main checkout's
+  archive first) or names it in its report. `tidy` refuses in the main checkout.
 - **Release.** Workers start with `--keep-open`, which stops Orca's automatic
   release after an accepted `worker_done`. The coordinator, after taking and
   relaying a worker's report, releases it:
   `orca orchestration worker-release --dispatch ID`, so the rule "Delete released
   orchestration worker workspaces" can apply. `--keep-open` stays so the owner can
   read the chat until then.
-- **Claude scratch folders** (owner setting, agents never change it). Each
-  workspace leaves `/private/tmp/claude-<uid>/<path with every non-alphanumeric
-  character replaced by ->` behind. This Archive script in Orca's Worktree hooks
-  removes it, guarded to that prefix:
-
-  ```sh
-  p="${ORCA_WORKTREE_PATH:-}"; [ -n "$p" ] || exit 0
-  d="/private/tmp/claude-$(id -u)/$(printf %s "$p" | sed 's/[^A-Za-z0-9]/-/g')"
-  case "$d" in /private/tmp/claude-*/-Users-*) rm -rf -- "$d" ;; esac
-  ```
-
+- **Archive script blocks removal.** While Orca's Worktree hooks "Archive script"
+  is set, Orca does not auto-remove orchestration worker workspaces
+  (`keepCause: archive-script` in `orca workspace cleanup report`, 2026-12-11,
+  27 workspaces); the owner removed it. Do not recommend one.
+- **Claude scratch folders** of removed workspaces
+  (`/private/tmp/claude-<uid>/<path with every non-alphanumeric character
+  replaced by ->`) are left to the local sweep of
+  [#4431](https://github.com/Simarglok/arcanum-steamwoven/issues/4431): remove
+  such a folder only when its workspace no longer exists.
 - The cleanup rules set in Orca's settings are the owner's and may remove a
   finished workspace. Before ending, leave nothing needed only in the workspace:
   commits pushed, images in the [archive](tasks.md#review-publication-and-merge),
