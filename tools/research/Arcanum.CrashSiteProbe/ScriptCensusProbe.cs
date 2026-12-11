@@ -407,7 +407,6 @@ internal static partial class Program
                 by_point = admittedBySap, placed = new { attached = placedScripts.Length, admitted = placedScripts.Count(admitted.Contains) },
             },
             item_points = itemPoints, wield_pairs = wieldPairs,
-            // ARC-SCRIPT-4467: the object type and kind of every attachment at the points a hero's throw touches (destroy 2, get 4, throw 6, insert item 21, remove item 28), numbers only.
             // The condition and action types (numbers) of the scripts attached to items (types 5..14) at the points a throw runs (2, 25, 28): what a script there can read or do.
             throw_scripts = walk.Hits.Where(h => h.Sap is 2 or 25 or 28 && h.Type is >= 5 and <= 14 && h.Kind != "aggregate").Select(h => (h.Sap, h.Type, h.Script)).Distinct().OrderBy(x => x.Sap).ThenBy(x => x.Script)
                 .Select(x => new
@@ -417,6 +416,7 @@ internal static partial class Program
                     conditions = scripts.TryGetValue(x.Script, out var sc1) ? sc1.Lines.Select(l => l.Condition.Type).Distinct().Order().ToArray() : [],
                     actions = scripts.TryGetValue(x.Script, out var sc2) ? sc2.Lines.SelectMany(l => new[] { l.True.Type, l.False.Type }).Distinct().Order().ToArray() : [],
                 }).ToArray(),
+            // ARC-SCRIPT-4467: the object type and kind of every attachment at the points a hero's throw touches (destroy 2, get 4, throw 6, insert item 21, remove item 28), numbers only.
             throw_points = new[] { 2, 4, 6, 21, 28 }.Select(sap => new
             {
                 sap,
