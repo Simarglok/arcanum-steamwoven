@@ -133,12 +133,8 @@ public sealed partial class GameSessionOwner
     [OriginalFunction(0x465530, OriginalFunctionScope.Partial)]
     internal (GameSessionFailure Failure, ItemScriptRuns? Runs) PlanNpcRewield(SessionMapId map, SessionLifeTarget target, string npc, IReadOnlyList<int> stored, ISessionItemScriptHost? host)
     {
-        if (QueryMapInventory(map)?.Holders.FirstOrDefault(holder => holder.Entity == npc && holder.Kind == SessionHolderKind.Npc) is not { } listed) return (GameSessionFailure.ItemScriptUnsupported, null);
-        var worn = listed.Items.Where(item => item.Facts.Worn && item.Facts.InventoryLocation is >= (int)EquipmentSlot.Helmet and <= (int)EquipmentSlot.Boots)
-            .OrderBy(item => item.Facts.InventoryLocation).Select(item => item with { Facts = WithWieldScripts(item.Entity, item.Facts, host) }).ToArray();
-        var scripted = worn.Where(item => item.Facts.HasScript(SessionScriptPoint.WieldOn) || item.Facts.HasScript(SessionScriptPoint.WieldOff)).ToArray();
-        if (scripted.Length == 0) return (GameSessionFailure.None, null);
-        if (host is null || scripted.Any(item => RowUnread(item.Entity, map, host))) return (GameSessionFailure.ItemScriptUnsupported, null);
+        var (listedFailure, worn, scripted) = NpcRewieldWorn(map, npc, host);
+        if (listedFailure != GameSessionFailure.None || scripted.Length == 0 || host is null) return (listedFailure, null);
         if (_revision > long.MaxValue - 2) return (GameSessionFailure.RevisionExhausted, null);
         var revision = _revision;
         var items = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -154,6 +150,54 @@ public sealed partial class GameSessionOwner
         if (_revision != revision) return (GameSessionFailure.StaleVersion, null);
         runs.Prepare();
         return runs.Failure != GameSessionFailure.None ? (runs.Failure, null) : (GameSessionFailure.None, runs);
+    }
+
+    // The NPC's worn items of the rewield walk (slots 1000 to 1008 in order, with the wield scripts the session reads for them) and those with a wield script. ItemScriptUnsupported when the session does not list the NPC or a scripted item's row
+    // cannot be read (no host); the scripted list is empty when no worn item has a wield script.
+    private (GameSessionFailure Failure, SessionInventoryItem[] Worn, SessionInventoryItem[] Scripted) NpcRewieldWorn(SessionMapId map, string npc, ISessionItemScriptHost? host)
+    {
+        if (QueryMapInventory(map)?.Holders.FirstOrDefault(holder => holder.Entity == npc && holder.Kind == SessionHolderKind.Npc) is not { } listed) return (GameSessionFailure.ItemScriptUnsupported, [], []);
+        var worn = listed.Items.Where(item => item.Facts.Worn && item.Facts.InventoryLocation is >= (int)EquipmentSlot.Helmet and <= (int)EquipmentSlot.Boots)
+            .OrderBy(item => item.Facts.InventoryLocation).Select(item => item with { Facts = WithWieldScripts(item.Entity, item.Facts, host) }).ToArray();
+        var scripted = worn.Where(item => item.Facts.HasScript(SessionScriptPoint.WieldOn) || item.Facts.HasScript(SessionScriptPoint.WieldOff)).ToArray();
+        if (scripted.Length == 0) return (GameSessionFailure.None, worn, scripted);
+        if (host is null || scripted.Any(item => RowUnread(item.Entity, map, host))) return (GameSessionFailure.ItemScriptUnsupported, worn, []);
+        return (GameSessionFailure.None, worn, scripted);
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4411 (ledger IAT36; exe 0x465530, as <see cref="RewieldHeroAtLine"/>): whether the rewield of an NPC's worn items can run at its lines before anything is written: None when the session lists the NPC and every scripted item's row can be read (or no
+    /// worn item has a wield script), else ItemScriptUnsupported, which makes the point write not ready as the planned rewield did.
+    /// </summary>
+    internal GameSessionFailure CheckNpcRewieldAtLine(SessionMapId map, string npc, ISessionItemScriptHost host) => NpcRewieldWorn(map, npc, host).Failure;
+
+    /// <summary>
+    /// ARC-SCRIPT-4411 (ledger IAT36; exe 0x465530, 0x441980): the rewield of an NPC's worn items in the original's order over a host that applies at a line (<see cref="ISessionItemScriptHost.AppliesAtLine"/>): the caller has stored what caused it (the
+    /// setter's store of a magick or tech point, an auto-level's sheet) and the walk of the wear slots 1000 to 1008 runs each worn item's wield off (25) and wield on (24) at their lines, the item as the attachee and the NPC as the triggerer, with the condition
+    /// "items are being rewielded" true; every effect group applies as its line runs and the runs read the NPC's effect list as it is then (<c>ItemScriptRuns.Live</c>). <paramref name="stored"/> is the NPC's stored stats with that store laid over. What applied
+    /// stays whatever a run comes to (IAD4). Runs is null when no worn item has a wield script (or the NPC is not listed: ItemScriptUnsupported); otherwise the runs (their lines and eye candy are the caller's to show) and the failure of a run the session could
+    /// not finish. One revision when anything applied or was committed.
+    /// </summary>
+    internal (GameSessionFailure Failure, ItemScriptRuns? Runs) RewieldNpcAtLine(SessionMapId map, SessionLifeTarget target, string npc, IReadOnlyList<int> stored, ISessionItemScriptHost host)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(host);
+        var (listedFailure, worn, scripted) = NpcRewieldWorn(map, npc, host);
+        if (listedFailure != GameSessionFailure.None || scripted.Length == 0) return (listedFailure, null);
+        if (_revision > long.MaxValue - EquipmentMoveRevisions) return (GameSessionFailure.RevisionExhausted, null);
+        var items = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var item in worn) items[item.Entity] = ListedComplexity(item.Entity, item.Facts);
+        var runs = new ItemScriptRuns(this, host, map.RuntimeMap, items, new NpcWearer(npc, target, stored)) { Rewielding = true, NpcTriggerer = true, AtLine = true };
+        foreach (var item in scripted)
+        {
+            if (item.Facts.HasScript(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, item.Entity, npc, null);
+            if (item.Facts.HasScript(SessionScriptPoint.WieldOn)) runs.Run(SessionScriptPoint.WieldOn, item.Entity, npc, null);
+        }
+        var changed = runs.Changes || runs.AppliedAtLine;
+        var failure = runs.FinishAtLine();
+        ThrowIfDisposed();
+        if (changed && _revision != long.MaxValue) Revise();
+        return (failure, runs);
     }
 
     /// <summary>ARC-MAGIC-1644: applies the runs <see cref="PlanNpcRewield"/> prepared (ARC-MAGIC-1744: or <see cref="PlanHeroRewield"/>): their flags, script stores, kept slots, the wearer's effect changes and the deferred calls, one revision when they change anything.</summary>
