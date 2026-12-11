@@ -13,7 +13,7 @@ every identity, artifact-authority and ordinary-launch check stays there.
     ./arcanum map NAME [--hero NAME | --main-menu] [--sector X,Y] [--debug-mode] [--dry-run]  # one map (a maps/ folder name) in map mode, from the ARC-DEV-015 build; any installation; the main world map (Arcanum1-024-fixed) opens as a window that moves with the actor, at --sector or the new-game start (a build exported after ARC-RENDER-024)
     ./arcanum oracle [--function ADDR|--all] [--exe PATH] # function oracle on the installed Arcanum.exe, then the OriginalExe tests (ARC-DEV-007)
     ./arcanum status                                      # which modes have every input configured
-    ./arcanum tidy [--apply]                              # this worktree's git-ignored bin/ and obj/ (dry run); --apply removes only those, refuses in the main checkout (ARC-DEV-4427)
+    ./arcanum tidy [--apply] [--strict]                   # this worktree's regenerable git-ignored caches (dry run); --apply removes only those, other ignored paths print as 'blocks Orca cleanup' (--strict: exit 1); refuses in the main checkout (ARC-DEV-4427, 4541)
     ./arcanum clean [--apply] [--json] [--finalize-failed ID]  # which builds are protected and which disposable (dry run); --apply removes only disposable payloads (ARC-DEV-028)
     ./arcanum run --kind KIND [--timeout MIN] [--label TEXT] [--expect REGEX] [--start-within SEC] [--verbose] -- COMMAND  # run COMMAND through the launch queue (ARC-DEV-033), quiet unless --verbose (ARC-DEV-037), start checked (ARC-DEV-059)
     ./arcanum queue [--history N]                         # the launch queue: runs holding a place and the waiters in order

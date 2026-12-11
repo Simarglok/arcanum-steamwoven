@@ -25,7 +25,7 @@ class TidyTests(unittest.TestCase):
         self.main = base / "main"
         self.main.mkdir()
         git(self.main, "init", "-q", "-b", "main")
-        put(self.main / ".gitignore", "bin/\nobj/\nartifacts/\nlocal/\ntoolkit/\n")
+        put(self.main / ".gitignore", "bin/\nobj/\nartifacts/\nlocal/\ntoolkit/\n__pycache__/\n.pytest_cache/\n.godot/\n/.claude/settings.json\n.venv/\nscratch/\n")
         put(self.main / "src/A/A.cs")
         put(self.main / "src/A/binary/keep.txt")
         git(self.main, "add", "-A")
@@ -94,6 +94,62 @@ class TidyTests(unittest.TestCase):
         (self.wt / ".gitignore").write_text((self.wt / ".gitignore").read_text() + "src/C/obj\n")
         tidy.tidy(self.wt, True)
         self.assertTrue((outside / "keep").exists())
+
+    def _caches(self):
+        for rel in ["src/G/project.godot", "src/G/.godot/imported/x", "src/H/.godot/y", "tools/p/__pycache__/m.pyc", ".pytest_cache/v",
+                    "local/original-oracle/venv/pyvenv.cfg", "local/original-oracle/venv/bin/python3", "local/hd-font/venv/pyvenv.cfg",
+                    "local/original-oracle/other/keep.txt", "local/hd-font/venv-not/keep"]:
+            put(self.wt / rel)
+        (self.wt / ".claude").mkdir(exist_ok=True)
+
+    def test_caches_removed_and_unrelated_kept(self):
+        self._caches()
+        code, _ = tidy.tidy(self.wt, True)
+        self.assertEqual(code, 0)
+        for rel in ["src/G/.godot", "tools/p/__pycache__", ".pytest_cache", "local/original-oracle/venv", "local/hd-font/venv"]:
+            self.assertFalse((self.wt / rel).exists(), rel)
+        for rel in ["src/H/.godot/y", "local/original-oracle/other/keep.txt", "local/hd-font/venv-not/keep", "src/G/project.godot"]:
+            self.assertTrue((self.wt / rel).exists(), rel)
+
+    def test_dry_run_keeps_caches(self):
+        self._caches()
+        tidy.tidy(self.wt, False)
+        self.assertTrue((self.wt / "src/G/.godot/imported/x").exists())
+        self.assertTrue((self.wt / "local/original-oracle/venv/pyvenv.cfg").exists())
+
+    def test_settings_removed_only_when_identical(self):
+        put(self.main / ".claude/settings.json", "{}")
+        put(self.wt / ".claude/settings.json", "{}")
+        tidy.tidy(self.wt, True)
+        self.assertFalse((self.wt / ".claude/settings.json").exists())
+        self.assertTrue((self.main / ".claude/settings.json").exists())
+        put(self.wt / ".claude/settings.json", '{"a": 1}')
+        _, lines = tidy.tidy(self.wt, True)
+        self.assertTrue((self.wt / ".claude/settings.json").exists())
+        self.assertIn("differs", "\n".join(lines))
+
+    def test_leftovers_reported_and_strict_fails(self):
+        put(self.wt / "scratch/big.bin", "x" * 2000)
+        put(self.wt / "src/G/project.godot")
+        put(self.wt / "src/G/.godot/z")
+        code, lines = tidy.tidy(self.wt, True)
+        self.assertEqual(code, 0)
+        text = "\n".join(lines)
+        self.assertIn("blocks Orca cleanup: scratch/", text)
+        self.assertNotIn("blocks Orca cleanup: src/G", text)
+        code, _ = tidy.tidy(self.wt, True, strict=True)
+        self.assertEqual(code, 1)
+        shutil_rm = __import__("shutil").rmtree
+        shutil_rm(self.wt / "scratch")
+        _, lines = tidy.tidy(self.wt, True, strict=True)
+        self.assertNotIn("scratch", "\n".join(lines))
+        self.assertIn("blocks Orca cleanup: artifacts/", "\n".join(lines))  # protected folders are reported, not removed
+
+    def test_dry_run_leftovers_exclude_planned(self):
+        put(self.wt / "src/G/project.godot")
+        put(self.wt / "src/G/.godot/z")
+        _, lines = tidy.tidy(self.wt, False, strict=True)
+        self.assertNotIn("src/G", "\n".join(l for l in lines if l.startswith("blocks")))
 
 
 if __name__ == "__main__":
