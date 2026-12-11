@@ -171,10 +171,10 @@ The owner chooses; each rule that needs a tool is a follow-up issue ([below](#sc
 | Tool | Enforces | Does not |
 | --- | --- | --- |
 | `./arcanum clean` ([build-retention](build-retention.md)) | `artifacts/`: removes only DISPOSABLE and FAILED build payloads and outdated packages | nothing in `local/`, nothing outside `artifacts/` |
-| `./arcanum tidy` (#4427, [orca](orca.md)) | a worktree's ignored `bin/`, `obj/`; refuses in the main checkout | `local/`, captures |
+| `./arcanum tidy` (#4427, [orca](orca.md)) | a worktree's regenerable ignored caches (`bin/` `obj/` `.godot/` `__pycache__/` `.pytest_cache/`, the `local/original-oracle/venv` and `local/hd-font/venv` environments, a `.claude/settings.json` equal to the main checkout's); reports every other ignored path as `blocks Orca cleanup`, `--strict` exits 1; refuses in the main checkout (#4541) | other `local/` data, captures |
 | `hd_pack.py` ([hd-pack](hd-pack.md)) | one writer, backup before every change, `rollback`, `stage` only under `pack-out/` | **no prune of `hd-pack-backups`** |
 | `image_archive.py` | one registry of images, `final/` marking, `remove` of one image | no age rule, no sweep of non-final images |
-| Orca "Delete merged workspaces" | removes merged workspaces once `tidy` cleared `bin/obj` | does not know `local/`, transcripts or Codex |
+| Orca "Delete merged workspaces" | removes merged workspaces once `tidy` cleared every ignored path (an Archive script blocks auto-removal of worker workspaces) | does not know `local/`, transcripts or Codex |
 
 ## Scripts and rules still missing
 
