@@ -138,7 +138,7 @@ public sealed partial class GameSessionOwner
 
     // The split a throw makes when the item leaves: an ammunition stack's units or the gold pile's coins.
     private string SplitForThrow(string item, int count, SessionItemKind kind) =>
-        item == SessionHeroGrid.GoldEntity ? SplitGoldForThrow(count, kind) : SplitAmmoForThrow(item, count, kind);
+        _liftedThrow is { } lifted && lifted.Source == item ? lifted.Entity : item == SessionHeroGrid.GoldEntity ? SplitGoldForThrow(count, kind) : SplitAmmoForThrow(item, count, kind);
 
     /// <summary>
     /// ARC-COMBAT-023 (ledger TT rows, TW rows, WB8): the hero throws one of its items at <see cref="SessionHeroThrow.Target"/>. In the
@@ -184,6 +184,12 @@ public sealed partial class GameSessionOwner
     /// revision. An inactive hero throws nothing (NoChange; the original puts the item back, 0x575770).
     /// </summary>
     public SessionHeroThrowResult ThrowHeroItem(GameSessionVersion expected, SessionHeroThrow request)
+    {
+        try { return ThrowHeroItemRun(expected, request); }
+        finally { _liftedThrow = null; }
+    }
+
+    private SessionHeroThrowResult ThrowHeroItemRun(GameSessionVersion expected, SessionHeroThrow request)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(request);
@@ -249,6 +255,9 @@ public sealed partial class GameSessionOwner
             if (scripted.Done is { } done) return done;
             (runs, applied) = (scripted.Runs, scripted.Applied);
             if (applied) expected = Version;
+            // ARC-SCRIPT-4450: a lift that ran at its lines took the worn item out of its place already, so the hero's worn items the throw's checks compare (the host read them before the lift) no longer name it.
+            if (_liftedThrow is { } lifted && request.HeroWorn is { } wornNow)
+                request = request with { HeroWorn = wornNow.Where(pair => pair.Value.Entity != lifted.Source).ToDictionary(pair => pair.Key, pair => pair.Value) };
         }
 
         var hero = ThrownHero(request, ammoSplit, weapon, combat, out var range);
@@ -437,7 +446,7 @@ public sealed partial class GameSessionOwner
     {
         var kind = request.Facts.Kind;
         var carry = HeroCarryFacts();
-        var weight = carry is { } held ? Math.Clamp(HeroItemWeight(held, ammoSplit ? CarriedUnits(request.Item, request.Count!.Value) : Carried(request.Item, kind.Type)), 0, ThrowRules.MaxWeight) : 0;
+        var weight = carry is { } held ? Math.Clamp(HeroItemWeight(held, ammoSplit ? CarriedUnits(_liftedThrow?.Entity ?? request.Item, request.Count!.Value) : Carried(request.Item, kind.Type)), 0, ThrowRules.MaxWeight) : 0;
         var hero = QueryHeroAttack()!;
         var throwing = HeroSkills()[Arcanum.Simulation.Skills.Skill.Throwing];
         range = ThrowRules.Range(hero.Combatant.Strength, throwing.Training, weight);

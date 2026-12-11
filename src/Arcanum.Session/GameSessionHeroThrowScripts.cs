@@ -51,8 +51,11 @@ public sealed partial class GameSessionOwner
         if (_revision >= long.MaxValue - 6) return Stop(Refused(GameSessionFailure.RevisionExhausted));
         // ARC-COMBAT-2176: the refusals of the attack on the struck critter (CritterAttack's, as the throw would meet them) come before any script runs.
         if (struckHero is not null && StruckThrowPreflight(request, struckHero) is var struckFailure && struckFailure != GameSessionFailure.None) return Stop(Refused(struckFailure));
-        // A refusing throw script gives a worn item back to the list: there must be a cell for it.
-        if (throwScript && worn is not null && !HeroGridRoom(item, null)) return Stop(Refused(GameSessionFailure.BudgetExceeded));
+        // ARC-SCRIPT-4450 (ledger IAT29): over the shown map's use host the lift is made first and each script runs at its line.
+        var atLine = scripts.AppliesAtLine(_actor.Map.RuntimeMap);
+        // A refusing throw script gives a worn item back to the list: there must be a cell for it (the at-line give-back is the pickup's and leaves a refused item on the tile).
+        if (!atLine && throwScript && worn is not null && !HeroGridRoom(item, null)) return Stop(Refused(GameSessionFailure.BudgetExceeded));
+        if (atLine) return ThrowScriptsAtLine(request, worn, points, split, wholeGold, splitEntity, throwScript, scripts);
         var (revision, map, seeds, flagVersion) = (_revision, _actor.Map, _inventory.SeedGeneration, _flags.Version);
         // A made stack has no complexity of its own (its weight row is made with none).
         var complexity = worn?.Item.MagickTechComplexity ?? (!split && _inventory.Weights.TryGetValue(item, out var weight) ? weight.Complexity : 0);
