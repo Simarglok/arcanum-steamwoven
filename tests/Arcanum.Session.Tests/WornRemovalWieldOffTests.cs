@@ -308,4 +308,40 @@ public sealed class WornRemovalWieldOffTests
         CollectionAssert.AreEqual(new[] { $"slot sack {SessionScriptPoint.RemoveItem}", $"slot helm {SessionScriptPoint.WieldOff}", $"slot helm {SessionScriptPoint.RemoveItem}" }, Slots(host));
         Assert.AreEqual((true, true), (ReadFlag(owner, 3), ReadFlag(owner, 7)), "the sack's 28 and the helm's 25 and 28 all applied in one run set");
     }
+
+    // ARC-SCRIPT-4501 (ledger IAT41; exe 0x467860 → 0x467CB0): over a host that applies at a line the removal of an NPC's worn item takes it off its place first, so its wield-off (25) and remove-item (28) turns see it no longer worn (the planned run asked before anything moved).
+    private static bool HelmWorn(GameSessionOwner owner) => owner.QueryHolderItems("smith")!.Single(item => item.Entity == "helm").Facts.Worn;
+
+    [TestMethod]
+    public void Over_a_host_that_applies_at_a_line_destroy_item_named_takes_the_worn_item_off_before_25_and_28_run()
+    {
+        using var owner = Owner();
+        var host = Hosted(owner);
+        host.AtLine = true;
+        Wear(owner, host, "smith");
+        var worn = new List<(int Point, bool Worn)>();
+        host.OnSlot = (code, point) => { if (code == "helm") worn.Add((point, HelmWorn(owner))); };
+        Assert.IsTrue(HelmWorn(owner));
+        var done = owner.DestroyNamedItem(owner.Version, "smith", HelmName, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (done.Disposition, done.Failure));
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, false), (SessionScriptPoint.RemoveItem, false) }, worn, "25 then 28, each asked once, with the item already off its place");
+        Assert.AreEqual((true, true, true), (ReadFlag(owner, 3), ReadFlag(owner, 7), owner.IsItemDestroyed("helm")));
+    }
+
+    [TestMethod]
+    public void Over_a_host_that_applies_at_a_line_the_restock_clear_takes_each_worn_item_off_before_its_25_and_28_run()
+    {
+        using var owner = Owner();
+        var host = Hosted(owner);
+        host.AtLine = true;
+        var worn = new List<(int Point, bool Worn)>();
+        host.OnSlot = (code, point) => { if (code == "helm") worn.Add((point, HelmWorn(owner))); };
+        var done = Restock(owner, new World(host, context: true));
+        Assert.AreEqual(3, done.Removed);
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, false), (SessionScriptPoint.RemoveItem, false) }, worn);
+        Assert.AreEqual(0, done.Removals.Skipped);
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, "helm"), (SessionScriptPoint.RemoveItem, "helm"), (SessionScriptPoint.RemoveItem, "sack") },
+            done.Removals.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
+        Assert.AreEqual((true, true, true), (ReadFlag(owner, 3), ReadFlag(owner, 7), owner.IsItemDestroyed("helm")));
+    }
 }
