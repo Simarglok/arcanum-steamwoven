@@ -25,7 +25,7 @@ public sealed partial class GameSessionOwner
     /// Runs 28 of an emptied pile or stack at its lines after the caller applied its move, then <paramref name="leave"/> (the deletion, unless a line destroyed the item) and the end of the run. The item stays in its list while 28 runs (the session has no off-list
     /// state); a nested destroy of the same item runs nothing (the outer one deletes it). The caller revises once. A run refused after lines applied keeps them and the deletion: the failure is named in the result.
     /// </summary>
-    private (ItemScriptRuns? Runs, GameSessionFailure Failure) RunEmptiedAtLine(string entity, string? holder, ISessionItemScriptHost host, Action leave)
+    private (ItemScriptRuns? Runs, GameSessionFailure Failure) RunEmptiedAtLine(string entity, string? holder, ISessionItemScriptHost host, Action leave, bool keepAsk = false)
     {
         if (!_removingAtLine.Add(entity)) { if (!IsItemDestroyed(entity)) leave(); return (null, GameSessionFailure.None); }
         try
@@ -40,6 +40,9 @@ public sealed partial class GameSessionOwner
             ThrowIfDisposed();
             return (runs, failure);
         }
-        finally { _removingAtLine.Remove(entity); }
+        finally { _removingAtLine.Remove(entity); if (!keepAsk) _destroyAskedAtLine.Remove(entity); }
     }
+
+    // Whether a line of the item's own removal asked to destroy it (kept by <c>keepAsk</c>; the caller then deletes it itself).
+    private bool DestroyAskedAtLine(string entity) => _destroyAskedAtLine.Remove(entity);
 }

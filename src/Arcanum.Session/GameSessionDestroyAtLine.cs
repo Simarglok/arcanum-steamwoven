@@ -38,12 +38,15 @@ public sealed partial class GameSessionOwner
     private InventoryMutationResult DestroyAtLine(string entity, string? holder, ISessionItemScriptHost scripts)
     {
         // The item stays in its list while 28 runs, so a line that destroys its own item reaches this destroy again: the nested one is the outer destroy's (it deletes the item when 28 ended), and runs nothing.
-        if (!_removingAtLine.Add(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, entity, null, Version);
+        if (!_removingAtLine.Add(entity)) { _destroyAskedAtLine.Add(entity); return new(GameSessionDisposition.NoChange, GameSessionFailure.None, entity, null, Version); }
         try { return DestroyAtLineCore(entity, holder, scripts); }
         finally { _removingAtLine.Remove(entity); }
     }
 
     private readonly HashSet<string> _removingAtLine = new(StringComparer.Ordinal);
+
+    // Items a nested destroy asked for while their own removal ran at its lines (ARC-SCRIPT-4501: a caller whose removal does not delete the item itself, the junk pile's release, deletes it when this says so).
+    private readonly HashSet<string> _destroyAskedAtLine = new(StringComparer.Ordinal);
 
     private InventoryMutationResult DestroyAtLineCore(string entity, string? holder, ISessionItemScriptHost scripts)
     {

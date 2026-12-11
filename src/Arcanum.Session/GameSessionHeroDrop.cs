@@ -171,6 +171,14 @@ public sealed partial class GameSessionOwner
         {
             (runs, lineFailure) = RunEmptiedAtLine(source.Entity, null, lineHost, () => DestroyObject(source.Entity));
             standing = lineStanding;
+            // A line that made items took the number peeked above: the new stack takes the next free one (the budgets were checked before the lines).
+            if (NextObjectEntity(SessionObjectOrigin.Made) is not { } next || _inventory.Ammo.Count + 1 > _limits.MaxAmmoRecords || _inventory.Held + 1 > _limits.MaxPcItems)
+            {
+                if (standing) DeliverStanding(runs);
+                if (_revision != long.MaxValue) Revise();
+                return new(GameSessionDisposition.Changed, GameSessionFailure.BudgetExceeded, null, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
+            }
+            entity = next;
         }
         else
         {
@@ -229,6 +237,13 @@ public sealed partial class GameSessionOwner
             _inventory.Gold = Math.Max(0, _inventory.Gold - count);
             ForgetHeroGoldSlots();
             standing = lineStanding;
+            if (NextObjectEntity(SessionObjectOrigin.Made) is not { } next || _inventory.Piles.Count >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems)
+            {
+                if (standing) DeliverStanding(runs);
+                if (_revision != long.MaxValue) Revise();
+                return new(GameSessionDisposition.Changed, GameSessionFailure.BudgetExceeded, null, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
+            }
+            entity = next;
         }
         else
         {

@@ -112,12 +112,18 @@ public sealed partial class GameSessionOwner
     private ItemScriptRuns? ApplyDissolve(SessionJunkPile pile, JunkPileDissolve step, PileRelease release)
     {
         var runs = release.Runs;
-        if (release.LineHost is { } lineHost) runs = RunEmptiedAtLine(pile.Items[0].Entity, pile.Entity, lineHost, () => { }).Runs;
+        var item = pile.Items[0].Entity;
+        if (release.LineHost is { } lineHost)
+        {
+            runs = RunEmptiedAtLine(item, pile.Entity, lineHost, () => { }, keepAsk: true).Runs;
+            // A line that destroyed the released item (its nested destroy ran nothing while 28 ran): it is deleted now and not dropped.
+            if (DestroyAskedAtLine(item) && !IsItemDestroyed(item)) DestroyObject(item);
+        }
         else runs?.Commit();
         // A run that dissolved the pile itself (its commit destroyed an item of it) leaves nothing more to do.
         if (_inventory.Objects.Pile(pile.Entity) is null) return runs;
         DestroyObject(pile.Entity);
-        if (step == JunkPileDissolve.Release)
+        if (step == JunkPileDissolve.Release && !IsItemDestroyed(item))
         {
             SettleDrop(pile.Items[0].Entity, pile.Map, pile.Cell);
             ScheduleDecay(pile.Items[0].Entity, pile.Map);

@@ -196,6 +196,8 @@ public sealed partial class GameSessionOwner
             var plannedNext = NextMadeNumber();
             foreach (var (entity, stack) in spent)
             {
+                // A component an earlier line deleted is gone (the original reserved both before deleting; the second search is not repeated here).
+                if (IsItemDestroyed(entity)) continue;
                 if (stack is { Units: > 1 } s) { _inventory.Ammo[entity] = s with { Units = s.Units - 1 }; continue; }
                 if (!removing.Any(item => item.entity == entity)) { DestroyObject(entity); continue; }
                 var (lineRuns, failure) = RunEmptiedAtLine(entity, null, lineHost, () => DestroyObject(entity));
