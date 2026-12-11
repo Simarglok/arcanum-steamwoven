@@ -1333,7 +1333,7 @@ public sealed class SteamwovenKitTests
     }
 
     /// <summary>ARC-UI-4488: each ring is anchored to its tab (<see cref="SteamwovenKitLayer.Button"/>: the tab's art, 39 units) and its opening, the inner brass edge, stands on the middle of the tab's dome, which is the socket's centre in the original's
-    /// art 22 (0.5 unit right of the art's middle). At every size the layout puts the two on that point to the unit; on the device grid <see cref="SteamwovenKitTable.SheetTabPlace"/> puts the ring's corner on a whole pixel and sizes the ring within 0.8 % so that
+    /// art 22 (0.5 unit right of the art's middle). At every size the layout puts the two on that point to the unit; on the device grid <see cref="SteamwovenKitTable.SheetTabPlace"/> puts the ring's corner on a whole pixel and sizes the ring within 1.2 % so that
     /// its opening and the face's middle are on the socket's place to a thousandth of a pixel (a ring laid by its layout place alone stood up to 0.17 unit off at 2560 x 1440).</summary>
     [TestMethod]
     public void The_sheet_tab_glyphs_keep_the_originals_place_against_the_dome()

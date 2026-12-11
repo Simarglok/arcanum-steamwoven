@@ -323,7 +323,7 @@ public static class SteamwovenKitTable
     /// <summary>
     /// Where a tab's two parts are drawn, in window units, so that the ring's opening and the dome stand on the socket's place to the last fraction of a device pixel, which a ring laid by its layout place alone does not (measured at 2560 x 1440: the engine puts the
     /// ring's corner on a whole pixel, so the ring stood 0.1, -0.1 and -0.3 px off in x and 0.3 in y, up to 0.17 unit). The ring's corner is the nearest whole pixel (<paramref name="origin"/>: the device position of the window's corner; <paramref name="scale"/>:
-    /// device pixels a unit), and the ring is drawn a hair larger or smaller (at most about 1 % in each axis, a third of a device pixel at its band's edge) so that its opening's centre is exactly on the dome's centre; the face is laid with its middle there.
+    /// device pixels a unit), and the ring is drawn a hair larger or smaller (at most about 1 % at 2560x1440 and 1920x1080 and up to about 1.4 % at 1024x768, half a device pixel over its distance from its band's edge) so that its opening's centre is exactly on the dome's centre; the face is laid with its middle there.
     /// </summary>
     public static (double RingX, double RingY, double RingWidth, double RingHeight, double FaceX, double FaceY) SheetTabPlace(SteamwovenKitLayer ring, double scale, (double X, double Y) origin)
     {

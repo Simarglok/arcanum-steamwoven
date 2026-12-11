@@ -448,10 +448,6 @@ class MenuRingTest(unittest.TestCase):
         self.assertEqual({"MenuBackDisc": centring_check.BUTTON_DOMES[323], "MenuNextDisc": centring_check.BUTTON_DOMES[321]}, found)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class SheetTabRingTest(unittest.TestCase):
     """ARC-UI-4488: the sheet tabs' ring is read by the half rise of each ray's brightness (its lower right brass is dark), no fallback to the pocket."""
 
@@ -484,3 +480,7 @@ class SheetTabRingTest(unittest.TestCase):
         self.assertIn("hardware.sheet_tab_ring", centring_check.RELATIVE_RINGS)
         self.assertEqual({34: 39, 35: 39, 36: 39}, {art: centring_check.BUTTON_UNITS[art] for art in (34, 35, 36)})
         self.assertEqual({}, centring_check.UNWIRED)
+
+
+if __name__ == "__main__":
+    unittest.main()

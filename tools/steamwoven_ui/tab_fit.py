@@ -23,7 +23,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.steamwoven_ui import tab_render_check as trc  # noqa: E402
+from tools.steamwoven_ui import prompt_library, tab_render_check as trc  # noqa: E402
 
 STATES = ("idle", "hover", "pressed")
 FRAME = {"idle": 0, "pressed": 1, "hover": 2}           # the original art's frame order
@@ -152,11 +152,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--prefix", required=True)
     parser.add_argument("--masters", type=Path, required=True)
     parser.add_argument("--size", required=True)
-    parser.add_argument("--local-root", type=Path, default=Path.home() / "Git/arcanum-steamwoven/local/steamwoven-ui")
+    parser.add_argument("--local-root", type=Path, default=None)
     parser.add_argument("--json", type=Path)
     args = parser.parse_args(argv)
     width, height = (int(part) for part in args.size.split("x"))
-    table = rows(args.captures, args.prefix, args.masters, (width, height), args.local_root)
+    table = rows(args.captures, args.prefix, args.masters, (width, height), args.local_root or prompt_library.default_local_root())
     f = lambda p: f"({p[0]:+.3f}, {p[1]:+.3f})"  # noqa: E731
     for r in table:
         print(f"tab {r['art']} {r['state']:7} ring-socket {f(r['ring_vs_socket'])} edge-orig {f(r['edge_new_minus_original'])} dome-socket {f(r['dome_vs_socket'])} glyph-dome {f(r['glyph_vs_dome'])}" +
