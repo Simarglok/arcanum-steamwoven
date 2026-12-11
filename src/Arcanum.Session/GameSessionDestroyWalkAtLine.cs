@@ -151,12 +151,16 @@ public sealed partial class GameSessionOwner
         if (!_walkingHolders.Add(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         try
         {
+            // ARC-SCRIPT-4521: the regeneration's lines and failure come first in the result, the walk's after them.
+            var regenerated = SessionRestockRegeneration.None;
             if (generation is not null)
             {
-                Regenerate(generation.World, map, generation.Plan);
+                regenerated = Regenerate(generation.World, map, generation.Plan);
                 Revise();
             }
-            var (failure, messages) = WalkAtLine(plan, map, entity, map, cell);
+            var (walked, walkLines) = WalkAtLine(plan, map, entity, map, cell);
+            var failure = regenerated.FirstFailure != GameSessionFailure.None ? regenerated.FirstFailure : walked;
+            var messages = regenerated.PrintedLines.Count == 0 ? walkLines : [.. regenerated.PrintedLines, .. walkLines];
             ThrowIfDisposed();
             if (!ContainerDestroyed(map, entity))
             {

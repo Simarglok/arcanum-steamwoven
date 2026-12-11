@@ -4,6 +4,9 @@ namespace Arcanum.Session;
 public sealed record SessionPassRemovals(IReadOnlyList<SessionItemScriptRun> Scripts, IReadOnlyList<SessionScriptMessage> Messages, int Skipped)
 {
     public static readonly SessionPassRemovals None = new([], [], 0);
+
+    /// <summary>ARC-SCRIPT-4521: the first failure a removal's runs applied at their lines ended in (the lines and the removal stay, IAD4); none when they all finished.</summary>
+    public GameSessionFailure Failure { get; init; }
 }
 
 public sealed partial class GameSessionOwner
@@ -22,6 +25,7 @@ public sealed partial class GameSessionOwner
         private readonly List<SessionItemScriptRun> _scripts = [];
         private readonly List<SessionScriptMessage> _messages = [];
         private int _skipped;
+        private GameSessionFailure _failure;
 
         internal void Run(string holder, string item, IReadOnlyList<int> points)
         {
@@ -40,7 +44,7 @@ public sealed partial class GameSessionOwner
             {
                 var (lineRuns, lineFailure) = owner.RunPassRemovalAtLine(item, holder, points, host);
                 if (lineRuns is not null) { _scripts.AddRange(lineRuns.Runs); _messages.AddRange(lineRuns.Messages); }
-                if (lineFailure != GameSessionFailure.None) _skipped++;
+                if (lineFailure != GameSessionFailure.None) { _skipped++; if (_failure == GameSessionFailure.None) _failure = lineFailure; }
                 return;
             }
             var removal = owner.RunRemovalScript(item, holder, points, host, context);
@@ -56,7 +60,7 @@ public sealed partial class GameSessionOwner
             catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { return false; }
         }
 
-        internal SessionPassRemovals Result => _scripts.Count == 0 && _messages.Count == 0 && _skipped == 0 ? SessionPassRemovals.None : new(_scripts.AsReadOnly(), _messages.AsReadOnly(), _skipped);
+        internal SessionPassRemovals Result => _scripts.Count == 0 && _messages.Count == 0 && _skipped == 0 ? SessionPassRemovals.None : new(_scripts.AsReadOnly(), _messages.AsReadOnly(), _skipped) { Failure = _failure };
     }
 
     // ARC-SCRIPT-4501 (IAT41): whether a pass removal runs at its lines: the host answers, the item has the points the removal runs, a worn item has its wearer's context and a record to be taken off in.

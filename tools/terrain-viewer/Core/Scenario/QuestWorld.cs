@@ -91,13 +91,15 @@ public sealed partial class QuestWorld : IDisposable
 
     /// <summary>Opens the shown map <paramref name="mapName"/> of the installed game in <paramref name="root"/> around the world cell <paramref name="arrival"/> and puts the hero there.</summary>
     /// <param name="loaded">ARC-SCRIPT-4294: a session the real load restored (<see cref="SaveAndLoad"/>) that the world is built over, as the viewer builds its hosts over a loaded session; null starts the invented hero's.</param>
-    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null)
+    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null, AreaSectorCoordinate? sector = null)
     {
         var module = Path.Combine(root, "modules", "Arcanum.dat");
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
             "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", mapName]);
-        var load = AreaLoadOperation.Execute(1, launch with { AreaMapArrival = new(arrival.X, arrival.Y) }, default);
+        // ARC-DEV-4448: a debug teleport's landing opens the window around a sector with no arrival tile (the load stands the hero on the walkable tile nearest the sector's middle).
+        var load = AreaLoadOperation.Execute(1, launch with { AreaMapArrival = sector is null ? new(arrival.X, arrival.Y) : null, AreaMapSector = sector }, default);
         var area = load.Area ?? throw new InvalidOperationException("QUEST_NO_AREA");
+        if (sector is not null) { var spawn = area.Plan.Chart.ToWorld(area.Plan.Chart.Spawn); arrival = new(checked((int)spawn.X), checked((int)spawn.Y)); }
         var steps = load.AreaStepSnapshot ?? throw new InvalidOperationException("QUEST_NO_STEPS");
         var stack = ContentStack.OpenShared(ContentMountPlan.Discover(root).Plan ?? throw new InvalidOperationException("QUEST_NO_MOUNT")).Stack
             ?? throw new InvalidOperationException("QUEST_NO_STACK");
@@ -130,7 +132,7 @@ public sealed partial class QuestWorld : IDisposable
         var worldMap = AreaWorldMap.LoadData(module);
         var entry = MapList.Read(stack).ByRuntime(area.Snapshot.RuntimeMap);
         var mapArea = entry is null ? ((int, bool)?)null : (entry.Area, MapList.Read(stack).OfType(MapListType.Start)?.Runtime == entry.Runtime);
-        var events = new AreaEventWorld(() => combat, () => self!.Talk, ai: () => self?._ai);
+        var events = new AreaEventWorld(() => combat, () => self!.Talk, ai: () => self?._ai, encounter: () => self?._encounterHost);
         // The tile scripts an AI-host mover enters run with it as the triggerer, as the viewer's StartMapTransfers wires them (ARC-SCRIPT-046): Doc Roberts' own exit tiles send him to the bank.
         var transfers = load.MapTransitions is { } transitions && load.MapDestinations is { } destinations
             ? new AreaMapTransfers(new(area.Snapshot, steps, area.Plan.Chart), transitions, destinations, load.MapTemplateScripts) : null;
@@ -320,6 +322,7 @@ public sealed partial class QuestWorld : IDisposable
             DriveCompanions();
             // The viewer's TouchAreaView: each frame the hero's view square touches its sectors (once the map has a cache).
             if (_residencyOpened) NoteFolds(AreaResidency.TouchView(Session, new(MapNumber), _viewAt ?? HeroCell));
+            AfterFrameEncounters();
             Observe();
         }
     }
