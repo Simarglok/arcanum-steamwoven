@@ -409,7 +409,7 @@ public sealed partial class GameSessionOwner
             return RestockCreation.Created;
         }
         if (_inventory.Piles.Count >= _limits.MaxGoldRecords) return RestockCreation.Skipped;
-        var created = NewNpcEntry(plan.Holder, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = coins }, insert, out var refusal, plan.Kind, scripts, report, record: (made, _) => _inventory.Piles[made.Entity] = coins);
+        var created = NewNpcEntry(plan.Holder, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = coins }, insert, out var refusal, plan.Kind, scripts, report, record: (made, _) => _inventory.Piles[made.Entity] = coins, recordsFull: GoldRecordsFull);
         if (created is null) return refusal?.Failure == GameSessionFailure.InsertRefused ? RestockCreation.Refused : RestockCreation.Skipped;
         pile = created.Value.Entity;
         return RestockCreation.Created;
@@ -445,7 +445,7 @@ public sealed partial class GameSessionOwner
         }
         var facts = ammo ? InventoryDomain.MadeFacts(item.Kind) with { AmmoType = item.AmmoType, Quantity = item.Units } : InventoryDomain.MadeFacts(item.Kind);
         var created = NewNpcEntry(plan.Holder, item.Kind, facts, insert, out var refusal, plan.Kind, scripts, report,
-            record: ammo ? (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, item.AmmoType!.Value, item.Units!.Value) : null);
+            record: ammo ? (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, item.AmmoType!.Value, item.Units!.Value) : null, recordsFull: ammo ? AmmoRecordsFull : null);
         if (created is null) return refusal?.Failure == GameSessionFailure.InsertRefused ? RestockCreation.Refused : RestockCreation.Skipped;
         entity = created.Value.Entity;
         return RestockCreation.Created;
@@ -454,6 +454,7 @@ public sealed partial class GameSessionOwner
     // The units of a created ammunition object join the holder's stack (0x466640's merge branch): the stack is read as the runs left it, and a stack a script destroyed is not written.
     private void RaiseStack(SessionAmmoRecord stack, int units)
     {
+        if (IsItemDestroyed(stack.Entity)) return;
         var current = _inventory.Ammo.TryGetValue(stack.Entity, out var held) ? held : stack;
         _inventory.Ammo[stack.Entity] = current with { Units = current.Units + units };
     }

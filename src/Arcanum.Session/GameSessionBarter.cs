@@ -113,7 +113,7 @@ public sealed partial class GameSessionOwner
         if (piles.Length > 0 && target is null)
         {
             // 0x464830 creates the first pile with its coins and moves it in (0x4617F0); the later piles join it.
-            var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = piles[0].Facts.Quantity }, npcInsert, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = piles[0].Facts.Quantity!.Value);
+            var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = piles[0].Facts.Quantity }, npcInsert, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = piles[0].Facts.Quantity!.Value, recordsFull: GoldRecordsFull);
             if (created is null) return RefuseKept(insert.RefusedAfter(refusal!.Value));
             pile = created.Value.Entity;
             if (identify) marked.Add(pile);
@@ -154,15 +154,15 @@ public sealed partial class GameSessionOwner
             _inventory.Identified.UnionWith(marked);
             Revise();
             var end = insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version));
-            return new(GameSessionDisposition.Changed, end.Failure, (int)movedCoins, movedPiles, pile, marked.Count, Version) { Messages = [.. end.Messages, .. report.Messages] };
+            return new(GameSessionDisposition.Changed, end.Failure != GameSessionFailure.None ? end.Failure : report.Failure, (int)movedCoins, movedPiles, pile, marked.Count, Version) { Messages = [.. end.Messages, .. report.Messages] };
         }
-        if (pile is not null) _inventory.Piles[pile] = (int)((target?.Quantity ?? 0) + coins);
+        if (pile is not null && !IsItemDestroyed(pile)) _inventory.Piles[pile] = (int)((target?.Quantity ?? 0) + coins);
         insert.CommitPlanned();
         report.CommitPending();
         foreach (var entry in piles) DestroyObject(entry.Entity);
         _inventory.Identified.UnionWith(marked);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, (int)coins, piles.Length, pile, marked.Count, Version) { Messages = [.. insert.Runs?.Messages ?? [], .. report.Messages] };
+        return new(GameSessionDisposition.Changed, report.Failure, (int)coins, piles.Length, pile, marked.Count, Version) { Messages = [.. insert.Runs?.Messages ?? [], .. report.Messages] };
     }
 
     /// <summary>ARC-WORLD-090: whether the session marked the item identified (item flag 0x1 a barter window set); the item's own

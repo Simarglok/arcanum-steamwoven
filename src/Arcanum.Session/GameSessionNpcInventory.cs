@@ -58,7 +58,7 @@ public sealed partial class GameSessionOwner
         // at the end, both with the NPC as the triggerer and from the prototype's array (NewNpcEntry); a refused or stale move reports the runs it made.
         var report = new CreatedScripts();
         var made = NewNpcEntry(npc, kind, InventoryDomain.MadeFacts(kind), insertCheck, out var refusal, scripts: scripts, report: report,
-            record: ammo is { } kept ? (item, _) => _inventory.Ammo[item.Entity] = new(item.Entity, kept.AmmoType, kept.Units) : null);
+            record: ammo is { } kept ? (item, _) => _inventory.Ammo[item.Entity] = new(item.Entity, kept.AmmoType, kept.Units) : null, recordsFull: ammo is not null ? AmmoRecordsFull : null);
         if (made is null) return refusal!.Value;
         Revise();
         return report.Apply(new(GameSessionDisposition.Changed, GameSessionFailure.None, made.Value.Entity, SessionInsertVerdict.Accepted, Version));

@@ -12,13 +12,14 @@ namespace Arcanum.TerrainViewer.Tests;
 /// On main both runs were planned: the get script's adjust was collected, the insert-item's read of it was refused, and a get script that skipped the default dropped its effects with the refused move.</summary>
 public sealed partial class AreaWorldObjectScriptTests
 {
-    private static (AreaItemScriptHost Items, string Npc) ItemHostWithHolders(GameSessionOwner session, ScriptContent content, SessionItemKind kind, (int Point, int Script)[] scripts, bool arrows = false)
+    private static (AreaItemScriptHost Items, string Npc) ItemHostWithHolders(GameSessionOwner session, ScriptContent content, SessionItemKind kind, (int Point, int Script)[] scripts, bool arrows = false, int npcCoins = 0)
     {
         AreaUseScriptHost host = null!;
         var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
         host = new AreaUseScriptHost(session, 1, [], [], content, World()) { ItemScripts = items };
-        Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), new SessionMapInventorySeed([new SessionSeedHolder("npc", SessionHolderKind.Npc, false, false, [], arrows ? ["arrows"] : []), new SessionSeedHolder("chest", SessionHolderKind.Container, false, false, [], [])],
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), new SessionMapInventorySeed([new SessionSeedHolder("npc", SessionHolderKind.Npc, false, false, [], arrows ? ["arrows"] : []), new SessionSeedHolder("npc2", SessionHolderKind.Npc, false, false, [], []), new SessionSeedHolder("chest", SessionHolderKind.Container, false, false, [], [])],
             arrows ? [new SessionSeedItem("arrows", new SessionItemFacts(Bullets, 1, 0, 0, 40, []) { AmmoType = 3 }, null)] : [])).Disposition);
+        if (npcCoins > 0) Assert.AreEqual(GameSessionDisposition.Changed, session.GiveGoldToNpcFromNothing(session.Version, "npc", npcCoins, SessionHeroGrid.GoldKind, AcceptInsert).Disposition);
         session.AttachItemScripts(prototype => prototype == kind.Prototype ? [.. scripts.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))] : null);
         return (items, "npc");
     }
@@ -94,6 +95,36 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (added.Disposition, added.Failure), "the queued slide is not an item event's");
             Assert.IsNotNull(added.Item, "the item stays in the list");
             Assert.AreEqual(HeroAlignmentStart - 50, session.QueryHeroStoredStat(19), "the adjust before the refused line applied");
+        });
+    }
+
+    [TestMethod]
+    public void A_gold_move_between_npcs_to_a_new_pile_runs_the_new_piles_get_and_insert_item_at_their_lines()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroWithGold(0);
+            var (items, npc) = ItemHostWithHolders(session, content, SessionHeroGrid.GoldKind, [(SessionScriptPoint.Get, 961), (SessionScriptPoint.InsertItem, 962)], npcCoins: 100);
+            var moved = session.MoveGoldBetweenNpcs(session.Version, npc, "npc2", 100, SessionHeroGrid.GoldKind, AcceptInsert, items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (moved.Disposition, moved.Failure));
+            Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19), "the new pile's get adjusted at its line");
+            Assert.IsTrue(items.GlobalFlag(AtLineFlag), "the new pile's insert-item read what its get applied");
+            Assert.AreEqual((100, 0), (session.QueryNpcGold("npc2") ?? 0, session.QueryNpcGold(npc) ?? 0), "the pile holds the moved coins, the source is gone");
+        });
+    }
+
+    [TestMethod]
+    public void Ammunition_made_for_an_npc_that_holds_a_stack_raises_the_stack_before_its_insert_item_and_runs_both_scripts_at_their_lines()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroWithGold(0);
+            var (items, npc) = ItemHostWithHolders(session, content, Bullets, [(SessionScriptPoint.Get, 961), (SessionScriptPoint.InsertItem, 962)], arrows: true);
+            var added = session.AddItemToNpc(session.Version, npc, Bullets, AcceptInsert, (3, 10), items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (added.Disposition, added.Failure));
+            Assert.AreEqual(50, session.QueryAmmo("arrows")!.Value.Units, "the units joined the stack");
+            Assert.AreEqual(HeroAlignmentStart - 100, session.QueryHeroStoredStat(19));
+            Assert.IsTrue(items.GlobalFlag(AtLineFlag), "the insert-item run read what the get run applied");
         });
     }
 
