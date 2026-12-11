@@ -41,7 +41,7 @@ lines 2 and 3; [below](#script-trap-devices-arc-world-125)). Requirements:
 
 - `AreaAiHost.TrapDeviceAlarm` is 0x4AA0D0, given when a device of **record 176** is used (not when it goes off): for every NPC in the square of half-size 10 around the hero except a dead,
   gone or mind-controlled one and one the hero leads, one that sees the hero or hears it (silent) is attacked by the hero through the attack event (silent noise of radius 2).
-- The AREA viewer's item use (the inventory's Use icon, the item cursor's goals 39 and 41) places the device through `TerrainViewerApp.PlaceTrapDeviceUse`; the marker is drawn as the created
+- The AREA viewer's item use (the inventory's Use icon, the item cursor's goals 39 and 41) places the device through `AreaItemAimHost.PlaceTrapDeviceUse` (`Arcanum.World`, ARC-DEV-4455: the viewer's and the quest kit's); the marker is drawn as the created
   scenery of its prototype. Smoke: the stage `item-aim` ends with the bomb placed on a tile, its fuse run, the marker gone and record 176 cast at the tile.
 
 ## Limits
