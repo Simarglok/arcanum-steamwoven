@@ -51,7 +51,10 @@ public partial class AreaCharacterSheetArtView : Control
     /// <summary>ARC-UI-3341: the kit faces the sheet's own buttons show now (the native smoke).</summary>
     internal IReadOnlyList<AreaKitFaceLayer.Item> KitFacesForSelfTest => _kitFaces.ShownForSelfTest;
 
-    private readonly List<int> _ownFaceArts = [];
+    private readonly List<int> _ownFaceArts = [], _kitTabArts = [];
+
+    /// <summary>ARC-UI-4488: the arts of the tabs (34, 35, 36) the last draw painted from the kit's dome and ring parts, not the pack's frames (the native smoke).</summary>
+    internal IReadOnlyList<int> KitTabsForSelfTest => _kitTabArts;
 
     /// <summary>ARC-UI-3341: the arts the kit could draw a face for (<see cref="SteamwovenKitTable.WindowFaces"/>) that the last draw painted from their own frames (the native smoke).</summary>
     internal IReadOnlyList<int> OwnFaceArtsForSelfTest => _ownFaceArts;
@@ -400,7 +403,7 @@ public partial class AreaCharacterSheetArtView : Control
                 AreaCharacterSheetArtLayout.Rgb(text.Colour));
         }
         var faces = new List<AreaKitFaceLayer.Item>();
-        _ownFaceArts.Clear();
+        _ownFaceArts.Clear(); _kitTabArts.Clear();
         foreach (var hit in Hits)
         {
             if (ReadOnly && hit.Kind != Kind.Tab) continue;
@@ -408,6 +411,8 @@ public partial class AreaCharacterSheetArtView : Control
             if (hit.Kind == Kind.Tab && Art(number) is null) continue;
             var shown = hit.Kind == Kind.Tab && hit.Index == (int)_tab ? AreaBarButtonFrameDown(number) : Frame(hit);
             if (hit.Kind != Kind.Tab && KitBackgroundShown && KitButton(hit, x, y, shown)) continue;
+            // ARC-UI-4488: over the kit's background the three tabs of the pages are kit faces with their one ring part, not the pack's frames.
+            if (hit.Kind == Kind.Tab && KitBackgroundShown && KitTab(number, shown)) continue;
             if (Art(number, shown) is not { } texture) continue;
             var place = new Rect2(x, y, texture.GetWidth(), texture.GetHeight());
             // ARC-UI-3341: over the kit's background a tab the kit holds a face for (the schematics tab) draws that face in the art's place.
@@ -431,6 +436,27 @@ public partial class AreaCharacterSheetArtView : Control
         AreaKitFixtures.Draw(this, 1, layers.Plate, x, y);
         AreaKitFixtures.Draw(this, 1, layers.Glyph, x, y);
         if (SteamwovenKitTable.SheetButtonOverlay(SteamwovenKitTable.SheetButtonName(hit.Index, hit.Kind == Kind.Plus), frame) is { } over) AreaKitFixtures.Draw(this, 1, over, x, y);
+        return true;
+    }
+
+    /// <summary>
+    /// ARC-UI-4488: a tab (arts 34, 35, 36) from the kit's layers over its socket: the dome (the face, its symbol and the overlay of the look in the art's frame order: 1 pressed, 2 hover), laid with its middle on the socket's centre, and over it the
+    /// ring part, which carries its own shadow, centred on the same point (<see cref="SteamwovenKitTable.SheetTabRings"/>). False when the kit has no part of them (the art's own frame is drawn).
+    /// </summary>
+    private bool KitTab(int art, int frame)
+    {
+        if (SteamwovenKitTable.SheetTabRingOf(art) is not { } ring || !SteamwovenKitTable.SheetTabs.TryGetValue(art, out var name)) return false;
+        var layers = SteamwovenKitTable.SheetButtonLayers(name);
+        if (!AreaKitFixtures.Has(layers.Plate) || !AreaKitFixtures.Has(layers.Glyph) || !AreaKitFixtures.Has(SteamwovenKitTable.SheetTabRing)) return false;
+        // The window's corner and the unit's size in device pixels as the engine draws them (it places a canvas item on whole pixels).
+        var transform = GetGlobalTransform();
+        var corner = transform.Origin.Round();
+        var (ringX, ringY, ringWidth, ringHeight, faceX, faceY) = SteamwovenKitTable.SheetTabPlace(ring, transform.Scale.X > 0.01f ? transform.Scale.X : 1.0, (corner.X, corner.Y));
+        AreaKitFixtures.Draw(this, 1, layers.Plate, (float)faceX, (float)faceY);
+        AreaKitFixtures.Draw(this, 1, layers.Glyph, (float)(faceX + SteamwovenKitTable.SheetTabGlyphShiftX), (float)(faceY + SteamwovenKitTable.SheetTabGlyphShiftY));
+        if (SteamwovenKitTable.SheetButtonOverlay(name, frame) is { } over) AreaKitFixtures.Draw(this, 1, over, (float)faceX, (float)faceY);
+        AreaKitFixtures.Draw(this, 1, SteamwovenKitTable.SheetTabRing, (float)ringX, (float)ringY, ((float)ringWidth, (float)ringHeight));
+        _kitTabArts.Add(art);
         return true;
     }
 

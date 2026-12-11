@@ -207,7 +207,73 @@ public static class SteamwovenKitTable
         frame == AreaGameBarLayout.Frame(AreaBarButtonLook.Down, 3) ? SheetButtonLayers(name).Pressed
         : frame == AreaGameBarLayout.Frame(AreaBarButtonLook.Hovered, 3) ? SheetButtonLayers(name).Hover : null;
 
-    private static readonly Dictionary<string, int> SheetButtonParts = SheetButtonUnits
+    /// <summary>
+    /// ARC-UI-4488 (owner decision 2026-12-11, option C of #2929): the three tabs of the character sheet (arts 34, 35 and 36, 39 x 39 units, three frames: idle 0, pressed 1, hover 2) as the kit draws them: a dome with no ring of its own
+    /// (<c>plate.&lt;name&gt;</c>, its symbol <c>glyph.&lt;name&gt;</c>, the overlays <c>_hover</c> and <c>_pressed</c>, the layers of <see cref="SheetButtonLayers"/>) and, over them, the one ring of the tab, <see cref="SheetTabRing"/>, a separate hardware part
+    /// like the strips' rings (#4226, #4390, #4391). The window's background carries no ring.
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> SheetTabs { get; } = new Dictionary<int, string> { [34] = "char_common_skills", [35] = "char_tech_skills", [36] = "char_spells_skills" };
+
+    /// <summary>The side of a tab's art in original units.</summary>
+    public const int SheetTabUnits = 39;
+
+    /// <summary>The ring part of the three tabs and its size in original units: 198 x 192 master px (<see cref="MasterOf"/> of 55 and 53), the ring and its shadow.</summary>
+    public const string SheetTabRing = "hardware.sheet_tab_ring";
+
+    /// <summary>The ring's size in original units.</summary>
+    public const int SheetTabRingWidth = 55, SheetTabRingHeight = 53;
+
+    /// <summary>The centre of the ring's opening in the part's master px: the circle fitted to the inner edge of its brass (<c>tools/steamwoven_ui/sheet_tab_kit.py measure</c>: the half rise of each ray's brightness, 73.9 px = 20.5 units in radius). The generated ring's inner shadow was thick at the lower right; <c>sheet_tab_kit.py ring</c> makes the brass edge and the opening concentric, so the circle stands within 0.2 px of the enclosed pocket's centre (98.75, 95.94).</summary>
+    /// <summary>
+    /// The glyph's shift from the face's corner, in original units. The plates were made concentric (their dome in the middle of the canvas, 19.5 units), the original's dome stands at 19.83 by 19.78 in its 39-unit art, and the glyph
+    /// layers keep the art's own places: drawn with the plate they would lie 0.33 right and 0.28 below where the original has them against the dome. The shift puts the glyph where the original has it against the dome.
+    /// </summary>
+    public const double SheetTabGlyphShiftX = -0.33, SheetTabGlyphShiftY = -0.28;
+
+    public const double SheetTabRingOpeningX = 98.62, SheetTabRingOpeningY = 96.41;
+
+    /// <summary>
+    /// The ring layers of the tabs, each anchored to its tab (<see cref="SteamwovenKitLayer.Button"/>: the top left of the tab's art in window units, <see cref="AreaCharacterSheetArtLayout.Tab"/>) and centred on the socket the original draws it in:
+    /// <see cref="SteamwovenKitLayer.Disc"/> is the shift of the socket's centre (and so of the dome and the ring's opening) from the middle of the art, 0.5 unit right of it (the ring the original paints around each tab is fitted by its dark gap at
+    /// 547.0, 615.0 and 683.0 by 30.5 in art 22, as for the bottom strip's rings, #4226; the art's middle is 546.5, 614.5 and 682.5 by 30.5); the art's middle is 546.5, 614.5 and 682.5 by 30.5). The three tabs are alike.
+    /// </summary>
+    public static IReadOnlyList<SteamwovenKitLayer> SheetTabRings { get; } =
+    [
+        SheetTabRingLayer(AreaSheetTab.Skills), SheetTabRingLayer(AreaSheetTab.Tech), SheetTabRingLayer(AreaSheetTab.Spells),
+    ];
+
+    private static SteamwovenKitLayer SheetTabRingLayer(AreaSheetTab tab) => new(SheetTabRing, 0, 0, (AreaCharacterSheetArtLayout.Tab(tab).X, AreaCharacterSheetArtLayout.Tab(tab).Y), (0.5, 0.0));
+
+    /// <summary>The centre of a tab's dome in window units: the middle of its art plus the layer's shift; the face is laid with its middle there (the plate's dome is concentric with its canvas) and the ring's opening is centred on it.</summary>
+    public static (double X, double Y) SheetTabDome(SteamwovenKitLayer ring) => (ring.Button!.Value.X + SheetTabUnits / 2.0 + ring.Disc!.Value.X, ring.Button!.Value.Y + SheetTabUnits / 2.0 + ring.Disc!.Value.Y);
+
+    /// <summary>The top left of a tab's face (plate, symbol and overlay, 39 units) in window units on the layout's own grid: the dome's centre less half the face.</summary>
+    public static (double X, double Y) SheetTabFaceCorner(SteamwovenKitLayer ring) => (SheetTabDome(ring).X - SheetTabUnits / 2.0, SheetTabDome(ring).Y - SheetTabUnits / 2.0);
+
+    /// <summary>The top left of a tab's ring in window units on the layout's own grid: the opening's centre (<see cref="SheetTabRingOpeningX"/>, scaled by the drawn size over the master size) on the dome's centre.</summary>
+    public static (double X, double Y) SheetTabRingCorner(SteamwovenKitLayer ring) =>
+        (SheetTabDome(ring).X - SheetTabRingOpeningX / MasterOf(SheetTabRingWidth) * SheetTabRingWidth, SheetTabDome(ring).Y - SheetTabRingOpeningY / MasterOf(SheetTabRingHeight) * SheetTabRingHeight);
+
+    /// <summary>
+    /// Where a tab's two parts are drawn, in window units, so that the ring's opening and the dome stand on the socket's place to the last fraction of a device pixel, which a ring laid by its layout place alone does not (measured at 2560 x 1440: the engine puts the
+    /// ring's corner on a whole pixel, so the ring stood 0.1, -0.1 and -0.3 px off in x and 0.3 in y, up to 0.17 unit). The ring's corner is the nearest whole pixel (<paramref name="origin"/>: the device position of the window's corner; <paramref name="scale"/>:
+    /// device pixels a unit), and the ring is drawn a hair larger or smaller (at most about 1 % in each axis, a third of a device pixel at its band's edge) so that its opening's centre is exactly on the dome's centre; the face is laid with its middle there.
+    /// </summary>
+    public static (double RingX, double RingY, double RingWidth, double RingHeight, double FaceX, double FaceY) SheetTabPlace(SteamwovenKitLayer ring, double scale, (double X, double Y) origin)
+    {
+        var dome = SheetTabDome(ring);
+        var (domeX, domeY) = (origin.X + dome.X * scale, origin.Y + dome.Y * scale);
+        var (fractionX, fractionY) = (SheetTabRingOpeningX / MasterOf(SheetTabRingWidth), SheetTabRingOpeningY / MasterOf(SheetTabRingHeight));   // the opening's place in the part, as a share of its width and height
+        var (leftX, topY) = (Math.Floor(domeX - fractionX * SheetTabRingWidth * scale + 0.5), Math.Floor(domeY - fractionY * SheetTabRingHeight * scale + 0.5));
+        var (width, height) = ((domeX - leftX) / fractionX, (domeY - topY) / fractionY);
+        return ((leftX - origin.X) / scale, (topY - origin.Y) / scale, width / scale, height / scale, (domeX - SheetTabUnits / 2.0 * scale - origin.X) / scale, (domeY - SheetTabUnits / 2.0 * scale - origin.Y) / scale);
+    }
+
+    /// <summary>The tab layer of the tab whose art is <paramref name="art"/> (34, 35, 36), or null.</summary>
+    public static SteamwovenKitLayer? SheetTabRingOf(int art) =>
+        SheetTabs.ContainsKey(art) ? SheetTabRings[art - 34] : null;
+
+    private static readonly Dictionary<string, int> SheetButtonParts = SheetButtonUnits.Concat(SheetTabs.Values.Select(name => KeyValuePair.Create(name, SheetTabUnits)))
         .SelectMany(pair => { var layers = SheetButtonLayers(pair.Key); return new[] { layers.Plate, layers.Glyph, layers.Hover, layers.Pressed }.Select(id => (Id: id, Units: pair.Value)); })
         .ToDictionary(part => part.Id, part => part.Units);
 
@@ -215,14 +281,14 @@ public static class SteamwovenKitTable
     /// Every part a window draws over its kit background besides the sheets, covers and round faces: its fixtures and, for the character window, the sheet buttons' layers. The character window needs all of them (ARC-UI-3321):
     /// with one missing it keeps its old art whole.
     /// </summary>
-    public static IReadOnlyList<string> PartsOf(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character ? [.. CharacterFixtures, .. SheetButtonParts.Keys] : FixturesOf(window);
+    public static IReadOnlyList<string> PartsOf(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character ? [.. CharacterFixtures, .. SheetButtonParts.Keys, SheetTabRing] : FixturesOf(window);
 
     /// <summary>Whether a window keeps its old art whole when one of <see cref="PartsOf"/> is missing (the others draw a plain stand-in for a missing fixture).</summary>
     public static bool NeedsEveryPart(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character;
 
     /// <summary>The size in original units of a part of <see cref="PartsOf"/>, or null for an unknown id.</summary>
     public static (int Width, int Height)? PartUnits(string id) =>
-        FixtureUnits.TryGetValue(id, out var units) ? units : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : null;
+        FixtureUnits.TryGetValue(id, out var units) ? units : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : null;
 
     /// <summary>The fixtures a covered window draws over its kit background (they stay resident with it, SWI-RUN-5); the logbook and the world map have none here (the map's are <a href="https://github.com/Simarglok/arcanum-steamwoven/issues/3112">#3112</a>).</summary>
     public static IReadOnlyList<string> FixturesOf(SteamwovenKitWindow window) => window switch

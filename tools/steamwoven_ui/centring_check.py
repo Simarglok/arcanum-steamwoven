@@ -49,14 +49,17 @@ WINDOWS = ("play", "inventory", "loot", "barter", "sheet-skills", "sheet-tech", 
 SIZES = ("2560x1440", "1920x1080")
 
 # Socketed arts the viewer is known to draw from the original although the kit holds a part, each with its issue.
-UNWIRED = {34: "#4227", 35: "#4227", 36: "#4227"}
+UNWIRED: dict[int, str] = {}   # none now: the three skill-group tabs (34, 35, 36) are wired since #4488
 
 
 # Ring layers over buttons (#4295): {the kit part: the original arts of the buttons it is laid over}. The bottom strip's four round buttons (470-473), the top strip's round button (137), the menu strips' two (321, 323).
 STRICT_RINGS = frozenset({"hardware.hud_top_ring", "hardware.menu_ring"})   # rings over a dark dome: no fallback to the pocket's centre when the brass edge cannot be read (#4390, #4391)
-RINGS = {"hardware.hud_ring": (470, 471, 472, 473), "hardware.hud_top_ring": (137,), "hardware.menu_ring": (321, 323)}
+RINGS = {"hardware.hud_ring": (470, 471, 472, 473), "hardware.hud_top_ring": (137,), "hardware.menu_ring": (321, 323), "hardware.sheet_tab_ring": (34, 35, 36)}
+# ARC-UI-4488: the ring of the character sheet's tabs is lit from the upper left like the original's, so its lower right brass is dark (red 60 to 80 where the other rings' lowest is above 80): its inner edge is read by the half-rise of each ray's own
+# brightness, not by a fixed brass colour, and it has no fallback to the pocket's centre.
+RELATIVE_RINGS = frozenset({"hardware.sheet_tab_ring"})
 # The size in original units of each of those buttons' arts (470-473 and 137 are socketed parts' arts; the menu strips' round buttons are 61 x 61: 146.4 px at 2.4 px a unit).
-BUTTON_UNITS = {470: 39, 471: 39, 472: 39, 473: 39, 137: 23, 321: 61, 323: 61}
+BUTTON_UNITS = {470: 39, 471: 39, 472: 39, 473: 39, 137: 23, 321: 61, 323: 61, 34: 39, 35: 39, 36: 39}
 # Buttons with no plate in the kit (#4391): the menu strips' two round buttons are the pack's frames, whose visible dome (the olive face and its lit rim, up to the black gap) stands up and left of the art's middle. {art: (the dome's centre minus the art's
 # middle, original units)}: the circle fitted to the dome of the pack's 244 px frames over thresholds 10 to 24, idle and pressed (the hover frame is within 0.2 unit); the same numbers as `SteamwovenKitTable.MenuBackDisc` and `MenuNextDisc`
 # (a unit test compares them). The art is drawn at its unsnapped place. A ring over such a button is measured against that dome, not the art's rectangle; once a kit plate is drawn there, its own dome is measured instead.
@@ -183,7 +186,7 @@ def measure(part: socket_check.Socketed, image: pngio.Image, kit: Rect, original
             ((centred[0] - socket[0]) / ppu[0], (centred[1] - socket[1]) / ppu[1]))
 
 
-def opening(image: pngio.Image, strict: bool = False) -> tuple[float, float] | None:
+def opening(image: pngio.Image, strict: bool = False, relative: bool = False) -> tuple[float, float] | None:
     """The centre of the ring's opening as fractions of the image: the centroid of the transparent pixels the border cannot reach (the enclosed pocket). None when there is no such pocket. `strict` (the rings over a dark-disc plate, #4390): None also when the brass edge cannot be read, instead of the pocket's centre."""
     w, h = image.w, image.h
     alpha = image.data[3::4]
@@ -207,8 +210,8 @@ def opening(image: pngio.Image, strict: bool = False) -> tuple[float, float] | N
     seed = (fit[0], fit[1]) if fit else (sum(i % w for i in pocket) / len(pocket) + 0.5, sum(i // w for i in pocket) / len(pocket) + 0.5)
     # What the eye reads as the opening is the inner edge of the brass: the dark shadow inside it merges with the dome, and a ring's shadow can be lopsided (the top strip's is 2.4 px thick at the top and 1.2 at the bottom
     # at 108 px: the pocket's centre stands 0.4 unit below the brass's, #4390). Where the brass edge can be read the circle fitted to it is the opening; otherwise the pocket's.
-    brass = brass_inner_fit(image, seed)
-    if strict and not brass:
+    brass = relative_inner_fit(image, seed) if relative else brass_inner_fit(image, seed)
+    if (strict or relative) and not brass:
         return None
     centre = brass[:2] if brass else seed
     return centre[0] / w, centre[1] / h
@@ -232,6 +235,40 @@ def brass_inner_fit(image: pngio.Image, seed: tuple[float, float]) -> tuple[floa
             step += 0.1
     fit = circle_fit(points) if len(points) >= 180 else None
     return fit
+
+
+def relative_inner_fit(image: pngio.Image, seed: tuple[float, float], reach: float = 16.0) -> tuple[float, float, float] | None:
+    """ARC-UI-4488: the circle (x, y, r) fitted to the inner edge of the brass of a ring whose lighting is uneven. On 240 rays from `seed` it walks out to the first opaque pixel (the ring's inner edge, over its own dark shadow), takes the brightest luma within
+    `reach` px beyond it as that ray's brass and puts the edge where the luma first reaches half of it (the dark shadow inside has about a tenth); None when fewer than 180 rays have a band."""
+    w, h, data = image.w, image.h, image.data
+
+    def luma_at(x: float, y: float) -> float | None:
+        if not (0 <= x < w and 0 <= y < h):
+            return None
+        r, g, b, a = data[(int(y) * w + int(x)) * 4:(int(y) * w + int(x)) * 4 + 4]
+        return (299 * r + 587 * g + 114 * b) / 1000.0 if a >= OPAQUE else None
+
+    points = []
+    for k in range(240):
+        angle = k * math.tau / 240
+        cos, sin = math.cos(angle), math.sin(angle)
+        step, start = 0.0, None
+        while step < max(w, h) / 2:
+            if luma_at(seed[0] + step * cos, seed[1] + step * sin) is not None:
+                start = step
+                break
+            step += 0.1
+        if start is None:
+            continue
+        profile = [(start + j * 0.1, luma_at(seed[0] + (start + j * 0.1) * cos, seed[1] + (start + j * 0.1) * sin)) for j in range(int(reach / 0.1))]
+        known = [(t, v) for t, v in profile if v is not None]
+        if len(known) < 20:
+            continue
+        peak = max(v for _, v in known)
+        edge = next((t for t, v in known if v >= peak / 2), None)
+        if edge is not None and peak >= 40:
+            points.append((seed[0] + edge * cos, seed[1] + edge * sin))
+    return circle_fit(points) if len(points) >= 180 else None
 
 
 def circle_fit(points: list[tuple[float, float]]) -> tuple[float, float, float] | None:
@@ -340,7 +377,7 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
         if key0 not in openings:
             path = kit_root / capture["step"] / f"{name}.png"
             try:
-                openings[key0] = opening(pngio.read(path), name in STRICT_RINGS) if path.is_file() else f"{path.name} is not in {capture['step']}"
+                openings[key0] = opening(pngio.read(path), name in STRICT_RINGS, name in RELATIVE_RINGS) if path.is_file() else f"{path.name} is not in {capture['step']}"
             except (OSError, pngio.PngError) as error:
                 openings[key0] = f"{path.name} cannot be read: {error}"
             if openings[key0] is None:

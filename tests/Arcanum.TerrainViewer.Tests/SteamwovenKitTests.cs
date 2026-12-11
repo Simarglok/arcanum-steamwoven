@@ -1263,6 +1263,87 @@ public sealed class SteamwovenKitTests
     }
 
     /// <summary>ARC-UI-3321: the sheet's + and − buttons are the manifest's button plates at their art's size (made by #3270); the character window needs every one of their layers and every fixture.</summary>
+    /// <summary>ARC-UI-4488: the three tabs of the character sheet (arts 34, 35, 36) draw kit faces: dome, symbol and the two overlays of the 39-unit art, the manifest's plates (source art 34, 35, 36) at the art's master size, and the one ring part
+    /// <c>hardware.sheet_tab_ring</c> (kit.json), all of them parts the character window needs.</summary>
+    [TestMethod]
+    public void The_three_sheet_tabs_are_kit_faces_with_one_ring_part()
+    {
+        var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
+        var ids = SteamwovenKitTable.PartsOf(SteamwovenKitWindow.Character);
+        CollectionAssert.AreEqual(new[] { 34, 35, 36 }, SteamwovenKitTable.SheetTabs.Keys.Order().ToArray());
+        foreach (var (art, name) in SteamwovenKitTable.SheetTabs)
+        {
+            var layers = SteamwovenKitTable.SheetButtonLayers(name);
+            foreach (var id in new[] { layers.Plate, layers.Glyph, layers.Hover, layers.Pressed })
+            {
+                Assert.IsTrue(ids.Contains(id), id);
+                Assert.AreEqual((SteamwovenKitTable.SheetTabUnits, SteamwovenKitTable.SheetTabUnits), SteamwovenKitTable.PartUnits(id), id);
+            }
+            var plate = parts[layers.Plate];
+            Assert.AreEqual(SteamwovenKitTable.MasterOf(SteamwovenKitTable.SheetTabUnits), plate.GetProperty("size")[0].GetInt32(), layers.Plate);
+            Assert.AreEqual(art.ToString(), plate.GetProperty("source_arts")[0].GetString(), layers.Plate);
+            Assert.IsNotNull(SteamwovenKitTable.SheetTabRingOf(art));
+        }
+        Assert.IsNull(SteamwovenKitTable.SheetTabRingOf(568), "the schematics tab is a flat window face (#3341), not a ringed dome");
+        Assert.IsTrue(ids.Contains(SteamwovenKitTable.SheetTabRing));
+        Assert.AreEqual((SteamwovenKitTable.SheetTabRingWidth, SteamwovenKitTable.SheetTabRingHeight), SteamwovenKitTable.PartUnits(SteamwovenKitTable.SheetTabRing));
+        Assert.IsTrue(parts.ContainsKey(SteamwovenKitTable.SheetTabRing), "the ring is a row of kit.json");
+        Assert.AreEqual("hardware", parts[SteamwovenKitTable.SheetTabRing].GetProperty("kind").GetString());
+    }
+
+    /// <summary>ARC-UI-4488: each ring is anchored to its tab (<see cref="SteamwovenKitLayer.Button"/>: the tab's art, 39 units) and its opening, the inner brass edge, stands on the middle of the tab's dome, which is the socket's centre in the original's
+    /// art 22 (0.5 unit right of the art's middle). At every size the layout puts the two on that point to the unit; on the device grid <see cref="SteamwovenKitTable.SheetTabPlace"/> puts the ring's corner on a whole pixel and sizes the ring within 0.8 % so that
+    /// its opening and the face's middle are on the socket's place to a thousandth of a pixel (a ring laid by its layout place alone stood up to 0.17 unit off at 2560 x 1440).</summary>
+    [TestMethod]
+    public void The_sheet_tab_glyphs_keep_the_originals_place_against_the_dome()
+    {
+        // the plate's dome is in the middle of its 39-unit canvas, the original's alpha circle's centre at 19.83 by 19.78: the glyph moves by the difference
+        double[] shift = [SteamwovenKitTable.SheetTabGlyphShiftX, SteamwovenKitTable.SheetTabGlyphShiftY];
+        double[] original = [19.83, 19.78];
+        for (var k = 0; k < 2; k++) Assert.AreEqual(SteamwovenKitTable.SheetTabUnits / 2.0 - original[k], shift[k], 0.01);
+    }
+
+    [TestMethod]
+    [DataRow(2560, 1440, 320.0, 98.0)]
+    [DataRow(1920, 1080, 240.0, 74.0)]
+    [DataRow(1024, 768, 0.0, 52.0)]
+    public void SheetTabRingsStandOnTheDomeOfTheirTabs(int width, int height, double originX, double originY)
+    {
+        var scale = Math.Min(width / 800.0, height / 600.0);
+        var tabs = new[] { AreaSheetTab.Skills, AreaSheetTab.Tech, AreaSheetTab.Spells };
+        var rings = SteamwovenKitTable.SheetTabRings;
+        Assert.AreEqual(tabs.Length, rings.Count);
+        for (var k = 0; k < rings.Count; k++)
+        {
+            var tab = AreaCharacterSheetArtLayout.Tab(tabs[k]);
+            Assert.AreEqual(SteamwovenKitTable.SheetTabRing, rings[k].Part);
+            Assert.AreEqual(((double)tab.X, (double)tab.Y), rings[k].Button, $"ring {k} is anchored to its tab's art");
+            Assert.AreEqual((0.5, 0.0), rings[k].Disc, $"ring {k} stands on the socket's centre, right of the art's middle");
+            // On the layout's own grid the opening and the face's middle are one point, the socket the original paints the ring in (art 22, fitted by the ring's dark gap): 547.0, 615.0, 683.0 by 30.5.
+            var (faceX, faceY) = SteamwovenKitTable.SheetTabFaceCorner(rings[k]);
+            var (ringX, ringY) = SteamwovenKitTable.SheetTabRingCorner(rings[k]);
+            var (openUnitsX, openUnitsY) = (SteamwovenKitTable.SheetTabRingOpeningX / SteamwovenKitTable.MasterOf(SteamwovenKitTable.SheetTabRingWidth) * SteamwovenKitTable.SheetTabRingWidth,
+                SteamwovenKitTable.SheetTabRingOpeningY / SteamwovenKitTable.MasterOf(SteamwovenKitTable.SheetTabRingHeight) * SteamwovenKitTable.SheetTabRingHeight);
+            Assert.AreEqual(547.0 + 68 * k, faceX + SteamwovenKitTable.SheetTabUnits / 2.0, 1e-9);
+            Assert.AreEqual(30.5, faceY + SteamwovenKitTable.SheetTabUnits / 2.0, 1e-9);
+            Assert.AreEqual(547.0 + 68 * k, ringX + openUnitsX, 1e-9);
+            Assert.AreEqual(30.5, ringY + openUnitsY, 1e-9);
+            // On the device grid: the ring's corner on a whole pixel, its size within 1.2 % of the layout's in each axis, the opening and the face's middle on the socket's place to a thousandth of a pixel.
+            var place = SteamwovenKitTable.SheetTabPlace(rings[k], scale, (originX, originY));
+            var (ringDevX, ringDevY) = (originX + place.RingX * scale, originY + place.RingY * scale);
+            Assert.AreEqual(Math.Round(ringDevX), ringDevX, 1e-6, $"ring {k} stands on a whole pixel (x) at {width}x{height}");
+            Assert.AreEqual(Math.Round(ringDevY), ringDevY, 1e-6, $"ring {k} stands on a whole pixel (y) at {width}x{height}");
+            Assert.AreEqual(SteamwovenKitTable.SheetTabRingWidth, place.RingWidth, SteamwovenKitTable.SheetTabRingWidth * 0.012, $"ring {k} width at {width}x{height}");
+            Assert.AreEqual(SteamwovenKitTable.SheetTabRingHeight, place.RingHeight, SteamwovenKitTable.SheetTabRingHeight * 0.012, $"ring {k} height at {width}x{height}");
+            var (openDevX, openDevY) = (ringDevX + SteamwovenKitTable.SheetTabRingOpeningX / SteamwovenKitTable.MasterOf(SteamwovenKitTable.SheetTabRingWidth) * place.RingWidth * scale,
+                ringDevY + SteamwovenKitTable.SheetTabRingOpeningY / SteamwovenKitTable.MasterOf(SteamwovenKitTable.SheetTabRingHeight) * place.RingHeight * scale);
+            var (domeDevX, domeDevY) = (originX + (place.FaceX + SteamwovenKitTable.SheetTabUnits / 2.0) * scale, originY + (place.FaceY + SteamwovenKitTable.SheetTabUnits / 2.0) * scale);
+            var (idealX, idealY) = (originX + (547.0 + 68 * k) * scale, originY + 30.5 * scale);
+            Assert.IsTrue(Math.Abs(openDevX - domeDevX) < 1e-3 && Math.Abs(openDevY - domeDevY) < 1e-3, $"ring {k}: the dome is on the opening at {width}x{height}: ({openDevX - domeDevX:F4}, {openDevY - domeDevY:F4}) px");
+            Assert.IsTrue(Math.Abs(openDevX - idealX) < 1e-3 && Math.Abs(openDevY - idealY) < 1e-3, $"ring {k} at {width}x{height}: ({openDevX - idealX:F4}, {openDevY - idealY:F4}) px off the socket's place");
+        }
+    }
+
     [TestMethod]
     public void The_sheet_buttons_are_manifest_plates_and_the_character_window_needs_all_its_parts()
     {
@@ -1287,7 +1368,8 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual("char_htftminus", SteamwovenKitTable.SheetButtonName(1, false));
         Assert.AreEqual("char_plus", SteamwovenKitTable.SheetButtonName(2, true));
         CollectionAssert.IsSubsetOf(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Character).ToArray(), ids.ToArray());
-        Assert.AreEqual(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Character).Count + 16, ids.Count);
+        // 16 layers of the + and − buttons, 12 of the three tabs (ARC-UI-4488) and the tabs' ring part.
+        Assert.AreEqual(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Character).Count + 16 + 12 + 1, ids.Count);
         foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
         {
             Assert.AreEqual(window == SteamwovenKitWindow.Character, SteamwovenKitTable.NeedsEveryPart(window), window.ToString());
