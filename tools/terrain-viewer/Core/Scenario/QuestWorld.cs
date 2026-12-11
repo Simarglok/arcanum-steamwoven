@@ -22,6 +22,8 @@ namespace Arcanum.TerrainViewer.Core.Scenario;
 public sealed partial class QuestWorld : IDisposable
 {
     private readonly ContentStack _stack;
+    /// <summary>The content the world was opened over (the installed game's files).</summary>
+    public ContentStack Stack => _stack;
     private readonly ScriptContent _content;
     private AreaAiHost? _ai;
     private AreaMapTransfers? _transfers;

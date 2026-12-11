@@ -203,4 +203,20 @@ public sealed class AreaSaveList
                 && (saved.Portrait == 0 || hero.Portrait == 0 || saved.Portrait == hero.Portrait))
             .OrderByDescending(entry => entry.SavedAtUtc).ThenByDescending(entry => entry.Name, StringComparer.Ordinal).FirstOrDefault();
     }
+
+    /// <summary>
+    /// ARC-DEV-4419: the save the hero's death offers (ARC-WORLD-120), the one decision the viewer's death host and the headless scenario share: the newest save in
+    /// <paramref name="library"/> of the session's hero (<see cref="HeroSave"/> over the summary a save of the session would record), null without a session, an unreadable
+    /// list or such a save.
+    /// </summary>
+    public static GameSaveEntry? DeadHeroSave(GameSessionOwner? session, GameSaveLibrary library, out int listed, out GameSaveFailure failure, out GameSaveSummary? hero)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        listed = 0; failure = GameSaveFailure.None; hero = null;
+        if (session is null) return null;
+        var list = library.List();
+        failure = list.Failure; listed = list.Entries.Count;
+        hero = Summary(session, "", "");
+        return list.Failure == GameSaveFailure.None ? HeroSave(list.Entries, hero) : null;
+    }
 }
