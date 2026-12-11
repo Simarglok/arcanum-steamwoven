@@ -210,7 +210,7 @@ public sealed partial class GameSessionOwner
         return applied;
     }
 
-    // ARC-SCRIPT-4530 (IAT41): the at-line dissolve of a pile of the map's data. The lines of 28 apply while the pile stands, so the revision they take is the one the destroy change then builds on; a line that destroyed the pile itself leaves it as it is and the item is still dropped.
+    // ARC-SCRIPT-4530 (IAT41): the at-line dissolve of a pile of the map's data. The lines of 28 apply while the pile stands, so the revision they take is the one the destroy change then builds on; a line that destroyed the pile itself leaves it as it is.
     private GameSessionMutationResult DissolveMapJunkPileAtLine(SessionObjectTarget target, string item, MapChangeEdit edit, ISessionItemScriptHost lineHost)
     {
         // Refused before any line applies (the destroy change must fit once the lines ran).
@@ -219,16 +219,16 @@ public sealed partial class GameSessionOwner
         // A line that destroyed the released item (its nested destroy ran nothing while 28 ran): it is deleted now and not dropped.
         if (DestroyAskedAtLine(item) && !IsItemDestroyed(item)) DestroyObject(item);
         // The lines changed the session, so the result is Changed from here on; a refusal after them is named in it (as the container walk's).
+        // A line that destroyed the pile itself leaves the item in its list, off the ground: the original drops it (0x466E00 unlinked it before 28), a project limit (the item has no ground cell without the pile's spill).
         if (ObjectState(target).Condition == SessionObjectCondition.Whole)
         {
             var written = ApplyChanges(Version, null, [edit]);
             if (written.Disposition != GameSessionDisposition.Changed && failure == GameSessionFailure.None) failure = written.Failure;
-        }
-        // The released item was unlinked before 28 ran (0x466E00), so it is dropped on the pile's cell even when a line destroyed the pile itself; one a line destroyed is not.
-        if (!IsItemDestroyed(item) && ObjectState(target).Condition != SessionObjectCondition.Whole)
-        {
-            SettleDrop(item, target.Map, target.Baseline.Cell);
-            ScheduleDecay(item, target.Map);
+            else if (written.Disposition == GameSessionDisposition.Changed && !IsItemDestroyed(item))
+            {
+                SettleDrop(item, target.Map, target.Baseline.Cell);
+                ScheduleDecay(item, target.Map);
+            }
         }
         DeliverStanding(runs);
         return new(GameSessionDisposition.Changed, failure, Version);
