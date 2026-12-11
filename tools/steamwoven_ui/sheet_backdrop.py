@@ -7,7 +7,7 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
 
 - `backdrop.char_maint` (2880 x 1440 px, the window zone, 3.6 px per unit): the family's ONE generated wood (the Codex wood of batch `ARC-UI-2928-wood`, method A; fitted to the wood of the
   original sheet by `family_backdrop.plane_of`, its outermost rows leaning to the strips), the engraved lines between the stat columns (drawn from the original's measured profile), the three
-  brass tab sockets (decor: the HD pack's ring re-centred on the original's socket, a black pit inside) and BLACK SOCKETS under every kit part (oval and disc pits, the name and derived-stats
+  tab sockets as plain black wells (no ring in the background: the ring is a separate kit part, #4488) and BLACK SOCKETS under every kit part (oval and disc pits, the name and derived-stats
   fields, the dial and ruler number pits, the page pit, the schemes tab well) at the centres of the original's. No oval, disc, dial, needle, ruler, name plate, label, tab face or lens ring is
   in it, and no ring shadow (the lens ring part casts its own, #4388).
 - the six pages of 235 x 325 units (846 x 1170 px): `sheet.skills_window` (art 29), `.disciplines_window` (30), `.char_spells` (31), `.scheme_rot` (567), `.char_skill_comm` and `.char_skill_tech`
@@ -124,7 +124,7 @@ def divider_ratio(shape: tuple[int, int]) -> np.ndarray:
 
 
 def tab_sockets(plane: np.ndarray) -> np.ndarray:
-    """The three tab sockets (owner 2026-12-11, #4226: one ring only, the one the tab face draws): a plain black well at the original's dome centre, no ring and no shadow in the background."""
+    """The three tab sockets (owner 2026-12-11, option C: the ring is a separate kit part laid over the tab, #4488): a plain black well at the original's dome centre, no ring and no shadow in the background."""
     out = plane
     for cx, cy in TAB_SOCKETS:
         out = over(out, 0.0, cov_ellipse(out.shape[:2], cx, cy, TAB_WELL, TAB_WELL))

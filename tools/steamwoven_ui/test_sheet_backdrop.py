@@ -115,5 +115,27 @@ class SheetBackdropTests(unittest.TestCase):
         self.assertAlmostEqual(stats["rgb_mean"][0], 70.0, places=1)
 
 
+    def test_punch_leaves_a_black_socket_at_the_original_centre_and_a_flat_surround(self):
+        page = np.full((1300, 940, 3), 60.0)
+        yy, xx = np.mgrid[0:1300, 0:940]
+        page[np.hypot(xx / 4 - 32.5, yy / 4 - 99.0) < 14.0] = 220.0      # a bright pack disc, 0.5 unit off the original's centre
+        out = s.punch(page, (32.5, 99.0), s.SKILL_DISC_ERASE, (32.0, 99.0), s.SKILL_DISC_PIT)
+        self.assertTrue((out[int(99.0 * 4), int(32.0 * 4)] == 0).all())
+        ring = np.hypot(xx / 4 - 32.5, yy / 4 - 99.0)
+        zone = (ring > s.SKILL_DISC_PIT + 1.2) & (ring < s.SKILL_DISC_ERASE + 0.3)
+        self.assertLess(abs(out[zone] - 60.0).max(), 1.0)                  # no bright remnant of the disc between the pit and the erased circle
+        self.assertTrue((out[ring > 20] == 60.0).all())
+
+    def test_tab_sockets_are_black_wells_with_no_ring(self):
+        plane = np.full((s.ZONE[1], s.ZONE[0], 3), 90.0)
+        out = s.tab_sockets(plane)
+        for cx, cy in s.TAB_SOCKETS:
+            self.assertTrue((out[int(cy * s.K), int(cx * s.K)] == 0).all())
+            self.assertTrue((out[int((cy + s.TAB_WELL - 1) * s.K), int(cx * s.K)] == 0).all())
+            self.assertTrue((out[int((cy + s.TAB_WELL + 1) * s.K), int(cx * s.K)] == 90).all())    # nothing but wood outside the well: no ring, no shadow
+        self.assertEqual(int((out != 90).any(2).sum()), int((out == 0).all(2).sum()) + int(((out != 90).any(2) & ~(out == 0).all(2)).sum()))
+        self.assertLess(int(((out != 90).any(2) & ~(out == 0).all(2)).sum()), 3 * 2 * 3.14 * s.TAB_WELL * s.K * 2)   # only the anti-aliased edge of the three discs
+
+
 if __name__ == "__main__":
     unittest.main()
