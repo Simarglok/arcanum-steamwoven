@@ -213,11 +213,13 @@ public sealed class DestroyRemoveScriptTests
         Assert.AreEqual(GameSessionDisposition.Changed, broke?.Disposition, "the break went through");
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure), result.Failure.ToString());
         Assert.AreEqual(false, relicLiesAtBreak, "at the break the walk is at the amulet: the relic is not reached yet");
+        Assert.AreEqual(2, result.Messages.Count, "the amulet's and the relic's runs printed once each");
+        Assert.AreEqual(true, ReadFlag(owner, 3));
         CollectionAssert.AreEqual(new[] { "amulet", "relic" }, host.RemoveAsks, "each flagged item's line ran once, the breaking line too; the break path itself runs none (the original's break runs every item's 28, found: ledger IAT44)");
         foreach (var item in new[] { "glass", "amulet", "relic" }) Assert.IsNotNull(Changed(owner, item, GameSessionOwner.ItemDroppedProperty), item + " was dropped by the walk or the break, once");
         Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObject(target).Condition);
         Assert.AreEqual((long)SessionObjectCondition.Destroyed, Changed(owner, "holder", GameSessionOwner.ObjectConditionProperty)! & 0xFF, "destroyed from the break's write; the outer walk's final write finds it destroyed");
-        Assert.IsTrue(Changed(owner, "holder", GameSessionOwner.ObjectConditionProperty)! >> 8 != 0, "the spill cell is recorded, so the unflagged bread (never walked) lies on it");
+        Assert.IsTrue(Changed(owner, "holder", GameSessionOwner.ObjectConditionProperty)! >> 8 != 0, "the spill cell is recorded, which is what puts the unflagged bread (never walked) on the ground");
         Assert.IsFalse(owner.IsItemDestroyed("relic"));
     }
 
