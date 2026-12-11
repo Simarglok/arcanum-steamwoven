@@ -190,6 +190,8 @@ def queued(args: argparse.Namespace) -> int:
     check = start_check.for_run(args.kind, args.expect, args.start_within, command)
     if check is not None and args.verbose and not os.environ.get(run_queue.TICKET_ENV):  # a nested run is never checked
         run_queue.say("note: a --verbose run has no start check; check its start yourself")
+    if args.take_focus:
+        os.environ[run_queue.TAKE_FOCUS_ENV] = "1"  # ARC-DEV-4491: no focus guard for this run (to watch it)
     return run_queue.run(args.kind, command, label=args.label or "", timeout=args.timeout, quiet=not args.verbose,
                          start=check, estimate=args.estimate, strict_memory=args.strict_memory)
 
@@ -289,7 +291,7 @@ def queue(args: argparse.Namespace) -> int:
         print("arcanum queue: --timeout goes with --wait", file=sys.stderr)
         return 2
     if args.wait is not None or args.all:  # ARC-DEV-1983: block until a run (or the whole queue) has finished
-        if args.pause or args.resume or args.playing or args.not_playing or args.app or args.lanes or args.history \
+        if args.pause or args.resume or args.playing or args.not_playing or args.app or args.lanes or args.history or args.unguarded is not None \
                 or args.set_lanes is not None or args.set_max_load is not None:
             print("arcanum queue: --wait cannot be combined with another queue option", file=sys.stderr)
             return 2
@@ -351,6 +353,10 @@ def queue(args: argparse.Namespace) -> int:
         if args.set_max_load is not None:
             _set_max_load(args.set_max_load)
         print(run_queue.settings_line())
+        return 0
+    if args.unguarded is not None:
+        for line in run_queue.unguarded_report(None if args.unguarded == "today" else args.unguarded):
+            print(line)
         return 0
     for line in (run_queue.lane_report(args.history) if args.lanes else run_queue.status(args.history)):
         print(line)
@@ -484,6 +490,9 @@ def parser() -> argparse.ArgumentParser:
                          help="minutes before the run is stopped (default " + ", ".join(
                              f"{kind} {value:g}" for kind, value in run_queue.DEFAULT_TIMEOUT_MINUTES.items()) + "; 0: no limit)")
     command.add_argument("--label", help="a short note shown in ./arcanum queue")
+    command.add_argument("--take-focus", action="store_true",
+                         help="with --kind window or solo: do not load the focus guard (ARC-DEV-4491), so the window may take the focus; "
+                              "without it every automated window run is guarded on macOS")
     command.add_argument("--strict-memory", action="store_true",
                          help="with --kind solo: do not start the command when the system's memory is low at the run's start (pressure "
                               f"level warning or critical; level unreadable: below {memory_state.FALLBACK_LOW_FREE_PERCENT}%% free) "
@@ -555,6 +564,8 @@ def parser() -> argparse.ArgumentParser:
     command.set_defaults(func=log_watchdog.run)
     command = commands.add_parser("queue", help="show the launch queue: the runs holding a place and the waiters in order; --wait blocks until a run or the queue is done")
     command.add_argument("--history", type=positive, default=0, metavar="N", help="show the last N finished runs instead")
+    command.add_argument("--unguarded", nargs="?", const="today", metavar="DAY", help="list the window and solo runs of a day "
+                         "(YYYY-MM-DD, default today) that did not load the focus guard, by checkout and command (ARC-DEV-4491)")
     command.add_argument("--lanes", action="store_true", help="count the finished runs and the red ones per Godot lane, alone and "
                          "beside other runs, with the load of the latest red ones (ARC-DEV-400; --history N limits the runs)")
     group = command.add_mutually_exclusive_group()

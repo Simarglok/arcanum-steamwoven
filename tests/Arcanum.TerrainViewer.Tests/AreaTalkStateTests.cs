@@ -1035,9 +1035,9 @@ public sealed class AreaTalkStateTests
         {
             var kills = 0;
             using var talk = Create(content, dialog, tune: w => w with { Kill = _ => { kills++; return true; } });
-            // the bound is lowered: at the default 16 the nested runs overflowed the Debug test host's stack (not investigated, no production path nests so deep)
+            // the default call depth (16): ARC-SCRIPT-4475 shrank the nested run's frames, which at this depth overflowed the Debug test host's stack
             var options = talk.Host.RunOptions(talk.Host.RunAdmission, out var atLine);
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Dialog, talk.Host.Object(talk.Speaker), talk.Host.Pc, null), talk.Host, options with { MaxCallDepth = 3 });
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Dialog, talk.Host.Object(talk.Speaker), talk.Host.Pc, null), talk.Host, options);
             var attachee = talk.Host.Object(talk.Speaker);
             Assert.AreEqual(stop, run.Stop);
             Assert.AreEqual(dialog == 963 ? 1 : 0, kills, "the kill of 963 applied at its line");

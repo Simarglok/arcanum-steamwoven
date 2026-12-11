@@ -136,13 +136,35 @@ history held about 500 runs of such copies of one template).
   smoke with `DYLD_INSERT_LIBRARIES` (the Godot app's entitlements allow it; a headless run does not need it). The library
   turns those calls into a background-only process: it is never the active application, shows no Dock icon and no window
   on the screen, and keeps drawing, so the viewer's own frame readbacks (viewport textures) work as before; the smokes
-  drive the viewer with synthetic input and simulate the window focus themselves. Only smoke runs load it, no player
-  package or hand-started viewer does. What it does not cover: a check that reads the real screen or needs a visible
+  drive the viewer with synthetic input and simulate the window focus themselves. No player package or hand-started
+  viewer loads it (the owner's own `./arcanum map|area|...` launches, priority front, never do). What it does not cover: a check that reads the real screen or needs a visible
   window (none of the smokes does); watch a smoke by hand with `--take-focus`, which runs the old way. Off macOS the run is unchanged and silent; without
   clang or when the build fails, it prints `SMOKE note: ...; the smoke windows may take the focus` and goes on without
   the guard. The guard needs the Godot build's `allow-dyld-environment-variables` entitlement (the app in `/Applications` has it; a
   `GODOT=` override without it silently runs unguarded), and a `--env DYLD_INSERT_LIBRARIES=...` replaces it. Smokes of
   other checkouts get the guard once their branch has this change.
+  **Every automated window run is guarded (ARC-DEV-4491).** Besides `./arcanum smoke`, the queue itself loads the guard into
+  every `window` and `solo` run that does not carry it (an ad-hoc `./arcanum run --kind window|solo -- ...`, a lab, a probe,
+  a validator, a capture script): the wrapper adds `DYLD_INSERT_LIBRARIES` to the command's environment (the library is built
+  once per version of its source into the queue folder, `run-queue/focus-guard/`; it changes only a process named `Godot*` or
+  `Arcanum Steamwoven*`, anything else loads it and does nothing). dyld drops `DYLD_*` when it starts a system program
+  (`/bin/sh`, `bash`, `env`, `/usr/bin/python3`), so the command must start Godot or a non-system interpreter itself, or set the
+  variable again below the system program (`env DYLD_INSERT_LIBRARIES=... godot`, as the smokes do): a queued run whose command
+  is a system program is recorded as `sip` and listed as unguarded. `solo` runs are guarded too; a measurement that must not run
+  as a background-only window takes `--take-focus`. `./arcanum package` loads it into the exported app of its native smoke
+  (a window the queue's `export` run opened unguarded before; the library guards a process named `Godot*` or
+  `Arcanum Steamwoven*`). Not guarded: the owner's own launches (priority front), a run with `--take-focus` (`./arcanum run --take-focus`,
+  `./arcanum smoke --take-focus`, or `ARCANUM_TAKE_FOCUS=1`), a run on another system, a run whose command sets its own
+  `DYLD_INSERT_LIBRARIES=` (state `replaced`, said on the run's line) and a run whose guard could not be built (state `none`,
+  the reason on its line); headless, quick, dotnet and export runs open no window. A wrapper of a checkout before this change
+  does not add the guard to an ad-hoc run (its smokes carry their own, from ARC-DEV-403).
+  **Seeing the unguarded runs.** Each `window` and `solo` line of `history.jsonl` in the queue folder has `focusGuard`: `smoke`
+  (the command carried it), `queue` (the wrapper added it), `owner`, `take-focus`, `other-os`, `replaced`, `none` or `sip`.
+  `./arcanum queue --unguarded [YYYY-MM-DD]` counts a day's runs per state and lists those that were not guarded
+  (`replaced`, `none`, `sip`, and `unrecorded`: a line from before the field whose command does not show the guard) by checkout and
+  command. A Godot window that did not go through the queue is not in it: its process shows as `Foreground` (not
+  `BackgroundOnly`) in `lsappinfo list` while it runs, which is how the guard is checked by hand (the frontmost application is
+  not a reading while the Mac is at its login window).
   **Sound.** An automated run of the viewer (a smoke, a windowed self-test) mutes the Master audio bus at start (the log
   line `ARC-DEV-403 automated run: Master bus muted`), so the tests are not heard: the audio device stays the real one,
   the sounds still start and play, and the audio checks (`audible=True`, the loop and voice "is playing" checks) hold, as
@@ -582,6 +604,7 @@ before it. It replaces the earlier
     ./arcanum run --kind window|headless|export|dotnet|quick|solo [--estimate SEC] [--timeout MIN] [--label TEXT] [--expect REGEX] [--start-within SEC] [--verbose] -- COMMAND [ARGS...]
     ./arcanum queue                 # the runs holding a place, then the waiters in order
     ./arcanum queue --history N     # the last N finished runs: waited, ran, exit
+    ./arcanum queue --unguarded [DAY]  # the window and solo runs of a day (default today) without the focus guard, by checkout and command (ARC-DEV-4491)
     ./arcanum queue --pause         # no waiting run starts (running ones finish), for every checkout, until --resume (ARC-DEV-1344)
     ./arcanum queue --resume
     ./arcanum queue --playing [--for MIN]   # the owner is playing: no window or solo run starts until --not-playing or the limit (default 4 h; ARC-DEV-2272)
