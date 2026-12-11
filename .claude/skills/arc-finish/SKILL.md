@@ -50,5 +50,7 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    [workspace card](../../../docs/workflow/orca.md#the-workspace-card) at the PR
    and at the end; a worker reports to its coordinator as its preamble says.
    In an Orca task worker, after the merge and before `worker_done`, run
-   `./arcanum tidy --apply` (removes this workspace's ignored `bin/` and `obj/`,
-   [cleanup](../../../docs/workflow/orca.md#cleanup)). Then stop.
+   `./arcanum tidy --apply --strict` (removes this workspace's regenerable ignored
+   caches; prints each other ignored path as `blocks Orca cleanup`, exit 1: resolve
+   it or name it in the report, [cleanup](../../../docs/workflow/orca.md#cleanup)).
+   Put its output in the report. Then stop.

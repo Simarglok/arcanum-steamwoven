@@ -127,7 +127,7 @@ public partial class TerrainViewerApp
                 .SelectMany(n => spellRecords[n]!.Of(SpellRunAction.Begin)).Select(c => c.Damage?.Minimum ?? 0).Sum() ?? 0;
             OpenInventory();
             TechProductsRequire(InventoryOpen, "the inventory window opens for the poison");
-            _itemAimLast = null;
+            ItemAimHost.ForgetLast();
             UseHeroItem(poisonEntity, AreaItemUseSource.UseIcon, shift: false);
             TechProductsRequire(_itemAiming is { } aim && aim.Item == poisonEntity, $"the use icon opened the item cursor for the poison: {_itemAimLast} {_inventoryStatus}");
             ApplyItemAim(_itemAiming!, npcId, SpellLocation.None, false, false);

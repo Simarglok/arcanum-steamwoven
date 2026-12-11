@@ -25,9 +25,14 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     private readonly Action<GridAdvance> _advanced;
     private RouteFollower? _route;
     private int _frame;
+    private readonly Func<AreaItemAimHost?>? _itemAim;
+    private readonly IReadOnlyDictionary<string, CellCoord>? _targetCells;
+    private readonly Action<string, string>? _lockpickAsked;
 
-    internal QuestHeroLive(GameSessionOwner session, DiagnosticGridActor actor, Func<string, CellCoord?> cellOf, Func<AreaObjectKey, bool> critterDead, Action<GridAdvance> advanced)
+    internal QuestHeroLive(GameSessionOwner session, DiagnosticGridActor actor, Func<string, CellCoord?> cellOf, Func<AreaObjectKey, bool> critterDead, Action<GridAdvance> advanced,
+        Func<AreaItemAimHost?>? itemAim = null, IReadOnlyDictionary<string, CellCoord>? targetCells = null, Action<string, string>? lockpickAsked = null)
     {
+        _itemAim = itemAim; _targetCells = targetCells; _lockpickAsked = lockpickAsked;
         _session = session; _actor = actor; _cellOf = cellOf; _critterDead = critterDead; _advanced = advanced;
         Adapter = new HeroAdapter(this);
         Requests = new HeroRequestHost(Adapter);
@@ -144,10 +149,27 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     // ---- IHeroPorts: the speakers ----
 
-    public AiHeroTarget? ObjectTarget(string target) => _cellOf(target) is { } cell ? new(cell) : null;
+    // ARC-DEV-4455: a container the lock pick goal names (its "inv:" string, registered by the scenario) is a target with the container's use range; an object the item cursor picked is the item host's.
+    public AiHeroTarget? ObjectTarget(string target) =>
+        _cellOf(target) is { } cell ? new(cell)
+        : _targetCells is { } cells && cells.TryGetValue(target, out var container) ? new(container, UseRange: AiExecutorRules.HeroContainerUseRange)
+        : _itemAim?.Invoke()?.ObjectCell(target) is { } aimed ? new(aimed) : null;
 
-    public CellCoord? ApproachTile(string target, int range) =>
-        _cellOf(target) is { } at && Adapter.ApproachCell(Grid, at.X, at.Y, AiExecutorRules.HeroTalkApproachRange) is { } cell ? HeroAdapter.WorldTile(Grid, cell) : null;
+    public CellCoord? ApproachTile(string target, int range)
+    {
+        if (_targetCells is { } cells && cells.TryGetValue(target, out var container))
+            return Adapter.ApproachCell(Grid, container.X, container.Y, range) is { } near ? HeroAdapter.WorldTile(Grid, near) : null;
+        if (_cellOf(target) is { } at)
+            return Adapter.ApproachCell(Grid, at.X, at.Y, AiExecutorRules.HeroTalkApproachRange) is { } cell ? HeroAdapter.WorldTile(Grid, cell) : null;
+        return _itemAim?.Invoke()?.Approach(target, range);
+    }
 
     public void OpenDialog(string target) => TalkAsked.Add(target);
+
+    // ---- IHeroPorts: the item use goals 39 and 41 and the lock pick goal 67 ----
+
+    public CellCoord? ItemTileApproach(CellCoord tile, int range) => _itemAim?.Invoke()?.TileApproach(tile, range);
+    public void HeroUseItem(string item, string target) => _itemAim?.Invoke()?.AskUse(item, target);
+    public void HeroUseItemOnTile(string item, CellCoord tile) => _itemAim?.Invoke()?.AskUseOnTile(item, tile);
+    public void HeroPickLock(string target, string item) => _lockpickAsked?.Invoke(target, item);
 }

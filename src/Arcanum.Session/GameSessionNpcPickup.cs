@@ -117,10 +117,10 @@ public sealed partial class GameSessionOwner
             if (into is { } target)
             {
                 if ((long)target.Units + brought.Units > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-                if (!_inventory.Ammo.ContainsKey(target.Entity) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+                if (!_inventory.Ammo.ContainsKey(target.Entity) && AmmoRecordCount >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
                 if (!_durability.Records.ContainsKey(item) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
             }
-            else if (!_inventory.Ammo.ContainsKey(item) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+            else if (!_inventory.Ammo.ContainsKey(item) && AmmoRecordCount >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         }
         if (into is null && (_inventory.AddedTo(npc).Count + SeedItemCount(npc) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems))
             return RejectItem(GameSessionFailure.BudgetExceeded);

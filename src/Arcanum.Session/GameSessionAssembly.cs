@@ -165,7 +165,7 @@ public sealed partial class GameSessionOwner
             var accepted = units.Count(u => !u.Ground);
             var before = into is { } target ? target.Units - (components.Contains(target.Entity) ? 1 : 0) : 0L;
             if (before + (long)added.Units * accepted > int.MaxValue) return RejectAssembly(GameSessionFailure.BudgetExceeded, plan);
-            if (_inventory.Ammo.Count + (long)units.Count(u => u.NewObject) > _limits.MaxAmmoRecords) return RejectAssembly(GameSessionFailure.BudgetExceeded, plan);
+            if (AmmoRecordCount + (long)units.Count(u => u.NewObject) > _limits.MaxAmmoRecords) return RejectAssembly(GameSessionFailure.BudgetExceeded, plan);
         }
         var newRecords = deleted.Count(entity => !_durability.Records.ContainsKey(entity));
         if (_durability.Count + newRecords > _limits.MaxDurabilityRecords) return RejectAssembly(GameSessionFailure.BudgetExceeded, plan);

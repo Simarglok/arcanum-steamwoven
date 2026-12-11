@@ -206,7 +206,7 @@ public sealed partial class QuestWorld : IDisposable
         });
         var heroPortals = _portals; var heroDoors = _doors;
         WorldAssembly.BindHeroPassages((AreaGridSession)Hero.Session!, heroPortals, session);
-        Actions = new QuestHeroLive(session, Hero, entity => CellOf(entity), key => PcOverlay.CritterDead(key),
+        Actions = new QuestHeroLive(session, Hero, entity => CellOf(entity), key => PcOverlay.CritterDead(key), itemAim: () => _itemAim, targetCells: TargetCells, lockpickAsked: (target, item) => LockpickAsked = (target, item), advanced:
             // The viewer's NoteMapPortals after the hero's advance: the closed doors its steps cross open.
             advance =>
             {
@@ -238,7 +238,7 @@ public sealed partial class QuestWorld : IDisposable
         OpenResidencyOnce();
         BuildAi();
         Driver.Frame.Register(new AreaAiFrameParticipant(() => _ai));
-        Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), hero: () => Actions.Runs);
+        Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), projectiles: ProjectileHostNow, hero: () => Actions.Runs);
     }
 
     internal AreaAiHost? AiOrNull => _ai;
@@ -281,7 +281,7 @@ public sealed partial class QuestWorld : IDisposable
         var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
-        var scene = AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat);
+        var scene = WithProjectiles(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
         scene = scene with { MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
         _ai?.Retire();
@@ -289,6 +289,7 @@ public sealed partial class QuestWorld : IDisposable
         // The host is the world's before its first ticks are scheduled, as the old build had it.
         var host = _ai = AreaAiAssembly.Host(Session, scene, Events, new AreaCombatWorld(map, () => [], _ => null), map);
         host.DoorEnds = end => _doors.EndNodes(end);
+        host.ProjectileEnds = end => ProjectileHostNow().EndNodes(end);
         host.ScheduleTicks();
     }
 
@@ -317,6 +318,7 @@ public sealed partial class QuestWorld : IDisposable
             var report = Driver.Tick(_hostMs += 50, menuOpen: false);
             GoalStepsRun += report.GoalSteps.Count; GoalStepsRefused += report.GoalStepsRefused; GoalStepsUnhandled += report.GoalStepsUnhandled;
             Actions.Frame(++FrameCount);
+            _itemAim?.ProcessPending(); // the viewer's frame safe point of the item use goals (ARC-DEV-4455)
             // The viewer's AreaAiHostNow (asked at each use): a changed set of companions builds the AI host again, lazily, on the next use after the group was bound again (CompanionsChanged).
             if (_ai is not null && _aiStale) { _aiStale = false; BuildAi(); }
             DriveCompanions();

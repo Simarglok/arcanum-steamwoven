@@ -2483,7 +2483,7 @@ public sealed partial class GameSessionOwner : IDisposable
                 if ((long)target.Units + brought.Units > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
                 if (!_durability.Records.ContainsKey(item.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
             }
-            else if (!_inventory.Ammo.ContainsKey(item.Entity) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+            else if (!_inventory.Ammo.ContainsKey(item.Entity) && AmmoRecordCount >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         }
         // A folded key takes no place in the list, but its deletion is a durability record like an ammunition stack's.
         if (folds && !_durability.Records.ContainsKey(item.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
@@ -2551,7 +2551,7 @@ public sealed partial class GameSessionOwner : IDisposable
             if (!DropCellFits(_actor.Cell)) return RejectItem(GameSessionFailure.DropTileUnfit, shown) with { Scripts = runs?.Runs ?? [] };
             (folds, into) = (false, null);
             if (_inventory.Held >= _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded, shown) with { Scripts = runs?.Runs ?? [] };
-            if (ammo is not null && !_inventory.Ammo.ContainsKey(item.Entity) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords)
+            if (ammo is not null && !_inventory.Ammo.ContainsKey(item.Entity) && AmmoRecordCount >= _limits.MaxAmmoRecords)
                 return RejectItem(GameSessionFailure.BudgetExceeded, shown) with { Scripts = runs?.Runs ?? [] };
         }
 

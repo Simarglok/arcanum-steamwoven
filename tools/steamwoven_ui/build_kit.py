@@ -140,7 +140,7 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
 
 
 def schematic_page_parts() -> list[dict]:
-    """ARC-UI-2933: layers 1 and 3 of the schematic record constructor, in the box of `fixture.schem_page`; the viewer draws them from ARC-UI-4230 on."""
+    """ARC-UI-2933: layers 1 and 3 of the schematic record constructor, in the box of `fixture.schem_page`; the viewer draws them (ARC-UI-4230)."""
     rows = (("fixture.schem_paper", "fixture", "window", "codex",
              "the unruled parchment sheet at 193, 6 with the two component boxes and the bracket: a Codex blank sheet, tone and outline by rule (schematic_surface.py, ARC-UI-2933)"),
             ("grid.schematic", "grid", "zone", "rule",

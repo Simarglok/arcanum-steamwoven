@@ -175,8 +175,74 @@ public static class SteamwovenKitTable
         ["fixture.shield_frame"] = (101, 89), ["fixture.arrange_legend"] = (68, 34), ["fixture.sheet_name_box"] = (390, 102), ["fixture.sheet_derived_box"] = (488, 128), ["fixture.align_needle"] = (245, 105), ["fixture.stat_oval"] = (80, 44),
         ["fixture.align_dial"] = (109, 111), ["fixture.health_disc"] = (87, 68), ["fixture.fatigue_disc"] = (87, 67), ["fixture.mt_ruler"] = (60, 332), ["fixture.sheet_stat_names_l"] = (50, 160), ["fixture.sheet_stat_names_r"] = (55, 160), ["fixture.sheet_dial_letters"] = (65, 25), ["fixture.schem_page"] = (533, 381),
         ["fixture.schem_channel"] = (137, 70), ["fixture.gear_hat"] = (94, 80), ["fixture.gear_scroll"] = (109, 82),
-        // ARC-UI-2933: the schematic window's unruled sheet and its subtracting ruling; sized here, drawn from ARC-UI-4230 on.
-        ["fixture.schem_paper"] = (533, 381), ["grid.schematic"] = (533, 381),
+        // ARC-UI-2933, ARC-UI-4230: the schematic window's unruled sheet and its subtracting ruling, drawn by the window's layers; the old `fixture.schem_page` (the sheet with its ruling baked in) stays a manifest part (the source of the sheet's
+        // cut and of the tabs' tone) but no window draws it any more.
+        [SchematicPaper] = (533, 381), [SchematicGrid] = (533, 381),
+    };
+
+    /// <summary>ARC-UI-4230, layer 1 of the schematic record constructor: the window's parchment, one continuous sheet without ruling, at (193, 6) units.</summary>
+    public const string SchematicPaper = "fixture.schem_paper";
+
+    /// <summary>ARC-UI-4230, layer 3: the ruling alone as the subtracted layer (RGB the levels taken away, alpha the coverage), in the sheet's box at (193, 6) units.</summary>
+    public const string SchematicGrid = "grid.schematic";
+
+    /// <summary>ARC-UI-4230: where the sheet and its ruling are laid, in window units.</summary>
+    public static (int X, int Y) SchematicSheetAt { get; } = (193, 6);
+
+    /// <summary>ARC-UI-4230: the size of a record's picture, one of <see cref="SchematicRecords"/>, in original units (the window's record art is 295 x 225, kit.json size 1062 x 810 master px).</summary>
+    public static (int Width, int Height) SchematicRecordUnits { get; } = (295, 225);
+
+    /// <summary>
+    /// ARC-UI-4230 (owner decision of 2026-12-09, option A): a record's art number to the kit part that holds its constructor layer, the record's ink as an opaque RGBA master (white = no darkening) that the window multiplies over the paper
+    /// (kit.json <c>picture.*</c> rows of G15 at 1062 x 810, <c>SteamwovenKitTests</c> pins the table to them). A record whose part the set lacks is drawn from its original art as before.
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> SchematicRecords { get; } = new Dictionary<int, string>
+    {
+        [366] = "picture.schm_mecharacnid", [510] = "picture.acid_scheme", [511] = "picture.animal_lure_scheme",
+        [512] = "picture.animal_scent_scheme", [513] = "picture.boost_all_stats_scheme", [514] = "picture.boost_mental_faculties_scheme",
+        [515] = "picture.clockwotk_decoy_scheme", [516] = "picture.cure_all_scheme", [517] = "picture.cure_poison_scheme",
+        [518] = "picture.dwarven_gauntlet_scheme", [519] = "picture.electric_light_scheme", [520] = "picture.elephant_gun_scheme",
+        [521] = "picture.eliteplate_schematic", [522] = "picture.energizer_scheme", [523] = "picture.explosive_grenade_scheme",
+        [524] = "picture.fatigue_limiter_scheme", [525] = "picture.fatigue_restore_scheme", [526] = "picture.fine_pistol_scheme",
+        [527] = "picture.fire_obstruction_scheme", [528] = "picture.flash_grenadescheme", [529] = "picture.folding_rifle_scheme",
+        [530] = "picture.hallicinite_scheme", [531] = "picture.heal_accelerator_scheme", [532] = "picture.heal_lite_scheme",
+        [533] = "picture.healing_jacket_scheme", [534] = "picture.hushed_pistol_scheme", [535] = "picture.intelligence_booster_scheme",
+        [536] = "picture.inv_mag_hat_scheme", [537] = "picture.looking_glass_rifle_scheme", [538] = "picture.magic_detector_scheme",
+        [539] = "picture.magic_detector02_scheme", [540] = "picture.mechanized_gun_scheme", [541] = "picture.perception_booster_scheme",
+        [542] = "picture.poison_scheme", [543] = "picture.pure_ore_scheme", [544] = "picture.repeater_rifle_scheme",
+        [545] = "picture.shocking_staff_scheme", [546] = "picture.smoke_grenade_scheme", [547] = "picture.strength_booster_scheme",
+        [548] = "picture.stun_grenade_scheme", [549] = "picture.sword_of_balance_scheme", [550] = "picture.telsa_rod_scheme",
+        [551] = "picture.ultralite_axe_scheme", [552] = "picture.ultralite_axe_scheme_2", [553] = "picture.ultralite_chain_mail_scheme",
+        [554] = "picture.wonder_drug_scheme", [562] = "picture.blank_scheme", [569] = "picture.automaton_schem",
+        [589] = "picture.bullets_scheme", [590] = "picture.charges_scheme", [591] = "picture.fuel_scheme",
+        [592] = "picture.boost_all_stats_scheme", [593] = "picture.s_auto_skeleton_key", [594] = "picture.s_bear_trap",
+        [595] = "picture.s_charged_ring", [596] = "picture.s_dex_booster", [597] = "picture.s_dynamite",
+        [598] = "picture.s_eye_gear", [599] = "picture.s_spike_trap", [600] = "picture.s_trap_springer",
+        [618] = "picture.hushed_revolver_schem", [619] = "picture.helmet_of_vision_schem", [621] = "picture.revolver_schem",
+        [622] = "picture.crude_flintlock_schem", [657] = "picture.schemtitle_chemical", [658] = "picture.schemtitle_electric",
+        [659] = "picture.schemtitle_explosive", [660] = "picture.schemtitle_gunsmith", [661] = "picture.schemtitle_herbal",
+        [662] = "picture.schemtitle_mechanical", [663] = "picture.schemtitle_smithy", [664] = "picture.schemtitle_threu",
+        [689] = "picture.s_wheel_clan_spectacles", [690] = "picture.s_invigorator", [691] = "picture.s_reanimator",
+        [692] = "picture.s_clockwork_physician", [693] = "picture.s_miracle_cure", [694] = "picture.s_mental_inhibitor",
+        [695] = "picture.s_necromizer", [696] = "picture.s_fortifier", [697] = "picture.s_sleep_aid",
+        [698] = "picture.s_potion_of_paralysis", [699] = "picture.s_charged_sword", [700] = "picture.s_flow_disruptor",
+        [701] = "picture.s_tesla_gun", [702] = "picture.s_bellringer", [703] = "picture.s_electro_armor",
+        [704] = "picture.s_pyrotechnic_bow", [705] = "picture.s_knock_out_gas", [706] = "picture.s_hallucination_grenade",
+        [707] = "picture.s_electrocution_grenade", [708] = "picture.s_grenade_launcher", [709] = "picture.s_time_bomb",
+        [710] = "picture.s_concussion_grenade", [711] = "picture.s_paralysis_grenade", [712] = "picture.s_mustard_gas_grenade",
+        [713] = "picture.s_plastique", [714] = "picture.s_detonator", [715] = "picture.s_acid_gun",
+        [716] = "picture.s_charged_accelerator_gun", [717] = "picture.s_pyrotechnic_gun", [718] = "picture.s_blade_launcher",
+        [719] = "picture.s_high_velocity_pistol", [720] = "picture.s_schrecks_pistol", [721] = "picture.s_bronwycks_gun",
+        [722] = "picture.s_long_range_pistol", [723] = "picture.s_tranquilizer_gun", [724] = "picture.machinedplate_schematic",
+        [725] = "picture.s_compound_bow", [726] = "picture.s_envenomed_bow", [727] = "picture.s_medical_arachnid",
+        [728] = "picture.s_illuminated_decoy", [729] = "picture.s_explosive_decoy", [730] = "picture.s_automaton_gunner",
+        [731] = "picture.s_goggled_helmet", [732] = "picture.s_envenomed_sword", [733] = "picture.s_envenomed_axe",
+        [734] = "picture.s_miners_helmet", [735] = "picture.s_pyrotechnic_axe", [736] = "picture.s_rifled_cannon",
+        [737] = "picture.s_mechanical_dagger", [738] = "picture.s_elixir_of_hypnotic_suggestion", [739] = "picture.s_brain_builder",
+        [740] = "picture.s_muscle_maker", [741] = "picture.s_flame_thrower", [742] = "picture.s_charges",
+        [743] = "picture.s_hand_cannon", [767] = "picture.s_drochs_warbringer", [768] = "picture.s_vivifier",
+        [769] = "picture.s_vendigrothian_war_guantlets", [789] = "picture.s_charged_axe", [790] = "picture.s_noise_maker_decoy",
+        [807] = "picture.iron_clan_key_schematic", [821] = "picture.molitov_schematic",
     };
 
     /// <summary>The master pixels of a length in original units: units x 3.6 on the 6 px grid, halves up (the census' rule, <c>kit_check.snap</c>).</summary>
@@ -186,7 +252,7 @@ public static class SteamwovenKitTable
         LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.count_pit", "fixture.count_icons"],
         BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons"],
         CharacterFixtures = ["fixture.sheet_name_box", "fixture.sheet_derived_box", "fixture.stat_oval", "fixture.align_dial", "fixture.align_needle", "fixture.health_disc", "fixture.fatigue_disc", "fixture.mt_ruler", "fixture.sheet_stat_names_l", "fixture.sheet_stat_names_r", "fixture.sheet_dial_letters"],
-        SchematicFixtures = ["fixture.schem_page", "fixture.schem_channel", "fixture.gear_hat", "fixture.gear_scroll"];
+        SchematicFixtures = [SchematicPaper, SchematicGrid, "fixture.schem_channel", "fixture.gear_hat", "fixture.gear_scroll"];
 
     /// <summary>
     /// ARC-UI-3321: the sheet's + and − buttons as the kit draws them (the art of <see cref="SteamwovenKitTable"/>'s manifest rows <c>plate.&lt;name&gt;</c>, made by <a href="https://github.com/Simarglok/arcanum-steamwoven/issues/3270">#3270</a>): the face
@@ -288,7 +354,9 @@ public static class SteamwovenKitTable
 
     /// <summary>The size in original units of a part of <see cref="PartsOf"/>, or null for an unknown id.</summary>
     public static (int Width, int Height)? PartUnits(string id) =>
-        FixtureUnits.TryGetValue(id, out var units) ? units : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : null;
+        FixtureUnits.TryGetValue(id, out var units) ? units : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
+
+    private static readonly HashSet<string> SchematicRecordIds = [.. SchematicRecords.Values];
 
     /// <summary>The fixtures a covered window draws over its kit background (they stay resident with it, SWI-RUN-5); the logbook and the world map have none here (the map's are <a href="https://github.com/Simarglok/arcanum-steamwoven/issues/3112">#3112</a>).</summary>
     public static IReadOnlyList<string> FixturesOf(SteamwovenKitWindow window) => window switch
@@ -749,6 +817,10 @@ public static class SteamwovenKitComposer
     /// <summary>ARC-UI-3098: the kit part of a fixture when the set holds it at the table's size at the step, else null (the window draws its plain stand-in for that detail, <c>AreaKitStandIns</c>).</summary>
     public static SteamwovenKitPart? Fixture(SteamwovenKitSet set, string id) =>
         SteamwovenKitTable.PartUnits(id) is { } units ? Held(set, id, SteamwovenKitTable.MasterOf(units.Width), SteamwovenKitTable.MasterOf(units.Height)) : null;
+
+    /// <summary>ARC-UI-4230: the kit part of the record with art <paramref name="art"/> when the set holds it at the record's size at the step, else null (the window draws the record's original art, as before).</summary>
+    public static SteamwovenKitPart? Record(SteamwovenKitSet set, int art) =>
+        SteamwovenKitTable.SchematicRecords.TryGetValue(art, out var id) ? Held(set, id, SteamwovenKitTable.MasterOf(SteamwovenKitTable.SchematicRecordUnits.Width), SteamwovenKitTable.MasterOf(SteamwovenKitTable.SchematicRecordUnits.Height)) : null;
 
     /// <summary>ARC-UI-3296: the lens ring part <paramref name="id"/> (<see cref="AreaKitLens"/>) when the set holds it at the ring's size at the step, else null (the window draws the old lens art).</summary>
     public static SteamwovenKitPart? LensRing(SteamwovenKitSet set, string id) => Held(set, id, AreaKitLens.RingMaster, AreaKitLens.RingMaster);

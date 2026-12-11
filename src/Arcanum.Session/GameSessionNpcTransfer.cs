@@ -69,7 +69,7 @@ public sealed partial class GameSessionOwner
         if (from is not { } pile || pile.Quantity < count) return RejectItem(GameSessionFailure.GoldShort);
         var emptied = pile.Quantity == count;
         if (emptied ? !_durability.Records.ContainsKey(pile.Entity) && _durability.Count >= _limits.MaxDurabilityRecords
-            : !_inventory.Piles.ContainsKey(pile.Entity) && _inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+            : !_inventory.Piles.ContainsKey(pile.Entity) && GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         if ((long)_inventory.Gold + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
         // ARC-SCRIPT-2855 (NT1): the pile's insert-item script (21) runs first with the hero as the triggerer; the runs are applied with the move or the whole move is refused.
@@ -166,13 +166,13 @@ public sealed partial class GameSessionOwner
         if (NpcPile(npc) is { } pile)
         {
             if ((long)pile.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-            if (!_inventory.Piles.ContainsKey(pile.Entity) && _inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+            if (!_inventory.Piles.ContainsKey(pile.Entity) && GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
             if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
             _inventory.Piles[pile.Entity] = pile.Quantity + count;
             Revise();
             return new(GameSessionDisposition.Changed, GameSessionFailure.None, pile.Entity, null, Version);
         }
-        if (_inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         var report = new CreatedScripts();
         var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull);
         if (created is null) return refusal!.Value;
@@ -209,7 +209,7 @@ public sealed partial class GameSessionOwner
         if (target is { } grown && (long)grown.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         // The pile records after the move: the source's goes when it is destroyed or stays when it keeps coins, the target's is added unless held.
-        var records = _inventory.Piles.Count - (emptied && _inventory.Piles.ContainsKey(source.Entity) ? 1 : 0)
+        var records = GoldRecordCount - (emptied && _inventory.Piles.ContainsKey(source.Entity) ? 1 : 0)
             + (!emptied && !_inventory.Piles.ContainsKey(source.Entity) ? 1 : 0)
             + (target is null || !_inventory.Piles.ContainsKey(target.Value.Entity) ? 1 : 0);
         if (records > _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
@@ -222,6 +222,11 @@ public sealed partial class GameSessionOwner
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         // The destination is looked up after the event (0x464830): a pile the run gave it is the one that grows.
         if (insert.Line is not null) target = NpcPile(to);
+        // ARC-SCRIPT-4537 (ledger IAT32): the run may have filled the gold record store (a Steamwoven limit the original lacks): asked again before the source changes, a pile that cannot be recorded is refused with the coins still in the source
+        // (otherwise NewNpcEntry finds the store full with nothing reserved, refuses after the source changed and the coins are lost).
+        if (sourceFirst && target is null &&
+            GoldRecordCount - (emptied && _inventory.Piles.ContainsKey(source.Entity) ? 1 : 0) + (!emptied && !PileGone(insert, source.Entity) && !_inventory.Piles.ContainsKey(source.Entity) ? 1 : 0) >= _limits.MaxGoldRecords)
+            return insert.RefusedAfter(RejectItem(GameSessionFailure.BudgetExceeded));
         string targetPile;
         var report = new CreatedScripts { Defer = true };
         // The source is changed first (an emptied pile is destroyed with its remove-item inside), then the destination's pile is read again and credited.
@@ -234,8 +239,8 @@ public sealed partial class GameSessionOwner
         if (target is { } existing) targetPile = existing.Entity;
         else
         {
-            if (sourceFirst) ChangeSource();
-            var created = NewNpcEntry(to, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst);
+            if (sourceFirst) ChangeSourceHolding(gold: true, ChangeSource);
+            var created = NewNpcEntry(to, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst, slotReserved: sourceFirst);
             if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.RefusedAfter(refusal!.Value);
             targetPile = created.Value.Entity;
         }
@@ -281,9 +286,9 @@ public sealed partial class GameSessionOwner
         if (pile is { } known)
         {
             if ((long)known.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-            if (!_inventory.Piles.ContainsKey(known.Entity) && _inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+            if (!_inventory.Piles.ContainsKey(known.Entity) && GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         }
-        else if (_inventory.Piles.Count >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+        else if (GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         // The checks rest on the state before the run (a planned run changes nothing before the commit; the original has no refusal after the event runs, 0x464830).
         var held = _inventory.Gold;
@@ -294,6 +299,8 @@ public sealed partial class GameSessionOwner
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         // The destination is looked up after the event (0x464830): a pile the run gave the NPC is the one that grows.
         if (insert.Line is not null) pile = NpcPile(npc);
+        // ARC-SCRIPT-4537: the run may have filled the gold record store: refused before the hero's coins are taken (the hero's counter has no record of its own).
+        if (sourceFirst && pile is null && GoldRecordsFull()) return insert.RefusedAfter(RejectItem(GameSessionFailure.BudgetExceeded));
         // The hero's pile is the source: written (the count read before the event, 0x464830) or, when every coin goes, destroyed with its remove-item inside; then the NPC's pile is credited.
         void SourceChanged()
         {
@@ -316,9 +323,9 @@ public sealed partial class GameSessionOwner
         if (sourceFirst)
         {
             if (insert.Line is null) CommitHeroGoldRuns(insert.Runs);
-            SourceChanged();
+            ChangeSourceHolding(gold: true, SourceChanged);
         }
-        var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst);
+        var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst, slotReserved: sourceFirst);
         if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.RefusedAfter(refusal!.Value);
         if (!sourceFirst)
         {
@@ -473,7 +480,7 @@ public sealed partial class GameSessionOwner
         {
             var units = _inventory.Ammo[item].Units;
             if ((long)stack.Units + units > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-            if (!_inventory.Ammo.ContainsKey(stack.Entity) && _inventory.Ammo.Count >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+            if (!_inventory.Ammo.ContainsKey(stack.Entity) && AmmoRecordCount >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
             if (!_durability.Records.ContainsKey(item) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         }
         else if (_inventory.AddedTo(npc).Count + SeedItemCount(npc, kind) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems)
@@ -703,7 +710,7 @@ public sealed partial class GameSessionOwner
         if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return GameSessionFailure.BudgetExceeded;
         // The records this move adds: the source's rest when untracked, the destination's (a new stack, or an untracked one that grows).
         var added = (emptied || _inventory.Ammo.ContainsKey(source.Entity) ? 0 : 1) + (into is { } grown ? _inventory.Ammo.ContainsKey(grown.Entity) ? 0 : 1 : 1);
-        if (_inventory.Ammo.Count + added > _limits.MaxAmmoRecords) return GameSessionFailure.BudgetExceeded;
+        if (AmmoRecordCount + added > _limits.MaxAmmoRecords) return GameSessionFailure.BudgetExceeded;
         if (_revision == long.MaxValue) return GameSessionFailure.RevisionExhausted;
         return null;
     }
@@ -725,7 +732,7 @@ public sealed partial class GameSessionOwner
             else _inventory.Ammo[source.Entity] = source with { Units = source.Units - count };
         }
         // ARC-SCRIPT-4473 (ledger IAT32): over a host that applies at a line the source is changed before the new destination stack is made (its get and insert-item see the reduced source); a refusal then leaves the stack on the tile and the move stands.
-        if (sourceFirst && into is null) ChangeSource();
+        if (sourceFirst && into is null) ChangeSourceHolding(gold: false, ChangeSource);
         if (into is null)
         {
             var (created, refusal) = create!();
@@ -754,19 +761,40 @@ public sealed partial class GameSessionOwner
     private (SessionMadeItem? Created, InventoryMutationResult? Refusal) NewHeroStack(SessionItemKind kind, int ammoType, int units, SessionInsertCheck insertCheck,
         ISessionItemScriptHost? scripts = null, CreatedScripts? report = null, bool sourceMoved = false)
     {
-        var created = NewNpcEntry(SessionEventKinds.PlayerEntity, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = ammoType, Quantity = units }, insertCheck, out var refusal, scripts: scripts, report: report, hero: true, ground: sourceMoved, sourceMoved: sourceMoved, record: (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, ammoType, units), recordsFull: AmmoRecordsFull);
+        var created = NewNpcEntry(SessionEventKinds.PlayerEntity, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = ammoType, Quantity = units }, insertCheck, out var refusal, scripts: scripts, report: report, hero: true, ground: sourceMoved, sourceMoved: sourceMoved, slotReserved: sourceMoved, record: (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, ammoType, units), recordsFull: AmmoRecordsFull);
         if (created is null) return (null, refusal);
         return (created, null);
     }
 
     // The record stores a created pile or stack adds to, asked again after a get script ran at its line (ARC-SCRIPT-4459).
-    private bool GoldRecordsFull() => _inventory.Piles.Count >= _limits.MaxGoldRecords;
-    private bool AmmoRecordsFull() => _inventory.Ammo.Count >= _limits.MaxAmmoRecords;
+    private bool GoldRecordsFull() => GoldRecordCount >= _limits.MaxGoldRecords;
+    private bool AmmoRecordsFull() => AmmoRecordCount >= _limits.MaxAmmoRecords;
+
+    // ARC-SCRIPT-4547 (ledger IAT32): the record a move's destination object will take, counted against its store from before the emptied source is changed until the object's record is written (or it is never made): the source's remove-item (28)
+    // script runs inside that change and may fill the store (a Steamwoven limit the original lacks), after which the new pile or stack could not be recorded and its coins or units would be lost. Never saved: it lives only while one move runs.
+    private int _goldRecordsReserved;
+    private int _ammoRecordsReserved;
+    private int GoldRecordCount => _inventory.Piles.Count + _goldRecordsReserved;
+    private int AmmoRecordCount => _inventory.Ammo.Count + _ammoRecordsReserved;
+
+    // The change of a move's source with the destination's record held; NewNpcEntry (slotReserved) hands the slot over when it starts, a change that throws gives it back here.
+    private void ChangeSourceHolding(bool gold, Action change)
+    {
+        if (gold) _goldRecordsReserved++; else _ammoRecordsReserved++;
+        try { change(); }
+        catch { ReleaseRecordSlot(gold); throw; }
+    }
+
+    private void ReleaseRecordSlot(bool gold)
+    {
+        if (gold) { if (_goldRecordsReserved > 0) _goldRecordsReserved--; }
+        else if (_ammoRecordsReserved > 0) _ammoRecordsReserved--;
+    }
 
     private (SessionMadeItem? Created, InventoryMutationResult? Refusal) NewNpcStack(string npc, SessionItemKind kind, int ammoType, int units, SessionInsertCheck insertCheck,
         SessionHolderKind holder = SessionHolderKind.Npc, ISessionItemScriptHost? scripts = null, CreatedScripts? report = null, bool ground = false, bool sourceMoved = false)
     {
-        var created = NewNpcEntry(npc, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = ammoType, Quantity = units }, insertCheck, out var refusal, holder, scripts, report, ground: ground, sourceMoved: sourceMoved, record: (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, ammoType, units), recordsFull: AmmoRecordsFull);
+        var created = NewNpcEntry(npc, kind, InventoryDomain.MadeFacts(kind) with { AmmoType = ammoType, Quantity = units }, insertCheck, out var refusal, holder, scripts, report, ground: ground, sourceMoved: sourceMoved, slotReserved: sourceMoved, record: (made, _) => _inventory.Ammo[made.Entity] = new(made.Entity, ammoType, units), recordsFull: AmmoRecordsFull);
         if (created is null) return (null, refusal);
         return (created, null);
     }
@@ -812,9 +840,11 @@ public sealed partial class GameSessionOwner
     // A new made item at the end of the NPC's (ARC-WORLD-090: or a container's) list after the host's insert check for it (the
     // original's new object moved in by 0x4617F0); its own bookkeeping (gold or ammunition record, revision) is the caller's.
     private SessionMadeItem? NewNpcEntry(string npc, SessionItemKind kind, SessionItemFacts facts, SessionInsertCheck insertCheck, out InventoryMutationResult? refusal,
-        SessionHolderKind holder = SessionHolderKind.Npc, ISessionItemScriptHost? scripts = null, CreatedScripts? report = null, bool hero = false, SessionAmmoRecord? mergeInto = null, bool ground = false, Action<SessionMadeItem, bool>? record = null, Func<bool>? recordsFull = null, bool sourceMoved = false, bool destroyRefused = false)
+        SessionHolderKind holder = SessionHolderKind.Npc, ISessionItemScriptHost? scripts = null, CreatedScripts? report = null, bool hero = false, SessionAmmoRecord? mergeInto = null, bool ground = false, Action<SessionMadeItem, bool>? record = null, Func<bool>? recordsFull = null, bool sourceMoved = false, bool destroyRefused = false, bool slotReserved = false)
     {
         refusal = null;
+        // ARC-SCRIPT-4547: the slot held for this object's record is handed over; from here the record is written before the get script or before the insert-item script, so the store is not refilled by a script in between (the host insert check is the one callback in that window and makes no objects).
+        if (slotReserved) ReleaseRecordSlot(kind.Type == SessionItemType.Gold);
         // ARC-SCRIPT-2857 (NT2, IE2): the new object moves in through 0x4617F0 → 0x461810. It has no parent, so 0x461810 does not forward to the parented transfer 0x461CA0: the holder's transfer script (point 32) is never
         // run for it, whatever the holder's scripts. ARC-SCRIPT-2887: the fresh path runs the new item's own get script (point 4) with the holder as the triggerer before the insert check, and at the end of the insert 0x466640 its insert-item script (21), also
         // with the holder as the triggerer; both from the prototype's array (the new item owns no slot yet), the get script's skip default refuses the move.
@@ -840,6 +870,7 @@ public sealed partial class GameSessionOwner
         // The new item answers as the made item it will be while its scripts run (it is created after them, like a split throw's stack).
         var pendingBefore = _pendingMade;
         _pendingMade = (entity, kind);
+        var recordReserved = false;
         ItemScriptRuns? runs = null;
         try
         {
@@ -878,6 +909,13 @@ public sealed partial class GameSessionOwner
             {
                 var reservedBefore = _reservedMade;
                 if (atLine) _reservedMade = entity;
+                // ARC-SCRIPT-4510 (ledger IAT32): the original's object already holds its coins when its get script runs (0x464970, 0x465A40). Once the source changed, the object's record is written before the get script, so its lines can no
+                // longer fill the record store (a Steamwoven limit with no counterpart in the original) and a refusal after them still has the object lie on the tile with its units; the record goes again if the object is never made.
+                if (atLine && sourceMoved && canGround && record is not null && recordsFull is not null && !recordsFull())
+                {
+                    record(new SessionMadeItem(entity, kind), false);
+                    recordReserved = true;
+                }
                 ScrRunResult? gate;
                 try { gate = runs.Run(SessionScriptPoint.Get, entity, npc, null); }
                 finally { _reservedMade = reservedBefore; }
@@ -892,8 +930,8 @@ public sealed partial class GameSessionOwner
                     {
                         (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
                         // The get script's lines may have filled the holder's list or the record store (they ran after the first budget check): the creation is refused as the budget refuses it, the lines stay (IE1).
-                        // ARC-SCRIPT-4505 (limit, issue): a full gold record store cannot hold the coins of an object on the tile either, so a pile refused by it after the source changed still loses them.
-                        if (recordsFull?.Invoke() == true) { refusal = Refused(GameSessionFailure.BudgetExceeded); return null; }
+                        // ARC-SCRIPT-4510: a record written before the get script (above) is never refused by the store afterwards.
+                        if (!recordReserved && recordsFull?.Invoke() == true) { refusal = Refused(GameSessionFailure.BudgetExceeded); return null; }
                         if (ListFull() && !(sourceMoved && canGround)) { refusal = Refused(GameSessionFailure.BudgetExceeded); return null; }
                         // ARC-SCRIPT-4473: a list the get script filled after the source changed leaves the new pile or stack on the tile.
                         overFull = ListFull();
@@ -1006,9 +1044,15 @@ public sealed partial class GameSessionOwner
                 if (merging) Discard(entity);
             }
             if (!atLine) record?.Invoke(made, merging);
+            recordReserved = false;
             return made;
         }
-        finally { _pendingMade = pendingBefore; }
+        finally
+        {
+            _pendingMade = pendingBefore;
+            // The object was never made: the record written for it goes (its entity is fresh, nothing else holds it).
+            if (recordReserved) { _inventory.Piles.Remove(entity); _inventory.Ammo.Remove(entity); }
+        }
     }
 
     // The NPC's first gold pile in its list order: its seed piles still in its list (in every attached seed that lists it), then the

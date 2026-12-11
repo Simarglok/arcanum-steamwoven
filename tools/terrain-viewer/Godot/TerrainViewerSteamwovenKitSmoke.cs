@@ -23,6 +23,8 @@ public partial class TerrainViewerApp
         KitLoot = new(0.45f, 0.35f, 0.1f), KitLootDoll = new(0.1f, 0.3f, 0.75f), KitDollCover = new(0.75f, 0.1f, 0.4f),
         KitCharacter = new(0.3f, 0.3f, 0.3f), KitSkillsSheet = new(0.8f, 0.2f, 0.2f), KitTechSheet = new(0.2f, 0.8f, 0.2f), KitSpellsSheet = new(0.2f, 0.2f, 0.8f), KitSchemesSheet = new(0.8f, 0.8f, 0.2f),
         KitLogSide = new(0.1f, 0.3f, 0.7f), KitLogBook = new(0.7f, 0.4f, 0.1f), KitSchematic = new(0.1f, 0.5f, 0.3f),
+        // ARC-UI-4230: the schematic sheet's synthetic layers: the paper, a record's ink (the left half multiplies the paper by 0.5, the right half is white: no darkening) and the ruling's drop (the levels the lines take away).
+        KitPaper = new(0.8f, 0.7f, 0.5f), KitInk = new(0.5f, 0.5f, 0.5f), KitRuleDrop = new(0.2f, 0.2f, 0.2f),
         KitSaveTop = new(0.85f, 0.45f, 0.65f), KitSaveBody = new(0.35f, 0.65f, 0.25f), KitSaveBottom = new(0.25f, 0.35f, 0.75f), KitPremadeBody = new(0.6f, 0.25f, 0.55f), KitNewCharBody = new(0.25f, 0.6f, 0.6f),
         KitFixture = new(0.95f, 0.95f, 0.2f), KitSheetButton = new(0.1f, 0.85f, 0.9f), KitHardware = new(0.5f, 0.45f, 0.3f),
         KitRound = new(0.1f, 0.9f, 0.6f), KitRoundPressed = new(0.9f, 0.1f, 0.9f), KitRoundHover = new(0.6f, 0.95f, 0.9f),
@@ -68,6 +70,9 @@ public partial class TerrainViewerApp
         ("backdrop.createcharacterbase", 2880, 1440, KitNewCharBody),
         // ARC-UI-3098: the fixtures, flat (a part the windows draw at its place is the one colour; ARC_STEAMWOVEN_KIT_FIXTURES=DIR takes the real ones of tools/steamwoven_ui/fixtures.py from a baked root for a look capture).
         .. SteamwovenKitTable.FixtureUnits.Select(pair => (pair.Key, SteamwovenKitTable.MasterOf(pair.Value.Width), SteamwovenKitTable.MasterOf(pair.Value.Height), KitFixture)),
+        // ARC-UI-4230: a record's picture (art 514's), 295 x 225 units; with ARC_STEAMWOVEN_KIT_LOOK every record part the look folder holds.
+        .. SteamwovenKitTable.SchematicRecords.Where(pair => pair.Key == 514 || KitLookCapture).Select(pair => pair.Value).Distinct()
+            .Select(id => (id, SteamwovenKitTable.MasterOf(SteamwovenKitTable.SchematicRecordUnits.Width), SteamwovenKitTable.MasterOf(SteamwovenKitTable.SchematicRecordUnits.Height), KitInk)),
         // ARC-UI-3321: the layers of the sheet's + and − buttons, flat in their own colour, so a probe on a button tells it from the fixture under it.
         .. SteamwovenKitTable.PartsOf(SteamwovenKitWindow.Character).Except(SteamwovenKitTable.FixtureUnits.Keys)
             .Select(id => (id, SteamwovenKitTable.MasterOf(SteamwovenKitTable.PartUnits(id)!.Value.Width), SteamwovenKitTable.MasterOf(SteamwovenKitTable.PartUnits(id)!.Value.Height), KitSheetButton)),
@@ -104,6 +109,8 @@ public partial class TerrainViewerApp
             var real = System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_FIXTURES") is { Length: > 0 } fixtureRoot && SteamwovenKitTable.PartUnits(id) is not null ? System.IO.Path.Combine(fixtureRoot, SteamwovenKitSet.FolderName(step), id + ".png") : null;
             // ARC-UI-3165: ARC_STEAMWOVEN_KIT_LOOK=DIR puts a composed window surface (DIR/<part id>.png, the master of the part, e.g. backdrop.char_maint.png) in place of the part's flat colour, resized to the step's baked size, for a look capture of the real window text over it.
             var look = System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_LOOK") is { Length: > 0 } lookRoot ? System.IO.Path.Combine(lookRoot, id + ".png") : null;
+            // ARC-UI-4230: a look capture lays only the record parts the look folder holds (a record without one is drawn from its original art).
+            if (id.StartsWith("picture.", StringComparison.Ordinal) && KitLookCapture && (look is null || !System.IO.File.Exists(look))) continue;
             if (real is not null && System.IO.File.Exists(real)) System.IO.File.Copy(real, System.IO.Path.Combine(directory, id + ".png"), true);
             else if (look is not null && System.IO.File.Exists(look))
             {
@@ -120,6 +127,23 @@ public partial class TerrainViewerApp
                     image.Fill(new Color(0, 0, 0, 0));
                     image.FillRect(new Rect2I(baked / 4, bakedHeight / 4, baked / 2, bakedHeight / 2), colour);
                 }
+                else if (id == SteamwovenKitTable.SchematicGrid)  // ARC-UI-4230: the ruling alone: the levels taken away in the lines (1 unit wide every 32 from the window's x 227 and y 22, at the sheet's 193, 6), nothing between
+                {
+                    image.Fill(new Color(KitRuleDrop.R, KitRuleDrop.G, KitRuleDrop.B, 0));
+                    var (units, unitsHigh) = SteamwovenKitTable.FixtureUnits[SteamwovenKitTable.SchematicGrid];
+                    for (var py = 0; py < bakedHeight; py++)
+                        for (var px = 0; px < baked; px++)
+                        {
+                            int ux = px * units / baked - (227 - 193), uy = py * unitsHigh / bakedHeight - (22 - 6);
+                            if (ux >= 0 && ux % 32 == 0 || uy >= 0 && uy % 32 == 0) image.SetPixel(px, py, KitRuleDrop);
+                        }
+                }
+                else if (id.StartsWith("picture.", StringComparison.Ordinal))  // ARC-UI-4230: a record's ink: the left half darkens (multiply by the colour), the right half is white
+                {
+                    image.Fill(Colors.White);
+                    image.FillRect(new Rect2I(0, 0, baked / 2, bakedHeight), colour);
+                }
+                else if (id == SteamwovenKitTable.SchematicPaper) image.Fill(KitPaper);
                 else if (id == AreaKitLens.RingPart || id == AreaKitLens.FilledRingPart)  // ARC-UI-3296: a ring of the part's shape (radii 159 to 177 of 378 px), open inside and outside
                 {
                     image.Fill(new Color(0, 0, 0, 0));
@@ -786,6 +810,118 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
+    /// ARC-UI-4230 (AC1, AC2; TRD "Schematic record constructor"): the schematic window lays a record from layers, read back by pixel over the synthetic set: layer 1 the paper (0.8, 0.7, 0.5), layer 2 the record's ink multiplied over it (art 514's part:
+    /// its left half 0.5, its right half white), layer 3 the ruling subtracted over both (the lines take 0.2 away), then the window's own draw. Expected: the paper alone outside the record, paper x 0.5 on the left half, paper on the right half (white
+    /// multiplies nothing), a line outside the record paper - 0.2, over the left half paper x 0.5 - 0.2 (the ruling lies over the ink: with the ruling under it the line would be (paper - 0.2) x 0.5 = paper x 0.5 - 0.1) and over the right half paper - 0.2;
+    /// the layers' modes are mix, multiply and subtract, in that order of the window's children. A record the set has no part for (art 515) is drawn from its original art (no ink layer, the paper and the ruling stand). The captures
+    /// (ARC_AREA_BAR_CAPTURE) are the look pictures: ARC_STEAMWOVEN_SCHEM_RECORDS=514,521 lays those records over the real look set (the colour reads are then skipped) once with the kit and once with the HD option off (the original's own look).
+    /// </summary>
+    private async Task CheckKitSchematicLayersAsync(string tag, Func<int, Task> frames, Action<bool, string> require)
+    {
+        if (SchematicsOpen) CloseSchematicsByPlayer();
+        await frames(3);
+        OpenSchematics(); await frames(6);
+        require(SchematicsOpen && _schematicsPanel?.View is not null, $"[{tag}] the schematic window opens for the layer check");
+        if (!SchematicsOpen || _schematicsPanel?.View is not { } baseView) return;
+        var window = _schematicsPanel.ArtViewForSelfTest;
+        const int Layered = 514;
+        var Plain = KitLookCapture ? 520 : 515; // a record the set holds no picture of: 515 in the synthetic set (only 514's part), 520 (not built) in a look set
+        Image Shot() => GetViewport().GetTexture().GetImage();
+        Color Probe(Image shot, float wx, float wy)
+        {
+            var at = window.GetGlobalTransform() * new Vector2(wx, wy);
+            var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+            return shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));
+        }
+        bool Is(Color probe, Color expected) => Math.Abs(probe.R - expected.R) < .06f && Math.Abs(probe.G - expected.G) < .06f && Math.Abs(probe.B - expected.B) < .06f;
+        Color Times(Color paper, float by) => new(paper.R * by, paper.G * by, paper.B * by);
+        Color Minus(Color paper, float drop) => new(Math.Max(0, paper.R - drop), Math.Max(0, paper.G - drop), Math.Max(0, paper.B - drop));
+        var layers = SteamwovenKitTable.SchematicRecords[Layered];
+
+        window.Render(baseView with { RecordArt = Layered });
+        await frames(4);
+        var (paper, ink, ruling) = window.SheetLayersForSelfTest;
+        // The structure reads are the synthetic set's; a look set (a real baked kit, which may hold no picture of art 514 at all) is only captured.
+        if (!KitLookCapture)
+        {
+            require(paper.Select(piece => piece.Part).SequenceEqual([SteamwovenKitTable.SchematicPaper]) && ink.Select(piece => piece.Part).SequenceEqual([layers]) && ruling.Select(piece => piece.Part).SequenceEqual([SteamwovenKitTable.SchematicGrid]),
+                $"[{tag}] a record with a constructor layer lays the paper, its ink and the ruling (got {string.Join(",", paper.Select(piece => piece.Part))} | {string.Join(",", ink.Select(piece => piece.Part))} | {string.Join(",", ruling.Select(piece => piece.Part))})");
+            require(window.SheetBlendModesForSelfTest == (CanvasItemMaterial.BlendModeEnum.Mix, CanvasItemMaterial.BlendModeEnum.Mul, CanvasItemMaterial.BlendModeEnum.Sub), $"[{tag}] the paper mixes, the ink multiplies and the ruling subtracts (got {window.SheetBlendModesForSelfTest})");
+            var order = new[] { "SheetPaper", "RecordInk", "SheetRuling" }.Select(name => window.GetNode(name).GetIndex()).ToArray();
+            require(order[0] < order[1] && order[1] < order[2] && ((AreaKitBlendLayer)window.GetNode("SheetPaper")).ShowBehindParent, $"[{tag}] the layers are children drawn behind the window's own draw, paper under ink under ruling (indices {string.Join(",", order)})");
+            require(ink[0].Rect == new Rect2(240, 146, 295, 225) && paper[0].Rect == new Rect2(193, 6, 533, 381) && ruling[0].Rect == paper[0].Rect, $"[{tag}] the ink lies at the record's place (240, 146, 295 x 225) and the paper and ruling at the sheet's (193, 6, 533 x 381)");
+        }
+        if (!KitLookCapture)
+        {
+            using var shot = Shot();
+            var p = KitPaper;
+            foreach (var (what, wx, wy, expected) in new (string, float, float, Color)[]
+            {
+                ("paper outside the record", 205, 100, p), ("the record's left half over the paper (multiply)", 307, 198, Times(p, .5f)), ("the record's right half (white multiplies nothing)", 465, 198, p),
+                ("a ruling line over the bare paper (subtract)", 227.5f, 100, Minus(p, .2f)), ("a ruling line over the record's left half (the ruling lies over the ink)", 291.5f, 198, Minus(Times(p, .5f), .2f)),
+                ("a cross line over the record's left half", 307, 182.5f, Minus(Times(p, .5f), .2f)), ("a ruling line over the record's right half", 451.5f, 198, Minus(p, .2f)),
+            })
+            {
+                var probe = Probe(shot, wx, wy);
+                require(Is(probe, expected), $"[{tag}] the sheet's {what} reads {expected} (got {probe} at {wx}, {wy})");
+            }
+        }
+        await CaptureHudAsync($"steamwoven-{tag}-schematic-layers", frames);
+
+        // AC2: a record with no part in the set is drawn from its original art; the paper and the ruling stand, no ink layer.
+        window.Render(baseView with { RecordArt = Plain });
+        await frames(4);
+        (paper, ink, ruling) = window.SheetLayersForSelfTest;
+        require(!SteamwovenKitTable.SchematicRecords.TryGetValue(Plain, out var plainPart) || ink.Count == 0, $"[{tag}] a record the set holds no picture of ({plainPart}) is drawn from its original art, no ink layer (got {ink.Count})");
+        require(paper.Count == 1 && ruling.Count == 1, $"[{tag}] the paper and the ruling stand under a record drawn from its art");
+        if (!KitLookCapture)
+        {
+            using var shot = Shot();
+            var probe = Probe(shot, 307, 198);
+            require(!Is(probe, Times(KitPaper, .5f)), $"[{tag}] a record without a constructor layer is not darkened by anyone's ink (got {probe})");
+        }
+        await CaptureHudAsync($"steamwoven-{tag}-schematic-plain", frames);
+
+        // The owner's look pictures: ARC_STEAMWOVEN_SCHEM_RECORDS=514,521: each record with the kit, then with the HD option off (the original's own look).
+        if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_SCHEM_RECORDS") is { Length: > 0 } list && _schematicData?.Data is { } data)
+        {
+            // The diagnostic text of the automated run is hidden for the look pictures (the original's own look draws the window over it, so it would show through the picture).
+            var hudWas = _hud?.Visible ?? false;
+            if (_hud is not null) _hud.Visible = false;
+            foreach (var art in list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(int.Parse))
+            {
+                var record = data.Catalog.Records.FirstOrDefault(candidate => candidate.Art == art);
+                string Text(int? number) => number is { } index && Arcanum.Data.Messages.MesText.Decode(System.Text.Encoding.Latin1.GetBytes(data.Catalog.Text(index) ?? ""), AreaHoverIndex.TextProfile) is { Status: Arcanum.Data.Messages.MesDecodeStatus.Decoded, Text: { } text } ? text : "";
+                var view = baseView with { RecordArt = art, Name = record is null ? baseView.Name : Text(record.NameText), Description = record is null ? baseView.Description : Text(record.DescriptionText), Page = 0, Pages = 1 };
+                window.Render(view);
+                await frames(4);
+                await CaptureHudAsync($"steamwoven-{tag}-schematic-record-{art}", frames);
+                // The source overlay (Ctrl+U) on the same picture: every element outlined by its source, kit parts green with their ids.
+                void Chord(bool pressed) => InputWorld(new InputEventKey { Keycode = Key.U, PhysicalKeycode = Key.U, CtrlPressed = true, Pressed = pressed });
+                Chord(true); Chord(false);
+                for (long until = 0; !AreaSourceProbe.On && SmokeWaiting(ref until);) await frames(1);
+                await frames(24);
+                await CaptureHudAsync($"steamwoven-{tag}-schematic-record-{art}-sources", frames);
+                Chord(true); Chord(false);
+                await frames(4);
+                var saved = _gameSettings;
+                _gameSettings = _gameSettings with { HdInterface = false };
+                SyncInterfaceHd();
+                window.Render(view);
+                await frames(6);
+                await CaptureHudAsync($"steamwoven-{tag}-schematic-record-{art}-original", frames);
+                _gameSettings = saved;
+                SyncInterfaceHd();
+                await frames(4);
+            }
+            if (_hud is not null) _hud.Visible = hudWas;
+        }
+        CloseSchematicsByPlayer();
+        await frames(4);
+        GD.Print($"ARC-UI-4230 kit-schematic-layers {tag} checked");
+    }
+
+    /// <summary>
     /// ARC-UI-3347: the ringed buttons of the views no pass of this smoke opens (the strip's note entry and quantity pane, the dialog box), each made alone over the window: its buttons draw the kit's faces (read back by pixel on the quantity
     /// pane's All button, idle, hovered and pressed), a set without their plates keeps each art's own frame, and with the HD option off nothing is the kit's.
     /// </summary>
@@ -1223,6 +1359,7 @@ public partial class TerrainViewerApp
                 panel.Relayout();
                 await frames(4);
                 await CheckKitWindowBackgroundsAsync(panel, plan, tag, frames, require, kit: true);
+                await CheckKitSchematicLayersAsync(tag, frames, require); // ARC-UI-4230
                 // ARC-UI-3296: a set without the lens ring part keeps the kit's background and every window draws the old lens art's ring.
                 Ensure("lensless", lenslessRoot, step, AreaKitLens.RingPart);
                 SteamwovenKitStore.UseRoot(lenslessRoot);
