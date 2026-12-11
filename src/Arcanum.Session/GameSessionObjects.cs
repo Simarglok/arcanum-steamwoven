@@ -635,6 +635,9 @@ public sealed partial class GameSessionOwner
         }
         // ARC-SCRIPT-4540 (IAT44; 0x463730 mode 1 → 0x467860): over a host that applies at a line the walk runs per item at its line before the gate and the destroyed write.
         var linePlan = walk is null ? null : BreakWalkAtLinePlan(walk, target);
+        // The walk's changes and the break's own (the hit's damage, the condition with its spill cell) must fit together before anything is dropped: a walk the final write could not follow stays the planned run, which refuses whole.
+        if (linePlan is not null && !ChangesFit(EffectiveChanges([.. edits, .. walk!.Where(step => step.Fate == SpillFate.Seed).Select(step => new MapChangeEdit(target.Map, MapChangeKey.ForEntity(step.Entity, ItemDroppedProperty), DroppedValue(target.Baseline.Cell))),
+            new(target.Map, MapChangeKey.ForEntity(target.Entity, ObjectConditionProperty), (long)SessionObjectCondition.Destroyed | SpillValue(target.Baseline.Cell))]))) linePlan = null;
         var failure = regenerated.FirstFailure;
         IReadOnlyList<SessionScriptMessage> messages = regenerated.PrintedLines;
         if (linePlan is not null)
@@ -666,6 +669,12 @@ public sealed partial class GameSessionOwner
         edits.Add(new(target.Map, MapChangeKey.ForEntity(target.Entity, ObjectConditionProperty),
             condition == SessionObjectCondition.Whole ? null : (long)condition | (hit.Break == ObjectBreak.ContainerSpilled && !kept ? SpillValue(target.Baseline.Cell) : 0)));
         var applied = ApplyChanges(Version, null, edits);
+        // The walk has dropped items already: a final write that was refused all the same (the budget a line used up) is not a refused break but a break that ended with its failure, as the destroy's at-line walk reports it.
+        if (linePlan is not null && applied.Disposition == GameSessionDisposition.Rejected)
+        {
+            if (_revision != long.MaxValue) Revise();
+            return Result(GameSessionDisposition.Changed, applied.Failure);
+        }
         // ARC-WORLD-062: a spilled container's items lie on the ground and decay (0x463730 drops each through the placement, ledger ID7);
         // ARC-WORLD-063: one by one, the last first (0x463730 walks the list down), so from the second item on they gather into a
         // junk pile on the container's cell (JP1). ARC-WORLD-1306 (VPG7): the walk is the whole list, the items a barter window sold into

@@ -55,9 +55,9 @@ public sealed class DestroyRemoveScriptTests
     }
 
     // The holder's list: bread (no flag, with a point 28), relic and amulet (flag, point 28), glass (flag, no point), in that order.
-    private static GameSessionOwner With(SessionHolderKind kind)
+    private static GameSessionOwner With(SessionHolderKind kind, GameSessionLimits? limits = null)
     {
-        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() }).Owner!;
+        var owner = GameSessionOwner.Create(Descriptor(limits) with { Hero = HeroStateTests.HalfElf() }).Owner!;
         var plain = InventoryStateTests.Facts(SessionItemType.Generic, 5600);
         var scripted = plain with { ScriptPoints = [SessionScriptPoint.RemoveItem] };
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new(
@@ -281,6 +281,20 @@ public sealed class DestroyRemoveScriptTests
         Assert.AreEqual((1, 2), (result.Messages.Count, nested?.Messages.Count), "the outer walk printed its own item's line, the nested break its two");
         Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObject(target).Condition);
         foreach (var item in new[] { "bread", "relic", "amulet", "glass" }) Assert.IsNotNull(Changed(owner, item, GameSessionOwner.ItemDroppedProperty), item + " lies on the ground once");
+    }
+
+    // ARC-SCRIPT-4540 (review): the walk's drops and the break's own writes must fit the map's change budget together before anything is dropped; otherwise the planned spill stays (one write by the spill cell) and no script runs half way.
+    [TestMethod]
+    public void A_break_whose_walk_and_final_write_do_not_fit_the_change_budget_together_stays_the_planned_spill()
+    {
+        using var owner = With(SessionHolderKind.Container, new GameSessionLimits(maxChangesPerMap: 3));
+        var host = Hosted(owner, FlagAndPrint());
+        host.AtLine = true;
+        owner.AttachObjectBreakScripts(() => host);
+        var result = owner.DamageObject(owner.Version, BreakTarget(), 100);
+        Assert.AreEqual((GameSessionDisposition.Changed, 0, 0), (result.Disposition, result.Messages.Count, host.RemoveAsks.Length), result.Failure.ToString());
+        Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObject(BreakTarget()).Condition);
+        Assert.IsNull(Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty), "the spill cell carries the items: no per-item write");
     }
 
     // ARC-SCRIPT-4540: without an attached host (or one that does not apply at a line) the break spills as before and runs no script.
