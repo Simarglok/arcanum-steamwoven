@@ -204,10 +204,10 @@ class PlanTests(unittest.TestCase):
                 self.plan("pr", "--stages", "cast", "--env", bad)
 
     def test_all_runs_the_sampled_stages_in_full_and_only_goes_with_them(self) -> None:
-        # ARC-DEV-395: container-click and walk check a sample unless --all, which sets the viewer's ARC_SMOKE_ALL.
+        # ARC-DEV-395: container-click (and slides) check a sample unless --all; walk is a stub always since ARC-DEV-4490. --all sets the viewer's ARC_SMOKE_ALL.
         sampled = self.plan("pr", "--stages", "walk", "--no-build")[-1].command
         self.assertFalse(any(part.startswith(smoke.ALL_ENV + "=") for part in sampled))
-        for argv in (("pr", "--stages", "walk,cast", "--all", "--no-build"),
+        for argv in (("pr", "--stages", "container-click,cast", "--all", "--no-build"),
                      ("map", "Arcanum1-024-fixed", "--stages", "container-click", "--all", "--no-build")):
             self.assertIn(smoke.ALL_ENV + "=1", self.plan(*argv)[-1].command)
         for argv in (("pr", "--all", "--crash-site"), ("pr", "--stages", "cast", "--all"), ("pr", "--zones", "census", "--all"),
@@ -219,9 +219,11 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(any(smoke.ALL_ENV + "=1" in step.command for step in self.plan("pr", "--stages", "slides", "--all", "--no-build")))
         self.assertFalse(any(smoke.ALL_ENV + "=1" in step.command for step in self.plan("pr", "--stages", "slides", "--no-build")))
         # a zone of a sampled stage takes --all too; the complete run always runs them in full
-        zone = self.plan("pr", "--zones", "walk", "--all", "--no-build")
+        zone = self.plan("pr", "--zones", "container-click", "--all", "--no-build")
         self.assertTrue(any(smoke.ALL_ENV + "=1" in step.command for step in zone))
-        self.assertFalse(any(smoke.ALL_ENV + "=1" in step.command for step in self.plan("pr", "--zones", "walk", "--no-build")))
+        self.assertFalse(any(smoke.ALL_ENV + "=1" in step.command for step in self.plan("pr", "--zones", "container-click", "--no-build")))
+        with self.assertRaisesRegex(ValueError, "--all goes with"):
+            self.plan("pr", "--zones", "walk", "--all", "--no-build")  # ARC-DEV-4490: walk has no full mode
         self.assertTrue(all(smoke.ALL_ENV + "=1" in step.command for step in self.plan("complete", "--no-build") if step.name.startswith("stages")))
         # with --auto the diff picks the zones, so --all is ignored (with a line) when none of them is sampled
         with mock.patch.object(smoke.smoke_zones, "changed_files", return_value=("abc", ("src/Arcanum.Session/GameSessionHeal.cs",))), \
@@ -232,11 +234,11 @@ class PlanTests(unittest.TestCase):
                 self.said.clear()
                 self.assertFalse(any(smoke.ALL_ENV + "=1" in step.command for step in self.plan("pr", "--auto", "--all", "--no-build")))
         self.assertTrue(any("--all ignored" in line for line in self.said))
-        self.assertEqual(smoke.SAMPLED_STAGES, {"container-click", "slides", "walk"})
+        self.assertEqual(smoke.SAMPLED_STAGES, {"container-click", "slides"})
         # the viewer reads the same variable the runner sets, in the stage the walk shares it with
         viewer = REPO / "tools/terrain-viewer/Godot"
         self.assertIn(f'"{smoke.ALL_ENV}"', (viewer / "TerrainViewerContainerClickSmoke.cs").read_text(encoding="utf-8"))
-        self.assertIn("SmokeAll", (viewer / "TerrainViewerAreaMapWalkSmoke.cs").read_text(encoding="utf-8"))
+        self.assertNotIn("SmokeAll", (viewer / "TerrainViewerAreaMapWalkSmoke.cs").read_text(encoding="utf-8"))
         # ARC-DEV-3116: the slides stage reads it too, picks its mode by it and prints which mode ran
         slides = (viewer / "TerrainViewerSlidesSmoke.cs").read_text(encoding="utf-8")
         self.assertIn("var full = SmokeAll;", slides)
@@ -377,9 +379,10 @@ class PlanTests(unittest.TestCase):
         for stage in smoke.SAMPLED_STAGES:
             self.assertLess(smoke.estimate((stage,)), smoke.estimate((stage,), full=True))
         self.assertEqual(smoke.estimate(("census",)), smoke.estimate(("census",), full=True))  # not sampled
-        steps = self.plan("pr", "--stages", "walk", "--all", "--no-build")
-        self.assertEqual(steps[-1].estimate, smoke.estimate(("walk",), full=True))
-        self.assertEqual(self.plan("pr", "--stages", "walk", "--no-build")[-1].estimate, smoke.estimate(("walk",)))
+        steps = self.plan("pr", "--stages", "container-click", "--all", "--no-build")
+        self.assertEqual(steps[-1].estimate, smoke.estimate(("container-click",), full=True))
+        self.assertEqual(self.plan("pr", "--stages", "container-click", "--no-build")[-1].estimate, smoke.estimate(("container-click",)))
+        self.assertEqual(smoke.estimate(("walk",)), smoke.estimate(("walk",), full=True))  # ARC-DEV-4490: a stub always
         imported = self.plan("pr", "--stages", "cast", imported=False)
         self.assertEqual(next(step for step in imported if step.name == "import").timeout, smoke.IMPORT_MINUTES)
         self.assertEqual(smoke.IMPORT_MINUTES, run_queue.DEFAULT_TIMEOUT_MINUTES["headless"])
