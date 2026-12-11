@@ -204,7 +204,7 @@ class PlanTests(unittest.TestCase):
                 self.plan("pr", "--stages", "cast", "--env", bad)
 
     def test_all_runs_the_sampled_stages_in_full_and_only_goes_with_them(self) -> None:
-        # ARC-DEV-395: container-click (and slides) check a sample unless --all; walk is a stub always since ARC-DEV-4490, which sets the viewer's ARC_SMOKE_ALL.
+        # ARC-DEV-395: container-click (and slides) check a sample unless --all; walk is a stub always since ARC-DEV-4490. --all sets the viewer's ARC_SMOKE_ALL.
         sampled = self.plan("pr", "--stages", "walk", "--no-build")[-1].command
         self.assertFalse(any(part.startswith(smoke.ALL_ENV + "=") for part in sampled))
         for argv in (("pr", "--stages", "container-click,cast", "--all", "--no-build"),

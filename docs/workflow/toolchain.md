@@ -180,8 +180,8 @@ history held about 500 runs of such copies of one template).
   always runs `./arcanum smoke pr --stages map` and `./arcanum smoke self-test` (both, every such PR).
 - **Sampled stages (ARC-DEV-395, owner decision 2026-11-11; `slides` since ARC-DEV-3116, 2026-11-24).** `container-click` and `walk` took 675 s and 525 s of the
   one Godot slot in that report (600 s and 363 s on an idle Mac when re-measured here) (ARC-DEV-384, deleted; the result is in this section), so by default they check a
-  sample; `--all` (on `pr` and `map`, with a run of one of them by `--stages` or its zone; it sets the viewer's `ARC_SMOKE_ALL=1`) runs the
-  full stage; the nightly `complete` run and `--zones complete` always run both in full. `container-click` clicks at most 3 containers of the window (ARC-DEV-4417: one admitted rubbish bin, one locked container and one other opening one; the sample was 8 and took 332 s, it takes about 40 s), spread over the (prototype, admitted open
+  sample (since ARC-DEV-4490 `walk` is a stub in every run and its whole route a headless test); `--all` (on `pr` and `map`, with a run of one of them by `--stages` or its zone; it sets the viewer's `ARC_SMOKE_ALL=1`) runs the
+  full stage; the nightly `complete` run and `--zones complete` always run `container-click` (and `slides`) in full. `container-click` clicks at most 3 containers of the window (ARC-DEV-4417: one admitted rubbish bin, one locked container and one other opening one; the sample was 8 and took 332 s, it takes about 40 s), spread over the (prototype, admitted open
   outcome) groups (every bin only with `--all`) (`ARC-DEV-395 container-click SAMPLE n of N` names them); `walk` (a stub always since ARC-DEV-4490, `--all` does not change it) plans and walks the
   route to a goal one window move from the start; the whole route of 71 moves runs headless in `QuestScenarioWindowWalkRealDataTests` (opt-in `DAT_ROOT`, about 99 s). What the sample no longer proves: for
   `container-click`, the click path of the containers left out (a pick lost behind another object or a roof, a wrong

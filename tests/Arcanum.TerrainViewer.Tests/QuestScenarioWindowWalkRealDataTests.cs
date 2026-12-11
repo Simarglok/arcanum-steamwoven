@@ -22,6 +22,8 @@ public sealed class QuestScenarioWindowWalkRealDataTests
     internal static readonly AreaStepCell Start = new(92958, 82592);
     // The stage's sample goal: route cell 700 of the full walk, about 10 window moves from the start.
     internal static readonly AreaStepCell SampleGoal = new(92613, 82756);
+    // The windowed stub's goal (TerrainViewerAreaMapWalkSmoke.WalkSampleGoal): route cell 71 of the full walk.
+    internal static readonly AreaStepCell StubGoal = new(92960, 82663);
     // ARC-DEV-4490: the stage's full goal, the middle of the Shrouded Hills town sector (1409, 1314): 88 sectors, 71 window moves (the windowed stage no longer walks it).
     internal static readonly AreaStepCell FullGoal = new(1409 * 64 + 32, 1314 * 64 + 32);
     private const int FrameLimit = 20000, StallFrames = 300;
@@ -42,6 +44,12 @@ public sealed class QuestScenarioWindowWalkRealDataTests
         var route = walk.PlanRoute(goal);
         Assert.AreEqual(AreaWindowRouteStatus.Found, route.Status, "NO_ROUTE " + route.Detail);
         var planSeconds = clock.Elapsed.TotalSeconds;
+        if (label == "full")
+        {
+            // ARC-DEV-4490: the windowed stub's goal (route cell 71) and this sample's goal (cell 700) are cells of this route; the viewer comment says this test plans it.
+            Assert.AreEqual(71, route.Cells.ToList().IndexOf(StubGoal), "STUB_GOAL_NOT_ROUTE_CELL_71");
+            Assert.AreEqual(700, route.Cells.ToList().IndexOf(SampleGoal), "SAMPLE_GOAL_NOT_ROUTE_CELL_700");
+        }
         var steer = new AreaWindowRouteSteer(route.Cells, goal);
 
         void Steer()
