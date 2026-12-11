@@ -467,7 +467,6 @@ public static class SteamwovenKitComposer
                 var unit = (double)rect.Width / AreaGameBarLayout.ScreenWidth;
                 var (buttonX, buttonY) = (Math.Floor(rect.X + button.X * unit + 0.5), Math.Floor(rect.Y + button.Y * unit + 0.5));
                 var ring = RingOf(layer.Part);
-                var half = ring.Units * unit / 2;
                 (laidLeft, laidTop) = AnchoredAt(buttonX, buttonY, unit, ring, layer.Disc, masterW, masterH, width, height);
             }
             var edges = PixelRect.FromEdges(laidLeft, laidTop, laidLeft + width, laidTop + height);

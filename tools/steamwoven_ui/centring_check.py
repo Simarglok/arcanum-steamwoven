@@ -377,7 +377,7 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
                     if drawn:
                         # What the player sees (#4390): the ring's opening against the centre of the dome as drawn, in every state the plate has; the worst state is the row.
                         state, px = max(((name, (centre[0] - at[0], centre[1] - at[1])) for name, at in drawn), key=lambda item: max(abs(item[1][0]), abs(item[1][1])))
-                if not state and art_of in BUTTON_DOMES:
+                if not state and plate is None and art_of in BUTTON_DOMES:
                     # What the player sees (#4391): the dome of the pack's frame of this button, at the art's own (unsnapped) rectangle.
                     dome = button.middle[0] + BUTTON_DOMES[art_of][0] * ppu[0], button.middle[1] + BUTTON_DOMES[art_of][1] * ppu[1]
                     px = centre[0] - dome[0], centre[1] - dome[1]
