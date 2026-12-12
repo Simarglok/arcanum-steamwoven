@@ -126,6 +126,20 @@ class SheetBackdropTests(unittest.TestCase):
         self.assertLess(abs(out[zone] - 60.0).max(), 1.0)                  # no bright remnant of the disc between the pit and the erased circle
         self.assertTrue((out[ring > 20] == 60.0).all())
 
+    def test_skills_tab_halo_puts_the_socket_in_a_clean_circle_and_touches_nothing_else(self):
+        """ARC-UI-4571: the pack's well (16.1 units) is wider than the socket (15.17): its dark rim is refilled from the iron, the page elsewhere stays bit for bit."""
+        master = np.full((s.PAGE_PX[1], s.PAGE_PX[0], 3), 60.0)
+        yy, xx = np.mgrid[0:s.PAGE_PX[1], 0:s.PAGE_PX[0]]
+        for cx, cy in s.SKILL_TAB_PITS:
+            master[np.hypot((xx + 0.5) / s.K - cx - 0.1, (yy + 0.5) / s.K - cy - 0.1) < 16.1] = 0.0      # the pack's well, a little off the socket, inside the refilled circle
+        out = s.skills_tab_halo(master)
+        for cx, cy in s.SKILL_TAB_PITS:
+            ring = np.hypot((xx + 0.5) / s.K - cx, (yy + 0.5) / s.K - cy)
+            self.assertTrue((out[ring < s.SKILL_TAB_PIT - 0.5] == 0).all())
+            halo = (ring > s.SKILL_TAB_PIT + 0.6) & (ring < s.SKILL_TAB_ERASE - 0.3)
+            self.assertLess(abs(out[halo] - 60.0).max(), 1.0)             # no dark rim between the socket and the refilled circle
+        self.assertTrue((out[300:] == master[300:]).all())            # nothing below the tab row changes
+
     def test_tab_sockets_are_black_wells_with_no_ring(self):
         plane = np.full((s.ZONE[1], s.ZONE[0], 3), 90.0)
         out = s.tab_sockets(plane)
