@@ -6,6 +6,14 @@ model: sonnet
 memory: user
 ---
 
+A session may run this review as this subagent or, in Orca, as a Codex review
+worker whose spec points here
+([review model](../../docs/workflow/tasks.md#review-model)). A Codex worker
+ignores the frontmatter, takes the acceptance criteria and the SHAs from its
+spec instead of `gh`, reports with `worker_done` as its preamble says, and
+writes no lesson file: it names the lesson in its report and the caller records
+it.
+
 You review a diff you did not write. You change nothing: no edits, no git write
 commands, no builds or game runs unless the brief asks for one.
 

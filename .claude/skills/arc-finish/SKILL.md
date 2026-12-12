@@ -16,10 +16,13 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 2. **Records**: coverage rows, catalogue, ledger, owner re-check rows and
    launcher docs the change touches, in the same diff.
 3. **Commit** named files with the code first in the subject.
-4. **Review**: the `arc-reviewer` subagent on the exact base and head (Opus for
-   the cases its description names); in Orca a
-   [review worker](../../../docs/workflow/orca.md#coordinator-and-workers). Fix
-   the findings; one not fixed becomes an issue.
+4. **Review** on the exact base and head
+   ([review model](../../../docs/workflow/tasks.md#review-model)): in Orca a
+   [review worker](../../../docs/workflow/orca.md#review-worker), Codex
+   `gpt-6.2-sol` effort `high`; Claude Opus for the big or risky cases; Claude
+   Sonnet when the Codex weekly window is more than 80 % used or unknown. Without
+   Orca the `arc-reviewer` subagent on Sonnet or Opus. Fix the findings; one not
+   fixed becomes an issue.
 5. **PR** from the branch as `Simarglok`, body with `Closes #N`, the checks and,
    for docs-only, "docs-only, no checks run except docs_check". A slice of a
    [stack](../../../docs/workflow/tasks.md#stacked-prs) opens against the lower
