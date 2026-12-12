@@ -530,7 +530,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = "method A (ARC-UI-2928): the family's one generated wood, tone fitted by family_backdrop.py; no kit part in it, the lens a plain stretch of wood the viewer opens"
         if ident == SHEET_BACKDROP:  # ARC-UI-2929 (BD-B): the character sheet's bare wood with black sockets under the parts
             part["status"], part["provenance"] = "master", f"codex:sheet_backdrop:{ident}"
-            part["note"] = "method A (ARC-UI-2929): the family's one generated wood fitted to art 22 by sheet_backdrop.py; no kit part in it, black sockets under them, the lens plain wood"
+            part["note"] = "method A (ARC-UI-2929): the family's one generated wood fitted to art 22 by sheet_backdrop.py; no kit part in it, black sockets under them, the lens carries the original's knot (pack frame, no ring; ARC-UI-4573)"
         if ident in SHEET_PAGES:  # ARC-UI-2929 (BD-B): pack first, the HD pack's frame with the round buttons taken out
             part["status"], part["provenance"] = "master", f"rule:sheet_backdrop:{ident}"
             part["note"] = ("pack first (#3206): the old HD pack's frame resampled by area to the master, the round buttons the game draws over it replaced by black sockets "
