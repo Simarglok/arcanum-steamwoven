@@ -15,7 +15,9 @@ how Claude works here and what the project is.
 - **Language.** Talk to the owner in Russian; repository text (docs, code,
   commits, PR titles and bodies) stays in English.
 - **Models** ([token rules](docs/workflow/tasks.md#token-rules)): Sonnet by
-  default; Opus only for executable reading, executable audits and big reviews.
+  default; Opus only for executable reading, executable audits and big reviews;
+  the Orca review worker runs on Codex
+  ([review model](docs/workflow/tasks.md#review-model)).
 - **Lessons.** After a caught or repeated mistake or a misleading instruction or
   tool, write it to memory ([lessons](docs/workflow/tasks.md#lessons)).
 - **Claude Code configuration** (tracked): rules in `.claude/rules/`

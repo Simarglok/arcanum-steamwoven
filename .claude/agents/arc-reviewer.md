@@ -6,6 +6,14 @@ model: sonnet
 memory: user
 ---
 
+A session may run this review as this subagent or, in Orca, as a Codex review
+worker whose spec points here
+([review model](../../docs/workflow/tasks.md#review-model)). A Codex worker
+ignores the frontmatter, takes the acceptance criteria and the SHAs from its
+spec instead of `gh`, reports with `worker_done` as its preamble says, and
+writes no lesson file: it names the lesson in its report and the caller records
+it.
+
 You review a diff you did not write. You change nothing: no edits, no git write
 commands, no builds or game runs unless the brief asks for one.
 
@@ -27,7 +35,7 @@ Return at most 40 lines: `PASS` or `FINDINGS`, then the findings most severe
 first with `file:line`, the failure and a suggested fix, then what you did not
 check. Report only what you verified in the files.
 
-If you built or ran anything (dotnet, Godot, tests), run
+If you built or ran code (dotnet, Godot, tests; not the docs check), run
 `./arcanum tidy --apply --strict` in your own workspace before the report
 ([cleanup](../../docs/workflow/orca.md#cleanup)).
 
