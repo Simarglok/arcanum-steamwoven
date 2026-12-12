@@ -139,6 +139,10 @@ class SheetBackdropTests(unittest.TestCase):
             halo = (ring > s.SKILL_TAB_PIT + 0.6) & (ring < s.SKILL_TAB_ERASE - 0.3)
             self.assertLess(abs(out[halo] - 60.0).max(), 1.0)             # no dark rim between the socket and the refilled circle
         self.assertTrue((out[300:] == master[300:]).all())            # nothing below the tab row changes
+        near = np.zeros(master.shape[:2], bool)
+        for cx, cy in s.SKILL_TAB_PITS:
+            near |= np.hypot((xx + 0.5) / s.K - cx, (yy + 0.5) / s.K - cy) < s.SKILL_TAB_ERASE + 1
+        self.assertTrue((out[~near] == master[~near]).all())          # the tab row outside the circles stays bit for bit
 
     def test_tab_sockets_are_black_wells_with_no_ring(self):
         plane = np.full((s.ZONE[1], s.ZONE[0], 3), 90.0)

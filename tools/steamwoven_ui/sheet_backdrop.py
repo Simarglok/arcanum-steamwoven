@@ -76,7 +76,7 @@ NOT_WOOD = ((0, 0, 125, 112), (100, 0, 500, 106), (3, 126, 115, 242), (8, 268, 5
 SKILL_DISC_X = ((31.99, 98.35), (205.75, 98.57))   # row 0 centres (left = minus, right = plus) in panel units; rows 66 apart
 SKILL_DISC_PIT = 14.4
 SKILL_DISC_ERASE = 15.6
-SKILL_TAB_PITS = ((38.07, 34.41), (92.01, 34.33), (146.29, 34.27), (200.36, 34.35))   # ARC-UI-4571: the four tab sockets' centres in the master (units), fitted to the dark disc of the accepted master
+SKILL_TAB_PITS = ((38.07, 34.41), (92.01, 34.33), (146.29, 34.27), (200.36, 34.35))   # ARC-UI-4571: the four tab sockets' centres in the master (units), fitted approximately to the hand-edited master of #3182 (centres within 0.02 units; the rebuild differs from it inside the sockets, see the PR)
 SKILL_TAB_PIT = 15.17                            # the socket's radius: the pack's well is 16.1 units, a 1 unit halo of its shadow rim lay round the socket the kit face fills
 SKILL_TAB_ERASE = 16.4                           # the circle refilled from the iron round it
 SPELL_TABS_ONE = (13, 38, 63, 88, 113, 138, 162, 187)
@@ -256,7 +256,7 @@ def skills_page(page: np.ndarray) -> tuple[np.ndarray, dict]:
 
 def skills_tab_halo(master: np.ndarray) -> np.ndarray:
     """ARC-UI-4571: the halo of the skills page's four tab sockets. The pack's well (16.1 units) is wider than the socket the kit's tab face fills (15.2), so a dark rim showed round the face. On the master (RGB, 846 x 1170) the circle of
-    `SKILL_TAB_ERASE` units at each socket is refilled from the iron round it (`inpaint`) and the black socket of `SKILL_TAB_PIT` is put back; the rest of the old well's rim outside the circle stays as the pack drew it."""
+    `SKILL_TAB_ERASE` units at each socket is refilled from the iron round it (`inpaint`) and the black socket of `SKILL_TAB_PIT` is put back; the erase radius covers the whole well plus 0.3 units. The hand edit of #3182 was not scripted, so this step reproduces it only approximately."""
     shape = master.shape[:2]
     mask = np.zeros(shape, bool)
     for cx, cy in SKILL_TAB_PITS:
