@@ -99,7 +99,7 @@ took the request. This is the standing request for Orca workers that the
 | --- | --- | --- |
 | Coordinator: the session the owner started | its workspace | Takes requests, creates issues, starts workers, answers or forwards their questions, reports results. It changes no code itself |
 | Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge |
-| Review worker: one per task | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it; changes nothing |
+| Review worker: one per task | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it, on [Codex or Claude](#review-worker); changes nothing |
 
 - Which session this is: a prompt with Task and Dispatch IDs makes a worker,
   which follows that preamble; a prompt that names it a handoff session makes one
@@ -124,7 +124,8 @@ issue), known decisions, at most 40 lines. A worker may not start subagents or
 other workers unless its task says so, so every task spec says: the worker may
 use its own subagents, and it starts one review worker for its diff, is that
 worker's coordinator and waits for the review's report before sending its own. A
-re-review after fixes goes to the same review worker with `orchestration send`.
+re-review after fixes goes to the same review worker with `orchestration send`,
+unless the [review worker](#review-worker) rule moves it to a new one.
 
 ```text
 git fetch origin main
@@ -148,9 +149,8 @@ orca orchestration worker-start --environment local --spec-file FILE \
   a failed command leaves the usage unknown; the status bar's Usage popover shows
   the same limits.
 - A review passes the candidate branch as `--base-branch` and its name ends in
-  `-review`.
-- `MODEL` follows the [token rules](tasks.md#token-rules) and the
-  [review model](tasks.md#review-model).
+  `-review`; its agent and model are [below](#review-worker).
+- `MODEL` follows the [token rules](tasks.md#token-rules).
 - `--keep-open` leaves the chat open for the owner after the worker reports.
 - At most four workers at once; Godot runs and builds of all of them go through
   the one [launch queue](toolchain.md#launch-queue-arc-dev-033).
@@ -159,6 +159,40 @@ orca orchestration worker-start --environment local --spec-file FILE \
   dispatch:ID --subject "..." --body "..."` steers it and
   `orca orchestration worker-read --dispatch ID` reads it.
 - A failed start is not repeated blindly: follow what its receipt prints.
+
+#### Review worker
+
+The agent and model follow the [review model](tasks.md#review-model):
+
+| Case | `worker-start` options |
+| --- | --- |
+| Diff over about 800 changed lines, or original-game mechanics, save schema or threading | `--agent claude --model opus` |
+| Any other diff, Codex `status` `ok` and a `weekly` value of at most 80 | `--agent codex --model gpt-6.2-sol --effort high` |
+| Any other diff, Codex `weekly` above 80 or absent, `status` not `ok` or the check failed | `--agent claude --model sonnet` |
+
+Run the usage check above before every start and before sending a re-review to a
+Codex worker; when the answer is by then Sonnet, release the Codex worker
+(`orca orchestration worker-release --dispatch ID`) and start a new Sonnet worker
+for the re-review.
+
+```text
+orca orchestration worker-start --environment local --spec-file FILE \
+  --task-title "ARC-TYPE-N review" --worktree new-child --name arc-type-n-slug-review \
+  --base-branch arc-type-n-slug --agent codex --model gpt-6.2-sol --effort high \
+  --keep-open --json
+```
+
+Codex has no Claude subagents and may have no network without an approval, so its
+spec says, besides the worktree and the issue:
+
+- read `.claude/agents/arc-reviewer.md` and follow it as its instructions;
+- change nothing;
+- the full base and head SHAs: take the diff with `git diff BASE...HEAD` and read
+  files locally;
+- the issue's acceptance criteria, copied into the spec;
+- report `PASS` or `FINDINGS` with the findings in the `worker_done` body.
+
+The shared Codex configuration is not edited for a review.
 
 #### Stacked workers
 
@@ -495,7 +529,7 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   result in its report. An unreleased review worker is never removed by the
   rule: it outlives its removed parent and shows without a parent (see below).
 - **Review worker tidy** (ARC-DEV-4562): a review worker that built or ran
-  anything runs `./arcanum tidy --apply --strict` in its own workspace before
+  code (`dotnet`, Godot, tests; not the docs check) runs `./arcanum tidy --apply --strict` in its own workspace before
   its report, so bin/obj do not keep the workspace.
 - **Archive script blocks removal.** While Orca's Worktree hooks "Archive script"
   is set, Orca does not auto-remove orchestration worker workspaces

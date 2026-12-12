@@ -249,11 +249,20 @@ the cost.
 
 ### Review model
 
-Owner decision 2026-10-29 (ARC-DEV-057, token audit of 2026-10-29, item 4):
+Owner decision 2026-12-12 (ARC-DEV-4576), amending the one of 2026-10-29
+(ARC-DEV-057, token audit of 2026-10-29, item 4):
 
-- The independent review runs on Sonnet by default. Use Opus for a diff over
-  about 800 changed lines or one that changes original-game mechanics, the save
-  schema or threading. Readings of the original executable stay on Opus.
+- The independent review runs on Codex, model `gpt-6.2-sol`, effort `high`, as
+  an Orca [review worker](orca.md#review-worker).
+- A diff over about 800 changed lines, or one that changes original-game
+  mechanics, the save schema or threading, is reviewed on Claude Opus. Codex
+  replaces only Sonnet.
+- Codex is not used when less than 20 % of its weekly limit remains (more than
+  80 % used) or the usage is unknown (a status other than `ok`, no weekly value
+  or a failed check): the review then runs on Claude Sonnet.
+- A session without Orca reviews with the `arc-reviewer` subagent on Sonnet, or
+  Opus for the cases above.
+- Readings of the original executable stay on Opus.
 
 Why: in the token audit of 2026-10-29, reviews were 8 percent of the week's
 cache-read tokens (146 review subagents), all of them on Opus.
@@ -268,8 +277,8 @@ not stated elsewhere; the others are
 [review model](#review-model).
 
 - **Model.** Sonnet by default. Opus only for reading the original executable,
-  executable audits and big reviews (thresholds in the
-  [review model](#review-model)).
+  executable audits and big reviews (thresholds, and the Codex review worker, in
+  the [review model](#review-model)).
 - **One thread, one issue.** The thread ends as
   [one task per thread](#one-task-per-thread) says (merge, owner review or
   cancel), at once and without further work. Anything found on the way is a new
