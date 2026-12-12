@@ -258,8 +258,8 @@ Owner decision 2026-12-12 (ARC-DEV-4576), amending the one of 2026-10-29
   mechanics, the save schema or threading, is reviewed on Claude Opus. Codex
   replaces only Sonnet.
 - Codex is not used when less than 20 % of its weekly limit remains (more than
-  80 % used) or the usage is unknown (a status other than `ok`, or a failed
-  check): the review then runs on Claude Sonnet.
+  80 % used) or the usage is unknown (a status other than `ok`, no weekly value
+  or a failed check): the review then runs on Claude Sonnet.
 - A session without Orca reviews with the `arc-reviewer` subagent on Sonnet, or
   Opus for the cases above.
 - Readings of the original executable stay on Opus.

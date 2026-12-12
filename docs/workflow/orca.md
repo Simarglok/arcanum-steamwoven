@@ -124,7 +124,8 @@ issue), known decisions, at most 40 lines. A worker may not start subagents or
 other workers unless its task says so, so every task spec says: the worker may
 use its own subagents, and it starts one review worker for its diff, is that
 worker's coordinator and waits for the review's report before sending its own. A
-re-review after fixes goes to the same review worker with `orchestration send`.
+re-review after fixes goes to the same review worker with `orchestration send`,
+unless the [review worker](#review-worker) rule moves it to a new one.
 
 ```text
 git fetch origin main
@@ -166,12 +167,13 @@ The agent and model follow the [review model](tasks.md#review-model):
 | Case | `worker-start` options |
 | --- | --- |
 | Diff over about 800 changed lines, or original-game mechanics, save schema or threading | `--agent claude --model opus` |
-| Any other diff, Codex `status` `ok` and `weekly` at most 80 | `--agent codex --model gpt-6.2-sol --effort high` |
-| Any other diff, Codex `weekly` above 80, `status` not `ok` or the check failed | `--agent claude --model sonnet` |
+| Any other diff, Codex `status` `ok` and a `weekly` value of at most 80 | `--agent codex --model gpt-6.2-sol --effort high` |
+| Any other diff, Codex `weekly` above 80 or absent, `status` not `ok` or the check failed | `--agent claude --model sonnet` |
 
 Run the usage check above before every start and before sending a re-review to a
-Codex worker; when the answer is by then Sonnet, the re-review goes to a new
-Sonnet worker.
+Codex worker; when the answer is by then Sonnet, release the Codex worker
+(`orca orchestration worker-release --dispatch ID`) and start a new Sonnet worker
+for the re-review.
 
 ```text
 orca orchestration worker-start --environment local --spec-file FILE \
@@ -527,7 +529,7 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   result in its report. An unreleased review worker is never removed by the
   rule: it outlives its removed parent and shows without a parent (see below).
 - **Review worker tidy** (ARC-DEV-4562): a review worker that built or ran
-  anything runs `./arcanum tidy --apply --strict` in its own workspace before
+  code (`dotnet`, Godot, tests; not the docs check) runs `./arcanum tidy --apply --strict` in its own workspace before
   its report, so bin/obj do not keep the workspace.
 - **Archive script blocks removal.** While Orca's Worktree hooks "Archive script"
   is set, Orca does not auto-remove orchestration worker workspaces
