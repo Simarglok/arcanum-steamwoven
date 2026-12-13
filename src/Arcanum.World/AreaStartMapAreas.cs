@@ -1,7 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Travel;
-using Arcanum.World;
+using Arcanum.Simulation;
 
 namespace Arcanum.World;
 
@@ -26,14 +26,15 @@ public static class AreaStartMapAreas
         return WorldTravelGeometry.AreaAt(data.TravelAreas, new(cell.X, cell.Y), TownMap);
     }
 
-    /// <summary>ARC-WORLD-1159: whether the sector of a location of the start map has a town map of its own (a non-zero town map number); the roll is refused in such a sector. The sectors the shown map
-    /// loaded answer for themselves, an area's own sector from the world-map data; any other sector reads as none (a limit: its file is not read here).</summary>
+    /// <summary>0x558ED5 calls the sector town test independently of the hero's nearest area.
+    /// Shown state wins even when it says the sector has no town map.</summary>
+    [OriginalFunction(0x4BE380, OriginalFunctionScope.Partial)]
     public static bool InTownMapSector(AreaWorldMapData data, IReadOnlyList<AreaSectorRecord> shownSectors, TravelLocation location)
     {
         ArgumentNullException.ThrowIfNull(data); ArgumentNullException.ThrowIfNull(shownSectors);
         var sector = WorldTravelGeometry.Sector(location);
         foreach (var shown in shownSectors)
             if (shown.Coordinate.X == sector.X && shown.Coordinate.Y == sector.Y) return shown.Present && (shown.Townmap ?? 0) != 0;
-        return data.AreaTownMaps.TryGetValue(sector, out var known) && known != 0;
+        return data.AreaTownMaps.TryGetValue(sector, out var known) ? known != 0 : data.RemoteTownSectors.Contains(sector);
     }
 }

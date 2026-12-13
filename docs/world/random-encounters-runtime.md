@@ -49,8 +49,23 @@ For a fired roll: an open world map closes; during a journey `LandWorldMap` ends
 - The arming is at the first event pass of a host with tables, not at a new game's start; a save from before holds no event and arms at its first pass.
 - The `-norandom` switch is not read.
 - The creatures do not face the roll's place. A tile outside the shown window is not tested for blocking.
-- A sector's town map is read from the shown sectors, else the area table; no other source is read.
 - A roll on another map, or with the hero in a named area, only re-arms.
+
+## Marker town map (ARC-WORLD-4604)
+
+The [regional audit](encounter-regions.md#direct-route-control) found a reconstruction slip.
+The hero area check still requires a matching area. After chance and power,
+0x558ED5–0x558EEA checks the marker's own 64×64 sector via 0x4CFC50 and
+0x4BE380. Any nonzero town ID blocks before terrain, even one sector short
+of an anchor. A failed sector lookup returns zero.
+
+At load, the viewer reads each authored start-map sector once through
+`WorldCatalog.ReadSector` under the catalog file and decode limits.
+It keeps the anchor IDs and a set of other sectors with nonzero IDs.
+Missing or refused files contribute zero. Shown state wins, including zero.
+No file reads or map scans occur in the roll. With no shown sectors,
+`AreaEncounterRealDataTests` checks that (79136,105568) blocks and
+(79200,105504) passes this gate on the installed module.
 
 ## Verification
 

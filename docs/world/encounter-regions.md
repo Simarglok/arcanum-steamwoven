@@ -9,8 +9,8 @@ before looking up a prototype. Steamwoven used it directly. This turns a
 Black Bear into a Slime Demon and a Kite Scout into a Slaver Araya.
 [#4603](https://github.com/Simarglok/arcanum-steamwoven/issues/4603) corrected
 that reconstruction slip for new encounters. The build column and route odds
-below describe the earlier build. See the [installed row checks](random-encounters-runtime.md#verification). A separate [town check](https://github.com/Simarglok/arcanum-steamwoven/issues/4604)
-can allow extra rolls near arrival. Neither finding requires changing weights.
+below describe the earlier build. See the [installed row checks](random-encounters-runtime.md#verification). The [remote town fix](https://github.com/Simarglok/arcanum-steamwoven/issues/4604)
+also closes the extra roll opportunity near arrival. Neither finding requires changing weights.
 
 ## Recorded journey
 
@@ -180,7 +180,7 @@ leg, on map 1, no rest, no sector changes. Level and flags as above.
 | Second 117–211 | 4,4 then 4,0 on 211 | 5% | 2 | 38/39 |
 | Second 212–334 | 0,0 | 5% | 2 | 2/3 |
 
-**Town discrepancy.** At 0x558ED5 via 0x4CFC50 and 0x4BE380 any nonzero
+**Town discrepancy in the earlier build (corrected by ARC-WORLD-4604).** At 0x558ED5 via 0x4CFC50 and 0x4BE380 any nonzero
 sector town word at +0x4640 blocks. With no remote sectors shown,
 `InTownMapSector` only knows area anchors. First 39/40 have town 3
 and second 333 has town 6 despite the build returning false. In

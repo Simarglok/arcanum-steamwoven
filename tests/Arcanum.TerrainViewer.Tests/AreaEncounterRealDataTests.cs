@@ -34,6 +34,19 @@ public sealed class AreaEncounterRealDataTests
             tables.Tables.SelectMany(t => t).Count(r => r.TriggerCap >= 0), tables.Tables.SelectMany(t => t).Sum(r => r.Groups.Count)));
     }
 
+    [TestMethod, TestCategory("RealData")]
+    public void Dernholm_approach_checks_the_actual_remote_sector_before_the_anchor()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the installed marker controls.");
+        var loaded = AreaWorldMap.LoadData(Path.Combine(root, "modules", "Arcanum.dat"));
+        var data = loaded.Data ?? throw new AssertFailedException(loaded.Detail);
+        Assert.AreEqual(6, data.AreaTownMaps[new(1236, 1650)]);
+        Assert.IsFalse(data.AreaTownMaps.ContainsKey(new(1236, 1649)));
+        Assert.IsTrue(AreaStartMapAreas.InTownMapSector(data, [], new(79136, 105568)));
+        Assert.IsFalse(AreaStartMapAreas.InTownMapSector(data, [], new(79200, 105504)));
+    }
+
     private sealed class Draws(params int[] values) : IEncounterRolls
     {
         private readonly Queue<int> _remaining = new(values);
