@@ -44,3 +44,74 @@ For a fired roll: an open world map closes; during a journey `LandWorldMap` ends
 ## Verification
 
 `EncounterTablesTests`, `EncounterRulesTests` (Simulation), `EncounterStateTests` (Session: the chain, the roll, the critters, the counts, the save and the schema step), `AreaWorldMapTests` (the town-map sector test, the tables on the data), a census of the installed tables under `RealData` (`AreaEncounterRealDataTests`), and the native stage `encounters` (a native smoke run has no encounters for any other stage: a roll would close the windows and end the journeys they observe, and the chain's draws would move the seeded stream they count on) (`./arcanum smoke pr --stages encounters`): a forced roll makes critters that the AI host holds, closes the rest window, closes the world map and locks its opener for 4 s, and ends a journey in a landing at the marker.
+
+## Shrouded Hills encounter replay (ARC-WORLD-4584)
+
+**Verdict for selection only — in the original.** A level 8 hero can draw two
+level 35 opponents here. The hero's level gates the row. It neither caps the
+creatures' levels nor scales them to the party. No selection divergence was
+found against the retail reading in PO13–PO18 above. This comparison uses that
+reading and locally mounted data, without running a retail battle.
+
+### What the report establishes
+
+Ctrl+B 2026-12-13_12-09-42, build `a03c5fac95`, map 1. After misses at
+(89632,85280) and (89248,86048), the log at 08:09:31.854 UTC records a non-rest
+roll at (88864,86816), table 37, row 53700, two made, none lost. The landing
+ten milliseconds later has the same coordinates. The save has hero level 8,
+one use of this row and two creations (critter 4 and 5) at game time
+863104191 ms, also the re-arm event's origin. That gives hour 23 by
+`ClockCalendar.TryDerive`. Both are prototype 27336 at (88864,86811) and
+(88865,86811), the north pair from `EncounterRules.Spot`.
+
+The save also contains four later creations of prototype 27337 (6–9).
+The ARC-WORLD-081 log places each near 4 or 5. They are separate from the two
+made by this roll. To check base levels, open the same game stack with
+`AreaContentRoot.Discover` and `ContentStack.OpenShared`, read each number with
+`ContentPrototypes.Open` and `PrototypeRecords.Read` in a local World test,
+and inspect field 38, element 17, first word. The results are 35 for 27336
+and 15 for 27337. These are prototype levels, without battle modifiers.
+The later scripts and combat difficulty are outside this selection check.
+
+### Reproduce with local inputs
+
+1. Call `AreaWorldMap.LoadData` with the installed Arcanum module archive.
+   At the marker above, `WorldTravelGeometry.Sector` gives (1388,1356).
+   With empty shown sectors, `AreaStartMapAreas.AreaAt` coalesced to zero
+   gives no named area and `InTownMapSector` is false. This checks the landing
+   cell using the area table. The pre-landing hero tile and shown sectors
+   were not recovered. The live hook checks the hero tile separately from
+   the travel marker (PO15, PO19).
+2. Use the loaded `Encounters` and `EncounterRules.RegionValue`. The first
+   matching frequency and power circles are centred at (88128,78848), radius
+   9600, giving 4 percent and power 1. No override applies. Read the sector
+   with `Sectors.TerrainWordAt` and decode with `TerrainWord`. Types 4 and 4
+   give value 7. PO16–PO17 therefore give 1 + 2 × (1 + 3 × 7) − 8 = 37.
+3. Call `EncounterRules.Roll` with that marker, types 4 and 4, town and rest
+   false, hour 23, level 8, flags false and prior uses zero. The last two
+   are replay defaults. None of the four eligible rows requires a flag or
+   limits uses. As in 0x559150, `RunRandomEncounter` supplies the hero's
+   level, with no follower or party average. Row 53700 accepts 0 through 15.
+   At 0x559010 the pick is strictly below the weight. With total 120 and
+   first weight 50, picks 1–49 select this row. The size range is 1–2.
+4. Feed `IEncounterRolls` the inclusive draws below in order. Both matching
+   sequences fire row 53700, size two, prototype 27336, north. The other
+   rows in this comparison are synthetic boundary checks.
+
+| Hero level | Chance, pick, size if variable, side | Observed |
+| --- | --- | --- |
+| 8 | 1, 31, 2, 87 | 53700 |
+| 8 | 1, 40, 2, 77 | 53700 |
+| 15 | 1, 49, 2, 51 | 53700 |
+| 8 | 1, 50, 51 | 53701, fixed size one |
+| 16 | 1 | No eligible row |
+
+The exact draw position is **ambiguous**. The saved deadline 893824191 ms
+minus the re-arm origin gives 512 minutes. To repeat the inference locally,
+construct `SeededRandom` with the save's hexadecimal seed at each prior draw
+count from 0 through 15250 (15255 saved draws minus five). Using `TryNext`,
+require 512 in 300–700 before testing chance in 1–100 (at most 4), pick in
+1–120 (below 50), size in 1–2 (two) and side in 1–100. Discard runs exceeding
+the saved count. Only counts 9333 and 14682 match, respectively the first
+and second sequences above. Both also predict north. The log gives no
+pre-roll counter to distinguish them. Neither sequence is a recorded trace.
