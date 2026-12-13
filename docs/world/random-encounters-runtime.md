@@ -47,11 +47,12 @@ For a fired roll: an open world map closes; during a journey `LandWorldMap` ends
 
 ## Shrouded Hills encounter replay (ARC-WORLD-4584)
 
-**Verdict for selection only — in the original.** A level 8 hero can draw two
-level 35 opponents here. The hero's level gates the row. It neither caps the
-creatures' levels nor scales them to the party. No selection divergence was
-found against the retail reading in PO13–PO18 above. This comparison uses that
-reading and locally mounted data, without running a retail battle.
+**Corrected by [ARC-WORLD-4602](encounter-regions.md).** The region,
+table 37 and row 53700 agree with retail. The two level 35 creatures in
+this Steamwoven save are a **reconstruction slip**. The encounter supplies
+basic number 27336. Retail adds 20 and selects level 3 Kite Scout 27356.
+The following replay describes the observed build through the draw and
+its incorrect use of the basic number as a file ID.
 
 ### What the report establishes
 
