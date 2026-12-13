@@ -27,6 +27,17 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger PO13–PO19](..
 7. Group sizes (a draw only when a group's minimum differs from its maximum); a total of 0 ends the roll.
 8. A draw of 1..100 below 51 puts the groups west of the place, else north of it; each creature stands on its ring spot (the first of a group one tile on, later ones in rings of three). A blocked spot is searched again from the hero's tile with six steps; a creature still blocked or on a critter's tile is destroyed. The first creature of every group after the first stands on the first group's first tile, so it is lost (the original's quirk, kept).
 
+**Prototype lookup (ARC-WORLD-4603).** Each group stores a signed 32-bit
+basic number. Zero ends the slots before the size draw. On a fired roll,
+`EncounterRules.Roll` resolves one file ID per active slot, even when the
+raw ID exists. The retail 1.0.7.4 exports show 0x559260 → 0x559550 →
+0x4685A0 → 0x468860, adding decimal 20 at 0x468867 before 0x4E6540
+builds the type-1 ID. Session creation and hosting use the result directly.
+Scripts already convert their own operands (PG8). Saved creations retain
+their recorded IDs. For malformed input we refuse negative and overflowing
+numbers and IDs beyond the session limit, counting those creatures as lost.
+This guard avoids retail's unchecked arithmetic.
+
 The creatures are the session's created critters (`oid:critter:n`) with no encounter flag, hosted by the AI host and given their goods by the viewer's creation path. The AI makes them hostile or not as their prototypes say.
 
 ## Closing the windows (viewer)
@@ -43,7 +54,17 @@ For a fired roll: an open world map closes; during a journey `LandWorldMap` ends
 
 ## Verification
 
-`EncounterTablesTests`, `EncounterRulesTests` (Simulation), `EncounterStateTests` (Session: the chain, the roll, the critters, the counts, the save and the schema step), `AreaWorldMapTests` (the town-map sector test, the tables on the data), a census of the installed tables under `RealData` (`AreaEncounterRealDataTests`), and the native stage `encounters` (a native smoke run has no encounters for any other stage: a roll would close the windows and end the journeys they observe, and the chain's draws would move the seeded stream they count on) (`./arcanum smoke pr --stages encounters`): a forced roll makes critters that the AI host holds, closes the rest window, closes the world map and locks its opener for 4 s, and ends a journey in a landing at the marker.
+`EncounterTablesTests`, `EncounterRulesTests` (Simulation), `EncounterStateTests` (Session: the chain, the roll, the critters, the counts, the save and the schema step), `AreaWorldMapTests` (the town-map sector test, the tables on the data), a census and installed row replays under `RealData` (`AreaEncounterRealDataTests`), and the native stage `encounters` (a native smoke run has no encounters for any other stage: a roll would close the windows and end the journeys they observe, and the chain's draws would move the seeded stream they count on) (`./arcanum smoke pr --stages encounters`): a forced roll makes critters that the AI host holds, closes the rest window, closes the world map and locks its opener for 4 s, and ends a journey in a landing at the marker.
+
+The opt-in `AreaEncounterRealDataTests` replays installed tables at the
+[recorded markers](encounter-regions.md#five-checks-that-passed) with
+controlled rolls. It forces the selected basic numbers and sizes through a
+session event on an open synthetic sector, checks field 22 against the
+description catalogue and verifies AI admission. Row 53600 gives Black
+Bear 28419, 53700 Kite Scout 27356, 53802 four Wolves 28339. For 53801,
+one Black Bear 28419 and three Black Bear Cubs 28423 yield the bear and
+two hosted cubs after the shared first spot collision. The recorded
+one-cub roll lost its only cub. This check does not replay the whole journey.
 
 ## Shrouded Hills encounter replay (ARC-WORLD-4584)
 
@@ -96,7 +117,7 @@ The later scripts and combat difficulty are outside this selection check.
    At 0x559010 the pick is strictly below the weight. With total 120 and
    first weight 50, picks 1–49 select this row. The size range is 1–2.
 4. Feed `IEncounterRolls` the inclusive draws below in order. Both matching
-   sequences fire row 53700, size two, prototype 27336, north. The other
+   sequences now fire row 53700, size two, basic 27336 → file 27356, north. The other
    rows in this comparison are synthetic boundary checks.
 
 | Hero level | Chance, pick, size if variable, side | Observed |

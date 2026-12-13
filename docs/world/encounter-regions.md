@@ -7,8 +7,9 @@ ARC-WORLD-4602 · FR-TRAVEL-003 · 2026-12-13 · Evidence only
 correctly reproduced the draw. Retail adds 20 to the basic creature number
 before looking up a prototype. Steamwoven used it directly. This turns a
 Black Bear into a Slime Demon and a Kite Scout into a Slaver Araya.
-[#4603](https://github.com/Simarglok/arcanum-steamwoven/issues/4603) tracks
-that reconstruction slip. A separate [town check](https://github.com/Simarglok/arcanum-steamwoven/issues/4604)
+[#4603](https://github.com/Simarglok/arcanum-steamwoven/issues/4603) corrected
+that reconstruction slip for new encounters. The build column and route odds
+below describe the earlier build. See the [installed row checks](random-encounters-runtime.md#verification). A separate [town check](https://github.com/Simarglok/arcanum-steamwoven/issues/4604)
 can allow extra rolls near arrival. Neither finding requires changing weights.
 
 ## Recorded journey
@@ -104,9 +105,9 @@ read of the configured stack. No retail battle or executable run.
    0x468860 adds decimal 20 at 0x468867 before 0x4E6540 builds
    the type-1 ID, 0x4E50E0 resolves it and 0x43CBA0 creates it.
    No raw-first fallback or name search. All 80 distinct parsed basic
-   numbers resolve with +20, only 72 directly. `EncounterRules.Roll`
-   forwards the basic numbers unchanged and `RunRandomEncounter`
-   uses them as file IDs. Prototype sources are pre-module. The
+   numbers resolve with +20, only 72 directly. In the audited build,
+   `EncounterRules.Roll` forwarded the basic numbers unchanged and
+   `RunRandomEncounter` used them as file IDs. Prototype sources are pre-module. The
    relevant files resolve in DataDirectory. Read field 22 against
    description.mes (BaseArchive 2), field 38 element 17 for base level.
    Easy gates the table and hero eligibility. It never bounds NPC level.
