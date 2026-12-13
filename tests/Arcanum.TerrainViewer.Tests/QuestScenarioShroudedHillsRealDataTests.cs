@@ -1,6 +1,10 @@
+using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Party;
 using Arcanum.TerrainViewer.Core.Scenario;
+using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.TerrainViewer.Tests;
@@ -32,7 +36,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     private static readonly int[] DocReplies = [2, 53, 55, 58, 64, 385, 361, 79, 91, 98, 100, 113, 115, 118, 120];
 
     // The chain up to the fight and the heartbeat talk it ends with (both rule modes: the Steamwoven-only rules ahead of it need none of the tails below).
-    internal static QuestStep[] Steps(RuleMode mode = RuleMode.Steamwoven) => [.. Prefix(), .. Payment(mode), .. Tail(mode)];
+    internal static QuestStep[] Steps(RuleMode mode = RuleMode.Steamwoven) => [.. Prefix(), .. Payment(mode, FarFromClinic), .. Tail(mode)];
 
     private static QuestStep[] Prefix() =>
     [
@@ -90,13 +94,14 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     ];
 
     // The payment talk, in the rule mode of the run: the original's rules are taken from here on (set-up), after the Steamwoven-only steps (the walk out of the house) that lead to the fight.
-    private static QuestStep[] Payment(RuleMode mode) =>
+    private static QuestStep[] Payment(RuleMode mode, CellCoord start) =>
     [
-        new("set-up: the talk ends where the owner's save had it, 32 tiles in x and 24 in y from the clinic tile, the cell of the owner's save (Doc stands there while the dialog is open): the far-walk rule's edge", world => world.PlaceNpc(Doc, FarFromClinic),
-            [new("npc-placed", "1280", "90250,84179 placed")]),
+        new("set-up: place Doc while the payment dialog is open", world => world.PlaceNpc(Doc, start),
+            [new("npc-placed", "1280", $"{start.X},{start.Y} placed")]),
         .. mode == RuleMode.Original ? [new QuestStep("set-up: the original's rules from the payment talk on (ledger DOC4-DOC6)", world => world.UseRules(RuleMode.Original), [])] : Array.Empty<QuestStep>(),
         new("ARC-SCRIPT-4299 the payment talk (script 1280 line 2, node 186): the heartbeat disbanded Doc, the talk's end resumes line 22 and sends him to his clinic tile", world =>
         {
+            Assert.AreEqual(start, world.CellOf(world.EntityOf(Doc)));
             world.Converse(PaymentReplies);
             world.ProbeLeader(Doc);
         }, [new("reply", "1280", "187"), new("reply", "1280", "192"), new("dialog-end", "1280"), new("script-walk", "1280", "90218,84155 started"), new("resumed", "1280", "line 22 ScriptEnded"), new("leader", "1280", "none")]),
@@ -151,12 +156,39 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
 
     private static QuestStep[] SteamwovenWalk() =>
     [
-        new("ARC-SCRIPT-4299 #4165 Steamwoven (ledger DOC3, DOC6): Doc walks to the clinic tile (a disbanded body takes the script's walk, DOC3; a far walk goes by the corridor, DOC6)", world =>
+        new("ARC-AI-4580: the free body settles at the payment walk's day post and the next route pass accepts it", world =>
         {
-            world.WaitUntil(() => world.CellOf(world.EntityOf(Doc)) is { } at && Math.Max(Math.Abs(at.X - Clinic.X), Math.Abs(at.Y - Clinic.Y)) <= 1, ToTheClinic);
-            world.ProbeNear(Doc, Clinic, 1);
-        }, [new("at", "1280", "within 1 of 90218,84155")]),
+            var id = world.EntityOf(Doc);
+            var map = world.Area.Snapshot.RuntimeMap;
+            AreaCompanion Body() => world.Group()!.Companions.Single(c => c.Entity == id);
+            Assert.AreEqual(CompanionStanding.Free, Body().Standing);
+            Assert.AreEqual(House, Body().Template.HomeWorld);
+            Assert.AreEqual(new AreaRouteLocation(90218, 84155), AreaUseScriptHost.Standpoint(world.Session, map, id, day: true));
+            Assert.AreEqual(new AreaRouteLocation(90240, 84183), AreaUseScriptHost.Standpoint(world.Session, map, id, day: false));
+
+            // CellOf reads the group's live committed cell first. Entry can precede the end of the step.
+            Assert.IsTrue(world.WaitUntil(() => world.CellOf(id) == Clinic && Body().Grid.State.Phase == MovementPhase.Settled, ToTheClinic),
+                $"Doc stopped at {world.CellOf(id)} with {world.Ai.TraceOf(id)?.Route}");
+            // The trace retains the last verdict, possibly from the approach. Clear only its diagnostic field.
+            if (world.Ai.TraceOf(id) is { } previous) previous.Route = null;
+            Assert.IsTrue(world.WaitUntil(() => world.Ai.TraceOf(id)?.Route != null, 400), "No fresh route decision after arrival");
+            Assert.IsTrue(NpcRouteRules.IsDay(world.Session.QueryClockSnapshot().Hour));
+            Assert.AreEqual("standpoint AtStandpoint", world.Ai.TraceOf(id)?.Route);
+            Assert.AreEqual(CompanionStanding.Free, Body().Standing);
+            Assert.AreEqual(MovementPhase.Settled, Body().Grid.State.Phase);
+            Assert.AreEqual(Clinic, world.Ai.Tile(id));
+            world.ProbeNear(Doc, Clinic, 0);
+        }, [new("at", "1280", "within 0 of 90218,84155")]),
     ];
+
+    [TestMethod, TestCategory("RealData")]
+    public void Doc_settles_at_the_day_post_from_the_reported_payment_cell()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required."); return; }
+        using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
+        var results = QuestRunner.Run(world, [.. Prefix(), .. Payment(RuleMode.Steamwoven, new(90248, 84179)), .. SteamwovenWalk()]);
+        Assert.IsFalse(results.Any(r => r.Failed), QuestRunner.Report(results));
+    }
 
     [TestMethod, TestCategory("RealData")]
     public void The_Shrouded_Hills_chain_with_the_original_rules_from_the_payment_talk_on()
