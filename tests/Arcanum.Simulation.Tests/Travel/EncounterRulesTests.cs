@@ -44,7 +44,7 @@ public sealed class EncounterRulesTests
             for (var i = 0; i < tableRows.Length; i++)
             {
                 var row = tableRows[i];
-                var groups = string.Join(", ", row.Groups.Select((g, n) => $"{new[] { "First", "Second", "Third", "Fourth", "Fifth" }[n]}: {g.Prototype}, {g.Min}-{g.Max}"));
+                var groups = string.Join(", ", row.Groups.Select((g, n) => $"{new[] { "First", "Second", "Third", "Fourth", "Fifth" }[n]}: {g.BasicNumber}, {g.Min}-{g.Max}"));
                 var keys = $", MinLevel: {row.MinLevel}, MaxLevel: {row.MaxLevel}" + (row.GlobalFlag >= 0 ? $", GlobalFlag: {row.GlobalFlag}" : "") + (row.TriggerCap >= 0 ? $", TriggerCount: {row.TriggerCap}" : "");
                 text.Add((50000 + table * 100 + i, $"{row.Weight}%, {groups}{keys}"));
             }
@@ -137,7 +137,7 @@ public sealed class EncounterRulesTests
         Assert.AreEqual(EncounterOutcome.NoEligibleRow, EncounterRules.Roll(tables, Grass with { Location = new(1000, 1010) }, Who(hour: 12), new Scripted(1)).Outcome);
         var night = EncounterRules.Roll(tables, Grass with { Location = new(1000, 1010) }, Who(hour: 22), new Scripted(1, 1, 1));
         Assert.IsTrue(night.Fired);
-        Assert.AreEqual((5, 111), (night.Table, night.Prototypes!.Single()));
+        Assert.AreEqual((5, 131), (night.Table, night.Prototypes!.Single()));
         // The override circle covers the location: table 7 is the index, with no rows: nothing eligible.
         Assert.AreEqual((EncounterOutcome.NoEligibleRow, 7), (EncounterRules.Roll(tables, Grass, Who(hour: 22), new Scripted(1)).Outcome, EncounterRules.Roll(tables, Grass, Who(hour: 22), new Scripted(1)).Table));
         var outside = Tables(over: [new(0, 0, 1, 900)], rows: (GrassDayAverage, [Row(10, 1)]));
@@ -163,13 +163,13 @@ public sealed class EncounterRulesTests
     {
         var tables = Tables(rows: (GrassDayAverage, [Row(10, 1), Row(10, 2), Row(10, 3)]));
         int Pick(int roll) => EncounterRules.Roll(tables, Grass, Who(), new Scripted(1, roll, 1)).Prototypes!.Single();
-        Assert.AreEqual(1, Pick(1)); Assert.AreEqual(1, Pick(9));
-        Assert.AreEqual(2, Pick(10), "a roll equal to a weight falls to the next row: the walk compares strictly");
-        Assert.AreEqual(2, Pick(19)); Assert.AreEqual(3, Pick(20)); Assert.AreEqual(3, Pick(29));
-        Assert.AreEqual(3, Pick(30), "the roll that equals the whole sum runs off the end onto the last eligible row");
+        Assert.AreEqual(21, Pick(1)); Assert.AreEqual(21, Pick(9));
+        Assert.AreEqual(22, Pick(10), "a roll equal to a weight falls to the next row: the walk compares strictly");
+        Assert.AreEqual(22, Pick(19)); Assert.AreEqual(23, Pick(20)); Assert.AreEqual(23, Pick(29));
+        Assert.AreEqual(23, Pick(30), "the roll that equals the whole sum runs off the end onto the last eligible row");
         var skipping = Tables(rows: (GrassDayAverage, [Row(10, 1, minLevel: 50), Row(10, 2)]));
         var rolls = new Scripted(1, 5, 1);
-        Assert.AreEqual(2, EncounterRules.Roll(skipping, Grass, Who(), rolls).Prototypes!.Single());
+        Assert.AreEqual(22, EncounterRules.Roll(skipping, Grass, Who(), rolls).Prototypes!.Single());
         Assert.AreEqual((1, 10), rolls.Asked[1], "the pick roll is over the eligible weights only");
     }
 
@@ -179,10 +179,11 @@ public sealed class EncounterRulesTests
         var empty = Tables(rows: (GrassDayAverage, [Row(10, 9, 0, 0)]));
         var none = EncounterRules.Roll(empty, Grass, Who(), new Scripted(1, 1));
         Assert.AreEqual((EncounterOutcome.NoMonsters, 50000 + GrassDayAverage * 100), (none.Outcome, none.UsedRow ?? -1));
-        var ranged = Tables(rows: (GrassDayAverage, [new EncounterRow(0, 10, [new(1, 2, 4), new(2, 3, 3)], 0, 100, -1, -1)]));
+        var ranged = Tables(rows: (GrassDayAverage, [new EncounterRow(0, 10, [new(27336, 2, 4), new(28319, 3, 3), new(0, 1, 5), new(7, 1, 3)], 0, 100, -1, -1)]));
         var rolls = new Scripted(1, 1, 3, 50);
         var fired = EncounterRules.Roll(ranged, Grass, Who(), rolls);
         CollectionAssert.AreEqual(new[] { 3, 3 }, fired.Sizes!.ToArray(), "the ranged group draws 2..4, the fixed one draws nothing");
+        CollectionAssert.AreEqual(new[] { 27356, 28339 }, fired.Prototypes!.ToArray());
         Assert.AreEqual((2, 4), rolls.Asked[2]);
         Assert.IsTrue(fired.West, "an orientation roll of 50 puts the groups west");
         Assert.IsFalse(EncounterRules.Roll(ranged, Grass, Who(), new Scripted(1, 1, 3, 51)).West);

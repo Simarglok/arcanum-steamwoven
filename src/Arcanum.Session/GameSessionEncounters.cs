@@ -160,12 +160,13 @@ public sealed partial class GameSessionOwner
         var drops = site.DropMap;
         for (var group = 0; group < roll.Sizes!.Count; group++)
         {
+            var prototype = roll.Prototypes![group];
             for (var n = 0; n < roll.Sizes[group]; n++)
             {
                 var (x, y) = EncounterRules.Spot(site.Place.Location, roll.West, n);
                 if (x is < 0 or >= 1 << 24 || y is < 0 or >= 1 << 24) { lost++; continue; }
                 var spot = new CellCoord((int)x, (int)y);
-                if (CreateObjectRefusal(SessionCreatedKind.Critter, roll.Prototypes![group], site.Map, spot, 0, 0) is not null) { lost++; continue; }
+                if (CreateObjectRefusal(SessionCreatedKind.Critter, prototype, site.Map, spot, 0, 0) is not null) { lost++; continue; }
                 if (site.Blocked?.Invoke(spot) == true)
                 {
                     // 0x4F4E40 from the hero with six steps in a drawn direction; the new tile must not be blocked either.
@@ -181,7 +182,7 @@ public sealed partial class GameSessionOwner
                 // A creature on a critter's tile is destroyed: the host's critters and the ones this roll made already.
                 if (!taken.Add(spot) || site.DropMap?.HasCritter(spot) == true) { lost++; continue; }
                 if (!DropCellFits(spot) || _revision >= long.MaxValue - 2) { lost++; continue; }
-                made.Add(CreateCreatedObject(SessionCreatedKind.Critter, roll.Prototypes![group], site.Map, spot, 0, 0, now));
+                made.Add(CreateCreatedObject(SessionCreatedKind.Critter, prototype, site.Map, spot, 0, 0, now));
             }
         }
         Notice(SessionEncounterOutcome.Fired, EncounterOutcome.Fired, site.Place, roll.Table, roll.UsedRow ?? -1, made, lost);

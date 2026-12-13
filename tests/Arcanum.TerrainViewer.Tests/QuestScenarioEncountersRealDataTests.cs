@@ -38,15 +38,16 @@ public sealed class QuestScenarioEncountersRealDataTests
         Assert.IsNotNull(world.EncounterSite(), "the hero stands in no named area of the start map");
         var hero = world.HeroCell;
         var map = new SessionMapId(world.MapNumber);
-        // A critter prototype of the module's own rows (the file number as the tables hold it).
+        // Probe the file ID, then feed the original basic number to the synthetic table.
         var read = ContentPrototypes.Open(world.Stack).Read;
-        var prototype = data.Encounters.Tables.SelectMany(rows => rows).SelectMany(row => row.Groups).Select(group => group.Prototype)
-            .FirstOrDefault(number => CreatedObjectRows.Critter(read, number, SessionCreatedObject.CritterPrefix + "1", world.MapNumber, 0, 0).Row is not null);
+        var slot = data.Encounters.Tables.SelectMany(rows => rows).SelectMany(row => row.Groups)
+            .FirstOrDefault(group => CreatedObjectRows.Critter(read, group.Prototype, SessionCreatedObject.CritterPrefix + "1", world.MapNumber, 0, 0).Row is not null);
+        var prototype = slot.Prototype;
         Assert.AreNotEqual(0, prototype, "a row of the module's tables names a critter prototype that reads");
         // The synthetic tables: every chart is one circle round the hero that covers the whole map window; table 0 holds one row.
         var circle = $"{hero.X}, {hero.Y}, 4000, ";
         var tables = EncounterTables.Parse([(EncounterTables.FrequencyBase, circle + "100"), (EncounterTables.PowerBase, circle + "easy"), (EncounterTables.OverrideBase, circle + "0"),
-            (EncounterTables.TableCountLine, "0"), (EncounterTables.TableBase, $"100, First:{prototype}, 3-3")]);
+            (EncounterTables.TableCountLine, "0"), (EncounterTables.TableBase, $"100, First:{slot.BasicNumber}, 3-3")]);
         Assert.AreEqual(EncounterTablesStatus.Loaded, tables.Status, "the synthetic tables read: " + tables.Detail);
         world.EnableEncounters(tables);
 

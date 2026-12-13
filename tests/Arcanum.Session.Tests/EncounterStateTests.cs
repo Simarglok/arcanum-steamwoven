@@ -119,7 +119,7 @@ public sealed class EncounterStateTests
     public void The_event_re_arms_first_and_a_fired_roll_creates_the_rolled_creatures_on_the_ring()
     {
         using var owner = Create();
-        var host = HostWith();
+        var host = HostWith(Tables("10%, First: 27336, 2, Second: 28319, 1"));
         Pass(owner, host);
         var first = owner.QueryRandomEncounterDeadlines().Single();
         Advance(owner, MaxDelay + 1);
@@ -129,7 +129,7 @@ public sealed class EncounterStateTests
         Assert.AreEqual((SessionEncounterOutcome.Fired, EncounterOutcome.Fired, true), (notice.Outcome, notice.Roll, notice.Rearmed));
         // The first creature of the second slot stands on the tile of the first slot's first one, so the original destroys it (0x559260 looks for another critter on its tile): two are made, one is lost.
         Assert.AreEqual((2, 1), (notice.Made.Count, notice.Lost));
-        CollectionAssert.AreEqual(new[] { 4001, 4001 }, notice.Made.Select(m => m.Prototype).ToArray());
+        CollectionAssert.AreEqual(new[] { 27356, 27356 }, notice.Made.Select(m => m.Prototype).ToArray());
         Assert.IsTrue(notice.Made.All(m => m.Kind == SessionCreatedKind.Critter && m.Map == Exterior && m.Entity.StartsWith("oid:critter:")));
         Assert.IsTrue(notice.Made.All(m => owner.QueryObjectFlags(m.Entity).CritterSet == 0), "the roll sets no encounter flag (PO9)");
         // West: x 994.., y 1001 / 1002 for the group's creatures; north: x 1000.., y 995.. (the ring of 0x5594E0).
@@ -141,6 +141,20 @@ public sealed class EncounterStateTests
         Assert.IsTrue(owner.Version.Revision > revision);
         Assert.AreEqual(0, owner.TakeEncounterNotices().Count, "the notices are taken once");
         Assert.AreEqual(1, owner.QueryEncounterUses().Single().Count);
+    }
+
+    [TestMethod]
+    public void Invalid_basic_numbers_cannot_wrap_or_shift_a_valid_slot()
+    {
+        using var owner = Create();
+        var host = HostWith(Tables("10%, First: -1, 1, Second: 2147483647, 1, Third: 999980, 1, Fourth: 4294994632, 1, Fifth: 28319, 2"));
+        Pass(owner, host);
+        Advance(owner, MaxDelay + 1);
+        Pass(owner, host);
+        var notice = owner.TakeEncounterNotices().Single();
+        Assert.AreEqual(4, notice.Lost);
+        CollectionAssert.AreEqual(new[] { 28339, 28339 }, notice.Made.Select(m => m.Prototype).ToArray());
+        Assert.AreEqual(new SessionEncounterUse(notice.Row, 1), owner.QueryEncounterUses().Single());
     }
 
     [TestMethod]

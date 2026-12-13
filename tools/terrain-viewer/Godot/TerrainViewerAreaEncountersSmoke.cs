@@ -31,14 +31,15 @@ public partial class TerrainViewerApp
         if (EncounterSiteNow() is null) { GD.Print($"{Tag} native-smoke encounters NONE (the hero stands in a named area)"); return; }
         var hero = PcCell();
         var map = new SessionMapId(CurrentAreaMap);
-        // A critter prototype of the module's own rows (the file number as the tables hold it).
-        var prototype = data.Encounters.Tables.SelectMany(rows => rows).SelectMany(row => row.Groups).Select(group => group.Prototype)
-            .FirstOrDefault(number => CreatedObjectRows.Critter(read, number, SessionCreatedObject.CritterPrefix + "1", CurrentAreaMap, 0, 0).Row is not null);
+        // Probe the file ID, then feed the original basic number to the synthetic table.
+        var slot = data.Encounters.Tables.SelectMany(rows => rows).SelectMany(row => row.Groups)
+            .FirstOrDefault(group => CreatedObjectRows.Critter(read, group.Prototype, SessionCreatedObject.CritterPrefix + "1", CurrentAreaMap, 0, 0).Row is not null);
+        var prototype = slot.Prototype;
         if (prototype == 0) { GD.Print($"{Tag} native-smoke encounters NONE (no row of the module's tables names a critter prototype that reads)"); return; }
         // The synthetic tables: every chart is one circle round the hero that covers the whole map window; table 0 holds one row.
         var circle = $"{hero.X}, {hero.Y}, 4000, ";
         var tables = EncounterTables.Parse([(EncounterTables.FrequencyBase, circle + "100"), (EncounterTables.PowerBase, circle + "easy"), (EncounterTables.OverrideBase, circle + "0"),
-            (EncounterTables.TableCountLine, "0"), (EncounterTables.TableBase, $"100, First:{prototype}, 3-3")]);
+            (EncounterTables.TableCountLine, "0"), (EncounterTables.TableBase, $"100, First:{slot.BasicNumber}, 3-3")]);
         Require(tables.Status == EncounterTablesStatus.Loaded, "the synthetic tables read: " + tables.Detail);
         var aiBefore = _aiForSmoke; var encounterHostBefore = _encounterHost; var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         // As the world-map stage has it: an automated run has no window focus, so the keys of the windows would be ignored.
@@ -95,6 +96,7 @@ public partial class TerrainViewerApp
             var third = await Fire("map");
             Require(!WorldMapOpen && !WorldModal, "the world map closed with the roll");
             Require(WorldMapLockedUntilForSelfTest > 0, "the opener is locked");
+            Require(third.Made.All(m => m.Prototype == prototype), "the roll made the resolved prototype");
             made.AddRange(third.Made);
             // RK16: the made critters' goods are generated from the frame once the restock host is ready (the viewer's own queue; the headless twin records it only).
             await Settle();
