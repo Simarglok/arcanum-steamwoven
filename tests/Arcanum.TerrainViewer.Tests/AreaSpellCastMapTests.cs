@@ -156,9 +156,13 @@ public sealed class AreaSpellCastMapTests
         Assert.AreEqual(companion.Speaker.Row, other.Row(companion.Entity));
         Assert.AreEqual(companion.Entity, other.ObjectsAt(other.Object(companion.Entity)!.Location, SpellUiRules.PickTileTypes).Single().Id);
 
-        var listed = Window([companion.Speaker.Row], group, placed);
+        var listedVisitors = group.CastVisitors();
+        var listed = new AreaSpellCastMap(session, 1, steps, [companion.Speaker.Row], combat, () => null, () => null, placed: () => placed, visitors: () => listedVisitors);
         Assert.AreEqual(1, listed.ObjectsAt(new((uint)cell.X, (uint)cell.Y), SpellUiRules.PickTileTypes).Count, "a listed row is not joined twice");
         Assert.AreEqual((companion.Entity, companion.Entity), (listed.IdOf(companion.Key), listed.Id(companion.Speaker.Row)));
+        // Had it been joined as a visitor too, its leaving the visitors would take the window's own row away.
+        listedVisitors = [];
+        Assert.IsNotNull(listed.Row(companion.Entity), "the listed row stays when the companion leaves the visitors");
 
         // Recorded on another map: the session's away change and its cell there.
         var elsewhere = new SessionMapId(2);
