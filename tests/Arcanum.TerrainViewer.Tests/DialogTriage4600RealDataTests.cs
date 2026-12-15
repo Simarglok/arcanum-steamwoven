@@ -99,7 +99,29 @@ public sealed class DialogTriage4600RealDataTests
             Choose(world, 3, 14);
             Assert.AreEqual((Vollinger, 121), (world.Dialog.Flow.Speaker!.ScriptId, world.Dialog.Open!.CurrentNode.Value));
             CollectionAssert.AreEqual(new[] { 122, 123 }, Offers(world));
+            var conversation = world.Dialog.Open!;
             AssertRefusedJoin(world, 122, 121);
+            // The counts of the owner's close line (`conversation closed phase=AtFrontier turns=1 effects=1`).
+            Assert.AreEqual((1, 1), (conversation.Turn, conversation.Effects.Count));
+        }
+        finally { world.Dispose(); }
+    }
+
+    /// <summary>The other reply of node 121, the leave, does not fit the owner's close line: it ends normally with two turns.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_leave_reply_of_node_121_ends_normally()
+    {
+        if (Setup() is not var (root, reports)) { Assert.Inconclusive("DAT_ROOT and ARC_REPORT_ROOT are required for the opt-in triage probe."); return; }
+        var world = Load(root, reports, withoutVirgil: false);
+        try
+        {
+            world.Dialog.Request(world.Speaker(Vollinger));
+            Choose(world, ToOffer);
+            Choose(world, 110, 3, 14);
+            var conversation = world.Dialog.Open!;
+            Choose(world, 123);
+            Assert.AreEqual(DialogConversationPhase.Ended, conversation.Phase);
+            Assert.AreEqual((2, 1), (conversation.Turn, conversation.Effects.Count));
         }
         finally { world.Dispose(); }
     }

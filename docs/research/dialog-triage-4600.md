@@ -30,7 +30,7 @@ DAT_ROOT=/Applications/Arcanum ARC_REPORT_ROOT=<main checkout>/artifacts/package
   --filter "FullyQualifiedName~DialogTriage4600RealDataTests" -v q --nologo --logger "console;verbosity=minimal"
 ```
 
-Result on the triage checkout: 3 of 3 pass (they assert today's behaviour).
+Result on the triage checkout: 4 of 4 pass (they assert today's behaviour).
 
 ## Map: source issue to classification
 
@@ -53,12 +53,12 @@ Owner's run (log of `12-21-02`) and replay agree:
 | to 08:20:31 | replies to node 109, the offer | unchanged |
 | 08:20:31 | reply 110 (`pa 6409`: Virgil in the party; response -11) returns to the script at line 11 | unchanged |
 | 08:20:31 | script 1650 lines 11 to 14: over everyone in the vicinity, the critter named 6409 gets dialog script 1651 and it is called: Virgil, node 1 (**interruption**) | unchanged |
-| 08:20:57 | Virgil's replies 3 then 14 (replay); the Virgil talk returns, script 1650 resumes at line 6 and opens Vollinger's node 121 (**resumed node**) | unchanged |
+| 08:20:57 | Virgil's replies 3 then 14 (replay); the Virgil talk returns, Virgil's script 1651 resumes at line 6 and calls script 1650 line 16, which opens Vollinger's node 121 (**resumed node**) | unchanged |
 | 08:21:00 | node 121 offers 122 (`jo 0 129`, response 137) and 123 (`lf2 1, fl 127`, leave); the owner's reply ends `phase=AtFrontier effects=1` | unchanged |
 
-The replay gives `AtFrontier effects=1 turns=1` for reply 122 only (the one effect is the recorded rejected
-join); reply 123 ends normally. The effect counts and the phase identify the owner's choice as 122; the log does
-not print the reply.
+The replay asserts both replies: 122 ends `AtFrontier turns=1 effects=1` (the one effect is the recorded rejected
+join), 123 ends normally with `turns=2 effects=1`. The owner's close line has `AtFrontier turns=1 effects=1`, which
+identifies the choice as 122; the log does not print the reply.
 
 Refusal: `FollowConsent.LowLevel`. The hero is level 8 with charisma 8 and a follower limit of 2 and one
 follower (Virgil), so neither the limit nor Virgil's presence is the reason.
@@ -105,7 +105,8 @@ first and writes the record's own text afterwards, then the case sets the final-
   runs, then its line and replies are overwritten or unused); refused, the refusal line is overwritten too. The
   shown line is record 246's text in both cases and the dialog ends. There is no refusal message.
 - `fl 206` inside record 256: node 206 is built and its action runs, the shown line is record 256's text.
-- One exception read but not reached by these records: a record whose text starts with `g:` does not overwrite.
+- One exception read but not reached by these records: for a record whose text starts with `g:`, the builder writes a
+  generated line (0x419260) instead of the record text.
 - Unread: the record lookup 0x416AB0 (whether record 246's text pointer survives the nested load, inferred yes)
   and the screen side of the final-line state (inferred: the dialog ends on the next click).
 
