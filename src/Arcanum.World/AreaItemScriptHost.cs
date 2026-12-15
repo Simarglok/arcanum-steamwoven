@@ -207,12 +207,53 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         return read.Status == GlobalFlagReadStatus.Known && read.Value is { } value ? value : throw new InvalidOperationException("AREA_ITEM_SCRIPT_FLAG_UNREADABLE");
     }
 
-    /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the shown map's use host's immediate options for an item event's run (every effect group applies at its line); null without a shown map.</summary>
+    /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the shown map's use host's immediate options for an item event's run (every effect group applies at its line). ARC-SCRIPT-4611: for an item of any other map, or with no shown map, the session-side run
+    /// (<see cref="NoMapItemRun"/>): the flag, variable, story, quest, rumor, blessing and gold writes and the hero's effect changes apply at their line through the applier the use host's finish uses; every group that needs a map's objects stays collected, as it was.</summary>
     public ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) =>
-        _shown?.Invoke() is { } host && host.ShownMap == item.Map ? host.BeginItemRun(rules, admission, item, addAward, npcHolder) : null;
+        _shown?.Invoke() is { } host && host.ShownMap == item.Map ? host.BeginItemRun(rules, admission, item, addAward, npcHolder) : new NoMapItemRun(this, rules, admission, addAward);
 
-    /// <summary>ARC-SCRIPT-4395: the shown map's use host applies item event runs at their line for items of that map.</summary>
-    public bool AppliesAtLine(int map) => _shown?.Invoke() is { } host && host.ShownMap == map;
+    /// <summary>ARC-SCRIPT-4611: an item move applies at its line whatever map is shown (a headless session, the best-wield callers before a map is shown): the shown map's use host when the item is on its map, else the state-only run above.</summary>
+    public bool AppliesAtLine(int map) => true;
+
+    /// <summary>ARC-SCRIPT-4611: the immediate run of an item event with no use host of the item's map. Only what a session applies by itself (state writes and effect changes of the hero and the game) applies at its line; a request that needs the map's objects, a creation, a
+    /// fade or a slot write is collected and the session plans it as before (no shown map answers its refusal).</summary>
+    private sealed class NoMapItemRun : ISessionImmediateItemRun
+    {
+        private readonly AreaItemScriptHost _host;
+        private bool _failed, _applied;
+
+        public NoMapItemRun(AreaItemScriptHost host, ScrRuleProfile rules, ScrAdmissionSet admission, Action<SessionExperienceAward> addAward)
+        {
+            _host = host;
+            Options = new() { Rules = rules, Admission = admission, ApplyStateAtAction = fragment => StateAtLine(fragment, addAward) };
+        }
+
+        public ScrRunOptions Options { get; }
+        public bool Applied => _applied;
+        public bool Failed => _failed;
+        public string? FailedWhy { get; private set; }
+        public void Dispose() { }
+
+        // An effect the session's public add and remove take as it is: a rule the host has, no magick/tech aptitude change (the use host applies none at a line either), and for an add a cause of the durable entries' own. The race cause of a rule without stat
+        // changes (installed script 30155) is admitted by the session's planned step alone.
+        private bool PlainEffect(ScrEffectRequest change) =>
+            _host.EffectDefinition(change.Effect) is { } rule && !rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute is 16 or 22 or 23)
+            && (change.Change != ScrEffectChange.Add || Enum.IsDefined((Arcanum.Simulation.Character.EffectCause)change.Cause) && (Arcanum.Simulation.Character.EffectCause)change.Cause is not (Arcanum.Simulation.Character.EffectCause.Race or Arcanum.Simulation.Character.EffectCause.Gender or Arcanum.Simulation.Character.EffectCause.Injury));
+
+        private bool StateAtLine(ScrEffects fragment, Action<SessionExperienceAward> addAward)
+        {
+            if (_failed) return false;
+            // Another object's stat or effect list needs the map's objects (the NPC's life target, its stat setter), and an effect that is no plain one (<see cref="PlainEffect"/>) is the session's plan's: these stay collected.
+            if (fragment.States.Any(request => request.Kind == ScrStateKind.AdjustStat && request.Object is { } who && !_host.IsPc(who))
+                || fragment.EffectChanges.Any(change => !_host.IsPc(change.Object) || !PlainEffect(change))) return false;
+            if (!AreaScriptStory.BlessingRulesResolve(_host._session, fragment, _host.IsPc, _host.BlessingEffects)) return false;
+            _applied = true;
+            var why = ScrEffectApplier.ApplyState(_host._session, fragment, _host.IsPc, addAward, _host.BlessingEffects, null)
+                ?? ScrEffectApplier.ApplyEffectChanges(_host._session, fragment, _host.IsPc, _host.EffectDefinition, _ => null);
+            if (why is not null) (_failed, FailedWhy) = (true, why);
+            return true;
+        }
+    }
 
     /// <summary>ARC-SCRIPT-2375 (IV28): the session's story-state number. The session's run host answers its own reads (the move's earlier runs may have raised it), so the session does not ask this.</summary>
     public int StoryState() => _session.QueryStoryState();

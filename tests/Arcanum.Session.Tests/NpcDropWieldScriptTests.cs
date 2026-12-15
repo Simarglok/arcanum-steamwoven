@@ -131,7 +131,7 @@ public sealed class NpcDropWieldScriptTests
     }
 
     [TestMethod]
-    public void AScriptTheSessionCannotApplyLeavesTheItemAndAppliesNoneOfTheRuns()
+    public void AScriptTheSessionCannotApplyEndsTheDropWithTheItemOnTheGroundAndTheFailureNamed()
     {
         using var owner = Owner(SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem);
         var host = Context(owner, out var context);
@@ -139,9 +139,11 @@ public sealed class NpcDropWieldScriptTests
         // An effect the session has no rule for: the run cannot be applied, so nothing of the move is (ARC-SCRIPT-3527: a command outside the set would only fail its line).
         host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         owner.NpcWearerScripts = _ => context;
-        var version = owner.Version;
-        Assert.AreEqual(SessionCriticalStepOutcome.ScriptUnsupported, Drop(owner));
-        Assert.AreEqual((false, true, version), (ReadFlag(owner, 3) ?? false, InList(owner), owner.Version));
+        // ARC-SCRIPT-4611 (IAD4): the item left the NPC before its scripts ran, so the run the session cannot apply keeps the drop and names the failure; what the failing run collected is not applied.
+        var steps = owner.SpellWeaponDrop(GolemCombat().Target, Worn(false), GolemCell, null, out var failure);
+        Assert.AreNotEqual(GameSessionFailure.None, failure);
+        Assert.AreEqual(SessionCriticalStepOutcome.Dropped, steps.Single().Outcome);
+        Assert.IsFalse(InList(owner));
     }
 
     [TestMethod]

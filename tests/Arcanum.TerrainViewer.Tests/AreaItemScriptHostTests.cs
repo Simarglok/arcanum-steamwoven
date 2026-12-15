@@ -195,6 +195,27 @@ public sealed class AreaItemScriptHostTests
 
     private static (SessionPrintedLineStatus, string) Pair(SessionPrintedLine line) => (line.Status, line.Text);
 
+    // ARC-SCRIPT-4611: with no shown map the host still applies an item event's state writes at their line (a later line and the move after it read them), not at the end of the run.
+    [TestMethod]
+    public void With_no_shown_map_the_host_applies_state_writes_at_their_line()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var host = new AreaItemScriptHost(session, [Map()], content);
+            Assert.IsTrue(host.AppliesAtLine(1), "whatever map is shown");
+            var item = new ScrObjectRef(1, Entity(0));
+            using var run = host.BeginImmediateRun(session.Rules.Scripts, SessionItemScripts.Admission, item, _ => { });
+            Assert.IsNotNull(run);
+            Assert.IsNotNull(run!.Options.ApplyStateAtAction, "state writes apply inside the action");
+            Assert.IsFalse(run.Applied);
+            Assert.IsFalse(run.Failed);
+            // A request that needs a map's objects stays collected.
+            Assert.IsNull(run.Options.ApplyAtAction, "no object-state request applies without a map");
+            return 0;
+        });
+    }
+
     [TestMethod]
     public void The_inventory_host_runs_insert_scripts_only_with_content()
     {
@@ -215,7 +236,8 @@ public sealed class AreaItemScriptHostTests
             // ARC-SCRIPT-3555: a refused item script is in the run-time record under the session item host (by the dispatcher or with the session's reason).
             Assert.IsTrue(ScrRefusalRecord.Shared.Entries().Any(e => e.Host == "session-item"), "the item script refusals are recorded");
             Assert.AreEqual(string.Empty, AreaInventoryHost.Printed(default));
-            CollectionAssert.AreEqual(new[] { Entity(0), Entity(2) }, session.QueryPcInventory().Select(item => item.Entity).ToArray());
+            // ARC-SCRIPT-4611 (IAD4): the pickup is made before the script runs, so the refused ones are held too.
+            CollectionAssert.AreEqual(new[] { Entity(0), Entity(2), Entity(1), Entity(3) }, session.QueryPcInventory().Select(item => item.Entity).ToArray());
             return 0;
         });
     }

@@ -146,52 +146,21 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectWear(GameSessionFailure.RevisionExhausted);
         var revision = _revision;
         var complexity = _inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0;
-        var (map, flagVersion) = (_actor.Map, _flags.Version);
-        // ARC-SCRIPT-4396 (ledger IAT22): over the shown map's use host the removal's and the insertion's scripts run at their lines (below).
-        var atLine = scripts is not null && points.Length > 0 && scripts.AppliesAtLine(map.RuntimeMap);
+        var map = _actor.Map;
+        // ARC-SCRIPT-4396 (ledger IAT22, ARC-SCRIPT-4611): the removal's and the insertion's scripts run at their lines whatever map is shown (below).
+        var atLine = scripts is not null && points.Length > 0;
         if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectWear(GameSessionFailure.RevisionExhausted);
-        var runs = scripts is null || points.Length == 0 ? null
-            : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { AtLine = atLine };
-        bool Stale() => _revision != revision || _actor.Map != map || _flags.Version != flagVersion;
-        EquipmentMutationResult Refused(GameSessionFailure failure, SessionInsertVerdict? verdict = null) =>
-            RejectWear(failure, verdict: verdict) with { Scripts = runs?.Runs ?? [] };
-        if (atLine) return MoveHeroItemAtLine(entity, slot, current?.Slot, (width, height), complexity, points, runs!, insertCheck);
-        if (runs is not null)
-        {
-            RemovalRuns(runs, entity, points, worn: false);
-            ThrowIfDisposed();
-            if (Stale()) return Refused(GameSessionFailure.StaleVersion);
-            if (runs.Failure != GameSessionFailure.None) return Refused(runs.Failure);
-        }
+        if (atLine)
+            return MoveHeroItemAtLine(entity, slot, current?.Slot, (width, height), complexity, points,
+                new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { AtLine = true }, insertCheck);
         var verdict = HeroInsertVerdict(HeroOverloaded() ? SessionInsertVerdict.TooHeavy
             : insertCheck(new SessionInventoryItem(entity, CarriedFacts(entity, complexity))), complexity);
         ThrowIfDisposed();
-        if (Stale()) return Refused(GameSessionFailure.StaleVersion, verdict);
-        if (runs is null)
-        {
-            if (verdict != SessionInsertVerdict.Accepted) return Refused(GameSessionFailure.InsertRefused, verdict);
-            _inventory.Grid[entity] = new(entity, slot, width, height);
-            Revise();
-            return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, null, verdict, Version);
-        }
-        // The removal ran; the insertion at the target, or back at the old place when the check refused, runs insert item.
-        InsertionRuns(runs, entity, points, wield: false);
-        ThrowIfDisposed();
-        if (Stale()) return Refused(GameSessionFailure.StaleVersion, verdict);
-        runs.Prepare();
-        if (runs.Failure != GameSessionFailure.None) return Refused(runs.Failure, verdict);
-        var accepted = verdict == SessionInsertVerdict.Accepted;
-        if (!accepted && !runs.Changes)
-            return new(GameSessionDisposition.NoChange, GameSessionFailure.None, EquipmentRefusal.None, null, verdict, Version)
-                { Scripts = runs.Runs, Messages = runs.Messages, RolledBack = true };
-        if (accepted && current?.Slot == slot && !runs.Changes)
-            return new(GameSessionDisposition.NoChange, GameSessionFailure.None, EquipmentRefusal.None, null, verdict, Version)
-                { Scripts = runs.Runs, Messages = runs.Messages };
-        runs.Commit();
-        if (accepted) _inventory.Grid[entity] = new(entity, slot, width, height);
+        if (_revision != revision || _actor.Map != map) return RejectWear(GameSessionFailure.StaleVersion, verdict: verdict);
+        if (verdict != SessionInsertVerdict.Accepted) return RejectWear(GameSessionFailure.InsertRefused, verdict: verdict);
+        _inventory.Grid[entity] = new(entity, slot, width, height);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, null, verdict, Version)
-            { Scripts = runs.Runs, Messages = runs.Messages, RolledBack = !accepted };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, null, verdict, Version);
     }
 
     /// <summary>
