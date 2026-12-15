@@ -52,25 +52,31 @@ public readonly record struct AreaStepVerdict(CardinalTraversalCoverage Coverage
 /// object rules: on the destination and, for a diagonal step, on either shoulder. A moved T0 record no longer blocks
 /// and its evidence gaps no longer count. The Data precedence is kept: terrain, then wall, then object blockers (T0
 /// records, then live actors), then gaps; a step the T0 evidence refuses for terrain, a wall, the core edge or an
-/// unavailable path branch is never changed.
+/// unavailable path branch is never changed. ARC-WORLD-4594: a T0 PC or NPC record the mover's dead test calls dead blocks no step
+/// in either rule mode (the original's tile test 0x43FE00 skips a critter its dead test 0x45D8D0 calls dead, for every mode a path
+/// request or a walk step passes, ledger LR12); the living-critter rule and every other blocker stay.
 /// </summary>
 public static class AreaOccupancyRules
 {
     public const string DestinationActor = "DESTINATION_ACTOR_OCCUPIED", ShoulderActor = "SHOULDER_ACTOR_OCCUPIED";
 
-    public static AreaStepVerdict Apply(AreaStepAssessment assessment, CellCoord from, NeighborDirection direction, AreaOccupancy? occupancy)
+    /// <summary>The step's verdict after <paramref name="occupancy"/>; <paramref name="dead"/> (ARC-WORLD-4594) names the T0 PC and NPC
+    /// records that are dead now, which then block nothing (null: none is).</summary>
+    public static AreaStepVerdict Apply(AreaStepAssessment assessment, CellCoord from, NeighborDirection direction, AreaOccupancy? occupancy,
+        Func<AreaObjectKey, bool>? dead = null)
     {
         ArgumentNullException.ThrowIfNull(assessment);
-        return Overlay(assessment, from, direction, occupancy?.Moved, occupancy?.Occupied, passing: false);
+        return Overlay(assessment, from, direction, occupancy?.Moved, occupancy?.Occupied, passing: false, dead);
     }
 
-    // The overlay: the moved records, the held cells and, for a passing mover, the step's PC and NPC records moved too.
+    // The overlay: the moved records, the held cells and, for a passing mover, the step's PC and NPC records moved too; a dead PC or
+    // NPC record moved for every mover (ARC-WORLD-4594).
     // ARC-RENDER-3418: every step a path search looks at comes through here, so no set is copied for it.
     private static AreaStepVerdict Overlay(AreaStepAssessment assessment, CellCoord from, NeighborDirection direction,
-        IReadOnlySet<AreaObjectKey>? moved, IReadOnlySet<CellCoord>? occupied, bool passing)
+        IReadOnlySet<AreaObjectKey>? moved, IReadOnlySet<CellCoord>? occupied, bool passing, Func<AreaObjectKey, bool>? dead)
     {
         var raw = new AreaStepVerdict(assessment.Coverage, assessment.Disposition, assessment.ReasonCode, false);
-        var empty = (moved?.Count ?? 0) == 0 && (occupied?.Count ?? 0) == 0 && !(passing && AnyCritter(assessment));
+        var empty = (moved?.Count ?? 0) == 0 && (occupied?.Count ?? 0) == 0 && !((passing || dead is not null) && AnyCritter(assessment));
         if (empty || assessment.Coverage == CardinalTraversalCoverage.Unsupported ||
             assessment.ReasonCode is "DESTINATION_TERRAIN_BLOCKED" or "WALL_EDGE_BLOCKED" or "PATH_BRANCH_UNAVAILABLE") return raw;
         AreaStepVerdict Verdict(CardinalTraversalCoverage coverage, CardinalTraversalDisposition? disposition, string reason) =>
@@ -79,7 +85,7 @@ public static class AreaOccupancyRules
         for (var index = 0; index < assessment.Objects.Count; index++)
         {
             var blocker = assessment.Objects[index];
-            if (blocker.Disposition == CardinalTraversalDisposition.Blocked && !Moved(assessment, blocker.Key, moved, passing))
+            if (blocker.Disposition == CardinalTraversalDisposition.Blocked && !Moved(assessment, blocker.Key, moved, passing, dead))
                 return Verdict(CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Blocked,
                     blocker.Role == AreaStepObjectRole.Destination ? "DESTINATION_OBJECT_BLOCKER" : "SHOULDER_OBJECT_BLOCKER");
         }
@@ -93,18 +99,18 @@ public static class AreaOccupancyRules
                 return Verdict(CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Blocked, ShoulderActor);
         }
         for (var index = 0; index < assessment.Gaps.Count; index++)
-            if (assessment.Gaps[index].Object is not { } key || !Moved(assessment, key, moved, passing))
+            if (assessment.Gaps[index].Object is not { } key || !Moved(assessment, key, moved, passing, dead))
                 return Verdict(CardinalTraversalCoverage.Unknown, null, "REQUIRED_EVIDENCE_UNAVAILABLE");
         return Verdict(CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open,
             assessment.WindowJump is not null ? "WINDOW_JUMP" : "COMPLETE_NONBLOCKING_EVIDENCE");
     }
 
-    private static bool Moved(AreaStepAssessment assessment, AreaObjectKey key, IReadOnlySet<AreaObjectKey>? moved, bool passing)
+    private static bool Moved(AreaStepAssessment assessment, AreaObjectKey key, IReadOnlySet<AreaObjectKey>? moved, bool passing, Func<AreaObjectKey, bool>? dead)
     {
         if (moved?.Contains(key) == true) return true;
-        if (!passing) return false;
+        if (!passing && dead is null) return false;
         for (var index = 0; index < assessment.Objects.Count; index++)
-            if (assessment.Objects[index] is { ObjectType: PcType or NpcType } critter && critter.Key.Equals(key)) return true;
+            if (assessment.Objects[index] is { ObjectType: PcType or NpcType } critter && critter.Key.Equals(key)) return passing || dead!(key);
         return false;
     }
 
@@ -134,7 +140,7 @@ public static class AreaOccupancyRules
     public static AreaStepVerdict ApplyPassingCritters(AreaStepAssessment assessment, CellCoord from, NeighborDirection direction, AreaOccupancy? occupancy)
     {
         ArgumentNullException.ThrowIfNull(assessment);
-        return Overlay(assessment, from, direction, occupancy?.Moved, occupied: null, passing: true);
+        return Overlay(assessment, from, direction, occupancy?.Moved, occupied: null, passing: true, dead: null);
     }
 
     /// <summary>The route verdict of an overlaid step: only Supported Open is Open.</summary>

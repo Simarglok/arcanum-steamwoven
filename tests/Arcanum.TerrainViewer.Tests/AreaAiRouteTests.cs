@@ -24,7 +24,7 @@ namespace Arcanum.TerrainViewer.Tests;
 [TestClass]
 public sealed class AreaAiRouteTests
 {
-    private const int Map = 1;
+    internal const int Map = 1;
     internal static readonly CellCoord HeroCell = new(14, 20), NpcCell = new(10, 20);
     internal const uint Day = NpcRouteFlags.WaypointsDay, Night = NpcRouteFlags.WaypointsNight;
 

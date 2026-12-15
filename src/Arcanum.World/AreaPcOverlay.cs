@@ -40,11 +40,12 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
 {
     private static readonly IReadOnlySet<AreaObjectKey> NoRemoved = new HashSet<AreaObjectKey>();
     private (IReadOnlySet<AreaObjectKey> Removed, AreaOccupancy Value)? _removedOnly;
-    private (AreaOccupancy? Base, object Host, long Version, AreaOccupancy Value)? _pcMovers;
+    private (AreaOccupancy? Base, object Host, long Version, object Dead, AreaOccupancy Value)? _pcMovers;
     private readonly Dictionary<AreaOccupancy, AreaOccupancy> _companionMovers = new(ReferenceEqualityComparer.Instance);
-    private (object Host, long Version) _companionMoversStamp = (new(), -1);
+    private (object Host, long Version, object Dead) _companionMoversStamp = (new(), -1, new());
+    private (object Host, long Movers, GameSessionVersion Session, HashSet<string> Dead)? _deadMovers;
     private readonly Dictionary<object, AreaOccupancy?> _switchedOnOccupancy = new(ReferenceEqualityComparer.Instance);
-    private (object List, object? Host, long Moved)? _switchedOnStamp;
+    private (object List, object? Host, long Moved, object? Dead)? _switchedOnStamp;
     private static readonly object NoBase = new();
 
     /// <summary>The PC's live overlay: the companions' (which moves the removed objects too), or with no companions the removed objects alone
@@ -90,27 +91,46 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
     private AreaOccupancy? WithAiMovers(AreaOccupancy? occupancy)
     {
         if (live.Ai is not { } host || host.Movers.All.Count == 0 || live.Grid is not { } grid) return occupancy;
-        if (_pcMovers is { } known && ReferenceEquals(known.Base, occupancy) && ReferenceEquals(known.Host, host) && known.Version == host.Movers.Version) return known.Value;
+        var dead = DeadMovers(host);
+        if (_pcMovers is { } known && ReferenceEquals(known.Base, occupancy) && ReferenceEquals(known.Host, host) && known.Version == host.Movers.Version && ReferenceEquals(known.Dead, dead)) return known.Value;
         var moved = (occupancy?.Moved ?? new HashSet<AreaObjectKey>()).Concat(host.Movers.Moved);
-        var held = (occupancy?.Occupied ?? new HashSet<CellCoord>()).Concat(host.Movers.Held().Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y))));
+        var held = (occupancy?.Occupied ?? new HashSet<CellCoord>()).Concat(host.Movers.Held(dead.Contains).Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y))));
         var value = new AreaOccupancy(moved, held);
-        _pcMovers = (occupancy, host, host.Movers.Version, value);
+        _pcMovers = (occupancy, host, host.Movers.Version, dead, value);
         return value;
     }
 
     private AreaOccupancy AiMoversMoved(AreaOccupancy occupancy)
     {
         if (live.Ai is not { } host || host.Movers.All.Count == 0 || live.Grid is not { } grid) return occupancy;
-        if (!ReferenceEquals(_companionMoversStamp.Host, host) || _companionMoversStamp.Version != host.Movers.Version || _companionMovers.Count > 64)
+        var dead = DeadMovers(host);
+        if (!ReferenceEquals(_companionMoversStamp.Host, host) || _companionMoversStamp.Version != host.Movers.Version || !ReferenceEquals(_companionMoversStamp.Dead, dead) || _companionMovers.Count > 64)
         {
             _companionMovers.Clear();
-            _companionMoversStamp = (host, host.Movers.Version);
+            _companionMoversStamp = (host, host.Movers.Version, dead);
         }
         if (_companionMovers.TryGetValue(occupancy, out var known)) return known;
         var value = new AreaOccupancy(occupancy.Moved.Concat(host.Movers.Moved),
-            occupancy.Occupied.Concat(host.Movers.Held().Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y)))));
+            occupancy.Occupied.Concat(host.Movers.Held(dead.Contains).Select(cell => grid.Chart.ToChart(new(cell.X, cell.Y)))));
         _companionMovers[occupancy] = value;
         return value;
+    }
+
+    // ARC-WORLD-4594: the movers and switched-on NPCs that are dead now (their cells hold no step), the life stamp of the overlays. A death is a session write,
+    // which the movers' version does not count, so the set is read again when the session revised or the movers changed; an unchanged set
+    // keeps its instance, and with it the overlays built over it.
+    private HashSet<string> DeadMovers(AreaAiHost host)
+    {
+        var session = live.Session?.Version ?? default;
+        if (_deadMovers is { } known && ReferenceEquals(known.Host, host) && known.Movers == host.Movers.Version && known.Session == session) return known.Dead;
+        var dead = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var mover in host.Movers.All)
+            if (host.MoverDead(mover.Entity)) dead.Add(mover.Entity);
+        foreach (var npc in SwitchedOnNpcs())
+            if (host.MoverDead(npc.Entity)) dead.Add(npc.Entity);
+        if (_deadMovers is { } before && ReferenceEquals(before.Host, host) && before.Dead.SetEquals(dead)) dead = before.Dead;
+        _deadMovers = (host, host.Movers.Version, session, dead);
+        return dead;
     }
 
     /// <summary>ARC-WORLD-1436: the overlay with the cells of the NPCs switched on from the map data's off flag held (the T0 evidence lists no blocker for them); the ones the AI walked off their cell are its movers', and a companion (which
@@ -119,11 +139,12 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
     {
         if (live.Grid is not { } grid || SwitchedOnNpcs() is not { Count: > 0 } list) return occupancy;
         var ai = live.Ai;
-        var stamp = (List: (object)list, Host: (object?)ai, Moved: ai?.Movers.Version ?? -1);
+        var dead = ai is null ? null : DeadMovers(ai);
+        var stamp = (List: (object)list, Host: (object?)ai, Moved: ai?.Movers.Version ?? -1, Dead: (object?)dead);
         if (_switchedOnStamp != stamp) { _switchedOnStamp = stamp; _switchedOnOccupancy.Clear(); }
         var key = (object?)occupancy ?? NoBase;
         if (_switchedOnOccupancy.TryGetValue(key, out var known)) return known;
-        var cells = list.Where(n => ai is { } host ? host.Scene.Npcs.Any(m => m.Entity == n.Entity) && !host.Movers.IsMoved(n.Entity) : live.Companions?.Companions.Any(c => c.Entity == n.Entity) != true)
+        var cells = list.Where(n => ai is { } host ? host.Scene.Npcs.Any(m => m.Entity == n.Entity) && !host.Movers.IsMoved(n.Entity) && !dead!.Contains(n.Entity) : live.Companions?.Companions.Any(c => c.Entity == n.Entity) != true)
             .Select(n => grid.Chart.ToChart(new(n.World.X, n.World.Y))).ToArray();
         var value = cells.Length == 0 ? occupancy : (occupancy ?? AreaOccupancy.None).WithHeld(cells);
         _switchedOnOccupancy[key] = value;

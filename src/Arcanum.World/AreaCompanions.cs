@@ -336,7 +336,7 @@ public sealed class AreaCompanionGroup
             // ARC-AI-4169: the plan and the steps ask the live passage of every door and window as this follower asks it (read at each use).
             IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages() => group!.Passages?.Invoke(template.Entity);
             var grid = new AreaGridSession(steps, time, chart: chart, start: start, facing: facing,
-                actorId: ActorPrefix + template.Speaker.Index, capabilities: Capabilities) { Occupancy = Admission, CrittersPass = Passes, Timing = timing, Portals = Passages };
+                actorId: ActorPrefix + template.Speaker.Index, capabilities: Capabilities) { Occupancy = Admission, CrittersPass = Passes, Timing = timing, Portals = Passages, Dead = key => group!.Dead?.Invoke(key) == true };
             var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true);
             var companion = new AreaCompanion(template, grid, new CompanionFollower(source, segmentEndCritterCheck: () => group!._segmentEndCritter));
             // ARC-RENDER-2564 (0x42EDC0): a concealed follower below prowling expert steps the stealth walk (a run wanted ignored), one below master never runs; the flags come from the AI host's step or, for a companion it does not hold, from the group's drive.
@@ -848,7 +848,7 @@ public sealed class AreaCompanionGroup
     private AreaGridSession Rebuilt(AreaGridSession grid, SimulationTime time, CellCoord cell, NeighborDirection facing) =>
         new(_steps, time, chart: _chart, start: cell, facing: facing, actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
         {
-            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing,
+            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Dead = grid.Dead, Timing = grid.Timing,
             Gait = grid.Gait, StepCharge = grid.StepCharge, Portals = grid.Portals,
         };
 
