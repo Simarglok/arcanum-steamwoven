@@ -88,6 +88,7 @@ the frame):
 
 | Phase | Length | Frames >= 200 ms | Median / max (ms) | Update-dominated | Pause-dominated |
 | --- | --- | --- | --- | --- | --- |
+| start (engine, menu load) | 14 s | 1 | 8982 / 8982 | 0 | 0 |
 | main menu idle | 135 s | 0 | | | |
 | first load and settle | 51 s | 7 | 731 / 2493 | 6 | 0 |
 | idle at the reported cell | 300 s | 26 | 718 / 741 | 26 | 0 |
@@ -133,7 +134,7 @@ explained; the fix removes the cost whatever makes the rabbit's target unreachab
 - Stalls vs collections (#4579, #4153 vs #3421): inside the 39 stall frames the pause total was at most 28 ms against
   up to 740 ms of frame; in the whole run 3 347 gen0, 1 254 gen1 and 49 gen2 pauses, none of 40 ms or more (largest 29 ms,
   during the first travel's load), while .NET read the memory load as 24 330 of 24 576 MiB (99 %, threshold 90 %).
-  Control: the 2 min main menu idle and the 19 min of travel and reloads (same collector, same load reading) had no
+  Control: the 2 min main menu idle and the 14 min of travel and reloads (same collector, same load reading) had no
   frame of 200 ms. The 40-90 ms blocking gen2 collections of #3421 belong to the workstation collector before
   PR #3462; with the server collector they did not occur here.
 - Stalls vs the resource reading itself (a 30 s timer): no reading took 5 ms or more, and no stall frame held one.
