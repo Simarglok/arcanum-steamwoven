@@ -421,7 +421,7 @@ history held about 500 runs of such copies of one template).
   through the queue (the stages that run before it in the town group) gave 10 passes, each log ending in
   `engine teardown background=0 left=0`, and the 138 teardown lines of the retained logs show no unfinished work at
   exit. The queue journal holds three `npc-door` steps with exit 143 (SIGTERM, 2026-12-11, 59 to 92 s, no stage time
-  recorded): a stopped run, not a teardown crash (nine steps of other stages ended 143 the same day; the stage is the longest
+  recorded): a stopped run, not a teardown crash (six other steps, five of other stages and one dotnet, ended 143 the same day; the stage is the longest
   window stage, about 70 s, so a stop most often meets it). A recurrence is not retried by hand: read its run log at once
   (`run-logs/run-<ticket>-window.log`, the first error and the lines after the last `PASS`), and if it ends in a crash with a
   Godot type's `Finalize` the runner has already rerun the step once (ARC-DEV-2412); then file the log's first error
