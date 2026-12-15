@@ -5140,16 +5140,26 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return _scene.Companions?.Invoke().Any(c => c.Cell == cell && c.Entity != mover) == true;
     }
 
-    /// <summary>ARC-AI-4617: how many planner overlays the host built since it was built (one per route plan or step question, never one per assessed step).</summary>
+    /// <summary>ARC-AI-4617: how many planner overlays the host built since it was built (one per route plan or step question while the session and
+    /// the movers stay as they are, never one per assessed step).</summary>
     public int OverlayBuilds { get; private set; }
 
-    // ARC-AI-4617: the overlay of one plan or step question, built at its first ask and kept for the rest of it. The route source asks at every
-    // step it assesses, and a failed plan assesses its whole budget (OriginalPathRequest.BufferRotations rotations of eight steps); nothing the
-    // overlay reads (the movers, the companions, the switched-on NPCs, the removed set) changes while one plan runs, so the verdicts are the same.
+    // ARC-AI-4617: the overlay of one plan or step question, kept from one assessed step to the next while the session's revision and the movers'
+    // version stay the same, and built again when either moved. The route source asks at every step it assesses and a failed plan assesses its
+    // whole budget; what the overlay reads (the removed set and the switched-on NPCs from the session, the companions, the movers) changes only
+    // with one of the two, as when a portal's unlock script, which the step test runs, destroys an object; the verdicts stay those of a live overlay.
     private Func<AreaOccupancy?> OccupancyOnce(string mover, string? target)
     {
-        AreaOccupancy? built = null;
-        return () => built ??= Occupancy(mover, target);
+        (GameSessionVersion Session, long Movers, AreaOccupancy Value)? built = null;
+        return () =>
+        {
+            var session = _session.Version;
+            var movers = Movers.Version;
+            if (built is { } known && known.Session == session && known.Movers == movers) return known.Value;
+            var value = Occupancy(mover, target);
+            built = (session, movers, value);
+            return value;
+        };
     }
 
     // The planner's overlay for the mover: every moved T0 record, and the live cells of the hero, the companions and the other movers
