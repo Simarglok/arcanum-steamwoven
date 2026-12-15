@@ -54,6 +54,18 @@ public sealed class AssemblyRemoveScriptTests
     }
 
     [TestMethod]
+    public void A_component_whose_run_cannot_be_finished_keeps_the_assembly_and_what_applied()
+    {
+        using var owner = Hero();
+        var host = new RemoveItemScriptTests.Host(owner);
+        host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
+        owner.StandingItemScripts = () => host;
+        var result = owner.AssembleSchematic(owner.Version, Schematic(), InBag, Facts, Kinds, Accept);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (result.Disposition, result.Failure));
+        Assert.IsTrue(owner.IsItemDestroyed("kit:1") && owner.IsItemDestroyed("kit:2"));
+    }
+
+    [TestMethod]
     public void A_scripted_component_with_no_host_refuses_the_assembly_and_keeps_the_components()
     {
         using var owner = Hero();

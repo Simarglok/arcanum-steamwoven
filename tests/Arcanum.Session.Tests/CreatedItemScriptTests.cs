@@ -160,7 +160,7 @@ public sealed class CreatedItemScriptTests
         // The source's 21 sets flag 3; the new pile's get and insert-item scripts follow it (the original's order; each run is planned against the state before the move, so a later run does not see an earlier run's pending flag: the documented limit).
         host.Programs[SourceScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
         var moved = owner.MoveGoldBetweenNpcs(owner.Version, "merchant", "archer", 5, GoldPile, Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Changed, "made:1", 1L), (moved.Disposition, moved.Item, owner.Version.Revision));
+        Assert.AreEqual((GameSessionDisposition.Changed, "made:1", 2L), (moved.Disposition, moved.Item, owner.Version.Revision));
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.InsertItem, "coins"), (SessionScriptPoint.Get, "made:1"), (SessionScriptPoint.InsertItem, "made:1") }, Points(moved));
         Assert.AreEqual(true, ReadFlag(owner, 3));
     }

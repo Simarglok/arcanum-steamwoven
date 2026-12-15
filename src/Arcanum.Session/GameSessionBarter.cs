@@ -118,7 +118,7 @@ public sealed partial class GameSessionOwner
         if (insert.Line is not null)
         {
             PileLineInsert(insert, piles[0].Entity, npc);
-            if (insert.Runs!.Failure != GameSessionFailure.None) return RefuseKept(insert.RefusedAfter(RejectItem(insert.Runs.Failure)));
+            if (insert.Runs!.Failure != GameSessionFailure.None) return RefuseKept(insert.Refused(RejectItem(insert.Runs.Failure)));
         }
         // The merchant's pile is looked up after the first event (0x464830): a pile the run gave it is the one that grows.
         if (insert.Line is not null)
@@ -129,7 +129,7 @@ public sealed partial class GameSessionOwner
         if (piles.Length > 0 && target is null && !sourceFirst)
         {
             var created = MakeMerchantPile(out var refusal);
-            if (created is null) return RefuseKept(insert.RefusedAfter(refusal!.Value));
+            if (created is null) return RefuseKept(insert.Refused(refusal!.Value));
             pile = created.Value.Entity;
             if (identify) marked.Add(pile);
         }
@@ -208,7 +208,6 @@ public sealed partial class GameSessionOwner
             var endFailure = end.Failure != GameSessionFailure.None ? end.Failure : report.Failure != GameSessionFailure.None ? report.Failure : refusedPile?.Failure ?? GameSessionFailure.None;
             return new(GameSessionDisposition.Changed, endFailure, (int)movedCoins, movedPiles, pile, marked.Count, Version) { Messages = [.. end.Messages, .. report.Messages, .. refusedPile?.Messages ?? []] };
         }
-        insert.CommitPlanned();
         report.CommitPending();
         foreach (var entry in piles) DestroyObject(entry.Entity);
         if (sourceFirst && target is null)

@@ -65,6 +65,20 @@ public sealed class AmmoGoldRemoveScriptTests
         Assert.IsTrue(owner.IsItemDestroyed("darts") && ReadFlag(owner, 3) == true, "the result (skip default) is ignored; the run's flag applied with the deletion");
     }
 
+    // ARC-SCRIPT-4627: the run applies at its line whatever the host answers for the shown map, so one the session cannot finish keeps the lines and the move and is named (IAD4); it no longer refuses the operation whole.
+    [TestMethod]
+    public void An_emptied_stack_or_pile_whose_run_cannot_be_finished_keeps_the_move_and_what_applied()
+    {
+        using var owner = Owner(heroGoldScripts: true);
+        var host = Hosted(owner, "darts", SessionHeroGrid.GoldEntity);
+        host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
+        var spent = owner.SpendAmmo(owner.Version, new("merchant"), 1, 8, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, true), (spent.Disposition, spent.Failure, spent.Removed));
+        Assert.IsTrue(owner.IsItemDestroyed("darts"));
+        var dropped = owner.DropHeroGold(owner.Version, owner.QueryGold(), GoldPile, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 0), (dropped.Disposition, dropped.Failure, owner.QueryGold()));
+    }
+
     [TestMethod]
     public void A_spend_that_empties_a_scripted_stack_without_any_host_is_refused_whole()
     {

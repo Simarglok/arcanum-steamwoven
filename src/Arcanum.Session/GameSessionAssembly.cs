@@ -171,24 +171,17 @@ public sealed partial class GameSessionOwner
         if (_durability.Count + newRecords > _limits.MaxDurabilityRecords) return RejectAssembly(GameSessionFailure.BudgetExceeded, plan);
         if (_revision == long.MaxValue) return RejectAssembly(GameSessionFailure.RevisionExhausted, plan);
         // ARC-SCRIPT-2900 (exe read 0x56E720 → 0x4658E0, 0x43CCA0 → 0x466E00 → 0x467860): a component the assembly deletes (a non-ammunition item, or the last unit of a stack) is destroyed out of the hero's list, which runs its remove-item script (28) with the hero as the triggerer, in
-        // the components' order; one run set committed with the assembly. The host is the standing one (the assembly is given none): a deleted component with the script and no host refuses the assembly whole.
+        // the components' order, at their lines. The host is the standing one (the assembly is given none): a deleted component with the script and no host refuses the assembly whole.
         var removing = deleted.Where(entity => HeldItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)).Select(entity => (entity, (IReadOnlyList<int>)[SessionScriptPoint.RemoveItem])).ToArray();
-        ItemScriptRuns? removalRuns = null;
         var standing = false;
-        // ARC-SCRIPT-4501 (IAT41; 0x56E720): over a host that applies at a line every component goes in turn (component 1 with its remove-item script, 28, run at its lines and then deleted, then component 2), so the second one's script sees the first gone; the products come after both.
+        // ARC-SCRIPT-4501 (IAT41; 0x56E720), ARC-SCRIPT-4627: every component goes in turn (component 1 with its remove-item script, 28, run at its lines and then deleted, then component 2), so the second one's script sees the first gone.
         ISessionItemScriptHost? lineHost = null;
         if (removing.Length > 0)
         {
-            var host = ResolveItemScripts(null, out standing);
-            if (host is null) return RejectAssembly(GameSessionFailure.ItemScriptUnsupported, plan);
-            if (removing.All(item => RemovalAtLine(item.entity, null, item.Item2, host))) lineHost = host;
-            else
-            {
-                var removal = RunRemovalScripts(removing, null, host);
-                if (removal.Done is { } refusedRemoval) return RejectAssembly(refusedRemoval.Failure, plan);
-                removalRuns = removal.Runs;
-                if (_revision == long.MaxValue) return RejectAssembly(GameSessionFailure.RevisionExhausted, plan);
-            }
+            lineHost = ResolveItemScripts(null, out standing);
+            if (lineHost is null) return RejectAssembly(GameSessionFailure.ItemScriptUnsupported, plan);
+            foreach (var (entity, points) in removing)
+                if (RemovalRefusal(entity, null, points, lineHost) is var refusal and not GameSessionFailure.None) return RejectAssembly(refusal, plan);
         }
         var lineFailure = GameSessionFailure.None;
         if (lineHost is not null)
@@ -219,7 +212,6 @@ public sealed partial class GameSessionOwner
         }
         else
         {
-            removalRuns?.Commit();
             foreach (var (entity, stack) in spent)
             {
                 if (stack is { Units: > 1 } s) _inventory.Ammo[entity] = s with { Units = s.Units - 1 };
@@ -234,7 +226,6 @@ public sealed partial class GameSessionOwner
             if (ammo is { } a) AddAmmoUnits(unit.Entity, a.AmmoType, a.Units);
         }
         Revise();
-        if (standing) DeliverStanding(removalRuns);
         return Assembled(plan, units, components, firstRefusal) with { Failure = lineFailure };
     }
 

@@ -131,7 +131,7 @@ public sealed partial class GameSessionOwner
         if (!DropCellFits(_actor.Cell)) return GameSessionFailure.DropTileUnfit;
         if (_revision >= long.MaxValue - 1) return GameSessionFailure.RevisionExhausted;
         if (scripts is null && HeroItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)) return GameSessionFailure.ItemScriptUnsupported;
-        if (scripts is not null && !RemovalAtLine(entity, null, HeroItemPoints(entity), scripts) && RunRemovalScript(entity, null, HeroItemPoints(entity), scripts).Done is { } dry) return dry.Failure;
+        if (RemovalRefusal(entity, null, HeroItemPoints(entity), scripts) is var removal and not GameSessionFailure.None) return removal;
         return null;
     }
 
@@ -147,14 +147,16 @@ public sealed partial class GameSessionOwner
         if (TransformedItemRefusalCore(entity) is { } refusal) return RejectItem(refusal);
         if (scripts is null && HeroItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        // ARC-SCRIPT-4442 (IAT39): over a host that applies at a line the old item is deleted after its remove-item script ran at its line.
-        if (RemovalAtLine(entity, null, HeroItemPoints(entity), scripts)) return DestroyAtLine(entity, null, scripts!);
-        var removal = scripts is null ? new RemovalScripted(null, null) : RunRemovalScript(entity, null, HeroItemPoints(entity), scripts);
-        if (removal.Done is { } refused) return refused;
-        removal.Runs?.Commit();
+        // ARC-SCRIPT-4442 (IAT39), ARC-SCRIPT-4627: with a script host the item is deleted after its remove-item script (28, the hero as the triggerer) ran at its line.
+        if (scripts is not null)
+        {
+            var (runs, failure) = RemovalAtLine(entity, null, HeroItemPoints(entity), scripts);
+            if (failure != GameSessionFailure.None) return RejectItem(failure);
+            if (runs) return DestroyAtLine(entity, null, HeroItemPoints(entity), scripts);
+        }
         DestroyObject(entity);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version) { Scripts = removal.Runs?.Runs ?? [], Messages = removal.Runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version);
     }
 
     // The refusals of the old item that no script run decides.

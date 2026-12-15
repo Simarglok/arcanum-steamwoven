@@ -3,26 +3,26 @@ using Arcanum.Simulation.Movement;
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4500 (ledger IAT40; exe 0x43CCA0 → 0x45E180 → 0x4639E0 → 0x467860 → 0x467CB0, 0x466E50): the inventory-on-destroy walk of an NPC or created critter over a host that applies at a line. Contract: docs/research/ledger/scripts.md.
+/// ARC-SCRIPT-4500 (ledger IAT40; exe 0x43CCA0 → 0x45E180 → 0x4639E0 → 0x467860 → 0x467CB0, 0x466E50): the inventory-on-destroy walk of an NPC or created critter at its lines (ARC-SCRIPT-4627). Contract: docs/research/ledger/scripts.md.
 /// </summary>
 public sealed partial class GameSessionOwner
 {
     // One item of the walk with what its removal runs: the wield-off script (25) of an item the holder wore, the remove-item script (28), the host that answers them (the NPC wearer's context host for 25).
-    private sealed record WalkLine(BodyItem Item, bool WieldOff, bool Remove, ISessionItemScriptHost? Host, bool NpcTriggerer, int Complexity);
+    private sealed record WalkLine(BodyItem Item, bool WieldOff, bool Remove, ISessionItemScriptHost? Host, bool NpcTriggerer, int Complexity, NpcWearer? Wearer = null);
 
     private readonly HashSet<string> _walkingHolders = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// The walk's per-item plan when its removal scripts run at their lines (null: the planned run stays). Over a host that answers <see cref="ISessionItemScriptHost.AppliesAtLine"/> for the shown map, with at least one item that has a script to run,
-    /// rows the host reads, a wearer's context for a worn item's 25, revisions and map changes to spare. Nothing here changes the session.
+    /// The walk's per-item plan when any item has a removal script to run (null: none has, and the walk drops the items as planned). The scripts run at their lines whatever map is shown (ARC-SCRIPT-4627). <c>Failure</c> names why they cannot run, and the caller
+    /// refuses the destroy whole before any effect: no script host for a remove-item script, a row of another map the host does not read, a worn item's NPC with no wearer context, spent revisions, or the walk's map changes over their budget. Nothing here changes the session.
     /// </summary>
-    private List<WalkLine>? WalkAtLinePlan(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, CellCoord cell, ISessionItemScriptHost? scripts, bool destroyEdit, out bool scripted, bool container = false)
+    private (List<WalkLine>? Plan, GameSessionFailure Failure) WalkAtLinePlan(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, CellCoord cell, ISessionItemScriptHost? scripts, bool destroyEdit, bool container = false)
     {
-        scripted = false;
-        if (scripts is null || walk.Count == 0 || !scripts.AppliesAtLine(_actor.Map.RuntimeMap)) return null;
-        if (_revision >= long.MaxValue - 4 - TransferMoveRevisions - 3L * walk.Count) return null;
+        if (walk.Count == 0) return default;
         var npc = KnownNpc(holder);
         var items = RemovalItems(walk, map, holder);
+        if (scripts is null) return items.Any(item => item.Points.Contains(SessionScriptPoint.RemoveItem)) ? (null, GameSessionFailure.ItemScriptUnsupported) : default;
+        var scripted = false;
         var plan = new List<WalkLine>(walk.Count);
         for (var i = 0; i < walk.Count; i++)
         {
@@ -30,39 +30,47 @@ public sealed partial class GameSessionOwner
             var wieldOff = npc && points.Contains(SessionScriptPoint.WieldOff) && NpcItemWorn(holder, walk[i].Entity);
             var remove = points.Contains(SessionScriptPoint.RemoveItem);
             if (!wieldOff && !remove) { plan.Add(new(walk[i], false, false, null, npc, 0)); continue; }
-            if (ItemRowOfOtherMap(walk[i].Entity, scripts)) return null;
+            if (ItemRowOfOtherMap(walk[i].Entity, scripts)) return (null, GameSessionFailure.ItemScriptUnsupported);
             var host = scripts;
+            NpcWearer? wearer = null;
             if (wieldOff)
             {
                 SessionNpcWieldScripts? context;
                 try { context = NpcWearerScripts?.Invoke(holder); }
                 catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { context = null; }
-                if (context is null || !context.Host.AppliesAtLine(_actor.Map.RuntimeMap)) return null;
+                if (context is null) return (null, GameSessionFailure.ItemScriptUnsupported);
                 host = context.Host;
+                wearer = new NpcWearer(holder, context.Target, NpcStatsOverSheet(holder, context.Stored));
             }
             scripted = true;
-            plan.Add(new(walk[i], wieldOff, remove, host, npc, _inventory.Weights.TryGetValue(walk[i].Entity, out var weight) ? weight.Complexity : 0));
+            plan.Add(new(walk[i], wieldOff, remove, host, npc, _inventory.Weights.TryGetValue(walk[i].Entity, out var weight) ? weight.Complexity : 0, wearer));
         }
+        if (!scripted) return default;
+        if (_revision >= long.MaxValue - 4 - TransferMoveRevisions - 3L * walk.Count) return (null, GameSessionFailure.RevisionExhausted);
         var edits = walk.Where(item => item.Seed && item.Placed is null).Select(item => new MapChangeEdit(map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(cell))).ToList();
         if (destroyEdit) edits.Add(container ? new(map, MapChangeKey.ForEntity(holder, ObjectConditionProperty), (long)SessionObjectCondition.Destroyed) : new(map, MapChangeKey.ForEntity(holder, ObjectDestroyedProperty), 1));
-        return ChangesFit(EffectiveChanges(edits)) ? plan : null;
+        return ChangesFit(EffectiveChanges(edits)) ? (plan, GameSessionFailure.None) : (null, GameSessionFailure.BudgetExceeded);
     }
 
-    private List<WalkLine>? WalkAtLinePlan(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, CellCoord cell, ISessionItemScriptHost? scripts, bool destroyEdit, bool container = false) =>
-        WalkAtLinePlan(walk, map, holder, cell, scripts, destroyEdit, out var scripted, container) is { } plan && scripted ? plan : null;
-
-    // The created critters' drops as per-item plans when any item's removal runs at its line (null: the planned run stays). The runs act on the shown map, so a critter of another map keeps the planned run (which refuses).
-    private List<(WalkLine[] Plan, SessionMapId Map, CellCoord Cell, string Holder)>? CreatedWalkAtLinePlans(List<(SessionMapId Map, CellCoord Cell, List<BodyItem> Walk, string Holder)> drops, ISessionItemScriptHost? scripts)
+    // The created critters' drops as per-item plans when any item has a removal script (null: none has). The runs act on the shown map: a critter of another map with a remove-item script refuses, one without only drops its items (no host).
+    private (List<(WalkLine[] Plan, SessionMapId Map, CellCoord Cell, string Holder)>? Plans, GameSessionFailure Failure) CreatedWalkAtLinePlans(List<(SessionMapId Map, CellCoord Cell, List<BodyItem> Walk, string Holder)> drops, ISessionItemScriptHost? scripts)
     {
         var plans = new List<(WalkLine[] Plan, SessionMapId Map, CellCoord Cell, string Holder)>();
         var any = false;
         foreach (var (map, cell, walk, holder) in drops)
         {
-            if (map != _actor.Map || WalkAtLinePlan(walk, map, holder, cell, scripts, false, out var scripted) is not { } plan) return null;
-            any |= scripted;
-            plans.Add(([.. plan], map, cell, holder));
+            WalkLine[]? plan = null;
+            if (map == _actor.Map)
+            {
+                var (lines, failure) = WalkAtLinePlan(walk, map, holder, cell, scripts, false);
+                if (failure != GameSessionFailure.None) return (null, failure);
+                any |= lines is not null;
+                plan = lines?.ToArray();
+            }
+            else if (RemovalItems(walk, map, holder).Any(item => item.Points.Contains(SessionScriptPoint.RemoveItem))) return (null, GameSessionFailure.ItemScriptUnsupported);
+            plans.Add((plan ?? [.. walk.Select(item => new WalkLine(item, false, false, null, true, 0))], map, cell, holder));
         }
-        return any ? plans : null;
+        return (any ? plans : null, GameSessionFailure.None);
     }
 
     // The party and leader links of the dying holder go before the walk (0x43CCA0 → 0x45E180, 0x45E040: the items' scripts see the holder out of the party). True when anything changed.
@@ -113,7 +121,7 @@ public sealed partial class GameSessionOwner
             else _inventory.Unwear(item);
             if (line.Host is not null)
             {
-                var runs = new ItemScriptRuns(this, line.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = line.Complexity }) { NpcTriggerer = line.NpcTriggerer, AtLine = true };
+                var runs = new ItemScriptRuns(this, line.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = line.Complexity }, line.Wearer) { NpcTriggerer = line.NpcTriggerer, AtLine = true };
                 var finished = RunDropRemovalAtLine(runs, item, holder, line.WieldOff, line.Remove);
                 if (finished != GameSessionFailure.None && failure == GameSessionFailure.None) failure = finished;
                 messages.AddRange(runs.Messages);
@@ -125,7 +133,7 @@ public sealed partial class GameSessionOwner
         return (failure, messages);
     }
 
-    // DestroyMapNpc over a host that applies at a line: party links first, then the walk item by item, the destroyed flag last (0x43CCA0 sets it after the walk). One re-entry guard: a line that destroys the holder again reaches this destroy with the walk running, which does nothing.
+    // DestroyMapNpc with removal scripts: party links first, then the walk item by item, the destroyed flag last (0x43CCA0 sets it after the walk). One re-entry guard: a line that destroys the holder again reaches this destroy with the walk running, which does nothing.
     private GameSessionMutationResult DestroyMapNpcAtLine(IReadOnlyList<WalkLine> plan, SessionMapId map, string entity, CellCoord cell, bool leaveLeaders, SessionMapId? dropMap)
     {
         if (!_walkingHolders.Add(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
@@ -146,7 +154,7 @@ public sealed partial class GameSessionOwner
         finally { _walkingHolders.Remove(entity); }
     }
 
-    // ARC-SCRIPT-4508 (IAT43; exe 0x43CCA0 → 0x4639E0): DestroyMapContainer over a host that applies at a line: the regeneration of a never generated 0x200 container first (0x463B30, a revision of its own), then the walk item by item, the destroyed condition last.
+    // ARC-SCRIPT-4508 (IAT43; exe 0x43CCA0 → 0x4639E0): DestroyMapContainer with removal scripts: the regeneration of a never generated 0x200 container first (0x463B30, a revision of its own), then the walk item by item, the destroyed condition last.
     // The same re-entry guard as the NPC's: a line that destroys the container again reaches this destroy with the walk running, which does nothing.
     private GameSessionMutationResult DestroyMapContainerAtLine(IReadOnlyList<WalkLine> plan, BreakGeneration? generation, SessionMapId map, string entity, CellCoord cell)
     {
@@ -179,7 +187,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-SCRIPT-4540 (ledger IAT44): attaches the host that answers the remove-item scripts (28) of a broken container's items (the shown map's item script host, null when none is ready). A break of a container (0x43F1C0 → 0x463730 mode 1) walks its whole list last to
-    /// first and runs each item's 28 with the container as the triggerer before the destroy; over a host that applies at a line the session runs them per item at their lines. Not state: never saved, the host attaches it again after a restore; null detaches it,
+    /// first and runs each item's 28 with the container as the triggerer before the destroy; the session runs them per item at their lines. Not state: never saved, the host attaches it again after a restore; null detaches it,
     /// and without one a broken container spills its items with no script run, as before.
     /// </summary>
     public void AttachObjectBreakScripts(Func<ISessionItemScriptHost?>? scripts)
@@ -188,12 +196,12 @@ public sealed partial class GameSessionOwner
         _objectBreakScripts = scripts;
     }
 
-    // The break's walk as per-item plans when any item's removal runs at its line (null: the planned spill stays). Only for a container of the shown map; an item that is destroyed with the container (no ground record admits it) must have no script to run.
+    // The break's walk as per-item plans when any item's removal runs at its line (null: the items spill with no script run; a break cannot be refused for a script). Only for a container of the shown map; an item that is destroyed with the container (no ground record admits it) must have no script to run.
     private List<WalkLine>? BreakWalkAtLinePlan(SpillStep[] walk, SessionObjectTarget target)
     {
         if (walk.Length == 0 || target.Map != _actor.Map || _objectBreakScripts?.Invoke() is not { } scripts) return null;
         var items = walk.Select(step => new BodyItem(step.Entity, step.Placed, step.Fate == SpillFate.Seed, step.Fate == SpillFate.Destroyed)).ToList();
-        if (WalkAtLinePlan(items, target.Map, target.Entity, target.Baseline.Cell, scripts, true, out var scripted, true) is not { } plan || !scripted) return null;
+        if (WalkAtLinePlan(items, target.Map, target.Entity, target.Baseline.Cell, scripts, true, true).Plan is not { } plan) return null;
         return plan.Any(line => line.Item.Destroy && line.Host is not null) ? null : plan;
     }
 
@@ -211,7 +219,7 @@ public sealed partial class GameSessionOwner
         finally { if (owns) _walkingHolders.Remove(target.Entity); }
     }
 
-    // The destroy of created critters over a host that applies at a line: for each critter its party links first, then its walk item by item (the critter's own destroy follows, as the original frees the object after the walk).
+    // The destroy of created critters with removal scripts: for each critter its party links first, then its walk item by item (the critter's own destroy follows, as the original frees the object after the walk).
     private (GameSessionFailure Failure, List<SessionScriptMessage> Messages) CreatedWalksAtLine(List<(WalkLine[] Plan, SessionMapId Map, CellCoord Cell, string Holder)> plans)
     {
         var failure = GameSessionFailure.None;
@@ -222,6 +230,8 @@ public sealed partial class GameSessionOwner
             try
             {
                 DisbandBeforeWalk(holder, true);
+                // A critter of another map has no script to run (CreatedWalkAtLinePlans): its items only drop.
+                if (map != _actor.Map) { DropWalk([.. plan.Select(line => line.Item)], map, cell, worn: true); continue; }
                 var (walked, printed) = WalkAtLine(plan, map, holder, map, cell);
                 if (failure == GameSessionFailure.None) failure = walked;
                 messages.AddRange(printed);
