@@ -191,6 +191,26 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     private static CellCoord Chart(AreaGridSession grid, CellCoord world) => grid.Chart.ToChart(new AreaStepCell(world.X, world.Y));
 
+    // ARC-WORLD-4588: goal 38 takes its range once, then it and MoveNear test distance alone.
+    // A nearby exit behind a blocked step needs the exact stand tile. Once usable, the current
+    // tile satisfies even that zero range. The goal keeps the clicked key and RequestUse checks
+    // the real step again. With no safe route leave the ordinary refusal in place.
+    public static AiHeroTarget ExitTarget(AreaMapTransfers transfers, Arcanum.Data.Area.AreaObjectKey key,
+        AreaGridSession grid, AreaRouteSource source, bool allowCorridor)
+    {
+        var row = transfers.Object(key);
+        var target = new AreaStepCell(row.WorldX!.Value, row.WorldY!.Value);
+        var actor = grid.State.CommittedCell;
+        AreaUseOutcome Check(CellCoord cell) => AreaUseRule.Check(transfers.Map, key, target, grid.Chart.ToWorld(cell)).Outcome;
+        var outcome = Check(actor);
+        if (outcome == AreaUseOutcome.Accepted) return new(WorldTile(grid, actor), UseRange: AreaUseRule.UseRange);
+        if (outcome == AreaUseOutcome.StepBlocked &&
+            ApproachCell(grid, source, allowCorridor, target.X, target.Y, AreaUseRule.UseRange,
+                cell => Check(cell) == AreaUseOutcome.Accepted) is { } stand)
+            return new(WorldTile(grid, stand), UseRange: 0);
+        return new(new(checked((int)target.X), checked((int)target.Y)), UseRange: AreaUseRule.UseRange);
+    }
+
     /// <summary>A reachable, minimum-cost cell within <paramref name="range"/> of a world cell, shared by walk-to-use, pickup/loot and the other object approaches (ARC-SCRIPT-4321: written once for the viewer and the kit).</summary>
     public static CellCoord? ApproachCell(AreaGridSession session, AreaRouteSource source, bool allowCorridor, long worldX, long worldY, int range, Func<CellCoord, bool>? accept = null)
     {

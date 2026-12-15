@@ -18,7 +18,7 @@ public sealed class AreaWorldMapData
 {
     public AreaWorldMapData(string startMap, int startRuntime, WorldAreaTable areas, WorldTravelSectors sectors, long width, int pictureSize, byte[] picture,
         IReadOnlyDictionary<TravelSector, int>? areaTownMaps = null, AntiTeleportZones? antiTeleport = null, IReadOnlyDictionary<int, int>? mapAreas = null,
-        EncounterTables? encounters = null)
+        EncounterTables? encounters = null, IReadOnlySet<TravelSector>? remoteTownSectors = null)
     {
         ArgumentNullException.ThrowIfNull(startMap);
         ArgumentNullException.ThrowIfNull(areas);
@@ -28,6 +28,7 @@ public sealed class AreaWorldMapData
         StartMap = startMap; StartRuntime = startRuntime; Areas = areas; Sectors = sectors; Width = width; PictureSize = pictureSize; Picture = picture;
         TravelAreas = Array.AsReadOnly(areas.Areas.Select(a => new TravelArea(new(a.Location.X, a.Location.Y), a.Radius)).ToArray());
         AreaTownMaps = areaTownMaps ?? new Dictionary<TravelSector, int>();
+        RemoteTownSectors = remoteTownSectors ?? new HashSet<TravelSector>();
         AntiTeleport = antiTeleport;
         MapAreas = mapAreas ?? new Dictionary<int, int>();
         Encounters = encounters ?? EncounterTables.Disabled("none given");
@@ -45,6 +46,9 @@ public sealed class AreaWorldMapData
     /// <summary>ARC-DEV-178 (ledger GA3): the town map of the sector each area's location lies in (the sector's metadata field 0x4640; 0 for a
     /// sector without its own file), for the area at a location (<see cref="WorldTravelGeometry.AreaAt"/>). Keyed by sector.</summary>
     public IReadOnlyDictionary<TravelSector, int> AreaTownMaps { get; }
+
+    /// <summary>Non-anchor sectors with a nonzero town map, for encounter suppression only.</summary>
+    public IReadOnlySet<TravelSector> RemoteTownSectors { get; }
 
     /// <summary>The start map's folder name and runtime number.</summary>
     public string StartMap { get; }
@@ -324,13 +328,13 @@ public sealed class AreaWorldMap
         var sectors = new WorldTravelSectors(map, grid, table);
         var size = checked((int)((width + PictureScale - 1) / PictureScale));
         var picture = Draw(width, size, grid, table, sectors);
-        var townMaps = ReadAreaTownMaps(catalog, map, area, token);
+        var (townMaps, remoteTowns) = ReadAreaTownMaps(catalog, map, area, token);
         var list = MapList.Read(stack);
         var mapAreas = list.Entries.ToDictionary(e => e.Runtime, e => e.Area);
         // A missing file switches the module off; one the grammar does not admit is refused and read as off too (project policy: the detail names it).
         var antiTeleport = AntiTeleportTable.Open(stack).Table is { } zones
             ? new AntiTeleportZones(zones.Regions.Select(r => new AntiTeleportZone(new(r.X, r.Y), r.Radius)).ToArray(), zones.DisabledMaps) : null;
-        return new(AreaWorldMapDataStatus.Ready, new(map.Name, entry.Runtime, area, sectors, width, size, picture, townMaps, antiTeleport, mapAreas, ReadEncounterTables(stack)),
+        return new(AreaWorldMapDataStatus.Ready, new(map.Name, entry.Runtime, area, sectors, width, size, picture, townMaps, antiTeleport, mapAreas, ReadEncounterTables(stack), remoteTowns),
             $"map {map.Name}, {width} sectors, areas {area.Areas.Count}");
     }
 
@@ -346,26 +350,25 @@ public sealed class AreaWorldMap
         return EncounterTables.Parse(parsed.File!.Messages.Select(m => (m.Number, System.Text.Encoding.Latin1.GetString(m.Bytes.Span))).ToArray());
     }
 
-    /// <summary>ARC-DEV-178 (ledger GA3): the town map word of the sector each area's location lies in. The metadata and sound section's first
-    /// word of a sector with its own file; 0 for a sector without one or whose file is refused (the original would generate it from the terrain
-    /// grid; a generated wilderness sector holds no town map).</summary>
-    internal static IReadOnlyDictionary<TravelSector, int> ReadAreaTownMaps(WorldCatalog catalog, WorldMap map, WorldAreaTable areas, CancellationToken token)
+    // Read each authored start-map sector once while the stack is open. Generated wilderness and refused
+    // sectors contribute zero. Only anchors need the actual ID (including known zeros) for the hero area gate.
+    private static (Dictionary<TravelSector, int> Anchors, HashSet<TravelSector> Remote) ReadAreaTownMaps(
+        WorldCatalog catalog, WorldMap map, WorldAreaTable areas, CancellationToken token)
     {
-        var townMaps = new Dictionary<TravelSector, int>();
+        var anchors = new Dictionary<TravelSector, int>();
         foreach (var area in areas.Areas)
+            anchors.TryAdd(WorldTravelGeometry.Sector(new(area.Location.X, area.Location.Y)), 0);
+
+        var remote = new HashSet<TravelSector>();
+        foreach (var coordinate in map.SectorFiles)
         {
             token.ThrowIfCancellationRequested();
-            var sector = WorldTravelGeometry.Sector(new(area.Location.X, area.Location.Y));
-            if (townMaps.ContainsKey(sector)) continue;
-            var townMap = 0;
-            if (sector.X is >= 0 and <= int.MaxValue && sector.Y is >= 0 and <= int.MaxValue)
-            {
-                var read = catalog.ReadSector(map, new((int)sector.X, (int)sector.Y));
-                if (read.Sector?.MetadataAndSound is { Count: > 0 } metadata) townMap = metadata[0];
-            }
-            townMaps.Add(sector, townMap);
+            if (catalog.ReadSector(map, coordinate).Sector?.MetadataAndSound is not { Count: > 0 } metadata || metadata[0] == 0) continue;
+            var sector = new TravelSector(coordinate.X, coordinate.Y);
+            if (anchors.ContainsKey(sector)) anchors[sector] = metadata[0];
+            else remote.Add(sector);
         }
-        return townMaps;
+        return (anchors, remote);
     }
 
     /// <summary>The picture: each pixel shows the terrain type of the sector at its centre, darker where travel is blocked, with

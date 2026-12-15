@@ -57,6 +57,51 @@ public sealed class AreaMapTransfersOriginalTests
         Assert.IsTrue(transfers.Pending!.SameMap);
     }
 
+    [TestMethod, TestCategory("RealData")]
+    public void DernholmPalace_approaches_the_clicked_exit_without_crossing_its_neighbour()
+    {
+        var root = Root();
+        var first = AreaLoadOperation.Execute(1, Arguments(root, "Arcanum1-024-fixed") with { AreaMapArrival = new(79072, 105620) }, default);
+        var map = new AreaMapRuntime(first.Area!.Snapshot, first.AreaStepSnapshot!, first.Area.Plan.Chart);
+        var transfers = new AreaMapTransfers(map, first.MapTransitions!, first.MapDestinations!);
+        var source = new AreaRouteSource(map.Steps, map.Chart);
+        AreaGridSession Grid(AreaStepCell cell) => new(map.Steps, Arcanum.Simulation.Movement.SimulationTime.At(0),
+            chart: map.Chart, start: map.Chart.ToChart(cell));
+        var exit = transfers.Triggers.Single(k => transfers.Site(k)!.DestinationCatalogue == 5070 &&
+            transfers.Object(k) is { WorldX: 79071, WorldY: 105619 });
+        foreach (var (actor, stand) in new[]
+        {
+            (new AreaStepCell(79072, 105620), new AreaStepCell(79072, 105619)),
+            (new AreaStepCell(79072, 105621), new AreaStepCell(79073, 105620))
+        })
+        {
+            // Seal every adjacent step with live occupancy. Even a nearby exit stays blocked.
+            var held = new AreaOccupancy([], AreaRouteApproachPlanner.Candidates(map.Chart.ToChart(actor), map.Chart.ToChart(actor), 1));
+            var enclosed = HeroAdapter.ExitTarget(transfers, exit, Grid(actor), new(map.Steps, map.Chart, () => held), true);
+            Assert.AreEqual(AreaUseRule.UseRange, enclosed.UseRange);
+            Assert.AreEqual((79071, 105619), (enclosed.Tile.X, enclosed.Tile.Y));
+            var blocked = transfers.RequestUse(exit, actor);
+            Assert.AreEqual(AreaUseOutcome.StepBlocked, blocked.Outcome);
+            Assert.AreEqual("SHOULDER_OBJECT_BLOCKER", blocked.Reason);
+            Assert.IsNull(transfers.Pending);
+            var goal = HeroAdapter.ExitTarget(transfers, exit, Grid(actor), source, true);
+            Assert.AreEqual(0, goal.UseRange);
+            Assert.AreEqual((stand.X, stand.Y), ((long)goal.Tile.X, (long)goal.Tile.Y));
+            var reached = HeroAdapter.ExitTarget(transfers, exit, Grid(stand), source, true);
+            Assert.AreEqual(goal.Tile, reached.Tile);
+            Assert.AreEqual(AreaUseOutcome.Accepted, transfers.RequestUse(exit, stand).Outcome);
+            Assert.AreEqual(AreaUseOutcome.TransitionPending, transfers.RequestUse(exit, stand).Outcome);
+            var pending = transfers.Clear()!;
+            Assert.AreEqual(exit, pending.Trigger);
+            Assert.AreEqual(5070, pending.To.Catalogue);
+            Assert.AreEqual(new AreaStepCell(246, 225), pending.Arrival);
+            Assert.IsNull(transfers.Clear());
+            var palace = AreaLoadOperation.Execute(2, Arguments(root, pending.To.Name) with { AreaMapArrival = new(246, 225) }, default);
+            Assert.AreEqual(5070, palace.Area!.Snapshot.CatalogueMap);
+            Assert.AreEqual(pending.Arrival, palace.Area.Plan.Chart.ToWorld(palace.Area.Plan.Chart.Spawn));
+        }
+    }
+
     private static string Root()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 } root) return root;

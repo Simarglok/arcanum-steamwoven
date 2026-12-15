@@ -20,7 +20,7 @@ public enum EncounterOutcome { NoTables, ChanceMissed, NoPower, TownMapSector, N
 
 /// <summary>
 /// The result of one roll. <see cref="UsedRow"/> is the message number of the row whose use count rises by one (a row picked at all, also when its groups came to no monster); <see cref="Sizes"/> are the rolled
-/// group sizes by slot; <see cref="West"/> is the ring orientation (the groups stand west of the location, else north of it). <see cref="Table"/> is the table index.
+/// group sizes by slot; <see cref="Prototypes"/> holds resolved file IDs in the same order (0 for an invalid number); <see cref="West"/> is the ring orientation (the groups stand west of the location, else north of it). <see cref="Table"/> is the table index.
 /// </summary>
 public sealed record EncounterRoll(EncounterOutcome Outcome, int Table = -1, int? UsedRow = null, IReadOnlyList<int>? Sizes = null, IReadOnlyList<int>? Prototypes = null, bool West = false)
 {
@@ -115,7 +115,9 @@ public static class EncounterRules
             pick -= rows[i].Weight;
         }
         var picked = rows[chosen];
-        var sizes = new int[picked.Groups.Count];
+        // 0x559200 stops at the first zero basic number, before drawing that slot's size.
+        var slots = picked.Groups.TakeWhile(group => group.BasicNumber != 0).Count();
+        var sizes = new int[slots];
         var total = 0;
         for (var g = 0; g < sizes.Length; g++)
         {
@@ -126,7 +128,9 @@ public static class EncounterRules
         if (total == 0) return new(EncounterOutcome.NoMonsters, table, picked.Line);
         // 0x559260: a roll of 1..100 below 51 puts the groups west of the location, else north of it.
         var west = rolls.Roll(1, 100) < 51;
-        return new(EncounterOutcome.Fired, table, picked.Line, sizes, picked.Groups.Select(g => g.Prototype).ToArray(), west);
+        // Keep invalid slots aligned with their sizes so the session counts refused creatures as lost.
+        var prototypes = picked.Groups.Take(slots).Select(group => group.Prototype).ToArray();
+        return new(EncounterOutcome.Fired, table, picked.Line, sizes, prototypes, west);
     }
 
     /// <summary>

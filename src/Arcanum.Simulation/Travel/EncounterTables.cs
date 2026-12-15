@@ -3,8 +3,14 @@ namespace Arcanum.Simulation.Travel;
 /// <summary>One circle of a region chart (ledger PO13): its centre and radius in tiles and the value (the chance in per cent, the power 0..3, or the table override).</summary>
 public readonly record struct EncounterRegion(long X, long Y, long Radius, int Value);
 
-/// <summary>One monster slot of a table row: the prototype file number and the group size range (shorts in the original).</summary>
-public readonly record struct EncounterGroup(int Prototype, int Min, int Max);
+/// <summary>One monster slot of a table row: a basic number (int32) and group size bounds (int16). Zero ends the slots.</summary>
+public readonly record struct EncounterGroup(int BasicNumber, int Min, int Max)
+{
+    // 0x559260 → 0x559550 → 0x4685A0 → 0x468860 (+20 at 0x468867) → 0x4E6540.
+    // Never probe the raw number. Zero is refused by session creation, even for a wrapped input.
+    private const int Offset = 20;
+    public int Prototype => BasicNumber is > 0 and <= int.MaxValue - Offset ? BasicNumber + Offset : 0;
+}
 
 /// <summary>
 /// One row of an encounter table (ledger PO14, 0x558D40, 0x5581E0): the weight, up to five groups, the level range (0..32000 by default), the global flag that must be set (-1: none) and the use cap (-1: none).
@@ -125,9 +131,9 @@ public sealed class EncounterTables
         var groups = new List<EncounterGroup>();
         for (var slot = 0; slot < MaxGroups; slot++)
         {
-            if (!cursor.Key(SlotKeys[slot], out var prototype)) break;
+            if (!cursor.Key(SlotKeys[slot], out var basicNumber, basic: true)) break;
             if (!cursor.ReadRange(out var min, out var max)) { detail = $"line {line}: group size missing"; return false; }
-            groups.Add(new(prototype, (short)min, (short)max));
+            groups.Add(new(basicNumber, (short)min, (short)max));
         }
         if (groups.Count == 0) { detail = $"line {line}: no monsters"; return false; }
         int minLevel = 0, maxLevel = DefaultMaxLevel, flag = -1, cap = -1;
@@ -146,11 +152,18 @@ public sealed class EncounterTables
 
         private static bool Space(char c) => c is ' ' or '\t' or '\n' or '\v' or '\f' or '\r';
 
-        public static int Atoi(string s)
+        public static int Atoi(string s, bool basic = false)
         {
             var i = 0; while (i < s.Length && Space(s[i])) i++;
             var neg = false; if (i < s.Length && s[i] is '+' or '-') neg = s[i++] == '-';
-            var v = 0; while (i < s.Length && s[i] is >= '0' and <= '9') v = unchecked(v * 10 + (s[i++] - '0'));
+            var v = 0;
+            while (i < s.Length && s[i] is >= '0' and <= '9')
+            {
+                var digit = s[i++] - '0';
+                // An oversized decimal must not wrap into a valid creature or a zero terminator.
+                if (basic && v > (int.MaxValue - digit) / 10) return int.MinValue;
+                v = unchecked(v * 10 + digit);
+            }
             return neg ? unchecked(-v) : v;
         }
 
@@ -189,14 +202,14 @@ public sealed class EncounterTables
             return true;
         }
 
-        public bool Key(string key, out int value)
+        public bool Key(string key, out int value, bool basic = false)
         {
             value = 0;
             if (_end) return false;
             while (_at < text.Length && Space(text[_at])) _at++;
             if (string.CompareOrdinal(text, _at, key, 0, key.Length) != 0) return false;
             _at += key.Length;
-            value = Atoi(Token());
+            value = Atoi(Token(), basic);
             return true;
         }
     }

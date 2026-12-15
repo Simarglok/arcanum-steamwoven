@@ -95,6 +95,9 @@ public partial class TerrainViewerApp
                     var cell = inventory.Kind == AreaInventoryTargetKind.GroundItem ? StandTile(inventory.Row) : new(checked((int)ix), checked((int)iy));
                     return new(cell, UseRange: inventory.Kind == AreaInventoryTargetKind.GroundItem ? AiExecutorRules.HeroUseRange : AiExecutorRules.HeroContainerUseRange);
                 }
+                if (app._mapTransfers is { } transfers && transfers.Site(used) is not null && Grid is { } grid)
+                    return Arcanum.World.HeroAdapter.ExitTarget(transfers, used, grid, app.RouteSourceFor(grid),
+                        app._areaSession?.Rules.Navigation.FarClickDoesNotMove != true);
                 return app.UseObjectRow(used) is { WorldX: { } ux, WorldY: { } uy } ? new(new(checked((int)ux), checked((int)uy)), UseRange: app.UseRange) : null;
             }
             // ARC-DEV-184: the victim of a pick pocket is named by its session entity (the steal window's holder).
