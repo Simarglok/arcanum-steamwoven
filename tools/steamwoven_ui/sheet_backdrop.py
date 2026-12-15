@@ -9,7 +9,8 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
   original sheet by `family_backdrop.plane_of`, its outermost rows leaning to the strips), the engraved lines between the stat columns (drawn from the original's measured profile), the three
   tab sockets as plain black wells (no ring in the background: the ring is a separate kit part, #4488) and BLACK SOCKETS under every kit part (oval and disc pits, the name and derived-stats
   fields, the dial and ruler number pits, the page pit, the schemes tab well) at the centres of the original's. No oval, disc, dial, needle, ruler, name plate, label, tab face or lens ring is
-  in it, and no ring shadow (the lens ring part casts its own, #4388).
+  in it, and no ring shadow (the lens ring part casts its own, #4388). The lens carries the original's Celtic knot (ARC-UI-4573): the sheet's round view covers it in the game, the creation editor shows it
+  through the lens ring part.
 - the six pages of 235 x 325 units (846 x 1170 px): `sheet.skills_window` (art 29), `.disciplines_window` (30), `.char_spells` (31), `.scheme_rot` (567), `.char_skill_comm` and `.char_skill_tech`
   (the creation editor's skill pages): the HD pack's frame (pack first, #3206) with the round buttons the game draws over it taken out: the eight + and - discs of the skills page and the sixteen
   college rings of the spells page are inpainted from their surround and replaced by a black socket at the original's centre. Everything else of the frame (iron, the row frames with their
@@ -38,6 +39,7 @@ ZONE = fb.ZONE
 PAGE_UNITS = (235, 325)
 PAGE_PX = (846, 1170)
 PACK_PANELS = "interface/character-sheet/panels"
+PACK_WINDOW = "interface/character-sheet/panels/char_maint-f000.png"   # the pack's frame of art 22 (3200 x 1600, 4 px per unit): the source of the lens knot (rule P)
 PAGE_FILES = {
     "sheet.skills_window": "skills_window",
     "sheet.disciplines_window": "disciplines_window",
@@ -83,6 +85,14 @@ SPELL_TABS_ONE = (13, 38, 63, 88, 113, 138, 162, 187)
 SPELL_TABS_TWO = (25, 50, 75, 100, 124, 149, 174, 199)
 SPELL_CENTRE = (12.0, 11.8)                       # the college art's ring centre (AreaKitRoundParts, median over the 16 arts)
 SPELL_PIT = 11.5
+# ARC-UI-4573: the lens knot. The lens circle of the editor's window (the common place, the circle inscribed in the 89 unit square at (12, 9)); the lens ring part's brass band lies 44.3..47.5 units from it (hardware_kit.py).
+LENS_CENTRE = (56.5, 53.5)
+LENS_RING_INNER = 44.3                           # the ring part's inner brass edge (units; opaque from about 44.5), for the record
+KNOT_SCALE = 1.0                                 # the pack draws art 22 at 4 px per unit and its knot 0.8 % wider than the original's (inner edge of its ring 46.42 against 46.03 units): kept 1:1, the measured difference is under half a unit at the rim
+LENS_RING_VISIBLE = 44.25                        # where the lens ring part's brass is seen to begin in the game (units; the half-level edge measured in renders at 2560, 1920 and 1024 is 44.19 to 44.30)
+PACK_CLAMP = 44.4                                # the pack's ring gold starts to rise 44.6 units from its centre; samples beyond 44.4 are taken from this circle
+KNOT_CUT = 44.6                                  # the knot is cut here (units): the pack's gold ring starts rising at 44.6 units from its centre (a baseline of 14 in r - b, 21 at 45.0), and the ring part's brass is opaque from 44.5
+KNOT_GUESS = (57.0, 53.0)                        # near the pack ring's centre (units of art 22)
 SPELL_ERASE = 12.7
 
 
@@ -134,6 +144,91 @@ def tab_sockets(plane: np.ndarray) -> np.ndarray:
     return out
 
 
+def pack_ring_inner(page: np.ndarray, guess: tuple[float, float] = KNOT_GUESS, level: float = 0.5) -> tuple[float, float, float]:
+    """The inner edge of the pack's brass ring round the knot (centre x, y and radius, units of art 22; the pack frame is 4 px per unit): per angle the radius where the gold (r - b) of the ring falls to `level` of its crest on the knot side,
+    then a least squares circle through the 360 points (iterated once from its own centre). The knot's disc is concentric with this circle."""
+    gold = ndi.gaussian_filter(page[..., 0] - page[..., 2], 1.2)
+    rs = np.arange(38.0, 52.0, 0.05)
+    centre = guess
+    for _ in range(3):
+        pts = []
+        for t in np.linspace(0, 2 * np.pi, 360, endpoint=False):
+            v = ndi.map_coordinates(gold, [(centre[1] + rs * np.sin(t)) * 4 - 0.5, (centre[0] + rs * np.cos(t)) * 4 - 0.5], order=1, mode="nearest")
+            i = int(v.argmax())
+            if v[i] < 40 or i < 80:
+                continue
+            base = v[:i - 60].mean()
+            j = i
+            while j > 0 and v[j] > base + level * (v[i] - base):
+                j -= 1
+            pts.append((centre[0] + rs[j] * np.cos(t), centre[1] + rs[j] * np.sin(t)))
+        p = np.array(pts)
+        if len(p) < 200:
+            raise SheetError("the pack's lens ring was not found")
+        c = np.linalg.lstsq(np.c_[2 * p[:, 0], 2 * p[:, 1], np.ones(len(p))], p[:, 0] ** 2 + p[:, 1] ** 2, rcond=None)[0]
+        centre = (float(c[0]), float(c[1]))
+    return centre[0], centre[1], float(np.sqrt(c[2] + c[0] ** 2 + c[1] ** 2))
+
+
+MEDALLION_LEVEL = 38.0                           # luminance (0.3 r + 0.59 g + 0.11 b, 0..255) above which the knot's relief begins, looking inward from the ring's brass
+
+
+def pack_medallion(page: np.ndarray, ring: tuple[float, float, float]) -> tuple[float, float, float]:
+    """ARC-UI-4573: the knot medallion's visible outer edge in the pack frame, the way the eye reads the gap between the knot and the brass (centre x, y and radius in units of art 22; the frame is 4 px per unit). The pack's knot is
+    not concentric with its own ring (the dark groove between them is 3.3 units at the top and 0.4 at the bottom), so the knot is centred by this circle, not by the ring. Edge definition: per angle (360), from the ring's inner edge `ring`
+    (x, y, r) minus 0.25 unit inward, the first radius where the smoothed luminance (gaussian 0.21 unit) exceeds `MEDALLION_LEVEL`; a least squares circle through the 360 points, refitted five times without the points further than
+    1.5 sd (or 0.3 unit) from it (about 200 stay: the knot's ridges are irregular)."""
+    lum = ndi.gaussian_filter(page @ np.array([0.3, 0.59, 0.11]), 0.21 * 4)
+    cx, cy, r = ring
+    rs = np.arange(r - 0.25, r - 8.0, -0.02)
+    pts = []
+    for t in np.linspace(0, 2 * np.pi, 360, endpoint=False):
+        v = ndi.map_coordinates(lum, [(cy + rs * np.sin(t)) * 4 - 0.5, (cx + rs * np.cos(t)) * 4 - 0.5], order=1, mode="nearest")
+        hit = np.nonzero(v > MEDALLION_LEVEL)[0]
+        if len(hit) == 0 or hit[0] == 0:
+            continue                                           # no relief, or the brass itself at the start: not an edge
+        pts.append((cx + rs[hit[0]] * np.cos(t), cy + rs[hit[0]] * np.sin(t)))
+    if len(pts) < 200:
+        raise SheetError("the pack's knot medallion was not found")
+    p = np.array(pts)
+
+    def circle(q: np.ndarray) -> tuple[float, float, float, float]:
+        c = np.linalg.lstsq(np.c_[2 * q[:, 0], 2 * q[:, 1], np.ones(len(q))], q[:, 0] ** 2 + q[:, 1] ** 2, rcond=None)[0]
+        radius = float(np.sqrt(c[2] + c[0] ** 2 + c[1] ** 2))
+        return float(c[0]), float(c[1]), radius, float(np.std(np.hypot(q[:, 0] - c[0], q[:, 1] - c[1]) - radius))
+    for _ in range(5):
+        mx, my, mr, sd = circle(p)
+        p = p[np.abs(np.hypot(p[:, 0] - mx, p[:, 1] - my) - mr) <= max(1.5 * sd, 0.3)]
+        if len(p) < 100:
+            raise SheetError("the pack's knot medallion was not found")
+    mx, my, mr, _ = circle(p)
+    return mx, my, mr
+
+
+def lens_knot(plane: np.ndarray, pack_window: np.ndarray) -> tuple[np.ndarray, dict]:
+    """ARC-UI-4573 (rule P): the knot of the lens from the pack's frame of art 22. The medallion (`pack_medallion`: its visible outer edge, measured with the lens ring part's inner brass edge `LENS_RING_VISIBLE` as the reference)
+    is centred on the lens circle (`LENS_CENTRE`), 1:1 (`KNOT_SCALE`), so the dark groove between knot and brass is the same width all round (owner 2026-12-12: top and bottom were unequal). Cut at `KNOT_CUT` units about the lens
+    centre by an anti-aliased circle. The pack's own gold ring is not used: a sample further than `PACK_CLAMP` units from the pack ring's centre (where its gold rises) is taken from that circle along the radius, which extends the dark
+    groove smoothly. No ring is in the result: the one ring is the separate part (playbook rule 7)."""
+    rx, ry, radius = pack_ring_inner(pack_window)
+    mx, my, medallion_r = pack_medallion(pack_window, (rx, ry, LENS_RING_VISIBLE))
+    scale = KNOT_SCALE
+    shape = plane.shape[:2]
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
+    ux, uy = (xx + 0.5) / K - LENS_CENTRE[0], (yy + 0.5) / K - LENS_CENTRE[1]
+    qx, qy = mx + ux / scale, my + uy / scale
+    d = np.hypot(qx - rx, qy - ry)
+    clamp = np.where(d > PACK_CLAMP, PACK_CLAMP / np.maximum(d, 1e-9), 1.0)
+    px, py = (rx + (qx - rx) * clamp) * 4 - 0.5, (ry + (qy - ry) * clamp) * 4 - 0.5
+    sigma = max(0.0, 4 / (K / scale) / 2 - 0.5)          # box-like pre-filter for the small minification (pack px per master px)
+    source = np.stack([ndi.gaussian_filter(pack_window[..., c], sigma) for c in range(3)], -1)
+    knot = np.stack([ndi.map_coordinates(source[..., c], [py, px], order=3, mode="nearest") for c in range(3)], -1)
+    cover = cov_ellipse(shape, LENS_CENTRE[0], LENS_CENTRE[1], KNOT_CUT, KNOT_CUT)
+    info = {"pack_ring_inner": {"centre": [round(rx, 3), round(ry, 3)], "radius": round(radius, 3)}, "pack_medallion": {"centre": [round(mx, 3), round(my, 3)], "radius": round(medallion_r, 3)},
+            "medallion_minus_ring_pack_units": [round(mx - rx, 3), round(my - ry, 3)], "scale": round(scale, 4), "lens_centre": list(LENS_CENTRE), "cut_units": KNOT_CUT}
+    return over(plane, np.clip(knot, 0, 255), cover), info
+
+
 def pits(image: np.ndarray) -> np.ndarray:
     """The black sockets under the kit parts, at the original's centres."""
     shape = image.shape[:2]
@@ -173,11 +268,14 @@ def resize_area(array: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return np.stack(channels, -1)
 
 
-def backdrop(wood: Path, original: np.ndarray, strips: np.ndarray) -> tuple[np.ndarray, dict]:
-    """The background as RGB floats and the numbers."""
+def backdrop(wood: Path, original: np.ndarray, strips: np.ndarray, pack_window: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
+    """The background as RGB floats and the numbers; with the pack's frame of art 22 the lens carries the knot (ARC-UI-4573), without it the lens is plain wood."""
     target = wood_target(original)
     plane, numbers = fb.plane_of(Image.open(wood), target, strips)
     plane = plane * divider_ratio(plane.shape[:2])[..., None]
+    if pack_window is not None:
+        plane, knot = lens_knot(plane, pack_window)
+        numbers = {**numbers, "lens_knot": knot}
     out = pits(tab_sockets(plane))
     return np.clip(np.rint(out), 0, 255), {"original_wood": target, **numbers}
 
@@ -329,7 +427,13 @@ def build(local_root: Path, pack_dir: Path, wood: Path, out: Path) -> dict:
         if not path.is_file():
             raise SheetError(f"{path} not found")
     original = np.asarray(Image.open(census / "22-char_maint" / "f0.png").convert("RGB"), float)
-    image, numbers = backdrop(wood, original, ss.kit_screen(local_root))
+    window = pack_dir / PACK_WINDOW
+    if not window.is_file():
+        raise SheetError(f"{window} not found")
+    pack_window = np.asarray(Image.open(window).convert("RGB"), float)
+    if pack_window.shape[:2] != (1600, 3200):
+        raise SheetError(f"{window}: not 4 px per unit of 800 x 400")
+    image, numbers = backdrop(wood, original, ss.kit_screen(local_root), pack_window)
     out.mkdir(parents=True, exist_ok=True)
     save_rgba(image, out / f"{BACKDROP}.png")
     files = {BACKDROP: hashlib.sha256((out / f"{BACKDROP}.png").read_bytes()).hexdigest()}

@@ -154,6 +154,54 @@ class SheetBackdropTests(unittest.TestCase):
         self.assertEqual(int((out != 90).any(2).sum()), int((out == 0).all(2).sum()) + int(((out != 90).any(2) & ~(out == 0).all(2)).sum()))
         self.assertLess(int(((out != 90).any(2) & ~(out == 0).all(2)).sum()), 3 * 2 * 3.14 * s.TAB_WELL * s.K * 2)   # only the anti-aliased edge of the three discs
 
+    @staticmethod
+    def _pack_window(cx: float, cy: float, inner: float, off: tuple[float, float] = (0.6, 1.4)) -> np.ndarray:
+        """A synthetic 4 px per unit frame: wood, a 2.5 unit gold ring whose inner edge is `inner`, a dark groove inside it and a blue-grey medallion of radius 42.3 whose centre is `off` from the ring's."""
+        yy, xx = np.mgrid[0:1600, 0:3200]
+        d = np.hypot((xx + 0.5) / 4 - cx, (yy + 0.5) / 4 - cy)
+        dm = np.hypot((xx + 0.5) / 4 - cx - off[0], (yy + 0.5) / 4 - cy - off[1])
+        out = np.empty((1600, 3200, 3))
+        out[:] = (60.0, 45.0, 35.0)
+        out[(d >= inner) & (d < inner + 2.5)] = (200.0, 160.0, 40.0)
+        out[d < inner] = (8.0, 8.0, 8.0)
+        out[dm < 42.3] = (50.0, 60.0, 80.0)
+        return out
+
+    def test_pack_ring_inner_finds_the_ring_centre_and_inner_radius(self):
+        cx, cy, r = s.pack_ring_inner(self._pack_window(57.3, 52.6, 46.0))
+        self.assertAlmostEqual(cx, 57.3, delta=0.05)
+        self.assertAlmostEqual(cy, 52.6, delta=0.05)
+        self.assertAlmostEqual(r, 46.0, delta=0.15)
+        with self.assertRaises(s.SheetError):
+            s.pack_ring_inner(np.full((1600, 3200, 3), 60.0))
+
+    def test_pack_medallion_finds_the_visible_edge_and_its_own_centre(self):
+        mx, my, r = s.pack_medallion(self._pack_window(57.3, 52.6, 46.0), (57.3, 52.6, s.LENS_RING_VISIBLE))
+        self.assertAlmostEqual(mx, 57.9, delta=0.08)
+        self.assertAlmostEqual(my, 54.0, delta=0.08)
+        self.assertAlmostEqual(r, 42.3, delta=0.15)
+        with self.assertRaises(s.SheetError):
+            s.pack_medallion(np.full((1600, 3200, 3), 0.0), (57.3, 52.6, s.LENS_RING_VISIBLE))
+
+    def test_lens_knot_centres_the_medallion_so_the_groove_is_equal_all_round(self):
+        plane = np.full((s.ZONE[1], s.ZONE[0], 3), 90.0)
+        out, numbers = s.lens_knot(plane, self._pack_window(57.3, 52.6, 46.0))
+        self.assertEqual(numbers["scale"], s.KNOT_SCALE)
+
+        def at(dx, dy):
+            return out[int((s.LENS_CENTRE[1] + dy) * s.K), int((s.LENS_CENTRE[0] + dx) * s.K)]
+        for dx, dy in [(0, 0), (30, 0), (0, -30), (41.5, 0), (-41.5, 0), (0, 41.5), (0, -41.5), (29, 29), (-29, -29)]:
+            self.assertTrue(np.allclose(at(dx, dy), (50, 60, 80), atol=2), (dx, dy))        # the medallion fills the same radius on every side
+        for dx, dy in [(43.3, 0), (-43.3, 0), (0, 43.3), (0, -43.3)]:
+            self.assertTrue(np.allclose(at(dx, dy), (8, 8, 8), atol=3), (dx, dy))           # then the dark groove on every side, no gold, no wood
+        for dx, dy in [(45.0, 0), (0, 45.0), (-45.0, 0), (0, -45.0)]:
+            self.assertTrue((at(dx, dy) == 90).all(), (dx, dy))                             # nothing beyond the cut: the ring part draws the ring
+        covered = (out != 90).any(2)
+        ys, xs = np.nonzero(covered)
+        self.assertAlmostEqual((xs.mean() + 0.5) / s.K, s.LENS_CENTRE[0], delta=0.03)
+        self.assertAlmostEqual((ys.mean() + 0.5) / s.K, s.LENS_CENTRE[1], delta=0.03)
+        self.assertFalse((out[..., 0] > 150).any())                                         # none of the pack's gold
+
 
 if __name__ == "__main__":
     unittest.main()
