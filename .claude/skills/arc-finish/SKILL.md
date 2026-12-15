@@ -19,7 +19,7 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 4. **Review** on the exact base and head
    ([review model](../../../docs/workflow/tasks.md#review-model)): in Orca a
    [review worker](../../../docs/workflow/orca.md#review-worker), Codex
-   `gpt-6.2-sol` effort `high`; Claude Opus for the big or risky cases; Claude
+   `gpt-6.3-astra` effort `medium`; Claude Opus for the big or risky cases; Claude
    Sonnet when the Codex weekly window is more than 80 % used or unknown. Without
    Orca the `arc-reviewer` subagent on Sonnet or Opus. Fix the findings; one not
    fixed becomes an issue.
