@@ -210,6 +210,8 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("dlg/00991printeye.dlg", System.Text.Encoding.Latin1.GetBytes("{1}{The new blade hums.}{}{}{}{}{}"));
             Write("scr/00985lacks7022.scr", Program(If(new(ScrCatalogue.Condition.HasItemNamed, (Triggerer, -1), N(7022)), nothing, setFlag), Do(RunDefault)));
             Write("scr/00986notfollowing.scr", Program(If(new(ScrCatalogue.Condition.FollowingPc, (Triggerer, -1), (Player, -1)), nothing, setFlag), Do(RunDefault)));
+            // ARC-SCRIPT-4485 (IAT46): 992 sets the flag when the triggerer holds the item named 7022 (a question about the wearer's items, which a planned run cannot answer mid-move).
+            Write("scr/00992holds7022.scr", Program(If(new(ScrCatalogue.Condition.HasItemNamed, (Triggerer, -1), N(7022)), setFlag, nothing), Do(RunDefault)));
             Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
