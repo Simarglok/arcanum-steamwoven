@@ -234,6 +234,7 @@ public sealed partial class DialogConversation
         // The token is consumed before the first effect; nothing below can offer it again.
         _offers = Array.Empty<DialogOption>();
         DialogOperationSource? replyCombat = null;
+        _joinRefusal = null;
         if (plan is not null)
         {
             var ran = ExecuteOperations(plan.Reply.Action!, out replyCombat);
@@ -244,6 +245,12 @@ public sealed partial class DialogConversation
             }
             if (!ran)
             {
+                return Result();
+            }
+            // ARC-SCRIPT-4639 (0x415BA0 cases 0xF and 0x15 return 0): after a refused JO or UW neither the hostile check, the insult nor the reply's transition runs.
+            if (_joinRefusal is { } refusal)
+            {
+                OpenRefusal(plan, refusal);
                 return Result();
             }
         }
@@ -1310,9 +1317,16 @@ public sealed partial class DialogConversation
                 if (joined == DialogJoinResult.Accepted)
                 {
                     Record(join, operation.Source, DialogCommandAttemptOutcome.Applied);
+                    _joinRefusal = null;
                     continue;
                 }
                 Record(join, operation.Source, DialogCommandAttemptOutcome.Rejected);
+                // A refusal the port can name and a line source can speak leaves the rest of the string running (ARC-SCRIPT-4639); JO and UW are admitted only in Player replies.
+                if (joined == DialogJoinResult.Refused && _ports.Greeting is not null && _ports.Party?.RefusalLines is { } lines)
+                {
+                    _joinRefusal = new JoinRefusal(lines.First, lines.Last, operation.Source);
+                    continue;
+                }
                 if (joined == DialogJoinResult.Refused)
                 {
                     Stop(new DialogConversationFrontier(DialogFrontierKind.JoinRefused, CurrentNode, operation.Source), null);

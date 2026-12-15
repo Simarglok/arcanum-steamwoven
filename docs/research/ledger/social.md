@@ -410,3 +410,15 @@ Source: the name substitution 0x416B00, the object name function 0x441B60 and it
 | NM6 | 0x441B60 on an item | An item's name is its unknown description (field 0x62) while it is an unidentified magick or tech item (complexity above 0 and the identified bit 0x1 of the item flags clear, 0x464370), else its description (0x17); the observer does not matter. | Original; Steamwoven: `ObjectDisplayName.Resolve` with the session's identified mark laid over the flags (`QueryItemIdentified`) |
 | NM7 | shop bet lines | The shop's merchant is the speaker of the bet lines like a dialog speaker (NM5): `@npcname@` is its recognized description, while the barter window's title is its not-yet-met one (NM3). | Original; Steamwoven: `AreaShopSession.Open(npcName:)` names the lines by `AreaDialogNames.NpcNameSource`, the window keeps the hover name |
 
+## Refused join (ARC-SCRIPT-4639)
+
+Source: the `jo` and `uw` cases of the dialog action interpreter 0x415BA0, the refusal routine 0x413A90, the line
+picker 0x418780 with the override 0x418870 and the reply step 0x413130, read in the exports of the retail 1.0.7.4
+`Arcanum.exe` by this task (F0, one reader, nothing run; behaviour in prose).
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| RF1 | `jo` and `uw` cases (0x415BA0) | Both run the follow check 0x4AD950 and take the same refusal path. A refusal and a success both return 0 to the reply step, so no hostile check and no response transition follow (0x413130). The rest of the action string runs either way. | Original; Steamwoven: the same, the node of `jo`/`uw` entered only on success |
+| RF2 | refusal line (0x413A90, 0x418780, 0x418870) | The line range by reason: 1600, 1700, 1800, 2600, 2700, 2800, 2900 (100 lines each). The NPC's override record 11999 + first / 100 (12015 to 12028) is used first, its male-PC or alternate text copied raw, else a random entry of the gender pair's `gd_npc` file with the names substituted. An override changes only the text and the voice. | Original |
+| RF3 | the reply after a refusal (0x415BA0, 0x4182D0) | Exactly one generic PC reply 600 to 699 (the dumb file for a dumb PC) with the response kind and target of the clicked reply and an empty action; picking it takes the full reply path, the hostile check first. `jo`'s node is not used. | Original; Steamwoven: the same |
+

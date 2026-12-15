@@ -53,6 +53,7 @@ public sealed class SessionDialogPartyPortTests
         Assert.AreEqual(DialogConversationSelectStatus.AtFrontier, talk.Select(talk.Options[0].Token).Status);
         Assert.AreEqual(DialogFrontierKind.JoinRefused, talk.Frontier!.Kind);
         Assert.AreEqual(FollowConsent.LimitReached, port.LastRefusal);
+        Assert.AreEqual((2700, 2799), ((IDialogPartyPort)port).RefusalLines);
         Assert.AreEqual(CompanionStanding.Free, owner.QueryCompanion("virgil").Standing);
     }
 
