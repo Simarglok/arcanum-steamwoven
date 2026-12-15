@@ -36,23 +36,11 @@ public sealed class QuestScenarioNpcThrowRealDataTests
         var session = world.Session;
         var runtime = world.MapNumber;
         var flights = world.Flights;
-        var inventory = world.Inventory.Map(runtime) ?? throw new AssertFailedException("the map has an inventory");
         var daggerFields = new AreaPrototypeItems(world.Stack).Fields(DaggerPrototype);
         Assert.IsTrue(daggerFields is { Item: not null, Weapon: { } w } && w.Flags.HasFlag(CombatWeaponFlags.DefaultThrows) && w.MissileArt != CombatWeaponFields.NoMissileArt, "prototype 6072 is a throwing weapon with a projectile art");
 
-        // The wielders: free, living NPCs whose worn weapon is a seed item (no item the session added to the NPC, which the AI host does not throw) with no no-drop flag and no scripts.
         var holders = session.QueryMapInventory(new(runtime))!.Holders.Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free).ToArray();
-        var throwers = new List<(string Entity, AreaObjectRecord Row, AreaCombatTarget Target, string Dagger)>();
-        foreach (var holder in holders)
-        {
-            if (inventory.Row(holder.Entity) is not { Scope: AreaScope.Core } row || world.Combat.Worn(session, runtime, holder.Entity) is not { } worn) continue;
-            foreach (var item in worn)
-            {
-                if (item.Slot != EquipmentSlot.Weapon || item.Wear.NoDrop || item.Fields.Object.ScriptPoints.Count != 0 || session.QueryNpcInventory(holder.Entity).Any(made => made.Entity == item.Entity)
-                    || world.Combat.Target(session, runtime, row.Key) is not { Build.Combat: not null } target || session.QueryLife(target.Build.Combat!.Target).View is not { } life || life.Status.IsDead) continue;
-                throwers.Add((holder.Entity, row, target, item.Entity));
-            }
-        }
+        var throwers = Throwers(world);
         Assert.IsTrue(throwers.Count > 0, $"a free NPC wields a seed weapon among {holders.Length} free NPCs");
 
         var judged = 0;
@@ -67,6 +55,38 @@ public sealed class QuestScenarioNpcThrowRealDataTests
         Console.WriteLine($"npc-throw judged={judged} decidedHit={decidedHit} launches={flights.NpcThrowLaunches.Count}");
     }
 
+    /// <summary>The wielders: free, living NPCs whose worn weapon is a seed item (no item the session added to the NPC, which the AI host does not throw) with no no-drop flag and no scripts.</summary>
+    internal static List<(string Entity, AreaObjectRecord Row, AreaCombatTarget Target, string Dagger)> Throwers(QuestWorld world)
+    {
+        var session = world.Session;
+        var runtime = world.MapNumber;
+        var inventory = world.Inventory.Map(runtime) ?? throw new AssertFailedException("the map has an inventory");
+        var holders = session.QueryMapInventory(new(runtime))!.Holders.Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free).ToArray();
+        var throwers = new List<(string Entity, AreaObjectRecord Row, AreaCombatTarget Target, string Dagger)>();
+        foreach (var holder in holders)
+        {
+            if (inventory.Row(holder.Entity) is not { Scope: AreaScope.Core } row || world.Combat.Worn(session, runtime, holder.Entity) is not { } worn) continue;
+            foreach (var item in worn)
+            {
+                if (item.Slot != EquipmentSlot.Weapon || item.Wear.NoDrop || item.Fields.Object.ScriptPoints.Count != 0 || session.QueryNpcInventory(holder.Entity).Any(made => made.Entity == item.Entity)
+                    || world.Combat.Target(session, runtime, row.Key) is not { Build.Combat: not null } target || session.QueryLife(target.Build.Combat!.Target).View is not { } life || life.Status.IsDead) continue;
+                throwers.Add((holder.Entity, row, target, item.Entity));
+            }
+        }
+        return throwers;
+    }
+
+    /// <summary>The cells four to six from <paramref name="at"/>, nearest ring first (the stage's near-target search for the hero's place).</summary>
+    internal static List<CellCoord> Starts(CellCoord at)
+    {
+        var starts = new List<CellCoord>();
+        for (var range = 4; range <= 6; range++)
+            for (var dx = -range; dx <= range; dx++)
+                for (var dy = -range; dy <= range; dy++)
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == range) starts.Add(new(at.X + dx, at.Y + dy));
+        return starts;
+    }
+
     // One throw of one thrower; true when the session decided it a hit (the hit leg then ran), null when no start cell or no throw.
     private static bool? ThrowOnce(QuestWorld world, (string Entity, AreaObjectRecord Row, AreaCombatTarget Target, string Dagger) thrower, CombatFields daggerFields, int index)
     {
@@ -77,11 +97,7 @@ public sealed class QuestScenarioNpcThrowRealDataTests
         var dagger = thrower.Dagger;
         var at = world.Ai.Tile(entity) ?? new CellCoord(checked((int)thrower.Row.WorldX!.Value), checked((int)thrower.Row.WorldY!.Value));
         // The hero stands four to six cells from the thrower, on a cell the map admits (the stage's near-target search), nearest first.
-        var starts = new List<CellCoord>();
-        for (var range = 4; range <= 6; range++)
-            for (var dx = -range; dx <= range; dx++)
-                for (var dy = -range; dy <= range; dy++)
-                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == range) starts.Add(new(at.X + dx, at.Y + dy));
+        var starts = Starts(at);
         var heroRecord = session.QueryHeroLife()!.Record.State;
         foreach (var start in starts.Take(40))
         {
