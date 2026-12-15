@@ -53,12 +53,17 @@ public partial class TerrainViewerApp
         if (entity is not null && row is not null) WitnessesOfLockPick(entity, row, npc, pick.Outcome);
     }
 
+    /// <summary>The last guard-witness ask (ARC-DEV-4556, for the item-aim stage): its caller, the object, the actor, the mode, the loudness and the witnesses it found.</summary>
+    private (string Why, string Entity, string Actor, GuardWitnessMode Mode, Loudness Loudness, int Witnesses)? _lastGuardWitnessesForSelfTest;
+    internal (string Why, string Entity, string Actor, GuardWitnessMode Mode, Loudness Loudness, int Witnesses)? LastGuardWitnessesForSelfTest => _lastGuardWitnessesForSelfTest;
+
     private void GuardWitnessesOf(string entity, AreaObjectRecord row, string actor, GuardWitnessMode mode, Loudness loudness, string why)
     {
         if (AreaAiHostNow() is not { } ai || row.WorldX is not { } x || row.WorldY is not { } y) return;
         var notify = row.EffectiveFields.FirstOrDefault(f => f.Slot == (row.Type == 1 ? NotifyNpcPortalSlot : NotifyNpcContainerSlot) && f.Presence == AreaPresence.Value)?.Number;
         var at = new Arcanum.Simulation.Movement.CellCoord(checked((int)x), checked((int)y));
         var reports = ai.GuardWitnesses(actor, entity, row.Type, notify is { } n ? unchecked((int)n) : 0, at, mode, loudness);
+        _lastGuardWitnessesForSelfTest = (why, entity, actor, mode, loudness, reports.Count);
         if (reports.Count == 0) return;
         GD.Print($"ARC-AI-2084 guard-witnesses {why} object={entity} actor={actor} mode={mode} loudness={loudness} witnesses={string.Join(",", reports.Select(r => $"{r.Witness}:{(r.ReactionLowered ? "lowered" : "-")}:{(r.Attacked ? "attacked" : "-")}:{(r.Shouted ? "line" : "-")}"))}");
     }

@@ -41,7 +41,9 @@ public partial class TerrainViewerApp
         ResumeLoadedRound();
         var (x, y) = LiveWorldCell(target.Row);
         // As for a door (ARC-WORLD-1149): the pick's darkness term reads the light at the container's cell.
-        var result = AreaContainerLoot.Pick(session, map, target.Entity, lockpick, light: AreaCellLightLevel(checked((int)x), checked((int)y)), world: CombatWorldOrNull());
+        var light = AreaCellLightLevel(checked((int)x), checked((int)y));
+        _lastContainerPickLight = light;
+        var result = AreaContainerLoot.Pick(session, map, target.Entity, lockpick, light: light, world: CombatWorldOrNull());
         if (result is null) { _portalNotice = "container: nothing to pick (it is gone)"; RefreshAreaStatus(); return; }
         _lastContainerPick = result;
         _portalNotice = result.Disposition == GameSessionDisposition.Rejected ? $"container: pick refused ({result.Failure})"
@@ -70,4 +72,7 @@ public partial class TerrainViewerApp
     /// <summary>The last container pick's session answer, for the smoke.</summary>
     private SessionPickLockResult? _lastContainerPick;
     internal SessionPickLockResult? LastContainerPickForSelfTest => _lastContainerPick;
+    /// <summary>The light the last container pick read at the container's cell (ARC-DEV-4556, for the item-aim stage).</summary>
+    private int? _lastContainerPickLight;
+    internal int? LastContainerPickLightForSelfTest => _lastContainerPickLight;
 }
