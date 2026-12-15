@@ -292,8 +292,13 @@ public sealed partial class GameSessionOwner
         // ARC-UI-3873: the adds the commit leaves a receipt of, in action order.
         private readonly List<SessionBlessingReceipt> _received = [];
 
-        private List<SessionBlessing> Held(SessionBlessingKind kind) => kind == SessionBlessingKind.Blessing
-            ? _blessings ??= [.. _owner._effects.Blessings] : _curses ??= [.. _owner._effects.Curses];
+        // ARC-SCRIPT-4611: while a run with no shown map applies at its lines (and no earlier run left a change collected), the held lists are the session's as they are now, so a line after a removal reads it.
+        private bool _appliesWithoutMap;
+        private List<SessionBlessing> Held(SessionBlessingKind kind)
+        {
+            if (_appliesWithoutMap && !_runs.Any(earlier => ChangesEffects(earlier.Run))) _blessings = _curses = null;
+            return kind == SessionBlessingKind.Blessing ? _blessings ??= [.. _owner._effects.Blessings] : _curses ??= [.. _owner._effects.Curses];
+        }
 
         /// <summary>ARC-SCRIPT-3786 (SQ6): whether the hero holds the blessing or curse, after the changes of the move's earlier runs.</summary>
         internal bool HoldsBlessing(SessionBlessingKind kind, int number) => _owner._hero is not null && Held(kind).Any(held => held.Number == number);
@@ -493,8 +498,11 @@ public sealed partial class GameSessionOwner
             _raisedBeforeRun = _awardRaisesLevel;
             using var host = ScrRefusalRecord.ForHost("session-item");
             // ARC-SCRIPT-4380 (ledger IAT22): a run the caller marked AtLine and whose host can apply at a line applies every effect group as its line runs, in action order, so the planning below sees only what is left collected.
-            using var immediate = AtLine && _reads.AnswersEverything ? _host.BeginImmediateRun(_owner._rules.Scripts, SessionItemScripts.Admission, new ScrObjectRef(_map, attachee), AddImmediateAward, ItemInNpcList) : null;
-            Live = immediate is not null;
+            // ARC-SCRIPT-4611: asked whether the host answers world questions or not (no shown map); what it cannot apply stays collected.
+            using var immediate = AtLine ? _host.BeginImmediateRun(_owner._rules.Scripts, _reads.AnswersEverything ? SessionItemScripts.Admission : SessionItemScripts.OwnAdmission, new ScrObjectRef(_map, attachee), AddImmediateAward, ItemInNpcList) : null;
+            // ARC-SCRIPT-4611: a host that leaves an effect change collected (the session-side run for another object's list) has not applied it, so what a later run of the move asks would miss it: that run reads as a planned one does.
+            Live = immediate is not null && _reads.AnswersEverything && !_runs.Any(earlier => earlier.Run.Effects.EffectChanges.Count > 0);
+            _appliesWithoutMap = immediate is not null && !_reads.AnswersEverything;
             var run = ScrDispatcher.RunObject(new(point, new ScrObjectRef(_map, attachee), new ScrObjectRef(_map, triggerer),
                 extra is null ? null : new ScrObjectRef(_map, extra)), _reads, immediate?.Options ?? new() { Rules = _owner._rules.Scripts, Admission = _reads.AnswersEverything ? SessionItemScripts.Admission : SessionItemScripts.OwnAdmission });
             _owner.ThrowIfDisposed();

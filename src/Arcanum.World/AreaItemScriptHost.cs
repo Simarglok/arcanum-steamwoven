@@ -208,14 +208,14 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     }
 
     /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the shown map's use host's immediate options for an item event's run (every effect group applies at its line). ARC-SCRIPT-4611: for an item of any other map, or with no shown map, the session-side run
-    /// (<see cref="NoMapItemRun"/>): the flag, variable, story, quest, rumor, blessing and gold writes apply at their line through the applier the use host's finish uses; every group that needs a map's objects stays collected, as it was.</summary>
+    /// (<see cref="NoMapItemRun"/>): the flag, variable, story, quest, rumor, blessing and gold writes and the hero's effect changes apply at their line through the applier the use host's finish uses; every group that needs a map's objects stays collected, as it was.</summary>
     public ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) =>
         _shown?.Invoke() is { } host && host.ShownMap == item.Map ? host.BeginItemRun(rules, admission, item, addAward, npcHolder) : new NoMapItemRun(this, rules, admission, addAward);
 
     /// <summary>ARC-SCRIPT-4611: an item move applies at its line whatever map is shown (a headless session, the best-wield callers before a map is shown): the shown map's use host when the item is on its map, else the state-only run above.</summary>
     public bool AppliesAtLine(int map) => true;
 
-    /// <summary>ARC-SCRIPT-4611: the immediate run of an item event with no use host of the item's map. Only what a session applies by itself (state writes of the hero and the game) applies at its line; a request that needs the map's objects, a creation, a
+    /// <summary>ARC-SCRIPT-4611: the immediate run of an item event with no use host of the item's map. Only what a session applies by itself (state writes and effect changes of the hero and the game) applies at its line; a request that needs the map's objects, a creation, a
     /// fade or a slot write is collected and the session plans it as before (no shown map answers its refusal).</summary>
     private sealed class NoMapItemRun : ISessionImmediateItemRun
     {
@@ -237,11 +237,14 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         private bool StateAtLine(ScrEffects fragment, Action<SessionExperienceAward> addAward)
         {
             if (_failed) return false;
-            // A request another object's stat or an effect change needs the map's objects (the NPC's list, its stat setter): it stays collected for the session's plan.
-            if (fragment.EffectChanges.Count > 0 || fragment.States.Any(request => request.Kind == ScrStateKind.AdjustStat && request.Object is { } who && !_host.IsPc(who))) return false;
+            // Another object's stat or effect list needs the map's objects (the NPC's life target, its stat setter), and an effect without a rule cannot be added: these stay collected for the session's plan.
+            if (fragment.States.Any(request => request.Kind == ScrStateKind.AdjustStat && request.Object is { } who && !_host.IsPc(who))
+                || fragment.EffectChanges.Any(change => !_host.IsPc(change.Object) || change.Change == ScrEffectChange.Add && _host.EffectDefinition(change.Effect) is null)) return false;
             if (!AreaScriptStory.BlessingRulesResolve(_host._session, fragment, _host.IsPc, _host.BlessingEffects)) return false;
             _applied = true;
-            if (ScrEffectApplier.ApplyState(_host._session, fragment, _host.IsPc, addAward, _host.BlessingEffects, null) is { } why) (_failed, FailedWhy) = (true, why);
+            var why = ScrEffectApplier.ApplyState(_host._session, fragment, _host.IsPc, addAward, _host.BlessingEffects, null)
+                ?? ScrEffectApplier.ApplyEffectChanges(_host._session, fragment, _host.IsPc, _host.EffectDefinition, _ => null);
+            if (why is not null) (_failed, FailedWhy) = (true, why);
             return true;
         }
     }

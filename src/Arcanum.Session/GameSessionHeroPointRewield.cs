@@ -5,7 +5,7 @@ namespace Arcanum.Session;
 
 /// <summary>
 /// ARC-SCRIPT-4036 (ledger IV107–IV109; 0x4B0980 cases 22 and 23, then 0x465530): the rewields of the hero after the magick and tech point writes of its auto-level scheme and of its character sheet's purchases and refunds,
-/// through the rewield of the TraitIdx write (<see cref="PlanHeroRewield"/>). Contract: docs/world/inventory-runtime.md.
+/// through the rewield of the TraitIdx write (<see cref="RewieldHeroAtLine"/>). Contract: docs/world/inventory-runtime.md.
 /// </summary>
 public sealed partial class GameSessionOwner
 {

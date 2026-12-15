@@ -318,6 +318,8 @@ public sealed class HeroStackThrowScriptTests
         host.Programs[ThrowScript] = Schedule(ScrCatalogue.Action.ReturnSkipDefault);
         Assert.IsTrue(skipped.ThrowHeroItem(skipped.Version, Ammo(skipped, host, 12)).ScriptDeclined);
         Assert.AreEqual(1, skipped.QueryScriptCalls().Count, "the lifted stack exists when its script runs (ARC-SCRIPT-4611: the lift is made first), so its call stands");
+        // The give-back merges the lifted stack away: the call names a destroyed object (dropped when due), and no later item takes its entity.
+        Assert.IsTrue(skipped.IsItemDestroyed("made:3"));
 
         using var thrown = Hero();
         host.Programs[ThrowScript] = Schedule(ScrCatalogue.Action.ReturnRunDefault);
