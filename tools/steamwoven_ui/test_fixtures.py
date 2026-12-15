@@ -64,6 +64,17 @@ class FixtureTests(unittest.TestCase):
             self.assertEqual(len(centres), 1, centres)
             self.assertAlmostEqual(centres[0], 31.5, delta=0.1)
         self.assertEqual(cell.pixel(cell.w // 2, cell.h // 2), (0, 0, 0, 255), "the original's black ground")
+
+    def test_the_line_is_the_originals_unit_in_the_originals_grey_blue(self) -> None:
+        """ARC-UI-4615: the line is one unit wide (the original's), its colour (41, 49, 57) as measured in arts 221, 223, 234 and 235 (not the 1.5 times brighter 62, 74, 98 of the first kit)."""
+        cell = fixtures.draw("grid.inventory_cells")
+        self.assertEqual(fixtures.EDGE, (41, 49, 57))
+        row = [cell.pixel(x, cell.h // 2) for x in range(cell.w)]
+        width = sum(max(p[c] / fixtures.EDGE[c] for c in range(3)) for p in row)
+        self.assertAlmostEqual(width / (cell.w / 32), 1.0, delta=0.02)
+        self.assertEqual(row[-1][:3], fixtures.EDGE)
+        self.assertEqual(max(max(p[:3]) for p in row), max(fixtures.EDGE))
+
     def test_every_grid_s_lines_meet_the_original_s(self) -> None:
         """ARC-UI-3342: the cell well laid as the viewer lays it gives the first and last grey line of the original's art, per grid, read from the player's arts 221, 223, 234 and 235 (numbers only)."""
         cell = fixtures.draw("grid.inventory_cells")
@@ -92,15 +103,15 @@ def BY(ident: str) -> fixtures.Fixture:
 
 
 def _line_centres(pixels: list, scale: float) -> list[float]:
-    """The centres, in units, of the runs of the grid line's colour along a row or column of pixels at `scale` pixels per unit."""
-    centres, start = [], None
+    """The centres, in units, of the runs of the grid line along a row or column of pixels at `scale` pixels per unit: a run is the pixels that are not the ground, its centre weighted by their coverage."""
+    centres, run = [], []
     for i, rgb in enumerate([*pixels, None]):
-        inside = rgb is not None and tuple(rgb) == fixtures.EDGE
-        if inside and start is None:
-            start = i
-        elif not inside and start is not None:
-            centres.append((start + i) / 2 / scale)
-            start = None
+        cover = 0.0 if rgb is None else max(rgb[c] / fixtures.EDGE[c] for c in range(3))
+        if cover > 0.0:
+            run.append((i + 0.5, cover))
+        elif run:
+            centres.append(sum(at * w for at, w in run) / sum(w for _, w in run) / scale)
+            run = []
     return centres
 
 
