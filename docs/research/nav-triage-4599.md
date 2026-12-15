@@ -149,6 +149,8 @@ The fixture is `AreaCritterPassTests.Steps()`: open ground with an NPC record on
 
 ### #4594: a life-state filter in the occupancy overlay (reused issue)
 
+**Done by ARC-WORLD-4594** as bounded below; the `_today` corpse assertions of `NavigationTriage4599Tests` are inverted and the exe reading of the critter branch and the destination gate is F2 ([LR12](ledger/world.md)). Where the AC1 bullets say "bit 4" they mean the mode value 0x4.
+
 - **Bounded fix.** A dead PC or NPC does not block a planned or admitted step, in both rule modes: in the original a corpse never blocks.
   - In `AreaOccupancyRules.Overlay` (or the overlay builders), a T0 PC/NPC record that the session reads as dead counts as moved.
   - `AreaAiMovers.Held()` and its users leave out dead movers. These users are `AreaPcOverlay.WithAiMovers`, `AreaPcOverlay.AiMoversMoved` and `AreaAiHost.Occupancy`.
@@ -165,6 +167,8 @@ The fixture is `AreaCritterPassTests.Steps()`: open ground with an NPC record on
 - **Dependencies:** none. #4625 (step evidence allocation) touches the same overlay path, so merge order matters only for conflicts.
 
 ### #4161: the second request for every goal 7 / 55 walk (reused issue)
+
+**Done by ARC-WORLD-4161** as bounded below; the `_today` routine assertion of `NavigationTriage4599Tests` is inverted and the test renamed. `DernholmGuardTests` checks the planner, whose answers did not change: the exact request fails on the bed and the second one ends beside it.
 
 - **Bounded fix.**
   - In `ExecutorRules.RunToTileNode`, ask the `StopsShort` request for every goal 7 and 55 run, not only script walks. Goal 4 keeps its single planner.
