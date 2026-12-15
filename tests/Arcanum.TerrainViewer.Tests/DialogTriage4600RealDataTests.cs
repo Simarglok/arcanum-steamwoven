@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer.Tests;
 /// Opt-in ARC-SCRIPT-4600 triage probe (<c>DAT_ROOT</c> = the game folder, <c>ARC_REPORT_ROOT</c> = the folder that holds the owner's Ctrl+B report folders, which stay local): it replays
 /// the owner's Vollinger recruitment over a report's save in the viewer's own hosts without a window (<see cref="QuestWorld"/>) and the four refused final lines of #2981. No game text is read
 /// into the repository or written. The asserts record the state of main at triage (2026-12-16) as characterisations: the fix of each confirmed cause flips its own assert
-/// (docs/research/dialog-triage-4600.md).
+/// (docs/research/dialog-triage-4600.md). ARC-SCRIPT-4639 flipped the refused join: the refusal line and one reply that follows response 137.
 /// </summary>
 [TestClass]
 public sealed class DialogTriage4600RealDataTests
@@ -63,25 +63,28 @@ public sealed class DialogTriage4600RealDataTests
 
     private static int[] Offers(QuestWorld world) => world.Dialog.Open!.Options.Select(o => o.ResponseId.Value).ToArray();
 
-    // The dialog keeps the party port private; the refusal reason is read for the record only.
-    private static string? Refusal(DialogConversation conversation)
-    {
-        var ports = conversation.GetType().GetField("_ports", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(conversation)!;
-        var party = ports.GetType().GetProperty("Party")!.GetValue(ports)!;
-        return party.GetType().GetProperty("LastRefusal")!.GetValue(party)?.ToString();
-    }
-
+    // ARC-SCRIPT-4639: the refused join says the NPC's low level line (2900..2999) and one reply follows the clicked reply's own response, node 137.
     private static void AssertRefusedJoin(QuestWorld world, int reply, int node)
     {
         var conversation = world.Dialog.Open!;
-        Assert.IsFalse(world.Dialog.Choose(reply), "the refused join is no continued reply");
-        Assert.AreEqual(DialogConversationPhase.AtFrontier, conversation.Phase);
-        Assert.AreEqual((DialogFrontierKind.JoinRefused, node), (conversation.Frontier!.Kind, conversation.Frontier.Node.Value));
-        Assert.AreEqual(FollowConsent.LowLevel.ToString(), Refusal(conversation), "the original's reason 7, the level rule");
+        var turn = conversation.Turn;
+        var followers = world.Session.QueryParty().Followers.Count;
+        Assert.IsTrue(world.Dialog.Choose(reply), "the refused join goes on");
+        Assert.AreEqual(DialogConversationPhase.AwaitingSelection, conversation.Phase);
+        Assert.AreEqual((node, turn), (conversation.CurrentNode.Value, conversation.Turn));
+        Assert.AreNotEqual(string.Empty, conversation.NpcLine!.Text);
+        var origin = conversation.NpcLine.Origin!;
+        Assert.IsTrue(origin.Kind == DialogLineOriginKind.Override ? origin.Number == 12028 : origin.Number is >= 2900 and <= 2999,
+            $"the refusal line of the level rule, got {origin.Kind} {origin.Number}");
+        var only = conversation.Options.Single();
+        Assert.AreEqual((DialogOptionTransition.Direct, 137), (only.Transition, only.Target!.Value.Value));
+        Assert.AreEqual(followers, world.Session.QueryParty().Followers.Count, "nobody joined");
+        Assert.IsTrue(world.Dialog.Choose(only.ResponseId.Value));
+        Assert.AreEqual(137, conversation.CurrentNode.Value);
     }
 
     [TestMethod, TestCategory("RealData")]
-    public void Vollinger_offer_Virgil_interrupts_and_the_refused_join_stops_the_talk()
+    public void Vollinger_offer_Virgil_interrupts_and_the_refused_join_goes_on()
     {
         if (Setup() is not var (root, reports)) { Assert.Inconclusive("DAT_ROOT and ARC_REPORT_ROOT are required for the opt-in triage probe."); return; }
         var world = Load(root, reports, withoutVirgil: false);
@@ -99,10 +102,7 @@ public sealed class DialogTriage4600RealDataTests
             Choose(world, 3, 14);
             Assert.AreEqual((Vollinger, 121), (world.Dialog.Flow.Speaker!.ScriptId, world.Dialog.Open!.CurrentNode.Value));
             CollectionAssert.AreEqual(new[] { 122, 123 }, Offers(world));
-            var conversation = world.Dialog.Open!;
             AssertRefusedJoin(world, 122, 121);
-            // The counts of the owner's close line (`conversation closed phase=AtFrontier turns=1 effects=1`).
-            Assert.AreEqual((1, 1), (conversation.Turn, conversation.Effects.Count));
         }
         finally { world.Dispose(); }
     }

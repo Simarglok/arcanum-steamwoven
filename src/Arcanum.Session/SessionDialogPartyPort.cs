@@ -26,6 +26,10 @@ public sealed class SessionDialogPartyPort(
     /// <summary>The reason of the last refused JO/UW through this port; cleared by every accepted or rejected one.</summary>
     public FollowConsent? LastRefusal { get; private set; }
 
+    /// <summary>ARC-SCRIPT-4639: the line range of <see cref="LastRefusal"/>.</summary>
+    public (int First, int Last)? RefusalLines =>
+        LastRefusal is { } reason && CompanionLoyaltyRules.RefusalLines(reason) is { } lines ? (lines.First, lines.Last) : null;
+
     /// <summary>An unmapped NPC or another PC throws: the conversation records a query failure.</summary>
     public bool IsWaiting(DialogPartyQuery query)
     {

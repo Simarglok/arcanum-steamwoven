@@ -611,7 +611,8 @@ public interface IDialogHealerPort
 public enum DialogJoinResult
 {
     Accepted,
-    /// <summary>The follower rules refused; the source then speaks a generated refusal this runtime cannot produce.</summary>
+    /// <summary>The follower rules refused. With the party port's <see cref="IDialogPartyPort.RefusalLines"/> the NPC speaks its refusal and the talk goes on (ARC-SCRIPT-4639);
+    /// without them the conversation stops at <see cref="DialogFrontierKind.JoinRefused"/>.</summary>
     Refused,
     Rejected,
 }
@@ -640,6 +641,8 @@ public interface IDialogPartyPort
     bool IsWaiting(DialogPartyQuery query);
     DialogJoinResult Execute(JoinCommand command);
     DialogJoinResult Execute(UnwaitCommand command);
+    /// <summary>ARC-SCRIPT-4639 (0x413A90): the refusal line range (first and last number) of the reason of the last refused command; null when the port cannot name it.</summary>
+    (int First, int Last)? RefusalLines => null;
 }
 
 /// <summary>
