@@ -31,6 +31,7 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - No packaged-game replay, and no screen pick.
 - Click-through on a body (#1937) is excluded by construction. The click tests hand the route a ground cell beyond the body, not an object pick.
 - How the original turns a click on or over a corpse into a pick was not read.
+- No test runs a turn-based round. The claim that a round plans the same as real time rests on reading the route source, which takes no round input.
 
 ## Map: source issue to classification
 

@@ -86,8 +86,8 @@ public sealed class NavigationTriage4599Tests
         CollectionAssert.DoesNotContain(dead.Route.LastPlan!.Cells.ToArray(), Body, "the dead mover's cell is planned around");
     }
 
-    // AC1: the executed side. A plan that crosses the body (as the original's would) is refused at the step onto it in combat mode, in real
-    // time (no middle-step pass) and in the Original turn-based and real-time combat rule of LR12 the step is admitted only as a middle step.
+    // AC1: the executed side. A plan that crosses the body (as the original's would) is refused at the step onto it in combat mode. Only
+    // when the step gets LR12's middle-step pass (the Original rule mode's MiddleStepPassesCritters) is it admitted.
     [TestMethod]
     public void In_combat_the_step_onto_a_dead_npc_is_refused_by_the_admission_today()
     {
