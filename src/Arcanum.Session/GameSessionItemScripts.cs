@@ -292,8 +292,13 @@ public sealed partial class GameSessionOwner
         // ARC-UI-3873: the adds the commit leaves a receipt of, in action order.
         private readonly List<SessionBlessingReceipt> _received = [];
 
-        private List<SessionBlessing> Held(SessionBlessingKind kind) => kind == SessionBlessingKind.Blessing
-            ? _blessings ??= [.. _owner._effects.Blessings] : _curses ??= [.. _owner._effects.Curses];
+        // ARC-SCRIPT-4611: while a run with no shown map applies at its lines (and no earlier run left a change collected), the held lists are the session's as they are now, so a line after a removal reads it.
+        private bool _appliesWithoutMap;
+        private List<SessionBlessing> Held(SessionBlessingKind kind)
+        {
+            if (_appliesWithoutMap && !_runs.Any(earlier => ChangesEffects(earlier.Run))) _blessings = _curses = null;
+            return kind == SessionBlessingKind.Blessing ? _blessings ??= [.. _owner._effects.Blessings] : _curses ??= [.. _owner._effects.Curses];
+        }
 
         /// <summary>ARC-SCRIPT-3786 (SQ6): whether the hero holds the blessing or curse, after the changes of the move's earlier runs.</summary>
         internal bool HoldsBlessing(SessionBlessingKind kind, int number) => _owner._hero is not null && Held(kind).Any(held => held.Number == number);
@@ -493,11 +498,16 @@ public sealed partial class GameSessionOwner
             _raisedBeforeRun = _awardRaisesLevel;
             using var host = ScrRefusalRecord.ForHost("session-item");
             // ARC-SCRIPT-4380 (ledger IAT22): a run the caller marked AtLine and whose host can apply at a line applies every effect group as its line runs, in action order, so the planning below sees only what is left collected.
-            using var immediate = AtLine && _reads.AnswersEverything ? _host.BeginImmediateRun(_owner._rules.Scripts, SessionItemScripts.Admission, new ScrObjectRef(_map, attachee), AddImmediateAward, ItemInNpcList) : null;
-            Live = immediate is not null;
+            // ARC-SCRIPT-4611: asked whether the host answers world questions or not (no shown map); what it cannot apply stays collected.
+            using var immediate = AtLine ? _host.BeginImmediateRun(_owner._rules.Scripts, _reads.AnswersEverything ? SessionItemScripts.Admission : SessionItemScripts.OwnAdmission, new ScrObjectRef(_map, attachee), AddImmediateAward, ItemInNpcList) : null;
+            // ARC-SCRIPT-4611: a host that leaves an effect change collected (the session-side run for another object's list) has not applied it, so what a later run of the move asks would miss it: that run reads as a planned one does.
+            Live = immediate is not null && _reads.AnswersEverything && !_runs.Any(earlier => earlier.Run.Effects.EffectChanges.Count > 0);
+            _appliesWithoutMap = immediate is not null && !_reads.AnswersEverything;
             var run = ScrDispatcher.RunObject(new(point, new ScrObjectRef(_map, attachee), new ScrObjectRef(_map, triggerer),
                 extra is null ? null : new ScrObjectRef(_map, extra)), _reads, immediate?.Options ?? new() { Rules = _owner._rules.Scripts, Admission = _reads.AnswersEverything ? SessionItemScripts.Admission : SessionItemScripts.OwnAdmission });
             _owner.ThrowIfDisposed();
+            // The plan of what this run left collected reads the blessing lists as its lines left them.
+            if (_appliesWithoutMap && !_runs.Any(earlier => ChangesEffects(earlier.Run))) _blessings = _curses = null;
             _runs.Add(new(point, attachee, run));
             if (immediate is not null) AppliedAtLine |= immediate.Applied;
             // ARC-SCRIPT-4377: a run a call ended (an unreadable callee, the call bound, a bad call-ex point) collects no effects, but what applied at its lines stands and so does the slot the run had reached: it joins the move's slots, which
@@ -912,6 +922,8 @@ public sealed partial class GameSessionOwner
             if (change.Object.Map != _map) return GameSessionFailure.ItemScriptUnsupported;
             if (change.Object.Code != Wearer) return PlanRecipient(change);
             if (_npc is not null) return PlanNpc(change, _entries, _definitions, _npcOps, wearer: true);
+            // ARC-SCRIPT-4611: a step is planned by position in the hero's list, so the first one reads the list as the lines applied so far left it; a line applied after it refuses the plan (<see cref="Prepare"/>).
+            if (_steps.Count == 0) ReadHeroList();
             var number = change.Effect;
             SessionEffectDefinition? definition = null;
             if (change.Change == ScrEffectChange.Add)
@@ -1027,6 +1039,16 @@ public sealed partial class GameSessionOwner
             return (_entries, _definitions);
         }
 
+        private SessionEffect[]? _plannedOver;
+
+        private void ReadHeroList()
+        {
+            _entries.Clear();
+            _entries.AddRange(_owner._effects.Entries);
+            foreach (var (number, rule) in _owner._effects.Definitions) _definitions[number] = rule;
+            _plannedOver = [.. _entries];
+        }
+
         private void SyncNpcList()
         {
             if (!Live || _npc is not { } npc || _owner.QueryNpcEffects(npc.Target) is not { } view) return;
@@ -1130,7 +1152,9 @@ public sealed partial class GameSessionOwner
                 Failure = GameSessionFailure.BudgetExceeded;
                 return;
             }
-            if (_steps.Count > 0) Failure = _owner.PrepareEffects([.. _steps], _definitions, out _prepared);
+            if (_steps.Count > 0 && _plannedOver is not null && !_owner._effects.Entries.SequenceEqual(_plannedOver))
+                Failure = GameSessionFailure.ItemScriptUnsupported;
+            else if (_steps.Count > 0) Failure = _owner.PrepareEffects([.. _steps], _definitions, out _prepared);
             // ARC-MAGIC-1644: an NPC wearer's actions are checked as one sequence on its list (nothing written).
             if (Failure == GameSessionFailure.None && _npc is { } npc && _npcOps.Count > 0)
                 Failure = _owner.ChangeNpcOps(_owner.Version, npc.Target, _npcOps, dryRun: true, revise: false).Failure;

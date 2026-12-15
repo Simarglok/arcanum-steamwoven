@@ -47,14 +47,13 @@ public sealed class NpcMadeItemWieldScriptTests
     {
         var (owner, world) = Wearing();
         using var session = owner;
-        var planned = owner.PlanNpcRewield(Exterior, world.Target, Guard, world.Stored, world.Scripts);
+        var planned = owner.RewieldNpcAtLine(Exterior, world.Target, Guard, world.Stored, world.Scripts);
         Assert.AreEqual(GameSessionFailure.None, planned.Failure);
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, Made), (SessionScriptPoint.WieldOn, Made) },
             planned.Runs!.Runs.Select(run => (run.Point, run.Attachee)).ToArray());
-        owner.CommitRewield(planned.Runs);
         Assert.AreEqual(1, Charms(owner, world), "taken off and put on again: one charm");
 
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.PlanNpcRewield(Exterior, world.Target, Guard, world.Stored, null).Failure, "without a host nothing is skipped");
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.CheckNpcRewieldAtLine(Exterior, Guard, null), "without a host nothing is skipped");
     }
 
     [TestMethod]
@@ -107,9 +106,8 @@ public sealed class NpcMadeItemWieldScriptTests
         var wielded = Charms(owner, world);
         Assert.IsTrue(wielded is > 0 and < 10, $"a magickal helmet the guard cannot fully power: {wielded}");
         if (!attachedAtCreation) Weights();
-        var planned = owner.PlanNpcRewield(Exterior, world.Target, Guard, world.Stored, world.Scripts);
+        var planned = owner.RewieldNpcAtLine(Exterior, world.Target, Guard, world.Stored, world.Scripts);
         Assert.AreEqual(GameSessionFailure.None, planned.Failure);
-        owner.CommitRewield(planned.Runs);
         Assert.AreEqual(2 * wielded, Charms(owner, world), "the rewield's wield-on adds as many as the wield's");
     }
 }

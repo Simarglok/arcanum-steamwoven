@@ -106,9 +106,8 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
         var rewields = 0;
         for (var round = 0; round < 600 && rewields < 2; round++)
         {
-            var planned = session.PlanHeroRewield(session.QueryHero()!.Stats, inventory.ItemScripts(session));
+            var planned = session.RewieldHeroAtLine(inventory.ItemScripts(session)!);
             Assert.AreEqual(GameSessionFailure.None, planned.Failure, $"rewield, round {round}");
-            session.CommitRewield(planned.Runs);
             var before = damaged.Count;
             shown.ApplyItemScriptHandUps();
             if (damaged.Count > before) rewields++;
