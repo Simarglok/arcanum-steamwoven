@@ -146,6 +146,7 @@ public sealed class NavigationTriage4599Tests
         Assert.AreEqual("started", routine.Host.OrderWalk(routine.Npc, held));
         Run(routine, () => routine.Host.RunOf(routine.Npc) is null);
         Assert.AreEqual(held with { X = held.X - 1 }, routine.Host.Tile(routine.Npc), "SW3: the second request ends one step short: " + routine.Host.TraceOf(routine.Npc)?.Step);
+        Assert.IsNull(routine.Host.RunOf(routine.Npc), "the run ends beside the held tile, no loop");
 
         var script = Make();
         Assert.AreEqual("started", script.Host.ScriptWalk(script.Npc, held, run: false));
