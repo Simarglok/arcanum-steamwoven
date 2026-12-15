@@ -414,7 +414,7 @@ history held about 500 runs of such copies of one template).
   it, is not hidden. Add an entry only for a failure seen on clean main with its exact log line, and delete it in the PR
   that fixes the failure.
 - **`npc-door` failed once in a `pr --auto` run (ARC-DEV-4523, known flake, cause not found).** On 2026-12-11 the stage
-  failed once with a Godot teardown error in a run of #4419 (PR #4520) and passed alone and in the rerun (47/47). The log
+  failed once, reported as a Godot teardown error, in a run of #4419 (PR #4520) and passed alone and in the rerun (47/47). The log
   was rotated out of `run-logs/` (200 files) before it was read, so the first error is not known. What was checked: the stage
   already has a Godot process of its own (`own=True` in `STAGE_NEEDS`, so no stage of its group leaves state in its process, and
   the stage before it in the step order is another process); ten runs of `smoke pr --stages npc-resident,saved-runs,npc-door`
@@ -422,7 +422,7 @@ history held about 500 runs of such copies of one template).
   `engine teardown background=0 left=0`, and the 138 teardown lines of the retained logs show no unfinished work at
   exit. The queue journal holds three `npc-door` steps with exit 143 (SIGTERM, 2026-12-11, 59 to 92 s, no stage time
   recorded): a stopped run, not a teardown crash (six other steps, five of other stages and one dotnet, ended 143 the same day; the stage is the longest
-  window stage, about 70 s, so a stop most often meets it). A recurrence is not retried by hand: read its run log at once
+  window stage, about 70 s, so a stop may meet it more often). A recurrence is not retried by hand: read its run log at once
   (`run-logs/run-<ticket>-window.log`, the first error and the lines after the last `PASS`), and if it ends in a crash with a
   Godot type's `Finalize` the runner has already rerun the step once (ARC-DEV-2412); then file the log's first error
   with the stage order. Until then the stage may fail once without a regression and is named in the PR, not investigated.
