@@ -118,6 +118,12 @@ public sealed partial class GameSessionOwner
     /// </summary>
     private SessionNpcWield WieldNpcBest(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc)
     {
+        // ARC-SCRIPT-4485 (IAT46): over a host that applies at a line each slot's moves are made and their scripts run at their lines (the regeneration's one revision then holds more).
+        if (NpcBestAtLine(world, map, npc))
+        {
+            var walked = WieldNpcBestAtLine(world, map, seed, npc, Enum.GetValues<EquipmentSlot>());
+            return new(walked.Failure, walked.Steps) { Messages = walked.Messages, EyeCandies = walked.EyeCandies };
+        }
         var planned = PlanNpcWield(world, map, seed, npc, Enum.GetValues<EquipmentSlot>());
         if (planned.Failure != GameSessionFailure.None) return new(planned.Failure, []);
         // ARC-MAGIC-1684: the scripts' changes are applied with the wield, in the regeneration's one revision.
@@ -141,6 +147,14 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return RejectBest(GameSessionFailure.StaleVersion);
         if (world is null) return RejectBest(GameSessionFailure.EquipmentUnavailable);
         if (!NpcHolderSeed(npc, out var map, out var seed, out _)) return RejectBest(UnseededHolder());
+        // ARC-SCRIPT-4485 (IAT46): over a host that applies at a line the moves are made slot by slot and their scripts run at their lines; a failure that moved nothing is a refusal, one after lines applied keeps them (IAD4).
+        if (NpcBestAtLine(world, map, npc))
+        {
+            var walked = WieldNpcBestAtLine(world, map, seed, npc, allSlots ? Enum.GetValues<EquipmentSlot>() : [EquipmentSlot.Weapon]);
+            if (walked.Stop != GameSessionFailure.None && !walked.Moved && walked.Runs.Count == 0) return RejectBest(walked.Stop);
+            return new(walked.Moved ? GameSessionDisposition.Changed : GameSessionDisposition.NoChange, walked.Failure, walked.Steps, Version)
+                { Messages = walked.Messages, EyeCandies = walked.EyeCandies, Scripts = walked.Runs };
+        }
         var planned = PlanNpcWield(world, map, seed, npc, allSlots ? Enum.GetValues<EquipmentSlot>() : [EquipmentSlot.Weapon]);
         if (planned.Failure != GameSessionFailure.None) return RejectBest(planned.Failure);
         // ARC-MAGIC-1684: the scripts of a step whose move was refused (both moves ran) may still have changed the session.
@@ -181,55 +195,11 @@ public sealed partial class GameSessionOwner
     private NpcWieldPlan PlanNpcWieldOnce(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc, IReadOnlyList<EquipmentSlot> slots,
         SessionNpcWieldScripts? scripts, ISessionItemScriptHost? host, HashSet<string> blocked)
     {
-        if (world.RestockWielder(map, npc) is not { Wearer: not null, Chooser: not null, Items: not null, ArtCheck: not null } wielder)
-            return new(GameSessionFailure.EquipmentUnavailable, [], null, false);
-        if (!ValidChooser(wielder.Chooser)) return new(GameSessionFailure.InvalidEquipment, [], null, false);
-        var current = _inventory.Current(seed, seed.Holders[npc], item => DroppedCell(map, seed, item)).ToArray();
-        var insert = world.RestockInsertCheck(map, npc);
-        var listed = current.ToDictionary(item => item.Entity, StringComparer.Ordinal);
-        var chooser = wielder.Chooser with
-        {
-            IsPc = false,
-            Ammunition = Enumerable.Range(0, SessionAmmoRecord.AmmoTypes).Select(type => (type, stack: NpcStackOfType(npc, type)))
-                .Where(pair => pair.stack is not null).ToDictionary(pair => pair.type, pair => pair.stack!.Value.Units),
-        };
-        // An item a step takes off goes to the NPC's pack (the original's unwield to the grid).
-        var plan = new BestPlan(this, [], wielder.Wearer, chooser, wielder.ArtCheck,
-            worn => insert(new(worn.Entity, listed[worn.Entity].Facts with { InventoryLocation = -1 })));
-        var before = new SortedDictionary<EquipmentSlot, string>();
+        BestPlan plan;
         try
         {
-            foreach (var item in current)
-            {
-                var facts = wielder.Items(item);
-                plan.Fresh();
-                if (facts is null)
-                {
-                    if (item.Facts.Worn) throw new BestPlan.Refused(GameSessionFailure.InventoryMismatch);
-                    continue;
-                }
-                if (!ValidWearable(facts) || facts.Weight is < 0 or > EquipmentChoice.MaxWeight) throw new BestPlan.Refused(GameSessionFailure.InvalidItem);
-                facts = Conditioned(item.Entity, facts);
-                // ARC-SCRIPT-4018 (IV96): the wield points the session reads for the item (as the take of the worn item does) join the host's facts, so a wield-on and its wield-off run as a pair; an item whose row
-                // the host cannot read here is not moved. The row is read with the context's host also after the plan gave up running scripts.
-                var wield = WithWieldScripts(item.Entity, item.Facts, host).ScriptPoints.Where(point => point is SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff).Except(facts.ScriptPoints).ToArray();
-                if (wield.Length > 0) facts = facts with { ScriptPoints = [.. facts.ScriptPoints, .. wield] };
-                if (facts.ScriptPoints.Any(point => point is SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff) && RowUnread(item.Entity, map, host)) blocked.Add(item.Entity);
-                if (facts.Kind != item.Facts.Kind || !EquipmentDomain.Matches(facts.Kind.Type, facts.Item.Kind)) throw new BestPlan.Refused(GameSessionFailure.InventoryMismatch);
-                plan.Facts[item.Entity] = facts;
-                plan.Held.Add(item.Entity);
-                if (!item.Facts.Worn) continue;
-                // A worn item sits in its own wear slot (a ring in either ring slot), one per slot.
-                var slot = (EquipmentSlot)item.Facts.InventoryLocation;
-                if (EquipmentRules.WearSlot(facts.Item) is not { } own || own != slot && !(own is EquipmentSlot.Ring1 or EquipmentSlot.Ring2 && slot is EquipmentSlot.Ring1 or EquipmentSlot.Ring2) ||
-                    plan.Worn.ContainsKey(slot)) throw new BestPlan.Refused(GameSessionFailure.InventoryMismatch);
-                plan.Worn[slot] = new(slot, item.Entity, facts.Item)
-                {
-                    ScriptPoints = EquipmentDomain.MovePoints(facts.ScriptPoints),
-                    ItemSpells = facts.HasItemSpells,
-                };
-                before[slot] = item.Entity;
-            }
+            SortedDictionary<EquipmentSlot, string> before;
+            (plan, before) = ReadNpcPlan(world, map, seed, npc, host, blocked);
             // ARC-MAGIC-1684: the runs of the moves' item event scripts, the NPC as their triggerer; only a plan with an item that has a move script makes any.
             if (scripts is not null && plan.Facts.Values.Any(facts => EquipmentDomain.MoveScripts.Any(facts.ScriptPoints.Contains)))
             {
@@ -245,12 +215,67 @@ public sealed partial class GameSessionOwner
                 made.Prepare();
                 if (made.Failure != GameSessionFailure.None) throw new BestPlan.ScriptsRefused();
             }
+            var record = new SortedDictionary<EquipmentSlot, string>();
+            foreach (var (slot, worn) in plan.Worn) record[slot] = worn.Entity;
+            var changed = record.Count != before.Count || record.Any(pair => !before.TryGetValue(pair.Key, out var entity) || entity != pair.Value);
+            return new(GameSessionFailure.None, Array.AsReadOnly(plan.Steps.ToArray()), record, changed, plan.Runs);
         }
         catch (BestPlan.Refused refused) { return new(refused.Failure, [], null, false); }
-        var record = new SortedDictionary<EquipmentSlot, string>();
-        foreach (var (slot, worn) in plan.Worn) record[slot] = worn.Entity;
-        var changed = record.Count != before.Count || record.Any(pair => !before.TryGetValue(pair.Key, out var entity) || entity != pair.Value);
-        return new(GameSessionFailure.None, Array.AsReadOnly(plan.Steps.ToArray()), record, changed, plan.Runs);
+    }
+
+    /// <summary>
+    /// The plan of an NPC's best-items wield as the session holds the NPC now: its list with the items' facts, what it wears and the chooser its choice scores with (the host's, its ammunition read from the session). Refused (throws
+    /// <see cref="BestPlan.Refused"/>) when the host has no wielder for it or a fact does not fit; <paramref name="before"/> is the worn record the plan starts from. Part of <see cref="PlanNpcWieldOnce"/> and of the walk over a host that applies at a line (ARC-SCRIPT-4485).
+    /// </summary>
+    private (BestPlan Plan, SortedDictionary<EquipmentSlot, string> Before) ReadNpcPlan(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc, ISessionItemScriptHost? host, HashSet<string> blocked)
+    {
+        if (world.RestockWielder(map, npc) is not { Wearer: not null, Chooser: not null, Items: not null, ArtCheck: not null } wielder) throw new BestPlan.Refused(GameSessionFailure.EquipmentUnavailable);
+        if (!ValidChooser(wielder.Chooser)) throw new BestPlan.Refused(GameSessionFailure.InvalidEquipment);
+        var current = _inventory.Current(seed, seed.Holders[npc], item => DroppedCell(map, seed, item)).ToArray();
+        var insert = world.RestockInsertCheck(map, npc);
+        var listed = current.ToDictionary(item => item.Entity, StringComparer.Ordinal);
+        var chooser = wielder.Chooser with
+        {
+            IsPc = false,
+            Ammunition = Enumerable.Range(0, SessionAmmoRecord.AmmoTypes).Select(type => (type, stack: NpcStackOfType(npc, type)))
+                .Where(pair => pair.stack is not null).ToDictionary(pair => pair.type, pair => pair.stack!.Value.Units),
+        };
+        // An item a step takes off goes to the NPC's pack (the original's unwield to the grid).
+        var plan = new BestPlan(this, [], wielder.Wearer, chooser, wielder.ArtCheck,
+            worn => insert(new(worn.Entity, listed[worn.Entity].Facts with { InventoryLocation = -1 })));
+        var before = new SortedDictionary<EquipmentSlot, string>();
+        foreach (var item in current)
+        {
+            var facts = wielder.Items(item);
+            plan.Fresh();
+            if (facts is null)
+            {
+                if (item.Facts.Worn) throw new BestPlan.Refused(GameSessionFailure.InventoryMismatch);
+                continue;
+            }
+            if (!ValidWearable(facts) || facts.Weight is < 0 or > EquipmentChoice.MaxWeight) throw new BestPlan.Refused(GameSessionFailure.InvalidItem);
+            facts = Conditioned(item.Entity, facts);
+            // ARC-SCRIPT-4018 (IV96): the wield points the session reads for the item (as the take of the worn item does) join the host's facts, so a wield-on and its wield-off run as a pair; an item whose row
+            // the host cannot read here is not moved. The row is read with the context's host also after the plan gave up running scripts.
+            var wield = WithWieldScripts(item.Entity, item.Facts, host).ScriptPoints.Where(point => point is SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff).Except(facts.ScriptPoints).ToArray();
+            if (wield.Length > 0) facts = facts with { ScriptPoints = [.. facts.ScriptPoints, .. wield] };
+            if (facts.ScriptPoints.Any(point => point is SessionScriptPoint.WieldOn or SessionScriptPoint.WieldOff) && RowUnread(item.Entity, map, host)) blocked.Add(item.Entity);
+            if (facts.Kind != item.Facts.Kind || !EquipmentDomain.Matches(facts.Kind.Type, facts.Item.Kind)) throw new BestPlan.Refused(GameSessionFailure.InventoryMismatch);
+            plan.Facts[item.Entity] = facts;
+            plan.Held.Add(item.Entity);
+            if (!item.Facts.Worn) continue;
+            // A worn item sits in its own wear slot (a ring in either ring slot), one per slot.
+            var slot = (EquipmentSlot)item.Facts.InventoryLocation;
+            if (EquipmentRules.WearSlot(facts.Item) is not { } own || own != slot && !(own is EquipmentSlot.Ring1 or EquipmentSlot.Ring2 && slot is EquipmentSlot.Ring1 or EquipmentSlot.Ring2) ||
+                plan.Worn.ContainsKey(slot)) throw new BestPlan.Refused(GameSessionFailure.InventoryMismatch);
+            plan.Worn[slot] = new(slot, item.Entity, facts.Item)
+            {
+                ScriptPoints = EquipmentDomain.MovePoints(facts.ScriptPoints),
+                ItemSpells = facts.HasItemSpells,
+            };
+            before[slot] = item.Entity;
+        }
+        return (plan, before);
     }
 
     private static bool ValidSkillLevel(int level) => level is >= 0 and <= Arcanum.Simulation.Combat.AttackRules.MaxSkillLevel;

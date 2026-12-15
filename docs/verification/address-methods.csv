@@ -180,6 +180,7 @@ src/Arcanum.Session/GameSessionNewspaperEvent.cs,ArmNewspaper,exempt,reference
 src/Arcanum.Session/GameSessionNpcAssembly.cs,AssembleSchematicForNpc,pending,
 src/Arcanum.Session/GameSessionNpcAssembly.cs,QueryNpcTechnology,pending,
 src/Arcanum.Session/GameSessionNpcAttack.cs,WithNpcEffects,pending,
+src/Arcanum.Session/GameSessionNpcBestAtLine.cs,WieldNpcBestAtLine,exempt,host
 src/Arcanum.Session/GameSessionNpcEffects.cs,AddNpcEffect,pending,
 src/Arcanum.Session/GameSessionNpcEffects.cs,Count,pending,
 src/Arcanum.Session/GameSessionNpcEffects.cs,RemoveAllNpcEffects,pending,
