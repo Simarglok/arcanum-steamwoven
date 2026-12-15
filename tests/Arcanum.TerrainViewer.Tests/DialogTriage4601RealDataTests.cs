@@ -68,11 +68,16 @@ public sealed class DialogTriage4601RealDataTests
             text.AppendLine($"direct request at script 1934; hero cell {world.HeroCell}; canspeak={world.CanSpeak.DialogStart(speaker)}");
             text.AppendLine(Options(world));
             var first = world.Dialog.Open!.Options.First();
-            // #4578: reply 1 (response 2, node 11) is shown blocked because look-ahead into node 11 meets record 15, Condition field, third operation (`ru -4180`, outside 1000..2999).
+            // #4578 (fixed): reply 1 (response 2, node 11) looks ahead into record 15 (`ru -4180`, outside 1000..2999), which the original
+            // reads as never known, so the reply is offered.
             Assert.AreEqual(2, first.ResponseId.Value);
-            Assert.AreEqual(DialogOptionBlockKind.TargetUnsupported, first.Block?.Kind, "characterises #4578; fixed when the ru gate accepts the operand");
-            Assert.AreEqual(15, first.Block!.Source!.Value.RecordId.Value);
-            Assert.AreEqual(2, first.Block.Source.Value.OperationOrdinal);
+            Assert.IsNull(first.Block, "reply 1 is offered, not blocked");
+            // Node 11 (records 12..21, the `ru -4180` conditions among them) is offered in full: every option is unblocked.
+            Assert.IsTrue(world.Dialog.Choose(first.ResponseId.Value), "reply 1 runs");
+            var node11 = world.Dialog.Open!.Options;
+            text.AppendLine("node 11 after reply 1: " + Options(world));
+            Assert.IsTrue(node11.Count > 0, "node 11 offers replies");
+            Assert.IsTrue(node11.All(o => o.Block is null), "no reply of node 11 is blocked");
         }
         finally { world.Dispose(); Flush(text, "bank guard 1934"); }
     }
