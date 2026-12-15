@@ -84,7 +84,7 @@ public sealed partial class QuestWorld
     private long _createdRevision = -1;
     private ContentPrototypes? _createdPrototypes;
 
-    private void SyncCreatedCritters()
+    internal void SyncCreatedCritters()
     {
         if (_ai is not { } host) return;
         _createdPrototypes ??= ContentPrototypes.Open(_stack);

@@ -119,7 +119,7 @@ Fix (ARC-SCRIPT-4626): the conversation host lists a created critter that holds 
 (`AreaConversationHost.AdmitCreated`), so the click, the talk goal and can-speak treat it as any NPC; a critter the
 session destroyed is refused (answer 5). The opt-in assert `Herbalist_house_speakers_and_talk_dispatch` now expects
 the speaker and an open dialog 2816. Limit: the screen pick itself stays unreplayed headless (the owner's click check
-is #4581); a created critter that moves to another map with the party leaves its dialog state on the old map.
+is #4581); a created critter that moves to another map with the party leaves its dialog state on the old map (#4634).
 
 ## #4589: Gladys (1006) and Archibald (1007)
 

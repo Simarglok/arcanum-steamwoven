@@ -160,10 +160,16 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-SCRIPT-4626: lists the critters the session created on the shown map that hold a dialog script as speakers of the host
-    /// (<see cref="AreaConversationHost.AdmitCreated"/>; idempotent).</summary>
+    /// (<see cref="AreaConversationHost.AdmitCreated"/>; idempotent). Hover and prompts ask it often, so it looks again only when the host, the
+    /// session or its revision changed.</summary>
+    private (AreaConversationHost Host, Arcanum.Session.GameSessionOwner Session, long Revision) _createdSpeakersSeen;
+
     private void AdmitCreatedSpeakers()
     {
         if (_conversationHost is not { } host || _areaSession is not { } session || _createdPrototypeRead is not { } read || host.Map.RuntimeMap != CurrentAreaMap) return;
+        var seen = (host, session, session.Version.Revision);
+        if (seen == _createdSpeakersSeen) return;
+        _createdSpeakersSeen = seen;
         foreach (var npc in CreatedCrittersOf(session, read).Npcs(host.Map))
         {
             var before = host.Speakers.Count;
