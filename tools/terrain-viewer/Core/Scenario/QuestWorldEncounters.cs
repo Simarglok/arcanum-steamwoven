@@ -72,8 +72,8 @@ public sealed partial class QuestWorld
 
     private void AfterFrameEncounters()
     {
-        if (_encounterHost is null) return;
-        Aftermath.Handle(Session.TakeEncounterNotices(), _hostMs, EncounterLive);
+        // The viewer syncs its created critters every frame, with or without encounters.
+        if (_encounterHost is not null) Aftermath.Handle(Session.TakeEncounterNotices(), _hostMs, EncounterLive);
         SyncCreatedCritters();
     }
 
@@ -98,7 +98,9 @@ public sealed partial class QuestWorld
         _createdRevision = revision; _createdHost = host;
         var map = new SessionMapId(MapNumber);
         Inventory.Resolver.SetCreated(_created.Maps(map));
-        host.SyncCreated(_created.Npcs(map));
+        var npcs = _created.Npcs(map);
+        host.SyncCreated(npcs);
+        foreach (var npc in npcs) Talk.AdmitCreated(npc.Row, out _); // ARC-SCRIPT-4626: the viewer's AdmitCreatedSpeakers
     }
 
     private sealed class QuestEncounterLive(QuestWorld world) : IEncounterSiteLive, IEncounterAftermathLive

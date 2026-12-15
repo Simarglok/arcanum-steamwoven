@@ -142,8 +142,9 @@ public partial class TerrainViewerApp
     private AreaSpeaker? SpeakerAtScreen(Vector2 screen) =>
         !TalkMapActive || AreaObjectAtScreen(screen) is not { } identity ? null : PresentSpeaker(identity);
 
-    /// <summary>The speaker of the object <paramref name="identity"/> standing in the shown map's world: one of the map's own dialog NPCs, or
-    /// (ARC-DEV-081, MIG5) a companion carried here from another map, listed by the one host as it is asked for; null for anything else.</summary>
+    /// <summary>The speaker of the object <paramref name="identity"/> standing in the shown map's world: one of the map's own dialog NPCs, a
+    /// critter the session created there that holds a dialog script (ARC-SCRIPT-4626), or (ARC-DEV-081, MIG5) a companion carried here from
+    /// another map, listed by the one host as it is asked for; null for anything else.</summary>
     private AreaSpeaker? PresentSpeaker(AreaObjectKey identity)
     {
         AdmitCompanionSpeakers();
@@ -153,7 +154,24 @@ public partial class TerrainViewerApp
     /// <summary>Lists every companion standing here as a speaker of the host (idempotent; a companion of the map's own is already listed).</summary>
     private void AdmitCompanionSpeakers()
     {
+        // ARC-SCRIPT-4626: first, so a created critter in the party keeps its dialog script (its companion template has none).
+        AdmitCreatedSpeakers();
         foreach (var companion in _areaCompanions?.Companions ?? []) AdmitCompanion(companion.Template);
+    }
+
+    /// <summary>ARC-SCRIPT-4626: lists the critters the session created on the shown map that hold a dialog script as speakers of the host
+    /// (<see cref="AreaConversationHost.AdmitCreated"/>; idempotent).</summary>
+    private void AdmitCreatedSpeakers()
+    {
+        if (_conversationHost is not { } host || _areaSession is not { } session || _createdPrototypeRead is not { } read || host.Map.RuntimeMap != CurrentAreaMap) return;
+        foreach (var npc in CreatedCrittersOf(session, read).Npcs(host.Map))
+        {
+            var before = host.Speakers.Count;
+            var speaker = host.AdmitCreated(npc.Row, out var refusal);
+            if (refusal is not null) GD.Print($"ARC-SCRIPT-4626 created speaker refused entity={npc.Entity}: {refusal}");
+            else if (host.Speakers.Count > before)
+                GD.Print($"ARC-SCRIPT-4626 created speaker admitted entity={npc.Entity} script={speaker!.ScriptId} index={speaker.Index}");
+        }
     }
 
     /// <summary>ARC-DEV-081: admits one companion to the host (<see cref="AreaConversationHost.AdmitVisitor"/>); a companion whose
@@ -186,6 +204,7 @@ public partial class TerrainViewerApp
     /// it as one of its own objects (<see cref="AreaScriptHost.Local"/>).</summary>
     private void AdmitCallAttachee(Arcanum.Session.SessionScriptCall call)
     {
+        AdmitCreatedSpeakers();
         if (call.Attachee is { } attachee && _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == attachee.Entity) is { } companion)
             AdmitCompanion(companion.Template);
     }

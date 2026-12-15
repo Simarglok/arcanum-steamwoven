@@ -101,21 +101,25 @@ Original: the talk click (0x54ED30, reached from the click handler 0x54DE50 and 
 target's type and fields (player-state flags, critter type, hit points, combat), never from where the object
 came from; the dialog start (0x412FD0) asks only the can-speak test (0x4AD800). The generator spawn (0x4BA910 via
 0x4EF920, 0x43CC30, 0x4421A0) duplicates the template with all its fields, so the copy keeps script 2816 and is a
-normal talk target. Verdict: reconstruction slip, F1. Not read: the body of the pick hit test 0x4F28A0 (only its
-call chain), so "an object walk that skips some objects" is not excluded; run-time confirmation would be the
-oracle on 0x54ED30 and 0x4AD800.
+normal talk target. Verdict: reconstruction slip, F1.
+
+Pick hit test (ARC-SCRIPT-4626, F1, exports only): 0x4F28A0 temporarily flags click-through (object flag 0x800)
+on the player, the party and some followers, then picks. Its screen walk 0x43D9F0 and tile fallback 0x4407C0 walk
+each sector's per-tile object lists and skip by object type, flags (0x800, destroyed, off) and pixel transparency;
+nothing asks where an object came from (the dynamic flag 0x2000 that 0x442260 sets on run-time objects is not read
+by the pick). The generator copy (0x43CC30, 0x4421A0, 0x442260) is linked into the same sector list by 0x4F1210.
+A created critter is therefore picked like a map object. Not read in full: the target filter 0x4F2D20 (its flag and
+type tests only) and the list insert 0x4F1210; run-time confirmation would be the oracle on 0x43D9F0.
 
 Limit of this evidence: the screen pick is not replayable headless; "the click lands on her visible body" is read
 from the report (hero cell, camera, roof cut-away in the screenshot) and from the absence of a talk, not from a
 replayed pixel. Adjacent ground clicks are the control for stage 1 and behave as ground clicks.
 
-Handoff (#4626, new): generator-made and other created NPCs that hold a dialog script are not talk targets. Bounded
-fix: list a created critter that carries a dialog script as a speaker (the `AdmitVisitor` path of the one dialog
-host is the nearest precedent), pick it by its created-entity identity in `SpeakerAtScreen`/`PresentSpeaker`, and
-give the talk goal the same target; components Arcanum.World, tools/terrain-viewer. Regression: the opt-in assert
-`Herbalist_house_speakers_and_talk_dispatch` flipped, plus a synthetic host test (a created critter with a dialog
-script starts a conversation and refuses when destroyed). Dependencies: none; related open work is #4422
-(smoke replaced by quest-kit scenarios) and the created-critter epics, not blockers.
+Fix (ARC-SCRIPT-4626): the conversation host lists a created critter that holds a dialog script as a speaker
+(`AreaConversationHost.AdmitCreated`), so the click, the talk goal and can-speak treat it as any NPC; a critter the
+session destroyed is refused (answer 5). The opt-in assert `Herbalist_house_speakers_and_talk_dispatch` now expects
+the speaker and an open dialog 2816. Limit: the screen pick itself stays unreplayed headless (the owner's click check
+is #4581); a created critter that moves to another map with the party leaves its dialog state on the old map.
 
 ## #4589: Gladys (1006) and Archibald (1007)
 
