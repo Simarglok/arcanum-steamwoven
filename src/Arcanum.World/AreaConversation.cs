@@ -213,7 +213,48 @@ public sealed class AreaConversationHost
 
     /// <summary>True for a speaker <see cref="AdmitVisitor"/> listed after the map's own: a companion carried here, whose presence is the
     /// viewer's companion group's, not the map's data.</summary>
-    public bool IsCarried(AreaSpeaker speaker) => speaker.Index >= _ownCount && speaker.Index < _speakers.Count && _speakers[speaker.Index] == speaker;
+    public bool IsCarried(AreaSpeaker speaker) => speaker.Index >= _ownCount && speaker.Index < _speakers.Count && _speakers[speaker.Index] == speaker
+        && _visitorFacts.ContainsKey(speaker.Row.Key);
+
+    /// <summary>ARC-SCRIPT-4626: true for a speaker <see cref="AdmitCreated"/> listed whose critter the session no longer holds on the shown map
+    /// (destroyed, or gone to another map): no talk target any more.</summary>
+    public bool IsCreatedGone(AreaSpeaker speaker) =>
+        AreaConversationState.EntityId(speaker.Row) is var entity && SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter
+        && _session.QueryCreatedObject(entity)?.Map != _map;
+
+    /// <summary>
+    /// ARC-SCRIPT-4626: lists a critter the session created on the shown map (a monster generator's copy, a script's critter) as one more speaker
+    /// of this host when its row carries a dialog script, as the original's talk click and dialog start never ask where an object came from
+    /// (the readings are in docs/research/dialog-triage-4601.md, "#4581"). <paramref name="row"/> is its built row (<see cref="AreaCreatedCritters"/>); its dialog state is kept under
+    /// its entity on the shown map. A critter already listed is returned as it is; null for a row with no dialog script, and for one whose stored
+    /// dialog state cannot be read (<paramref name="refusal"/> names it that once, as <see cref="AdmitVisitor"/>).
+    /// </summary>
+    public AreaSpeaker? AdmitCreated(AreaObjectRecord row, out string? refusal)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        refusal = null;
+        var entity = AreaConversationState.EntityId(row);
+        if (_speakers.FirstOrDefault(listed => listed.Row.Key == row.Key) is { } known) return known;
+        if (_refusedVisitors.ContainsKey(entity) || SpeakerOf(row, _speakers.Count) is not { } speaker) return null;
+        try { State.Admit(speaker.Index, entity, Scope(row, _session), _map, _party && _companions(speaker) is not null); }
+        catch (ArgumentException exception)
+        {
+            refusal = exception.Message;
+            _refusedVisitors[entity] = refusal;
+            return null;
+        }
+        _speakers.Add(speaker);
+        return speaker;
+    }
+
+    // The speaker a row is: an NPC with a dialog script (point of slot 31) at a known cell, else null.
+    private static AreaSpeaker? SpeakerOf(AreaObjectRecord row, int index)
+    {
+        if (row.Type != 16 || row.Scope != AreaScope.Core || row.WorldX is not { } x || row.WorldY is not { } y) return null;
+        var scripts = row.EffectiveFields.SingleOrDefault(field => field.Slot == 31);
+        var dialog = scripts?.Elements.SingleOrDefault(element => element.Key == (int)NpcDialogEvent.Dialog);
+        return dialog is null || dialog.Words.Count != 3 || dialog.Words[2] is <= 0 or > 99999 ? null : new AreaSpeaker(index, row, (int)dialog.Words[2], x, y);
+    }
 
     /// <summary>
     /// ARC-DEV-081 (MIG5, was ARC-WORLD-048's visitor host): lists a companion carried to the shown map as one more speaker of this host,
@@ -295,7 +336,8 @@ public sealed class AreaConversationHost
 
     /// <summary>ARC-SCRIPT-2787 (ledger NM1–NM5): the names a line of <paramref name="speaker"/> prints: the hero's player name and the speaker's shown name.</summary>
     internal DialogSpeakerNames NamesFor(AreaSpeaker speaker) => AreaDialogNames.For(_session, Profile.Names, AreaDialogNames.NpcName(_npcName, speaker.Row));
-    /// <summary>The map's dialog NPCs in object order, then the companions carried here (<see cref="AdmitVisitor"/>): a speaker's index is its
+    /// <summary>The map's dialog NPCs in object order, then the companions carried here and the created critters listed (<see cref="AdmitVisitor"/>,
+    /// <see cref="AdmitCreated"/>): a speaker's index is its
     /// position, and means something only in this host (its dialog state is indexed by it).</summary>
     public IReadOnlyList<AreaSpeaker> Speakers => _speakers;
     /// <summary>The session's global flags: the conversation reads and writes them directly.</summary>
@@ -307,13 +349,7 @@ public sealed class AreaConversationHost
     {
         var speakers = new List<AreaSpeaker>();
         foreach (var row in snapshot.Objects)
-        {
-            if (row.Type != 16 || row.Scope != AreaScope.Core || row.WorldX is not { } x || row.WorldY is not { } y) continue;
-            var scripts = row.EffectiveFields.SingleOrDefault(field => field.Slot == 31);
-            var dialog = scripts?.Elements.SingleOrDefault(element => element.Key == (int)NpcDialogEvent.Dialog);
-            if (dialog is null || dialog.Words.Count != 3 || dialog.Words[2] is <= 0 or > 99999) continue;
-            speakers.Add(new AreaSpeaker(speakers.Count, row, (int)dialog.Words[2], x, y));
-        }
+            if (SpeakerOf(row, speakers.Count) is { } speaker) speakers.Add(speaker);
         return speakers.AsReadOnly();
     }
 
@@ -1232,13 +1268,14 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     /// session party standing. Throws <see cref="ArgumentException"/>, adding nothing, when the session holds values under that
     /// entity this port cannot read.
     /// </summary>
-    internal void Admit(int index, string entity, (int Origin, int Faction) scope, SessionMapId stateMap)
+    internal void Admit(int index, string entity, (int Origin, int Faction) scope, SessionMapId stateMap, bool party = true)
     {
         ArgumentNullException.ThrowIfNull(entity);
         if (index != _entities.Count) throw new ArgumentOutOfRangeException(nameof(index));
         ValidateStored(_session, stateMap, entity);
         while (_scopes.Count < _entities.Count) _scopes.Add((0, 0));
-        _entities.Add(entity); _scopes.Add(scope); _stateMaps[index] = stateMap; _party.Add(index);
+        _entities.Add(entity); _scopes.Add(scope); _stateMaps[index] = stateMap;
+        if (party) _party.Add(index);
     }
 
     /// <summary>ARC-DEV-230: the speaker's origin after the dialog action <c>or</c>; the reputation effects of its reaction follow (a speaker index this port does not list is ignored).</summary>

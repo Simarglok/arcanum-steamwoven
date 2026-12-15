@@ -35,6 +35,8 @@ public partial class TerrainViewerApp
         var map = new SessionMapId(CurrentAreaMap);
         inventory.Resolver.SetCreated(critters.Maps(map));
         var added = host.SyncCreated(critters.Npcs(map));
+        // ARC-SCRIPT-4626: a script or heartbeat dialog finds a created speaker by entity, so it is listed as soon as it is hosted.
+        AdmitCreatedSpeakers();
         foreach (var (entity, failure) in critters.TakeNewRefusals()) GD.Print($"ARC-DEV-359 created-critter entity={entity} not hosted: {failure}");
         if (added > 0) GD.Print($"ARC-DEV-359 created-critters map={CurrentAreaMap} hosted={added} npcs={host.Scene.Npcs.Count}");
     }

@@ -170,6 +170,7 @@ public sealed partial class QuestWorld : IDisposable
             CanKill: obj => WorldAssembly.CanKillByScript(map, obj, ScriptKillBuild(Combat, Session)),
             MapArea: () => _mapArea, StartMapAreaAt: cell => _worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(_worldMap.Data, Area.Snapshot.Sectors, cell),
             Companions: () => _bodies?.ScriptRows() ?? [],
+            CreatedRow: entity => _created?.Row(new SessionMapId(MapNumber), entity), // ARC-SCRIPT-4626: the viewer's CreatedCrittersRow
             CritterCell: critter => CellOf(critter.Code),
             ScriptWalk: (npc, cell, run) =>
             {
@@ -291,6 +292,7 @@ public sealed partial class QuestWorld : IDisposable
         host.DoorEnds = end => _doors.EndNodes(end);
         host.ProjectileEnds = end => ProjectileHostNow().EndNodes(end);
         host.ScheduleTicks();
+        SyncCreatedCritters(); // a loaded save's created critters are hosted and listed before the first frame
     }
 
     private sealed class KitAiSceneLive(QuestWorld world) : IAiSceneLive

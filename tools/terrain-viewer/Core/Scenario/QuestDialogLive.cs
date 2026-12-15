@@ -75,7 +75,8 @@ public sealed class QuestDialogLive : IDialogFlowLive
     }
 
     public bool ClearWindowsForOpen(string who) => true;
-    public void AdmitCompanionSpeakers() { }
+    // ARC-SCRIPT-4626: the viewer lists created speakers before a talk; the kit syncs its created critters here.
+    public void AdmitCompanionSpeakers() => _world.SyncCreatedCritters();
     public void Quarantine() { }
     public void SpeakFinalLine(DialogConversation conversation, bool bubble) { }
     public void ShowGreeting(AreaSpeaker speaker, AreaConversationStart start) { }
