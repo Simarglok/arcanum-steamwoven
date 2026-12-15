@@ -252,7 +252,7 @@ the cost.
 Owner decision 2026-12-12 (ARC-DEV-4576), amending the one of 2026-10-29
 (ARC-DEV-057, token audit of 2026-10-29, item 4):
 
-- The independent review runs on Codex, model `gpt-6.2-sol`, effort `high`, as
+- The independent review runs on Codex, model `gpt-6.3-astra`, effort `medium`, as
   an Orca [review worker](orca.md#review-worker).
 - A diff over about 800 changed lines, or one that changes original-game
   mechanics, the save schema or threading, is reviewed on Claude Opus. Codex

@@ -167,7 +167,7 @@ The agent and model follow the [review model](tasks.md#review-model):
 | Case | `worker-start` options |
 | --- | --- |
 | Diff over about 800 changed lines, or original-game mechanics, save schema or threading | `--agent claude --model opus` |
-| Any other diff, Codex `status` `ok` and a `weekly` value of at most 80 | `--agent codex --model gpt-6.2-sol --effort high` |
+| Any other diff, Codex `status` `ok` and a `weekly` value of at most 80 | `--agent codex --model gpt-6.3-astra --effort medium` |
 | Any other diff, Codex `weekly` above 80 or absent, `status` not `ok` or the check failed | `--agent claude --model sonnet` |
 
 Run the usage check above before every start and before sending a re-review to a
@@ -178,7 +178,7 @@ for the re-review.
 ```text
 orca orchestration worker-start --environment local --spec-file FILE \
   --task-title "ARC-TYPE-N review" --worktree new-child --name arc-type-n-slug-review \
-  --base-branch arc-type-n-slug --agent codex --model gpt-6.2-sol --effort high \
+  --base-branch arc-type-n-slug --agent codex --model gpt-6.3-astra --effort medium \
   --keep-open --json
 ```
 
