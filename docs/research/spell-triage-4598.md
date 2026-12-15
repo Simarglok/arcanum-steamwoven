@@ -32,6 +32,12 @@ DAT_ROOT=/Applications/Arcanum ARC_REPORT_ROOT=<main checkout>/artifacts/package
 
 Result on the triage checkout: 3 of 3 pass (they assert today's behaviour and the counterfactual).
 
+**Fixed since (ARC-MAGIC-4644):** the cast map joins every companion of the group whose row the shown window does not
+hold (`AreaCompanionGroup.CastVisitors`). The probe now asserts the joined answers, with the old composition as its
+control; its tests are `The_players_spell_60_finds_Virgil_in_every_report`,
+`Healthy_control_tells_the_lost_target_from_the_expected_refusal` and `Virgils_own_heal_step_chooses_spell_60`. The
+text below records the state at triage.
+
 ## Map: source issue to classification
 
 | Source | Repro | First divergent decision | Classification | Confidence | Canonical fix issue |
