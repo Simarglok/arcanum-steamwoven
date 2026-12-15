@@ -225,7 +225,7 @@ public sealed class AreaConversationHost
     /// <summary>
     /// ARC-SCRIPT-4626: lists a critter the session created on the shown map (a monster generator's copy, a script's critter) as one more speaker
     /// of this host when its row carries a dialog script, as the original's talk click and dialog start never ask where an object came from
-    /// (0x54ED30, 0x412FD0, 0x4AD800). <paramref name="row"/> is its built row (<see cref="AreaCreatedCritters"/>); its dialog state is kept under
+    /// (the readings are in docs/research/dialog-triage-4601.md, "#4581"). <paramref name="row"/> is its built row (<see cref="AreaCreatedCritters"/>); its dialog state is kept under
     /// its entity on the shown map. A critter already listed is returned as it is; null for a row with no dialog script, and for one whose stored
     /// dialog state cannot be read (<paramref name="refusal"/> names it that once, as <see cref="AdmitVisitor"/>).
     /// </summary>
