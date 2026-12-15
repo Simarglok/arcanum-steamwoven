@@ -156,7 +156,13 @@ public sealed partial class GameSessionOwner
         {
             var facts = plan.Facts[current.Entity];
             // ARC-SCRIPT-4039 (WB1, IV110): an item that still passes the wear check stays on; only outside the weapon slot is its worth the bar to beat.
-            if (!plan.Eligible(current.Entity, facts, slot)) plan.TakeOff(slot, step);
+            if (!plan.Eligible(current.Entity, facts, slot))
+            {
+                plan.TakeOff(slot, step);
+                // ARC-SCRIPT-4485: an at-line plan stops here, so the take-off's scripts run before the choice reads the NPC.
+                plan.PauseIfTakenOff(step);
+                if (plan.Paused) return;
+            }
             else if (slot != EquipmentSlot.Weapon) keptWorth = EquipmentChoice.Worth(plan.Candidate(current.Entity));
         }
         // ARC-SCRIPT-4485 (IAT46): a plan that only decides (at-line) has run nothing, so no take-off's scripts have run and an item taken off for an unsupported choice stays off, as in the original.
@@ -258,7 +264,19 @@ public sealed partial class GameSessionOwner
         /// </summary>
         internal List<(int Point, string Entity)>? Deferred { get; private set; }
 
-        internal void UseDeferred(HashSet<string> blocked) => (Deferred, _blocked) = ([], blocked);
+        /// <summary>The plan stopped after taking an occupant off (<see cref="UseDeferred"/> asked for it): the caller makes the take-off and runs its scripts, then reads the slot again, as the original chooses over what the unwield left.</summary>
+        internal bool Paused { get; private set; }
+
+        private bool _pauseAfterTakeOff;
+
+        internal void UseDeferred(HashSet<string> blocked, bool pauseAfterTakeOff = false) => (Deferred, _blocked, _pauseAfterTakeOff) = ([], blocked, pauseAfterTakeOff);
+
+        internal void PauseIfTakenOff(StepRecord step)
+        {
+            if (!_pauseAfterTakeOff || step.TakenOff is null) return;
+            Steps.Add(step.Capture());
+            Paused = true;
+        }
 
         /// <summary>The chooser the next choice scores with (the caller read the wearer's values as the earlier scripts left them).</summary>
         internal void UseWielder(EquipmentChooser chooser) => Wielder = chooser;

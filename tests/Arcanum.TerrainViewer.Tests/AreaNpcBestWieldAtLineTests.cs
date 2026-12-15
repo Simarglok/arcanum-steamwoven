@@ -20,7 +20,7 @@ public sealed partial class AreaWorldObjectScriptTests
     private static readonly string BestNpc = AreaUseScriptHost.EntityId(ItemRow(20, NpcType)), BestA = AreaUseScriptHost.EntityId(ItemRow(21, 5)), BestB = AreaUseScriptHost.EntityId(ItemRow(22, 5)),
         BestHelm = AreaUseScriptHost.EntityId(ItemRow(23, 5));
 
-    private sealed class BestWorld(AreaItemScriptHost items, SessionNpcWieldScripts wearer, Func<string, SessionWearableItem?> wear, SessionInsertCheck insert) : ISessionRestockWorld
+    private sealed class BestWorld(AreaItemScriptHost items, SessionNpcWieldScripts wearer, Func<string, SessionWearableItem?> wear, SessionInsertCheck insert, SessionWearArtCheck art) : ISessionRestockWorld
     {
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
         public RestockHolder? RestockFacts(SessionMapId map, string entity) => entity == BestNpc ? new(RestockHolderKind.Npc, 1, false, false, 0, false) : null;
@@ -32,7 +32,7 @@ public sealed partial class AreaWorldObjectScriptTests
         public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => insert;
         public ISessionItemScriptHost? ItemScripts(SessionMapId map) => items;
         public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) =>
-            new(new EquipmentWearer(), new EquipmentChooser { MeleeLevel = 10, BowLevel = 10 }, item => wear(item.Entity), (_, _) => true);
+            new(new EquipmentWearer(), new EquipmentChooser { MeleeLevel = 10, BowLevel = 10 }, item => wear(item.Entity), art);
         public SessionNpcWieldScripts? NpcWieldScripts(SessionMapId map, string npc) => wearer;
     }
 
@@ -43,7 +43,7 @@ public sealed partial class AreaWorldObjectScriptTests
 
     // The NPC wears blade A (weapon slot) and carries the stronger blade B and a helmet, each with the given item scripts; the host's wear facts name the same points.
     private static (AreaItemScriptHost Items, BestWorld World, SessionLifeTarget Target) NpcWithBlades(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] a, (int Point, int Script)[] b, (int Point, int Script)[] helm,
-        SessionInsertCheck? insert = null, Func<int, EffectRule?>? effectRules = null)
+        SessionInsertCheck? insert = null, Func<int, EffectRule?>? effectRules = null, SessionWearArtCheck? art = null)
     {
         var npcRow = ItemRow(20, NpcType);
         var rows = new Dictionary<string, AreaObjectRecord> { [BestNpc] = npcRow, [BestA] = ItemRow(21, 5, a), [BestB] = ItemRow(22, 5, b), [BestHelm] = ItemRow(23, 5, helm) };
@@ -68,7 +68,7 @@ public sealed partial class AreaWorldObjectScriptTests
         life = build.Combat!.Target;
         var wearer = new SessionNpcWieldScripts(items, life, EightsStored());
         SessionWearableItem? Wear(string entity) => entity == BestA ? BladeFacts(NpcBladeA, 10, a) : entity == BestB ? BladeFacts(NpcBladeB, 30, b) : entity == BestHelm ? HelmFacts(helm) : null;
-        return (items, new BestWorld(items, wearer, Wear, insert ?? (_ => SessionInsertVerdict.Accepted)), life);
+        return (items, new BestWorld(items, wearer, Wear, insert ?? (_ => SessionInsertVerdict.Accepted), art ?? ((_, _) => true)), life);
     }
 
     private static string? NpcWornIn(GameSessionOwner session, EquipmentSlot slot) => session.QueryNpcWorn(BestNpc)!.Worn.Where(worn => worn.Slot == slot).Select(worn => worn.Item).FirstOrDefault();
@@ -88,6 +88,26 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.IsTrue(items.GlobalFlag(2353), "the occupant's wield off applied");
             Assert.IsTrue(items.GlobalFlag(AtLineFlag), "the new blade's wield on read the flag the occupant's wield off had applied");
             CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, BestA), (SessionScriptPoint.WieldOn, BestB) }, result.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
+        });
+    }
+
+    [TestMethod]
+    public void An_occupant_that_fails_the_wear_check_is_taken_off_and_its_scripts_run_before_the_choice_of_the_slot()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            // The worn blade A has no art for the wearer: the original unwields it (wield off, 977) and chooses over what is left; the stronger blade B's wield on (978) reads the flag the take-off applied.
+            var (items, world, _) = NpcWithBlades(session, content, [(SessionScriptPoint.WieldOff, 977)], [(SessionScriptPoint.WieldOn, 978)], [], art: (_, facts) => facts.Kind != NpcBladeA);
+            var before = session.Version.Revision;
+            var result = session.RewieldNpc(session.Version, BestNpc, allSlots: false, world);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
+            Assert.AreEqual(BestB, NpcWornIn(session, EquipmentSlot.Weapon));
+            var step = result.Steps.Single();
+            Assert.AreEqual((EquipmentSlot.Weapon, BestA, BestB), (step.Slot, step.TakenOff, step.Wielded), "one step: the take-off, then the wield");
+            Assert.IsTrue(items.GlobalFlag(AtLineFlag), "the wield on read the flag the take-off's wield off had applied");
+            CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, BestA), (SessionScriptPoint.WieldOn, BestB) }, result.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
+            Assert.IsTrue(session.Version.Revision > before);
         });
     }
 
