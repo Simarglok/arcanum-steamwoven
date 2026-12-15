@@ -120,7 +120,7 @@ op        = LETTER LETTER space* int (space+ int)?          int = ('-' | '+')? D
 
 | Field | Admitted operations (domains) |
 | --- | --- |
-| Player condition | `LF b v` (b 0..31, v 0/1, attachment flag equals v; Missing is false), `GF f v` (f ≥ 0, v 0/1; Known only), `RE t` (t ≥ 0: reaction ≥ t; t < 0: reaction ≤ −t), `RA n` (n > 0: PC race index n−1; n ≤ 0: race ≠ −n−1), `ME v` (ARC-WORLD-043; v 1: the NPC has met the PC before, 0: it has not; the original passes any other operand untested; here it is an `UnsupportedOperation` frontier); with a reputation port `RP n` (n > 0: the PC holds n; n ≤ 0: it lacks −n); with a party port `WA v` (v 1: the NPC waits for the PC, 0: it does not); with a skill port `PS n`, `HA n`, `SK s n`, `TR s t` ([skill gates](#skill-gates-arc-skills-004)); with a rumor port `RU n` and `RQ n` (|n| 1000..2999; [rumor conditions](#rumor-conditions-arc-dev-171)). |
+| Player condition | `LF b v` (b 0..31, v 0/1, attachment flag equals v; Missing is false), `GF f v` (f ≥ 0, v 0/1; Known only), `RE t` (t ≥ 0: reaction ≥ t; t < 0: reaction ≤ −t), `RA n` (n > 0: PC race index n−1; n ≤ 0: race ≠ −n−1), `ME v` (ARC-WORLD-043; v 1: the NPC has met the PC before, 0: it has not; the original passes any other operand untested; here it is an `UnsupportedOperation` frontier); with a reputation port `RP n` (n > 0: the PC holds n; n ≤ 0: it lacks −n); with a party port `WA v` (v 1: the NPC waits for the PC, 0: it does not); with a skill port `PS n`, `HA n`, `SK s n`, `TR s t` ([skill gates](#skill-gates-arc-skills-004)); with a rumor port `RU n` and `RQ n` (any n; outside 1000..2999 never known or quelled; [rumor conditions](#rumor-conditions-arc-dev-171)). |
 | NPC / Player action | `LF b v`, `GF f v`, `QU q s` (q > 0, s 0..6), `RU r` (r ≥ 1000), `RQ r` (r ≥ 1000: quell the rumor, rumor port), `RE`/`AL` unsigned = target, `+n`/`-n` = adjust, negative `IN -n` (NPC gives item name n), `MM a` (a ≥ 0); with a skill port `TR s t` (set the PC's training); with a reputation port `RP n` (n > 0: add n; n ≤ 0: remove −n). |
 | Quest log (quest port) | `QU q v`, `QA q v`, `QB q v` as Player conditions (q 1000..1999; the PC's state of the quest equals, is at least, is at most v; v read as for `SK`) |
 | Money (gold port) | `$$ n` (n any 32-bit signed integer but −2³¹, no `+`) as a Player condition (the gold of the PC and its direct followers is ≥ n for n ≥ 0, ≤ −n for n < 0) and as an NPC or Player action (n > 0 the PC gets n coins; n < 0 the PC and its followers pay −n to the NPC) |
@@ -199,12 +199,13 @@ With the optional `IDialogRumorPort` (`DialogConversationPorts.Rumors`) a Player
 condition codes 17 and 18 ([RU1–RU2](../research/ledger/scripts.md#dialog-reply-gates-and-rumor-conditions-arc-dev-171)): `RU n` with
 n ≥ 1000 holds when the PC has learned rumor n (`IsKnown`; the session's `QueryRumor` is not null), `RU -n` when it has not; `RQ n` holds
 when rumor n is quelled (`IsQuelled`; a game-wide set, the PC does not matter), `RQ -n` when it is not. A number whose absolute value is
-outside 1000..2999 (the session's rumors; the source reads its arrays unchecked there) is `UnsupportedOperation`, as is `0`; a throwing
+outside 1000..2999 (the session's rumors; the source has no range test and an unset index reads 0, 0x4C58D0; the quell bitmap
+read 0x4C5650 is unchecked, here taken as never set) reads as never known and never quelled without a port call, so `RU -n`
+and `RQ -n` hold and `RU n` and `RQ n` do not (ARC-SCRIPT-4578, F1); a throwing
 port fails the conversation (`QueryException`). Without the port both are a `CapabilityUnavailable` frontier. The source treats a stored
 time of 0 as unknown; a rumor learned at game time 0 counts as known here (an edge not modelled). The installed dialogs hold 223 Player
-condition fields with `ru` or `rq` in 21 files. Two kinds are damaged data and stay outside the subset: 19 fields
-of dialog 1934 read rumor 4180, and one `rq - 1143` of dialog 1906 has a space after the sign (the source's `atoi` reads 0, here an
-`InvalidOperation`).
+condition fields with `ru` or `rq` in 21 files. 19 fields of dialog 1934 read rumor 4180 (`ru -4180`, true for every hero, as in the original: ARC-SCRIPT-4578); one `rq - 1143` of dialog 1906 has a space after the sign
+(damaged data: the source's `atoi` reads 0, here an `InvalidOperation`).
 
 Bug B17 (the plane-wreck dialog, DLG 1696): its replies 6 to 9 hold `ru 2015` and `ru -2015`. Until this task the condition was not
 admitted, so the reply group of node 5 was a frontier and the reply to the first remark was blocked for every hero. The reply gate by
@@ -769,7 +770,7 @@ capture/encode/decode/restore of the session, and they change the next conversat
 | --- | --- |
 | GF conditions and writes | The session's flags: original new-game domain 0..3199, all known false (source: 100 words of flags zeroed on init and reset (0x4446E0, 0x4447D0)); flags ≥3200 are not admitted and fail the dialog. |
 | QU | Session quest rules ([story domain](../world/game-session-runtime.md#story-domain)); a QU that leaves a quest Accepted lifts the NPC's effective reaction to at least 41 (a delta through the reaction domain), Completed adds 10 (source rule, checked in the original executable); such a QU takes two session revisions (quest, then reaction). A quest outside 1000..1999 is refused and fails the dialog. |
-| RU | Session rumors with their game time; outside 1000..2999 is refused. As a condition (ARC-DEV-171) the session's known rumors: `QueryRumor` is not null. |
+| RU | Session rumors with their game time; outside 1000..2999 is refused as an action; as a condition outside 1000..2999 reads never known (ARC-SCRIPT-4578), and as a condition (ARC-DEV-171) the session's known rumors: `QueryRumor` is not null. |
 | RQ | ARC-UI-008: the session's game-wide quelled rumors (no participant, as the original's dialog action); quelling a quelled rumor is no change; outside 1000..2999 is refused and fails the dialog. As a condition (ARC-DEV-171) the same set: `QueryRumorQuelled`. |
 | RP | The session PC's reputations (ARC-WORLD-044, [reputation runtime](../world/reputation-runtime.md)): `RP` reads and changes the list; a number outside 1000..1999 is skipped. |
 | RE, ME, insult | The session reaction domain ([NPC reaction runtime](../world/npc-reaction-runtime.md), ARC-WORLD-026): `RE t` reads the speaker's effective reaction, unsigned `RE v` sets it as a delta to the effective value, `RE ±d` and an insult's −10 adjust it through the PC's adjustment effects; while a talk is open they land in its conversation slot (ARC-WORLD-043). `ME` reads the remembered slot. Facts are diagnostic (human NPC with the initial reaction as base; the session hero or a human PC). |

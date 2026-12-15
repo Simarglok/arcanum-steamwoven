@@ -12,7 +12,7 @@ public partial class TerrainViewerApp
     // ARC-WORLD-1159 (E2-c) windowed stub (stage "encounters", only when named, with --hero, start map, a sector in no named area and with no town map: the wilderness 1384,239). ARC-DEV-4448: the game-state
     // half (the four forced rolls, the ring spots, the made critters in the session and the AI host, the re-arm, the rest window, the journey's roll at the marker and its landing) is the headless
     // QuestScenarioEncountersRealDataTests over the world's AreaEncounterSites / AreaEncounterAftermath; what stays here is the world map panel's own half: a forced roll with the panel open closes it and its opener
-    // is refused (0x560720, message 602); the 4,000 ms the refusal lasts is the aftermath record's, headless. A synthetic table set (a 100 per cent chance everywhere, one table with one row of three of a module critter) makes the draw sure.
+    // is refused (0x560720, message 602), and (ARC-DEV-4556) a journey's roll at the marker lands the party through the viewer's own LandWorldMap (the lock is run out on the area clock, not waited); the 4,000 ms the refusal lasts is the aftermath record's, headless. A synthetic table set (a 100 per cent chance everywhere, one table with one row of three of a module critter) makes the draw sure.
     private async Task RunAreaEncountersSmokeAsync()
     {
         const string Tag = "ARC-WORLD-1159";
@@ -45,9 +45,11 @@ public partial class TerrainViewerApp
         // As the world-map stage has it: an automated run has no window focus, so the keys of the windows would be ignored.
         _aiForSmoke = true; _worldFocusSimulationForSelfTest = true; _worldFocused = true; _encountersForSmoke = true;
         // ARC-DEV-1919: the frame's view touch (ProcessAreaAi) may ask the chart over the loaded sectors for more; the pass waits for that read, as every smoke frame does (ARC-DEV-1748), so a route into a sector outside the window never depends on machine load.
+        // ARC-DEV-4556: the opener's 4,000 ms lock runs on the area clock, which the stage moves on instead of waiting it out.
+        var skew = 0L;
         async Task Pass(int frames = 1)
         {
-            for (var i = 0; i < frames; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); TickAreaClock((long)Time.GetTicksMsec()); ProcessAreaAi(); Require(SettleSectorChartForSmoke(), "the sector chart's background read did not finish: " + SectorChartState()); SyncAreaInventory(); }
+            for (var i = 0; i < frames; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); TickAreaClock((long)Time.GetTicksMsec() + skew); ProcessAreaAi(); Require(SettleSectorChartForSmoke(), "the sector chart's background read did not finish: " + SectorChartState()); SyncAreaInventory(); }
         }
         long Now() => session.QueryClockSnapshot().GameTimestampMs;
         // The next Random Encounters deadline; the clock is jumped to it less `lead` (the event comes due in the frame pass that follows).
@@ -107,6 +109,52 @@ public partial class TerrainViewerApp
             InventoryKey(Key.W);
             Require(!WorldMapOpen && (_worldMapStatus ?? "").Contains("602", StringComparison.Ordinal), "W was refused with message 602: " + _worldMapStatus);
             GD.Print($"{Tag} encounters map made={third.Made.Count} lock-ms={WorldMapEncounterLockMs}");
+
+            // ---- (4) ARC-DEV-4556 (#4535): a journey's roll falls at the first step, at the marker: the viewer's own landing (LandJourneyAtMarker into LandWorldMap) ends it where the marker stood ----
+            skew += WorldMapEncounterLockMs + 1; await Pass();
+            InventoryKey(Key.W);
+            Require(WorldMapOpen, "W opens once the lock has run out on the area clock: " + _worldMapStatus);
+            var worldMap = _worldMap!;
+            var here = WorldTravelGeometry.Location(worldMap.Position, data.Width);
+            var target = 0;
+            foreach (var candidate in Enumerable.Range(1, data.TravelAreas.Count - 1).Where(a => data.TravelAreas[a].Radius > 0 && data.TravelAreas[a].Location != default
+                && WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here) > data.TravelAreas[a].Radius).OrderBy(a => WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)))
+            {
+                if (worldMap.AddArea(candidate) != AreaWorldMapRefusal.None) continue;
+                target = candidate; break;
+            }
+            Require(target > 0, "an area plans from here");
+            RenderWorldMap(null);
+            var (steps, _) = worldMap.Estimate();
+            Require(steps >= 2, $"the journey has at least two steps: {steps}");
+            // The deadline falls inside the first step's hour.
+            JumpToDeadline(WorldJourney.MsPerSector / 2);
+            InventoryKey(Key.Enter);
+            Require(worldMap.Travelling, "Enter started the journey");
+            var firedJourney = EncountersFiredForSelfTest;
+            for (long until = 0; EncountersFiredForSelfTest == firedJourney && WorldMapOpen && SmokeWaiting(ref until);) await Pass();
+            Require(EncountersFiredForSelfTest == firedJourney + 1 && LastEncounterNoticeForSelfTest is { Outcome: SessionEncounterOutcome.Fired }, $"the roll fell during the journey: {LastEncounterNoticeForSelfTest?.Outcome} {LastEncounterNoticeForSelfTest?.Roll}");
+            var fourth = LastEncounterNoticeForSelfTest!;
+            made.AddRange(fourth.Made);
+            var marker = fourth.Place!.Value.Location;
+            Require(marker.X != hero.X || marker.Y != hero.Y, $"the roll's place is the marker, not the hero's tile: {marker}");
+            // The journey ends in a landing where the marker stood: the panel closes, the load hands off and the session is carried.
+            for (long until = 0; (WorldMapOpen || _mapHandoff is not null) && SmokeWaiting(ref until, 300_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(!WorldMapOpen && _mapHandoff is null && ReferenceEquals(_areaSession, session), "the journey ended in a landing and the session is carried");
+            Require(session.QueryRealStep(SessionRealStep.WorldMapStep) is null, "no travel step is left pending");
+            var actor = session.QueryActor();
+            var off = Math.Max(Math.Abs(actor.Cell.X - marker.X), Math.Abs(actor.Cell.Y - marker.Y));
+            Require(actor.Map.RuntimeMap == data.StartRuntime && off <= 64, $"the actor stands {off} tiles from the marker (landing where the marker stood)");
+            Require(WorldMapLockedUntilForSelfTest > 0, "the opener is locked after the roll");
+            Require(fourth.Made.All(o => Math.Abs(o.Cell.X - marker.X) <= 2 * EncounterRules.Ring && Math.Abs(o.Cell.Y - marker.Y) <= 2 * EncounterRules.Ring), $"the critters stand round the marker (marker {marker.X},{marker.Y})");
+            // The window of the landing holds them: each is a created critter of the session and the AI host hosts it there.
+            for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await Settle(12);
+            var landed = AreaAiHostNow();
+            Require(landed is not null && fourth.Made.All(o => session.QueryCreatedObject(o.Entity) is not null), "the made critters are still the session's");
+            var hosted = fourth.Made.Count(o => landed!.Scene.Npcs.Any(n => n.Entity == o.Entity));
+            Require(hosted == fourth.Made.Count, $"the AI host of the landing's window holds the made critters: {hosted} of {fourth.Made.Count}");
+            GD.Print($"{Tag} encounters journey made={fourth.Made.Count} marker=({marker.X},{marker.Y}) actor-off={off} hosted={hosted} target={target} steps={steps}");
 
             GD.Print("ARC-WORLD-1159 native-smoke encounters PASS " + System.Text.Json.JsonSerializer.Serialize(new { Prototype = prototype, Map = third.Made.Count, LockMs = WorldMapEncounterLockMs }));
         }
