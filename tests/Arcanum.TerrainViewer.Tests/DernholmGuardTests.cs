@@ -106,6 +106,7 @@ public sealed class DernholmGuardTests
                 var exact = RoutePlanner.Plan(source, Cell(from), Cell(to));
                 Assert.AreEqual(to == home ? RouteOutcome.NoRoute : RouteOutcome.Found, exact.Outcome, g.ToString());
                 if (to != home) continue;
+                // ARC-WORLD-4161: the exact request fails on the bed, so goal 7 asks the second one, which walks to the cell beside it.
                 var approach = RoutePlanner.PlanApproach(source, Cell(from), Cell(to));
                 if (doors == blocked && g.X == 70)
                 {

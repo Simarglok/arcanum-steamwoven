@@ -17,8 +17,8 @@ namespace Arcanum.TerrainViewer.Tests;
 /// <item>#4594 (fixed by ARC-WORLD-4594): in combat mode the hero's click route and its step admission treated a dead NPC like a living one.
 /// The original's tile test 0x43FE00 skips a critter that 0x45D8D0 calls dead, so its plan goes straight across the body; now
 /// <see cref="AreaOccupancyRules"/> reads the mover's dead test and <see cref="AreaAiMovers.Held"/> leaves out the dead, in both rule modes.</item>
-/// <item>#4161: a walk of goal 7 that a script did not start plans once, so a held destination keeps the NPC where it stands, while a script
-/// walk takes the second request (0x427730) to the tile before it. Middle steps are tested the same way in both.</item>
+/// <item>#4161 (fixed by ARC-WORLD-4161): every walk of goal 7, a script's or not, takes the second request (0x427730) to the tile before a held
+/// destination. Middle steps are tested the same way in both.</item>
 /// </list>
 /// </summary>
 [TestClass]
@@ -136,7 +136,7 @@ public sealed class NavigationTriage4599Tests
     [DataRow(RuleMode.Original, true)]
     [DataRow(RuleMode.Steamwoven, false)]
     [DataRow(RuleMode.Steamwoven, true)]
-    public void The_routine_walk_to_a_held_tile_does_not_move_today_and_the_script_walk_stops_one_short(RuleMode rules, bool bed)
+    public void The_routine_walk_and_the_script_walk_to_a_held_tile_stop_one_short(RuleMode rules, bool bed)
     {
         var npc = AreaAiRouteTests.NpcCell;
         CellCoord held = new(npc.X + 5, npc.Y);
@@ -145,7 +145,8 @@ public sealed class NavigationTriage4599Tests
         var routine = Make();
         Assert.AreEqual("started", routine.Host.OrderWalk(routine.Npc, held));
         Run(routine, () => routine.Host.RunOf(routine.Npc) is null);
-        Assert.AreEqual(npc, routine.Host.Tile(routine.Npc), "#4161: one request, no path, the NPC stays: " + routine.Host.TraceOf(routine.Npc)?.Step);
+        Assert.AreEqual(held with { X = held.X - 1 }, routine.Host.Tile(routine.Npc), "SW3: the second request ends one step short: " + routine.Host.TraceOf(routine.Npc)?.Step);
+        Assert.IsNull(routine.Host.RunOf(routine.Npc), "the run ends beside the held tile, no loop");
 
         var script = Make();
         Assert.AreEqual("started", script.Host.ScriptWalk(script.Npc, held, run: false));
