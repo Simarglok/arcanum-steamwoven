@@ -2079,9 +2079,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>ARC-AI-1636 (0x429450 and 0x4294F0 test the target's death only for a type 15 or 16): an object that is no critter is never dead; an id the host knows nothing of counts as dead, as before.</summary>
     public bool DeadCritter(string id) => Status(id) is { } status ? status.IsDead : _scene.ObjectFacts?.Invoke(id) is null;
 
-    /// <summary>ARC-WORLD-4594: whether the critter's life in the session says dead (an id with no life is not): its cell then holds no step for
-    /// any mover, as the original's tile test skips a critter its dead test calls dead (ledger LR12).</summary>
-    public bool MoverDead(string id) => Status(id) is { IsDead: true };
+    /// <summary>ARC-WORLD-4594: whether the critter is dead (its cell then holds no step for any mover, as the original's tile test skips a critter
+    /// its dead test calls dead, ledger LR12). It reads the session's own death marks, the life record a death pins and the map data's dead
+    /// flag (<see cref="GameSessionOwner.QueryNpcDead"/>), and builds no combat record: an NPC with no life, or whose build fails, is alive.</summary>
+    public bool MoverDead(string id) => id == Pc ? _session.QueryHeroLife()?.Status.IsDead == true : _session.QueryNpcDead(id);
 
     public AiMoverFacts Mover(string id)
     {
@@ -2502,11 +2503,20 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     // A dead map NPC's record does not refuse a goal a passing plan walks to (DC2), nor, ARC-WORLD-4594, any planned or tested step.
-    private bool DeadRecord(Arcanum.Data.Area.AreaObjectKey key)
+    // ARC-WORLD-4594: asked for every critter record a step's evidence blocks on, inside the planner's search, so the record's entity comes from a map
+    // built once per NPC list (not a scan of it) and the dead test is MoverDead's (a missing life is alive).
+    private bool DeadRecord(Arcanum.Data.Area.AreaObjectKey key) => RecordEntities().TryGetValue(key, out var entity) && MoverDead(entity);
+
+    private (IReadOnlyList<AreaAiNpc> Npcs, int Count, Dictionary<Arcanum.Data.Area.AreaObjectKey, string> Map)? _recordEntities;
+
+    private Dictionary<Arcanum.Data.Area.AreaObjectKey, string> RecordEntities()
     {
-        foreach (var npc in _scene.Npcs)
-            if (npc.Row.Key == key) return DeadCritter(npc.Entity);
-        return false;
+        var npcs = _scene.Npcs;
+        if (_recordEntities is { } known && ReferenceEquals(known.Npcs, npcs) && known.Count == npcs.Count) return known.Map;
+        var map = new Dictionary<Arcanum.Data.Area.AreaObjectKey, string>();
+        foreach (var npc in npcs) map.TryAdd(npc.Row.Key, npc.Entity);
+        _recordEntities = (npcs, npcs.Count, map);
+        return map;
     }
 
     public int BeginStep(string id, CellCoord next, bool running) => BeginStep(id, next, running, passesCritters: false);
