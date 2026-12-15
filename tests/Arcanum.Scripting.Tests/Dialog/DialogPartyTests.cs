@@ -199,6 +199,27 @@ public sealed class DialogPartyTests
         Assert.AreEqual("Not yet.", conversation.NpcLine!.Text);
     }
 
+    [TestMethod]
+    public void A_successful_join_runs_the_local_flag_after_it_and_enters_its_node()
+    {
+        var ports = new Ports();
+        var conversation = RefusedTalk(Refusable("40", "JO 0 30 lf 2 1"), new Party(), ports);
+
+        Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options.Single().Token).Status);
+        Assert.AreEqual(new DialogNodeId(30), conversation.CurrentNode);
+        CollectionAssert.AreEqual(new[] { "LF:2:1:900" }, ports.Commands);
+    }
+
+    // An insult reply that moves the dialog itself is outside the subset, so no refusal ever follows one.
+    [TestMethod]
+    public void An_insult_reply_with_a_join_is_blocked()
+    {
+        var conversation = RefusedTalk(Record("11", "i:", iq: "1", response: "40", action: "JO 0 30") + Record("30", "Together.") + Record("40", "x")
+            + Record("41", "y", iq: "1", response: "0"), Refusing(), new Ports());
+
+        Assert.AreEqual(DialogOptionBlockKind.UnsupportedInteraction, conversation.Options.First().Block!.Kind);
+    }
+
     internal sealed class Party : IDialogPartyPort
     {
         public bool Waiting { get; set; }
