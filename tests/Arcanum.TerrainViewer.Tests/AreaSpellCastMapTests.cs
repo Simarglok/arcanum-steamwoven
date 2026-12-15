@@ -124,4 +124,44 @@ public sealed class AreaSpellCastMapTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.DestroyLyingItem(session.Version, "grenade").Disposition);
         Assert.IsNull(map.Object("grenade"), "a destroyed item is no object");
     }
+
+    // ARC-MAGIC-4644: a companion of this map whose row another window holds is a cast object by its entity on its live cell (the eye candy draw reads its Row);
+    // a row the window lists is not joined twice; a companion on another map stays absent.
+    [TestMethod]
+    public void A_companion_whose_row_another_window_holds_joins_by_its_entity()
+    {
+        using var source = new AreaOwnerFixture(motionBodies: true);
+        var area = source.Owner.LoadStrict();
+        var steps = AreaOwnerFixture.Steps(area, source.Streams[new(AreaSourceRole.Module)].Bytes, 7);
+        var scenery = area.Objects.Single(o => o.WorldX == AreaGridSession.ChartOriginX + 5 && o.WorldY == AreaGridSession.ChartOriginY + 1);
+        var speaker = new AreaSpeaker(0, scenery with { PrototypeNumber = AreaCompanionRoster.Virgil.Prototype }, AreaCompanionRoster.Virgil.ScriptId,
+            scenery.WorldX!.Value, scenery.WorldY!.Value);
+        var template = AreaCompanionTemplate.From([speaker], AreaScenePlan.Create(area), area.Visuals, AreaChart.Exterior, new(1)).Single();
+        using var session = ConversationSessionFixture.Create();
+        var group = AreaCompanionGroup.Create([template], steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var companion = group.Companions.Single();
+        var cell = group.WorldCell(companion.Speaker);
+        var placed = new Dictionary<AreaObjectKey, (long X, long Y)?>();
+        group.PlaceForCast(placed);
+        AreaSpellCastMap Window(AreaObjectRecord[] rows, AreaCompanionGroup of, IReadOnlyDictionary<AreaObjectKey, (long X, long Y)?> at) =>
+            new(session, 1, steps, rows, new AreaCombatHost(new AreaInventoryHost([])), () => null, () => null, placed: () => at, visitors: of.CastVisitors);
+
+        var other = Window([], group, placed);
+        Assert.AreEqual(new SpellLocation((uint)cell.X, (uint)cell.Y), other.Object(companion.Entity)!.Location);
+        Assert.AreEqual(companion.Entity, other.IdOf(companion.Key));
+        Assert.AreEqual(companion.Speaker.Row, other.Row(companion.Entity));
+        Assert.AreEqual(companion.Entity, other.ObjectsAt(other.Object(companion.Entity)!.Location, SpellUiRules.PickTileTypes).Single().Id);
+
+        var listed = Window([companion.Speaker.Row], group, placed);
+        Assert.AreEqual(1, listed.ObjectsAt(new((uint)cell.X, (uint)cell.Y), SpellUiRules.PickTileTypes).Count, "a listed row is not joined twice");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null,
+            [new(new SessionMapId(1), MapChangeKey.ForEntity(companion.Entity, AreaUseScriptHost.DestroyedProperty), 1)]).Disposition);
+        var gone = AreaCompanionGroup.Create([template], steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var away = new Dictionary<AreaObjectKey, (long X, long Y)?>();
+        gone.PlaceForCast(away);
+        var absent = Window([companion.Speaker.Row], gone, away);
+        Assert.IsNull(absent.Object(absent.Id(companion.Speaker.Row)), "an absent companion stands on no cell");
+        Assert.AreEqual(0, absent.ObjectsAt(new((uint)cell.X, (uint)cell.Y), SpellUiRules.PickTileTypes).Count);
+    }
 }

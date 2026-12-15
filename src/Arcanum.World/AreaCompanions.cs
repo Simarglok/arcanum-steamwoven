@@ -280,6 +280,18 @@ public sealed class AreaCompanionGroup
     }
 
     public IReadOnlyList<AreaCompanion> Companions => _companions;
+    /// <summary>ARC-MAGIC-4644: the companions as a cast map's visitors (<see cref="AreaSpellCastMap"/>). Each is found by its entity whichever
+    /// rows the shown window holds (a row in another window of this map, or on its home map); one the window's rows already list is not joined twice.</summary>
+    public IReadOnlyList<(string Entity, AreaObjectRecord Row)> CastVisitors() => [.. _companions.Select(c => (c.Entity, c.Speaker.Row))];
+
+    /// <summary>ARC-MAGIC-021: where the companions stand for a cast map: each on its committed cell, one that is <see cref="Absent"/> on none.</summary>
+    public void PlaceForCast(IDictionary<AreaObjectKey, (long X, long Y)?> placed)
+    {
+        ArgumentNullException.ThrowIfNull(placed);
+        foreach (var key in _absent) placed[key] = null;
+        foreach (var companion in _companions) placed[companion.Key] = WorldCell(companion.Speaker);
+    }
+
     public SessionMapId Map => _map;
     /// <summary>Companions whose home is this map and who stand on another one, or whose recorded placement here cannot
     /// be read: their T0 record is not in the world here (not drawn, picked, talked to or blocking).</summary>
