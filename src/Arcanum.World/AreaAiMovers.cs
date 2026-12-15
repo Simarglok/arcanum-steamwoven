@@ -113,11 +113,13 @@ public sealed class AreaAiMovers
     /// <summary>The T0 records the movers left (their body is drawn where they stand now).</summary>
     public IEnumerable<AreaObjectKey> Moved => _movers.Values.Where(m => IsMoved(m.Entity)).Select(m => m.Key);
 
-    /// <summary>The world cells the movers hold: the cell each stands on and, during a step, the cell it left.</summary>
-    public IEnumerable<CellCoord> Held()
+    /// <summary>The world cells the movers hold: the cell each stands on and, during a step, the cell it left. ARC-WORLD-4594: a mover
+    /// <paramref name="dead"/> names (by entity) holds none: a dead critter blocks no step in the original (null: every mover holds).</summary>
+    public IEnumerable<CellCoord> Held(Func<string, bool>? dead = null)
     {
         foreach (var mover in _movers.Values)
         {
+            if (dead?.Invoke(mover.Entity) == true) continue;
             yield return mover.Cell;
             if (mover.From is { } from && from != mover.Cell) yield return from;
         }

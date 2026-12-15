@@ -60,7 +60,7 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
         var assessment = Assessment(from, direction);
         var live = occupancy?.Invoke();
         return crittersPass?.Invoke() == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, from, direction, live)
-            : AreaOccupancyRules.Apply(assessment, from, direction, live);
+            : AreaOccupancyRules.Apply(assessment, from, direction, live, dead);
     }
 
     /// <summary>ARC-WORLD-021: a window jump costs 50 on top of the plain step, as the source's path search does

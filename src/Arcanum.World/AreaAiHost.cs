@@ -2079,6 +2079,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>ARC-AI-1636 (0x429450 and 0x4294F0 test the target's death only for a type 15 or 16): an object that is no critter is never dead; an id the host knows nothing of counts as dead, as before.</summary>
     public bool DeadCritter(string id) => Status(id) is { } status ? status.IsDead : _scene.ObjectFacts?.Invoke(id) is null;
 
+    /// <summary>ARC-WORLD-4594: whether the critter's life in the session says dead (an id with no life is not): its cell then holds no step for
+    /// any mover, as the original's tile test skips a critter its dead test calls dead (ledger LR12).</summary>
+    public bool MoverDead(string id) => Status(id) is { IsDead: true };
+
     public AiMoverFacts Mover(string id)
     {
         var status = Status(id);
@@ -2103,7 +2107,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (from == to) return true;
         var chart = ToChart(from);
         var direction = RoutePlanner.Toward(chart, ToChart(to));
-        return new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, toward), PassagesFor(id)).Assess(chart, direction) == RouteStepVerdict.Open;
+        return new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, toward), PassagesFor(id), dead: DeadRecord).Assess(chart, direction) == RouteStepVerdict.Open;
     }
 
     public AiAttackFacts AttackFacts(string id, string target)
@@ -2286,7 +2290,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var direction = RoutePlanner.Toward(chart, ToChart(next));
         // ARC-AI-3997: a walker whose plan passes critters has the terrain test pass them too (a corner of a diagonal step; the cell stepped onto is LivingCritterOn's), or a route it plans is refused step by step.
         var passing = untested || PlansPastCritters(id, scripted);
-        var open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => passing).Assess(chart, direction) == RouteStepVerdict.Open;
+        var open = new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => passing, dead: DeadRecord).Assess(chart, direction) == RouteStepVerdict.Open;
         // ARC-SCRIPT-4144: a stranded walk's terrain test passes the critters of the map data too, as the plan past them does; the route question is asked only where passing them would open the step.
         if (!open && !passing && MayPassWithoutWayAround(id) && new AreaRouteSource(Steps, _scene.Chart, MovedRecords, PassagesFor(id), crittersPass: () => true).Assess(chart, direction) == RouteStepVerdict.Open)
             open = Stranded();
@@ -2497,7 +2501,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return false;
     }
 
-    // A dead map NPC's record does not refuse a goal a passing plan walks to (DC2).
+    // A dead map NPC's record does not refuse a goal a passing plan walks to (DC2), nor, ARC-WORLD-4594, any planned or tested step.
     private bool DeadRecord(Arcanum.Data.Area.AreaObjectKey key)
     {
         foreach (var npc in _scene.Npcs)
@@ -4021,7 +4025,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (Tile(npc) is not { } from || Tile(target ?? Pc) is not { } to) return null;
         // The target is no exception: the direct attempt treats it as any other blocker of a line through its cell.
-        var source = new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(npc, null), PassagesFor(npc));
+        var source = new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(npc, null), PassagesFor(npc), dead: DeadRecord);
         return RoutePlanner.AwayTile(source, ToChart(from), ToChart(to), range) is { } tile ? ToWorld(tile) : null;
     }
     public void EndBackOff(string npc) => _session.EndBackOff(_session.Version, npc);
@@ -4255,7 +4259,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (LivingCritterOn(next, id)) return false;
         var chart = ToChart(from);
         var direction = RoutePlanner.Toward(chart, ToChart(next));
-        return new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, null), PassagesFor(id)).Assess(chart, direction) == RouteStepVerdict.Open;
+        return new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, null), PassagesFor(id), dead: DeadRecord).Assess(chart, direction) == RouteStepVerdict.Open;
     }
 
     public AiFleeing PerformFleeing(string npc)
@@ -5173,8 +5177,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var moved = new List<AreaObjectKey>(Movers.Moved);
         var held = new List<CellCoord>();
         if (mover != Pc && target != Pc && Tile(Pc) is { } hero) held.Add(ToChart(hero));
+        // ARC-WORLD-4594: a dead mover holds no cell (a death is a session write, so OccupancyOnce's session stamp builds this again).
         foreach (var other in Movers.All)
-            if (other.Entity != mover && other.Entity != target) held.AddRange(new[] { other.Cell }.Concat(other.From is { } f ? [f] : []).Select(ToChart));
+            if (other.Entity != mover && other.Entity != target && !MoverDead(other.Entity)) held.AddRange(new[] { other.Cell }.Concat(other.From is { } f ? [f] : []).Select(ToChart));
         foreach (var (entity, key, cell) in companions)
         {
             moved.Add(key);
@@ -5183,7 +5188,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (target is not null && Key(target) is { } targetKey) moved.Add(targetKey);
         // ARC-WORLD-1436: an NPC switched on from the map data's off flag stands where the data has it and holds that cell (the T0 evidence lists none for it).
         foreach (var (_, entity, world) in _scene.SwitchedOn?.Invoke() ?? [])
-            if (entity != mover && entity != target && _npcs.ContainsKey(entity) && !Movers.IsMoved(entity) && !Gone(entity)) held.Add(ToChart(world));
+            if (entity != mover && entity != target && _npcs.ContainsKey(entity) && !Movers.IsMoved(entity) && !Gone(entity) && !MoverDead(entity)) held.Add(ToChart(world));
         var occupancy = new AreaOccupancy(moved, held);
         return _scene.Removed?.Invoke() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
     }
