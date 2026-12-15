@@ -483,7 +483,7 @@ public static partial class AiExecutorRules
     /// ARC-AI-1313 (0x425930, 0x425D60, F1, one reader): the one node of the wander goals. The frame holds the tether tile (the standpoint) and the radius (4). The node draws a tile within the radius of the tether
     /// (two draws of −radius..radius, x then y), for goal 66 refuses it unless it is **not lighter** than the tile the NPC stands on (the light read at both tiles; refused: no plan, restart after 300 ms), plans a path to it and
     /// accepts it when a path exists and is **at most the radius** steps long: the goal then becomes the walk to that tile (goal 7, <see cref="Move.Replace"/>) after 300 ms. A tile with no path or a longer one is tried
-    /// again with request flag 1 in the original (the path may end on an occupied tile), which the world's <see cref="IAiGoalWorld.PlanPath"/> already folds in (one call); when both fail the goal restarts after 300 ms, and a
+    /// again with request flag 1 in the original (the path may end on an occupied tile); that second request is not made here, the node asks once (the walk it starts, goal 7, plans both requests). When the draw fails the goal restarts after 300 ms, and a
     /// non-PC's subturn ends first in a round (0x4B7C90). The wander never ends by itself: a walk that reaches its tile ends the run, and the standpoint step starts the next wander at the NPC's next tick.
     /// </summary>
     [OriginalFunction(0x425930, OriginalFunctionScope.Partial)]
@@ -735,8 +735,8 @@ public static partial class AiExecutorRules
         if (at == tile) return new(Move.Pop, Reason: AiExecutorReason.RunToTile);
         var request = new AiPathRequest(AiPathKind.ToTile, null, tile, 0, false, Running(world, owner, flags)) { Scripted = (goal.Flags & GoalFrameFlags.ScriptWalk) != 0 };
         var path = Plan(world, owner, request);
-        // ARC-SCRIPT-4159 (0x427730): a script's walk to a held tile goes up to it. Only goals 7 and 55 plan twice; a run of goal 4 a script retargeted keeps its own planner.
-        if (path is null && request.Scripted && goal.Goal is GoalType.MoveNearTile or GoalType.RunNearTile) path = Plan(world, owner, request with { StopsShort = true });
+        // ARC-SCRIPT-4159, ARC-WORLD-4161 (0x427730): a walk to a held tile goes up to it, whoever started it. Only goals 7 and 55 plan twice; a run of goal 4 a script retargeted keeps its own planner.
+        if (path is null && goal.Goal is GoalType.MoveNearTile or GoalType.RunNearTile) path = Plan(world, owner, request with { StopsShort = true });
         if (path is null) return NoPath(owner, world, AiExecutorReason.NoPath);
         return new(Move.Push, Frame: Child(GoalType.AttemptMove, goal) with { Path = path.Steps }, Reason: AiExecutorReason.RunToTile);
     }
