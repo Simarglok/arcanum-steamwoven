@@ -85,6 +85,7 @@ public sealed class QuestScenarioNpcThrowCriticalMissRealDataTests
                 var landing = flights.ThrownLandings.FirstOrDefault(l => l.Item == dagger);
                 var end = flights.Ends.FirstOrDefault(e => e.Shot.Id == launch.Shot);
                 var strike = flights.NpcShotStrikes.FirstOrDefault(s => s.Shot == launch.Shot);
+                Assert.IsTrue(flights.Ends.Any(e => e.Shot.Id == launch.Shot), "the flight's end was recorded");
                 var after = session.QueryLife(life).View!.Status;
                 Console.WriteLine($"npc-throw-critical-miss shot={launch.Shot} hit={launch.Hit} thrower-hp={thrownAt}->{after.HitPoints} from={launch.From.X},{launch.From.Y} to={launch.To.X},{launch.To.Y} strike={end.Strike} struck={end.Struck ?? "none"} landed={landing.Tile.X},{landing.Tile.Y}");
                 // The check the session decided at the throw was a miss (the lent fields make it certain) and its critical self-hit hurt the thrower (current behaviour: #2979, ledger TQ31 says the original never does).
@@ -98,6 +99,7 @@ public sealed class QuestScenarioNpcThrowCriticalMissRealDataTests
                 Assert.AreEqual(dagger, landing.Item, "the dagger's landing was recorded");
                 Assert.AreNotEqual(GameSessionDisposition.Rejected, landing.Disposition, "the landing was accepted");
                 Assert.IsTrue(end.Strike == ProjectileStrikeKind.Obstruction || ProjectileRules.Distance(landing.Tile, launch.To) <= 6, $"the dagger ended within its scatter of the aimed tile ({landing.Tile.X},{landing.Tile.Y} vs {launch.To.X},{launch.To.Y})");
+                Assert.AreNotEqual(launch.From, landing.Tile, "the dagger did not land on the thrower's tile (the original lands it there, TQ31)");
                 // The kill credit: none (no kill happened; a kill credited to the PC would raise the total).
                 Assert.AreEqual(killsBefore, session.QueryHeroKillLog()!.Total, "no kill was credited");
                 Assert.AreEqual(0, session.QueryShotsInFlight().Count, "no shot is left in the session");
