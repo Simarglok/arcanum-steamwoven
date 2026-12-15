@@ -13,6 +13,8 @@ channel and the two gears. The rule-drawn stand-ins of ARC-UI-3098 are flat shap
   - **colour**: a figured brass frame (`sheet_parts.classify`: black, brass or bright) or the pale paper of the page, closed, filled and opened; the piece that holds the anchor.
   - **shapes**: a sign on the wood whose dark or rusty pixels are the wood's own colours (the gears, the count signs, the legend): outlines traced round it (HD px), minus the holes that show the wood.
 
+The three item-grid pits (`fixture.pack_pit`, `fixture.holder_pit_loot`, `fixture.holder_pit_barter`) are then re-ruled by `pit_rim.py` (ARC-UI-4615): the HD frame's rim is 3.1 units thick and casts a shadow lower right, the original's is 2 units with a shadow only below.
+
 A pixel the pack frame leaves transparent (a place where the original draws a button or a picture over the art) is black, as in the original's art. In a pit the near-black ground is pure black (owner 2026-11-26). The paper doll's
 pit keeps its grid lines (the HD frame's, on the original's places) inside the curved frame, so the viewer draws no cell wells over it. The blueprint page keeps its ruling, the two slot boxes and the bracket to them.
 
