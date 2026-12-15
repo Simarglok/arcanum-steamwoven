@@ -5140,31 +5140,34 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return _scene.Companions?.Invoke().Any(c => c.Cell == cell && c.Entity != mover) == true;
     }
 
-    /// <summary>ARC-AI-4617: how many planner overlays the host built since it was built (one per route plan or step question while the session and
-    /// the movers stay as they are, never one per assessed step).</summary>
+    /// <summary>ARC-AI-4617: how many planner overlays the host built since it was built (one per route plan or step question while what the
+    /// overlay reads stays as it is, never one per assessed step).</summary>
     public int OverlayBuilds { get; private set; }
 
-    // ARC-AI-4617: the overlay of one plan or step question, kept from one assessed step to the next while the session's revision and the movers'
-    // version stay the same, and built again when either moved. The route source asks at every step it assesses and a failed plan assesses its
-    // whole budget; what the overlay reads (the removed set and the switched-on NPCs from the session, the companions, the movers) changes only
-    // with one of the two, as when a portal's unlock script, which the step test runs, destroys an object; the verdicts stay those of a live overlay.
+    // ARC-AI-4617: the overlay of one plan or step question, kept from one assessed step to the next while its stamp stays the same and built
+    // again when the stamp moved. The route source asks at every step it assesses, and a plan that fails may assess hundreds of steps. The stamp
+    // covers everything the overlay reads: the session's revision (the removed set and the switched-on NPCs), the movers' version, the hero's
+    // cell and the companions' cells, which the shown map's grids keep outside the session; so a portal's unlock script that the step test runs
+    // and that destroys an object or moves a critter changes the overlay of the steps after it, as a live overlay does.
     private Func<AreaOccupancy?> OccupancyOnce(string mover, string? target)
     {
-        (GameSessionVersion Session, long Movers, AreaOccupancy Value)? built = null;
+        (GameSessionVersion Session, long Movers, CellCoord? Hero, IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)> Companions, AreaOccupancy Value)? built = null;
         return () =>
         {
             var session = _session.Version;
             var movers = Movers.Version;
-            if (built is { } known && known.Session == session && known.Movers == movers) return known.Value;
-            var value = Occupancy(mover, target);
-            built = (session, movers, value);
+            var hero = Tile(Pc);
+            var companions = _scene.Companions?.Invoke() ?? [];
+            if (built is { } known && known.Session == session && known.Movers == movers && known.Hero == hero && known.Companions.SequenceEqual(companions)) return known.Value;
+            var value = Occupancy(mover, target, companions);
+            built = (session, movers, hero, companions, value);
             return value;
         };
     }
 
     // The planner's overlay for the mover: every moved T0 record, and the live cells of the hero, the companions and the other movers
     // (chart cells); the target's own cell does not block a path into it.
-    private AreaOccupancy Occupancy(string mover, string? target)
+    private AreaOccupancy Occupancy(string mover, string? target, IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)> companions)
     {
         OverlayBuilds++;
         var moved = new List<AreaObjectKey>(Movers.Moved);
@@ -5172,7 +5175,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (mover != Pc && target != Pc && Tile(Pc) is { } hero) held.Add(ToChart(hero));
         foreach (var other in Movers.All)
             if (other.Entity != mover && other.Entity != target) held.AddRange(new[] { other.Cell }.Concat(other.From is { } f ? [f] : []).Select(ToChart));
-        foreach (var (entity, key, cell) in _scene.Companions?.Invoke() ?? [])
+        foreach (var (entity, key, cell) in companions)
         {
             moved.Add(key);
             if (entity != mover && entity != target) held.Add(ToChart(cell));

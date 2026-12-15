@@ -102,9 +102,30 @@ public sealed class AreaAiRouteOverlayTests
         Assert.AreEqual(2, scene.Host.OverlayBuilds - before);
     }
 
-    // AC3: what forty companions and a removed set of two thousand keys add to one failed plan stays under 8 MiB, and the whole plan under 128 MiB.
-    // Measured 2026-12-16 (Debug, M4 Pro): about 0.5 MiB added and 42 MiB in all (the step evidence of the assessed steps, the same without
-    // movers); before ARC-AI-4617 every assessed step rebuilt the overlay and the same plan allocated 9.9 GB.
+    // The hero steps into the way during a plan (the second portal lookup moves it, with no session write): the steps after it go around the
+    // hero, as a live overlay has them (Steamwoven: an NPC's walk out of combat plans around living critters).
+    [TestMethod]
+    public void A_hero_that_steps_into_the_way_during_a_plan_is_gone_around()
+    {
+        var hero = new CellCoord(3, 3);
+        var lookups = 0;
+        IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages()
+        {
+            if (++lookups == 2) hero = new CellCoord(20, 20);
+            return null;
+        }
+        var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), hero: () => hero, size: 64, passages: Passages);
+        using var session = scene.Session;
+        var before = scene.Host.OverlayBuilds;
+        var path = scene.Host.PlanPath(scene.Npc, To(new(30, 20)));
+        Assert.IsNotNull(path);
+        CollectionAssert.DoesNotContain(path.Steps.ToArray(), new CellCoord(20, 20));
+        Assert.AreEqual(2, scene.Host.OverlayBuilds - before);
+    }
+
+    // AC3: what forty companions and a removed set of two thousand keys add to one failed plan over the winding corridor stays under 8 MiB, and
+    // the whole plan under 32 MiB. Measured 2026-12-16 on this corridor (Debug, M4 Pro): 3.2 MB without movers and 3.7 MB with them; with the
+    // overlay built at every assessed step, as before ARC-AI-4617, the same plan allocated 988 MB with them (4.4 MB without).
     [TestMethod]
     public void A_failed_plan_over_many_movers_allocates_a_bounded_amount()
     {
@@ -112,7 +133,7 @@ public sealed class AreaAiRouteOverlayTests
         var crowded = FailedPlanAllocation(companions: 40, removed: 2000);
         Console.WriteLine($"ARC-AI-4617 failed plan allocated {plain} bytes without movers, {crowded} with them");
         Assert.IsTrue(crowded - plain < 8L << 20, $"movers added {crowded - plain} bytes");
-        Assert.IsTrue(crowded < 128L << 20, $"allocated {crowded} bytes");
+        Assert.IsTrue(crowded < 32L << 20, $"allocated {crowded} bytes");
     }
 
     private static long FailedPlanAllocation(int companions, int removed)
