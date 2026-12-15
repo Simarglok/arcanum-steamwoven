@@ -151,6 +151,7 @@ internal static class AreaKitStandIns
             // ARC-UI-4613: art 234 also held the brass frame with six dots round the holder's picture and the thin line where the loot piece meets the inventory piece; the kit's parts where the set has them (no stand-in: the picture and the join are the window's own).
             // The pack's frame is 0.7 u wider and 0.4 u taller than the original's (rim edges measured on the original's frames at three sizes): drawn 1.2 % and 0.6 % smaller about its centre.
             AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 178.44f, 27.23f, (73.11f, 75.54f));
+            // The cuts' corners are "fixture.holder_frame_loot", 178, 27 and "fixture.holder_dot_loot", 164, 58 (units); the draws below are moved from them by the measured offsets.
             // The six dots are one part drawn six times (corners in units): the pack's own dot places plus the offsets measured on the original's frames at 2560x1440, 1920x1080 and 1024x768 (mean of the three).
             foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", dx, dy);
             AreaKitFixtures.Draw(canvas, scale, "fixture.panel_divider", 356, 0);
