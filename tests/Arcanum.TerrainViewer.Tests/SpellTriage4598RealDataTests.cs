@@ -167,7 +167,7 @@ public sealed class SpellTriage4598RealDataTests
             Assert.AreEqual((Virgil, AiHealStep.Nothing), (windowHeal.Attempts[0].Target, windowHeal.Attempts[0].Step), "Virgil (61 % HP) reaches the light rung with an empty list");
             var begin = world.AimLive.Records![HealLight].Areas[0].Targets;
             Assert.AreEqual(CursorMask, begin);
-            Assert.IsFalse(caster.TestTarget(Virgil, HealLight, begin, Virgil, SpellLocation.None).Passes, "the NPC's BEGIN test (#2655) has no caster object either");
+            Assert.AreEqual(new SpellTargetTest(false, 0), caster.TestTarget(Virgil, HealLight, begin, Virgil, SpellLocation.None), "the NPC's BEGIN test (#2655) has no caster object either");
 
             Assert.AreEqual(2, joined.Book(Virgil)!.Ranks[12], "white necromancy rank 2");
             Assert.IsTrue(joined.AiKnows(Virgil, HealLight));

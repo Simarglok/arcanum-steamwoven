@@ -37,7 +37,7 @@ Result on the triage checkout: 3 of 3 pass (they assert today's behaviour and th
 | Source | Repro | First divergent decision | Classification | Confidence | Canonical fix issue |
 | --- | --- | --- | --- | --- | --- |
 | #4582 the hero's spell 60 refuses Virgil | `The_players_spell_60_loses_Virgil_in_every_report`, `Healthy_control_tells_the_lost_target_from_the_expected_refusal` | the shown window's cast map has no object for Virgil (`AreaSpellCastMap.Object`/`IdOf` null): a **lost target**, not an expected refusal | shared cause, reconstruction slip (cast-map composition) | high (log, three saves and replay agree; the counterfactual passes) | #4644 (new) |
-| #4583 wounded Virgil does not heal himself | `Virgils_own_heal_step_misses_his_spell_book` | the same cast map finds no spell book for Virgil (`SessionSpellCaster.Book` null), so his light-heal list has no spells and the heal step does nothing | shared cause with #4582, reconstruction slip; the original heals here | high for the cause; the potion path is inferred (below) | #4644 (same) |
+| #4583 wounded Virgil does not heal himself | `Virgils_own_heal_step_misses_his_spell_book` | the same cast map finds no spell book for Virgil (`SessionSpellCaster.Book` null), so his light-heal list has no spells and the heal step does nothing | shared cause with #4582, reconstruction slip; the original heals here | high for the cause; the potion use is observed in the log (below) | #4644 (same) |
 
 **Both failures consume the same missing fact**: Virgil's map row is not among the shown window's rows and he is not
 joined as a visitor, so every question the cast map answers by his entity (object, cast id, critter, spell book)
@@ -51,7 +51,7 @@ the replay of each path is.
 | --- | --- | --- | --- |
 | 11-50-30 | 14 | 22 of 36 (61 %) | 2 |
 | 11-51-41 | 19 | | |
-| 11-54-34 | 2 (after the potion) | | |
+| 11-54-34 | 2 (11 of the 17 points by the potion, below) | | |
 
 In all three saves Virgil is the only follower (`party.followers`, entity `oid:bd0cff30…`, not waiting), his
 `npc.*` state is on map 1, and the companion group holds his row: mobile row 2907 of the main map (T0 cell
@@ -73,10 +73,10 @@ not invulnerable). The `ARC-INPUT-1356` line before each says what the pointer w
 | 6th (07:50:23.9) | none | on his cell, transparent pixel (`alpha=0`) | no-pick: the click missed his body |
 | the other 15 | `16:2907` | on Virgil, opaque pixel (`alpha=255`) | a positive pick of Virgil |
 
-The second report's window holds the same 18 lines and 20 more after 07:50:30 (10 picks of `16:2907`, 10
-no-picks: 8 with nothing near the pointer, 2 on a transparent pixel of Virgil), all with reason 0, plus one
-`reason=0x100000` at 07:50:50 that follows a self-cast healing the hero to full ("already fully healed"): the
-expected refusal of a whole target. The hero's six casts of spell 60 in that window all target `pc` and start. The
+The second report's window holds the same 18 lines and 20 more after 07:50:30: 19 with reason 0 (10 picks of
+`16:2907`, 9 no-picks: 7 with nothing near the pointer, 2 on a transparent pixel of Virgil) and one
+`reason=0x100000` at 07:50:50 (itself a no-pick, the tile under the pointer), which follows a self-cast healing the
+hero to full ("already fully healed"): the expected refusal of a whole target. The hero's six casts of spell 60 in that window all target `pc` and start. The
 third report has 4 more picks at 07:54:10-11, reason 0. A whole target gives reason `0x100000` ("not damaged",
 spell.mes 606, which the cursor shows); reason 0 with a positive pick means the test failed on something other than
 health.
@@ -118,19 +118,34 @@ original; our heal step decides the same once the book is found. The test the AI
 same area test as the player's: #2655 settled that this BEGIN test refuses only whole targets; here it is the
 missing object, not the target's health, that would refuse.
 
-The potion (inferred, not replayed): the list build's item half reads the NPC's items through the combat host
-(`AreaAiHost.Item`, `Inventory`), not the cast map's book, so a healing potion with the valid-AI-action flag is
-listed and used at once (0x462CC0) when the spell half is empty. That fits the third report: Virgil's damage drops
-from 19 to 2 after the owner gave him the potion, and he never cast.
+The potion (observed in the third report's log, not replayed): the list build's item half reads the NPC's items
+through the combat host (`AreaAiHost.Item`, `Inventory`), not the cast map's book, so a healing potion is listed and
+used at once (0x462CC0) although the spell half is empty. The log shows it: at 07:54:29.621 the owner gives Virgil a
+Heal Lesser Wounds potion through the follower barter (`ARC-UI-050 barter sell … Heal Lesser Wounds`), 10 ms later
+`ARC-DEV-243 script-heal-hp victim=<Virgil> amount=11` and `ARC-SCRIPT-1590 item-use npc=<Virgil>` (the AI host's
+item-use script line) follow; a second potion given at 07:54:30.8 is not used. That fits a damage of 13 at the first give: 13 − 11 = 2,
+the save's value, is 34 of 36 HP (94 %), above the 90 % light rung out of danger, so the heal step stops. Virgil
+never casts in any of the three windows.
+
+The potion explains 11 of the 17 points between the second save (19) and the third (2); the other 6 came before
+the give (the arithmetic above). Where they came from is **unresolved**: the third log covers only 07:52:34 to 07:54:34, the 53 s between the second report and that
+window are unlogged, and game time runs from 10:44 to 12:07 between the two saves. The one heal line in the window,
+`ARC-WORLD-1160 sleep step … healed=2` at 07:54:06, does not name the critter. Natural recovery or a rest are the
+candidates; nothing points to a spell. It does not bear on either cause.
+
+A third symptom of the same gap is in that log: at 07:54:29.633 the potion's eye candy is dropped,
+`ARC-SCRIPT-1592 script-eye-candy dropped number=35 object=<Virgil> (no cell to draw on)`. The viewer's eye-candy
+cell (`EyeCandyCell`, `tools/terrain-viewer/Godot/TerrainViewerEyeCandy.cs`) reads the cast map's `Row`, which has
+no row for Virgil.
 
 ## Handoffs
 
 | Cause | Issue | Fix, components, regression | Dependencies |
 | --- | --- | --- | --- |
-| A companion from another window of the same runtime map is missing from the cast map (object, cast id, critter, book) | #4644 (new) | the viewer's cast map joins every group companion whose row is not among the shown window's rows; `tools/terrain-viewer` (and `Arcanum.World` if the composition moves to a shared helper); synthetic cast-map test, the flipped opt-in asserts of `SpellTriage4598RealDataTests` | none |
+| A companion from another window of the same runtime map is missing from the cast map (object, cast id, critter, book) | #4644 (new) | the viewer's cast map joins every group companion whose row is not among the shown window's rows; `tools/terrain-viewer` (and `Arcanum.World` if the composition moves to a shared helper); synthetic cast-map test, the flipped opt-in asserts of `SpellTriage4598RealDataTests`, and the eye candy of an item or spell on such a companion drawn (not `no cell to draw on`) | none |
 
 The fix reaches beyond healing: while the gap stands, no spell can target such a companion and the companion casts
 no spell at all (every spell list's spell half is empty). No source issue is closed by this PR; #4582 and #4583 are
-proposed as duplicates of #4644 once the coordinator has moved their repros there. Unresolved: none of the two; the
-potion path is inferred, and its discriminating check, if needed, is one AI heal step on the 11-51-41 save with the
-potion given to Virgil in the copy.
+proposed as duplicates of #4644 once the coordinator has moved their repros there. Unresolved: neither source issue; only the
+origin of 6 of the 17 recovered points between the second and third saves (above), which needs a longer log of
+that interval and is not needed for either fix.
