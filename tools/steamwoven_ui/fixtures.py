@@ -91,11 +91,12 @@ FIXTURES: tuple[Fixture, ...] = (
 )
 BY_ID = {fixture.ident: fixture for fixture in FIXTURES}
 
-# ARC-UI-3342: the original paints a grid line one unit wide on the last column and row of units of a 32-unit cell, and none before a grid's first cell; the kit's 2 px line is centred there.
-LINE_AT = -0.5
+# ARC-UI-3342: the original paints a grid line one unit wide on the last column and row of units of a 32-unit cell, and none before a grid's first cell.
+# ARC-UI-4615: the kit's line is that unit, drawn by area at the master's scale (3.56 px, its edge pixel part coverage) in the original's own grey-blue.
+LINE_WIDTH = 1.0
 Colour = tuple[int, int, int]
 GRID_GROUND: Colour = (0, 0, 0)  # the item grids' ground, the original's pure black, as under its empty-slot covers (ARC-UI-3342, owner 2026-11-26) and under the weapon and shield pictures (ARC-UI-3360)
-EDGE: Colour = (62, 74, 98)
+EDGE: Colour = (41, 49, 57)  # the original's grid line (art 234, 235, 221 and 223: the same grey-blue in every grid), measured
 
 
 def draw(ident: str) -> pngio.Image:
@@ -105,12 +106,15 @@ def draw(ident: str) -> pngio.Image:
         raise KeyError(f"{ident} is cut from the player's HD pack by label_parts.py, sheet_parts.py or window_parts.py, not drawn here")
     width, height = fixture.master
     image = pngio.Image.blank(width, height, (*GRID_GROUND, 255))
-    x, y = round((fixture.width + LINE_AT) * width / fixture.width), round((fixture.height + LINE_AT) * height / fixture.height)
-    line = bytes((*EDGE, 255))
+    # the line's unit, [width - LINE_WIDTH, width) of the cell, as the share of each pixel column (and row) it covers
+    share_x = [max(0.0, min(column + 1, width) - max(column, (fixture.width - LINE_WIDTH) * width / fixture.width)) for column in range(width)]
+    share_y = [max(0.0, min(row + 1, height) - max(row, (fixture.height - LINE_WIDTH) * height / fixture.height)) for row in range(height)]
     for row in range(height):
         for column in range(width):
-            if x - 1 <= column < x + 1 or y - 1 <= row < y + 1:
-                image.data[(row * width + column) * 4:(row * width + column) * 4 + 4] = line
+            cover = min(1.0, max(share_x[column], share_y[row]))
+            if cover > 0.0:
+                at = (row * width + column) * 4
+                image.data[at:at + 4] = bytes([round(EDGE[c] * cover + GRID_GROUND[c] * (1.0 - cover)) for c in range(3)] + [255])
     return image
 
 
