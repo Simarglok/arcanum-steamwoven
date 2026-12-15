@@ -92,9 +92,9 @@ def _disc(cx: float, cy: float, r: float, sides: int = 24) -> Polygon:
     return tuple((cx + r * math.cos(2 * math.pi * k / sides), cy + r * math.sin(2 * math.pi * k / sides)) for k in range(sides))
 
 
-# ARC-UI-4613: the holder's picture frame of art 234 (its brass rim round the black picture box) with the six brass dots beside it, one outline for the rim's box and one disc per dot (HD px, measured on the frame).
+# ARC-UI-4613: the holder's picture frame of art 234 (its brass rim round the black picture box) and one of the six brass dots beside it (HD px, measured on the frame).
 HOLDER_FRAME = _squares((721, 120, 998, 397))[0]
-HOLDER_DOTS = tuple(_disc(x, y, 17) for x in (686, 1034) for y in (187, 263, 333))
+HOLDER_DOT = _disc(686, 263, 17)  # one stud; the viewer draws it six times, each at the place measured on the original (ARC-UI-4613)
 
 COUNT_SIGNS = (
     # gold: the left group of stacks and the right group
@@ -136,7 +136,8 @@ PARTS: tuple[WindowPart, ...] = (
     WindowPart("fixture.weapon_frame", 223, 21, 311, 101, 89, 0, "brass", anchor=(50, 370)),
     WindowPart("fixture.shield_frame", 223, 246, 311, 101, 89, 0, "brass", anchor=(310, 370)),
     WindowPart("fixture.holder_pit_loot", 234, 2, 130, 354, 270, 0, "rect", rect=(19, 532, 1403, 1586), ground=True),
-    WindowPart("fixture.holder_frame_loot", 234, 165, 27, 102, 76, 0, "shapes", shapes=(HOLDER_FRAME, *HOLDER_DOTS), ground=True),
+    WindowPart("fixture.holder_frame_loot", 234, 178, 27, 74, 76, 0, "shapes", shapes=(HOLDER_FRAME,), ground=True),
+    WindowPart("fixture.holder_dot_loot", 234, 164, 58, 15, 15, 0, "shapes", shapes=(HOLDER_DOT,), clear=((700, 232, 716, 292),)),  # the frame rim's own shadow lies in the box's right edge
     WindowPart("fixture.panel_divider", 234, 356, 0, 2, 400, 0, "rect", rect=(1425, 0, 1432, 1600)),
     WindowPart("fixture.holder_pit_barter", 235, 3, 163, 353, 236, 0, "rect", rect=(24, 663, 1396, 1579), ground=True),
     WindowPart("fixture.quote_field", 235, 79, 122, 272, 43, 0, "rect", rect=(327, 499, 1391, 645), ground=True),

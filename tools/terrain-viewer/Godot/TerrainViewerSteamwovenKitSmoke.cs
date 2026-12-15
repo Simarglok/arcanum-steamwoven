@@ -750,7 +750,7 @@ public partial class TerrainViewerApp
                 AreaKitFixtures.ResetForSelfTest();
                 area.QueueRedraw();
                 await frames(2);
-                string[] lootFields = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.panel_divider", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"];
+                string[] lootFields = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"];
                 var lootDrawn = AreaKitFixtures.DrawnForSelfTest;
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open-dolls-off", frames);
                 require(!area.BodyDoll && !area.HeroDoll && area.KitBackgroundShown && lootFields.All(lootDrawn.Contains),

@@ -131,6 +131,9 @@ internal static class AreaKitStandIns
         AreaKitFixtures.Draw(canvas, scale, "fixture.count_icons", 690, 67); // a sign has no stand-in: a number without its sign is the old art's loss the kit's part makes good
     }
 
+    /// <summary>ARC-UI-4613: the corners of the six holder dots (left column top to bottom, then the right), each 15 x 15 units.</summary>
+    private static readonly (float X, float Y)[] HolderDotCorners = [(163.62f, 39.16f), (163.65f, 58.19f), (163.75f, 76.07f), (250.50f, 39.14f), (250.69f, 58.35f), (250.95f, 76.29f)];
+
     /// <summary>The holder's pit and grid in the loot and steal windows (10 x 8 cells at 8, 136) or the barter window (10 x 7 at 8, 168), and the barter's quote field.</summary>
     internal static void Holder(CanvasItem canvas, float scale, bool barter)
     {
@@ -146,7 +149,10 @@ internal static class AreaKitStandIns
             Part(canvas, scale, "fixture.holder_pit_loot", 2, 130, () => Field(canvas, scale, 6, 134, 324, 260));
             Cells(canvas, scale, 8, 136, 10, 8);
             // ARC-UI-4613: art 234 also held the brass frame with six dots round the holder's picture and the thin line where the loot piece meets the inventory piece; the kit's parts where the set has them (no stand-in: the picture and the join are the window's own).
-            AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 165, 27);
+            // The pack's frame is 0.7 u wider and 0.4 u taller than the original's (rim edges measured on the original's frames at three sizes): drawn 1.2 % and 0.6 % smaller about its centre.
+            AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 178.44f, 27.23f, (73.11f, 75.54f));
+            // The six dots are one part drawn six times (corners in units): the pack's own dot places plus the offsets measured on the original's frames at 2560x1440, 1920x1080 and 1024x768 (mean of the three).
+            foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", dx, dy);
             AreaKitFixtures.Draw(canvas, scale, "fixture.panel_divider", 356, 0);
         }
     }
