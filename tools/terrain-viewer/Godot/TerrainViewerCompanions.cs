@@ -278,7 +278,8 @@ public partial class TerrainViewerApp
     private bool SpeakerPresent(AreaSpeaker speaker) => SpeakerPresent(speaker, includeDead: false);
 
     /// <summary>ARC-AI-1320: <paramref name="includeDead"/> counts a body (without the spoken-with flag) as there: the talk goal 21 holds no death test.</summary>
-    private bool SpeakerPresent(AreaSpeaker speaker, bool includeDead) => (includeDead || !SpeakerDead(speaker) || SpeakerSpokenWith(speaker)) && (_areaCompanions is { } group
+    private bool SpeakerPresent(AreaSpeaker speaker, bool includeDead) => _conversationHost?.IsCreatedGone(speaker) != true
+        && (includeDead || !SpeakerDead(speaker) || SpeakerSpokenWith(speaker)) && (_areaCompanions is { } group
         ? group.Of(speaker) is not null || (!InCave && !group.Absent.Contains(speaker.Row.Key) && _conversationHost?.IsCarried(speaker) != true)
         : !InCave && _conversationHost?.IsCarried(speaker) != true);
 

@@ -624,6 +624,12 @@ tile. The jump-point smoke checks the same on a same-map jump. Observed on
 back to lev 2 with the companion) and on a `tulla interior` jump point
 (437,214 → 304,219, script 1982).
 
+- **Talking to a created critter** (ARC-SCRIPT-4626). A critter the session
+  created on the shown map (a monster generator's copy, a script's critter)
+  whose row holds a dialog script is one more speaker of the shown map's host
+  (`AreaConversationHost.AdmitCreated`): click, hover, the walk-to-talk goal
+  and script dialogs reach it by its created entity, with its dialog state
+  under that entity on the shown map. A destroyed one is no talk target.
 - **Talking to a visitor** (ARC-WORLD-048). A companion standing on a map it
   is not a speaker of (from another map, or on the main map from another
   window) is talked to where it stands: a click, the hover action and the
