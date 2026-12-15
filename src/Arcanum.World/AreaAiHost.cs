@@ -2103,7 +2103,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (from == to) return true;
         var chart = ToChart(from);
         var direction = RoutePlanner.Toward(chart, ToChart(to));
-        return new AreaRouteSource(Steps, _scene.Chart, () => Occupancy(id, toward), PassagesFor(id)).Assess(chart, direction) == RouteStepVerdict.Open;
+        return new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, toward), PassagesFor(id)).Assess(chart, direction) == RouteStepVerdict.Open;
     }
 
     public AiAttackFacts AttackFacts(string id, string target)
@@ -2153,7 +2153,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes)
     {
-        var source = new AreaRouteSource(Steps, _scene.Chart, () => Occupancy(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord);
+        var source = new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord);
         RoutePlan plan;
         switch (request.Kind)
         {
@@ -4021,7 +4021,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (Tile(npc) is not { } from || Tile(target ?? Pc) is not { } to) return null;
         // The target is no exception: the direct attempt treats it as any other blocker of a line through its cell.
-        var source = new AreaRouteSource(Steps, _scene.Chart, () => Occupancy(npc, null), PassagesFor(npc));
+        var source = new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(npc, null), PassagesFor(npc));
         return RoutePlanner.AwayTile(source, ToChart(from), ToChart(to), range) is { } tile ? ToWorld(tile) : null;
     }
     public void EndBackOff(string npc) => _session.EndBackOff(_session.Version, npc);
@@ -4255,7 +4255,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (LivingCritterOn(next, id)) return false;
         var chart = ToChart(from);
         var direction = RoutePlanner.Toward(chart, ToChart(next));
-        return new AreaRouteSource(Steps, _scene.Chart, () => Occupancy(id, null), PassagesFor(id)).Assess(chart, direction) == RouteStepVerdict.Open;
+        return new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, null), PassagesFor(id)).Assess(chart, direction) == RouteStepVerdict.Open;
     }
 
     public AiFleeing PerformFleeing(string npc)
@@ -5140,10 +5140,23 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return _scene.Companions?.Invoke().Any(c => c.Cell == cell && c.Entity != mover) == true;
     }
 
+    /// <summary>ARC-AI-4617: how many planner overlays the host built since it was built (one per route plan or step question, never one per assessed step).</summary>
+    public int OverlayBuilds { get; private set; }
+
+    // ARC-AI-4617: the overlay of one plan or step question, built at its first ask and kept for the rest of it. The route source asks at every
+    // step it assesses, and a failed plan assesses its whole budget (OriginalPathRequest.BufferRotations rotations of eight steps); nothing the
+    // overlay reads (the movers, the companions, the switched-on NPCs, the removed set) changes while one plan runs, so the verdicts are the same.
+    private Func<AreaOccupancy?> OccupancyOnce(string mover, string? target)
+    {
+        AreaOccupancy? built = null;
+        return () => built ??= Occupancy(mover, target);
+    }
+
     // The planner's overlay for the mover: every moved T0 record, and the live cells of the hero, the companions and the other movers
     // (chart cells); the target's own cell does not block a path into it.
     private AreaOccupancy Occupancy(string mover, string? target)
     {
+        OverlayBuilds++;
         var moved = new List<AreaObjectKey>(Movers.Moved);
         var held = new List<CellCoord>();
         if (mover != Pc && target != Pc && Tile(Pc) is { } hero) held.Add(ToChart(hero));

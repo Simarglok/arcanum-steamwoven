@@ -56,6 +56,9 @@ public sealed class AreaAiRouteTests
     {
         /// <summary>ARC-INPUT-1946: the combat host the scene's NPC builds its life from (a test kills it through <see cref="GameSessionOwner.Kill"/>).</summary>
         public AreaCombatHost? Combat { get; init; }
+
+        /// <summary>ARC-AI-4617: the scene's step snapshot (a test plans over it outside the host).</summary>
+        public AreaStepSnapshot? Steps { get; init; }
     }
 
     /// <summary>ARC-DEV-116: the companion's own walk as the host sees it (a jump moves it at once).</summary>
@@ -72,7 +75,8 @@ public sealed class AreaAiRouteTests
     // ARC-DEV-116: with companion the NPC is a companion of the shown map (a free one unless led), run as the host runs followers.
     internal static Scene Open(AreaObjectRecord row, Func<CellCoord?>? hero = null, RuleMode rules = RuleMode.Steamwoven, bool companion = false, bool led = false,
         Func<int, bool>? mapListed = null, IAreaHeroPush? heroPush = null, AreaAiBeds? beds = null, Func<string, string?, bool>? takingDamage = null,
-        Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null, bool corridor = false, int size = 32)
+        Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null, bool corridor = false, int size = 32,
+        Func<CellCoord, bool>? wall = null, Func<IReadOnlySet<AreaObjectKey>>? removed = null, Func<IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)>>? others = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var heroDefinition = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -92,7 +96,7 @@ public sealed class AreaAiRouteTests
         var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
         // A corridor: only the NPC's row is open, so no route leaves it.
         for (var x = 0; x < size; x++) for (var y = 0; y < size; y++)
-            terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, corridor && y != NpcCell.Y ? CardinalTraversalDisposition.Blocked : CardinalTraversalDisposition.Open,
+            terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, corridor && y != NpcCell.Y || wall?.Invoke(new(x, y)) == true ? CardinalTraversalDisposition.Blocked : CardinalTraversalDisposition.Open,
                 AreaStepTerrainSource.TileName, "TEST");
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
@@ -101,14 +105,15 @@ public sealed class AreaAiRouteTests
         {
             RuntimeMap = Map, Chart = new AreaChart(0, 0, new(0, 0), "TEST"), Steps = steps, Npcs = companion ? [] : [new(Entity(0), row, NpcCell)], Combat = combat,
             HeroCell = hero ?? (() => HeroCell), MapListed = mapListed, Homecomings = [], ScriptTeleports = [], HeroPush = heroPush, Beds = beds, TakingDamage = takingDamage, Traps = traps, NpcSheet = sheet,
-            Companions = companion ? () => [(Entity(0), Key(0), walks.Cells[Entity(0)])] : null,
+            Companions = companion ? () => [(Entity(0), Key(0), walks.Cells[Entity(0)])] : others,
+            Removed = removed,
             Followers = companion ? walks : null,
         };
         AreaAiHost? host = null;
         var events = new AreaEventWorld(() => combat, () => null, ai: () => host);
         AreaAiHost Build() => new(session, scene, events, new AreaCombatWorld(Map, () => [], _ => null));
         host = Build();
-        return new(session, host, events, Build, Entity(0), walks) { Combat = combat };
+        return new(session, host, events, Build, Entity(0), walks) { Combat = combat, Steps = steps };
     }
 
     // ARC-INPUT-1946 (0x4445A0): the AI host stands the body of a dead NPC on the hero's own cell (a live one and a far cell are refused), records the place, and a host built again keeps the body there.
