@@ -124,7 +124,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-SCRIPT-4351: the combat host reads the world's session at each use, as the viewer's reads its area session.
         var combat = WorldAssembly.Combat(inventory, () => self!.Session);
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
-        var hero = new DiagnosticGridActor { AreaOccupancy = () => self?.PcOverlay.Pc() };
+        var hero = new DiagnosticGridActor { AreaOccupancy = () => self?.PcOverlay.Pc(), AreaDead = key => self?.PcOverlay.CritterDead(key) == true };
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));
         var data = AreaCompanionData.Open(module);
         var talk = new AreaConversationHost(area.Snapshot, content, session, inventory: inventory, party: true, companions: speaker => data.Data?.Facts(speaker, out _));
