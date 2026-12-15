@@ -234,12 +234,18 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         public string? FailedWhy { get; private set; }
         public void Dispose() { }
 
+        // An effect the session's public add and remove take as it is: a rule the host has, no magick/tech aptitude change (the use host applies none at a line either), and for an add a cause of the durable entries' own. The race cause of a rule without stat
+        // changes (installed script 30155) is admitted by the session's planned step alone.
+        private bool PlainEffect(ScrEffectRequest change) =>
+            _host.EffectDefinition(change.Effect) is { } rule && !rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute is 16 or 22 or 23)
+            && (change.Change != ScrEffectChange.Add || Enum.IsDefined((Arcanum.Simulation.Character.EffectCause)change.Cause) && (Arcanum.Simulation.Character.EffectCause)change.Cause is not (Arcanum.Simulation.Character.EffectCause.Race or Arcanum.Simulation.Character.EffectCause.Gender or Arcanum.Simulation.Character.EffectCause.Injury));
+
         private bool StateAtLine(ScrEffects fragment, Action<SessionExperienceAward> addAward)
         {
             if (_failed) return false;
-            // Another object's stat or effect list needs the map's objects (the NPC's life target, its stat setter), and an effect without a rule cannot be added: these stay collected for the session's plan.
+            // Another object's stat or effect list needs the map's objects (the NPC's life target, its stat setter), and an effect that is no plain one (<see cref="PlainEffect"/>) is the session's plan's: these stay collected.
             if (fragment.States.Any(request => request.Kind == ScrStateKind.AdjustStat && request.Object is { } who && !_host.IsPc(who))
-                || fragment.EffectChanges.Any(change => !_host.IsPc(change.Object) || change.Change == ScrEffectChange.Add && _host.EffectDefinition(change.Effect) is null)) return false;
+                || fragment.EffectChanges.Any(change => !_host.IsPc(change.Object) || !PlainEffect(change))) return false;
             if (!AreaScriptStory.BlessingRulesResolve(_host._session, fragment, _host.IsPc, _host.BlessingEffects)) return false;
             _applied = true;
             var why = ScrEffectApplier.ApplyState(_host._session, fragment, _host.IsPc, addAward, _host.BlessingEffects, null)
