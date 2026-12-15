@@ -156,10 +156,17 @@ public sealed partial class GameSessionOwner
         {
             var facts = plan.Facts[current.Entity];
             // ARC-SCRIPT-4039 (WB1, IV110): an item that still passes the wear check stays on; only outside the weapon slot is its worth the bar to beat.
-            if (!plan.Eligible(current.Entity, facts, slot)) plan.TakeOff(slot, step);
+            if (!plan.Eligible(current.Entity, facts, slot))
+            {
+                plan.TakeOff(slot, step);
+                // ARC-SCRIPT-4485: an at-line plan stops here, so the take-off's scripts run before the choice reads the NPC.
+                plan.PauseIfTakenOff(step);
+                if (plan.Paused) return;
+            }
             else if (slot != EquipmentSlot.Weapon) keptWorth = EquipmentChoice.Worth(plan.Candidate(current.Entity));
         }
-        var tookOffByScripts = plan.RunCount != runsBefore;
+        // ARC-SCRIPT-4485 (IAT46): a plan that only decides (at-line) has run nothing, so no take-off's scripts have run and an item taken off for an unsupported choice stays off, as in the original.
+        var tookOffByScripts = plan.Deferred is null && plan.RunCount != runsBefore;
         var held = plan.Held;
         var candidates = held.Select(plan.Candidate).ToArray();
         // ARC-SCRIPT-4022: the original reads the wearer's stats live (0x465170), so the choice reads them as the earlier steps' scripts and this slot's take-off left them.
@@ -170,7 +177,7 @@ public sealed partial class GameSessionOwner
         else if (slot == EquipmentSlot.Weapon && plan.Worn.ContainsKey(slot)) plan.TakeOff(slot, step);
         // An unsupported choice leaves the slot as the call found it: an item taken off for it goes back on. A take-off whose scripts ran cannot go back: that item is then wielded no further and the plan starts again (ARC-MAGIC-1684).
         if (step.Unsupported is not null && start is not null && step.TakenOff == start.Entity && tookOffByScripts) throw new BestPlan.ScriptBlocked(start.Entity);
-        if (step.Unsupported is not null && start is not null && step.TakenOff == start.Entity)
+        if (plan.Deferred is null && step.Unsupported is not null && start is not null && step.TakenOff == start.Entity)
         {
             plan.Worn[slot] = start;
             step.TakenOff = null;
@@ -249,10 +256,34 @@ public sealed partial class GameSessionOwner
         }
 
         // Whether the item's move scripts can be left to the plan: it has none, or the plan runs them and has not given them up.
-        private bool Runnable(string entity, IReadOnlyList<int> points) => !EquipmentDomain.MoveScripts.Any(points.Contains) || _runs is not null && !_blocked.Contains(entity);
+        private bool Runnable(string entity, IReadOnlyList<int> points) => !EquipmentDomain.MoveScripts.Any(points.Contains) || (_runs is not null || Deferred is not null) && !_blocked.Contains(entity);
+
+        /// <summary>
+        /// ARC-SCRIPT-4485 (ledger IAT46): the scripts of the moves this plan decides, in the order the original runs them (point, item), when the plan only decides and the caller makes the move and runs them at their lines (an NPC's best-wield over a host
+        /// that applies at a line); null: the plan runs them itself (<see cref="UseRuns"/>) or none.
+        /// </summary>
+        internal List<(int Point, string Entity)>? Deferred { get; private set; }
+
+        /// <summary>The plan stopped after taking an occupant off (<see cref="UseDeferred"/> asked for it): the caller makes the take-off and runs its scripts, then reads the slot again, as the original chooses over what the unwield left.</summary>
+        internal bool Paused { get; private set; }
+
+        private bool _pauseAfterTakeOff;
+
+        internal void UseDeferred(HashSet<string> blocked, bool pauseAfterTakeOff = false) => (Deferred, _blocked, _pauseAfterTakeOff) = ([], blocked, pauseAfterTakeOff);
+
+        internal void PauseIfTakenOff(StepRecord step)
+        {
+            if (!_pauseAfterTakeOff || step.TakenOff is null) return;
+            Steps.Add(step.Capture());
+            Paused = true;
+        }
+
+        /// <summary>The chooser the next choice scores with (the caller read the wearer's values as the earlier scripts left them).</summary>
+        internal void UseWielder(EquipmentChooser chooser) => Wielder = chooser;
 
         private void Run(int point, string entity)
         {
+            if (Deferred is not null) { Deferred.Add((point, entity)); return; }
             _runs!.Run(point, entity, _npc, null);
             Fresh();
             if (_runs.Failure != GameSessionFailure.None) throw new ScriptBlocked(entity);
@@ -263,14 +294,14 @@ public sealed partial class GameSessionOwner
         // IE3: a removal unwields a worn item (wield off) and then runs remove item; IE4: an insertion wields an item put into a wear slot (wield on) and then runs insert item. Only the points the item carries run.
         private void RemovalRuns(string entity, IReadOnlyList<int> points, bool worn)
         {
-            if (_runs is null) return;
+            if (_runs is null && Deferred is null) return;
             if (worn && points.Contains(SessionScriptPoint.WieldOff)) Run(SessionScriptPoint.WieldOff, entity);
             if (points.Contains(SessionScriptPoint.RemoveItem)) Run(SessionScriptPoint.RemoveItem, entity);
         }
 
         private void InsertionRuns(string entity, IReadOnlyList<int> points, bool wield)
         {
-            if (_runs is null) return;
+            if (_runs is null && Deferred is null) return;
             if (wield && points.Contains(SessionScriptPoint.WieldOn)) Run(SessionScriptPoint.WieldOn, entity);
             if (points.Contains(SessionScriptPoint.InsertItem)) Run(SessionScriptPoint.InsertItem, entity);
         }
