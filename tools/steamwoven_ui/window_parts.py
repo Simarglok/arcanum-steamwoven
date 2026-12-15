@@ -70,6 +70,8 @@ class WindowPart:
     ground: bool = False  # near-black pixels of the part become pure black
     reach: int = sheet_parts.REACH  # HD px the cast shadow is measured and drawn out to (the gears' wide soft shadow reaches further)
     clear: tuple[tuple[int, int, int, int], ...] = ()  # boxes (x0, y0, x1, y1) in HD px of the frame left see-through: a neighbour's pixels the find takes with the part
+    soft: float = 1.0  # the share of the see-through pixels' alpha kept (the soft edge and the cast shadow): under 1 the part's shadow is lighter than the pack frame's
+    lift: tuple[int, float] = (0, 0.0)  # (floor, share): a pixel darker than the floor luma is moved that share of the way to a warm brown of it (a lighter shaded underside)
 
     @property
     def place(self) -> tuple[int, int]:
@@ -94,7 +96,7 @@ def _disc(cx: float, cy: float, r: float, sides: int = 24) -> Polygon:
 
 # ARC-UI-4613: the holder's picture frame of art 234 (its brass rim round the black picture box) and one of the six brass dots beside it (HD px, measured on the frame).
 HOLDER_FRAME = _squares((721, 120, 998, 397))[0]
-HOLDER_DOT = _disc(686, 263, 17)  # one stud; the viewer draws it six times, each at the place measured on the original (ARC-UI-4613)
+HOLDER_DOT = _disc(686, 263, 13.5)  # one stud; the viewer draws it six times, each at the place measured on the original (ARC-UI-4613)
 
 COUNT_SIGNS = (
     # gold: the left group of stacks and the right group
@@ -137,7 +139,7 @@ PARTS: tuple[WindowPart, ...] = (
     WindowPart("fixture.shield_frame", 223, 246, 311, 101, 89, 0, "brass", anchor=(310, 370)),
     WindowPart("fixture.holder_pit_loot", 234, 2, 130, 354, 270, 0, "rect", rect=(19, 532, 1403, 1586), ground=True),
     WindowPart("fixture.holder_frame_loot", 234, 178, 27, 74, 76, 0, "shapes", shapes=(HOLDER_FRAME,), ground=True),
-    WindowPart("fixture.holder_dot_loot", 234, 164, 58, 15, 15, 0, "shapes", shapes=(HOLDER_DOT,), clear=((700, 232, 716, 292),)),  # the frame rim's own shadow lies in the box's right edge
+    WindowPart("fixture.holder_dot_loot", 234, 164, 58, 15, 15, 0, "shapes", shapes=(HOLDER_DOT,), clear=((700, 232, 716, 292),), soft=0.1, lift=(45, 0.5)),  # the frame rim's own shadow lies in the box's right edge
     WindowPart("fixture.panel_divider", 234, 356, 0, 2, 400, 0, "rect", rect=(1425, 0, 1432, 1600)),
     WindowPart("fixture.holder_pit_barter", 235, 3, 163, 353, 236, 0, "rect", rect=(24, 663, 1396, 1579), ground=True),
     WindowPart("fixture.quote_field", 235, 79, 122, 272, 43, 0, "rect", rect=(327, 499, 1391, 645), ground=True),
@@ -234,7 +236,18 @@ def build_part(frame: pngio.Image, part: WindowPart) -> pngio.Image:
                 planes[c][y][x] = colour[c] * a
             planes[3][y][x] = a * 255.0
     master_w, master_h = fixtures.snap(part.width), fixtures.snap(part.height)
-    return sheet_parts.straight(label_parts.area_resample(planes, master_w, master_h), master_w, master_h)
+    master = sheet_parts.straight(label_parts.area_resample(planes, master_w, master_h), master_w, master_h)
+    floor, share = part.lift
+    if share:
+        for i in range(0, len(master.data), 4):
+            if master.data[i + 3] and label_parts.luma(*master.data[i:i + 3]) < floor:
+                for c, target in enumerate((floor * 1.15, floor * 0.95, floor * 0.75)):
+                    master.data[i + c] = int(master.data[i + c] + (target - master.data[i + c]) * share)
+    if part.soft != 1.0:
+        for i in range(3, len(master.data), 4):
+            if master.data[i] < 255:
+                master.data[i] = int(master.data[i] * part.soft)
+    return master
 
 
 def read_frame(pack: Path, art: int) -> pngio.Image:

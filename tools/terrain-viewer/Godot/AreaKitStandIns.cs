@@ -132,7 +132,9 @@ internal static class AreaKitStandIns
     }
 
     /// <summary>ARC-UI-4613: the corners of the six holder dots (left column top to bottom, then the right), each 15 x 15 units.</summary>
-    private static readonly (float X, float Y)[] HolderDotCorners = [(163.62f, 39.16f), (163.65f, 58.19f), (163.75f, 76.07f), (250.50f, 39.14f), (250.69f, 58.35f), (250.95f, 76.29f)];
+    /// <summary>The pack's dot reads larger than the original's nub (lit and total area at 2560 x 1440): cut tighter with a faint shadow (window_parts.py) and drawn at 0.88 of its 15 units about the dot's centre (the corners above already include the move).</summary>
+    private const float HolderDotSize = 13.2f;
+    private static readonly (float X, float Y)[] HolderDotCorners = [(164.52f, 39.58f), (164.66f, 58.89f), (164.51f, 77.07f), (251.40f, 39.66f), (251.59f, 59.04f), (251.73f, 76.68f)];
 
     /// <summary>The holder's pit and grid in the loot and steal windows (10 x 8 cells at 8, 136) or the barter window (10 x 7 at 8, 168), and the barter's quote field.</summary>
     internal static void Holder(CanvasItem canvas, float scale, bool barter)
@@ -153,7 +155,7 @@ internal static class AreaKitStandIns
             AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 178.44f, 27.23f, (73.11f, 75.54f));
             // The cuts' corners are "fixture.holder_frame_loot", 178, 27 and "fixture.holder_dot_loot", 164, 58 (units); the draws below are moved from them by the measured offsets.
             // The six dots are one part drawn six times (corners in units): the pack's own dot places plus the offsets measured on the original's frames at 2560x1440, 1920x1080 and 1024x768 (mean of the three).
-            foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", dx, dy);
+            foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", dx, dy, (HolderDotSize, HolderDotSize));
             AreaKitFixtures.Draw(canvas, scale, "fixture.panel_divider", 356, 0);
         }
     }
