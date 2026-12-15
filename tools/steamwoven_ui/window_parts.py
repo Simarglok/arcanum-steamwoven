@@ -86,6 +86,16 @@ def _traced(origin: tuple[int, int], zoom: int, *points: Point) -> Polygon:
     return tuple((origin[0] + x / zoom, origin[1] + y / zoom) for x, y in points)
 
 
+def _disc(cx: float, cy: float, r: float, sides: int = 24) -> Polygon:
+    """A round outline (HD px) of `sides` corners, for a stud or a dot."""
+    import math
+    return tuple((cx + r * math.cos(2 * math.pi * k / sides), cy + r * math.sin(2 * math.pi * k / sides)) for k in range(sides))
+
+
+# ARC-UI-4613: the holder's picture frame of art 234 (its brass rim round the black picture box) with the six brass dots beside it, one outline for the rim's box and one disc per dot (HD px, measured on the frame).
+HOLDER_FRAME = _squares((721, 120, 998, 397))[0]
+HOLDER_DOTS = tuple(_disc(x, y, 17) for x in (686, 1034) for y in (187, 263, 333))
+
 COUNT_SIGNS = (
     # gold: the left group of stacks and the right group
     _traced((1320, 270), 8, (415, 65), (445, 55), (560, 55), (600, 70), (600, 235), (650, 245), (690, 260), (698, 285), (698, 545), (680, 570), (600, 578), (520, 572), (500, 555), (480, 555), (465, 570), (400, 578), (320, 572), (303, 555), (300, 345), (320, 325), (410, 318), (410, 80)),
@@ -126,6 +136,8 @@ PARTS: tuple[WindowPart, ...] = (
     WindowPart("fixture.weapon_frame", 223, 21, 311, 101, 89, 0, "brass", anchor=(50, 370)),
     WindowPart("fixture.shield_frame", 223, 246, 311, 101, 89, 0, "brass", anchor=(310, 370)),
     WindowPart("fixture.holder_pit_loot", 234, 2, 130, 354, 270, 0, "rect", rect=(19, 532, 1403, 1586), ground=True),
+    WindowPart("fixture.holder_frame_loot", 234, 165, 27, 102, 76, 0, "shapes", shapes=(HOLDER_FRAME, *HOLDER_DOTS), ground=True),
+    WindowPart("fixture.panel_divider", 234, 356, 0, 2, 400, 0, "rect", rect=(1425, 0, 1432, 1600)),
     WindowPart("fixture.holder_pit_barter", 235, 3, 163, 353, 236, 0, "rect", rect=(24, 663, 1396, 1579), ground=True),
     WindowPart("fixture.quote_field", 235, 79, 122, 272, 43, 0, "rect", rect=(327, 499, 1391, 645), ground=True),
     WindowPart("fixture.schem_page", 365, 193, 6, 533, 381, 0, "paper", anchor=(230, 40)),

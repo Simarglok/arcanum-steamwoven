@@ -145,6 +145,9 @@ internal static class AreaKitStandIns
         {
             Part(canvas, scale, "fixture.holder_pit_loot", 2, 130, () => Field(canvas, scale, 6, 134, 324, 260));
             Cells(canvas, scale, 8, 136, 10, 8);
+            // ARC-UI-4613: art 234 also held the brass frame with six dots round the holder's picture and the thin line where the loot piece meets the inventory piece; the kit's parts where the set has them (no stand-in: the picture and the join are the window's own).
+            AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 165, 27);
+            AreaKitFixtures.Draw(canvas, scale, "fixture.panel_divider", 356, 0);
         }
     }
 
