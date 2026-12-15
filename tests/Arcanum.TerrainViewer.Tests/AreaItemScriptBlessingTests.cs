@@ -145,6 +145,28 @@ public sealed class AreaItemScriptBlessingTests
         });
     }
 
+    // ARC-SCRIPT-4611: a removal left collected (here after an eye candy) is planned over the list as the lines applied before it left it, not as it was before the move.
+    [TestMethod]
+    public void With_no_shown_map_a_collected_effect_removal_is_planned_over_the_list_the_applied_lines_left()
+    {
+        const int First = 60, Second = 61;
+        var removes = Script(
+            (Always, Do(ScrCatalogue.Action.RemoveEffect, Triggerer, N(First)), Nothing),
+            (Always, Do(ScrCatalogue.Action.PlayScriptEyeCandy, N(30), Triggerer), Nothing),
+            (Always, Do(ScrCatalogue.Action.RemoveEffect, Triggerer, N(Second)), Nothing),
+            (Always, Return, Return));
+        WithContent(removes, TakesOff(), content =>
+        {
+            var (session, inventory) = Start(content, rules: true);
+            using var _ = session;
+            foreach (var number in new[] { First, Second })
+                Assert.AreEqual(GameSessionDisposition.Changed, session.AddHeroEffect(session.Version, SessionEffectDefinition.FromRule(Rule(number)), EffectCause.Item).Disposition);
+            var worn = Wield(session, inventory);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (worn.Disposition, worn.Failure));
+            Assert.AreEqual(0, Effects(session).Length);
+        });
+    }
+
     [TestMethod]
     public void A_wield_adds_the_blessing_and_the_take_off_removes_it_through_a_called_script()
     {

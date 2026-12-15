@@ -506,6 +506,8 @@ public sealed partial class GameSessionOwner
             var run = ScrDispatcher.RunObject(new(point, new ScrObjectRef(_map, attachee), new ScrObjectRef(_map, triggerer),
                 extra is null ? null : new ScrObjectRef(_map, extra)), _reads, immediate?.Options ?? new() { Rules = _owner._rules.Scripts, Admission = _reads.AnswersEverything ? SessionItemScripts.Admission : SessionItemScripts.OwnAdmission });
             _owner.ThrowIfDisposed();
+            // The plan of what this run left collected reads the blessing lists as its lines left them.
+            if (_appliesWithoutMap && !_runs.Any(earlier => ChangesEffects(earlier.Run))) _blessings = _curses = null;
             _runs.Add(new(point, attachee, run));
             if (immediate is not null) AppliedAtLine |= immediate.Applied;
             // ARC-SCRIPT-4377: a run a call ended (an unreadable callee, the call bound, a bad call-ex point) collects no effects, but what applied at its lines stands and so does the slot the run had reached: it joins the move's slots, which
@@ -920,6 +922,8 @@ public sealed partial class GameSessionOwner
             if (change.Object.Map != _map) return GameSessionFailure.ItemScriptUnsupported;
             if (change.Object.Code != Wearer) return PlanRecipient(change);
             if (_npc is not null) return PlanNpc(change, _entries, _definitions, _npcOps, wearer: true);
+            // ARC-SCRIPT-4611: a step is planned by position in the hero's list, so the first one reads the list as the lines applied so far left it; a line applied after it refuses the plan (<see cref="Prepare"/>).
+            if (_steps.Count == 0) ReadHeroList();
             var number = change.Effect;
             SessionEffectDefinition? definition = null;
             if (change.Change == ScrEffectChange.Add)
@@ -1035,6 +1039,16 @@ public sealed partial class GameSessionOwner
             return (_entries, _definitions);
         }
 
+        private SessionEffect[]? _plannedOver;
+
+        private void ReadHeroList()
+        {
+            _entries.Clear();
+            _entries.AddRange(_owner._effects.Entries);
+            foreach (var (number, rule) in _owner._effects.Definitions) _definitions[number] = rule;
+            _plannedOver = [.. _entries];
+        }
+
         private void SyncNpcList()
         {
             if (!Live || _npc is not { } npc || _owner.QueryNpcEffects(npc.Target) is not { } view) return;
@@ -1138,7 +1152,9 @@ public sealed partial class GameSessionOwner
                 Failure = GameSessionFailure.BudgetExceeded;
                 return;
             }
-            if (_steps.Count > 0) Failure = _owner.PrepareEffects([.. _steps], _definitions, out _prepared);
+            if (_steps.Count > 0 && _plannedOver is not null && !_owner._effects.Entries.SequenceEqual(_plannedOver))
+                Failure = GameSessionFailure.ItemScriptUnsupported;
+            else if (_steps.Count > 0) Failure = _owner.PrepareEffects([.. _steps], _definitions, out _prepared);
             // ARC-MAGIC-1644: an NPC wearer's actions are checked as one sequence on its list (nothing written).
             if (Failure == GameSessionFailure.None && _npc is { } npc && _npcOps.Count > 0)
                 Failure = _owner.ChangeNpcOps(_owner.Version, npc.Target, _npcOps, dryRun: true, revise: false).Failure;
