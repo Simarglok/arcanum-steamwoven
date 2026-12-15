@@ -22,7 +22,7 @@ public sealed partial class DialogConversation
 
     private sealed record TrainerTalk(ReplyPlan Reply, StepPlan? Target, DialogOperationSource Source, FollowPlan? Yes = null);
 
-    private enum TrainerChoiceKind { Skill, Pay, PayRumor, Follow, Area, More, PayDirections, PayFollow, NewsHeadline, NewsBack, NewsBuy, PayNews, HealMenu, HealService, HealSpell, PayHealService, PayHealSpell }
+    private enum TrainerChoiceKind { Skill, Pay, PayRumor, Follow, Area, More, PayDirections, PayFollow, NewsHeadline, NewsBack, NewsBuy, PayNews, HealMenu, HealService, HealSpell, PayHealService, PayHealSpell, Refused }
 
     private readonly record struct TrainerChoice(TrainerChoiceKind Kind, int Skill = 0, int Price = 0, int Rumor = 0, int Area = 0, int Offset = 0, int Issue = 0, int Spell = 0, bool NoLeader = false);
 
@@ -217,11 +217,11 @@ public sealed partial class DialogConversation
         {
             var option = _talkOptions[index];
             var response = new DialogResponseId(-(index + 2));
-            var follow = option.Choice.Kind == TrainerChoiceKind.Follow;
+            var follow = option.Choice.Kind is TrainerChoiceKind.Follow or TrainerChoiceKind.Refused;
             var reply = _talk!.Reply;
             var rumor = reply.Rumor is not null;
             var directions = reply.Directions;
-            var letter = _talk!.Yes is not null ? 'm' : directions is { } d ? (d.Learn ? 'x' : 'd') : rumor ? 'r' : reply.Story ? 'c' : reply.Newspaper ? 'p' : reply.Service is { } service ? (service.Kind == TrainerChoiceKind.HealService ? 'u' : 'z') : reply.Healer ? 'h' : 't';
+            var letter = option.Choice.Kind == TrainerChoiceKind.Refused ? 'j' : _talk!.Yes is not null ? 'm' : directions is { } d ? (d.Learn ? 'x' : 'd') : rumor ? 'r' : reply.Story ? 'c' : reply.Newspaper ? 'p' : reply.Service is { } service ? (service.Kind == TrainerChoiceKind.HealService ? 'u' : 'z') : reply.Healer ? 'h' : 't';
             offers.Add(new DialogOption(index + 1, response, -1, DialogOptionTextKind.Generated, option.Text, new DialogGeneratedMarker(letter),
                 follow ? reply.Transition : directions is not null ? DialogOptionTransition.DirectionsStep : rumor ? DialogOptionTransition.RumorStep : reply.Newspaper ? DialogOptionTransition.NewspaperStep : reply.Healer ? DialogOptionTransition.HealerStep : DialogOptionTransition.TrainerStep,
                 follow && reply.Target is not null ? new DialogNodeId(reply.Target.Id) : null,
@@ -283,6 +283,10 @@ public sealed partial class DialogConversation
                 return Result();
             case TrainerChoiceKind.PayNews:
                 PayAndGiveNewspaper(choice);
+                return Result();
+            case TrainerChoiceKind.Refused:
+                // ARC-SCRIPT-4639: the one reply after a refusal takes the full path of 0x413130, the hostile check first.
+                if (PassesHostileCheck()) Follow(talk.Reply.Transition, talk.Target, talk.Reply.ScriptLine, talk.Reply.Target);
                 return Result();
             default:
                 // The way out: the reply's own response (0x414810 case 0, 1 or 2 on the value the reply was built with), its action not run again.

@@ -76,8 +76,8 @@ public sealed partial class GameSessionOwner
         var (revision, map, flagVersion) = (_revision, _actor.Map, _flags.Version);
         bool Stale() => _revision != revision || _actor.Map != map || _flags.Version != flagVersion || HeldKind(entity) != kind;
         var complexity = worn?.Item.MagickTechComplexity ?? (_inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0);
-        // ARC-SCRIPT-4396 (ledger IAT22): over the shown map's use host the drop script runs at its line and the move is made before the removal's scripts.
-        var atLine = scripts is not null && points.Count > 0 && scripts.AppliesAtLine(map.RuntimeMap);
+        // ARC-SCRIPT-4396 (ledger IAT22, ARC-SCRIPT-4611): the drop script runs at its line and the move is made before the removal's scripts, whatever map is shown.
+        var atLine = scripts is not null && points.Count > 0;
         if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
         var runs = scripts is null || points.Count == 0 ? null
             : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { AtLine = atLine };
@@ -110,17 +110,6 @@ public sealed partial class GameSessionOwner
             if (runs!.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !_durability.Destroyed.Contains(entity)) runs.Run(SessionScriptPoint.RemoveItem, entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
             return AtLineEnded(runs, entity, null, null, moved);
-        }
-        if (runs is not null)
-        {
-            // The removal fires wield off for a worn place, then remove item (0x467860, IU9); the placement fires none.
-            if (worn is not null && points.Contains(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, entity, SessionEventKinds.PlayerEntity, null);
-            if (points.Contains(SessionScriptPoint.RemoveItem)) runs.Run(SessionScriptPoint.RemoveItem, entity, SessionEventKinds.PlayerEntity, null);
-            ThrowIfDisposed();
-            if (Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
-            runs.Prepare();
-            if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
-            runs.Commit();
         }
         PlaceHeroItem(entity, cell);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version)

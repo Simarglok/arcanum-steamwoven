@@ -172,9 +172,10 @@ public sealed class DialogCodeCensusRealDataTests
         // ARC-DEV-179 the Player conditions were 9982 / 5530 / 5494 whole / stopped / outside, 7574 blocked fields; before it 8487 / 7025 / 6989,
         // 13210 / 3434 / 3047 and 4825 / 386 / 348, 10431 blocked fields). A later slice that admits a code lowers
         // its stops; it then updates these numbers and the DCX1 row in docs/research/ledger/scripts.md in the same change.
+        // ARC-SCRIPT-4639: a local flag after JO or UW is admitted (Player actions 16463 / 181 before). The Player conditions read 15467 / 45 on main before that change (15448 / 64 was stale).
         Assert.AreEqual(709, dlgFiles);
         CollectionAssert.AreEqual(
-            new[] { (15512, 15448, 64, 11), (2716, 0, 0, 0), (16644, 16463, 181, 8), (5211, 5204, 7, 1) },
+            new[] { (15512, 15467, 45, 11), (2716, 0, 0, 0), (16644, 16481, 163, 8), (5211, 5204, 7, 1) },
             FieldKinds.Select(k => (tallies[k].Fields, tallies[k].Whole, tallies[k].Stopped, tallies[k].StopOutside.Values.Sum())).ToArray());
         Assert.AreEqual((2715, 1), (tallies["NpcCondition"].Numeric, tallies["NpcCondition"].Textual));
         // ARC-DEV-230: no code of the original's tables is outside the subset any more; the 23 fields that still stop on a code are held by codes the tables do not have ($2 $5 BE MM ST in

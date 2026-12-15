@@ -89,11 +89,10 @@ public sealed class AreaGivenMapItemNpcWieldOriginalTests
         }
         Assert.IsNotNull(wearer, "no NPC of the window wears the item: " + string.Join("; ", tried));
 
-        var planned = session.PlanNpcRewield(new(map.RuntimeMap), combat.Critter(wearer)!.Target!, wearer, combat.StoredStats(wearer)!, inventory.ItemScripts(session));
+        var planned = session.RewieldNpcAtLine(new(map.RuntimeMap), combat.Critter(wearer)!.Target!, wearer, combat.StoredStats(wearer)!, inventory.ItemScripts(session)!);
         Assert.AreEqual(GameSessionFailure.None, planned.Failure, "rewield");
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, (int?)off), (SessionScriptPoint.WieldOn, (int?)on) },
             planned.Runs!.Runs.Where(run => run.Attachee == item.Entity).Select(run => (run.Point, run.Run.Script)).ToArray());
-        session.CommitRewield(planned.Runs);
         shown.ApplyItemScriptHandUps();
 
         var worn = session.TakeItemFromNpc(session.Version, wearer, item.Entity, accept, inventory.ItemScripts(session), unwield: true, npcWearer: world.NpcWieldScripts(new(map.RuntimeMap), wearer));

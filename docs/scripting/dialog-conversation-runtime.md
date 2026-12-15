@@ -128,7 +128,7 @@ op        = LETTER LETTER space* int (space+ int)?          int = ('-' | '+')? D
 | PC stats (stat port) | `CH n`, `PE n`, `LE n`, `AL n`, `MA n` (the signed rule on charisma, perception, level, alignment, aptitude), `TA n` (on the negated aptitude), `NA n` (alignment ≥ −n for n ≥ 0, ≤ n for n < 0) as Player conditions; n is signed, no `+` |
 | Item holdings (item-hold port) | `IN n`, `NI n` as Player conditions (n ≥ 0: the PC or a follower holds an item named n; n < 0: the NPC or its substitute container holds an item named −n; `NI` the negation); n is signed, no `+`, not −2³¹ |
 | Combat (combat port) | `CO` as an NPC or Player action (any number after it is read and ignored, as the original does): the attack event of the PC on the NPC runs once at the end of the action string ([below](#combat-action-arc-dev-190)) |
-| Player action tail | one `JO 0 node` or `FL node` (with a party port also `UW 0 node`, with a skill port also `ET s node`) as the last operation (NPC node checked statically); after an `FL node` only a `CO` may follow (ARC-DEV-190). An `FL node` whose node is missing from the DLG is offered with no target: blank final line, the other operations and the `CO` event run, the talk ends (ARC-SCRIPT-2790, FLM1); a node that is a Player record is used the same way (ARC-SCRIPT-2804, FLM2): its text is the line, its action runs after the reply's (the NPC action grammar, so a nested `fl`/`jo` inside it stays refused, #2981) and the talk ends; a reply whose action holds any of these transfers ignores its own response number, so a response naming no NPC record is no failure for it (ARC-SCRIPT-2807, FLM3); a join, an unwait and an expert teacher still need an NPC node. |
+| Player action tail | one `JO 0 node` or `FL node` (with a party port also `UW 0 node`, with a skill port also `ET s node`) as the last operation (NPC node checked statically; after `JO` or `UW` only a local flag `LF` may follow, ARC-SCRIPT-4639); after an `FL node` only a `CO` may follow (ARC-DEV-190). An `FL node` whose node is missing from the DLG is offered with no target: blank final line, the other operations and the `CO` event run, the talk ends (ARC-SCRIPT-2790, FLM1); a node that is a Player record is used the same way (ARC-SCRIPT-2804, FLM2): its text is the line, its action runs after the reply's (the NPC action grammar, so a nested `fl`/`jo` inside it stays refused, #2981) and the talk ends; a reply whose action holds any of these transfers ignores its own response number, so a response naming no NPC record is no failure for it (ARC-SCRIPT-2807, FLM3); a join, an unwait and an expert teacher still need an NPC node. |
 
 Unknown opcodes, `$` (other than the money code `$$` with a gold port, [ARC-DEV-179](#money-code-arc-dev-179)), combinators, `RE`/`AL` with `>`/`<`, non-negative `IN` as an action, `JO`/`UW` with a non-zero
 first operand, `JO`/`UW`/`FL` in NPC actions or not last, `WA`/`UW` without a party port, and a non-space separator inside one
@@ -716,8 +716,11 @@ Caller options may only lower the hard caps: 64 structural replies, 1024 turns (
 4096 effects, 4096 text bytes, 4096 operation-field bytes, 32 operations per field. Turn and
 effect budgets are checked before a step's first effect (`TurnLimit`/`EffectLimit`
 frontiers). A port `Rejected` result records `Rejected` and fails; a thrown exception records
-`Indeterminate` and fails; earlier `Applied` receipts stay. `JO` or `UW` refused by the world or
-party port is a `JoinRefused` frontier (the source then speaks a generated refusal). No rollback is claimed.
+`Indeterminate` and fails; earlier `Applied` receipts stay. A `JO` or `UW` refused by a party port that names the reason
+(`IDialogPartyPort.RefusalLines`), with a greeting port for the lines, does not end the talk: the rest of the string runs, the NPC says
+a refusal line of the reason (its override record 11999 + first / 100 first) and one generic reply (600 to 699) carries the clicked
+reply's own response; the `JO`/`UW` node is not entered (ARC-SCRIPT-4639, ledger RF1 to RF3). Without the reason or the line source
+(the world port, a port without `RefusalLines`) it stays a `JoinRefused` frontier. No rollback is claimed.
 
 ## AREA viewer integration (PROJECT diagnostic)
 

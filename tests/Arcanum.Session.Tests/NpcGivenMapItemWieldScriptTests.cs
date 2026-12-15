@@ -59,10 +59,9 @@ public sealed class NpcGivenMapItemWieldScriptTests
 
     private static void RewieldThenTake(GameSessionOwner owner, GuardWorld world, SessionMapId map)
     {
-        var planned = owner.PlanNpcRewield(map, world.Target, Guard, world.Stored, world.Scripts);
+        var planned = owner.RewieldNpcAtLine(map, world.Target, Guard, world.Stored, world.Scripts);
         Assert.AreEqual(GameSessionFailure.None, planned.Failure);
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, Helm), (SessionScriptPoint.WieldOn, Helm) }, planned.Runs!.Runs.Select(run => (run.Point, run.Attachee)).ToArray());
-        owner.CommitRewield(planned.Runs);
         Assert.AreEqual(1, Charms(owner, world));
         var taken = Take(owner, world, map);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure));
@@ -77,7 +76,7 @@ public sealed class NpcGivenMapItemWieldScriptTests
         var (owner, world) = Given();
         using var session = owner;
         Wield(owner, world);
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.PlanNpcRewield(Exterior, world.Target, Guard, world.Stored, null).Failure, "without a host nothing is skipped");
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.CheckNpcRewieldAtLine(Exterior, Guard, null), "without a host nothing is skipped");
         var revision = owner.Version.Revision;
         var refused = owner.TakeItemFromNpc(owner.Version, Guard, Helm, Accept, unwield: true);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (refused.Disposition, refused.Failure, owner.Version.Revision));
@@ -110,7 +109,7 @@ public sealed class NpcGivenMapItemWieldScriptTests
         world.Scripts.Carried[Helm] = [SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff];
         Wield(owner, world);
         world.Scripts.Carried.Clear();
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.PlanNpcRewield(Cave, world.Target, Guard, world.Stored, world.Scripts).Failure);
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.RewieldNpcAtLine(Cave, world.Target, Guard, world.Stored, world.Scripts).Failure);
         var revision = owner.Version.Revision;
         var refused = Take(owner, world, Cave);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (refused.Disposition, refused.Failure, owner.Version.Revision), "wield off is never skipped");
