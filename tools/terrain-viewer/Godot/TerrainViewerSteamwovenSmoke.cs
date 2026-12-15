@@ -226,6 +226,7 @@ public partial class TerrainViewerApp
                 await CaptureHudAsync("steamwoven-" + tag + "-menu", frames);
                 EndInventory(); await frames(3);
                 await VerifySteamwovenWindowsAsync(tag, null, panel, frames, WaitSettledAsync, require);
+                await CaptureLegacyLootPileAsync(tag, frames);
                 GD.Print($"ARC-UI-2936 steamwoven legacy {tag} s={OriginalComposition.Scale(size.X, size.Y):F4} factor={whole} virtual={virtualWidth}x{virtualHeight}");
             }
         }

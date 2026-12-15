@@ -203,6 +203,8 @@ public partial class AreaInventoryGridArea : Control
     {
         AreaKitStandIns.Pack(this, _scale);
         AreaKitStandIns.Holder(this, _scale, barter);
+        // ARC-UI-3358: the loot, steal and See Contents windows' art 221 held the arrange legend too (the barter's holder draws its own).
+        if (!barter) AreaKitStandIns.ArrangeLegend(this, _scale);
     }
 
     // ARC-UI-054: a background art at (0, 0), without the round view's square while the round view is shown.
@@ -1178,7 +1180,8 @@ public partial class AreaInventoryGridArea : Control
         _kitDraw = (barterKit is null, barterKit is null, false, false);
         IReadOnlyList<int>? backgrounds = barterKit is not null ? [] : barter is not null ? null : SteamwovenKitComposer.LootBackgroundArts(kit);
         LootDrawForSelfTest = (backgrounds ?? [barter!.Background, AreaInventoryArtLayout.PackArt], coversFromKit);
-        if (barterKit is not null) KitFields(barter is not null);
+        // ARC-UI-3358: the fields (pits, grids, count pits and signs, the legend) are drawn over either kit background: the barter backdrop (_kit) or the loot window's (kit), whose arts 234 and 221 are not drawn.
+        if (barterKit is not null || kit) KitFields(barter is not null);
         else if (backgrounds is null || backgrounds.Contains(AreaLootArtLayout.LootArt)) Background(look, barter?.Background ?? AreaLootArtLayout.LootArt, LookMode);
         var (holeX, holeY) = AreaInventoryHole.Corner(LookMode);
         if (!_menuUp) LensRing(AreaInventoryHole.Art(LookMode), holeX, holeY, Art);

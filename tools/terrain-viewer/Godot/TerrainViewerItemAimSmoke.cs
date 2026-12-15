@@ -18,6 +18,7 @@ public partial class TerrainViewerApp
     // runs headless in QuestScenarioItemAimRealDataTests over the same AreaItemAimHost; what stays here needs the window:
     //  1. The use icon with no Shift opens the item cursor (interface mode 16, mask object or tile, IA3, IA6) and the window closes; a right press cancels it (IA5).
     //  2. A pixel press on a tile (the viewer's own pick): the cursor closes and goal 41 (or 39 when an object stands there) starts.
+    //  8b. (ARC-DEV-4556, #4545) The viewer's own PickContainer composition on a locked container (the light read at its cell, the session's pick, the status line, the guards' witnesses).
     //  8. (ARC-UI-1127) The cast host's Identify answer for an NPC opens the NPC's read-only sheet; the steps after it (the container's contents window in mode 4, the item windows) are drawing.
     private async Task RunAreaItemAimSmokeAsync()
     {
@@ -131,6 +132,45 @@ public partial class TerrainViewerApp
             sheet = _sheetNpc!.View.Name;
             GD.Print($"ARC-UI-1127 item-aim identify sheet entity={patientNpc.Id} name={sheet} level={_sheetNpc.View.Level}");
             EndSheet();
+            // 8b. ARC-DEV-4556 (#4545): the viewer's PickContainer composition, run on the nearest locked container with no unlock script (the headless QuestScenarioItemAimRealDataTests pick on the kit's full light): the pick reads
+            //     the light at the container's cell, the session decides it, the status line says so, and the guards around the container are asked for their witnesses (silent: mode 0 when the lock opened, mode 1 when it failed).
+            //     No walk (the old step walked 20 s): the pick is asked directly, the walk and turn are the hero runs' own.
+            var pickResult = "NONE";
+            if (_inventoryHost.Map(CurrentAreaMap) is { } pickMap && _readyArea is { } pickArea)
+            {
+                var pickId = new SessionMapId(CurrentAreaMap);
+                var lockedBox = pickArea.Snapshot.Objects.Where(row => row.Scope == AreaScope.Core && row.Type == 2 && pickMap.TryGetEntity(row.Key, out _))
+                    .Select(row => _inventoryHost.Target(session, CurrentAreaMap, row.Key)).OfType<AreaInventoryTarget>().Where(t => t.Kind == AreaInventoryTargetKind.Container
+                        && Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(t.Row).Fields is { } fields && !Arcanum.Data.Traversal.AreaStepInspector.HasUnlockScript(t.Row) && t.Row.WorldX is not null && t.Row.WorldY is not null
+                        && session.AttemptOpen(new(pickId, t.Entity), AreaObjectTargets.ContainerBaseline(t.Row, fields), false) == OpenAttempt.Locked)
+                    .FirstOrDefault();
+                if (lockedBox is null) GD.Print($"{ItemAimCode} item-aim container-pick step NONE (no locked container without an unlock script on map {_readyMapName})");
+                else
+                {
+                    var picks = TechSmokeGive(data, 15101);
+                    Require(_inventoryHost.Lockpick(session, picks, _areaKitLockpicks) is not null, "prototype 15101 reads as lockpicks");
+                    _lastContainerPick = null; _lastContainerPickLight = null; _lastGuardWitnessesForSelfTest = null;
+                    // The witnesses are the AI host's rule: a native smoke has the host off, so it is lent for the one pick (the next ask with it off retires it).
+                    var aiBefore = _aiForSmoke; _aiForSmoke = true;
+                    var guardsAsked = AreaAiHostNow() is not null;
+                    try { PickContainer(lockedBox, picks); } finally { _aiForSmoke = aiBefore; }
+                    var pick = _lastContainerPick;
+                    Require(pick is not null && pick.Disposition != GameSessionDisposition.Rejected && pick.Outcome is not null, $"PickContainer ran the session's pick: {pick?.Disposition} {pick?.Failure} {_portalNotice}");
+                    var (cx, cy) = LiveWorldCell(lockedBox.Row);
+                    Require(LastContainerPickLightForSelfTest == AreaCellLightLevel(checked((int)cx), checked((int)cy)), $"the pick read the light at the container's cell ({LastContainerPickLightForSelfTest})");
+                    Require(pick!.Check is not null && (_portalNotice ?? "").StartsWith("container: ", StringComparison.Ordinal), $"the status line gives the answer: {_portalNotice}");
+                    var opens = pick.Outcome!.Value.Result == Arcanum.Simulation.Skills.PickLockResult.Unlocked;
+                    // The witnesses are asked exactly when the outcome calls them (WitnessesCalled), silent, with the pick's own mode; the AI host of the map answers (a map without one asks nobody).
+                    if (guardsAsked && pick.Outcome.Value.WitnessesCalled)
+                        Require(LastGuardWitnessesForSelfTest is { Why: "lock pick", Loudness: Arcanum.Simulation.Ai.Loudness.Silent } asked && asked.Entity == lockedBox.Entity && asked.Actor == Arcanum.Simulation.Ai.AiSchedulerRules.Pc
+                            && asked.Mode == (pick.Outcome.Value.WitnessFailure ? Arcanum.Simulation.Ai.GuardWitnessMode.Attempt : Arcanum.Simulation.Ai.GuardWitnessMode.Done), $"the guards were asked for their witnesses of the pick: {LastGuardWitnessesForSelfTest}");
+                    else if (!pick.Outcome.Value.WitnessesCalled) Require(LastGuardWitnessesForSelfTest is null, "no witnesses are asked when the outcome calls none");
+                    Require(opens == (session.AttemptOpen(new(pickId, lockedBox.Entity), AreaObjectTargets.ContainerBaseline(lockedBox.Row, Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(lockedBox.Row).Fields!), false) == OpenAttempt.Opens),
+                        $"the container's open attempt follows the pick ({pick.Outcome.Value.Result})");
+                    pickResult = pick.Outcome.Value.Result.ToString();
+                    GD.Print($"ARC-DEV-4556 item-aim container-pick entity={lockedBox.Entity} result={pickResult} light={LastContainerPickLightForSelfTest} witnesses-called={pick.Outcome.Value.WitnessesCalled} host={guardsAsked} asked={LastGuardWitnessesForSelfTest?.Witnesses}");
+                }
+            }
             // 9. ARC-RES-1327 (E8-g, ledger XR3, XR16): the Identify answer for a container opens the inventory window in mode 4 with no lock test. A locked container of the map is preferred (its items show anyway);
             //    the window moves nothing (a press on the hero's grid or the container's grid lifts nothing), has no Take all, and its close closes no lid.
             var contents = "NONE";
@@ -290,7 +330,7 @@ public partial class TerrainViewerApp
                 GD.Print($"ARC-UI-1458 item-aim npc-held description item={held} texts={ItemWindowTextsForSelfTest}");
             }
             else GD.Print($"{ItemAimCode} item-aim npc-held description step NONE (a pane mode, or no NPC entity)");
-            GD.Print("ARC-DEV-365 native-smoke item-aim PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Tile = tileGoal, Npc = npc.Id, Notice = _itemAimLast, Sheet = sheet, Contents = contents, Description = description, GroundDescription = groundDescription, DroppedDescription = droppedDescription, HeldDescription = heldDescription, ObjectWindow = objectWindows.Count == 0 ? "NONE" : string.Join(" ", objectWindows) }));
+            GD.Print("ARC-DEV-365 native-smoke item-aim PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Tile = tileGoal, Npc = npc.Id, Notice = _itemAimLast, Sheet = sheet, ContainerPick = pickResult, Contents = contents, Description = description, GroundDescription = groundDescription, DroppedDescription = droppedDescription, HeldDescription = heldDescription, ObjectWindow = objectWindows.Count == 0 ? "NONE" : string.Join(" ", objectWindows) }));
         }
         finally
         {
