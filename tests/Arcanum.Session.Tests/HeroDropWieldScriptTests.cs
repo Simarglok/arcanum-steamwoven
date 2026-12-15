@@ -121,16 +121,19 @@ public sealed class HeroDropWieldScriptTests
     }
 
     [TestMethod]
-    public void AScriptTheSessionCannotApplyLeavesTheItemAndAppliesNoneOfTheRuns()
+    public void AScriptTheSessionCannotApplyEndsTheDropWithTheItemOnTheGroundAndTheFailureNamed()
     {
         using var owner = Owner(SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem);
         var host = Context(owner);
         host.Programs[WieldOffScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
         // An effect the session has no rule for: the run cannot be applied, so nothing of the move is (ARC-SCRIPT-3527: a command outside the set would only fail its line).
         host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
-        var version = owner.Version;
-        Assert.AreEqual(SessionCriticalStepOutcome.ScriptUnsupported, Drop(owner));
-        Assert.AreEqual((false, true, version), (ReadFlag(owner, 3) ?? false, Worn(owner), owner.Version));
+        // ARC-SCRIPT-4611 (IAD4): the item left the hero's hand before its scripts ran, so the run the session cannot apply keeps the drop and names the failure.
+        var worn = new Dictionary<EquipmentSlot, SessionWearItem> { [EquipmentSlot.Weapon] = new(Blade, Sturdy) };
+        var steps = owner.SpellWeaponDrop(SessionLifeTarget.Hero, worn, null, null, out var failure);
+        Assert.AreNotEqual(GameSessionFailure.None, failure);
+        Assert.AreEqual(SessionCriticalStepOutcome.Dropped, steps.Single().Outcome);
+        Assert.IsFalse(Worn(owner));
     }
 
     [TestMethod]

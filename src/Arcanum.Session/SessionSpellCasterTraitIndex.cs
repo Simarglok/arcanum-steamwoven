@@ -84,17 +84,10 @@ public sealed partial class SessionSpellCaster
             var laid = stats.ToArray();
             laid[data.Index] = next;
             laidStats = laid;
-            if (ItemScripts?.Invoke() is { } lineHost && lineHost.AppliesAtLine(map.RuntimeMap))
-            {
-                if (_owner.CheckNpcRewieldAtLine(map, obj.Id, lineHost) != GameSessionFailure.None) return null;
-                atLine = lineHost;
-            }
-            else
-            {
-                var planned = _owner.PlanNpcRewield(map, critter.Combat.Target, obj.Id, laid, ItemScripts?.Invoke());
-                if (planned.Failure != GameSessionFailure.None) return null;
-                rewield = planned.Runs;
-            }
+            // ARC-SCRIPT-4611: the rewield runs at its lines whatever map is shown; an NPC the session does not list, or a wield script with no host, leaves the write not ready.
+            var lineHost = ItemScripts?.Invoke();
+            if (_owner.CheckNpcRewieldAtLine(map, obj.Id, lineHost) != GameSessionFailure.None) return null;
+            atLine = lineHost;
         }
         // Only the primary stats have skills keyed on them, and spells and degrees ask for intelligence and willpower alone.
         if (next < current && data.Index <= 7)
@@ -152,7 +145,6 @@ public sealed partial class SessionSpellCaster
             rewield = _owner.RewieldNpcAtLine(map, critter.Combat.Target, obj.Id, laidStats!, atLine).Runs;
         if (rewield is not null && written.Disposition != GameSessionDisposition.Rejected)
         {
-            if (atLine is null) _owner.CommitRewield(rewield);
             // ARC-MAGIC-1745: the lines the rewielded items' wield scripts printed go to the message window (the run's lines are the NPC triggerer's reading, RM3c).
             foreach (var message in rewield.Messages) _log.Add(new(SpellCastEventKind.ItemScriptLine, run.Id, message.Kind, obj.Id, message.Script) { Text = message.Text });
             // ARC-MAGIC-1830: and the eye candy the same scripts made, played as any script's eye candy.
@@ -218,15 +210,8 @@ public sealed partial class SessionSpellCaster
         GameSessionOwner.ItemScriptRuns? rewield = null;
         // ARC-SCRIPT-4395 (IAT23): over a host that applies at a line the store comes first and the rewield runs at its lines after it, as the setter does; nothing is planned.
         ISessionItemScriptHost? atLine = null;
-        if (data.Index is 22 or 23 && !_owner.HeroRewieldReady() && ItemScripts?.Invoke() is { } lineHost && lineHost.AppliesAtLine(_owner.QueryActor().Map.RuntimeMap)) atLine = lineHost;
-        if (data.Index is 22 or 23 && atLine is null)
-        {
-            var laid = hero.Stats.ToArray();
-            laid[data.Index - 14] = next;
-            var planned = _owner.PlanHeroRewield(laid, ItemScripts?.Invoke());
-            if (planned.Failure != GameSessionFailure.None) return null;
-            rewield = planned.Runs;
-        }
+        // ARC-SCRIPT-4611: the rewield runs at its lines whatever map is shown; a worn wield script with no host leaves the write not ready.
+        if (data.Index is 22 or 23 && !_owner.HeroRewieldReady() && (atLine = ItemScripts?.Invoke()) is null) return null;
         if (next < current && data.Index <= 7)
         {
             var stat = (CharacterStat)data.Index;
@@ -255,7 +240,6 @@ public sealed partial class SessionSpellCaster
         if (atLine is not null && result.Disposition != GameSessionDisposition.Rejected) rewield = _owner.RewieldHeroAtLine(atLine).Runs;
         if (rewield is not null && result.Disposition != GameSessionDisposition.Rejected)
         {
-            if (atLine is null) _owner.CommitRewield(rewield);
             // ARC-MAGIC-1745 (as for an NPC): the lines the rewielded items' wield scripts printed go to the message window.
             foreach (var message in rewield.Messages) _log.Add(new(SpellCastEventKind.ItemScriptLine, run.Id, message.Kind, Hero, message.Script) { Text = message.Text });
             // ARC-MAGIC-1830 (as for an NPC): and the eye candy the same scripts made.

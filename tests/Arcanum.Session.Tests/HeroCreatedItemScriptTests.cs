@@ -191,15 +191,16 @@ public sealed class HeroCreatedItemScriptTests
     }
 
     [TestMethod]
-    public void An_insert_script_the_session_cannot_apply_refuses_the_whole_created_item()
+    public void An_insert_script_the_session_cannot_apply_keeps_the_created_item_and_names_the_failure()
     {
         using var owner = Hero();
         var host = new Host(owner);
         host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var revision = owner.Version.Revision;
         var refused = owner.CreateItemForHero(owner.Version, Trinket, Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision, 0), (refused.Disposition, refused.Failure, owner.Version.Revision, owner.QueryMadeItems().Count));
-        Assert.AreEqual(false, ReadFlag(owner, 3) == true, "the get run's flag was not applied either");
+        // ARC-SCRIPT-4611 (IAD4): the item exists when its scripts run, so a run refused after the creation keeps the item and names the failure.
+        Assert.AreEqual((GameSessionDisposition.Changed, true, 1), (refused.Disposition, refused.Failure != GameSessionFailure.None, owner.QueryMadeItems().Count));
+        Assert.IsTrue(owner.Version.Revision > revision);
     }
 
     [TestMethod]

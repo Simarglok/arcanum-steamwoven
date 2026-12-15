@@ -25,31 +25,21 @@ public sealed partial class GameSessionOwner
             hero.Apply(AdvancementDomain.WithSheet(now, sheet, now.Experience));
             Revise();
             var applying = ResolveItemScripts(null, out var applyingStanding);
-            if (applying?.AppliesAtLine(_actor.Map.RuntimeMap) == true)
+            // ARC-SCRIPT-4611: no host to run the worn wield scripts is a refusal, as the planned run's; a host runs them at their lines whatever map is shown.
+            if (applying is null) { hero.Apply(now); Revise(); RefuseHeroRewield(GameSessionFailure.ItemScriptUnsupported); continue; }
+            // ARC-SCRIPT-4395 (IAT23): the runs apply at their line over the hero as this write left it; the later writes of the scheme are laid back after them (AdvancementDomain.LayBack).
+            (GameSessionFailure Failure, ItemScriptRuns? Runs) ran;
+            var intermediate = AdvancementDomain.HeroSheet(hero.State);
+            try { ran = RewieldHeroAtLine(applying); }
+            finally
             {
-                // ARC-SCRIPT-4395 (IAT23): the runs apply at their line over the hero as this write left it; the later writes of the scheme are laid back after them (AdvancementDomain.LayBack).
-                (GameSessionFailure Failure, ItemScriptRuns? Runs) ran;
-                var intermediate = AdvancementDomain.HeroSheet(hero.State);
-                try { ran = RewieldHeroAtLine(applying); }
-                finally
-                {
-                    // What a run wrote to the hero's sheet (an award at its line, a stat) stays unless a later write of the scheme changes the same value.
-                    var after = hero.State;
-                    hero.Apply(AdvancementDomain.WithSheet(after, AdvancementDomain.LayBack(intermediate, AdvancementDomain.HeroSheet(after), AdvancementDomain.HeroSheet(now)), after.Experience));
-                }
-                Revise();
-                if (ran.Failure != GameSessionFailure.None) RefuseHeroRewield(ran.Failure);
-                if (applyingStanding) DeliverStanding(ran.Runs);
-                continue;
+                // What a run wrote to the hero's sheet (an award at its line, a stat) stays unless a later write of the scheme changes the same value.
+                var after = hero.State;
+                hero.Apply(AdvancementDomain.WithSheet(after, AdvancementDomain.LayBack(intermediate, AdvancementDomain.HeroSheet(after), AdvancementDomain.HeroSheet(now)), after.Experience));
             }
-            (GameSessionFailure Failure, ItemScriptRuns? Runs) planned;
-            bool standing;
-            try { planned = PlanHeroRewield(hero.State.Stats, ResolveItemScripts(null, out standing)); }
-            finally { hero.Apply(now); }
             Revise();
-            if (planned.Failure != GameSessionFailure.None) { RefuseHeroRewield(planned.Failure); continue; }
-            CommitRewield(planned.Runs);
-            if (standing) DeliverStanding(planned.Runs);
+            if (ran.Failure != GameSessionFailure.None) RefuseHeroRewield(ran.Failure);
+            if (applyingStanding) DeliverStanding(ran.Runs);
         }
     }
 

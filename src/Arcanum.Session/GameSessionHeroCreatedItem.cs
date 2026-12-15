@@ -41,54 +41,26 @@ public sealed partial class GameSessionOwner
             var hasGet = InheritedSlot(entity, SessionScriptPoint.Get) is not null;
             var hasInsert = InheritedSlot(entity, SessionScriptPoint.InsertItem) is not null;
             if ((hasGet || hasInsert) && scripts is null) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
-            // ARC-SCRIPT-4397 (ledger IAT25): over the shown map's use host the new item's scripts run at their lines, the creation between them (below); a host that does not answer keeps the planned order.
-            if ((hasGet || hasInsert) && scripts!.AppliesAtLine(map.RuntimeMap))
-                return _revision >= long.MaxValue - TransferMoveRevisions ? RejectItem(GameSessionFailure.RevisionExhausted) : CreateItemForHeroAtLine(entity, kind, insertCheck, scripts, weight, hasGet, hasInsert);
-            var runs = hasGet || hasInsert ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = weight.Complexity }) : null;
-            bool Stale() => _revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != map || _flags.Version != flagVersion;
-            ScrRunResult? gate = null;
-            if (runs is not null && hasGet)
-            {
-                gate = runs.Run(SessionScriptPoint.Get, entity, SessionEventKinds.PlayerEntity, null);
-                ThrowIfDisposed();
-                if (Stale()) return RejectItem(GameSessionFailure.StaleVersion);
-                if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
-            }
-            var declined = gate?.Outcome == ScrOutcome.SkipDefault;
-            SessionInsertVerdict? verdict = null;
-            if (!declined)
-            {
-                verdict = HeroInsertVerdict(insertCheck(new SessionInventoryItem(entity, InventoryDomain.MadeFacts(kind) with { Weight = weight.Weight, MagicWeight = weight.MagicWeight })),
-                    weight.Complexity, new((int)kind.Type, weight.Weight, weight.MagicWeight, weight.Complexity), room: NewItemRoom(entity, kind));
-                ThrowIfDisposed();
-                // A seed attached from the callback moves no revision but may change what the hero is or how long a list is.
-                if (Stale()) return RejectItem(GameSessionFailure.StaleVersion, verdict);
-                if (verdict == SessionInsertVerdict.Accepted && _inventory.Held >= _limits.MaxPcItems) verdict = SessionInsertVerdict.NoRoom;
-            }
-            var taken = !declined && verdict == SessionInsertVerdict.Accepted;
-            ScrRunResult? insertRun = null;
-            if (runs is not null)
-            {
-                // The insert-item script runs at the end of an insert and cannot cancel it: it is run here, before the item is made, and applied with it; an item left on the ground has none.
-                if (taken && hasInsert) insertRun = runs.Run(SessionScriptPoint.InsertItem, entity, SessionEventKinds.PlayerEntity, null);
-                ThrowIfDisposed();
-                if (Stale()) return RejectItem(GameSessionFailure.StaleVersion, verdict);
-                runs.Prepare();
-                if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure, verdict) with { Scripts = runs.Runs };
-            }
-            if (taken) CreateMadeItem(new(entity, kind, SessionCreatePlace.HeroList, weight, weight.Complexity));
+            // ARC-SCRIPT-4397 (ledger IAT25, ARC-SCRIPT-4611): the new item's scripts run at their lines, the creation between them (below), whatever map is shown.
+            if (hasGet || hasInsert)
+                return _revision >= long.MaxValue - TransferMoveRevisions ? RejectItem(GameSessionFailure.RevisionExhausted) : CreateItemForHeroAtLine(entity, kind, insertCheck, scripts!, weight, hasGet, hasInsert);
+            var verdict = HeroInsertVerdict(insertCheck(new SessionInventoryItem(entity, InventoryDomain.MadeFacts(kind) with { Weight = weight.Weight, MagicWeight = weight.MagicWeight })),
+                weight.Complexity, new((int)kind.Type, weight.Weight, weight.MagicWeight, weight.Complexity), room: NewItemRoom(entity, kind));
+            ThrowIfDisposed();
+            // A seed attached from the callback moves no revision but may change what the hero is or how long a list is.
+            if (_revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != map || _flags.Version != flagVersion) return RejectItem(GameSessionFailure.StaleVersion, verdict);
+            if (verdict == SessionInsertVerdict.Accepted && _inventory.Held >= _limits.MaxPcItems) verdict = SessionInsertVerdict.NoRoom;
+            if (verdict == SessionInsertVerdict.Accepted) CreateMadeItem(new(entity, kind, SessionCreatePlace.HeroList, weight, weight.Complexity));
             else
             {
                 var (mapNow, cell) = (_actor.Map, _actor.Cell);
-                if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit, verdict) with { Scripts = runs?.Runs ?? [] };
+                if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit, verdict);
                 CreateMadeItem(new(entity, kind, SessionCreatePlace.Ground, weight, weight.Complexity, Map: mapNow, Cell: cell, Source: SessionPlacedSource.Made));
             }
-            runs?.Commit();
             Revise();
-            // ARC-SCRIPT-3957 (CIM2): only the insert check's refusal has a message; a declining get script never reaches the check (verdict null).
+            // ARC-SCRIPT-3957 (CIM2): only the insert check's refusal has a message.
             if (verdict is { } refused) NoteItemRefused(refused);
-            return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, verdict, Version)
-                { DeclinedBy = declined ? SessionScriptPoint.Get : null, InsertScript = insertRun, Scripts = runs?.Runs ?? [], Messages = runs?.Messages ?? [] };
+            return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, verdict, Version);
         }
         finally { _pendingMade = pendingBefore; }
     }

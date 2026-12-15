@@ -51,77 +51,8 @@ public sealed partial class GameSessionOwner
         if (_revision >= long.MaxValue - 6) return Stop(Refused(GameSessionFailure.RevisionExhausted));
         // ARC-COMBAT-2176: the refusals of the attack on the struck critter (CritterAttack's, as the throw would meet them) come before any script runs.
         if (struckHero is not null && StruckThrowPreflight(request, struckHero) is var struckFailure && struckFailure != GameSessionFailure.None) return Stop(Refused(struckFailure));
-        // ARC-SCRIPT-4450 (ledger IAT29): over the shown map's use host the lift is made first and each script runs at its line.
-        var atLine = scripts.AppliesAtLine(_actor.Map.RuntimeMap);
-        // A refusing throw script gives a worn item back to the list: there must be a cell for it (the at-line give-back is the pickup's and leaves a refused item on the tile).
-        if (!atLine && throwScript && worn is not null && !HeroGridRoom(item, null)) return Stop(Refused(GameSessionFailure.BudgetExceeded));
-        if (atLine) return ThrowScriptsAtLine(request, worn, points, split, wholeGold, splitEntity, throwScript, scripts);
-        var (revision, map, seeds, flagVersion) = (_revision, _actor.Map, _inventory.SeedGeneration, _flags.Version);
-        // A made stack has no complexity of its own (its weight row is made with none).
-        var complexity = worn?.Item.MagickTechComplexity ?? (!split && _inventory.Weights.TryGetValue(item, out var weight) ? weight.Complexity : 0);
-        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [attachee] = complexity, [item] = complexity });
-        if (split) _pendingMade = (splitEntity!, request.SplitKind!.Value);
-        try
-        {
-            // The removal 0x467860 for a worn item, then the throw script; a run the session cannot apply ends the sequence.
-            if (worn is not null && points.Contains(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, attachee, SessionEventKinds.PlayerEntity, null);
-            // ARC-SCRIPT-2900: the whole stack's lift destroys the source (its remove-item script runs for the source); a part of it runs none (QW5).
-            var wholeStack = split && (wholeGold || item != SessionHeroGrid.GoldEntity && _inventory.Ammo.TryGetValue(item, out var heldStack) && heldStack.Units == request.Count);
-            if (runs.Failure == GameSessionFailure.None && (!split ? points.Contains(SessionScriptPoint.RemoveItem) : wholeStack && StackRemovesOnLift(item, points))) {
-                // The whole gold pile's source answers as the gold object while its removal runs, the made stack that follows as the one the split makes.
-                if (item == SessionHeroGrid.GoldEntity && split) { var keep = _pendingMade; _pendingMade = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind); try { runs.Run(SessionScriptPoint.RemoveItem, item, SessionEventKinds.PlayerEntity, null); } finally { _pendingMade = keep; } }
-                else runs.Run(SessionScriptPoint.RemoveItem, split ? item : attachee, SessionEventKinds.PlayerEntity, null);
-            }
-            ScrRunResult? answer = null;
-            if (runs.Failure == GameSessionFailure.None && throwScript) answer = runs.Run(SessionScriptPoint.Throw, attachee, SessionEventKinds.PlayerEntity, null);
-            // ARC-COMBAT-2183 (0x4617F0 → 0x461810 → 0x466640, ledger TW3): a refusing throw script gives the item back through the item transfer, whose insertion runs the item's insert-item script (21) after the throw script, the hero as
-            // the triggerer and its answer ignored. Run it here with the rest, before they are applied. (The give-back's own get script (point 16) is not run: the exe read of the gate is ARC-COMBAT-2183's leftover.)
-            if (runs.Failure == GameSessionFailure.None && answer?.Outcome == ScrOutcome.SkipDefault
-                && (points.Contains(SessionScriptPoint.InsertItem) || request.Facts.ScriptPoints.Contains(SessionScriptPoint.InsertItem)))
-                runs.Run(SessionScriptPoint.InsertItem, attachee, SessionEventKinds.PlayerEntity, null);
-            ThrowIfDisposed();
-            // A host callback changed nothing the throw rests on: the revision, the attached seeds, the shown map, (for the runs that read them) the flags and the item (a split stack: the source holds on and the planned entity is still the next made one).
-            if (_revision != revision || _actor.Map != map || _inventory.SeedGeneration != seeds || _flags.Version != flagVersion
-                || (split ? NextObjectEntity(SessionObjectOrigin.Made) != splitEntity : HeldKind(item) != kind)) return Stop(Refused(GameSessionFailure.StaleVersion, runs));
-            if (runs.Failure == GameSessionFailure.None) runs.Prepare();
-            if (runs.Failure != GameSessionFailure.None) return Stop(Refused(runs.Failure, runs));
-            if (answer?.Outcome == ScrOutcome.SkipDefault)
-            {
-                // The throw script refused: nothing is thrown, the item is back in the hero's list, not worn (0x4617F0 inserts it, it does not wield it). A split stack's units go back to the stack they came from (the insertion merges them, 0x466640) and the
-                // item that was to carry them is never made: the slots the runs wrote for it and the calls they scheduled on it are dropped. ARC-COMBAT-2413: the lift of a whole ammunition stack destroyed the source (0x4658E0) and made the new object,
-                // which the insertion finds no other stack to merge into, so it stays: the new entity, with the slots and calls the runs left on it, is the list's stack and the source and its own slots are gone.
-                runs.Commit();
-                // ARC-SCRIPT-2900: the whole gold pile's removal wrote its slots for the counter's one entity, which keeps none (they would hide the prototype's array from the next pile's events).
-                if (wholeGold) ForgetHeroGoldSlots();
-                var wornBefore = worn is not null;
-                if (worn is not null)
-                {
-                    _equipment.Worn.Remove(worn.Slot);
-                    PlaceInGrid(item, null);
-                }
-                if (split && !RemakeWholeAmmoStack(request, splitEntity!))
-                {
-                    ForgetNeverMadeThrowItem(splitEntity!);
-                    RefitWholeGoldPile(wholeGold);
-                }
-                Revise();
-                var spells = request.ItemTriggers is { } triggers && !split ? RemovalSpellSteps(triggers, item, wornBefore) : [];
-                return Stop(new SessionHeroThrowResult(GameSessionDisposition.Changed, GameSessionFailure.None, null, Version)
-                    { ScriptDeclined = true, RemovalSpells = spells, Messages = runs.Messages, EyeCandies = runs.EyeCandies, Scripts = runs.Runs, });
-            }
-            var applied = runs.Changes;
-            if (applied)
-            {
-                runs.Commit();
-                if (wholeGold) ForgetHeroGoldSlots();
-                Revise();
-            }
-            return new(null, runs, applied);
-        }
-        finally
-        {
-            _pendingMade = null;
-        }
+        // ARC-SCRIPT-4450 (ledger IAT29, ARC-SCRIPT-4611): the lift is made first and each script runs at its line, whatever map is shown.
+        return ThrowScriptsAtLine(request, worn, points, split, wholeGold, splitEntity, throwScript, scripts);
     }
 
     /// <summary>

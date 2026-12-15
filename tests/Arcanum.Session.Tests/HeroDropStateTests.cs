@@ -129,12 +129,12 @@ public sealed class HeroDropStateTests
         Assert.AreEqual((true, true), (ReadFlag(owner, 7), ReadFlag(owner, 3)));
         Assert.AreEqual("charm", owner.QueryPlacedItems().Single().Entity);
 
-        // A refusal after the drop script (the no-drop flag) drops its writes (session policy).
+        // A refusal after the drop script (the no-drop flag) keeps its writes: the original keeps them (PI1), and a host that applies at a line (ARC-SCRIPT-4611: whatever map is shown) has applied them.
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "charm", Accept, host).Disposition);
         Assert.AreEqual(Arcanum.Scripting.GlobalFlags.GlobalFlagWriteDisposition.Applied, WriteFlag(owner, 3, false).Disposition);
         host.Programs[DropScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
         Assert.AreEqual(GameSessionFailure.ItemNotDroppable, owner.DropHeroItem(owner.Version, "charm", charm with { NoDrop = true }, host).Failure);
-        Assert.AreEqual(false, ReadFlag(owner, 3));
+        Assert.AreEqual(true, ReadFlag(owner, 3));
     }
 
     [TestMethod]

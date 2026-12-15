@@ -174,16 +174,17 @@ public sealed class AreaItemScriptBlessingTests
     }
 
     [TestMethod]
-    public void A_host_without_a_blessing_rule_refuses_the_move_whole()
+    public void A_host_without_a_blessing_rule_refuses_the_run_and_applies_no_blessing()
     {
         WithContent(AddsBlessing(), TakesOff(), content =>
         {
             var (session, inventory) = Start(content, rules: false);
             using var _ = session;
             var worn = Wield(session, inventory);
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (worn.Disposition, worn.Failure));
+            // ARC-SCRIPT-4611 (IAD4): the item is worn before its script runs, so the refused run keeps the move and names the failure; no blessing applies.
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (worn.Disposition, worn.Failure));
             Assert.AreEqual(0, Held(session, SessionBlessingKind.Blessing).Length + Effects(session).Length);
-            Assert.AreEqual(0, session.TakeBlessingReceipts().Count, "a refused move leaves no message");
+            Assert.AreEqual(0, session.TakeBlessingReceipts().Count, "a refused run leaves no message");
         });
     }
 

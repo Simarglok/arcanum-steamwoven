@@ -106,11 +106,10 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
             foreach (var effect in effectsBefore) effects.Remove(effect);
             Assert.AreEqual(added, string.Join(",", effects), "the wield-on's effects");
         }
-        var planned = session.PlanNpcRewield(new(snapshot.RuntimeMap), target, percival, combat.StoredStats(percival)!, inventory.ItemScripts(session));
+        var planned = session.RewieldNpcAtLine(new(snapshot.RuntimeMap), target, percival, combat.StoredStats(percival)!, inventory.ItemScripts(session)!);
         Assert.AreEqual(GameSessionFailure.None, planned.Failure, "rewield");
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.WieldOff, (int?)scripts[SessionScriptPoint.WieldOff]), (SessionScriptPoint.WieldOn, (int?)scripts[SessionScriptPoint.WieldOn]) },
             planned.Runs!.Runs.Where(run => run.Attachee == entity).Select(run => (run.Point, run.Run.Script)).ToArray());
-        session.CommitRewield(planned.Runs);
         shown.ApplyItemScriptHandUps();
         if (rewielded is not null)
         {

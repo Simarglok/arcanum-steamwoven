@@ -165,7 +165,7 @@ public sealed class HeroStackThrowScriptTests
         Assert.AreEqual(0, owner.QueryItemScriptSlots().Count, "the slot the run wrote for the never-made stack is dropped");
         Assert.AreEqual(true, ReadFlag(owner, 3), "the run's global change stays");
         Assert.AreEqual(draws, owner.QueryRandom().Draws, "no roll was made");
-        Assert.AreEqual(revision + 1, owner.Version.Revision, "one revision for the run");
+        Assert.AreEqual(revision + 3, owner.Version.Revision, "the lift, the units given back, the run's commit (ARC-SCRIPT-4611: the lift is made before the script runs)");
         Assert.AreEqual(0, owner.QueryPlacedItems().Count);
     }
 
@@ -187,7 +187,8 @@ public sealed class HeroStackThrowScriptTests
         Assert.AreEqual(sourceCell.Slot, owner.QueryHeroGrid().Items.Single(item => item.Entity == "made:3").Slot, "and takes the first free cell, the one the source frees (it lay on the first-fit cell)");
         Assert.IsFalse(owner.QueryHeroGrid().Items.Any(item => item.Entity == "made:2"));
         Assert.AreEqual(new SessionItemScriptSlot("made:3", SessionScriptPoint.Throw, ThrowScript, 1u << 1, 0), owner.QueryItemScriptSlots().Single(), "the slot the run wrote stays with the made stack and the source's is gone");
-        Assert.AreEqual((draws, revision + 1), (owner.QueryRandom().Draws, owner.Version.Revision));
+        Assert.AreEqual(draws, owner.QueryRandom().Draws);
+        Assert.IsTrue(owner.Version.Revision > revision);
     }
 
     [TestMethod]
@@ -250,7 +251,8 @@ public sealed class HeroStackThrowScriptTests
         Assert.AreEqual(coins, owner.QueryGold(), "every coin is back");
         Assert.AreEqual(firstFit, owner.QueryHeroGrid().Items.Single(item => item.Entity == SessionHeroGrid.GoldEntity).Slot, "the new gold object takes the first cell it fits");
         Assert.AreEqual(0, owner.QueryItemScriptSlots().Count, "the slot written for the never-made object is dropped (the pile keeps no slots)");
-        Assert.AreEqual((draws, revision + 1), (owner.QueryRandom().Draws, owner.Version.Revision));
+        Assert.AreEqual(draws, owner.QueryRandom().Draws);
+        Assert.IsTrue(owner.Version.Revision > revision);
     }
 
     [TestMethod]
@@ -265,7 +267,7 @@ public sealed class HeroStackThrowScriptTests
     }
 
     [TestMethod]
-    public void ARunTheSessionCannotApplyRefusesBeforeAnySplit()
+    public void ARunTheSessionCannotApplyEndsTheThrowAfterTheLift()
     {
         using var owner = Hero();
         var host = new Host();
@@ -273,9 +275,10 @@ public sealed class HeroStackThrowScriptTests
         host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var revision = owner.Version.Revision;
         var result = owner.ThrowHeroItem(owner.Version, Ammo(owner, host, 12));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (result.Disposition, result.Failure, owner.Version.Revision));
-        Assert.AreEqual((30, false), (owner.QueryAmmo("made:2")!.Value.Units, ReadFlag(owner, 3) == true));
-        Assert.IsNull(owner.QueryAmmo("made:3"));
+        // ARC-SCRIPT-4611 (IAD4): the units were lifted before the script ran; the failing run ends the throw and what it collected is not applied.
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (result.Disposition, result.Failure));
+        Assert.AreEqual(false, ReadFlag(owner, 3) == true);
+        Assert.IsTrue(owner.Version.Revision > revision);
     }
 
     [TestMethod]
@@ -308,13 +311,13 @@ public sealed class HeroStackThrowScriptTests
     private static ScrProgram Schedule(int outcome) => Program(C(ScrCatalogue.Action.CallScriptIn, (Number, ThrowScript), (Number, 3), (0, 0), (1, 0), (Number, 15)), C(outcome));
 
     [TestMethod]
-    public void ACallTheScriptSchedulesOnTheNeverMadeStackIsDroppedWithItAndKeptWhenTheStackFlies()
+    public void ACallTheScriptSchedulesOnTheLiftedStackStaysAndTheStackThatFliesKeepsIt()
     {
         using var skipped = Hero();
         var host = new Host();
         host.Programs[ThrowScript] = Schedule(ScrCatalogue.Action.ReturnSkipDefault);
         Assert.IsTrue(skipped.ThrowHeroItem(skipped.Version, Ammo(skipped, host, 12)).ScriptDeclined);
-        Assert.AreEqual(0, skipped.QueryScriptCalls().Count, "the item is never made, so no call is left for the next item that takes its entity");
+        Assert.AreEqual(1, skipped.QueryScriptCalls().Count, "the lifted stack exists when its script runs (ARC-SCRIPT-4611: the lift is made first), so its call stands");
 
         using var thrown = Hero();
         host.Programs[ThrowScript] = Schedule(ScrCatalogue.Action.ReturnRunDefault);
