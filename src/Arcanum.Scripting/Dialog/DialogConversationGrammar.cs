@@ -127,8 +127,6 @@ internal static class DialogConversationGrammar
     private const int HaggleSkill = 9, PersuasionSkill = 11;
     // The PC stores' bound (ARC-DEV-098: the session's SessionScriptLimits.PcIndexes, SA14; the SCR operand packs the index in 16 bits).
     private const int PcIndexes = 1 << 16;
-    // The session's rumor numbers (SessionStoryLimits.FirstRumor, LastRumor; the original's sets start at 1000).
-    private const int FirstRumor = 1000, LastRumor = 2999;
     // The session's quest numbers (SessionStoryLimits.FirstQuest, LastQuest; the global state table starts at 1000, 0x4C51A0).
     private const int FirstQuest = 1000, LastQuest = 1999;
     // The session's areas (SessionStoryLimits.LastArea; the PC's known-area table of the original has a byte per area with no range test).
@@ -322,10 +320,8 @@ internal static class DialogConversationGrammar
                     opcode switch { "CH" => StatCharisma, "PE" => StatPerception, "LE" => StatLevel, "AL" or "NA" => StatAlignment, _ => StatAptitude }, first,
                     opcode == "TA" ? ConversationStatRule.Negated : opcode == "NA" ? ConversationStatRule.AlignmentNegatedOperand : ConversationStatRule.Signed),
                 "QU" when first > 0 && second is >= 0 and <= 6 => new ConversationQuest(source, first, second),
-                // The conditions (0x4150D0, cases 17 and 18): the original indexes its rumor sets from 1000 without a range test, so a
-                // number outside 1000..2999 (the session's rumors) is valid data outside this subset.
-                "RU" or "RQ" when role == ConversationField.PlayerCondition && !(first is >= FirstRumor and <= LastRumor or <= -FirstRumor and >= -LastRumor)
-                    => throw new DialogOperationParseException(DialogFailureKind.UnsupportedOperation, source),
+                // The conditions (0x4150D0, cases 17 and 18): the original has no range test (an unset index reads 0), so every operand
+                // parses; the session's range 1000..2999 is applied when the gate is read (DialogConversation.ReadRumor, #4578).
                 "RU" when role == ConversationField.PlayerCondition => new ConversationRumorGate(source, first),
                 "RQ" when role == ConversationField.PlayerCondition => new ConversationQuellGate(source, first),
                 "RU" when first >= 1000 => new ConversationRumor(source, first),

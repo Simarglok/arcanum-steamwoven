@@ -99,13 +99,25 @@ public sealed class DialogRumorConditionTests
     }
 
     [TestMethod]
-    public void A_rumor_number_outside_the_sessions_range_is_outside_the_subset_and_a_throwing_port_fails_the_conversation()
+    public void A_rumor_number_outside_the_sessions_range_is_never_known_and_never_quelled_and_a_throwing_port_fails_the_conversation()
     {
-        foreach (var condition in new[] { "RU 999", "ru -999", "RU 3000", "RQ -3000", "RU 0", "RQ 0", "ru -2147483648" })
-        {
-            var conversation = StartWith(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: condition, response: "0")), 8, false, new Rumors());
-            Assert.AreEqual(DialogFrontierKind.UnsupportedOperation, conversation.Frontier!.Kind, condition);
-        }
+        // #4578: the original has no range test (0x4150D0 cases 17 and 18, 0x4C58D0, 0x4C5650); dialog 1934 holds `ru -4180`.
+        var document = Read(Record("10", "?")
+            + Record("11", "ru -4180", iq: "1", condition: "ru -4180", response: "0")
+            + Record("12", "ru 4180", iq: "1", condition: "ru 4180", response: "0")
+            + Record("13", "rq -4180", iq: "1", condition: "rq -4180", response: "0")
+            + Record("14", "rq 4180", iq: "1", condition: "rq 4180", response: "0")
+            + Record("15", "ru -999", iq: "1", condition: "ru -999", response: "0")
+            + Record("16", "ru 3000", iq: "1", condition: "ru 3000", response: "0")
+            + Record("17", "ru 0", iq: "1", condition: "ru 0", response: "0")
+            + Record("18", "ru min", iq: "1", condition: "ru -2147483648", response: "0")
+            + Record("19", "rq -3000", iq: "1", condition: "RQ -3000", response: "0"));
+        var rumors = new Rumors();
+        rumors.Known.Add(1500);
+        CollectionAssert.AreEqual(new[] { "ru -4180", "rq -4180", "ru -999", "ru min", "rq -3000" },
+            StartWith(document, 8, false, rumors).Options.Select(o => o.Text).ToArray());
+        Assert.AreEqual(0, rumors.Queries.Count, "an out-of-range number never reaches the port");
+        Assert.AreEqual(0, rumors.QuelledQueries.Count);
         // A '+' sign is invalid (the grammar's policy); a stray second operand is outside the subset (ARC-SKILLS-004).
         Assert.AreEqual(DialogConversationFailureKind.InvalidOperation,
             StartWith(Read(Record("10", "?") + Record("11", "x", iq: "1", condition: "RU +1500", response: "0")), 8, false, new Rumors()).Failure!.Kind);

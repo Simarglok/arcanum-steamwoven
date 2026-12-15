@@ -896,21 +896,26 @@ public sealed partial class DialogConversation
         }
     }
 
+    private const int SessionRumorFirst = 1000, SessionRumorLast = 2999;
+
     /// <summary>
     /// The ru and rq branches of the original's condition (0x4150D0, cases 17 and 18, ledger RU1–RU2). RU n: n ≥ 0 holds when the PC knows
-    /// rumor n (0x4C58D0), n &lt; 0 when it does not know rumor −n. RQ n: the same with the quelled mark (0x4C5650). The grammar admits
-    /// only 1000..2999 (and the negatives). Registered with <see cref="ReadPcMemory"/> (one method per address).
+    /// rumor n (0x4C58D0), n &lt; 0 when it does not know rumor −n. RQ n: the same with the quelled mark (0x4C5650). Operands outside
+    /// 1000..2999 read as never known and never quelled (no port call). Registered with <see cref="ReadPcMemory"/> (one method per address).
     /// </summary>
     private bool? ReadRumor(ConversationOperation operation)
     {
         var selector = operation is ConversationRumorGate known ? known.Selector : ((ConversationQuellGate)operation).Selector;
-        var rumor = Math.Abs(selector);
+        var rumor = Math.Abs((long)selector);
+        // No range test in the original (0x4C58D0 reads an unset sparse index as 0; 0x4C5650 reads the quell bitmap): a number
+        // outside the session's rumors is never known and never quelled, so `ru -4180` holds for every hero (#4578). Zero is "known" false too.
+        if (rumor is < SessionRumorFirst or > SessionRumorLast) return selector < 0;
         try
         {
             var holds = operation is ConversationRumorGate
-                ? _ports.Rumors!.IsKnown(new DialogRumorQuery(_request.Participants.PlayerCharacter, rumor))
-                : _ports.Rumors!.IsQuelled(rumor);
-            return selector > 0 ? holds : !holds;
+                ? _ports.Rumors!.IsKnown(new DialogRumorQuery(_request.Participants.PlayerCharacter, (int)rumor))
+                : _ports.Rumors!.IsQuelled((int)rumor);
+            return selector >= 0 ? holds : !holds;
         }
         catch (Exception)
         {
