@@ -60,6 +60,7 @@ class ResourceWindow:
     gc_live: float | None
     working_set: float | None
     texture_invalid: bool
+    source: str = ""
 
 
 def parse_resource_line(line: str) -> ResourceWindow | None:
@@ -80,32 +81,37 @@ def parse_resource_line(line: str) -> ResourceWindow | None:
 
 
 def resource_windows(paths: list[Path]) -> list[ResourceWindow]:
-    found: dict[int, ResourceWindow] = {}
+    """The windows of the given logs or report folders, in time order. A window that a report folder's `report.md` and
+    `log.txt` both hold (or two overlapping reports of one session) is kept once: the same reading is the same line."""
+    found: dict[tuple, ResourceWindow] = {}
     for path in paths:
-        files = sorted(path.glob("*/report.md")) + sorted(path.glob("report.md")) + sorted(path.glob("log.txt")) if path.is_dir() else [path]
+        files = (sorted(path.glob("*/report.md")) + sorted(path.glob("*/log.txt")) + sorted(path.glob("report.md"))
+                 + sorted(path.glob("log.txt")) + sorted(path.glob("godot*.log"))) if path.is_dir() else [path]
         for file in files:
             for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
                 if (window := parse_resource_line(line)) is not None:
-                    found[window.t] = window
-    return [found[t] for t in sorted(found)]
+                    key = (window.t, window.gc, window.gc_live, window.working_set, window.frame_max)
+                    found.setdefault(key, ResourceWindow(**{**window.__dict__, "source": str(file)}))
+    return sorted(found.values(), key=lambda window: (window.t, window.gc))
 
 
 def resources_report(windows: list[ResourceWindow], spike_ms: float) -> list[str]:
     out = [f"windows={len(windows)} spike-ms={spike_ms:g}"]
     if any(window.texture_invalid for window in windows):
         out.append("texture counter: 2^43 MiB in some windows (Metal underflow, #3333): not a memory reading")
-    previous: ResourceWindow | None = None
-    for window in windows:
+    for index, window in enumerate(windows):
         flag = "SPIKE" if window.frame_max >= spike_ms else ""
         quiet = ""
-        # Counts are compared only with the window just before (about 30 s earlier); reports taken minutes apart say nothing.
-        if flag and previous is not None and 0 < window.t - previous.t <= 35:
+        # Counts are compared only with the window just before (about 30 s earlier) of the same process: the latest
+        # earlier window whose counts are none higher (a window of another session may share its t).
+        previous = next((earlier for earlier in reversed(windows[:index]) if 0 < window.t - earlier.t <= 35
+                         and all(window.gc[i] >= earlier.gc[i] for i in range(3))), None)
+        if flag and previous is not None:
             moved = [window.gc[i] - previous.gc[i] for i in range(3)]
             quiet = f" gcDelta={moved[0]}/{moved[1]}/{moved[2]}" + (" (no gen1/gen2 in the window)" if moved[1] == 0 and moved[2] == 0 else "")
         out.append(f"t={window.t}s fps={window.fps:g} frameMs={window.frame_avg:g}/{window.frame_p95:g}/{window.frame_max:g} "
                    f"gcLive={window.gc_live if window.gc_live is not None else '?'} workingSet={window.working_set if window.working_set is not None else '?'}"
                    f"{' ' + flag if flag else ''}{quiet}")
-        previous = window
     spikes = [window for window in windows if window.frame_max >= spike_ms]
     out.append(f"summary: {len(spikes)} of {len(windows)} windows at or over {spike_ms:g} ms"
                + (f", max {max(window.frame_max for window in spikes):g} ms" if spikes else ""))
@@ -189,12 +195,20 @@ def corr_report(run: CorrRun, spike_ms: float) -> list[str]:
         out.append("update sections inside the spikes (ms summed): " + " ".join(f"{k}={v:.0f}" for k, v in marks_total.most_common(6)))
     spikes = [(seconds(s["at"]), s) for p in run.phases for s in p.spikes if float(s.get("ms", 0)) >= spike_ms]
     if run.plans and spikes:
+        # A plan line is printed when the plan ends, inside the frame; the spike line comes at the next frame's start. So a
+        # plan belongs to the first spike at or after it, within 1.5 s; each plan counts once.
         matched: Counter = Counter()
-        for at, _ in spikes:
-            near = [p for t, p in run.plans if -1.5 <= at - t <= 0.5 and float(p.get("ms", 0)) >= spike_ms / 2]
-            for plan in near:
-                matched[(plan.get("id", "?"), plan.get("kind", "?"), plan.get("to", "?"), plan.get("found", "?"))] += 1
-        out.append(f"slow plans next to spikes ({sum(matched.values())} of {len(spikes)} spikes):")
+        starts = sorted(at for at, _ in spikes)
+        hit: set[float] = set()
+        for t, plan in run.plans:
+            if float(plan.get("ms", 0)) < spike_ms / 2:
+                continue
+            following = next((at for at in starts if 0 <= at - t <= 1.5), None)
+            if following is None:
+                continue
+            hit.add(following)
+            matched[(plan.get("id", "?"), plan.get("kind", "?"), plan.get("to", "?"), plan.get("found", "?"))] += 1
+        out.append(f"slow plans before spikes: {sum(matched.values())} plans before {len(hit)} of {len(spikes)} spikes:")
         out.extend(f"  {count}x id={key[0]} kind={key[1]} to={key[2]} found={key[3]}" for key, count in matched.most_common(8))
     for _, text in run.alloc[:3]:
         out.append("allocation types: " + text[:300])

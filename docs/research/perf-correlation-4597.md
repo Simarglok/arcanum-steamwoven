@@ -94,7 +94,7 @@ the frame):
 | walking to the bank and back | 121 s | 8 | 713 / 724 | 8 | 0 |
 | robbery tile, "robbery", after | 440 s | 0 | | | |
 | quantity windows and overlay | 186 s | 0 | | | |
-| two travel cycles and two reloads | 1 145 s | 0 | | | |
+| two travel cycles and two reloads | 821 s | 0 | | | |
 | main menu at the end | 196 s | 0 | | | |
 
 39 frames after the load spent 100 ms or more in one section, `TickAreaClock` (the area clock's tick, which steps the
@@ -105,8 +105,9 @@ frame), `Func<CellCoord, CellCoord>` closures, `AreaStepRequest`, `CellCoord[]` 
 wander, tether (90233,84143), radius 4), planning a walk of 3-8 cells to (90229..90230, 84146..84149) that is never
 found, alternately without and with passing critters, each plan 300-370 ms and 780-790 MiB, called from `WanderNode`
 every 300 ms (`WanderRetryMs`). The plans ran from 18:30:20 to 18:37:55 UTC, 8-14 a minute; the last one was when the
-hero walked into the bank. The frame spikes and the plans line up: the report finds 94 plan lines within 1.5 s before the
-spikes, two plans per spike.
+hero walked into the bank. The frame spikes and the plans line up: the report puts 76 plans within 1.5 s before 38 of the
+42 frames of 200 ms or more (two plans each, each plan counted once); the other four frames are the start and the
+first load.
 
 The resource line in the same run says the same as the player's reports: a 30 s window whose maximum frame is above
 500 ms while its gen1 and gen2 counts do not move (the player's windows at t=1752 s, 1783 s and 2225 s), so the stall is
@@ -191,7 +192,7 @@ which gets the evidence as a comment. Source issues are not closed by this PR.
 
 The correlation script reads any game log or Ctrl+B report folder and, for a scaffold run, its measurement log:
 
-    python3 -B tools/local_dev/perf_correlate.py resources ~/Git/arcanum-steamwoven/artifacts/packages/macos/reports/2026-12-13_*
+    python3 -B tools/local_dev/perf_correlate.py resources artifacts/packages/macos/reports/2026-12-13_*    # in the main checkout
     python3 -B tools/local_dev/perf_correlate.py corr <ARC_CORR_LOG file> --game-log <the run's queue log>
 
 `resources` lists the 30 s windows, marks those with a frame at or over `--spike-ms` (200 by default), says when a
