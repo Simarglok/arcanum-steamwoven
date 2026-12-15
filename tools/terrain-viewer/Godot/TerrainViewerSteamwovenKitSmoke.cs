@@ -669,28 +669,48 @@ public partial class TerrainViewerApp
     /// <summary>ARC-DEV-3300: a look capture (ARC_STEAMWOVEN_KIT_LOOK) may put a real master in place of any part's flat colour, so under it no check asks a pixel for a synthetic kit colour; the draws, places, residency and black fields are still asked.</summary>
     private static bool KitLookCapture => System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_LOOK") is { Length: > 0 };
 
+    /// <summary>The smoke's junk pile of the hero's dropped coin (two coins dropped one after the other lie on the hero's tile as a pile; a single dropped item stays a plain ground item): the pile, the hero's gold before, and why there is none (null when there is one).</summary>
+    private (string? Pile, int GoldBefore, string? Skip) DropGoldPile()
+    {
+        var session = _areaSession;
+        var goldBefore = session?.QueryGold() ?? 0;
+        if (session is null || !InventoryActive || InventoryOpen) return (null, goldBefore, "no session or the inventory is already open");
+        if (session.QueryGold() < 2) return (null, goldBefore, "the hero has fewer than two coins");
+        if (!HeroLocationKnown()) return (null, goldBefore, "the hero's tile is not known");
+        var dropped = session.DropHeroGold(session.Version, 1, GoldPileKind());
+        var second = session.DropHeroGold(session.Version, 1, GoldPileKind());
+        var pile = dropped.Disposition == GameSessionDisposition.Changed && second.Disposition == GameSessionDisposition.Changed
+            ? session.QueryJunkPiles().FirstOrDefault(p => p.Items.Any(item => item.Entity == dropped.Item || item.Entity == second.Item))?.Entity : null;
+        return (pile, goldBefore, pile is null ? $"the drop makes no junk pile (dispositions {dropped.Disposition}, {second.Disposition}, piles {session.QueryJunkPiles().Count})" : null);
+    }
+
+    /// <summary>The coins come back out of the pile one by one (a pile's items are looted, not picked up from the ground).</summary>
+    private void ReturnGoldPile(string? pile)
+    {
+        if (pile is not null && _areaSession is { } cleanup)
+            foreach (var item in cleanup.QueryJunkPiles().Where(p => p.Entity == pile).SelectMany(p => p.Items).ToList()) _inventoryHost?.Loot(cleanup, pile, item.Entity);
+    }
+
+    /// <summary>ARC-UI-3358: the Original look's loot window of the same pile (the HD option off), saved as steamwoven-TAG-loot-pile for the composite's first column.</summary>
+    private async Task CaptureLegacyLootPileAsync(string tag, Func<int, Task> frames)
+    {
+        var (pile, _, skip) = DropGoldPile();
+        if (pile is null) { GD.Print($"ARC-UI-3358 legacy loot pile {tag} SKIP {skip}"); return; }
+        OpenInventory(pile);
+        await frames(4);
+        if (_inventoryPanel?.GridAreaForSelfTest is { LootLook: true } area) { area.SetBodyDoll(false); area.SetHeroDoll(false); area.QueueRedraw(); await frames(2); await CaptureHudAsync("steamwoven-" + tag + "-loot-pile", frames); }
+        EndInventory();
+        await frames(3);
+        ReturnGoldPile(pile);
+    }
+
     /// <summary>
     /// ARC-UI-3032 (AC2): the real loot window over the kit background: a junk pile of the hero's dropped coin is opened in the loot window and the window draws neither of its background arts (234 and 221) and takes both doll covers
     /// from the kit; with the kit background gone it draws the arts again and no cover. The step is skipped, and says so, when the smoke's hero has no coin to drop, no known tile or the original arts do not read (the loot look).
     /// </summary>
     private async Task CheckKitLootWindowAsync(string tag, AreaGameBarPanel panel, string root, Func<int, Task> frames, Action<bool, string> require)
     {
-        string? skip = null;
-        string? pile = null;
-        var session = _areaSession;
-        var goldBefore = session?.QueryGold() ?? 0;
-        if (session is null || !InventoryActive || InventoryOpen) skip = "no session or the inventory is already open";
-        else if (session.QueryGold() < 2) skip = "the hero has fewer than two coins";
-        else if (!HeroLocationKnown()) skip = "the hero's tile is not known";
-        else
-        {
-            // Two coins dropped one after the other lie on the hero's tile as a junk pile (a single dropped item stays a plain ground item).
-            var dropped = session.DropHeroGold(session.Version, 1, GoldPileKind());
-            var second = session.DropHeroGold(session.Version, 1, GoldPileKind());
-            pile = dropped.Disposition == GameSessionDisposition.Changed && second.Disposition == GameSessionDisposition.Changed
-                ? session.QueryJunkPiles().FirstOrDefault(p => p.Items.Any(item => item.Entity == dropped.Item || item.Entity == second.Item))?.Entity : null;
-            if (pile is null) skip = $"the drop makes no junk pile (dispositions {dropped.Disposition}, {second.Disposition}, piles {session.QueryJunkPiles().Count})";
-        }
+        var (pile, goldBefore, skip) = DropGoldPile();
         if (skip is null)
         {
             // The real host names the kit window from the interface stack: the smoke override stands down while the loot window is open.
@@ -724,6 +744,17 @@ public partial class TerrainViewerApp
             else
             {
                 require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Loot, $"[{tag}] the open loot window takes the kit's loot background");
+                // ARC-UI-3358 (AC2): with both doll views off (the window as the player opens it) the real loot window draws the pack and holder pits, the two cell grids, the five count pits with their signs and the arrange legend:
+                // the kit's parts where the set has them, else their stand-ins; never bare background.
+                area.SetBodyDoll(false); area.SetHeroDoll(false);
+                AreaKitFixtures.ResetForSelfTest();
+                area.QueueRedraw();
+                await frames(2);
+                string[] lootFields = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"];
+                var lootDrawn = AreaKitFixtures.DrawnForSelfTest;
+                await CaptureHudAsync("steamwoven-" + tag + "-loot-open-dolls-off", frames);
+                require(!area.BodyDoll && !area.HeroDoll && area.KitBackgroundShown && lootFields.All(lootDrawn.Contains),
+                    $"[{tag}] over the kit background the real loot window, doll views off, draws the pits, grids, count pits and signs and the arrange legend (drew {string.Join(",", lootDrawn)})");
                 // Both doll views on (a pile has no body doll, so these show only where the object allows them): the covers drawn are the kit's.
                 area.SetBodyDoll(true); area.SetHeroDoll(true);
                 area.QueueRedraw();
@@ -743,9 +774,7 @@ public partial class TerrainViewerApp
             }
             _smokeKitBackdrop = override_;
             if (InventoryOpen) EndInventory();
-            // The coins come back out of the pile one by one (a pile's items are looted, not picked up from the ground).
-            if (pile is not null && _areaSession is { } cleanup)
-                foreach (var item in cleanup.QueryJunkPiles().Where(p => p.Entity == pile).SelectMany(p => p.Items).ToList()) _inventoryHost?.Loot(cleanup, pile, item.Entity);
+            ReturnGoldPile(pile);
             require(_areaSession is { } after && after.QueryGold() == goldBefore, $"[{tag}] the two dropped coins are back in the hero's purse (had {goldBefore}, has {_areaSession?.QueryGold()})");
         }
         if (skip is not null) GD.Print($"ARC-UI-3032 kit-loot-window {tag} SKIP {skip}");
