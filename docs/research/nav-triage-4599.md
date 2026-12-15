@@ -168,6 +168,8 @@ The fixture is `AreaCritterPassTests.Steps()`: open ground with an NPC record on
 
 ### #4161: the second request for every goal 7 / 55 walk (reused issue)
 
+**Done by ARC-WORLD-4161** as bounded below; the `_today` routine assertion of `NavigationTriage4599Tests` is inverted and the test renamed. `DernholmGuardTests` checks the planner, whose answers did not change: the exact request fails on the bed and the second one ends beside it.
+
 - **Bounded fix.**
   - In `ExecutorRules.RunToTileNode`, ask the `StopsShort` request for every goal 7 and 55 run, not only script walks. Goal 4 keeps its single planner.
   - Correct the comment on the wander node, which says that the world folds in the second request.
