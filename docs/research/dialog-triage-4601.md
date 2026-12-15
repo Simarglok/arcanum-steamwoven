@@ -154,7 +154,7 @@ ordering is in the trace).
 
 | Cause | Issue | Status |
 | --- | --- | --- |
-| `ru` operand outside 1000..2999 blocks the reply (#4578) | #4578 (reused) | blocked on #4601 until this PR merges; bounded fix above |
+| `ru` operand outside 1000..2999 blocks the reply (#4578) | #4578 (reused) | fixed by ARC-SCRIPT-4578 (`ru`/`rq` conditions outside 1000..2999 read never known/quelled) |
 | Created NPCs with a dialog script are not talk targets (#4581) | #4626 (new, filed with this PR) | `status:ready` |
 | Item 2801 source unproven (#4589) | none | next check above; the owner's save is the repro |
 
