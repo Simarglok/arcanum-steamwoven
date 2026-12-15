@@ -74,6 +74,7 @@ class FixtureTests(unittest.TestCase):
         self.assertAlmostEqual(width / (cell.w / 32), 1.0, delta=0.02)
         self.assertEqual(row[-1][:3], fixtures.EDGE)
         self.assertEqual(max(max(p[:3]) for p in row), max(fixtures.EDGE))
+
     def test_every_grid_s_lines_meet_the_original_s(self) -> None:
         """ARC-UI-3342: the cell well laid as the viewer lays it gives the first and last grey line of the original's art, per grid, read from the player's arts 221, 223, 234 and 235 (numbers only)."""
         cell = fixtures.draw("grid.inventory_cells")
