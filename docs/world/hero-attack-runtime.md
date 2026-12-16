@@ -351,8 +351,8 @@ Rules: [ledger BR and NB rows](../research/ledger/combat.md#npc-boomerangs-arc-c
 | Back | `AreaAiHost.NpcBoomerangBack`: the player's dialog ends only in the Original setting (`NpcBoomerangEndsDialog`); a thrower out of combat mode enters it (in a round the turn then goes to a living critter target); outside a round with the player's "auto attack" option on and goals that allow it, the attack starter attacks the target again (running above 8 fatigue). |
 
 Viewer (AREA): `ARC-DEV-282 npc-shot-launch … boomerang`, `ARC-COMBAT-019 boomerang-turn`, then `ARC-COMBAT-3848 npc-boomerang-back
-shot=… thrower=… target=… reattack=…`. Native smoke in the npc-shot stage: `ARC-COMBAT-3848 native-smoke npc-boomerang PASS` (a real
-archer's weapon lent the fields of an installed boomerang). No installed NPC with a boomerang is claimed. Not ready: as the ledger lists.
+shot=… thrower=… target=… reattack=…`. Headless: the opt-in `QuestScenarioNpcShotRealDataTests` (a real
+archer's weapon lent the fields of an installed boomerang; ARC-DEV-4550, was the leg of the `npc-shot` stage). No installed NPC with a boomerang is claimed. Not ready: as the ledger lists.
 
 ## Inventory throw (ARC-COMBAT-023)
 
