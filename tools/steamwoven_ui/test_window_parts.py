@@ -8,7 +8,8 @@ from pathlib import Path
 
 from tools.steamwoven_ui import build_kit, fixtures, pngio, window_parts
 
-STAND_INS = Path(__file__).resolve().parents[1] / "terrain-viewer" / "Godot" / "AreaKitStandIns.cs"
+VIEWER = Path(__file__).resolve().parents[1] / "terrain-viewer"
+STAND_INS = VIEWER / "Godot" / "AreaKitStandIns.cs"
 
 
 class WindowPartTests(unittest.TestCase):
@@ -57,6 +58,15 @@ class WindowPartTests(unittest.TestCase):
                 self.assertIn(f'foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "{part.ident}"', source)
                 continue
             found = re.findall(rf'"{re.escape(part.ident)}", (\d+), (\d+)', source)
+            if part.ident == "fixture.schem_page":  # ARC-UI-4230: not drawn any more; the unruled sheet and its ruling are laid at its corner instead
+                self.assertEqual(found, [])
+                composer = (VIEWER / "Core" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+                view = (VIEWER / "Godot" / "AreaSchematicWindowView.cs").read_text(encoding="utf-8")
+                self.assertIn(f"SchematicSheetAt {{ get; }} = ({x}, {y});", composer)
+                self.assertIn("var (x, y) = SteamwovenKitTable.SchematicSheetAt;", view)
+                for layer in ("SchematicPaper", "SchematicGrid"):
+                    self.assertIn(f"AreaKitFixtures.Layer(SteamwovenKitTable.{layer})", view)
+                continue
             self.assertEqual(found, [(str(x), str(y))], part.ident)
 
     def test_a_frame_of_another_size_is_refused(self) -> None:
