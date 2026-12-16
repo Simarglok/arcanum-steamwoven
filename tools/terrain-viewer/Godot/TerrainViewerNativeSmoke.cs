@@ -92,8 +92,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
                         // ARC-DEV-325 (B10, SM30): only when named, a wolf running at the hero and a maintained spell survive F7 and F8 (AI on, Crash Site, --hero).
                         if (only?.Contains("save-resume") == true) await RunAreaSaveResumeSmokeAsync(result);
-                        // ARC-DEV-264 (B08, SM06): only when named, an aggressive spell cast at a calm animal from afar makes it fight the hero (AI on, Crash Site, --hero).
-                        if (only?.Contains("ai-react") == true) await RunAreaAiReactSmokeAsync(result);
                         // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).
                         if (only?.Contains("fidget") == true) await RunAreaTimedFidgetSmokeAsync();
                         // ARC-AI-1315 (VA4, VAG4): only when named, two NPCs put on one tile are separated by the attack starter's tile-sharer test and by the step apart (goal 68) (AI on, --hero).
@@ -102,8 +100,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("placement-census") == true) await RunAreaPlacementCensusSmokeAsync(result);
                         // ARC-DEV-301 (triage T1): only when named, an NPC's death and its loss of consciousness end the spell runs it casts and take their eye candy off the hero (AI on, Crash Site window, --hero).
                         if (only?.Contains("spell-end") == true) await RunAreaSpellEndSmokeAsync(result);
-                        // ARC-MAGIC-1835 (E1-f follow-up): only when named, one pass of the NPC cast over every spell with an AI list entry, each compared with the hero's cast of it (AI on, Crash Site window, --hero).
-                        if (only?.Contains("ai-cast-pass") == true) await RunAreaAiCastPassSmokeAsync(result);
                         // ARC-DEV-304 (B11, SM09): only when named, the spell holds (stone, paralysis, entangle) written on the hero stop its steps, drop its clicks and let a walk resume after the END (--hero, Crash Site).
                         if (only?.Contains("hold-hero") == true) await RunAreaHoldHeroSmokeAsync(result);
                         // ARC-DEV-1148 (magic audit leftover): only when named, spells 30 and 77 on the hero and 46 and 76 on an NPC add their effects, move the stats and take them off at the END (--hero, Crash Site).

@@ -136,43 +136,27 @@ public partial class TerrainViewerApp
         var runtimeMap = area.Snapshot.RuntimeMap;
         _spellCaster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, AreaEvents,
             id => HeroItemSpells(id, true) ?? _combatHost!.NpcItemSpells(owner, id) ?? _combatHost.ContainerItemSpells(owner, id));
-        // ARC-UI-031: the host's own life steps (a spell's damage, a payment's fatigue, its passes) fire the worn items' spells.
-        var castCombat = new AreaCombatWorld(runtimeMap, AreaScanCritters, AreaCombatantFacts);
-        _spellCaster.ItemTriggers = new SessionItemTriggers(_spellCaster, castCombat);
-        // ARC-MAGIC-049 (E4-e): the goals of the casts a Cast component starts (goal 73) play in the same combat world (the action points of a turn-based round).
-        _spellCaster.CastCombat = castCombat;
-        // ARC-DEV-254: a script's damage asks the victim's taking-damage script (point 0x17) first.
-        _spellCaster.TakingDamage = TakingDamageGoesOn;
-        // ARC-RENDER-1794 (OH2): the damage effect's blood of a hit reads the violence filter as the options set it.
-        _spellCaster.ViolenceFilter = () => _gameSettings.ViolenceFilter;
-        // ARC-MAGIC-1167 (MA-10): a Heal with the raise bit asks a dead target's raise script (point 0x12) first.
-        _spellCaster.RaiseScript = RaiseGoesOn;
-        // ARC-AI-1680: a spell's, trap's or burn's damage step asks a follower's near-death line (0x4AEAB0) as it lands, as the damage step 0x4B4390 does.
-        _spellCaster.DamageStepApplied = AskNearDeathOfCastStep;
-        // ARC-MAGIC-048 (E4-c): the Use component has its target run its own use script (the target is the triggerer too).
-        _spellCaster.UseObject = UseScriptOfCast;
-        // ARC-DEV-281 (B08): an aggressive spell tells the AI of its target that the caster attacked it (the attack event), before the damage lands.
-        _spellCaster.AiNotice = (attacker, victim) => _aiHost?.SpellAttacked(attacker, victim);
-        // ARC-DEV-292: and a damage that took effect on an NPC gives it its immediate AI pass (0x4B52FC), after the life step.
-        _spellCaster.AiStruck = victim => _aiHost?.Struck(victim);
-        // ARC-AI-2402: a worn mana store drained to 0 drops the payer's slot of the AI list cache (0x4CCC40), as the original's payment does.
-        _spellCaster.ManaStoreEmptied = (payer, item) => _aiHost?.ManaStoreEmptied(payer, item);
-        // ARC-TECHNOLOGY-1635 (TT15): a trap's shot flies as a projectile and strikes where it meets the victim.
-        _spellCaster.LaunchTrapShot = LaunchTrapShotFlight;
-        // ARC-MAGIC-035 (MA-4): the social and AI flags (charm and mind control's reactions and peace, fear's flight) run through the AI host.
-        _spellCaster.Social = new AreaSpellSocial(() => _aiHost);
-        // ARC-MAGIC-038 (MA-5 second half): the teleport types of the Movement component (the anti-teleport test, the area helper) ask the world-map data and the shown map.
-        _spellCaster.Teleport = NewSpellTeleportHost();
-        // ARC-DEV-303 (EF9): the Effect component asks the hero's effect tables (effect.mes, the module's gameeffect.mes) for the rule of a number (Entangle's effect 62: speed -5); a rule the session refuses is none.
-        _spellCaster.EffectDefinitions = number =>
+        // ARC-DEV-4420: the hooks are wired by the shared AreaSpellCasterHost, the headless quest kit's too.
+        AreaSpellCasterHost.Wire(_spellCaster, new()
         {
-            try { return _areaEffectRules?.Invoke(number) is { } rule ? SessionEffectDefinition.FromRule(rule) : null; }
-            catch (ArgumentException) { return null; }
-        };
-        // ARC-MAGIC-1644: the TraitIdx rewield (magick and tech points) runs the wield scripts of the NPC's worn items through the inventory host's item script host.
-        _spellCaster.ItemScripts = () => _inventoryHost?.ItemScripts(owner);
-        // ARC-DEV-352 (E1-b): the Summon component creates on this map from the module's prototypes; the eye candies' callbacks call the runs back.
-        WireSummon(_spellCaster);
+            Combat = new AreaCombatWorld(runtimeMap, AreaScanCritters, AreaCombatantFacts),
+            Ai = () => _aiHost,
+            TakingDamage = TakingDamageGoesOn,
+            ViolenceFilter = () => _gameSettings.ViolenceFilter,
+            RaiseScript = RaiseGoesOn,
+            DamageStepApplied = AskNearDeathOfCastStep,
+            UseObject = UseScriptOfCast,
+            LaunchTrapShot = LaunchTrapShotFlight,
+            Teleport = NewSpellTeleportHost(),
+            // The hero's effect tables (effect.mes, the module's gameeffect.mes); a rule the session refuses is none.
+            EffectDefinitions = number =>
+            {
+                try { return _areaEffectRules?.Invoke(number) is { } rule ? SessionEffectDefinition.FromRule(rule) : null; }
+                catch (ArgumentException) { return null; }
+            },
+            ItemScripts = () => _inventoryHost?.ItemScripts(owner),
+            Summon = WireSummon,
+        });
         _spellCastMap = map; _spellCasterStamp = stamp; _spellLogSeen = 0;
         GD.Print($"ARC-MAGIC-015 cast-host map={runtimeMap} records={records.Length} item-triggers=on");
         return _spellCaster;
@@ -202,17 +186,10 @@ public partial class TerrainViewerApp
 
     // ARC-MAGIC-021: the companions' rows where they stand now (the committed cell), none while on another map. ARC-WORLD-102: the NPCs
     // the AI walked stand on their cells too (a caster's range and line of fire, a target's tile).
-    private IReadOnlyDictionary<AreaObjectKey, (long X, long Y)?> SpellPlacedCompanions()
-    {
-        var placed = new Dictionary<AreaObjectKey, (long X, long Y)?>();
-        if (_aiHost is { } ai && _readyArea is { } shown && ai.Scene.RuntimeMap == shown.Snapshot.RuntimeMap)
-            foreach (var mover in ai.Movers.All) placed[mover.Key] = (mover.Cell.X, mover.Cell.Y);
-        // ARC-MAGIC-053: a critter the session created on this map (a summoned creature) stands on its creation cell until the AI host moves it.
-        foreach (var (made, row) in SpellCreatedCritters()) if (!placed.ContainsKey(row.Key)) placed[row.Key] = (made.Cell.X, made.Cell.Y);
-        if (_areaCompanions is not { } group || _readyArea is not { } area || group.Map.RuntimeMap != area.Snapshot.RuntimeMap) return placed;
-        group.PlaceForCast(placed);
-        return placed;
-    }
+    // ARC-DEV-4420: the placement is the shared AreaSpellCasterHost.Placed, the headless quest kit's too.
+    private IReadOnlyDictionary<AreaObjectKey, (long X, long Y)?> SpellPlacedCompanions() =>
+        _readyArea is { } area ? AreaSpellCasterHost.Placed(_aiHost, area.Snapshot.RuntimeMap, SpellCreatedCritters(), _areaCompanions)
+            : new Dictionary<AreaObjectKey, (long X, long Y)?>();
 
     // ARC-DEV-076 (MIG3), ARC-MAGIC-4644: the companions whose rows the shown window does not hold (another window of this map, or their home map): spell targets, casters and party members through their home record.
     private IReadOnlyList<(string Entity, AreaObjectRecord Row)> SpellVisitingCompanions() =>

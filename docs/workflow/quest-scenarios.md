@@ -290,3 +290,13 @@ The hero's feet, requests and turn are shared (`HeroAdapter`); what a live side 
   Still open after ARC-SCRIPT-4325: with the hero's occupancy overlay wired the click on him still opens no talk, so the overlay was not the cause; the viewer's own click was not tried, so whether it is a kit-only gap (the kit picks the approach cell as for a speaker) is not known; the scenario walks to the cell beside him and clicks from there.
 - **Original mode.** The world is built with Steamwoven rules; the Original test switches the session's rules after the Steamwoven-only steps (the walk out of the house, SW1/DW3). The sector reload of the original (DOC5) is run (ARC-SCRIPT-4310): the world opens the shown map's residency and sector cache as the viewer's AI host build does (`UseResidency`, before `StartAi`; `AreaResidency.Open`) and each frame touches the hero's view square (`AreaResidency.TouchView`, the call the viewer's per-frame touch also makes). With the cache (both rule modes) the robbery fight's kill order differs by one danger hook (the robbers die one after the other: the NPCs' first ticks of the arrival fold shift the frames). Drift: the kit's hero cannot walk across the map in a scenario, so `PanView` touches the view square of a far cell instead of the hero's (the hero stays where he is for the AI host's distance gate); the chart of loaded sectors the viewer builds from the cache is not built.
 - **Clock and session.** A synthetic clock profile and an invented half-elf hero; frames are 50 ms of host time with the frame step's clocks.
+
+## AI casts and reactions (ARC-DEV-4420, viewer rules slice S4)
+
+`UseSpells()` before `StartAi()` gives the world a cast host wired as the viewer's (`AreaSpellCasterHost`), its missiles (`AreaSpellLaunch`) and the NPCs' cast eye candy timing (`AreaCastEyeCandy`); `HeroCast` is the hero's cast through
+the host's entry points, without the casting goal. Not wired: taking-damage, raise and use scripts, effect rules, trap shots, drawing.
+
+| Scenario | Retired windowed stage | Asserts |
+| --- | --- | --- |
+| `QuestScenarioAiReactRealDataTests` (town) | `ai-react` | an aggressive missile spell from range: COMBAT_FOCUS on the hero at the hit, the immediate AI pass, the reaction within 10 s of game time, the witnesses' FLEE |
+| `QuestScenarioAiCastPassRealDataTests` (Crash Site) | `ai-cast-pass` | every AI-list spell cast by an NPC and by the hero settles; no run or missile left; BEGIN refusals explained; maintained spells keep run and slot |
