@@ -235,6 +235,10 @@ changes in the same files.
 - *Estimates.* Rule-line figures and the stage mapping are from signatures and short reads; a slice may find less (or a stage that checks
   pixels) and says so in its PR.
 
+**S4 status, first slice (ARC-DEV-4420, the AI cast group).** The stage reading found that `ai-cast-pass` and `ai-react` need a whole cast host, so the slice moves its wiring (`AreaSpellCasterHost`, with the placement of the cast map's rows and the
+orphan eye-candy callbacks), the missile launch (`AreaSpellLaunch`) and the choice of cast eye-candy clips (`AreaCastEyeCandy`) into `Arcanum.World`, gives the quest kit a cast host and replaces both stages with headless scenarios
+(median 50.3 s and 4.3 s of recorded runs freed, about 55 s). The hero's casting goal and its queue stay in the viewer (S5): the headless hero leg uses the cast host's entry points. The AI stages left (#4733) and the script and door part (#4734) are filed.
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move

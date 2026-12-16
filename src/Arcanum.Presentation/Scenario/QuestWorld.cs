@@ -389,7 +389,7 @@ public sealed partial class QuestWorld : IDisposable
         if (_ai is not { } ai || Dialog.ConversationOpen && !_spellsAsked) return;
         foreach (var notice in ai.DrainNotices())
             if (notice.Kind == AreaAiNoticeKind.Missile) LaunchNpcMissile(notice);
-            else if (notice.Kind == AreaAiNoticeKind.Hit && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
+            else if (notice.Kind == AreaAiNoticeKind.Hit && !Dialog.ConversationOpen && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
     }
 
     // The entered-cell notices of the AI host wait in the shared queue and run as the viewer's do (a carried companion named by its home map); they wait while a conversation is open.

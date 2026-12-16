@@ -75,59 +75,59 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             }
         }
 
-            // The pairs: every spell of an AI list with the kind of target the chooser gives it ("self", "foe", "ally": a dead ally); a spell in two lists with the same kind is run once.
-            var pairs = new List<(int Spell, string Kind, string Lists)>();
-            foreach (var list in Enum.GetValues<AiActionList>())
-                foreach (var spell in caster.AiLists[list])
-                {
-                    var kind = list switch
-                    {
-                        AiActionList.Offensive => "foe",
-                        AiActionList.Defensive => caster.AiLists.DefensiveSecond(spell) != 0 ? "foe" : "self",
-                        AiActionList.Resurrect => "ally",
-                        _ => "self",
-                    };
-                    var index = pairs.FindIndex(p => p.Spell == spell && p.Kind == kind);
-                    if (index >= 0) pairs[index] = pairs[index] with { Lists = pairs[index].Lists + "+" + list };
-                    else pairs.Add((spell, kind, list.ToString()));
-                }
-            Require(pairs.Count > 0, "the AI lists name spells");
-
-
-            void RestoreFlags(string id)
+        // The pairs: every spell of an AI list with the kind of target the chooser gives it ("self", "foe", "ally": a dead ally); a spell in two lists with the same kind is run once.
+        var pairs = new List<(int Spell, string Kind, string Lists)>();
+        foreach (var list in Enum.GetValues<AiActionList>())
+            foreach (var spell in caster.AiLists[list])
             {
-                if (!flagsOf.TryGetValue(id, out var was)) { flagsOf[id] = session.QueryObjectFlags(id); return; }
-                var now = session.QueryObjectFlags(id);
-                // An extra set bit is off again (the data lacks it unless the baseline had it cleared, which the write then keeps); an extra cleared bit is on again (the data has it unless the baseline had it set): with the data's
-                // value given, the write drops the change instead of leaving a record of the opposite write, so the critter's written flags end as they began.
-                void Field(SessionObjectFlagField field, int nowSet, int nowCleared, int wasSet, int wasCleared)
+                var kind = list switch
                 {
-                    if ((nowSet & ~wasSet & ~wasCleared) is not 0 and var setOff) session.WriteObjectFlag(session.Version, id, field, setOff, false, false);
-                    if ((nowSet & ~wasSet & wasCleared) is not 0 and var setOffKept) session.WriteObjectFlag(session.Version, id, field, setOffKept, false);
-                    if ((nowCleared & ~wasCleared & ~wasSet) is not 0 and var clearedOn) session.WriteObjectFlag(session.Version, id, field, clearedOn, true, true);
-                    if ((nowCleared & ~wasCleared & wasSet) is not 0 and var clearedOnKept) session.WriteObjectFlag(session.Version, id, field, clearedOnKept, true);
-                }
-                Field(SessionObjectFlagField.Spell, now.SpellSet, now.SpellCleared, was.SpellSet, was.SpellCleared);
-                Field(SessionObjectFlagField.Critter, now.CritterSet, now.CritterCleared, was.CritterSet, was.CritterCleared);
-                Field(SessionObjectFlagField.Object, now.ObjectSet, now.ObjectCleared, was.ObjectSet, was.ObjectCleared);
-                Field(SessionObjectFlagField.Critter2, now.Critter2Set, now.Critter2Cleared, was.Critter2Set, was.Critter2Cleared);
-                Field(SessionObjectFlagField.Blit, now.BlitSet, now.BlitCleared, was.BlitSet, was.BlitCleared);
-                Field(SessionObjectFlagField.Npc, now.NpcSet, now.NpcCleared, was.NpcSet, was.NpcCleared);
+                    AiActionList.Offensive => "foe",
+                    AiActionList.Defensive => caster.AiLists.DefensiveSecond(spell) != 0 ? "foe" : "self",
+                    AiActionList.Resurrect => "ally",
+                    _ => "self",
+                };
+                var index = pairs.FindIndex(p => p.Spell == spell && p.Kind == kind);
+                if (index >= 0) pairs[index] = pairs[index] with { Lists = pairs[index].Lists + "+" + list };
+                else pairs.Add((spell, kind, list.ToString()));
             }
+        Require(pairs.Count > 0, "the AI lists name spells");
+
+
+        void RestoreFlags(string id)
+        {
+            if (!flagsOf.TryGetValue(id, out var was)) { flagsOf[id] = session.QueryObjectFlags(id); return; }
+            var now = session.QueryObjectFlags(id);
+            // An extra set bit is off again (the data lacks it unless the baseline had it cleared, which the write then keeps); an extra cleared bit is on again (the data has it unless the baseline had it set): with the data's
+            // value given, the write drops the change instead of leaving a record of the opposite write, so the critter's written flags end as they began.
+            void Field(SessionObjectFlagField field, int nowSet, int nowCleared, int wasSet, int wasCleared)
+            {
+                if ((nowSet & ~wasSet & ~wasCleared) is not 0 and var setOff) session.WriteObjectFlag(session.Version, id, field, setOff, false, false);
+                if ((nowSet & ~wasSet & wasCleared) is not 0 and var setOffKept) session.WriteObjectFlag(session.Version, id, field, setOffKept, false);
+                if ((nowCleared & ~wasCleared & ~wasSet) is not 0 and var clearedOn) session.WriteObjectFlag(session.Version, id, field, clearedOn, true, true);
+                if ((nowCleared & ~wasCleared & wasSet) is not 0 and var clearedOnKept) session.WriteObjectFlag(session.Version, id, field, clearedOnKept, true);
+            }
+            Field(SessionObjectFlagField.Spell, now.SpellSet, now.SpellCleared, was.SpellSet, was.SpellCleared);
+            Field(SessionObjectFlagField.Critter, now.CritterSet, now.CritterCleared, was.CritterSet, was.CritterCleared);
+            Field(SessionObjectFlagField.Object, now.ObjectSet, now.ObjectCleared, was.ObjectSet, was.ObjectCleared);
+            Field(SessionObjectFlagField.Critter2, now.Critter2Set, now.Critter2Cleared, was.Critter2Set, was.Critter2Cleared);
+            Field(SessionObjectFlagField.Blit, now.BlitSet, now.BlitCleared, was.BlitSet, was.BlitCleared);
+            Field(SessionObjectFlagField.Npc, now.NpcSet, now.NpcCleared, was.NpcSet, was.NpcCleared);
+        }
         var touched = new List<string> { entity, SessionSpellCaster.Hero };
         if (ally is { } first) touched.Add(first.Entity);
         if (foe is { } far && !touched.Contains(far.Entity)) touched.Add(far.Entity);
         foreach (var id in touched) RestoreFlags(id);
-            void CalmWithoutDemaintain(IEnumerable<string> ids)
-            {
-                foreach (var id in ids)
-                    if (session.QueryDanger(id).State != DangerState.None)
-                    {
-                        session.SetDangerState(session.Version, new SessionDangerRequest { Entity = id, State = DangerState.Flee });
-                        session.SetDangerState(session.Version, new SessionDangerRequest { Entity = id, State = DangerState.None });
-                        Require(!session.QueryDanger(id).Flags.HasFlag(DangerFlags.Fighting) && !session.QueryDanger(id).Flags.HasFlag(DangerFlags.DemaintainSpells), $"the calm of {id} left FIGHTING or DEMAINTAIN_SPELLS set ({session.QueryDanger(id).Flags}; a flee request may have turned into combat focus)");
-                    }
-            }
+        void CalmWithoutDemaintain(IEnumerable<string> ids)
+        {
+            foreach (var id in ids)
+                if (session.QueryDanger(id).State != DangerState.None)
+                {
+                    session.SetDangerState(session.Version, new SessionDangerRequest { Entity = id, State = DangerState.Flee });
+                    session.SetDangerState(session.Version, new SessionDangerRequest { Entity = id, State = DangerState.None });
+                    Require(!session.QueryDanger(id).Flags.HasFlag(DangerFlags.Fighting) && !session.QueryDanger(id).Flags.HasFlag(DangerFlags.DemaintainSpells), $"the calm of {id} left FIGHTING or DEMAINTAIN_SPELLS set ({session.QueryDanger(id).Flags}; a flee request may have turned into combat focus)");
+                }
+        }
         // The runs end as the original ends a caster's maintained spells (0x457450: by event), then what is left is forced to end.
         void EndRuns()
         {
@@ -188,124 +188,124 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             return new(true, null, frames, stuck, kinds, paid, session.QuerySpellRuns()[id] is not null, held);
         }
         string? heroCastWhy = null;
-            // The kinds a difference of caster or target explains by themselves (the payment, the messages for the local player, the hero-only effect and identify events, experience) are set aside; damage and heal are compared by presence.
-            var aside = new HashSet<string> { "FatiguePaid", "Message", "Freed", "ExperienceGiven", "ExperienceNotSaved", "EffectAdded", "EffectRemoved", "EffectNotSaved", "IdentifyCritter", "IdentifyContainer", "IdentifyItem", "ItemIdentified", "ItemIdentifyNotSaved" };
-            var byPresence = new HashSet<string> { "Damaged", "Resisted", "Healed", "DamageVetoed" };
-            static string Show(Side s) => s.Started
-                ? $"started frames={s.Frames}{(s.Stuck ? " STUCK" : "")} alive={s.Alive} maintained={s.Maintained} paid={s.Paid} [{string.Join(",", s.Kinds.Select(k => $"{k.Key}:{k.Value}"))}]"
-                : "no run (" + s.Why + ")";
+        // The kinds a difference of caster or target explains by themselves (the payment, the messages for the local player, the hero-only effect and identify events, experience) are set aside; damage and heal are compared by presence.
+        var aside = new HashSet<string> { "FatiguePaid", "Message", "Freed", "ExperienceGiven", "ExperienceNotSaved", "EffectAdded", "EffectRemoved", "EffectNotSaved", "IdentifyCritter", "IdentifyContainer", "IdentifyItem", "ItemIdentified", "ItemIdentifyNotSaved" };
+        var byPresence = new HashSet<string> { "Damaged", "Resisted", "Healed", "DamageVetoed" };
+        static string Show(Side s) => s.Started
+            ? $"started frames={s.Frames}{(s.Stuck ? " STUCK" : "")} alive={s.Alive} maintained={s.Maintained} paid={s.Paid} [{string.Join(",", s.Kinds.Select(k => $"{k.Key}:{k.Value}"))}]"
+            : "no run (" + s.Why + ")";
 
-            var maintainedSelf = new HashSet<int> { 10, 15, 20, 25, 30, 40, 45 };
-            int ran = 0, differs = 0, notRun = 0, refused = 0, notComparable = 0, foeLegs = 0, ledLegs = 0;
-            var differing = new List<int>();
-            var unexplained = new List<int>();
-            foreach (var (spell, kind, lists) in pairs)
+        var maintainedSelf = new HashSet<int> { 10, 15, 20, 25, 30, 40, 45 };
+        int ran = 0, differs = 0, notRun = 0, refused = 0, notComparable = 0, foeLegs = 0, ledLegs = 0;
+        var differing = new List<int>();
+        var unexplained = new List<int>();
+        foreach (var (spell, kind, lists) in pairs)
+        {
+            // Resurrect needs a dead ally; without one nearby the pair is not run.
+            if (kind == "ally" && ally is null) { notRun++; Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} NOT-RUN (no other NPC within eight cells to be the dead ally)"); continue; }
+            string HeroTarget() => kind == "ally" ? ally!.Value.Entity : SessionSpellCaster.Hero;
+            void Kill() { if (kind == "ally") session.ApplyDamage(session.Version, ally!.Value.Life, new LifeDamage { HitPoints = 1_000_000 }); }
+            // A follower of the hero is not set against it (a hero's attack on a follower is the follow check's business, not this cast's), so the led leg casts with no attack notice.
+            Side NpcCast(string at, bool attacked = true)
             {
-                // Resurrect needs a dead ally; without one nearby the pair is not run.
-                if (kind == "ally" && ally is null) { notRun++; Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} NOT-RUN (no other NPC within eight cells to be the dead ally)"); continue; }
-                string HeroTarget() => kind == "ally" ? ally!.Value.Entity : SessionSpellCaster.Hero;
-                void Kill() { if (kind == "ally") session.ApplyDamage(session.Version, ally!.Value.Life, new LifeDamage { HitPoints = 1_000_000 }); }
-                // A follower of the hero is not set against it (a hero's attack on a follower is the follow check's business, not this cast's), so the led leg casts with no attack notice.
-                Side NpcCast(string at, bool attacked = true)
-                {
-                    if (attacked) host.HeroAttacked(entity);
-                    return Observe(entity, spell, () => host.PerformChoice(entity, new AiPassChoice(AiPassAction.Cast, spell, 0, null, at)),
-                        () => host.RunOf(entity)?.Frames.Any(g => g.SpellRun is not null) == true, () => host.TraceOf(entity)?.Cast is { } trace && trace.StartsWith($"cast {spell} ", StringComparison.Ordinal) ? trace : "no cast of this spell in the trace (the perform did not reach the cast)");
-                }
-
-                // The NPC's own cast, at the target the chooser would give it (its run must settle and leave nothing); the comparison with the hero's cast is between the same target (the hero: a cast at self for a self spell), so
-                // that only the caster differs (a PC target and an NPC target are written differently, SO and XR5): an NPC cast at the hero too when its own target is another.
-                // ARC-MAGIC-2655: a healing or cure spell's area asks for a damaged or poisoned target (0x100000, 0x400000: the invocation check refuses a whole one), as the chooser's own pick would be, so its target is hurt first.
-                void Hurt(SessionLifeTarget life)
-                {
-                    if (lists.Contains("Healing", StringComparison.Ordinal)) session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = 10 });
-                    if (lists.Contains("CurePoison", StringComparison.Ordinal)) session.ApplyDamage(session.Version, life, new LifeDamage { Poison = 5 });
-                }
-                Reset(); Kill(); if (kind == "self") Hurt(npcLife);
-                var npc = NpcCast(kind == "self" ? entity : kind == "foe" ? AiSchedulerRules.Pc : ally!.Value.Entity);
-                Side npcAtHero = npc;
-                if (kind == "self") { Reset(); Hurt(SessionLifeTarget.Hero); npcAtHero = NpcCast(AiSchedulerRules.Pc); }
-                Reset(); Kill(); if (kind == "self") Hurt(SessionLifeTarget.Hero);
-                var heroCast = Observe(SessionSpellCaster.Hero, spell, () => heroCastWhy = world.HeroCast(spell, HeroTarget(), SpellLocation.None, byScript: true).Why,
-                    () => false, () => heroCastWhy + " | hero " + session.QueryHeroLife()?.Status);
-                Reset();
-
-                // ARC-AI-2678 (ledger AP3, exe 0x4ABF10 / 0x4AAF50 / 0x4ABC70): the chooser's target for a spell whose area the stage's first target fails. Offensive is cast at the pass target, a foe that is never the NPC itself (a PC or another NPC);
-                // Flee at the NPC itself, which passes a party-only area only when the leader chain (0x45DDA0) ends in a PC. So a spell whose area excludes PCs is cast at an NPC foe, a self-only Offensive spell is refused at every foe (the original
-                // never casts it from the Offensive list), and a party-only Flee spell is cast by an NPC that follows the hero.
-                var extra = "";
-                var firstRefusal = (kind == "self" ? npc : npcAtHero) is { Started: false, Why: { } firstWhy } && firstWhy.Contains("check NoValidTarget", StringComparison.Ordinal) ? ExplainBeginRefusal(firstWhy) : null;
-                if (kind == "foe" && firstRefusal is not null)
-                {
-                    Require(foe is not null, $"spell {spell} is refused at the hero for its area, so an NPC foe must be cast at, but the map has no other NPC");
-                    var foeNpc = foe!.Value;
-                    Reset();
-                    var atFoe = NpcCast(foeNpc.Entity); foeLegs++;
-                    Reset();
-                    var atFoeRefusal = !atFoe.Started && atFoe.Why?.Contains("check NoValidTarget", StringComparison.Ordinal) == true ? ExplainBeginRefusal(atFoe.Why) : null;
-                    extra = " | npc at an NPC foe: " + Show(atFoe) + (atFoeRefusal is not null ? " | NPC-REFUSED (" + atFoeRefusal + ")" : "");
-                    Require(!atFoe.Stuck, $"the NPC's cast of spell {spell} at an NPC foe never settled: {Show(atFoe)}");
-                    if (firstRefusal.Contains("self-only", StringComparison.Ordinal)) Require(!atFoe.Started && atFoeRefusal?.Contains("self-only", StringComparison.Ordinal) == true, $"spell {spell} has a self-only area, so the original refuses it at an NPC foe too (it never casts it from the Offensive list): {Show(atFoe)}");
-                    else
-                    {
-                        // The nearest other NPC of the map is the foe, whatever it is and wherever it stands, so it may still fail the range or an animal bit (the area test's other bits); what the pass pins is that the PC-excluding bit no longer refuses it.
-                        Require(atFoeRefusal?.Contains("excludes PCs", StringComparison.Ordinal) != true, $"spell {spell} excludes PCs, which an NPC foe is not: {Show(atFoe)}");
-                    }
-                }
-                else if (kind == "self" && firstRefusal?.Contains("party-only", StringComparison.Ordinal) == true)
-                {
-                    Reset();
-                    var join = session.ForceJoinParty(session.Version, entity);
-                    Require(join.Disposition != GameSessionDisposition.Rejected, "the NPC joined the party for the party-only spell: " + join.Failure);
-                    Side led; GameSessionMutationResult leftParty;
-                    // The cast runs while the NPC follows (the party-only area asks for a PC at the top of its leader chain); the calm goes after the NPC has left again.
-                    try { led = NpcCast(entity, false); ledLegs++; }
-                    finally { leftParty = session.LeaveParty(session.Version, entity, new PartyLeave(Force: true)); }
-                    Require(leftParty.Disposition != GameSessionDisposition.Rejected && session.QueryCompanion(entity).Standing == CompanionStanding.Free, $"the NPC left the party again after spell {spell}: {leftParty.Failure}");
-                    Reset();
-                    var ledRefusal = !led.Started && led.Why?.Contains("check NoValidTarget", StringComparison.Ordinal) == true ? ExplainBeginRefusal(led.Why) : null;
-                    extra = " | npc led by the hero: " + Show(led) + (ledRefusal is not null ? " | NPC-REFUSED (" + ledRefusal + ")" : "");
-                    Require(!led.Stuck, $"the NPC's cast of spell {spell} while following the hero never settled: {Show(led)}");
-                    Require(led.Started, $"spell {spell} has a party-only area, which an NPC led by a PC passes (0x45DDA0): {Show(led)}");
-                }
-
-                // The NPC's invocation check tests its BEGIN area for a parent that is no PC (0x4564E0) and the hero's does not, so an NPC refusal is no difference of the run: it is counted apart (an issue names why). A hero run that
-                // the release's re-check freed with nothing done (a tile spell cast at an object) has nothing to compare.
-                var differences = new List<string>();
-                string? apart = null;
-                var npcComponents = npcAtHero.Kinds.Keys.Where(k => !aside.Contains(k)).Any();
-                var heroComponents = heroCast.Kinds.Keys.Where(k => !aside.Contains(k)).Any();
-                if (!npcAtHero.Started && heroCast.Started && npcAtHero.Why?.Contains("check NoValidTarget", StringComparison.Ordinal) == true)
-                {
-                    var reason = ExplainBeginRefusal(npcAtHero.Why);
-                    apart = "NPC-REFUSED (" + (reason ?? "UNEXPLAINED") + ") " + npcAtHero.Why.Split(" | ")[0].Trim(); refused++;
-                    if (reason is null) unexplained.Add(spell);
-                }
-                else if (npcAtHero.Started && heroCast.Started && npcComponents && !heroComponents) { apart = "HERO-NOT-COMPARABLE (its run was freed at the release's re-check with nothing done)"; notComparable++; }
-                else if (npcAtHero.Started != heroCast.Started) differences.Add($"started npc={npcAtHero.Started} hero={heroCast.Started}");
-                else if (npcAtHero.Started)
-                {
-                    foreach (var name in npcAtHero.Kinds.Keys.Union(heroCast.Kinds.Keys).Where(k => !aside.Contains(k)).Order(StringComparer.Ordinal))
-                    {
-                        var a = npcAtHero.Kinds.GetValueOrDefault(name); var b = heroCast.Kinds.GetValueOrDefault(name);
-                        if (byPresence.Contains(name) ? (a > 0) != (b > 0) : a != b) differences.Add($"{name} npc={a} hero={b}");
-                    }
-                    if (npcAtHero.Alive != heroCast.Alive || npcAtHero.Maintained != heroCast.Maintained) differences.Add($"after the cast alive npc={npcAtHero.Alive} hero={heroCast.Alive}, maintained npc={npcAtHero.Maintained} hero={heroCast.Maintained}");
-                }
-                ran++;
-                if (differences.Count > 0) { differs++; differing.Add(spell); }
-                Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} npc: {Show(npc)}" + (ReferenceEquals(npc, npcAtHero) ? "" : " | npc at the hero: " + Show(npcAtHero))
-                    + " | hero: " + Show(heroCast) + (apart is not null ? " | " + apart : "") + extra + (differences.Count > 0 ? " | DIFF " + string.Join("; ", differences) : ""));
-                Require(!npcAtHero.Stuck, $"the NPC's cast of spell {spell} at the hero never settled: {Show(npcAtHero)}");
-                Require(!npc.Stuck, $"the NPC's cast of spell {spell} never settled: {Show(npc)}");
-                Require(!heroCast.Stuck, $"the hero's cast of spell {spell} never settled: {Show(heroCast)}");
-                // ARC-MAGIC-2654 (ledger AP4): a maintained Defensive spell an NPC casts at itself keeps its run and its maintenance slot while the NPC fights; only leaving combat ends it (the AI gate's demaintain, UE5).
-                if (maintainedSelf.Contains(spell) && kind == "self") Require(npc.Started && npc.Alive && npc.Maintained, $"the NPC's maintained spell {spell} cast at itself keeps its run and slot: {Show(npc)}");
+                if (attacked) host.HeroAttacked(entity);
+                return Observe(entity, spell, () => host.PerformChoice(entity, new AiPassChoice(AiPassAction.Cast, spell, 0, null, at)),
+                    () => host.RunOf(entity)?.Frames.Any(g => g.SpellRun is not null) == true, () => host.TraceOf(entity)?.Cast is { } trace && trace.StartsWith($"cast {spell} ", StringComparison.Ordinal) ? trace : "no cast of this spell in the trace (the perform did not reach the cast)");
             }
-            var leftOver = session.QuerySpellRuns().Runs.Where(r => !baseline.Contains(r.Id)).Select(r => r.Id).ToArray();
-            Require(leftOver.Length == 0, $"no run is left after the pass: {string.Join(",", leftOver)}");
-            Require(ran > 0, "at least one pair ran");
-            Require(unexplained.Count == 0, $"every NPC refusal by the BEGIN-area test is explained by an area bit the original tests too (ARC-MAGIC-2655); not explained: {string.Join(",", unexplained)}");
+
+            // The NPC's own cast, at the target the chooser would give it (its run must settle and leave nothing); the comparison with the hero's cast is between the same target (the hero: a cast at self for a self spell), so
+            // that only the caster differs (a PC target and an NPC target are written differently, SO and XR5): an NPC cast at the hero too when its own target is another.
+            // ARC-MAGIC-2655: a healing or cure spell's area asks for a damaged or poisoned target (0x100000, 0x400000: the invocation check refuses a whole one), as the chooser's own pick would be, so its target is hurt first.
+            void Hurt(SessionLifeTarget life)
+            {
+                if (lists.Contains("Healing", StringComparison.Ordinal)) session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = 10 });
+                if (lists.Contains("CurePoison", StringComparison.Ordinal)) session.ApplyDamage(session.Version, life, new LifeDamage { Poison = 5 });
+            }
+            Reset(); Kill(); if (kind == "self") Hurt(npcLife);
+            var npc = NpcCast(kind == "self" ? entity : kind == "foe" ? AiSchedulerRules.Pc : ally!.Value.Entity);
+            Side npcAtHero = npc;
+            if (kind == "self") { Reset(); Hurt(SessionLifeTarget.Hero); npcAtHero = NpcCast(AiSchedulerRules.Pc); }
+            Reset(); Kill(); if (kind == "self") Hurt(SessionLifeTarget.Hero);
+            var heroCast = Observe(SessionSpellCaster.Hero, spell, () => heroCastWhy = world.HeroCast(spell, HeroTarget(), SpellLocation.None, byScript: true).Why,
+                () => false, () => heroCastWhy + " | hero " + session.QueryHeroLife()?.Status);
+            Reset();
+
+            // ARC-AI-2678 (ledger AP3, exe 0x4ABF10 / 0x4AAF50 / 0x4ABC70): the chooser's target for a spell whose area the stage's first target fails. Offensive is cast at the pass target, a foe that is never the NPC itself (a PC or another NPC);
+            // Flee at the NPC itself, which passes a party-only area only when the leader chain (0x45DDA0) ends in a PC. So a spell whose area excludes PCs is cast at an NPC foe, a self-only Offensive spell is refused at every foe (the original
+            // never casts it from the Offensive list), and a party-only Flee spell is cast by an NPC that follows the hero.
+            var extra = "";
+            var firstRefusal = (kind == "self" ? npc : npcAtHero) is { Started: false, Why: { } firstWhy } && firstWhy.Contains("check NoValidTarget", StringComparison.Ordinal) ? ExplainBeginRefusal(firstWhy) : null;
+            if (kind == "foe" && firstRefusal is not null)
+            {
+                Require(foe is not null, $"spell {spell} is refused at the hero for its area, so an NPC foe must be cast at, but the map has no other NPC");
+                var foeNpc = foe!.Value;
+                Reset();
+                var atFoe = NpcCast(foeNpc.Entity); foeLegs++;
+                Reset();
+                var atFoeRefusal = !atFoe.Started && atFoe.Why?.Contains("check NoValidTarget", StringComparison.Ordinal) == true ? ExplainBeginRefusal(atFoe.Why) : null;
+                extra = " | npc at an NPC foe: " + Show(atFoe) + (atFoeRefusal is not null ? " | NPC-REFUSED (" + atFoeRefusal + ")" : "");
+                Require(!atFoe.Stuck, $"the NPC's cast of spell {spell} at an NPC foe never settled: {Show(atFoe)}");
+                if (firstRefusal.Contains("self-only", StringComparison.Ordinal)) Require(!atFoe.Started && atFoeRefusal?.Contains("self-only", StringComparison.Ordinal) == true, $"spell {spell} has a self-only area, so the original refuses it at an NPC foe too (it never casts it from the Offensive list): {Show(atFoe)}");
+                else
+                {
+                    // The nearest other NPC of the map is the foe, whatever it is and wherever it stands, so it may still fail the range or an animal bit (the area test's other bits); what the pass pins is that the PC-excluding bit no longer refuses it.
+                    Require(atFoeRefusal?.Contains("excludes PCs", StringComparison.Ordinal) != true, $"spell {spell} excludes PCs, which an NPC foe is not: {Show(atFoe)}");
+                }
+            }
+            else if (kind == "self" && firstRefusal?.Contains("party-only", StringComparison.Ordinal) == true)
+            {
+                Reset();
+                var join = session.ForceJoinParty(session.Version, entity);
+                Require(join.Disposition != GameSessionDisposition.Rejected, "the NPC joined the party for the party-only spell: " + join.Failure);
+                Side led; GameSessionMutationResult leftParty;
+                // The cast runs while the NPC follows (the party-only area asks for a PC at the top of its leader chain); the calm goes after the NPC has left again.
+                try { led = NpcCast(entity, false); ledLegs++; }
+                finally { leftParty = session.LeaveParty(session.Version, entity, new PartyLeave(Force: true)); }
+                Require(leftParty.Disposition != GameSessionDisposition.Rejected && session.QueryCompanion(entity).Standing == CompanionStanding.Free, $"the NPC left the party again after spell {spell}: {leftParty.Failure}");
+                Reset();
+                var ledRefusal = !led.Started && led.Why?.Contains("check NoValidTarget", StringComparison.Ordinal) == true ? ExplainBeginRefusal(led.Why) : null;
+                extra = " | npc led by the hero: " + Show(led) + (ledRefusal is not null ? " | NPC-REFUSED (" + ledRefusal + ")" : "");
+                Require(!led.Stuck, $"the NPC's cast of spell {spell} while following the hero never settled: {Show(led)}");
+                Require(led.Started, $"spell {spell} has a party-only area, which an NPC led by a PC passes (0x45DDA0): {Show(led)}");
+            }
+
+            // The NPC's invocation check tests its BEGIN area for a parent that is no PC (0x4564E0) and the hero's does not, so an NPC refusal is no difference of the run: it is counted apart (an issue names why). A hero run that
+            // the release's re-check freed with nothing done (a tile spell cast at an object) has nothing to compare.
+            var differences = new List<string>();
+            string? apart = null;
+            var npcComponents = npcAtHero.Kinds.Keys.Where(k => !aside.Contains(k)).Any();
+            var heroComponents = heroCast.Kinds.Keys.Where(k => !aside.Contains(k)).Any();
+            if (!npcAtHero.Started && heroCast.Started && npcAtHero.Why?.Contains("check NoValidTarget", StringComparison.Ordinal) == true)
+            {
+                var reason = ExplainBeginRefusal(npcAtHero.Why);
+                apart = "NPC-REFUSED (" + (reason ?? "UNEXPLAINED") + ") " + npcAtHero.Why.Split(" | ")[0].Trim(); refused++;
+                if (reason is null) unexplained.Add(spell);
+            }
+            else if (npcAtHero.Started && heroCast.Started && npcComponents && !heroComponents) { apart = "HERO-NOT-COMPARABLE (its run was freed at the release's re-check with nothing done)"; notComparable++; }
+            else if (npcAtHero.Started != heroCast.Started) differences.Add($"started npc={npcAtHero.Started} hero={heroCast.Started}");
+            else if (npcAtHero.Started)
+            {
+                foreach (var name in npcAtHero.Kinds.Keys.Union(heroCast.Kinds.Keys).Where(k => !aside.Contains(k)).Order(StringComparer.Ordinal))
+                {
+                    var a = npcAtHero.Kinds.GetValueOrDefault(name); var b = heroCast.Kinds.GetValueOrDefault(name);
+                    if (byPresence.Contains(name) ? (a > 0) != (b > 0) : a != b) differences.Add($"{name} npc={a} hero={b}");
+                }
+                if (npcAtHero.Alive != heroCast.Alive || npcAtHero.Maintained != heroCast.Maintained) differences.Add($"after the cast alive npc={npcAtHero.Alive} hero={heroCast.Alive}, maintained npc={npcAtHero.Maintained} hero={heroCast.Maintained}");
+            }
+            ran++;
+            if (differences.Count > 0) { differs++; differing.Add(spell); }
+            Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} npc: {Show(npc)}" + (ReferenceEquals(npc, npcAtHero) ? "" : " | npc at the hero: " + Show(npcAtHero))
+                + " | hero: " + Show(heroCast) + (apart is not null ? " | " + apart : "") + extra + (differences.Count > 0 ? " | DIFF " + string.Join("; ", differences) : ""));
+            Require(!npcAtHero.Stuck, $"the NPC's cast of spell {spell} at the hero never settled: {Show(npcAtHero)}");
+            Require(!npc.Stuck, $"the NPC's cast of spell {spell} never settled: {Show(npc)}");
+            Require(!heroCast.Stuck, $"the hero's cast of spell {spell} never settled: {Show(heroCast)}");
+            // ARC-MAGIC-2654 (ledger AP4): a maintained Defensive spell an NPC casts at itself keeps its run and its maintenance slot while the NPC fights; only leaving combat ends it (the AI gate's demaintain, UE5).
+            if (maintainedSelf.Contains(spell) && kind == "self") Require(npc.Started && npc.Alive && npc.Maintained, $"the NPC's maintained spell {spell} cast at itself keeps its run and slot: {Show(npc)}");
+        }
+        var leftOver = session.QuerySpellRuns().Runs.Where(r => !baseline.Contains(r.Id)).Select(r => r.Id).ToArray();
+        Require(leftOver.Length == 0, $"no run is left after the pass: {string.Join(",", leftOver)}");
+        Require(ran > 0, "at least one pair ran");
+        Require(unexplained.Count == 0, $"every NPC refusal by the BEGIN-area test is explained by an area bit the original tests too (ARC-MAGIC-2655); not explained: {string.Join(",", unexplained)}");
         // ARC-WORLD-105: the NPC's and the hero's missiles left the casters' tiles and none is left in flight.
         Assert.IsTrue(world.MissileLaunches.Count > 0, "a missile flew");
         Assert.AreEqual(0, world.MissilesInFlight, "no missile is left in flight");

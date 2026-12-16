@@ -17,7 +17,7 @@ public sealed record QuestCast(bool Started, int? Run, string? Why);
 /// <summary>
 /// ARC-DEV-4420: the shown map's cast host for a scenario, asked with <see cref="UseSpells"/> before <see cref="StartAi"/> (other scenarios have none). The host is wired by the viewer's own
 /// <see cref="AreaSpellCasterHost"/> and the NPCs' casting goals, missiles and reactions run on the AI host and the goal table as in the viewer. Not wired here: the taking-damage, raise and use scripts,
-/// the violence filter, a follower's near-death line, trap shots, effect rules and every drawing (an NPC's casting goal is timed by its cast eye candy's art, no overlay is added). The hero's cast (<see cref="HeroCast"/>)
+/// the violence filter, a follower's near-death line, the combat world's critter scan and facts (empty: turn-based rounds see no NPC), trap shots, effect rules and every drawing (an NPC's casting goal is timed by its cast eye candy's art, no overlay is added). The hero's cast (<see cref="HeroCast"/>)
 /// calls the cast host's own entry points without the casting goal's timing.
 /// </summary>
 public sealed partial class QuestWorld
