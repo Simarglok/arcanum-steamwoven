@@ -1,7 +1,7 @@
 using Arcanum.Data;
 using Arcanum.Presentation.Animation;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 // Godot-free state machine. Workers return managed data; this class alone decides
 // whether a completion is still current, and only its drain invokes the UI sink.

@@ -391,7 +391,7 @@ history held about 500 runs of such copies of one template).
   **`--auto`** reads the diff: the merge base with `--base` (default `origin/main`; fetch first) to the working tree, untracked
   files included, and picks the zones by the table `TRIGGERS` (all matching rows of a path, as a union; a "no smoke" row such as `tests/` or
   `experiments/` beats the generic project-file rows `*.csproj`, `*.sln`, `*.props`, `*.tscn` and the lock files): ordinary game and
-  viewer code (`src/Arcanum.Simulation|Session|World|Scripting|Input`, `tools/terrain-viewer`) selects `core`, the files of a
+  viewer code (`src/Arcanum.Simulation|Session|World|Scripting|Input|Godot`, `tools/terrain-viewer`) selects `core`, the files of a
   heavy zone add that zone (route, movement, residency, window load and hero walk files: `walk`; picking, hover, roofs, locks and
   container loot: `container-click`; the Crash Site profile, transitions, portals and area start: `crash-site`; the census stage
   and the map row readers: `census`), a file of the shared data readers, the presentation, the save schema (`GameSaveLibrary`,
@@ -435,7 +435,7 @@ history held about 500 runs of such copies of one template).
   `--area-map`, with the ARC-WORLD-009 cave input, so it also goes into the cave and back), with `--hero dwarf-male`;
   it needs the pinned Crash Site inputs that `./arcanum setup` recorded.
 - **Steps.** Each step is its own quiet run of the [launch queue](#launch-queue-arc-dev-033) from this checkout: the
-  viewer build (`dotnet restore` and `build` of `tools/terrain-viewer/Godot/Arcanum.TerrainViewer.sln`, kind
+  viewer build (`dotnet restore` and `build` of `tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln`, kind
   `dotnet`; `--no-build` skips it when the checkout's viewer is already built), a project import (kind `quick`, beside the Godot slot)
   when the project was never imported (no `.godot` folder), then each smoke as a `window` run (the self-test with
   `--headless` as a `quick` run). The viewer arguments come from the launcher configuration
@@ -506,7 +506,7 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
 `./arcanum smoke viewer-tests` (`tools/local_dev/viewer_tests.py`) runs `dotnet test tests/Arcanum.TerrainViewer.Tests --filter
 "TestCategory!=RealData"` through the `dotnet` queue (about 40 s, build included) and writes one line to the same journal as the smoke
 steps (step `viewer-tests`, with the working-tree hash it started on). `smoke verify-pr` then also requires, for a diff that touches
-`src/Arcanum.World/`, `src/Arcanum.Session/`, `tools/terrain-viewer/` or `tests/Arcanum.TerrainViewer.Tests/`, a passing line of this
+`src/Arcanum.World/`, `src/Arcanum.Session/`, `src/Arcanum.Godot/`, `tools/terrain-viewer/` or `tests/Arcanum.TerrainViewer.Tests/`, a passing line of this
 checkout on the files as they are (a run stands until one of those gated files or a file that chose a smoke zone changes, like a smoke run; a failed run never counts
 and the known-failure list does not apply). The cost per PR is that one run, only when those paths change. Known limit (owner scope of #4303): a change only in `Arcanum.Data`, `Simulation`, `Scripting`, `Presentation` or `Input`, which the viewer also references, does not trigger the gate. Why: five viewer tests
 failed on main after a change to `AreaScriptFloat` because the project is outside the root solution (#4301, #4303).
@@ -1472,7 +1472,7 @@ malformed or repeated id. `experiments/gamepad-lab` ignores its `.uid` files and
 ## Root solution synthetic checks
 
 The terrain viewer tests (`tests/Arcanum.TerrainViewer.Tests`) are not in the root solution; for a diff that touches
-`src/Arcanum.World`, `src/Arcanum.Session` or `tools/terrain-viewer` they join the root check set through
+`src/Arcanum.World`, `src/Arcanum.Session`, `src/Arcanum.Godot` or `tools/terrain-viewer` they join the root check set through
 [the viewer tests gate](#viewer-tests-gate-arc-dev-4303).
 
 ARC-WORLD-001 uses the terrain endpoint with
@@ -1542,7 +1542,7 @@ page runs it and fixes every finding in the same PR.
 The `OriginalExe` tests are part of the solution run and stay inconclusive without
 `ARCANUM_EXE` and the oracle's files ([function oracle](#function-oracle)).
 
-The root solution includes Data, Presentation, Scripting, [headless Simulation movement](../world/grid-movement-runtime.md), [Session state](../world/game-session-runtime.md), the [world runtime](../world/record-resolver.md) (`Arcanum.World`), the [executable interpreter](../project/components/Arcanum.Executable.md), the ART viewer and terrain-inspect. It does **not** include the standalone terrain viewer/tests, research C# probes, or display/gamepad labs. Use their specific commands: [ART viewer](../project/components/Arcanum.Godot.md), [terrain viewer](../rendering/terrain-viewer.md), [display lab](../../experiments/display-ui-lab/README.md), [gamepad lab](../../experiments/gamepad-lab/README.md). Launch Godot projects with Godot; `dotnet run` applies to executable CLIs/harnesses, not the Godot adapter projects.
+The root solution includes Data, Presentation, Scripting, [headless Simulation movement](../world/grid-movement-runtime.md), [Session state](../world/game-session-runtime.md), the [world runtime](../world/record-resolver.md) (`Arcanum.World`), the [executable interpreter](../project/components/Arcanum.Executable.md), the [game client](../project/components/Arcanum.Godot.md) (`src/Arcanum.Godot`) with its core and `Arcanum.Input`, and terrain-inspect. It does **not** include the viewer's tool project (`tools/terrain-viewer/Godot`, with the HD review viewer) or its tests, research C# probes, or display/gamepad labs. Use their specific commands: [HD review viewer](../project/components/Arcanum.Godot.md), [terrain viewer](../rendering/terrain-viewer.md), [display lab](../../experiments/display-ui-lab/README.md), [gamepad lab](../../experiments/gamepad-lab/README.md). Launch Godot projects with Godot; `dotnet run` applies to executable CLIs/harnesses, not the Godot adapter projects.
 
 ARC-GPAD-005 uses the **same closed Gamepad endpoint**, not terrain:
 

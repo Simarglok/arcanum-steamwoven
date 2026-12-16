@@ -3,7 +3,7 @@ using Arcanum.Data;
 using Arcanum.Data.Hd;
 using Godot;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 // ARC-RENDER-015: before/after review of an HD pack in the ART viewer. Any pack the
 // ARC-DATA-014 reader opens is accepted (network, generative, algorithm or external

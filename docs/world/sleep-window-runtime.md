@@ -160,9 +160,9 @@ The earlier note of the ledger (two art numbers 0x235 and 0x23D) read the window
 
 Code: [`AreaRest`](../../src/Arcanum.World/AreaRest.cs) (rules, run, fade, texts, party heal),
 [`AreaAiHost.CombatThreats`](../../src/Arcanum.World/AreaAiHost.cs) and `FollowerLifeTargets`,
-[`AreaSleepPanel`](../../tools/terrain-viewer/Godot/AreaSleepPanel.cs) (the fade and the stand-in panel), [`AreaSleepView`](../../tools/terrain-viewer/Godot/AreaSleepView.cs) and
+[`AreaSleepPanel`](../../src/Arcanum.Godot/AreaSleepPanel.cs) (the fade and the stand-in panel), [`AreaSleepView`](../../src/Arcanum.Godot/AreaSleepView.cs) and
 [`AreaSleepLayout`](../../tools/terrain-viewer/Core/AreaSleepWindow.cs) (the original-look window and its layout), and
-[`TerrainViewerAreaSleep`](../../tools/terrain-viewer/Godot/TerrainViewerAreaSleep.cs) (opening, keys, steps, the light hold, the bar button).
+[`TerrainViewerAreaSleep`](../../src/Arcanum.Godot/TerrainViewerAreaSleep.cs) (opening, keys, steps, the light hold, the bar button).
 Tests: [`AreaRestTests`](../../tests/Arcanum.World.Tests/AreaRestTests.cs); the native smoke `ARC-WORLD-1160 native-smoke sleep PASS` (stage
 `sleep`, [`TerrainViewerAreaSleepSmoke`](../../tools/terrain-viewer/Godot/TerrainViewerAreaSleepSmoke.cs)): in the wilderness sector 1384,239 the
 sleep window and its eight game-text labels, the exact hour jump and heal of a one-hour rest, until healed 200 ms apart, until morning at hour 7, the

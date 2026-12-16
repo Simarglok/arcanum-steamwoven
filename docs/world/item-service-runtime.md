@@ -10,8 +10,8 @@ inventory window in mode 5); `ri` opens the **item repair window** (mode 6). Wit
   forced amount) in [`GameSessionRepair.cs`](../../src/Arcanum.Session/GameSessionRepair.cs); the identify mark is `MarkItemIdentified` and the payment `GiveGoldToNpc`.
 - **World:** `AreaItemService` in [`AreaItemService.cs`](../../src/Arcanum.World/AreaItemService.cs): the window's model (the hero's items with their quotes, the original's two clicks,
   the kept price, the payment); the dialog host's window port offers `ii` and `ri` (`AreaConversationHost.TakeItemServiceRequest`).
-- **Viewer:** [`AreaItemServicePanel`](../../tools/terrain-viewer/Godot/AreaItemServicePanel.cs) and
-  [`TerrainViewerAreaItemService.cs`](../../tools/terrain-viewer/Godot/TerrainViewerAreaItemService.cs); the windows are the interface modes `InventoryKind5` and `InventoryKind6`
+- **Viewer:** [`AreaItemServicePanel`](../../src/Arcanum.Godot/AreaItemServicePanel.cs) and
+  [`TerrainViewerAreaItemService.cs`](../../src/Arcanum.Godot/TerrainViewerAreaItemService.cs); the windows are the interface modes `InventoryKind5` and `InventoryKind6`
   ([interface modes](../architecture/interface-modes.md)).
 - **Requirements:** [FR-DIALOG-004](../requirements/story-social-ai.md#fr-dialog-004), [FR-ITEM-008](../requirements/items-economy.md#fr-item-008),
   [FR-ITEM-011](../requirements/items-economy.md#fr-item-011), [FR-UI-004](../requirements/ui-media-lifecycle.md#fr-ui-004).

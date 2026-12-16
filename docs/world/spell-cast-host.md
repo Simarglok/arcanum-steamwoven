@@ -32,11 +32,11 @@ Code:
 - [`SpellUiRules`](../../src/Arcanum.Simulation/Magic/SpellUiRules.cs) — the spell UI's activation, cursor mask and no-target message
   (ARC-MAGIC-015) and the cursor's pick (`Pick`, `PickTest`, `PickSpares`; ARC-MAGIC-021);
 - [`AreaSpellCasting`](../../src/Arcanum.World/AreaSpellCasting.cs) and the viewer's
-  [`TerrainViewerSpellCast`](../../tools/terrain-viewer/Godot/TerrainViewerSpellCast.cs), [`AreaSpellPane`](../../tools/terrain-viewer/Godot/AreaSpellPane.cs)
+  [`TerrainViewerSpellCast`](../../src/Arcanum.Godot/TerrainViewerSpellCast.cs), [`AreaSpellPane`](../../src/Arcanum.Godot/AreaSpellPane.cs)
   — the viewer's casting (ARC-MAGIC-015);
 - `GameSessionOwner.PaySpellFatigue` — a payment's fatigue;
 - [`SpellMissileRules` and `SpellFacingRules`](../../src/Arcanum.Simulation/Magic/SpellMissileRules.cs) and the viewer's
-  [`TerrainViewerSpellMissiles`](../../tools/terrain-viewer/Godot/TerrainViewerSpellMissiles.cs) — the missile and the facing turn
+  [`TerrainViewerSpellMissiles`](../../src/Arcanum.Godot/TerrainViewerSpellMissiles.cs) — the missile and the facing turn
   (ARC-MAGIC-018).
 
 Tests:
@@ -449,8 +449,8 @@ Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.c
 (`GameSessionOwner.QueryMaintainBar`, `QueryMaintainBarOpenSlots`, `MaintainBarTakes`, `StopMaintainedSpell` in
 [`GameSessionSpellRuns`](../../src/Arcanum.Session/GameSessionSpellRuns.cs)), `SessionSpellCaster.StopMaintainedSpell`,
 [`AreaMaintainBarLayout`](../../tools/terrain-viewer/Core/AreaMaintainBar.cs) (Core),
-[`AreaMaintainBarView`](../../tools/terrain-viewer/Godot/AreaMaintainBarView.cs) and the host
-[`TerrainViewerMaintainBar`](../../tools/terrain-viewer/Godot/TerrainViewerMaintainBar.cs). Tests:
+[`AreaMaintainBarView`](../../src/Arcanum.Godot/AreaMaintainBarView.cs) and the host
+[`TerrainViewerMaintainBar`](../../src/Arcanum.Godot/TerrainViewerMaintainBar.cs). Tests:
 [`MaintainBarRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/MaintainBarRulesTests.cs), the bar case of
 [`SessionSpellRunTests`](../../tests/Arcanum.Session.Tests/SessionSpellRunTests.cs) and
 [`AreaMaintainBarTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaMaintainBarTests.cs).

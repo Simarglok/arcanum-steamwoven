@@ -259,7 +259,7 @@ window is 800 × 400 on art 365 at the screen's (0, 41): the page buttons (arts 
 its face 358 to 360 by state) and the two list tabs (art 6), the eight discipline tabs as one radio group (arts 355, 356, 361..364, 368, 369), the record's
 art, name (font 371), glyph (font 370) and description (font 229), two component slots with the found or missing overlay (831, 830), the item's picture
 and the required expertise (fonts 300 and 229), and the round view's lens (89 × 89 at (50, 26), art 231) whose release closes the window. The viewer
-([layout](../../src/Arcanum.World/AreaSchematicWindowLayout.cs), [view](../../tools/terrain-viewer/Godot/AreaSchematicWindowView.cs)) draws it when the arts read
+([layout](../../src/Arcanum.World/AreaSchematicWindowLayout.cs), [view](../../src/Arcanum.Godot/AreaSchematicWindowView.cs)) draws it when the arts read
 and keeps the diagnostic panel as the fallback; every action, sound and key of the diagnostic window is unchanged.
 
 ## Reading window (done: ARC-UI-1877)
@@ -270,7 +270,7 @@ WR17–WR23). The window is 800 × 399 at the screen's (0, 41): the frame art 49
 817 for the alternate newspaper prototype, a picture's own art) at (132, 0), the round view's lens (art 231, 89 × 89 at (25, 24)) whose left release closes the window, a book's two page
 buttons (arts 495 and 496 at (213, 77) and (675, 77)) and the text in the original's fonts: a book's two pages of 200 × 290 at (227, 57) and (476, 57) paged by pixel height, a note in
 (349, 49, 215 × 300), a telegram's eleven form lines and body, a newspaper's masthead, headline and four columns, a plaque (white text) in (269, 40, 428 × 327). The viewer
-([layout and text flow](../../tools/terrain-viewer/Core/AreaReadingArt.cs), [view](../../tools/terrain-viewer/Godot/AreaReadingArtView.cs)) draws it when the arts and fonts read and keeps the
+([layout and text flow](../../tools/terrain-viewer/Core/AreaReadingArt.cs), [view](../../src/Arcanum.Godot/AreaReadingArtView.cs)) draws it when the arts and fonts read and keeps the
 diagnostic panel as the fallback; every action, sound and key of the diagnostic window is unchanged. The original stretches its 800 × 600 screen to the display, so with the HD interface pack
 the window is drawn at the scale that fits that screen to the display (fractional, 1.8 on 1920 × 1080; ARC-UI-2314); Legacy takes the nearest whole number of that fit, not wider than the view nor taller than the window's 440 rows (2 on 1920 × 1080, 1 on 1440 × 900).
 

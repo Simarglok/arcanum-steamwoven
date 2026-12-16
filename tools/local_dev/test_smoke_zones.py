@@ -48,8 +48,8 @@ class PrFloorSelectionTests(unittest.TestCase):
 class ZoneTableTests(unittest.TestCase):
     def test_a_launcher_screen_change_selects_the_launcher_stage(self) -> None:  # ARC-DEV-3447
         known = smoke.map_stages()
-        for path in ("tools/terrain-viewer/Godot/LauncherPanel.cs", "tools/terrain-viewer/Godot/LauncherPanelSteam.cs",
-                     "tools/terrain-viewer/Godot/TerrainViewerGameFolder.cs", "tools/terrain-viewer/Godot/TerrainViewerLauncherTest.cs",
+        for path in ("src/Arcanum.Godot/LauncherPanel.cs", "src/Arcanum.Godot/LauncherPanelSteam.cs",
+                     "src/Arcanum.Godot/TerrainViewerGameFolder.cs", "tools/terrain-viewer/Godot/TerrainViewerLauncherTest.cs",
                      "tools/terrain-viewer/Core/LauncherScreen.cs", "src/Arcanum.Session/Launcher/LauncherSettings.cs"):
             selection = smoke_zones.select_zones([path])
             self.assertIn("launcher", smoke_zones.stages_of(selection.pr_zones, known), path)
@@ -97,10 +97,10 @@ class SelectionTests(unittest.TestCase):
         self.assertIn("nothing to run", smoke_zones.describe(selection, "abc", "origin/main")[1])
 
     def test_ordinary_game_code_selects_the_core(self) -> None:
-        selection = self.select("src/Arcanum.Session/GameSessionHeal.cs", "tools/terrain-viewer/Godot/AreaInventoryPanel.cs",
+        selection = self.select("src/Arcanum.Session/GameSessionHeal.cs", "src/Arcanum.Godot/AreaInventoryPanel.cs",
                                 "tools/terrain-viewer/Core/AreaMainMenu.cs", "docs/x.md")
         self.assertEqual(selection.zones, (CORE,))
-        self.assertEqual(selection.because[CORE][0], "src/Arcanum.Session/GameSessionHeal.cs")
+        self.assertEqual(selection.because[CORE][0], "src/Arcanum.Godot/AreaInventoryPanel.cs")
 
     def test_a_heavy_trigger_adds_its_zone_beside_the_core(self) -> None:
         selection = self.select("src/Arcanum.Simulation/Navigation/RouteFollower.cs", "src/Arcanum.World/AreaCellPicking.cs",
@@ -110,25 +110,25 @@ class SelectionTests(unittest.TestCase):
 
     def test_shared_data_save_schema_render_and_project_files_select_the_complete_run(self) -> None:
         for path in ("src/Arcanum.Data/Area/AreaBuilder.cs", "src/Arcanum.Session/GameSessionSnapshotCodec.cs",
-                     "src/Arcanum.Session/GameSaveLibrary.cs", "tools/terrain-viewer/Godot/TerrainCanvas.cs",
+                     "src/Arcanum.Session/GameSaveLibrary.cs", "src/Arcanum.Godot/TerrainCanvas.cs",
                      "src/Arcanum.World/AreaFrameDriver.cs", "Directory.Packages.props", "global.json",
-                     "tools/terrain-viewer/Godot/Arcanum.TerrainViewer.csproj", "src/Arcanum.Data/packages.lock.json",
+                     "src/Arcanum.Godot/Arcanum.TerrainViewer.csproj", "src/Arcanum.Data/packages.lock.json",
                      "tools/terrain-viewer/Godot/Main.tscn"):
             self.assertEqual(self.select(path, "docs/a.md").zones, (COMPLETE,), path)
 
     def test_a_no_smoke_area_vetoes_the_generic_project_rows_but_the_viewers_own_files_still_select(self) -> None:
         for path in ("tests/Arcanum.World.Tests/Arcanum.World.Tests.csproj", "tests/Arcanum.World.Tests/packages.lock.json",
                      "experiments/gamepad-lab/GamepadLab.sln", "tools/research/Arcanum.ArtProbe/packages.lock.json",
-                     "src/Arcanum.Godot/Arcanum.Godot.sln", "src/Arcanum.Godot/Main.tscn",
-                     "tools/terrain-viewer/Godot/AreaBarterPanel.cs.uid"):
+                     "tools/terrain-viewer/Godot/HdReview/HdReview.tscn",
+                     "src/Arcanum.Godot/AreaBarterPanel.cs.uid"):
             self.assertEqual(self.select(path).zones, (), path)
-        self.assertEqual(self.select("tools/terrain-viewer/Godot/Arcanum.TerrainViewer.csproj").zones, (COMPLETE,))
+        self.assertEqual(self.select("src/Arcanum.Godot/Arcanum.TerrainViewer.csproj").zones, (COMPLETE,))
         self.assertEqual(self.select("src/Arcanum.Executable/PeImage.cs", "src/Arcanum.Input.Godot/GodotInputAdapter.cs",
                                      "tests/Arcanum.TerrainViewer.Tests/GridWireFixture.cs", "arcanum").zones, (CORE,))
 
     def test_neighbouring_walk_and_click_files_add_their_zones(self) -> None:
         for path in ("src/Arcanum.World/AreaRealSteps.cs", "src/Arcanum.Simulation/Travel/WorldRoute.cs",
-                     "tools/terrain-viewer/Godot/TerrainViewerAreaMapTransfer.cs", "src/Arcanum.Session/GameSessionTransfer.cs"):
+                     "src/Arcanum.Godot/TerrainViewerAreaMapTransfer.cs", "src/Arcanum.Session/GameSessionTransfer.cs"):
             self.assertIn(WALK, self.select(path).zones, path)
 
     def test_a_file_no_row_names_selects_the_complete_run(self) -> None:
@@ -140,10 +140,11 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(self.select("tools/local_dev/smoke.py", "tools/local_dev/smoke_zones.py").zones, (CORE,))
         self.assertEqual(self.select("tools/local_dev/daily.py", "tools/local_dev/test_smoke.py").zones, ())
         self.assertEqual(self.select("arcanum", "tools/local_dev/test_smoke.py").zones, (CORE,))  # the launcher wires the smoke command
-        self.assertEqual(self.select("src/Arcanum.Godot/ViewerApp.HdReview.cs").zones, ())
+        self.assertEqual(self.select("tools/terrain-viewer/Godot/HdReview/HdReview.tscn").zones, ())
 
     def test_a_stage_registration_alone_does_not_pull_in_the_shared_zones(self) -> None:
         viewer = "tools/terrain-viewer/Godot/"
+        client = "src/Arcanum.Godot/"
         registered = lambda path: ['    if (only?.Contains("new-stage") == true) await RunNewStageAsync();', ""]
         self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs", lines=registered).zones, (CORE,))
         commented = lambda path: ["// ARC-DEV-1 native observation (stage new, only when named):",
@@ -159,14 +160,21 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs", lines=other).zones, (COMPLETE,))
         self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs").zones, (COMPLETE,))  # unreadable lines: the safe side
 
+    def test_smoke_parts_select_what_their_client_file_selects(self) -> None:  # ARC-DEV-4710
+        for name, zone in (("TerrainViewerAreaMap", WALK), ("TerrainViewerHeroRuns", WALK), ("TerrainViewerAreaRoofs", CONTAINER_CLICK),
+                           ("TerrainViewerArea", CRASH_SITE)):
+            selection = self.select(f"tools/terrain-viewer/Godot/{name}SmokeParts.cs")
+            self.assertIn(zone, selection.zones, name)
+
     def test_the_client_start_file_and_what_left_it_keep_their_zones(self) -> None:
         viewer = "tools/terrain-viewer/Godot/"
+        client = "src/Arcanum.Godot/"
         code = lambda path: ["    int streamMargin = 9;"]
         comment = lambda path: ["    // a note", ""]
-        self.assertEqual(self.select(viewer + "TerrainViewerApp.cs", lines=code).zones, (COMPLETE,))
-        self.assertEqual(self.select(viewer + "TerrainViewerApp.cs", lines=comment).zones, (CORE,))
+        self.assertEqual(self.select(client + "TerrainViewerApp.cs", lines=code).zones, (COMPLETE,))
+        self.assertEqual(self.select(client + "TerrainViewerApp.cs", lines=comment).zones, (CORE,))
         self.assertEqual(self.select(viewer + "TerrainViewerAppSmokeParts.cs").zones, (COMPLETE,))
-        self.assertEqual(self.select(viewer + "TerrainViewerToolSeams.cs").zones, (CORE, WALK, CENSUS))
+        self.assertEqual(self.select(client + "TerrainViewerToolSeams.cs").zones, (CORE, WALK, CENSUS))
 
     def test_the_explanation_names_each_zone_and_the_files_that_chose_it(self) -> None:
         selection = self.select(*(f"src/Arcanum.Session/GameSession{name}.cs" for name in "ABCDE"), "docs/a.md")

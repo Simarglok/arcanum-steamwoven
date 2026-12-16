@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Arcanum.Data;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 // The sole worker-side owner of a DAT archive. It executes exactly one data operation
 // at a time and retains only one replaceable latest pending operation.

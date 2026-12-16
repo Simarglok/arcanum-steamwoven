@@ -8,8 +8,8 @@ Code read: `origin/main` 384152a4 (after PR #585). Scope: `src/Arcanum.Data`,
 `src/Arcanum.Simulation`, `src/Arcanum.Scripting`, `src/Arcanum.Session` and the AREA
 viewer that the alpha app runs (`tools/terrain-viewer/Core`, 139 files and about 27 k
 lines without tests and smokes, and `tools/terrain-viewer/Godot`, 148 files and about 33 k; about 50 k with tests and smokes, the plan's H6 figure). Out of scope: `Arcanum.Presentation` and
-`Arcanum.Input` (stateless drawing and input mapping), `src/Arcanum.Godot` (the frame
-and HD review app, not the game), launcher settings, render-only caches (textures,
+`Arcanum.Input` (stateless drawing and input mapping), the frame
+and HD review app (not the game; since ARC-DEV-4710 it is `tools/terrain-viewer/Godot/HdReview`, and the client's files are in `src/Arcanum.Godot`), launcher settings, render-only caches (textures,
 frames, meshes) except where they hold game state.
 
 This is a map, not a verdict. Each row is tagged with the plan's hypotheses

@@ -18,8 +18,8 @@ WR1–WR16, anomalies WRA1–WRA4 and data oddities WRD1–WRD3). Code:
 item-spell path), the SCR dispatcher's [`ScrReadingRequest`](../../src/Arcanum.Scripting/Scr/ScrDispatchTypes.cs) (admission set
 S10), [`AreaReading`](../../src/Arcanum.World/AreaReading.cs) (the Godot-free view and paging),
 [`AreaInventoryHost.WrittenFacts`](../../src/Arcanum.World/AreaInventoryHost.cs),
-[`AreaReadingPanel`](../../tools/terrain-viewer/Godot/AreaReadingPanel.cs) (the diagnostic panel) and
-[`TerrainViewerAreaReading`](../../tools/terrain-viewer/Godot/TerrainViewerAreaReading.cs) (opening, keys, sounds, script requests).
+[`AreaReadingPanel`](../../src/Arcanum.Godot/AreaReadingPanel.cs) (the diagnostic panel) and
+[`TerrainViewerAreaReading`](../../src/Arcanum.Godot/TerrainViewerAreaReading.cs) (opening, keys, sounds, script requests).
 Tests: [`WrittenTextsTests`](../../tests/Arcanum.Data.Tests/Written/WrittenTextsTests.cs),
 [`WrittenRealDataTests`](../../tests/Arcanum.Data.Tests/Written/WrittenRealDataTests.cs) (opt-in, `DAT_ROOT`),
 [`WrittenUseStateTests`](../../tests/Arcanum.Session.Tests/WrittenUseStateTests.cs),

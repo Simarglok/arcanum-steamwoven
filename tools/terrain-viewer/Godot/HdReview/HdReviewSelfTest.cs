@@ -5,7 +5,7 @@ using Arcanum.Data;
 using Arcanum.Data.Hd;
 using Godot;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 // ARC-RENDER-015 self-test: a synthetic 2× pack built in a temporary directory from the
 // synthetic DAT's static ART (no original pixel), then the review state, the canvas HD

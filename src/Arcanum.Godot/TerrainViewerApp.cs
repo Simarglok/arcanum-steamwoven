@@ -169,9 +169,10 @@ public partial class TerrainViewerApp : Node
         RenderingServer.Singleton.Connect(RenderingServer.SignalName.FramePostDraw, Callable.From(() => PerfProbe.Mark(name)), (uint)GodotObject.ConnectFlags.OneShot);
     }
 
-    /// <summary>ARC-DEV-4425: what the tool app (its smoke, probes and self-test) adds to a start; the game does nothing.</summary>
-    private protected virtual Task? RunToolSmokeAsync(TerrainViewerArguments arguments, TerrainLoadResult result) => null;
-    private protected virtual Task? RunToolLauncherSmokeAsync() => null;
+    /// <summary>ARC-DEV-4425: what the tool app (its smoke, probes and self-test) adds to a start. The game's own answer to
+    /// <c>--native-smoke</c> is the start check only (ARC-DEV-4710: <c>./arcanum package</c> starts the exported app with it).</summary>
+    private protected virtual Task? RunToolSmokeAsync(TerrainViewerArguments arguments, TerrainLoadResult result) => RunStartCheckMenuAsync();
+    private protected virtual Task? RunToolLauncherSmokeAsync() => RunStartCheckLauncherAsync();
     private protected virtual bool RunToolCommand(IReadOnlyList<string> arguments) => false;
     /// <summary>True when a tool run takes a map load's failure as its own (the map census goes on to the next map).</summary>
     private protected virtual bool CensusLoadFailed(string frontier) => false;
@@ -209,7 +210,7 @@ public partial class TerrainViewerApp : Node
             // ARC-DEV-367: the main-thread publication, and the first frame drawn after it.
             if (_exiting || !_coordinator.TryPublish(requestGeneration, () => { using (PerfProbe.Span("load.publish")) PublishReadyResult(arguments, result); })) return;
             PerfMarkAfterDraw("load.first-frame");
-            // ARC-DEV-4425: the smoke stages are the derived tool app's; this class has none.
+            // ARC-DEV-4425: the smoke stages are the derived tool app's; this class has only the start check.
             var smoke = !_exiting && _nativeSmoke && orchestrateSmoke ? RunToolSmokeAsync(arguments, result) : null;
             // A smoke must observe the retired generation become collectable: this frame may not keep it reachable. Its
             // aggregates stay for the failure line of a smoke that throws.
@@ -510,8 +511,3 @@ public partial class TerrainViewerApp : Node
         if (_mainScene) ViewerEngineTeardown.Run();
     }
 }
-
-/// <summary>Scalar-only harness observation; it deliberately contains no load result or decoded RGBA.</summary>
-internal readonly record struct TerrainViewerSelfTestSnapshot(ActorDiagnosticDrawCommand? Actor,
-    ActorDiagnosticPlacementInput? Input, int CacheCount, int CreatedTextures, int DisposedTextures, string Hud, Vector2 HudPosition,
-    double CameraX, double CameraY, double CameraZoom, Transform2D CanvasTransform);

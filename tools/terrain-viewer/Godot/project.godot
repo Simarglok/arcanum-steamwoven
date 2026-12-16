@@ -11,7 +11,7 @@ run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [dotnet]
-project/assembly_name="Arcanum.TerrainViewer"
+project/assembly_name="Arcanum.TerrainViewer.Tools"
 
 [display]
 

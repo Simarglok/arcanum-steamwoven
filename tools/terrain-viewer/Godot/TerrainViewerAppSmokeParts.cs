@@ -326,3 +326,8 @@ public partial class ViewerToolsApp
         => _hud?.Text.Contains($"zoom {FormatZoom(_camera!.State.Zoom)}", StringComparison.Ordinal) == true
             && _hud.Text.Contains($"cache {textureCount}", StringComparison.Ordinal);
 }
+
+/// <summary>Scalar-only harness observation; it deliberately contains no load result or decoded RGBA.</summary>
+internal readonly record struct TerrainViewerSelfTestSnapshot(ActorDiagnosticDrawCommand? Actor,
+    ActorDiagnosticPlacementInput? Input, int CacheCount, int CreatedTextures, int DisposedTextures, string Hud, Vector2 HudPosition,
+    double CameraX, double CameraY, double CameraZoom, Transform2D CanvasTransform);

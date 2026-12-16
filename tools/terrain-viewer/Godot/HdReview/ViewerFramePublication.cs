@@ -1,7 +1,7 @@
 using Arcanum.Data;
 using Godot;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 // The owned texture and the canvas reference must move as one transaction. Keeping
 // this small seam outside ViewerApp makes the actual production publication path

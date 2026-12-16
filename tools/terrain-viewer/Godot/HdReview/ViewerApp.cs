@@ -2,7 +2,7 @@ using Arcanum.Data;
 using Arcanum.Presentation.Animation;
 using Godot;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 public partial class ViewerApp : Control, IViewerPublicationSink
 {

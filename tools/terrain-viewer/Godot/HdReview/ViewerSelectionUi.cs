@@ -2,7 +2,7 @@ using Arcanum.Data;
 using Arcanum.Presentation.Animation;
 using Godot;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 // Owns the actual selector and metadata controls so invalidation is observable and
 // testable without a parallel synthetic UI model.

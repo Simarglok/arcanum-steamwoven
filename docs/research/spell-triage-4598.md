@@ -141,7 +141,7 @@ candidates; nothing points to a spell. It does not bear on either cause.
 
 A third symptom of the same gap is in that log: at 07:54:29.633 the potion's eye candy is dropped,
 `ARC-SCRIPT-1592 script-eye-candy dropped number=35 object=<Virgil> (no cell to draw on)`. The viewer's eye-candy
-cell (`EyeCandyCell`, `tools/terrain-viewer/Godot/TerrainViewerEyeCandy.cs`) reads the cast map's `Row`, which has
+cell (`EyeCandyCell`, `src/Arcanum.Godot/TerrainViewerEyeCandy.cs`) reads the cast map's `Row`, which has
 no row for Virgil.
 
 ## Handoffs

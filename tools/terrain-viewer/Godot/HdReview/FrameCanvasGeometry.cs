@@ -1,4 +1,4 @@
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 public enum FrameAlignment
 {
