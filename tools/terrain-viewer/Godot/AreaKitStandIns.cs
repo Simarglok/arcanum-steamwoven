@@ -134,7 +134,7 @@ internal static class AreaKitStandIns
     /// <summary>ARC-UI-4613: the corners of the six holder studs (left column top to bottom, then the right), in units: each stud's 20 x 20 box starts 4 units up and left of its place in the original (x 167 and 254, y 42, 61, 79), y moved by about 0.2 as measured on its render (1920 x 1080 has its own correction, HolderDotY).</summary>
     private static readonly (float X, float Y)[] HolderDotCorners = [(163f, 38.2f), (163f, 57.2f), (163f, 75.3f), (250f, 38.2f), (250f, 57.2f), (250f, 75.3f)];
 
-    /// <summary>ARC-UI-4613: at 1.5 to 2 device pixels a unit (1920 x 1080) the studs stand one whole pixel higher: no single y lands on the original's rows there and at 2560 x 1440 and 1024 x 768 after the pixel snap.</summary>
+    /// <summary>ARC-UI-4613: at 1.5 to 2 device pixels a unit (1920 x 1080) the studs stand one whole pixel higher (measured at 1920x1080): no single y lands on the original's rows there and at 2560 x 1440 and 1024 x 768 after the pixel snap.</summary>
     private static float HolderDotY(float y, float scale) => scale is > 1.5f and < 2f ? y - (y < 40 ? 0.25f : y < 60 ? 0.3f : 0.06f) : y;
 
     /// <summary>The holder's pit and grid in the loot and steal windows (10 x 8 cells at 8, 136) or the barter window (10 x 7 at 8, 168), and the barter's quote field.</summary>
