@@ -177,6 +177,7 @@ src/Arcanum.Session/GameSessionMorale.cs,ApplyKillNotification,pending,
 src/Arcanum.Session/GameSessionNewspaper.cs,WithDefault,exempt,reference
 src/Arcanum.Session/GameSessionNewspaperEvent.cs,ArmNewspaper,exempt,reference
 src/Arcanum.Session/GameSessionNpcAssembly.cs,AssembleSchematicForNpc,pending,
+src/Arcanum.Session/GameSessionNpcAssembly.cs,QueryNpcLifeStamp,exempt,reference
 src/Arcanum.Session/GameSessionNpcAssembly.cs,QueryNpcTechnology,pending,
 src/Arcanum.Session/GameSessionNpcAttack.cs,WithNpcEffects,pending,
 src/Arcanum.Session/GameSessionNpcBestAtLine.cs,WieldNpcBestAtLine,exempt,host
@@ -550,6 +551,7 @@ src/Arcanum.World/AreaAiHost.cs,ManaStoreEmptied,exempt,host
 src/Arcanum.World/AreaAiHost.cs,MindControlAcceptance,exempt,host
 src/Arcanum.World/AreaAiHost.cs,MindController,exempt,host
 src/Arcanum.World/AreaAiHost.cs,MoveToLeader,pending,
+src/Arcanum.World/AreaAiHost.cs,MoverDead,exempt,host
 src/Arcanum.World/AreaAiHost.cs,NeedsAmmunition,exempt,host
 src/Arcanum.World/AreaAiHost.cs,NoticeKill,exempt,host
 src/Arcanum.World/AreaAiHost.cs,NpcBoomerangBack,exempt,host
