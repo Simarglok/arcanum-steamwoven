@@ -1,0 +1,288 @@
+using Arcanum.Session;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
+using Arcanum.TerrainViewer.Core;
+using Arcanum.TerrainViewer.Core.Scenario;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.TerrainViewer.Tests;
+
+/// <summary>
+/// Opt-in ARC-DEV-4516 scenarios (<c>DAT_ROOT</c>, the game folder): the game-state half of the windowed smoke stage <c>knockdown</c> (ARC-COMBAT-021, ARC-COMBAT-1741, ARC-COMBAT-1793, ARC-COMBAT-1865),
+/// headless. The hero of a world in the town falls, lies, takes no walk and gets up when the fatigue recovery comes (<see cref="AreaHeroKnockdownHost"/>, the drive the viewer calls, over the installed
+/// ARTs of the hero's body), is stunned (the walk is interrupted; a played stun lasts its animation), is knocked down while conscious, and dies by each kind of blow with the dying animation its goal
+/// names, as a human and in a monster body; an NPC's stun lasts its animation too. Drawing the pose, the status line and the viewer's press and stick gates stay in the windowed stub.
+/// </summary>
+[TestClass]
+public sealed class QuestScenarioHeroKnockdownRealDataTests
+{
+    private const string Map = "Arcanum1-024-fixed";
+    private static readonly CellCoord Start = new(92958, 82592);
+
+    private static string? Root() => Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 } root ? root : null;
+
+    private sealed record Scene(QuestWorld World, AreaHeroKnockdownHost Hero, CellCoord Home, CellCoord Far) : IDisposable
+    {
+        public void Dispose() => World.Dispose();
+        public GameSessionOwner Session => World.Session;
+        public LifeStatus Life => Session.QueryHeroLife()!.Status;
+        public AreaHeroRunsHost Runs => World.Actions.Runs;
+
+        public void Until(Func<bool> done, int limit, string what, Action? each = null)
+        {
+            for (var i = 0; !done(); i++)
+            {
+                Assert.IsTrue(i < limit, $"{what} within {limit} frames (stage {Hero.Stage}, run {Runs.DownRun?.Bottom.Goal}, status {Life})");
+                World.Frames(1);
+                each?.Invoke();
+            }
+        }
+
+        public HeroRequestOutcome Walk(CellCoord cell) => World.Actions.Requests.Apply(new WalkRequest(World.Chart.ToChart(new(cell.X, cell.Y)), false)).Outcome;
+
+        /// <summary>A walk under way, to the far cell or back.</summary>
+        public void Walking()
+        {
+            var to = World.HeroCell == Far ? Home : Far;
+            Assert.AreEqual(HeroRequestOutcome.Done, Walk(to), "a standing hero takes a press");
+            World.Frames(1);
+            Assert.IsNotNull(Runs.WalkRun, "the hero is walking");
+        }
+
+        public void Stand()
+        {
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, Session.Heal(Session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition);
+            Until(() => Hero.Stage == AreaKnockdownStage.Standing && Runs.DownRun is null, 600, "the raised hero stands");
+            Assert.IsTrue(!Hero.LyingDown && Life is { IsDead: false, IsActive: true }, $"the hero was raised: {Life}");
+        }
+    }
+
+    private static Scene? Open()
+    {
+        if (Root() is not { } root) return null;
+        var world = QuestWorld.Open(root, Map, Start);
+        var hero = world.StartKnockdown();
+        world.StartAi();
+        world.Frames(5);
+        var home = world.HeroCell;
+        foreach (var (dx, dy) in new[] { (8, 0), (-8, 0), (0, 8), (0, -8), (8, 8), (-8, -8), (8, -8), (-8, 8) })
+            if (world.WalkTo(new(home.X + dx, home.Y + dy), 600))
+            {
+                var far = world.HeroCell;
+                Assert.IsTrue(world.WalkTo(home, 600), "the hero walks back");
+                return new(world, hero, home, far);
+            }
+        Assert.Fail("a cell the hero can walk to at least 8 cells from its start");
+        return null;
+    }
+
+    /// <summary>The fewest host frames an uninterrupted stun can take, from the original's schedule: the first event waits 5 animation units (0x44D730); each play of the countdown (0x426F60) costs a start of
+    /// 8 units and frames − 1 delays of 1000 / fps ms (0x42DF40, 100 with no rate) at 8 units each (0x423C80); the plays are (20 − constitution) / 2, at least one (0x4357B0). One host frame of 50 ms is
+    /// 400 units (8 units a millisecond).</summary>
+    private static long StunFrames(int constitution, int frames, int framesPerSecond) =>
+        (5 + Math.Max((20 - constitution) / 2, 1) * (8 + 8L * (framesPerSecond > 0 ? 1000 / framesPerSecond : 100) * Math.Max(frames - 1, 0)) + 399) / 400;
+
+    [TestMethod, TestCategory("RealData")]
+    public void A_knocked_out_hero_falls_takes_no_walk_and_gets_up_when_the_recovery_comes()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, hero) = (scene.World, scene.Hero);
+        var profile = world.HeroProfile;
+        Assert.IsTrue(profile.FallDown is not null && profile.GetUp is not null, "the hero's body has its fall-down and get-up ARTs");
+
+        var fatigue = scene.Life.Fatigue;
+        Assert.IsTrue(fatigue > 0 && !hero.LyingDown, $"the hero starts conscious and standing (fatigue {fatigue})");
+        scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = fatigue + 3 });
+        Assert.IsTrue(scene.Life is { IsUnconscious: true, IsDead: false }, $"the packet left the hero unconscious: {scene.Life}");
+        var fell = 0;
+        scene.Until(() => hero.Stage == AreaKnockdownStage.Down, 100, "the hero fell", () => { if (hero.Pose is { Action: ActorDiagnosticAction.FallDown }) fell++; });
+        Assert.IsTrue(fell > 1, $"the hero fell over {fell} frames");
+        world.Frames(1);
+        Assert.AreEqual((ActorDiagnosticAction.FallDown, profile.FallDown!.FramesPerGroup - 1), (hero.Pose!.Value.Action, hero.Pose.Value.Frame), "the fall's last frame is held");
+        StringAssert.Contains(hero.Status(), "hero: unconscious");
+        Assert.AreEqual(1, world.HeroStops, "going down ended what the hero was doing once");
+
+        var cell = world.HeroCell;
+        Assert.AreNotEqual(HeroRequestOutcome.Done, scene.Walk(scene.Far), "a ground press while down starts no walk");
+        world.Frames(25);
+        Assert.AreEqual(cell, world.HeroCell, "the lying hero does not move");
+        Assert.IsNull(scene.Runs.WalkRun);
+
+        Assert.IsTrue(scene.Session.QueryEvents().Any(e => e.Kind == SessionEventKinds.HeroFatigue), "the fatigue recovery is on the queue");
+        var jumps = 0;
+        for (; jumps < 1000 && scene.Life.IsUnconscious; jumps++) world.Driver.Frame.Jump(10_000);
+        Assert.IsTrue(!scene.Life.IsUnconscious && scene.Life.Fatigue > 0, $"the recovery brought the hero round after {jumps * 10} game s: {scene.Life}");
+        var rose = 0;
+        scene.Until(() => !hero.Lying, 200, "the hero got up", () => { if (hero.Pose is { Action: ActorDiagnosticAction.GetUp }) rose++; });
+        world.Frames(1);
+        Assert.IsTrue(rose > 1 && hero.Stage == AreaKnockdownStage.Standing && hero.Pose is null, $"the hero got up over {rose} frames and stands: {hero.Stage} {hero.Pose}");
+        scene.Walking();
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void A_stun_interrupts_the_walk_a_played_stun_lasts_its_animation_and_a_knock_down_drops_a_conscious_hero()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, hero) = (scene.World, scene.Hero);
+
+        scene.Walking();
+        var stunned = scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Stun });
+        Assert.IsTrue(stunned.Outcome?.Events.HasFlag(LifeEvents.Stunned) == true, $"the stun landed: {stunned.Disposition} {stunned.Failure}");
+        world.Frames(1);
+        Assert.IsTrue(scene.Runs.StunRun is not null && scene.Runs.WalkRun is null, "the stun goal interrupted the walk");
+        Assert.IsFalse(scene.Life.IsActive, "the stunned hero cannot act while the goal runs");
+        scene.Runs.LoseAll("cut");
+        Assert.IsTrue(scene.Runs.StunRun is null && scene.Life.IsActive, "the cut stun goal's end node cleared the bit");
+
+        world.Frames(4);
+        StunPlays(scene);
+
+        var npcs = scene.Session.QueryMapInventory(new SessionMapId(world.MapNumber))!.Holders
+            .Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && scene.Session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free)
+            .Select(h => (h.Entity, Combat: world.Combat.Build(scene.Session, world.MapNumber, h.Entity).Combat))
+            .Where(c => c.Combat is not null && scene.Session.QueryLife(c.Combat.Target).View?.Status is { IsDead: false, IsUnconscious: false, IsActive: true })
+            // Near the hero (at most 25 tiles): a far NPC's AI tick interrupts its animations (0x4AD200), a stun among them, as in the original.
+            .Select(c => (c.Entity, c.Combat, Distance: world.Ai.DistanceToPc(c.Entity)))
+            .Where(c => c.Distance is >= 0 and <= 25).OrderBy(c => c.Distance).ThenBy(c => c.Entity, StringComparer.Ordinal).ToArray();
+        Assert.IsTrue(npcs.Length > 0, "a living NPC with combat values within 25 tiles of the hero");
+        NpcStunLasts(scene, npcs[0].Entity, npcs[0].Combat!);
+
+        scene.Walking();
+        var crit = scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Knockdown, HitPoints = 1 });
+        Assert.IsTrue(crit.Outcome?.Events.HasFlag(LifeEvents.KnockedDown) == true, $"the knock-down landed: {crit.Disposition} {crit.Failure}");
+        Assert.AreEqual(GoalType.KnockDown, scene.Runs.DownRun?.Bottom.Goal);
+        Assert.IsNull(scene.Runs.WalkRun, "goal 62 interrupted the walk");
+        var crumpled = false; var stood = false;
+        scene.Until(() => stood && scene.Runs.DownRun is null, 600, "the conscious hero fell and got up", () =>
+        {
+            crumpled |= hero.Stage is AreaKnockdownStage.Falling or AreaKnockdownStage.Down;
+            if (hero.Stage == AreaKnockdownStage.Falling) Assert.AreEqual(GoalType.KnockDown, scene.Runs.DownRun?.Bottom.Goal, "goal 62 lives while the fall plays");
+            stood |= crumpled && hero.Stage == AreaKnockdownStage.Standing;
+        });
+        Assert.IsTrue(!hero.Lying && scene.Life.IsActive);
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void A_killed_hero_plays_the_dying_animation_its_blow_names_and_a_lying_one_keeps_its_fall()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        Deaths(scene);
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void A_hero_in_a_monster_body_plays_its_stun_and_deaths_with_that_bodys_arts()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var found = 0;
+        // Species of the first of a few candidates whose installed ARTs include the stunned one.
+        foreach (var species in new[] { 4, 1, 3, 20, 25, 26 })
+        {
+            try { scene.World.StartKnockdown(HeroBody.Monster(species, 0)); }
+            catch (TerrainViewerException) { continue; }
+            var profile = scene.World.HeroProfile;
+            if (profile.Stunned is null || profile.FallDown is null) continue;
+            found = species;
+            break;
+        }
+        Assert.AreNotEqual(0, found, "a monster body with the stunned ART was found among the candidates");
+        scene.World.Frames(10);
+        StunPlays(scene);
+        Deaths(scene);
+    }
+
+    private static void StunPlays(Scene scene)
+    {
+        var (world, hero, profile) = (scene.World, scene.Hero, scene.World.HeroProfile);
+        var lands = scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Stun });
+        Assert.IsTrue(lands.Outcome?.Events.HasFlag(LifeEvents.Stunned) == true && scene.Runs.StunRun is not null, $"the stun started its goal: {lands.Disposition} {lands.Failure}");
+        var plays = scene.Runs.StunRun!.Bottom.Count;
+        var constitution = scene.Session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(CharacterStat.Constitution);
+        var drawn = new HashSet<int>(); var frames = 0;
+        var limit = 100 + Math.Max(plays, 1) * ((profile.Stunned?.FramesPerGroup ?? 0) + 1) * (8000 / (Math.Max(profile.Stunned?.RawFramesPerSecond ?? 0, 1) * 50) + 1);
+        scene.Until(() => scene.Runs.StunRun is null, limit, "the played stun ends", () =>
+        {
+            frames++;
+            if (hero.Pose is { Action: ActorDiagnosticAction.Stunned } pose) drawn.Add(pose.Frame);
+            if (scene.Runs.StunRun is not null) Assert.IsFalse(scene.Life.IsActive, "the stunned hero cannot act while its goal plays");
+        });
+        if (profile.Stunned is { } art)
+        {
+            var minimum = StunFrames(constitution, art.FramesPerGroup, art.RawFramesPerSecond);
+            Assert.IsTrue(drawn.Count > 1 && frames >= minimum, $"the stun lasted its plays: {frames} frames, at least {minimum} (constitution {constitution}, {plays} plays, {art.FramesPerGroup}f@{art.RawFramesPerSecond}, drawn {drawn.Count})");
+        }
+        world.Frames(1);
+        Assert.IsTrue(scene.Runs.StunRun is null && scene.Life.IsActive && hero.Pose is null, $"the stun ended: the bit is clear and the hero stands (pose {hero.Pose})");
+    }
+
+    private static void NpcStunLasts(Scene scene, string npc, SessionCritterCombat combat)
+    {
+        var world = scene.World;
+        var lands = scene.Session.ApplyDamage(scene.Session.Version, combat.Target, new LifeDamage { Effects = CriticalHitEffects.Stun });
+        Assert.IsTrue(lands.Outcome?.Events.HasFlag(LifeEvents.Stunned) == true, $"the NPC's stun landed: {lands.Disposition} {lands.Failure}");
+        GoalRun? Stun() => scene.Session.QueryGoals().RunsOf(npc).FirstOrDefault(r => r.Bottom.Goal == GoalType.AnimateStunned);
+        var clip = world.Ai.Clip(npc, AreaFallenPoses.Stunned);
+        Assert.IsNotNull(Stun(), "the NPC's stun started its goal");
+        var constitution = combat.Target.Facts!.Constitution;
+        var drawn = new HashSet<int>(); var frames = 0;
+        var limit = 100 + 10 * ((clip?.Frames ?? 0) + 1) * (8000 / (Math.Max(clip?.FramesPerSecond ?? 0, 1) * 50) + 1);
+        scene.Until(() => Stun() is null, limit, "the NPC's stun ends", () =>
+        {
+            frames++;
+            if (world.Ai.ArtOf(npc) is { Animation: AreaFallenPoses.Stunned } art) drawn.Add(art.Frame);
+        });
+        if (clip is { } stun)
+        {
+            var minimum = StunFrames(constitution, stun.Frames, stun.FramesPerSecond);
+            Assert.IsTrue(drawn.Count > 1 && frames >= minimum, $"the NPC's stun lasted its plays: {frames} frames, at least {minimum} (constitution {constitution}, {stun.Frames}f@{stun.FramesPerSecond}, drawn {drawn.Count})");
+        }
+        else Assert.AreEqual(0, drawn.Count, "an NPC with no stunned ART shows none");
+        world.Frames(1);
+        Assert.IsTrue(scene.Session.QueryLife(combat.Target).View?.Status.IsActive != false && world.Ai.ArtOf(npc) is null, "the NPC's stun ended: its bit is clear and it shows its standing art");
+    }
+
+    private static void Deaths(Scene scene)
+    {
+        var (world, hero, profile) = (scene.World, scene.Hero, scene.World.HeroProfile);
+        Assert.IsNotNull(profile.FallDown);
+        foreach (var (blow, location, expected) in new (string, HitLocation?, DeathAnimation)[] {
+            ("head", HitLocation.Head, DeathAnimation.Head), ("torso", HitLocation.Torso, DeathAnimation.Body), ("leg", HitLocation.Leg, DeathAnimation.Leg), ("kill", null, DeathAnimation.Plain) })
+        {
+            Assert.IsTrue(!hero.Lying && scene.Life.IsActive && scene.Runs.DownRun is null, $"the hero stands before the {blow}");
+            var slain = location is { } where ? scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = 1000, Location = where })
+                : scene.Session.Kill(scene.Session.Version, SessionLifeTarget.Hero);
+            Assert.IsTrue(slain.Outcome is { } outcome && outcome.Events.HasFlag(LifeEvents.Died) && outcome.Death == expected, $"the {blow} killed the hero with {expected}: {slain.Disposition} {slain.Failure}");
+            var named = Arcanum.Simulation.Ai.AiExecutorRules.DyingAnimationOf(expected);
+            Assert.IsTrue(scene.Runs.DownRun?.Bottom is { Goal: GoalType.Dying } dying && dying.Animation == named, $"goal 31 names animation {named} after the {blow}: {scene.Runs.DownRun?.Bottom}");
+            var wanted = profile.DyingArt(DyingAnimationRules.Chosen(named, false))!.Value;
+            var drawn = new HashSet<int>(); var wrong = ""; var frames = 0;
+            void Look()
+            {
+                frames++;
+                if (hero.Pose is not { Action: var action, Frame: var frame } || action is not (ActorDiagnosticAction.FallDown or ActorDiagnosticAction.Decapitation or ActorDiagnosticAction.BlownOutChunk or ActorDiagnosticAction.SeveredLeg)) return;
+                if (action == wanted.Action) drawn.Add(frame); else wrong = action.ToString();
+            }
+            for (var i = 0; i < 3; i++) { world.Frames(1); Look(); }
+            scene.Until(() => scene.Runs.DownRun is null, 900, $"goal 31 of the {blow} ends", Look);
+            Assert.IsTrue(drawn.Count > 1 && wrong.Length == 0, $"the {blow} drew {wanted.Action} over {frames} frames, {drawn.Count} distinct (another action drawn: '{wrong}')");
+            world.Frames(1);
+            Assert.AreEqual((wanted.Action, wanted.Resource.FramesPerGroup - 1), (hero.Pose!.Value.Action, hero.Pose.Value.Frame), $"the hero lies on the last frame of {wanted.Action}");
+            scene.Stand();
+        }
+        // A hero already knocked out lies in its fall and keeps it when killed (0x45D730): no bloody animation, the goal ends at once.
+        scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = 1000 });
+        Assert.IsTrue(scene.Life.IsUnconscious, "the knock-out landed");
+        scene.Until(() => hero.Stage == AreaKnockdownStage.Down, 400, "the knocked-out hero lies");
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.Kill(scene.Session.Version, SessionLifeTarget.Hero).Disposition, "kill the lying hero");
+        world.Frames(3);
+        scene.Until(() => scene.Runs.DownRun is null, 60, "no dying goal stays");
+        Assert.AreEqual((ActorDiagnosticAction.FallDown, AreaKnockdownStage.Down), (hero.Pose!.Value.Action, hero.Stage), "the lying hero keeps its fall when killed");
+        scene.Stand();
+    }
+}

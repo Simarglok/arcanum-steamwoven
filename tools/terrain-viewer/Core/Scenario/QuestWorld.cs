@@ -283,7 +283,7 @@ public sealed partial class QuestWorld : IDisposable
         var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
-        var scene = WithProjectiles(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat));
+        var scene = WithKnockdown(WithProjectiles(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat)));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
         scene = scene with { MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
         _ai?.Retire();
@@ -292,6 +292,7 @@ public sealed partial class QuestWorld : IDisposable
         var host = _ai = AreaAiAssembly.Host(Session, scene, Events, new AreaCombatWorld(map, () => [], _ => null), map);
         host.DoorEnds = end => _doors.EndNodes(end);
         host.ProjectileEnds = end => ProjectileHostNow().EndNodes(end);
+        host.HeroEnds = end => Actions.Runs.EndNodes(end);
         host.ScheduleTicks();
         SyncCreatedCritters(); // a loaded save's created critters are hosted and listed before the first frame
     }
