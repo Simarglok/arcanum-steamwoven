@@ -82,7 +82,7 @@ public sealed class AreaItemScriptBlessingTests
 
     private static SessionEffectDefinition Definition(SessionBlessingKind kind, int number) => SessionEffectDefinition.FromRule(Rule(kind == SessionBlessingKind.Blessing ? BlessingEffect : CurseEffect));
 
-    private static void WithContent(byte[] on, byte[] off, Action<ScriptContent> test)
+    private static void WithContent(byte[] on, byte[] off, Action<ScriptContent> test, byte[]? called = null)
     {
         var root = Directory.CreateTempSubdirectory("arc-script-3786-");
         try
@@ -97,18 +97,19 @@ public sealed class AreaItemScriptBlessingTests
             Write("modules/Syn.dat", AreaOwnerFixture.Dat());
             Write($"scr/{On:D5}on.scr", on);
             Write($"scr/{Off:D5}off.scr", off);
-            Write($"scr/{Called:D5}called.scr", Removes());
+            Write($"scr/{Called:D5}called.scr", called ?? Removes());
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
         finally { root.Delete(true); }
     }
 
+    private static AreaInventoryMap Map() => new(1, new([], [new SessionSeedItem(Entity, Facts(), new CellCoord(10, 20))]), new Dictionary<string, AreaObjectRecord> { [Entity] = Row() });
+
     private static (GameSessionOwner Session, AreaInventoryHost Inventory) Start(ScriptContent content, bool rules)
     {
         var session = ConversationSessionFixture.CreateWithHero();
-        var map = new AreaInventoryMap(1, new([], [new SessionSeedItem(Entity, Facts(), new CellCoord(10, 20))]), new Dictionary<string, AreaObjectRecord> { [Entity] = Row() });
-        var inventory = new AreaInventoryHost([map], scripts: content);
+        var inventory = new AreaInventoryHost([Map()], scripts: content);
         if (rules) inventory.BlessingEffects = Definition;
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity).Disposition);
@@ -192,6 +193,39 @@ public sealed class AreaItemScriptBlessingTests
             using var loaded = ConversationSessionFixture.SaveAndLoad(session);
             Assert.AreEqual(0, loaded.QueryHeroBlessings(SessionBlessingKind.Blessing)!.Count);
         });
+    }
+
+    // ARC-SCRIPT-4637: over a shown map the removal applies at its line in the called script, after the caller has already asked about the list; the later lines, in the callee and back in the caller,
+    // read it gone. No installed script asks after a removal.
+    [TestMethod]
+    [DataRow(SessionBlessingKind.Blessing)]
+    [DataRow(SessionBlessingKind.Curse)]
+    public void With_a_shown_map_a_line_after_a_removal_reads_the_new_list(SessionBlessingKind kind)
+    {
+        var (has, remove, number) = kind == SessionBlessingKind.Blessing
+            ? (ScrCatalogue.Condition.HasBlessing, ScrCatalogue.Action.RemoveBlessing, Blessing)
+            : (ScrCatalogue.Condition.HasCurse, ScrCatalogue.Action.RemoveCurse, Curse);
+        (int, (byte, int)[]) Flag(int index) => Do(ScrCatalogue.Action.SetGlobalFlag, N(index));
+        var asks = Script((Do(has, Triggerer, N(number)), Do(ScrCatalogue.Action.CallScript, N(Called), N(0)), Flag(1)),
+            (Do(has, Triggerer, N(number)), Flag(2), Flag(3)), (Always, Return, Return));
+        var removes = Script((Always, Do(remove, N(number), Triggerer), Nothing), (Do(has, Triggerer, N(number)), Flag(4), Flag(5)), (Always, Return, Return));
+        WithContent(Script((Always, Return, Return)), asks, content =>
+        {
+            var (session, inventory) = Start(content, rules: true);
+            using var _ = session;
+            var shown = new AreaUseScriptHost(session, 1, [Row()], [Map()], content, new AreaScriptWorld(() => new CellCoord(10, 20), _ => false, _ => null, () => null));
+            var used = 0;
+            inventory.ShownScripts = () => { used++; return shown; };
+            Assert.AreEqual(GameSessionDisposition.Changed, session.AddHeroBlessing(session.Version, kind, number, Definition(kind, number)).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, Wield(session, inventory).Disposition);
+            used = 0;
+            var off = session.Unequip(session.Version, EquipmentSlot.Ring1, inventory.InsertCheck, inventory.ItemScripts(session));
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (off.Disposition, off.Failure));
+            Assert.IsTrue(used > 0, "the take-off ran over the shown map");
+            bool Set(int index) => session.Flags.Read(new(new(Guid.NewGuid()), session.Flags.Version, new(index))).Value == true;
+            CollectionAssert.AreEqual(new[] { false, false, true, false, true }, Enumerable.Range(1, 5).Select(Set).ToArray(), "asked as held, then gone in the callee and in the caller");
+            Assert.AreEqual(0, Held(session, kind).Length + Effects(session).Length);
+        }, removes);
     }
 
     [TestMethod]
