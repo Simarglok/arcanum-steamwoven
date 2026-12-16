@@ -294,10 +294,14 @@ public partial class TerrainViewerApp
     /// closing, or asks the quit question (a close request while the start waited), goes on in this process.</summary>
     private bool RestartForRenderThread()
     {
-        if (!RenderThreadRestart.Needed(_renderThreadWanted, _renderThreadRestarted, ViewerAutomatedStorage.Automated) || _exiting || QuitAsking) return false;
+        var driver = RenderingServer.GetCurrentRenderingDriverName();
+        if (_renderThreadWanted && RenderThreadRestart.Ignored(OperatingSystem.IsMacOS(), driver))
+            GD.Print("ARC-DEV-4696 separate rendering thread not applied: macOS Metal");
+        if (_exiting || QuitAsking) return false;
         // A start from sources runs on the editor binary, which needs its project folder again.
         var project = OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://") : null;
-        var arguments = RenderThreadRestart.Arguments(OS.GetCmdlineArgs(), OS.GetCmdlineUserArgs(), project);
+        if (RenderThreadRestart.Child(_renderThreadWanted, _renderThreadRestarted, ViewerAutomatedStorage.Automated, OperatingSystem.IsMacOS(),
+                RenderingServer.GetCurrentRenderingMethod(), driver, OS.GetCmdlineArgs(), OS.GetCmdlineUserArgs(), project) is not { } arguments) return false;
         GD.Print($"ARC-RENDER-3420 restarting for the separate rendering thread arguments=[{string.Join(' ', arguments)}]");
         OS.SetRestartOnExit(true, arguments);
         GetTree().Quit();

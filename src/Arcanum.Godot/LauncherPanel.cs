@@ -188,7 +188,9 @@ public partial class LauncherPanel : CanvasLayer
         // ARC-RENDER-3420: the engine's separate rendering thread; Play restarts the game once to apply it.
         _renderThread = new CheckBox
         {
-            Name = "RenderThread", Text = "Separate rendering thread (experimental, may crash); restarts once", FocusMode = Control.FocusModeEnum.None,
+            // ARC-DEV-4696: the text says when the setting is not applied; the box still shows and changes the stored value.
+            Name = "RenderThread", FocusMode = Control.FocusModeEnum.None,
+            Text = RenderThreadRestart.Label(RenderThreadRestart.Ignored(OperatingSystem.IsMacOS(), RenderingServer.GetCurrentRenderingDriverName())),
             Modulate = dark,
         };
         _renderThread.Toggled += on => { if (!_rendering) RenderThreadRequested?.Invoke(on); };
