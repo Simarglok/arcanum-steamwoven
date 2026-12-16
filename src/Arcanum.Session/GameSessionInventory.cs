@@ -450,13 +450,23 @@ public interface ISessionItemScriptHost : IScrHost
     bool? IsIdentified(ScrObjectRef obj) => null;
 
     /// <summary>
-    /// ARC-SCRIPT-4380 (ledger IAT22): the options of an item event's run that apply every effect group at its line, as the original's actions
-    /// write inside the action (IAD1, the item-event read of the same task): the shown map's use host's immediate options for the item the
-    /// script is attached to. The run offers each applicable request to them in action order, so a later line and the move after it read the
-    /// changed state. <paramref name="addAward"/> takes the experience awards the run's quest writes give. Null when the host cannot apply at
-    /// a line (no use host): the run's requests are then collected and committed when the run ends. Dispose the answer when the run is over.
+    /// ARC-SCRIPT-4380 (ledger IAT22), ARC-SCRIPT-4671: one item event's run, whose options apply at its line what the host can, as the
+    /// original's actions write inside the action (IAD1): the shown map's use host's immediate options for the item the script is attached to.
+    /// What they leave collected the session writes as the run ends, before the next run (<see cref="ISessionImmediateItemRun.ApplyHandUps"/>).
+    /// <paramref name="addAward"/> takes the experience awards the run's quest writes give. Every host answers; the default applies nothing
+    /// inside a line. Dispose the answer when the run is over.
     /// </summary>
-    ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) => null;
+    ISessionImmediateItemRun BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) =>
+        new CollectedItemRun(rules, admission);
+}
+
+/// <summary>ARC-SCRIPT-4671: the run of a host that applies nothing inside a line: the session writes the whole run as it ends.</summary>
+public sealed class CollectedItemRun(ScrRuleProfile rules, ScrAdmissionSet admission) : ISessionImmediateItemRun
+{
+    public ScrRunOptions Options { get; } = new() { Rules = rules, Admission = admission };
+    public bool Applied => false;
+    public bool Failed => false;
+    public void Dispose() { }
 }
 
 /// <summary>ARC-SCRIPT-4380: one item event's run applied at its lines (<see cref="ISessionItemScriptHost.BeginImmediateRun"/>). What applied stays applied whatever the run comes to (IAD4).</summary>
@@ -473,6 +483,14 @@ public interface ISessionImmediateItemRun : IDisposable
 
     /// <summary>ARC-SCRIPT-4377: the applier's reason for the request that failed at its line, when it gave one.</summary>
     string? FailedWhy => null;
+
+    /// <summary>ARC-SCRIPT-4671: why the run cannot be finished over what it left collected, when it needs the map's objects and the host has
+    /// none (the session then refuses the run by that name); null when it can.</summary>
+    string? LeftoverRefusal(ScrEffects effects) => null;
+
+    /// <summary>ARC-SCRIPT-4671: the session has written the run: the host applies what was handed up to it
+    /// (<see cref="GameSessionOwner.TakeItemScriptHandUps"/>) now, so the next run reads it. A host that applies none leaves them queued.</summary>
+    void ApplyHandUps() { }
 }
 
 /// <summary>ARC-SCRIPT-013: how a transfer runs an item's insert-item script; ARC-SCRIPT-042: and an equipment move its item events.</summary>

@@ -281,7 +281,7 @@ public sealed class WieldEventScriptTests
     }
 
     [TestMethod]
-    public void A_later_run_that_cannot_be_applied_keeps_the_moves_and_drops_what_the_earlier_runs_collected()
+    public void A_later_run_that_cannot_be_applied_keeps_the_moves_and_the_earlier_runs()
     {
         int[] all = [SessionScriptPoint.InsertItem, SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem];
         var (owner, host) = Owner();
@@ -297,11 +297,11 @@ public sealed class WieldEventScriptTests
         host.Slots[("kit:3", SessionScriptPoint.RemoveItem)] = Changing;
         host.Slots[("kit:2", SessionScriptPoint.RemoveItem)] = Failing;
         var refused = owner.Equip(owner.Version, "kit:3", EquipmentSlot.Ring1, Wearable(3, Ring(1), all), Drawn, Accept, host);
-        // ARC-SCRIPT-4611 (IAD4): the moves were made as their scripts ran, so a later run the session cannot apply keeps them; what the failing run collected is not applied, and neither is the earlier run's slot change.
+        // ARC-SCRIPT-4611 (IAD4), ARC-SCRIPT-4671: each run is finished before the next, so a later run the session cannot apply keeps the moves and the earlier runs.
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
         CollectionAssert.AreEqual(new[] { (28, "kit:3"), (25, "kit:2"), (28, "kit:2") }, Runs(refused));
         Assert.AreNotEqual(before.Version, owner.Version);
-        Assert.AreEqual(before.Item2, Charms(owner), "the failing run's refusal stops what the earlier run collected");
+        Assert.AreEqual(1, Charms(owner), "the remove-item run added its charm and the wield-off run took the occupant's off");
     }
 
     [TestMethod]
@@ -744,7 +744,7 @@ public sealed class WieldEventScriptTests
         Assert.AreEqual("kit:3", world.Ran.Single().Attachee?.Entity);
     }
 
-    // ARC-SCRIPT-3893 (ledger TZ68): the world holds the equipment of before the move, so a question the worn items change refuses it.
+    // ARC-SCRIPT-3893 (ledger TZ68), ARC-SCRIPT-4671: the move is made before the run, so the world answers what the worn items change.
     private sealed class ArmorWorld : ScrDelegatingQueries
     {
         protected override IScrWorldService World => throw new InvalidOperationException("not asked");
@@ -752,15 +752,13 @@ public sealed class WieldEventScriptTests
     }
 
     [TestMethod]
-    public void A_question_the_worn_items_change_refuses_the_run_of_a_wield_move()
+    public void A_question_the_worn_items_change_is_answered_after_a_wield_move()
     {
         using var owner = CreateWith(HalfElf());
         var host = new Host(owner) { Service = new ArmorWorld() };
         host.Slots[("kit:3", SessionScriptPoint.WieldOn)] = WieldOn;
         host.Programs[WieldOn] = Program(Do(C(ScrCatalogue.Action.GetArmor, (Triggerer, 0), (Local, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        var before = owner.Version;
-        var refused = owner.Equip(before, "kit:3", EquipmentSlot.Ring1, Wearable(3, Ring(1), SessionScriptPoint.WieldOn), Drawn, Accept, host);
-        // ARC-SCRIPT-4611 (IAD4): the ring was worn before its script asked; the refused run keeps the move.
-        Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, 1), (refused.Failure, owner.QueryEquipment().Worn.Count));
+        var worn = owner.Equip(owner.Version, "kit:3", EquipmentSlot.Ring1, Wearable(3, Ring(1), SessionScriptPoint.WieldOn), Drawn, Accept, host);
+        Assert.AreEqual((GameSessionFailure.None, 1), (worn.Failure, owner.QueryEquipment().Worn.Count));
     }
 }

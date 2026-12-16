@@ -131,7 +131,7 @@ public sealed partial class GameSessionOwner
         // ARC-AI-1655 (0x461810): the item's get script runs before the insert check, with the NPC as the triggerer; skip default leaves the item where it lies.
         // ARC-SCRIPT-4396 (ledger IAT22): the get script runs at its line and the move is made before the other scripts.
         if (any && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
-        var runs = any ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true, AtLine = true } : null;
+        var runs = any ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true } : null;
         gateAtLine = runs;
         if (runs is not null && hasGet)
         {

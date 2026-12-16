@@ -103,7 +103,7 @@ public sealed partial class GameSessionOwner
         UnwearNpcItem(holder, entity);
         MarkCheckWield(holder);
         Revise();
-        var runs = new ItemScriptRuns(this, wearer.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = facts.Complexity }) { NpcTriggerer = true, AtLine = true };
+        var runs = new ItemScriptRuns(this, wearer.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = facts.Complexity }) { NpcTriggerer = true };
         bool Listed() => !IsItemDestroyed(entity) && QueryHolderItems(holder)?.Any(held => held.Entity == entity) == true;
         if (points.Contains(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, entity, holder, null);
         if (runs.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !IsItemDestroyed(entity)) runs.Run(SessionScriptPoint.RemoveItem, entity, holder, null);

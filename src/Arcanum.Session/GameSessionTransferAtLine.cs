@@ -73,7 +73,7 @@ public sealed partial class GameSessionOwner
         Revise();
         var moved = _revision;
         var items = new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity };
-        var runs = gate ?? new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items) { WearerOnly = slotWearer is not null, AtLine = true };
+        var runs = gate ?? new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items) { WearerOnly = slotWearer is not null };
         if (points.WieldOff) runs.Run(SessionScriptPoint.WieldOff, item, SessionEventKinds.PlayerEntity, null);
         if (runs.Failure == GameSessionFailure.None && points.RemoveOwn && !IsItemDestroyed(item)) runs.Run(SessionScriptPoint.RemoveItem, item, SessionEventKinds.PlayerEntity, null);
         // ARC-UI-2159, ARC-SCRIPT-4094 (IE4): an item sold onto a slot of the merchant's doll is wielded by the merchant (wield on 24, then insert item 21): those runs are the merchant's (its effect list the runs change, its stats they read). The hero's runs end
@@ -90,7 +90,7 @@ public sealed partial class GameSessionOwner
                 if (into is not null && !IsItemDestroyed(item)) DestroyObject(item);
                 return new(GameSessionDisposition.Changed, failure, into?.Entity ?? item, verdict, Version) { Scripts = runs.Runs, Messages = runs.Messages };
             }
-            (removal, runs) = (runs, new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items, slotWearer) { AtLine = true });
+            (removal, runs) = (runs, new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items, slotWearer));
             if (points.WieldOn && !IsItemDestroyed(item))
             {
                 runs.NpcTriggerer = true;

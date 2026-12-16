@@ -19,7 +19,7 @@ public sealed partial class GameSessionOwner
         if (_revision > long.MaxValue - EquipmentMoveRevisions) return (GameSessionFailure.RevisionExhausted, null);
         var items = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var item in worn) items[item.Entity] = item.Item.MagickTechComplexity;
-        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, items) { Rewielding = true, AtLine = true };
+        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, items) { Rewielding = true };
         foreach (var item in scripted)
         {
             if (item.ScriptPoints.Contains(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, item.Entity, SessionEventKinds.PlayerEntity, null);

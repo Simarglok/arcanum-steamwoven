@@ -160,7 +160,8 @@ public sealed class CreatedItemScriptTests
         // The source's 21 sets flag 3; the new pile's get and insert-item scripts follow it (the original's order; each run is planned against the state before the move, so a later run does not see an earlier run's pending flag: the documented limit).
         host.Programs[SourceScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
         var moved = owner.MoveGoldBetweenNpcs(owner.Version, "merchant", "archer", 5, GoldPile, Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Changed, "made:1", 3L), (moved.Disposition, moved.Item, owner.Version.Revision));
+        // ARC-SCRIPT-4671: the source's run is written before the new pile's get run, whose set of the same flag then changes nothing.
+        Assert.AreEqual((GameSessionDisposition.Changed, "made:1", 2L), (moved.Disposition, moved.Item, owner.Version.Revision));
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.InsertItem, "coins"), (SessionScriptPoint.Get, "made:1"), (SessionScriptPoint.InsertItem, "made:1") }, Points(moved));
         Assert.AreEqual(true, ReadFlag(owner, 3));
     }
@@ -175,7 +176,7 @@ public sealed class CreatedItemScriptTests
         var given = owner.GiveGoldToNpc(owner.Version, "virgil", 40, GoldPile, Accept, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 40), (given.Disposition, given.Failure, owner.QueryNpcGold("virgil")));
         Assert.IsTrue(owner.Version.Revision > revision);
-        Assert.AreEqual(false, ReadFlag(owner, 3) == true, "this host applies nothing at a line: the collected writes go with the failed run");
+        Assert.AreEqual(true, ReadFlag(owner, 3), "the earlier run was finished before the failing one, so its writes stand");
     }
 
     [TestMethod]

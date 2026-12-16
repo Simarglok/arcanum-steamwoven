@@ -274,7 +274,7 @@ public sealed partial class GameSessionOwner
                 if (_revision >= long.MaxValue - 2 - TransferMoveRevisions) { failure = GameSessionFailure.RevisionExhausted; Skip(SessionCriticalStepOutcome.Unknown); return side; }
                 var wornAtDrop = _equipment.Worn[slot];
                 PlaceHeroItem(item.Entity, landed, decays: false);
-                var lineRuns = new ItemScriptRuns(this, lineHost, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = wornAtDrop.Item.MagickTechComplexity }) { AtLine = true };
+                var lineRuns = new ItemScriptRuns(this, lineHost, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = wornAtDrop.Item.MagickTechComplexity });
                 var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, SessionEventKinds.PlayerEntity, wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.WieldOff), wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.RemoveItem));
                 if (lineFailure != GameSessionFailure.None) failure = lineFailure;
                 // ARC-WORLD-063, ARC-WORLD-062: the placement (0x466E50, after the removal) settles into a junk pile and schedules the decay, unless a line took the item off the ground.
@@ -309,7 +309,7 @@ public sealed partial class GameSessionOwner
                 var lifted = ApplyChanges(Version, null, [new(_actor.Map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(landed))]);
                 if (lifted.Disposition == GameSessionDisposition.Rejected) { failure = lifted.Failure; Skip(SessionCriticalStepOutcome.Unknown); return side; }
                 _inventory.Unwear(item.Entity);
-                var lineRuns = new ItemScriptRuns(this, lineScripts.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = seedItem.Facts.Complexity }) { NpcTriggerer = true, AtLine = true };
+                var lineRuns = new ItemScriptRuns(this, lineScripts.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = seedItem.Facts.Complexity }) { NpcTriggerer = true };
                 var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, side.Life.Entity!, seedItem.Facts.HasScript(SessionScriptPoint.WieldOff), seedItem.Facts.HasScript(SessionScriptPoint.RemoveItem));
                 if (lineFailure != GameSessionFailure.None) failure = lineFailure;
                 MarkCheckWield(side.Life.Entity);

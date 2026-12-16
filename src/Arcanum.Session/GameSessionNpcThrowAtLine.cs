@@ -43,7 +43,7 @@ public sealed partial class GameSessionOwner
         if (failure != GameSessionFailure.None) return Stop(Refused(failure));
         _liftedNpcThrow = item;
         var moved = _revision;
-        var runs = new ItemScriptRuns(this, scripts.Host, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true, AtLine = true };
+        var runs = new ItemScriptRuns(this, scripts.Host, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true };
         bool Over() => IsItemDestroyed(item) || !Dropped(item) || _actor.Map != map;
         if (worn && facts.HasScript(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, item, npc, null);
         if (runs.Failure == GameSessionFailure.None && facts.HasScript(SessionScriptPoint.RemoveItem) && !Over()) runs.Run(SessionScriptPoint.RemoveItem, item, npc, null);

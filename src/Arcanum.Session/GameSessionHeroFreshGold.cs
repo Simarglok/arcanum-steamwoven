@@ -30,7 +30,7 @@ public sealed partial class GameSessionOwner
             var hasInsert = InheritedSlot(SessionHeroGrid.GoldEntity, SessionScriptPoint.InsertItem) is not null;
             if (!hasGet && !hasInsert) return (null, null);
             if (scripts is null) return (RejectItem(GameSessionFailure.ItemScriptUnsupported), null);
-            var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [SessionHeroGrid.GoldEntity] = 0 }) { AtLine = true };
+            var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [SessionHeroGrid.GoldEntity] = 0 });
             var declined = false;
             if (hasGet)
             {

@@ -36,7 +36,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         var (revision, map, flagVersion) = (_revision, _actor.Map, _flags.Version);
         var complexity = _inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0;
-        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { AtLine = true };
+        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity });
         var run = runs.Run(SessionScriptPoint.Examine, entity, SessionEventKinds.PlayerEntity, null);
         ThrowIfDisposed();
         // ARC-SCRIPT-4380 (IAT22, IAD4): what applied at its line moved the revision and the flags itself and stays whatever the run comes to; a plan made before it is not stale for that.

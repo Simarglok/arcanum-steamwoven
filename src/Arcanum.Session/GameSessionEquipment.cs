@@ -422,7 +422,7 @@ public sealed partial class GameSessionOwner
         var previousRecord = previous is { } wornIn ? _equipment.Worn[wornIn] : null;
         var items = new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = item.Item.MagickTechComplexity };
         if (current is not null) items[current.Entity] = current.Item.MagickTechComplexity;
-        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items) { AtLine = true };
+        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items);
         var record = new SessionWornItem(slot, entity, item.Item) { ScriptPoints = points, ItemSpells = itemSpells };
         SessionInsertVerdict? verdict = null;
         var (rolledBack, lost) = (false, GameSessionFailure.None);
@@ -599,7 +599,7 @@ public sealed partial class GameSessionOwner
             // ARC-SCRIPT-4395 (ledger IAT23; exe 0x467CB0, 0x464C80): the item leaves its slot first (wield off 25, remove item 28 at their line), then goes into the inventory (insert item 21); a script never undoes the move (IAD4).
             if (_revision >= long.MaxValue - EquipmentMoveRevisions) return Done(RejectWear(GameSessionFailure.RevisionExhausted, verdict: verdict));
             var atLine = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap,
-                new Dictionary<string, int>(StringComparer.Ordinal) { [current.Entity] = current.Item.MagickTechComplexity }) { AtLine = true };
+                new Dictionary<string, int>(StringComparer.Ordinal) { [current.Entity] = current.Item.MagickTechComplexity });
             _equipment.Worn.Remove(slot);
             Revise();
             RemovalRuns(atLine, current.Entity, current.ScriptPoints, worn: true);

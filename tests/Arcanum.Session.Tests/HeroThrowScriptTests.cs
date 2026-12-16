@@ -227,9 +227,9 @@ public sealed class HeroThrowScriptTests
         host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var draws = owner.QueryRandom().Draws;
         var result = owner.ThrowHeroItem(owner.Version, At(owner, host, SessionScriptPoint.RemoveItem, SessionScriptPoint.Throw));
-        // ARC-SCRIPT-4611 (IAD4): the lift was made before the scripts ran; the failing throw script ends the throw, and what the runs collected is not applied.
+        // ARC-SCRIPT-4611 (IAD4): the lift was made before the scripts ran; the failing throw script ends the throw; the earlier run stands (ARC-SCRIPT-4671).
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (result.Disposition, result.Failure));
-        Assert.AreEqual(false, ReadFlag(owner, 3));
+        Assert.AreEqual(true, ReadFlag(owner, 3), "the earlier run was finished before the failing one, so its writes stand");
         Assert.IsFalse(Holds(owner, "kit:2"), "the item lies on the hero's tile");
         Assert.AreEqual(draws, owner.QueryRandom().Draws);
     }
