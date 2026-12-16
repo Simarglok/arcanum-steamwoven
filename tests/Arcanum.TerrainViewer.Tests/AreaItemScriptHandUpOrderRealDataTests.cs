@@ -84,7 +84,7 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (disposition, failure), what);
 
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
-    public void The_damage_of_the_installed_wield_off_holds_back_neither_a_rewield_nor_a_swap_nor_a_following_move()
+    public void The_damage_of_the_installed_wield_off_lands_inside_its_rewield_its_swap_and_before_a_following_move()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in hand-up order check; this is not a synthetic pass."); return; }
         using var content = ConversationSessionFixture.Scripts(root);
@@ -100,16 +100,17 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
         EquipmentMutationResult Wear(string entity) => session.Equip(session.Version, entity, slot, Wearable(session, inventory, entity), (_, _) => true, inventory.InsertCheck, inventory.ItemScripts(session));
         var first = Wear(item.Entity);
         Changed(first.Disposition, first.Failure, "the first wear");
-        shown.ApplyItemScriptHandUps();
+        // ARC-SCRIPT-4671: every damage has landed when the call returns; nothing waits for the host.
+        Assert.IsFalse(session.HasItemScriptHandUps);
 
         // A rewield: wield off and then wield on of the same item in one pass.
         var rewields = 0;
         for (var round = 0; round < 600 && rewields < 2; round++)
         {
+            var before = damaged.Count;
             var planned = session.RewieldHeroAtLine(inventory.ItemScripts(session)!);
             Assert.AreEqual(GameSessionFailure.None, planned.Failure, $"rewield, round {round}");
-            var before = damaged.Count;
-            shown.ApplyItemScriptHandUps();
+            Assert.IsFalse(session.HasItemScriptHandUps);
             if (damaged.Count > before) rewields++;
         }
         Assert.AreEqual(2, rewields, "rewields whose wield-off damaged");
@@ -119,28 +120,28 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
         for (var round = 0; round < 600 && swaps < 2; round++)
         {
             worn = worn == item.Entity ? twinEntity : item.Entity;
+            var before = damaged.Count;
             var swapped = Wear(worn);
             Changed(swapped.Disposition, swapped.Failure, $"swap, round {round}");
-            var before = damaged.Count;
-            shown.ApplyItemScriptHandUps();
+            Assert.IsFalse(session.HasItemScriptHandUps);
             if (damaged.Count > before) swaps++;
         }
         Assert.AreEqual(2, swaps, "swaps whose wield-off damaged");
 
-        // A following move before the host applied the damage.
+        // A following move after a take-off that damaged.
         var followed = 0;
         for (var round = 0; round < 600 && followed < 2; round++)
         {
+            var before = damaged.Count;
             var off = session.Unequip(session.Version, slot, inventory.InsertCheck, inventory.ItemScripts(session));
             Changed(off.Disposition, off.Failure, $"take off, round {round}");
-            var waits = session.HasItemScriptHandUps;
+            var landed = damaged.Count > before;
             var on = Wear(worn);
-            Changed(on.Disposition, on.Failure, $"wear before the hand-up, round {round}");
-            var before = damaged.Count;
-            shown.ApplyItemScriptHandUps();
-            if (waits && damaged.Count > before) followed++;
+            Changed(on.Disposition, on.Failure, $"wear after the take-off, round {round}");
+            Assert.IsFalse(session.HasItemScriptHandUps);
+            if (landed) followed++;
         }
-        Assert.AreEqual(2, followed, "moves that followed a damage not yet applied");
+        Assert.AreEqual(2, followed, "moves that followed a damage");
         Assert.IsTrue(damaged.All(amount => amount is >= 1 and <= 10), string.Join(",", damaged));
     }
 
