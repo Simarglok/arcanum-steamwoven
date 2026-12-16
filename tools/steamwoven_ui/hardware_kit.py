@@ -12,7 +12,7 @@ The rules (TRD SWI-KIT, the owner's rules: the original's muted palette and ligh
 
 * **Lens ring** (`lens_whole`, `lens`): the SHAPE is analytic (owner 2026-11-25: even, exact): a band of 5 original px outside the lens art's transparent circle, anti-aliased, on a canvas 18 px larger on every side so the ring is whole (the old art clipped it
   where the circle touches its edge). Its MATERIAL is polished, cast brass (owner 2026-11-25: narrow sharp highlights, alternating light and dark reflections round the circle, fine metal grain, warm copper reflections): the body tone and the grain are the kit's
-  approved brass, the rings of the HUD (#3259) and the menu sockets (#3260) unrolled along their circumference (the two details end to end, longer than the lens ring, so nothing repeats; their slow light is removed, only the grain is kept); the light is
+  approved brass, the rings of the HUD (#3259; its accepted master of before ARC-UI-4226, pinned, `BRASS_SOURCES`) and the menu sockets (#3260) unrolled along their circumference (the two details end to end, longer than the lens ring, so nothing repeats; their slow light is removed, only the grain is kept); the light is
   analytic: a sharp highlight ridge at the top left, a broad sheen, whole-harmonic reflection bands with sharp edges, a copper reflection at the bottom right, a narrow dark chamfer with a thin bright edge along the inner side, a roll-off (no dark outline) at the
   outer side. Parts: `hardware.lens_ring` (378 x 378: the ring on the art's square plus 30 px each side, with its shadow, the circle open), `hardware.lens_ring_filled` (with the dark fill of art 367) and the eight lens arts' rows, the same ring cut to the art's own 318 x 318 square (a drop-in for the old art; cut where the old art cut it).
   **The ring's shadow** (ARC-UI-4388, owner 2026-12-10: one definition for every window that draws the part, none in a background): `hardware.lens_ring` and `_filled` are 378 x 378 and hold a black shadow under the brass (`with_shadow`, `RING_SHADOW_*`), measured
@@ -67,8 +67,11 @@ RING_SHADOW_STRENGTH = 0.78                   # the shadow's alpha (black) at fu
 RING_SHADOW_CLEAR = 1.0                       # master px: the shadow starts this far outside the opening's edge (the ring's own anti-aliased inner edge must not sit on a dark ground)
 LENS_PAD = 18                 # master px added on every side of a lens art's square so the ring is whole (3 grid steps)
 BRASS_ROWS = 18               # rows of the brass texture a band is made of (the kit's HUD and socket rings are 18 master px wide); a narrower band compresses them, light and grain with it
-# the approved brass of the kit the ring's grain is taken from: the HUD socket ring (#3259) and the menu socket ring (#3260), each a circle of brass; (part, first row of a band of BRASS_ROWS rows, counted from the centre)
-BRASS_SOURCES = (("hardware.menu_ring", 104), ("hardware.hud_ring", 73))
+# the approved brass of the kit the ring's grain is taken from: the menu socket ring (#3260) and the HUD socket ring (#3259), each a circle of brass; (file under the kit's local root, first row of a band of BRASS_ROWS rows,
+# counted from the centre, the file's sha256). ARC-UI-4400: the accepted lens ring was drawn from the HUD ring as it was BEFORE ARC-UI-4226 recentred and retoned it (the new master no longer has brass at these rows),
+# so the HUD ring is read from the image archive's accepted copy, never from `masters/`; both files are pinned, so a changed source is refused and can never change the ring silently.
+BRASS_SOURCES = (("masters/hardware.menu_ring.png", 104, "0beb5e9886963cdf9a0bec6233bbf181b70635e1232b1e84bae2cfb585c424f0"),
+                 ("archive/ARC-UI-3165/final/hardware.hud_ring.png", 73, "9a20939f3ca51667ca1d2dbecdb18a35d16a32e3df9fa729fcbb3512128b7092"))
 GRAIN = 1.2                   # how strongly the grain (the brass's detail without its slow light) modulates the ring
 
 # the strip wood the maintain slots and plugs are cut from (board.inttop master px): the one plain stretch of wood left of the slot openings (the strip's other opaque stretches are filled-in erasures, smeared), 126 px square;
@@ -260,18 +263,22 @@ def grain_of(strip: list[list[list[float]]]) -> list[list[float]]:
     return out
 
 
-def brass_material(masters: Path) -> dict:
-    """The ring's grain (the two rings' details end to end, longer than the lens ring's circumference, so nothing repeats) and its body tone (the mean colour of the two bands)."""
+def brass_material(local: Path, sources: tuple[tuple[str, int, str], ...] = BRASS_SOURCES) -> dict:
+    """The ring's grain (the two rings' details end to end, longer than the lens ring's circumference, so nothing repeats) and its body tone (the mean colour of the two bands). `local` is the kit's local root; every
+    source is the pinned file (`BRASS_SOURCES`)."""
     grain, tones, hashes = [], [], {}
-    for part, first_row in BRASS_SOURCES:
-        path = masters / f"{part}.png"
+    for name, first_row, pinned in sources:
+        path = local / name
         if not path.is_file():
             raise KitError(f"{path} is missing: the approved brass of the kit (#3259 HUD rings, #3260 socket rings) the lens ring's grain is taken from")
+        found = sha256_file(path)
+        if found != pinned:
+            raise KitError(f"{path} is not the pinned brass (sha256 {found[:12]}, expected {pinned[:12]}): the accepted lens ring cannot be rebuilt from it")
         strip = unwrap(pngio.read(path), first_row)
         grain += grain_of(strip)
         count = len(strip) * BRASS_ROWS
         tones.append([sum(c[k] for column in strip for c in column) / count for k in range(3)])
-        hashes[part] = sha256_file(path)
+        hashes[name] = found
     tone = [sum(t[k] for t in tones) / len(tones) for k in range(3)]
     return {"grain": grain, "tone": tone, "sha256": hashes}
 
@@ -576,7 +583,7 @@ def build_part(part: Part, frames: Path, masters: Path, size: tuple[int, int], c
     """The master of one part and what the record says about it. `cache` shares the ring table and the inset among the parts of a family."""
     if part.family in ("lens", "lens_whole"):
         if "brass" not in cache:
-            cache["brass"] = brass_material(masters)
+            cache["brass"] = brass_material(masters.parent)
             cache["hole"] = hole_of(read_frame(frames, LENS_ARTS[0]))
         own = part.family == "lens" and not part.fill     # a filled art (367) has no open circle: its centre is the first art's
         art_of_shape = read_frame(frames, part if own else LENS_ARTS[0])
@@ -598,7 +605,7 @@ def build_part(part: Part, frames: Path, masters: Path, size: tuple[int, int], c
             image = render_ring(radius, cache["brass"], LENS_WHOLE, fill).crop(LENS_PAD, LENS_PAD, LENS_BASE, LENS_BASE)
         return image, {"circle_radius": round(radius, 2), "fill": list(fill) if fill else None, "pad": RING_PAD if part.family == "lens_whole" else LENS_PAD, "ring_width": RING_WIDTH,
                        "shadow": {"dx": RING_SHADOW_DX, "dy": RING_SHADOW_DY, "sigma": RING_SHADOW_SIGMA, "strength": RING_SHADOW_STRENGTH} if part.family == "lens_whole" else None, "brass_rows": BRASS_ROWS, "grain": GRAIN,
-                       "brass_sources": [list(x) for x in BRASS_SOURCES], "brass_sha256": cache["brass"]["sha256"], "shape_from": f"{LENS_ARTS[0].art}-{LENS_ARTS[0].name}/f0 (the circle)"}
+                       "brass_sources": [list(x[:2]) for x in BRASS_SOURCES], "brass_sha256": cache["brass"]["sha256"], "shape_from": f"{LENS_ARTS[0].art}-{LENS_ARTS[0].name}/f0 (the circle)"}
     if part.family == "inset":
         if "inset" not in cache:
             cache["inset"] = inset_layer([read_frame(frames, p) for p in INSET_ARTS])
