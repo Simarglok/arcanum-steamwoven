@@ -44,7 +44,7 @@ public sealed partial class ScriptCallSiteCensusTests
         "RunExamine", "RunUse", "RunUseScript", "RunItemUse", "RunBed", "RunCatchingThief", "RunCaughtThief", "RunHeartbeat", "RunWillKos",
         "RunTakingDamage", "RunCombatPoint", "RunItemDrop", "RunArmourCritical", "RunLeaderSleeping", "RunNewSector", "RunDying",
         "RunDangerPoint", "RunCombatPassPoint", "RunLeaderKilling", "RunUnlock", "RunRaise", "RunBust", "RunDestroyPoint", "RunTrapScript",
-        "RunSlideScript", "RunPlaced", "RunItemExamine", "RunCall", "RunRemovalScript", "RunRemovalScripts", "RunPileInserts",
+        "RunSlideScript", "RunPlaced", "RunItemExamine", "RunCall", "RunPileInserts",
         "RunHeroThrowScripts", "RunNpcThrowScripts",
     ];
 

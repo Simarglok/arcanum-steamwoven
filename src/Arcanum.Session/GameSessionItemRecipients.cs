@@ -24,6 +24,9 @@ public sealed partial class GameSessionOwner
         /// copy, so this one answers and changes no NPC but its wearer: such a read or effect refuses the move.</summary>
         internal bool WearerOnly { get; init; }
 
+        /// <summary>ARC-SCRIPT-4627: the NPC a worn item is destroyed or dropped off, as its wearer context gives it: the recipient of a change no line applied when the host describes no such critter (no shown map).</summary>
+        internal NpcWearer? RemovedFrom { get; init; }
+
         // The NPC the session lists and the host knows the values of; null for the hero, the wearer and any other object.
         private Recipient? Other(ScrObjectRef obj)
         {
@@ -31,8 +34,9 @@ public sealed partial class GameSessionOwner
             if (_recipients.TryGetValue(obj.Code, out var known)) return known;
             var facts = (_host as ISessionItemWorldHost)?.ScriptCritter(obj);
             _owner.ThrowIfDisposed();
-            if (facts is null || _owner.QueryNpcEffects(facts.Target) is not { } view) return null;
-            var made = new Recipient(new NpcWearer(obj.Code, facts.Target, _owner.NpcStatsOverSheet(obj.Code, facts.Stored)), [.. view.Entries], view.Definitions.ToDictionary(rule => rule.Number));
+            var npc = facts is not null ? new NpcWearer(obj.Code, facts.Target, _owner.NpcStatsOverSheet(obj.Code, facts.Stored)) : RemovedFrom?.Entity == obj.Code ? RemovedFrom : null;
+            if (npc is null || _owner.QueryNpcEffects(npc.Target) is not { } view) return null;
+            var made = new Recipient(npc, [.. view.Entries], view.Definitions.ToDictionary(rule => rule.Number));
             _recipients.Add(obj.Code, made);
             return made;
         }

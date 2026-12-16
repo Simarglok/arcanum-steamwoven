@@ -97,15 +97,16 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
         if (NpcItemRemovalRefusalCore(npc, item) is { } refusal) return RejectItem(refusal);
         if (scripts is null && NpcItemPoints(npc, item).Contains(SessionScriptPoint.RemoveItem)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
-        // ARC-SCRIPT-4442 (IAT39): over a host that applies at a line the item is deleted after its remove-item script ran at its line.
-        if (RemovalAtLine(item, npc, NpcItemPoints(npc, item), scripts)) return DestroyAtLine(item, npc, scripts!);
-        // ARC-SCRIPT-2854 (IE3): with a script host the removal's remove-item script (28) runs with the NPC as the triggerer, made and prepared before anything applies and committed with the deletion.
-        var removal = scripts is null ? new RemovalScripted(null, null) : RunRemovalScript(item, npc, NpcItemPoints(npc, item), scripts);
-        if (removal.Done is { } refused) return refused;
-        removal.Runs?.Commit();
+        // ARC-SCRIPT-4442 (IAT39), ARC-SCRIPT-4627: with a script host the item is deleted after its remove-item script (28, the NPC as the triggerer) ran at its line.
+        if (scripts is not null)
+        {
+            var (runs, failure) = RemovalAtLine(item, npc, NpcItemPoints(npc, item), scripts);
+            if (failure != GameSessionFailure.None) return RejectItem(failure);
+            if (runs) return DestroyAtLine(item, npc, NpcItemPoints(npc, item), scripts);
+        }
         DestroyObject(item);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version) { Scripts = removal.Runs?.Runs ?? [], Messages = removal.Runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version);
     }
 
     /// <summary>ARC-SCRIPT-1590: why <see cref="RemoveItemFromNpc"/> would refuse the item of the NPC, ignoring the version (an unknown holder, an item not in its current list, a worn item, a full durability budget, the revision), or null when it would delete it;
@@ -117,7 +118,7 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2854: with a script host the dry run of the removal's remove-item script finds a run the session cannot apply before the calling script applies anything.
         // Without one an item with a remove-item script is refused, never deleted with the script skipped (the spell path's spent scroll or food: #2881).
         if (scripts is null && NpcItemPoints(npc, item).Contains(SessionScriptPoint.RemoveItem)) return GameSessionFailure.ItemScriptUnsupported;
-        if (scripts is not null && !RemovalAtLine(item, npc, NpcItemPoints(npc, item), scripts) && RunRemovalScript(item, npc, NpcItemPoints(npc, item), scripts).Done is { } dry) return dry.Failure;
+        if (RemovalRefusal(item, npc, NpcItemPoints(npc, item), scripts) is var removal and not GameSessionFailure.None) return removal;
         return null;
     }
 
