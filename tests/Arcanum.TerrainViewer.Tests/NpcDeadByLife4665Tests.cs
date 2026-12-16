@@ -110,6 +110,24 @@ public sealed class NpcDeadByLife4665Tests
         Assert.IsTrue(world.Session.QueryNpcDeadByLife(world.Npc), "a new hook forgets the answers known");
     }
 
+    // The same hook whose host is not built yet, then is: a miss is not kept, so the built host answers with no change of the life.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void A_host_built_after_a_miss_answers_under_the_same_hook(RuleMode rules)
+    {
+        using var world = Open(rules);
+        Fall(world);
+        AreaCombatHost? host = null;
+        WorldAssembly.LinkNpcLives(world.Session, () => host);
+        var evaluations = world.Session.NpcLifeEvaluations;
+        Assert.IsFalse(world.Session.QueryNpcDeadByLife(world.Npc), "no host yet: the mark alone");
+        Assert.AreEqual(evaluations, world.Session.NpcLifeEvaluations, "a miss is no evaluation kept");
+        host = world.Combat;
+        Assert.IsTrue(world.Session.QueryNpcDeadByLife(world.Npc));
+        Assert.AreEqual(evaluations + 1, world.Session.NpcLifeEvaluations);
+    }
+
     // 0x4451B0 case 22 (is dead) and 0x4449B0's dead gate of point 9.
     [TestMethod]
     [DataRow(RuleMode.Original)]
@@ -156,8 +174,12 @@ public sealed class NpcDeadByLife4665Tests
         var speaker = new AreaSpeaker(0, world.Row, 0, world.Row.WorldX!.Value, world.Row.WorldY!.Value);
         var test = new AreaCanSpeak(() => world.Session, () => world.Combat, () => null, _ => false);
         Assert.IsFalse(test.Facts(world.Session, speaker, world.Npc).Dead);
+        Assert.AreEqual(1, test.LifeEvaluations, "one life evaluation per call");
         Fall(world);
+        var session = world.Session.NpcLifeEvaluations;
         Assert.IsTrue(test.Facts(world.Session, speaker, world.Npc).Dead);
+        Assert.AreEqual(2, test.LifeEvaluations, "the dead and the unconscious test share the one evaluation");
+        Assert.AreEqual(session, world.Session.NpcLifeEvaluations, "no second evaluation through the session");
     }
 
     // 0x4A69C0: the waiting followers' pass skips a dead follower (its sheet is never asked); the array loop has no dead test (left as it was).

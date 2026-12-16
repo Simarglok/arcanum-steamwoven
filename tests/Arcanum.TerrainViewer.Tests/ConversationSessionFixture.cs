@@ -19,6 +19,16 @@ internal static class ConversationSessionFixture
         return created.Owner ?? throw new InvalidOperationException("SESSION_" + created.Failure);
     }
 
+    /// <summary>ARC-WORLD-4665: <see cref="Create"/>'s session (no hero, the same start cell) in a given rule mode.</summary>
+    internal static GameSessionOwner Create(int runtimeMap, RuleMode rules)
+    {
+        var flags = AreaStartingHero.NewGameFlags(new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid())), new OwnerEpoch(Guid.NewGuid()), null);
+        var cell = AreaGridSession.Cell(AreaGridSession.Spawn);
+        var created = GameSessionOwner.Create(new(Clock, flags, new(new(runtimeMap), new(checked((int)cell.X), checked((int)cell.Y)),
+            Arcanum.Simulation.Movement.NeighborDirection.XPlus), Rules: rules));
+        return created.Owner ?? throw new InvalidOperationException("SESSION_" + created.Failure);
+    }
+
     /// <summary>ARC-UI-088: a session with a hero (an invented half-elf male, every primary stat 8, level 1), as the viewer's hero start makes.</summary>
     internal static GameSessionOwner CreateWithHero(int runtimeMap = 1, int portrait = 0)
     {

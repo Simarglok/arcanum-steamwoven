@@ -247,20 +247,22 @@ public sealed partial class GameSessionOwner
     /// or below 0: the death mark (<see cref="QueryNpcDead"/>) answers first; a maximum that fell to or under the damage with no death (poison,
     /// a stat write, an effect) leaves no mark, so the life under <see cref="NpcLifeTarget"/> is evaluated once per
     /// <see cref="QueryNpcLifeStamp"/>, never per call. Without a target (no hook, the host cannot build the NPC, its facts are refused) the
-    /// mark alone answers. An invalid entity id throws.</summary>
+    /// mark alone answers and no answer is kept. An invalid entity id throws.</summary>
     public bool QueryNpcDeadByLife(string npc)
     {
         if (QueryNpcDead(npc)) return true;
         if (_npcLifeTarget is not { } targets) return false;
         var stamp = QueryNpcLifeStamp(npc);
         if (_deadByLife.TryGetValue(npc, out var known) && known.Stamp == stamp) return known.Dead;
+        // A host that cannot build the NPC now (none built yet, another map's facts) is no answer: nothing is kept, so a later build is asked.
+        if (targets(npc) is not { IsHero: false } target || target.Entity != npc || QueryLife(target).View is not { } view) return false;
         NpcLifeEvaluations++;
-        var dead = targets(npc) is { IsHero: false } target && target.Entity == npc && QueryLife(target).View?.Status.IsDead == true;
+        var dead = view.Status.IsDead;
         _deadByLife[npc] = (stamp, dead);
         return dead;
     }
 
-    /// <summary>ARC-WORLD-4665: how often <see cref="QueryNpcDeadByLife"/> evaluated an NPC's life (tests).</summary>
+    /// <summary>ARC-WORLD-4665: how often <see cref="QueryNpcDeadByLife"/> evaluated and kept an NPC's life (tests).</summary>
     public long NpcLifeEvaluations { get; private set; }
 
     private Func<string, SessionLifeTarget?>? _npcLifeTarget;
