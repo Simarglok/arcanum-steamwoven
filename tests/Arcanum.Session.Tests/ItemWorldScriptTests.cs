@@ -359,6 +359,7 @@ public sealed class ItemWorldScriptTests
 
         // ARC-SCRIPT-4671: set, the host gives a quest experience request at its line, as the use host does.
         public bool AppliesStates { get; init; }
+        public Action? AtState { get; set; }
 
         public ISessionImmediateItemRun BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) =>
             AppliesStates && Applies is { } session
@@ -369,6 +370,7 @@ public sealed class ItemWorldScriptTests
                         Rules = rules, Admission = admission,
                         ApplyStateAtAction = fragment =>
                         {
+                            AtState?.Invoke();
                             // The write the use host's applier makes for a quest experience request.
                             if (fragment.States is not [{ Kind: ScrStateKind.QuestExperience } request]) return false;
                             var given = session.AwardQuestExperience(session.Version, request.Number);
@@ -1507,6 +1509,20 @@ public sealed class ItemWorldScriptTests
         Assert.AreEqual(RenamedTo, (int?)Renamed(owner));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(RenamedTo, (int?)Renamed(restored), "the name number survives a save");
+    }
+
+    // ARC-SCRIPT-4675 (NSC1): the item's own rename is written at its line, so a later line's write is made over it.
+    [TestMethod]
+    public void A_rename_of_the_attachee_item_is_written_at_its_line_before_the_quest_experience_after_it()
+    {
+        using var owner = Owner();
+        var host = new Host(RenameSelf) { Applies = owner, AppliesStates = true };
+        host.Programs[RenameSelf] = Program(Do(C(ScrCatalogue.Action.Rename, (Attachee, 0), N(RenamedTo))), Do(C(ScrCatalogue.Action.GiveQuestExperience, (Triggerer, 0), N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var seen = new List<int?>();
+        host.AtState = () => seen.Add((int?)Renamed(owner));
+        Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
+        CollectionAssert.AreEqual(new int?[] { RenamedTo }, seen);
+        Assert.AreEqual(RenamedTo, (int?)Renamed(owner));
     }
 
     [TestMethod]

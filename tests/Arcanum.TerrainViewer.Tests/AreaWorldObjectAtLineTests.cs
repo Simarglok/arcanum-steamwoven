@@ -124,9 +124,9 @@ public sealed partial class AreaWorldObjectScriptTests
         });
     }
 
-    // An earlier collected effect keeps every later request collected: the finish applies them all in the collected order, as before IAT11.
+    // ARC-SCRIPT-4675 (NSC1): a sound and an eye candy are no change, so what follows applies at its line and the next line reads it.
     [TestMethod]
-    public void A_request_after_an_earlier_collected_effect_stays_collected()
+    public void A_transfer_after_a_sound_and_an_eye_candy_applies_at_its_line()
     {
         WithContent(content =>
         {
@@ -136,8 +136,25 @@ public sealed partial class AreaWorldObjectScriptTests
             var host = Host(session, content, null, npc);
             var run = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
-            Assert.AreEqual(ScrObjectStateChange.TransferItem, Effects(run).ObjectStates.Single().Change, "collected behind the flag write");
-            Assert.IsTrue(session.QueryPcInventory().Any(item => item.Entity == "ring"), "the finish applied it");
+            Assert.AreEqual(0, Effects(run).ObjectStates.Count);
+            Assert.IsTrue(host.GlobalFlag(AtLineFlag), "the line after the transfer found the item with the hero");
+        });
+    }
+
+    // ARC-SCRIPT-4675: set faction was never offered; the get faction after it reads it now.
+    [TestMethod]
+    public void A_set_faction_after_a_sound_is_read_by_the_next_line()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var npc = Row(2, NpcType, ScrPoint.Heartbeat, 907);
+            SeedNpc(session, npc);
+            var host = Host(session, content, null, npc);
+            var run = host.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, run.Outcome, run.Detail);
+            Assert.AreEqual(0, Effects(run).ObjectStates.Count);
+            Assert.IsTrue(host.GlobalFlag(AtLineFlag), "the line after the set faction read the new faction");
         });
     }
 

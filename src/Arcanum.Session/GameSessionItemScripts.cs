@@ -265,6 +265,8 @@ public sealed partial class GameSessionOwner
         private bool _wrote;
         // Whether the run not yet finished applied a request at its line.
         private bool _runApplied;
+        // ARC-SCRIPT-4675: the run wrote an item's own state at its line.
+        private bool _ownApplied;
         // ARC-SCRIPT-2377 (IV44): the generator as the move's runs have drawn from it (a copy of the session's stream, taken at the first draw; the commit makes it the session's), and whether a draw ran past the end of the sequence (the move is refused).
         private SeededRandom? _trialRandom;
         private long _randomStart;
@@ -443,7 +445,7 @@ public sealed partial class GameSessionOwner
                 extra is null ? null : new ScrObjectRef(_map, extra)), _reads, Watched(immediate.Options));
             _owner.ThrowIfDisposed();
             _runs.Add(new(point, attachee, run));
-            _runApplied = immediate.Applied;
+            _runApplied = immediate.Applied || _ownApplied;
             AppliedAtLine |= immediate.Applied;
             // ARC-SCRIPT-4377: a run a call ended (an unreadable callee, the call bound, a bad call-ex point) collects no effects, but what applied at its lines stands and so does the slot the run had reached: it joins the move's slots, which
             // the commit (or a refused move's KeepAppliedSlots) writes and a later run of the move reads.
@@ -466,7 +468,9 @@ public sealed partial class GameSessionOwner
         private ScrRunOptions Watched(ScrRunOptions options)
         {
             _stateAtLine = null;
+            _ownApplied = false;
             if (options.ApplyStateAtAction is not { } apply) return options;
+            var applyState = options.ApplyAtAction;
             return options with
             {
                 ApplyStateAtAction = fragment =>
@@ -475,7 +479,34 @@ public sealed partial class GameSessionOwner
                     if (applied && fragment.States.Count == 1) _stateAtLine = fragment.States[0];
                     return applied;
                 },
+                // ARC-SCRIPT-4675: a toggle state and a rename of an item of the move are the session's own writes; the host has no plan for them.
+                ApplyAtAction = request => IsOwnItemState(request) ? ApplyOwnItemState(request) : applyState?.Invoke(request) == true,
             };
+        }
+
+        private bool IsOwnItemState(ScrObjectStateRequest request) =>
+            request.Change is ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Rename && request.Object.Map == _map && _items.ContainsKey(request.Object.Code);
+
+        // Planned as Accept plans a collected one, then written at once, without a revision (as the commit writes it). One that cannot be planned is collected, and Accept refuses the run.
+        private bool ApplyOwnItemState(ScrObjectStateRequest request)
+        {
+            var from = _artEdits.Count;
+            var code = request.Object.Code;
+            bool? offBefore = _offState.TryGetValue(code, out var off) ? off : null;
+            int? nameBefore = _namePending.TryGetValue(code, out var name) ? name : null;
+            if (!(request.Change == ScrObjectStateChange.ToggleOff ? PlanOff(request.Object) : PlanName(request.Object, request.Value))) return false;
+            var edits = _owner.EffectiveChanges(_artEdits.GetRange(from, _artEdits.Count - from));
+            _artEdits.RemoveRange(from, _artEdits.Count - from);
+            if (!_owner.ChangesFit(edits))
+            {
+                // The request is collected and planned again by Accept, over the pending values as they were.
+                if (offBefore is { } wasOff) _offState[code] = wasOff; else _offState.Remove(code);
+                if (nameBefore is { } wasName) _namePending[code] = wasName; else _namePending.Remove(code);
+                return false;
+            }
+            _owner.SetChanges(edits);
+            _ownApplied = AppliedAtLine = _wrote = true;
+            return true;
         }
 
         /// <summary>
@@ -661,6 +692,8 @@ public sealed partial class GameSessionOwner
                 return GameSessionOwner.ItemScriptUnsupported(run, "a blessing or curse change and an effect change in one run are not modelled");
             if (effects.StoryState is { } raised && raised > StoryNow) _storyRaised = raised;
             if (AwardOrderHazard(run)) return GameSessionFailure.ItemScriptUnsupported;
+            // ARC-SCRIPT-4675: the hazards of this method are for a change the run left collected; one applied at its line is read live. A change is left when the run's host cannot apply it (an effect that changes
+            // the magick/tech aptitude, an object with no life target, a move over no shown map, a host that applies nothing) or when it follows such a change. A scheme is never applied at its line.
             // ARC-SCRIPT-3586: the host sets the schemes after the commit, so an award of the move that raises a level would buy under the old scheme where the original had the new one already.
             if (SchemeAwardHazard(run)) return GameSessionOwner.ItemScriptUnsupported(run, "a level-raising award after a set auto level scheme of the hero is not modelled");
             if (effects.Creations.Count > 0)
@@ -682,7 +715,7 @@ public sealed partial class GameSessionOwner
                 _owner.ThrowIfDisposed();
                 if (refusal is not null) return GameSessionOwner.ItemScriptUnsupported(run, "teleport: " + refusal);
             }
-            // ARC-SCRIPT-2394 (IV20), until #4675: a planned award of this run raises a level after a stat or power ratio read of it.
+            // ARC-SCRIPT-2394 (IV20), a planned award of this run raises a level after a stat or power ratio read of it.
             if (_awardRaisesLevel && AwardReadHazard(run)) return GameSessionFailure.ItemScriptUnsupported;
             var aptitude = HazardOf(run, _reads.RatioReads, Arcanum.Data.Scripts.ScrCatalogue.Action.MagickTechAdjustment) ? Aptitude() : (int?)null;
             // ARC-DEV-366: the same for get stat, which reads the hero's stat; the stats it read are asked again after the run's changes.
@@ -723,7 +756,7 @@ public sealed partial class GameSessionOwner
         }
 
         /// <summary>
-        /// ARC-SCRIPT-2410 (IV20): an award is computed under the hero's effect list as the move's earlier runs left it (<see cref="XpModifiers"/>); the run's own effect changes are collected and applied after it, so an award that the trace shows after one of them
+        /// ARC-SCRIPT-2410 (IV20): an award is computed under the hero's effect list as the move's earlier runs left it (<see cref="XpModifiers"/>); an effect change the run left collected is applied after it, so an award that the trace shows after one of them
         /// would have read the changed list in the original. The runs' own order is the trace's; a call-ex callee's actions are not in it, so a run with a call-ex counts too. Only a hero wearer's list is the award's (an NPC wearer's changes touch no hero effect).
         /// </summary>
         private bool AwardOrderHazard(ScrRunResult run)
@@ -743,7 +776,7 @@ public sealed partial class GameSessionOwner
             return callEx || firstChange < lastAward;
         }
 
-        // ARC-SCRIPT-3586, until #4675: whether an award of the run that raises a level comes after a set auto level scheme of the hero in it (the
+        // ARC-SCRIPT-3586, whether an award of the run that raises a level comes after a set auto level scheme of the hero in it (the
         // scheme is set as the run ends, so the award would buy under the old one).
         private bool SchemeAwardHazard(ScrRunResult run)
         {
@@ -1170,11 +1203,7 @@ public sealed partial class GameSessionOwner
             CommitRecipients();
             if (_calls.Count > 0) _owner.ApplyScriptCalls(_calls);
             _owner.QueueItemScriptHandUps(_map, HandUps);
-            foreach (var change in _owner.EffectiveChanges(_artEdits))
-            {
-                if (change.Value is { } value) _owner._maps.Set(change.Map, change.Key, value);
-                else _owner._maps.Remove(change.Map, change.Key);
-            }
+            _owner.SetChanges(_owner.EffectiveChanges(_artEdits));
         }
     }
 

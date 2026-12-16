@@ -131,7 +131,7 @@ public sealed class AreaItemVicinityScriptTests
     }
 
     [TestMethod]
-    public void A_lying_item_with_a_destroy_script_leaves_the_run_unapplied()
+    public void A_lying_item_with_a_destroy_script_leaves_the_run_refused_at_the_destroy()
     {
         WithContent(content =>
         {
@@ -139,7 +139,7 @@ public sealed class AreaItemVicinityScriptTests
             var (host, casts) = Setup(session, content, 0, lyingHasDestroyScript: true);
             var ran = host.RunItemUse(1, Entity(Device), session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
-            Assert.AreEqual(0, casts.Count);
+            Assert.AreEqual(1, casts.Count, "ARC-SCRIPT-4675: the cast of the earlier line ran at its line");
             Assert.IsFalse(session.IsItemDestroyed(Entity(Lying)));
         });
     }
