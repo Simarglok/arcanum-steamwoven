@@ -21,15 +21,16 @@ Read from the engine source at `4.7.2-stable`:
   atlas `tex.image` and, at the draw, calls `tex.texture->update(img)` where `img` is that same `Image`.
 - With the separate rendering thread, `texture_2d_update` queues a reference to the `Image`, not a copy.
 - The next new glyph writes into the same `Image` through `ptrw()`. While the render thread still holds the pixel buffer
-  of an earlier upload, this is a copy-on-write (`CowData`, `core/templates/cowdata.h`), which leaves the image's buffer
-  pointer null while it copies. A queued update checked in that moment sees an empty image and is dropped.
+  of an earlier upload, this is a copy-on-write (`CowData::_copy_to_new_buffer_exact`, `core/templates/cowdata.h`): the
+  buffer pointer is cleared for the allocation, then points at a new buffer of size zero until the pixels are copied. A
+  queued update checked in that window can read an empty image and is dropped.
 
 The last point is a reading of the source; no native backtrace was taken. What the runs show is that the errors need the
 separate thread and newly drawn glyphs. The text server code on Godot `master` still passes `tex.image` itself
 (read 2026-12-16). No upstream report was found in a narrow search.
 
-Effect: by the same reading, a dropped upload is followed by another one (the write that emptied the image marks the
-atlas dirty again), so no lasting missing glyph is expected. None was looked for on screen.
+Effect, by the same reading: a dropped upload is made up only if a later draw finds the atlas marked dirty and uploads it
+again. Whether a glyph can stay missing on screen was not checked visually.
 
 ## Runs
 
@@ -38,10 +39,10 @@ All through `./arcanum run --kind window` (the smoke through `./arcanum smoke pr
 | Run | Separate thread | Safe thread |
 | --- | --- | --- |
 | Minimal project below, 4 runs of 100 frames | 97, 69, 63, 79 errors | 0, 0, 0, 0 |
-| Viewer, smoke stages `report` and `inv-ui` (both PASS) | 9 errors | 0 errors |
+| Viewer, smoke stages `report` and `inv-ui` (both PASS) | 8 empty updates | 0 |
 
-In the viewer run, five of the nine errors are right after the first performance overlay show and none at the later
-shows of the same process; the others are at the first inventory and character windows. The quantity question of
+In the viewer run, five of the eight empty updates are right after the first performance overlay show and none at the
+later shows of the same process; two are at the first inventory window and one at the first character window. The quantity question of
 `inv-ui` gave none in this order, its text being cached by then. The controlled run of the correlation study, with the
 quantity windows first, had its errors there.
 
