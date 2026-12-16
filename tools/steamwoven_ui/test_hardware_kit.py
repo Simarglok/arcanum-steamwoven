@@ -139,10 +139,24 @@ class RingTests(unittest.TestCase):
             hk.unwrap(brass_ring_master(), 140)   # the rows are past the brass
 
     def test_a_missing_brass_master_is_refused(self) -> None:
-        import tempfile
-        from pathlib import Path
-        with tempfile.TemporaryDirectory() as folder, self.assertRaises(hk.KitError):
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(hk.KitError, "is missing"):
             hk.brass_material(Path(folder))
+
+    def test_the_brass_comes_from_the_pinned_files_only(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "archive" / "ring.png"
+            path.parent.mkdir()
+            pngio.write(path, brass_ring_master())
+            sources = (("archive/ring.png", 100, hk.sha256_file(path)),)
+            material = hk.brass_material(Path(folder), sources)
+            self.assertEqual(material["sha256"], {"archive/ring.png": sources[0][2]})
+            self.assertGreater(len(material["grain"]), 600)
+            with self.assertRaisesRegex(hk.KitError, "not the pinned brass"):
+                hk.brass_material(Path(folder), (("archive/ring.png", 100, "0" * 64),))
+
+    def test_the_hud_brass_is_never_read_from_the_masters(self) -> None:
+        hud = [name for name, _, _ in hk.BRASS_SOURCES if "hud_ring" in name]
+        self.assertEqual(hud, ["archive/ARC-UI-3165/final/hardware.hud_ring.png"])   # ARC-UI-4400: `masters/` holds the recentred ring of ARC-UI-4226, which the accepted lens ring was not drawn from
 
     def test_the_edges_have_subpixel_coverage(self) -> None:
         ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
@@ -160,7 +174,7 @@ class RingTests(unittest.TestCase):
             dark.data[i:i + 4] = bytes((8, 8, 8, 255))
         frames[part.art] = dark                      # an opaque art has no open circle: the shape comes from the first art
         with mock.patch.object(hk, "read_frame", lambda _f, p, frame=0: frames[p.art]), mock.patch.object(hk, "brass_material", lambda _m: flat_material()):
-            image, extra = hk.build_part(part, None, None, (318, 318), {})
+            image, extra = hk.build_part(part, None, Path("masters"), (318, 318), {})
         self.assertEqual(extra["fill"], [8, 8, 8])
         self.assertEqual(image.pixel(159, 159)[3], 255)
 
@@ -174,14 +188,14 @@ class RingTests(unittest.TestCase):
         frames = {p.art: lens_art() for p in hk.LENS_ARTS}
         with mock.patch.object(hk, "read_frame", lambda _f, p, frame=0: frames[p.art]), mock.patch.object(hk, "brass_material", lambda _m: flat_material()), \
                 mock.patch.object(hk, "hole_of", lambda _i: (46.0, 44.5, 44.5)), self.assertRaises(hk.KitError):
-            hk.build_part(part, None, None, (318, 318), {})
+            hk.build_part(part, None, Path("masters"), (318, 318), {})
 
     def test_the_drop_in_part_is_the_whole_ring_on_the_arts_square(self) -> None:
         part = hk.BY_ID["hardware.pcwincvr"]
         frames = {p.art: lens_art() for p in hk.LENS_ARTS}
         with mock.patch.object(hk, "read_frame", lambda _f, p, frame=0: frames[p.art]), mock.patch.object(hk, "brass_material", lambda _m: flat_material()):
             cache: dict = {}
-            drop, _ = hk.build_part(part, None, None, (318, 318), cache)
+            drop, _ = hk.build_part(part, None, Path("masters"), (318, 318), cache)
             whole, _ = hk.build_part(hk.BY_ID["hardware.lens_ring"], None, None, hk.RING_WHOLE, cache)
             ring = hk.render_ring(cache["hole"][2], flat_material(), hk.LENS_WHOLE)
         self.assertEqual((drop.w, drop.h), (318, 318))
