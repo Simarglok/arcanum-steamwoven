@@ -146,12 +146,12 @@ The hero's change of map runs in the kit through the same decisions as the viewe
 narrow `IMapChangeLive` (the viewer's `MapChangeLive`, the kit's `QuestWorld.MapLive`). `QuestWorld.ApplyTransfer()` takes the pending transfer as the viewer's frame pass does (the session's request and process, the destination opened over the same
 session, the arrival resumed, the marks taken) and returns the destination's world; `PingNpcChange()` is the frame's NPC ping. The kit does not model the fade, the windows closing, the window stream or the drawing.
 
-Only `follower-home` is cut by this slice (its homecoming and return trip are the third test; the stage keeps the visitor's barter window). The first two tests are the headless game-state twin of `talk-teleport` and `roundtrip`, which stay windowed for now (their window, menu and window-centre parts: #4446, #4447); the third test also covers the return trip.
+Only `follower-home` is cut by this slice (its homecoming and return trip are the third test; the stage keeps the visitor's barter window). The first two tests are the headless game-state twin of `talk-teleport` and `roundtrip`, which stay windowed for now (their window and menu parts: #4447; the window centre is asserted since ARC-DEV-4446: `QuestWorld.WindowCentre`); the third test also covers the return trip.
 
 | Test | Twin of (game-state half) | Observation |
 | --- | --- | --- |
 | `A_script_teleport_takes_the_hero_to_another_map_and_back` | `talk-teleport` (TT20) | scripts 2591 and 2595 run as deferred calls queue a script transfer to another map; the hero stands on its arrival cell, no transfer is left pending, the session has the hero there |
-| `An_exit_used_on_the_main_map_leads_out_and_an_exit_there_leads_back` | `roundtrip` | the use of an exit, then of an exit back; the session is the one carried; the arrival cells (the window centre stays windowed) |
+| `An_exit_used_on_the_main_map_leads_out_and_an_exit_there_leads_back` | `roundtrip` | the use of an exit, then of an exit back; the session is the one carried; the arrival cells; the other map is shown whole and the main map's arrival lies in the centre sector of its window (ARC-DEV-4446; the stage keeps the drawn window) |
 | `A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping` | `follower-home` | a visitor carried by the exit gets its teleport map and no mark; released, the forced pass asks for its change of place and the ping carries it out; its mark waits on the home map and the hero's return notifies it |
 
 ## Window walk (`QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4445, viewer rules slice S2b-1)
@@ -162,6 +162,10 @@ route planned over the windows (`AreaMapWalk.Plan`): the progress count and the 
 (`AreaLoadOperation`), `AreaMapGoalHandOff.Resume` on each move; a load runs in one go and the actor walks `MeanwhileFrames` = 1 frame meanwhile (the stage's frame a second of load). The one test walks the stage's former sample (701 route cells, 11 moves, about 19 s with the
 9 s plan) and asserts what the stage asserted without a window: the follower never stops, at most 6 steps a frame, the session holds the actor at every frame end, each move stands the actor on its cell inside the new core, no centre repeats, the session is one, no move is given up,
 the goal is reached. Not modelled: the drawn window and the camera (the windowed `walk` stub, first window move, 4 s), the load running in the background while the viewer draws, panels that hold a move (`StreamHeld`). The whole route to the town sector (88 sectors, 71 moves) is the second test (`The_hero_walks_the_full_route_to_the_town_through_every_window_move`, about 99 s with the plan, ARC-DEV-4490); the windowed stage never walks it, `--all` included.
+
+The window state itself (centre, failed sector, far goal, move count) is `AreaMapWindow` and the life of the map's AI host across moves (`Decide`: build, rebind or keep; `SurvivesUnbind`) is `AreaAiHostSlot`, both in `Arcanum.World` and used by the
+viewer and the kit alike (ARC-DEV-4446, slice S2c). `QuestWorld.StreamWindow(map, sector)` is the viewer's published move for a world with an AI host: the session is carried, the host is rebound to the new window's scene (not built again) and drives the new world's frames; the hero stands on the walkable tile nearest the
+sector's middle (the walk is `QuestWindowWalk`'s). `A_window_move_keeps_the_maps_ai_host_and_the_session` is the game-state half of the smoke stage `stream`: out one sector west and back from the new-game start, each move centred on the hero, one session, the same host with one build and one rebind per move. The windowed stage keeps one mid-walk move: drawn, song playing on, view kept, cursor handed over again.
 
 ## Random encounters and the debug travel (`QuestScenarioEncountersRealDataTests`, `QuestScenarioDebugTravelRealDataTests`, ARC-DEV-4448, viewer rules slice S2e)
 

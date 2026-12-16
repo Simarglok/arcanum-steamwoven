@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
@@ -25,7 +26,11 @@ public sealed partial class QuestWorld : IDisposable
     /// <summary>The content the world was opened over (the installed game's files).</summary>
     public ContentStack Stack => _stack;
     private readonly ScriptContent _content;
-    private AreaAiHost? _ai;
+    // ARC-DEV-4446: the standing host and its life across window moves are the viewer's own slot (AreaAiHostSlot); StreamWindow hands the slot on.
+    private AreaAiHostSlot _aiSlot = new();
+    private AreaAiHost? _ai => _aiSlot.Host;
+    // The world the hosts' callbacks read: a streamed window's world takes over from the one left, so the host kept across the move reads the new one.
+    private StrongBox<QuestWorld?> _current = null!;
     private AreaMapTransfers? _transfers;
     private AreaCompanionData? _companions;
     private EntityNear _near = null!;
@@ -91,7 +96,10 @@ public sealed partial class QuestWorld : IDisposable
 
     /// <summary>Opens the shown map <paramref name="mapName"/> of the installed game in <paramref name="root"/> around the world cell <paramref name="arrival"/> and puts the hero there.</summary>
     /// <param name="loaded">ARC-SCRIPT-4294: a session the real load restored (<see cref="SaveAndLoad"/>) that the world is built over, as the viewer builds its hosts over a loaded session; null starts the invented hero's.</param>
-    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null, AreaSectorCoordinate? sector = null)
+    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null, AreaSectorCoordinate? sector = null) =>
+        Open(root, mapName, arrival, intelligence, loaded, carry, sector, new StrongBox<QuestWorld?>());
+
+    private static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence, GameSessionOwner? loaded, AreaInventoryCarry? carry, AreaSectorCoordinate? sector, StrongBox<QuestWorld?> current)
     {
         var module = Path.Combine(root, "modules", "Arcanum.dat");
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
@@ -114,17 +122,17 @@ public sealed partial class QuestWorld : IDisposable
         session.AttachItemWeights(prototype => prototypes.Item(prototype)?.Weight);
         // ARC-DEV-4456: what the host of the window the run left hands on (the record maps, the held items' rows, the unread list), as the viewer's BindAreaInventory takes it.
         // An item the hero holds has no stored cell of its own: the map's mobile aggregate gives it one (ARC-DEV-354), as the viewer's source falls back to it; any other entity is read around the arrival.
-        QuestWorld? self = null; // read at use time, so a load's replaced session is not held by the record source
+        // Read at use time (current.Value), so a load's replaced session is not held by the record source.
         GameSessionOwner? opening = session; // only until the world exists: the record source must not hold the session a later load replaces
-        var plainRecords = new AreaMapRecords(launch, nearEntity: (_, entity) => (self?.Session ?? opening)!.QueryPcInventory().Any(item => item.Entity == entity) ? null : near.Cell);
+        var plainRecords = new AreaMapRecords(launch, nearEntity: (_, entity) => (current.Value?.Session ?? opening)!.QueryPcInventory().Any(item => item.Entity == entity) ? null : near.Cell);
         var inventory = new AreaInventoryHost([records], scripts: content, records: carry is null ? plainRecords : new AreaRememberedRecords(carry.RecordMaps, plainRecords), prototypeFields: prototype => prototypes.Fields(prototype));
         carry?.Hand(inventory);
         if (WorldAssembly.AdoptLoaded(inventory, null, session).Refusal != WorldAssembly.LoadRefusal.None) throw new InvalidOperationException("QUEST_INVENTORY"); // the viewer's load adoption (ARC-SCRIPT-4323)
         inventory.ReadCarriedRows(session); // ARC-DEV-354: the carried items whose row nothing handed over gives are read by identity from their origin map
         // ARC-SCRIPT-4351: the combat host reads the world's session at each use, as the viewer's reads its area session.
-        var combat = WorldAssembly.Combat(inventory, () => self!.Session);
+        var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session);
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
-        var hero = new DiagnosticGridActor { AreaOccupancy = () => self?.PcOverlay.Pc(), AreaDead = key => self?.PcOverlay.CritterDead(key) == true };
+        var hero = new DiagnosticGridActor { AreaOccupancy = () => current.Value?.PcOverlay.Pc(), AreaDead = key => current.Value?.PcOverlay.CritterDead(key) == true };
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));
         var data = AreaCompanionData.Open(module);
         var talk = new AreaConversationHost(area.Snapshot, content, session, inventory: inventory, party: true, companions: speaker => data.Data?.Facts(speaker, out _));
@@ -132,12 +140,12 @@ public sealed partial class QuestWorld : IDisposable
         var worldMap = AreaWorldMap.LoadData(module);
         var entry = MapList.Read(stack).ByRuntime(area.Snapshot.RuntimeMap);
         var mapArea = entry is null ? ((int, bool)?)null : (entry.Area, MapList.Read(stack).OfType(MapListType.Start)?.Runtime == entry.Runtime);
-        var events = new AreaEventWorld(() => combat, () => self!.Talk, ai: () => self?._ai, encounter: () => self?._encounterHost);
+        var events = new AreaEventWorld(() => current.Value!.Combat, () => current.Value!.Talk, ai: () => current.Value?._ai, encounter: () => current.Value?._encounterHost);
         // The tile scripts an AI-host mover enters run with it as the triggerer, as the viewer's StartMapTransfers wires them (ARC-SCRIPT-046): Doc Roberts' own exit tiles send him to the bank.
         var transfers = load.MapTransitions is { } transitions && load.MapDestinations is { } destinations
             ? new AreaMapTransfers(new(area.Snapshot, steps, area.Plan.Chart), transitions, destinations, load.MapTemplateScripts) : null;
         var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, events, hero, launch);
-        self = made; opening = null; made._transfers = transfers; made._worldMap = worldMap; made._mapArea = mapArea; made._records = records;
+        current.Value = made; made._current = current; opening = null; made._transfers = transfers; made._worldMap = worldMap; made._mapArea = mapArea; made._records = records; made.WindowCentre = load.AreaMapWindowCentre;
         made.Dialog = new QuestDialogLive(made);
         made.BindSession();
         // The viewer's NPC sheet (AreaFollowerSheet): an NPC's advancement from its fields and the module's effect rules, which the heal and the plain skills of the AI host need (the invented hero keeps its own definition).
@@ -239,6 +247,11 @@ public sealed partial class QuestWorld : IDisposable
         BindCompanions();
         OpenResidencyOnce();
         BuildAi();
+        RegisterAiFrame();
+    }
+
+    private void RegisterAiFrame()
+    {
         Driver.Frame.Register(new AreaAiFrameParticipant(() => _ai));
         Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), projectiles: ProjectileHostNow, hero: () => Actions.Runs);
     }
@@ -280,21 +293,34 @@ public sealed partial class QuestWorld : IDisposable
     /// <summary>The viewer's AI host build (AreaAiHostNow/BuildAiScene): the map's NPCs the party does not lead and no companion of the group is, the group's companions as followers; built again when the companions change.</summary>
     private void BuildAi()
     {
+        var scene = AiScene();
+        _ai?.Retire();
+        var map = Area.Snapshot.RuntimeMap;
+        // The host is the world's before its first ticks are scheduled, as the old build had it.
+        var host = AreaAiAssembly.Host(Session, scene, Events, new AreaCombatWorld(map, () => [], _ => null), map);
+        _aiSlot.Built(host, AiStamp(), Area);
+        WireAi(host);
+        host.ScheduleTicks();
+        SyncCreatedCritters(); // a loaded save's created critters are hosted and listed before the first frame
+    }
+
+    private AreaAiScene AiScene()
+    {
         var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
         var scene = WithKnockdown(WithProjectiles(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat)));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
-        scene = scene with { MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
-        _ai?.Retire();
-        var map = Area.Snapshot.RuntimeMap;
-        // The host is the world's before its first ticks are scheduled, as the old build had it.
-        var host = _ai = AreaAiAssembly.Host(Session, scene, Events, new AreaCombatWorld(map, () => [], _ => null), map);
+        return scene with { MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
+    }
+
+    private AreaAiHostStamp AiStamp() => AreaAiHostStamp.Of(Session, MapNumber, Area, string.Join(",", _bodies.Group?.Companions.Select(c => c.Entity) ?? []));
+
+    private void WireAi(AreaAiHost host)
+    {
         host.DoorEnds = end => _doors.EndNodes(end);
         host.ProjectileEnds = end => ProjectileHostNow().EndNodes(end);
         host.HeroEnds = end => Actions.Runs.EndNodes(end);
-        host.ScheduleTicks();
-        SyncCreatedCritters(); // a loaded save's created critters are hosted and listed before the first frame
     }
 
     private sealed class KitAiSceneLive(QuestWorld world) : IAiSceneLive

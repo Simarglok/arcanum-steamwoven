@@ -40,6 +40,28 @@ public sealed class AreaMapStreamPolicyTests
     }
 
     [TestMethod]
+    public void The_window_state_keeps_the_centre_the_failed_sector_and_the_moves_until_a_whole_map_is_shown()
+    {
+        var past = new AreaStepCell(Centre.OriginX + 63 + AreaMapStreamPolicy.StreamMargin, Centre.OriginY);
+        var next = new AreaSectorCoordinate(past.X >> 6, past.Y >> 6);
+        var window = new AreaMapWindow();
+        Assert.IsNull(window.Due(past), "a whole map has no window to move");
+        window.Show(Centre);
+        Assert.AreEqual(next, window.Due(past));
+        window.Failed(next);
+        Assert.IsNull(window.Due(past), "the failed sector waits");
+        Assert.IsNull(window.Due(new(Centre.OriginX, Centre.OriginY)));
+        Assert.IsNull(window.FailedAt, "standing in the centre forgets it");
+        window.Failed(next); window.FarGoal = (past, past);
+        window.Published();
+        Assert.AreEqual(1, window.Moves); Assert.IsNull(window.FailedAt);
+        window.Show(next);
+        Assert.AreEqual(1, window.Moves, "another window of the streamed map keeps the state"); Assert.IsNotNull(window.FarGoal);
+        window.Show(null);
+        Assert.AreEqual(0, window.Moves); Assert.IsNull(window.FarGoal); Assert.IsNull(window.Centre);
+    }
+
+    [TestMethod]
     public void The_goal_a_move_hands_on_is_the_far_goal_while_the_walk_heads_for_its_nearest_cell()
     {
         AreaStepCell goal = new(100, 100), toward = new(10, 10), other = new(11, 11);
