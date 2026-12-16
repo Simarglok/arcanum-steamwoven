@@ -160,6 +160,12 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs", lines=other).zones, (COMPLETE,))
         self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs").zones, (COMPLETE,))  # unreadable lines: the safe side
 
+    def test_smoke_parts_select_what_their_client_file_selects(self) -> None:  # ARC-DEV-4710
+        for name, zone in (("TerrainViewerAreaMap", WALK), ("TerrainViewerHeroRuns", WALK), ("TerrainViewerAreaRoofs", CONTAINER_CLICK),
+                           ("TerrainViewerArea", CRASH_SITE)):
+            selection = self.select(f"tools/terrain-viewer/Godot/{name}SmokeParts.cs")
+            self.assertIn(zone, selection.zones, name)
+
     def test_the_client_start_file_and_what_left_it_keep_their_zones(self) -> None:
         viewer = "tools/terrain-viewer/Godot/"
         client = "src/Arcanum.Godot/"

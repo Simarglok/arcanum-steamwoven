@@ -3730,8 +3730,8 @@ Initialize `DOTNET`, `GODOT` and `godot_canonical` from the shared toolchain, an
 caller-selected `MODULE`, terrain `RESOURCE`, actor `ACTOR_RESOURCE`, and safe `SOURCE_ID` only in the local
 shell. Do not place those paths in a manifest, commit, or issue.
 
-    "$DOTNET" restore tools/terrain-viewer/Godot/Arcanum.TerrainViewer.sln --locked-mode
-    "$DOTNET" build tools/terrain-viewer/Godot/Arcanum.TerrainViewer.sln --no-restore
+    "$DOTNET" restore tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --locked-mode
+    "$DOTNET" build tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --no-restore
     "$DOTNET" test tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj --no-build
     godot_canonical --headless --path tools/terrain-viewer/Godot -- --self-test
     godot_canonical --path tools/terrain-viewer/Godot -- --self-test

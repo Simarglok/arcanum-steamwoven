@@ -232,9 +232,13 @@ def select_zones(paths: Iterable[str], lines: Callable[[str], Sequence[str]] | N
     because: dict[str, list[str]] = {}
     uncovered, unmapped = [], []
     for path in paths:
-        # ARC-DEV-4425: X.cs's smoke members are in XSmokeParts.cs, which therefore also selects what X.cs selects
-        origin = path[:-len("SmokeParts.cs")] + ".cs" if path.startswith(_V) and path.endswith("SmokeParts.cs") and path not in REGISTRATIONS else path
-        rows = [(pattern, zones) for pattern, zones, _ in TRIGGERS if pattern_matches(pattern, path) or pattern_matches(pattern, origin)]
+        # ARC-DEV-4425: X.cs's smoke members are in XSmokeParts.cs, which therefore also selects what X.cs selects; X.cs is a
+        # client file (ARC-DEV-4710) or a tool one
+        origins = [path]
+        if path.startswith(_V) and path.endswith("SmokeParts.cs") and path not in REGISTRATIONS:
+            name = path[len(_V):-len("SmokeParts.cs")] + ".cs"
+            origins += [_V + name, _C + name]
+        rows = [(pattern, zones) for pattern, zones, _ in TRIGGERS if any(pattern_matches(pattern, origin) for origin in origins)]
         vetoed = any(not zones for _, zones in rows)  # a `none` row beats the generic rows (`*.csproj`, ...)
         hit = [zones for pattern, zones in rows if not (vetoed and pattern.startswith("*"))]
         chosen = {zone for zones in hit for zone in zones} if rows else {COMPLETE}
