@@ -12,7 +12,7 @@ namespace Arcanum.Session;
 /// <item>the **apply** takes every worn item off (the nine slots 1000 to 1008, each unwielded to the inventory, an item that stays is dropped on the holder's tile), builds the monster body (art class 12
 /// with the species, the old art's rotation and animation, the weapon-part bit and the component's <c>Palette:</c>; a species of 32 or more or a palette of 4 or more aborts the original, here the component
 /// is not ready) and sets it as the current art; for the species 26 to 28 (fire, water and air) it then **assigns** the critter flags 2 and the blit flags a single bit each (MG10). The session keeps the choice
-/// (<see cref="GameSessionOwner.WriteTraitArt"/>, schema 89); the body, the unwield and the elemental flags are the host's, told by the <see cref="SpellCastEventKind.TraitApplied"/> line;</item>
+/// (<see cref="GameSessionOwner.WriteTraitArt"/>, schema 89) and takes an NPC's worn items off itself before it (ARC-SCRIPT-4679); the body, the hero's unwield and the elemental flags are the host's, told by the <see cref="SpellCastEventKind.TraitApplied"/> line;</item>
 /// <item>the **restore** takes the elemental bits off when the current body is an elemental one, builds the art again from the stored art (field 24) with the current rotation and animation at frame 0
 /// and chooses the best items for every slot again (0x4654F0). The session removes its record and chooses an NPC's best items itself; the rest is the host's, told by <see cref="SpellCastEventKind.TraitRestored"/>.</item>
 /// </list>
@@ -52,6 +52,10 @@ public sealed partial class SessionSpellCaster
     private SpellComponentOutcome? TraitApply(SpellRun run, string id, SessionTraitArt art)
     {
         if (!art.IsValid) return null;
+        // A session limit: a record the budget cannot take is refused before anything is taken off (the original never refuses here).
+        if (_owner.TraitArtFull(id)) return null;
+        // TR3: every worn item comes off before the new body is set; the hero's are the host's (it reads the line below).
+        if (id != Hero) _owner.TakeOffNpcWorn(id);
         var written = _owner.WriteTraitArt(_owner.Version, id, art);
         if (written.Disposition == GameSessionDisposition.Rejected) return null;
         // TR5 (MG10): the elemental bodies write the critter flags 2 and the blit flags (assigned in the original's mode, turned on in Steamwoven's).
