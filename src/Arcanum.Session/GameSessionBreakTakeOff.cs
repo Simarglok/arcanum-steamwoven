@@ -18,6 +18,7 @@ public sealed partial class GameSessionOwner
     /// take-off: the no-drop and insert checks, wield-off item spells (before the points, ARC-SCRIPT-4273), then points 25, 28 and 21 with the holder as triggerer and no answer read. When it is refused the item is dropped on the
     /// holder's tile (0x461A70, distance 0: point 5 first, then the no-drop check, then the removal's 25 and 28; no 21). The hero's goes through <see cref="Unequip"/> and <see cref="DropHeroItem"/>;
     /// an NPC's through <see cref="NpcWearerScripts"/> and the critical's drop, without which context nothing moves.
+    /// The lines the item scripts print go to <see cref="ItemRunOutput"/> (ARC-SCRIPT-4694 for the hero's).
     /// </summary>
     private void TakeOffBroken(string entity, ItemCondition condition)
     {
@@ -31,9 +32,10 @@ public sealed partial class GameSessionOwner
         var scripts = Asked(HeroWearerScripts);
         var triggers = Asked(StandingItemTriggers);
         var off = Unequip(Version, slot, _ => SessionInsertVerdict.Accepted, scripts, triggers);
+        TellHeroLines(off.Messages);
         // Only the original's refusals lead to the drop: a refusal of the session's own (no script or spell host, a run it cannot apply) does not.
         if (off.Failure is GameSessionFailure.WearRefused or GameSessionFailure.InsertRefused && HeldKind(entity) is { } kind)
-            DropHeroItem(Version, entity, new SessionGridMoveItem(kind, worn.Item.NoDrop, worn.ScriptPoints), scripts, triggers);
+            TellHeroLines(DropHeroItem(Version, entity, new SessionGridMoveItem(kind, worn.Item.NoDrop, worn.ScriptPoints), scripts, triggers).Messages);
         // The worn record never holds a broken item (the restore refuses one): what neither step moved leaves the slot with no events. The original keeps a no-drop item worn (BTO3), which no
         // installed wearable is (BTO1).
         if (_equipment.Worn.TryGetValue(slot, out var left) && left.Entity == entity)
@@ -84,19 +86,20 @@ public sealed partial class GameSessionOwner
             {
                 var off = Unequip(Version, slot, _ => SessionInsertVerdict.Accepted, scripts, triggers);
                 failure = off.Failure;
-                Tell(off.Messages);
+                TellHeroLines(off.Messages);
             }
             if (_equipment.Worn.TryGetValue(slot, out var stays) && failure is GameSessionFailure.None or GameSessionFailure.WearRefused or GameSessionFailure.InsertRefused &&
                 HeldKind(stays.Entity) is { } kind)
-                Tell(DropHeroItem(Version, stays.Entity, new SessionGridMoveItem(kind, stays.Item.NoDrop, stays.ScriptPoints), scripts, triggers).Messages);
+                TellHeroLines(DropHeroItem(Version, stays.Entity, new SessionGridMoveItem(kind, stays.Item.NoDrop, stays.ScriptPoints), scripts, triggers).Messages);
         }
+    }
 
-        void Tell(IReadOnlyList<SessionScriptMessage> lines)
-        {
-            if (lines.Count == 0) return;
-            try { ItemRunOutput?.Invoke(lines, []); }
-            catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
-        }
+    // The lines a take-off or drop of the hero's own made with a script host given (the calls return them, they are not delivered as a standing host's are).
+    private void TellHeroLines(IReadOnlyList<SessionScriptMessage> lines)
+    {
+        if (lines.Count == 0) return;
+        try { ItemRunOutput?.Invoke(lines, []); }
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
     }
 
     // One worn item of an NPC: the unwield (0x464C80) and/or the drop (0x461AB0), which with both comes only when the unwield refuses.
