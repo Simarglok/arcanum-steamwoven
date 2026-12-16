@@ -102,9 +102,16 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         new("ARC-SCRIPT-4299 the payment talk (script 1280 line 2, node 186): the heartbeat disbanded Doc, the talk's end resumes line 22 and sends him to his clinic tile", world =>
         {
             Assert.AreEqual(start, world.CellOf(world.EntityOf(Doc)));
-            world.Converse(PaymentReplies);
+            // The robbers lie dead in the doorway and hold no step (ARC-WORLD-4594, ledger LR12), so the Doc the set-up moved walks back to the cell he stood on while the talk is open. Before
+            // the last reply he is moved aside and back, which drops that walk and its step under way: line 22 then sends an idle Doc from `start`.
+            world.Converse(PaymentReplies, reply =>
+            {
+                if (reply != PaymentReplies[^1]) return;
+                world.PlaceNpc(Doc, new(start.X, start.Y - 1));
+                world.PlaceNpc(Doc, start);
+            });
             world.ProbeLeader(Doc);
-        }, [new("reply", "1280", "187"), new("reply", "1280", "192"), new("dialog-end", "1280"), new("script-walk", "1280", "90218,84155 started"), new("resumed", "1280", "line 22 ScriptEnded"), new("leader", "1280", "none")]),
+        }, [new("reply", "1280", "187"), new("npc-placed", "1280", $"{start.X},{start.Y - 1} placed"), new("npc-placed", "1280", $"{start.X},{start.Y} placed"), new("reply", "1280", "192"), new("dialog-end", "1280"), new("script-walk", "1280", "90218,84155 started"), new("resumed", "1280", "line 22 ScriptEnded"), new("leader", "1280", "none")]),
     ];
 
     private static QuestStep[] Tail(RuleMode mode) =>

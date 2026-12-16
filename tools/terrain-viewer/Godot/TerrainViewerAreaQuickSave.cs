@@ -477,6 +477,8 @@ public partial class TerrainViewerApp
         RebindAreaAmbient(session);
         // ARC-WORLD-092: the AI host belongs to the replaced session; the next frame builds the new one's.
         _aiHost = null; _aiHostStamp = null; _pcOverlay = null;
+        // ARC-SCRIPT-4642: the created critters' reader and the listed-speakers stamp hold the replaced session until their next use.
+        _createdCritters = null; _createdCrittersSession = null; _createdSpeakersSeen = default;
         var previous = _areaSession;
         _areaSession = session;
         // ARC-DEV-354: the carried items this host has no row for (taken in a window of the main map it never showed) are read once the session is the
