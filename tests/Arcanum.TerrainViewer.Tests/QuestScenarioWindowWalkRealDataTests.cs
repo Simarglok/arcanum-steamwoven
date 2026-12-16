@@ -34,6 +34,36 @@ public sealed class QuestScenarioWindowWalkRealDataTests
     [TestMethod, TestCategory("RealData")]
     public void The_hero_walks_the_full_route_to_the_town_through_every_window_move() => WalkRoute(FullGoal, 60, "full");
 
+    /// <summary>ARC-DEV-4446, the game-state half of the smoke stage <c>stream</c>: the AI host of the main map is built once and rebound once per window move (<see cref="AreaAiHostSlot"/>, the viewer's), the one session
+    /// is carried, each move opens the window centred on the hero's sector, and the host goes on running.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_window_move_keeps_the_maps_ai_host_and_the_session()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var world = QuestWorld.Open(root, Map, new(checked((int)Start.X), checked((int)Start.Y)));
+        world.StartAi();
+        var session = world.Session; var host = world.Ai;
+        var centre = world.WindowCentre ?? throw new AssertFailedException("the main map is shown as a window");
+        Assert.AreEqual(new AreaSectorCoordinate(Start.X >> 6, Start.Y >> 6), centre, "the start is inside the window centre");
+        Assert.AreEqual((1, 0), world.AiHostCounts);
+        // Out one sector west and back: two moves, both sectors' middles walkable.
+        AreaSectorCoordinate[] moves = [new(centre.X - 1, centre.Y), centre];
+        for (var move = 1; move <= moves.Length; move++)
+        {
+            var sector = moves[move - 1];
+            var next = world.StreamWindow(Map, sector);
+            Assert.AreEqual(sector, next.WindowCentre, "the window opened around the hero's sector");
+            Assert.AreEqual(sector, new AreaSectorCoordinate(next.HeroCell.X >> 6, next.HeroCell.Y >> 6), "the hero is inside the window centre");
+            Assert.AreSame(session, next.Session, "the session is carried");
+            Assert.AreSame(host, next.Ai, "the map's host is kept");
+            Assert.AreEqual((1, move), next.AiHostCounts, "built once, rebound once per move");
+            Assert.AreSame(session, next.Ai.Session);
+            next.Frames(20);
+            Assert.AreEqual(0, next.GoalStepsUnhandled, "the rebound host takes the new world's goal steps");
+            world = next;
+        }
+    }
+
     private static void WalkRoute(AreaStepCell goal, int minMoves, string label)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }

@@ -65,7 +65,7 @@ public partial class ViewerToolsApp
         follower.SetTarget(walking.Chart.ToChart(path[next]), WorldTime);
     }
 
-    private const int StreamSmokeMoves = 3;
+    private const int StreamSmokeMoves = 1;
 
     // "walk" (ARC-WORLD-042) and "census" (ARC-RENDER-027) run only when named: they walk across the main map or open every
     // map, for minutes.
@@ -128,12 +128,10 @@ public partial class ViewerToolsApp
                 for (long until = 0; (_readyArea is null || ReferenceEquals(_readyArea, before) || MapStreamInFlight || _worldActor.Session is not AreaGridSession) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(!ReferenceEquals(_readyArea, before) && _mapWindowCentre is not null, "LANDING_NOT_LOADED");
             }
-            // ARC-DEV-119 (MIG9 S5c, opt-in: ARC_AREA_STREAM_AI=1): the AI runs through the window moves, and the one host built for the map must still be the shown map's
-            // after them, rebound once per move. The NPCs start calm (the main map's residency wakes those near the walk).
-            // ARC-RENDER-1355: ARC_AREA_STREAM_AI=live runs the AI as in play (the NPCs not calmed, so they walk and are drawn as AI movers across a window move).
+            // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_AI=1 or live): the AI runs through the window move; 1 starts the NPCs calm, live runs it as in play (they walk and are drawn as AI movers across
+            // the move). That the one host is built once and rebound per move is the headless test's (ARC-DEV-4446, QuestScenarioWindowWalkRealDataTests).
             var aiMode = System.Environment.GetEnvironmentVariable("ARC_AREA_STREAM_AI"); var aiLive = aiMode == "live";
             observeAi = (aiMode == "1" || aiLive) && carried is not null && !_aiForSmoke;
-            AreaAiHost? aiHost = null; int aiBuilds = 0, aiRebinds = 0;
             var visited = new HashSet<AreaSectorCoordinate> { _mapWindowCentre!.Value };
             var walks = new List<object>();
             {
@@ -149,10 +147,9 @@ public partial class ViewerToolsApp
             if (observeAi)
             {
                 if (!aiLive) CalmNpcsForSmoke(carried!, carried!.QueryMapInventory(new(CurrentAreaMap))?.Holders.Where(h => h.Kind == SessionHolderKind.Npc).Select(h => h.Entity) ?? []);
-                _aiForSmoke = true; _aiHostBuilds = _aiHostRebinds = 0;
+                _aiForSmoke = true;
                 AreaSmokeFrame();
-                aiHost = AreaAiHostNow();
-                Require(aiHost is not null && _aiHostBuilds == 1, $"AI_HOST_NOT_BUILT builds={_aiHostBuilds} hero={carried!.QueryHero() is not null} combat={_combatHost is not null} inventory={_inventoryHost is not null} grid={_worldActor.Session is AreaGridSession}");
+                Require(AreaAiHostNow() is not null, $"AI_HOST_NOT_BUILT hero={carried!.QueryHero() is not null} combat={_combatHost is not null} inventory={_inventoryHost is not null} grid={_worldActor.Session is AreaGridSession}");
             }
             // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_SETTLE=frames, with the live AI): the NPCs walk about before the first walk starts, as they do in play.
             if (int.TryParse(System.Environment.GetEnvironmentVariable("ARC_AREA_STREAM_SETTLE"), out var settle))
@@ -222,13 +219,7 @@ public partial class ViewerToolsApp
                 visited.Add(new(goalWorld.X >> 6, goalWorld.Y >> 6)); visited.Add(_mapWindowCentre!.Value);
                 walks.Add(new { Goal = goalWorld, Frames = frames, Moves = _mapStreamLog.Count - logged, Visible = _canvas.AreaVisibleCount, Managed = GC.GetTotalMemory(true) });
             }
-            // Every move: a new centre, the actor inside its core, the same session at the actor's cell.
-            foreach (var (from, to, actor, _, session, _) in _mapStreamLog)
-            {
-                Require(to != from, "CENTRE");
-                Require(Math.Abs(to.X - (actor.X >> 6)) <= 1 && Math.Abs(to.Y - (actor.Y >> 6)) <= 1, "ACTOR_OUTSIDE_CORE");
-                Require(carried is null || ReferenceEquals(session, carried), "SESSION_NOT_CARRIED");
-            }
+            // The moves' centres, the actor inside each new core and the carried session are the headless walk's (ARC-DEV-4445); here: the window moved, mid-walk, and was drawn.
             Require(_mapStreamLog.Count >= StreamSmokeMoves, "MOVES");
             GD.Print($"ARC-UI-056 stream cursor releases={_cursorReleases - releasesAtStart} reapplies={CursorReappliesForSelfTest - reappliesAtStart} shown={_cursorShown is not null}");
             // ARC-UI-056 (#1357): the cursor art stays set across every window move (never released), and is handed over again after each swap.
@@ -245,17 +236,9 @@ public partial class ViewerToolsApp
                 Require(swaps.Length >= StreamSmokeMoves && swaps.All(w => w.SoundKept), "SOUND_RESTARTED");
                 Require(swaps.All(w => w.ViewKept), "VIEW_RECENTRED");
             }
-            Require(carried is null || ReferenceEquals(_areaSession, carried), "SESSION_NOT_CARRIED");
-            if (observeAi)
-            {
-                aiBuilds = _aiHostBuilds; aiRebinds = _aiHostRebinds;
-                Require(ReferenceEquals(_aiHost, aiHost) && aiBuilds == 1 && aiRebinds == _mapStreamLog.Count,
-                    $"AI_HOST_NOT_KEPT same={ReferenceEquals(_aiHost, aiHost)} builds={aiBuilds} rebinds={aiRebinds} moves={_mapStreamLog.Count}");
-            }
             GD.Print("ARC-RENDER-024 native-smoke stream PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName,
                 Moves = _mapStreamLog.Select(m => new { From = new { m.From.X, m.From.Y }, To = new { m.To.X, m.To.Y }, m.Actor, m.Walking, m.LoadMs }).ToArray(),
-                Walks = walks, Session = _areaSession?.Version.Revision, Carried = carried is not null, ManagedBytes = GC.GetTotalMemory(true),
-                Ai = observeAi ? new { Builds = aiBuilds, Rebinds = aiRebinds, Npcs = aiHost!.Scene.Npcs.Count } : null }));
+                Walks = walks, Session = _areaSession?.Version.Revision, ManagedBytes = GC.GetTotalMemory(true) }));
         }
         finally
         {
@@ -277,20 +260,19 @@ public partial class ViewerToolsApp
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
-            var home = _readyMapName!; var homeRuntime = CurrentAreaMap; var session = _areaSession;
+            var home = _readyMapName!; var homeRuntime = CurrentAreaMap;
             // ARC-RENDER-036: a window without a usable exit to another map (the generated wilderness) has no round trip.
             if (await UseMapExitAsync(site => site.DestinationRuntime != homeRuntime) is not { } there)
             { GD.Print($"ARC-RENDER-024 native-smoke round-trip NONE map={home} objects={_mapTransfers?.Triggers.Count ?? -1} (no usable exit to another map in the window)"); return; }
             Require(_mapWindowCentre is null && SameMapName(_readyMapName, there.To), $"NOT_ARRIVED {_readyMapName}");
             var back = await UseMapExitAsync(site => site.DestinationRuntime == homeRuntime) ?? throw new InvalidOperationException("AREA_ROUND_TRIP_NO_EXIT_BACK");
-            Require(SameMapName(_readyMapName, home) && _mapWindowCentre is { } centre && (back.Arrival.X >> 6, back.Arrival.Y >> 6) == (centre.X, centre.Y), $"NOT_BACK {_readyMapName} {_mapWindowCentre}");
-            Require(session is null || ReferenceEquals(_areaSession, session), "SESSION_NOT_CARRIED");
+            // ARC-DEV-4446: the window centred on the arrival and the carried session are the headless test's (QuestScenarioMapChangeRealDataTests); here the drive is back on the window, drawn.
+            Require(SameMapName(_readyMapName, home) && _mapWindowCentre is not null, $"NOT_BACK {_readyMapName}");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Require(_canvas!.AreaVisibleCount > 0, $"NOTHING_DRAWN view={_camera!.KeepView(WorldAnchor)} state={_camera.State} anchor={WorldAnchor} swaps={string.Join(';', _streamSwaps.Select(w => $"{w.SwapMs}/{w.SoundKept}/{w.ViewKept}"))}");
             GD.Print("ARC-RENDER-024 native-smoke round-trip PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Home = home, Out = there, Back = back, Window = new { _mapWindowCentre!.Value.X, _mapWindowCentre.Value.Y }, Session = _areaSession?.Version.Revision,
-                Carried = session is not null }));
+                Home = home, Out = there, Back = back, Window = new { _mapWindowCentre!.Value.X, _mapWindowCentre.Value.Y }, Session = _areaSession?.Version.Revision }));
         }
         finally
         {

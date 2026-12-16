@@ -25,16 +25,18 @@ namespace Arcanum.TerrainViewer;
 // the attack order's target, NPC ranged attacks, saved NPC positions.
 public partial class TerrainViewerApp
 {
-    private protected AreaAiHost? _aiHost;
-    // ARC-DEV-119 (MIG9 S5c): the stamp carries no area for a map shown as windows (a window move keeps the host); _aiHostArea is the area its scene was built for.
-    private protected (GameSessionOwner Session, int Map, AreaLoadResult? Area, string Companions)? _aiHostStamp;
+    // ARC-DEV-4446: the standing host and the rule of its life across window moves (built once, rebound per move) are AreaAiHostSlot (Arcanum.World), the quest kit's too.
+    private readonly AreaAiHostSlot _aiSlot = new();
+    private protected AreaAiHost? _aiHost => _aiSlot.Host;
+    private protected AreaAiHostStamp? _aiHostStamp { get => _aiSlot.Stamp; set => _aiSlot.Stamp = value; }
     // ARC-COMBAT-4127: the hero's followers outside the group the host was last told of.
     private string _aiHostLedOut = "";
-    private protected AreaLoadResult? _aiHostArea;
+    private protected AreaLoadResult? _aiHostArea => _aiSlot.Area;
     // True while a window move publishes the next window of the same session: the unbinding it runs keeps the host (its casting runs end).
     private bool _aiKeepAcrossWindowMove;
-    // ARC-DEV-119: how many hosts were built and how often a window move rebound the standing one (the stream smoke's AI observation reads them).
-    private protected int _aiHostBuilds, _aiHostRebinds;
+    // ARC-DEV-119: how many hosts were built and how often a window move rebound the standing one (the soak smoke reads them).
+    private protected int _aiHostBuilds { get => _aiSlot.Builds; set => _aiSlot.Builds = value; }
+    private protected int _aiHostRebinds { get => _aiSlot.Rebinds; set => _aiSlot.Rebinds = value; }
     // The AI smoke stage turns the AI on in an automated run.
     private protected bool _aiForSmoke;
     // ARC-WORLD-099: the fidgets the AI host reported (smoke stage ai).
@@ -97,11 +99,13 @@ public partial class TerrainViewerApp
         var ledOut = AiLedOut(session, map, companions);
         var ledOutNow = string.Join(",", ledOut);
         var windowed = area.Snapshot.Window is not null;
-        var stamp = (session, CurrentAreaMap, windowed ? null : area,
+        var stamp = AreaAiHostStamp.Of(session, CurrentAreaMap, area,
             string.Join(",", _areaCompanions?.Companions.Select(c => c.Entity) ?? []));
-        if (_aiHost is { } kept && Equals(stamp, _aiHostStamp))
+        var step = _aiSlot.Decide(stamp, area);
+        if (step != AreaAiHostStep.Build)
         {
-            if (ReferenceEquals(area, _aiHostArea))
+            var kept = _aiHost!;
+            if (step == AreaAiHostStep.Keep)
             {
                 if (ledOutNow != _aiHostLedOut)
                 {
@@ -116,8 +120,8 @@ public partial class TerrainViewerApp
             }
             // ARC-DEV-119: the map's window moved; the host goes on over the scene the new window gives.
             var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
-            kept.Rebind(rebound);
-            _aiHostArea = area; _aiHostLedOut = ledOutNow; _pcOverlay = null; _aiLineOfFire = null; _aiHostRebinds++;
+            _aiSlot.Rebound(rebound, area);
+            _aiHostLedOut = ledOutNow; _pcOverlay = null; _aiLineOfFire = null;
             if (windowed) StartSectorChart(session, CurrentAreaMap, area, grid);
             var late = kept.ScheduleTicks();
             GD.Print($"ARC-DEV-119 ai-host rebound map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} window-npcs={rebound.Npcs.Count} companions={kept.RunCompanions.Count} ticks-refused={late}");
@@ -129,7 +133,7 @@ public partial class TerrainViewerApp
         var mapNumber = CurrentAreaMap;
         // ARC-SCRIPT-4323: the host and its death notice are the shared build (Arcanum.World); the viewer's ends and its residency follow, then the first ticks.
         var host = AreaAiAssembly.Host(session, scene, AreaEvents, AreaCombatWorldNow(), mapNumber);
-        _aiHost = host; _aiHostStamp = stamp; _aiHostLedOut = ledOutNow; _aiHostArea = area; _pcOverlay = null; _aiHostBuilds++;
+        _aiSlot.Built(host, stamp, area); _aiHostLedOut = ledOutNow; _pcOverlay = null;
         host.ViolenceFilter = _gameSettings.ViolenceFilter; // ARC-UI-1737: the dying goal's art node reads it
         host.DoorEnds = DoorRunEnded;
         host.MissileEnds = MissileRunEnded;
@@ -789,7 +793,7 @@ public partial class TerrainViewerApp
     private protected void RetireAiHost()
     {
         if (_aiHost is { } host && ReferenceEquals(host.Session, _areaSession)) { host.Retire(); _areaSession!.KillNotice = null; }
-        _aiHost = null; _aiHostArea = null;
+        _aiSlot.Drop();
         // ARC-DEV-1426: the caches built over the retired map (its line of fire holds the map's rows and steps) go with the host.
         _aiLineOfFire = null; _pcOverlay = null;
         _heartbeatDialog = null;
