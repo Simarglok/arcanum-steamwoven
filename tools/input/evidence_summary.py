@@ -188,7 +188,7 @@ def render(sessions: list[Session]) -> str:
     return "\n".join(out)
 
 
-# A synthetic session shared with the C# test (tests/Arcanum.TerrainViewer.Tests/EvidenceLogTests.cs, Sample): same lines.
+# A synthetic session shared with the C# test (tests/Arcanum.Presentation.Tests/EvidenceLogTests.cs, Sample): same lines.
 SAMPLE = """{"format":"arcanum-evidence-v1"}
 {"t":0,"k":"session-start","c":"none","s":"direct","d":"pad","o":"ok","n":0}
 {"t":1000,"k":"task-start","c":"none","s":"direct","d":"pad","o":"ok","n":1}

@@ -26,7 +26,6 @@
        ViewerToolsApp from TerrainViewerApp; the player's package is exported from here and holds none of the tool code. -->
   <ItemGroup>
     <Compile Include="../Arcanum.Input.Godot/GodotInputAdapter.cs" Link="GodotInputAdapter.cs" />
-    <ProjectReference Include="../../tools/terrain-viewer/Core/Arcanum.TerrainViewer.Core.csproj" />
     <ProjectReference Include="../Arcanum.Presentation/Arcanum.Presentation.csproj" />
   </ItemGroup>
   <ItemGroup>

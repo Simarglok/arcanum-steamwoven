@@ -123,7 +123,7 @@ The conversation reads a levelled follower's level from the session. The smoke l
 - `tests/Arcanum.Data.Tests/Characters/AutoLevelTablesTests.cs`: rule lookup and spell willpower on synthetic MES text.
 - `tests/Arcanum.Session.Tests/AdvancementStateTests.cs`: the creation scheme, purchases per level, the pool bound, follower
   levels, refusals, the budget, the snapshot and its refusals.
-- `tests/Arcanum.TerrainViewer.Tests/AreaAdvancementTests.cs`: the viewer's tables, a follower's sheet and effects from
+- `tests/Arcanum.World.Tests/AreaAdvancementTests.cs`: the viewer's tables, a follower's sheet and effects from
   its fields, every effect operator, the award's follower step, the waiting followers under both settings (ARC-WORLD-047: the
   rectangle, a dead one, a deferred step applied when the sheet can be read) and missed steps before the next step after
   rejoining.
@@ -132,7 +132,7 @@ The conversation reads a levelled follower's level from the session. The smoke l
 - `tests/Arcanum.Session.Tests/MissedLevelStepTests.cs` (ARC-WORLD-047): defer and apply in one revision, the same sheet as the
   steps in turn (a target that depends on the level, `maxhps`, included), the repeat cap, refusals, save and load, decode and
   restore refusals.
-- Opt-in `tests/Arcanum.TerrainViewer.Tests/AreaAdvancementOriginalTests.cs` (`DAT_ROOT`): the twelve pre-made heroes spend
+- Opt-in `tests/Arcanum.World.Tests/AreaAdvancementOriginalTests.cs` (`DAT_ROOT`): the twelve pre-made heroes spend
   their starting points and level to 50 with their schemes; Virgil's sheet levels from 1 to 50 with scheme 91. Only counts
   and levels are printed.
 

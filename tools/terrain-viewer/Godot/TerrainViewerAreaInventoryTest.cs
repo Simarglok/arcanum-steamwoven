@@ -1,13 +1,13 @@
 using System.Reflection;
 using Arcanum.Data.Area;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
-using Arcanum.TerrainViewer.Tests;
 using Godot;
 using Arcanum.World;
+using Arcanum.World.Tests;
 
 namespace Arcanum.TerrainViewer;
 

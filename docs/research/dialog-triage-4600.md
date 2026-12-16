@@ -13,7 +13,7 @@ Production fixes are not part of this task.
 | Build of the reports | Steamwoven alpha, main `a03c5fac95`, Steamwoven rules, map `arcanum1-024-fixed` |
 | Triage checkout | main `a16557c9e` |
 | Data | retail 1.0.7.4 installed game (`DAT_ROOT`), read-only |
-| Probe | `tests/Arcanum.TerrainViewer.Tests/DialogTriage4600RealDataTests.cs` (opt-in `RealData`; needs `DAT_ROOT` and `ARC_REPORT_ROOT`); the census `DialogFinalLineCensusRealDataTests` (`DAT_ROOT`) |
+| Probe | `tests/Arcanum.Presentation.Tests/DialogTriage4600RealDataTests.cs` (opt-in `RealData`; needs `DAT_ROOT` and `ARC_REPORT_ROOT`); the census `DialogFinalLineCensusRealDataTests` (`DAT_ROOT`) |
 
 Replay method: as in [the 4601 triage](dialog-triage-4601.md): the quest kit loads the report's `slot0000.json`
 through the real quick load, with invented world, module and clock ids. Differences from the owner's run: the

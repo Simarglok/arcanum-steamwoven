@@ -129,7 +129,7 @@ AREA smoke passes over the stack.
   `atoi` reading, listing order and replacement, the game-start/module split,
   module copies winning, dialog by name, typed bad bytes, change detection,
   borrowed and owned stacks.
-- [`AreaScriptHostTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaScriptHostTests.cs):
+- [`AreaScriptHostTests`](../../tests/Arcanum.World.Tests/AreaScriptHostTests.cs):
   the viewer root (module outside a game folder, missing module), scripts and
   dialogs through the stack, `SourceChanged` and `ContentUnavailable`.
 - Real data as above; the Godot self-test accepts `ContentUnavailable` for its

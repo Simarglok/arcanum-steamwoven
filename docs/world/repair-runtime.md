@@ -57,6 +57,6 @@ condition for it, although `RepairWithSkill` accepts one the hero holds.
 
 `tests/Arcanum.Simulation.Tests/Items/ItemDurabilityRulesTests.cs` (the skill amount, the master's 5 %, an amount of 0),
 `tests/Arcanum.Session.Tests/RepairStateTests.cs` (a repair whatever the roll in one revision, nothing to repair with the fate used,
-the fate full repair and a master's mending, refusals), `tests/Arcanum.TerrainViewer.Tests/AreaRepairTests.cs`, the viewer self-test
+the fate full repair and a master's mending, refusals), `tests/Arcanum.World.Tests/AreaRepairTests.cs`, the viewer self-test
 (the repair button) and the native smoke (`ARC-SKILLS-007 native-smoke repair PASS`: an original hero's kit item takes 12 damage
 and is repaired through the window's button).

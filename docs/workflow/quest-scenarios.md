@@ -7,11 +7,11 @@ folder; without it the test is inconclusive. Game text never enters git: expecta
 Run (the Shrouded Hills chain takes about 15 s plus the build):
 
 ```sh
-DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.TerrainViewer.Tests \
+DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.Presentation.Tests \
   --filter "FullyQualifiedName~QuestScenarioShroudedHillsRealDataTests" -v q --nologo --logger "console;verbosity=detailed"
 ```
 
-## Parts (`tools/terrain-viewer/Core/Scenario/`, Godot-free)
+## Parts (`src/Arcanum.Presentation/Scenario/`, Godot-free)
 
 - `QuestWorld`: loads the shown map with the viewer's load operation (`AreaLoadOperation`), builds the hosts the viewer builds over it (the wiring between them is the shared `WorldAssembly`) (inventory, combat, script use, conversation, AI) and the frame driver
   (`AreaFrameDriver` with the AI frame participant and the goal-step router). `AddCompanion` joins a follower of another window of the main map (Virgil), `Arrive` runs the followers' new-sector scripts.
@@ -253,7 +253,7 @@ observed by this stage any more.
 
 ## Where the headless twin can drift from the viewer
 
-**Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the viewer's Core)
+**Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the former viewer Core)
 and both the viewer and `QuestWorld` call it: the combat host over the inventory, the two links of the shown map's use host (the talk's `QueryHost`, the inventory's `ShownScripts`), the portals and the door host with the AI-host
 hooks (`Doors`) and the hero's passages, the AI host's NPC roster (`AiRoster`), its death notice (`BindKillNotice`), a script's kill (`KillByScript`, `CanKillByScript`, with the companion-or-map combat read `ScriptNpcBuild`) and the
 script world's AI-forwarding hooks (`ScriptAi`: walk, animation, reaction, sight, hearing, standard reaction). **Twins gone:** the kit's copies of those eight pieces (its own door host wiring, roster loop, kill lambdas, AI hooks, kill notice

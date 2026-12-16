@@ -594,7 +594,7 @@ lands on its holder's cell and nothing is drawn (a host without one).
 
 **Pushed items (ARC-MAGIC-1230).** An item lying on the hero's map can be moved on the ground (`QueryGroundItem`, `MoveGroundItem`, the original's object move 0x43E770, which writes only the location: no flag, no hit points, no junk pile, no decay). A placed item takes the cell in its own record; a map-data item (a seed's loose item, a broken container's spilled item, an NPC's dropped item) keeps the cell as the object field `item.moved` (`SessionItemMove`, a packed cell as `item.dropped`'s, `QueryMovedItems`), which the map inventory's ground, `LooseCell`, the pick-up and the residency overlay read before the item's own cell; the field stays harmless after a pick-up (the taken item is no ground item). No schema step: the object rows keep their form. Unseen Force's push reaches it through `AreaKnockbackItems` ([goal table, tail T7](../architecture/goal-table.md)).
 
-**Viewer port.** `AreaDropMap` (viewer Core) is the AREA viewer's map for the hero's attacks on NPCs and objects
+**Viewer port.** `AreaDropMap` (`Arcanum.World`) is the AREA viewer's map for the hero's attacks on NPCs and objects
 (`AreaDropMapNow`): the path's gate on the target's tile, the direct attempt and the 64 × 64 search exactly as read, with the
 step tests of the shown map's T0 step evidence (built on the same tile and traversal functions) and the doors' runtime passage;
 critters never block a step (mode 4), and an object with flag 0x400 does not close the target's tile; containers and scenery the session destroyed or switched off no longer block; a trap's
@@ -646,8 +646,8 @@ Since ARC-WORLD-063 a junk pile is drawn in place of its items ([junk piles](#ju
   (a second drop gathers both, the swept item's kept time, a later drop joins, another cell stays loose, loot and the window's close,
   an emptied pile, another map, a decay that dissolves a pile of two, items with scripts left loose, the snapshot and every refusal,
   the attach checks), the spill into a pile and its close in [ObjectAttackStateTests](../../tests/Arcanum.Session.Tests/ObjectAttackStateTests.cs),
-  the viewer's pile window and decay hold in [AreaInventoryHostTests](../../tests/Arcanum.TerrainViewer.Tests/AreaInventoryHostTests.cs);
-  opt-in census [JunkPileCensusOriginalTests](../../tests/Arcanum.TerrainViewer.Tests/JunkPileCensusOriginalTests.cs) (15 placed piles,
+  the viewer's pile window and decay hold in [AreaInventoryHostTests](../../tests/Arcanum.World.Tests/AreaInventoryHostTests.cs);
+  opt-in census [JunkPileCensusOriginalTests](../../tests/Arcanum.World.Tests/JunkPileCensusOriginalTests.cs) (15 placed piles,
   none blocking); native smoke `ARC-WORLD-063 native-smoke junk-pile`.
 
 - Synthetic (ARC-SCRIPT-041): [ItemEventScriptTests](../../tests/Arcanum.Session.Tests/ItemEventScriptTests.cs) (the get script
@@ -655,11 +655,11 @@ Since ARC-WORLD-063 a junk pile is drawn in place of its items ([junk piles](#ju
   each run reading the earlier writes, the PC's declining transfer script on loot and `IN`, a refused later run or insert check
   dropping every write, a get read by insert-item, taking from an NPC with a host, a call back during a gate, a declined pickup
   keeping the item's decay event) and the viewer's `Moved`/`NotMoved` in
-  [AreaInventoryHostTests](../../tests/Arcanum.TerrainViewer.Tests/AreaInventoryHostTests.cs). Native smoke: the exterior loot logs `scripts=32::NoScript,21:1341:ReturnSkipDefault` for the amulet.
+  [AreaInventoryHostTests](../../tests/Arcanum.World.Tests/AreaInventoryHostTests.cs). Native smoke: the exterior loot logs `scripts=32::NoScript,21:1341:ReturnSkipDefault` for the amulet.
 
 - Synthetic (ARC-COMBAT-010): [DropPlacementRulesTests](../../tests/Arcanum.Simulation.Tests/Items/DropPlacementRulesTests.cs)
   (the distance, the critter test of the walk, no path, a long path, the direct attempt's partial count, tries off the map,
-  direction 8), [AreaDropMapTests](../../tests/Arcanum.TerrainViewer.Tests/AreaDropMapTests.cs) (rotation and step tables,
+  direction 8), [AreaDropMapTests](../../tests/Arcanum.World.Tests/AreaDropMapTests.cs) (rotation and step tables,
   the direct attempt, the target's gate, the search round a container, traps by owner, a window, critters on a tile) and the
   session's drops through a map in [CriticalEffectsStateTests](../../tests/Arcanum.Session.Tests/CriticalEffectsStateTests.cs).
 
@@ -675,7 +675,7 @@ Since ARC-WORLD-063 a junk pile is drawn in place of its items ([junk piles](#ju
   restore, the dialog port) and [DialogInventoryTests](../../tests/Arcanum.Scripting.Tests/Dialog/DialogInventoryTests.cs)
   (routing, capability, rejected and throwing port).
 - Real data (opt-in `RealData`, `ARC_AREA_CONVERSATION_GAME_ROOT`):
-  [CrashSiteInventoryTests](../../tests/Arcanum.TerrainViewer.Tests/CrashSiteInventoryTests.cs). The step rules mark
+  [CrashSiteInventoryTests](../../tests/Arcanum.World.Tests/CrashSiteInventoryTests.cs). The step rules mark
   exactly the four research NPCs with items dead (5699, 4457, 4200, 1201). Virgil's original first conversation, opened
   by the viewer's conversation host, runs node 1's `IN -2804` through the session port and the ring (1714) enters the
   PC's list, leaving his weapon and worn armor. Without script content five of the six dead-NPC items loot and 2527 is
@@ -689,7 +689,7 @@ Ammunition (type 6) is admitted to the hero's and NPCs' lists since ARC-WORLD-06
 ([ledger AM1–AM7](../research/ledger/items.md#ammunition-arc-world-066), anomalies AMA1–AMA6). Gold, keys and key
 rings stay out. Code: [`GameSessionAmmo`](../../src/Arcanum.Session/GameSessionAmmo.cs) and the transfers above; tests
 [`AmmoStateTests`](../../tests/Arcanum.Session.Tests/AmmoStateTests.cs) and
-[`AreaAmmoLinesTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaAmmoLinesTests.cs).
+[`AreaAmmoLinesTests`](../../tests/Arcanum.World.Tests/AreaAmmoLinesTests.cs).
 
 - **Facts.** A seed's ammunition item carries its unit count (`Quantity`, field 0x8E) and its ammunition type (`AmmoType`,
   field 0x8F, 0..3: arrows, bullets, charge cells, fuel). A type outside 0..3 or a negative count refuses the seed (AMA2, AMA3:

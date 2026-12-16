@@ -3,6 +3,7 @@ using Arcanum.Data;
 using Arcanum.Data.Content;
 using Arcanum.Data.Messages;
 using Arcanum.Data.Technology;
+using Arcanum.Presentation.Scenario;
 using Arcanum.World;
 
 namespace Arcanum.TerrainViewer.Core;

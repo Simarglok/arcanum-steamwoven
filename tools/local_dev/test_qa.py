@@ -154,7 +154,7 @@ class ActiveCheckTests(unittest.TestCase):
     """ARC-DEV-2189: the active-check file the viewer's Ctrl+B reads and the Check line it writes into report.md."""
 
     def test_the_names_match_the_viewers(self) -> None:
-        source = (REPO / "tools" / "terrain-viewer" / "Core" / "BugReportCheck.cs").read_text(encoding="utf-8")
+        source = (REPO / "src" / "Arcanum.Presentation" / "BugReportCheck.cs").read_text(encoding="utf-8")
         self.assertIn(f'FileName = "{qa.ACTIVE_FILE}"', source)
         self.assertIn(f'LinePrefix = "{qa.CHECK_PREFIX}"', source)
         self.assertTrue(subprocess.run(["git", "-C", str(REPO), "check-ignore", "-q", "local/qa/" + qa.ACTIVE_FILE]).returncode == 0)
@@ -611,7 +611,7 @@ class OverlayTests(unittest.TestCase):
                 self.assertEqual(snapshot, (data / qa.CHECKS_FILE).exists())
 
     def test_the_names_match_the_viewers(self) -> None:
-        source = (REPO / "tools" / "terrain-viewer" / "Core" / "OwnerQa.cs").read_text(encoding="utf-8")
+        source = (REPO / "src" / "Arcanum.Presentation" / "OwnerQa.cs").read_text(encoding="utf-8")
         for name in (qa.CHECKS_FILE, qa.OVERLAY_MARKER, "results.jsonl"):
             self.assertIn(f'"{name}"', source)
 
@@ -717,7 +717,7 @@ class OverlayTests(unittest.TestCase):
             self.assertLess(store.checks_age_hours(), 1)
 
     def test_the_limit_matches_the_viewers(self) -> None:
-        source = (REPO / "tools" / "terrain-viewer" / "Core" / "OwnerQa.cs").read_text(encoding="utf-8")
+        source = (REPO / "src" / "Arcanum.Presentation" / "OwnerQa.cs").read_text(encoding="utf-8")
         self.assertIn(f"MaxListAge = TimeSpan.FromDays({qa.LIST_MAX_AGE_HOURS // 24})", source)
         self.assertEqual(0, qa.LIST_MAX_AGE_HOURS % 24)
         self.assertIn(f"MaxListAhead = TimeSpan.FromHours({qa.LIST_MAX_AHEAD_HOURS})", source)

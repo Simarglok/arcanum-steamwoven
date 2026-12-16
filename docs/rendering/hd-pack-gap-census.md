@@ -145,7 +145,7 @@ and its bitmaps (the 64 map tiles, `Map_Zoomed`, every town-map tile) were count
 G13 continent view, G14 town map of the [interface census](../ui/steamwoven-interface-census.md)). Travel is drawn in the same window ([viewer status](../project/status/viewer.md): Travel starts the journey in the window): the party marker, the waypoint markers and the
 route lines; the route lines are drawn by code (no art).
 
-**Interface arts of the window** (art numbers from `AreaWorldMapArtLayout`, `tools/terrain-viewer/Core/AreaWorldMapArt.cs`, sizes from the [arts table](../ui/steamwoven-interface-census-arts.tsv), 2026-11-19; pack status from the installed pack's `index.tsv`):
+**Interface arts of the window** (art numbers from `AreaWorldMapArtLayout`, `src/Arcanum.Presentation/AreaWorldMapArt.cs`, sizes from the [arts table](../ui/steamwoven-interface-census-arts.tsv), 2026-11-19; pack status from the installed pack's `index.tsv`):
 
 | Art | Name | Size (Legacy) | Role | In the pack |
 | ---: | --- | --- | --- | --- |

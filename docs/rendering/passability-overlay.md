@@ -107,7 +107,7 @@ last attempted step (`from->to direction coverage/disposition reason`) and the l
 
 ## Evidence
 
-- `tests/Arcanum.TerrainViewer.Tests/PassabilityOverlayTests.cs`: literal verdict-table
+- `tests/Arcanum.Presentation.Tests/PassabilityOverlayTests.cs`: literal verdict-table
   cases (Open, fill, edge-only and asymmetric, Unknown, Outside/context mismatch, chart
   boundary, missing neighbour, budget/cache, authority failure, replacement) and the
   production AREA assessor on the public strict fixture.

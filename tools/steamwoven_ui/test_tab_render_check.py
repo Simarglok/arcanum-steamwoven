@@ -48,7 +48,7 @@ class TabRenderCheckTests(unittest.TestCase):
     def test_the_constants_are_the_composers(self):
         import re
         import tab_render_check as t
-        source = (Path(__file__).resolve().parents[2] / "tools" / "terrain-viewer" / "Core" / "SteamwovenKitComposer.cs").read_text()
+        source = (Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text()
         found = dict(re.findall(r"(SheetTabRingOpening[XY]) = ([\d.]+)", source))
         self.assertEqual(t.RING_OPENING, (float(found["SheetTabRingOpeningX"]), float(found["SheetTabRingOpeningY"])))
 

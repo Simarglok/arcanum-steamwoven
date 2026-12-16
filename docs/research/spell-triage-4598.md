@@ -13,7 +13,7 @@ are not part of this task.
 | Build of the reports | Steamwoven alpha, main `a03c5fac95`, Steamwoven rules, map `arcanum1-024-fixed` (runtime map 1), real time, not in combat mode |
 | Triage checkout | main `c62839b46` (after #4617, #4594, #4161, #4626) |
 | Data | retail 1.0.7.4 installed game (`DAT_ROOT`), read-only |
-| Probe | `tests/Arcanum.TerrainViewer.Tests/SpellTriage4598RealDataTests.cs` (opt-in `RealData`; needs `DAT_ROOT` and `ARC_REPORT_ROOT`) |
+| Probe | `tests/Arcanum.Presentation.Tests/SpellTriage4598RealDataTests.cs` (opt-in `RealData`; needs `DAT_ROOT` and `ARC_REPORT_ROOT`) |
 
 Replay method: as in [the 4600 triage](dialog-triage-4600.md): the quest kit loads each report's `slot0000.json`
 through the real quick load (invented world, module and clock ids) at the hero's cell of the report, starts the

@@ -44,7 +44,7 @@ def text_only_factor(size: int, factor: int) -> int:
 
 
 def screen_factor(width: float, height: float) -> int:
-    """Mirror of `AreaUiScale.ScreenFactor` (tools/terrain-viewer/Core/AreaUiScale.cs)."""
+    """Mirror of `AreaUiScale.ScreenFactor` (src/Arcanum.Presentation/AreaUiScale.cs)."""
     return max(1, math.floor(min(width / SCREEN[0], height / SCREEN[1])))
 
 
@@ -59,25 +59,25 @@ class Window:
 
 
 WINDOWS = (
-    Window("main menu, single player, new game", (327,), "tools/terrain-viewer/Core/AreaMenuArt.cs"),
-    Window("options window", (27, 229), "tools/terrain-viewer/Core/AreaMenuArt.cs"),
-    Window("save and load list", (229,), "tools/terrain-viewer/Core/AreaSaveListArt.cs"),
-    Window("character creation and pre-made browser", (27, 171), "tools/terrain-viewer/Core/AreaPremadeBrowserArt.cs"),
-    Window("character sheet", (27, 229, 171), "tools/terrain-viewer/Core/AreaCharacterSheetArt.cs"),
-    Window("character sheet spells page", (28,), "tools/terrain-viewer/Core/AreaCharacterSheetSpells.cs"),
+    Window("main menu, single player, new game", (327,), "src/Arcanum.Presentation/AreaMenuArt.cs"),
+    Window("options window", (27, 229), "src/Arcanum.Presentation/AreaMenuArt.cs"),
+    Window("save and load list", (229,), "src/Arcanum.Presentation/AreaSaveListArt.cs"),
+    Window("character creation and pre-made browser", (27, 171), "src/Arcanum.Presentation/AreaPremadeBrowserArt.cs"),
+    Window("character sheet", (27, 229, 171), "src/Arcanum.Presentation/AreaCharacterSheetArt.cs"),
+    Window("character sheet spells page", (28,), "src/Arcanum.Presentation/AreaCharacterSheetSpells.cs"),
     Window("character sheet skills and tech pages", (300, 301, 483), "src/Arcanum.World/AreaCharacterSheetPagesLayout.cs"),
-    Window("message window, hover names, floaters", (27, 229), "tools/terrain-viewer/Core/AreaTextFonts.cs"),
-    Window("combat panel", (230,), "tools/terrain-viewer/Core/AreaCombatPanelLayout.cs"),
-    Window("dialog box", (229,), "tools/terrain-viewer/Core/AreaDialogBox.cs"),
+    Window("message window, hover names, floaters", (27, 229), "src/Arcanum.Presentation/AreaTextFonts.cs"),
+    Window("combat panel", (230,), "src/Arcanum.Presentation/AreaCombatPanelLayout.cs"),
+    Window("dialog box", (229,), "src/Arcanum.Presentation/AreaDialogBox.cs"),
     Window("schematic window", (371, 229, 370, 300), "src/Arcanum.World/AreaSchematicWindowLayout.cs"),
-    Window("world map", (840,), "tools/terrain-viewer/Core/AreaWorldMapArt.cs"),
+    Window("world map", (840,), "src/Arcanum.Presentation/AreaWorldMapArt.cs"),
     # ARC-UI-1428: the reading windows (telegram 480, note 497, newspaper masthead 485/484/482 (815 alternate) and text 483/492/490, book and plaque
     # markup 478/479/28/37/171/229, Garmond6 481 for the telegram form and any markup that names it); the fallback panel draws them with its
     # fallback font at these sizes, a line under 9 px at the screen factor takes the text-only factor (`AreaReadingText.HeaderLinePx`); the
     # original-look window (ARC-UI-1462) draws such a line with Garmond9 (483, `AreaReadingText.ShownFont`).
     Window("reading windows (telegram, newspaper, note, book, plaque)",
            (480, 481, 482, 483, 484, 485, 815, 492, 497, 490, 478, 479, 28, 37, 171, 229),
-           "tools/terrain-viewer/Core/AreaReadingText.cs", text_factor=True, substitute=483, exempt=(481,)),
+           "src/Arcanum.Presentation/AreaReadingText.cs", text_factor=True, substitute=483, exempt=(481,)),
 )
 
 # A line carrying this marker is not text a player reads (the save list's transparent keyboard field keeps size 1).

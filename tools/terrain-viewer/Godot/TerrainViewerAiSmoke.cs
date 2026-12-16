@@ -4,7 +4,6 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Godot;
 using Arcanum.Simulation.Goals;
 using Arcanum.World;

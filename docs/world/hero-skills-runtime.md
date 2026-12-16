@@ -70,6 +70,6 @@ earlier ones, not migrated ([game session](game-session-runtime.md#snapshot-sche
   best-items levels; the follow check with persuasion master and the expert follower bonus; the snapshot round trip and its
   refusals and the innate order; the creation scheme with an innate change; a durable effect's skill change; the hero's
   effects on max followers; a levelled follower's skills and the dodge it defends with in the session's attack.
-- Opt-in `tests/Arcanum.TerrainViewer.Tests/AreaAdvancementOriginalTests.cs` (`DAT_ROOT`): every pre-made hero's skills (only
+- Opt-in `tests/Arcanum.World.Tests/AreaAdvancementOriginalTests.cs` (`DAT_ROOT`): every pre-made hero's skills (only
   levels and counts printed), and `StartingHeroTests` (`ARC_AREA_CONVERSATION_GAME_ROOT`): the half-elf's four tech skill
   changes are kept, only age is dropped.

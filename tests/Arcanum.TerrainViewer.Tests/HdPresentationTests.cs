@@ -2,8 +2,10 @@ using System.Text.Json.Nodes;
 using Arcanum.Data.Area;
 using Arcanum.Data.Hd;
 using Arcanum.Data.Terrain;
+using Arcanum.Presentation;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
+using Arcanum.Presentation.Tests;
 
 namespace Arcanum.TerrainViewer.Tests;
 
