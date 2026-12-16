@@ -511,8 +511,3 @@ public partial class TerrainViewerApp : Node
         if (_mainScene) ViewerEngineTeardown.Run();
     }
 }
-
-/// <summary>Scalar-only harness observation; it deliberately contains no load result or decoded RGBA.</summary>
-internal readonly record struct TerrainViewerSelfTestSnapshot(ActorDiagnosticDrawCommand? Actor,
-    ActorDiagnosticPlacementInput? Input, int CacheCount, int CreatedTextures, int DisposedTextures, string Hud, Vector2 HudPosition,
-    double CameraX, double CameraY, double CameraZoom, Transform2D CanvasTransform);
