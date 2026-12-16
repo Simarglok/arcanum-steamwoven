@@ -652,7 +652,7 @@ back to lev 2 with the companion) and on a `tulla interior` jump point
   host. A home-map dialog state the session cannot read (a damaged save) makes
   it not talkable, with a notice, never a crash. The headless
   `QuestScenarioCompanionCarryRealDataTests` (ARC-DEV-4527, [quest scenarios](../workflow/quest-scenarios.md#companion-carry-questscenariocompanioncarryrealdatatests-arc-dev-4527-viewer-rules-slice-s2f)) talks to the
-  carried companion in the Crash Site cave (script 1160 on `bates mansion lev 2`, whose dialog script line 0 is not admitted yet, gives
+  carried companion in the Crash Site cave (an earlier windowed observation: script 1160 on `bates mansion lev 2`, whose dialog script line 0 was not admitted yet, gave
   `EntryNotAdmitted`, as at home), then, since ARC-DEV-087 (MIG6e), takes an item from its list on its home map's seed by the dialog's negative `IN`
   (the hero's list holds it with the home map as origin) and gives it back, and, since ARC-DEV-065 / ARC-DEV-075, fights next to it with the AI on
   ([AI host](../world/ai-host.md)).
