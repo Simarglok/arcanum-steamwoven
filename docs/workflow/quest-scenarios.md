@@ -236,6 +236,21 @@ The twin of the game-state half of `npc-shot`, over the same `AreaProjectileFlig
 
 The windowed stage `npc-shot` stays as a stub of one shot: the viewer's own wiring of an NPC's arrow and the arrow drawn in flight.
 
+## Hero knockdown (`QuestScenarioHeroKnockdownRealDataTests`, ARC-DEV-4516, viewer rules slice S3 remainder)
+
+The twin of the game-state half of `knockdown`, over the same `AreaHeroKnockdownHost` (the viewer's `ViewerKnockdownLive`, the kit's `QuestKnockdownLive`). `QuestWorld.StartKnockdown` gives the hero its knockdown with the
+installed ARTs of its body (a monster body's on a second call); the AI host, started with `StartAi`, plays the stun.
+
+| Test | Twin of (game-state half) | Observation |
+| --- | --- | --- |
+| `A_knocked_out_hero_falls_takes_no_walk_and_gets_up_when_the_recovery_comes` | `knockdown` (ARC-COMBAT-021) | the fatigue packet drops the hero over several frames to the fall's last frame, a walk request starts nothing, the recovery event brings it round, it gets up and walks again |
+| `A_stun_interrupts_the_walk_a_played_stun_lasts_its_animation_and_a_knock_down_drops_a_conscious_hero` | ARC-DEV-187, ARC-COMBAT-1741, ARC-DEV-189 | the stun goal interrupts a walk; a played stun of the hero and of a near NPC lasts at least the original's schedule; goal 62 lives while the fall plays and the hero gets up |
+| `A_killed_hero_plays_the_dying_animation_its_blow_names_and_a_lying_one_keeps_its_fall` | ARC-COMBAT-1793 | head, torso, leg and plain kills play the dying animation goal 31 names; a knocked-out hero keeps its fall |
+| `A_hero_in_a_monster_body_plays_its_stun_and_deaths_with_that_bodys_arts` | ARC-COMBAT-1865 | the same stun and deaths with a monster body's own ARTs |
+
+The windowed stage `knockdown` stays as a stub: the fall and get-up drawn, the status line, and the viewer's own press and stick gates for a lying hero. The viewer's swap of the drawn body to a monster body is not
+observed by this stage any more.
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the former viewer Core)
