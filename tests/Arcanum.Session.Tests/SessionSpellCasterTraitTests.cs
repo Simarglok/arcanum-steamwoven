@@ -216,7 +216,7 @@ public sealed class SessionSpellCasterTraitTests
         {
             new("helm", InventoryStateTests.Facts(SessionItemType.Armor, 3800, (int)EquipmentSlot.Helmet, 0, null, [SessionScriptPoint.WieldOff]) with { Weight = 30_000 }, null),
             new("blade", InventoryStateTests.Facts(SessionItemType.Weapon, 3900, (int)EquipmentSlot.Weapon), null),
-            new("ring", InventoryStateTests.Facts(SessionItemType.Armor, 3801, (int)EquipmentSlot.Ring1) with { NoDrop = true }, null),
+            new("ring", InventoryStateTests.Facts(SessionItemType.Armor, 3801, (int)EquipmentSlot.Ring1, 0, null, [SessionScriptPoint.Drop]) with { NoDrop = true }, null),
         };
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(SessionFixtures.Exterior,
             new SessionMapInventorySeed([new(Guard, SessionHolderKind.Npc, false, false, [], ["helm", "blade", "ring"])], items)).Failure);
@@ -228,11 +228,15 @@ public sealed class SessionSpellCasterTraitTests
         owner.NpcWearerScripts = npc => npc == Guard ? world.NpcWieldScripts(SessionFixtures.Exterior, npc) : null;
         var printed = new List<string>();
         owner.ItemRunOutput = (lines, _) => printed.AddRange(lines.Select(line => line.Text));
+        var dropScripts = new List<string>();
+        owner.DropScript = request => { dropScripts.Add(request.Item); return SessionDropScriptAnswer.RunDefault; };
         var critter = new SpellCastCritter(SessionCritterCombat.From(Guard, AttackStateTests.Npc()).Combat!, 0, 0, 0, 0, 0);
         var record = Spell(SessionSpellCaster.ArtNumberField, 20);
         var caster = new SessionSpellCaster(owner, n => n == 49 ? record : null, new Map(owner, critter, Guard), world);
 
         Assert.AreEqual(SpellComponentOutcome.None, Apply(caster, Guard), Trail(caster));
+
+        CollectionAssert.AreEqual(new[] { "ring" }, dropScripts, "the drop is asked once, after both unwields");
 
         CollectionAssert.AreEqual(new[] { "npc line" }, printed);
         var held = owner.QueryMapInventory(SessionFixtures.Exterior)!.Holders.Single(holder => holder.Entity == Guard).Items;

@@ -52,6 +52,8 @@ public sealed partial class SessionSpellCaster
     private SpellComponentOutcome? TraitApply(SpellRun run, string id, SessionTraitArt art)
     {
         if (!art.IsValid) return null;
+        // A session limit: a record the budget cannot take is refused before anything is taken off (the original never refuses here).
+        if (_owner.TraitArtFull(id)) return null;
         // TR3: every worn item comes off before the new body is set; the hero's are the host's (it reads the line below).
         if (id != Hero) _owner.TakeOffNpcWorn(id);
         var written = _owner.WriteTraitArt(_owner.Version, id, art);

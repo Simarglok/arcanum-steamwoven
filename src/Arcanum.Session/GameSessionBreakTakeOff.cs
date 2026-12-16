@@ -47,27 +47,28 @@ public sealed partial class GameSessionOwner
     {
         // A companion carried from another map holds its items in that map's seed.
         var holder = _inventory.NpcOf(entity) ?? _inventory.Seeds.Values.Select(listing => listing.HolderOf.GetValueOrDefault(entity)).FirstOrDefault(of => of is not null);
-        if (holder is not null) TakeOffNpcWornItem(holder, entity, condition);
+        if (holder is not null) TakeOffNpcWornItem(holder, entity, condition, unwield: true, drop: true);
     }
 
     /// <summary>
-    /// ARC-SCRIPT-4679 (ledger TR3; 0x452B00 → 0x464C50 and 0x461A70 per slot): the Trait apply takes every worn item off an NPC, the slots 1000 to 1008 in order, before the new body is set.
-    /// Each item is taken off into its pack as a broken item is (<see cref="TakeOffNpcWornItem"/>: 25, 28 and 21 at their lines), twice as the original calls the take-off (a script that wears
-    /// an item again is answered by the second), and one the take-off refuses is dropped on the NPC's tile; what both refuse (a no-drop item) stays worn. Without the NPC's script context
-    /// (<see cref="NpcWearerScripts"/>) nothing moves.
+    /// ARC-SCRIPT-4679 (ledger TR3, a step of <see cref="SessionSpellCaster"/>'s Trait apply): the apply takes every worn item off an NPC, the slots 1000 to 1008 in order, before the new body is set.
+    /// Each item is taken off into its pack as a broken item is (<see cref="TakeOffNpcWornItem"/>: points 25, 28 and 21 at their lines), twice as the original calls the take-off (a script that
+    /// wears an item again is answered by the second); one still worn after both is dropped once on the NPC's tile, and what the drop refuses (a no-drop item) stays worn. Without the NPC's
+    /// script context (<see cref="NpcWearerScripts"/>) nothing moves.
     /// </summary>
     internal void TakeOffNpcWorn(string npc)
     {
         foreach (var slot in Enum.GetValues<EquipmentSlot>())
-            for (var pass = 0; pass < 2; pass++)
-            {
-                if (QueryHolderItems(npc)?.FirstOrDefault(listed => listed.Facts.Worn && listed.Facts.InventoryLocation == (int)slot) is not { } item) break;
-                TakeOffNpcWornItem(npc, item.Entity, _durability.Records.GetValueOrDefault(item.Entity));
-            }
+        {
+            SessionInventoryItem? Held() => QueryHolderItems(npc)?.FirstOrDefault(listed => listed.Facts.Worn && listed.Facts.InventoryLocation == (int)slot);
+            for (var pass = 0; pass < 2 && Held() is { } item; pass++)
+                TakeOffNpcWornItem(npc, item.Entity, _durability.Records.GetValueOrDefault(item.Entity), unwield: true, drop: false);
+            if (Held() is { } stays) TakeOffNpcWornItem(npc, stays.Entity, _durability.Records.GetValueOrDefault(stays.Entity), unwield: false, drop: true);
+        }
     }
 
-    // One worn item of an NPC (0x464C80 and, when it refuses, the drop 0x461AB0).
-    private void TakeOffNpcWornItem(string holder, string entity, ItemCondition condition)
+    // One worn item of an NPC: the unwield (0x464C80) and/or the drop (0x461AB0), which with both comes only when the unwield refuses.
+    private void TakeOffNpcWornItem(string holder, string entity, ItemCondition condition, bool unwield, bool drop)
     {
         if (QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { } item || !item.Facts.Worn ||
             Asked(() => NpcWearerScripts?.Invoke(holder)) is not { } wearer || !NpcHolderSeed(holder, out var map, out var seed, out _)) return;
@@ -79,8 +80,9 @@ public sealed partial class GameSessionOwner
         var refused = noDrop || (wearer.Stored.Count > 0 && QueryNpcCarry(map, wearer.Target, wearer.Stored, wearer.Stored[0]) is { } carry && carry.Weight > carry.CarryWeight) ||
             HolderFreeSlotFor(holder, item with { Facts = item.Facts with { InventoryLocation = -1 } }, container: false) < 0;
         var triggers = Asked(StandingItemTriggers);
-        if (refused)
+        if (!unwield || refused)
         {
+            if (!drop) return;
             var side = new SessionWearSide
             {
                 Life = wearer.Target,
