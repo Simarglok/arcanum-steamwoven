@@ -550,8 +550,9 @@ public partial class ViewerToolsApp
                 var at = new Vector2((float)dx, (float)dy);
                 require(KitLookCapture || Near(PixelAt(at), KitFixture) == kit, $"[{tag}] the barter frame's {what} is {(kit ? "the kit part" : "its stand-in, not the kit part")} at ({wx}, {wy}) (got {PixelAt(at)})");
             }
-            var barterDrawn = new[] { "grid.inventory_cells", "fixture.count_pit", "fixture.count_icons", "fixture.quote_field" };
-            require(barterDrawn.All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)), $"[{tag}] the barter frame drew the kit's cell wells, count pits and signs and quote field (drew {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
+            var barterDrawn = new[] { "grid.inventory_cells", "fixture.count_pit", "fixture.count_icons", "fixture.quote_field", "fixture.panel_divider", "fixture.panel_divider_shade" };
+            RequireDividerPlaces(tag, "barter frame", require);
+            require(barterDrawn.All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)), $"[{tag}] the barter frame drew the kit's cell wells, count pits and signs, quote field and divider (drew {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
         }
     }
 
@@ -754,10 +755,7 @@ public partial class ViewerToolsApp
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open-dolls-off", frames);
                 require(!area.BodyDoll && !area.HeroDoll && area.KitBackgroundShown && lootFields.All(lootDrawn.Contains),
                     $"[{tag}] over the kit background the real loot window, doll views off, draws the pits, grids, count pits and signs and the arrange legend (drew {string.Join(",", lootDrawn)})");
-                // ARC-UI-4632 (AC2): the divider's line and its dark column lie at the original's places: the line on units 356 to 358, the column on 358 to 359, both the window's full height.
-                var line = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider");
-                var shade = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider_shade");
-                require(line == new Rect2(356, 0, 2, 400) && shade == new Rect2(358, 0, 1, 400), $"[{tag}] the divider's line and dark column are at the original's places (line {line}, column {shade})");
+                RequireDividerPlaces(tag, "loot window", require);
                 // Both doll views on (a pile has no body doll, so these show only where the object allows them): the covers drawn are the kit's.
                 area.SetBodyDoll(true); area.SetHeroDoll(true);
                 area.QueueRedraw();
@@ -889,6 +887,7 @@ public partial class ViewerToolsApp
             require(AreaKitStandIns.DrawnForSelfTest.Contains(window) == kitHere, $"[{tag}] the {name} window {(kitHere ? "drew its stand-in fields over the kit's background" : "drew its own art, no stand-in fields")}");
             // ARC-UI-3098: the window's fixtures that the set holds are the ones published and drawn from the kit; with the set lacking them none is, and the stand-ins are (the pixel probes of the sheet below say which).
             var expectedFixtures = kitHere && fixtures ? SteamwovenKitTable.PartsOf(window).Order().ToArray() : [];
+            if (name == "inventory" && kitHere && fixtures) RequireDividerPlaces(tag, "inventory window", require);
             require(AreaKitFixtures.ShownForSelfTest.SequenceEqual(expectedFixtures), $"[{tag}] the {name} window shows {(expectedFixtures.Length > 0 ? "its fixtures" : "no fixture")} from the kit (got {string.Join(", ", AreaKitFixtures.ShownForSelfTest)})");
             require(expectedFixtures.Where(id => !id.EndsWith("_hover", StringComparison.Ordinal) && !id.EndsWith("_pressed", StringComparison.Ordinal)).All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)) && (expectedFixtures.Length > 0 || AreaKitFixtures.DrawnForSelfTest.Count == 0), $"[{tag}] the {name} window draws every fixture the kit has (drawn {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
             // ARC-UI-3101, ARC-UI-3296: a composed surface puts the lens at its own place; the lens is 89 units either way, and its ring is drawn once.
@@ -944,6 +943,14 @@ public partial class ViewerToolsApp
             require(!isOpen() && AreaGameBarPanel.KitBackgroundWindow is null, $"[{tag}] the {name} window's kit background goes with it");
             require(!AreaLensPlace.Unified, $"[{tag}] the {name} window closed leaves the lenses at the windows' own places");
         }
+    }
+
+    // ARC-UI-4632, ARC-UI-4701 (AC2): the divider's line and its dark column lie at the original's places: the line on units 356 to 358, the column on 358 to 359, both the window's full height.
+    private static void RequireDividerPlaces(string tag, string window, Action<bool, string> require)
+    {
+        var line = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider");
+        var shade = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider_shade");
+        require(line == new Rect2(356, 0, 2, 400) && shade == new Rect2(358, 0, 1, 400), $"[{tag}] the {window}'s divider line and dark column are at the original's places (line {line}, column {shade})");
     }
 
     /// <summary>

@@ -154,8 +154,6 @@ internal static class AreaKitStandIns
             // ARC-UI-4613: art 234 also held the brass frame with six dots round the holder's picture and the thin line where the loot piece meets the inventory piece (art 221 adds a dark column beside it); the kit's parts where the set has them (no stand-in: the picture and the join are the window's own).
             foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", dx, HolderDotY(dy, scale));
             AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 181f, 31f); // over the studs: their shadows end under the rim
-            AreaKitFixtures.Draw(canvas, scale, "fixture.panel_divider", 356, 0);
-            AreaKitFixtures.DrawDividerShade(canvas, scale, "fixture.panel_divider_shade", 358f, 0f); // ARC-UI-4632: the dark column that art 221 paints at its left edge, shading the kit's wood
         }
     }
 
@@ -171,6 +169,17 @@ internal static class AreaKitStandIns
         Part(canvas, scale, "fixture.weapon_frame", 21, 311, () => QuarterFrame(canvas, scale, 10, 400, 97, true));
         Part(canvas, scale, "fixture.shield_frame", 246, 311, () => QuarterFrame(canvas, scale, 358, 400, 97, false));
         ArrangeLegend(canvas, scale);
+        Divider(canvas, scale); // over the doll and name pits, which reach x 358
+    }
+
+    /// <summary>
+    /// ARC-UI-4632, ARC-UI-4701: where the left piece meets the inventory piece: the thin light line (the right edge of arts 223, 234, 235 and 825, at 356) and the dark column art 221 paints at its own left edge (358), shading the kit's wood.
+    /// Drawn once per redraw (the column is translucent) and after the doll covers, which reach x 358 while their originals hold the line too. No stand-in: a set without the parts shows the plain wood.
+    /// </summary>
+    internal static void Divider(CanvasItem canvas, float scale)
+    {
+        AreaKitFixtures.Draw(canvas, scale, "fixture.panel_divider", 356, 0);
+        AreaKitFixtures.DrawDividerShade(canvas, scale, "fixture.panel_divider_shade", 358f, 0f);
     }
 
     /// <summary>The arrange legend (690, 192, 78, 32) beside the arrange button (the inventory, and ARC-UI-3182 the barter window, whose original art holds it too): scattered dots, a red arrow, a small grid.</summary>
