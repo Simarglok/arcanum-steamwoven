@@ -311,7 +311,8 @@ public sealed partial class GameSessionOwner
     /// time, as 0x4E9F70 does for each (a script's add-effect action, an Effect component that adds). Each entry that
     /// changes a maximum moves the damage by the same amount, so current hit points and fatigue stay, clamped at no damage.
     /// Refused, in order: no hero (<see cref="GameSessionFailure.EffectsUnavailable"/>); a rule the session does not admit, a cause
-    /// of the race and gender setters or of the life domain's scars, or a count below 1 (<see cref="GameSessionFailure.InvalidEffect"/>);
+    /// of the gender setter or of the life domain's scars, the race cause on a rule with a stat change (<see cref="EffectDomain.DurableCause"/>,
+    /// ARC-SCRIPT-4643: an item script adds the race cause at its line), or a count below 1 (<see cref="GameSessionFailure.InvalidEffect"/>);
     /// the number of one of the hero's innate effects (<see cref="GameSessionFailure.InnateEffect"/>: its typed removal would reach
     /// the innate entry); a number in use with other changes (<see cref="GameSessionFailure.EffectMismatch"/>); the version; more
     /// than <see cref="SessionEffectLimits.MaxHeroEffects"/> entries (<see cref="GameSessionFailure.EffectCapacityExceeded"/>);
@@ -434,7 +435,7 @@ public sealed partial class GameSessionOwner
         Action<long>? apply = null)
     {
         if (_hero is null) return RejectEffect(GameSessionFailure.EffectsUnavailable);
-        if (!EffectDomain.IsValid(definition) || !EffectDomain.OwnCause(cause) || count < 1) return RejectEffect(GameSessionFailure.InvalidEffect);
+        if (!EffectDomain.IsValid(definition) || !EffectDomain.DurableCause(cause, definition) || count < 1) return RejectEffect(GameSessionFailure.InvalidEffect);
         if (EffectDomain.IsInnate(_hero.State, definition.Number)) return RejectEffect(GameSessionFailure.InnateEffect);
         if (_effects.Definitions.TryGetValue(definition.Number, out var known) && !known.SameAs(definition))
             return RejectEffect(GameSessionFailure.EffectMismatch);

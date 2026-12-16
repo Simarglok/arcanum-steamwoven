@@ -19,9 +19,9 @@ public sealed class AreaAiRouteOverlayTests
 {
     // A winding corridor: rows 20, 22, ..., 34 open from x = 2 to 48, joined at alternate ends; everything else is a wall but the target (40, 10),
     // a single open tile no row reaches. Its rows are far longer than the request's budget, so the search ends pruned (ROUTE_BUDGET_EXHAUSTED).
-    private static readonly CellCoord Unreachable = new(40, 10);
+    internal static readonly CellCoord Unreachable = new(40, 10);
 
-    private static bool Winding(CellCoord cell)
+    internal static bool Winding(CellCoord cell)
     {
         if (cell == Unreachable) return true;
         if (cell.Y is >= 20 and <= 34 && cell.Y % 2 == 0) return cell.X is >= 2 and <= 48;
@@ -29,10 +29,10 @@ public sealed class AreaAiRouteOverlayTests
         return false;
     }
 
-    private static AreaObjectKey Invented(int index) =>
+    internal static AreaObjectKey Invented(int index) =>
         new(new string('b', 64), 1, AreaSourceKind.Mobile, 1, 1000 + index, (1000L + index) * 100, index.ToString("x64"), 100);
 
-    private static AiPathRequest To(CellCoord tile) => new(AiPathKind.ToTile, null, tile, 0, false, false);
+    internal static AiPathRequest To(CellCoord tile) => new(AiPathKind.ToTile, null, tile, 0, false, false);
 
     private static AreaAiRouteTests.Scene Corridor(int companions, int removed)
     {

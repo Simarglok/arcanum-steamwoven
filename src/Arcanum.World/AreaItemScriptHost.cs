@@ -244,8 +244,7 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
                     && !(state.Object == _item && state.Change is ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Rename)))
                 ? "a request of the run needs its map shown" : null;
 
-        // An effect the session's public add and remove take as it is: a rule the host has, no magick/tech aptitude change (the use host applies none at a line either), and for an add a cause of the durable entries' own. The race cause of a rule without stat
-        // changes (installed script 30155) is admitted by the session's planned step alone.
+        // An effect the session's public add and remove take as it is: a rule the host has, no magick/tech aptitude change (the use host applies none at a line either), and for an add a cause of the durable entries' own. The race cause of a rule without stat changes (installed script 30155) stays collected here and the session's planned step admits it.
         private bool PlainEffect(ScrEffectRequest change) =>
             _host.EffectDefinition(change.Effect) is { } rule && !rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute is 16 or 22 or 23)
             && (change.Change != ScrEffectChange.Add || Enum.IsDefined((Arcanum.Simulation.Character.EffectCause)change.Cause) && (Arcanum.Simulation.Character.EffectCause)change.Cause is not (Arcanum.Simulation.Character.EffectCause.Race or Arcanum.Simulation.Character.EffectCause.Gender or Arcanum.Simulation.Character.EffectCause.Injury));

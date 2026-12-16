@@ -86,7 +86,8 @@ public sealed class AreaRestockHost
         var (inventoryMap, holder) = found;
         var seed = inventoryMap.RestockSeed(entity);
         if (holder.Kind == SessionHolderKind.Npc)
-            return new(RestockHolderKind.Npc, seed.InventorySource, _session.QueryNpcDead(entity), _session.QueryPcLeader(entity) is not null, 0, false);
+            // ARC-WORLD-4665: the restock (0x463C60) skips an NPC the dead test 0x45D8D0 calls dead, a maximum fallen under the damage included.
+            return new(RestockHolderKind.Npc, seed.InventorySource, _session.QueryNpcDeadByLife(entity), _session.QueryPcLeader(entity) is not null, 0, false);
         return new(RestockHolderKind.Container, seed.InventorySource, false, false, seed.ContainerFlags, OnScreen(inventoryMap, entity));
     }
 
