@@ -240,7 +240,7 @@ The Godot-free parts of §0 live in `src/Arcanum.Input` and are tested in `tests
 
 ## Foundation in the viewer (ARC-GPAD-1374, merged parts)
 
-The viewer hosts the core (`tools/terrain-viewer/Godot/TerrainViewerControllers.cs`, the Godot-free `ControllerFoundation` and
+The viewer hosts the core (`src/Arcanum.Godot/TerrainViewerControllers.cs`, the Godot-free `ControllerFoundation` and
 `PromptStrip` in `src/Arcanum.Input`):
 
 - **Scheme selector.** One **Controls** line, the Video page's line beside the Prompt style in the Options window (ARC-GPAD-1463 put it on the Game page; ARC-UI-1737 moved it to the Video page for the Violence Filter's room; owner request

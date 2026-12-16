@@ -8,7 +8,7 @@ detection of a failure, the theft's alignment change and the consequences of a c
 [`Arcanum.Simulation.Skills`](../../src/Arcanum.Simulation/Skills/PickPocketRules.cs); session: `PickPocket` in
 [`GameSessionPickPocket.cs`](../../src/Arcanum.Session/GameSessionPickPocket.cs); viewer: the palette's **Pick pocket (then press an
 NPC)** and the inventory window in steal mode in map mode, on any map
-([`TerrainViewerAreaPickPocket.cs`](../../tools/terrain-viewer/Godot/TerrainViewerAreaPickPocket.cs),
+([`TerrainViewerAreaPickPocket.cs`](../../src/Arcanum.Godot/TerrainViewerAreaPickPocket.cs),
 [`AreaPickPocket.cs`](../../src/Arcanum.World/AreaPickPocket.cs)). No snapshot schema change: what a theft changes is the
 inventory transfers', the alignment and the fate the hero's, the catching-thief script's slot map changes.
 Requirements: [FR-ITEM-015](../requirements/items-economy.md#fr-item-015) (steal and plant),

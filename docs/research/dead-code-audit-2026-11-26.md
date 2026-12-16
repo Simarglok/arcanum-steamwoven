@@ -43,7 +43,7 @@ Confidence: **certain** = no reference anywhere (by name, strings, scenes, docs,
 | Item | Evidence | Depends on it | Size | Risk | Action |
 |---|---|---|---|---|---|
 | `tools/terrain-viewer/Godot/{SteamwovenBoardView,SteamwovenEdgeView,TerrainViewerGeneratedInterfaceSmoke,TerrainViewerGeneratedPaneSmoke,TerrainViewerGeneratedWindowSmoke}.cs.uid` | `.cs` files removed with generated chrome (#3143); `git ls-files '*.uid'` with a missing `.cs` gives exactly these 5; class names have 0 code hits | nothing | 5 files, 1 line each | none | delete |
-| `src/Arcanum.Godot/FrameCanvas.cs:191` `SetTexture` (shim comment at :190) | `git grep -w SetTexture` = 1 hit (declaration); comment says "Temporary source-compatibility shim for ARC-RENDER-001" | nothing | 7 lines | none | delete |
+| `tools/terrain-viewer/Godot/HdReview/FrameCanvas.cs:191` `SetTexture` (shim comment at :190) | `git grep -w SetTexture` = 1 hit (declaration); comment says "Temporary source-compatibility shim for ARC-RENDER-001" | nothing | 7 lines | none | delete |
 | `src/Arcanum.World/AreaLoadOperation.cs:181` `VerifyTraversal` | internal static, 1 hit (declaration) | nothing | ~15 lines | none | delete |
 | `AreaMissileHost.OfRun`, `DialogText.IsBlank` (internal), `GameSessionCreatedObjects.QueryCreateSummonedCritterRefusal` | each `-w` = 1 hit, the declaration | nothing | 3-10 lines each | low | delete after the Mac analyzer pass |
 | `PremadeHero.cs:39` comment "kept for compatibility, not reached" | `ItemPrototypeMissing` is returned at `PremadeHero.cs:194,198` and consumed at `AreaStartingHero.cs:284` | nothing | 1 comment | none | fix the comment |
