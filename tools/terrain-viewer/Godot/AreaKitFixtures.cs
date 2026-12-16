@@ -94,6 +94,19 @@ internal static class AreaKitFixtures
         return true;
     }
 
+    /// <summary>ARC-UI-4632: draws the fixture <paramref name="id"/>, an even shade one unit wide, as the divider's dark column: pixel column by pixel column (<see cref="SteamwovenKitTable.DividerShadeColumns"/>), its corner at (358, <paramref name="y"/>) units; false when the kit has none.</summary>
+    internal static bool DrawDividerShade(CanvasItem canvas, float scale, string id, float x, float y)
+    {
+        if (!TryGet(id, out var texture) || SteamwovenKitTable.PartUnits(id) is not { } units) return false;
+        foreach (var (pixel, cover) in SteamwovenKitTable.DividerShadeColumns(scale))
+            canvas.DrawTextureRect(texture, new Rect2(pixel, y * scale, 1, units.Height * scale), false, new Color(1, 1, 1, cover));
+        var place = new Rect2(x, y, units.Width, units.Height);
+        if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), id);
+        Drawn.Add(id);
+        DrawnAt[id] = place;
+        return true;
+    }
+
     /// <summary>
     /// ARC-UI-3321: draws the region of the fixture <paramref name="id"/> that starts at (<paramref name="fromX"/>, <paramref name="fromY"/>) and is <paramref name="width"/> x <paramref name="height"/> units, with its corner at
     /// (<paramref name="x"/>, <paramref name="y"/>) units; false when the kit has none.

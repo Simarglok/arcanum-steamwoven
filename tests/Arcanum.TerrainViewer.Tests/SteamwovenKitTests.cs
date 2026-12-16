@@ -1238,6 +1238,22 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
+    public void The_divider_s_dark_column_takes_each_pixel_s_share_and_one_full_column_at_1920()
+    {
+        // ARC-UI-4632: 2560 x 1440 (2.4 px a unit), 1024 x 768 (1.28) and 1920 x 1080 (1.8).
+        static void Check(float scale, params (int Pixel, float Cover)[] expected)
+        {
+            var columns = SteamwovenKitTable.DividerShadeColumns(scale);
+            CollectionAssert.AreEqual(expected.Select(c => c.Pixel).ToArray(), columns.Select(c => c.Pixel).ToArray(), $"pixels at {scale}");
+            for (var i = 0; i < expected.Length; i++) Assert.AreEqual(expected[i].Cover, columns[i].Cover, 0.005f, $"share of pixel {expected[i].Pixel} at {scale}");
+        }
+
+        Check(2.4f, (859, 0.8f), (860, 1f), (861, 0.6f));
+        Check(1.28f, (458, 0.76f), (459, 0.52f));
+        Check(1.8f, (645, 1f));
+    }
+
+    [TestMethod]
     public void A_fixture_is_the_set_s_part_at_the_table_s_size_else_nothing()
     {
         var step = SteamwovenStep.Half;

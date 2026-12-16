@@ -755,10 +755,10 @@ public partial class TerrainViewerApp
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open-dolls-off", frames);
                 require(!area.BodyDoll && !area.HeroDoll && area.KitBackgroundShown && lootFields.All(lootDrawn.Contains),
                     $"[{tag}] over the kit background the real loot window, doll views off, draws the pits, grids, count pits and signs and the arrange legend (drew {string.Join(",", lootDrawn)})");
-                // ARC-UI-4632 (AC2): the divider's line and its dark column lie at the original's places: the line on units 356 to 358, the column one unit wide from 358 (laid at 358.1 for the pixel snap), both the window's full height.
+                // ARC-UI-4632 (AC2): the divider's line and its dark column lie at the original's places: the line on units 356 to 358, the column on 358 to 359, both the window's full height.
                 var line = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider");
                 var shade = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider_shade");
-                require(line == new Rect2(356, 0, 2, 400) && shade == new Rect2(358.1f, 0, 1, 400), $"[{tag}] the divider's line and dark column are at the original's places (line {line}, column {shade})");
+                require(line == new Rect2(356, 0, 2, 400) && shade == new Rect2(358, 0, 1, 400), $"[{tag}] the divider's line and dark column are at the original's places (line {line}, column {shade})");
                 // Both doll views on (a pile has no body doll, so these show only where the object allows them): the covers drawn are the kit's.
                 area.SetBodyDoll(true); area.SetHeroDoll(true);
                 area.QueueRedraw();

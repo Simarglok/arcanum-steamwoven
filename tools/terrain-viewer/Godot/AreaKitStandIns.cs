@@ -155,7 +155,7 @@ internal static class AreaKitStandIns
             foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", dx, HolderDotY(dy, scale));
             AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 181f, 31f); // over the studs: their shadows end under the rim
             AreaKitFixtures.Draw(canvas, scale, "fixture.panel_divider", 356, 0);
-            AreaKitFixtures.Draw(canvas, scale, "fixture.panel_divider_shade", 358.1f, 0f); // ARC-UI-4632: the dark column that art 221 paints at its left edge (x 358), shading the kit's wood; the 0.1 unit makes the pixel snap take the original's columns at 1920x1080 (one, not two), and the same columns as 358 at 2560x1440 and 1024x768
+            AreaKitFixtures.DrawDividerShade(canvas, scale, "fixture.panel_divider_shade", 358f, 0f); // ARC-UI-4632: the dark column that art 221 paints at its left edge, shading the kit's wood
         }
     }
 
