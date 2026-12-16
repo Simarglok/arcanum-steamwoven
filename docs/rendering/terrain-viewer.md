@@ -3042,7 +3042,7 @@ on the button; the window opens put them out; a light with its window open is no
 ### Clock and date (ARC-UI-1111)
 
 The top strip's clock window, as the 1.0.7.4 executable draws and answers it (ledger
-[GB8–GB12](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)); `AreaGameClock.cs` (Core, Godot-free: `AreaClockLayout`,
+[GB8–GB12](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)); `AreaGameClock.cs` (`Arcanum.Presentation`, Godot-free: `AreaClockLayout`,
 `AreaGameClock`, `AreaClockText`) and `AreaClockView` on the bar panel.
 
 - **The window.** 128 × 30 at (648, 5) of the top strip, black behind a sky of 512 pixels that repeats the day strip

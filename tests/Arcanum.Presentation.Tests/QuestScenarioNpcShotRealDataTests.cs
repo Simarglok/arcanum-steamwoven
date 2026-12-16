@@ -5,11 +5,11 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core.Scenario;
+using Arcanum.Presentation.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4550 scenarios (<c>DAT_ROOT</c>, the game folder; viewer rules slice S3 remainder): the game-state half of the windowed smoke stage <c>npc-shot</c> (ARC-DEV-282, ARC-COMBAT-1766, ARC-COMBAT-1140,
