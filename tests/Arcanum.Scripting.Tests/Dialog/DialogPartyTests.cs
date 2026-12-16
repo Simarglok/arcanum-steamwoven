@@ -210,14 +210,17 @@ public sealed class DialogPartyTests
         CollectionAssert.AreEqual(new[] { "LF:2:1:900" }, ports.Commands);
     }
 
-    // An insult reply that moves the dialog itself is outside the subset, so no refusal ever follows one.
+    // ARC-SCRIPT-4647: a JO returns 0 from the action string, so an insult reply with one joins with no insult.
     [TestMethod]
-    public void An_insult_reply_with_a_join_is_blocked()
+    public void An_insult_reply_with_a_join_joins_without_the_insult()
     {
-        var conversation = RefusedTalk(Record("11", "i:", iq: "1", response: "40", action: "JO 0 30") + Record("30", "Together.") + Record("40", "x")
-            + Record("41", "y", iq: "1", response: "0"), Refusing(), new Ports());
+        var party = new Party();
+        var conversation = RefusedTalk(Record("11", "i:", iq: "1", response: "40", action: "JO 0 30") + Record("30", "Together.")
+            + Record("31", "y", iq: "1", response: "0") + Record("40", "x"), party, new Ports());
 
-        Assert.AreEqual(DialogOptionBlockKind.UnsupportedInteraction, conversation.Options.First().Block!.Kind);
+        Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options.First().Token).Status);
+        Assert.AreEqual(new DialogNodeId(30), conversation.CurrentNode);
+        Assert.AreEqual(1, party.Commands.Count);
     }
 
     internal sealed class Party : IDialogPartyPort
