@@ -378,7 +378,7 @@ public sealed partial class DialogConversation
             Stop(new DialogConversationFrontier(DialogFrontierKind.TurnLimit, node), null);
             return false;
         }
-        if ((long)_effects.Count + pending + (next?.Action.Count ?? 0) + slotActions > _options.MaxEffects)
+        if ((long)_effects.Count + pending + (next?.Action.Count ?? 0) + (next?.NestedAction?.Count ?? 0) + slotActions > _options.MaxEffects)
         {
             Stop(new DialogConversationFrontier(DialogFrontierKind.EffectLimit, node), null);
             return false;

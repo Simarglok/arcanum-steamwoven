@@ -560,6 +560,14 @@ public sealed class DialogConversationTests
             Assert.AreEqual(attempted, conversation.Effects.Any(effect => effect.Command is JoinCommand), label);
         }
 
+        // The named node's effects are reserved with the rest before the pick: a budget too small for them runs nothing.
+        var small = new Ports();
+        var limited = Start(Document("jo 0 40", "lf 5 1 lf 6 1"), small, Owner(), world: new World(), options: new DialogConversationOptions { MaxEffects = 2 });
+        limited.Select(limited.Options[0].Token);
+        Assert.AreEqual(DialogFrontierKind.EffectLimit, limited.Frontier?.Kind);
+        Assert.AreEqual(0, small.Commands.Count);
+        Assert.AreEqual(0, limited.Effects.Count);
+
         // One level only and no co in the named node; a join needs an NPC node; uw and et stay outside the subset.
         foreach (var (inner, named) in new[] { ("fl 40", "fl 40"), ("fl 40", "co"), ("jo 0 31", ""), ("jo 0 98", ""), ("uw 0 40", ""), ("et 1 40", "") })
         {
