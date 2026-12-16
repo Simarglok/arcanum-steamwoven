@@ -174,7 +174,7 @@ DAT_ROOT="$GAME" ARC_SCRIPT_TRIGGER_CENSUS="$PRIVATE/script-triggers.json" "$DOT
 # Virgil's heartbeat over the installed Crash Site
 DAT_ROOT="$GAME" "$DOTNET" test tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj --no-build --filter FullyQualifiedName~AreaHeartbeatScriptTests
 # the native observation
-./arcanum smoke pr --stages opening --hero human-male
+./arcanum smoke pr --stages script-triggers --hero human-male
 ```
 
 The call-site table of section 2 comes from one full disassembly of `.text` into the session scratchpad and a scan of every

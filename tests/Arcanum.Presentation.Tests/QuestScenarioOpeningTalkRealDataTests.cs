@@ -37,6 +37,8 @@ public sealed class QuestScenarioOpeningTalkRealDataTests
             world.Name(virgil, Dialog.ToString());
             world.StartAi();
             Assert.IsTrue(world.WaitUntil(() => world.Dialog.ConversationOpen, 2000), "their conversation opened by itself");
+            Assert.AreEqual(virgil, AreaConversationState.EntityId(world.Dialog.Flow.Speaker!.Row), "the talk is with the NPC whose heartbeat ran");
+            Assert.AreEqual(AreaConversationStartStatus.Started, world.Dialog.Flow.VoiceStart?.Status);
             Assert.AreEqual(Dialog, world.Dialog.Flow.VoiceStart?.DialogScript);
             Assert.IsFalse(world.Dialog.Flow.Scripted, "a talk at the dialog point resumes their dialog slot");
             var open = world.Dialog.Open!;
