@@ -82,11 +82,13 @@ public sealed partial class DialogRumorConditionRealDataTests
             }
         }
         Console.WriteLine($"files {files.Count}; Player condition fields with ru or rq {fields}; whole {whole}; stopped {stopped}; at a rumor operation {atRumor.Values.Sum()}");
-        // First observation 2026-11-07 (GOG 1.0.7.4): 72 of the 223 fields stopped, 20 of them at a rumor operation: the 19 conditions of
-        // dialog 1934 that read rumor 4180 (then past the session's rumor range) and one "rq - 1143" of dialog 1906 (a space after the sign:
-        // the source's atoi reads 0, damaged data). ARC-SCRIPT-4578 (#4633) widened the range, so the 19 parse whole: 170 and 53.
-        // The rest stop at another code (ch, in, ia, ...).
-        CollectionAssert.AreEqual(new[] { "dlg/01906 InvalidOperation 1" }, atRumor.Select(p => $"{p.Key.File} {p.Key.Kind} {p.Value}").ToArray());
+        // First observation 2026-11-07 (GOG 1.0.7.4): 72 of the 223 fields stop, only 20 of them at a rumor operation: the 19 conditions of
+        // dialog 1934 that read rumor 4180 (past the session's rumors 1000..2999, valid data outside the subset) and one "rq - 1143" of
+        // dialog 1906 (a space after the sign: the source's atoi reads 0, damaged data). The rest stop at another code (ch, in, ia, ...).
+        // ARC-SCRIPT-4578 (PR #4633) reads a rumor outside 1000..2999 as never known, as the original does: the 19 conditions of dialog 1934
+        // parse whole, so 53 fields stop and only the damaged one of dialog 1906 stops at a rumor operation.
+        CollectionAssert.AreEqual(new[] { "dlg/01906 InvalidOperation 1" },
+            atRumor.Select(p => $"{p.Key.File} {p.Key.Kind} {p.Value}").ToArray());
         Assert.AreEqual((21, 223, 170, 53), (files.Count, fields, whole, stopped));
     }
 

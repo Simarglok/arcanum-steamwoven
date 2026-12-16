@@ -134,19 +134,22 @@ public sealed class AreaStepSnapshot
     {
         ArgumentNullException.ThrowIfNull(request);
         var denial = Validate(request);
-        if (denial is not null) return Result(request, CardinalTraversalCoverage.Unsupported, null, denial, null, [], []);
+        if (denial is not null) return Result(request, CardinalTraversalCoverage.Unsupported, null, denial, null, null, null);
         if (request.Context.PathFlags == 0x1000)
-            return Result(request, CardinalTraversalCoverage.Unknown, null, "PATH_BRANCH_UNAVAILABLE", null, [], [new("PATH_BRANCH_UNAVAILABLE")]);
+            return Result(request, CardinalTraversalCoverage.Unknown, null, "PATH_BRANCH_UNAVAILABLE", null, null, [new("PATH_BRANCH_UNAVAILABLE")]);
 
-        var gaps = new List<AreaStepGap>(); var objects = new List<AreaStepObjectEvidence>();
+        // ARC-AI-4625: a route plan assesses every step it looks at, so the evidence lists are made only when something goes in them
+        // and no query or delegate is built per step.
+        List<AreaStepGap>? gaps = null; List<AreaStepObjectEvidence>? objects = null;
         var terrain = _terrain[request.To];
-        if (terrain.Coverage != CardinalTraversalCoverage.Supported) gaps.Add(new(terrain.ReasonCode, request.To));
+        if (terrain.Coverage != CardinalTraversalCoverage.Supported) (gaps ??= []).Add(new(terrain.ReasonCode, request.To));
         void Collect(AreaStepCell cell, AreaStepObjectRole role)
         {
-            foreach (var evaluation in _objects.GetValueOrDefault(cell, []))
+            if (!_objects.TryGetValue(cell, out var evaluations)) return;
+            foreach (var evaluation in evaluations)
             {
-                objects.Add(new(evaluation, role));
-                if (evaluation.Coverage != CardinalTraversalCoverage.Supported) gaps.Add(new(evaluation.Reason, cell, evaluation.Key, role));
+                (objects ??= []).Add(new(evaluation, role));
+                if (evaluation.Coverage != CardinalTraversalCoverage.Supported) (gaps ??= []).Add(new(evaluation.Reason, cell, evaluation.Key, role));
             }
         }
         // Object-only legs: both diagonal shoulders and the final cell. Shoulder terrain is never consulted.
@@ -162,38 +165,45 @@ public sealed class AreaStepSnapshot
         // around it (counter-clockwise then clockwise, and clockwise then counter-clockwise), four legs.
         AreaObjectKey? wallBlocker = null, windowJump = null;
         // The source tile's walls and portals take part in leaving it: an Unknown one there is a gap.
-        foreach (var evaluation in _objects.GetValueOrDefault(request.From, []))
-            if (evaluation.ObjectType is 0 or 1 && evaluation.Coverage != CardinalTraversalCoverage.Supported)
-                gaps.Add(new(evaluation.Reason, request.From, evaluation.Key));
-        var crossed = new List<AreaObjectKey>();
+        if (_objects.TryGetValue(request.From, out var source))
+            foreach (var evaluation in source)
+                if (evaluation.ObjectType is 0 or 1 && evaluation.Coverage != CardinalTraversalCoverage.Supported)
+                    (gaps ??= []).Add(new(evaluation.Reason, request.From, evaluation.Key));
+        List<AreaObjectKey>? crossed = null;
+        // A leg's edges: the cell's own on the edge, then the next cell's on the opposite edge.
         void Leg(AreaStepCell cell, int edge, bool diagonal)
         {
-            var next = Neighbor(cell, edge);
-            foreach (var t0 in _walls.GetValueOrDefault(cell, []).Where(w => w.Edge == edge).Concat(_walls.GetValueOrDefault(next, []).Where(w => w.Edge == (edge + 4) % 8)))
+            if (_walls.TryGetValue(cell, out var here))
+                foreach (var t0 in here)
+                    if (t0.Edge == edge) Edge(t0, cell, diagonal);
+            if (_walls.TryGetValue(Neighbor(cell, edge), out var there))
+                foreach (var t0 in there)
+                    if (t0.Edge == (edge + 4) % 8) Edge(t0, cell, diagonal);
+        }
+        void Edge(AreaStepWallEdge t0, AreaStepCell cell, bool diagonal)
+        {
+            var wall = Runtime(t0);
+            // A whole map's portal keeps its raw rotation (a wall never does); each is named once, in leg order.
+            if (wall.RawRotation >= 0 && !(crossed ??= []).Contains(wall.Key)) crossed.Add(wall.Key);
+            switch (wall.Rule)
             {
-                var wall = Runtime(t0);
-                // A whole map's portal keeps its raw rotation (a wall never does).
-                if (wall.RawRotation >= 0) crossed.Add(wall.Key);
-                switch (wall.Rule)
-                {
-                    case AreaStepEdgeRule.Legacy when wall.Opening: gaps.Add(new("WALL_OPENING_PIECE_UNSUPPORTED", wall.Cell, wall.Key)); break;
-                    case AreaStepEdgeRule.Legacy or AreaStepEdgeRule.Block: wallBlocker ??= wall.Key; break;
-                    case AreaStepEdgeRule.Unknown: gaps.Add(new(wall.Reason ?? "EDGE_RULE_UNKNOWN", wall.Cell, wall.Key)); break;
-                    case AreaStepEdgeRule.WindowJump when diagonal: wallBlocker ??= wall.Key; break;
-                    // ARC-WORLD-021: a critter walker jumps a window on a cardinal step (research ARC-RES-047 W1–W3);
-                    // a window portal on the same edge still decides through its own rule.
-                    case AreaStepEdgeRule.WindowJump: windowJump ??= wall.Key; break;
-                    // ARC-RES-049: a locked portal that only a step leaving a building opens.
-                    case AreaStepEdgeRule.Leaving:
-                        switch (LeavingStepOpens(wall, wall.Cell == cell, request.From))
-                        {
-                            case true: break;
-                            case false when wall.Reason == AreaStepInspector.LockedLeavingOnlyReason: wallBlocker ??= wall.Key; break;
-                            case false: gaps.Add(new(wall.Reason ?? "EDGE_RULE_UNKNOWN", wall.Cell, wall.Key)); break;
-                            case null: gaps.Add(new("PORTAL_LEAVING_TILE_UNRESOLVED", wall.Cell, wall.Key)); break;
-                        }
-                        break;
-                }
+                case AreaStepEdgeRule.Legacy when wall.Opening: (gaps ??= []).Add(new("WALL_OPENING_PIECE_UNSUPPORTED", wall.Cell, wall.Key)); break;
+                case AreaStepEdgeRule.Legacy or AreaStepEdgeRule.Block: wallBlocker ??= wall.Key; break;
+                case AreaStepEdgeRule.Unknown: (gaps ??= []).Add(new(wall.Reason ?? "EDGE_RULE_UNKNOWN", wall.Cell, wall.Key)); break;
+                case AreaStepEdgeRule.WindowJump when diagonal: wallBlocker ??= wall.Key; break;
+                // ARC-WORLD-021: a critter walker jumps a window on a cardinal step (research ARC-RES-047 W1–W3);
+                // a window portal on the same edge still decides through its own rule.
+                case AreaStepEdgeRule.WindowJump: windowJump ??= wall.Key; break;
+                // ARC-RES-049: a locked portal that only a step leaving a building opens.
+                case AreaStepEdgeRule.Leaving:
+                    switch (LeavingStepOpens(wall, wall.Cell == cell, request.From))
+                    {
+                        case true: break;
+                        case false when wall.Reason == AreaStepInspector.LockedLeavingOnlyReason: wallBlocker ??= wall.Key; break;
+                        case false: (gaps ??= []).Add(new(wall.Reason ?? "EDGE_RULE_UNKNOWN", wall.Cell, wall.Key)); break;
+                        case null: (gaps ??= []).Add(new("PORTAL_LEAVING_TILE_UNRESOLVED", wall.Cell, wall.Key)); break;
+                    }
+                    break;
             }
         }
         if ((direction & 1) == 1) Leg(request.From, direction, false);
@@ -208,12 +218,14 @@ public sealed class AreaStepSnapshot
             return Result(request, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Blocked, "DESTINATION_TERRAIN_BLOCKED", terrain, objects, gaps, windowJump: windowJump, portals: crossed);
         if (wallBlocker is not null)
             return Result(request, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Blocked, "WALL_EDGE_BLOCKED", terrain, objects, gaps, wallBlocker, portals: crossed);
-        if (objects.Any(o => o.Disposition == CardinalTraversalDisposition.Blocked))
-            return Result(request, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Blocked,
-                objects.First(o => o.Disposition == CardinalTraversalDisposition.Blocked).Role == AreaStepObjectRole.Destination
-                    ? "DESTINATION_OBJECT_BLOCKER" : "SHOULDER_OBJECT_BLOCKER", terrain, objects, gaps, windowJump: windowJump, portals: crossed);
+        if (objects is not null)
+            foreach (var blocker in objects)
+                if (blocker.Disposition == CardinalTraversalDisposition.Blocked)
+                    return Result(request, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Blocked,
+                        blocker.Role == AreaStepObjectRole.Destination ? "DESTINATION_OBJECT_BLOCKER" : "SHOULDER_OBJECT_BLOCKER", terrain, objects, gaps,
+                        windowJump: windowJump, portals: crossed);
         // The window stays named on a step a host overlay may still open (ARC-WORLD-021).
-        if (gaps.Count != 0) return Result(request, CardinalTraversalCoverage.Unknown, null, "REQUIRED_EVIDENCE_UNAVAILABLE", terrain, objects, gaps, windowJump: windowJump, portals: crossed);
+        if (gaps is not null) return Result(request, CardinalTraversalCoverage.Unknown, null, "REQUIRED_EVIDENCE_UNAVAILABLE", terrain, objects, gaps, windowJump: windowJump, portals: crossed);
         return windowJump is not null
             ? Result(request, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, "WINDOW_JUMP", terrain, objects, gaps, windowJump: windowJump, portals: crossed)
             : Result(request, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, "COMPLETE_NONBLOCKING_EVIDENCE", terrain, objects, gaps, portals: crossed);
@@ -226,10 +238,11 @@ public sealed class AreaStepSnapshot
         };
     }
 
+    // The lists are this step's own and go to the assessment without a copy.
     private AreaStepAssessment Result(AreaStepRequest request, CardinalTraversalCoverage coverage, CardinalTraversalDisposition? disposition,
-        string reason, AreaStepTerrainEvidence? terrain, IEnumerable<AreaStepObjectEvidence> objects, IEnumerable<AreaStepGap> gaps, AreaObjectKey? wall = null,
-        AreaObjectKey? windowJump = null, IEnumerable<AreaObjectKey>? portals = null) =>
-        new(request, InputIdentity, EvidenceEpoch, coverage, disposition, reason, terrain, objects, gaps, wall, windowJump, portals);
+        string reason, AreaStepTerrainEvidence? terrain, List<AreaStepObjectEvidence>? objects, List<AreaStepGap>? gaps, AreaObjectKey? wall = null,
+        AreaObjectKey? windowJump = null, List<AreaObjectKey>? portals = null) =>
+        new(request, InputIdentity, EvidenceEpoch, coverage, disposition, reason, terrain, objects, gaps, wall, windowJump, portals, owned: true);
 
     private static AreaStepCell Neighbor(AreaStepCell cell, int direction) => new(cell.X + Deltas[direction].Dx, cell.Y + Deltas[direction].Dy);
 

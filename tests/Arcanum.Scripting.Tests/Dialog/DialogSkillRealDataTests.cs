@@ -90,7 +90,7 @@ public sealed partial class DialogSkillRealDataTests
         // 1,218 fields with a skill operation parse whole; 364 stop at an operation outside the subset (money 121, rumors 84, …).
         // ARC-WORLD-043 admitted ME after the first observation (1,215 and 367), which completes three more fields.
         // The later slices that admitted more codes for these fields moved the counts to 1,283 and 299 (checked 2026-11-07 on main and here; the count was stale, no skill operation changed).
-        // ARC-SCRIPT-4578 (#4633) admits rumors past 2999 (4180), which completes 19 more fields of dialog 1934: 1,302 and 280.
+        // ARC-SCRIPT-4578 (PR #4633) reads ru/rq conditions outside rumors 1000..2999 as never known, which completes 19 more fields: 1,302 and 280.
         Assert.AreEqual((1302, 280, 121), (fieldsWhole, fieldsStopped, stoppedAt.GetValueOrDefault("$$")));
     }
 
