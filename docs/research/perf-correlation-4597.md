@@ -181,6 +181,8 @@ which gets the evidence as a comment. Source issues are not closed by this PR.
 2. **#4591 (reuse):** the trigger is the separate rendering thread at the first quantity window and the first overlay of
    a process. Next discriminating check: a native backtrace of the render thread at the error (a breakpoint on Godot's
    error print in the profiling package, which allows a debugger), then the bounded fix of the submitting control.
+   Done without a backtrace: the errors are Godot's glyph atlas upload
+   ([ARC-DEV-4591](godot-glyph-atlas-thread-4591.md), fix scope #4708).
 3. **#3333 (reuse):** confirmed in every run; the bounded fix stays as the issue states.
 4. **#4590 (unresolved):** next check: the same cycles across distinct maps (an encounter, an interior, Dernholm's
    inside) for more than three cycles, with a heap snapshot per cycle compared type by type, and the question whether
