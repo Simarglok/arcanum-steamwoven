@@ -10,10 +10,23 @@ public sealed class RenderThreadRestartTests
     [TestMethod]
     public void Only_a_first_interactive_start_with_the_setting_on_restarts()
     {
-        Assert.IsTrue(RenderThreadRestart.Needed(wanted: true, restarted: false, automated: false));
-        Assert.IsFalse(RenderThreadRestart.Needed(wanted: false, restarted: false, automated: false), "off by default: no restart");
-        Assert.IsFalse(RenderThreadRestart.Needed(wanted: true, restarted: true, automated: false), "the restarted process never restarts again");
-        Assert.IsFalse(RenderThreadRestart.Needed(wanted: true, restarted: false, automated: true), "an automated run keeps its process");
+        Assert.IsTrue(RenderThreadRestart.Needed(wanted: true, restarted: false, automated: false, ignored: false));
+        Assert.IsFalse(RenderThreadRestart.Needed(wanted: false, restarted: false, automated: false, ignored: false), "off by default: no restart");
+        Assert.IsFalse(RenderThreadRestart.Needed(wanted: true, restarted: true, automated: false, ignored: false), "the restarted process never restarts again");
+        Assert.IsFalse(RenderThreadRestart.Needed(wanted: true, restarted: false, automated: true, ignored: false), "an automated run keeps its process");
+        Assert.IsFalse(RenderThreadRestart.Needed(wanted: true, restarted: false, automated: false, ignored: true), "ARC-DEV-4696: an ignored setting never restarts");
+    }
+
+    [TestMethod]
+    public void The_setting_is_ignored_on_macOS_with_Metal_only()
+    {
+        Assert.IsTrue(RenderThreadRestart.Ignored(macOS: true, "metal"));
+        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: true, "vulkan"), "another driver keeps the setting");
+        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: false, "d3d12"));
+        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: false, "vulkan"));
+        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: true, null));
+        StringAssert.Contains(RenderThreadRestart.Label(ignored: true), "not applied on macOS Metal");
+        StringAssert.Contains(RenderThreadRestart.Label(ignored: false), "restarts once");
     }
 
     [TestMethod]
@@ -26,6 +39,18 @@ public sealed class RenderThreadRestartTests
         => CollectionAssert.AreEqual(
             new[] { "--render-thread", "separate", "--path", "/p", "--scene", "Main.tscn", "--", "--debug-mode", RenderThreadRestart.Flag },
             RenderThreadRestart.Arguments(["--scene", "Main.tscn", "--"], ["--launcher", "--debug-mode", RenderThreadRestart.Flag], "/p"));
+
+    [TestMethod]
+    public void On_macOS_the_child_keeps_an_overridden_driver_and_Metal_has_no_child()
+    {
+        // The engine consumed --rendering-method and --rendering-driver: they are not among its arguments.
+        CollectionAssert.AreEqual(
+            new[] { "--render-thread", "separate", "--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3", "--", RenderThreadRestart.Flag },
+            RenderThreadRestart.Child(true, false, false, macOS: true, "gl_compatibility", "opengl3", [], [], projectPath: null));
+        Assert.IsNull(RenderThreadRestart.Child(true, false, false, macOS: true, "mobile", "metal", [], [], projectPath: null), "plain Metal");
+        CollectionAssert.AreEqual(new[] { "--render-thread", "separate", "--", RenderThreadRestart.Flag },
+            RenderThreadRestart.Child(true, false, false, macOS: false, "forward_plus", "d3d12", [], [], projectPath: null), "other platforms as before");
+    }
 
     [TestMethod]
     public void The_mark_is_taken_from_the_arguments()
