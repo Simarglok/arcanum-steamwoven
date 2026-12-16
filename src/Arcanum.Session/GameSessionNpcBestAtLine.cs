@@ -71,7 +71,7 @@ public sealed partial class GameSessionOwner
                     // The values the first choice starts from, and for a weapon choice after scripts applied the values as the NPC's live effect list gives them now (ARC-SCRIPT-4022).
                     if (!read || applied && slot == EquipmentSlot.Weapon)
                     {
-                        var reads = new ItemScriptRuns(this, given.Host, map.RuntimeMap, items, wearer) { NpcTriggerer = true, AtLine = true }.ChooserReads();
+                        var reads = new ItemScriptRuns(this, given.Host, map.RuntimeMap, items, wearer) { NpcTriggerer = true }.ChooserReads();
                         if (!read) (read, startChooser, startReads) = (true, plan.Wielder, reads);
                         else if (reads is { } now && startReads is { } first && startChooser is { } chooser0 && now.Apply(chooser0, first) is { } chooser) plan.UseWielder(chooser with { Ammunition = plan.Wielder.Ammunition });
                     }
@@ -101,7 +101,7 @@ public sealed partial class GameSessionOwner
                 // The scripts of the pass's moves (also of a refused move: both items went back and their scripts ran) run at their lines over the session that holds the move.
                 if (plan.Deferred!.Count > 0)
                 {
-                    var runs = new ItemScriptRuns(this, given.Host, map.RuntimeMap, items, wearer) { NpcTriggerer = true, AtLine = true };
+                    var runs = new ItemScriptRuns(this, given.Host, map.RuntimeMap, items, wearer) { NpcTriggerer = true };
                     foreach (var (point, entity) in plan.Deferred) runs.Run(point, entity, npc, null);
                     var anything = runs.Changes || runs.AppliedAtLine;
                     var failure = runs.FinishAtLine();

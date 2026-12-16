@@ -204,7 +204,7 @@ public sealed class NpcThrowScriptTests
         // The item is lifted and each script runs at its line: the failed throw run keeps the lift and ends the throw with the failure named (IAD4).
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (result.Disposition, result.Failure));
         Assert.IsNull(result.Attack);
-        Assert.AreEqual((false, draws), (ReadFlag(owner, 3) ?? false, owner.QueryRandom().Draws), "this host applies nothing at a line: the collected writes go with the failed run");
+        Assert.AreEqual((true, draws), (ReadFlag(owner, 3) ?? false, owner.QueryRandom().Draws), "the earlier run was finished before the failing one, so its writes stand");
         CollectionAssert.DoesNotContain(Listed(owner), Dagger);
     }
 

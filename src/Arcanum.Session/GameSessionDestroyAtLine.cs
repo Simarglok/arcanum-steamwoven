@@ -68,7 +68,7 @@ public sealed partial class GameSessionOwner
         var carried = WithCarriedRemovalPoints(entity, points, scripts);
         var wornOff = WornRemoval(entity, holder, carried);
         var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity })
-        { RemovedFrom = wornOff ? RemovalWearer(holder!, NpcWearerScripts) : null, NpcTriggerer = holder is not null && KnownNpc(holder), AtLine = true, ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
+        { RemovedFrom = wornOff ? RemovalWearer(holder!, NpcWearerScripts) : null, NpcTriggerer = holder is not null && KnownNpc(holder), ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
         var triggerer = holder ?? SessionEventKinds.PlayerEntity;
         // ARC-SCRIPT-4501 (IAT41; 0x467860 → 0x467CB0): the unlink first (an NPC's worn item leaves its place), then wield-off 25 and remove-item 28 at their lines.
         if (wornOff) { UnwearNpcItem(holder!, entity); MarkCheckWield(holder); }

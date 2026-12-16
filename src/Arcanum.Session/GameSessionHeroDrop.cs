@@ -80,7 +80,7 @@ public sealed partial class GameSessionOwner
         var atLine = scripts is not null && points.Count > 0;
         if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
         var runs = scripts is null || points.Count == 0 ? null
-            : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { AtLine = atLine };
+            : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity });
         if (atLine) gateAtLine = runs;
         if (runs is not null && points.Contains(SessionScriptPoint.Drop))
         {

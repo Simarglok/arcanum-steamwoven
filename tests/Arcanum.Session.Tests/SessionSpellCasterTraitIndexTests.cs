@@ -1697,7 +1697,7 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         Assert.IsTrue(bare.QueryCritterIndexedWrites(Rat).IsEmpty);
     }
     [TestMethod]
-    public void An_npc_rewield_walks_the_slots_in_order_and_a_later_refusal_applies_nothing_of_the_runs()
+    public void An_npc_rewield_walks_the_slots_in_order_and_a_later_refusal_keeps_the_earlier_runs()
     {
         // A helmet (slot 1000) whose wield on adds a charm while rewielding, then the ring (slot 1003): the helmet's effect lands before the ring's run reads the list.
         var helm = new SessionSeedItem("helm", Facts(SessionItemType.Armor, 3800, 1000, 0, null, SessionScriptPoint.WieldOn), null);
@@ -1708,14 +1708,14 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         var expected = 1 + ExpectedCharms(RatFields().Critter!.BaseStats[22] + 7, RatFields().Critter!.BaseStats[23]);
         Assert.AreEqual(expected, Charms(owner, target), "both items' runs applied together");
 
-        // The ring's script (a later slot) is refused: the helmet's earlier run is not applied either, and the stat is not written.
+        // The ring's script (a later slot) is refused: the helmet's run was finished before it and stands (ARC-SCRIPT-4671).
         var (other, otherCaster, otherHost, otherTarget) = Ringed(713, 0, new SessionSeedItem("helm", Facts(SessionItemType.Armor, 3800, 1000, 0, null, SessionScriptPoint.WieldOn), null));
         using var p = other;
         otherHost.Slots[("helm", SessionScriptPoint.WieldOn)] = Gate;
         var version = other.Version;
         otherCaster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc));
-        // ARC-SCRIPT-4611 (IAD4): the store stands, the runs' effects are not applied.
-        Assert.AreEqual(0, Charms(other, otherTarget));
+        // ARC-SCRIPT-4611 (IAD4): the store stands.
+        Assert.AreEqual(1, Charms(other, otherTarget));
         Assert.IsFalse(other.QueryCritterIndexedWrites(Rat).IsEmpty);
     }
 
@@ -1794,18 +1794,17 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         Assert.IsTrue(owner.QueryHeroEffects()!.Effects.Any(e => e.Number == XpEffect));
     }
 
-    // ARC-SCRIPT-2410: an award that raises a level (1300 passes 1010) after an earlier run's effect change is refused: its auto-level scheme would read the stats the change moved, which the commit applies after the award.
+    // ARC-SCRIPT-2410, ARC-SCRIPT-4671: an award that raises a level (1300 passes 1010) after an earlier run's effect change is made: the earlier run is finished, so the auto-level scheme reads the hero as it is.
     [TestMethod]
-    public void A_heros_rewield_level_raising_award_after_an_earlier_runs_effect_change_applies_nothing_of_the_runs()
+    public void A_heros_rewield_level_raising_award_follows_an_earlier_runs_effect_change()
     {
         var (owner, caster, _) = WornHero(XpRaiseOnRewieldOn, XpOnRewieldOff, rules: ExperienceStateTests.Rules());
         using var o = owner;
         var version = owner.Version;
         CastOnHero(caster, HeroPointsPlus);
-        // ARC-SCRIPT-4611 (IAD4): the store stands (the points were raised first); the runs' award and effects are not applied.
         Assert.IsFalse(NotReady(caster));
         Assert.AreNotEqual(version, owner.Version);
-        Assert.AreEqual(0, owner.QueryHeroExperience()!.Experience, "the runs' award is not applied");
+        Assert.AreEqual(1350, owner.QueryHeroExperience()!.Experience);
     }
 
     [TestMethod]

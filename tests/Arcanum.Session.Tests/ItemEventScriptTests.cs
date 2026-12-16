@@ -219,7 +219,7 @@ public sealed class ItemEventScriptTests
         var failed = owner.LootItem(owner.Version, "corpse", "torn", _ => SessionInsertVerdict.Accepted, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (failed.Disposition, failed.Failure));
         Assert.AreEqual(2, failed.Scripts.Count, "the insert-item script is not run after a failed run");
-        Assert.AreEqual(false, ReadFlag(owner, 3), "this host applies nothing at a line: the collected writes go with the failed run");
+        Assert.AreEqual(true, ReadFlag(owner, 3), "the earlier run was finished before the failing one, so its writes stand");
         CollectionAssert.AreEqual(new[] { "torn" }, Pc(owner));
 
         // An insert check refusal after the gate keeps what the gate did at its line (IE1).

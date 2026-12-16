@@ -73,7 +73,7 @@ public sealed partial class GameSessionOwner
     private InventoryMutationResult CreateItemForHeroAtLine(string entity, SessionItemKind kind, SessionInsertCheck insertCheck, ISessionItemScriptHost scripts, SessionItemWeight weight, bool hasGet, bool hasInsert)
     {
         var map = _actor.Map;
-        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = weight.Complexity }) { AtLine = true };
+        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = weight.Complexity });
         ScrRunResult? gate = null;
         if (hasGet)
         {

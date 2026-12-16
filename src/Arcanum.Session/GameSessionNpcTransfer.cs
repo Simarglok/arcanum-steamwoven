@@ -415,7 +415,7 @@ public sealed partial class GameSessionOwner
         if (holderTransfer && atLine)
         {
             var gateMap = _actor.Map;
-            runs = new ItemScriptRuns(this, scripts!, gateMap.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { WearerOnly = slotWearer is not null, AtLine = atLine };
+            runs = new ItemScriptRuns(this, scripts!, gateMap.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { WearerOnly = slotWearer is not null };
             var gate = runs.Run(SessionScriptPoint.Transfer, npc, SessionEventKinds.PlayerEntity, item);
             ThrowIfDisposed();
             gateAtLine = runs;
@@ -801,7 +801,7 @@ public sealed partial class GameSessionOwner
             if ((hasGet || hasInsert) && scripts is null) { refusal = RejectItem(GameSessionFailure.ItemScriptUnsupported); return null; }
             // ARC-SCRIPT-4459 (ledger IAT32): the created object's get (4) and insert-item (21) scripts apply every effect group at their lines in the original's order
             // (the object exists when its get script runs; the insert-item runs once it is listed and holds its quantity: <paramref name="record"/> is called first).
-            if (hasGet || hasInsert || hasDestroy) runs = new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = 0 }) { NpcTriggerer = !hero && holder == SessionHolderKind.Npc, WearerOnly = report.AfterSource, AtLine = true };
+            if (hasGet || hasInsert || hasDestroy) runs = new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = 0 }) { NpcTriggerer = !hero && holder == SessionHolderKind.Npc, WearerOnly = report.AfterSource };
             bool Stale() => _revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != map || _flags.Version != flagVersion;
             InventoryMutationResult Refused(GameSessionFailure failure, SessionInsertVerdict? verdict = null)
             {

@@ -62,7 +62,7 @@ public sealed partial class GameSessionOwner
         var worn = WornRemoval(item, holder, points);
         if (worn) { UnwearNpcItem(holder, item); MarkCheckWield(holder); }
         var complexity = _inventory.Weights.TryGetValue(item, out var weight) ? weight.Complexity : 0;
-        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { RemovedFrom = worn ? RemovalWearer(holder, context) : null, NpcTriggerer = KnownNpc(holder), AtLine = true };
+        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { RemovedFrom = worn ? RemovalWearer(holder, context) : null, NpcTriggerer = KnownNpc(holder) };
         if (worn) runs.Run(SessionScriptPoint.WieldOff, item, holder, null);
         if (runs.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !IsItemDestroyed(item)) runs.Run(SessionScriptPoint.RemoveItem, item, holder, null);
         ThrowIfDisposed();

@@ -1196,8 +1196,10 @@ public partial class TerrainViewerApp
     /// </summary>
     private void SyncItemScriptHandUps()
     {
-        if (_areaSession is not { HasItemScriptHandUps: true } || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
+        if (_areaSession is not { } session || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host
+            || !session.HasItemScriptHandUps && !host.HasItemHandUpOutputs) return;
         host.ApplyItemScriptHandUps();
+        host.HasItemHandUpOutputs = false;
         PostScriptLines(host.TakeItemHandUpLines());
         // ARC-SCRIPT-3597: a handed-up destroy runs the destroy point of its scenery or container, whose awards and float lines are a use run's.
         foreach (var award in host.TakeAwards()) LevelAreaFollowers(award);

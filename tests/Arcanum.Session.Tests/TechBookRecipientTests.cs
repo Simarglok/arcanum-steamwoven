@@ -108,7 +108,8 @@ public sealed partial class TechBookScriptTests
         // The give is made before the script runs (IAD4): a run the session cannot finish keeps it and names the failure.
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
         Assert.IsTrue(owner.Version.Revision > revision);
-        Assert.AreEqual((books, 0), (Books(owner), NpcBooks(owner, Student)), "no effect of the failed run is applied");
+        // ARC-SCRIPT-4671: the hero's remove-item run was finished before the recipient's failing one.
+        Assert.AreEqual((0, 0), (Books(owner), NpcBooks(owner, Student)), "the remove-item run took the hero's bonus; the failed run gave the recipient none");
     }
 
     [TestMethod]

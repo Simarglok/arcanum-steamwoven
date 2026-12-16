@@ -107,7 +107,7 @@ public sealed partial class GameSessionOwner
     /// </summary>
     private PileInsert PileAtLine(ISessionItemScriptHost scripts, bool standing, string[] scripted, string triggerer, bool npcTriggerer, string? removedFrom, bool stepwise)
     {
-        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, scripted.ToDictionary(pile => pile, _ => 0, StringComparer.Ordinal)) { WearerOnly = true, NpcTriggerer = npcTriggerer, AtLine = true };
+        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, scripted.ToDictionary(pile => pile, _ => 0, StringComparer.Ordinal)) { WearerOnly = true, NpcTriggerer = npcTriggerer };
         ScrRunResult? last = null;
         var gone = new HashSet<string>(StringComparer.Ordinal);
         InventoryMutationResult Kept(InventoryMutationResult refusal)

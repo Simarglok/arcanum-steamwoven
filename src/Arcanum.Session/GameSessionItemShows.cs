@@ -39,38 +39,6 @@ public sealed partial class GameSessionOwner
         || effects.AmmoUses.Count > 0 || effects.Schemes.Count > 0 || effects.Schematics.Count > 0 || effects.Creations.Count > 0 || effects.SkillUses.Count > 0 || effects.Teleports.Count > 0
         || effects.WorldChanges.Any(change => change.Change == ScrWorldChange.SectorBlocked);
 
-    // ARC-SCRIPT-3586: the state a sector of the map ends in under the hand-ups the host has not applied yet, or null: a later move of the same frame toggles from it.
-    private bool? PendingSectorBlocked(int map, int x, int y) =>
-        _itemScriptHandUps.Where(handUp => handUp.Map == map).SelectMany(handUp => handUp.Effects.WorldChanges)
-            .Where(change => change.Change == ScrWorldChange.SectorBlocked && change.A == x && change.B == y).Select(change => (bool?)change.Blocked).LastOrDefault();
-
-    // ARC-SCRIPT-3586: whether a hand-up the host has not applied yet sets a scheme of the PC: an earlier move of the same frame's.
-    private bool PendingScheme(Func<ScrObjectRef, bool> isPc) => _itemScriptHandUps.Any(handUp => handUp.Effects.Schemes.Any(request => isPc(request.Object)));
-
-    // ARC-SCRIPT-3586: the creations on the map that wait for the host, which the check of a further move's creations counts with its own (the session's budgets do not know them yet).
-    private IEnumerable<ScrCreateRequest> PendingCreations(int map) => _itemScriptHandUps.Where(handUp => handUp.Map == map).SelectMany(handUp => handUp.Effects.Creations);
-
-    // ARC-SCRIPT-3598: the use item with skill requests and the teleports that wait for the host, which the check of a further move's counts with its own.
-    private IEnumerable<ScrSkillUse> PendingSkillUses => _itemScriptHandUps.SelectMany(handUp => handUp.Effects.SkillUses);
-
-    private IEnumerable<ScrTeleport> PendingTeleports => _itemScriptHandUps.SelectMany(handUp => handUp.Effects.Teleports);
-
-    // ARC-SCRIPT-3597: the object-state requests that wait for the host, which the check of a further move's requests counts with its own.
-    private IEnumerable<ScrObjectStateRequest> PendingObjectStates => _itemScriptHandUps.SelectMany(handUp => handUp.ObjectStates);
-
-    // ARC-SCRIPT-3597: whether a script could read what a request changes, so that a run made before the host applied it would read the old state. No script command reads an item's inventory display bit or written start line, or an animation.
-    private static bool ReadByScripts(ScrObjectStateRequest request) =>
-        request.Change is not (ScrObjectStateChange.ToggleItemInventoryDisplay or ScrObjectStateChange.SetWrittenStart or ScrObjectStateChange.PerformAnimation);
-
-    // ARC-SCRIPT-4091 (ledger IHR1): a request whose change, and the changes of the scripts it raises, a later run can see only by asking about shared state: damage (item 6050's wield-off 30077)
-    // and the off toggle of a scenery (item 6054's insert-item script 1239). Every other request a script could read holds a later run back whatever it asks.
-    private static bool SeenOnlyByQuestions(ScrObjectStateRequest request, ISessionItemScriptHost host) => request.Change switch
-    {
-        ScrObjectStateChange.Damage => true,
-        ScrObjectStateChange.ToggleOff => (host as ISessionItemWorldHost)?.ObjectType(request.Object) == (int)SessionResidentKind.Scenery,
-        _ => false,
-    };
-
     // ARC-SCRIPT-3597: set while the world host checks object-state requests, which may dry-run further item moves: such a move with requests of its own is refused, so the check cannot recurse.
     private bool _checkingItemObjectStates;
 

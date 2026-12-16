@@ -152,7 +152,7 @@ public sealed partial class GameSessionOwner
         if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectWear(GameSessionFailure.RevisionExhausted);
         if (atLine)
             return MoveHeroItemAtLine(entity, slot, current?.Slot, (width, height), complexity, points,
-                new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { AtLine = true }, insertCheck);
+                new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }), insertCheck);
         var verdict = HeroInsertVerdict(HeroOverloaded() ? SessionInsertVerdict.TooHeavy
             : insertCheck(new SessionInventoryItem(entity, CarriedFacts(entity, complexity))), complexity);
         ThrowIfDisposed();

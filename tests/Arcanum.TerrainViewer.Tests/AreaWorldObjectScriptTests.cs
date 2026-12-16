@@ -700,15 +700,14 @@ public sealed partial class AreaWorldObjectScriptTests
             var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
             var ran = session.RunItemExamine(session.Version, entity, items);
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (ran.Disposition, ran.Failure));
-            Assert.IsTrue(session.QueryItemFieldWrites(entity).IsEmpty, "nothing before the host applies it");
-            host.ApplyItemScriptHandUps();
+            Assert.IsFalse(session.HasItemScriptHandUps, "ARC-SCRIPT-4671: applied as the run ended");
             Assert.AreEqual(new SessionItemFieldWrites(null, true), session.QueryItemFieldWrites(entity));
         });
     }
 
-    // ARC-SCRIPT-3599: a save between the move and the host's take would lose the handed-up state, so no save writer takes one; after the host's pass the save holds it.
+    // ARC-SCRIPT-3599, ARC-SCRIPT-4671: the use host applies an item run's hand-up as the run ends, so a save right after the move is made and holds its state.
     [TestMethod]
-    public void A_save_between_an_item_move_and_the_hosts_take_is_refused_until_the_hand_up_is_applied()
+    public void A_save_right_after_an_item_move_holds_the_state_the_run_handed_up()
     {
         WithContent(content =>
         {
@@ -721,23 +720,11 @@ public sealed partial class AreaWorldObjectScriptTests
                 var entity = session.NextObjectEntity(SessionObjectOrigin.Made)!;
                 session.CreateMadeItem(new(entity, Herb, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
                 var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
-                Assert.IsFalse(session.HasUnappliedItemRunEffects);
                 Assert.AreEqual(GameSessionDisposition.Changed, session.RunItemExamine(session.Version, entity, items).Disposition);
+                Assert.IsFalse(session.HasUnappliedItemRunEffects);
                 var cell = AreaGridSession.Cell(AreaGridSession.Spawn);
                 var placement = new ActorPlacement(new(1), new(checked((int)cell.X), checked((int)cell.Y)), NeighborDirection.XPlus);
                 var slot = GameSessionSaveSlot.QuickSave(directory);
-                var library = new GameSaveLibrary(directory);
-                var version = session.Version;
-                var quick = AreaQuickSave.Save(session, placement, slot);
-                var listed = AreaQuickSave.Save(session, placement, library, null, s => AreaSaveList.Summary(s, "save", "map"));
-                var (report, refusal) = BugReportCapture.Save(session, placement, s => AreaSaveList.Summary(s, "report", "map"), null);
-                Assert.AreEqual((false, false, true), (quick.Saved, listed.Saved, report is null));
-                StringAssert.Contains(quick.Status, AreaQuickSave.ItemRunsWaiting);
-                StringAssert.Contains(listed.Status, AreaQuickSave.ItemRunsWaiting);
-                Assert.AreEqual(AreaQuickSave.ItemRunsWaiting, refusal);
-                Assert.AreEqual((version, 0), (session.Version, Directory.GetFileSystemEntries(directory).Length), "nothing recorded or written");
-                Assert.AreEqual(AreaQuickSave.ItemRunsWaiting, AreaQuickSave.SettleHeldWork(session, () => { }), "a pass that applies nothing ends and reports it");
-                Assert.IsNull(AreaQuickSave.SettleHeldWork(session, host.ApplyItemScriptHandUps));
                 Assert.IsTrue(AreaQuickSave.Save(session, placement, slot).Saved);
                 using var loaded = AreaQuickSave.Load(slot, session, _ => null).Owner!;
                 Assert.AreEqual(new SessionItemFieldWrites(null, true), loaded.QueryItemFieldWrites(entity), "the save holds the move's state effect");
@@ -746,24 +733,21 @@ public sealed partial class AreaWorldObjectScriptTests
         });
     }
 
-    // ARC-SCRIPT-3597: each handed-up request is checked again just before it applies: here the host that applies knows no item prototype any more, so the create item is left out and noted and the display toggle after it still applies.
+    // ARC-SCRIPT-4671: a sector toggle needs a use host of the map to apply as the run ends, so over no shown map the run is refused by name.
     [TestMethod]
-    public void A_handed_up_request_that_cannot_apply_any_more_is_left_out_and_the_others_apply()
+    public void An_item_runs_sector_toggle_over_no_shown_map_is_refused_by_name()
     {
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero();
-            var shown = Host(session, content, null);
-            session.AttachItemScripts(prototype => prototype == Herb.Prototype ? [new(SessionScriptPoint.Examine, 859, 0, 0)] : null);
+            session.AttachItemScripts(prototype => prototype == Herb.Prototype ? [new(SessionScriptPoint.Examine, 844, 0, 0)] : null);
             var entity = session.NextObjectEntity(SessionObjectOrigin.Made)!;
             session.CreateMadeItem(new(entity, Herb, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
-            var items = new AreaItemScriptHost(session, [], content, shownScripts: () => shown);
-            var ran = session.RunItemExamine(session.Version, entity, items);
-            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (ran.Disposition, ran.Failure));
-            shown = Host(session, content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null));
-            shown.ApplyItemScriptHandUps();
-            Assert.IsNull(shown.LastCreatedItem, "the create item was left out");
-            Assert.AreEqual(new SessionItemFieldWrites(null, true), session.QueryItemFieldWrites(entity));
+            var before = ScrRefusalRecord.Shared.Entries().Where(entry => entry.Reason.Contains("toggle sector blocked needs the shown map", StringComparison.Ordinal)).Sum(entry => entry.Count);
+            var ran = session.RunItemExamine(session.Version, entity, new AreaItemScriptHost(session, [], content));
+            Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, ran.Failure);
+            Assert.IsFalse(session.HasItemScriptHandUps, "nothing waits for a map that is not shown");
+            Assert.AreEqual(before + 1, ScrRefusalRecord.Shared.Entries().Where(entry => entry.Reason.Contains("toggle sector blocked needs the shown map", StringComparison.Ordinal)).Sum(entry => entry.Count));
         });
     }
 
@@ -795,14 +779,8 @@ public sealed partial class AreaWorldObjectScriptTests
             script = 860;
             var ran = session.RunItemExamine(session.Version, entity, items);
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (ran.Disposition, ran.Failure));
-            Assert.AreEqual(0, queued.Count, "nothing before the host applies it");
-            host.ApplyItemScriptHandUps();
-            Assert.AreEqual((77, true), (queued.Single().RuntimeMap, host.IsPc(queued.Single().Object)));
-            // Checked again at apply time: a transfer that refuses it by then leaves it out.
-            Assert.AreEqual(GameSessionFailure.None, session.RunItemExamine(session.Version, entity, items).Failure);
-            answer = "arrival not admitted";
-            host.ApplyItemScriptHandUps();
-            Assert.AreEqual((1, false), (queued.Count, session.HasItemScriptHandUps));
+            // ARC-SCRIPT-4671: queued as the run ended.
+            Assert.AreEqual((77, true, false), (queued.Single().RuntimeMap, host.IsPc(queued.Single().Object), session.HasItemScriptHandUps));
         });
     }
 

@@ -31,7 +31,7 @@ public sealed partial class GameSessionOwner
         {
             var complexity = _inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0;
             var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity })
-            { NpcTriggerer = holder is not null && KnownNpc(holder), AtLine = true, ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
+            { NpcTriggerer = holder is not null && KnownNpc(holder), ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
             runs.Run(SessionScriptPoint.RemoveItem, entity, holder ?? SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
             if (!IsItemDestroyed(entity)) leave();

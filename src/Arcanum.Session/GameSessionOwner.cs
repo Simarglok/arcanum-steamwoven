@@ -2269,7 +2269,7 @@ public sealed partial class GameSessionOwner : IDisposable
         bool Stale() => _revision != revision || _actor.Map != map || _flags.Version != flagVersion || _inventory.PlacedItem(placed.Entity) != placed;
         // ARC-SCRIPT-4396 (ledger IAT22): the gate runs at its line and the move is made before its scripts.
         if (scripted && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
-        var runs = scripted ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [placed.Entity] = complexity }) { AtLine = true } : null;
+        var runs = scripted ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [placed.Entity] = complexity }) : null;
         gateAtLine = runs;
         if (runs is not null && (hasGet || pile is not null))
         {
@@ -2485,7 +2485,7 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-SCRIPT-4094 (IAT50): the plan runs no gate (the hero's transfer script, the item's get script), so what the move checks after it is the move's to answer.
         if (_transferDryRun && scripts is not null && (parented ? scripts.Slot(new(map.RuntimeMap, SessionEventKinds.PlayerEntity), SessionScriptPoint.Transfer) is not null : facts.HasScript(SessionScriptPoint.Get)))
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
-        var runs = !atLine ? null : new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = facts.Complexity }, wearer) { AtLine = true };
+        var runs = !atLine ? null : new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = facts.Complexity }, wearer);
         gateAtLine = runs;
         if (runs is not null && wearer is not null) runs.NpcTriggerer = true;
         if (runs is not null)
