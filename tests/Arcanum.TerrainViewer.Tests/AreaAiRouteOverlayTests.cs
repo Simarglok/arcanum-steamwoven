@@ -136,6 +136,28 @@ public sealed class AreaAiRouteOverlayTests
         Assert.IsTrue(crowded < 32L << 20, $"allocated {crowded} bytes");
     }
 
+    // ARC-AI-4625 AC2: a budget-exhausted plan over the winding corridor, with no movers, stays under 1 MiB, the step evidence and the planner's
+    // own tables together, and so does the host's failed plan. Measured 2026-12-16 (Debug, M4 Pro): 642 KB over 1465 assessed steps (about
+    // 440 bytes a step), the host's plan 643 KB; before ARC-AI-4625 the host's plan allocated 3.2 MB (a context digest, the evidence lists
+    // and the edge queries at every step).
+    [TestMethod]
+    public void A_budget_exhausted_plan_allocates_little_per_assessed_step()
+    {
+        var scene = Corridor(companions: 0, removed: 0);
+        using var session = scene.Session;
+        var asks = 0;
+        var source = new AreaRouteSource(scene.Steps!, new AreaChart(0, 0, new(0, 0), "TEST"), () => { asks++; return AreaOccupancy.None; });
+        RoutePlan? plan = null;
+        var bytes = AllocationProbe.BytesAllocatedBy(() => { asks = 0; plan = RoutePlanner.Plan(source, AreaAiRouteTests.NpcCell, Unreachable); });
+        Assert.IsTrue(asks >= plan!.Assessments, $"asks {asks}");
+        Assert.AreEqual("ROUTE_BUDGET_EXHAUSTED", plan!.ReasonCode);
+        var host = FailedPlanAllocation(companions: 0, removed: 0);
+        Console.WriteLine($"ARC-AI-4625 budget-exhausted plan: {bytes} bytes over {plan.Assessments} assessed steps ({asks} asks), host plan {host} bytes");
+        Assert.IsTrue(plan.Assessments > 1000, $"assessed {plan.Assessments}");
+        Assert.IsTrue(bytes < 1L << 20, $"plan allocated {bytes} bytes");
+        Assert.IsTrue(host < 1L << 20, $"host plan allocated {host} bytes");
+    }
+
     private static long FailedPlanAllocation(int companions, int removed)
     {
         var scene = Corridor(companions, removed);

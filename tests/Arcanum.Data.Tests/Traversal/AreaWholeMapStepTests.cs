@@ -96,6 +96,57 @@ public sealed class AreaWholeMapStepTests
         Assert.AreEqual("Unknown:PORTAL_LEAVING_TILE_UNRESOLVED", Verdict(Step((62, 63), 4, (62, 63), East, (63, 63))));
     }
 
+    // ARC-AI-4625: an assessment's objects, gaps and portals are views of lists it alone holds; no cast (IList, ICollection.SyncRoot) reaches them.
+    [TestMethod]
+    public void An_assessment_exposes_its_objects_gaps_and_portals_read_only()
+    {
+        var door = new AreaObjectKey("s", 1, AreaSourceKind.Static, 0, 0, 0, "door", 1);
+        var chest = new AreaObjectKey("s", 1, AreaSourceKind.Static, 0, 0, 1, "chest", 1);
+        var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
+        for (var x = 0; x < 64; x++) for (var y = 0; y < 64; y++)
+            terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
+        var objects = new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>
+        {
+            [new(11, 10)] = [new(chest, new(11, 10), 2, CardinalTraversalCoverage.Unknown, CardinalTraversalApplicability.Applicable, null, "TEST_UNKNOWN")],
+        };
+        var walls = new Dictionary<AreaStepCell, AreaStepWallEdge[]>
+        { [new(10, 10)] = [new(door, new(10, 10), 5, false, AreaStepEdgeRule.Pass, "TEST_OPEN", 5)] };
+        var snapshot = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
+            objects, walls);
+        var step = snapshot.Assess(snapshot.Request(new(10, 10), new(11, 10), CardinalTraversalDirection.XPlus));
+        Assert.AreEqual("REQUIRED_EVIDENCE_UNAVAILABLE", step.ReasonCode);
+        Assert.AreEqual(1, step.Objects.Count); Assert.AreEqual(1, step.Gaps.Count); CollectionAssert.AreEqual(new[] { door }, step.Portals.ToArray());
+        foreach (var list in new System.Collections.IEnumerable[] { step.Objects, step.Gaps, step.Portals })
+        {
+            Assert.IsNotInstanceOfType(list, typeof(System.Collections.ICollection));
+            Assert.IsNotInstanceOfType(list, typeof(System.Collections.IList));
+        }
+        Assert.IsNotInstanceOfType(step.Objects, typeof(IList<AreaStepObjectEvidence>));
+        Assert.IsNotInstanceOfType(step.Gaps, typeof(ICollection<AreaStepGap>));
+        Assert.IsNotInstanceOfType(step.Portals, typeof(ICollection<AreaObjectKey>));
+        // An empty list is the shared empty view, which holds nothing either.
+        var plain = snapshot.Assess(snapshot.Request(new(20, 20), new(21, 20), CardinalTraversalDirection.XPlus));
+        Assert.AreEqual(0, plain.Objects.Count + plain.Gaps.Count + plain.Portals.Count);
+        Assert.IsNotInstanceOfType(plain.Gaps, typeof(System.Collections.ICollection));
+        // Enumerating an empty view allocates nothing (a portal test enumerates the portals of every open step).
+        static int Enumerate(AreaStepAssessment a)
+        {
+            var count = 0;
+            foreach (var _ in a.Objects) count++;
+            foreach (var _ in a.Gaps) count++;
+            foreach (var _ in a.Portals) count++;
+            return count;
+        }
+        Assert.AreEqual(0, Enumerate(plain));
+        GC.Collect();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var seen = 0;
+        for (var i = 0; i < 1000; i++) seen += Enumerate(plain);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.AreEqual(0, seen);
+        Assert.AreEqual(0L, allocated, $"empty views allocated {allocated} bytes");
+    }
+
     [TestMethod]
     public void Runtime_portal_passages_replace_the_T0_rule_and_the_step_names_its_portals()
     {
