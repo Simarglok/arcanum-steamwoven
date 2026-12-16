@@ -67,6 +67,26 @@ public sealed partial class GameSessionOwner
         }
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4683 (TR3): the same apply over the hero's worn items. Each is taken off twice as the original calls the take-off (<see cref="Unequip"/> with the hero's script and spell hosts); one still
+    /// worn after that is dropped once on the hero's tile (<see cref="DropHeroItem"/>), which refuses a no-drop item. A refusal of the session's own (no script or spell host) drops nothing.
+    /// </summary>
+    internal void TakeOffHeroWorn()
+    {
+        foreach (var slot in Enum.GetValues<EquipmentSlot>())
+        {
+            if (!_equipment.Worn.ContainsKey(slot)) continue;
+            var scripts = Asked(HeroWearerScripts);
+            var triggers = Asked(StandingItemTriggers);
+            var failure = GameSessionFailure.None;
+            for (var pass = 0; pass < 2 && _equipment.Worn.ContainsKey(slot); pass++)
+                failure = Unequip(Version, slot, _ => SessionInsertVerdict.Accepted, scripts, triggers).Failure;
+            if (_equipment.Worn.TryGetValue(slot, out var stays) && failure is GameSessionFailure.None or GameSessionFailure.WearRefused or GameSessionFailure.InsertRefused &&
+                HeldKind(stays.Entity) is { } kind)
+                DropHeroItem(Version, stays.Entity, new SessionGridMoveItem(kind, stays.Item.NoDrop, stays.ScriptPoints), scripts, triggers);
+        }
+    }
+
     // One worn item of an NPC: the unwield (0x464C80) and/or the drop (0x461AB0), which with both comes only when the unwield refuses.
     private void TakeOffNpcWornItem(string holder, string entity, ItemCondition condition, bool unwield, bool drop)
     {

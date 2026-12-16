@@ -27,7 +27,7 @@ public sealed class BreakTakeOffTests
     private static readonly EquipmentItem Mail = new() { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium } };
 
     // Every point of every item has a script that runs the default; the log keeps the points asked, with the spell steps and the BUST run between them.
-    private sealed class Host(List<string> log) : ISessionItemScriptHost, ISessionItemTriggers
+    internal sealed class Host(List<string> log) : ISessionItemScriptHost, ISessionItemTriggers
     {
         public ScrSlot? Slot(ScrObjectRef attachee, int point) { log.Add($"point {point}"); return new ScrSlot(900, 0, 0); }
         public ScrScriptLookup Script(int number) => ScrScriptLookup.Of(Program(C(ScrCatalogue.Action.ReturnRunDefault)));
