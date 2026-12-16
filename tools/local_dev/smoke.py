@@ -137,19 +137,16 @@ STAGE_PASS = {
     "launcher": "ARC-UI-014 native-smoke launcher PASS",
     "perf": "ARC-DEV-367 native-smoke perf PASS", "soak": "ARC-DEV-1398 native-smoke soak PASS", "soak-moves": "ARC-DEV-3845 native-smoke soak-moves PASS", "relight": "ARC-RES-1978 native-smoke relight PASS", "movies": "ARC-RENDER-1170 native-smoke movies PASS", "movement": "ARC-MAGIC-036 native-smoke movement PASS", "creature-item": "ARC-MAGIC-042 native-smoke creature-item PASS", "trait-body": "ARC-MAGIC-046 native-smoke trait-body PASS", "weapon-art": "ARC-RENDER-1544 native-smoke weapon-art PASS", "body-styles": "ARC-MAGIC-045 native-smoke body-styles PASS", "perf-menu": "ARC-DEV-367 native-smoke perf-menu PASS",
 }
-# ARC-DEV-1556: a stage whose own PASS line is not the whole check: the lines that must also be in the log. `transfer` runs the
-# visitor-fight sub-check after its own PASS line; with a hero (HERO_STAGES) the Crash Site start and the town both print its PASS
-# (a NONE or NO-TARGET line there means the fight did not run), so the stage counts as run only with both.
-# ARC-AI-1695: `transfer` also carries a force-joined NPC without a dialog (its led-carry and led-home lines), and the two stages that move the main map's window
-# (`follower-far`, `teleport-follow`) check it there too (led-far).
-STAGE_ALSO_PASS = {"transfer": ("ARC-DEV-065 native-smoke visitor-fight PASS", "ARC-AI-1695 native-smoke led-carry PASS", "ARC-AI-1695 native-smoke led-home PASS"),
-                   "follower-far": ("ARC-AI-1695 native-smoke led-far PASS",), "teleport-follow": ("ARC-AI-1695 native-smoke led-far PASS",),
+# ARC-DEV-1556: a stage whose own PASS line is not the whole check: the lines that must also be in the log. `transfer` reports the
+# carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
+# counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
+STAGE_ALSO_PASS = {"transfer": ("ARC-WORLD-037 native-smoke carry PASS",),
                    "report": ("ARC-DEV-2190 native-smoke owner-qa PASS", "ARC-DEV-3389 native-smoke perf-overlay PASS"),
                    "launcher": ("ARC-UI-011 native-smoke main menu PASS",)}
 BATTERY_STAGES = ("map", "resources")
 # The stages a hero must play: without a session hero the viewer skips them (the AI stages silently). The map battery
-# plays the hero's stages too (cast, turn-based, ranged, container, junk ...). `transfer` is one (ARC-DEV-1547): its visitor-fight
-# sub-check prints NONE without a hero while the stage's own PASS line still comes, so only a hero runs it whole; STAGE_ALSO_PASS makes the runner require its PASS line (ARC-DEV-1556).
+# plays the hero's stages too (cast, turn-based, ranged, container, junk ...). `transfer` is one (ARC-DEV-1547): the follow smoke's
+# attack click and line of fire need a hero while the stage's own PASS line comes without one, so only a hero runs it whole; STAGE_ALSO_PASS requires the carry's line (ARC-DEV-1556).
 HERO_STAGES = frozenset({"relight", "map", "cast", "turn-based", "knockdown", "ranged", "container", "junk", "hover", "barter", "life",
                          "floaters", "ai", "fidget", "ai-turn-based", "ai-cast", "ai-follower", "premade", "opening", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "dead-window", "inv-ui", "transfer", "follower-home", "follower-far", "teleport-follow", "talk-teleport", "npc-resident", "saved-runs", "npc-door", "npc-roof", "npc-tile", "please-move", "npc-wander", "tile-ghost", "container-click", "door-close", "fire-order", "indoor-fade", "critter-fall", "save-resume", "cast-multi", "grenade", "companion-click", "npc-shot", "npc-object", "npc-throw", "ai-react", "placement-census", "inv-carry", "take-return", "worldmap", "spell-end", "ai-cast-pass", "hold-hero", "spell-effects", "movement", "creature-item", "movies", "spirit-talk", "healer-talk", "kerghan-talk", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "script-triggers", "script-kill-pc", "scenery-use", "weapon-hit", "encounters", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "trait-body", "weapon-art", "body-styles", "perf", "soak", "soak-moves"})
 AUTO_HERO = "human-male"  # the full chain's hero on the main map; a map of the chain gets its own (elven ruins: elf-female)

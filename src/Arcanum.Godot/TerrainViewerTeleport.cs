@@ -65,21 +65,20 @@ public partial class TerrainViewerApp
     private protected bool TeleportPick(TravelLocation click)
     {
         if (_teleportMode is not { } mode || !WorldMapOpen || _worldMapData?.Data is not { } data || _areaSession is not { } owner) return false;
-        var area = WorldTravelGeometry.NearestKnownArea(data.TravelAreas, owner.IsAreaKnown, click, WorldJourney.SnapDistance);
-        // No known area near, an area with no location, or no spell: the original's click does nothing.
-        if (area <= 0 || data.TravelAreas[area].Location is { X: 0, Y: 0 } || mode.Spell == -1) return true;
-        var location = data.TravelAreas[area].Location;
+        // ARC-DEV-4527: the pick is Arcanum.World's AreaSpellTeleport.Pick (the quest kit picks by the same).
         var caster = _spellCaster;
-        if (caster is null || NewSpellTeleportHost().Allowed(SessionSpellCaster.Hero, new(unchecked((uint)location.X), unchecked((uint)location.Y))) is false)
+        var pick = AreaSpellTeleport.Pick(owner, data, click, mode.Spell, NewSpellTeleportHost(), caster is null ? null : () => caster.PayTeleportCost(mode.Source, mode.Spell));
+        var area = pick.Area;
+        if (pick.Outcome == AreaTeleportPickOutcome.Ignored) return true;
+        if (pick.Outcome == AreaTeleportPickOutcome.Refused)
         {
             GD.Print($"ARC-MAGIC-038 teleport to area {area} refused by the anti-teleport test");
             _teleportsForSelfTest.Add($"area {area} refused");
             RenderWorldMap("teleportation is not allowed there (the original's message 640)");
             return true;
         }
-        // 0x5618B0 calls the cost (0x4507B0 → 0x4507D0) and ignores its answer: a hero who cannot pay still lands.
-        if (!caster.PayTeleportCost(mode.Source, mode.Spell)) GD.Print("ARC-MAGIC-038 teleport not paid (the original lands anyway)");
-        if (owner.QueryLastDiscoveredArea() == area) owner.ClearLastDiscoveredArea(owner.Version);
+        if (!pick.Paid) GD.Print("ARC-MAGIC-038 teleport not paid (the original lands anyway)");
+        var location = pick.Landing;
         GD.Print($"ARC-MAGIC-038 teleport to area {area} at ({location.X},{location.Y}) spell={mode.Spell}");
         _teleportsForSelfTest.Add($"area {area} landing {location.X},{location.Y}");
         // Pixels name sector centres; the area's own location is the landing (0x561860 with the area's location).
