@@ -118,12 +118,13 @@ public sealed class ScrNpcStateTests
     [TestMethod]
     public void An_adjust_reaction_is_offered_at_its_line_unless_it_would_pass_a_collected_request()
     {
-        // ARC-SCRIPT-4090 (IAR2): set reaction is never offered; an adjust is not offered after a collected object state of the NPC or an effect change of the PC.
+        // ARC-SCRIPT-4090, ARC-SCRIPT-4675: an adjust is offered after a change the host took, and held behind one the host declined or one with no applier (an effect change, a blessing).
         var offered = new List<ScrObjectStateRequest>();
+        var declined = new HashSet<ScrObjectStateChange>();
         var options = new ScrRunOptions
         {
             Admission = new("test-npc-immediate", Narrow.Conditions, Narrow.Actions.Append(ScrCatalogue.Action.AddEffect).Append(ScrCatalogue.Action.AddBlessing).Append(ScrCatalogue.Action.MakeFollow), Narrow.ValueKinds, Narrow.FocusKinds, counterIndexWraps: true),
-            ApplyAtAction = request => { offered.Add(request); return true; },
+            ApplyAtAction = request => { offered.Add(request); return !declined.Contains(request.Change); },
         };
         ScrRunResult Offer(params (Clause, Clause, Clause)[] lines)
         {
@@ -136,17 +137,18 @@ public sealed class ScrNpcStateTests
         var taken = Offer(Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         Assert.AreEqual(1, offered.Count);
         Assert.AreEqual(0, taken.Effects.ObjectStates.Count, "what the host applied is not collected");
+        declined.UnionWith([ScrObjectStateChange.SetReaction, ScrObjectStateChange.Disband]);
         var afterSet = Offer(Do(C(ScrCatalogue.Action.SetReaction, (AttacheeKind, 0), (PlayerKind, 0), N(60))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        Assert.AreEqual(0, offered.Count);
+        Assert.AreEqual(1, offered.Count);
         Assert.AreEqual(2, afterSet.Effects.ObjectStates.Count);
         var afterEffect = Offer(Do(C(ScrCatalogue.Action.AddEffect, (PlayerKind, 0), N(1), N(0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        Assert.AreEqual(0, offered.Count, "the change reads the PC's effects");
+        Assert.AreEqual(0, offered.Count, "the effect change waits for the finish");
         Assert.AreEqual(1, afterEffect.Effects.ObjectStates.Count);
         var afterBlessing = Offer(Do(C(ScrCatalogue.Action.AddBlessing, N(1), (PlayerKind, 0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        Assert.AreEqual(0, offered.Count, "a blessing of the PC changes what the change reads");
+        Assert.AreEqual(0, offered.Count, "the blessing waits for the finish");
         Assert.AreEqual(1, afterBlessing.Effects.ObjectStates.Count);
         var afterDisband = Offer(Do(C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        Assert.AreEqual(0, offered.Count, "the change reads the NPC's leader");
+        Assert.AreEqual(1, offered.Count, "the declined disband waits for the finish");
         Assert.AreEqual(2, afterDisband.Effects.ObjectStates.Count);
         // ARC-SCRIPT-4092: a make follow the host applied at its line is not collected, so the adjust after it is offered; one the host refuses holds the adjust back.
         var afterFollow = Offer(Do(C(ScrCatalogue.Action.MakeFollow, (AttacheeKind, 0), (TriggererKind, 0))), Do(adjust), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
@@ -176,12 +178,16 @@ public sealed class ScrNpcStateTests
         taken = false;
         var refused = Offer(Do(follow), Do(follow), end);
         Assert.AreEqual((1, 2), (offered.Count, refused.Effects.ObjectStates.Count), "a second join does not pass a collected one");
-        taken = true;
         foreach (var earlier in new[] { C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0)), C(ScrCatalogue.Action.StopAttacking, (AttacheeKind, 0)),
             C(ScrCatalogue.Action.SetDayStandpoint, (AttacheeKind, 0), N(1), N(2)) })
         {
+            // ARC-SCRIPT-4675: each of them is offered; a declined one holds the join behind it, a taken one does not.
             var held = Offer(Do(earlier), Do(follow), end);
-            Assert.AreEqual((0, 2), (offered.Count, held.Effects.ObjectStates.Count), earlier.ToString());
+            Assert.AreEqual((1, 2), (offered.Count, held.Effects.ObjectStates.Count), earlier.ToString());
+            taken = true;
+            var after = Offer(Do(earlier), Do(follow), end);
+            Assert.AreEqual((2, 0), (offered.Count, after.Effects.ObjectStates.Count), earlier.ToString());
+            taken = false;
         }
     }
 

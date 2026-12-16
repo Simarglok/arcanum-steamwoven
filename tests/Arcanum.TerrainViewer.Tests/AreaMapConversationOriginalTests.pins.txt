@@ -12,7 +12,7 @@ status Started|121
 unapplied script 1092 (Attack): a script damage, heal, cast or attack the shown map's use host cannot apply|1
 unapplied script 1937 (Attack): a script damage, heal, cast or attack the shown map's use host cannot apply|1
 unapplied script 2690 (SetReaction): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|1
-unapplied script 30009 (Disband+Transform): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|22
+unapplied script 30009 (Transform): a slot write, use item with skill, trap object destroy, disband, create item, transform, create object or sector/generator toggle the talk set cannot apply|22
 floated lines|26
 floated bates mansion lev 1:1160|5
 floated bates mansion lev 2:1160|4

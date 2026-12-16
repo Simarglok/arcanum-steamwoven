@@ -311,13 +311,13 @@ public sealed class AreaNpcStateScriptTests
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, Host(session, content, any, unique).Run(unique, session.Rules.Scripts).Outcome);
             var container = Scenery(5, 825, (7u << 28) | (5u << 19), type: 2);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, Host(session, content, any, container).Run(container, session.Rules.Scripts).Outcome);
-            // A refused change art number leaves the run's other effects unapplied too: the same script (a day standpoint, then the art change) writes the standpoint for a critter art (no change) and not for a unique NPC's art (refused).
+            // ARC-SCRIPT-4675: what a run changed before a refused change art number stays, applied at its line (IAD4): the same script (a day standpoint, then the art change) writes the standpoint for a critter art (no change) and not for a unique NPC's art (refused).
             var okNpc = Scenery(6, 828, (2u << 28) | 5u, type: 16);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, Host(session, content, any, okNpc).Run(okNpc, session.Rules.Scripts).Outcome);
             Assert.AreEqual(new AreaRouteLocation(480, 521), AreaUseScriptHost.Standpoint(session, 1, AreaUseScriptHost.EntityId(okNpc), day: true), "the control: the standpoint is written when the art change is a no-op");
             var refusedNpc = Scenery(7, 828, (13u << 28) | (5u << 20), type: 16);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, Host(session, content, any, refusedNpc).Run(refusedNpc, session.Rules.Scripts).Outcome);
-            Assert.IsNull(AreaUseScriptHost.Standpoint(session, 1, AreaUseScriptHost.EntityId(refusedNpc), day: true), "nothing applied before the refused art change");
+            Assert.AreEqual(new AreaRouteLocation(480, 521), AreaUseScriptHost.Standpoint(session, 1, AreaUseScriptHost.EntityId(refusedNpc), day: true), "the standpoint of the earlier line stays");
         });
     }
 
