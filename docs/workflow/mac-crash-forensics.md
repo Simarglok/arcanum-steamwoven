@@ -77,7 +77,8 @@ Columns: `elapsed_s`, `window` (the menu window at the reading, `none` while no 
 `objects`, `resources`, `nodes`, `orphan_nodes` (`ObjectCount`, `ObjectResourceCount`, `ObjectNodeCount`,
 `ObjectOrphanNodeCount`) and `godot_static_bytes` (`MemoryStatic`); the .NET side's `gc_heap_bytes` (includes garbage not yet
 collected, so it saw-tooths), `gc_live_bytes` (what survived the last full collection: the leak signal), `gc0`, `gc1`, `gc2`
-(collection counts); the process's `working_set_bytes` and `threads`. A leak is a counter that only climbs after the first
+(collection counts); on the Metal driver `texture_bytes` is `-1` and the resource line says `texture=n/a(metal)`, because Godot's
+counter underflows there ([#3333](https://github.com/Simarglok/arcanum-steamwoven/issues/3333)); the process's `working_set_bytes` and `threads`. A leak is a counter that only climbs after the first
 two minutes (the summary leaves those out); `gc_heap_bytes` rising between two `gc2` steps is not one.
 
 The documented command runs the viewer from the checkout's source through the launch queue (one `window` run; the build step comes
@@ -170,10 +171,10 @@ largest rise, a rise under one unit (1 MiB, or a count of 1) taken as one unit, 
 | threads | 43 to 47 | 4 | 8 |
 | open files | 101 to 103 | 2 | 4 |
 
-The render texture counter is not judged: on Metal it wraps below zero after the first map load and the summary shows it stuck at
-8796093022208.0 MiB (2^63 bytes). A temporary reading of it as a signed number, tried in a run of 2026-12-03 and not shipped, showed it
-still falling with each load (about 350 MiB a cycle) while video memory stayed flat, so it can show no growth
-([#3333](https://github.com/Simarglok/arcanum-steamwoven/issues/3333)); the video memory, which holds the textures, is judged. Two shorter
+The render texture counter is not judged: on Metal it wraps below zero after the first map load (a temporary signed reading in a
+run of 2026-12-03 showed it still falling with each load, about 350 MiB a cycle, while video memory stayed flat), so the viewer
+does not report it there ([#3333](https://github.com/Simarglok/arcanum-steamwoven/issues/3333); older logs show
+8796093022208.0 MiB, 2^63 bytes); the video memory, which holds the textures, is judged. Two shorter
 runs of the same day (4 minutes; 11 minutes, ended by a fault of the walk that this task fixed: a slow window load let the hero reach the
 goal before the move after it had begun) showed the same ranges for these counters. To retune: run the stage for 30 to 60 minutes, take
 each counter's `rise` from the `ARC-DEV-2279 soak summary` line, put it into `ViewerSoakLimits.Allowances` (the number `FromRise` is given)

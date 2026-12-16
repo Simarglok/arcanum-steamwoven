@@ -115,6 +115,18 @@ public sealed class ViewerSoakTests
     }
 
     [TestMethod]
+    public void TheTextureCounterIsNotReadOnMetal()
+    {
+        // ARC-DEV-3333: Godot's counter underflows on Metal.
+        Assert.AreEqual(ViewerResourceLine.NoTexture, ViewerResourceLine.TextureBytes("metal", () => throw new AssertFailedException("read on Metal")));
+        foreach (var driver in new[] { "opengl3", "vulkan", "d3d12" }) Assert.AreEqual(7, ViewerResourceLine.TextureBytes(driver, () => 7));
+        var none = Sample(130, ViewerResourceLine.NoTexture);
+        StringAssert.Contains(none.Text(), " texture=n/a(metal) video=");
+        Assert.AreEqual("-1", none.Line().Split(',')[3]);
+        StringAssert.Contains(ViewerSoakReport.Summary([none, Sample(300, ViewerResourceLine.NoTexture)]), "| texture n/a | video ");
+    }
+
+    [TestMethod]
     public void TheAllowancesAreTwiceTheMeasuredRiseRoundedUp()
     {
         // ARC-DEV-2734: the rule of docs/workflow/mac-crash-forensics.md, "Soak allowances", and its results for the measured run.
