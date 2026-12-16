@@ -70,6 +70,9 @@ public sealed class CardinalTraversalContext
     public bool Editor { get; }
     public CardinalTraversalActorState ActorState { get; }
     public int SupplementalRegistryCount { get; }
+    // ARC-AI-4625: the context is immutable, so its digest is computed once; every step a route plan assesses carries it.
+    private string? _fingerprint;
+    internal string Fingerprint => _fingerprint ??= CardinalTraversalEncoding.ContextDigest(this);
 }
 
 public sealed class CardinalTraversalSectorIdentity
@@ -324,7 +327,7 @@ public sealed class CardinalTraversalStepEvidence
     internal CardinalTraversalStepEvidence(CardinalTraversalAssessment assessment)
     {
         ProfileId = assessment.Request.ProfileId; InputIdentity = assessment.InputIdentity; EvidenceEpoch = assessment.EvidenceEpoch;
-        Context = assessment.Context; ContextFingerprint = CardinalTraversalEncoding.ContextDigest(Context);
+        Context = assessment.Context; ContextFingerprint = Context.Fingerprint;
         From = assessment.From; To = assessment.To; Direction = assessment.Direction; Coverage = assessment.Coverage;
         Disposition = assessment.Disposition; ReasonCode = assessment.ReasonCode;
         Components = assessment.Components; RecordAssessments = assessment.RecordAssessments; Gaps = assessment.Gaps;
@@ -369,7 +372,10 @@ internal static class CardinalTraversalRules
     internal static void ValidateId(string value, string parameter)
     {
         ArgumentException.ThrowIfNullOrEmpty(value, parameter);
-        if (value.Length > 128 || value.Any(c => c is not (>= 'A' and <= 'Z') and not (>= 'a' and <= 'z') and not (>= '0' and <= '9') and not '_' and not '-' and not '.'))
-            throw new ArgumentException("A bounded non-path ASCII identifier is required.", parameter);
+        // ARC-AI-4625: a loop, not a query: every step request of a route plan checks its profile identifier.
+        var bad = value.Length > 128;
+        for (var i = 0; !bad && i < value.Length; i++)
+            bad = value[i] is not (>= 'A' and <= 'Z') and not (>= 'a' and <= 'z') and not (>= '0' and <= '9') and not '_' and not '-' and not '.';
+        if (bad) throw new ArgumentException("A bounded non-path ASCII identifier is required.", parameter);
     }
 }

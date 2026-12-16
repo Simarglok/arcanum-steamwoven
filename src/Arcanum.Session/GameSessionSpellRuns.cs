@@ -381,15 +381,16 @@ public sealed partial class GameSessionOwner
         if (UsedItemDestructionRefusalCore(entity) is { } refusal) return RejectItem(refusal);
         if (scripts is null && HeroItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        // ARC-SCRIPT-4442 (IAT39): over a host that applies at a line the item is deleted after its remove-item script ran at its line.
-        if (RemovalAtLine(entity, null, HeroItemPoints(entity), scripts)) return DestroyAtLine(entity, null, scripts!);
-        // ARC-SCRIPT-2854 (IE3): with a script host the removal's remove-item script (28) runs with the hero as the triggerer, made and prepared before anything applies and committed with the deletion.
-        var removal = scripts is null ? new RemovalScripted(null, null) : RunRemovalScript(entity, null, HeroItemPoints(entity), scripts);
-        if (removal.Done is { } refused) return refused;
-        removal.Runs?.Commit();
+        // ARC-SCRIPT-4442 (IAT39), ARC-SCRIPT-4627: with a script host the item is deleted after its remove-item script (28, the hero as the triggerer) ran at its line.
+        if (scripts is not null)
+        {
+            var (runs, failure) = RemovalAtLine(entity, null, HeroItemPoints(entity), scripts);
+            if (failure != GameSessionFailure.None) return RejectItem(failure);
+            if (runs) return DestroyAtLine(entity, null, HeroItemPoints(entity), scripts);
+        }
         DestroyObject(entity);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version) { Scripts = removal.Runs?.Runs ?? [], Messages = removal.Runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version);
     }
 
     // The script points the session knows of an item the hero holds (its seed row's, the slots kept or inherited).
@@ -404,7 +405,7 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2854: with a script host the dry run of the removal's remove-item script finds a run the session cannot apply before the calling script applies anything.
         // Without one an item with a remove-item script is refused, never deleted with the script skipped (the spell path's spent scroll or food: #2881).
         if (scripts is null && HeroItemPoints(entity).Contains(SessionScriptPoint.RemoveItem)) return GameSessionFailure.ItemScriptUnsupported;
-        if (scripts is not null && !RemovalAtLine(entity, null, HeroItemPoints(entity), scripts) && RunRemovalScript(entity, null, HeroItemPoints(entity), scripts).Done is { } dry) return dry.Failure;
+        if (RemovalRefusal(entity, null, HeroItemPoints(entity), scripts) is var removal and not GameSessionFailure.None) return removal;
         return null;
     }
 

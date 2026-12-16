@@ -36,7 +36,7 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
     public bool GoalHoldsCritter(CellCoord goal)
     {
         if (crittersPass?.Invoke() != true) return false;
-        foreach (var direction in Enum.GetValues<NeighborDirection>())
+        foreach (var direction in Directions)
         {
             var delta = RoutePlanner.Neighbor(default, direction);
             var neighbor = new CellCoord(goal.X - delta.X, goal.Y - delta.Y);
@@ -51,16 +51,21 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
     {
         var live = occupancy?.Invoke();
         if (live?.Occupied.Contains(RoutePlanner.Neighbor(from, direction)) == true) return true;
-        return Assessment(from, direction).Objects.Any(o => o.Role == AreaStepObjectRole.Destination && o.ObjectType is AreaOccupancyRules.PcType or AreaOccupancyRules.NpcType
-            && o.Disposition == CardinalTraversalDisposition.Blocked && live?.Moved.Contains(o.Key) != true && dead?.Invoke(o.Key) != true);
+        var objects = Assessment(from, direction).Objects;
+        for (var index = 0; index < objects.Count; index++)
+            if (objects[index] is { Role: AreaStepObjectRole.Destination, ObjectType: AreaOccupancyRules.PcType or AreaOccupancyRules.NpcType } o
+                && o.Disposition == CardinalTraversalDisposition.Blocked && live?.Moved.Contains(o.Key) != true && dead?.Invoke(o.Key) != true) return true;
+        return false;
     }
+
+    private static readonly NeighborDirection[] Directions = Enum.GetValues<NeighborDirection>();
 
     private AreaStepVerdict Overlaid(CellCoord from, NeighborDirection direction)
     {
         var assessment = Assessment(from, direction);
         var live = occupancy?.Invoke();
         return crittersPass?.Invoke() == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, from, direction, live)
-            : AreaOccupancyRules.Apply(assessment, from, direction, live);
+            : AreaOccupancyRules.Apply(assessment, from, direction, live, dead);
     }
 
     /// <summary>ARC-WORLD-021: a window jump costs 50 on top of the plain step, as the source's path search does

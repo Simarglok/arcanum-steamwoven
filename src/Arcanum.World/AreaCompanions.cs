@@ -280,6 +280,18 @@ public sealed class AreaCompanionGroup
     }
 
     public IReadOnlyList<AreaCompanion> Companions => _companions;
+    /// <summary>ARC-MAGIC-4644: the companions as a cast map's visitors (<see cref="AreaSpellCastMap"/>). Each is found by its entity whichever
+    /// rows the shown window holds (a row in another window of this map, or on its home map); one the window's rows already list is not joined twice.</summary>
+    public IReadOnlyList<(string Entity, AreaObjectRecord Row)> CastVisitors() => [.. _companions.Select(c => (c.Entity, c.Speaker.Row))];
+
+    /// <summary>ARC-MAGIC-021: where the companions stand for a cast map: each on its committed cell, one that is <see cref="Absent"/> on none.</summary>
+    public void PlaceForCast(IDictionary<AreaObjectKey, (long X, long Y)?> placed)
+    {
+        ArgumentNullException.ThrowIfNull(placed);
+        foreach (var key in _absent) placed[key] = null;
+        foreach (var companion in _companions) placed[companion.Key] = WorldCell(companion.Speaker);
+    }
+
     public SessionMapId Map => _map;
     /// <summary>Companions whose home is this map and who stand on another one, or whose recorded placement here cannot
     /// be read: their T0 record is not in the world here (not drawn, picked, talked to or blocking).</summary>
@@ -336,7 +348,7 @@ public sealed class AreaCompanionGroup
             // ARC-AI-4169: the plan and the steps ask the live passage of every door and window as this follower asks it (read at each use).
             IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages() => group!.Passages?.Invoke(template.Entity);
             var grid = new AreaGridSession(steps, time, chart: chart, start: start, facing: facing,
-                actorId: ActorPrefix + template.Speaker.Index, capabilities: Capabilities) { Occupancy = Admission, CrittersPass = Passes, Timing = timing, Portals = Passages };
+                actorId: ActorPrefix + template.Speaker.Index, capabilities: Capabilities) { Occupancy = Admission, CrittersPass = Passes, Timing = timing, Portals = Passages, Dead = key => group!.Dead?.Invoke(key) == true };
             var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true);
             var companion = new AreaCompanion(template, grid, new CompanionFollower(source, segmentEndCritterCheck: () => group!._segmentEndCritter));
             // ARC-RENDER-2564 (0x42EDC0): a concealed follower below prowling expert steps the stealth walk (a run wanted ignored), one below master never runs; the flags come from the AI host's step or, for a companion it does not hold, from the group's drive.
@@ -848,7 +860,7 @@ public sealed class AreaCompanionGroup
     private AreaGridSession Rebuilt(AreaGridSession grid, SimulationTime time, CellCoord cell, NeighborDirection facing) =>
         new(_steps, time, chart: _chart, start: cell, facing: facing, actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
         {
-            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Timing = grid.Timing,
+            Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, Dead = grid.Dead, Timing = grid.Timing,
             Gait = grid.Gait, StepCharge = grid.StepCharge, Portals = grid.Portals,
         };
 

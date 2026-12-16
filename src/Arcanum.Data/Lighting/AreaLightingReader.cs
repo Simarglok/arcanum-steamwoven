@@ -184,6 +184,8 @@ public static class AreaLightingReader
     }
 
     // The sector's bytes must be the payload the snapshot read; the scheme word is metadata + 8.
+    // ARC-RENDER-4653: the game's sector load reads the word only above version 0xAA0002; an older sector keeps the 0 of
+    // the freed cache slot, which sector entry takes as the map default. A newer sector cut inside the section is malformed.
     private static LightingFailure Scheme(AreaSectorRecord sector, byte[] bytes, out int scheme)
     {
         scheme = 0;
@@ -191,8 +193,7 @@ public static class AreaLightingReader
         TerrainByteRange metadata;
         try { metadata = TerrainLoader.ParseSector(bytes, new TerrainLoaderOptions()).Framing[TerrainSection.MetadataAndSound]; }
         catch (TerrainException) { return LightingFailure.SectorMalformed; }
-        // Absent metadata (old sector versions) differs from an explicit sentinel 0.
-        if (metadata.Length != 24) return LightingFailure.SectorMetadataAbsent;
+        if (metadata.Length == 0) return LightingFailure.None;
         scheme = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(metadata.Offset + 8));
         return scheme < 0 ? LightingFailure.SectorSchemeNegative : LightingFailure.None;
     }

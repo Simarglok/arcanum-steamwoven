@@ -94,6 +94,10 @@ public sealed class InsertItemScriptTests
         Assert.AreEqual(revision, owner.Version.Revision);
     }
 
+    // The insert-item script runs after the move (IAD4): a run the session cannot finish keeps the move and names the failure.
+    private static void Kept(InventoryMutationResult result, GameSessionFailure failure) =>
+        Assert.AreEqual((GameSessionDisposition.Changed, failure), (result.Disposition, result.Failure));
+
     [TestMethod]
     public void The_insert_item_script_runs_on_pickup_and_loot_and_its_line_comes_back()
     {
@@ -141,10 +145,9 @@ public sealed class InsertItemScriptTests
         host.Programs[Amulet] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnSkipDefault));
         Assert.AreEqual(false, ReadFlag(owner, 3));
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "glove", Accept, host).Disposition);
-        Assert.AreEqual((true, 1L), (ReadFlag(owner, 3), owner.Version.Revision));
+        Assert.AreEqual((true, 2L), (ReadFlag(owner, 3), owner.Version.Revision));
 
-        // Refused with no effect: a flag of unknown value, an effect the host has no rule for (ARC-SCRIPT-042; a changed attachment of
-        // the moved item is kept since) and a line the host cannot show.
+        // A flag of unknown value, an effect the host has no rule for (ARC-SCRIPT-042; a changed attachment of the moved item is kept since) and a line the host cannot show: the loot stays made and names the failure (IAD4).
         foreach (var (program, line) in new (ScrProgram, SessionPrintedLine?)[]
         {
             (Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 9)), C(ScrCatalogue.Action.ReturnSkipDefault)), null),
@@ -153,34 +156,39 @@ public sealed class InsertItemScriptTests
                 new SessionPrintedLine(SessionPrintedLineStatus.Unsupported, string.Empty, "action field")),
         })
         {
-            host.Programs[Amulet] = program;
-            if (line is not null) host.Lines[(Amulet, 1)] = line;
-            var result = owner.LootItem(owner.Version, "corpse", "boots", Accept, host);
-            Refused(result, owner, GameSessionFailure.ItemScriptUnsupported, 1);
+            using var looter = Attached();
+            var failing = new Host(looter);
+            failing.Programs[Amulet] = program;
+            if (line is not null) failing.Lines[(Amulet, 1)] = line;
+            var result = looter.LootItem(looter.Version, "corpse", "boots", Accept, failing);
+            Kept(result, GameSessionFailure.ItemScriptUnsupported);
             Assert.IsNotNull(result.InsertScript);
+            CollectionAssert.AreEqual(new[] { "boots" }, Pc(looter));
         }
         CollectionAssert.AreEqual(new[] { "glove" }, Pc(owner));
         Assert.AreEqual((true, (bool?)null), (ReadFlag(owner, 7), ReadFlag(owner, 9)));
     }
 
     [TestMethod]
-    public void An_unreadable_script_or_an_unknown_flag_refuses_the_transfer()
+    public void An_unreadable_script_or_an_unknown_flag_keeps_the_pickup_and_names_the_failure()
     {
         using var owner = Attached();
         var host = new Host(owner) { Unreadable = true };
         var unreadable = owner.PickUpItem(owner.Version, "glove", Accept, host);
-        Refused(unreadable, owner, GameSessionFailure.ItemScriptUnsupported, 0);
+        Kept(unreadable, GameSessionFailure.ItemScriptUnsupported);
         Assert.AreEqual(ScrStop.UnreadableScript, unreadable.InsertScript!.Stop);
+        CollectionAssert.AreEqual(new[] { "glove" }, Pc(owner));
 
         // The run reads flags from the session: flag 9 is unknown there, whatever the host would answer.
-        host = new Host(owner);
+        using var other = Attached();
+        host = new Host(other);
         host.Programs[Amulet] = Program(C(ScrCatalogue.Action.Assign, (Local, 0), (Flag, 9)), C(ScrCatalogue.Action.ReturnSkipDefault));
-        Refused(owner.PickUpItem(owner.Version, "glove", Accept, host), owner, GameSessionFailure.ItemScriptUnsupported, 0);
-        Assert.AreEqual(0, Pc(owner).Length);
+        Kept(other.PickUpItem(other.Version, "glove", Accept, host), GameSessionFailure.ItemScriptUnsupported);
+        CollectionAssert.AreEqual(new[] { "glove" }, Pc(other));
     }
 
     [TestMethod]
-    public void Spilled_flag_writes_of_the_original_mode_apply_together_or_refuse()
+    public void Spilled_flag_writes_of_the_original_mode_apply_together_or_fail()
     {
         var created = GameSessionOwner.Create(Descriptor() with { Rules = RuleMode.Original });
         using var owner = created.Owner!;
@@ -190,33 +198,30 @@ public sealed class InsertItemScriptTests
         // X10: a value of 17 written to flag 3 sets flag 3 and, four bits up, flag 7.
         host.Programs[Amulet] = Program(C(ScrCatalogue.Action.Assign, (Flag, 3), (Number, 17)), C(ScrCatalogue.Action.ReturnSkipDefault));
         var taken = owner.PickUpItem(owner.Version, "glove", Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Changed, 1L), (taken.Disposition, owner.Version.Revision));
+        Assert.AreEqual((GameSessionDisposition.Changed, 2L), (taken.Disposition, owner.Version.Revision));
         CollectionAssert.AreEqual(new[] { new ScrFlagWrite(3, true), new ScrFlagWrite(7, true) }, taken.InsertScript!.Effects.GlobalFlags.ToArray());
         Assert.AreEqual((true, true), (ReadFlag(owner, 3), ReadFlag(owner, 7)));
 
-        // 1 + 64 also spills into flag 9, which the session does not know: refused, nothing written.
+        // 1 + 64 also spills into flag 9, which the session does not know: the loot stays and names the failure, nothing written.
         host.Programs[Amulet] = Program(C(ScrCatalogue.Action.Assign, (Flag, 3), (Number, 65)), C(ScrCatalogue.Action.ReturnSkipDefault));
         Assert.AreEqual(GlobalFlagWriteDisposition.Applied, WriteFlag(owner, 3, false).Disposition);
-        Refused(owner.LootItem(owner.Version, "corpse", "boots", Accept, host), owner, GameSessionFailure.ItemScriptUnsupported, 1);
+        Kept(owner.LootItem(owner.Version, "corpse", "boots", Accept, host), GameSessionFailure.ItemScriptUnsupported);
         Assert.AreEqual((false, (bool?)null), (ReadFlag(owner, 3), ReadFlag(owner, 9)));
     }
 
     [TestMethod]
-    public void The_script_runs_after_the_insert_check_and_a_call_back_makes_the_transfer_stale()
+    public void The_script_runs_after_the_insert_check_and_the_move_it_follows()
     {
         using var owner = Attached();
         var host = new Host(owner);
         Refused(owner.PickUpItem(owner.Version, "glove", _ => SessionInsertVerdict.TooHeavy, host), owner, GameSessionFailure.InsertRefused, 0);
         Assert.AreEqual(0, host.Asked.Count, "a refused insert check runs no script");
 
-        host.DuringLine = () => owner.PlaceActor(owner.Version, Start with { Facing = Arcanum.Simulation.Movement.NeighborDirection.XMinus });
-        var stale = owner.PickUpItem(owner.Version, "glove", Accept, host);
-        Refused(stale, owner, GameSessionFailure.StaleVersion, 1);
-        Assert.IsNotNull(stale.InsertScript);
-        // A global flag written from the host is a change too, though it moves no session revision.
-        host.DuringLine = () => WriteFlag(owner, 3, true);
-        Refused(owner.PickUpItem(owner.Version, "glove", Accept, host), owner, GameSessionFailure.StaleVersion, 1);
-        Assert.AreEqual(0, Pc(owner).Length);
+        // The move is made before the script runs, so a call back from its line finds the item moved and does not undo it.
+        host.DuringLine = () => CollectionAssert.AreEqual(new[] { "glove" }, Pc(owner));
+        var taken = owner.PickUpItem(owner.Version, "glove", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure));
+        Assert.IsTrue(host.Asked.Any(asked => asked.StartsWith("line ", StringComparison.Ordinal)), "the line was asked");
     }
 
     [TestMethod]

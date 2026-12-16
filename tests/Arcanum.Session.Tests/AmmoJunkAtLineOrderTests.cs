@@ -14,7 +14,7 @@ namespace Arcanum.Session.Tests;
 
 // ARC-SCRIPT-4519 (ledger IAT41; exe 0x4658E0, 0x464830, 0x578EA0, 0x463540): over a host that applies at a line the remove-item script (28) of an ammunition stack a spend empties or the hero drops whole,
 // and of the one item a junk pile releases, runs at its line while the stack still holds its units (or the pile still stands), and only then is the stack deleted and the new stack made (or the pile
-// destroyed and the item dropped). The probe reads the session at the line; this host answers AppliesAtLine but applies no effect group itself (the real host does, in AreaAmmoJunkAtLineTests). Synthetic seeds, invented script numbers.
+// destroyed and the item dropped). The probe reads the session at the line; this host applies no effect group itself (the real host does, in AreaAmmoJunkAtLineTests). Synthetic seeds, invented script numbers.
 [TestClass]
 public sealed class AmmoJunkAtLineOrderTests
 {
@@ -23,7 +23,7 @@ public sealed class AmmoJunkAtLineOrderTests
     private static readonly SessionItemKind Bullets = new(SessionItemType.Ammo, 7059, 3301, 33301);
     private static readonly CellCoord There = new(120, 210);
 
-    // A host that answers AppliesAtLine; its removal script prints one line, and the probe is called when that line is asked.
+    // A host whose removal script prints one line, and the probe is called when that line is asked.
     private sealed class LineHost : ISessionItemScriptHost
     {
         private readonly RemoveItemScriptTests.Host _inner;
@@ -38,7 +38,6 @@ public sealed class AmmoJunkAtLineOrderTests
         public int Lines { get; private set; }
         public SessionPrintedLine PrintedLine(int script, int line) { Lines++; Probe(); return _inner.PrintedLine(script, line); }
         public SessionPrintedLine PrintedLineForNpc(int script, int line) { Lines++; Probe(); return _inner.PrintedLineForNpc(script, line); }
-        public bool AppliesAtLine(int map) => true;
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => _inner.Slot(attachee, point);
         public ScrScriptLookup Script(int number) => _inner.Script(number);
         public bool GlobalFlag(int index) => _inner.GlobalFlag(index);

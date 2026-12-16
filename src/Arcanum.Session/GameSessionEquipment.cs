@@ -392,9 +392,7 @@ public sealed partial class GameSessionOwner
             if (moved != SessionInsertVerdict.Accepted) return RejectWear(GameSessionFailure.InsertRefused, verdict: moved);
         }
         if (scripts is not null && (points.Count > 0 || current?.ScriptPoints.Count > 0))
-            return scripts.AppliesAtLine(_actor.Map.RuntimeMap)
-                ? EquipAtLine(entity, slot, item, points, current, insertCheck, scripts, item.HasItemSpells && triggers is not null)
-                : EquipWithScripts(entity, slot, item, points, current, insertCheck, scripts, revision, item.HasItemSpells && triggers is not null);
+            return EquipAtLine(entity, slot, item, points, current, insertCheck, scripts, item.HasItemSpells && triggers is not null);
         SessionInsertVerdict? verdict = null;
         if (current is not null)
         {
@@ -412,68 +410,7 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, current?.Entity, verdict, Version);
     }
 
-    // ARC-SCRIPT-042: the move of Equip with its item events (IE3–IE6), after the checks that come before any move.
-    private EquipmentMutationResult EquipWithScripts(string entity, EquipmentSlot slot, SessionWearableItem item, IReadOnlyList<int> points,
-        SessionWornItem? current, SessionInsertCheck insertCheck, ISessionItemScriptHost scripts, long revision, bool itemSpells)
-    {
-        var previous = _equipment.SlotOf(entity);
-        var items = new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = item.Item.MagickTechComplexity };
-        if (current is not null) items[current.Entity] = current.Item.MagickTechComplexity;
-        var (map, flagVersion) = (_actor.Map, _flags.Version);
-        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, items);
-        bool Stale() => _revision != revision || _actor.Map != map || _flags.Version != flagVersion;
-        EquipmentMutationResult Refused(GameSessionFailure failure, SessionInsertVerdict? verdict = null) =>
-            RejectWear(failure, verdict: verdict) with { Scripts = runs.Runs };
-
-        // A ring moved between ring slots leaves with the points it was worn with.
-        RemovalRuns(runs, entity, previous is { } wornIn ? _equipment.Worn[wornIn].ScriptPoints : points, previous is not null);
-        SessionInsertVerdict? verdict = null;
-        var rolledBack = false;
-        if (current is null) InsertionRuns(runs, entity, points, wield: true);
-        else
-        {
-            RemovalRuns(runs, current.Entity, current.ScriptPoints, worn: true);
-            ThrowIfDisposed();
-            if (Stale()) return Refused(GameSessionFailure.StaleVersion);
-            if (runs.Failure != GameSessionFailure.None) return Refused(runs.Failure);
-            verdict = HeroInsertVerdict(HeroOverloaded(entity) ? SessionInsertVerdict.TooHeavy
-                : insertCheck(new SessionInventoryItem(current.Entity, CarriedFacts(current.Entity, current.Item.MagickTechComplexity))),
-                current.Item.MagickTechComplexity, room: HeroGridRoom(current.Entity, entity));
-            ThrowIfDisposed();
-            if (Stale()) return Refused(GameSessionFailure.StaleVersion, verdict);
-            if (verdict == SessionInsertVerdict.Accepted)
-            {
-                InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: false);
-                InsertionRuns(runs, entity, points, wield: true);
-            }
-            else
-            {
-                // The item goes back first, worn again when it was worn, then the occupant into the slot (0x464BC4).
-                rolledBack = true;
-                InsertionRuns(runs, entity, points, wield: previous is not null);
-                InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: true);
-            }
-        }
-        ThrowIfDisposed();
-        if (Stale()) return Refused(GameSessionFailure.StaleVersion, verdict);
-        runs.Prepare();
-        if (runs.Failure != GameSessionFailure.None) return Refused(runs.Failure, verdict);
-        if (rolledBack && !runs.Changes)
-            return new(GameSessionDisposition.NoChange, GameSessionFailure.None, EquipmentRefusal.None, null, verdict, Version)
-                { Scripts = runs.Runs, Messages = runs.Messages, RolledBack = true };
-        runs.Commit();
-        if (!rolledBack)
-        {
-            if (previous is { } worn) _equipment.Worn.Remove(worn);
-            _equipment.Worn[slot] = new(slot, entity, item.Item) { ScriptPoints = points, ItemSpells = itemSpells };
-            if (current is not null) PlaceInGrid(current.Entity, entity);
-        }
-        Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, rolledBack ? null : current?.Entity, verdict, Version)
-            { Scripts = runs.Runs, Messages = runs.Messages, RolledBack = rolledBack };
-    }
-
-    // ARC-SCRIPT-4395 (ledger IAT23; exe 0x464AE0, 0x4677B0, 0x467CB0): the move of Equip in the original's order, over a host that applies at a line. Every step of the move is made, then its scripts run at their line (every effect group applies as its
+    // ARC-SCRIPT-4395 (ledger IAT23; exe 0x464AE0, 0x4677B0, 0x467CB0): the move of Equip in the original's order. Every step of the move is made, then its scripts run at their line (every effect group applies as its
     // line runs, in action order): the item out of its place (25, 28 when it was worn), the occupant out of the slot (25, 28), the insert check, then the occupant into the inventory (21) and the item into the slot (24, 21); a refused check puts the item back
     // first (worn again when it was worn) and then the occupant, and their scripts run again (ledger IE6). A script never undoes a move and a run refused after lines applied keeps them (IAD4): the move stands and the result names the failure. The checks that
     // the original makes before any move were made by the caller.
@@ -485,7 +422,7 @@ public sealed partial class GameSessionOwner
         var previousRecord = previous is { } wornIn ? _equipment.Worn[wornIn] : null;
         var items = new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = item.Item.MagickTechComplexity };
         if (current is not null) items[current.Entity] = current.Item.MagickTechComplexity;
-        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items) { AtLine = true };
+        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items);
         var record = new SessionWornItem(slot, entity, item.Item) { ScriptPoints = points, ItemSpells = itemSpells };
         SessionInsertVerdict? verdict = null;
         var (rolledBack, lost) = (false, GameSessionFailure.None);
@@ -657,12 +594,12 @@ public sealed partial class GameSessionOwner
         // What the executor ran could have moved the item: it must still be worn in the slot it was checked in.
         if (triggers is not null && (_hero is null || !_equipment.Worn.TryGetValue(slot, out var still) || still.Entity != current.Entity))
             return Done(RejectWear(GameSessionFailure.StaleVersion, verdict: verdict));
-        if (scripts is not null && current.ScriptPoints.Count > 0 && scripts.AppliesAtLine(_actor.Map.RuntimeMap))
+        if (scripts is not null && current.ScriptPoints.Count > 0)
         {
             // ARC-SCRIPT-4395 (ledger IAT23; exe 0x467CB0, 0x464C80): the item leaves its slot first (wield off 25, remove item 28 at their line), then goes into the inventory (insert item 21); a script never undoes the move (IAD4).
             if (_revision >= long.MaxValue - EquipmentMoveRevisions) return Done(RejectWear(GameSessionFailure.RevisionExhausted, verdict: verdict));
             var atLine = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap,
-                new Dictionary<string, int>(StringComparer.Ordinal) { [current.Entity] = current.Item.MagickTechComplexity }) { AtLine = true };
+                new Dictionary<string, int>(StringComparer.Ordinal) { [current.Entity] = current.Item.MagickTechComplexity });
             _equipment.Worn.Remove(slot);
             Revise();
             RemovalRuns(atLine, current.Entity, current.ScriptPoints, worn: true);
@@ -681,26 +618,6 @@ public sealed partial class GameSessionOwner
             ThrowIfDisposed();
             if (_revision != long.MaxValue) Revise();
             return Done(new(GameSessionDisposition.Changed, failure, EquipmentRefusal.None, gone ? null : current.Entity, verdict, Version) { Scripts = atLine.Runs, Messages = atLine.Messages });
-        }
-        if (scripts is not null && current.ScriptPoints.Count > 0)
-        {
-            var (map, flagVersion) = (_actor.Map, _flags.Version);
-            var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap,
-                new Dictionary<string, int>(StringComparer.Ordinal) { [current.Entity] = current.Item.MagickTechComplexity });
-            RemovalRuns(runs, current.Entity, current.ScriptPoints, worn: true);
-            InsertionRuns(runs, current.Entity, current.ScriptPoints, wield: false);
-            ThrowIfDisposed();
-            if (_revision != revision || _actor.Map != map || _flags.Version != flagVersion)
-                return Done(RejectWear(GameSessionFailure.StaleVersion, verdict: verdict) with { Scripts = runs.Runs });
-            runs.Prepare();
-            if (runs.Failure != GameSessionFailure.None) return Done(RejectWear(runs.Failure, verdict: verdict) with { Scripts = runs.Runs });
-            runs.Commit();
-            _equipment.Worn.Remove(slot);
-            if (gridSlot is { } into) _inventory.Grid[current.Entity] = new(current.Entity, into, width, height);
-            else PlaceInGrid(current.Entity, null);
-            Revise();
-            return Done(new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, current.Entity, verdict, Version)
-                { Scripts = runs.Runs, Messages = runs.Messages });
         }
         _equipment.Worn.Remove(slot);
         if (gridSlot is { } target) _inventory.Grid[current.Entity] = new(current.Entity, target, width, height);

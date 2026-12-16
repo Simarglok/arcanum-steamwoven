@@ -1,3 +1,6 @@
+using System.Text;
+using Arcanum.Data;
+using Arcanum.Data.Messages;
 using Arcanum.Scripting.Dialog;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Scripting.Tests.Dialog.DialogConversationTests;
@@ -136,11 +139,96 @@ public sealed class DialogPartyTests
         Assert.AreEqual(DialogCommandAttemptOutcome.Indeterminate, conversation.Effects.Single().Outcome);
     }
 
+    // ARC-SCRIPT-4639: the generated refusal is one NPC line of the reason (2900: low level) and one PC line 600..699.
+    private static DialogConversation RefusedTalk(string replies, Party party, Ports ports, string overrides = "", IDialogHostilePort? hostile = null)
+    {
+        var mes = MesFile.Parse(Encoding.ASCII.GetBytes("{600}{Fine.}{2900}{You are too green.}")).File!;
+        var files = GeneratedDialogFiles.Create(Enumerable.Repeat(mes, GeneratedDialogFiles.Count).ToArray()!);
+        var greeter = new DialogGreetingTests.FakeGreeter(DialogGreetingTests.Facts(),
+            new DialogGreetingSources(files, new MesFile?[4], overrides.Length == 0 ? null : Read(overrides)), [], DialogRuleProfile.Steamwoven, []);
+        return DialogConversation.Start(Read(Record("10", "?") + replies),
+            new DialogConversationRequest(new DialogNodeId(10), new DialogParticipants(new DialogId(700), Pc, Npc),
+                new DialogScriptLine(0), new DialogPcFacts(DialogPcGender.Male, 8, false, 0), new DialogSpeakerNames("Ada", "Bram")),
+            new DialogConversationPorts(ports, ports, Owner(), new World(), Greeting: greeter, Party: party, Hostile: hostile));
+    }
+
+    private static string Refusable(string response, string action) =>
+        Record("11", "Come.", iq: "1", response: response, action: action) + Record("30", "Together.", action: "MM 2")
+        + Record("40", "As you wish.") + Record("41", "x", iq: "1", response: "0");
+
+    private static Party Refusing() => new() { Waiting = true, Result = DialogJoinResult.Refused, RefusalLines = (2900, 2999) };
+
+    [TestMethod]
+    [DataRow("JO 0 30", "40")]
+    [DataRow("UW 0 30", "40")]
+    [DataRow("JO 0 30 lf 2 1", "40")]
+    public void A_refused_join_says_the_refusal_and_one_reply_follows_the_replys_own_response(string action, string response)
+    {
+        var ports = new Ports();
+        var conversation = RefusedTalk(Refusable(response, "LF 1 1, " + action), Refusing(), ports);
+
+        Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options.Single().Token).Status);
+        Assert.AreEqual("You are too green.", conversation.NpcLine!.Text);
+        var reply = conversation.Options.Single();
+        Assert.AreEqual(("Fine.", DialogOptionTransition.Direct, (DialogNodeId?)new DialogNodeId(40)), (reply.Text, reply.Transition, reply.Target));
+        // The rest of the string ran, the join node did not.
+        CollectionAssert.AreEqual(action.Contains("lf", StringComparison.Ordinal) ? new[] { "LF:1:1:900", "LF:2:1:900" } : ["LF:1:1:900"], ports.Commands);
+        Assert.AreEqual(DialogCommandAttemptOutcome.Rejected, conversation.Effects[1].Outcome);
+
+        Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(reply.Token).Status);
+        Assert.AreEqual(new DialogNodeId(40), conversation.CurrentNode);
+        Assert.AreEqual("As you wish.", conversation.NpcLine!.Text);
+    }
+
+    [TestMethod]
+    [DataRow("0", DialogEndKind.ReturnToScript, 1)]
+    [DataRow("-7", DialogEndKind.ReturnToScript, 7)]
+    public void The_reply_after_a_refusal_ends_as_the_clicked_reply_would(string response, DialogEndKind kind, int line)
+    {
+        var conversation = RefusedTalk(Refusable(response, "JO 0 30"), Refusing(), new Ports());
+        conversation.Select(conversation.Options.Single().Token);
+        conversation.Select(conversation.Options.Single().Token);
+        Assert.AreEqual((kind, line), (conversation.End!.Kind, conversation.End.ScriptLine!.Value.Value));
+    }
+
+    [TestMethod]
+    public void The_npcs_override_record_speaks_the_refusal()
+    {
+        var conversation = RefusedTalk(Refusable("40", "JO 0 30"), Refusing(), new Ports(), overrides: Record("12028", "Not yet."));
+        conversation.Select(conversation.Options.Single().Token);
+        Assert.AreEqual("Not yet.", conversation.NpcLine!.Text);
+    }
+
+    [TestMethod]
+    public void A_successful_join_runs_the_local_flag_after_it_and_enters_its_node()
+    {
+        var ports = new Ports();
+        var conversation = RefusedTalk(Refusable("40", "JO 0 30 lf 2 1"), new Party(), ports);
+
+        Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options.Single().Token).Status);
+        Assert.AreEqual(new DialogNodeId(30), conversation.CurrentNode);
+        CollectionAssert.AreEqual(new[] { "LF:2:1:900" }, ports.Commands);
+    }
+
+    // ARC-SCRIPT-4647: a JO returns 0 from the action string, so an insult reply with one joins with no insult.
+    [TestMethod]
+    public void An_insult_reply_with_a_join_joins_without_the_insult()
+    {
+        var party = new Party();
+        var conversation = RefusedTalk(Record("11", "i:", iq: "1", response: "40", action: "JO 0 30") + Record("30", "Together.")
+            + Record("31", "y", iq: "1", response: "0") + Record("40", "x"), party, new Ports());
+
+        Assert.AreEqual(DialogConversationSelectStatus.Continued, conversation.Select(conversation.Options.First().Token).Status);
+        Assert.AreEqual(new DialogNodeId(30), conversation.CurrentNode);
+        Assert.AreEqual(1, party.Commands.Count);
+    }
+
     internal sealed class Party : IDialogPartyPort
     {
         public bool Waiting { get; set; }
         public bool Throw { get; set; }
         public DialogJoinResult Result { get; init; } = DialogJoinResult.Accepted;
+        public (int First, int Last)? RefusalLines { get; init; }
         public List<DialogPartyQuery> Queries { get; } = [];
         public List<string> Commands { get; } = [];
 

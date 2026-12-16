@@ -14,7 +14,7 @@ namespace Arcanum.Session.Tests;
 
 // ARC-SCRIPT-4530 (ledger IAT41; exe 0x463540 → 0x467860): over a host that applies at a line the remove-item script (28) of the one item a junk pile of the map's data releases (the loot window's close, an NPC's pickup from it) runs at its
 // line while the pile still stands and the item is still in it, and only then is the pile destroyed and the item dropped on its cell. The map pile's items take their slot from a map row (the seed's container list). The host answers
-// AppliesAtLine but applies no effect group itself, so these pin the session's own state at the line; the effects applied at the line, which fail on a planned run, are in the viewer tests (AreaMapJunkAtLineTests). Synthetic seeds, invented script number.
+// applies no effect group itself, so these pin the session's own state at the line; the effects applied at the line, which fail on a planned run, are in the viewer tests (AreaMapJunkAtLineTests). Synthetic seeds, invented script number.
 [TestClass]
 public sealed class MapJunkAtLineOrderTests
 {
@@ -22,7 +22,7 @@ public sealed class MapJunkAtLineOrderTests
     private static readonly CellCoord PileCell = new(120, 210);
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
 
-    // A host that answers AppliesAtLine; its removal script prints one line, and the probe is called when that line is asked.
+    // A host whose removal script prints one line, and the probe is called when that line is asked.
     private sealed class LineHost : ISessionItemScriptHost
     {
         private readonly RemoveItemScriptTests.Host _inner;
@@ -37,7 +37,6 @@ public sealed class MapJunkAtLineOrderTests
         public int Lines { get; private set; }
         public SessionPrintedLine PrintedLine(int script, int line) { Lines++; Probe(); return _inner.PrintedLine(script, line); }
         public SessionPrintedLine PrintedLineForNpc(int script, int line) { Lines++; Probe(); return _inner.PrintedLineForNpc(script, line); }
-        public bool AppliesAtLine(int map) => true;
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => _inner.Slot(attachee, point);
         public ScrScriptLookup Script(int number) => _inner.Script(number);
         public bool GlobalFlag(int index) => _inner.GlobalFlag(index);

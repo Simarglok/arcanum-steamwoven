@@ -131,6 +131,22 @@ public sealed class NpcWieldItemScriptTests
 
     private static (EquipmentSlot, string)[] Worn(GameSessionOwner owner) => owner.QueryNpcWorn(Guard)!.Worn.Select(worn => (worn.Slot, worn.Item)).ToArray();
 
+    // ARC-SCRIPT-4628 (IAT22; 0x461CA0): without the NPC's context the wield-off run adds the effect to an object the session does not hold: the loot is made first and stays, the failure is named.
+    [TestMethod]
+    public void LootingAWornScriptedHelmetWithoutTheNpcsContextKeepsTheLootAndNamesTheFailure()
+    {
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() }).Owner!;
+        var helm = new SessionSeedItem("helm", Facts(SessionItemType.Armor, 3800, 1000, 0, null, SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem), null);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior,
+            new SessionMapInventorySeed([new(Guard, SessionHolderKind.Npc, true, false, [], ["helm"])], [helm])).Failure);
+        var world = new World();
+        world.Scripts.Slots[("helm", SessionScriptPoint.WieldOff)] = AddCharm;
+        world.Scripts.Slots[("helm", SessionScriptPoint.RemoveItem)] = Say;
+        var looted = owner.LootItem(owner.Version, Guard, "helm", _ => SessionInsertVerdict.Accepted, world.Scripts);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (looted.Disposition, looted.Failure));
+        CollectionAssert.AreEqual(new[] { "helm" }, owner.QueryPcInventory().Select(item => item.Entity).ToArray());
+    }
+
     // ARC-MAGIC-1743 (IE3, IE5, IE6): the hero loots a worn scripted item off a body; with the NPC's context its wield-off run changes the NPC's own effects (the NPC is the triggerer), without it the run meets another object.
     [TestMethod]
     public void LootingAWornScriptedHelmetRunsWieldOffOverTheNpcsOwnEffects()
@@ -142,11 +158,6 @@ public sealed class NpcWieldItemScriptTests
         var world = new World();
         world.Scripts.Slots[("helm", SessionScriptPoint.WieldOff)] = AddCharm;
         world.Scripts.Slots[("helm", SessionScriptPoint.RemoveItem)] = Say;
-        // Without the NPC's context the wield-off run adds the effect to an object the session does not hold: refused, nothing moved.
-        var refused = owner.LootItem(owner.Version, Guard, "helm", _ => SessionInsertVerdict.Accepted, world.Scripts);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
-        Assert.AreEqual(0, owner.QueryPcInventory().Count);
-
         var looted = owner.LootItem(owner.Version, Guard, "helm", _ => SessionInsertVerdict.Accepted, world.Scripts, npcWearer: world.NpcWieldScripts(Exterior, Guard));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (looted.Disposition, looted.Failure));
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Transfer, SessionEventKinds.PlayerEntity), (SessionScriptPoint.WieldOff, "helm"), (SessionScriptPoint.RemoveItem, "helm") },
@@ -248,7 +259,7 @@ public sealed class NpcWieldItemScriptTests
     }
 
     [TestMethod]
-    public void AScriptTheSessionCannotApplyLeavesThatItemInThePackAndTheOthersAreWielded()
+    public void AScriptTheSessionCannotApplyKeepsItsMoveAndTheOthersAreWielded()
     {
         using var owner = Open(("helm", 3800, 0), ("boots", 3802, 0));
         var world = new World();
@@ -257,8 +268,9 @@ public sealed class NpcWieldItemScriptTests
         world.Scripts.Slots[("helm", SessionScriptPoint.WieldOn)] = Broken;
         var result = owner.RewieldNpc(owner.Version, Guard, allSlots: true, world);
         Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition);
-        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Boots, "boots") }, Worn(owner));
-        Assert.AreEqual(("helm", GameSessionFailure.ItemScriptUnsupported), (result.Steps.First().Unsupported, result.Steps.First().Failure));
+        // The move is made before its script (IAD4): the item is worn and the walk names the failure.
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helm"), (EquipmentSlot.Boots, "boots") }, Worn(owner));
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, result.Failure);
         Assert.AreEqual(0, Charms(owner, world));
     }
 
@@ -277,15 +289,12 @@ public sealed class NpcWieldItemScriptTests
         Assert.AreEqual(1, owner.QueryNpcEffects(world.Target)!.Entries.Count(e => e.Number == Genius));
     }
 
-    // ARC-SCRIPT-4022: an effect on a skill a weapon is scored with is not modelled: its script is given up when a weapon choice follows; one on another skill runs.
+    // ARC-SCRIPT-4485 (IAT46): the move is made before its script, so an effect on a skill a weapon is scored with keeps nothing in the pack (the raised level itself is not read).
     [TestMethod]
-    [DataRow(EffectAttributeKind.BasicSkill, (int)Skill.Melee, false)]
-    [DataRow(EffectAttributeKind.BasicSkill, (int)Skill.Bow, false)]
-    [DataRow(EffectAttributeKind.BasicSkill, (int)Skill.Throwing, false)]
-    [DataRow(EffectAttributeKind.TechSkill, 1, false)]
-    [DataRow(EffectAttributeKind.BasicSkill, (int)Skill.PickPocket, true)]
-    [DataRow(EffectAttributeKind.TechSkill, 0, true)]
-    public void OnlyAnEffectOnAWeaponSkillGivesUpAScriptBeforeAWeaponChoice(EffectAttributeKind kind, int skill, bool worn)
+    [DataRow(EffectAttributeKind.BasicSkill, (int)Skill.Melee)]
+    [DataRow(EffectAttributeKind.TechSkill, 1)]
+    [DataRow(EffectAttributeKind.BasicSkill, (int)Skill.PickPocket)]
+    public void AnEffectOnAWeaponSkillKeepsTheScriptedItemWorn(EffectAttributeKind kind, int skill)
     {
         using var owner = Open(("helm", 3800, 0), ("sword", 3901, 0));
         var world = new World();
@@ -294,16 +303,14 @@ public sealed class NpcWieldItemScriptTests
         world.Weapon("sword", 3901, 10, 20);
         world.Scripts.Slots[("helm", SessionScriptPoint.WieldOn)] = AddCharm;
         owner.RewieldNpc(owner.Version, Guard, allSlots: true, world);
-        CollectionAssert.AreEqual(worn ? new[] { (EquipmentSlot.Helmet, "helm"), (EquipmentSlot.Weapon, "sword") } : [(EquipmentSlot.Weapon, "sword")], Worn(owner));
-        Assert.AreEqual(worn ? 1 : 0, Charms(owner, world));
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helm"), (EquipmentSlot.Weapon, "sword") }, Worn(owner));
+        Assert.AreEqual(1, Charms(owner, world));
     }
 
-    // ARC-SCRIPT-4042 (IV104): a ring that raises the dexterity over a melee level standing at its cap (7 at dexterity 8, 11 at 9) is worn, and the weapon choice reads
-    // the level under the new cap: the sword now beats the bow. A host that gives no level before the cap leaves the ring in the pack as before.
     [TestMethod]
     [DataRow(16, true, "sword")]
     [DataRow(8, true, "bow")]
-    [DataRow(null, false, "bow")]
+    [DataRow(null, true, "bow")]
     public void AScriptThatRaisesAKeyStatOverACappedWeaponSkillRunsAndTheChoiceReadsTheNewLevel(int? uncappedMelee, bool ringWorn, string weapon)
     {
         using var owner = Open(("ring", 3800, 0), ("sword", 3901, 0), ("bow", 3902, 0));
@@ -445,9 +452,9 @@ public sealed class NpcWieldItemScriptTests
         CollectionAssert.AreEqual(new[] { (EquipmentSlot.Boots, "boots") }, Worn(owner));
     }
     [TestMethod]
-    public void TheScriptThatMovedAWeaponSkillIsTheOneGivenUpNotALaterHarmlessRun()
+    public void AnAmuletThatMovesAWeaponSkillIsWornAndTheBetterWeaponStillReplacesTheOld()
     {
-        // The amulet (medallion slot, before the weapon's) changes the melee skill; the worn weapon's wield off is harmless and runs when the better one replaces it. The amulet is the one left in the pack.
+        // The amulet (medallion slot, before the weapon's) changes the melee skill; the worn weapon's wield off runs when the better one replaces it. Both moves are made.
         using var owner = Open(("amulet", 3803, 0), ("club", 3900, 1004), ("sword", 3901, 0));
         var world = new World();
         world.Scripts.Effects[Genius] = new(Genius, [new(EffectAttributeKind.BasicSkill, (int)Skill.Melee, EffectChangeOperator.Add, 1)]);
@@ -457,13 +464,13 @@ public sealed class NpcWieldItemScriptTests
         world.Scripts.Slots[("club", SessionScriptPoint.WieldOff)] = RemoveCharm;
         world.Weapon("sword", 3901, 10, 20);
         var result = owner.RewieldNpc(owner.Version, Guard, allSlots: true, world);
-        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Weapon, "sword") }, Worn(owner));
-        Assert.AreEqual("amulet", result.Steps.First().Unsupported);
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Medallion, "amulet"), (EquipmentSlot.Weapon, "sword") }, Worn(owner));
+        Assert.IsTrue(result.Steps.All(step => step.Unsupported is null));
         Assert.AreEqual(("club", "sword"), (result.Steps.Last().TakenOff, result.Steps.Last().Wielded));
     }
 
     [TestMethod]
-    public void StoredStatsThatDoNotFitTheCharacterRulesLeaveEveryScriptedItemInThePack()
+    public void StoredStatsThatDoNotFitTheCharacterRulesDoNotKeepAScriptedItemInThePack()
     {
         using var owner = Open(("helm", 3800, 0), ("boots", 3802, 0));
         var world = new World { Stored = [1, 2, 3] };
@@ -471,8 +478,8 @@ public sealed class NpcWieldItemScriptTests
         world.Wearable("boots", 3802, ArmorCoverage.Boots, 2);
         world.Scripts.Slots[("helm", SessionScriptPoint.WieldOn)] = AddCharm;
         var result = owner.RewieldNpc(owner.Version, Guard, allSlots: true, world);
-        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Boots, "boots") }, Worn(owner));
-        Assert.AreEqual(("helm", GameSessionFailure.ItemScriptUnsupported), (result.Steps.First().Unsupported, result.Steps.First().Failure));
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helm"), (EquipmentSlot.Boots, "boots") }, Worn(owner));
+        Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition);
     }
 
     // ARC-MAGIC-1830: the eye candy a moved item's script plays comes back with the result of the AI gate's re-wield (the regeneration's wield reads the same plan).

@@ -47,17 +47,6 @@ public sealed partial class GameSessionOwner
         return (walk, refusal);
     }
 
-    // ARC-SCRIPT-2880 (IE3; 0x467860 through 0x466E00): every item the walk takes out of the dying holder's list goes through the removal, which runs the item's remove-item script (point 28) with the dying object as the triggerer. The runs are made and prepared before anything
-    // applies (a run the session cannot apply refuses the destroy whole); without a script host an item with the point refuses it, never dropped with the script skipped. The script points are the seed row's and the slots the session kept or the made item inherits.
-    private RemovalScripted RunDestroyRemovals(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder, ISessionItemScriptHost? scripts, CellCoord? atLineCell = null, bool container = false)
-    {
-        // ARC-SCRIPT-4500 (IAT40): over a host that applies at a line the NPC's walk runs per item at its lines, so nothing is planned for it.
-        if (atLineCell is { } cell && WalkAtLinePlan(walk, map, holder, cell, scripts, true, container) is not null) return new(null, null);
-        var items = RemovalItems(walk, map, holder);
-        if (scripts is not null) return RunRemovalScripts(items.Select(item => (item.Entity, item.Points)).ToArray(), holder, scripts);
-        return items.Any(item => item.Points.Contains(SessionScriptPoint.RemoveItem)) ? new(RejectItem(GameSessionFailure.ItemScriptUnsupported), null) : new(null, null);
-    }
-
     // The walk's items with the script points they carry: the seed row's, or the slots the session kept or the made item inherits.
     private (string Entity, IReadOnlyList<int> Points)[] RemovalItems(IReadOnlyList<BodyItem> walk, SessionMapId map, string holder)
     {
@@ -66,10 +55,6 @@ public sealed partial class GameSessionOwner
             ? KnownScriptPoints(item.Entity, _inventory.Seeds.TryGetValue(map, out var seed) && seed.Items.TryGetValue(item.Entity, out var row) ? row.Facts : null)
             : KnownScriptPoints(item.Entity, added.TryGetValue(item.Entity, out var made) ? AddedItemFacts(made) : null))).ToArray();
     }
-
-    // The destroy's own changes and the runs' planned ones as the commit writes them together: false when they would not fit the budget (checked before the runs commit, so a refusal leaves everything as it was).
-    private bool RemovalChangesFit(RemovalScripted removal, IReadOnlyList<MapChangeEdit> edits) =>
-        removal.Runs is not { } runs || ChangesFit(EffectiveChanges([.. edits, .. runs.PlannedArtEdits]));
 
     /// <summary>ARC-WORLD-2493: why <see cref="DestroyMapNpc"/> would refuse the NPC (<see cref="GameSessionFailure.DropTileUnfit"/>, <see cref="GameSessionFailure.BudgetExceeded"/>), or null when it would destroy it (also for a destroyed NPC, which is left as it is); changes nothing. A script run checks it before it applies any effect; with <paramref name="scripts"/> also the dry run of the remove-item scripts of the items taken out (ARC-SCRIPT-2880), without it an item with one refuses (<see cref="GameSessionFailure.ItemScriptUnsupported"/>).</summary>
     public GameSessionFailure? DestroyMapNpcRefusal(SessionMapId map, string entity, CellCoord cell, ISessionItemScriptHost? scripts = null, SessionMapId? dropMap = null)
@@ -80,8 +65,8 @@ public sealed partial class GameSessionOwner
         if (_maps.Get(map, MapChangeKey.ForEntity(entity, ObjectDestroyedProperty)) == 1 || _walkingHolders.Contains(entity)) return null;
         var (walk, refusal) = PlanHolderDestroyDrop(map, entity, cell, SessionHolderKind.Npc, dropMap: dropMap);
         if (refusal != GameSessionFailure.None) return refusal;
-        // ARC-SCRIPT-2880: the dry run of the taken-out items' remove-item scripts finds a run the session cannot apply before the calling script applies anything.
-        return RunDestroyRemovals(walk, map, entity, scripts, cell).Done is { } dry ? dry.Failure : null;
+        // ARC-SCRIPT-2880, ARC-SCRIPT-4627: a removal script that cannot run is found before the calling script applies anything.
+        return WalkAtLinePlan(walk, map, entity, cell, scripts, true).Failure is var failure and not GameSessionFailure.None ? failure : null;
     }
 
     /// <summary>
@@ -108,16 +93,14 @@ public sealed partial class GameSessionOwner
 
         var (walk, refusal) = PlanHolderDestroyDrop(map, entity, cell, SessionHolderKind.Npc, dropMap: dropMap);
         if (refusal != GameSessionFailure.None) return new(GameSessionDisposition.Rejected, refusal, Version);
-        // ARC-SCRIPT-4500 (IAT40): over a host that applies at a line the party links go first and the walk runs per item at its lines, the destroyed flag last (0x43CCA0, 0x4639E0).
-        if (WalkAtLinePlan(walk, map, entity, cell, scripts, true) is { } linePlan) return DestroyMapNpcAtLine(linePlan, map, entity, cell, leaveLeaders, dropMap);
-        var removal = RunDestroyRemovals(walk, map, entity, scripts);
-        if (removal.Done is { } refused) return new(GameSessionDisposition.Rejected, refused.Failure, Version);
+        // ARC-SCRIPT-4500 (IAT40), ARC-SCRIPT-4627: with removal scripts to run the party links go first and the walk runs per item at its lines, the destroyed flag last (0x43CCA0, 0x4639E0).
+        var (linePlan, scriptFailure) = WalkAtLinePlan(walk, map, entity, cell, scripts, true);
+        if (scriptFailure != GameSessionFailure.None) return new(GameSessionDisposition.Rejected, scriptFailure, Version);
+        if (linePlan is not null) return DestroyMapNpcAtLine(linePlan, map, entity, cell, leaveLeaders, dropMap);
 
         // The seed's items lie where they dropped (the item.dropped map change), written with the destroy: one change, all refusals before the commit.
         var edits = new List<MapChangeEdit> { new(map, MapChangeKey.ForEntity(entity, ObjectDestroyedProperty), 1) };
         foreach (var item in walk.Where(item => item.Seed && item.Placed is null)) edits.Add(new(map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(cell)));
-        if (!RemovalChangesFit(removal, edits)) return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
-        removal.Runs?.Commit();
         var written = ApplyChanges(Version, null, edits);
         if (written.Disposition != GameSessionDisposition.Changed) return written;
         EndGoalsOfDestroyed(entity);
@@ -135,7 +118,7 @@ public sealed partial class GameSessionOwner
 
         DropWalk(walk, dropMap ?? map, cell, worn: true);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version) { Messages = removal.Runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }
 
     /// <summary>
@@ -163,29 +146,6 @@ public sealed partial class GameSessionOwner
     private void DropCreatedCritterItems((List<(SessionMapId Map, CellCoord Cell, List<BodyItem> Walk, string Holder)> Drops, GameSessionFailure Refusal) plan)
     {
         foreach (var (map, cell, walk, _) in plan.Drops) DropWalk(walk, map, cell, worn: true);
-    }
-
-    /// <summary>
-    /// ARC-SCRIPT-2903 (IE3, DD4, DD11): the remove-item scripts (point 28) of the items the planned drops take out of the dying created critters, each run with its critter as the triggerer and the item as the attachee, in the drops' order (each critter's
-    /// walk last item first), the result ignored: made and prepared before anything changes, as <see cref="DestroyMapNpc"/> does. The policy is that map NPC's: a run the session cannot apply, an item whose row or critter belongs to a map other than the shown one (the host answers for the shown map alone) or an item with the point and
-    /// no script host refuses the destroy whole (<see cref="GameSessionFailure.ItemScriptUnsupported"/> or the run's failure), never drops it with the script skipped; the destroy then changes nothing, so the critter stands until the refusal clears.
-    /// </summary>
-    private RemovalScripted RunCreatedDestroyRemovals((List<(SessionMapId Map, CellCoord Cell, List<BodyItem> Walk, string Holder)> Drops, GameSessionFailure Refusal) plan, ISessionItemScriptHost? scripts)
-    {
-        // ARC-SCRIPT-4500 (IAT40): over a host that applies at a line each critter's walk runs per item at its lines, so nothing is planned for it.
-        if (CreatedWalkAtLinePlans(plan.Drops, scripts) is not null) return new(null, null);
-        var items = new List<(string Item, string? Holder, IReadOnlyList<int> Points)>();
-        foreach (var (map, _, walk, holder) in plan.Drops)
-        {
-            foreach (var (entity, points) in RemovalItems(walk, map, holder))
-            {
-                if (!points.Contains(SessionScriptPoint.RemoveItem)) continue;
-                // The runs act on the shown map; a critter of another map is out of the host's reach.
-                if (scripts is null || map != _actor.Map) return new(RejectItem(GameSessionFailure.ItemScriptUnsupported), null);
-                items.Add((entity, holder, points));
-            }
-        }
-        return items.Count == 0 ? new(null, null) : RunRemovalScripts(items, scripts!);
     }
 
     // Each item leaves its holder in the walk's order; each placement sees the items still to come as not yet dropped (as a container's spill does), and a drop schedules the item's decay (0x468090). A worn item (an NPC's) is unequipped first.
@@ -221,8 +181,8 @@ public sealed partial class GameSessionOwner
         if (ContainerDestroyed(map, entity) || junkPile || _walkingHolders.Contains(entity)) return null;
         var (_, walk, refusal) = PlanContainerDestroy(map, entity, cell);
         if (refusal != GameSessionFailure.None) return refusal;
-        // ARC-SCRIPT-2880: the dry run of the taken-out items' remove-item scripts, as for an NPC.
-        return RunDestroyRemovals(walk, map, entity, scripts, cell, container: true).Done is { } dry ? dry.Failure : null;
+        // ARC-SCRIPT-2880: the refusal of the taken-out items' removal scripts, as for an NPC.
+        return WalkAtLinePlan(walk, map, entity, cell, scripts, true, container: true).Failure is var failure and not GameSessionFailure.None ? failure : null;
     }
 
     // The container's destroy as planned before anything changes: the regeneration a never generated 0x200 container runs first (null when none) and the walk after it.
@@ -259,16 +219,14 @@ public sealed partial class GameSessionOwner
         // The walk is planned over what the regeneration keeps, so a refused destroy has changed nothing.
         var (generation, walk, refusal) = PlanContainerDestroy(map, entity, cell);
         if (refusal != GameSessionFailure.None) return new(GameSessionDisposition.Rejected, refusal, Version);
-        // ARC-SCRIPT-4508 (IAT43): over a host that applies at a line the regeneration comes first and the walk runs per item at its lines, the destroyed condition last (0x4639E0).
-        if (WalkAtLinePlan(walk, map, entity, cell, scripts, true, container: true) is { } linePlan) return DestroyMapContainerAtLine(linePlan, generation, map, entity, cell);
-        var removal = RunDestroyRemovals(walk, map, entity, scripts);
-        if (removal.Done is { } refused) return new(GameSessionDisposition.Rejected, refused.Failure, Version);
+        // ARC-SCRIPT-4508 (IAT43), ARC-SCRIPT-4627: with removal scripts to run the regeneration comes first and the walk runs per item at its lines, the destroyed condition last (0x4639E0).
+        var (linePlan, scriptFailure) = WalkAtLinePlan(walk, map, entity, cell, scripts, true, container: true);
+        if (scriptFailure != GameSessionFailure.None) return new(GameSessionDisposition.Rejected, scriptFailure, Version);
+        if (linePlan is not null) return DestroyMapContainerAtLine(linePlan, generation, map, entity, cell);
 
         // The seed's items lie where they dropped (the item.dropped map change), written with the destroy: one change, all refusals before the commit.
         var edits = new List<MapChangeEdit> { destroyed };
         foreach (var item in walk.Where(item => item.Seed)) edits.Add(new(map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(cell)));
-        if (!RemovalChangesFit(removal, edits)) return new(GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded, Version);
-
         // 0x4639E0 regenerates a container with flag 0x200 first (0x463E20): the generation is one revision of its own, as the break's is.
         // ARC-SCRIPT-4521: the lines and the failure of the regeneration's runs come back with the destroy's result, before the walk's own.
         var regenerated = SessionRestockRegeneration.None;
@@ -278,7 +236,6 @@ public sealed partial class GameSessionOwner
             Revise();
         }
 
-        removal.Runs?.Commit();
         var written = ApplyChanges(Version, null, edits);
         if (written.Disposition != GameSessionDisposition.Changed) return generation is null ? written : new(written.Disposition, written.Failure != GameSessionFailure.None ? written.Failure : regenerated.FirstFailure, Version) { Messages = regenerated.PrintedLines };
         if (walk.Count > 0)
@@ -286,6 +243,6 @@ public sealed partial class GameSessionOwner
             DropWalk(walk, map, cell, worn: false);
             Revise();
         }
-        return new(GameSessionDisposition.Changed, regenerated.FirstFailure, Version) { Messages = [.. regenerated.PrintedLines, .. removal.Runs?.Messages ?? []] };
+        return new(GameSessionDisposition.Changed, regenerated.FirstFailure, Version) { Messages = regenerated.PrintedLines };
     }
 }

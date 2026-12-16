@@ -112,6 +112,7 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
         var grid = (AreaGridSession)world.Hero.Session!;
         var runtimeMap = world.Area.Snapshot.RuntimeMap;
         var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, world.Area.Snapshot.Objects, world.Combat, () => world.HeroCell, () => null, key => world.PcOverlay.IsRemoved(key),
+            placed: () => CompanionPlaces(runtimeMap), visitors: () => Companions(runtimeMap)?.CastVisitors() ?? [],
             held: Holds, objects: row => world.ObjectTargetsOrNull()?.Target(owner, row.Key, trapped => world.Use.IsTrap(trapped) == true), dropMap: () => world.DropMap());
         var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, world.Events,
             id => ItemSpells(id, true) ?? world.Combat.NpcItemSpells(owner, id) ?? world.Combat.ContainerItemSpells(owner, id));
@@ -125,6 +126,16 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
     }
 
     private bool Holds(string id) => world.Held().Contains(id);
+
+    // ARC-MAGIC-4644: the group's companions in the cast map, composed as the viewer's (SpellPlacedCompanions, SpellVisitingCompanions).
+    private AreaCompanionGroup? Companions(int runtimeMap) => world.Group() is { } group && group.Map.RuntimeMap == runtimeMap ? group : null;
+
+    private Dictionary<AreaObjectKey, (long X, long Y)?> CompanionPlaces(int runtimeMap)
+    {
+        var placed = new Dictionary<AreaObjectKey, (long X, long Y)?>();
+        Companions(runtimeMap)?.PlaceForCast(placed);
+        return placed;
+    }
 
     public SessionSpellCaster? Caster => Cast()?.Caster;
     public AreaSpellCastMap? CastMap => Cast()?.Map;

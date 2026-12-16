@@ -85,7 +85,7 @@ public sealed class RemoveItemScriptTests
     }
 
     [TestMethod]
-    public void The_plan_makes_a_dry_run_and_a_remove_item_run_the_session_cannot_apply_refuses_the_destroy_with_no_effect()
+    public void The_plan_runs_nothing_and_a_remove_item_run_the_session_cannot_finish_keeps_the_destroy()
     {
         using var owner = Hero();
         var good = Hosted(owner, C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
@@ -93,12 +93,13 @@ public sealed class RemoveItemScriptTests
         Assert.IsNull(plan.Refusal);
         Assert.AreEqual((0L, (bool?)false, false), (owner.Version.Revision, ReadFlag(owner, 3), owner.IsItemDestroyed("torn")), "the plan applies nothing");
 
+        // ARC-SCRIPT-4627: the run applies at its line, so the plan has nothing to refuse and the destroy keeps what applied (IAD4).
         var bad = Hosted(owner, C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
-        Assert.IsNotNull(owner.QueryNamedItemDestroy("corpse", 5607, bad).Refusal);
-        var refused = owner.DestroyNamedItem(owner.Version, "corpse", 5607, bad);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L), (refused.Disposition, refused.Failure, owner.Version.Revision));
-        Assert.IsFalse(owner.IsItemDestroyed("torn"));
-        CollectionAssert.AreEqual(new[] { "note", "boots", "torn", "helmet" }, List(owner, "corpse"));
+        Assert.IsNull(owner.QueryNamedItemDestroy("corpse", 5607, bad).Refusal);
+        var done = owner.DestroyNamedItem(owner.Version, "corpse", 5607, bad);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (done.Disposition, done.Failure));
+        Assert.IsTrue(owner.IsItemDestroyed("torn"));
+        CollectionAssert.AreEqual(new[] { "note", "boots", "helmet" }, List(owner, "corpse"));
     }
 
     [TestMethod]

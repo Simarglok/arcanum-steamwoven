@@ -495,6 +495,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return null;
     }
 
+    /// <summary>ARC-SCRIPT-4671: whether an item run's hand-ups were applied as the run ended, so the outputs they left (lines, awards, floats,
+    /// schematics, creations, sounds) wait here for the viewer, which clears it as it takes them.</summary>
+    public bool HasItemHandUpOutputs { get; set; }
+
     private readonly List<SessionScriptMessage> _itemHandUpLines = [];
 
     /// <summary>ARC-SCRIPT-3597: the lines the item scripts run by handed-up item actions printed since the last call, in order, for the message window.</summary>
@@ -3244,6 +3248,21 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         public bool Failed => _scope.Failed is not null;
         /// <summary>ARC-SCRIPT-4377: the applier's reason for the request that failed at its line, when it gave one.</summary>
         public string? FailedWhy => _scope.FailedWhy;
+
+        // ARC-SCRIPT-4671: what the run left collected is applied as it ends, before the move's next run, with no item in use (as the viewer's own
+        // take applies a hand-up): that guard is for a move made while a use run applies, and would drop a destroy the run's check admitted.
+        public void ApplyHandUps()
+        {
+            if (!_host._session.HasItemScriptHandUps) return;
+            var mine = (_host._itemUse, _host._itemUser, _host._usedItem);
+            (_host._itemUse, _host._itemUser, _host._usedItem) = (null, null, null);
+            try
+            {
+                _host.ApplyItemScriptHandUps();
+                _host.HasItemHandUpOutputs = true;
+            }
+            finally { (_host._itemUse, _host._itemUser, _host._usedItem) = mine; }
+        }
 
         public void Dispose()
         {

@@ -53,28 +53,18 @@ public sealed class InsertDestroyScriptTests
     private static bool NpcHolds(GameSessionOwner owner, string npc, string item) => owner.QueryMapInventory(Exterior)!.Holders.Single(h => h.Entity == npc).Items.Any(i => i.Entity == item);
 
     [TestMethod]
-    public void A_give_whose_insert_item_run_destroys_the_item_applies_the_give_and_the_destroy()
+    public void A_give_whose_insert_item_run_destroys_the_item_needs_a_host_that_destroys_at_the_line()
     {
         var (owner, host, idol) = With();
         using var _ = owner;
-        host.Programs[Insert] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.Destroy, AttacheeObject), C(ScrCatalogue.Action.RemoveThisScript), C(ScrCatalogue.Action.ReturnRunDefault));
-        var revision = owner.Version.Revision;
+        host.Programs[Insert] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.Destroy, AttacheeObject), C(ScrCatalogue.Action.ReturnRunDefault));
         var given = owner.GiveItemToNpc(owner.Version, "virgil", idol, Accept, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, idol, revision + 1), (given.Disposition, given.Failure, given.Item, owner.Version.Revision));
-        // The removal from the hero, the insert-item run, then the removal from the NPC the destroy makes (with the NPC reading the line).
-        CollectionAssert.AreEqual(new[] { SessionScriptPoint.RemoveItem, SessionScriptPoint.InsertItem, SessionScriptPoint.RemoveItem }, given.Scripts.Select(run => run.Point).ToArray());
-        CollectionAssert.AreEqual(new[] { $"line 1 of {Remove}", $"npc line 1 of {Remove}" }, given.Messages.Select(message => message.Text).ToArray());
-        Assert.IsTrue(owner.IsItemDestroyed(idol));
-        Assert.IsFalse(NpcHolds(owner, "virgil", idol));
-        Assert.IsFalse(owner.QueryMadeItems().Any(item => item.Entity == idol));
-        Assert.IsNull(owner.QueryItemScriptSlot(idol, SessionScriptPoint.InsertItem));
-        Assert.AreEqual(true, host.GlobalFlag(3));
-        Assert.AreEqual(0, owner.TakeItemScriptHandUps().Count, "the destroy is the move's own, not handed to the host");
-        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
-        Assert.IsTrue(restored.IsItemDestroyed(idol));
+        // This host applies nothing at a line, so the destroy is left collected: the give stays and names the failure (IAD4). The installed destroys are pinned over the real host (AreaInsertDestroyOriginalTests).
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, idol), (given.Disposition, given.Failure, given.Item));
+        Assert.IsTrue(NpcHolds(owner, "virgil", idol));
+        Assert.IsFalse(owner.IsItemDestroyed(idol));
     }
 
-    // IV75: a script-made item's inherited insert-item script runs on a give (its array is the prototype's), though no seed row lists it.
     [TestMethod]
     public void A_script_made_item_runs_its_inherited_insert_item_script_on_a_give()
     {
@@ -96,7 +86,7 @@ public sealed class InsertDestroyScriptTests
     }
 
     [TestMethod]
-    public void What_a_destroy_of_the_inserted_item_cannot_apply_refuses_the_give_whole()
+    public void What_a_destroy_of_the_inserted_item_cannot_apply_fails_after_the_give()
     {
         foreach (var (array, type) in new (SessionPrototypeScript[], SessionItemType)[]
         {
@@ -110,15 +100,16 @@ public sealed class InsertDestroyScriptTests
             host.Programs[Insert] = Program(C(ScrCatalogue.Action.Destroy, AttacheeObject), C(ScrCatalogue.Action.ReturnRunDefault));
             var revision = owner.Version.Revision;
             var given = owner.GiveItemToNpc(owner.Version, "virgil", idol, Accept, scripts: host);
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (given.Disposition, given.Failure, owner.Version.Revision));
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (given.Disposition, given.Failure));
+        Assert.IsTrue(owner.Version.Revision > revision, "the move stays (IAD4)");
             Assert.IsFalse(owner.IsItemDestroyed(idol));
-            Assert.IsTrue(owner.QueryMadeItems().Any(item => item.Entity == idol));
+            Assert.IsTrue(NpcHolds(owner, "virgil", idol));
         }
     }
 
-    // The hero's own pickup is no installed destroyer's route (every one names an NPC): refused as before.
+    // The hero's own pickup is no installed destroyer's route (every one names an NPC): this host applies no line, so the pickup stays and the destroy is not made.
     [TestMethod]
-    public void A_destroy_of_the_item_the_hero_picks_up_stays_refused()
+    public void A_destroy_of_the_item_the_hero_picks_up_is_not_applied()
     {
         var (owner, host, idol) = With();
         using var _ = owner;
@@ -126,17 +117,19 @@ public sealed class InsertDestroyScriptTests
         host.Slots[("glove", SessionScriptPoint.InsertItem)] = Insert;
         var revision = owner.Version.Revision;
         var picked = owner.PickUpItem(owner.Version, "glove", Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (picked.Disposition, picked.Failure, owner.Version.Revision));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (picked.Disposition, picked.Failure));
+        Assert.IsTrue(owner.Version.Revision > revision, "the move stays (IAD4)");
     }
 
     [TestMethod]
-    public void A_destroy_of_another_object_in_an_insert_item_run_stays_the_hosts_and_is_refused_without_one()
+    public void A_destroy_of_another_object_in_an_insert_item_run_stays_the_hosts_and_fails_without_one()
     {
         var (owner, host, idol) = With([new(SessionScriptPoint.InsertItem, Insert, 0, 0)]);
         using var _ = owner;
         host.Programs[Insert] = Program(C(ScrCatalogue.Action.Destroy, TriggererObject), C(ScrCatalogue.Action.ReturnRunDefault));
         var revision = owner.Version.Revision;
         var given = owner.GiveItemToNpc(owner.Version, "virgil", idol, Accept, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (given.Disposition, given.Failure, owner.Version.Revision));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (given.Disposition, given.Failure));
+        Assert.IsTrue(owner.Version.Revision > revision, "the move stays (IAD4)");
     }
 }

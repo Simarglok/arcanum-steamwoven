@@ -114,15 +114,17 @@ public sealed class HolderGroundPileTests
     }
 
     [TestMethod]
-    public void A_get_run_the_session_cannot_apply_still_refuses_the_whole_move_with_nothing_on_the_ground()
+    public void A_get_run_the_session_cannot_apply_leaves_the_new_pile_on_the_tile_and_names_the_failure()
     {
         using var owner = Hero(scripts: true);
         var host = new Host(owner);
         host.Programs[GetScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnSkipDefault));
         var revision = owner.Version.Revision;
         var refused = owner.GiveGoldToNpc(owner.Version, "virgil", 40, GoldPile, Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
-        Assert.AreEqual((revision, 0), (owner.Version.Revision, owner.QueryPlacedItems().Count));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
+        // The source changed first: a failed run does not take the coins with it, the pile lies on the tile (ARC-SCRIPT-4505).
+        Assert.IsTrue(owner.Version.Revision > revision);
+        Assert.AreEqual("made:1", owner.QueryPlacedItems().Single().Entity);
     }
 
     [TestMethod]

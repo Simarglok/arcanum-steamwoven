@@ -309,6 +309,7 @@ Each section of the ledger lives in the file of its area; this index keeps one l
 | <a id="animated-scenery-arc-render-035"></a>[Animated scenery (ARC-RENDER-035)](ledger/world.md#animated-scenery-arc-render-035) | [World, maps and movement](ledger/world.md) | AS1–AS7 |
 | <a id="followers-across-maps-arc-res-076"></a>[Followers across maps (ARC-RES-076)](ledger/social.md#followers-across-maps-arc-res-076) | [Reaction, reputation and companions](ledger/social.md) | FM1–FM14 |
 | <a id="npc-recognition-arc-dev-172"></a>[NPC recognition in the hover name (ARC-DEV-172)](ledger/social.md#npc-recognition-in-the-hover-name-arc-dev-172) | [Reaction, reputation and companions](ledger/social.md) | NR1–NR3 |
+| <a id="refused-join-arc-script-4639"></a>[Refused join (ARC-SCRIPT-4639)](ledger/social.md#refused-join-arc-script-4639) | [Reaction, reputation and companions](ledger/social.md) | RF1–RF3 |
 | <a id="prototype-extraction-arc-res-085"></a>[Prototype extraction (ARC-RES-085)](ledger/data.md#prototype-extraction-arc-res-085) | [Data and loading](ledger/data.md) | PX1–PX6 |
 | <a id="sector-cache-arc-dev-102"></a>[Sector cache (ARC-DEV-102)](ledger/world.md#sector-cache-arc-dev-102) | [World, maps and movement](ledger/world.md) | CX1–CX6 |
 | <a id="sector-fold-arc-dev-104"></a>[Sector fold (ARC-DEV-104)](ledger/world.md#sector-fold-arc-dev-104) | [World, maps and movement](ledger/world.md) | CX7–CX9 |
@@ -327,6 +328,7 @@ Each section of the ledger lives in the file of its area; this index keeps one l
 | <a id="executable-triage-0x44-0x45-arc-res-108"></a>[Executable triage 0x44-0x45 (ARC-RES-108)](ledger/census-triage-0x44-0x45.md) | [Executable triage](ledger/census-triage-0x44-0x45.md) | 389 added: 95 implemented, 68 not implemented, 226 not relevant |
 | <a id="function-triage-of-0x420000-0x43ffff-arc-res-118"></a>[Function triage of 0x420000-0x43FFFF (ARC-RES-118)](ledger/census-triage-b.md#function-triage-of-0x420000-0x43ffff-arc-res-118) | [Function triage, slice B](ledger/census-triage-b.md) | 364 added: 39 implemented, 169 not implemented, 156 not relevant |
 | <a id="executable-triage-of-0x40-0x41-arc-res-117"></a>[Executable triage of 0x40-0x41 (ARC-RES-117)](ledger/census-triage-a.md#executable-triage-of-0x40-0x41-arc-res-117) | [Executable triage, slice A](ledger/census-triage-a.md) | 402 added: 37 implemented, 68 not implemented, 297 not relevant |
+| <a id="light-scheme-of-an-old-version-sector-arc-render-4653"></a>[Light scheme of an old-version sector (ARC-RENDER-4653)](ledger/world.md#light-scheme-of-an-old-version-sector-arc-render-4653) | [World, maps and movement](ledger/world.md) | OLS1–OLS3 |
 
 ## Decisions to revisit
 

@@ -94,8 +94,8 @@ public sealed class CreatedItemScriptTests
         var given = owner.GiveGoldToNpc(owner.Version, "virgil", 40, GoldPile, Accept, host);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, (int?)SessionScriptPoint.Get), (given.Disposition, given.Failure, given.DeclinedBy));
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Get, "made:1") }, Points(given), "the insert-item script is not run");
-        Assert.AreEqual((revision, gold, 0), (owner.Version.Revision, owner.QueryGold(), owner.QueryNpcGold("virgil")));
-        Assert.AreEqual(false, ReadFlag(owner, 3) == true, "a refused move applies none of its script's effects");
+        Assert.AreEqual((revision + 1, gold, 0), (owner.Version.Revision, owner.QueryGold(), owner.QueryNpcGold("virgil")));
+        Assert.AreEqual(true, ReadFlag(owner, 3), "the get script ran at its line: its write stays (IE1)");
         Assert.AreEqual("made:1", owner.GiveGoldToNpc(owner.Version, "virgil", 1, GoldPile, Accept, new Host(owner)).Item, "the entity the refusal did not use is the next one made");
     }
 
@@ -160,32 +160,34 @@ public sealed class CreatedItemScriptTests
         // The source's 21 sets flag 3; the new pile's get and insert-item scripts follow it (the original's order; each run is planned against the state before the move, so a later run does not see an earlier run's pending flag: the documented limit).
         host.Programs[SourceScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
         var moved = owner.MoveGoldBetweenNpcs(owner.Version, "merchant", "archer", 5, GoldPile, Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Changed, "made:1", 1L), (moved.Disposition, moved.Item, owner.Version.Revision));
+        // ARC-SCRIPT-4671: the source's run is written before the new pile's get run, whose set of the same flag then changes nothing.
+        Assert.AreEqual((GameSessionDisposition.Changed, "made:1", 2L), (moved.Disposition, moved.Item, owner.Version.Revision));
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.InsertItem, "coins"), (SessionScriptPoint.Get, "made:1"), (SessionScriptPoint.InsertItem, "made:1") }, Points(moved));
         Assert.AreEqual(true, ReadFlag(owner, 3));
     }
 
     [TestMethod]
-    public void A_new_piles_insert_script_that_the_session_cannot_apply_refuses_the_whole_move()
+    public void A_new_piles_insert_script_that_the_session_cannot_apply_keeps_the_move_and_names_the_failure()
     {
         using var owner = Hero();
         var host = new Host(owner);
         host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var revision = owner.Version.Revision;
         var given = owner.GiveGoldToNpc(owner.Version, "virgil", 40, GoldPile, Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision, 0), (given.Disposition, given.Failure, owner.Version.Revision, owner.QueryNpcGold("virgil")));
-        Assert.AreEqual(false, ReadFlag(owner, 3) == true, "the get run's flag was not applied either");
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 40), (given.Disposition, given.Failure, owner.QueryNpcGold("virgil")));
+        Assert.IsTrue(owner.Version.Revision > revision);
+        Assert.AreEqual(true, ReadFlag(owner, 3), "the earlier run was finished before the failing one, so its writes stand");
     }
 
     [TestMethod]
-    public void An_insert_check_refusal_after_the_get_script_applies_none_of_the_scripts_effects()
+    public void An_insert_check_refusal_after_the_get_script_keeps_the_scripts_effects()
     {
         using var owner = Hero();
         var host = new Host(owner);
         var refused = owner.GiveGoldToNpc(owner.Version, "virgil", 40, GoldPile, _ => SessionInsertVerdict.NoRoom, host);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, SessionInsertVerdict.NoRoom), (refused.Disposition, refused.Failure, refused.Verdict));
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Get, "made:1") }, Points(refused));
-        Assert.AreEqual(false, ReadFlag(owner, 3) == true);
+        Assert.AreEqual(true, ReadFlag(owner, 3), "what the get script did stays (IE1)");
     }
 
     [TestMethod]
@@ -212,8 +214,8 @@ public sealed class CreatedItemScriptTests
         var refused = owner.AddItemToNpc(owner.Version, "virgil", Bullets, Accept, (0, 10), host);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, (int?)SessionScriptPoint.Get), (refused.Disposition, refused.Failure, refused.DeclinedBy));
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Get, "made:1") }, Points(refused), "the insert-item script is not run");
-        Assert.AreEqual((revision, (SessionAmmoRecord?)null), (owner.Version.Revision, owner.QueryAmmo("made:1")));
-        Assert.AreEqual(false, ReadFlag(owner, 3) == true);
+        Assert.AreEqual((revision + 1, (SessionAmmoRecord?)null), (owner.Version.Revision, owner.QueryAmmo("made:1")));
+        Assert.AreEqual(true, ReadFlag(owner, 3), "what the get script did stays (IE1)");
     }
 
     [TestMethod]

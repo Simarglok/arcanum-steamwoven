@@ -130,6 +130,20 @@ public sealed class JunkPileDestroyScriptTests
         Assert.AreEqual(revision, owner.Version.Revision, "the destroy takes no revision of its own");
     }
 
+    // ARC-SCRIPT-4627: the destroyed item's run applies at its lines after the dissolve, so the lines before one the session cannot finish stay.
+    [TestMethod]
+    public void A_destroyed_items_run_the_session_cannot_finish_keeps_what_applied()
+    {
+        using var owner = PileOwner(rag: true);
+        var host = Hosted(owner);
+        host.Programs[CupScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
+        owner.StandingItemScripts = () => host;
+        owner.DestroyObject("cup");
+        Assert.IsTrue(owner.IsItemDestroyed("cup"));
+        Assert.IsTrue(ReadFlag(owner, 3) == true);
+        Assert.IsNull(owner.QueryItemScriptSlot("cup", SessionScriptPoint.RemoveItem), "no slot is left of the deleted item");
+    }
+
     [TestMethod]
     public void An_item_without_a_remove_item_script_destroyed_in_a_pile_runs_nothing()
     {

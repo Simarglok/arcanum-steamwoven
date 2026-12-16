@@ -77,15 +77,35 @@ public sealed class BarterSellWornScriptTests
         Assert.AreEqual(1, Charms(owner));
     }
 
+    // ARC-SCRIPT-4094 (ledger IAT50; 0x461CA0, 0x466640): the sale is made first and the scripts run at their lines: the hero's removal, then the merchant's wield on and insert item, each over the list the move left.
     [TestMethod]
-    public void A_run_the_session_cannot_apply_refuses_the_sale_and_leaves_no_worn_record()
+    public void The_scripts_of_a_worn_sale_run_after_the_item_is_on_the_merchant()
+    {
+        using var owner = Open();
+        var host = new NpcWieldItemScriptTests.Host();
+        foreach (var point in new[] { SessionScriptPoint.RemoveItem, SessionScriptPoint.WieldOn, SessionScriptPoint.InsertItem })
+            host.Slots[("kit:3", point)] = NpcWieldItemScriptTests.Say;
+        var seen = new List<(bool Hero, bool Merchant, bool Worn)>();
+        host.Printed = () => seen.Add((owner.QueryPcInventory().Any(item => item.Entity == "kit:3"),
+            owner.QueryHolderItems(Merchant)!.Any(item => item.Entity == "kit:3"), owner.QueryNpcWorn(Merchant)!.Worn.Any(worn => worn.Item == "kit:3")));
+        var points = new[] { SessionScriptPoint.RemoveItem, SessionScriptPoint.WieldOn, SessionScriptPoint.InsertItem };
+        var sold = owner.BarterSellWorn(owner.Version, Merchant, "kit:3", EquipmentSlot.Ring1, Ring(points), 0, default, Accept, scripts: host, npcWearer: Wield(host));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (sold.Disposition, sold.Failure));
+        CollectionAssert.AreEqual(points, sold.Scripts.Select(run => run.Point).ToArray());
+        // The hero's line is read on the hero's print path; the merchant's two lines read the merchant's.
+        Assert.AreNotEqual(0, seen.Count);
+        foreach (var state in seen) Assert.AreEqual((false, true, true), state);
+    }
+
+    [TestMethod]
+    public void A_run_the_session_cannot_apply_keeps_the_sale_and_names_the_failure()
     {
         using var owner = Open();
         var host = new NpcWieldItemScriptTests.Host();
         host.Slots[("kit:3", SessionScriptPoint.WieldOn)] = NpcWieldItemScriptTests.Broken;
-        var before = owner.Version;
-        var refused = owner.BarterSellWorn(owner.Version, Merchant, "kit:3", EquipmentSlot.Ring1, Ring(SessionScriptPoint.WieldOn), 0, default, Accept, scripts: host, npcWearer: Wield(host));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
-        Assert.AreEqual((before, 0, null), (owner.Version, Charms(owner), owner.QueryNpcWorn(Merchant)));
+        var sold = owner.BarterSellWorn(owner.Version, Merchant, "kit:3", EquipmentSlot.Ring1, Ring(SessionScriptPoint.WieldOn), 0, default, Accept, scripts: host, npcWearer: Wield(host));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (sold.Disposition, sold.Failure));
+        Assert.AreEqual(0, Charms(owner));
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Ring1, "kit:3") }, owner.QueryNpcWorn(Merchant)!.Worn.Select(worn => (worn.Slot, worn.Item)).ToArray());
     }
 }

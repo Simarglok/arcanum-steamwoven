@@ -68,7 +68,7 @@ public sealed partial class GameSessionOwner
         _lootedPile = found.Entity;
         try
         {
-            var report = new CreatedScripts { Defer = true };
+            var report = new CreatedScripts { AfterSource = true };
             var result = MoveUnits(source, count, into, into is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report, sourceFirst) : null, insert, report, () => HeroStackOfType(source.AmmoType), sourceFirst);
             if (result.Disposition == GameSessionDisposition.Changed && source.Units == count) CancelDecay(item);
             return result;

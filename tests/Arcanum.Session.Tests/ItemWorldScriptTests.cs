@@ -116,7 +116,7 @@ public sealed class ItemWorldScriptTests
         var no = new Host(HandedUp);
         no.Programs[HandedUp] = program;
         var refused = refusing.PickUpItem(before, "oid:tome", Accept, no);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, refusing.Version));
+        AssertKeptMove(refusing, before, refused);
         Assert.IsFalse(refusing.HasItemScriptHandUps);
     }
 
@@ -133,7 +133,7 @@ public sealed class ItemWorldScriptTests
         host.Programs[HandedUp] = program;
         var picked = owner.PickUpItem(owner.Version, "oid:tome", Accept, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-        CollectionAssert.AreEqual(new[] { 1, 2 }, host.TeleportsAsked.Select(asked => asked.Length).ToArray(), "the second ask counts the first run's teleport");
+        CollectionAssert.AreEqual(new[] { 1, 1 }, host.TeleportsAsked.Select(asked => asked.Length).ToArray(), "each run's teleport is checked by itself");
         var handed = owner.TakeItemScriptHandUps().SelectMany(handUp => handUp.Effects.Teleports).ToArray();
         Assert.AreEqual((2, 77, 5L, 6L, fade), (handed.Length, handed[0].RuntimeMap, (long)handed[0].X, (long)handed[0].Y, handed[0].Fade is not null));
 
@@ -142,7 +142,7 @@ public sealed class ItemWorldScriptTests
         var no = new Host(HandedUp);
         no.Programs[HandedUp] = program;
         var refused = refusing.PickUpItem(before, "oid:tome", Accept, no);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, refusing.Version));
+        AssertKeptMove(refusing, before, refused);
         Assert.IsFalse(refusing.HasItemScriptHandUps);
     }
 
@@ -351,7 +351,53 @@ public sealed class ItemWorldScriptTests
         // ARC-SCRIPT-2469: the get script (4) of the tome when a test gives it one: the first run of a pickup, ahead of the insert-item run.
         public int? GetScript { get; init; }
 
-        public ScrSlot? Slot(ScrObjectRef attachee, int point) => attachee.Code == "oid:tome" && point == SessionScriptPoint.InsertItem ? new ScrSlot(script, 0, 0)
+        // ARC-SCRIPT-4671: set, the host takes and applies what each run hands up as the run ends, as the shown map's use host does.
+        public GameSessionOwner? Applies { get; init; }
+        public List<ScrObjectStateChange> Applied { get; } = [];
+        private readonly HashSet<string> _killed = new(StringComparer.Ordinal);
+        public Action? Applying { get; set; }
+
+        // ARC-SCRIPT-4671: set, the host gives a quest experience request at its line, as the use host does.
+        public bool AppliesStates { get; init; }
+
+        public ISessionImmediateItemRun BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) =>
+            AppliesStates && Applies is { } session
+                ? new HandUpRun(new CollectedItemRun(rules, admission), ApplyHandUps)
+                {
+                    Options = new()
+                    {
+                        Rules = rules, Admission = admission,
+                        ApplyStateAtAction = fragment =>
+                        {
+                            // The write the use host's applier makes for a quest experience request.
+                            if (fragment.States is not [{ Kind: ScrStateKind.QuestExperience } request]) return false;
+                            var given = session.AwardQuestExperience(session.Version, request.Number);
+                            if (given.Award is { } award) addAward(award);
+                            return given.Disposition != GameSessionDisposition.Rejected;
+                        },
+                    },
+                }
+                : new HandUpRun(new CollectedItemRun(rules, admission), ApplyHandUps);
+
+        private void ApplyHandUps()
+        {
+            if (Applies is not { } session) return;
+            foreach (var handUp in session.TakeItemScriptHandUps())
+            {
+                Applying?.Invoke();
+                foreach (var change in handUp.Effects.WorldChanges.Where(change => change.Change == ScrWorldChange.SectorBlocked))
+                    Assert.AreNotEqual(GameSessionDisposition.Rejected, session.SetSectorBlocked(session.Version, new SessionMapId(handUp.Map), change.A, change.B, change.Blocked).Disposition);
+                foreach (var state in handUp.ObjectStates)
+                {
+                    Applied.Add(state.Change);
+                    if (state.Change == ScrObjectStateChange.Kill) _killed.Add(state.Object.Code);
+                }
+            }
+        }
+
+        public ScrSlot? Slot(ScrObjectRef attachee, int point) =>
+            point == ScrPoint.Dialog && Applies?.QueryObjectChange(new SessionMapId(attachee.Map), DialogKey(attachee.Code, "script")) is { } changed ? new ScrSlot((int)changed, 0, 0)
+            : attachee.Code == "oid:tome" && point == SessionScriptPoint.InsertItem ? new ScrSlot(script, 0, 0)
             : attachee.Code == "oid:tome" && point == SessionScriptPoint.Get && GetScript is { } get ? new ScrSlot(get, 0, 0)
             : point == ScrPoint.Dialog && KeptCritters.TryGetValue(attachee.Code, out var kept) ? kept : null;
         public ScrScriptLookup Script(int number) => Programs.TryGetValue(number, out var program) ? ScrScriptLookup.Of(program) : ScrScriptLookup.Missing;
@@ -402,7 +448,7 @@ public sealed class ItemWorldScriptTests
         }
 
         // "case" is the dead one (the host decides what its objects are), "other" is alive.
-        public bool? IsDead(ScrObjectRef obj) => obj.Code == "case" ? DeadCase : obj.Code == "other" ? false : null;
+        public bool? IsDead(ScrObjectRef obj) => _killed.Contains(obj.Code) ? true : obj.Code == "case" ? DeadCase : obj.Code == "other" ? false : null;
 
         // The other container ("other") has a different type, which the typed script must leave alone.
         public int? ObjectType(ScrObjectRef obj) => obj.Code == "case" ? TypeOfContainers : obj.Code == "other" ? ContainerType + 1 : null;
@@ -579,7 +625,7 @@ public sealed class ItemWorldScriptTests
         host.Names["oid:tome"] = DataName;
         host.Programs[HandedUp] = Program(Do(C(action, N(DataName), (Triggerer, 0), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        AssertKeptMove(owner, before, refused);
         Assert.AreEqual(0, host.StatesAsked.Count);
     }
 
@@ -591,7 +637,7 @@ public sealed class ItemWorldScriptTests
         var host = new Host(HandedUp) { ObjectStateAnswer = "no such thing" };
         host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.Destroy, (Attachee, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        AssertKeptMove(owner, before, refused);
         Assert.IsFalse(owner.HasItemScriptHandUps);
     }
 
@@ -607,21 +653,31 @@ public sealed class ItemWorldScriptTests
             states.Select(state => (state.Change, state.Object.Code)).ToArray());
     }
 
-    // ARC-SCRIPT-3597 (#3529): the insert-item run follows the get run of the same pickup; after a change a script could read, it is not made.
+    // ARC-SCRIPT-4671: a quest write applied at its line is not planned a second time, so the experience is given once.
     [TestMethod]
-    public void A_later_run_after_a_change_a_script_could_read_refuses_the_move()
+    public void Quest_experience_given_at_its_line_is_given_once()
     {
-        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
-        var before = owner.Version;
-        var host = new Host(HandedUp) { GetScript = HandedUp, ObjectStateAnswer = null };
-        host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.Kill, (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
-        Assert.IsFalse(owner.HasItemScriptHandUps);
+        using var owner = Owner(withExperience: true);
+        var host = new Host(HandedUp) { Applies = owner, AppliesStates = true };
+        host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.GiveQuestExperience, (Triggerer, 0), N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var picked = owner.PickUpItem(owner.Version, "oid:tome", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        Assert.AreEqual(700, Points(owner), "the level 1 quest experience, once");
     }
 
-    // ARC-SCRIPT-4091 (ledger IHR1, IHR2): the get run damages the hero; the insert-item run of the same pickup is made when it asks nothing about shared state (item 6050's wield-on after its wield-off),
-    // and the requests stay in action order.
+    // ARC-SCRIPT-4671 (IAD4): an earlier run's writes are kept; a refused later run that applied nothing keeps no slot of its own.
+    [TestMethod]
+    public void A_refused_later_run_that_applied_nothing_keeps_no_once_guard_of_its_own()
+    {
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
+        var host = new Host(LaterRun) { GetScript = HandedUp };
+        host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.SetLocalFlag, N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        host.Programs[LaterRun] = Program(Do(C(ScrCatalogue.Action.SetLocalFlag, N(1))), Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(51), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
+        CollectionAssert.AreEqual(new[] { SessionScriptPoint.Get }, owner.QueryItemScriptSlots().Where(slot => slot.Entity == "oid:tome").Select(slot => slot.Point).ToArray());
+    }
+
+    // ARC-SCRIPT-4671: the get run damages the hero; the insert-item run of the same pickup follows it, and the requests stay in action order.
     private const int LaterRun = 921;
 
     private static ScrProgram DamageProgram() => Program(Do(C(ScrCatalogue.Action.Damage, (Triggerer, 0), N(1), N(0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
@@ -635,7 +691,7 @@ public sealed class ItemWorldScriptTests
     }
 
     [TestMethod]
-    public void A_later_run_that_asks_nothing_shared_follows_a_damage_and_the_requests_keep_their_order()
+    public void A_later_run_follows_a_damage_and_the_requests_keep_their_order()
     {
         using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
         var host = AfterDamage(Program(Do(C(ScrCatalogue.Action.ToggleItemInventoryDisplay, (Attachee, 0))), Do(C(ScrCatalogue.Action.Damage, (Triggerer, 0), N(2), N(0))),
@@ -645,22 +701,19 @@ public sealed class ItemWorldScriptTests
             owner.TakeItemScriptHandUps().SelectMany(handUp => handUp.ObjectStates).Select(state => state.Change).ToArray());
     }
 
+    // ARC-SCRIPT-4671: each run is finished before the next one, so a later run reads what the host applied of the run before it.
     [TestMethod]
-    [DataRow(false, DisplayName = "a question about shared state")]
-    [DataRow(true, DisplayName = "a request that holds later runs back")]
-    [DataRow(null, DisplayName = "a global variable read")]
-    public void A_later_run_that_depends_on_state_is_still_refused_after_a_damage(bool? request)
+    public void A_later_run_reads_what_the_host_applied_after_the_run_before_it()
     {
         using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
-        var before = owner.Version;
-        var host = AfterDamage(request switch
-        {
-            true => Program(Do(C(ScrCatalogue.Action.Kill, (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
-            false => Gated(C(ScrCatalogue.Condition.MonsterGenDisabled, N(GeneratorSlot))),
-            null => Program(Do(C(ScrCatalogue.Action.Assign, (LocalVariable, 0), ((byte)ScrValueKind.GlobalVariable, 1))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
-        });
-        var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        var host = new Host(LaterRun) { GetScript = HandedUp, ObjectStateAnswer = null, Applies = owner };
+        host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.LoopFor, (EveryContainer, 0))), Do(C(ScrCatalogue.Action.Kill, (Looped, 0))), Do(C(ScrCatalogue.Action.LoopEnd)),
+            Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        host.Programs[LaterRun] = Gated(C(ScrCatalogue.Condition.IsDead, (Looped, 0)));
+        var picked = owner.PickUpItem(owner.Version, "oid:tome", Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        Assert.AreEqual(ScrOutcome.RunDefault, picked.Scripts[^1].Run.Outcome, "the insert-item run found the containers the get run killed dead");
+        Assert.IsTrue(host.Applied.Count > 0 && host.Applied.All(change => change == ScrObjectStateChange.Kill));
         Assert.IsFalse(owner.HasItemScriptHandUps);
     }
 
@@ -670,45 +723,19 @@ public sealed class ItemWorldScriptTests
     private static SessionEffectDefinition ResistanceEffect => new(ResistEffect,
         [new Arcanum.Data.Characters.EffectChange(Arcanum.Data.Characters.EffectAttributeKind.Resistance, 0, Arcanum.Data.Characters.EffectChangeOperator.Add, -5)]);
 
+    // IHR2, ARC-SCRIPT-4671: the damage of a run lands before the next run adds a damage resistance effect.
     [TestMethod]
-    [DataRow(ResistEffect, GameSessionFailure.ItemScriptUnsupported, DisplayName = "a resistance effect")]
-    [DataRow(0, GameSessionFailure.None, DisplayName = "another effect")]
-    public void A_later_run_that_changes_the_damage_resistance_is_refused_after_a_damage(int resistance, GameSessionFailure expected)
+    public void A_damage_lands_before_a_later_run_changes_the_damage_resistance()
     {
         using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
-        var host = AfterDamage(Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(resistance == 0 ? XpEffect : resistance), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
-        Assert.AreEqual(expected, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
-    }
-
-    [TestMethod]
-    public void A_later_move_that_reads_a_variable_before_the_host_applied_a_damage_is_refused()
-    {
-        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get]);
-        owner.AttachItemScripts(prototype => prototype == 7800 ? [new(SessionScriptPoint.Examine, LaterRun, 0, 0)] : null);
-        var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
-        owner.CreateMadeItem(new(entity, new SessionItemKind(SessionItemType.Armor, 7800, 7801, 7802), SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
-        var host = AfterDamage(Program(Do(C(ScrCatalogue.Action.Assign, (LocalVariable, 0), ((byte)ScrValueKind.GlobalVariable, 1))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
+        var held = new List<bool>();
+        var host = new Host(LaterRun) { GetScript = HandedUp, ObjectStateAnswer = null, Applies = owner };
+        host.Applying = () => held.Add(owner.QueryHeroEffects()!.Effects.Any(effect => effect.Number == ResistEffect));
+        host.Programs[HandedUp] = DamageProgram();
+        host.Programs[LaterRun] = Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(ResistEffect), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.RunItemExamine(owner.Version, entity, host).Failure);
-        owner.TakeItemScriptHandUps();
-        Assert.AreEqual(GameSessionFailure.None, owner.RunItemExamine(owner.Version, entity, host).Failure);
-    }
-
-    [TestMethod]
-    [DataRow(3, GameSessionFailure.None, DisplayName = "a scenery's toggle")]
-    [DataRow(2, GameSessionFailure.ItemScriptUnsupported, DisplayName = "another object's toggle")]
-    public void A_later_move_before_the_host_applied_a_toggle_runs_only_after_a_scenery_s(int type, GameSessionFailure expected)
-    {
-        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get]);
-        owner.AttachItemScripts(prototype => prototype == 7800 ? [new(SessionScriptPoint.Examine, LaterRun, 0, 0)] : null);
-        var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
-        owner.CreateMadeItem(new(entity, new SessionItemKind(SessionItemType.Armor, 7800, 7801, 7802), SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
-        var host = new Host(LaterRun) { GetScript = HandedUp, ObjectStateAnswer = null, TypeOfContainers = type, Scenery = ["case"] };
-        host.Programs[LaterRun] = Program(Do(C(ScrCatalogue.Action.PrintLine, (Triggerer, 0), N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        host.Programs[HandedUp] = host.Programs[ScenerySwitch];
-        Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
-        Assert.AreEqual(ScrObjectStateChange.ToggleOff, host.StatesAsked.Single().Single().Change);
-        Assert.AreEqual(expected, owner.RunItemExamine(owner.Version, entity, host).Failure);
+        CollectionAssert.AreEqual(new[] { false }, held);
+        Assert.IsTrue(owner.QueryHeroEffects()!.Effects.Any(effect => effect.Number == ResistEffect));
     }
 
     [TestMethod]
@@ -718,23 +745,23 @@ public sealed class ItemWorldScriptTests
         var host = new Host(HandedUp) { GetScript = HandedUp, ObjectStateAnswer = null };
         host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.ToggleItemInventoryDisplay, (Attachee, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
-        CollectionAssert.AreEqual(new[] { 1, 2 }, host.StatesAsked.Select(asked => asked.Length).ToArray(), "the second ask counts the first run's request");
+        CollectionAssert.AreEqual(new[] { 1, 1 }, host.StatesAsked.Select(asked => asked.Length).ToArray(), "each run's requests are checked by themselves");
         Assert.AreEqual(2, owner.TakeItemScriptHandUps().Sum(handUp => handUp.ObjectStates.Count));
     }
 
     [TestMethod]
-    public void A_later_move_before_the_host_applied_a_readable_change_is_refused_until_it_is_taken()
+    public void A_later_move_is_made_after_the_host_applied_the_earlier_moves_change()
     {
         using var owner = Owner();
         owner.AttachItemScripts(prototype => prototype == 7800 ? [new(SessionScriptPoint.Examine, HandedUp, 0, 0)] : null);
         var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
         owner.CreateMadeItem(new(entity, new SessionItemKind(SessionItemType.Armor, 7800, 7801, 7802), SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
-        var host = new Host(HandedUp) { ObjectStateAnswer = null };
+        var host = new Host(HandedUp) { ObjectStateAnswer = null, Applies = owner };
         host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.Kill, (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         Assert.AreEqual(GameSessionFailure.None, owner.RunItemExamine(owner.Version, entity, host).Failure);
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.RunItemExamine(owner.Version, entity, host).Failure);
-        Assert.AreEqual(1, owner.TakeItemScriptHandUps().Count);
-        Assert.AreEqual(GameSessionFailure.None, owner.RunItemExamine(owner.Version, entity, host).Failure, "applied, so the next move reads the state as it is");
+        CollectionAssert.AreEqual(new[] { ScrObjectStateChange.Kill }, host.Applied);
+        Assert.IsFalse(owner.HasItemScriptHandUps);
+        Assert.AreEqual(GameSessionFailure.None, owner.RunItemExamine(owner.Version, entity, host).Failure);
     }
 
     // Script 1239 toggles the looped scenery: the session keeps the off flag of an item of the move only (IV25), so ARC-SCRIPT-3597 hands the toggle up; a host that cannot apply it refuses the move whole.
@@ -744,7 +771,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner();
         var before = owner.Version;
         var refused = owner.PickUpItem(before, "oid:tome", Accept, new Host(ScenerySwitch));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        AssertKeptMove(owner, before, refused);
     }
 
     [TestMethod]
@@ -851,7 +878,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner();
         var before = owner.Version.Revision;
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(ToggleGen)).Disposition);
-        Assert.AreEqual((true, before + 1), (Blocked(owner), owner.Version.Revision), "one revision for the pickup and the toggle");
+        Assert.AreEqual((true, before + 2), (Blocked(owner), owner.Version.Revision), "the move and the toggle, one revision each");
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(true, Blocked(restored), "the blocked bit survives a save");
 
@@ -918,20 +945,20 @@ public sealed class ItemWorldScriptTests
     }
 
     [TestMethod]
-    public void A_later_move_reads_the_hand_ups_the_host_has_not_applied()
+    public void A_later_move_reads_what_the_host_applied_of_the_earlier_one()
     {
         using var sector = Owner();
-        Assert.AreEqual(GameSessionDisposition.Changed, TwoMoves(sector, ToggleSector, ToggleSector, new Host(ToggleSector)).Disposition);
-        CollectionAssert.AreEqual(new[] { true, false }, sector.TakeItemScriptHandUps().SelectMany(handUp => handUp.Effects.WorldChanges).Select(change => change.Blocked).ToArray());
-
-        using var create = Owner();
-        var host = new Host(MakeObject) { CreationAnswer = null };
-        Assert.AreEqual(GameSessionDisposition.Changed, TwoMoves(create, MakeObject, MakeObject, host).Disposition);
-        Assert.AreEqual(2, host.CreationsAsked, "the waiting creation is checked with the new one");
+        var toggles = new Host(ToggleSector) { Applies = sector };
+        var blocked = new List<bool>();
+        // Read as each hand-up is about to be applied: the sector as the earlier move left it.
+        toggles.Applying = () => blocked.Add(sector.QuerySectorBlocked(new SessionMapId(Exterior.RuntimeMap), 1, 1));
+        Assert.AreEqual(GameSessionDisposition.Changed, TwoMoves(sector, ToggleSector, ToggleSector, toggles).Disposition);
+        Assert.AreEqual(2, blocked.Count);
+        Assert.IsFalse(sector.HasItemScriptHandUps);
 
         using var scheme = Owner(withExperience: true, experience: 999);
-        var refused = TwoMoves(scheme, SpendAndOpen, GiveBig, new Host(SpendAndOpen));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
+        var bought = TwoMoves(scheme, SpendAndOpen, GiveBig, new Host(SpendAndOpen) { Applies = scheme });
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (bought.Disposition, bought.Failure));
     }
 
     // ARC-SCRIPT-3586: create object is checked by the world host before anything applies, then handed up.
@@ -947,7 +974,7 @@ public sealed class ItemWorldScriptTests
         using var refused = Owner();
         var before = refused.Version;
         var result = refused.PickUpItem(before, "oid:tome", Accept, new Host(MakeObject) { CreationAnswer = "no world" });
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (result.Disposition, result.Failure, refused.Version));
+        AssertKeptMove(refused, before, result);
         Assert.IsFalse(refused.HasItemScriptHandUps);
     }
 
@@ -967,7 +994,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner(withExperience: true, experience: 999);
         var before = owner.Version;
         var refused = owner.PickUpItem(before, "oid:tome", Accept, new Host(SchemeThenAward));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        AssertKeptMove(owner, before, refused);
 
         using var after = Owner(withExperience: true, experience: 999);
         Assert.AreEqual(GameSessionDisposition.Changed, after.PickUpItem(after.Version, "oid:tome", Accept, new Host(AwardThenScheme)).Disposition);
@@ -982,7 +1009,7 @@ public sealed class ItemWorldScriptTests
         var before = owner.Version.Revision;
         var host = new Host(DistanceToHero);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Disposition);
-        Assert.AreEqual(((uint?)30, (uint?)60, before + 1), (Art(owner, "case"), Art(owner, "other"), owner.Version.Revision), "|dx| 10, |dy| 30 and |dx| 20, |dy| 60: the larger difference of each");
+        Assert.AreEqual(((uint?)30, (uint?)60, before + 2), (Art(owner, "case"), Art(owner, "other"), owner.Version.Revision), "|dx| 10, |dy| 30 and |dx| 20, |dy| 60: the larger difference of each");
         CollectionAssert.AreEqual(new[] { "case", SessionEventKinds.PlayerEntity, "other", SessionEventKinds.PlayerEntity }, host.PlaceReads.Select(read => read.Code).ToArray(), "each distance asks its first object, then its second");
     }
 
@@ -1006,7 +1033,7 @@ public sealed class ItemWorldScriptTests
         var host = new Host(DistanceToHero);
         host.Places.Remove("other");
         var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        AssertKeptMove(owner, before, refused);
         Assert.IsNull(Art(owner, "case"), "the first container's art change is not applied either");
     }
 
@@ -1019,7 +1046,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner(withExperience: true);
         var before = owner.Version.Revision;
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(SetQuest)).Disposition);
-        Assert.AreEqual((SessionQuestState.Accepted, before + 1), (owner.QueryQuest(1004)!.Value.Effective, owner.Version.Revision), "one revision for the pickup and the quest write");
+        Assert.AreEqual((SessionQuestState.Accepted, before + 2), (owner.QueryQuest(1004)!.Value.Effective, owner.Version.Revision), "the move and the quest write, one revision each");
         Assert.AreEqual(0, Points(owner));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())), RestoreOptions() with { Experience = ExperienceStateTests.Rules() });
         Assert.AreEqual(SessionQuestState.Accepted, restored.QueryQuest(1004)!.Value.Effective, "the quest survives a save");
@@ -1050,7 +1077,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner(withExperience: true);
         var before = owner.Version;
         var refused = owner.PickUpItem(before, "oid:tome", Accept, new Host(SetThenStop));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before, 0), (refused.Disposition, refused.Failure, owner.Version, Points(owner)));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 0), (refused.Disposition, refused.Failure, Points(owner)));
         Assert.IsNull(owner.QueryQuest(1004));
     }
 
@@ -1100,7 +1127,7 @@ public sealed class ItemWorldScriptTests
             using var owner = Owner(rules: rules);
             var before = owner.Version.Revision;
             Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(script)).Disposition, $"script {script}");
-            Assert.AreEqual((200, 1, before + 1), (Points(owner), owner.QueryHero()!.Level, owner.Version.Revision), $"script {script}: two awards of 100, one revision");
+            Assert.AreEqual((200, 1, before + 2), (Points(owner), owner.QueryHero()!.Level, owner.Version.Revision), $"script {script}: two awards of 100 in one script revision after the move's");
         }
         using var done = Owner(rules: rules);
         Assert.AreEqual(GameSessionDisposition.Changed, done.PickUpItem(done.Version, "oid:tome", Accept, new Host(SetThenGive)).Disposition);
@@ -1115,7 +1142,7 @@ public sealed class ItemWorldScriptTests
         using var raised = Owner(rules: rules, experience: 950);
         var version = raised.Version;
         var refused = raised.PickUpItem(version, "oid:tome", Accept, new Host(GiveTwice));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, version, 950), (refused.Disposition, refused.Failure, raised.Version, Points(raised)));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 950), (refused.Disposition, refused.Failure, Points(raised)));
         using var single = Owner(rules: rules, experience: 900);
         Assert.AreEqual(GameSessionDisposition.Changed, single.PickUpItem(single.Version, "oid:tome", Accept, new Host(GiveSmall)).Disposition);
         Assert.AreEqual(1000, Points(single), "one award alone stays under the level");
@@ -1134,7 +1161,7 @@ public sealed class ItemWorldScriptTests
         using var before = Owner(rules: rules);
         var version = before.Version;
         var refused = before.PickUpItem(version, "oid:tome", Accept, new Host(XpThenGive));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, version, 0), (refused.Disposition, refused.Failure, before.Version, Points(before)), "the effect comes before the award in the same run: the run's collected change is not known to the award");
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 0), (refused.Disposition, refused.Failure, Points(before)), "the effect comes before the award in the same run: the run's collected change is not known to the award");
         Assert.IsFalse(before.QueryHeroEffects()!.Effects.Any(e => e.Number == XpEffect));
     }
 
@@ -1147,7 +1174,7 @@ public sealed class ItemWorldScriptTests
             using var owner = Owner(withExperience: true);
             var before = owner.Version.Revision;
             var moved = owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(script));
-            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, before + 1), (moved.Disposition, moved.Failure, owner.Version.Revision), $"script {script}: the pickup is the move's one revision");
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, before + 2), (moved.Disposition, moved.Failure, owner.Version.Revision), $"script {script}: the move's revision and the script's");
             var hero = owner.QueryHeroExperience()!;
             Assert.AreEqual((1300, 2), (hero.Experience, hero.Level), $"script {script}: the experience is added and the level written");
             var awards = owner.TakeItemScriptAwards();
@@ -1177,7 +1204,7 @@ public sealed class ItemWorldScriptTests
         using var after = Owner(withExperience: true);
         var before = after.Version;
         var refused = after.PickUpItem(before, "oid:tome", Accept, new Host(GiveThenStat));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before, 0), (refused.Disposition, refused.Failure, after.Version, Points(after)), "the run read the level the award has raised in the original");
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 0), (refused.Disposition, refused.Failure, Points(after)), "the run read the level the award has raised in the original");
         Assert.AreEqual(0, after.TakeItemScriptAwards().Count);
 
         using var first = Owner(withExperience: true);
@@ -1188,7 +1215,7 @@ public sealed class ItemWorldScriptTests
         using var ratio = Owner(withExperience: true);
         var ratioBefore = ratio.Version;
         var ratioRefused = ratio.PickUpItem(ratioBefore, "oid:tome", Accept, new Host(GiveThenRatio));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, ratioBefore), (ratioRefused.Disposition, ratioRefused.Failure, ratio.Version));
+        AssertKeptMove(ratio, ratioBefore, ratioRefused);
         using var ratioFirst = Owner(withExperience: true);
         var ratioPassed = ratioFirst.PickUpItem(ratioFirst.Version, "oid:tome", Accept, new Host(RatioThenGive));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (ratioPassed.Disposition, ratioPassed.Failure), "a ratio read before the award is the move's order");
@@ -1200,7 +1227,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner();
         var before = owner.Version;
         var refused = owner.PickUpItem(before, "oid:tome", Accept, new Host(SetInvalid));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        AssertKeptMove(owner, before, refused);
     }
 
     [TestMethod]
@@ -1211,7 +1238,7 @@ public sealed class ItemWorldScriptTests
             using var owner = Owner();
             var before = owner.Version;
             var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+            AssertKeptMove(owner, before, refused);
             Assert.IsNull(Art(owner, "case"));
         }
     }
@@ -1224,8 +1251,7 @@ public sealed class ItemWorldScriptTests
             using var owner = Owner();
             var before = owner.Version;
             var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
-            Assert.AreEqual(before, owner.Version);
+            AssertKeptMove(owner, before, refused);
             Assert.IsNull(Art(owner, "case"));
         }
     }
@@ -1236,7 +1262,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner();
         var before = owner.Version;
         var refused = owner.PickUpItem(before, "oid:tome", Accept, new WorldlessHost(new Host(Every)));
-        Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, before), (refused.Failure, owner.Version));
+        AssertKeptMove(owner, before, refused);
         Assert.IsNull(Art(owner, "case"));
     }
 
@@ -1257,7 +1283,7 @@ public sealed class ItemWorldScriptTests
         var before = owner.Version;
         var picked = owner.PickUpItem(before, "oid:tome", Accept, new Host(ToggleSelf));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-        Assert.AreEqual(before.Revision + 1, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
         Assert.IsTrue(Off(owner));
         Assert.AreEqual(1, owner.QueryObjectChange(Exterior, SessionItemOff.Key("oid:tome")));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
@@ -1292,7 +1318,7 @@ public sealed class ItemWorldScriptTests
             using var owner = Owner();
             var before = owner.Version;
             var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+            AssertKeptMove(owner, before, refused);
             Assert.IsFalse(Off(owner));
         }
     }
@@ -1328,7 +1354,7 @@ public sealed class ItemWorldScriptTests
         var before = owner.Version;
         var picked = owner.PickUpItem(before, "oid:tome", Accept, new Host(StoryRaise));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-        Assert.AreEqual(before.Revision + 1, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
         Assert.AreEqual(19, owner.QueryStoryState());
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(19, restored.QueryStoryState());
@@ -1360,7 +1386,7 @@ public sealed class ItemWorldScriptTests
         var before = owner.Version;
         Assert.IsNull(owner.QueryRumor(RumorNumber));
         Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(before, "oid:tome", Accept, new Host(RumorOfHero)).Failure);
-        Assert.AreEqual(before.Revision + 1, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
         var learned = owner.QueryRumor(RumorNumber);
         Assert.IsNotNull(learned);
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
@@ -1382,7 +1408,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner();
         var before = owner.Version;
         var refused = owner.PickUpItem(before, "oid:tome", Accept, new Host(RumorOutOfRange));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        AssertKeptMove(owner, before, refused);
     }
 
     private static MapChangeKey DialogKey(string code, string part) => MapChangeKey.ForEntity(code, "dialog." + part);
@@ -1397,7 +1423,7 @@ public sealed class ItemWorldScriptTests
         var host = new Host(ChangeLooped) { KeptCritters = { ["other"] = new(0, 0, 0) } };
         var picked = owner.PickUpItem(before, "oid:tome", Accept, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-        Assert.AreEqual(before.Revision + 1, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
         foreach (var code in new[] { "case", "other" }) Assert.AreEqual((long)ChangedTo, DialogChange(owner, code, "script"), code);
         Assert.AreEqual((5L, 6L), (DialogChange(owner, "case", "lf"), DialogChange(owner, "case", "ctr")), "the held flags and counters stay");
         Assert.AreEqual(2, host.PlannedSlots.Count);
@@ -1421,23 +1447,24 @@ public sealed class ItemWorldScriptTests
         var before = owner.Version;
         // "other" is looped too but the host keeps no slot for it: the whole move is refused, "case" included.
         var refused = owner.PickUpItem(before, "oid:tome", Accept, new Host(ChangeUnkept));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        AssertKeptMove(owner, before, refused);
         Assert.IsNull(DialogChange(owner, "case", "script"));
         // The hero's attachment has no home either.
-        var hero = owner.PickUpItem(before, "oid:tome", Accept, new Host(ChangeHero));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (hero.Disposition, hero.Failure));
+        using var another = Owner();
+        var hero = another.PickUpItem(another.Version, "oid:tome", Accept, new Host(ChangeHero));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (hero.Disposition, hero.Failure));
     }
 
-    // ARC-SCRIPT-2469 (IV40): the get run changes the dialog point of the looped critters, the insert-item run of the same move reads it before the commit writes it.
+    // ARC-SCRIPT-2469 (IV40): the get run changes the dialog point of the looped critters, the get run is finished before the insert-item run reads it.
     [TestMethod]
-    public void A_later_run_of_the_move_reads_the_pending_change_script_of_an_earlier_run()
+    public void A_later_run_of_the_move_reads_the_change_script_an_earlier_run_wrote()
     {
         using var owner = Owner(withExperience: true, scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
         var before = owner.Version;
-        var picked = owner.PickUpItem(before, "oid:tome", Accept, new Host(CallDialogOfLooped) { GetScript = ChangeLooped, KeptCritters = { ["other"] = new(0, 0, 0) } });
+        var picked = owner.PickUpItem(before, "oid:tome", Accept, new Host(CallDialogOfLooped) { GetScript = ChangeLooped, KeptCritters = { ["other"] = new(0, 0, 0) }, Applies = owner });
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
         Assert.AreEqual(SessionQuestState.Accepted, owner.QueryQuest(1004)!.Value.Effective, "the insert-item run called the changed number, not the held one (script 1000 is not installed)");
-        Assert.AreEqual(before.Revision + 1, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
 
         // The control: without the earlier change the held slot (script 1000) is not installed and the call does nothing.
         using var control = Owner(withExperience: true);
@@ -1463,7 +1490,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner();
         var before = owner.Version;
         var refused = owner.PickUpItem(before, "oid:tome", Accept, new WorldlessHost(new Host(ChangeLooped)));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        AssertKeptMove(owner, before, refused);
     }
 
     // ARC-SCRIPT-2375 (IV30): rename (92, CQ5) writes the name number of an item of the move.
@@ -1476,7 +1503,7 @@ public sealed class ItemWorldScriptTests
         var before = owner.Version;
         var picked = owner.PickUpItem(before, "oid:tome", Accept, new Host(RenameSelf));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-        Assert.AreEqual(before.Revision + 1, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
         Assert.AreEqual(RenamedTo, (int?)Renamed(owner));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(RenamedTo, (int?)Renamed(restored), "the name number survives a save");
@@ -1502,7 +1529,7 @@ public sealed class ItemWorldScriptTests
             using var owner = Owner();
             var before = owner.Version;
             var refused = owner.PickUpItem(before, "oid:tome", Accept, host);
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+            AssertKeptMove(owner, before, refused);
             Assert.IsNull(Renamed(owner));
         }
     }
@@ -1527,7 +1554,7 @@ public sealed class ItemWorldScriptTests
         Assert.IsTrue(probe.TryNext(1, 1000, out var expected));
         var before = owner.Version.Revision;
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(RandomRoll)).Disposition);
-        Assert.AreEqual((expected, expected, at.Draws + 1, before + 1), ((int)Art(owner, "case")!, (int)Art(owner, "other")!, owner.QueryRandom().Draws, owner.Version.Revision), "the number is the generator's next draw");
+        Assert.AreEqual((expected, expected, at.Draws + 1, before + 2), ((int)Art(owner, "case")!, (int)Art(owner, "other")!, owner.QueryRandom().Draws, owner.Version.Revision), "the number is the generator's next draw");
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(owner.QueryRandom(), restored.QueryRandom(), "the position survives a save");
     }
@@ -1551,14 +1578,15 @@ public sealed class ItemWorldScriptTests
         var at = owner.QueryRandom();
         var before = owner.Version;
         var refused = owner.PickUpItem(before, "oid:tome", Accept, new Host(RandomThenRefuse));
-        Assert.AreEqual((GameSessionDisposition.Rejected, before, at), (refused.Disposition, owner.Version, owner.QueryRandom()), "the draw of a refused move is not kept");
+        Assert.AreEqual((GameSessionDisposition.Changed, at), (refused.Disposition, owner.QueryRandom()), "the draw of a failed run is not kept");
         Assert.IsNull(Art(owner, "case"));
 
         using var spent = Owner();
         Assert.IsTrue(spent.RestoreRandom(new(spent.QueryRandom().Seed, long.MaxValue)));
         var version = spent.Version;
         var exhausted = spent.PickUpItem(version, "oid:tome", Accept, new Host(RandomRoll));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.RandomExhausted, version), (exhausted.Disposition, exhausted.Failure, spent.Version));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.RandomExhausted), (exhausted.Disposition, exhausted.Failure));
+        Assert.AreNotEqual(version, spent.Version);
     }
 
     // ARC-SCRIPT-2377 (IV45, CQ1, CQ2): get social class and get origin answer from the host's world part for each object they name.
@@ -1586,7 +1614,7 @@ public sealed class ItemWorldScriptTests
             using var owner = Owner();
             var before = owner.Version;
             var refused = owner.PickUpItem(before, "oid:tome", Accept, candidate);
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+            AssertKeptMove(owner, before, refused);
             Assert.IsNull(Art(owner, "case"));
         }
     }
@@ -1599,7 +1627,7 @@ public sealed class ItemWorldScriptTests
         var points = owner.QueryHeroFate()!.Value.Points;
         var before = owner.Version.Revision;
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(GrantFate)).Disposition);
-        Assert.AreEqual((points + 1, before + 1), (owner.QueryHeroFate()!.Value.Points, owner.Version.Revision));
+        Assert.AreEqual((points + 1, before + 2), (owner.QueryHeroFate()!.Value.Points, owner.Version.Revision));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(points + 1, restored.QueryHeroFate()!.Value.Points);
 
@@ -1665,6 +1693,15 @@ public sealed class ItemWorldScriptTests
         public SessionEffectDefinition? EffectDefinition(int number) => null;
     }
 
+    private sealed class HandUpRun(ISessionImmediateItemRun inner, Action apply) : ISessionImmediateItemRun
+    {
+        public ScrRunOptions Options { get; init; } = inner.Options;
+        public bool Applied => inner.Applied;
+        public bool Failed => inner.Failed;
+        public void ApplyHandUps() => apply();
+        public void Dispose() => inner.Dispose();
+    }
+
     // ARC-SCRIPT-3893 (ledger TZ68): a world with the one answer the tests ask; every other question throws.
     private sealed class InvisibleWorld(bool invisible) : ScrDelegatingQueries
     {
@@ -1722,27 +1759,32 @@ public sealed class ItemWorldScriptTests
             Program(Do(C(ScrCatalogue.Action.TransformObject, N(5000))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
             Program(Do(C(ScrCatalogue.Action.StopScriptEyeCandy, N(1), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
             Program(Do(C(ScrCatalogue.Action.FloatNewspaperHeadline, N(0), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
-            FlagIf(C(ScrCatalogue.Condition.IsWieldingItem, (Triggerer, 0), N(1))),
-            Program(Do(C(ScrCatalogue.Action.LoopFor, ((byte)ScrFocusKind.EveryPortalInVicinity, 0))), Do(C(ScrCatalogue.Action.LoopEnd)), Do(C(ScrCatalogue.Action.ReturnRunDefault))),
-            FlagIf(C(ScrCatalogue.Condition.HasItemNamed, (Triggerer, 0), N(1))),
         };
         foreach (var (program, index) in refusals.Select((program, index) => (program, index)))
         {
             using var owner = Owner();
             var before = owner.Version;
             var refused = owner.PickUpItem(before, "oid:tome", Accept, WorldHost(program, new InvisibleWorld(false)));
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version), $"program {index}");
+            AssertKeptMove(owner, before, refused);
         }
     }
 
+    // ARC-SCRIPT-4671: the earlier run is finished, so the world answers the later run's question.
     [TestMethod]
-    public void A_world_question_after_an_earlier_runs_effects_refuses_the_move()
+    public void A_world_question_after_an_earlier_runs_effects_is_answered()
     {
         var ask = FlagIf(C(ScrCatalogue.Condition.IsInvisible, (Triggerer, 0)));
         var effect = Program(Do(C(ScrCatalogue.Action.SetRumor, N(RumorNumber), (Triggerer, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
-        var before = owner.Version;
-        var refused = owner.PickUpItem(before, "oid:tome", Accept, WorldHost(ask, new InvisibleWorld(true), effect));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (refused.Disposition, refused.Failure, owner.Version));
+        var world = new InvisibleWorld(true);
+        var picked = owner.PickUpItem(owner.Version, "oid:tome", Accept, WorldHost(ask, world, effect));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 1), (picked.Disposition, picked.Failure, world.Asked));
+    }
+
+    // The insert-item script runs after the move was made (IAD4): a run the session cannot finish keeps the move and names the failure.
+    private static void AssertKeptMove(GameSessionOwner owner, GameSessionVersion before, InventoryMutationResult result)
+    {
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (result.Disposition, result.Failure));
+        Assert.AreNotEqual(before, owner.Version);
     }
 }

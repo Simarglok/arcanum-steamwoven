@@ -67,8 +67,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     /// <param name="heroKit">ARC-COMBAT-025: the durability values of the hero's starting kit (<see cref="AreaStartingHero.KitDurability"/>), so the items the hero
     /// wears answer an acid and take its damage (none when null: the hero's items are not reached).</param>
     /// <param name="dropMap">ARC-MAGIC-1232 (DW2): the shown map's drop map now (<see cref="AreaDropMap"/>), where a spell's weapon drop (Disarm) places the item as a critical drop does (none when null or when it answers null: the item lands on its holder's cell).</param>
-    /// <param name="visitors">ARC-DEV-076 (MIG3): the NPCs standing on this map whose rows belong to another map (the companions carried
-    /// from their home map), each with its entity and its row, asked at each query. They are targets, casters' party and critters like
+    /// <param name="visitors">ARC-DEV-076 (MIG3): the NPCs standing on this map whose rows are not among <paramref name="rows"/> (the companions carried
+    /// from their home map, or from another window of this map: ARC-MAGIC-4644), each with its entity and its row, asked at each query; one whose entity is a row already is not joined twice. They are targets, casters' party and critters like
     /// the map's own NPCs, found by identity through the combat host's resolver; they stand where <paramref name="placed"/> says (none:
     /// not on the map), never on their home-map cell (none when null).</param>
     public AreaSpellCastMap(GameSessionOwner session, int runtimeMap, AreaStepSnapshot steps, IEnumerable<AreaObjectRecord> rows, AreaCombatHost combat,
@@ -115,8 +115,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             ?? (row.Key.Kind == AreaSourceKind.Static && row.Key.Sector is not null ? AreaUseScriptHost.EntityId(row) : $"row:{row.Key.Kind}:{row.Key.SourceIndex}");
     }
 
-    // ARC-DEV-076 (MIG3): the companions carried here from another map join the rows by their entity (never the cell index: their row's
-    // cell is on their home map; the placed rows say where they stand).
+    // ARC-DEV-076 (MIG3), ARC-MAGIC-4644: the companions the rows do not hold join them by their entity (never the cell index: their row's
+    // cell is where they were at home; the placed rows say where they stand).
     private void SyncVisitors()
     {
         if (_visitors is null) return;
@@ -138,7 +138,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     }
 
     /// <summary>ARC-MAGIC-021: the cast's id of a row by its key, or null (a carried item). ARC-DEV-076 (MIG3): a visiting companion's
-    /// row, another map's, is found too (by its entity).</summary>
+    /// row, another map's or another window's, is found too (by its entity).</summary>
     public string? IdOf(AreaObjectKey key)
     {
         SyncVisitors();
@@ -445,6 +445,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             var result = _session.DamageObject(_session.Version, target, damage.HitPointDamage, source is not null);
             if (result.Hit is not { } hit)
             {
+                // ARC-SCRIPT-4548: a refused break may still have printed (a regeneration's runs): queued for the host to show, nothing else to read.
+                if (result.Messages.Count > 0) _objectHits.Add(new(id, new ObjectHitOutcome(0, 0, false, ObjectBreak.None, 0), SessionObjectHostSteps.None) { WitnessOnly = true, Messages = result.Messages });
                 // ARC-AI-2123 (GW1, GW8): a hit of 0 on an object that stays whole changes nothing and shows no damage, but the damage end still calls the witnesses (mode 1) for an attacker: queue a hit only they read.
                 if (source is not null && (result.Host & SessionObjectHostSteps.WitnessesHearAttack) != 0)
                 {
@@ -453,7 +455,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
                 }
                 return false;
             }
-            _objectHits.Add(new(id, hit, result.Host) { Breaker = BreakerEntity(id, attacker), Actor = source });
+            _objectHits.Add(new(id, hit, result.Host) { Breaker = BreakerEntity(id, attacker), Actor = source, Messages = result.Messages });
             if (source is not null) ObjectHitMade?.Invoke();
             return result.Disposition == GameSessionDisposition.Changed;
         }
@@ -592,6 +594,9 @@ public sealed record AreaObjectHit(string Id, ObjectHitOutcome Hit, SessionObjec
 
     /// <summary>ARC-AI-2123 (GW8): a hit of 0 that left the object whole and changed nothing: it has no damage to log, float or run a break for; only the guard witnesses (mode 1, loud) read it. <see cref="Hit"/> is then an empty outcome.</summary>
     public bool WitnessOnly { get; init; }
+
+    /// <summary>ARC-SCRIPT-4548: the lines a container's break printed (<see cref="SessionObjectDamageResult.Messages"/>), in order, for the host to show; empty when none.</summary>
+    public IReadOnlyList<SessionScriptMessage> Messages { get; init; } = [];
 }
 
 /// <summary>ARC-COMBAT-025: one hit that reached an item (lying on the ground or worn): its cast id, the durability result and the host's steps.</summary>

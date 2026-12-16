@@ -82,36 +82,17 @@ public sealed partial class GameSessionOwner
         if (triggers is not null && QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { Facts.Worn: true }) return;
         var facts = WithWieldScripts(entity, item.Facts, wearer.Host);
         var points = EquipmentDomain.MovePoints(facts.ScriptPoints);
-        // ARC-SCRIPT-4471 (ledger IAT35; exe 0x464C80 → 0x466E00 → 0x467860, 0x466640): over a host that applies at a line the item leaves its worn place first, then 25 and 28 run at their lines, then the item goes into the pack and 21 runs.
-        if (points.Count > 0 && wearer.Host.AppliesAtLine(_actor.Map.RuntimeMap) && _revision < long.MaxValue - 4 - TransferMoveRevisions)
+        // ARC-SCRIPT-4471 (ledger IAT35; exe 0x464C80 → 0x466E00 → 0x467860, 0x466640): the item leaves its worn place first, then 25 and 28 run at their lines, then the item goes into the pack and 21 runs.
+        // ARC-SCRIPT-4611: whatever map is shown; with the revision budget spent the item is taken off with no script run.
+        if (points.Count > 0 && _revision < long.MaxValue - 4 - TransferMoveRevisions)
         {
             TakeOffBrokenNpcAtLine(holder, entity, facts, points, wearer);
             return;
-        }
-        ItemScriptRuns? runs = null;
-        if (points.Count > 0 && _revision < long.MaxValue - 2)
-        {
-            var (revision, shownMap, seeds, flagVersion) = (_revision, _actor.Map, _inventory.SeedGeneration, _flags.Version);
-            runs = new ItemScriptRuns(this, wearer.Host, shownMap.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = facts.Complexity },
-                new NpcWearer(holder, wearer.Target, NpcStatsOverSheet(holder, wearer.Stored))) { NpcTriggerer = true };
-            RemovalRuns(runs, entity, points, worn: true, holder);
-            InsertionRuns(runs, entity, points, wield: false, holder);
-            ThrowIfDisposed();
-            if (_revision != revision || _actor.Map != shownMap || _inventory.SeedGeneration != seeds || _flags.Version != flagVersion) runs = null;
-            else
-            {
-                runs.Prepare();
-                if (runs.Failure != GameSessionFailure.None) runs = null;
-            }
-            runs?.Commit();
         }
         UnwearNpcItem(holder, entity);
         StoreInsertPlace(holder, entity);
         MarkCheckWield(holder);
         if (_revision != long.MaxValue) Revise();
-        if (runs is null) return;
-        try { ItemRunOutput?.Invoke(runs.Messages, runs.EyeCandies); }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
     }
 
     // ARC-SCRIPT-4471 (IAT35): the NPC's accepted take-off in the original's order. The item is unworn and its place noted (check-wield bit, 0x467860) before 25 and 28; the pack insertion (0x466640: place, bit again) and
@@ -122,7 +103,7 @@ public sealed partial class GameSessionOwner
         UnwearNpcItem(holder, entity);
         MarkCheckWield(holder);
         Revise();
-        var runs = new ItemScriptRuns(this, wearer.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = facts.Complexity }) { NpcTriggerer = true, AtLine = true };
+        var runs = new ItemScriptRuns(this, wearer.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = facts.Complexity }) { NpcTriggerer = true };
         bool Listed() => !IsItemDestroyed(entity) && QueryHolderItems(holder)?.Any(held => held.Entity == entity) == true;
         if (points.Contains(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, entity, holder, null);
         if (runs.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !IsItemDestroyed(entity)) runs.Run(SessionScriptPoint.RemoveItem, entity, holder, null);

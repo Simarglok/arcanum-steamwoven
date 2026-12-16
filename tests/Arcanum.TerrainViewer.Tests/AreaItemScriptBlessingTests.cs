@@ -122,6 +122,51 @@ public sealed class AreaItemScriptBlessingTests
     private static int[] Held(GameSessionOwner session, SessionBlessingKind kind) => session.QueryHeroBlessings(kind)!.Select(b => b.Number).ToArray();
     private static SessionEffect[] Effects(GameSessionOwner session) => session.QueryHeroEffects()!.Effects.ToArray();
 
+    // ARC-SCRIPT-4611: with no shown map the wield-on's effect applies at its line, so the next line reads the raised strength (the planned run refused a stat read after an effect change of the same run).
+    [TestMethod]
+    public void With_no_shown_map_a_later_line_reads_the_effect_an_earlier_line_added()
+    {
+        var reads = Script(
+            (Always, Do(ScrCatalogue.Action.GetStat, N(0), Triggerer, (2, 1)), Nothing),
+            (Always, Do(ScrCatalogue.Action.AddEffect, Triggerer, N(BlessingEffect), N(5)), Nothing),
+            (Always, Do(ScrCatalogue.Action.GetStat, N(0), Triggerer, (2, 0)), Nothing),
+            (Do(ScrCatalogue.Condition.Equal, (2, 0), (2, 1)), Do(ScrCatalogue.Action.SetGlobalFlag, N(4)), Do(ScrCatalogue.Action.SetGlobalFlag, N(3))),
+            (Always, Return, Return));
+        WithContent(reads, TakesOff(), content =>
+        {
+            var (session, inventory) = Start(content, rules: true);
+            using var _ = session;
+            inventory.EffectRules = Rule;
+            var worn = Wield(session, inventory);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (worn.Disposition, worn.Failure));
+            bool Flag(int index) => session.Flags.Read(new(new(Guid.NewGuid()), session.Flags.Version, new(index))).Value == true;
+            Assert.AreEqual((true, false), (Flag(3), Flag(4)), "the second read saw the added strength");
+            CollectionAssert.AreEqual(new[] { new SessionEffect(BlessingEffect, EffectCause.Item) }, Effects(session));
+        });
+    }
+
+    // ARC-SCRIPT-4611: a removal left collected (here after an eye candy) is planned over the list as the lines applied before it left it, not as it was before the move.
+    [TestMethod]
+    public void With_no_shown_map_a_collected_effect_removal_is_planned_over_the_list_the_applied_lines_left()
+    {
+        const int First = 60, Second = 61;
+        var removes = Script(
+            (Always, Do(ScrCatalogue.Action.RemoveEffect, Triggerer, N(First)), Nothing),
+            (Always, Do(ScrCatalogue.Action.PlayScriptEyeCandy, N(30), Triggerer), Nothing),
+            (Always, Do(ScrCatalogue.Action.RemoveEffect, Triggerer, N(Second)), Nothing),
+            (Always, Return, Return));
+        WithContent(removes, TakesOff(), content =>
+        {
+            var (session, inventory) = Start(content, rules: true);
+            using var _ = session;
+            foreach (var number in new[] { First, Second })
+                Assert.AreEqual(GameSessionDisposition.Changed, session.AddHeroEffect(session.Version, SessionEffectDefinition.FromRule(Rule(number)), EffectCause.Item).Disposition);
+            var worn = Wield(session, inventory);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (worn.Disposition, worn.Failure));
+            Assert.AreEqual(0, Effects(session).Length);
+        });
+    }
+
     [TestMethod]
     public void A_wield_adds_the_blessing_and_the_take_off_removes_it_through_a_called_script()
     {
@@ -174,21 +219,22 @@ public sealed class AreaItemScriptBlessingTests
     }
 
     [TestMethod]
-    public void A_host_without_a_blessing_rule_refuses_the_move_whole()
+    public void A_host_without_a_blessing_rule_refuses_the_run_and_applies_no_blessing()
     {
         WithContent(AddsBlessing(), TakesOff(), content =>
         {
             var (session, inventory) = Start(content, rules: false);
             using var _ = session;
             var worn = Wield(session, inventory);
-            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (worn.Disposition, worn.Failure));
+            // ARC-SCRIPT-4611 (IAD4): the item is worn before its script runs, so the refused run keeps the move and names the failure; no blessing applies.
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (worn.Disposition, worn.Failure));
             Assert.AreEqual(0, Held(session, SessionBlessingKind.Blessing).Length + Effects(session).Length);
-            Assert.AreEqual(0, session.TakeBlessingReceipts().Count, "a refused move leaves no message");
+            Assert.AreEqual(0, session.TakeBlessingReceipts().Count, "a refused run leaves no message");
         });
     }
 
     [TestMethod]
-    public void A_run_with_both_a_blessing_and_an_effect_action_is_refused()
+    public void With_no_shown_map_a_run_with_a_blessing_and_an_effect_action_applies_both_at_their_lines()
     {
         var both = Script((Always, Do(ScrCatalogue.Action.AddBlessing, N(Blessing), Triggerer), Nothing),
             (Always, Do(ScrCatalogue.Action.AddEffect, Triggerer, N(BlessingEffect), N(5)), Nothing), (Always, Return, Return));
@@ -197,8 +243,10 @@ public sealed class AreaItemScriptBlessingTests
             var (session, inventory) = Start(content, rules: true);
             using var _ = session;
             inventory.EffectRules = Rule;
-            Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, Wield(session, inventory).Failure);
-            Assert.AreEqual(0, Held(session, SessionBlessingKind.Blessing).Length + Effects(session).Length);
+            // ARC-SCRIPT-4611: each action applies at its line, as with a shown map (the planned run refused the pair).
+            Assert.AreEqual(GameSessionFailure.None, Wield(session, inventory).Failure);
+            CollectionAssert.AreEqual(new[] { Blessing }, Held(session, SessionBlessingKind.Blessing));
+            Assert.AreEqual(2, Effects(session).Length);
         });
     }
 

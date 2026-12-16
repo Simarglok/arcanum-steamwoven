@@ -139,6 +139,9 @@ public sealed class AreaGridSession : IGridSession
     /// <summary>ARC-WORLD-3897: asked for each step's admission; yes admits that one step past living critters, as <see cref="CrittersPass"/> does for all of them (the PC's
     /// middle walk step in combat under the Original rule mode, ledger LR12). Null or false changes nothing.</summary>
     public Func<CellCoord, CellCoord, bool>? StepPassesCritters { get; set; }
+    /// <summary>ARC-WORLD-4594: whether a T0 PC or NPC record is dead now (read for each step a critter record blocks); a dead one blocks no
+    /// step, in both rule modes, as in the original's tile test (<see cref="AreaOccupancyRules.Apply"/>). Null: nobody reads as dead.</summary>
+    public Func<Arcanum.Data.Area.AreaObjectKey, bool>? Dead { get; set; }
     /// <summary>ARC-WORLD-051: the runtime passage of the map's doors and windows (read at every assessment); null keeps
     /// their T0 rules.</summary>
     public Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? Portals { get; set; }
@@ -198,11 +201,12 @@ public sealed class AreaGridSession : IGridSession
     {
         var occupancy = Occupancy?.Invoke();
         var pass = CrittersPass?.Invoke() == true;
+        var dead = Dead;
         var (result, evidence) = GridReplay.Run(State, target, batches, key =>
         {
             var assessment = Assess(key.From, key.To, key.Direction);
             var live = pass || StepPassesCritters?.Invoke(key.From, key.To) == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, key.From, key.Direction, occupancy)
-                : AreaOccupancyRules.Apply(assessment, key.From, key.Direction, occupancy);
+                : AreaOccupancyRules.Apply(assessment, key.From, key.Direction, occupancy, dead);
             var gait = Gait?.Invoke() ?? MovementGait.Walk;
             if (live.Disposition == CardinalTraversalDisposition.Open && StepCharge?.Invoke(key, gait) is { } refusal)
                 live = new AreaStepVerdict(live.Coverage, CardinalTraversalDisposition.Blocked, refusal, true);

@@ -24,11 +24,9 @@ public sealed class DestroyRemoveScriptTests
         public Dictionary<int, ScrProgram> Programs { get; } = [];
         public List<string> Asked { get; } = [];
         // ARC-SCRIPT-4500: a host that applies at a line, and a probe called when a run asks for an item's script slot (the item's turn in the walk).
-        public bool AtLine { get; set; }
         public Action<string, int>? OnSlot { get; set; }
         // ARC-SCRIPT-4521: an item whose remove-item script is another number than the shared one.
         public Dictionary<string, int> Numbers { get; } = [];
-        public bool AppliesAtLine(int map) => AtLine;
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point)
         {
@@ -85,7 +83,7 @@ public sealed class DestroyRemoveScriptTests
         using var owner = With(SessionHolderKind.Npc);
         var host = Hosted(owner, FlagAndPrint());
         var result = owner.DestroyMapNpc(owner.Version, Exterior, "holder", Spot, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 2L), (result.Disposition, result.Failure, owner.Version.Revision), "the destroy and the drops");
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 6L), (result.Disposition, result.Failure, owner.Version.Revision), "the runs' lines, the destroyed flag and the walk's end (ARC-SCRIPT-4627)");
         CollectionAssert.AreEqual(new[] { "amulet", "relic" }, host.RemoveAsks, "the list is walked from its last item: the glass has no point, the bread no flag");
         CollectionAssert.AreEqual(new[] { new SessionScriptMessage(RemoveScript, 2, 0, $"npc line 2 of {RemoveScript}"), new SessionScriptMessage(RemoveScript, 2, 0, $"npc line 2 of {RemoveScript}") }, result.Messages.ToArray(), "an NPC triggerer reads its own line variant");
         Assert.AreEqual(true, ReadFlag(owner, 3), "the runs' flag write applied with the destroy");
@@ -101,7 +99,6 @@ public sealed class DestroyRemoveScriptTests
     {
         using var owner = With(SessionHolderKind.Npc);
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = true;
         var flagAtTurn = new Dictionary<string, long?>();
         GameSessionMutationResult? nested = null;
         host.OnSlot = (code, point) =>
@@ -132,7 +129,7 @@ public sealed class DestroyRemoveScriptTests
         Assert.IsNull(owner.DestroyMapContainerRefusal(Exterior, "holder", Spot, junkPile: false, host));
         Assert.AreEqual((0L, (bool?)false), (owner.Version.Revision, ReadFlag(owner, 3)), "the dry run applies nothing");
         var result = owner.DestroyMapContainer(owner.Version, Exterior, "holder", Spot, junkPile: false, host);
-        Assert.AreEqual((GameSessionDisposition.Changed, 2L), (result.Disposition, owner.Version.Revision));
+        Assert.AreEqual((GameSessionDisposition.Changed, 6L), (result.Disposition, owner.Version.Revision));
         CollectionAssert.AreEqual(new[] { new SessionScriptMessage(RemoveScript, 2, 0, $"line 2 of {RemoveScript}"), new SessionScriptMessage(RemoveScript, 2, 0, $"line 2 of {RemoveScript}") }, result.Messages.ToArray(), "a container is no NPC: the plain line variant");
         Assert.AreEqual(true, ReadFlag(owner, 3));
         Assert.IsNotNull(Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty));
@@ -146,7 +143,6 @@ public sealed class DestroyRemoveScriptTests
     {
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = true;
         var seen = new Dictionary<string, (bool AmuletLies, bool RelicLies, bool Destroyed)>();
         GameSessionMutationResult? nested = null;
         host.OnSlot = (code, point) =>
@@ -175,7 +171,6 @@ public sealed class DestroyRemoveScriptTests
     {
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = true;
         host.OnSlot = (code, point) =>
         {
             if (point == SessionScriptPoint.RemoveItem && code == "amulet") owner.DestroyItem(owner.Version, "relic", new ItemCondition(20, 0, 0, false));
@@ -195,7 +190,6 @@ public sealed class DestroyRemoveScriptTests
     {
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = true;
         var target = new SessionObjectTarget(Exterior, "holder", new SessionObjectBaseline
         {
             Kind = Arcanum.Simulation.Combat.DamageableObjectKind.Container, Points = 6, Material = Arcanum.Simulation.Combat.ObjectMaterial.Cloth, Cell = Spot,
@@ -237,7 +231,6 @@ public sealed class DestroyRemoveScriptTests
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
         host.Numbers["bread"] = RemoveScript;
-        host.AtLine = true;
         owner.AttachObjectBreakScripts(() => host);
         var target = BreakTarget();
         var seen = new Dictionary<string, (bool Amulet, bool Relic, bool Destroyed)>();
@@ -267,7 +260,6 @@ public sealed class DestroyRemoveScriptTests
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
         host.Numbers["bread"] = RemoveScript;
-        host.AtLine = true;
         owner.AttachObjectBreakScripts(() => host);
         var target = BreakTarget();
         SessionObjectDamageResult? nested = null;
@@ -289,7 +281,6 @@ public sealed class DestroyRemoveScriptTests
     {
         using var owner = With(SessionHolderKind.Container, new GameSessionLimits(maxChangesPerMap: 3));
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = true;
         owner.AttachObjectBreakScripts(() => host);
         var result = owner.DamageObject(owner.Version, BreakTarget(), 100);
         Assert.AreEqual((GameSessionDisposition.Changed, 0, 0), (result.Disposition, result.Messages.Count, host.RemoveAsks.Length), result.Failure.ToString());
@@ -297,14 +288,12 @@ public sealed class DestroyRemoveScriptTests
         Assert.IsNull(Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty), "the spill cell carries the items: no per-item write");
     }
 
-    // ARC-SCRIPT-4540: without an attached host (or one that does not apply at a line) the break spills as before and runs no script.
+    // ARC-SCRIPT-4540: without an attached host the break spills as before and runs no script.
     [TestMethod]
-    public void A_broken_container_without_a_line_host_spills_with_no_script_run()
+    public void A_broken_container_without_a_break_host_spills_with_no_script_run()
     {
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = false;
-        owner.AttachObjectBreakScripts(() => host);
         var result = owner.DamageObject(owner.Version, BreakTarget(), 100);
         Assert.AreEqual((GameSessionDisposition.Changed, 0, 0), (result.Disposition, result.Messages.Count, host.RemoveAsks.Length));
     }
@@ -338,17 +327,15 @@ public sealed class DestroyRemoveScriptTests
     }
 
     [TestMethod]
-    public void A_remove_item_run_the_session_cannot_apply_refuses_the_destroy_before_any_effect()
+    public void A_remove_item_run_the_session_cannot_finish_keeps_what_applied_and_the_destroy()
     {
         using var owner = With(SessionHolderKind.Npc);
         var bad = Hosted(owner, C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.DestroyMapNpcRefusal(Exterior, "holder", Spot, bad));
-        var refused = owner.DestroyMapNpc(owner.Version, Exterior, "holder", Spot, scripts: bad);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L, (bool?)false), (refused.Disposition, refused.Failure, owner.Version.Revision, ReadFlag(owner, 3)));
-        Assert.IsNull(Changed(owner, "holder", GameSessionOwner.ObjectDestroyedProperty));
-        Assert.IsNull(Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty));
-        var good = Hosted(owner, FlagAndPrint());
-        Assert.IsNull(owner.DestroyMapNpcRefusal(Exterior, "holder", Spot, good));
+        Assert.IsNull(owner.DestroyMapNpcRefusal(Exterior, "holder", Spot, bad), "the walk runs at its lines: nothing is planned to refuse (ARC-SCRIPT-4627)");
+        var done = owner.DestroyMapNpc(owner.Version, Exterior, "holder", Spot, scripts: bad);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (done.Disposition, done.Failure), "a script never undoes the destroy (IAD4)");
+        Assert.AreEqual(1L, Changed(owner, "holder", GameSessionOwner.ObjectDestroyedProperty));
+        Assert.IsNotNull(Changed(owner, "relic", GameSessionOwner.ItemDroppedProperty));
     }
 
     [TestMethod]

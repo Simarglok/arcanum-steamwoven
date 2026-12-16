@@ -79,6 +79,8 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [DAT R1 evidence record](research/dat-evidence.md)
 - [ARC-RES-005 dialogue evidence record](research/dialog-evidence.md)
 - [ARC-SCRIPT-4601 dialog triage: bank guard, herbalist, Gladys and Archibald](research/dialog-triage-4601.md)
+- [ARC-SCRIPT-4600 dialog triage: Vollinger recruitment and nested final-line transfers](research/dialog-triage-4600.md)
+- [ARC-MAGIC-4598 spell triage: the player's spell 60 at Virgil and Virgil's own heal](research/spell-triage-4598.md)
 - [ARC-WORLD-4599 navigation triage: corpse detours in combat and goal 7 walks to held tiles](research/nav-triage-4599.md)
 - [Research method and R1 boundary](research/method.md)
 - [Dead code and leftovers of old iterations (ARC-RES-3381)](research/dead-code-audit-2026-11-26.md): evidence table, owner questions and the removal issues under #3377

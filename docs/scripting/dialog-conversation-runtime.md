@@ -86,7 +86,7 @@ Source references are the function addresses listed under [Provenance](#provenan
 5. **Selection** consumes the token before the first effect, runs the reply action, then:
    positive response → next NPC node (new turn); `0` → `Ended(ReturnToScript, caller+1)`;
    negative `-n` → `Ended(ReturnToScript, n)`; an insult (below) first runs its rule; a trailing `JO 0 node` (or, with a party port,
-   `UW 0 node`) → join (or stop waiting), continue at node; a trailing `FL node` → run that node's action, show its line, `Ended(NpcFinalLine)`; an `FL` node absent from the DLG shows a blank line and ends the same way ([FLM1](../research/ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)); an `FL` node that is a Player record is used the same way (its text is the line, its action runs; [FLM2](../research/ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)).
+   `UW 0 node`) → join (or stop waiting), continue at node; a trailing `FL node` → run that node's action, show its line, `Ended(NpcFinalLine)`; an `FL` node absent from the DLG shows a blank line and ends the same way ([FLM1](../research/ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)); an `FL` node that is a Player record is used the same way (its text is the line, its action runs; [FLM2](../research/ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)). A `JO 0 node` or `FL node` inside that record's action runs the named node's action (for `JO` after the join; a refused one shows nothing); the line stays the record's and the dialog ends (FLM4).
    SCR continuation is reported, never executed.
 
 Text: NPC lines use the record text for a male PC and the alternate field for a female PC (a Player record used as a final line has no female text, so its own text is shown for either PC, FLM2).
@@ -101,8 +101,9 @@ whatever the PC gender, as in the source): Player `a e f k n s w y` (exact) are 
 `Generated` with their normal transition (their text is a generated phrase, [below](#generated-phrases-arc-script-043)); exact `i:` (ARC-WORLD-043) is the original's **insult**: offered as `Generated` with its normal transition, and
 picking it runs the reply's action, then a `ReactionCommand` of −10 (`DialogConversation.InsultReaction`) through the world
 port, then reads the effective reaction; at most 20 (`InsultEndsAtOrBelow`) the talk ends as `Ended(Insulted)` with no SCR
-continuation (the NPC's last words are its race line 1000 with the greeting port, [below](#insult-line-arc-script-1505)), above 20 its transition follows (0x4191E0). Without a world port, or
-with an action ending in `JO`/`UW`/`FL`/`ET` (the original then skips the insult, read for FL), it is offered blocked. `b h l p` (exact) and
+continuation (the NPC's last words are its race line 1000 with the greeting port, [below](#insult-line-arc-script-1505)), above 20 its transition follows (0x4191E0). An insult reply whose action holds
+`JO`/`UW`/`FL`/`ET` skips the insult, as the original does (the action string returns 0, ARC-SCRIPT-4647, ledger DR5): it is offered and picked as that
+transfer alone, with no reaction change and no world port needed. Without a world port any other insult reply is offered blocked. `b h l p` (exact) and
 `c z` (prefix) are offered blocked as
 `UnsupportedInteraction`, and so is a prefix `t` without the [trainer ports](#trainer-reply-arc-script-1150) and a prefix `r` without the [rumor ports](#rumor-reply-arc-script-1304); with them `t:` is the trainer reply and `r:` the rumor reply; `q` with the [quest ports](#quest-state-reply-arc-script-1532) is the quest-state reply; `d:` and `x:` are the [directions replies](#directions-reply-arc-script-1533) with their ports and otherwise, like `u` and `q` without its ports
 (state-dependent visibility), make the step a frontier. NPC `g:` (prefix) is the original's greeting when the conversation has a greeting port (ARC-WORLD-058,
@@ -128,7 +129,7 @@ op        = LETTER LETTER space* int (space+ int)?          int = ('-' | '+')? D
 | PC stats (stat port) | `CH n`, `PE n`, `LE n`, `AL n`, `MA n` (the signed rule on charisma, perception, level, alignment, aptitude), `TA n` (on the negated aptitude), `NA n` (alignment ≥ −n for n ≥ 0, ≤ n for n < 0) as Player conditions; n is signed, no `+` |
 | Item holdings (item-hold port) | `IN n`, `NI n` as Player conditions (n ≥ 0: the PC or a follower holds an item named n; n < 0: the NPC or its substitute container holds an item named −n; `NI` the negation); n is signed, no `+`, not −2³¹ |
 | Combat (combat port) | `CO` as an NPC or Player action (any number after it is read and ignored, as the original does): the attack event of the PC on the NPC runs once at the end of the action string ([below](#combat-action-arc-dev-190)) |
-| Player action tail | one `JO 0 node` or `FL node` (with a party port also `UW 0 node`, with a skill port also `ET s node`) as the last operation (NPC node checked statically); after an `FL node` only a `CO` may follow (ARC-DEV-190). An `FL node` whose node is missing from the DLG is offered with no target: blank final line, the other operations and the `CO` event run, the talk ends (ARC-SCRIPT-2790, FLM1); a node that is a Player record is used the same way (ARC-SCRIPT-2804, FLM2): its text is the line, its action runs after the reply's (the NPC action grammar, so a nested `fl`/`jo` inside it stays refused, #2981) and the talk ends; a reply whose action holds any of these transfers ignores its own response number, so a response naming no NPC record is no failure for it (ARC-SCRIPT-2807, FLM3); a join, an unwait and an expert teacher still need an NPC node. |
+| Player action tail | one `JO 0 node` or `FL node` (with a party port also `UW 0 node`, with a skill port also `ET s node`) as the last operation (NPC node checked statically; after `JO` or `UW` only a local flag `LF` may follow, ARC-SCRIPT-4639); after an `FL node` only a `CO` may follow (ARC-DEV-190). An `FL node` whose node is missing from the DLG is offered with no target: blank final line, the other operations and the `CO` event run, the talk ends (ARC-SCRIPT-2790, FLM1); a node that is a Player record is used the same way (ARC-SCRIPT-2804, FLM2): its text is the line, its action runs after the reply's (the NPC action grammar plus `jo`/`fl`, whose named node's action runs, one level, no `co` in it: ARC-SCRIPT-2981, FLM4) and the talk ends; a reply whose action holds any of these transfers ignores its own response number, so a response naming no NPC record is no failure for it (ARC-SCRIPT-2807, FLM3); a join, an unwait and an expert teacher still need an NPC node. |
 
 Unknown opcodes, `$` (other than the money code `$$` with a gold port, [ARC-DEV-179](#money-code-arc-dev-179)), combinators, `RE`/`AL` with `>`/`<`, non-negative `IN` as an action, `JO`/`UW` with a non-zero
 first operand, `JO`/`UW`/`FL` in NPC actions or not last, `WA`/`UW` without a party port, and a non-space separator inside one
@@ -716,8 +717,11 @@ Caller options may only lower the hard caps: 64 structural replies, 1024 turns (
 4096 effects, 4096 text bytes, 4096 operation-field bytes, 32 operations per field. Turn and
 effect budgets are checked before a step's first effect (`TurnLimit`/`EffectLimit`
 frontiers). A port `Rejected` result records `Rejected` and fails; a thrown exception records
-`Indeterminate` and fails; earlier `Applied` receipts stay. `JO` or `UW` refused by the world or
-party port is a `JoinRefused` frontier (the source then speaks a generated refusal). No rollback is claimed.
+`Indeterminate` and fails; earlier `Applied` receipts stay. A `JO` or `UW` refused by a party port that names the reason
+(`IDialogPartyPort.RefusalLines`), with a greeting port for the lines, does not end the talk: the rest of the string runs, the NPC says
+a refusal line of the reason (its override record 11999 + first / 100 first) and one generic reply (600 to 699) carries the clicked
+reply's own response; the `JO`/`UW` node is not entered (ARC-SCRIPT-4639, ledger RF1 to RF3). Without the reason or the line source
+(the world port, a port without `RefusalLines`) it stays a `JoinRefused` frontier. No rollback is claimed.
 
 ## AREA viewer integration (PROJECT diagnostic)
 

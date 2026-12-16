@@ -4,7 +4,7 @@ using Arcanum.Simulation.Combat;
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4450 (ledger IAT29): the item scripts of the hero's throw over a host that applies at a line, in the original's order. Contract: docs/world/hero-attack-runtime.md (Throw script), docs/research/ledger/scripts.md.
+/// ARC-SCRIPT-4450 (ledger IAT29): the item scripts of the hero's throw, in the original's order. Contract: docs/world/hero-attack-runtime.md (Throw script), docs/research/ledger/scripts.md.
 /// </summary>
 public sealed partial class GameSessionOwner
 {
@@ -29,7 +29,7 @@ public sealed partial class GameSessionOwner
         var complexity = worn?.Item.MagickTechComplexity ?? (!split && _inventory.Weights.TryGetValue(item, out var weight) ? weight.Complexity : 0);
         var items = new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity };
         if (splitEntity is not null) items[splitEntity] = complexity;
-        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, items) { AtLine = true };
+        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, items);
         // The throw's end when a script of the lift or the throw ended it: what applied stays, the lift is made.
         HeroThrowScripted Ended(string thrown, long moveRevision, GameSessionFailure failure, ScrRunResult? answer)
         {
@@ -130,7 +130,7 @@ public sealed partial class GameSessionOwner
         if (failure == GameSessionFailure.None && !IsItemDestroyed(thrown) && _inventory.PlacedItem(thrown) is { } placed && placed.Map == _actor.Map && _revision < long.MaxValue - EquipmentMoveRevisions)
         {
             var complexity = worn?.Item.MagickTechComplexity ?? _inventory.PlacedComplexity(placed);
-            back = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [thrown] = complexity }) { AtLine = true };
+            back = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [thrown] = complexity });
             if (worn is not null && !_equipment.Worn.ContainsKey(worn.Slot))
             {
                 _inventory.Return(placed);
@@ -189,7 +189,7 @@ public sealed partial class GameSessionOwner
         if ((long)_inventory.Gold + coins > int.MaxValue || !_durability.Records.ContainsKey(placed.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (HeroGoldNeedsGround()) return RejectItem(GameSessionFailure.InsertRefused, SessionInsertVerdict.NoRoom);
         var runs = PileHasAt(placed.Entity, SessionScriptPoint.InsertItem)
-            ? new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [placed.Entity] = 0 }) { AtLine = true } : null;
+            ? new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [placed.Entity] = 0 }) : null;
         _inventory.Return(placed);
         Revise();
         var moved = _revision;

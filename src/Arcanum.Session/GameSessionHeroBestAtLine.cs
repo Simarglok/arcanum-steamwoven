@@ -5,7 +5,7 @@ namespace Arcanum.Session;
 public sealed partial class GameSessionOwner
 {
     /// <summary>
-    /// ARC-SCRIPT-4412 (ledger IAT38): the hero's best-wield over a host that applies at a line. The original's best-item call for a
+    /// ARC-SCRIPT-4412 (ledger IAT38): the hero's best-wield. The original's best-item call for a
     /// slot takes an item that fails the wear check off (the unwield), chooses over what the hero then has and wields the choice (the equip move, also when it is already worn; no
     /// choice in the weapon slot takes the weapon off again), so here each slot's moves are the public <see cref="Unequip"/> and <see cref="Equip"/> made one after the other: every move is made
     /// first and its item scripts run at their lines (ledger IAT23), and the choice of a slot is made over the lists, worn items and values the earlier moves' scripts left, as the original reads them

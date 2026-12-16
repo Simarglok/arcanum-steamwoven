@@ -1,24 +1,23 @@
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4501 (ledger IAT41; exe 0x464830 / 0x4658E0 / 0x578EA0 → 0x43CCA0 → 0x466E00 → 0x467860): the remove-item run (28) of a gold pile or ammunition stack an operation empties out of a holder, over a host that applies at a line. The operation
+/// ARC-SCRIPT-4501 (ledger IAT41; exe 0x464830 / 0x4658E0 / 0x578EA0 → 0x43CCA0 → 0x466E00 → 0x467860): the remove-item run (28) of a gold pile or ammunition stack an operation empties out of a holder,. The operation
 /// applies its own change first (the units or coins gone), then 28 runs with every effect group applied at its line, then the item is deleted (unless a line destroyed it). Contract: docs/research/ledger/scripts.md.
 /// </summary>
 public sealed partial class GameSessionOwner
 {
     /// <summary>
-    /// The host that runs the removal of an emptied pile or stack (<paramref name="entity"/> out of <paramref name="holder"/>, null: the hero) at its lines: the host the call was given, else the standing one, when it answers
-    /// <see cref="ISessionItemScriptHost.AppliesAtLine"/> for the shown map and the item has point 28 (<see cref="RemovalAtLine"/>). Null keeps the planned run (<see cref="PlanEmptiedRemoval"/>). <paramref name="standing"/> says the runs' lines go to the
-    /// standing sink (<see cref="DeliverStanding"/>), not to the call's result.
+    /// The host that runs the removal of an emptied pile or stack (<paramref name="entity"/> out of <paramref name="holder"/>, null: the hero) at its lines: the host the call was given, else the standing one, whatever map is shown (ARC-SCRIPT-4627). Both are
+    /// null and <c>Failure</c> is None when the item has no point 28; a failure refuses the operation whole before any effect (no host, or <see cref="RemovalAtLine"/>'s). <c>Standing</c> says the runs' lines go to the standing sink
+    /// (<see cref="DeliverStanding"/>), not to the call's result.
     /// </summary>
-    private ISessionItemScriptHost? EmptiedAtLineHost(string entity, string? holder, IReadOnlyList<int> points, ISessionItemScriptHost? given, out bool standing)
+    private (ISessionItemScriptHost? Host, bool Standing, GameSessionFailure Failure) EmptiedAtLineHost(string entity, string? holder, IReadOnlyList<int> points, ISessionItemScriptHost? given)
     {
-        standing = false;
-        if (!points.Contains(SessionScriptPoint.RemoveItem)) return null;
-        var host = ResolveItemScripts(given, out var isStanding);
-        if (host is null || !RemovalAtLine(entity, holder, points, host)) return null;
-        standing = isStanding;
-        return host;
+        if (!points.Contains(SessionScriptPoint.RemoveItem)) return default;
+        var host = ResolveItemScripts(given, out var standing);
+        if (host is null) return (null, false, GameSessionFailure.ItemScriptUnsupported);
+        var failure = RemovalAtLine(entity, holder, points, host).Failure;
+        return failure == GameSessionFailure.None ? (host, standing, failure) : (null, false, failure);
     }
 
     /// <summary>
@@ -32,7 +31,7 @@ public sealed partial class GameSessionOwner
         {
             var complexity = _inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0;
             var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity })
-            { NpcTriggerer = holder is not null && KnownNpc(holder), AtLine = true, ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
+            { NpcTriggerer = holder is not null && KnownNpc(holder), ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
             runs.Run(SessionScriptPoint.RemoveItem, entity, holder ?? SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
             if (!IsItemDestroyed(entity)) leave();

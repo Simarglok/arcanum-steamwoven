@@ -210,9 +210,11 @@ public sealed partial class TechBookScriptTests
             Do(C(ScrCatalogue.Action.GetStat, (Number, Intelligence), (Triggerer, 0), (Counter, 0))),
             Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Raise), N(5))),
             Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        var passed = ordered.PickUpItem(ordered.Version, "tome", Accept, host);
+        // The refused run's pickup stays made (IAD4), so the passing order is read over a fresh session.
+        using var again = Owner();
+        var passed = again.PickUpItem(again.Version, "tome", Accept, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (passed.Disposition, passed.Failure));
-        Assert.AreEqual(new SessionItemScriptSlot("tome", SessionScriptPoint.InsertItem, Insert, 0, Counters(14)), ordered.QueryItemScriptSlot("tome", SessionScriptPoint.InsertItem));
+        Assert.AreEqual(new SessionItemScriptSlot("tome", SessionScriptPoint.InsertItem, Insert, 0, Counters(14)), again.QueryItemScriptSlot("tome", SessionScriptPoint.InsertItem));
     }
 
     [TestMethod]

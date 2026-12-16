@@ -118,19 +118,17 @@ public sealed partial class GameSessionOwner
     /// </summary>
     private SessionNpcWield WieldNpcBest(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc)
     {
-        // ARC-SCRIPT-4485 (IAT46): over a host that applies at a line each slot's moves are made and their scripts run at their lines (the regeneration's one revision then holds more).
-        if (NpcBestAtLine(world, map, npc))
+        // ARC-SCRIPT-4485 (IAT46): with the host's script context each slot's moves are made and their scripts run at their lines (the regeneration's one revision then holds more).
+        if (HasNpcWieldScripts(world, map, npc))
         {
             var walked = WieldNpcBestAtLine(world, map, seed, npc, Enum.GetValues<EquipmentSlot>());
             return new(walked.Failure, walked.Steps) { Messages = walked.Messages, EyeCandies = walked.EyeCandies };
         }
         var planned = PlanNpcWield(world, map, seed, npc, Enum.GetValues<EquipmentSlot>());
         if (planned.Failure != GameSessionFailure.None) return new(planned.Failure, []);
-        // ARC-MAGIC-1684: the scripts' changes are applied with the wield, in the regeneration's one revision.
-        planned.Runs?.Commit();
         _inventory.NpcWorn[npc] = planned.Record!;
         foreach (var worn in planned.Record!.Values) _inventory.ForgetSlot(worn);
-        return new(GameSessionFailure.None, planned.Steps) { Messages = planned.Runs?.Messages ?? [], EyeCandies = planned.Runs?.EyeCandies ?? [] };
+        return new(GameSessionFailure.None, planned.Steps);
     }
 
     /// <summary>
@@ -147,8 +145,8 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return RejectBest(GameSessionFailure.StaleVersion);
         if (world is null) return RejectBest(GameSessionFailure.EquipmentUnavailable);
         if (!NpcHolderSeed(npc, out var map, out var seed, out _)) return RejectBest(UnseededHolder());
-        // ARC-SCRIPT-4485 (IAT46): over a host that applies at a line the moves are made slot by slot and their scripts run at their lines; a failure that moved nothing is a refusal, one after lines applied keeps them (IAD4).
-        if (NpcBestAtLine(world, map, npc))
+        // ARC-SCRIPT-4485 (IAT46): with the host's script context the moves are made slot by slot and their scripts run at their lines; a failure that moved nothing is a refusal, one after lines applied keeps them (IAD4).
+        if (HasNpcWieldScripts(world, map, npc))
         {
             var walked = WieldNpcBestAtLine(world, map, seed, npc, allSlots ? Enum.GetValues<EquipmentSlot>() : [EquipmentSlot.Weapon]);
             if (walked.Stop != GameSessionFailure.None && !walked.Moved && walked.Runs.Count == 0) return RejectBest(walked.Stop);
@@ -157,75 +155,37 @@ public sealed partial class GameSessionOwner
         }
         var planned = PlanNpcWield(world, map, seed, npc, allSlots ? Enum.GetValues<EquipmentSlot>() : [EquipmentSlot.Weapon]);
         if (planned.Failure != GameSessionFailure.None) return RejectBest(planned.Failure);
-        // ARC-MAGIC-1684: the scripts of a step whose move was refused (both moves ran) may still have changed the session.
-        var scripted = planned.Runs?.Changes == true;
-        if (!planned.Changed && !scripted) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, planned.Steps, Version) { Messages = planned.Runs?.Messages ?? [], EyeCandies = planned.Runs?.EyeCandies ?? [] };
+        if (!planned.Changed) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, planned.Steps, Version);
         if (_revision == long.MaxValue) return RejectBest(GameSessionFailure.RevisionExhausted);
         // A first record for an NPC the session never dressed counts against the saved budget (a save holds at most MaxNpcWorn, as the restock's wield checks).
-        if (planned.Changed && !_inventory.NpcWorn.ContainsKey(npc) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return RejectBest(GameSessionFailure.BudgetExceeded);
-        planned.Runs?.Commit();
-        if (planned.Changed)
-        {
-            _inventory.NpcWorn[npc] = planned.Record!;
-            foreach (var worn in planned.Record!.Values) _inventory.ForgetSlot(worn);
-        }
+        if (!_inventory.NpcWorn.ContainsKey(npc) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return RejectBest(GameSessionFailure.BudgetExceeded);
+        _inventory.NpcWorn[npc] = planned.Record!;
+        foreach (var worn in planned.Record!.Values) _inventory.ForgetSlot(worn);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, planned.Steps, Version) { Messages = planned.Runs?.Messages ?? [], EyeCandies = planned.Runs?.EyeCandies ?? [] };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, planned.Steps, Version);
     }
 
-    // One NPC wield over <slots>, planned and not applied: the steps, the worn record it would write, whether a worn item differs from what the NPC wears now, and (ARC-MAGIC-1684) the runs of the item event scripts of its moves.
-    private sealed record NpcWieldPlan(GameSessionFailure Failure, IReadOnlyList<SessionEquipBestStep> Steps, SortedDictionary<EquipmentSlot, string>? Record, bool Changed, ItemScriptRuns? Runs = null);
+    // One NPC wield over <slots>, planned and not applied, for a host that gives no script context (an item with a move script is not moved): the steps, the worn record it would write and whether a worn item differs from what the NPC wears now.
+    private sealed record NpcWieldPlan(GameSessionFailure Failure, IReadOnlyList<SessionEquipBestStep> Steps, SortedDictionary<EquipmentSlot, string>? Record, bool Changed);
 
-    // ARC-MAGIC-1684: the plan with the scripts of its moves (IE3-IE6) when the host gives their context; a script the session cannot apply gives up that item's scripts (the item is not moved, as before the scripts were run) and the plan
-    // starts again, and one the whole plan cannot apply (the wearer's stats, the runs' changes) gives up all of them.
     private NpcWieldPlan PlanNpcWield(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc, IReadOnlyList<EquipmentSlot> slots)
     {
-        var given = world.NpcWieldScripts(map, npc);
-        ThrowIfDisposed();
-        var host = given?.Host;
-        var blocked = new HashSet<string>(StringComparer.Ordinal);
-        while (true)
-        {
-            try { return PlanNpcWieldOnce(world, map, seed, npc, slots, given, host, blocked); }
-            catch (BestPlan.ScriptBlocked item) when (given is not null) { if (!blocked.Add(item.Entity)) given = null; }
-            catch (BestPlan.ScriptsRefused) when (given is not null) { given = null; }
-        }
-    }
-
-    private NpcWieldPlan PlanNpcWieldOnce(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc, IReadOnlyList<EquipmentSlot> slots,
-        SessionNpcWieldScripts? scripts, ISessionItemScriptHost? host, HashSet<string> blocked)
-    {
-        BestPlan plan;
         try
         {
-            SortedDictionary<EquipmentSlot, string> before;
-            (plan, before) = ReadNpcPlan(world, map, seed, npc, host, blocked);
-            // ARC-MAGIC-1684: the runs of the moves' item event scripts, the NPC as their triggerer; only a plan with an item that has a move script makes any.
-            if (scripts is not null && plan.Facts.Values.Any(facts => EquipmentDomain.MoveScripts.Any(facts.ScriptPoints.Contains)))
-            {
-                var items = plan.Facts.ToDictionary(pair => pair.Key, pair => pair.Value.Item.MagickTechComplexity, StringComparer.Ordinal);
-                var runs = new ItemScriptRuns(this, scripts.Host, map.RuntimeMap, items, new NpcWearer(npc, scripts.Target, NpcStatsOverSheet(npc, scripts.Stored))) { NpcTriggerer = true };
-                if (runs.ChooserReads() is not { } reads) throw new BestPlan.ScriptsRefused();
-                plan.UseRuns(runs, npc, blocked, reads);
-            }
+            var (plan, before) = ReadNpcPlan(world, map, seed, npc, null, []);
             foreach (var slot in slots) WieldBest(plan, slot);
             plan.Fresh();
-            if (plan.Runs is { } made)
-            {
-                made.Prepare();
-                if (made.Failure != GameSessionFailure.None) throw new BestPlan.ScriptsRefused();
-            }
             var record = new SortedDictionary<EquipmentSlot, string>();
             foreach (var (slot, worn) in plan.Worn) record[slot] = worn.Entity;
             var changed = record.Count != before.Count || record.Any(pair => !before.TryGetValue(pair.Key, out var entity) || entity != pair.Value);
-            return new(GameSessionFailure.None, Array.AsReadOnly(plan.Steps.ToArray()), record, changed, plan.Runs);
+            return new(GameSessionFailure.None, Array.AsReadOnly(plan.Steps.ToArray()), record, changed);
         }
         catch (BestPlan.Refused refused) { return new(refused.Failure, [], null, false); }
     }
 
     /// <summary>
     /// The plan of an NPC's best-items wield as the session holds the NPC now: its list with the items' facts, what it wears and the chooser its choice scores with (the host's, its ammunition read from the session). Refused (throws
-    /// <see cref="BestPlan.Refused"/>) when the host has no wielder for it or a fact does not fit; <paramref name="before"/> is the worn record the plan starts from. Part of <see cref="PlanNpcWieldOnce"/> and of the walk over a host that applies at a line (ARC-SCRIPT-4485).
+    /// <see cref="BestPlan.Refused"/>) when the host has no wielder for it or a fact does not fit; <paramref name="before"/> is the worn record the plan starts from. Part of <see cref="PlanNpcWield"/> and of the walk that applies at a line (ARC-SCRIPT-4485).
     /// </summary>
     private (BestPlan Plan, SortedDictionary<EquipmentSlot, string> Before) ReadNpcPlan(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc, ISessionItemScriptHost? host, HashSet<string> blocked)
     {

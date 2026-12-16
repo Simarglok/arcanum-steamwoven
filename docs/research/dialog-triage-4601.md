@@ -37,7 +37,7 @@ DAT_ROOT=/Applications/Arcanum ARC_REPORT_ROOT=<main checkout>/artifacts/package
 | --- | --- | --- | --- | --- |
 | #4578 bank guard reply 1 | reply offer: look-ahead into node 11 stops at record 15 (`ru -4180`), the reply is shown blocked | independent cause, reconstruction slip | high (code, replay and executable agree) | #4578 itself, narrowed below (no duplicate found) |
 | #4581 herbalist click | click pick: the herbalist is a generator-made critter that is not a speaker, so the click is no talk | independent cause, reconstruction slip | high for the cause, medium that this is every click of the report (the screen pick is not replayable) | #4626 (new) |
-| #4589 Gladys and Archibald | none found: the refusal is the original's busy answer, and the offer follows the quest state | original behaviour for the refusal, unresolved for "options missing" | medium | none; next check below |
+| #4589 Gladys and Archibald | none: the refusal is the original's busy answer; the quest item is given by Archibald behind a persuasion gate the report's hero does not pass | original behaviour | high | none ([item 2801](#item-2801-arc-script-4589)) |
 
 The three share no cause. A shared symptom (a dialog that "does not work") is the only link; the timings
 (07:32, 07:49, 08:26 UTC) are one play session. #4369 (effects ordering of dialog runs) is not implicated: no
@@ -101,21 +101,25 @@ Original: the talk click (0x54ED30, reached from the click handler 0x54DE50 and 
 target's type and fields (player-state flags, critter type, hit points, combat), never from where the object
 came from; the dialog start (0x412FD0) asks only the can-speak test (0x4AD800). The generator spawn (0x4BA910 via
 0x4EF920, 0x43CC30, 0x4421A0) duplicates the template with all its fields, so the copy keeps script 2816 and is a
-normal talk target. Verdict: reconstruction slip, F1. Not read: the body of the pick hit test 0x4F28A0 (only its
-call chain), so "an object walk that skips some objects" is not excluded; run-time confirmation would be the
-oracle on 0x54ED30 and 0x4AD800.
+normal talk target. Verdict: reconstruction slip, F1.
+
+Pick hit test (ARC-SCRIPT-4626, F1, exports only): 0x4F28A0 temporarily flags click-through (object flag 0x800)
+on the player, the party and some followers, then picks. Its screen walk 0x43D9F0 and tile fallback 0x4407C0 walk
+each sector's per-tile object lists and skip by object type, flags (0x800, destroyed, off) and pixel transparency;
+nothing asks where an object came from (the dynamic flag 0x2000 that 0x442260 sets on run-time objects is not read
+by the pick). The generator copy (0x43CC30, 0x4421A0, 0x442260) is linked into the same sector list by 0x4F1210.
+A created critter is therefore picked like a map object. Not read in full: the target filter 0x4F2D20 (its flag and
+type tests only) and the list insert 0x4F1210; run-time confirmation would be the oracle on 0x43D9F0.
 
 Limit of this evidence: the screen pick is not replayable headless; "the click lands on her visible body" is read
 from the report (hero cell, camera, roof cut-away in the screenshot) and from the absence of a talk, not from a
 replayed pixel. Adjacent ground clicks are the control for stage 1 and behave as ground clicks.
 
-Handoff (#4626, new): generator-made and other created NPCs that hold a dialog script are not talk targets. Bounded
-fix: list a created critter that carries a dialog script as a speaker (the `AdmitVisitor` path of the one dialog
-host is the nearest precedent), pick it by its created-entity identity in `SpeakerAtScreen`/`PresentSpeaker`, and
-give the talk goal the same target; components Arcanum.World, tools/terrain-viewer. Regression: the opt-in assert
-`Herbalist_house_speakers_and_talk_dispatch` flipped, plus a synthetic host test (a created critter with a dialog
-script starts a conversation and refuses when destroyed). Dependencies: none; related open work is #4422
-(smoke replaced by quest-kit scenarios) and the created-critter epics, not blockers.
+Fix (ARC-SCRIPT-4626): the conversation host lists a created critter that holds a dialog script as a speaker
+(`AreaConversationHost.AdmitCreated`), so the click, the talk goal and can-speak treat it as any NPC; a critter the
+session destroyed is refused (answer 5). The opt-in assert `Herbalist_house_speakers_and_talk_dispatch` now expects
+the speaker and an open dialog 2816. Limit: the screen pick itself stays unreplayed headless (the owner's click check
+is #4581); a created critter that moves to another map with the party leaves its dialog state on the old map (#4634).
 
 ## #4589: Gladys (1006) and Archibald (1007)
 
@@ -140,15 +144,51 @@ Missing options (replay, bounded reply trees, every path replayed over a fresh l
 | control: item 2801 given | 1006 root offers 165 and 169; 165 then 101, then 260 or 261, and both finish the line | the positive `in 2801` actions and the quest 1003 writes run |
 
 Every replied path in both dialogs is complete and no reply is blocked at the report state, so no branch is
-missing from our offer; the next quest step needs item 2801 in the hero's inventory. The installed dialogs only
-consume the item (Archibald's negative `in -2801` actions and Gladys's reply conditions); no dialog gives it. The
-census of the probe lists 17 fields mentioning 2801, all in these two dialogs. Where the hero obtains it is not
-settled here (a script or map object outside the dialogs), so "the owner cannot progress" is **unresolved**, not a
-defect: possible causes are the owner not having found the item, or a script or world object that is not built.
-Next discriminating check (no issue yet: it is not a confirmed defect): census every installed script and the map
-objects of the main map for item name 2801 (create item, give item, a placed item), then replay that route from the
-report save and compare the first missing step with the original's script. #4369 is not implicated (no effect
-ordering is in the trace).
+missing from our offer; the next quest step needs item 2801 in the hero's inventory. This triage first read that no
+installed dialog gives it. That was wrong: a negative `in` action is the hand-over **to** the PC (DAC5, INS4), so
+Archibald's `in -2801` replies give the item ([below](#item-2801-arc-script-4589)). #4369 is not implicated (no
+effect ordering is in the trace).
+
+### Item 2801 (ARC-SCRIPT-4589)
+
+Probe `tests/Arcanum.TerrainViewer.Tests/ItemSource4589RealDataTests.cs` (opt-in `RealData`: `DAT_ROOT`, the replay
+also `ARC_REPORT_ROOT`; `ARC_ITEM_SOURCE_OUT` names a file for the rows):
+
+```sh
+DAT_ROOT=/Applications/Arcanum ARC_REPORT_ROOT=<main checkout>/artifacts/packages/macos/reports \
+  ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.TerrainViewer.Tests \
+  --filter "FullyQualifiedName~ItemSource4589RealDataTests" -v q --nologo --logger "console;verbosity=minimal"
+```
+
+Census of retail 1.0.7.4 (every prototype, every map's sector files and mobiles, the terrain templates, 2399
+scripts; the probe fails on any sector, mobile, prototype or script it cannot read):
+
+| Source | Result |
+| --- | --- |
+| Prototype named 2801 | none, so no create item, create object, transform, inventory source, shop or loot line can make it |
+| Placed object named 2801 | one: type 7, prototype 8074 with a name override, on `arcanum1-024-fixed`, held by the NPC with dialog script 1007 (Archibald) |
+| Script rename to 2801, transfer or destroy of item 2801 | none (no computed rename operand) |
+
+Route, from the report save: reply 101 (node 110), reply 111 (node 120), then reply 121 with condition `ps4`
+(persuasion, skill 11, level 4 or more; DS1-DS5 read at 0x4150D0), then 21, 33 and 42, whose action is
+`in -2801, gf1001 1`. The report's hero has persuasion level 0 (no point spent, no unspent points at level 8), so
+node 120 offers only 122 (`ps-3`) and 123, which end the talk, lower the reaction by 5 and set no quest flag: the
+talk can be repeated after the hero raises persuasion. In a copy of the save with one persuasion point (level 4) the replay
+offers 121, runs the six replies (101, 111, 121, 21, 33, 42) and the hero holds item 2801 (rows of the probe: `101>111` against
+`101>111>121>21>33>42`). Every other reply that gives it (51, 52, 171, and 102 behind the flag only reply 179 sets)
+lies behind node 40 or 170. The script opens this dialog at line 1 or 100: no reply path from line 1 reaches node
+40 in that conversation, and every path from 100 to 40 passes through reply 121. The item is also in Archibald's
+inventory, so the game's ordinary theft or looting applies to it; neither was replayed.
+
+Busy refusal and retry (AC2): in the report state Archibald is put on a priority-3 run (a perform-animation run),
+the can-speak test answers 3, the run ends by itself and the retry answers 0 and opens node 100 (offer 101, 109); the
+saved flags, story, reactions, script state, inventory, equipment, objects, hero and experience are equal before and
+after the refusal, and after the retry they equal those of a control that opens the dialog with no refusal before
+(opening writes the NPC's reaction record).
+
+Verdict: **original behaviour**, the reply set and the persuasion gate are the dialog's own; the port's offer and
+hand-over work. No defect to file. Level: F1 for the gate (export reading), data census and headless replay; no run of
+the original executable.
 
 ## Handoffs
 
@@ -156,6 +196,6 @@ ordering is in the trace).
 | --- | --- | --- |
 | `ru` operand outside 1000..2999 blocks the reply (#4578) | #4578 (reused) | fixed by ARC-SCRIPT-4578 (`ru`/`rq` conditions outside 1000..2999 read never known/quelled) |
 | Created NPCs with a dialog script are not talk targets (#4581) | #4626 (new, filed with this PR) | `status:ready` |
-| Item 2801 source unproven (#4589) | none | next check above; the owner's save is the repro |
+| Item 2801 source (#4589) | none | found by ARC-SCRIPT-4589: original behaviour, no defect |
 
 No source issue is closed by this PR.

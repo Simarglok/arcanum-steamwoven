@@ -85,9 +85,9 @@ public sealed class HeroThrowScriptTests
     }
 
     [TestMethod]
-    public void ADeclinedThrowRunsTheInsertItemScriptOfTheGiveBackAfterTheThrowScript()
+    public void ADeclinedThrowAtItsLineGivesTheItemBackAndRunsNoScriptTheSessionKnowsNothingOf()
     {
-        // ARC-COMBAT-2183 (0x4617F0): the refusing throw script's give-back inserts the item into the hero's list, which runs its insert-item script.
+        // ARC-COMBAT-2183 (0x4617F0), ARC-SCRIPT-4611: the refusing throw script's give-back inserts the item into the hero's list through the pickup's path, which runs the insert-item script the session holds for the item (this kit item holds none: the real host's give-back is AreaHeroThrowPutBackTests).
         using var owner = Owner();
         var host = new Host();
         host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 7)), C(ScrCatalogue.Action.ReturnSkipDefault));
@@ -95,13 +95,12 @@ public sealed class HeroThrowScriptTests
         var revision = owner.Version.Revision;
         var result = owner.ThrowHeroItem(owner.Version, At(owner, host, SessionScriptPoint.Throw, SessionScriptPoint.InsertItem));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, true), (result.Disposition, result.Failure, result.ScriptDeclined), result.Failure.ToString());
-        CollectionAssert.AreEqual(new[] { SessionScriptPoint.Throw, SessionScriptPoint.InsertItem }, result.Scripts.Select(run => run.Point).ToArray(), "the throw script, then the give-back's insertion");
+        CollectionAssert.AreEqual(new[] { SessionScriptPoint.Throw }, result.Scripts.Select(run => run.Point).ToArray(), "the throw script");
         Assert.IsTrue(result.Scripts.All(run => run.Attachee == "kit:2"));
-        Assert.AreEqual((true, true), (ReadFlag(owner, 7), ReadFlag(owner, 3)), "both runs' writes are kept");
-        Assert.AreEqual(1, result.Messages.Count, "the insert-item script's line is the host's to post");
+        Assert.AreEqual((true, false), (ReadFlag(owner, 7), ReadFlag(owner, 3) == true), "the throw script's write is kept");
         Assert.AreEqual(0, result.Shots.Count, "nothing flies");
         Assert.IsTrue(Holds(owner, "kit:2"), "the item is back in the hero's list");
-        Assert.AreEqual(revision + 1, owner.Version.Revision, "one revision for the runs");
+        Assert.IsTrue(owner.Version.Revision > revision);
     }
 
     [TestMethod]
@@ -118,7 +117,7 @@ public sealed class HeroThrowScriptTests
     }
 
     [TestMethod]
-    public void ADeclinedThrowOfAWornItemRunsWieldOffThenThrowThenInsertItem()
+    public void ADeclinedThrowOfAWornItemRunsWieldOffThenThrowAtTheirLines()
     {
         using var owner = Owner();
         var host = new Host();
@@ -129,25 +128,9 @@ public sealed class HeroThrowScriptTests
         Assert.AreNotEqual(true, ReadFlag(owner, 3));
         var result = owner.ThrowHeroItem(owner.Version, At(owner, host, SessionScriptPoint.WieldOff, SessionScriptPoint.Throw, SessionScriptPoint.InsertItem));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, true), (result.Disposition, result.Failure, result.ScriptDeclined), result.Failure.ToString());
-        CollectionAssert.AreEqual(new[] { SessionScriptPoint.WieldOff, SessionScriptPoint.Throw, SessionScriptPoint.InsertItem }, result.Scripts.Select(run => run.Point).ToArray());
-        Assert.AreEqual(true, ReadFlag(owner, 3), "the give-back's insert-item run wrote it");
+        CollectionAssert.AreEqual(new[] { SessionScriptPoint.WieldOff, SessionScriptPoint.Throw }, result.Scripts.Select(run => run.Point).ToArray());
+        Assert.AreNotEqual(true, ReadFlag(owner, 3), "the give-back runs the insert-item script the session holds for the item, and this kit item holds none");
         Assert.AreEqual(0, owner.QueryEquipment().Worn.Count, "worn no more");
-        Assert.IsTrue(Holds(owner, "kit:2"));
-    }
-
-    [TestMethod]
-    public void ADeclinedThrowWhoseInsertItemRunTheSessionCannotApplyRefusesBeforeAnyEffect()
-    {
-        using var owner = Owner();
-        var host = new Host();
-        host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 7)), C(ScrCatalogue.Action.ReturnSkipDefault));
-        // An effect the session has no rule for: the run cannot be applied, so nothing of the move is (ARC-SCRIPT-3527: a command outside the set would only fail its line).
-        host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
-        var revision = owner.Version.Revision;
-        var before = ReadFlag(owner, 7);
-        var result = owner.ThrowHeroItem(owner.Version, At(owner, host, SessionScriptPoint.Throw, SessionScriptPoint.InsertItem));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (result.Disposition, result.Failure, owner.Version.Revision), "the whole throw is refused");
-        Assert.AreEqual(before, ReadFlag(owner, 7), $"the throw script's write is not applied (flag was {before})");
         Assert.IsTrue(Holds(owner, "kit:2"));
     }
 
@@ -216,7 +199,7 @@ public sealed class HeroThrowScriptTests
         Assert.IsTrue(Holds(owner, "kit:2"), "the item is back in the hero's list");
         Assert.AreEqual(0, owner.QueryPlacedItems().Count, "it lies on no tile");
         Assert.AreEqual(draws, owner.QueryRandom().Draws, "no roll was made");
-        Assert.AreEqual(revision + 1, owner.Version.Revision, "one revision for the runs");
+        Assert.IsTrue(owner.Version.Revision > revision, "the lift and the runs revise");
     }
 
     [TestMethod]
@@ -235,7 +218,7 @@ public sealed class HeroThrowScriptTests
     }
 
     [TestMethod]
-    public void ARunTheSessionCannotApplyRefusesBeforeAnyEffect()
+    public void ARunTheSessionCannotApplyEndsTheThrowWithTheLiftMade()
     {
         using var owner = Owner();
         var host = new Host();
@@ -244,9 +227,10 @@ public sealed class HeroThrowScriptTests
         host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var draws = owner.QueryRandom().Draws;
         var result = owner.ThrowHeroItem(owner.Version, At(owner, host, SessionScriptPoint.RemoveItem, SessionScriptPoint.Throw));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L), (result.Disposition, result.Failure, owner.Version.Revision));
-        Assert.AreEqual(false, ReadFlag(owner, 3));
-        Assert.IsTrue(Holds(owner, "kit:2"));
+        // ARC-SCRIPT-4611 (IAD4): the lift was made before the scripts ran; the failing throw script ends the throw; the earlier run stands (ARC-SCRIPT-4671).
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (result.Disposition, result.Failure));
+        Assert.AreEqual(true, ReadFlag(owner, 3), "the earlier run was finished before the failing one, so its writes stand");
+        Assert.IsFalse(Holds(owner, "kit:2"), "the item lies on the hero's tile");
         Assert.AreEqual(draws, owner.QueryRandom().Draws);
     }
 
@@ -358,7 +342,7 @@ public sealed class HeroThrowScriptTests
     }
 
     [TestMethod]
-    public void AThrowScriptCannotChangeTheStruckCritterSoThatIsRefusedBeforeAnyEffect()
+    public void AThrowScriptCannotChangeTheStruckCritterSoTheThrowEndsWithTheLiftMade()
     {
         using var owner = Owner();
         var host = new Host();
@@ -367,7 +351,7 @@ public sealed class HeroThrowScriptTests
         // An effect on another object than the hero is not the session's (the item here stands for any object but the hero).
         host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.AddEffect, (Attachee, 0), (Number, Effect), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var result = owner.ThrowHeroItem(owner.Version, AtRat(owner, host, SessionScriptPoint.Throw));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L), (result.Disposition, result.Failure, owner.Version.Revision));
-        Assert.IsTrue(Holds(owner, "kit:2"));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (result.Disposition, result.Failure));
+        Assert.IsFalse(Holds(owner, "kit:2"), "the lift was made (ARC-SCRIPT-4611, IAD4)");
     }
 }

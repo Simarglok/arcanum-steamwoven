@@ -89,6 +89,8 @@ internal enum ConversationField
     PlayerCondition,
     NpcAction,
     PlayerAction,
+    /// <summary>The action of a record used as a final line (ARC-SCRIPT-2981): an NPC action that may also hold <c>JO</c> or <c>FL</c>.</summary>
+    FinalLineAction,
 }
 
 /// <summary>
@@ -174,6 +176,7 @@ internal static class DialogConversationGrammar
                 : opcode is "LF" or "GF" or "QU" or "RU" or "RQ" or "RE" or "AL" or "IN" or "MM" || skills && opcode == "TR" || reputations && opcode == "RP"
                     || fate && opcode == "FP" || experience && opcode == "XP" || gold && opcode == "$$" || stores && opcode is "GV" or "PV" or "PF"
                     || combat && opcode == "CO" || story && opcode == "SS" || companion && opcode is "WA" or "LV" or "SO" or "SC" || counters && opcode == "LC" || kill && opcode == "NK" || newspaper && opcode == "NP" || origin && opcode == "OR"
+                    || role == ConversationField.FinalLineAction && opcode is "JO" or "FL"
                     || role == ConversationField.PlayerAction && (windows && opcode == NpcSheetCode || windows && opcode is "II" or "RI" || opcode is "JO" or "FL" || party && opcode == "UW" || skills && opcode == "ET"
                         || schematics && opcode == "SU");
             if (!admitted)
@@ -182,7 +185,9 @@ internal static class DialogConversationGrammar
             }
             if (operations.Count > 0 && operations.Any(operation => operation is ConversationJoin or ConversationUnwait or ConversationFinalLine or ConversationExpertTeacher)
                 // ARC-DEV-190: CO after an FL is the one tail the subset keeps ("fl 12, co": the attack event runs after the final line, CA2).
-                && !(opcode == "CO" && operations.Last(operation => operation is ConversationJoin or ConversationUnwait or ConversationFinalLine or ConversationExpertTeacher) is ConversationFinalLine))
+                && !(opcode == "CO" && operations.Last(operation => operation is ConversationJoin or ConversationUnwait or ConversationFinalLine or ConversationExpertTeacher) is ConversationFinalLine)
+                // ARC-SCRIPT-4639: the local flag after a JO or UW ("jo 0 10 lf30 1", the resurrect dialogs) runs as the rest of the string does; no installed condition reads it.
+                && !(opcode == "LF" && operations.Last(operation => operation is ConversationJoin or ConversationUnwait or ConversationFinalLine or ConversationExpertTeacher) is ConversationJoin or ConversationUnwait))
             {
                 // The source keeps reading operations after JO/UW/FL, but JO/UW enter their node mid-field;
                 // operations after them are outside this conservative subset.

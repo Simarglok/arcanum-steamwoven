@@ -25,7 +25,9 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
         var spell = unchecked((uint)written.Spell(unchecked((int)(fields?.Object.SpellFlags ?? 0))));
         var objectFlags = unchecked((uint)written.Object(unchecked((int)(fields?.Object.Flags ?? 0))));
         var unconscious = host?.Build(owner, entity).Combat is { } built && owner.QueryLife(built.Target).View is { } view && view.Status.IsUnconscious;
-        return new CanSpeakFacts(Destroyed: (objectFlags & 0x3) != 0, StunnedParalysedOrMute: (critter & 0x2060) != 0, Asleep: (critter & 0x1000) != 0,
+        // ARC-SCRIPT-4626: a created critter the session destroyed is no longer held, so no flag can say it.
+        var gone = SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && owner.QueryCreatedObject(entity) is null;
+        return new CanSpeakFacts(Destroyed: gone || (objectFlags & 0x3) != 0, StunnedParalysedOrMute: (critter & 0x2060) != 0, Asleep: (critter & 0x1000) != 0,
             Spell58: ai()?.UnderInfluence(entity, CanSpeakRules.MuteSpell) == true, Stoned: (spell & 0x10000) != 0,
             Dead: dead(speaker), SpokenWithDead: (spell & unchecked((uint)SessionSpellCaster.SpokenWithDeadSpellFlag)) != 0, Unconscious: unconscious);
     }

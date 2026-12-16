@@ -322,28 +322,15 @@ public sealed partial class GameSessionOwner
             _advancement.Npcs[record.Entity] = record with { Sheet = sheet };
             Revise();
             var map = QueryActor().Map;
-            // ARC-SCRIPT-4411 (IAT36): over a host that applies at a line the sheet came first (above) and the rewield runs at its lines over it, as the original's write does; the printed lines and eye candy are kept.
-            if (wield is not null && wield.Host.AppliesAtLine(map.RuntimeMap))
-            {
-                var ran = CheckNpcRewieldAtLine(map, record.Entity, wield.Host) is var check and not GameSessionFailure.None ? (Failure: check, Runs: (ItemScriptRuns?)null)
-                    : RewieldNpcAtLine(map, wield.Target, record.Entity, NpcStatsOverSheet(record.Entity, wield.Stored), wield.Host);
-                if (ran.Failure != GameSessionFailure.None && failure == GameSessionFailure.None) failure = ran.Failure;
-                if (ran.Runs is not { } done) continue;
-                messages.AddRange(done.Messages);
-                candies.AddRange(done.EyeCandies);
-                continue;
-            }
-            // Without a context the planner answers only whether there is anything to run: its target is read for a run alone.
-            var planned = PlanNpcRewield(map, wield?.Target!, record.Entity, wield is null ? [] : NpcStatsOverSheet(record.Entity, wield.Stored), wield?.Host);
-            if (planned.Failure != GameSessionFailure.None)
-            {
-                if (failure == GameSessionFailure.None) failure = planned.Failure;
-                continue;
-            }
-            CommitRewield(planned.Runs);
-            if (planned.Runs is not { } runs) continue;
-            messages.AddRange(runs.Messages);
-            candies.AddRange(runs.EyeCandies);
+            // ARC-SCRIPT-4411 (IAT36, ARC-SCRIPT-4611): the sheet came first (above) and the rewield runs at its lines over it, as the original's write does, whatever map is shown; the printed lines and eye candy are kept.
+            // Without a context only the check runs: it answers whether there is anything to run (an NPC the session does not list, or a wield script and no host, is reported).
+            var ran = CheckNpcRewieldAtLine(map, record.Entity, wield?.Host) is var check and not GameSessionFailure.None ? (Failure: check, Runs: (ItemScriptRuns?)null)
+                : wield is null ? (Failure: GameSessionFailure.None, Runs: (ItemScriptRuns?)null)
+                : RewieldNpcAtLine(map, wield.Target, record.Entity, NpcStatsOverSheet(record.Entity, wield.Stored), wield.Host);
+            if (ran.Failure != GameSessionFailure.None && failure == GameSessionFailure.None) failure = ran.Failure;
+            if (ran.Runs is not { } done) continue;
+            messages.AddRange(done.Messages);
+            candies.AddRange(done.EyeCandies);
         }
         return (failure, messages.AsReadOnly(), candies.AsReadOnly());
     }

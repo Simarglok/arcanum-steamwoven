@@ -85,9 +85,11 @@ public sealed partial class DialogRumorConditionRealDataTests
         // First observation 2026-11-07 (GOG 1.0.7.4): 72 of the 223 fields stop, only 20 of them at a rumor operation: the 19 conditions of
         // dialog 1934 that read rumor 4180 (past the session's rumors 1000..2999, valid data outside the subset) and one "rq - 1143" of
         // dialog 1906 (a space after the sign: the source's atoi reads 0, damaged data). The rest stop at another code (ch, in, ia, ...).
-        CollectionAssert.AreEqual(new[] { "dlg/01906 InvalidOperation 1", "dlg/01934 UnsupportedOperation 19" },
+        // ARC-SCRIPT-4578 (PR #4633) reads a rumor outside 1000..2999 as never known, as the original does: the 19 conditions of dialog 1934
+        // parse whole, so 53 fields stop and only the damaged one of dialog 1906 stops at a rumor operation.
+        CollectionAssert.AreEqual(new[] { "dlg/01906 InvalidOperation 1" },
             atRumor.Select(p => $"{p.Key.File} {p.Key.Kind} {p.Value}").ToArray());
-        Assert.AreEqual((21, 223, 151, 72), (files.Count, fields, whole, stopped));
+        Assert.AreEqual((21, 223, 170, 53), (files.Count, fields, whole, stopped));
     }
 
     private static ContentStack Open()

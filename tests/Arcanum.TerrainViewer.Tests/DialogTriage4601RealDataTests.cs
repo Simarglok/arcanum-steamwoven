@@ -34,7 +34,7 @@ public sealed class DialogTriage4601RealDataTests
     }
 
     /// <summary>Opens a world at the report's hero cell and loads the report's save into it, as the Load Game list does; the saved file is copied first, the owner's report is never touched.</summary>
-    private static QuestWorld Load(string root, string reports, string report, CellCoord hero)
+    internal static QuestWorld Load(string root, string reports, string report, CellCoord hero, Action<System.Text.Json.Nodes.JsonObject>? edit = null)
     {
         var directory = Directory.CreateTempSubdirectory("triage-4601-").FullName;
         var first = QuestWorld.Open(root, Map, hero);
@@ -46,6 +46,7 @@ public sealed class DialogTriage4601RealDataTests
         var profile = first.Session.Capture().Clock.Profile;
         foreach (var (name, value) in new[] { ("sourceRevision", profile.SourceRevision), ("sourceDataSha256", profile.SourceDataSha256), ("startupResourceSha256", profile.StartupResourceSha256) })
             text = text.Replace(saved["clock"]![name]!.GetValue<string>(), value);
+        if (edit is not null) { var changed = System.Text.Json.Nodes.JsonNode.Parse(text)!.AsObject(); edit(changed); text = changed.ToJsonString(); }
         File.WriteAllText(Path.Combine(directory, GameSessionSaveSlot.QuickSaveFileName), text);
         var loaded = first.LoadInto(Map, hero, GameSessionSaveSlot.QuickSave(directory));
         loaded.StartAi();
@@ -93,12 +94,16 @@ public sealed class DialogTriage4601RealDataTests
             foreach (var speaker in world.Talk.Speakers.Where(s => Math.Abs(s.WorldX - hero.X) <= 40 && Math.Abs(s.WorldY - hero.Y) <= 40).OrderBy(s => Math.Abs(s.WorldX - hero.X) + Math.Abs(s.WorldY - hero.Y)))
                 text.AppendLine($"speaker script={speaker.ScriptId} world=({speaker.WorldX},{speaker.WorldY}) key={speaker.Row.Key} canspeak={world.CanSpeak.DialogStart(speaker)} facts={world.CanSpeak.Facts(world.Session, speaker, AreaConversationState.EntityId(speaker.Row))}");
             // #4581: the dialog-2816 row beside the hero is the map generator's template (destroyed, can-speak answer 5); the herbalist is the critter the generator made from it (oid:critter:2),
-            // which the conversation host does not list, so a click on her is no talk. Another map NPC (1823) answers 0 in the same state.
+            // listed as a speaker since ARC-SCRIPT-4626, so a click on her is a talk. Another map NPC (1823) answers 0 in the same state.
             var template = world.Speaker(2816);
             Assert.AreEqual(CanSpeakRules.Unable, world.CanSpeak.DialogStart(template));
             Assert.IsTrue(world.CanSpeak.Facts(world.Session, template, AreaConversationState.EntityId(template.Row)).Destroyed);
             Assert.AreEqual(CanSpeakRules.Free, world.CanSpeak.DialogStart(world.Speaker(1823)));
-            Assert.IsFalse(world.Talk.Speakers.Any(s => AreaConversationState.EntityId(s.Row) == "oid:critter:2"), "characterises #4581; flips when generator-made NPCs are speakers");
+            var herbalist = world.Talk.Speakers.Single(s => AreaConversationState.EntityId(s.Row) == "oid:critter:2");
+            Assert.AreEqual(2816, herbalist.ScriptId);
+            Assert.AreEqual(CanSpeakRules.Free, world.CanSpeak.DialogStart(herbalist));
+            world.Dialog.Request(herbalist);
+            Assert.IsNotNull(world.Dialog.Open, "the herbalist starts dialog 2816");
         }
         finally { world.Dispose(); Flush(text, "herbalist house"); }
     }

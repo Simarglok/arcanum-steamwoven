@@ -1706,3 +1706,19 @@ On the exterior the hero turned to the same side at every dialog start, whicheve
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | Start a talk with several NPCs, standing on a different side of each (above, below, left, right on the screen), and pick a reply. | At the dialog start, and after the picked reply, the hero looks at the speaker, and an idle speaker looks at the hero. | open |
+
+## ARC-SCRIPT-4639 — a refused join keeps the talk going (2026-12-16)
+
+A refused join used to close the dialog window ([ledger RF1–RF3](../research/ledger/social.md#refused-join-arc-script-4639)).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | At level 8 with charisma 8, take Vollinger's offer to join (with or without Virgil). | He says a line refusing, one reply is offered, and the talk goes on after it; he does not join. | open |
+
+## ARC-SCRIPT-2981 — a final line that joins or speaks another line (2026-12-16)
+
+Four replies were shown refused; their final line now runs ([ledger FLM4](../research/ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)).
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | In Vollinger's offer talk (the reply that asks to join, `jo`) or Stringy Pete's matching reply, pick the reply that was greyed before. | The reply is offered; one closing line is shown and the talk ends (Vollinger joins if the follow check accepts). | open |

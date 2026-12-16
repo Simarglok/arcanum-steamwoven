@@ -161,43 +161,42 @@ public sealed class NpcPickupScriptTests
         var host = new Host(owner);
         host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItemByNpc(owner.Version, Npc, "relic", Accept, scripts: host).Disposition);
-        Assert.AreEqual((true, 1L), (ReadFlag(owner, 3), owner.Version.Revision));
+        Assert.AreEqual((true, 2L), (ReadFlag(owner, 3), owner.Version.Revision));
     }
 
     [TestMethod]
-    public void ARefusedInsertCheckDropsTheGetScriptsWritesAndRunsNoInsertItemScript()
+    public void ARefusedInsertCheckKeepsTheGetScriptsWritesAndRunsNoInsertItemScript()
     {
         using var owner = Open();
         var host = new Host(owner);
         host.Programs[GetScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
         var result = owner.PickUpItemByNpc(owner.Version, Npc, "both", _ => SessionInsertVerdict.TooHeavy, scripts: host);
         Assert.AreEqual((GameSessionFailure.InsertRefused, SessionInsertVerdict.TooHeavy), (result.Failure, result.Verdict));
-        Assert.AreEqual((false, 0L), (ReadFlag(owner, 3), owner.Version.Revision), "a refused pickup changes nothing");
+        Assert.AreEqual(true, ReadFlag(owner, 3), "what the get script did stays (IE1)");
         Assert.IsFalse(host.Asked.Any(asked => asked.StartsWith("npc line", StringComparison.Ordinal)), "the insert-item script follows the insertion only");
         CollectionAssert.Contains(OnGround(owner), "both");
     }
 
     [TestMethod]
-    public void ALineThatTheHostCannotShowForAnNpcRefusesThePickupBeforeAnyEffect()
+    public void ALineThatTheHostCannotShowForAnNpcKeepsThePickupAndNamesTheFailure()
     {
         using var owner = Open();
         var host = new Host(owner) { NpcLine = new(SessionPrintedLineStatus.Unsupported, string.Empty, "differs by gender") };
         var result = owner.PickUpItemByNpc(owner.Version, Npc, "relic", Accept, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L), (result.Disposition, result.Failure, owner.Version.Revision));
-        CollectionAssert.AreEqual(new[] { "quiver" }, Listed(owner));
-        CollectionAssert.Contains(OnGround(owner), "relic");
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (result.Disposition, result.Failure));
+        CollectionAssert.AreEqual(new[] { "quiver", "relic" }, Listed(owner));
     }
 
     [TestMethod]
-    public void AScriptTheSessionCannotApplyForTheNpcRefusesThePickup()
+    public void AScriptTheSessionCannotApplyForTheNpcKeepsThePickupAndNamesTheFailure()
     {
         using var owner = Open();
         var host = new Host(owner);
         // An effect on the triggerer is the hero's only: an NPC triggerer has none the session keeps.
         host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var result = owner.PickUpItemByNpc(owner.Version, Npc, "relic", Accept, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, 0L), (result.Disposition, owner.Version.Revision));
-        CollectionAssert.Contains(OnGround(owner), "relic");
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (result.Disposition, result.Failure));
+        CollectionAssert.Contains(Listed(owner), "relic");
     }
 
     [TestMethod]

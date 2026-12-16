@@ -1606,8 +1606,9 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         var (refused, refusedCaster, host, _) = Ringed(714, 714);
         using var r = refused;
         refusedCaster.ItemScripts = () => new HeroLinesHost(host);
-        Assert.IsNull(refusedCaster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc)).JumpTo);
-        Assert.IsTrue(NotReady(refusedCaster));
+        // ARC-SCRIPT-4611 (IAD4): the store comes first and the rewield runs at its lines after it, so the refused run leaves the write standing and shows no line.
+        refusedCaster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc));
+        Assert.IsFalse(NotReady(refusedCaster));
         Assert.IsFalse(refusedCaster.Log.Any(e => e.Kind == SpellCastEventKind.ItemScriptLine));
     }
 
@@ -1631,9 +1632,10 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         var (refused, refusedCaster, refusedHost, _) = Ringed(716, 716);
         using var r = refused;
         refusedCaster.ItemScripts = () => new HeroLinesHost(refusedHost);
-        Assert.IsNull(refusedCaster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc)).JumpTo);
-        Assert.IsTrue(NotReady(refusedCaster));
-        Assert.IsFalse(refusedCaster.Log.Any(e => e.Kind == SpellCastEventKind.ItemScriptEyeCandy));
+        // ARC-SCRIPT-4611 (IAD4): the write stands, and the eye candy the script asked for before the refused line is played.
+        refusedCaster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc));
+        Assert.IsFalse(NotReady(refusedCaster));
+        Assert.IsTrue(refusedCaster.Log.Any(e => e.Kind == SpellCastEventKind.ItemScriptEyeCandy));
     }
 
     // The same host with the default of a host that reads a hero's lines only.
@@ -1666,25 +1668,24 @@ public sealed partial class SessionSpellCasterTraitIndexTests
     }
 
     [TestMethod]
-    public void An_npc_rewield_the_session_cannot_apply_writes_nothing()
+    public void An_npc_rewield_the_session_cannot_apply_keeps_the_write_and_applies_nothing_of_the_runs()
     {
         // No rule of the effect the script adds: the run is refused, the stat is not written.
         var (owner, caster, host, target) = Ringed();
         using var primary = owner;
         host.Effects.Clear();
-        var version = owner.Version;
-        Assert.IsNull(caster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc)).JumpTo);
-        Assert.IsTrue(NotReady(caster));
-        Assert.AreEqual(version, owner.Version);
-        Assert.IsTrue(owner.QueryCritterIndexedWrites(Rat).IsEmpty);
+        // ARC-SCRIPT-4611 (IAD4): the store comes first, so the write stands; what the refused run collected is not applied.
+        caster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc));
+        Assert.IsFalse(NotReady(caster));
+        Assert.IsFalse(owner.QueryCritterIndexedWrites(Rat).IsEmpty);
         Assert.AreEqual(0, Charms(owner, target));
 
-        // A script that changes another object's effects (the item's) is not the wearer's: refused too.
+        // A script that changes another object's effects (the item's) is not the wearer's: refused the same way.
         var (other, otherCaster, _, otherTarget) = Ringed(713, 0);
         using var _o = other;
-        Assert.IsNull(otherCaster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc)).JumpTo);
-        Assert.IsTrue(NotReady(otherCaster));
-        Assert.IsTrue(other.QueryCritterIndexedWrites(Rat).IsEmpty);
+        otherCaster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc));
+        Assert.IsFalse(NotReady(otherCaster));
+        Assert.IsFalse(other.QueryCritterIndexedWrites(Rat).IsEmpty);
         Assert.AreEqual(0, Charms(other, otherTarget));
 
         // Without a host (or a host that answers none) the same ring leaves the points not ready, as before.
@@ -1696,7 +1697,7 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         Assert.IsTrue(bare.QueryCritterIndexedWrites(Rat).IsEmpty);
     }
     [TestMethod]
-    public void An_npc_rewield_walks_the_slots_in_order_and_a_later_refusal_leaves_everything_unapplied()
+    public void An_npc_rewield_walks_the_slots_in_order_and_a_later_refusal_keeps_the_earlier_runs()
     {
         // A helmet (slot 1000) whose wield on adds a charm while rewielding, then the ring (slot 1003): the helmet's effect lands before the ring's run reads the list.
         var helm = new SessionSeedItem("helm", Facts(SessionItemType.Armor, 3800, 1000, 0, null, SessionScriptPoint.WieldOn), null);
@@ -1707,15 +1708,15 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         var expected = 1 + ExpectedCharms(RatFields().Critter!.BaseStats[22] + 7, RatFields().Critter!.BaseStats[23]);
         Assert.AreEqual(expected, Charms(owner, target), "both items' runs applied together");
 
-        // The ring's script (a later slot) is refused: the helmet's earlier run is not applied either, and the stat is not written.
+        // The ring's script (a later slot) is refused: the helmet's run was finished before it and stands (ARC-SCRIPT-4671).
         var (other, otherCaster, otherHost, otherTarget) = Ringed(713, 0, new SessionSeedItem("helm", Facts(SessionItemType.Armor, 3800, 1000, 0, null, SessionScriptPoint.WieldOn), null));
         using var p = other;
         otherHost.Slots[("helm", SessionScriptPoint.WieldOn)] = Gate;
         var version = other.Version;
-        Assert.IsNull(otherCaster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc)).JumpTo);
-        Assert.AreEqual(version, other.Version);
-        Assert.AreEqual(0, Charms(other, otherTarget));
-        Assert.IsTrue(other.QueryCritterIndexedWrites(Rat).IsEmpty);
+        otherCaster.Apply(Run(MagickPlus), 0, At(Rat, SpellTargetObject.Npc));
+        // ARC-SCRIPT-4611 (IAD4): the store stands.
+        Assert.AreEqual(1, Charms(other, otherTarget));
+        Assert.IsFalse(other.QueryCritterIndexedWrites(Rat).IsEmpty);
     }
 
     // ARC-MAGIC-1744 (ledger RM3c, IE7): the hero's rewield after a store of magick or tech points runs its worn items' wield scripts as an NPC's does: wield off (25) then wield on (24), the hero as the triggerer, the condition
@@ -1793,16 +1794,17 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         Assert.IsTrue(owner.QueryHeroEffects()!.Effects.Any(e => e.Number == XpEffect));
     }
 
-    // ARC-SCRIPT-2410: an award that raises a level (1300 passes 1010) after an earlier run's effect change is refused: its auto-level scheme would read the stats the change moved, which the commit applies after the award.
+    // ARC-SCRIPT-2410, ARC-SCRIPT-4671: an award that raises a level (1300 passes 1010) after an earlier run's effect change is made: the earlier run is finished, so the auto-level scheme reads the hero as it is.
     [TestMethod]
-    public void A_heros_rewield_level_raising_award_after_an_earlier_runs_effect_change_is_refused()
+    public void A_heros_rewield_level_raising_award_follows_an_earlier_runs_effect_change()
     {
         var (owner, caster, _) = WornHero(XpRaiseOnRewieldOn, XpOnRewieldOff, rules: ExperienceStateTests.Rules());
         using var o = owner;
         var version = owner.Version;
-        Assert.IsNull(CastOnHero(caster, HeroPointsPlus).JumpTo);
-        Assert.IsTrue(NotReady(caster));
-        Assert.AreEqual((version, 5, 0), (owner.Version, owner.QueryHeroStoredStat(22), owner.QueryHeroExperience()!.Experience), "nothing applied");
+        CastOnHero(caster, HeroPointsPlus);
+        Assert.IsFalse(NotReady(caster));
+        Assert.AreNotEqual(version, owner.Version);
+        Assert.AreEqual(1350, owner.QueryHeroExperience()!.Experience);
     }
 
     [TestMethod]
@@ -1818,17 +1820,18 @@ public sealed partial class SessionSpellCasterTraitIndexTests
     }
 
     [TestMethod]
-    public void A_hero_rewield_the_session_cannot_apply_writes_nothing()
+    public void A_hero_rewield_the_session_cannot_apply_keeps_the_write_and_applies_nothing_of_the_runs()
     {
         // No rule of the effect the script adds: the run is refused, the stat is not written.
         var (owner, caster, host) = WornHero(Gate, 0);
         using var primary = owner;
         host.Effects.Clear();
         var version = owner.Version;
-        Assert.IsNull(CastOnHero(caster, HeroPointsPlus).JumpTo);
-        Assert.IsTrue(NotReady(caster));
-        Assert.AreEqual(version, owner.Version);
-        Assert.AreEqual(5, owner.QueryHeroStoredStat(22));
+        CastOnHero(caster, HeroPointsPlus);
+        // ARC-SCRIPT-4611 (IAD4): the store stands; what the refused run collected is not applied.
+        Assert.IsFalse(NotReady(caster));
+        Assert.AreNotEqual(version, owner.Version);
+        Assert.AreNotEqual(5, owner.QueryHeroStoredStat(22));
         Assert.AreEqual(0, HeroCharms(owner));
 
         // Without a host (or a host that answers none) the scripted item leaves the points not ready.
