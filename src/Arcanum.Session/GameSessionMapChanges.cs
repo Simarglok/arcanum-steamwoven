@@ -143,7 +143,7 @@ internal sealed class SessionMapChanges
         if (ObjectStateVocabulary.Mobile(key))
         {
             var id = (key.Entity!, key.Property);
-            if (SessionCritterIndexedWrites.Owns(key.Property)) _indexedWritten.Add(key.Entity!);
+            if (SessionCritterIndexedWrites.Owns(key.Property)) { _indexedWritten.Add(key.Entity!); IndexedWriteCount++; }
             if (_fields.TryGetValue(id, out var old)) Count(_fieldCounts, old.Map, -1); else Total++;
             _fields[id] = (map, value);
             Count(_fieldCounts, map, 1);
@@ -168,6 +168,8 @@ internal sealed class SessionMapChanges
         {
             if (!_fields.TryGetValue((key.Entity!, key.Property), out var old) || old.Map != map) return false;
             _fields.Remove((key.Entity!, key.Property));
+            // ARC-WORLD-4635: a cleared stat write changes the NPC's maxima as the write did.
+            if (SessionCritterIndexedWrites.Owns(key.Property)) IndexedWriteCount++;
             Count(_fieldCounts, old.Map, -1);
             Total--;
             Wrote(key);
@@ -262,6 +264,9 @@ internal sealed class SessionMapChanges
         _fields.Select(pair => new SessionObjectField(pair.Key.Entity, pair.Key.Property, pair.Value.Map, pair.Value.Value));
 
     /// <summary>ARC-MAGIC-1475: whether the entity may have an indexed critter write (false: certainly none; true: one was recorded at some time).</summary>
+    /// <summary>ARC-WORLD-4635: how many indexed writes this session applied or removed (any NPC's).</summary>
+    internal long IndexedWriteCount { get; private set; }
+
     internal bool MayHaveIndexedWrites(string entity) => _indexedWritten.Contains(entity);
 
     /// <summary>The record of a mobile object field and its map, or none for a key that is not a mobile field or has no record.</summary>

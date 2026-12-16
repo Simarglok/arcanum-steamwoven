@@ -1070,6 +1070,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         _led.RemoveWhere(entity => !_followers.ContainsKey(entity));
         foreach (var gone in _npcLeaders.Keys.Where(entity => !_npcs.ContainsKey(entity)).ToArray()) _npcLeaders.Remove(gone);
         _scene = scene with { Npcs = [.. _npcs.Values] };
+        _deadByLife.Clear();
         // ARC-COMBAT-4127: the followers outside the group are the new scene's too.
         added.UnionWith(TakeLedOut(scene.Npcs, scene.LedOut));
         // A row the host did not hold stands where the session recorded the NPC, as in a host built for it (the first step would overwrite the place).
@@ -2080,9 +2081,27 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public bool DeadCritter(string id) => Status(id) is { } status ? status.IsDead : _scene.ObjectFacts?.Invoke(id) is null;
 
     /// <summary>ARC-WORLD-4594: whether the critter is dead (its cell then holds no step for any mover, as the original's tile test skips a critter
-    /// its dead test calls dead, ledger LR12). It reads the session's own death marks, the life record a death pins and the map data's dead
-    /// flag (<see cref="GameSessionOwner.QueryNpcDead"/>), and builds no combat record: an NPC with no life, or whose build fails, is alive.</summary>
-    public bool MoverDead(string id) => id == Pc ? _session.QueryHeroLife()?.Status.IsDead == true : _session.QueryNpcDead(id);
+    /// its dead test calls dead, ledger LR12). The session's death marks (<see cref="GameSessionOwner.QueryNpcDead"/>) answer first.
+    /// ARC-WORLD-4635: the original's test is maximum hit points minus damage (0x45D8D0), which a drop of the maximum (poison, a stat write, an
+    /// effect) reaches with no death and so no mark: the life is evaluated once per <see cref="SessionNpcLifeStamp"/>, never per step. An NPC
+    /// with no life, or whose build fails, is alive.</summary>
+    public bool MoverDead(string id)
+    {
+        if (id == Pc) return _session.QueryHeroLife()?.Status.IsDead == true;
+        if (_session.QueryNpcDead(id)) return true;
+        var stamp = _session.QueryNpcLifeStamp(id);
+        if (_deadByLife.TryGetValue(id, out var known) && known.Stamp == stamp) return known.Dead;
+        LifeEvaluations++;
+        var dead = Status(id)?.IsDead == true;
+        _deadByLife[id] = (stamp, dead);
+        return dead;
+    }
+
+    // ARC-WORLD-4635: MoverDead's answers by NPC, emptied by a rebind (another scene's combat facts).
+    private readonly Dictionary<string, (SessionNpcLifeStamp Stamp, bool Dead)> _deadByLife = new(StringComparer.Ordinal);
+
+    /// <summary>ARC-WORLD-4635: how often <see cref="MoverDead"/> evaluated an NPC's life (tests).</summary>
+    internal int LifeEvaluations { get; private set; }
 
     public AiMoverFacts Mover(string id)
     {
