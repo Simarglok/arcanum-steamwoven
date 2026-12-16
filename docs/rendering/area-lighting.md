@@ -442,8 +442,9 @@ high. It is not the hourly change.
 The building's floor cells (dx -3..5, dy -7..5 from the hero's cell) are indoor class and the street cells beside them
 outdoor class, at both hours. Local lights add to the class colour (the hero's cell reads (116,126,154) at 08).
 
-The defect is the window. After the hero walks into sector (1235,1650) the window is centred there, and it stays so when
-the hero walks back into the building. Its generated sector (1234,1651) has version 0xAA0000, which stores no light
+The defect is the window. It moves west once the hero stands 16 cells beyond the building's sector (x=79088 at
+y=105609), centred then on (1235,1650), and it stays there when the hero walks back into the building (x=79113 is only
+10 cells beyond that sector's edge). Its generated sector (1234,1651) has version 0xAA0000, which stores no light
 scheme word; `AreaLightingReader` answers `SectorMetadataAbsent`, the map gets no lighting and every surface is drawn
 with its source pixels. By day that is close to the outdoor colour, so only interiors look wrong. A save loaded afresh
 centres the window on the hero's sector and is lit again; a same-map quick load keeps the unlit window.
@@ -455,7 +456,7 @@ class of the tile under it (0x4DC210, 0x4D89E0), as ours does.
 
 Reproduce: `DAT_ROOT=<game folder> ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.World.Tests --filter
 "FullyQualifiedName~InteriorLightRealData" --logger "console;verbosity=detailed"`. In the viewer: load the report's
-save, move the window to sector (1235,1650) and read the load line `stage=lighting result=SectorMetadataAbsent`; the
+save, walk west to x=79088, wait for the window to load, walk back to x=79113, and read the load line `stage=lighting result=SectorMetadataAbsent`; the
 frame then matches the report's screenshot (images in the local archive under `ARC-RENDER-4585`).
 
 ## Open reads (F0)
