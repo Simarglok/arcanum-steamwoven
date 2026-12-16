@@ -206,6 +206,30 @@ public sealed class SessionSpellCasterTraitTests
         Assert.AreEqual(("npc line", Guard), (caster.Log[1].Text, caster.Log[1].Object));
     }
 
+    // ARC-SCRIPT-4680: a restore the host cannot wield for (the NPC left in another window of the map) marks the NPC, and the wield its next AI gate makes dresses it.
+    [TestMethod]
+    public void A_restore_of_an_npc_the_host_cannot_read_leaves_the_wield_to_its_next_ai_gate()
+    {
+        const string Guard = "oid:guard";
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        var items = new SessionSeedItem[] { new("blade", InventoryStateTests.Facts(SessionItemType.Weapon, 3900, 0), null) };
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(SessionFixtures.Exterior,
+            new SessionMapInventorySeed([new(Guard, SessionHolderKind.Npc, false, false, [], ["blade"])], items)).Failure);
+        var world = new NpcWieldItemScriptTests.World { CannotReadNpc = true };
+        world.Weapon("blade", 3900, 2, 9);
+        var critter = new SpellCastCritter(SessionCritterCombat.From(Guard, AttackStateTests.Npc()).Combat!, 0, 0, 0, 0, 0);
+        var record = Spell(SessionSpellCaster.ArtNumberField, 20);
+        var caster = new SessionSpellCaster(owner, n => n == 49 ? record : null, new Map(owner, critter, Guard), world);
+
+        Assert.AreEqual(SpellComponentOutcome.None, Apply(caster, Guard, action: SpellRunAction.End));
+
+        Assert.IsNull(owner.QueryNpcWorn(Guard), Trail(caster));
+        Assert.IsTrue(owner.QueryDanger(Guard).Flags.HasFlag(Arcanum.Simulation.Ai.DangerFlags.CheckWield));
+        world.CannotReadNpc = false;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RewieldNpc(owner.Version, Guard, allSlots: true, world).Disposition);
+        Assert.AreEqual("blade", owner.QueryNpcWorn(Guard)!.Worn.Single().Item);
+    }
+
     // ARC-SCRIPT-4679 (TR3, 0x452B00 → 0x464C50 and 0x461A70): the apply takes an NPC's worn items off, slot by slot, their scripts at their lines; what the pack refuses drops on its tile, a no-drop item stays.
     [TestMethod]
     public void An_apply_takes_every_worn_item_off_an_npc_and_runs_their_scripts()
