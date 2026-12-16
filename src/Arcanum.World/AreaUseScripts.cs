@@ -3249,13 +3249,13 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         /// <summary>ARC-SCRIPT-4377: the applier's reason for the request that failed at its line, when it gave one.</summary>
         public string? FailedWhy => _scope.FailedWhy;
 
-        // ARC-SCRIPT-4671: what the run left collected is applied as it ends, before the move's next run. The item of this run is not "in use"
-        // for it (that is the guard of a move made while a use run applies), so the outer run's item is restored around it.
+        // ARC-SCRIPT-4671: what the run left collected is applied as it ends, before the move's next run, with no item in use (as the viewer's own
+        // take applies a hand-up): that guard is for a move made while a use run applies, and would drop a destroy the run's check admitted.
         public void ApplyHandUps()
         {
             if (!_host._session.HasItemScriptHandUps) return;
             var mine = (_host._itemUse, _host._itemUser, _host._usedItem);
-            (_host._itemUse, _host._itemUser, _host._usedItem) = (_useBefore, _userBefore, _usedBefore);
+            (_host._itemUse, _host._itemUser, _host._usedItem) = (null, null, null);
             try
             {
                 _host.ApplyItemScriptHandUps();

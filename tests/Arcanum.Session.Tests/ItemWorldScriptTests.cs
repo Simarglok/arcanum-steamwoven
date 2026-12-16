@@ -665,6 +665,18 @@ public sealed class ItemWorldScriptTests
         Assert.AreEqual(700, Points(owner), "the level 1 quest experience, once");
     }
 
+    // ARC-SCRIPT-4671 (IAD4): an earlier run's writes are kept; a refused later run that applied nothing keeps no slot of its own.
+    [TestMethod]
+    public void A_refused_later_run_that_applied_nothing_keeps_no_once_guard_of_its_own()
+    {
+        using var owner = Owner(scriptPoints: [SessionScriptPoint.Get, SessionScriptPoint.InsertItem]);
+        var host = new Host(LaterRun) { GetScript = HandedUp };
+        host.Programs[HandedUp] = Program(Do(C(ScrCatalogue.Action.SetLocalFlag, N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        host.Programs[LaterRun] = Program(Do(C(ScrCatalogue.Action.SetLocalFlag, N(1))), Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(51), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.PickUpItem(owner.Version, "oid:tome", Accept, host).Failure);
+        CollectionAssert.AreEqual(new[] { SessionScriptPoint.Get }, owner.QueryItemScriptSlots().Where(slot => slot.Entity == "oid:tome").Select(slot => slot.Point).ToArray());
+    }
+
     // ARC-SCRIPT-4671: the get run damages the hero; the insert-item run of the same pickup follows it, and the requests stay in action order.
     private const int LaterRun = 921;
 

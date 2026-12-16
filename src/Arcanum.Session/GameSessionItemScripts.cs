@@ -263,6 +263,8 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-4671: the runs already finished (their changes written).
         private int _finished;
         private bool _wrote;
+        // Whether the run not yet finished applied a request at its line.
+        private bool _runApplied;
         // ARC-SCRIPT-2377 (IV44): the generator as the move's runs have drawn from it (a copy of the session's stream, taken at the first draw; the commit makes it the session's), and whether a draw ran past the end of the sequence (the move is refused).
         private SeededRandom? _trialRandom;
         private long _randomStart;
@@ -441,6 +443,7 @@ public sealed partial class GameSessionOwner
                 extra is null ? null : new ScrObjectRef(_map, extra)), _reads, Watched(immediate.Options));
             _owner.ThrowIfDisposed();
             _runs.Add(new(point, attachee, run));
+            _runApplied = immediate.Applied;
             AppliedAtLine |= immediate.Applied;
             // ARC-SCRIPT-4377: a run a call ended (an unreadable callee, the call bound, a bad call-ex point) collects no effects, but what applied at its lines stands and so does the slot the run had reached: it joins the move's slots, which
             // the commit (or a refused move's KeepAppliedSlots) writes and a later run of the move reads.
@@ -502,7 +505,7 @@ public sealed partial class GameSessionOwner
             _steps.Clear(); _npcOps.Clear(); _recipients.Clear(); _prepared = null; _planned = null; _plannedOver = null;
             _storyRaised = null; _rumors.Clear(); _namePending.Clear(); _offState.Clear(); _sectorBlocked.Clear(); _generatorBlocked.Clear();
             _questRecords.Clear(); _questShared.Clear(); _questGains.Clear(); _questHero = null; _awardRaisesLevel = false; _raisedAtLine = false;
-            _trialRandom = null; _fateGrants = 0;
+            _trialRandom = null; _fateGrants = 0; _runApplied = false;
             _blessings = _curses = null; _blessingsChanged = false; _received.Clear();
             if (_npc is null)
             {
@@ -1075,6 +1078,8 @@ public sealed partial class GameSessionOwner
         /// planned is written. The slots that do not fit the store's budget are left unwritten.</summary>
         internal void KeepAppliedSlots()
         {
+            // ARC-SCRIPT-4671: an earlier run's writes are already in the session; a refused run that applied nothing keeps no slot of its own.
+            if (!_runApplied) return;
             foreach (var run in _runs.Skip(_finished))
             {
                 // Only the run's own slot, as a use run's finish keeps it; a slot another line wrote waits for the commit that does not come.

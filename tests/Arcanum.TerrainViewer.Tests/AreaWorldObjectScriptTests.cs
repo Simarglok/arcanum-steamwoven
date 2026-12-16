@@ -751,6 +751,24 @@ public sealed partial class AreaWorldObjectScriptTests
         });
     }
 
+    // ARC-SCRIPT-4671: with another map shown, a request that would wait for the item's map is refused by name rather than left queued.
+    [TestMethod]
+    public void An_item_runs_object_state_with_another_map_shown_is_refused_by_name()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            session.AttachItemScripts(prototype => prototype == Herb.Prototype ? [new(SessionScriptPoint.Examine, 853, 0, 0)] : null);
+            var entity = session.NextObjectEntity(SessionObjectOrigin.Made)!;
+            session.CreateMadeItem(new(entity, Herb, SessionCreatePlace.HeroList, new SessionItemWeight(1, 0, 0)));
+            var other = new AreaUseScriptHost(session, 2, [], [], content, World());
+            var ran = session.RunItemExamine(session.Version, entity, new AreaItemScriptHost(session, [], content, shownScripts: () => other));
+            // Script 853 toggles the item's own inventory display: handed up, so nothing but its map's use host could apply it.
+            Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, ran.Failure);
+            Assert.IsFalse(session.HasItemScriptHandUps);
+        });
+    }
+
     // ARC-SCRIPT-3598: the hero's teleport of an item run is checked before the move commits and queued by the shown map's use host after it; a host without the seams, a refusing transfer and a teleport of an object that is no NPC leave the move undone.
     [TestMethod]
     public void An_item_runs_teleport_of_the_hero_is_checked_and_queued_by_the_use_host()

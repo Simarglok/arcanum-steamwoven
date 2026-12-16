@@ -96,7 +96,7 @@ public sealed partial class GameSessionOwner
                 if (Stale()) return RejectItem(GameSessionFailure.ItemNotAvailable) with { Scripts = runs.Runs };
             }
         }
-        // Session policy, as the pickup's (IE1): a refusal after the drop script drops its writes (the original keeps them, PI1).
+        // Session policy, as the pickup's (IE1): the drop is refused; what the drop script did is kept (PI1, GateKept).
         if (item.NoDrop || worn?.Item.NoDrop == true) return RejectItem(GameSessionFailure.ItemNotDroppable) with { Scripts = runs?.Runs ?? [] };
         var cell = _actor.Cell;
         if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit) with { Scripts = runs?.Runs ?? [] };
