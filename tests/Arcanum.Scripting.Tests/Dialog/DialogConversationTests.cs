@@ -568,6 +568,14 @@ public sealed class DialogConversationTests
         Assert.AreEqual(0, small.Commands.Count);
         Assert.AreEqual(0, limited.Effects.Count);
 
+        // An FL takes none of the budget, so the effects that do happen fit it exactly.
+        foreach (var (inner, named, budget) in new[] { ("jo 0 40", "lf 5 1 lf 6 1", 3), ("jo 0 40", "", 1), ("fl 40", "lf 5 1", 1) })
+        {
+            var fitted = Start(Document(inner, named), new Ports(), Owner(), world: new World(), options: new DialogConversationOptions { MaxEffects = budget });
+            Assert.AreEqual(DialogConversationSelectStatus.Ended, fitted.Select(fitted.Options[0].Token).Status, $"{inner} / {named}");
+            Assert.AreEqual(budget, fitted.Effects.Count, $"{inner} / {named}");
+        }
+
         // One level only and no co in the named node; a join needs an NPC node; uw and et stay outside the subset.
         foreach (var (inner, named) in new[] { ("fl 40", "fl 40"), ("fl 40", "co"), ("jo 0 31", ""), ("jo 0 98", ""), ("uw 0 40", ""), ("et 1 40", "") })
         {

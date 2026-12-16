@@ -224,7 +224,7 @@ public sealed partial class DialogConversation
                 BuildOffers(_step!);
                 return Phase == DialogConversationPhase.AwaitingSelection ? new(DialogConversationSelectStatus.StaleSelection) : Result();
             }
-            var pending = plan.Reply.Action!.Count + (plan.Reply.Insult is null ? 0 : 1) + (plan.Reply.Barter is null ? 0 : 1) + (plan.Reply.WorldMap is null ? 0 : 1);
+            var pending = EffectCount(plan.Reply.Action!) + (plan.Reply.Insult is null ? 0 : 1) + (plan.Reply.Barter is null ? 0 : 1) + (plan.Reply.WorldMap is null ? 0 : 1);
             if (!Admit(plan.Target, pending))
             {
                 return Result();
@@ -364,6 +364,9 @@ public sealed partial class DialogConversation
         _ => DialogConversationSelectStatus.Failed,
     });
 
+    // An FL only moves the dialog: it records no effect, so it takes none of the budget.
+    private static int EffectCount(IReadOnlyList<ConversationOperation> operations) => operations.Count(operation => operation is not ConversationFinalLine);
+
     /// <summary>Turn and effect budgets for entering <paramref name="next"/> after <paramref name="pending"/> reply effects. A greeting
     /// that may continue at or float a slot node (ARC-WORLD-058) also reserves that node's turn and its largest action, so a
     /// slot never stops at a budget after the greeting's own actions ran.</summary>
@@ -378,7 +381,7 @@ public sealed partial class DialogConversation
             Stop(new DialogConversationFrontier(DialogFrontierKind.TurnLimit, node), null);
             return false;
         }
-        if ((long)_effects.Count + pending + (next?.Action.Count ?? 0) + (next?.NestedAction?.Count ?? 0) + slotActions > _options.MaxEffects)
+        if ((long)_effects.Count + pending + (next is null ? 0 : EffectCount(next.Action)) + (next?.NestedAction is { } nestedAction ? EffectCount(nestedAction) : 0) + slotActions > _options.MaxEffects)
         {
             Stop(new DialogConversationFrontier(DialogFrontierKind.EffectLimit, node), null);
             return false;
