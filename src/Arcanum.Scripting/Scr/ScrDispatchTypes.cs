@@ -1328,14 +1328,13 @@ public sealed record ScrRunOptions
     public int MaxCallDepth { get; init; } = 16;
     /// <summary>ARC-SCRIPT-3555: where failed lines are recorded; null is <see cref="ScrRefusalRecord.Shared"/>.</summary>
     public ScrRefusalRecord? Record { get; init; }
-    /// <summary>ARC-SCRIPT-4090 (ledger NSC1, IAR1): when set, an adjust reaction (31) or (ARC-SCRIPT-4092) a make follow (21) or (ARC-SCRIPT-4357, IAT11) a kill (58), a toggle state or a destroy (68) or (ARC-SCRIPT-4358, IAT12) a create item (66), transfer item (41), destroy item named (126), set lock state (53) or toggle open or closed (88) or (ARC-SCRIPT-4360, IAT14) a damage (60, 138), heal hit points, heal fatigue, heal poison or attack (36) is offered to the host as its line runs,
-    /// so a later line reads the change; true means the host applied it, and the request is then not among <see cref="ScrEffects.ObjectStates"/>. It is not offered when it would pass an earlier
-    /// collected request of the dispatch: for a reaction an object state naming the NPC, or an effect change, adjust stat, blessing or curse of the PC (IAR2); for a make follow
-    /// an earlier make follow, disband or transform, or an object state naming either object (IAD1); a kill, toggle state or destroy not after any earlier collected effect (IAT11). What the host applied this way stays applied whatever the rest of
-    /// the run comes to (IAR3). Every other effect is collected.</summary>
+    /// <summary>ARC-SCRIPT-4090, ARC-SCRIPT-4675 (ledger NSC1, IAT52): when set, every object-state request but a transform (40) is offered to the host as its line runs, so a later line reads the change; true means the
+    /// host applied it, and the request is then not among <see cref="ScrEffects.ObjectStates"/>. What the run printed, played or showed before it does not stop the offer (a deferred call, a sound scheme and a newspaper request do). A change the host left collected
+    /// (an object state, effect change, creation, story or store write, or another request the finish applies) does: the finish would apply it after the later one. What the host applied this way stays applied
+    /// whatever the rest of the run comes to (IAR3).</summary>
     public Func<ScrObjectStateRequest, bool>? ApplyAtAction { get; init; }
-    /// <summary>ARC-SCRIPT-4358 (ledger IAT12): when set, a create object (PG1) is offered to the host as its line runs, not after any earlier collected effect (as a kill's); true means the host made it, and it is then not among
-    /// <see cref="ScrEffects.Creations"/>. A create item (66), transfer item (41), destroy item named (126), set lock state (53) and toggle open or closed (88) go through <see cref="ApplyAtAction"/> the same way.</summary>
+    /// <summary>ARC-SCRIPT-4358 (ledger IAT12): when set, a create object (PG1) is offered to the host as its line runs, under the rule of <see cref="ApplyAtAction"/>; true means the host made it, and it is then not among
+    /// <see cref="ScrEffects.Creations"/>.</summary>
     public Func<ScrCreateRequest, bool>? ApplyCreationAtAction { get; init; }
     /// <summary>ARC-SCRIPT-4359 (ledger IAT13): when set, a global flag, global variable, PC variable or PC flag write, a raise of the story state, and a quest, rumor, area, reputation, blessing, curse, gold or fate point request (the story requests of
     /// <see cref="ScrEffects.States"/> but adjust stat) is offered to the host as its line runs, as a one-write <see cref="ScrEffects"/> the host applies by the same path as the finish's (a later line then reads the live store, not an overlay);
