@@ -550,19 +550,20 @@ public sealed class WieldEventScriptTests
         Assert.IsTrue(owner.QueryPcInventory().Any(item => item.Entity == "torn"));
     }
 
-    // The plan's dry run finds the nested run the session cannot apply, so a calling script is refused before any of its effects apply; the plan itself changes nothing.
+    // ARC-SCRIPT-4094 (ledger IAT50; 0x461CA0): the plan of a script transfer runs no item script, so a run the session cannot apply is met at its line: the move is made and the run names its failure.
     [TestMethod]
-    public void The_plan_of_a_script_transfer_refuses_a_nested_run_the_session_cannot_apply()
+    public void The_plan_of_a_script_transfer_runs_no_item_script()
     {
         var (owner, host) = HeroWithHolders();
         using var _ = owner;
         host.Slots[("boots", SessionScriptPoint.InsertItem)] = Unsupported;
         var revision = owner.Version.Revision;
         var plan = owner.QueryNamedItemTransfer("corpse", null, 2807, host);
-        Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, true), (plan.Failure, plan.Refusal is not null));
-        var moved = owner.TransferNamedItem(owner.Version, "corpse", null, 2807, Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (moved.Disposition, moved.Failure, owner.Version.Revision));
+        Assert.AreEqual((GameSessionFailure.None, (string?)null, revision), (plan.Failure, plan.Refusal, owner.Version.Revision));
         CollectionAssert.Contains(Listed(owner, "corpse"), "boots");
+        var moved = owner.TransferNamedItem(owner.Version, "corpse", null, 2807, Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (moved.Disposition, moved.Failure));
+        Assert.IsTrue(owner.QueryPcInventory().Any(item => item.Entity == "boots"), "the original moves the item before its insert-item script (IE4)");
 
         // The hero's give of the worn scripted ring: the same.
         var (worn, wornHost) = WornScriptedRing();
@@ -570,12 +571,13 @@ public sealed class WieldEventScriptTests
         wornHost.Slots[("kit:3", SessionScriptPoint.RemoveItem)] = Unsupported;
         var ring = worn.Version.Revision;
         var givePlan = worn.QueryNamedItemTransfer(null, "virgil", 2851, wornHost);
-        Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, true), (givePlan.Failure, givePlan.Refusal is not null));
-        Assert.AreEqual((ring, 10, 1), (worn.Version.Revision, Charms(worn), worn.QueryEquipment().Worn.Count), "the dry run left the ring worn with its charms");
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, worn.TransferNamedItem(worn.Version, null, "virgil", 2851, Accept, wornHost).Failure);
+        Assert.AreEqual((GameSessionFailure.None, (string?)null, ring), (givePlan.Failure, givePlan.Refusal, worn.Version.Revision));
+        Assert.AreEqual((10, 1), (Charms(worn), worn.QueryEquipment().Worn.Count), "the plan left the ring worn with its charms");
+        var given = worn.TransferNamedItem(worn.Version, null, "virgil", 2851, Accept, wornHost);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 0), (given.Disposition, given.Failure, worn.QueryEquipment().Worn.Count));
     }
 
-    // ARC-MAGIC-2266: the plan's dry run asks the caller's real insert check, so a move that check refuses (no script runs after it) is not refused for the insert-item script it would never run.
+    // ARC-MAGIC-2266: the plan and the move ask the caller's real insert check, so a move that check refuses changes nothing and runs no script.
     [TestMethod]
     public void The_plan_of_a_script_transfer_asks_the_real_insert_check()
     {
@@ -584,17 +586,11 @@ public sealed class WieldEventScriptTests
         host.Slots[("boots", SessionScriptPoint.InsertItem)] = Unsupported;
         SessionInsertCheck noRoom = _ => SessionInsertVerdict.NoRoom;
         var revision = owner.Version.Revision;
-        // The check refuses before the insert-item run: no refusal for that run, and the move is refused by the check itself.
         Assert.IsNull(owner.QueryNamedItemTransfer("corpse", null, 2807, host, noRoom).Refusal);
         var refused = owner.TransferNamedItem(owner.Version, "corpse", null, 2807, noRoom, host);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, revision), (refused.Disposition, refused.Failure, owner.Version.Revision));
         CollectionAssert.Contains(Listed(owner, "corpse"), "boots");
-        // An accepting check (and the default) reaches the run the session cannot apply: the plan refuses it.
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.QueryNamedItemTransfer("corpse", null, 2807, host, Accept).Failure);
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.QueryNamedItemTransfer("corpse", null, 2807, host).Failure);
-        Assert.AreEqual(revision, owner.Version.Revision, "the plan changed nothing");
 
-        // The hero's give (the check is its only gate): the remove-item run the session cannot apply is never reached when the check refuses.
         var (worn, wornHost) = WornScriptedRing();
         using var __ = worn;
         wornHost.Slots[("kit:3", SessionScriptPoint.RemoveItem)] = Unsupported;
@@ -602,7 +598,6 @@ public sealed class WieldEventScriptTests
         Assert.IsNull(worn.QueryNamedItemTransfer(null, "virgil", 2851, wornHost, noRoom).Refusal);
         var given = worn.TransferNamedItem(worn.Version, null, "virgil", 2851, noRoom, wornHost);
         Assert.AreEqual((GameSessionFailure.InsertRefused, ring), (given.Failure, worn.Version.Revision));
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, worn.QueryNamedItemTransfer(null, "virgil", 2851, wornHost, Accept).Failure);
     }
 
     [TestMethod]
