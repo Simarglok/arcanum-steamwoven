@@ -9,7 +9,7 @@ from pathlib import Path
 from tools.steamwoven_ui import hardware_build as hb, pngio
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-COMPOSER = ROOT / "tools" / "terrain-viewer" / "Core" / "SteamwovenKitComposer.cs"
+COMPOSER = ROOT / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs"
 
 
 def flat(w: int, h: int, rgba: tuple[int, int, int, int]) -> pngio.Image:

@@ -1,7 +1,6 @@
 using Arcanum.Input;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Godot;

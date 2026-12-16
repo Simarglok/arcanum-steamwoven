@@ -13,7 +13,7 @@ The record uses identifiers only. No original text, saves, logs or screenshots a
 | --- | --- |
 | Triage checkout | main `eccd61252`, which includes #4617 / PR #4630, the AI host's occupancy overlay kept per plan |
 | Original | retail 1.0.7.4 `Arcanum.exe`, read from the exports in `research-private/` (decompiled C and disassembly). One reader, so F1; no oracle run |
-| Synthetic checks | `tests/Arcanum.TerrainViewer.Tests/NavigationTriage4599Tests.cs`: 10 tests on invented maps, no original data |
+| Synthetic checks | `tests/Arcanum.World.Tests/NavigationTriage4599Tests.cs`: 10 tests on invented maps, no original data |
 | Real-data check | `DernholmGuardTests` of #4587 (opt-in `RealData`, needs `DAT_ROOT`), run again on `eccd61252`: 5 of 5 pass |
 | #4594 inputs | The owner's report has no save and does not name a combat mode, so the case is rebuilt on an invented map |
 

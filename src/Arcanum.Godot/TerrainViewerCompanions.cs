@@ -4,7 +4,6 @@ using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
 using Arcanum.Simulation.Reaction;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

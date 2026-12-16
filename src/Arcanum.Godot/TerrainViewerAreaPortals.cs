@@ -10,7 +10,6 @@ using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.Simulation.Skills;
 using Arcanum.Simulation.Sound;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

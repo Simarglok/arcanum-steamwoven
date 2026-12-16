@@ -4,7 +4,6 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Magic;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

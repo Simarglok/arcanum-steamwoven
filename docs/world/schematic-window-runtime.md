@@ -14,17 +14,17 @@ Requirements: [FR-MAGIC-012](../requirements/combat-magic-tech.md#fr-magic-012) 
 [FR-ITEM-018](../requirements/items-economy.md#fr-item-018) (assembly).
 
 Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger "Schematic window"](../research/ledger/technology.md#schematic-window-arc-technology-005),
-SW1–SW8, and ["NPC schematic crafter"](../research/ledger/technology.md#npc-schematic-crafter-arc-technology-006), NC1–NC8). Code: [`AreaSchematics`](../../tools/terrain-viewer/Core/AreaSchematics.cs) (the Godot-free page),
+SW1–SW8, and ["NPC schematic crafter"](../research/ledger/technology.md#npc-schematic-crafter-arc-technology-006), NC1–NC8). Code: [`AreaSchematics`](../../src/Arcanum.Presentation/AreaSchematics.cs) (the Godot-free page),
 [`AreaSchematicsPanel`](../../src/Arcanum.Godot/AreaSchematicsPanel.cs) (the diagnostic panel),
 [`TerrainViewerAreaSchematics`](../../src/Arcanum.Godot/TerrainViewerAreaSchematics.cs) (keys, sounds, routing),
 [`AreaScriptHost`](../../src/Arcanum.World/AreaScriptHost.cs) (action 129) and the SCR dispatcher's
 [`ScrSchematicRequest`](../../src/Arcanum.Scripting/Scr/ScrDispatchTypes.cs) (admission set S9); tests
-[`AreaSchematicsTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaSchematicsTests.cs),
-[`AreaScriptHostTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaScriptHostTests.cs),
+[`AreaSchematicsTests`](../../tests/Arcanum.Presentation.Tests/AreaSchematicsTests.cs),
+[`AreaScriptHostTests`](../../tests/Arcanum.World.Tests/AreaScriptHostTests.cs),
 [`ScrSchematicTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrSchematicTests.cs), the Godot self-test
 `ARC-TECHNOLOGY-005 self-test PASS` (since ARC-TECHNOLOGY-006 with an NPC crafter) and the native smokes
 `ARC-TECHNOLOGY-005 native-smoke schematics PASS` and `ARC-TECHNOLOGY-006 native-smoke npc crafter PASS` (the window path `su` takes
-after its talk ended, with a real speaker; the reply pick itself is covered by [`AreaSchematicConversationTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaSchematicConversationTests.cs)); the NPC crafter in
+after its talk ended, with a real speaker; the reply pick itself is covered by [`AreaSchematicConversationTests`](../../tests/Arcanum.World.Tests/AreaSchematicConversationTests.cs)); the NPC crafter in
 [`NpcAssemblyStateTests`](../../tests/Arcanum.Session.Tests/NpcAssemblyStateTests.cs) and
 [`DialogSchematicsTests`](../../tests/Arcanum.Scripting.Tests/Dialog/DialogSchematicsTests.cs).
 

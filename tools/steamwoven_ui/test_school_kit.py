@@ -368,7 +368,7 @@ class ViewerTableTests(unittest.TestCase):
     def test_the_viewers_round_faces_are_this_tools_buttons_art_for_art(self):
         """ARC-UI-3320: `SteamwovenKitTable.RoundFaces` (the composer) names the plate of each of the 28 arts as this tool's table and the manifest do."""
         import re
-        source = (sk.HERE.parents[1] / "tools" / "terrain-viewer" / "Core" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        source = (sk.HERE.parents[1] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         block = source[source.index("RoundFaces { get; }"):]
         block = block[:block.index("};")]
         viewer = {int(art): name for art, name in re.findall(r'\[(\d+)\] = "plate\.([a-z_]+)"', block)}

@@ -12,10 +12,11 @@
   <ItemGroup>
     <!-- ARC-RES-2000: the relight lab's CPU normal generator, for the smoke stage's Godot-native comparison (normal maps of the same frames); one source, no copy. -->
     <Compile Include="../../../experiments/relight-lab/Core/NormalMapGenerator.cs" Link="RelightNormalMapGenerator.cs" />
-    <Compile Include="../../../tests/Arcanum.TerrainViewer.Tests/GridWireFixture.cs" Link="GridWireFixture.cs" />
-    <Compile Include="../../../tests/Arcanum.TerrainViewer.Tests/AreaCompositionFixture.cs" Link="AreaCompositionFixture.cs" />
-    <Compile Include="../../../tests/Arcanum.TerrainViewer.Tests/AreaOwnerFixture.cs" Link="AreaOwnerFixture.cs" />
-    <Compile Include="../../../tests/Arcanum.TerrainViewer.Tests/ConversationSessionFixture.cs" Link="ConversationSessionFixture.cs" />
+    <Compile Include="../../../tests/Arcanum.World.Tests/GridWireFixture.cs" Link="GridWireFixture.cs" />
+    <Compile Include="../../../tests/Arcanum.World.Tests/AreaCompositionFixture.cs" Link="AreaCompositionFixture.cs" />
+    <Compile Include="../../../tests/Arcanum.World.Tests/AreaOwnerFixture.cs" Link="AreaOwnerFixture.cs" />
+    <Compile Include="../../../tests/Arcanum.World.Tests/ConversationSessionFixture.cs" Link="ConversationSessionFixture.cs" />
+    <ProjectReference Include="../Core/Arcanum.TerrainViewer.Core.csproj" />
     <ProjectReference Include="../../../src/Arcanum.Godot/Arcanum.TerrainViewer.csproj" />
   </ItemGroup>
 </Project>

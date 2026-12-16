@@ -1,0 +1,44 @@
+using Arcanum.Data.Content;
+using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Scr;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.World.Tests;
+
+/// <summary>ARC-SCRIPT-1163 (E5-a, ledger NS1–NS8): the use, placed, heartbeat and dying sets hold the nine NPC state actions the area hosts apply (change art number 59 since ARC-SCRIPT-1735); the opt-in check counts the installed scripts
+/// that use one of the nine actions and how many each set admits whole.</summary>
+[TestClass]
+public sealed class AreaNpcStateScriptAdmissionTests
+{
+    [TestMethod]
+    public void The_use_placed_heartbeat_and_dying_sets_hold_the_nine_applied_actions_change_art_included()
+    {
+        foreach (var set in new[] { AreaUseScriptHost.Admission })
+        {
+            foreach (var action in ScrAdmissionSet.NpcStateHostActions) Assert.IsTrue(set.Actions.Contains(action), $"{set.Id}: action {action}");
+            Assert.IsTrue(set.Actions.Contains(ScrCatalogue.Action.ChangeArtNumber), set.Id);
+            Assert.IsTrue(set.IsSubsetOfBesidesStores(ScrAdmissionSet.Latest), set.Id);
+        }
+        // The dialog host applies them through the shown map's use host: its bare sets stay without the nine, its talk sets hold them all (ARC-SCRIPT-3526).
+        foreach (var set in new[] { AreaScriptHost.Admission, AreaScriptHost.SkillAdmission })
+            foreach (var action in ScrAdmissionSet.NpcStateActions) Assert.IsFalse(set.Actions.Contains(action), $"{set.Id}: action {action}");
+        foreach (var set in new[] { AreaScriptHost.TalkAdmission, AreaScriptHost.SkillTalkAdmission })
+            foreach (var action in ScrAdmissionSet.NpcStateActions) Assert.IsTrue(set.Actions.Contains(action), $"{set.Id}: action {action}");
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_scripts_with_the_npc_state_actions_are_admitted_by_the_hosts_sets()
+    {
+        using var content = ScriptAdmissionPins.OpenInstalled();
+        var sets = new (string Name, ScrAdmissionSet Set)[] { ("S35", ScrAdmissionSet.S35), ("S36", ScrAdmissionSet.S36), ("use host", AreaUseScriptHost.Admission) };
+        var perAction = ScrAdmissionSet.NpcStateActions.ToDictionary(a => a, _ => 0);
+        IEnumerable<int> Used(ScrProgram program) => program.Lines.SelectMany(l => new[] { l.OnTrue, l.OnFalse }).Select(c => c.Type).Where(ScrAdmissionSet.NpcStateActions.Contains).Distinct();
+        // Ledger NS8: the scripts that use one of the nine actions, and per action how many use it.
+        var counts = ScriptAdmissionPins.Verify("tests/Arcanum.World.Tests/AreaNpcStateScriptAdmissionTests.pins.txt", "one of the nine NPC state actions (using action N: those with that one)", content,
+            program => Used(program).Any(), sets,
+            program => { foreach (var action in Used(program)) perAction[action]++; },
+            () => perAction.OrderBy(p => p.Key).Select(p => $"using action {p.Key}|{p.Value}"));
+        Assert.AreEqual(0, counts["S35"], "S35 refuses every one of them by construction");
+    }
+}

@@ -146,7 +146,7 @@ so nothing is lost.
 - Real data (opt-in `RealData`): [PremadeHeroRealDataTests](../../tests/Arcanum.Data.Tests/Characters/PremadeHeroRealDataTests.cs)
   (`DAT_ROOT`): all twelve pre-made heroes match the ARC-RES-027 table (race, gender, set, gold, items, scheme,
   alignment 0, age 20, background 39..50) and SH-09's half-elf, half-ogre and female effects; prototype 16066 has no set.
-  [StartingHeroTests](../../tests/Arcanum.TerrainViewer.Tests/StartingHeroTests.cs) (`ARC_AREA_CONVERSATION_GAME_ROOT`):
+  [StartingHeroTests](../../tests/Arcanum.World.Tests/StartingHeroTests.cs) (`ARC_AREA_CONVERSATION_GAME_ROOT`):
   hero 16069 (half-elf man) starts with effective DX 9, BE 9, CN 7, magick points 1, 385 gold and three kit items;
   16070 (half-ogre man) has intelligence 4; 16075 (human woman) has ST 7, CN 9 and 300 gold. Virgil's original first
   talk offers the half-elf replies 4 and 7 at node 1 and walks the 13-node path of the viewer test; the half-ogre gets
@@ -155,7 +155,7 @@ so nothing is lost.
   takes those facts from the session itself, and the viewer's `AreaStartingHero.Load` reads all twelve heroes from the
   installed game folder with flags 2350..2361 in order, the table's gold and kit sizes and their genders; the half-ogre's
   session has intelligence 4 and flag 2353 true.
-- Viewer (ARC-WORLD-027): [AreaStartingHeroTests](../../tests/Arcanum.TerrainViewer.Tests/AreaStartingHeroTests.cs)
+- Viewer (ARC-WORLD-027): [AreaStartingHeroTests](../../tests/Arcanum.World.Tests/AreaStartingHeroTests.cs)
   (the hero list, `--hero` parsing, the flags, a session with the hero's flag through a save and load, refused loads,
   the window's kit lines and gold, the HUD line); native smoke `ARC-WORLD-027 native-smoke hero PASS` with `--hero`.
 

@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Arcanum.TerrainViewer.Tests" />
+    <InternalsVisibleTo Include="Arcanum.Presentation.Tests" />
+    <InternalsVisibleTo Include="Arcanum.World.Tests" />
   </ItemGroup>
   <Import Project="../../experiments/gamepad-lab/tools/ExportLocks.targets" />
 </Project>
