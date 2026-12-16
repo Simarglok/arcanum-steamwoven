@@ -88,6 +88,17 @@ public sealed class NpcAutoLevelRewieldTests
     }
 
     [TestMethod]
+    public void TheEyeCandyEachRewieldPlaysIsKeptInTheResult()
+    {
+        var (owner, world) = Wearing();
+        using var session = owner;
+        world.Scripts.Slots[("helm", SessionScriptPoint.WieldOff)] = Play;
+        var up = owner.LevelFollower(owner.Version, Follower(61), AdvancementModifiers.None, new(1, 2), world.NpcWieldScripts(Exterior, Guard));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (up.Disposition, up.RewieldFailure));
+        CollectionAssert.AreEqual(new[] { 7, 7 }, up.EyeCandies.Select(candy => candy.Number).ToArray(), "one rewield after each of the two point writes");
+    }
+
+    [TestMethod]
     public void ASchemeThatWritesNoPointRewieldsNothing()
     {
         var (owner, world) = Wearing();

@@ -128,6 +128,7 @@ public sealed partial class QuestWorld
         _residencyWanted = _residencyOpened = false; _viewAt = null;
         _pcOverlay = null; _objectTargets = null; _scriptHooks = null; _tileScripts = null; _canSpeak = null;
         _heroEntries = new(); _npcTiles = new();
+        _created = null; _createdSession = null; _createdHost = null; _createdRevision = -1; // ARC-SCRIPT-4642: the created critters' reader holds its session
         _hitPairs.Clear(); _heartbeatTalks.Clear();
         _transfers?.Clear(); // the viewer's load drops the queued transfer (ARC-WORLD-038)
         ScrRefusalRecord.Shared.Clear(); // the record dedups by reason: an entry from before the load would hide the same refusal after it, as a new world's open cleared it

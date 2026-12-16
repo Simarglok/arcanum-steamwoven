@@ -81,7 +81,7 @@ public sealed class ItemEventScriptStoreTests
         var looted = owner.LootItem(owner.Version, "corpse", "torn", _ => SessionInsertVerdict.Accepted, Loot());
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, "torn"), (looted.Disposition, looted.Failure, looted.Item));
         Assert.AreEqual(ScrOutcome.RunDefault, looted.InsertScript!.Outcome, string.Join(";", looted.InsertScript.LineFailures));
-        Assert.AreEqual(revision + 1, owner.Version.Revision, "the stores move with the item, in its one revision");
+        Assert.AreEqual(revision + 2, owner.Version.Revision, "the stores move with the item, in its one revision");
         Assert.AreEqual((-3, -3), (owner.QueryGlobalVariable(5), owner.QueryGlobalVariable(6)));
         Assert.AreEqual((11, 11), (owner.QueryPcVariable(9), owner.QueryPcVariable(10)));
         Assert.AreEqual((true, true, false), (owner.QueryPcFlag(33), owner.QueryPcFlag(34), owner.QueryPcFlag(32)));

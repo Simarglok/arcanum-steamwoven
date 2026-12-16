@@ -94,7 +94,6 @@ public sealed class CreatedCritterDestroyRemoveScriptTests
         var (owner, critters, host) = With();
         using var _ = owner;
         Script(host, FlagAndPrint());
-        host.AtLine = true;
         var lying = new Dictionary<string, string[]>();
         host.OnSlot = (code, point) => { if (point == SessionScriptPoint.RemoveItem) lying[code] = [.. owner.QueryPlacedItems().Select(placed => placed.Entity).OrderBy(name => name, StringComparer.Ordinal)]; };
         var result = owner.DestroyCreatedObject(owner.Version, critters[0].Entity, scripts: host);
@@ -115,7 +114,6 @@ public sealed class CreatedCritterDestroyRemoveScriptTests
         var (owner, critters, host) = With();
         using var _ = owner;
         Script(host, FlagAndPrint());
-        host.AtLine = true;
         SessionCreatedObjectResult? nested = null;
         SessionCreatedObjectsResult? nestedList = null;
         host.OnSlot = (code, point) =>

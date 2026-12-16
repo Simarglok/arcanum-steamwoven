@@ -13,7 +13,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-3607 (slice of epic #3523): the NPC teleport and the use item with skill of an item run, from an NPC's ground pickup (the item's get script) through the session's hand-up to
-/// <see cref="AreaUseScriptHost.ApplyItemScriptHandUps"/>, with the check at apply time after a map change or a changed answer, and with a map transfer pending. The AI host and portal reads are stand-ins.
+/// <see cref="AreaUseScriptHost.ApplyItemScriptHandUps"/>, which the shown map's use host runs as the item run ends (ARC-SCRIPT-4671), also with a map transfer pending. The AI host and portal reads are stand-ins.
 /// </summary>
 public sealed partial class AreaWorldObjectScriptTests
 {
@@ -40,7 +40,7 @@ public sealed partial class AreaWorldObjectScriptTests
 
     private sealed record PickupMove(GameSessionOwner Session, AreaObjectRecord Npc, string NpcEntity, string Item, AreaInventoryMap Map);
 
-    // An NPC of map 1 and a loose item with the script as its get script; the NPC picks it up through the item script host over the shown host, and the hand-up waits.
+    // An NPC of map 1 and a loose item with the script as its get script; the NPC picks it up through the item script host over the shown host, which takes the run's hand-up as the run ends.
     private static PickupMove NpcPicksUp(GameSessionOwner session, ScriptContent content, int script, HandUpWorld world, AreaMapTransfers? transfers = null)
     {
         var npc = Row(2, NpcType, ScrPoint.Use, 853);
@@ -53,16 +53,9 @@ public sealed partial class AreaWorldObjectScriptTests
         var shown = new AreaUseScriptHost(session, 1, [npc], [map], content, world.World(transfers));
         var picked = session.PickUpItemByNpc(session.Version, entity, item, _ => SessionInsertVerdict.Accepted, scripts: new AreaItemScriptHost(session, [map], content, shownScripts: () => shown));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-        Assert.IsTrue(session.HasItemScriptHandUps);
-        Assert.AreEqual((0, 0), (world.Teleports.Count, world.Skills.Count), "nothing starts before the host applies the hand-up");
+        Assert.IsFalse(session.HasItemScriptHandUps, "ARC-SCRIPT-4671: applied as the run ended");
         return new(session, npc, entity, item, map);
     }
-
-    // The run-time record is process-wide and counts repeats, so a test compares the count before and after.
-    private static int Recorded(string reason) => ScrRefusalRecord.Shared.Entries()
-        .Where(entry => entry.Kind == ScrRecordKind.EffectsRejected && entry.Host == "session-item" && entry.Reason.Contains("handed-up effects", StringComparison.Ordinal) &&
-            entry.Reason.Contains(reason, StringComparison.Ordinal))
-        .Sum(entry => entry.Count);
 
     // ARC-SCRIPT-3929: a kill of the PC in an item run is applied by the shown map's use host; ARC-SCRIPT-4396 (IAT22): at its line, as the pickup's get script runs (nothing waits to be handed up).
     [TestMethod]
@@ -93,52 +86,13 @@ public sealed partial class AreaWorldObjectScriptTests
             using var session = ConversationSessionFixture.CreateWithHero();
             var world = new HandUpWorld();
             var move = NpcPicksUp(session, content, NpcBothScript, world);
-            new AreaUseScriptHost(session, 1, [move.Npc], [move.Map], content, world.World()).ApplyItemScriptHandUps();
             var teleport = world.Teleports.Single();
             Assert.AreEqual((move.NpcEntity, 1, 5L, 6L), (teleport.Object.Code, teleport.RuntimeMap, (long)teleport.X, (long)teleport.Y));
             Assert.AreEqual((move.NpcEntity, (string?)move.Item, AreaScriptHost.PcCode, 14, 5), world.Skills.Single());
-            Assert.IsFalse(session.HasItemScriptHandUps);
         });
     }
 
-    [TestMethod]
-    [DataRow(NpcTeleportScript, "a teleport of")]
-    [DataRow(NpcSkillScript, "use item with skill by")]
-    public void A_handed_up_npc_teleport_or_skill_use_is_left_out_after_a_map_change(int script, string reason)
-    {
-        WithContent(content =>
-        {
-            using var session = ConversationSessionFixture.CreateWithHero();
-            var world = new HandUpWorld();
-            var move = NpcPicksUp(session, content, script, world);
-            var (before, others) = (Recorded(reason), Recorded("which is no NPC of the shown map"));
-            // The shown map is another one by the time the host takes the hand-up.
-            new AreaUseScriptHost(session, 2, [], [], content, world.World()).ApplyItemScriptHandUps();
-            Assert.AreEqual((0, 0, false), (world.Teleports.Count, world.Skills.Count, session.HasItemScriptHandUps), "dropped, not kept for a later map");
-            Assert.AreEqual(before + 1, Recorded(reason), "the run-time record names why");
-            Assert.AreEqual(1, Recorded("which is no NPC of the shown map") - others, "refused by the shown-map check");
-        });
-    }
-
-    [TestMethod]
-    [DataRow(NpcTeleportScript, "left the cell")]
-    [DataRow(NpcSkillScript, "which is no portal of the shown map")]
-    public void A_handed_up_npc_teleport_or_skill_use_the_world_refuses_by_apply_time_is_left_out(int script, string reason)
-    {
-        WithContent(content =>
-        {
-            using var session = ConversationSessionFixture.CreateWithHero();
-            var world = new HandUpWorld();
-            var move = NpcPicksUp(session, content, script, world);
-            var before = Recorded(reason);
-            (world.TeleportAnswer, world.Portal) = ("left the cell", false);
-            new AreaUseScriptHost(session, 1, [move.Npc], [move.Map], content, world.World()).ApplyItemScriptHandUps();
-            Assert.AreEqual((0, 0, false), (world.Teleports.Count, world.Skills.Count, session.HasItemScriptHandUps));
-            Assert.AreEqual(before + 1, Recorded(reason), "the run-time record names why");
-        });
-    }
-
-    // A transfer of the hero queued between the move and the take: it holds back neither the NPC's teleport nor its skill use, and it drops a hero teleport of the hand-up (TR4).
+    // A transfer of the hero queued before the move: it holds back neither the NPC's teleport nor its skill use, and it drops a hero teleport of the run (TR4).
     [TestMethod]
     [DataRow(NpcBothScript, 1, 0)]
     [DataRow(HeroTeleportScript, 0, 1)]
@@ -150,16 +104,13 @@ public sealed partial class AreaWorldObjectScriptTests
             var (runtime, _) = AreaMapTransfersTests.Load();
             var transfers = new AreaMapTransfers(runtime, AreaMapTransfersTests.Set(runtime), AreaMapTransfersTests.Destinations(runtime));
             var world = new HandUpWorld();
-            var move = NpcPicksUp(session, content, script, world, transfers);
-            Assert.IsNull(transfers.Pending);
             Assert.AreEqual(AreaUseOutcome.Accepted, transfers.QueueScriptTeleport(new ScrTeleport(new ScrObjectRef(1, "pc"), 5076, 9, 9, null)).Outcome);
             var pending = transfers.Pending;
-            new AreaUseScriptHost(session, 1, [move.Npc], [move.Map], content, world.World(transfers)).ApplyItemScriptHandUps();
+            NpcPicksUp(session, content, script, world, transfers);
             Assert.AreEqual((started, started), (world.Teleports.Count, world.Skills.Count));
             Assert.AreEqual(dropped, world.HeroRequests.Count(request => request.Outcome == AreaUseOutcome.TransitionPending), "the hero's request reached the transfers and was dropped");
             Assert.AreEqual(dropped, world.HeroRequests.Count);
             Assert.AreSame(pending, transfers.Pending, "the first transfer stays as it was");
-            Assert.IsFalse(session.HasItemScriptHandUps);
         });
     }
 }

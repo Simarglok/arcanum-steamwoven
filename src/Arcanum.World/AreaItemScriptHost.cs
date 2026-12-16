@@ -209,22 +209,20 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
 
     /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the shown map's use host's immediate options for an item event's run (every effect group applies at its line). ARC-SCRIPT-4611: for an item of any other map, or with no shown map, the session-side run
     /// (<see cref="NoMapItemRun"/>): the flag, variable, story, quest, rumor, blessing and gold writes and the hero's effect changes apply at their line through the applier the use host's finish uses; every group that needs a map's objects stays collected, as it was.</summary>
-    public ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) =>
-        _shown?.Invoke() is { } host && host.ShownMap == item.Map ? host.BeginItemRun(rules, admission, item, addAward, npcHolder) : new NoMapItemRun(this, rules, admission, addAward);
-
-    /// <summary>ARC-SCRIPT-4611: an item move applies at its line whatever map is shown (a headless session, the best-wield callers before a map is shown): the shown map's use host when the item is on its map, else the state-only run above.</summary>
-    public bool AppliesAtLine(int map) => true;
+    public ISessionImmediateItemRun BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) =>
+        _shown?.Invoke() is { } host && host.ShownMap == item.Map ? host.BeginItemRun(rules, admission, item, addAward, npcHolder) : new NoMapItemRun(this, rules, admission, item, addAward);
 
     /// <summary>ARC-SCRIPT-4611: the immediate run of an item event with no use host of the item's map. Only what a session applies by itself (state writes and effect changes of the hero and the game) applies at its line; a request that needs the map's objects, a creation, a
-    /// fade or a slot write is collected and the session plans it as before (no shown map answers its refusal).</summary>
+    /// fade or a slot write is collected, and what of it the session cannot write by itself is refused by name (ARC-SCRIPT-4671).</summary>
     private sealed class NoMapItemRun : ISessionImmediateItemRun
     {
         private readonly AreaItemScriptHost _host;
+        private readonly ScrObjectRef _item;
         private bool _failed, _applied;
 
-        public NoMapItemRun(AreaItemScriptHost host, ScrRuleProfile rules, ScrAdmissionSet admission, Action<SessionExperienceAward> addAward)
+        public NoMapItemRun(AreaItemScriptHost host, ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward)
         {
-            _host = host;
+            (_host, _item) = (host, item);
             Options = new() { Rules = rules, Admission = admission, ApplyStateAtAction = fragment => StateAtLine(fragment, addAward) };
         }
 
@@ -233,6 +231,18 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         public bool Failed => _failed;
         public string? FailedWhy { get; private set; }
         public void Dispose() { }
+
+        // ARC-SCRIPT-4671: nothing here applies a hand-up, so a request that would wait for a use host of the map, while a later run reads the state
+        // it changes, is refused. A sector toggle and an auto level scheme have no check of their own. The others are refused by the world part's
+        // checks with no shown map at all; with another map shown those checks ask its host, so they are refused here. The session writes a change
+        // of art number and the item's own toggle and rename itself.
+        public string? LeftoverRefusal(ScrEffects effects) =>
+            effects.WorldChanges.Any(change => change.Change == ScrWorldChange.SectorBlocked) ? "toggle sector blocked needs the shown map"
+            : effects.Schemes.Count > 0 ? "set auto level scheme needs the shown map"
+            : _host._shown?.Invoke() is not null && (effects.Creations.Count > 0 || effects.SkillUses.Count > 0 || effects.Teleports.Count > 0
+                || effects.ObjectStates.Any(state => state.Change != ScrObjectStateChange.ChangeArtNumber
+                    && !(state.Object == _item && state.Change is ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Rename)))
+                ? "a request of the run needs its map shown" : null;
 
         // An effect the session's public add and remove take as it is: a rule the host has, no magick/tech aptitude change (the use host applies none at a line either), and for an add a cause of the durable entries' own. The race cause of a rule without stat
         // changes (installed script 30155) is admitted by the session's planned step alone.

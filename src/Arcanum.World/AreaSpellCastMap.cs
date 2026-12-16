@@ -445,6 +445,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             var result = _session.DamageObject(_session.Version, target, damage.HitPointDamage, source is not null);
             if (result.Hit is not { } hit)
             {
+                // ARC-SCRIPT-4548: a refused break may still have printed (a regeneration's runs): queued for the host to show, nothing else to read.
+                if (result.Messages.Count > 0) _objectHits.Add(new(id, new ObjectHitOutcome(0, 0, false, ObjectBreak.None, 0), SessionObjectHostSteps.None) { WitnessOnly = true, Messages = result.Messages });
                 // ARC-AI-2123 (GW1, GW8): a hit of 0 on an object that stays whole changes nothing and shows no damage, but the damage end still calls the witnesses (mode 1) for an attacker: queue a hit only they read.
                 if (source is not null && (result.Host & SessionObjectHostSteps.WitnessesHearAttack) != 0)
                 {
@@ -453,7 +455,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
                 }
                 return false;
             }
-            _objectHits.Add(new(id, hit, result.Host) { Breaker = BreakerEntity(id, attacker), Actor = source });
+            _objectHits.Add(new(id, hit, result.Host) { Breaker = BreakerEntity(id, attacker), Actor = source, Messages = result.Messages });
             if (source is not null) ObjectHitMade?.Invoke();
             return result.Disposition == GameSessionDisposition.Changed;
         }
@@ -592,6 +594,9 @@ public sealed record AreaObjectHit(string Id, ObjectHitOutcome Hit, SessionObjec
 
     /// <summary>ARC-AI-2123 (GW8): a hit of 0 that left the object whole and changed nothing: it has no damage to log, float or run a break for; only the guard witnesses (mode 1, loud) read it. <see cref="Hit"/> is then an empty outcome.</summary>
     public bool WitnessOnly { get; init; }
+
+    /// <summary>ARC-SCRIPT-4548: the lines a container's break printed (<see cref="SessionObjectDamageResult.Messages"/>), in order, for the host to show; empty when none.</summary>
+    public IReadOnlyList<SessionScriptMessage> Messages { get; init; } = [];
 }
 
 /// <summary>ARC-COMBAT-025: one hit that reached an item (lying on the ground or worn): its cast id, the durability result and the host's steps.</summary>

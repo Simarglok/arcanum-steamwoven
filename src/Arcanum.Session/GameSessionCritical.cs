@@ -264,7 +264,7 @@ public sealed partial class GameSessionOwner
         if (hero)
         {
             // ARC-SCRIPT-2886 (PI2, VP11, TQ20; 0x461AB0 → 0x466E00 → 0x467860): the removal runs the wield-off script (25) of the worn item and its remove-item script (28) with the hero as the triggerer, planned here and applied with the drop (as the hero's own drop does).
-            // ARC-SCRIPT-4451 (ledger IAT31): over a host that applies at a line the item leaves its worn place first and the scripts run at their lines after it.
+            // ARC-SCRIPT-4451 (ledger IAT31): the item leaves its worn place first and the scripts run at their lines after it.
             var heroHost = HeroDropHost(slot);
             // ARC-SCRIPT-4611: whatever map is shown; a worn item with such a script and no host is not ready (as a script no host ran).
             if (heroHost is null && (_equipment.Worn[slot].ScriptPoints.Contains(SessionScriptPoint.WieldOff) || _equipment.Worn[slot].ScriptPoints.Contains(SessionScriptPoint.RemoveItem))) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
@@ -274,7 +274,7 @@ public sealed partial class GameSessionOwner
                 if (_revision >= long.MaxValue - 2 - TransferMoveRevisions) { failure = GameSessionFailure.RevisionExhausted; Skip(SessionCriticalStepOutcome.Unknown); return side; }
                 var wornAtDrop = _equipment.Worn[slot];
                 PlaceHeroItem(item.Entity, landed, decays: false);
-                var lineRuns = new ItemScriptRuns(this, lineHost, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = wornAtDrop.Item.MagickTechComplexity }) { AtLine = true };
+                var lineRuns = new ItemScriptRuns(this, lineHost, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = wornAtDrop.Item.MagickTechComplexity });
                 var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, SessionEventKinds.PlayerEntity, wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.WieldOff), wornAtDrop.ScriptPoints.Contains(SessionScriptPoint.RemoveItem));
                 if (lineFailure != GameSessionFailure.None) failure = lineFailure;
                 // ARC-WORLD-063, ARC-WORLD-062: the placement (0x466E50, after the removal) settles into a junk pile and schedules the decay, unless a line took the item off the ground.
@@ -298,7 +298,7 @@ public sealed partial class GameSessionOwner
             // An item the session added to the NPC (ARC-WORLD-055) lies in no seed: not ready until a store holds it.
             if (NpcItemSeed(side.Life.Entity!, item.Entity) is not { } seedItem) { Skip(SessionCriticalStepOutcome.NotSeedItem, landed); return side; }
             // ARC-SCRIPT-2856 (PI2, VP1, VP6, TQ20; 0x461AB0 → 0x466E00 → 0x467860): the removal runs the wield-off script (25) of the worn item and its remove-item script (28) with the NPC as the triggerer and the wearer, planned here and applied with the drop.
-            // ARC-SCRIPT-4451 (ledger IAT31): over a host that applies at a line the item leaves the NPC first (it lies on the chosen cell) and the scripts run at their lines after it.
+            // ARC-SCRIPT-4451 (ledger IAT31): the item leaves the NPC first (it lies on the chosen cell) and the scripts run at their lines after it.
             var npcContext = NpcDropContext(side.Life.Entity!, seedItem.Facts);
             // ARC-SCRIPT-4611: whatever map is shown; an item with such a script and no host context is not ready.
             if (npcContext is null && (seedItem.Facts.HasScript(SessionScriptPoint.WieldOff) || seedItem.Facts.HasScript(SessionScriptPoint.RemoveItem))) { Skip(SessionCriticalStepOutcome.ScriptUnsupported); return side; }
@@ -309,7 +309,7 @@ public sealed partial class GameSessionOwner
                 var lifted = ApplyChanges(Version, null, [new(_actor.Map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(landed))]);
                 if (lifted.Disposition == GameSessionDisposition.Rejected) { failure = lifted.Failure; Skip(SessionCriticalStepOutcome.Unknown); return side; }
                 _inventory.Unwear(item.Entity);
-                var lineRuns = new ItemScriptRuns(this, lineScripts.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = seedItem.Facts.Complexity }) { NpcTriggerer = true, AtLine = true };
+                var lineRuns = new ItemScriptRuns(this, lineScripts.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = seedItem.Facts.Complexity }) { NpcTriggerer = true };
                 var lineFailure = RunDropRemovalAtLine(lineRuns, item.Entity, side.Life.Entity!, seedItem.Facts.HasScript(SessionScriptPoint.WieldOff), seedItem.Facts.HasScript(SessionScriptPoint.RemoveItem));
                 if (lineFailure != GameSessionFailure.None) failure = lineFailure;
                 MarkCheckWield(side.Life.Entity);

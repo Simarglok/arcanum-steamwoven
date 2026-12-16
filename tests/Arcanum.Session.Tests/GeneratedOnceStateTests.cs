@@ -402,7 +402,7 @@ public sealed class GeneratedOnceStateTests
         using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() with { Background = HeroBackground } }).Owner!;
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
         owner.GenerateOnceWorld = () => new World();
-        var host = new DestroyRemoveScriptTests.Host(owner, "ring", "axe") { AtLine = true };
+        var host = new DestroyRemoveScriptTests.Host(owner, "ring", "axe");
         host.Programs[705] = Program(C(ScrCatalogue.Action.ReturnSkipDefault));
         var seen = new List<(string Item, bool Generated, bool AxeGone, bool Destroyed)>();
         host.OnSlot = (code, point) =>
@@ -423,15 +423,13 @@ public sealed class GeneratedOnceStateTests
 
     // ARC-SCRIPT-4521 (IAT43): the lines the regeneration's clear printed (the deleted axe's remove-item run) come back with the destroy's result, before the walk's own (the persistent ring's), on the planned and the at-line path.
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void A_script_destroyed_regenerating_containers_result_carries_the_clears_lines_before_the_walks(bool atLine)
+    public void A_script_destroyed_regenerating_containers_result_carries_the_clears_lines_before_the_walks()
     {
         var seed = Seed();
         var scripted = new SessionMapInventorySeed(seed.Holders, seed.Items.Select(item => item.Entity is "axe" or "ring" ? item with { Facts = item.Facts with { Invulnerable = item.Entity == "ring", ScriptPoints = [SessionScriptPoint.RemoveItem] } } : item).ToArray());
         using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() with { Background = HeroBackground } }).Owner!;
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
-        var host = new DestroyRemoveScriptTests.Host(owner, "ring", "axe") { AtLine = atLine };
+        var host = new DestroyRemoveScriptTests.Host(owner, "ring", "axe");
         owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
         // The clear's axe prints line 2 of script 705, the walk's ring line 3 of script 706: the order of the lines tells the order of the runs.
         host.Numbers["ring"] = 706;
@@ -439,9 +437,7 @@ public sealed class GeneratedOnceStateTests
         host.Programs[706] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 3), (Number, 0)), C(ScrCatalogue.Action.ReturnSkipDefault));
         var result = owner.DestroyMapContainer(owner.Version, Exterior, "crate", CrateCell, junkPile: false, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
-        // The planned path prepares the walk's runs before the generation and commits them after it; the lines come back in the original's order all the same.
-        if (atLine) CollectionAssert.AreEqual(new[] { "axe", "ring" }, host.RemoveAsks, "the clear's removal first, then the walk");
-        else CollectionAssert.AreEquivalent(new[] { "axe", "ring" }, host.RemoveAsks);
+        CollectionAssert.AreEqual(new[] { "axe", "ring" }, host.RemoveAsks, "the clear's removal first, then the walk");
         CollectionAssert.AreEqual(new[] { new SessionScriptMessage(705, 2, 0, "line 2 of 705"), new SessionScriptMessage(706, 3, 0, "line 3 of 706") }, result.Messages.ToArray(), "the clear's line, then the walk's");
     }
 
@@ -453,7 +449,7 @@ public sealed class GeneratedOnceStateTests
         var scripted = new SessionMapInventorySeed(seed.Holders, seed.Items.Select(item => item.Entity is "axe" ? item with { Facts = item.Facts with { ScriptPoints = [SessionScriptPoint.RemoveItem] } } : item).ToArray());
         using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() with { Background = HeroBackground } }).Owner!;
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
-        var host = new DestroyRemoveScriptTests.Host(owner, "axe") { AtLine = true };
+        var host = new DestroyRemoveScriptTests.Host(owner, "axe");
         owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
         // The clear's run prints a line, then damages the container, a request the session does not apply at its line: the run ends in a failure after its line.
         host.Programs[705] = ClearFailureProgram();
@@ -474,7 +470,7 @@ public sealed class GeneratedOnceStateTests
         var scripted = new SessionMapInventorySeed(seed.Holders, seed.Items.Select(item => item.Entity is "axe" or "ring" ? item with { Facts = item.Facts with { ScriptPoints = [SessionScriptPoint.RemoveItem] } } : item).ToArray());
         using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() with { Background = HeroBackground } }).Owner!;
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
-        var host = new DestroyRemoveScriptTests.Host(owner, "ring", "axe") { AtLine = atLine };
+        var host = new DestroyRemoveScriptTests.Host(owner, "ring", "axe");
         owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
         if (atLine) owner.AttachObjectBreakScripts(() => host);
         host.Numbers["ring"] = 706;
@@ -495,7 +491,7 @@ public sealed class GeneratedOnceStateTests
         var scripted = new SessionMapInventorySeed(seed.Holders, seed.Items.Select(item => item.Entity is "axe" ? item with { Facts = item.Facts with { ScriptPoints = [SessionScriptPoint.RemoveItem] } } : item).ToArray());
         using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() with { Background = HeroBackground } }).Owner!;
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, scripted).Failure);
-        var host = new DestroyRemoveScriptTests.Host(owner, "axe") { AtLine = true };
+        var host = new DestroyRemoveScriptTests.Host(owner, "axe");
         owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };
         host.Programs[705] = ClearFailureProgram();
         var result = owner.DamageObject(owner.Version, CrateTarget(), 100);
@@ -512,7 +508,7 @@ public sealed class GeneratedOnceStateTests
     public void A_regenerating_containers_result_carries_the_made_goods_lines(bool broken)
     {
         using var owner = Owner();
-        var host = new DestroyRemoveScriptTests.Host(owner) { AtLine = false };
+        var host = new DestroyRemoveScriptTests.Host(owner);
         host.Programs[710] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 4), (Number, 0)), C(ScrCatalogue.Action.ReturnRunDefault));
         owner.AttachItemScripts(prototype => prototype is > 9100 and < 9200 ? new SessionPrototypeScript[] { new(SessionScriptPoint.Get, 710, 0, 0) } : null);
         owner.GenerateOnceWorld = () => new World { ItemScriptHost = host };

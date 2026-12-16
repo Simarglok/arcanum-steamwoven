@@ -177,6 +177,7 @@ src/Arcanum.Session/GameSessionMorale.cs,ApplyKillNotification,pending,
 src/Arcanum.Session/GameSessionNewspaper.cs,WithDefault,exempt,reference
 src/Arcanum.Session/GameSessionNewspaperEvent.cs,ArmNewspaper,exempt,reference
 src/Arcanum.Session/GameSessionNpcAssembly.cs,AssembleSchematicForNpc,pending,
+src/Arcanum.Session/GameSessionNpcAssembly.cs,QueryNpcLifeStamp,exempt,reference
 src/Arcanum.Session/GameSessionNpcAssembly.cs,QueryNpcTechnology,pending,
 src/Arcanum.Session/GameSessionNpcAttack.cs,WithNpcEffects,pending,
 src/Arcanum.Session/GameSessionNpcBestAtLine.cs,WieldNpcBestAtLine,exempt,host
@@ -193,9 +194,8 @@ src/Arcanum.Session/GameSessionNpcPickup.cs,PickUpItemByNpc,exempt,host
 src/Arcanum.Session/GameSessionNpcRepair.cs,RepairByNpc,exempt,host
 src/Arcanum.Session/GameSessionNpcSkillRoll.cs,IsPlainNpcSkill,exempt,reference
 src/Arcanum.Session/GameSessionNpcSkillRoll.cs,RollNpcSkill,exempt,host
-src/Arcanum.Session/GameSessionNpcThrowAtLine.cs,NpcThrowScriptsAtLine,exempt,host
+src/Arcanum.Session/GameSessionNpcThrowAtLine.cs,RunNpcThrowScripts,exempt,host
 src/Arcanum.Session/GameSessionNpcThrowLocation.cs,ThrowNpcAtLocation,exempt,host
-src/Arcanum.Session/GameSessionNpcThrowScripts.cs,RunNpcThrowScripts,exempt,host
 src/Arcanum.Session/GameSessionNpcTransfer.cs,GiveAmmoToNpc,pending,
 src/Arcanum.Session/GameSessionNpcTransfer.cs,GiveGoldToHero,pending,
 src/Arcanum.Session/GameSessionNpcTransfer.cs,GiveGoldToNpc,pending,
@@ -550,6 +550,7 @@ src/Arcanum.World/AreaAiHost.cs,ManaStoreEmptied,exempt,host
 src/Arcanum.World/AreaAiHost.cs,MindControlAcceptance,exempt,host
 src/Arcanum.World/AreaAiHost.cs,MindController,exempt,host
 src/Arcanum.World/AreaAiHost.cs,MoveToLeader,pending,
+src/Arcanum.World/AreaAiHost.cs,MoverDead,exempt,host
 src/Arcanum.World/AreaAiHost.cs,NeedsAmmunition,exempt,host
 src/Arcanum.World/AreaAiHost.cs,NoticeKill,exempt,host
 src/Arcanum.World/AreaAiHost.cs,NpcBoomerangBack,exempt,host

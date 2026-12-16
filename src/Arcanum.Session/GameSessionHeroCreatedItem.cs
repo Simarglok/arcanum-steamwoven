@@ -20,7 +20,7 @@ public sealed partial class GameSessionOwner
     /// ARC-SCRIPT-2910 (ledger TQ19; exe 0x4617F0 → 0x461810 → 0x466640): with <paramref name="scripts"/> the new item's prototype scripts run as for any created object moved into a list (<see cref="AddItemToNpc"/>): its get (4) script first, with the hero as the triggerer and
     /// the item as the attachee, before the insert check, and its insert-item (21) script at the end of an insert. A get script that skips the default refuses the insert as a verdict does: the item stays on the hero's tile
     /// (<see cref="InventoryMutationResult.DeclinedBy"/> is the get point, <see cref="InventoryMutationResult.Verdict"/> null, the disposition Changed); the run's effects are applied (the created item exists either way), no insert-item script runs for the item left
-    /// on the ground. The runs and lines are in the result. (Over a host that applies at a line, <see cref="CreateItemForHeroAtLine"/>, the get script's effects stay whatever follows and a refused insert-item run keeps the item, IAD4.) A prototype with such a script and no host is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>); a run the session cannot apply refuses the whole call, nothing made.
+    /// on the ground. The runs and lines are in the result. (In <see cref="CreateItemForHeroAtLine"/> the get script's effects stay whatever follows and a refused insert-item run keeps the item, IAD4.) A prototype with such a script and no host is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>); a run the session cannot apply refuses the whole call, nothing made.
     /// </remarks>
     public InventoryMutationResult CreateItemForHero(GameSessionVersion expected, SessionItemKind kind, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts = null)
     {
@@ -66,14 +66,14 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-SCRIPT-4397 (ledger IAT22, IAT25, TQ19; the addresses are those of the planned path above): the creation of the hero's new item over a host that applies at a line. The original has the object when its get script (4) runs, which writes inside the action, so the get script
+    /// ARC-SCRIPT-4397 (ledger IAT22, IAT25, TQ19; the addresses are those of the method above): the creation of the hero's new item. The original has the object when its get script (4) runs, which writes inside the action, so the get script
     /// applies every effect group at its line first (its effects stay whatever the insert does, as the item exists either way, IE1); then the insert check decides, the item is made (in the hero's list, or on the hero's tile when the check or the get script refused it) and only then the
     /// insert-item script (21) of a taken item runs at its line, reading what the creation and the get script did; a script never undoes the creation (IAD4: a run refused after lines applied keeps them and the item).
     /// </summary>
     private InventoryMutationResult CreateItemForHeroAtLine(string entity, SessionItemKind kind, SessionInsertCheck insertCheck, ISessionItemScriptHost scripts, SessionItemWeight weight, bool hasGet, bool hasInsert)
     {
         var map = _actor.Map;
-        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = weight.Complexity }) { AtLine = true };
+        var runs = new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = weight.Complexity });
         ScrRunResult? gate = null;
         if (hasGet)
         {

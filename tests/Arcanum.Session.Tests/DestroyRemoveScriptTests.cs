@@ -24,11 +24,9 @@ public sealed class DestroyRemoveScriptTests
         public Dictionary<int, ScrProgram> Programs { get; } = [];
         public List<string> Asked { get; } = [];
         // ARC-SCRIPT-4500: a host that applies at a line, and a probe called when a run asks for an item's script slot (the item's turn in the walk).
-        public bool AtLine { get; set; }
         public Action<string, int>? OnSlot { get; set; }
         // ARC-SCRIPT-4521: an item whose remove-item script is another number than the shared one.
         public Dictionary<string, int> Numbers { get; } = [];
-        public bool AppliesAtLine(int map) => AtLine;
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point)
         {
@@ -101,7 +99,6 @@ public sealed class DestroyRemoveScriptTests
     {
         using var owner = With(SessionHolderKind.Npc);
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = true;
         var flagAtTurn = new Dictionary<string, long?>();
         GameSessionMutationResult? nested = null;
         host.OnSlot = (code, point) =>
@@ -146,7 +143,6 @@ public sealed class DestroyRemoveScriptTests
     {
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = true;
         var seen = new Dictionary<string, (bool AmuletLies, bool RelicLies, bool Destroyed)>();
         GameSessionMutationResult? nested = null;
         host.OnSlot = (code, point) =>
@@ -175,7 +171,6 @@ public sealed class DestroyRemoveScriptTests
     {
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = true;
         host.OnSlot = (code, point) =>
         {
             if (point == SessionScriptPoint.RemoveItem && code == "amulet") owner.DestroyItem(owner.Version, "relic", new ItemCondition(20, 0, 0, false));
@@ -195,7 +190,6 @@ public sealed class DestroyRemoveScriptTests
     {
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = true;
         var target = new SessionObjectTarget(Exterior, "holder", new SessionObjectBaseline
         {
             Kind = Arcanum.Simulation.Combat.DamageableObjectKind.Container, Points = 6, Material = Arcanum.Simulation.Combat.ObjectMaterial.Cloth, Cell = Spot,
@@ -237,7 +231,6 @@ public sealed class DestroyRemoveScriptTests
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
         host.Numbers["bread"] = RemoveScript;
-        host.AtLine = true;
         owner.AttachObjectBreakScripts(() => host);
         var target = BreakTarget();
         var seen = new Dictionary<string, (bool Amulet, bool Relic, bool Destroyed)>();
@@ -267,7 +260,6 @@ public sealed class DestroyRemoveScriptTests
         using var owner = With(SessionHolderKind.Container);
         var host = Hosted(owner, FlagAndPrint());
         host.Numbers["bread"] = RemoveScript;
-        host.AtLine = true;
         owner.AttachObjectBreakScripts(() => host);
         var target = BreakTarget();
         SessionObjectDamageResult? nested = null;
@@ -289,7 +281,6 @@ public sealed class DestroyRemoveScriptTests
     {
         using var owner = With(SessionHolderKind.Container, new GameSessionLimits(maxChangesPerMap: 3));
         var host = Hosted(owner, FlagAndPrint());
-        host.AtLine = true;
         owner.AttachObjectBreakScripts(() => host);
         var result = owner.DamageObject(owner.Version, BreakTarget(), 100);
         Assert.AreEqual((GameSessionDisposition.Changed, 0, 0), (result.Disposition, result.Messages.Count, host.RemoveAsks.Length), result.Failure.ToString());

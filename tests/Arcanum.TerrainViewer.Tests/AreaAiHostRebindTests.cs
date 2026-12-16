@@ -111,7 +111,8 @@ public sealed class AreaAiHostRebindTests
         saved.Random, saved.Life, saved.Reactions, saved.Combat, saved.CombatMode, new SessionConcealmentState(false, [npc]), saved.Danger, saved.Events, saved.Lighting, saved.Sound);
 
     internal static Fixture Open((int X, int Y)? standpointA = null, Func<AreaObjectRecord, AreaObjectRecord>? changeB = null,
-        Func<SessionHeroDefinition, SessionHeroDefinition>? heroEdit = null, int? perceptionA = null)
+        Func<SessionHeroDefinition, SessionHeroDefinition>? heroEdit = null, int? perceptionA = null,
+        (SessionSeedHolder Holder, SessionSeedItem Item, AreaObjectRecord Row, AreaObjectRecord ItemRow)? extra = null)
     {
         var rowA = Npc(0, CellA, standpointA ?? (1, 1));
         // ARC-AI-1518: the NPC's eight primary stats (field 38) all this value, 20 unless asked.
@@ -124,8 +125,10 @@ public sealed class AreaAiHostRebindTests
         var created = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, AreaStartingHero.NewGameFlags(identity, new OwnerEpoch(Guid.NewGuid()), null),
             new(new(Map), HeroCell, NeighborDirection.XPlus), Hero: heroEdit?.Invoke(hero) ?? hero));
         var session = created.Owner ?? throw new AssertFailedException($"session {created.Failure}");
-        var map = new AreaInventoryMap(Map, new([new(Entity(0), SessionHolderKind.Npc, false, false, [], []), new(Entity(1), SessionHolderKind.Npc, false, false, [], [])], []),
-            new Dictionary<string, AreaObjectRecord> { [Entity(0)] = rowA, [Entity(1)] = rowB });
+        var map = new AreaInventoryMap(Map, new([new(Entity(0), SessionHolderKind.Npc, false, false, [], []), new(Entity(1), SessionHolderKind.Npc, false, false, [], []), .. extra is { } more ? new[] { more.Holder } : []], extra is { } stocked ? [stocked.Item] : []),
+            extra is { } added
+                ? new Dictionary<string, AreaObjectRecord> { [Entity(0)] = rowA, [Entity(1)] = rowB, [added.Holder.Entity] = added.Row, [added.Item.Entity] = added.ItemRow }
+                : new Dictionary<string, AreaObjectRecord> { [Entity(0)] = rowA, [Entity(1)] = rowB });
         var inventory = new AreaInventoryHost([map]);
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         return new() { Session = session, Contents = map, Inventory = inventory, Combat = new AreaCombatHost(inventory, session: () => session), RowA = rowA, RowB = rowB };

@@ -267,8 +267,8 @@ Plan slice S8 of the [dispatcher research](../research/scr-event-dispatcher.md#1
 - **Which points run.** A worn item keeps the item event points it carries (`SessionWornItem.ScriptPoints`: 21, 24, 25 and 28 of
   the host's `SessionWearableItem.ScriptPoints`), and a move runs only those; the host's `Slot` answers each, so a point without a
   slot ends `NoScript`. Without a host, an item or an occupant with item event points is refused (`ItemScriptUnsupported`) as before;
-  a move of items without them runs nothing either way. `EquipBest` and the other best-wield calls run no scripts without a host that applies at a line: a worn item with item event points stays in its
-  slot (its step names it as unsupported), and a chosen item with them stays in the pack; over such a host (the shown map's use host, `scripts` argument) each slot's moves are `Unequip` and `Equip` at their lines (ledger IAT38, ARC-SCRIPT-4412).
+  a move of items without them runs nothing either way. `EquipBest` and the other best-wield calls run no scripts without a script host: a worn item with item event points stays in its
+  slot (its step names it as unsupported), and a chosen item with them stays in the pack; with one (the `scripts` argument, or the NPC's script context) each slot's moves are `Unequip` and `Equip` at their lines (ledger IAT38, ARC-SCRIPT-4412).
 - **What a run may do.** `SessionItemScripts.Admission` (S6 without dialog, story state and deferred calls, plus the item-effect
   commands of [set S14](../scripting/scr-dispatcher-runtime.md#item-effects-arc-script-042-set-s14) and play sound). The session
   applies, with the move and in one revision: the global flags; the printed lines (`EquipmentMutationResult.Messages`); the effect

@@ -1,7 +1,7 @@
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4501 (ledger IAT41; exe 0x464830 / 0x4658E0 / 0x578EA0 → 0x43CCA0 → 0x466E00 → 0x467860): the remove-item run (28) of a gold pile or ammunition stack an operation empties out of a holder, over a host that applies at a line. The operation
+/// ARC-SCRIPT-4501 (ledger IAT41; exe 0x464830 / 0x4658E0 / 0x578EA0 → 0x43CCA0 → 0x466E00 → 0x467860): the remove-item run (28) of a gold pile or ammunition stack an operation empties out of a holder,. The operation
 /// applies its own change first (the units or coins gone), then 28 runs with every effect group applied at its line, then the item is deleted (unless a line destroyed it). Contract: docs/research/ledger/scripts.md.
 /// </summary>
 public sealed partial class GameSessionOwner
@@ -31,7 +31,7 @@ public sealed partial class GameSessionOwner
         {
             var complexity = _inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : 0;
             var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity })
-            { NpcTriggerer = holder is not null && KnownNpc(holder), AtLine = true, ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
+            { NpcTriggerer = holder is not null && KnownNpc(holder), ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
             runs.Run(SessionScriptPoint.RemoveItem, entity, holder ?? SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
             if (!IsItemDestroyed(entity)) leave();

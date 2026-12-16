@@ -80,7 +80,7 @@ public sealed partial class GameSessionOwner
         var atLine = scripts is not null && points.Count > 0;
         if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
         var runs = scripts is null || points.Count == 0 ? null
-            : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { AtLine = atLine };
+            : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity });
         if (atLine) gateAtLine = runs;
         if (runs is not null && points.Contains(SessionScriptPoint.Drop))
         {
@@ -96,7 +96,7 @@ public sealed partial class GameSessionOwner
                 if (Stale()) return RejectItem(GameSessionFailure.ItemNotAvailable) with { Scripts = runs.Runs };
             }
         }
-        // Session policy, as the pickup's (IE1): a refusal after the drop script drops its writes (the original keeps them, PI1).
+        // Session policy, as the pickup's (IE1): the drop is refused; what the drop script did is kept (PI1, GateKept).
         if (item.NoDrop || worn?.Item.NoDrop == true) return RejectItem(GameSessionFailure.ItemNotDroppable) with { Scripts = runs?.Runs ?? [] };
         var cell = _actor.Cell;
         if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit) with { Scripts = runs?.Runs ?? [] };

@@ -633,7 +633,7 @@ public sealed partial class GameSessionOwner
             walk = SpillWalk(planSeed, planned, target.Map, target.Baseline.Cell, out var refusal);
             if (walk is null) return new(GameSessionDisposition.Rejected, refusal, Version) { Messages = regenerated.PrintedLines };
         }
-        // ARC-SCRIPT-4540 (IAT44; 0x463730 mode 1 → 0x467860): over a host that applies at a line the walk runs per item at its line before the gate and the destroyed write.
+        // ARC-SCRIPT-4540 (IAT44; 0x463730 mode 1 → 0x467860): the walk runs per item at its line before the gate and the destroyed write.
         var linePlan = walk is null ? null : BreakWalkAtLinePlan(walk, target);
         // The walk's changes and the break's own (the hit's damage, the condition with its spill cell) must fit together before anything is dropped: a walk the final write could not follow stays the planned run, which refuses whole.
         if (linePlan is not null && !ChangesFit(EffectiveChanges([.. edits, .. walk!.Where(step => step.Fate == SpillFate.Seed).Select(step => new MapChangeEdit(target.Map, MapChangeKey.ForEntity(step.Entity, ItemDroppedProperty), DroppedValue(target.Baseline.Cell))),

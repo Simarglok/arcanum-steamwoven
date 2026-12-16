@@ -281,7 +281,7 @@ public sealed class WieldEventScriptTests
     }
 
     [TestMethod]
-    public void A_later_run_that_cannot_be_applied_keeps_the_moves_and_drops_what_the_earlier_runs_collected()
+    public void A_later_run_that_cannot_be_applied_keeps_the_moves_and_the_earlier_runs()
     {
         int[] all = [SessionScriptPoint.InsertItem, SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem];
         var (owner, host) = Owner();
@@ -297,11 +297,11 @@ public sealed class WieldEventScriptTests
         host.Slots[("kit:3", SessionScriptPoint.RemoveItem)] = Changing;
         host.Slots[("kit:2", SessionScriptPoint.RemoveItem)] = Failing;
         var refused = owner.Equip(owner.Version, "kit:3", EquipmentSlot.Ring1, Wearable(3, Ring(1), all), Drawn, Accept, host);
-        // ARC-SCRIPT-4611 (IAD4): the moves were made as their scripts ran, so a later run the session cannot apply keeps them; what the failing run collected is not applied, and neither is the earlier run's slot change.
+        // ARC-SCRIPT-4611 (IAD4), ARC-SCRIPT-4671: each run is finished before the next, so a later run the session cannot apply keeps the moves and the earlier runs.
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
         CollectionAssert.AreEqual(new[] { (28, "kit:3"), (25, "kit:2"), (28, "kit:2") }, Runs(refused));
         Assert.AreNotEqual(before.Version, owner.Version);
-        Assert.AreEqual(before.Item2, Charms(owner), "the failing run's refusal stops what the earlier run collected");
+        Assert.AreEqual(1, Charms(owner), "the remove-item run added its charm and the wield-off run took the occupant's off");
     }
 
     [TestMethod]
@@ -402,7 +402,7 @@ public sealed class WieldEventScriptTests
 
     // ARC-MAGIC-1743: the barter sale runs the same events; a run the session cannot apply refuses the sale with nothing changed.
     [TestMethod]
-    public void A_barter_sale_of_a_worn_scripted_ring_runs_the_scripts_and_an_unappliable_run_refuses_it()
+    public void A_barter_sale_of_a_worn_scripted_ring_runs_the_scripts_and_an_unappliable_run_keeps_the_sale()
     {
         var (owner, host) = Owner();
         using var _ = owner;
@@ -411,18 +411,20 @@ public sealed class WieldEventScriptTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.Equip(owner.Version, "kit:3", EquipmentSlot.Ring1, ring, Drawn, Accept, host).Disposition);
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, InventoryStateTests.Seed()).Failure);
         var kind = Kit[2].Kind;
-        // Wield off adds an effect to the item instead of the wearer: not an effect the session can apply, so nothing is sold.
-        var good = host.Programs[WieldOff];
-        host.Programs[WieldOff] = Program(Do(C(ScrCatalogue.Action.AddEffect, (Attachee, 0), N(Charm), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        var before = owner.Version;
-        var refused = owner.BarterSell(owner.Version, "virgil", "kit:3", 1, 0, kind, Accept, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before, 10), (refused.Disposition, refused.Failure, owner.Version, Charms(owner)));
-        Assert.AreEqual(1, owner.QueryEquipment().Worn.Count);
-        host.Programs[WieldOff] = good;
         Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.BarterSell(owner.Version, "virgil", "kit:3", 1, 0, kind, Accept).Failure, "without a host");
         var sold = owner.BarterSell(owner.Version, "virgil", "kit:3", 1, 0, kind, Accept, scripts: host);
         Assert.AreEqual((GameSessionDisposition.Changed, 0, 0), (sold.Disposition, Charms(owner), owner.QueryEquipment().Worn.Count));
         CollectionAssert.AreEqual(new[] { (25, "kit:3"), (21, "kit:3") }, sold.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
+
+        // Wield off adds an effect to the item instead of the wearer: not an effect the session can apply. The sale is made before the script runs, so it stays and names the failure (IAD4).
+        var (other, second) = Owner();
+        using var __ = other;
+        second.Slots[("kit:3", SessionScriptPoint.InsertItem)] = Record;
+        Assert.AreEqual(GameSessionDisposition.Changed, other.Equip(other.Version, "kit:3", EquipmentSlot.Ring1, ring, Drawn, Accept, second).Disposition);
+        Assert.AreEqual(GameSessionFailure.None, other.AttachMapInventory(Exterior, InventoryStateTests.Seed()).Failure);
+        second.Programs[WieldOff] = Program(Do(C(ScrCatalogue.Action.AddEffect, (Attachee, 0), N(Charm), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var failed = other.BarterSell(other.Version, "virgil", "kit:3", 1, 0, kind, Accept, scripts: second);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 0), (failed.Disposition, failed.Failure, other.QueryEquipment().Worn.Count));
     }
 
     // ARC-MAGIC-1823 (IE3, IE4, IE6): the hero's worn scripted ring 2851 (kit:3) with the three scripts, ready to give; the seed attached.
@@ -548,19 +550,20 @@ public sealed class WieldEventScriptTests
         Assert.IsTrue(owner.QueryPcInventory().Any(item => item.Entity == "torn"));
     }
 
-    // The plan's dry run finds the nested run the session cannot apply, so a calling script is refused before any of its effects apply; the plan itself changes nothing.
+    // ARC-SCRIPT-4094 (ledger IAT50; 0x461CA0): the plan of a script transfer runs no item script, so a run the session cannot apply is met at its line: the move is made and the run names its failure.
     [TestMethod]
-    public void The_plan_of_a_script_transfer_refuses_a_nested_run_the_session_cannot_apply()
+    public void The_plan_of_a_script_transfer_runs_no_item_script()
     {
         var (owner, host) = HeroWithHolders();
         using var _ = owner;
         host.Slots[("boots", SessionScriptPoint.InsertItem)] = Unsupported;
         var revision = owner.Version.Revision;
         var plan = owner.QueryNamedItemTransfer("corpse", null, 2807, host);
-        Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, true), (plan.Failure, plan.Refusal is not null));
-        var moved = owner.TransferNamedItem(owner.Version, "corpse", null, 2807, Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (moved.Disposition, moved.Failure, owner.Version.Revision));
+        Assert.AreEqual((GameSessionFailure.None, (string?)null, revision), (plan.Failure, plan.Refusal, owner.Version.Revision));
         CollectionAssert.Contains(Listed(owner, "corpse"), "boots");
+        var moved = owner.TransferNamedItem(owner.Version, "corpse", null, 2807, Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (moved.Disposition, moved.Failure));
+        Assert.IsTrue(owner.QueryPcInventory().Any(item => item.Entity == "boots"), "the original moves the item before its insert-item script (IE4)");
 
         // The hero's give of the worn scripted ring: the same.
         var (worn, wornHost) = WornScriptedRing();
@@ -568,12 +571,13 @@ public sealed class WieldEventScriptTests
         wornHost.Slots[("kit:3", SessionScriptPoint.RemoveItem)] = Unsupported;
         var ring = worn.Version.Revision;
         var givePlan = worn.QueryNamedItemTransfer(null, "virgil", 2851, wornHost);
-        Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, true), (givePlan.Failure, givePlan.Refusal is not null));
-        Assert.AreEqual((ring, 10, 1), (worn.Version.Revision, Charms(worn), worn.QueryEquipment().Worn.Count), "the dry run left the ring worn with its charms");
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, worn.TransferNamedItem(worn.Version, null, "virgil", 2851, Accept, wornHost).Failure);
+        Assert.AreEqual((GameSessionFailure.None, (string?)null, ring), (givePlan.Failure, givePlan.Refusal, worn.Version.Revision));
+        Assert.AreEqual((10, 1), (Charms(worn), worn.QueryEquipment().Worn.Count), "the plan left the ring worn with its charms");
+        var given = worn.TransferNamedItem(worn.Version, null, "virgil", 2851, Accept, wornHost);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 0), (given.Disposition, given.Failure, worn.QueryEquipment().Worn.Count));
     }
 
-    // ARC-MAGIC-2266: the plan's dry run asks the caller's real insert check, so a move that check refuses (no script runs after it) is not refused for the insert-item script it would never run.
+    // ARC-MAGIC-2266: the plan and the move ask the caller's real insert check, so a move that check refuses changes nothing and runs no script.
     [TestMethod]
     public void The_plan_of_a_script_transfer_asks_the_real_insert_check()
     {
@@ -582,17 +586,11 @@ public sealed class WieldEventScriptTests
         host.Slots[("boots", SessionScriptPoint.InsertItem)] = Unsupported;
         SessionInsertCheck noRoom = _ => SessionInsertVerdict.NoRoom;
         var revision = owner.Version.Revision;
-        // The check refuses before the insert-item run: no refusal for that run, and the move is refused by the check itself.
         Assert.IsNull(owner.QueryNamedItemTransfer("corpse", null, 2807, host, noRoom).Refusal);
         var refused = owner.TransferNamedItem(owner.Version, "corpse", null, 2807, noRoom, host);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, revision), (refused.Disposition, refused.Failure, owner.Version.Revision));
         CollectionAssert.Contains(Listed(owner, "corpse"), "boots");
-        // An accepting check (and the default) reaches the run the session cannot apply: the plan refuses it.
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.QueryNamedItemTransfer("corpse", null, 2807, host, Accept).Failure);
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.QueryNamedItemTransfer("corpse", null, 2807, host).Failure);
-        Assert.AreEqual(revision, owner.Version.Revision, "the plan changed nothing");
 
-        // The hero's give (the check is its only gate): the remove-item run the session cannot apply is never reached when the check refuses.
         var (worn, wornHost) = WornScriptedRing();
         using var __ = worn;
         wornHost.Slots[("kit:3", SessionScriptPoint.RemoveItem)] = Unsupported;
@@ -600,7 +598,6 @@ public sealed class WieldEventScriptTests
         Assert.IsNull(worn.QueryNamedItemTransfer(null, "virgil", 2851, wornHost, noRoom).Refusal);
         var given = worn.TransferNamedItem(worn.Version, null, "virgil", 2851, noRoom, wornHost);
         Assert.AreEqual((GameSessionFailure.InsertRefused, ring), (given.Failure, worn.Version.Revision));
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, worn.QueryNamedItemTransfer(null, "virgil", 2851, wornHost, Accept).Failure);
     }
 
     [TestMethod]
@@ -747,7 +744,7 @@ public sealed class WieldEventScriptTests
         Assert.AreEqual("kit:3", world.Ran.Single().Attachee?.Entity);
     }
 
-    // ARC-SCRIPT-3893 (ledger TZ68): the world holds the equipment of before the move, so a question the worn items change refuses it.
+    // ARC-SCRIPT-3893 (ledger TZ68), ARC-SCRIPT-4671: the move is made before the run, so the world answers what the worn items change.
     private sealed class ArmorWorld : ScrDelegatingQueries
     {
         protected override IScrWorldService World => throw new InvalidOperationException("not asked");
@@ -755,15 +752,13 @@ public sealed class WieldEventScriptTests
     }
 
     [TestMethod]
-    public void A_question_the_worn_items_change_refuses_the_run_of_a_wield_move()
+    public void A_question_the_worn_items_change_is_answered_after_a_wield_move()
     {
         using var owner = CreateWith(HalfElf());
         var host = new Host(owner) { Service = new ArmorWorld() };
         host.Slots[("kit:3", SessionScriptPoint.WieldOn)] = WieldOn;
         host.Programs[WieldOn] = Program(Do(C(ScrCatalogue.Action.GetArmor, (Triggerer, 0), (Local, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        var before = owner.Version;
-        var refused = owner.Equip(before, "kit:3", EquipmentSlot.Ring1, Wearable(3, Ring(1), SessionScriptPoint.WieldOn), Drawn, Accept, host);
-        // ARC-SCRIPT-4611 (IAD4): the ring was worn before its script asked; the refused run keeps the move.
-        Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, 1), (refused.Failure, owner.QueryEquipment().Worn.Count));
+        var worn = owner.Equip(owner.Version, "kit:3", EquipmentSlot.Ring1, Wearable(3, Ring(1), SessionScriptPoint.WieldOn), Drawn, Accept, host);
+        Assert.AreEqual((GameSessionFailure.None, 1), (worn.Failure, owner.QueryEquipment().Worn.Count));
     }
 }

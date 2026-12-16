@@ -452,6 +452,12 @@ A new pile the dialog's `$$ n` leaves on the tile for room shows the original's 
 [CIM2-CIM4](../research/ledger/scripts.md#the-message-of-a-refused-created-item-arc-script-3957)), as does any new item the hero is refused.
 Not covered: an insert-item script on the hero and the message of a take from an NPC's or container's pile (0x4673F0).
 
+## Item moves run their scripts at their lines (ARC-SCRIPT-4628)
+
+With a script host every item move of the hero and of an NPC (the pickups, the takes and loots, the gives, the pile moves, the hero's fresh gold pile, an NPC's throw and the best-items wields) is made first, and each item event script then runs after its part of the move,
+in the original's order; this is the same with no shown map (ledger [IAT47–IAT49](../research/ledger/scripts.md)). A gate script (get, transfer) still runs before the move and can decline it. A run the session cannot finish keeps the move and names the failure (IAD4), and what a gate did stays when the move is refused after it (IE1).
+The paragraphs below that speak of a move "refused" by a later run describe only the two paths that still plan their runs and apply them with the move: the transfer dry run (`QueryNamedItemTransfer`) and the sale onto a merchant's doll slot (no installed case). The best-items wield of a host that gives no script context moves no item with a move script.
+
 ## Refused new pile or stack on the ground (ARC-SCRIPT-2911)
 
 The original makes the new gold pile of a move (0x464830 → 0x464970) or the new ammunition stack (0x4658E0) on the receiver's tile (field 2, its location) and moves it in through 0x4617F0 → 0x461810. When the new object's get script (point 4) skips the default
@@ -461,11 +467,11 @@ the barter's sale of units into an NPC's or a container's new stack and the bart
 
 - **Tile source.** The host attaches `GameSessionOwner.AttachHolderCells` (not state: never saved, attached again after a restore): for an NPC's or a container's entity its world cell on the actor's map, or null. `AreaInventoryHost.Attach` attaches
   `HolderCell`: the NPC's cell where the shown map's AI host has it now (`NpcLiveCell`), else the holder's row on the actor's map. Without a source, with a holder the host does not place, with a cell the ground cannot hold (`DropTileUnfit`'s test), with no hero
-  (the placed items are the hero's store) or with the hero's item budget full (`MaxPcItems`; a ground made item counts against it, as the hero's first pile does) the move is refused as before: `InsertRefused`, nothing created, no effect of the get run applied.
+  (the placed items are the hero's store) or with the hero's item budget full (`MaxPcItems`; a ground made item counts against it, as the hero's first pile does) the move is refused as before: `InsertRefused`, nothing created; what the get run did at its lines stays.
 - **Result and state.** `Changed`, one revision, `Item` names the made object (the pile is a made gold item with a coin record, the stack an ammunition record with its units; both are placed items of source made on the actor's map at the holder's cell, `QueryPlacedItems`,
   `QueryMapInventory(map).Ground`, picked up as any ground pile or stack), `Verdict` is the insert check's refusing verdict (null when the get script skipped the default, then `DeclinedBy` = 4), the giver's coins or units are out, the holder's list and gold are unchanged,
   no decay timer (a created object, not a drop), no junk pile. The get script's run is applied (the object exists either way) with its lines; the insert-item script (21) runs at the end of an insert only, so none runs for the object left on the ground.
-  A get run the session cannot apply still refuses the whole move (`ItemScriptUnsupported`), nothing made; a prototype with a script and no script host refuses as before.
+  A get run the session cannot finish keeps what it applied; when the move had already changed its source the object lies on the tile and the failure is named (ARC-SCRIPT-4505), else the move is refused. A prototype with a script and no script host refuses as before.
 - **Barter open.** The original makes one new pile for each of the container's piles when the merchant has none (each goes through 0x464830 and is refused); the session moves the coins of all of them into the one new pile and leaves that one on the ground (a recorded limit).
   A sale of units pays as for any success: the call reports success, so the units are paid for even when the new stack's get script skipped the default.
 - **Not changed.** A pile or stack that joins an existing one creates no object (NT1, ARC-SCRIPT-2909) and meets no check; a restock item, a created item of `AddItemToNpc` and a hero's recipient path keep their refusals (the hero's first gold pile has its own ground, ARC-WORLD-1132, ARC-SCRIPT-2910).

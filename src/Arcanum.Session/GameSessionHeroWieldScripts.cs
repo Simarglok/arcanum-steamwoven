@@ -3,7 +3,7 @@ namespace Arcanum.Session;
 public sealed partial class GameSessionOwner
 {
     /// <summary>
-    /// ARC-SCRIPT-4395 (ledger IAT23; exe 0x465530): the rewield of the hero's worn items in the original's order, over a host that applies at a line (<see cref="ISessionItemScriptHost.AppliesAtLine"/>): the
+    /// ARC-SCRIPT-4395 (ledger IAT23; exe 0x465530): the rewield of the hero's worn items in the original's order,: the
     /// caller has stored what caused it (the setter's store, the sheet of a point write) and the hero reads that as it is, so the walk of the wear slots runs each worn item's wield off (25) and wield on (24) at their line, every effect group applied as
     /// its line runs, with the condition "items are being rewielded" true. What applied stays whatever a run comes to (IAD4). Runs is null when no worn item has a wield script; otherwise the runs (their lines and eye candy are the caller's to show)
     /// and the failure of a run the session could not finish. One revision when anything applied or was committed.
@@ -19,7 +19,7 @@ public sealed partial class GameSessionOwner
         if (_revision > long.MaxValue - EquipmentMoveRevisions) return (GameSessionFailure.RevisionExhausted, null);
         var items = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var item in worn) items[item.Entity] = item.Item.MagickTechComplexity;
-        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, items) { Rewielding = true, AtLine = true };
+        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, items) { Rewielding = true };
         foreach (var item in scripted)
         {
             if (item.ScriptPoints.Contains(SessionScriptPoint.WieldOff)) runs.Run(SessionScriptPoint.WieldOff, item.Entity, SessionEventKinds.PlayerEntity, null);

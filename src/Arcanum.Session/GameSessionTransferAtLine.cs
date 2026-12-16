@@ -3,8 +3,7 @@ using Arcanum.Scripting.Scr;
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4396 (ledger IAT22; exe 0x461CA0, 0x466640, 0x467860, 0x467CB0): the hero's item transfers over a host that applies at a line
-/// (<see cref="ISessionItemScriptHost.AppliesAtLine"/>, the shown map's use host). The original makes the move and only then runs the item's
+/// ARC-SCRIPT-4396 (ledger IAT22; exe 0x461CA0, 0x466640, 0x467860, 0x467CB0): the hero's item transfers. The original makes the move and only then runs the item's
 /// scripts (wield off 25, remove item 28, insert item 21), and a script never undoes a move; so the move is made first and every effect group of
 /// each script applies at its line, in action order. The recipient's transfer script (point 32) and the item's get script (point 4) run
 /// before the move and keep their effects when the move is refused (IE1).
@@ -44,7 +43,7 @@ public sealed partial class GameSessionOwner
     /// (only a worn item) and remove item 28 with the hero as the triggerer, then insert item 21 with the recipient as the triggerer, each at its line. A script that destroys the item in the recipient's list does so at its line
     /// (the nested destroy runs its own scripts); a script's refusal after lines applied keeps them and the move.</summary>
     private InventoryMutationResult GiveAtLine(string npc, SessionHolderKind kind, string item, (SessionItemKind Kind, SessionPlacedSource Source, SessionMapId? Origin, int Complexity) held, int complexity,
-        SessionAmmoRecord? into, bool identify, (bool WieldOff, bool RemoveOwn, bool InsertOwn) points, SessionInsertVerdict verdict, ItemScriptRuns? gate, ISessionItemScriptHost scripts)
+        SessionAmmoRecord? into, bool identify, (bool WieldOff, bool RemoveOwn, bool WieldOn, bool InsertOwn) points, SessionInsertVerdict verdict, ItemScriptRuns? gate, ISessionItemScriptHost scripts, NpcWearer? slotWearer)
     {
         // The move (0x467860 out of the hero, 0x466640 into the recipient).
         if (into is { } target)
@@ -73,9 +72,31 @@ public sealed partial class GameSessionOwner
         }
         Revise();
         var moved = _revision;
-        var runs = gate ?? new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { AtLine = true };
+        var items = new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity };
+        var runs = gate ?? new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items) { WearerOnly = slotWearer is not null };
         if (points.WieldOff) runs.Run(SessionScriptPoint.WieldOff, item, SessionEventKinds.PlayerEntity, null);
         if (runs.Failure == GameSessionFailure.None && points.RemoveOwn && !IsItemDestroyed(item)) runs.Run(SessionScriptPoint.RemoveItem, item, SessionEventKinds.PlayerEntity, null);
+        // ARC-UI-2159, ARC-SCRIPT-4094 (IE4): an item sold onto a slot of the merchant's doll is wielded by the merchant (wield on 24, then insert item 21): those runs are the merchant's (its effect list the runs change, its stats they read). The hero's runs end
+        // first, so the merchant's read what they left.
+        ItemScriptRuns? removal = null;
+        if (slotWearer is not null && runs.Failure == GameSessionFailure.None && (points.WieldOn || points.InsertOwn))
+        {
+            var kept = runs.Changes;
+            var failure = runs.FinishAtLine();
+            ThrowIfDisposed();
+            if (kept && _revision != long.MaxValue) Revise();
+            if (failure != GameSessionFailure.None)
+            {
+                if (into is not null && !IsItemDestroyed(item)) DestroyObject(item);
+                return new(GameSessionDisposition.Changed, failure, into?.Entity ?? item, verdict, Version) { Scripts = runs.Runs, Messages = runs.Messages };
+            }
+            (removal, runs) = (runs, new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items, slotWearer));
+            if (points.WieldOn && !IsItemDestroyed(item))
+            {
+                runs.NpcTriggerer = true;
+                runs.Run(SessionScriptPoint.WieldOn, item, npc, null);
+            }
+        }
         // The insertion's triggerer is the recipient: an NPC reads its own printed line variant; a container is no critter, so its run keeps the hero's reading.
         runs.NpcTriggerer = kind == SessionHolderKind.Npc;
         runs.ItemInNpcList = kind == SessionHolderKind.Npc && into is null ? npc : null;
@@ -83,6 +104,7 @@ public sealed partial class GameSessionOwner
         if (runs.Failure == GameSessionFailure.None && points.InsertOwn && !IsItemDestroyed(item)) insertRun = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
         ThrowIfDisposed();
         if (into is not null && !IsItemDestroyed(item)) DestroyObject(item);
-        return AtLineEnded(runs, into?.Entity ?? item, verdict, insertRun, moved);
+        var ended = AtLineEnded(runs, into?.Entity ?? item, verdict, insertRun, moved);
+        return removal is null ? ended : ended with { Scripts = [.. removal.Runs, .. ended.Scripts], Messages = [.. removal.Messages, .. ended.Messages] };
     }
 }

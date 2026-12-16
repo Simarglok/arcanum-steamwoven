@@ -410,7 +410,7 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, current?.Entity, verdict, Version);
     }
 
-    // ARC-SCRIPT-4395 (ledger IAT23; exe 0x464AE0, 0x4677B0, 0x467CB0): the move of Equip in the original's order, over a host that applies at a line. Every step of the move is made, then its scripts run at their line (every effect group applies as its
+    // ARC-SCRIPT-4395 (ledger IAT23; exe 0x464AE0, 0x4677B0, 0x467CB0): the move of Equip in the original's order. Every step of the move is made, then its scripts run at their line (every effect group applies as its
     // line runs, in action order): the item out of its place (25, 28 when it was worn), the occupant out of the slot (25, 28), the insert check, then the occupant into the inventory (21) and the item into the slot (24, 21); a refused check puts the item back
     // first (worn again when it was worn) and then the occupant, and their scripts run again (ledger IE6). A script never undoes a move and a run refused after lines applied keeps them (IAD4): the move stands and the result names the failure. The checks that
     // the original makes before any move were made by the caller.
@@ -422,7 +422,7 @@ public sealed partial class GameSessionOwner
         var previousRecord = previous is { } wornIn ? _equipment.Worn[wornIn] : null;
         var items = new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = item.Item.MagickTechComplexity };
         if (current is not null) items[current.Entity] = current.Item.MagickTechComplexity;
-        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items) { AtLine = true };
+        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items);
         var record = new SessionWornItem(slot, entity, item.Item) { ScriptPoints = points, ItemSpells = itemSpells };
         SessionInsertVerdict? verdict = null;
         var (rolledBack, lost) = (false, GameSessionFailure.None);
@@ -599,7 +599,7 @@ public sealed partial class GameSessionOwner
             // ARC-SCRIPT-4395 (ledger IAT23; exe 0x467CB0, 0x464C80): the item leaves its slot first (wield off 25, remove item 28 at their line), then goes into the inventory (insert item 21); a script never undoes the move (IAD4).
             if (_revision >= long.MaxValue - EquipmentMoveRevisions) return Done(RejectWear(GameSessionFailure.RevisionExhausted, verdict: verdict));
             var atLine = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap,
-                new Dictionary<string, int>(StringComparer.Ordinal) { [current.Entity] = current.Item.MagickTechComplexity }) { AtLine = true };
+                new Dictionary<string, int>(StringComparer.Ordinal) { [current.Entity] = current.Item.MagickTechComplexity });
             _equipment.Worn.Remove(slot);
             Revise();
             RemovalRuns(atLine, current.Entity, current.ScriptPoints, worn: true);
