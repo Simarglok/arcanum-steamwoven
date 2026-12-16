@@ -76,7 +76,7 @@ public sealed class CreatedCritterDestroyRemoveScriptTests
         Script(host, FlagAndPrint());
         var before = owner.Version.Revision;
         var result = owner.DestroyCreatedObject(owner.Version, critters[0].Entity, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, before + 1), (result.Disposition, result.Failure, owner.Version.Revision), "one revision for the runs, the drops and the destroy");
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, before + 2), (result.Disposition, result.Failure, owner.Version.Revision), "the runs' lines and the destroy (ARC-SCRIPT-4627: they apply as the walk goes)");
         CollectionAssert.AreEqual(new[] { "amulet", "relic" }, host.RemoveAsks, "the list is walked from its last item: the glass has no point, the bread no flag");
         CollectionAssert.AreEqual(new[] { new SessionScriptMessage(RemoveScript, 2, 0, $"npc line 2 of {RemoveScript}"), new SessionScriptMessage(RemoveScript, 2, 0, $"npc line 2 of {RemoveScript}") }, result.Messages.ToArray(),
             "a critter triggerer reads its own line variant");
@@ -140,7 +140,7 @@ public sealed class CreatedCritterDestroyRemoveScriptTests
         Script(host, FlagAndPrint());
         var before = owner.Version.Revision;
         var result = owner.DestroyCreatedObjects(owner.Version, [critters[0].Entity, critters[1].Entity], host);
-        Assert.AreEqual((GameSessionDisposition.Changed, before + 1, 2, 2), (result.Disposition, owner.Version.Revision, result.Objects.Count, result.Messages.Count), "one revision; the relic and the amulet (flagged and scripted) print one line each, the bread is not flagged and the glass has no point");
+        Assert.AreEqual((GameSessionDisposition.Changed, before + 2, 2, 2), (result.Disposition, owner.Version.Revision, result.Objects.Count, result.Messages.Count), "the runs' lines and the destroy; the relic and the amulet (flagged and scripted) print one line each, the bread is not flagged and the glass has no point");
         CollectionAssert.AreEqual(new[] { "relic", "amulet" }, host.RemoveAsks, "each critter's walk in the order of the list: the first has the bread and the relic, the second the amulet and the glass");
         Assert.AreEqual(true, ReadFlag(owner, 3));
         Assert.IsNull(owner.QueryCreatedObject(critters[0].Entity));
@@ -164,18 +164,16 @@ public sealed class CreatedCritterDestroyRemoveScriptTests
     }
 
     [TestMethod]
-    public void A_remove_item_run_the_session_cannot_apply_refuses_the_destroy_before_any_effect()
+    public void A_remove_item_run_the_session_cannot_finish_keeps_what_applied_and_the_destroy()
     {
         var (owner, critters, host) = With();
         using var _ = owner;
         Script(host, C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
-        var before = owner.Version.Revision;
-        var refused = owner.DestroyCreatedObject(owner.Version, critters[0].Entity, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before, (bool?)false), (refused.Disposition, refused.Failure, owner.Version.Revision, ReadFlag(owner, 3)), "no flag written");
-        Assert.IsNotNull(owner.QueryCreatedObject(critters[0].Entity));
-        Assert.AreEqual(0, owner.QueryPlacedItems().Count);
-        var list = owner.DestroyCreatedObjects(owner.Version, [critters[0].Entity], host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before), (list.Disposition, list.Failure, owner.Version.Revision));
+        Assert.IsNull(owner.DestroyCreatedObjectRefusal(critters[0].Entity, scripts: host), "the walk runs at its lines: nothing is planned to refuse (ARC-SCRIPT-4627)");
+        var done = owner.DestroyCreatedObject(owner.Version, critters[0].Entity, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (done.Disposition, done.Failure), "a script never undoes the destroy (IAD4)");
+        Assert.IsNull(owner.QueryCreatedObject(critters[0].Entity));
+        Assert.IsTrue(owner.QueryPlacedItems().Count > 0, "the items are dropped");
     }
 
     [TestMethod]
@@ -213,16 +211,14 @@ public sealed class CreatedCritterDestroyRemoveScriptTests
     }
 
     [TestMethod]
-    public void A_list_whose_runs_cannot_be_applied_destroys_none_of_its_critters_and_commits_nothing()
+    public void A_list_whose_runs_cannot_be_finished_still_destroys_every_critter_and_names_the_failure()
     {
         var (owner, critters, host) = With(critters: 2);
         using var _ = owner;
         Script(host, C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
-        var before = owner.Version.Revision;
-        var refused = owner.DestroyCreatedObjects(owner.Version, [critters[0].Entity, critters[1].Entity], host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, before, (bool?)false), (refused.Disposition, refused.Failure, owner.Version.Revision, ReadFlag(owner, 3)));
-        Assert.IsTrue(critters.All(critter => owner.QueryCreatedObject(critter.Entity) is not null), "both critters stand");
-        Assert.AreEqual(0, owner.QueryPlacedItems().Count, "nothing is dropped");
+        var done = owner.DestroyCreatedObjects(owner.Version, [critters[0].Entity, critters[1].Entity], host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 2), (done.Disposition, done.Failure, done.Objects.Count));
+        Assert.IsTrue(critters.All(critter => owner.QueryCreatedObject(critter.Entity) is null));
     }
 
     [TestMethod]

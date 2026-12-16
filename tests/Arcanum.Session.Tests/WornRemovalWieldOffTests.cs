@@ -127,10 +127,10 @@ public sealed class WornRemovalWieldOffTests
         host.Asked.Clear();
         var done = owner.DestroyNamedItem(owner.Version, "smith", HelmName, host);
         Assert.AreEqual((GameSessionDisposition.Changed, "helm"), (done.Disposition, done.Item));
-        // The plan's dry run asks first, then the destroy's own run: 25 then 28 each time.
+        // ARC-SCRIPT-4627: the plan runs nothing; the destroy's own run asks 25 then 28.
         var wield = $"slot helm {SessionScriptPoint.WieldOff}";
         var remove = $"slot helm {SessionScriptPoint.RemoveItem}";
-        CollectionAssert.AreEqual(new[] { wield, remove, wield, remove }, Slots(host));
+        CollectionAssert.AreEqual(new[] { wield, remove }, Slots(host));
         Assert.AreEqual((true, true, true), (ReadFlag(owner, 3), ReadFlag(owner, 7), owner.IsItemDestroyed("helm")));
     }
 

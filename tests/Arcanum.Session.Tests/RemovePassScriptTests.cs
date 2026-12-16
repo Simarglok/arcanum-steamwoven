@@ -126,7 +126,7 @@ public sealed class RemovePassScriptTests
         var host = Hosted(owner, "hammer");
         host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var done = Restock(owner, "smith", new World(host));
-        Assert.AreEqual((2, 0, 1), (done.Removed, done.Removals.Scripts.Count, done.Removals.Skipped));
+        Assert.AreEqual((2, 1, 1), (done.Removed, done.Removals.Scripts.Count, done.Removals.Skipped));
         Assert.IsTrue(owner.IsItemDestroyed("hammer"));
     }
 

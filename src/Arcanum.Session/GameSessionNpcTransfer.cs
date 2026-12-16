@@ -89,7 +89,6 @@ public sealed partial class GameSessionOwner
         }
         ScrRunResult? insertRun = null;
         if (fresh is not null && FinishFreshHeroGold(fresh, ground is null, out insertRun) is { } unfinished) return insert.Refused(unfinished);
-        insert.CommitPlanned();
         if (fresh is not null) CommitFreshHeroGold(fresh);
         // ARC-SCRIPT-4449: the source is changed first (0x464830: a larger pile is written, an emptied one is destroyed with its remove-item inside), then the destination is looked up and credited. A pile its own insert-item script destroyed at its line is not written again (the destroy returns at once, 0x43CCA0), and the coins still reach the hero.
         if (!PileGone(insert, pile.Entity))
@@ -226,7 +225,7 @@ public sealed partial class GameSessionOwner
         // (otherwise NewNpcEntry finds the store full with nothing reserved, refuses after the source changed and the coins are lost).
         if (sourceFirst && target is null &&
             GoldRecordCount - (emptied && _inventory.Piles.ContainsKey(source.Entity) ? 1 : 0) + (!emptied && !PileGone(insert, source.Entity) && !_inventory.Piles.ContainsKey(source.Entity) ? 1 : 0) >= _limits.MaxGoldRecords)
-            return insert.RefusedAfter(RejectItem(GameSessionFailure.BudgetExceeded));
+            return insert.Refused(RejectItem(GameSessionFailure.BudgetExceeded));
         string targetPile;
         var report = new CreatedScripts { Defer = true };
         // The source is changed first (an emptied pile is destroyed with its remove-item inside), then the destination's pile is read again and credited.
@@ -241,10 +240,9 @@ public sealed partial class GameSessionOwner
         {
             if (sourceFirst) ChangeSourceHolding(gold: true, ChangeSource);
             var created = NewNpcEntry(to, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst, slotReserved: sourceFirst);
-            if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.RefusedAfter(refusal!.Value);
+            if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.Refused(refusal!.Value);
             targetPile = created.Value.Entity;
         }
-        insert.CommitPlanned();
         report.CommitPending();
         if (!(sourceFirst && target is null)) ChangeSource();
         // A destination a script destroyed is not written again.
@@ -290,7 +288,7 @@ public sealed partial class GameSessionOwner
         }
         else if (GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        // The checks rest on the state before the run (a planned run changes nothing before the commit; the original has no refusal after the event runs, 0x464830).
+        // The checks rest on the state before the run (the original has no refusal after the event runs, 0x464830).
         var held = _inventory.Gold;
         // ARC-SCRIPT-4473 (ledger IAT32): over a host that applies at a line the hero's coins are taken before the NPC's new pile is made, so its get (4) and insert-item (21) see the reduced counter.
         var sourceFirst = SourceFirst(scripts, npc, hero: false);
@@ -300,7 +298,7 @@ public sealed partial class GameSessionOwner
         // The destination is looked up after the event (0x464830): a pile the run gave the NPC is the one that grows.
         if (insert.Line is not null) pile = NpcPile(npc);
         // ARC-SCRIPT-4537: the run may have filled the gold record store: refused before the hero's coins are taken (the hero's counter has no record of its own).
-        if (sourceFirst && pile is null && GoldRecordsFull()) return insert.RefusedAfter(RejectItem(GameSessionFailure.BudgetExceeded));
+        if (sourceFirst && pile is null && GoldRecordsFull()) return insert.Refused(RejectItem(GameSessionFailure.BudgetExceeded));
         // The hero's pile is the source: written (the count read before the event, 0x464830) or, when every coin goes, destroyed with its remove-item inside; then the NPC's pile is credited.
         void SourceChanged()
         {
@@ -309,7 +307,6 @@ public sealed partial class GameSessionOwner
         }
         if (pile is { } existing)
         {
-            if (insert.Line is null) CommitHeroGoldRuns(insert.Runs);
             SourceChanged();
             if (!IsItemDestroyed(existing.Entity))
             {
@@ -322,14 +319,12 @@ public sealed partial class GameSessionOwner
         var report = new CreatedScripts { Defer = true };
         if (sourceFirst)
         {
-            if (insert.Line is null) CommitHeroGoldRuns(insert.Runs);
             ChangeSourceHolding(gold: true, SourceChanged);
         }
         var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.Piles[made.Entity] = count, recordsFull: GoldRecordsFull, sourceMoved: sourceFirst, slotReserved: sourceFirst);
-        if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.RefusedAfter(refusal!.Value);
+        if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.Refused(refusal!.Value);
         if (!sourceFirst)
         {
-            if (insert.Line is null) CommitHeroGoldRuns(insert.Runs);
             report.CommitPending();
             SourceChanged();
         }
@@ -721,7 +716,7 @@ public sealed partial class GameSessionOwner
         CreatedScripts? report = null, Func<SessionAmmoRecord?>? lookup = null, bool sourceFirst = false)
     {
         var emptied = source.Units == count;
-        if (UnitsRefusal(source, count, into) is { } refused) return insert.RefusedAfter(RejectItem(refused));
+        if (UnitsRefusal(source, count, into) is { } refused) return insert.Refused(RejectItem(refused));
         var destination = into?.Entity ?? "";
         SessionInsertVerdict? verdict = null;
         // The source is changed first (0x4658E0: an emptied stack is destroyed with its remove-item inside), then the destination's stack is looked up again (0x465870) and credited.
@@ -736,11 +731,10 @@ public sealed partial class GameSessionOwner
         if (into is null)
         {
             var (created, refusal) = create!();
-            if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.RefusedAfter(refusal!.Value);
+            if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.Refused(refusal!.Value);
             destination = created.Value.Entity;
             verdict = SessionInsertVerdict.Accepted;
         }
-        insert.CommitPlanned();
         report?.CommitPending();
         if (!(sourceFirst && into is null)) ChangeSource();
         if (into is { } stack)

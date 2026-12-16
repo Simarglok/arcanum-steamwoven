@@ -86,7 +86,7 @@ public sealed partial class GameSessionOwner
         if (step == JunkPileDissolve.Keep) return;
         if (_inventory.Objects.Pile(pile.Entity) is null) throw new InvalidOperationException("JUNK_PILE_GONE");
         // ARC-SCRIPT-2899: a caller that cannot refuse (a destroy, an event pass, a pickup) goes on without the script the session cannot run, as an event pass's removals do.
-        var release = step == JunkPileDissolve.Release ? PlanPileRelease(pile.Items[0].Entity, pile.Map, pile.Entity, scripts ?? _passWorld?.ItemScriptHost, atLine: true) : default;
+        var release = step == JunkPileDissolve.Release ? PlanPileRelease(pile.Items[0].Entity, pile.Map, pile.Entity, scripts ?? _passWorld?.ItemScriptHost) : default;
         DeliverStanding(ApplyDissolve(pile, step, release));
     }
 
@@ -95,23 +95,22 @@ public sealed partial class GameSessionOwner
     /// point 28 runs with the pile as the triggerer and the item as the attachee, result ignored, before the pile is destroyed and the item dropped on the pile's cell. <see cref="Runs"/> is null for an item with no point 28; a scripted item with no host (given, the pass
     /// world's or the standing one), a pile off the shown map or a run the session cannot apply is a <see cref="Failure"/>: a caller that can refuse refuses the whole close, one that cannot goes on without the script.
     /// </summary>
-    private readonly record struct PileRelease(ItemScriptRuns? Runs, GameSessionFailure Failure, ISessionItemScriptHost? LineHost = null);
+    private readonly record struct PileRelease(GameSessionFailure Failure, ISessionItemScriptHost? LineHost = null);
 
-    private PileRelease PlanPileRelease(string item, SessionMapId map, string pile, ISessionItemScriptHost? scripts, bool atLine = false)
+    private PileRelease PlanPileRelease(string item, SessionMapId map, string pile, ISessionItemScriptHost? scripts)
     {
         var points = HeldItemPoints(item);
         if (!points.Contains(SessionScriptPoint.RemoveItem)) return default;
-        if (map != _actor.Map) return new(null, GameSessionFailure.ItemScriptUnsupported);
-        // ARC-SCRIPT-4501 (IAT41; 0x463540 → 0x467860): over a host that applies at a line the item's 28 runs at its lines in ApplyDissolve, before the pile is destroyed and the item dropped.
-        if (atLine && EmptiedAtLineHost(item, pile, points, scripts, out _) is { } lineHost) return new(null, GameSessionFailure.None, lineHost);
-        var plan = PlanEmptiedRemoval(item, points, pile, scripts);
-        return new(plan.Runs, plan.Failure);
+        if (map != _actor.Map) return new(GameSessionFailure.ItemScriptUnsupported);
+        // ARC-SCRIPT-4501 (IAT41; 0x463540 → 0x467860), ARC-SCRIPT-4627: the item's 28 runs at its lines in ApplyDissolve, before the pile is destroyed and the item dropped.
+        var (lineHost, _, failure) = EmptiedAtLineHost(item, pile, points, scripts);
+        return new(failure, lineHost);
     }
 
     // The dissolve's changes (0x463540): the released item's removal script effects, the pile destroyed, the item dropped again with a decay two days on. The runs' lines go on by DeliverStanding once the caller's change is applied.
     private ItemScriptRuns? ApplyDissolve(SessionJunkPile pile, JunkPileDissolve step, PileRelease release)
     {
-        var runs = release.Runs;
+        ItemScriptRuns? runs = null;
         var item = step == JunkPileDissolve.Release ? pile.Items[0].Entity : null;
         if (item is not null && release.LineHost is { } lineHost)
         {
@@ -119,8 +118,7 @@ public sealed partial class GameSessionOwner
             // A line that destroyed the released item (its nested destroy ran nothing while 28 ran): it is deleted now and not dropped.
             if (DestroyAskedAtLine(item) && !IsItemDestroyed(item)) DestroyObject(item);
         }
-        else runs?.Commit();
-        // A run that dissolved the pile itself (its commit destroyed an item of it) leaves nothing more to do.
+        // A run that dissolved the pile itself (a line destroyed an item of it) leaves nothing more to do.
         if (_inventory.Objects.Pile(pile.Entity) is null) return runs;
         DestroyObject(pile.Entity);
         if (step == JunkPileDissolve.Release && !IsItemDestroyed(item!))
@@ -149,7 +147,7 @@ public sealed partial class GameSessionOwner
         if (JunkPileRules.Dissolve(found.Items.Count) == JunkPileDissolve.Keep) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         if (_revision == long.MaxValue) return new(GameSessionDisposition.Rejected, GameSessionFailure.RevisionExhausted, Version);
         // ARC-SCRIPT-2899: the released item's remove-item script (28) runs through the standing item script host; one that cannot run refuses the close whole (the pile stays).
-        var release = JunkPileRules.Dissolve(found.Items.Count) == JunkPileDissolve.Release ? PlanPileRelease(found.Items[0].Entity, found.Map, found.Entity, null, atLine: true) : default;
+        var release = JunkPileRules.Dissolve(found.Items.Count) == JunkPileDissolve.Release ? PlanPileRelease(found.Items[0].Entity, found.Map, found.Entity, null) : default;
         if (release.Failure != GameSessionFailure.None) return new(GameSessionDisposition.Rejected, release.Failure, Version);
         var released = ApplyDissolve(found, JunkPileRules.Dissolve(found.Items.Count), release);
         Revise();
@@ -191,22 +189,18 @@ public sealed partial class GameSessionOwner
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
         // ARC-SCRIPT-2899 (0x463540 → 0x466E00): the one item the pile releases runs its remove-item script (28) with the pile as the triggerer before the pile is destroyed. The loot window's close (refuse) refuses the whole close when the script cannot run
         // (the pile stays); an NPC's pickup, which cannot be taken back, goes on without it.
-        // ARC-SCRIPT-4530 (IAT41; 0x463540 → 0x467860): over a host that applies at a line the item's 28 runs at its lines first (the pile still stands and holds the item), then the pile is destroyed and the item dropped, as for a pile the session made (ApplyDissolve).
-        var release = items.Length == 1 ? PlanPileRelease(items[0], target.Map, target.Entity, scripts ?? _passWorld?.ItemScriptHost, atLine: true) : default;
+        // ARC-SCRIPT-4530 (IAT41; 0x463540 → 0x467860): the item's 28 runs at its lines first (the pile still stands and holds the item), then the pile is destroyed and the item dropped, as for a pile the session made (ApplyDissolve).
+        var release = items.Length == 1 ? PlanPileRelease(items[0], target.Map, target.Entity, scripts ?? _passWorld?.ItemScriptHost) : default;
         if (release.Failure != GameSessionFailure.None && refuse) return new(GameSessionDisposition.Rejected, release.Failure, Version);
         var edit = new MapChangeEdit(target.Map, MapChangeKey.ForEntity(target.Entity, ObjectConditionProperty), (long)SessionObjectCondition.Destroyed | SpillValue(target.Baseline.Cell));
         if (release.LineHost is { } lineHost) return DissolveMapJunkPileAtLine(target, items[0], edit, lineHost);
         var applied = ApplyChanges(expected, null, [edit]);
         if (applied.Disposition != GameSessionDisposition.Changed) return applied;
-        // The map change above is applied first (it may still be refused), so the script's effects come after it; its reads were taken before (the plan), as the restock's and the body's runs.
-        var runs = release.Failure == GameSessionFailure.None ? release.Runs : null;
-        runs?.Commit();
         foreach (var item in items)
         {
             SettleDrop(item, target.Map, target.Baseline.Cell);
             ScheduleDecay(item, target.Map);
         }
-        DeliverStanding(runs);
         return applied;
     }
 

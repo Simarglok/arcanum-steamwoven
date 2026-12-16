@@ -22,6 +22,7 @@ public sealed partial class GameSessionOwner
     private (InventoryMutationResult? Refusal, FreshHeroGold? Pile) BeginFreshHeroGold(ISessionItemScriptHost? scripts)
     {
         if (_inventory.Gold != 0) return (null, null);
+        var before = _pendingMade;
         _pendingMade = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
         try
         {
@@ -50,7 +51,7 @@ public sealed partial class GameSessionOwner
             }
             return (null, new(runs, declined, hasInsert, Stale, AtLine: atLine));
         }
-        finally { _pendingMade = null; }
+        finally { _pendingMade = before; }
     }
 
     // The end of the insert, once the caller knows the pile takes its place in the grid (taken) or stays on the ground: the insert-item script (21) of a pile that enters the list, then the runs are prepared. A refusal when a run cannot be applied; nothing is applied yet.
@@ -58,6 +59,7 @@ public sealed partial class GameSessionOwner
     {
         insertRun = null;
         if (pile.AtLine) return null;
+        var before = _pendingMade;
         _pendingMade = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
         try
         {
@@ -67,20 +69,21 @@ public sealed partial class GameSessionOwner
             pile.Runs.Prepare();
             return pile.Runs.Failure == GameSessionFailure.None ? null : RejectItem(pile.Runs.Failure) with { Scripts = pile.Runs.Runs };
         }
-        finally { _pendingMade = null; }
+        finally { _pendingMade = before; }
     }
 
     // The runs' commit. The hero's gold pile is the session's counter under one fixed entity (the owner's ARC-UI-090 model: a pile keeps no script slots of its own), so the slots the runs wrote for it are not kept (Steamwoven difference, documented in inventory-runtime.md).
     private void CommitFreshHeroGold(FreshHeroGold pile)
     {
         if (pile.AtLine) return;
+        var before = _pendingMade;
         _pendingMade = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
         try
         {
             pile.Runs.Commit();
             foreach (var key in _inventory.ScriptSlots.Keys.Where(key => key.Entity == SessionHeroGrid.GoldEntity).ToArray()) _inventory.ScriptSlots.Remove(key);
         }
-        finally { _pendingMade = null; }
+        finally { _pendingMade = before; }
     }
 
     /// <summary>
@@ -93,9 +96,10 @@ public sealed partial class GameSessionOwner
         ScrRunResult? run = null;
         if (taken && pile.HasInsert && pile.Runs.Failure == GameSessionFailure.None)
         {
+            var before = _pendingMade;
             _pendingMade = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
             try { run = pile.Runs.Run(SessionScriptPoint.InsertItem, SessionHeroGrid.GoldEntity, SessionEventKinds.PlayerEntity, null); }
-            finally { _pendingMade = null; }
+            finally { _pendingMade = before; }
         }
         ThrowIfDisposed();
         var planned = pile.Runs.Changes;

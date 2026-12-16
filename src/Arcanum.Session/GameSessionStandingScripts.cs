@@ -34,17 +34,6 @@ public sealed partial class GameSessionOwner
         return KnownScriptPoints(entity, facts);
     }
 
-    // The remove-item run (28) of a pile or stack an operation empties out of its holder (null: the hero), planned and not applied: Runs is null when the item has no point 28; a stack with the script and no host (given or standing), a row of another map or a run the session cannot apply is a Failure
-    // (the operation is refused whole). The caller commits the runs with its change and, for a standing host, sends their lines on (DeliverStanding).
-    private (ItemScriptRuns? Runs, bool Standing, GameSessionFailure Failure) PlanEmptiedRemoval(string entity, IReadOnlyList<int> points, string? holder, ISessionItemScriptHost? scripts)
-    {
-        if (!points.Contains(SessionScriptPoint.RemoveItem)) return (null, false, GameSessionFailure.None);
-        var host = ResolveItemScripts(scripts, out var standing);
-        if (host is null) return (null, false, GameSessionFailure.ItemScriptUnsupported);
-        var removal = RunRemovalScript(entity, holder, [SessionScriptPoint.RemoveItem], host);
-        return removal.Done is { } refused ? (null, false, refused.Failure) : (removal.Runs, standing, GameSessionFailure.None);
-    }
-
     // The hero's gold pile as the removal sees it: the counter's one pile, with the script points its prototype's array gives.
     private IReadOnlyList<int> HeroGoldPoints() => KnownScriptPoints(SessionHeroGrid.GoldEntity, null);
 
@@ -55,14 +44,6 @@ public sealed partial class GameSessionOwner
         _pendingMade = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
         try { return body(); }
         finally { _pendingMade = before; }
-    }
-
-    // The runs' commit for the hero's gold pile: its slots are the prototype's, so the slots the runs wrote for it are dropped, as a new pile's are (CommitFreshHeroGold).
-    private void CommitHeroGoldRuns(ItemScriptRuns? runs)
-    {
-        if (runs is null) return;
-        WithHeroGoldObject(() => { runs.Commit(); return 0; });
-        ForgetHeroGoldSlots();
     }
 
     // The counter's pile keeps no slots of its own (a part left after a payment loses the ones its insert-item run wrote: a limit of the counter model, as for a new pile's).
