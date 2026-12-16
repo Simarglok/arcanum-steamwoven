@@ -82,12 +82,19 @@ public partial class TerrainViewerApp
         catch (Exception failure) { return "not readable: " + failure.Message; }
     }
 
+    private string? _renderingDriver;
+
+    /// <summary>ARC-DEV-3333: the texture counter, unless the driver's one is broken.</summary>
+    private protected long TextureMemoryBytes()
+        => ViewerResourceLine.TextureBytes(_renderingDriver ??= RenderingServer.GetCurrentRenderingDriverName(),
+            () => (long)Performance.GetMonitor(Performance.Monitor.RenderTextureMemUsed));
+
     private protected ViewerSoakSample ReadResourceSample(int elapsed)
     {
         long Monitor(Performance.Monitor monitor) => (long)Performance.GetMonitor(monitor);
         using var process = Process.GetCurrentProcess();
         return new(elapsed, _mainMenu?.Window.ToString() ?? "none", Performance.GetMonitor(Performance.Monitor.TimeFps),
-            Monitor(Performance.Monitor.RenderTextureMemUsed), Monitor(Performance.Monitor.RenderVideoMemUsed), Monitor(Performance.Monitor.RenderBufferMemUsed),
+            TextureMemoryBytes(), Monitor(Performance.Monitor.RenderVideoMemUsed), Monitor(Performance.Monitor.RenderBufferMemUsed),
             Monitor(Performance.Monitor.ObjectCount), Monitor(Performance.Monitor.ObjectResourceCount), Monitor(Performance.Monitor.ObjectNodeCount),
             Monitor(Performance.Monitor.ObjectOrphanNodeCount), Monitor(Performance.Monitor.MemoryStatic), GC.GetTotalMemory(false), GcLiveBytes(),
             GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), process.WorkingSet64, process.Threads.Count, ViewerResourceLine.OpenFileDescriptors(), _frameWindow.Read());

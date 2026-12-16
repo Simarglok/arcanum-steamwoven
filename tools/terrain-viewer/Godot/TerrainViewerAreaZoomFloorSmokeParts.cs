@@ -87,7 +87,7 @@ public partial class ViewerToolsApp
                 observed.Add(new { Viewport = new { viewport.X, viewport.Y }, Floor = Math.Round(floor, 4), Zoom = Math.Round(zoom, 4),
                     View = new { Width = Math.Round(width), Height = Math.Round(height) }, Inside = inside, Visible = _canvas.AreaVisibleCount,
                     Chunks = _canvas.AreaChunkCount, ChunkLevel = _canvas.AreaChunkLevel, MappingRows = _canvas.AreaMappingRows,
-                    TextureBytes = (long)Performance.GetMonitor(Performance.Monitor.RenderTextureMemUsed),
+                    TextureBytes = TextureMemoryBytes(),
                     Objects = (long)Performance.GetMonitor(Performance.Monitor.ObjectCount), FirstFrameMs = Math.Round(frameMs, 1) });
             }
             GD.Print("ARC-RENDER-032 native-smoke zoom floor PASS " + System.Text.Json.JsonSerializer.Serialize(new {

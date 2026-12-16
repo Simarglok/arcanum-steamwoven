@@ -114,7 +114,7 @@ public sealed record ViewerSoakSample(
         var c = CultureInfo.InvariantCulture;
         const double Mib = 1024 * 1024;
         string M(long bytes) => (bytes / Mib).ToString("0.0", c) + "MiB";
-        return $"{ViewerResourceLine.Prefix} t={ElapsedSeconds}s fps={Fps.ToString("0.0", c)} texture={M(TextureBytes)} video={M(VideoBytes)} buffer={M(BufferBytes)}"
+        return $"{ViewerResourceLine.Prefix} t={ElapsedSeconds}s fps={Fps.ToString("0.0", c)} texture={(TextureBytes == ViewerResourceLine.NoTexture ? "n/a(metal)" : M(TextureBytes))} video={M(VideoBytes)} buffer={M(BufferBytes)}"
             + $" objects={Objects} resources={Resources} nodes={Nodes} orphans={OrphanNodes} godotStatic={M(GodotStaticBytes)}"
             + $" gcLive={M(GcLiveBytes)} gcHeap={M(GcHeapBytes)} gc={Gen0}/{Gen1}/{Gen2} workingSet={M(WorkingSetBytes)} threads={Threads}"
             + $" openFiles={(OpenFiles < 0 ? "?" : OpenFiles.ToString(c))}"
@@ -130,6 +130,13 @@ public static class ViewerResourceLine
     public const string Prefix = "ARC-DEV-1398 resources";
     /// <summary>The period of the resource line when no soak interval is set.</summary>
     public const int DefaultIntervalSeconds = 30;
+
+    /// <summary>ARC-DEV-3333: the texture byte count where there is none to read.</summary>
+    public const long NoTexture = -1;
+
+    /// <summary>ARC-DEV-3333: Godot's texture memory monitor as bytes. On the Metal driver the counter underflows (2^63 bytes, or a number
+    /// that falls with every map load), so it is not read and the answer is <see cref="NoTexture"/>; video memory holds the textures.</summary>
+    public static long TextureBytes(string renderingDriver, Func<long> monitor) => renderingDriver == "metal" ? NoTexture : monitor();
 
     /// <summary>How many file descriptors the process has open (the listing of <c>/dev/fd</c>, which holds the descriptor of the listing
     /// itself: a constant one more), or -1 where the system has no such folder (Windows) or it cannot be read.</summary>
@@ -230,7 +237,8 @@ public static class ViewerSoakReport
             text.Append(c, $" | {name} {(from / scale).ToString("0.0", c)}{unit} -> {(to / scale).ToString("0.0", c)}{unit} ({((to - from) / scale).ToString("+0.0;-0.0;0.0", c)}{unit}) max {(max / scale).ToString("0.0", c)}{unit} rise {(LargestRise(steady, read) / scale).ToString("0.0", c)}{unit}");
         }
         const double Mib = 1024 * 1024;
-        Counter("texture", x => x.TextureBytes, Mib, "MiB");
+        if (steady.Any(x => x.TextureBytes == ViewerResourceLine.NoTexture)) text.Append(" | texture n/a");
+        else Counter("texture", x => x.TextureBytes, Mib, "MiB");
         Counter("video", x => x.VideoBytes, Mib, "MiB");
         Counter("godotStatic", x => x.GodotStaticBytes, Mib, "MiB");
         Counter("gcHeap", x => x.GcHeapBytes, Mib, "MiB");
