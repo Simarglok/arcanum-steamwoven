@@ -500,6 +500,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!SessionValidation.Map(map)) return Reject(GameSessionFailure.InvalidMap);
         if (!SessionValidation.Key(key)) return Reject(GameSessionFailure.InvalidChangeKey);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        map = CreatedCritterEditMap(map, key, removal: false); // ARC-SCRIPT-4634: the one placed batch (PlaceCreatedCritterEdits) of one edit
         var current = _maps.Get(map, key);
         if (current == value) return NoChange();
         if (current is null)
@@ -525,6 +526,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!SessionValidation.Map(map)) return Reject(GameSessionFailure.InvalidMap);
         if (!SessionValidation.Key(key)) return Reject(GameSessionFailure.InvalidChangeKey);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        map = CreatedCritterEditMap(map, key, removal: true); // ARC-SCRIPT-4634: the one placed batch (PlaceCreatedCritterEdits) of one edit
         if (_maps.Get(map, key) is null) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         _maps.Remove(map, key);
@@ -544,7 +546,11 @@ public sealed partial class GameSessionOwner : IDisposable
         }
     }
 
-    private MapChangeEdit[] EffectiveChanges(IReadOnlyList<MapChangeEdit> changes)
+    // ARC-SCRIPT-4634: every budget check and commit reads one placed batch (PlaceCreatedCritterEdits: a created critter's keys where it stands, the last edit of each).
+    private MapChangeEdit[] EffectiveChanges(IReadOnlyList<MapChangeEdit> changes) => EffectiveChangesAsPlaced(PlaceCreatedCritterEdits(changes));
+
+    // The edits that change a record, of edits already placed (the change of place's carry names the destination before the critter stands there).
+    private MapChangeEdit[] EffectiveChangesAsPlaced(IReadOnlyList<MapChangeEdit> changes)
     {
         var records = new Dictionary<MapChangeKey, (SessionMapId? Map, long? Value)>();
         var effective = new List<MapChangeEdit>();
@@ -646,7 +652,11 @@ public sealed partial class GameSessionOwner : IDisposable
         TransferPlan? transfer = null;
         if (moveList is not null && PlanTransfer(moveList, out transfer) is var planned && planned != GameSessionFailure.None) return Reject(planned);
         // ARC-DEV-116 (FM6, FM10): the NPCs the step moves get their teleport map, in the same revision.
-        var effective = EffectiveChanges(WithTeleportMaps(changes, transfer?.Travelling, departure?.Entity));
+        // ARC-SCRIPT-4634: a created critter's writes land where it stands, and one the step carries to another map takes its records along (whole objects, FM1);
+        // both read the step's edits as given, before the ones that repeat a stored value are dropped.
+        var placed = PlaceCreatedCritterEdits(WithTeleportMaps(changes, transfer?.Travelling, departure?.Entity));
+        if (actorChanged && actor!.Value.Map != _actor.Map && transfer is not null) placed = CarryCreatedCritterRecords(placed, transfer.Travelling, actor.Value.Map);
+        var effective = EffectiveChangesAsPlaced(placed);
         var departing = departure is null ? null : PlanDeparture(departure);
         if (!actorChanged && effective.Length == 0 && transfer?.Changes != true && departing?.Changes != true) return NoChange();
         if (!ChangesFit(effective)) return Reject(GameSessionFailure.BudgetExceeded);
