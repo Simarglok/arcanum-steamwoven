@@ -120,7 +120,8 @@ public sealed class AreaStepAssessment
     { }
 
     /// <summary>ARC-AI-4625: the assessment over lists the caller hands over and never touches again (null: none), wrapped read-only
-    /// without a copy; an empty one is the shared empty list. <paramref name="portals"/> holds no key twice.</summary>
+    /// without a copy in a view that offers no way back to them (no <c>SyncRoot</c>, no <c>IList</c>); an empty one is the shared empty
+    /// view. <paramref name="portals"/> holds no key twice.</summary>
     internal AreaStepAssessment(AreaStepRequest request, AreaStepInputIdentity identity, long epoch, CardinalTraversalCoverage coverage,
         CardinalTraversalDisposition? disposition, string reason, AreaStepTerrainEvidence? terrain,
         List<AreaStepObjectEvidence>? objects, List<AreaStepGap>? gaps, AreaObjectKey? wallBlocker, AreaObjectKey? windowJump,
@@ -133,8 +134,17 @@ public sealed class AreaStepAssessment
         DestinationTerrain = terrain; Objects = ReadOnly(objects); Gaps = ReadOnly(gaps);
     }
 
-    private static IReadOnlyList<T> ReadOnly<T>(List<T>? owned) =>
-        owned is null || owned.Count == 0 ? System.Collections.ObjectModel.ReadOnlyCollection<T>.Empty : new System.Collections.ObjectModel.ReadOnlyCollection<T>(owned);
+    private static IReadOnlyList<T> ReadOnly<T>(List<T>? owned) => owned is null || owned.Count == 0 ? OwnedView<T>.Empty : new OwnedView<T>(owned);
+
+    /// <summary>A read-only view of a list only it holds: <see cref="IReadOnlyList{T}"/> and nothing else, so no cast reaches the list.</summary>
+    private sealed class OwnedView<T>(List<T> owned) : IReadOnlyList<T>
+    {
+        internal static readonly OwnedView<T> Empty = new([]);
+        public T this[int index] => owned[index];
+        public int Count => owned.Count;
+        public IEnumerator<T> GetEnumerator() => owned.GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 
     public AreaStepRequest Request { get; }
     /// <summary>ARC-WORLD-051: the doors and windows on the step's legs (whole maps), in leg order; a closed one the step
