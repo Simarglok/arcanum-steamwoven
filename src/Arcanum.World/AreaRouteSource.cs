@@ -26,6 +26,10 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
 
     public RouteStepVerdict Assess(CellCoord from, NeighborDirection direction) => AreaOccupancyRules.Route(Overlaid(from, direction));
 
+    // ARC-AI-4687: while a member reads the scratch's assessment and runs the callbacks (occupancy, critters pass, dead), a step the same source
+    // is asked inside one of them gets its own evidence, so the read it interrupts keeps its step.
+    private int _reading;
+
     /// <summary>ARC-WORLD-073 (ledger DC4): a refused step whose deciding blocker is an object other than a wall or portal (a container,
     /// scenery, a trap, a critter or a live actor), which drops the tile from the request's search on a cardinal step.</summary>
     public bool StepRefusedByObject(CellCoord from, NeighborDirection direction) =>
@@ -52,10 +56,15 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
         var live = occupancy?.Invoke();
         if (live?.Occupied.Contains(RoutePlanner.Neighbor(from, direction)) == true) return true;
         var objects = Assessment(from, direction).Objects;
-        for (var index = 0; index < objects.Count; index++)
-            if (objects[index] is { Role: AreaStepObjectRole.Destination, ObjectType: AreaOccupancyRules.PcType or AreaOccupancyRules.NpcType } o
-                && o.Disposition == CardinalTraversalDisposition.Blocked && live?.Moved.Contains(o.Key) != true && dead?.Invoke(o.Key) != true) return true;
-        return false;
+        _reading++;
+        try
+        {
+            for (var index = 0; index < objects.Count; index++)
+                if (objects[index] is { Role: AreaStepObjectRole.Destination, ObjectType: AreaOccupancyRules.PcType or AreaOccupancyRules.NpcType } o
+                    && o.Disposition == CardinalTraversalDisposition.Blocked && live?.Moved.Contains(o.Key) != true && dead?.Invoke(o.Key) != true) return true;
+            return false;
+        }
+        finally { _reading--; }
     }
 
     private static readonly NeighborDirection[] Directions = Enum.GetValues<NeighborDirection>();
@@ -63,9 +72,14 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
     private AreaStepVerdict Overlaid(CellCoord from, NeighborDirection direction)
     {
         var assessment = Assessment(from, direction);
-        var live = occupancy?.Invoke();
-        return crittersPass?.Invoke() == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, from, direction, live)
-            : AreaOccupancyRules.Apply(assessment, from, direction, live, dead);
+        _reading++;
+        try
+        {
+            var live = occupancy?.Invoke();
+            return crittersPass?.Invoke() == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, from, direction, live)
+                : AreaOccupancyRules.Apply(assessment, from, direction, live, dead);
+        }
+        finally { _reading--; }
     }
 
     /// <summary>ARC-WORLD-021: a window jump costs 50 on top of the plain step, as the source's path search does
@@ -75,14 +89,15 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
 
     // The last assessed step: T0 evidence is immutable, so reusing it for the same step is exact. ARC-AI-4687: it is the scratch's own
     // assessment, refilled by the next step this source assesses; it never leaves this source (every member above answers from it and lets
-    // go of it), so no caller holds it past the step. The callbacks the overlay runs (dead, occupancy, passages) must not assess a step
-    // with this same source while it reads the assessment.
+    // go of it), so no caller holds it past the step. A step asked while a member reads it (from a callback) is assessed on its own, with
+    // neither the scratch nor the cache.
     private AreaStepScratch? _scratch;
     private (CellCoord From, NeighborDirection Direction, AreaStepAssessment Value)? _last;
     private AreaStepAssessment Assessment(CellCoord from, NeighborDirection direction)
     {
-        if (_last is { } last && last.From == from && last.Direction == direction) return last.Value;
         var to = RoutePlanner.Neighbor(from, direction);
+        if (_reading > 0) return Snapshot.Assess(Snapshot.Request(Chart.ToWorld(from), Chart.ToWorld(to), GridReplay.MapDirection(direction)), portals?.Invoke());
+        if (_last is { } last && last.From == from && last.Direction == direction) return last.Value;
         // The scratch is refilled below: a step that throws leaves no stale cache behind.
         _last = null;
         // ARC-WORLD-051: doors and windows by their runtime state, as the actor's steps admit them.

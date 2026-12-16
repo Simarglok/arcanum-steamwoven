@@ -100,4 +100,56 @@ public sealed class AreaRoutePlanAllocationTests
         }
         Assert.IsTrue(open > 50, $"open steps {open}");
     }
+
+    // Review of ARC-AI-4687: a callback the source runs while it reads a step (the occupancy, the dead test) may ask the same source for another
+    // step; that step gets its own evidence and the interrupted read keeps its step's. A terrain-blocked step whose occupancy callback asks the
+    // extra cost of an open step stays Blocked, and a step onto a living NPC whose dead test asks another step still enters a critter.
+    [TestMethod]
+    public void A_step_asked_of_the_same_source_inside_its_callbacks_leaves_the_read_it_interrupts_alone()
+    {
+        var npc = new AreaStepCell(12, 20);
+        var objects = Things();
+        objects[npc] = [.. objects[npc], new(Thing(99_000), npc, AreaOccupancyRules.NpcType, CardinalTraversalCoverage.Supported, CardinalTraversalApplicability.Applicable,
+            CardinalTraversalDisposition.Blocked, "TEST_NPC")];
+        var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), rules: RuleMode.Original, size: 64,
+            wall: cell => !AreaAiRouteOverlayTests.Winding(cell), objects: objects);
+        using var session = scene.Session;
+        var chart = new AreaChart(0, 0, new(0, 0), "TEST");
+        var plain = new AreaRouteSource(scene.Steps!, chart);
+        var directions = Enum.GetValues<NeighborDirection>();
+        // A terrain-blocked step out of the corridor and an open step along it, as a fresh source answers them.
+        var from = AreaAiRouteTests.NpcCell;
+        var blocked = directions.First(d => plain.Assess(from, d) == RouteStepVerdict.Blocked);
+        var open = directions.First(d => plain.Assess(from, d) == RouteStepVerdict.Open);
+        var openFrom = RoutePlanner.Neighbor(from, open);
+        var openNext = directions.First(d => plain.Assess(openFrom, d) == RouteStepVerdict.Open);
+
+        AreaRouteSource? source = null;
+        var reentered = 0;
+        source = new AreaRouteSource(scene.Steps!, chart, () =>
+        {
+            if (reentered++ == 0) Assert.AreEqual(0, source!.ExtraCost(openFrom, openNext));
+            return null;
+        });
+        Assert.AreEqual(RouteStepVerdict.Blocked, source.Assess(from, blocked));
+        Assert.IsTrue(reentered > 0, "the occupancy callback ran");
+        Assert.AreEqual(RouteStepVerdict.Blocked, source.Assess(from, blocked), "the cached step is still the blocked one");
+        Assert.AreEqual(RouteStepVerdict.Open, source.Assess(openFrom, openNext));
+
+        // The step onto the NPC: the dead test asks an open step of the same source while the NPC's evidence is being read.
+        var toNpc = new CellCoord(11, 20);
+        var direction = directions.Single(d => RoutePlanner.Neighbor(toNpc, d) == new CellCoord(12, 20));
+        Assert.IsTrue(new AreaRouteSource(scene.Steps!, chart, dead: _ => false).StepEntersCritter(toNpc, direction));
+        AreaRouteSource? reading = null;
+        var asked = 0;
+        reading = new AreaRouteSource(scene.Steps!, chart, dead: _ =>
+        {
+            asked++;
+            Assert.AreEqual(RouteStepVerdict.Open, reading!.Assess(openFrom, openNext));
+            return false;
+        });
+        Assert.IsTrue(reading.StepEntersCritter(toNpc, direction), "the NPC still stands on the cell");
+        Assert.IsTrue(asked > 0, "the dead test ran");
+        Assert.IsTrue(reading.StepEntersCritter(toNpc, direction));
+    }
 }
