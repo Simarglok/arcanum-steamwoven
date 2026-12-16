@@ -20,6 +20,17 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
+    /// ARC-SCRIPT-4680: a re-wield the host could not do when the original does it (the Trait restore of an NPC left in another window of the map) is left to the NPC's next AI gate through the
+    /// CHECK_WIELD bit, in a revision of its own. The original re-wields at once; the difference is the time of the moves and their scripts (ledger TR6).
+    /// </summary>
+    internal void DeferNpcWield(string npc)
+    {
+        if (_revision == long.MaxValue || _danger.Get(npc).Flags.HasFlag(DangerFlags.CheckWield)) return;
+        MarkCheckWield(npc);
+        if (_danger.Get(npc).Flags.HasFlag(DangerFlags.CheckWield)) Revise();
+    }
+
+    /// <summary>
     /// The NPC whose current list holds <paramref name="item"/> (a made item the session added to it, or a seed item still in its list), or null: a container's, the hero's,
     /// a placed or deleted item, an item no list holds. The holder the removal 0x467860 of a destroyed item (0x43CCA0) acts on.
     /// </summary>

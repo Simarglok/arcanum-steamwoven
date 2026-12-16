@@ -29,8 +29,10 @@ public sealed class BreakTakeOffTests
     // Every point of every item has a script that runs the default; the log keeps the points asked, with the spell steps and the BUST run between them.
     internal sealed class Host(List<string> log) : ISessionItemScriptHost, ISessionItemTriggers
     {
-        public ScrSlot? Slot(ScrObjectRef attachee, int point) { log.Add($"point {point}"); return new ScrSlot(900, 0, 0); }
+        public ScrSlot? Slot(ScrObjectRef attachee, int point) { log.Add($"point {point}"); return new ScrSlot(Numbered ? 900 + point : 900, 0, 0); }
         public bool Prints { get; init; }
+        // Each point's script has its own number, so a printed line names the point it came from.
+        public bool Numbered { get; init; }
         public ScrScriptLookup Script(int number) => ScrScriptLookup.Of(Prints
             ? Program(C(ScrCatalogue.Action.PrintLine, (Number, 1), (Number, 6)), C(ScrCatalogue.Action.ReturnRunDefault))
             : Program(C(ScrCatalogue.Action.ReturnRunDefault)));
@@ -44,7 +46,7 @@ public sealed class BreakTakeOffTests
         public ScrObjectRef? Leader(ScrObjectRef critter) => null;
         public bool IsJilted(ScrObjectRef critter) => false;
         public bool IsPc(ScrObjectRef critter) => critter.Code == SessionEventKinds.PlayerEntity;
-        public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, "line", "test");
+        public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, Numbered ? $"line {script - 900}" : "line", "test");
         public bool Supports(string item) => true;
         public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null) => SessionItemTriggerResult.None;
         public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) { log.Add($"unwear {item} {holder} {eventMask == ItemSpellTriggerRules.Unwear}"); return SessionItemTriggerResult.None; }
@@ -141,6 +143,42 @@ public sealed class BreakTakeOffTests
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual("kit:2", restored.QueryPlacedItems().Single().Entity);
         CollectionAssert.AreEqual(new[] { "unwear kit:2 " + SessionEventKinds.PlayerEntity + " True", "removal spells kit:2", "bust" }, log, "no insert-item run on the drop");
+    }
+
+    // ARC-SCRIPT-4694: the lines the scripts of the take-off print reach the host, in the order of the runs.
+    [TestMethod]
+    public void TheHerosBrokenWornItemsTakeOffLinesReachTheHost()
+    {
+        var log = new List<string>();
+        using var owner = Wearing(log, out _);
+        var host = new Host(log) { Prints = true, Numbered = true };
+        owner.HeroWearerScripts = () => host;
+        owner.StandingItemTriggers = () => host;
+        var printed = new List<string>();
+        owner.ItemRunOutput = (lines, _) => printed.AddRange(lines.Select(line => line.Text));
+        Break(owner, HeroSide(owner));
+        CollectionAssert.AreEqual(new[] { $"line {SessionScriptPoint.WieldOff}", $"line {SessionScriptPoint.RemoveItem}", $"line {SessionScriptPoint.InsertItem}" }, printed);
+    }
+
+    [TestMethod]
+    public void TheHerosDroppedBrokenItemsLinesReachTheHost()
+    {
+        var log = new List<string>();
+        using var first = CreateWith(HalfElf() with { Background = SessionBackgrounds.Technophobia });
+        int[] points = [SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem];
+        var wearing = new Host(log);
+        Assert.AreEqual(GameSessionDisposition.Changed, first.Equip(first.Version, "kit:2", EquipmentSlot.Armor, Wearable(2, Mail, points), Drawn, Accept, wearing).Disposition);
+        // The technophobe cannot wear a technological item, so the worn record is made one in the save.
+        using var owner = Restore(Decode(GameSessionSnapshotCodec.Encode(first.Capture()).Replace("\"complexity\":0,\"noDrop\"", "\"complexity\":-10,\"noDrop\"", StringComparison.Ordinal)));
+        owner.AttachHeldItemBust((_, _) => { });
+        var host = new Host(log) { Prints = true, Numbered = true };
+        owner.HeroWearerScripts = () => host;
+        owner.StandingItemTriggers = () => host;
+        var printed = new List<string>();
+        owner.ItemRunOutput = (lines, _) => printed.AddRange(lines.Select(line => line.Text));
+        Break(owner, HeroSide(owner));
+        Assert.AreEqual("kit:2", owner.QueryPlacedItems().Single().Entity);
+        CollectionAssert.AreEqual(new[] { $"line {SessionScriptPoint.WieldOff}", $"line {SessionScriptPoint.RemoveItem}" }, printed);
     }
 
     private static SessionCritterCombat GolemCombat() => SessionCritterCombat.From(Golem, AttackStateTests.Npc(material: 0, hpAdjustment: 5000, critterFlags: 0)).Combat!;
