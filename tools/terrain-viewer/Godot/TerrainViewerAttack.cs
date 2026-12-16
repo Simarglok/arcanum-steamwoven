@@ -406,6 +406,8 @@ public partial class TerrainViewerApp
     private void FinishObjectHit(AttackGoal? goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged = false, bool byHero = true, string? attacker = null)
     {
         var owner = _areaSession!;
+        // ARC-SCRIPT-4548: the lines a broken container's scripts printed, before the wear's re-wield and the trap and BUST steps, which follow the break (a hero's blow and an NPC's alike).
+        PostScriptLines(result.BreakMessages);
         // ARC-COMBAT-1720: a weapon the wear broke is replaced at once (0x4B5580 → 0x4B83E0); an object has no magnetic inversion.
         if (byHero) HeroWeaponWornOut(result.Wear, target.Row, false);
         // ARC-COMBAT-1738 (0x4B3170 → 0x4B83E0): the ammunition check refused the attack, so the best weapon for the target is wielded.

@@ -943,6 +943,8 @@ public partial class TerrainViewerApp
             any = true;
             foreach (var hit in hits)
             {
+                // ARC-SCRIPT-4548: the lines a broken container's scripts printed come before what follows the break.
+                PostScriptLines(hit.Messages);
                 // ARC-AI-2123: a zero hit on a whole object has nothing to log, float or break; the guards still see it.
                 if (hit.WitnessOnly)
                 {

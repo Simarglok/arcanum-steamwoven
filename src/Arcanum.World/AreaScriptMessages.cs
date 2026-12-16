@@ -1,3 +1,5 @@
+using Arcanum.Session;
+
 namespace Arcanum.World;
 
 /// <summary>
@@ -28,6 +30,9 @@ public static class AreaScriptMessages
         12 => AreaMessageEntry.Text(AreaMessageKind.ScriptHover, line.Text),
         _ => null,
     };
+
+    /// <summary>ARC-SCRIPT-4548: the entries the message window gets for the lines a session result carries (item scripts' prints), in the order given; the types that are not posted are left out.</summary>
+    public static IReadOnlyList<AreaMessageEntry> Entries(IReadOnlyList<SessionScriptMessage> lines) => Entries(lines.Select(line => new AreaPrintedLine(line.Kind, line.Text)));
 
     /// <summary><c>intgame.mes</c> 13, the poison notice's number line (0x5529C0 case 1).</summary>
     public const int PoisonMessage = 13;

@@ -158,7 +158,7 @@ public sealed partial class AreaWorldObjectScriptTests
         });
     }
 
-    private sealed class RemoveLineHost : ISessionItemScriptHost
+    internal sealed class RemoveLineHost : ISessionItemScriptHost
     {
         private const int RemoveScript = 704;
         private static readonly ScrProgram Printing = AreaAiShotTests.PickupScripts.Make(skip: false);
