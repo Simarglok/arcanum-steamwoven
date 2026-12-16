@@ -219,6 +219,47 @@ public sealed class CreatedCritterCarryTests
     }
 
     [TestMethod]
+    public void Edits_of_a_critter_spelling_the_session_does_not_hold_are_kept_on_every_map_they_name()
+    {
+        using var owner = Create();
+        var mark = MapChangeKey.ForEntity("oid:critter:99", "test.mark");
+        Assert.IsNull(owner.QueryCreatedObject("oid:critter:99"));
+        var batch = owner.ApplyChanges(owner.Version, null, [new MapChangeEdit(Exterior, mark, 1), new MapChangeEdit(Cave, mark, 2)]);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (batch.Disposition, batch.Failure));
+        CollectionAssert.AreEqual(new long?[] { 1, 2, null }, Rows(owner, mark));
+    }
+
+    [TestMethod]
+    public void An_ordinary_batch_and_a_transfer_without_created_travellers_pass_through_unchanged_without_allocating()
+    {
+        var (owner, pet, _) = Marked();
+        using (owner)
+        {
+            IReadOnlyList<MapChangeEdit> edits =
+            [
+                new MapChangeEdit(Exterior, MapChangeKey.ForEntity("oid:12", "test.mark"), 3),
+                new MapChangeEdit(Exterior, MapChangeKey.ForEntity("oid:critter:99", "test.mark"), 4),
+                new MapChangeEdit(Cave, MapChangeKey.ForEntity("oid:13", "test.mark"), null),
+            ];
+            var travelling = new HashSet<string>(StringComparer.Ordinal) { "oid:12", "oid:critter:99" };
+            IReadOnlyCollection<string> listed = new[] { "oid:13", pet.Entity };
+            // Warm up (JIT, the dictionary lookups), then measure.
+            owner.PlaceCreatedCritterEdits(edits);
+            owner.CarryCreatedCritterRecords(edits, travelling, Cave);
+            owner.CarryCreatedCritterRecords(edits, listed, Exterior);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var placed = owner.PlaceCreatedCritterEdits(edits);
+            var carried = owner.CarryCreatedCritterRecords(edits, travelling, Cave);
+            var staying = owner.CarryCreatedCritterRecords(edits, listed, Exterior);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.AreEqual(0L, allocated);
+            Assert.AreSame(edits, placed);
+            Assert.AreSame(edits, carried);
+            Assert.AreSame(edits, staying, "a created critter already on the destination leaves nothing to carry");
+        }
+    }
+
+    [TestMethod]
     public void The_moved_critter_is_saved_on_its_new_map()
     {
         using var owner = Create();

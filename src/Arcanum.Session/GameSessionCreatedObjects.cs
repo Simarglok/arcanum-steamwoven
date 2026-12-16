@@ -298,26 +298,62 @@ public sealed partial class GameSessionOwner
     /// </summary>
     internal SessionMapId CreatedCritterEditMap(SessionMapId map, MapChangeKey key, bool removal)
     {
-        if (!CreatedCritterKey(key) || _inventory.Objects.CreatedObject(key.Entity!) is not { Kind: SessionCreatedKind.Critter } held) return map;
+        if (HeldCreatedCritter(key) is not { } held) return map;
         return removal && ObjectStateVocabulary.Mobile(key) && _maps.RecordMap(key) is { } record ? record : held.Map;
     }
 
-    private static bool CreatedCritterKey(MapChangeKey key) =>
-        key.Scope == MapChangeScope.Entity && key.Entity is { } entity && SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter;
+    /// <summary>ARC-SCRIPT-4634: the created critter the session holds that <paramref name="key"/> is an entity key of, or null (a key of no such critter, an
+    /// <c>oid:critter:</c> spelling of none among them, keeps the caller's map and every edit of it like any other key). Allocates nothing.</summary>
+    private SessionCreatedObject? HeldCreatedCritter(MapChangeKey key) =>
+        key.Scope == MapChangeScope.Entity && key.Entity is { } entity && entity.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal) &&
+        _inventory.Objects.CreatedObject(entity) is { Kind: SessionCreatedKind.Critter } held ? held : null;
 
     /// <summary>ARC-SCRIPT-4634: the one placed batch of a write path (<see cref="SetMapChange"/>, <see cref="ClearMapChange"/>, <see cref="ApplyChanges"/>, an item script's
-    /// map edits, a script trap's edits), which both its budget check and its commit use: each edit of a created critter's key placed by <see cref="CreatedCritterEditMap"/>,
-    /// and of a created critter's key only the last edit (the newest; <see cref="EffectiveChanges"/> compares each edit with the stored value alone and would keep an
-    /// earlier one), at the place of that last edit.</summary>
-    internal MapChangeEdit[] PlaceCreatedCritterEdits(IReadOnlyList<MapChangeEdit> edits)
+    /// map edits, a script trap's edits), which both its budget check and its commit use: each edit of a held created critter's key placed by <see cref="CreatedCritterEditMap"/>,
+    /// and of such a key only the last edit (the newest; <see cref="EffectiveChanges"/> compares each edit with the stored value alone and would keep an earlier one), at the
+    /// place of that last edit. A batch without a held created critter's key is returned as given, with nothing allocated.</summary>
+    internal IReadOnlyList<MapChangeEdit> PlaceCreatedCritterEdits(IReadOnlyList<MapChangeEdit> edits)
     {
-        if (!edits.Any(edit => CreatedCritterKey(edit.Key))) return [.. edits];
-        var last = new Dictionary<MapChangeKey, int>();
-        for (var i = 0; i < edits.Count; i++) if (CreatedCritterKey(edits[i].Key)) last[edits[i].Key] = i;
-        return edits.Select((edit, i) => (edit, i)).Where(pair => !CreatedCritterKey(pair.edit.Key) || last[pair.edit.Key] == pair.i)
-            .Select(pair => CreatedCritterKey(pair.edit.Key) ? pair.edit with { Map = CreatedCritterEditMap(pair.edit.Map, pair.edit.Key, pair.edit.Value is null) } : pair.edit)
-            .ToArray();
+        for (var i = 0; i < edits.Count; i++)
+            if (HeldCreatedCritter(edits[i].Key) is not null) return PlaceHeldCritterEdits(edits);
+        return edits;
     }
+
+    private MapChangeEdit[] PlaceHeldCritterEdits(IReadOnlyList<MapChangeEdit> edits)
+    {
+        var last = new Dictionary<MapChangeKey, int>();
+        for (var i = 0; i < edits.Count; i++) if (HeldCreatedCritter(edits[i].Key) is not null) last[edits[i].Key] = i;
+        var placed = new List<MapChangeEdit>(edits.Count);
+        for (var i = 0; i < edits.Count; i++)
+        {
+            var edit = edits[i];
+            if (!last.TryGetValue(edit.Key, out var newest)) placed.Add(edit);
+            else if (newest == i) placed.Add(edit with { Map = CreatedCritterEditMap(edit.Map, edit.Key, edit.Value is null) });
+        }
+        return [.. placed];
+    }
+
+    // ARC-SCRIPT-4634: whether a traveller is a held created critter on another map than the destination; a HashSet (the transfer plan's) or a list allocates nothing.
+    private bool CreatedCritterLeaves(IReadOnlyCollection<string> travelling, SessionMapId destination)
+    {
+        if (travelling.Count == 0) return false;
+        if (travelling is HashSet<string> set)
+        {
+            foreach (var entity in set) if (CreatedCritterLeaves(entity, destination)) return true;
+            return false;
+        }
+        if (travelling is IReadOnlyList<string> list)
+        {
+            for (var i = 0; i < list.Count; i++) if (CreatedCritterLeaves(list[i], destination)) return true;
+            return false;
+        }
+        foreach (var entity in travelling) if (CreatedCritterLeaves(entity, destination)) return true;
+        return false;
+    }
+
+    private bool CreatedCritterLeaves(string entity, SessionMapId destination) =>
+        entity.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal) &&
+        _inventory.Objects.CreatedObject(entity) is { Kind: SessionCreatedKind.Critter } held && held.Map != destination;
 
     /// <summary>
     /// ARC-SCRIPT-4634: the step's edits with the records of the created critters among <paramref name="travelling"/> that leave their map for <paramref name="destination"/>
@@ -329,12 +365,14 @@ public sealed partial class GameSessionOwner
     /// it stands on (<see cref="CreatedCritterEditMap"/>), so its rows are there; the destination's row, else the lowest map's, is only the fallback for rows a session kept
     /// on several maps before this rule, whose order it never recorded. The edits go through the step's budget check with its others, so a refusal changes nothing.
     /// </summary>
-    private MapChangeEdit[] CarryCreatedCritterRecords(IReadOnlyList<MapChangeEdit> edits, IEnumerable<string> travelling, SessionMapId destination)
+    internal IReadOnlyList<MapChangeEdit> CarryCreatedCritterRecords(IReadOnlyList<MapChangeEdit> edits, IReadOnlyCollection<string> travelling, SessionMapId destination) =>
+        CreatedCritterLeaves(travelling, destination) ? CarryLeavingCritterRecords(edits, travelling, destination) : edits;
+
+    private MapChangeEdit[] CarryLeavingCritterRecords(IReadOnlyList<MapChangeEdit> edits, IReadOnlyCollection<string> travelling, SessionMapId destination)
     {
         var sources = new Dictionary<string, SessionMapId>(StringComparer.Ordinal);
         foreach (var entity in travelling)
-            if (_inventory.Objects.CreatedObject(entity) is { Kind: SessionCreatedKind.Critter } held && held.Map != destination) sources[entity] = held.Map;
-        if (sources.Count == 0) return [.. edits];
+            if (CreatedCritterLeaves(entity, destination)) sources[entity] = _inventory.Objects.CreatedObject(entity)!.Map;
         bool Carried(MapChangeKey key) => key.Scope == MapChangeScope.Entity && key.Entity is { } entity && sources.ContainsKey(entity);
         var stepped = new Dictionary<MapChangeKey, long?>();
         foreach (var edit in edits.Where(edit => Carried(edit.Key))) stepped[edit.Key] = edit.Value;

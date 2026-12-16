@@ -138,7 +138,8 @@ per key on the destination, the step's own last edit of the key first (read befo
 the critter's row. A created critter is one object in one place: a value written under its entity lands on the map it
 stands on and a removal removes its one row, whatever map the caller names (`GameSessionOwner.CreatedCritterEditMap`;
 redirected, not refused, since the original never asks for a map; every budget check and commit reads that one placed
-batch), so its rows are on one map; the destination's row, else the lowest map's, is only the
+batch; only keys of a created critter the session holds are placed, and a batch without one passes unchanged without
+allocating), so its rows are on one map; the destination's row, else the lowest map's, is only the
 fallback for rows kept on several maps before this rule. No save schema step: the records keep their shape and only name
 another map.
 
