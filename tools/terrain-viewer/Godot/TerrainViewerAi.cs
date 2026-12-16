@@ -167,7 +167,7 @@ public partial class TerrainViewerApp
     // ARC-AI-1655, ARC-MAGIC-1745: printed lines of item scripts an NPC's move ran (pickup, wield, rewield, regeneration's best-items wield), posted as any script's printed line.
     private void PostScriptLines(IEnumerable<SessionScriptMessage> lines)
     {
-        foreach (var entry in AreaScriptMessages.Entries([.. lines])) PostMessage(entry, "script line");
+        foreach (var entry in AreaScriptMessages.MessageEntries([.. lines])) PostMessage(entry, "script line");
     }
 
     // ARC-SCRIPT-4495: the printed lines and eye candy of the item scripts a best-wield of the hero ran, as a follower's rewield shows them.

@@ -41,7 +41,7 @@ public sealed class AreaBreakLinesTests
     }
 
     private static void AssertLine(IReadOnlyList<SessionScriptMessage> lines) =>
-        CollectionAssert.AreEqual(new[] { "line" }, AreaScriptMessages.Entries(lines).Select(entry => entry.Title).ToArray(), "the break's line is the window's entry");
+        CollectionAssert.AreEqual(new[] { "line" }, AreaScriptMessages.MessageEntries(lines).Select(entry => entry.Title).ToArray(), "the break's line is the window's entry");
 
     [TestMethod]
     public void The_heros_attack_that_breaks_a_container_gives_its_lines_to_the_window()
