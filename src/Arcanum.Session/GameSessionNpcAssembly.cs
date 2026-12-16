@@ -235,6 +235,40 @@ public sealed partial class GameSessionOwner
         return new(_life.Critters.TryGetValue(npc, out var life) ? life : null, _effects.Critters.GetValueOrDefault(npc), _maps.IndexedWriteCount);
     }
 
+    /// <summary>ARC-WORLD-4665: the host's life target of an NPC (its combat facts: maximum hit points under its stats and effects, the state its
+    /// map data loads with), for <see cref="QueryNpcDeadByLife"/>; null for an NPC the host cannot build. Setting it forgets the answers known.</summary>
+    public Func<string, SessionLifeTarget?>? NpcLifeTarget
+    {
+        get => _npcLifeTarget;
+        set { _npcLifeTarget = value; _deadByLife.Clear(); }
+    }
+
+    /// <summary>ARC-WORLD-4665 (0x45D8D0, ledger LR12): whether an NPC is dead by the original's dead test, maximum hit points minus damage at
+    /// or below 0: the death mark (<see cref="QueryNpcDead"/>) answers first; a maximum that fell to or under the damage with no death (poison,
+    /// a stat write, an effect) leaves no mark, so the life under <see cref="NpcLifeTarget"/> is evaluated once per
+    /// <see cref="QueryNpcLifeStamp"/>, never per call. Without a target (no hook, the host cannot build the NPC, its facts are refused) the
+    /// mark alone answers and no answer is kept. An invalid entity id throws.</summary>
+    public bool QueryNpcDeadByLife(string npc)
+    {
+        if (QueryNpcDead(npc)) return true;
+        if (_npcLifeTarget is not { } targets) return false;
+        var stamp = QueryNpcLifeStamp(npc);
+        if (_deadByLife.TryGetValue(npc, out var known) && known.Stamp == stamp) return known.Dead;
+        // A host that cannot build the NPC now (none built yet, another map's facts) is no answer: nothing is kept, so a later build is asked.
+        if (targets(npc) is not { IsHero: false } target || target.Entity != npc || QueryLife(target).View is not { } view) return false;
+        NpcLifeEvaluations++;
+        var dead = view.Status.IsDead;
+        _deadByLife[npc] = (stamp, dead);
+        return dead;
+    }
+
+    /// <summary>ARC-WORLD-4665: how often <see cref="QueryNpcDeadByLife"/> evaluated and kept an NPC's life (tests).</summary>
+    public long NpcLifeEvaluations { get; private set; }
+
+    private Func<string, SessionLifeTarget?>? _npcLifeTarget;
+    // ARC-WORLD-4665: QueryNpcDeadByLife's answers by NPC under the stamp they were evaluated at (no saved state).
+    private readonly Dictionary<string, (SessionNpcLifeStamp Stamp, bool Dead)> _deadByLife = new(StringComparer.Ordinal);
+
     /// <summary>Whether the session knows an NPC: an NPC holder of an attached seed, a party record, or an NPC holding added items
     /// (the NPCs whose list the inventory and crafter calls can read). An invalid entity id throws.</summary>
     public bool QueryNpcKnown(string npc)

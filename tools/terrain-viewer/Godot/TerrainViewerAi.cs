@@ -648,6 +648,8 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } session) return;
         session.DyingScript = DyingGoesOn;
+        // ARC-WORLD-4665: the dead test of the death mark's readers (0x45D8D0) builds an NPC's life with the shown map's combat host.
+        WorldAssembly.LinkNpcLives(session, () => _combatHost);
         // ARC-SCRIPT-2859: the kill step's leader-killing scripts (point 20) of the hero's followers.
         session.LeaderKillingScript = RunLeaderKillingScript;
         // ARC-COMBAT-1141 (GT210): the script kill and the poison tick ask the NPC's taking-damage script too (no attacker); a victim that is not on the shown map has none here.

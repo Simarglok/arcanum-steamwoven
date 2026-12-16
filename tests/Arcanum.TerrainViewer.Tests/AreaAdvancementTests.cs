@@ -35,7 +35,7 @@ public sealed class AreaAdvancementTests
             new(EffectAttributeKind.BasicSkill, 10, EffectChangeOperator.Add, 4), new(EffectAttributeKind.Special, 0, EffectChangeOperator.Percent, 10)])
         : null;
 
-    private static SessionAutoLevelRules Rules() => AreaAdvancement.Rules(Mes("{62}{dx 9, in 9}\n{70}{cn 9}\n"), Mes(""), Mes(""), out _)!;
+    internal static SessionAutoLevelRules Rules() => AreaAdvancement.Rules(Mes("{62}{dx 9, in 9}\n{70}{cn 9}\n"), Mes(""), Mes(""), out _)!;
 
     [TestMethod]
     public void SchemeDataComesFromTheThreeTables()
