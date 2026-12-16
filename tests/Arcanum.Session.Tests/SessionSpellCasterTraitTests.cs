@@ -172,7 +172,9 @@ public sealed class SessionSpellCasterTraitTests
 
     // ARC-SCRIPT-4612 (TR6, 0x452CD0 → 0x4654F0): the restore of an NPC chooses its best items again; a map NPC with no body record of the session's too.
     [TestMethod]
-    public void A_restore_of_an_npc_wields_its_best_items_of_every_slot_and_runs_their_scripts()
+    [DataRow(false, DisplayName = "the original's End order: the spell flag is cleared first")]
+    [DataRow(true, DisplayName = "GrandFix's End order: the flag is still set at the restore")]
+    public void A_restore_of_an_npc_wields_its_best_items_of_every_slot_and_runs_their_scripts(bool stillFlagged)
     {
         const string Guard = "oid:guard";
         using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
@@ -187,8 +189,16 @@ public sealed class SessionSpellCasterTraitTests
         var record = Spell(SessionSpellCaster.ArtNumberField, 20);
         var caster = new SessionSpellCaster(owner, n => n == 49 ? record : null, new Map(owner, critter, Guard), world);
 
+        if (stillFlagged) owner.WriteObjectFlag(owner.Version, Guard, SessionObjectFlagField.Spell, SessionSpellCaster.PolymorphedSpellFlag, true, false);
+
         Assert.AreEqual(SpellComponentOutcome.None, Apply(caster, Guard, action: SpellRunAction.End));
 
+        if (stillFlagged)
+        {
+            // EQ1: the wear check refuses every item of a polymorphed critter.
+            Assert.AreEqual(0, owner.QueryNpcWorn(Guard)?.Worn.Count ?? 0, Trail(caster));
+            return;
+        }
         CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helm"), (EquipmentSlot.Weapon, "blade") },
             owner.QueryNpcWorn(Guard)!.Worn.Select(worn => (worn.Slot, worn.Item)).ToArray());
         CollectionAssert.AreEqual(new[] { SpellCastEventKind.TraitRestored, SpellCastEventKind.ItemScriptLine }, caster.Log.Select(e => e.Kind).ToArray(), Trail(caster));
