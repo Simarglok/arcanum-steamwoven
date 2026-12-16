@@ -289,7 +289,7 @@ public sealed partial class DialogConversation
                 }
                 CurrentNode = new DialogNodeId(plan.Target.Npc.Id);
                 NpcLine = new DialogNpcLine(CurrentNode, plan.Target.NpcText);
-                if (Execute(plan.Target.Action) && (replyCombat is not { } finalCombat || StartCombat(finalCombat)))
+                if (RunFinalLine(plan.Target) && (replyCombat is not { } finalCombat || StartCombat(finalCombat)))
                 {
                     Finish(new DialogConversationEnd(DialogEndKind.NpcFinalLine, null));
                 }
@@ -575,7 +575,8 @@ public sealed partial class DialogConversation
             if (block is null && reply.Target is not null)
             {
                 // One level of pure look-ahead: a reply whose next step cannot run is shown blocked, never half-run.
-                target = PlanStep(reply.Target, out var targetFrontier, out var targetFailure, reply.Transition != DialogOptionTransition.FinalLine);
+                target = PlanStep(reply.Target, out var targetFrontier, out var targetFailure, reply.Transition != DialogOptionTransition.FinalLine,
+                    finalLine: reply.Transition == DialogOptionTransition.FinalLine);
                 if (target is null)
                 {
                     block = new DialogOptionBlock(
@@ -1261,7 +1262,8 @@ public sealed partial class DialogConversation
 
     /// <summary>The operations of an action string without the string's end: <paramref name="combat"/> is the first <c>co</c>, whose attack
     /// event the caller runs at the string's end (a final line in the same string runs before it).</summary>
-    private bool ExecuteOperations(IReadOnlyList<ConversationOperation> operations, out DialogOperationSource? combat)
+    private bool ExecuteOperations(IReadOnlyList<ConversationOperation> operations, out DialogOperationSource? combat,
+        bool finalLine = false, IReadOnlyList<ConversationOperation>? nestedAction = null)
     {
         combat = null;
         foreach (var operation in operations)
@@ -1289,7 +1291,8 @@ public sealed partial class DialogConversation
             }
             if (operation is ConversationFinalLine)
             {
-                // Control transfer, not a command: the caller enters the final line after this field.
+                // Control transfer, not a command: the caller enters the final line after this field. Inside a final line only the named node's action runs.
+                if (finalLine && nestedAction is not null && !Execute(nestedAction)) return false;
                 continue;
             }
             if (operation is ConversationJoin or ConversationUnwait)
@@ -1318,9 +1321,12 @@ public sealed partial class DialogConversation
                 {
                     Record(join, operation.Source, DialogCommandAttemptOutcome.Applied);
                     _joinRefusal = null;
+                    if (finalLine && nestedAction is not null && !Execute(nestedAction)) return false;
                     continue;
                 }
                 Record(join, operation.Source, DialogCommandAttemptOutcome.Rejected);
+                // A refusal inside a final line is overwritten by the record's text: nothing is shown and the string goes on (ARC-SCRIPT-2981).
+                if (finalLine && joined == DialogJoinResult.Refused) continue;
                 // A refusal the port can name and a line source can speak leaves the rest of the string running (ARC-SCRIPT-4639); JO and UW are admitted only in Player replies.
                 if (joined == DialogJoinResult.Refused && _ports.Greeting is not null && _ports.Party?.RefusalLines is { } lines)
                 {
@@ -1561,17 +1567,22 @@ public sealed partial class DialogConversation
     // ---- Static planning: pure, no port calls, run before any effect of the step it admits. ----
 
     private StepPlan? PlanStep(DlgRecord npc, out DialogConversationFrontier? frontier, out DialogConversationFailure? failure, bool withReplies = true,
-        bool nested = false)
+        bool nested = false, bool finalLine = false)
     {
         frontier = null;
         failure = null;
         var node = new DialogNodeId(npc.Id);
         try
         {
-            var action = ParseField(npc, npc.Action, ConversationField.NpcAction);
+            var action = ParseField(npc, npc.Action, finalLine ? ConversationField.FinalLineAction : ConversationField.NpcAction);
             if (MissingCapability(action) is { } missing)
             {
                 frontier = new DialogConversationFrontier(DialogFrontierKind.CapabilityUnavailable, node, missing);
+                return null;
+            }
+            IReadOnlyList<ConversationOperation>? nestedAction = null;
+            if (finalLine && !PlanNestedTransfer(action, node, out nestedAction, out frontier))
+            {
                 return null;
             }
             // The NPC line addresses the PC: the alternate field is its female-PC variant.
@@ -1629,7 +1640,7 @@ public sealed partial class DialogConversation
 
             if (!withReplies)
             {
-                return new StepPlan(npc, action, DialogText.Substitute(text, _request.Names), Array.Empty<ReplyPlan>());
+                return new StepPlan(npc, action, DialogText.Substitute(text, _request.Names), Array.Empty<ReplyPlan>(), NestedAction: nestedAction);
             }
             var group = Group(npc, out var orderMatches);
             if (group.Count > _options.MaxStructuralReplies)
@@ -1669,6 +1680,41 @@ public sealed partial class DialogConversation
             return null;
         }
     }
+
+    /// <summary>
+    /// ARC-SCRIPT-2981 (ledger FLM4): the <c>FL</c> or <c>JO</c> inside a final line's record, checked before anything runs. The nested node's own action
+    /// (<paramref name="nestedAction"/>, null when there is no transfer or the node is absent) must be a plain NPC action without <c>CO</c>, so there is one
+    /// level only. Its text and replies are not planned: the record's own text overwrites them and the talk ends.
+    /// </summary>
+    private bool PlanNestedTransfer(IReadOnlyList<ConversationOperation> action, DialogNodeId node, out IReadOnlyList<ConversationOperation>? nestedAction,
+        out DialogConversationFrontier? frontier)
+    {
+        nestedAction = null;
+        frontier = null;
+        var transfer = action.FirstOrDefault(operation => operation is ConversationJoin or ConversationFinalLine);
+        if (transfer is null) return true;
+        var id = transfer is ConversationJoin join ? join.Node : ((ConversationFinalLine)transfer).Node;
+        var found = _document.TryGetRecord(id, out var record) && record is not null;
+        if (transfer is ConversationJoin && (!found || record!.Role != DlgRecordRole.Npc))
+        {
+            frontier = new DialogConversationFrontier(DialogFrontierKind.UnsupportedOperation, node, transfer.Source);
+            return false;
+        }
+        if (!found) return true;
+        nestedAction = ParseField(record!, record!.Action, ConversationField.NpcAction);
+        var refused = MissingCapability(nestedAction) ?? nestedAction.FirstOrDefault(operation => operation is ConversationCombat)?.Source;
+        if (refused is null) return true;
+        frontier = new DialogConversationFrontier(DialogFrontierKind.UnsupportedOperation, node, refused);
+        return false;
+    }
+
+    /// <summary>
+    /// The record's own action of a final line (0x413A30 starts it; the line builder 0x416840 runs it before it writes the record's text). A nested <c>FL</c> or <c>JO</c> runs the named
+    /// node's action in place; the node's line and replies, or the refusal line of a refused <c>JO</c> (0x413A90), are overwritten and never shown.
+    /// </summary>
+    [OriginalFunction(0x413A30, OriginalFunctionScope.Partial)]
+    private bool RunFinalLine(StepPlan plan) =>
+        ExecuteOperations(plan.Action, out var combat, finalLine: true, plan.NestedAction) && (combat is not { } source || StartCombat(source));
 
     /// <summary>Plans one Player record. Condition grammar failures propagate to the step; action failures block only this reply.</summary>
     private ReplyPlan? PlanReply(DlgRecord record, DialogNodeId node, out DialogConversationFrontier? frontier, out DialogConversationFailure? failure,
@@ -2124,7 +2170,8 @@ public sealed partial class DialogConversation
     }
 
     private sealed record StepPlan(DlgRecord Npc, IReadOnlyList<ConversationOperation> Action, string NpcText, IReadOnlyList<ReplyPlan> Replies,
-        GreetingPlan? Greeting = null, bool InsultLine = false, NpcTalkPlan? Talk = null);
+        GreetingPlan? Greeting = null, bool InsultLine = false, NpcTalkPlan? Talk = null,
+        IReadOnlyList<ConversationOperation>? NestedAction = null);
 
     /// <summary>A greeting's slots and the planned nodes of its jump and floating slots.</summary>
     private sealed record GreetingPlan(DialogGreetingSlot[] Slots, IReadOnlyDictionary<int, StepPlan> Jumps, IReadOnlyDictionary<int, StepPlan> Floats);
