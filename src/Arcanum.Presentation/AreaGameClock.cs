@@ -1,6 +1,6 @@
 using Arcanum.Simulation.Clock;
 
-namespace Arcanum.World;
+namespace Arcanum.Presentation;
 
 /// <summary>Which of the two sky pieces a slice of the clock window comes from: the day strip (interface art 207) or the moon piece
 /// of the day's phase (art 208..215).</summary>
