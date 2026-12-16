@@ -67,6 +67,38 @@ public sealed partial class GameSessionOwner
         }
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4683 (TR3): the same apply over the hero's worn items. Each is taken off twice as the original calls the take-off (<see cref="Unequip"/> with the hero's script and spell hosts); one still
+    /// worn after that is dropped once on the hero's tile (<see cref="DropHeroItem"/>), which refuses a no-drop item. A refusal of the session's own (no script or spell host) drops nothing. The lines the item
+    /// scripts print go to <see cref="ItemRunOutput"/>.
+    /// </summary>
+    internal void TakeOffHeroWorn()
+    {
+        foreach (var slot in Enum.GetValues<EquipmentSlot>())
+        {
+            if (!_equipment.Worn.ContainsKey(slot)) continue;
+            var scripts = Asked(HeroWearerScripts);
+            var triggers = Asked(StandingItemTriggers);
+            var failure = GameSessionFailure.None;
+            for (var pass = 0; pass < 2 && _equipment.Worn.ContainsKey(slot); pass++)
+            {
+                var off = Unequip(Version, slot, _ => SessionInsertVerdict.Accepted, scripts, triggers);
+                failure = off.Failure;
+                Tell(off.Messages);
+            }
+            if (_equipment.Worn.TryGetValue(slot, out var stays) && failure is GameSessionFailure.None or GameSessionFailure.WearRefused or GameSessionFailure.InsertRefused &&
+                HeldKind(stays.Entity) is { } kind)
+                Tell(DropHeroItem(Version, stays.Entity, new SessionGridMoveItem(kind, stays.Item.NoDrop, stays.ScriptPoints), scripts, triggers).Messages);
+        }
+
+        void Tell(IReadOnlyList<SessionScriptMessage> lines)
+        {
+            if (lines.Count == 0) return;
+            try { ItemRunOutput?.Invoke(lines, []); }
+            catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
+        }
+    }
+
     // One worn item of an NPC: the unwield (0x464C80) and/or the drop (0x461AB0), which with both comes only when the unwield refuses.
     private void TakeOffNpcWornItem(string holder, string entity, ItemCondition condition, bool unwield, bool drop)
     {

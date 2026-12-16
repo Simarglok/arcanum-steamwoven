@@ -104,4 +104,30 @@ public sealed class ScrOfferAtLineTests
         Assert.AreEqual(1, offered.Count);
         CollectionAssert.AreEqual(new[] { ScrObjectStateChange.Rename, ScrObjectStateChange.StopAttacking }, run.Effects.ObjectStates.Select(r => r.Change).ToArray());
     }
+
+    [TestMethod]
+    public void A_deferred_call_applies_at_its_line_and_does_not_hold_a_later_change_back()
+    {
+        var order = new List<string>();
+        var options = new ScrRunOptions { Admission = Admission, ApplyCallAtAction = _ => { order.Add("call"); return true; }, ApplyAtAction = _ => { order.Add("kill"); return true; } };
+        var run = Run(options, C(ScrCatalogue.Action.CallScriptIn, N(Script), N(0), (TriggererKind, 0), (AttacheeKind, 0), N(5)), C(ScrCatalogue.Action.Kill, (AttacheeKind, 0)));
+        CollectionAssert.AreEqual(new[] { "call", "kill" }, order);
+        Assert.AreEqual(0, run.Effects.Calls.Count + run.Effects.ObjectStates.Count);
+    }
+
+    // ARC-SCRIPT-4672: a called script's dialog leaves its caller running (0x44B030); the conversation starts after the run, so it holds no later change back.
+    [TestMethod]
+    public void A_called_scripts_dialog_does_not_hold_a_later_change_of_the_caller_back()
+    {
+        var host = new FakeHost();
+        host.Attach(Npc, ScrPoint.Dying, Script, Program(Do(C(ScrCatalogue.Action.CallScript, N(Script + 1), N(0), (TriggererKind, 0), (AttacheeKind, 0))),
+            Do(C(ScrCatalogue.Action.Kill, (AttacheeKind, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
+        host.Scripts[Script + 1] = ScrScriptLookup.Of(Program(Do(C(ScrCatalogue.Action.Dialog, N(1)))));
+        var admission = new ScrAdmissionSet("test-called-dialog", ScrAdmissionSet.S1.Conditions, Admission.Actions.Concat([ScrCatalogue.Action.CallScript, ScrCatalogue.Action.Dialog]).Distinct(),
+            Admission.ValueKinds, Admission.FocusKinds);
+        var offered = 0;
+        var run = ScrDispatcher.RunObject(new(ScrPoint.Dying, Npc, Pc, null), host, new ScrRunOptions { Admission = admission, ApplyAtAction = _ => { offered++; return true; } });
+        Assert.IsNotNull(run.Effects.Dialog, run.FirstFailure() + " " + run.Stop);
+        Assert.AreEqual((1, 0), (offered, run.Effects.ObjectStates.Count));
+    }
 }

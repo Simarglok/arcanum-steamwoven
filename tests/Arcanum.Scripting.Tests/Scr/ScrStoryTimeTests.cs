@@ -55,6 +55,28 @@ public sealed class ScrStoryTimeTests
 
     private static ScrRunResult Beat(StoryHost host) => ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Pc, null), host, Options);
 
+    // A run whose story writes change the host's own record at their line.
+    private static ScrRunResult Live(StoryHost host, List<ScrStateRequest> asked, List<int>? flags = null) => ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Pc, null), host, Options with
+    {
+        ApplyStateAtAction = fragment =>
+        {
+            flags?.AddRange(fragment.GlobalFlags.Select(flag => flag.Index));
+            foreach (var request in fragment.States)
+            {
+                asked.Add(request);
+                switch (request.Kind)
+                {
+                    case ScrStateKind.GlobalQuestState: host.Quests[request.Number] = request.Value; break;
+                    case ScrStateKind.QuestUnbotched: if (host.Quests[request.Number] == 6) host.Quests[request.Number] = 2; break;
+                    case ScrStateKind.QuellRumor: host.Quelled.Add(request.Number); break;
+                    case ScrStateKind.AddBlessing or ScrStateKind.AddCurse: host.Held.Add((request.Object!.Value, request.Kind == ScrStateKind.AddCurse, request.Number)); break;
+                    case ScrStateKind.RemoveBlessing or ScrStateKind.RemoveCurse: host.Held.Remove((request.Object!.Value, request.Kind == ScrStateKind.RemoveCurse, request.Number)); break;
+                }
+            }
+            return true;
+        },
+    });
+
     // The condition's true branch skips the default, its false branch runs it.
     private static ScrProgram Test(int condition, params (byte, int)[] operands) => Program(
         L(C(condition, operands), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault)));
@@ -163,14 +185,17 @@ public sealed class ScrStoryTimeTests
             Do(C(ScrCatalogue.Action.SetGlobalQuestState, N(1009), N(6))),
             L(C(ScrCatalogue.Condition.GlobalQuestState, N(1009), N(4)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault)));
         var host = Host(program);
-        var run = Beat(host);
+        var asked = new List<ScrStateRequest>();
+        var run = Live(host, asked);
         Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, "4 is final: the later 6 does not replace it");
-        CollectionAssert.AreEqual(new[] { new ScrStateRequest(ScrStateKind.GlobalQuestState, null, 1009, 4) }, run.Effects.States.ToArray(),
+        CollectionAssert.AreEqual(new[] { new ScrStateRequest(ScrStateKind.GlobalQuestState, null, 1009, 4) }, asked,
             "only the request that changes the state as the run sees it is asked of the host");
 
         // A state that is already final is not asked again.
         host.Quests[1009] = 6;
-        Assert.AreEqual(0, Beat(host).Effects.States.Count);
+        asked.Clear();
+        Live(host, asked);
+        Assert.AreEqual(0, asked.Count);
     }
 
     [TestMethod]
@@ -203,9 +228,10 @@ public sealed class ScrStoryTimeTests
         // SQ9 (0x4C5690): the rumor, then the first object operand 1 names; an absent object asks for nothing.
         var program = Program(Do(C(ScrCatalogue.Action.QuellRumor, N(1070), (Triggerer, 0))),
             L(C(ScrCatalogue.Condition.RumorQuelled, N(1070)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault)));
-        var run = Beat(Host(program));
+        var asked = new List<ScrStateRequest>();
+        var run = Live(Host(program), asked);
         Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome);
-        CollectionAssert.AreEqual(new[] { new ScrStateRequest(ScrStateKind.QuellRumor, Pc, 1070) }, run.Effects.States.ToArray());
+        CollectionAssert.AreEqual(new[] { new ScrStateRequest(ScrStateKind.QuellRumor, Pc, 1070) }, asked);
         var absent = Beat(Host(Program(Do(C(ScrCatalogue.Action.QuellRumor, N(1070), (12, 0))), Do(C(ScrCatalogue.Action.ReturnSkipDefault)))));
         Assert.AreEqual(0, absent.Effects.States.Count);
     }
@@ -244,14 +270,16 @@ public sealed class ScrStoryTimeTests
             Do(C(ScrCatalogue.Action.ReturnSkipDefault)));
         var host = Host(program);
         host.Held.Add((Pc, false, 53));
-        var run = Beat(host);
+        var asked = new List<ScrStateRequest>();
+        var flags = new List<int>();
+        Live(host, asked, flags);
         CollectionAssert.AreEqual(new[]
         {
             new ScrStateRequest(ScrStateKind.AddBlessing, Pc, 52), new ScrStateRequest(ScrStateKind.AddCurse, Pc, 52),
             new ScrStateRequest(ScrStateKind.RemoveBlessing, Pc, 53), new ScrStateRequest(ScrStateKind.RemoveCurse, Pc, 54),
             new ScrStateRequest(ScrStateKind.RemoveBlessing, Pc, 52),
-        }, run.Effects.States.ToArray());
-        CollectionAssert.AreEqual(new[] { 1, 2 }, run.Effects.GlobalFlags.Select(flag => flag.Index).ToArray(), "the added blessing and curse were held, the removed ones were not");
+        }, asked);
+        CollectionAssert.AreEqual(new[] { 1, 2 }, flags.ToArray(), "the added blessing and curse were held, the removed ones were not");
     }
 
     [TestMethod]
@@ -285,12 +313,13 @@ public sealed class ScrStoryTimeTests
             L(C(ScrCatalogue.Condition.GlobalQuestState, N(1040), N(2)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault)));
         var host = Host(program);
         host.Quests[1040] = 6;
-        var run = Beat(host);
+        var asked = new List<ScrStateRequest>();
+        var run = Live(host, asked);
         Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome);
-        CollectionAssert.AreEqual(new[] { new ScrStateRequest(ScrStateKind.QuestUnbotched, Pc, 1040) }, run.Effects.States.ToArray());
+        CollectionAssert.AreEqual(new[] { new ScrStateRequest(ScrStateKind.QuestUnbotched, Pc, 1040) }, asked);
         // A quest that is not botched stays as it is.
         host.Quests[1040] = 4;
-        Assert.AreEqual(ScrOutcome.RunDefault, Beat(host).Outcome);
+        Assert.AreEqual(ScrOutcome.RunDefault, Live(host, asked).Outcome);
     }
 
     [TestMethod]
