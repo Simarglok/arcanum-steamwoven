@@ -29,7 +29,8 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
         var gone = SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && owner.QueryCreatedObject(entity) is null;
         return new CanSpeakFacts(Destroyed: gone || (objectFlags & 0x3) != 0, StunnedParalysedOrMute: (critter & 0x2060) != 0, Asleep: (critter & 0x1000) != 0,
             Spell58: ai()?.UnderInfluence(entity, CanSpeakRules.MuteSpell) == true, Stoned: (spell & 0x10000) != 0,
-            Dead: dead(speaker), SpokenWithDead: (spell & unchecked((uint)SessionSpellCaster.SpokenWithDeadSpellFlag)) != 0, Unconscious: unconscious);
+            // ARC-WORLD-4665: 0x4AD800 asks the dead test 0x45D8D0, a maximum fallen under the damage included.
+            Dead: dead(speaker) || owner.QueryNpcDeadByLife(entity), SpokenWithDead: (spell & unchecked((uint)SessionSpellCaster.SpokenWithDeadSpellFlag)) != 0, Unconscious: unconscious);
     }
 
     /// <summary>The test as a follower's line asks it (flag 1, the activity tests skipped): the head and the spent fatigue only.</summary>
