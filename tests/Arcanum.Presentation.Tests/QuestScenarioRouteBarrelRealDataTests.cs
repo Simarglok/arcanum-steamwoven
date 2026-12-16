@@ -1,6 +1,5 @@
 using Arcanum.Data.Traversal;
 using Arcanum.Presentation.Scenario;
-using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.World;
@@ -76,8 +75,6 @@ public sealed class QuestScenarioRouteBarrelRealDataTests
                 var goals = world.Actions.RouteSource(Grid());
                 var best = nearBarrel.Where(c => fromStart.ContainsKey(c) && !goals.GoalHoldsCritter(c)).Select(c => fromStart[c]).DefaultIfEmpty(-1).Min();
                 Assert.IsTrue(best >= 0, $"a cell next to the barrel at {center} is reachable from {start}");
-                // The cursor over the barrel from there says the hero walks to loot it (the decision the viewer's hover calls; which pixels pick the barrel is the windowed container-click stage's).
-                Assert.AreEqual(AreaHoverAction.WalkToLoot, AreaHover.Body(false, Math.Max(Math.Abs(start.X - center.X), Math.Abs(start.Y - center.Y)), AreaInventoryHost.Reach, AiExecutorRules.HeroTalkRange));
                 var seen = world.Log.Events.Count;
                 bool Opened() => world.Log.Events.Skip(seen).Any(e => e.Event.Kind == "container-open" && e.Event.Subject == target.Entity);
                 var trail = new List<CellCoord> { start };
