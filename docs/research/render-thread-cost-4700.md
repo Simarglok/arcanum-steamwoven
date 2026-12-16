@@ -14,7 +14,9 @@ frame rate above the display's 180 Hz, GPU time, power, input latency.
   1 ms at the main menu). Its p95 is 0.3-0.5 ms higher in play and 1.3 ms higher at the menu, and the share of frames
   whose main-thread time passes 5.5 ms (the 180 Hz budget is 5.56 ms) is 0.7-1.5 points higher in play.
 - **Memory: the separate thread grows** 0.74-1.27 MiB a second at about 180 fps (all malloc zones), safe -0.14 to
-  0.24. The higher rate than #4590's 0.26 MiB a second follows the frame rate (60 fps there).
+  0.24. The higher rate than #4590's 0.26 MiB a second (at 60 fps)
+  partly follows the frame rate: three times that covers the menu (0.74-0.78), but play grows faster (1.05-1.27;
+  cause not examined).
 - **Compared with #3420** (2026-11-26, the same load scenario, HD, vsync on): walk was 87 fps safe against 143
   separate, scroll 91 against 138, walk and scroll 64 against 105, with main-thread p95 of 14.7-23.3 ms against
   6.4-9.7 ms. On today's main the safe model holds 180 fps in the same phases with p95 5.4-6.0 ms: the draw cost on
@@ -38,7 +40,8 @@ budget, so a heavier scene than these could show the 0.5 ms as lost frames. That
   only the thread model differs between the two.
 - Scenarios (seconds per phase): main menu `stand:120`; save `slot0032` idle `warm:45,stand:120`; save `slot0014`
   load `warm:45,stand:20,walk:40,scroll:30,walkscroll:30,window:12` (walk: a square around the start cell, 13 walks
-  in every run, none refused; scroll: arrow keys turned every 1.5 s; window: the inventory opened and closed). The
+  in the walk phase of every run; in walk + scroll 13 in the first safe run and 10 in the other three, so that
+  first run's hero path differs from there on; none refused; scroll: arrow keys turned every 1.5 s; window: the inventory opened and closed). The
   menu runs have no `warm` phase: the first heap snapshot fell inside their measured phase.
 - Twelve runs through `./arcanum run --kind solo`, two per model and scenario, the models alternating
   (separate, safe, separate, safe) inside one ticket per scenario. Runs of other sessions could run between tickets,
@@ -50,7 +53,7 @@ budget, so a heavier scene than these could show the 0.5 ms as lost frames. That
 
 Percentiles and CPU columns are the mean of the two runs (the median of two); fps and the counts are given per run.
 `Frames > N ms` counts frames of the phase. Main-thread time is the thread CPU clock of one frame. In the menu rows
-one frame of 2-3 s per run is the first heap snapshot stopping the process; it is counted in all three columns.
+one frame of about 2-3 s (1.9-3.2 s) per run is the first heap snapshot stopping the process; it is counted in all three columns.
 
 | Scenario | Model | fps | Frame p50 / p95 / p99, ms | Frames > 8.3 / 16.7 / 40 ms (run 1; run 2) | Main-thread CPU p50 / p95 / p99, ms | CPU > 5.5 ms, % |
 | --- | --- | --- | --- | --- | --- | --- |
