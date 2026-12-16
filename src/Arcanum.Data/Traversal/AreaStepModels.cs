@@ -115,14 +115,27 @@ public sealed class AreaStepAssessment
         CardinalTraversalDisposition? disposition, string reason, AreaStepTerrainEvidence? terrain,
         IEnumerable<AreaStepObjectEvidence> objects, IEnumerable<AreaStepGap> gaps, AreaObjectKey? wallBlocker = null, AreaObjectKey? windowJump = null,
         IEnumerable<AreaObjectKey>? portals = null)
+        : this(request, identity, epoch, coverage, disposition, reason, terrain, objects.ToList(), gaps.ToList(), wallBlocker, windowJump,
+            (portals ?? []).Distinct().ToList(), owned: true)
+    { }
+
+    /// <summary>ARC-AI-4625: the assessment over lists the caller hands over and never touches again (null: none), wrapped read-only
+    /// without a copy; an empty one is the shared empty list. <paramref name="portals"/> holds no key twice.</summary>
+    internal AreaStepAssessment(AreaStepRequest request, AreaStepInputIdentity identity, long epoch, CardinalTraversalCoverage coverage,
+        CardinalTraversalDisposition? disposition, string reason, AreaStepTerrainEvidence? terrain,
+        List<AreaStepObjectEvidence>? objects, List<AreaStepGap>? gaps, AreaObjectKey? wallBlocker, AreaObjectKey? windowJump,
+        List<AreaObjectKey>? portals, bool owned)
     {
-        WallBlocker = wallBlocker; WindowJump = windowJump;
-        Portals = Array.AsReadOnly((portals ?? []).Distinct().ToArray());
+        _ = owned;
         if ((coverage == CardinalTraversalCoverage.Supported) != disposition.HasValue) throw new ArgumentException("Whole Supported requires disposition.");
+        WallBlocker = wallBlocker; WindowJump = windowJump; Portals = ReadOnly(portals);
         Request = request; InputIdentity = identity; EvidenceEpoch = epoch; Coverage = coverage; Disposition = disposition; ReasonCode = reason;
-        DestinationTerrain = terrain; Objects = Array.AsReadOnly(objects.ToArray()); Gaps = Array.AsReadOnly(gaps.ToArray());
-        ContextFingerprint = CardinalTraversalEncoding.ContextDigest(request.Context);
+        DestinationTerrain = terrain; Objects = ReadOnly(objects); Gaps = ReadOnly(gaps);
     }
+
+    private static IReadOnlyList<T> ReadOnly<T>(List<T>? owned) =>
+        owned is null || owned.Count == 0 ? System.Collections.ObjectModel.ReadOnlyCollection<T>.Empty : new System.Collections.ObjectModel.ReadOnlyCollection<T>(owned);
+
     public AreaStepRequest Request { get; }
     /// <summary>ARC-WORLD-051: the doors and windows on the step's legs (whole maps), in leg order; a closed one the step
     /// passes is the one the walker opens.</summary>
@@ -130,7 +143,7 @@ public sealed class AreaStepAssessment
     public AreaStepInputIdentity InputIdentity { get; }
     public string EvidenceSha256 => InputIdentity.EvidenceSha256;
     public long EvidenceEpoch { get; }
-    public string ContextFingerprint { get; }
+    public string ContextFingerprint => Request.Context.Fingerprint;
     public AreaStepCell From => Request.From;
     public AreaStepCell To => Request.To;
     public CardinalTraversalDirection Direction => Request.Direction;
