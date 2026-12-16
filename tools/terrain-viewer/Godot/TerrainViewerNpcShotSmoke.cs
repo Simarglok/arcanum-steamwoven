@@ -89,8 +89,9 @@ public partial class ViewerToolsApp
             var first = _npcShotLaunchesForSelfTest[0];
             var drawn = _projectileBodies.Count;
             Require(drawn > 0, "the arrow is drawn in flight");
-            for (var f = 0; f < 3000 && session.QueryShotsInFlight().Contains(new SessionShot(first.Shot)); f++) Frame();
-            Require(!session.QueryShotsInFlight().Contains(new SessionShot(first.Shot)), "the arrow's flight ended and the session holds no shot");
+            bool Flying() => _projectiles.Any(p => p.Shot.Id == first.Shot) || session.QueryShotsInFlight().Contains(new SessionShot(first.Shot));
+            for (var f = 0; f < 3000 && Flying(); f++) Frame();
+            Require(!Flying(), "the arrow's flight ended and the session holds no shot");
             GD.Print("ARC-DEV-282 native-smoke npc-shot PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 RuntimeMap = runtime, Archer = shooter.Row.PrototypeNumber, Shots = _npcShotLaunchesForSelfTest.Count, Hit = first.Hit, Drawn = drawn }));
         }

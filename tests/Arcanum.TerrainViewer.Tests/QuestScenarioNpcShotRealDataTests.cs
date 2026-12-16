@@ -53,8 +53,8 @@ public sealed class QuestScenarioNpcShotRealDataTests
             var shot = flights.NpcShotLaunches[next];
             Assert.AreEqual(entity, shot.Shooter, "the launched arrow is the archer's");
             var heroAtShot = session.QueryHeroLife()!.Status.HitPoints;
-            for (var f = 0; f < 600 && session.QueryShotsInFlight().Contains(new SessionShot(shot.Shot)); f++) world.Frames(1);
-            Assert.IsFalse(session.QueryShotsInFlight().Contains(new SessionShot(shot.Shot)), "the arrow's flight ended and the session holds no shot");
+            for (var f = 0; f < 600 && Flying(world, new SessionShot(shot.Shot)); f++) world.Frames(1);
+            Assert.IsFalse(Flying(world, new SessionShot(shot.Shot)), "the arrow's flight ended and the session holds no shot");
             Assert.IsTrue(flights.Ends.Any(e => e.Shot.Id == shot.Shot), "the flight's end was recorded");
             var end = flights.Ends.First(e => e.Shot.Id == shot.Shot);
             var lost = heroAtShot - session.QueryHeroLife()!.Status.HitPoints;
@@ -127,8 +127,8 @@ public sealed class QuestScenarioNpcShotRealDataTests
         foreach (var extra in decided!.Shots.Skip(1)) session.EndShot(extra);
         var shot = decided.Shot!.Value;
         Assert.IsTrue(flights.AiLaunchShot(archer.Entity, AiSchedulerRules.Pc, shot, from, to), "the arrow launched toward the object's cell");
-        for (var f = 0; f < 600 && session.QueryShotsInFlight().Contains(shot); f++) world.Frames(1);
-        Assert.IsFalse(session.QueryShotsInFlight().Contains(shot), "the arrow's flight ended and the session holds no shot");
+        for (var f = 0; f < 600 && Flying(world, shot); f++) world.Frames(1);
+        Assert.IsFalse(Flying(world, shot), "the arrow's flight ended and the session holds no shot");
         var after = session.QueryObject(picked.Target.Object!);
         var strike = flights.NpcShotStrikes.FirstOrDefault(x => x.Shot == shot.Id);
         var end = flights.Ends.FirstOrDefault(e => e.Shot.Id == shot.Id);
@@ -181,6 +181,9 @@ public sealed class QuestScenarioNpcShotRealDataTests
         }
         finally { world.Combat.LendItemFieldsForSmoke(weapon!, null); }
     }
+
+    // In the air still: the projectile is in the host or the session holds its shot.
+    private static bool Flying(QuestWorld world, SessionShot shot) => world.ProjectileHostNow().Projectiles.Any(p => p.Shot == shot) || world.Session.QueryShotsInFlight().Contains(shot);
 
     /// <summary>The archers: free, living NPCs of the map whose worn weapon has a projectile art and reaches beyond one tile.</summary>
     private static List<Archer> Archers(QuestWorld world)
