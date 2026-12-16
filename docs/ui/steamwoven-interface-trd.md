@@ -467,6 +467,8 @@ What the four covered windows' own background arts (and, ARC-UI-3038, the save a
 | | Quarter-disc frames of the weapon slot and the shield slot (with the damage and armour numbers and the two hot-spot buttons) | 10, 303, 112, 97 and 244, 303, 114, 97 (centres at the bottom corners 10, 400 and 358, 400) | required |
 | | Arrange legend: scattered dots, a red arrow, a small grid (left of the arrange button 340) | 690, 192, 78, 32 | required |
 | | Lens box behind the round view | 11, 9, 89, 89 | decor (the view-window art stays) |
+| Loot, steal, See Contents (234 beside 221) | Flat brass frame round the holder's picture (the picture itself is the window's) and the six brass studs with their shadows beside it | 181, 31, 68, 68 (frame, band 2 u; kit part `fixture.holder_frame_loot`); studs at x 167 and 254, y 42, 61, 79, each drawn with its shadow in a 20 x 20 box from 4 u up and left (kit part `fixture.holder_dot_loot`, drawn six times); both drawn by rule from the original's numbers (ARC-UI-4613) | required |
+| | Thin light line where the loot piece meets the inventory piece (the right edge of art 234) | 356, 0, 2, 400 (the kit part `fixture.panel_divider`, ARC-UI-4613) | required |
 | | The five count signs (gold, arrows, bullets, charges, fuel), left of the count pits | 690, 68, 38, 115 | required (owner decision 2026-11-21: the numbers mean nothing without them) |
 | | Drop and use box wells (the boxes themselves are drawn) | 703, 344 and 703, 290, 80 × 43 | decor |
 | Character sheet, main page (22) | Name and info box: figured brass frame with curls round a black field | 119, 9, 360, 87 (the kit part, ARC-UI-3321, with its curls and shadow: box 106, 2, 390, 102) | required |
