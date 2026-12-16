@@ -32,7 +32,7 @@ public sealed partial class GameSessionOwner
     private bool WornRemoval(string entity, string? holder, IReadOnlyList<int> points) =>
         holder is not null && points.Contains(SessionScriptPoint.WieldOff) && KnownNpc(holder) && NpcItemWorn(holder, entity);
 
-    // The NPC as the wearer of a worn item's removal runs (its stats and effect list), so a change no line applied is planned on its own list; null without a context.
+    // The NPC a worn item's removal takes it off (ItemScriptRuns.RemovedFrom); null without a context.
     private NpcWearer? RemovalWearer(string npc, Func<string, SessionNpcWieldScripts?>? contexts)
     {
         SessionNpcWieldScripts? context;
@@ -67,8 +67,8 @@ public sealed partial class GameSessionOwner
         // The points are the caller's (a worn item's wield-off point is the wear record's, not the list row's), a carried row's counted as RemovalAtLine counted them.
         var carried = WithCarriedRemovalPoints(entity, points, scripts);
         var wornOff = WornRemoval(entity, holder, carried);
-        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }, wornOff ? RemovalWearer(holder!, NpcWearerScripts) : null)
-        { NpcTriggerer = holder is not null && KnownNpc(holder), AtLine = true, ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
+        var runs = new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity })
+        { RemovedFrom = wornOff ? RemovalWearer(holder!, NpcWearerScripts) : null, NpcTriggerer = holder is not null && KnownNpc(holder), AtLine = true, ItemInNpcList = holder is not null && KnownNpc(holder) ? holder : null };
         var triggerer = holder ?? SessionEventKinds.PlayerEntity;
         // ARC-SCRIPT-4501 (IAT41; 0x467860 → 0x467CB0): the unlink first (an NPC's worn item leaves its place), then wield-off 25 and remove-item 28 at their lines.
         if (wornOff) { UnwearNpcItem(holder!, entity); MarkCheckWield(holder); }

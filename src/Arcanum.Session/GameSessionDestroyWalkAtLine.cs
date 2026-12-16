@@ -121,7 +121,7 @@ public sealed partial class GameSessionOwner
             else _inventory.Unwear(item);
             if (line.Host is not null)
             {
-                var runs = new ItemScriptRuns(this, line.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = line.Complexity }, line.Wearer) { NpcTriggerer = line.NpcTriggerer, AtLine = true };
+                var runs = new ItemScriptRuns(this, line.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = line.Complexity }) { RemovedFrom = line.Wearer, NpcTriggerer = line.NpcTriggerer, AtLine = true };
                 var finished = RunDropRemovalAtLine(runs, item, holder, line.WieldOff, line.Remove);
                 if (finished != GameSessionFailure.None && failure == GameSessionFailure.None) failure = finished;
                 messages.AddRange(runs.Messages);

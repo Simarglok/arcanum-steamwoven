@@ -42,7 +42,7 @@ public sealed partial class GameSessionOwner
         }
         else if (_equipment.SlotOf(entity) is { } held) _equipment.Worn.Remove(held);
         Revise();
-        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }, wearer) { NpcTriggerer = npcTriggerer, AtLine = true };
+        var runs = new ItemScriptRuns(this, host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = complexity }) { RemovedFrom = wearer, NpcTriggerer = npcTriggerer, AtLine = true };
         RunDropRemovalAtLine(runs, entity, triggerer, wieldOff, removeOwn);
         try { ItemRunOutput?.Invoke(runs.Messages, runs.EyeCandies); }
         catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
