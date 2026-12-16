@@ -117,6 +117,13 @@ source: the driver hands these objects out autoreleased, and a rendering thread 
 drain would keep them all, while the main thread's run loop drains its pool every turn. The engine (Godot 4.7.2 .NET) is pinned and not patched by the project, so
 the fix choices (ignore the setting on Metal, or an engine-side fix, or a recheck on Godot 4.8, #3864) are in #4696.
 
+**Fix (ARC-DEV-4696, owner decision 2026-12-16).** On macOS with the Metal driver the separate rendering thread setting is
+not applied ([viewer doc](../rendering/terrain-viewer.md)). Check: a release package of the fix (commit 598c5928c plus a
+local commit changing only the user folder name), the stored setting on, idle at the main menu, started with no engine
+argument: the log reports `ARC-DEV-4696 separate rendering thread not applied`, the process kept its command line (no
+restart), and `heap -s` "All zones" read 98.61 MiB about 60 s after the start and 98.63 MiB 180 s later (+26 KB), with
+2 `CAMetalDrawable` in both readings.
+
 ## Limits and what was not reproduced
 
 - One machine, one save, two cycles of 13 minutes in all; the owner's 77 minutes were not replayed. #4597's three
