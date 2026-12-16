@@ -70,9 +70,6 @@ public partial class TerrainViewerApp
     // ARC-AI-1757: the strikes an NPC landed on an object through the AI host (shooter, struck object's entity, damage this strike dealt), for the npc-object stage.
     private protected readonly List<(string Shooter, string? Struck, int? Damage)> _npcObjectStrikesForSelfTest = [];
 
-    // ARC-DEV-351: the objects the opens of maps notified through their teleported marks (entity, map, cell), for the follower-home smoke.
-    private protected readonly List<(string Entity, int Map, AreaStepCell Cell)> _teleportedNoticesForSmoke = [];
-
     private protected CancellationTokenSource? _walkPlanCancellation;
 
     private protected string? _smokeCompanion;

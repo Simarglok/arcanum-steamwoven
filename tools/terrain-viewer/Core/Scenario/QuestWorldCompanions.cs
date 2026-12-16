@@ -8,7 +8,7 @@ using Arcanum.World;
 namespace Arcanum.TerrainViewer.Core.Scenario;
 
 // ARC-SCRIPT-4328: the hero's followers' bodies of a headless scenario are the shared AreaCompanionBodies (the viewer binds and drives the same class): this file is the kit's side of it, which templates are in
-// the group (the shown map's own speakers and the visitors from their home maps; the kit has no led map NPCs or created critters) and the live reads. Nothing here decides a rule.
+// the group (the shown map's own speakers, the visitors from their home maps and the led map NPCs; the kit has no created critters' bodies) and the live reads. Nothing here decides a rule.
 public sealed partial class QuestWorld
 {
     private string _bodiesStamp = "";
@@ -17,8 +17,9 @@ public sealed partial class QuestWorld
     private bool BindCompanions()
     {
         var map = Area.Snapshot.RuntimeMap; var grid = (AreaGridSession)Hero.Session!;
-        var visitors = AreaCompanionBodies.VisitorsHere(Session, new(map), _ownTemplates, [], cell => grid.Chart.Contains(grid.Chart.ToChart(new(cell.X, cell.Y))), _homes);
-        var templates = AreaCompanionBodies.Included(Session, [.. _ownTemplates, .. visitors.Bodies], speaker => Inventory.IsDeadNpc(Session, map, speaker.Row.Key));
+        var led = LedTemplates();
+        var visitors = AreaCompanionBodies.VisitorsHere(Session, new(map), _ownTemplates, led, cell => grid.Chart.Contains(grid.Chart.ToChart(new(cell.X, cell.Y))), _homes);
+        var templates = AreaCompanionBodies.Included(Session, [.. _ownTemplates, .. visitors.Bodies, .. led], speaker => Inventory.IsDeadNpc(Session, map, speaker.Row.Key));
         var stamp = string.Join(",", templates.Select(t => t.Entity));
         if (_bodies.Group is not null && stamp == _bodiesStamp) return false;
         _bodiesStamp = stamp;

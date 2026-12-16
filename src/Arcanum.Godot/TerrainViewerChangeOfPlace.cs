@@ -64,19 +64,24 @@ public partial class TerrainViewerApp
         ChangeOfPlaceFlags flags = AreaChangeOfPlace.LandingFlags)
     {
         // ARC-MAGIC-038 (CP10, ledger TP4): the area portal is a teleport spell's request (flags 0x120: no wait orders, blank screen), the world map's landing the blank screen alone.
-        var submitted = owner.RequestHeroChangeOfPlace(caller, startRuntime, landing, flags, 0,
-            map => map == startRuntime);
-        if (!submitted.Accepted) { RefuseLanding($"{submitted.Status} {submitted.Failure}"); return; }
-        // ARC-DEV-204 (B16, CP1): the landing's request blanks the screen at once; the ping or the load's end gives the draw back.
-        if ((submitted.Effects & ChangeOfPlaceRequestEffects.BlankScreen) != 0) { _transitionScreen.Blank(); DrawTransitionScreen(); }
-        GD.Print("ARC-DEV-115 landing request " + System.Text.Json.JsonSerializer.Serialize(new { To = startRuntime, Cell = new { landing.X, landing.Y }, Effects = submitted.Effects.ToString(), SameMap = sameMap }));
-        var host = new LandingHost(this, grid, origin, next, target, startRuntime);
-        var run = owner.ProcessChangeOfPlace(host);
-        LogChangeOfPlace(run);
-        if (run.Status == ChangeOfPlaceRunStatus.AwaitingDestination) return;
-        if (run.Status != ChangeOfPlaceRunStatus.Completed) { RefuseLanding($"{run.Status} {run.Failure} at {run.StoppedAt}"); return; }
+        // ARC-DEV-4527: the request, the ping and the followers' split are Arcanum.World's AreaMapChange.Land (the quest kit lands by the same call).
+        var landed = AreaMapChange.Land(owner, caller, flags, startRuntime, landing, grid.State.Facing, MapLive(), LeaveFollowersCombatMode,
+            effects =>
+            {
+                // ARC-DEV-204 (B16, CP1): the landing's request blanks the screen at once; the ping or the load's end gives the draw back.
+                if ((effects & ChangeOfPlaceRequestEffects.BlankScreen) != 0) { _transitionScreen.Blank(); DrawTransitionScreen(); }
+                GD.Print("ARC-DEV-115 landing request " + System.Text.Json.JsonSerializer.Serialize(new { To = startRuntime, Cell = new { landing.X, landing.Y }, Effects = effects.ToString(), SameMap = sameMap }));
+            },
+            LogChangeOfPlace,
+            (leaving, bodyless) =>
+            {
+                BeginLandingLoad(grid, origin, next, target, leaving, changeOfPlace: true, bodyless: bodyless);
+                return ChangeOfPlaceReadiness.Pending;
+            });
+        if (landed.Status == AreaMapChange.SubmitStatus.Refused) { RefuseLanding(landed.Refusal!); return; }
+        if (landed.Status == AreaMapChange.SubmitStatus.Awaiting) return;
         // The start map is the map shown: the session wrote the landing; the window loads around it (the viewer's stand-up, CD8).
-        BeginLandingLoad(grid, origin, next, target, host.Leaving, changeOfPlace: false, bodyless: host.Bodyless);
+        BeginLandingLoad(grid, origin, next, target, landed.Leaving, changeOfPlace: false, bodyless: landed.Bodyless);
     }
 
     /// <summary>
@@ -165,39 +170,6 @@ public partial class TerrainViewerApp
         AreaMapChange.PlaceArrival(session, handoff.Carry, handoff.MoveList, here, cell);
 
     private IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)> LeavingCompanions(SessionMoveList moveList) => AreaMapChange.LeavingCompanions(MapLive(), moveList);
-
-    // ARC-DEV-115: the landing from the shown map. Another map (a debug teleport) is readied by loading the start map's scene; the start
-    // map itself takes the relocation, with the followers that travel recorded for the stand-up after the load.
-    private sealed class LandingHost(TerrainViewerApp app, AreaGridSession grid, TerrainViewerArguments origin, TerrainViewerArguments next, string target, int startRuntime)
-        : IChangeOfPlaceHost
-    {
-        public IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>? Leaving { get; private set; }
-        public IReadOnlyList<AreaBodylessFollower>? Bodyless { get; private set; }
-
-        public bool DestinationListed(int map) => map == startRuntime;
-
-        public SessionTransferFacts TransferFacts(ChangeOfPlaceRequest request) => app.TransferFacts();
-
-        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
-        {
-            app.LeaveFollowersCombatMode(moveList);
-            app.BeginLandingLoad(grid, origin, next, target, app.LeavingCompanions(moveList), changeOfPlace: true, bodyless: app.BodylessFollowers(moveList));
-            return ChangeOfPlaceReadiness.Pending;
-        }
-
-        // The start map: the hero on the landing cell, the followers stay in their rows until the window stands them (a failed load must
-        // not have moved them).
-        public ChangeOfPlaceArrival Arrive(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
-        {
-            Leaving = app.LeavingCompanions(moveList);
-            Bodyless = app.BodylessFollowers(moveList);
-            return new(request.Destination, grid.State.Facing, []);
-        }
-
-        public bool Run(ChangeOfPlaceStep step, ChangeOfPlaceRequest request) => app.RunTransitionStep(step, null);
-
-        public void CarrySpellRuns(SessionMoveList moveList) => app.EndSpellRunsLeavingMap(moveList);
-    }
 
     // The Crash Site's exterior and cave are both loaded: the destination is always ready, the open switches the coordinator's map, and
     // the payload carries the companions that follow (ARC-WORLD-017) and leaves the others where they stand.

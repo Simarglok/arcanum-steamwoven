@@ -236,6 +236,18 @@ The twin of the game-state half of `npc-shot`, over the same `AreaProjectileFlig
 
 The windowed stage `npc-shot` stays as a stub of one shot: the viewer's own wiring of an NPC's arrow and the arrow drawn in flight.
 
+## Companion carry (`QuestScenarioCompanionCarryRealDataTests`, ARC-DEV-4527, viewer rules slice S2f)
+
+The game-state halves of `transfer`, `follower-far` and `teleport-follow`, over the installed game (ids only). `QuestWorld.JoinSpeaker` and `JoinLedNpc` join a follower where it stands (the led NPC's body is the viewer's `AreaLedMapNpcBodies`); `Land` is the viewer's `AreaMapChange.Land` followed by the window around the landing with the followers stood on it; `CastTeleport` casts Teleportation and picks with `AreaSpellTeleport.Pick`. The kit's record source reads a companion's window around its own stored cell, as the viewer's does (B52).
+
+| Test | Twin of (game-state half) | Observation |
+| --- | --- | --- |
+| `Transfer_carries_the_follower_who_talks_gives_fights_and_keeps_its_body_on_the_other_map` | `transfer` | follow range after the join; F7/F8 on the map; the carry to the cave; the visitor's talk over its home map, gift with the home origin, and fight next to it with the AI on; the body and record read from the home map after a load; the led NPC carried and sent home; F8 back to the main map |
+| `Follower_far_is_carried_by_the_debug_teleport_and_back_by_the_quick_load` | `follower-far` | both followers in the party, in range and with life values after the debug Teleport's landing and after F7/F8 there |
+| `Teleport_follow_carries_the_follower_to_the_picked_area_and_takes_the_fatigue` | `teleport-follow` | the cast asks the teleport mode, the pick lands on the known area, fatigue is not given back, both followers carried |
+
+The windowed stages keep: the join through a conversation, the follower order's interface mode, the attack click and the line of fire on a companion, the drawn body and portrait bars (after the landing and after F8), the click transfer, the load screens, the fade frames, the jump point and the teleport window's missing Travel button.
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the viewer's Core)
