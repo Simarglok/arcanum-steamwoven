@@ -1,7 +1,7 @@
 using Arcanum.Simulation.Clock;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.World;
 
 /// <summary>
 /// ARC-DEV-125 (MIG12 S6, docs/architecture/clocks-frame.md §3.3): the viewer's frame participant that carries the clocks of the last

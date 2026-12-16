@@ -1,6 +1,6 @@
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-3101, ARC-UI-3296: the lens of the kit windows. The window surfaces carry wood and the open circle only; the ring is one kit part, <see cref="RingPart"/> (<see cref="FilledRingPart"/> for the dark-filled lens of art 367),

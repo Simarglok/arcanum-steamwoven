@@ -2,7 +2,7 @@ using Arcanum.Input;
 using GamepadLab.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-INPUT-001: engine-free chord ownership and WORLD keyboard table,
 /// against literal expectations (docs/input/diagnostic-palette.md).</summary>

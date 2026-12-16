@@ -4,11 +4,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.ChangeOfPlace;
 using Arcanum.Simulation.Movement;
 using Arcanum.Scripting.Scr;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-SCRIPT-4275 check (DAT_ROOT = the game folder, ledger BTP1-BTP3): the scripted scenery of the installed K'na Tha and Ruins of Szabo, broken by the
 /// hero, asks for the hero's teleport and the map's transfers take it.</summary>

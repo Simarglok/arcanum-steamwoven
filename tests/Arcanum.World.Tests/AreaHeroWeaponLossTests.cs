@@ -2,10 +2,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-COMBAT-1738 (ledger OH3 case c, damage step 0x4B4390 messages 0x13, 0x16, 0x17): which attacks that struck the hero took its weapon.</summary>
 [TestClass]

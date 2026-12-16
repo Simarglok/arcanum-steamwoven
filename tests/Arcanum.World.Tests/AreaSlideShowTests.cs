@@ -2,7 +2,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-RENDER-1171 (ledger SS1–SS6): the death's show loop serves the end-game and the credits shows too; the show type picks the script that queues the slides.</summary>
 [TestClass]

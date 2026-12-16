@@ -2,7 +2,7 @@ using Arcanum.Input;
 using GamepadLab.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 [TestClass]
 public sealed class ActiveDeviceTrackerTests

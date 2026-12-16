@@ -124,11 +124,11 @@ before this schema, so nothing is lost.
   switch (ARC-DEV-077): Steamwoven keeps the saved generator and ignores a running one, Original goes on with the
   running one (or seed 0) and saves it next, a negative running position refused in both modes and a damaged saved one
   under Original too.
-- [`AreaRandomSeedTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaRandomSeedTests.cs) (ARC-DEV-080): the clock seed is
+- [`AreaRandomSeedTests`](../../tests/Arcanum.World.Tests/AreaRandomSeedTests.cs) (ARC-DEV-080): the clock seed is
   whole Unix seconds wrapped to 32 bits, a test launch keeps 0 and a player launch takes the clock, a session made with
   and without a seed, two launches at different times roll differently and one launch the same, and an Original quick load
   right after a relaunch goes on with that launch's clock seed instead of 0.
-- [`AreaQuickSaveTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaQuickSaveTests.cs)
+- [`AreaQuickSaveTests`](../../tests/Arcanum.World.Tests/AreaQuickSaveTests.cs)
   `QuickLoadTakesTheGeneratorTheRuleModeSays`: the viewer's quick load under each setting.
 
 ```sh

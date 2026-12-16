@@ -6,11 +6,10 @@ using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-AI-4169 check (DAT_ROOT = the game folder) on the Shrouded Hills window of the owner's replay: the two townsmen behind locked room doors walk between their night
 /// and day standpoints, and a follower walks through the shop door that is locked by night. Entities, cells and counts only.</summary>

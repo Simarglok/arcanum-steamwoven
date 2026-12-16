@@ -7,11 +7,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Technology;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4501 (ledger IAT41; exe 0x464830, 0x4658E0, 0x578EA0, 0x56E720): the remove-item run (28) of a gold pile or ammunition stack an operation empties and of an assembly's components, with the shown map's use host answering. Script 950 adjusts the hero's
 /// alignment by -200 and then reads it, setting the flag when it reads 100: every effect group applies at its line and the pile, stack or component is deleted after it. On main the run was planned, the adjust collected with the overlay that stops the later read, and the

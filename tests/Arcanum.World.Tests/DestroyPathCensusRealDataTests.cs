@@ -8,7 +8,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4208 opt-in census (DAT_ROOT = the game folder, ledger DPP1–DPP6): every installed destroy point (2), over every prototype and every map's sector files and mobiles, the main map

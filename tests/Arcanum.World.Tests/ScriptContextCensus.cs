@@ -3,7 +3,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>One run context of the static census (ARC-SCRIPT-3524): a host kind (it fixes the admission set), a script and the line a run starts at.</summary>
 internal readonly record struct ScriptContext(string Kind, int Script, int Line) : IComparable<ScriptContext>

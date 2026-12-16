@@ -3,11 +3,10 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-WORLD-2038 (ledger TT20): a teleport (44) or fade-and-teleport (102) in a script of the talk and deferred-call host (<see cref="AreaScriptHost.Apply"/>, reached by <see cref="AreaConversationHost.RunCall"/> and by a dialog line's run): the hero's is a request

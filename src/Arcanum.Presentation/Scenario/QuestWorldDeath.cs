@@ -2,7 +2,7 @@ using Arcanum.Data.Content;
 using Arcanum.Session;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-DEV-4419: what a scenario needs to play the hero's death headless: the hero's death over the world's session. <see cref="DeathHost"/> is the <see cref="IAreaDeathHost"/> the viewer's

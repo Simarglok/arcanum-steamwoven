@@ -9,11 +9,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// Opt-in ARC-SCRIPT-4142 check (<c>DAT_ROOT</c>, the game folder; ledger FVL1-FVL4): Virgil's line of the hero's first entry into Shrouded Hills, on the installed data. His new-sector script 1568

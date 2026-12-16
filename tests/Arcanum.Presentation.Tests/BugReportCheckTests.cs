@@ -1,7 +1,7 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-DEV-2189: the owner check a bug report is tagged with: the active-check file, the id format and the report.md line
 /// (synthetic files only).</summary>

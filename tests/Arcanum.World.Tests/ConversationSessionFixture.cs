@@ -2,10 +2,9 @@ using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Clock;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>A viewer game session for conversation tests: an invented synthetic clock profile and identities.</summary>
 internal static class ConversationSessionFixture

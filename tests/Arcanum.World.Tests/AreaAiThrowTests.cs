@@ -6,12 +6,11 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 using Arcanum.Simulation.Goals;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-WORLD-113 (NPC AI slice I10, the throw goal 37): the AI host's throw over invented rows, no original data: a human NPC (0) at

@@ -1,10 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
 using Arcanum.Data;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// Public synthetic 1TAD/ART producer for exercising the production actor

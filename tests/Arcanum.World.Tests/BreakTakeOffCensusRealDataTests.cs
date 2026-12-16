@@ -6,7 +6,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4264 opt-in census (DAT_ROOT = the game folder): the weapons (type 5) and armour (type 7) the installation holds that can leave a wear slot at a first break, over every prototype and every map's own sector files and mobiles

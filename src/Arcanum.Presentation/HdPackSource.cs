@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Arcanum.Data.Hd;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-DEV-350: where the game takes its HD pack from. <see cref="Auto"/> prefers the player's cross-device pack folder (the
 /// iCloud copy of ARC-DEV-349) when it exists on this device and the pack in it is complete, so the game always reads the latest copy

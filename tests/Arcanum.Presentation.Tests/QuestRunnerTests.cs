@@ -1,7 +1,7 @@
-using Arcanum.TerrainViewer.Core.Scenario;
+using Arcanum.Presentation.Scenario;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-SCRIPT-4149: how a scenario step's events are compared (synthetic; the installed-data scenario is <see cref="QuestScenarioShroudedHillsRealDataTests"/>).</summary>
 [TestClass]

@@ -3,7 +3,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-RENDER-3362: the rows' part of the line of fire is made once per read-only row list; what a map is given of its own (the moved records, the live actors, the gone test)

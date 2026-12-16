@@ -6,7 +6,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-359 (E1-c, TM4): a critter the session created has a row the world reads by identity: the record resolver and the combat host answer it as they answer a map NPC, and the AI host runs it

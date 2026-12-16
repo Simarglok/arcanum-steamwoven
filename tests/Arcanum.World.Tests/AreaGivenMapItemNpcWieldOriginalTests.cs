@@ -1,10 +1,9 @@
 using Arcanum.Data.Content;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-SCRIPT-4018 (ledger IV96) opt-in (DAT_ROOT): an installed map item whose row has wield scripts, taken by the hero and given to an NPC of its map, runs wield on at the NPC's best-items wield, wield off and
 // wield on at the rewield 0x465530 and wield off at the take of the worn item back, each from its row.

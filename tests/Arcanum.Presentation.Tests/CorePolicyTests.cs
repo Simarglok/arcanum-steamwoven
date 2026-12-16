@@ -1,10 +1,11 @@
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Data.Terrain;
 using Arcanum.Data;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 [TestClass]
 public sealed class CorePolicyTests

@@ -4,11 +4,11 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-DEV-100 (MIG8 slice 4, GR29, ledger GV1–GV4): the use-script host answers and applies the value kinds global variable (1), PC variable (5)
 /// and PC flag (6) from the session's stores (<see cref="IScrStoreQueries"/>, <see cref="GameSessionOwner.ApplyScriptStores"/>), so a heartbeat that reads

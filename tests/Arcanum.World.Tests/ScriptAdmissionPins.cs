@@ -5,7 +5,7 @@ using Arcanum.Tests.Shared;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-3808 (epic #3540): how many installed scripts use a list of commands and how many of those each admission set runs whole,
 /// pinned in a file the test writes itself (<see cref="RealDataPins"/>).</summary>

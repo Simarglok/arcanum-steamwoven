@@ -6,11 +6,10 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-3716 (ledger TZ22, TZ23): a run keeps the NPC's will-KOS slot (point 22) it writes, the will-KOS run reads it, also after save
 /// and load, and a heartbeat slot written onto an NPC that loads no element at point 19 makes it. Synthetic scripts of the shapes of the installed

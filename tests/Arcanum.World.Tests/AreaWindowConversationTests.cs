@@ -1,8 +1,7 @@
 using Arcanum.Scripting.Dialog;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-229: the AREA conversation host offers none of the window actions yet (ledger WN3): the NPC sheet window and the ii and ri item windows are not built, so their replies are offered

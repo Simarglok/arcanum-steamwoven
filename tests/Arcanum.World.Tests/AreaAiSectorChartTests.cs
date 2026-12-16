@@ -7,11 +7,10 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Residency;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-118 (MIG9 S5b): the AI host over the loaded-sector chart, over invented sectors (64 × 64 open cells each), no original data: a human NPC (0) at

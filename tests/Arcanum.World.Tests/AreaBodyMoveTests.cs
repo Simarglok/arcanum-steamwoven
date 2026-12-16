@@ -4,11 +4,10 @@ using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Data.Terrain;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-WORLD-111: the walk, run and stand ARTs of a critter walking off its T0 cell (a following companion, an NPC the AI walks),
 // their facing groups and mirroring, the cycle frame and its clock, and the AI movers' gait. Archives and ART are synthetic.

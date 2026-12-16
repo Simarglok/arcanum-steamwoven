@@ -5,7 +5,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4206 opt-in census (DAT_ROOT = the game folder): every installed BUST point (30), over every prototype and every map's own sector files and mobiles, the main map included

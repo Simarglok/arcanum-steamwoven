@@ -4,7 +4,7 @@ using System.Text;
 using Arcanum.Data;
 using Arcanum.Data.Area;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // Independently authored FILE/DAT/MES/ART bytes. The layouts follow the public
 // Data synthetic wire fixtures, not an encoder or renderer-produced oracle.

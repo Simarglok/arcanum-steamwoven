@@ -3,7 +3,7 @@ using Arcanum.Data.Characters;
 using Arcanum.Data.Content;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-024: the compact panel the original shows instead of the interface bars when the interface is hidden (ledger PA4, PA5):

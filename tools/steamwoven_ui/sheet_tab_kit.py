@@ -342,7 +342,7 @@ def brass_opening(image: pngio.Image) -> tuple[float, float, float] | None:
 
 def composer_opening() -> tuple[float, float] | None:
     """`SheetTabRingOpeningX/Y` of the viewer's composer (the ring's brass circle the game centres on the dome): it is the fit of the master, so a new ring master needs the pair again."""
-    source = (ROOT / "tools/terrain-viewer/Core/SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+    source = (ROOT / "src/Arcanum.Presentation/SteamwovenKitComposer.cs").read_text(encoding="utf-8")
     found = dict(re.findall(r"(SheetTabRingOpening[XY]) = ([\d.]+)", source))
     return (float(found["SheetTabRingOpeningX"]), float(found["SheetTabRingOpeningY"])) if len(found) == 2 else None
 

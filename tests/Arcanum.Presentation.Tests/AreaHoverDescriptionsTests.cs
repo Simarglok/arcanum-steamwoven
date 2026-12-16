@@ -1,11 +1,11 @@
 using System.Text;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Hotkeys;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-035: the hover descriptions of the hotkey bar (ledger HK19–HK23): the dispatch of 0x550150, the skill and spell hints
 /// of 0x5529C0 cases 7 and 8 and the item window's first part; synthetic texts, expected results worked by hand.</summary>

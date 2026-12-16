@@ -1,7 +1,8 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
+using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1111: the clock window and the clock button of the top strip (ledger GB8–GB12): the layout, the sky's offset and moon,
 /// the slices of the window, the refresh chain, the hit area and the clicked text.</summary>

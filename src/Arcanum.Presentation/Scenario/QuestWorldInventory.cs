@@ -2,7 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-DEV-4456 (viewer rules S1c): what a scenario reads of the shown window's items, headless: the objects the window draws no more and no pickup targets (the host's one decision,

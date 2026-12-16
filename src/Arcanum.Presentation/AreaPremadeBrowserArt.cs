@@ -6,7 +6,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The pre-made browser's art buttons (window descriptor 0x5C5270, button table 0x5C51B0; ledger MW17).</summary>
 public enum AreaPremadeBrowserButton { Start, Back, Previous, Next }

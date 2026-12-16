@@ -6,7 +6,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-3613 opt-in census (DAT_ROOT = the game folder): the installed script lines that reach what the world host holds for a later frame after a run applied,

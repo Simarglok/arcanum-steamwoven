@@ -1,7 +1,7 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 // ARC-DEV-3304: the engine teardown waits for the background tasks that call into the engine.
 [TestClass]

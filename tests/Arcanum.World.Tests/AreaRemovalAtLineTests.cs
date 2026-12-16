@@ -1,11 +1,10 @@
 using Arcanum.Data.Area;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Data.Scripts;
 using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4442 (ledger IAT39): the removal run (remove item 28) of an item a script or a use destroys out of a holder's list, with the shown map's use host answering: every effect group applies at its line and the item is deleted after
 /// it (the original's order, 0x43CCA0 → 0x466E00 → 0x467860). Script 950 adjusts the hero's alignment by -200 and then reads it, setting the flag when it reads 100: on main the run was planned, the adjust collected with the overlay that stops

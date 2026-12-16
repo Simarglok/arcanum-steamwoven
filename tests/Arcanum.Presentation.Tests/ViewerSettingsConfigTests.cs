@@ -1,14 +1,14 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Input;
 using Arcanum.Presentation.Audio;
 using Arcanum.Session;
 using Arcanum.Session.Launcher;
 using Arcanum.Session.Settings;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1130: the viewer's player settings as lines of the one settings file (<c>arcanum.cfg</c>) and the move of the old files into it.</summary>
 [TestClass]

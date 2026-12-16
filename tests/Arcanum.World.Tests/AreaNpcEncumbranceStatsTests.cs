@@ -4,7 +4,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-MAGIC-1651 (FR-MAGIC-007, leftover of ARC-MAGIC-1568): the viewer's side of the NPC encumbrance fatigue timer. When the timer fires, the session asks the pass world for the NPC's stored base stats

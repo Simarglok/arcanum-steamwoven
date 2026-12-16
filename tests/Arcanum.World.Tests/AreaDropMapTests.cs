@@ -2,11 +2,10 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-COMBAT-010: the drop's path over an invented sector (0,0) with open terrain and the given objects.</summary>
 [TestClass]

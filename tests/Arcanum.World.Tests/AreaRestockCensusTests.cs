@@ -1,18 +1,17 @@
 using Arcanum.Data.Characters;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Tests.Shared;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-WORLD-093: what the restock rules meet in the installed maps (counts only).
 [TestClass]
 public sealed class AreaRestockCensusTests
 {
-    private const string PinsFile = "tests/Arcanum.TerrainViewer.Tests/AreaRestockCensusTests.pins.txt";
+    private const string PinsFile = "tests/Arcanum.World.Tests/AreaRestockCensusTests.pins.txt";
 
     private static readonly string[] PinsSource =
     [

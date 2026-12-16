@@ -1,14 +1,14 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4515 scenario (<c>DAT_ROOT</c>, the game folder; viewer rules slice S3b): the game-state half of the windowed smoke stage <c>npc-throw</c> (ARC-DEV-1762, ARC-COMBAT-2523, ARC-COMBAT-2693), headless over the

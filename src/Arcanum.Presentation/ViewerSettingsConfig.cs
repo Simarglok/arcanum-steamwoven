@@ -10,7 +10,7 @@ using Arcanum.Session.Launcher;
 using Arcanum.Session.Settings;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-1130: the viewer's player settings as lines of the one settings file (<c>arcanum.cfg</c>, <see cref="ArcanumConfig"/>), Godot-free.

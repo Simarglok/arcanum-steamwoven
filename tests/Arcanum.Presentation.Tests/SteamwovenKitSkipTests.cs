@@ -1,8 +1,8 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-DEV-3475 (SWI-RUN-3): the start-up line about the kit and the once-per-part log of the parts the runtime skips. Synthetic sets only.</summary>
 [TestClass]

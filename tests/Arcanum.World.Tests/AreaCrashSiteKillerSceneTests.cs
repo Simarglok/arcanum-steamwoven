@@ -2,11 +2,10 @@ using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
 using Arcanum.Scripting.Scr;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2760 / #2761: the Crash Site scene of the Molochean Hand agent (dialog script 1714) and Virgil (dialog script 1324, switched to 1715 for the scene). Opt-in (DAT_ROOT, the game folder): the resumed

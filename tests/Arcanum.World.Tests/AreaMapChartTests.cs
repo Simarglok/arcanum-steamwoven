@@ -2,11 +2,10 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Traversal;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-RENDER-017 whole-map chart and start over the public strict owner fixture
 /// (core sectors 1452..1453 × 1290..1291, a blocking body at base-sector cell (5,1)).</summary>

@@ -7,7 +7,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4471 (ledger IAT35): a critical hit's weapon break take-off and its destroy-weapon step with the shown map's use host answering: the weapon leaves its worn place first and wield off (25), remove item (28)
 /// and, for the break, insert item (21) run at their lines, every effect group (the original's order, 0x43F1C0 → 0x464C80 → 0x466E00 → 0x467860, 0x466640, 0x43CCA0). On main the NPC's break take-off planned the runs before the item moved

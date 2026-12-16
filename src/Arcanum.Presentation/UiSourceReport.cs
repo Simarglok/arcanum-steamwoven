@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-UI-4215: where a drawn interface element comes from: a part of the baked kit, a plain stand-in for a kit part the set lacks, the HD pack's frame of an original art, or the Legacy frame.</summary>
 public enum UiElementSource { Kit, StandIn, Pack, Legacy }

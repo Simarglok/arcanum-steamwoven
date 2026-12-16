@@ -2,12 +2,11 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-MAGIC-031: the ground under the hero from the shown window's sector adjustments and tile art (<see cref="AreaHeroGround"/>), over invented tile names and arts; the snapshot path over the synthetic
 /// fixture area.</summary>

@@ -2,11 +2,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1679 (ledger TI6, TI12, VB2-2 gap d): the script action attack (36) through the real <see cref="AreaAiHost.ScriptAttack"/> and not a stub delegate: the use-script host's heartbeat, run through the AI host's own script stage

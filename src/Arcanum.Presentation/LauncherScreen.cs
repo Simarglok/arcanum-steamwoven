@@ -2,7 +2,7 @@ using Arcanum.Data.Content;
 using Arcanum.Session;
 using Arcanum.Session.Launcher;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>Why the launcher screen shows before the main menu (owner decision 2026-10-28, ARC-RES-074 question 2 A).</summary>
 public enum LauncherShowReason { None, Requested, FirstRun, FolderGone, InstallationChanged, ShowAtStart }

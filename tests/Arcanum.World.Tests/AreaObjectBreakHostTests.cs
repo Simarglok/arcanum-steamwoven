@@ -5,11 +5,10 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Traps;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-260 (ledger OD4, OD15): the host side of an object break over an invented content stack and map (scripts, entities and
 /// cells are invented): the BUST script (point 30) of an object with the breaker as its triggerer, the trap the attack fires (a native run's

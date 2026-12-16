@@ -3,7 +3,7 @@ using Arcanum.Data.Messages;
 using Arcanum.Simulation.Character;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 public enum AreaMenuCommandKind
 {

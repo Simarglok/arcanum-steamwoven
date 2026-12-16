@@ -2,7 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-375: the resident frame store a map load serves its frames from.</summary>
 [TestClass]

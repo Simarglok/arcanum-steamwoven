@@ -1,8 +1,8 @@
 using System.Numerics;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 // ARC-RENDER-013 (docs/rendering/hd-presentation-contract.md): an HD draw keeps the Legacy
 // origin, zoom, destination and reflection and scales only the source crop by N. These are

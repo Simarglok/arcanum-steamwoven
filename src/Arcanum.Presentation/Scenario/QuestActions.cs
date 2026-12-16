@@ -3,7 +3,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-SCRIPT-4149: what the hero does in a scenario, each through the viewer's request path: a click on a speaker or a ground tile is a <see cref="HeroRequest"/> applied by

@@ -5,11 +5,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Technology;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-049 reading window over invented texts and items (no original data): the views of each kind, the book's spreads
 /// and their bounds, the script openers' facts, the inventory's written lines and facts, and the schematic message.</summary>

@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-DEV-047: which build is running. <c>./arcanum package</c> stamps the viewer assembly with the packaged commit and its

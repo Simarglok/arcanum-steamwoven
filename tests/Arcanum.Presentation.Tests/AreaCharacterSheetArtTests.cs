@@ -1,11 +1,11 @@
 using System.Text;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-075 character sheet original look (ledger CHW1–CHW9): the art numbers, the buttons' and regions' places, the hover order,
 /// the gauges and the texts, on an invented view and invented tables (no original data).</summary>

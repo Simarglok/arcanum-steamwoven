@@ -1,15 +1,16 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Traversal;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Magic;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-DEV-255 (GT195): damage that is no hero attack — a script's, a spell's, a burn's, a trap's — reaches a door, window, container,
 /// scenery or trap of the shown map through the cast map's object rules (invented rows, no original data): the material reduction, the stored

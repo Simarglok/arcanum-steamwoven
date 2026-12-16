@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-DEV-3128: what <see cref="ViewerFrameWindow"/> saw over its window: how many frames, the span they cover and the frame
 /// cost (average, 95th percentile, maximum, in ms) and the collections per second of each generation over that span.</summary>

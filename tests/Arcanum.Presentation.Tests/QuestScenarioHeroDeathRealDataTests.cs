@@ -1,11 +1,11 @@
+using Arcanum.Presentation;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4419 scenario (<c>DAT_ROOT</c>, the game folder): the game-state half of the windowed smoke stage <c>death</c> (ARC-UI-026, ARC-UI-028, ARC-WORLD-120), headless. The hero of a

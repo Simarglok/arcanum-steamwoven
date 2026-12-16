@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>The one reading behind this project's exact-zero allocation assertions (ARC-DEV-3426, ARC-DEV-3430).</summary>
 internal static class AllocationProbe

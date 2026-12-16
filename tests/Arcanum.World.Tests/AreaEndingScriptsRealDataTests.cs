@@ -4,7 +4,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-RENDER-1879 opt-in (<c>DAT_ROOT</c>, the game folder; docs/research/bink-movies.md section 7, FR-MEDIA-002): the installed dying scripts of Kerghan, 2863 and 3061 (attachment point 12), run through the

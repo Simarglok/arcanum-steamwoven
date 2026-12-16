@@ -6,7 +6,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>What a hover over a hotkey entry or a recent action shows (0x550150, HK19): nothing, an item's description, a skill-bar
 /// button's hint or a spell's hint (also an item's spell).</summary>

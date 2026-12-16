@@ -1,13 +1,14 @@
 using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-088: the NPC's character sheet of the dialog action c-e (ledger WN1, WN2, CHW24) over an invented follower: human, every primary stat 8,
 /// level 1, effect 300 (strength +1, intelligence −1), stored resistances, fire rank 1.</summary>

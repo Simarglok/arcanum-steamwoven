@@ -5,11 +5,10 @@ using Arcanum.Data.Area;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-WORLD-013: Virgil's original DLG through the conversation runtime with the session party port. The viewer

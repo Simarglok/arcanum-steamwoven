@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-DEV-032: where a viewer setting or save lives. An explicit test path (an environment variable such as

@@ -7,11 +7,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-015: the viewer's use-script host over an invented content stack and map (no original data): use
 /// slots from any row of the shown map, the S4 guards from the session, the teleport of the player, and the use slot written

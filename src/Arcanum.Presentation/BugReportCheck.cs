@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-DEV-2189 (owner QA epic #2185): the owner check a bug report belongs to. The local QA page (<c>./arcanum qa</c>) writes the id of

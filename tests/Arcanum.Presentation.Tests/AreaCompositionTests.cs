@@ -1,11 +1,12 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Terrain;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using static Arcanum.TerrainViewer.Tests.AreaCompositionFixture;
+using Arcanum.World.Tests;
+using static Arcanum.World.Tests.AreaCompositionFixture;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 [TestClass]
 public sealed class AreaCompositionTests

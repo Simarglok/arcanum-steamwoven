@@ -4,7 +4,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1842 (#1322, ledger TI6): the use host's set holds make follow (21) and stays inside the latest set; the opt-in check counts the installed scripts that carry it and how many each set admits whole.</summary>
 [TestClass]

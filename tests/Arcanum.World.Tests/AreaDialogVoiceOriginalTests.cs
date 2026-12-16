@@ -3,11 +3,10 @@ using Arcanum.Data.Audio;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Scripting.Dialog;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-UI-043 check (DAT_ROOT = the game folder): the voice identities of the NPC lines the interiors'
 /// conversations show (the first choosable reply taken each turn), and whether the voiced ones resolve to installed files for

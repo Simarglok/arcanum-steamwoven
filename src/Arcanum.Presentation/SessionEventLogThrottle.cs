@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The counts of the frames a <see cref="SessionEventLogThrottle"/> summed into one log line.</summary>
 public sealed record SessionEventLogTally(int Frames, int Fired, int Dropped, int ScriptCalls, int ScriptCallsRun, int Waits, int Decays, int Restocks);

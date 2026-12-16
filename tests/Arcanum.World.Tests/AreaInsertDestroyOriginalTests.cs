@@ -5,11 +5,10 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-SCRIPT-2593 (ledger IV47, IV73–IV75) opt-in (DAT_ROOT): the installed insert-item scripts 1494 (the statue given to Brigitte) and 2631 (the deed given to Percival Toone) destroy the item the NPC got, on the installed rows.
 [TestClass]

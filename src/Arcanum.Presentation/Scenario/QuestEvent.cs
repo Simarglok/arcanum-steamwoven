@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-SCRIPT-4149: one key event of a scenario, by ids only (never game text): a line said (<c>said</c>: subject = the speaker's dialog script, detail = the dialog script and line number), a dialog

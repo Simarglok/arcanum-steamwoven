@@ -10,11 +10,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-UI-038: the opening shop's merchant over an invented shop map (entities, cells, sets, prices and prototypes are invented): the
 // merchant search, the shop's session (the clear, the chest's regeneration, the barter open, the restock schedule) and the game's start

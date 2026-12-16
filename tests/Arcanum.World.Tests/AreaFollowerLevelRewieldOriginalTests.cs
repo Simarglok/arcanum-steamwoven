@@ -1,11 +1,10 @@
 using Arcanum.Data.Content;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-SCRIPT-4021 (ledger IV101, IV102) opt-in (DAT_ROOT): the installed Virgil (auto-level scheme 91, which spends points on spells) wearing an item with wield scripts the hero made and gave: his level update rewields
 // him after each magick or tech point write, each rewield running the item's wield-off and wield-on scripts.

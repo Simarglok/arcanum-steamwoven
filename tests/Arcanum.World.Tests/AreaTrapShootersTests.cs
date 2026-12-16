@@ -3,7 +3,7 @@ using Arcanum.Simulation.Traps;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-TECHNOLOGY-1619 (TT12): the shooter candidates of a 30002 trap around the triggerer. Invented objects.</summary>
 [TestClass]

@@ -5,11 +5,10 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1772 (ledger CQ1–CQ8): the use-script host's answers to the critter getters (<see cref="IScrCritterFieldQueries"/>) and its writes of toggle invulnerability and rename through the session, over an invented map and the session's live state

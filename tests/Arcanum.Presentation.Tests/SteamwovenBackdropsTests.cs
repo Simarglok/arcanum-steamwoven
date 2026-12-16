@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-2576, ARC-UI-3143: the census family of an open window (which picks its kit background and the dim of the world beside it); the generated wood and its seam ratio (SWI-VER-5) are retired.</summary>
 [TestClass]

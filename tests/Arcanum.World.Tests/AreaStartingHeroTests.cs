@@ -3,11 +3,10 @@ using Arcanum.Data.Messages;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-WORLD-027 viewer start as a pre-made hero over invented values (no original data): the hero list, the
 /// <c>--hero</c> argument, the new-game flags with the hero's flag, the session, the inventory window and the status line.</summary>

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Arcanum.Presentation.Steamwoven;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One part of a baked set: its id and its size in pixels at the set's step.</summary>
 public readonly record struct SteamwovenKitPart(string Id, int Width, int Height);

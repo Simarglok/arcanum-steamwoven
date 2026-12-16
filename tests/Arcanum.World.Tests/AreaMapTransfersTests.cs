@@ -2,11 +2,10 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Traversal;
 using Arcanum.Scripting.Scr;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-WORLD-031 over the public strict synthetic AREA fixture: map-mode transfers from hand-made transition sites
 // (the data reader is ARC-DATA-025's, tested there).

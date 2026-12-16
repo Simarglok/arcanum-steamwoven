@@ -2,11 +2,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-141 (MIG13 S8c, goal-table.md §3.5, GT59–GT62): the knockback host over a session and a fake body set. The push is a goal run of the pushed object (43, then 64 pushed), stepped on the animation clock

@@ -1,10 +1,10 @@
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-051: the inventory window's original layout (ledger IW20–IW25) and its lines with the project's texts (no game data).</summary>
 [TestClass]

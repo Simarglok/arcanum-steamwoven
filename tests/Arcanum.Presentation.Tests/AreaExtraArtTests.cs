@@ -1,9 +1,10 @@
 using System.Text;
 using Arcanum.Data.Content;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-RENDER-033: art ids no T0 body drew, read from an invented game folder's content stack (no original data).</summary>
 [TestClass]

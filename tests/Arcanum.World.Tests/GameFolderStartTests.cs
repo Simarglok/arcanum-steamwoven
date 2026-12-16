@@ -1,9 +1,8 @@
 using Arcanum.Data.Content;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-046: a start from the stored game folder opens map mode on the main map with the main menu.</summary>
 [TestClass]

@@ -1,6 +1,6 @@
 using Arcanum.Presentation.Hud;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-1888 (ledger CH1, CH2, CH5, CT5; the combat interface build 0x56ED20 and the action-point display 0x56F430): the original's lamp

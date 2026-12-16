@@ -8,7 +8,7 @@ using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-2084 (ledger GW1-GW8, 0x4AEE50): the guard witnesses of an act on a portal, container or scenery: the square of 10 tiles, the guard class (the name needs a notify NPC), sight or hearing, the catching-thief script,

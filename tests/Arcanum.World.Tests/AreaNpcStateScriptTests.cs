@@ -5,11 +5,10 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Locks;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1163 (E5-a, ledger NS1–NS8): the NPC state actions through the use-script host's heartbeat run over an invented content stack and map (no original data): critter disband lets a follower go through
 /// the session's party, set and adjust reaction go to the AI host's delegate, the standpoints and the teleport map are the session's object fields that the AI host's route facts read, change script writes an

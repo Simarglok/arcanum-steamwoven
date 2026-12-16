@@ -4,7 +4,7 @@ using Arcanum.Data.Messages;
 using Arcanum.Session;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The save and load window's art buttons (window descriptors 0x5C4868 and 0x5C4608, button tables 0x5C47A8 and 0x5C4548).</summary>
 public enum AreaSaveListArtButton { Confirm, Back, Delete }

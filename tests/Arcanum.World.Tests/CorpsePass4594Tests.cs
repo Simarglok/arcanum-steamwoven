@@ -11,7 +11,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-WORLD-4594: a dead PC or NPC blocks no planned or admitted step, in both rule modes (the original's tile test 0x43FE00 skips a critter

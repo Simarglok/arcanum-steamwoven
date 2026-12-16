@@ -1,8 +1,8 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-3059: the Steamwoven world zoom in whole steps, its cap and default, and the screen to world mapping every overlay follows at each step.</summary>
 [TestClass]

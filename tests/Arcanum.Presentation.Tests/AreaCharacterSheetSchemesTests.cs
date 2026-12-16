@@ -1,11 +1,12 @@
 using System.Text;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1742 scheme page of the character sheet (ledger ALP1..ALP15): the layout tables, the list the name files give, the hero's choice, on
 /// invented tables (no original data).</summary>

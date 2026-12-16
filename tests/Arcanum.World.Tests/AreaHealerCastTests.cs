@@ -6,11 +6,10 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1790 (ledger HLR11, DSV3): the healer talk's spell effect over a cast host, no original data. <see cref="AreaAiHost.HealerCast"/> is the script cast entry with the NPC as the caster and the hero as the

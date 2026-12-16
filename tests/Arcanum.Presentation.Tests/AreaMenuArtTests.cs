@@ -1,8 +1,8 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-058 menu art (ledger MW1–MW6): the button windows' backgrounds, the labels' places and the art font's measure, on
 /// synthetic glyph frames. ARC-UI-059: the options window's background, page buttons and control slots (MW7, MW8). ARC-UI-061: the

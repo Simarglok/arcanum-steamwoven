@@ -1,11 +1,12 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
+using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 // ARC-SCRIPT-4027 (ledger IV98-IV100) opt-in (DAT_ROOT): the hero's first take of an installed container item whose insert-item script gives its container a new art number, with the world the viewer gives the
 // script host: the module's art index and the shown map's containers (AreaObjectTargets.ContainerScriptOpenable). 8075 of the Panarii temple (2994) and the two items beside it, and 15085 on the main map (1191),

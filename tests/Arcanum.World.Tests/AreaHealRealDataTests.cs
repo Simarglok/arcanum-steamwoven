@@ -4,11 +4,10 @@ using Arcanum.Data.Inventory;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SKILLS-005 on the installed original (opt-in, <c>ARC_AREA_CONVERSATION_GAME_ROOT</c>): the healing items of every pre-made

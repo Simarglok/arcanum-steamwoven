@@ -3,7 +3,7 @@ using Arcanum.Data.Maps;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-368 (O5b): a map's transitions are read once per process for the same content stack. The identity the cache keys by
 /// follows the stack's mounted sources, and the opt-in check shows a second read of the main map comes from the cache and equals the first.</summary>

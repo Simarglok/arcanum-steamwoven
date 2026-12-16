@@ -1,11 +1,11 @@
 using Arcanum.Data.Traversal;
 using Arcanum.Data.Terrain;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 [TestClass]
 public sealed class OriginalGridBridgeTests

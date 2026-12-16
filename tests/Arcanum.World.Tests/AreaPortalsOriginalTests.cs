@@ -3,11 +3,10 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Traversal;
 using Arcanum.Simulation.Locks;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-WORLD-051 check (DAT_ROOT = the game folder): the doors and windows of the installed interiors at
 /// runtime, with every frame of their ART in the map's repository.</summary>

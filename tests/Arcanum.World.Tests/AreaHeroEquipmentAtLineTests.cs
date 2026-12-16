@@ -6,7 +6,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4395 (ledger IAT23): the hero's equip, swap, rolled-back swap and take-off with the shown map's use host answering: the move is made first and each script of it runs at its line, every effect group applied as it
 /// runs (the original's order, 0x464AE0, 0x4677B0, 0x467CB0), so a later script reads what an earlier one did and a refused script never undoes the move (IAD4). On main the runs were planned: the earlier adjust was collected with the overlay that

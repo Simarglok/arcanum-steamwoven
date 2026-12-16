@@ -1,8 +1,8 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-023 message log of the bottom strip (ledger ML1–ML8): the ring, repeats, hover texts and their quiet time, the
 /// scroll areas, the panes, sounds and the layout.</summary>

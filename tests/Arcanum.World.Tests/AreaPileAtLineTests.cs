@@ -3,7 +3,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4449 (ledger IAT22, IAT27; exe 0x464830, 0x4658E0): the gold pile moves and the hero's fresh gold pile with the shown map's use host answering. The original runs the source pile's insert-item (21) before the pile is changed, then destroys an
 /// emptied pile (its remove-item 28 runs once it left the holder); the new pile of a hero without gold runs its get (4) before the insert check and its insert-item (21) after the coins are in. Every effect group applies at its line, in action order, and a later

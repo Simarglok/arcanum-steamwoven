@@ -2,13 +2,14 @@ using System.Text;
 using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Scripting.Dialog;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// ARC-MAGIC-1551 (FR-MAGIC-007): the readers of an NPC's raw stored stats that took them from its map row see what a TraitIdx spell wrote into the NPC (<see cref="SessionCritterIndexedWrites"/>, laid over by

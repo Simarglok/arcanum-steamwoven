@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>Exact binary-rational screen-center sampling. No GPU UV tie policy.
 /// ARC-RENDER-3418: a value of no heap memory for the origins and zooms a view uses (the exact integers fit 128 bits);

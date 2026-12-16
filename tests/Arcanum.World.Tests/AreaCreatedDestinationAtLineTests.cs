@@ -5,7 +5,7 @@ using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4459 (ledger IAT22, IAT32; exe 0x4617F0 → 0x461810 → 0x466640): the destination object a move makes for an NPC or a container (a new gold pile or ammunition stack, a script's created item, a restock's pile) with the shown map's use host
 /// answering. The object exists when its get script (4) runs, the insert check follows, the object is listed with its quantity and only then its insert-item script (21) runs, each effect group applied at its line, so the later script reads what the earlier one did.

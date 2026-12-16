@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One row of a code-drawn thin bar: <paramref name="Y"/> rows below the bar's top (a Legacy unit tall) and its RGB colour as 0xRRGGBB;
 /// <paramref name="Rgb"/> is null for a row the Legacy art leaves transparent (the colour key), which draws nothing.</summary>

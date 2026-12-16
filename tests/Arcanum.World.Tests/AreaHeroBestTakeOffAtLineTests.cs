@@ -3,7 +3,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4496 (ledger IAT38, WB1, WB5; exe 0x465170, 0x464C50 → 0x464C80): the take-off branch of the hero's at-line best-wield. A worn item that fails the wear check comes off before the choice, which reads what the take-off's
 /// scripts left; a refused take-off does not end the slot; the weapon slot with no choice is emptied; outside the weapon slot the worn item's worth is the bar to beat. Invented content and items, no original data.</summary>

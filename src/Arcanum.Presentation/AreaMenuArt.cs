@@ -1,7 +1,7 @@
 using Arcanum.Data.Content;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-058: the original look of the menu's button windows (main 2, single player 5, new game 11, in-play 3 and 26), read from the

@@ -4,7 +4,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1294 (ledger RM6): the use host's set holds stop spell on object (130) and stays inside the latest set; the opt-in check counts the installed scripts that carry it and how many each set admits whole.</summary>
 [TestClass]

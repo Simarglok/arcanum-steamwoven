@@ -2,7 +2,7 @@ using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-SCRIPT-4327: the scenario kit's live side of the one dialog flow (<see cref="AreaDialogFlow"/>, Arcanum.World, which the viewer uses too): the conversation whose window would be open is held here, with no window, voice,

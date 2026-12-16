@@ -2,7 +2,7 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4092 opt-in pin (DAT_ROOT = the game folder, ledger IAD2): the installed dialog and deferred-call runs with a path from a fade to a call script in, and from a
 /// make follow to a loop over the triggerer's followers, the two orders the dialog host applies at the action.</summary>

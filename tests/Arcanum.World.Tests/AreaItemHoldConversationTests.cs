@@ -1,11 +1,10 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-194: the substitute container of a dialog NPC (BT11, 0x45F650) for the in and ni conditions, over an invented map: the container within 20 tiles of the NPC's row, not
 /// beyond it, and none for an NPC the hero leads. Entities and cells are invented.</summary>

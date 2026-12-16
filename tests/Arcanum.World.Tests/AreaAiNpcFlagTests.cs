@@ -2,7 +2,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-MAGIC-1142: the AI host reads an NPC's NPC flags and critter flags as the session's layer left them (a charm's kill-on-sight override, the undead bit a spell wrote), and the attack event

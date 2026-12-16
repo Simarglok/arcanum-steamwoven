@@ -2,7 +2,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Technology;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-142: what the schematic window's original look draws from the game folder: the window's interface art (<see cref="AreaSchematicWindowLayout.ArtNumbers"/>,

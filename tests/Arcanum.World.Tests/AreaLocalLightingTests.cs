@@ -3,11 +3,10 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Lighting;
 using Arcanum.Data.Terrain;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-RENDER-012. Hand-computed anchors and colours on the exterior chart (origin cell 92928,82560 at
 // screen 0,0); no production helper supplies expectations.

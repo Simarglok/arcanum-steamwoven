@@ -9,7 +9,7 @@ using Arcanum.Simulation.Ai;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-AI-1530 (ledger VB2-6): the enter-combat (13, 0x4AAE29) and exit-combat (14, 0x4AAF32) scripts of the danger setter through the use-script host (<see cref="AreaUseScriptHost.RunDangerPoint"/>) over an invented content stack and map
 /// (no original data): the setter's target is the triggerer, the script's global flag write reaches the session, and the session's danger setter asks the host when an NPC enters and when it leaves a fight, never when it stays in one.</summary>

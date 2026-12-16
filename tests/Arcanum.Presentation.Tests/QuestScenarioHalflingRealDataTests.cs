@@ -1,10 +1,10 @@
+using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core.Scenario;
 using System.Runtime.CompilerServices;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-SCRIPT-4294 scenario (<c>DAT_ROOT</c>, the game folder): the NPC of the shown Shrouded Hills map whose heartbeat is script 2749 destroys itself by that heartbeat (its line 1 is a destroy), the case

@@ -5,7 +5,7 @@ using Arcanum.Simulation.Locks;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-AI-4169 (ledger DN1-DN3): who handles a door and what a lock is to it: the hero and its followers, a free NPC and an NPC that cannot handle portals, in both rule modes.
 /// Invented portals; no original data.</summary>

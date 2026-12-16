@@ -1,8 +1,8 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// ARC-DEV-109 (MIG16 S2): the viewer's one interface mode stack and the hosts of its window modes. A window opens by asking the stack

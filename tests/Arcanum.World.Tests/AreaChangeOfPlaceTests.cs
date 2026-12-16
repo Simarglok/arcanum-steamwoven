@@ -1,11 +1,10 @@
 using Arcanum.Data.Maps;
 using Arcanum.Scripting.Scr;
 using Arcanum.Simulation.ChangeOfPlace;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-DEV-113 (MIG11 S2): the request a viewer transfer makes (ledger TR1–TR3; action 102 read again at 0x449A85).
 [TestClass]

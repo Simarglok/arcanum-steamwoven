@@ -6,11 +6,10 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-007 character sheet over invented values (no original data): what it shows of the session hero, the
 /// effect marks, the partial resistances, the refusals, the experience data the hero load brings and keeps over a quick load.</summary>

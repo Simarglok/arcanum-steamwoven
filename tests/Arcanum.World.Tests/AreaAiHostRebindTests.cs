@@ -6,11 +6,10 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-119 (MIG9 S5c): the AI host is the map's, not the window's. A window move gives the running host the next window's scene (<see cref="AreaAiHost.Rebind"/>):

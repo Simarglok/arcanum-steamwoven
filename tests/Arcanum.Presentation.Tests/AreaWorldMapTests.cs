@@ -1,15 +1,16 @@
 using System.Text;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Travel;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-048 world-map journey over an invented 40 × 40 start map (no original data): waypoints by pixel and area,
 /// the route, the steps with game time and discovery in the session, the landing, a refused route and the picture.</summary>

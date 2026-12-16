@@ -8,7 +8,7 @@ using Arcanum.World;
 using GamepadLab.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-4061 (ledger ATB10, ATB16, ATB25, ATB26, ATB32, ATB33): the combat-mode, idle-restart and auto-animator fidgets as held goal-2 runs. Invented sectors and NPCs (the rebind

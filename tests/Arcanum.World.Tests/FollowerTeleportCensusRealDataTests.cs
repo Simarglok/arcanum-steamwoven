@@ -4,7 +4,7 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4278 opt-in census (DAT_ROOT = the game folder): every reachable context (<see cref="InstalledScriptRoots"/>: attachments, tiles, sectors, dialog return lines and call chains) of a script with a teleport

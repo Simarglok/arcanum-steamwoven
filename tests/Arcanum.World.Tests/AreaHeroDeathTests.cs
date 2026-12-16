@@ -1,9 +1,8 @@
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-026 the hero's death: the delayed event, the menu retry, the slides and the reset (ledger PD1–PD9); ARC-UI-028
 /// the Steamwoven box that offers the newest save before the reset.</summary>

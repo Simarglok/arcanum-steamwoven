@@ -6,7 +6,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4500 (ledger IAT40; exe 0x43CCA0 → 0x45E180 → 0x4639E0 → 0x467860 → 0x466E50): the inventory-on-destroy walk of an NPC with the shown map's use host answering. The party links go first, then per item (the list last item first) the item
 /// leaves the list, its wield off (25, a worn place) and remove item (28) run at their lines and the item is dropped before the next is taken, so an item's scripts see the earlier ones already on the ground; the destroyed flag is last. On main every script was

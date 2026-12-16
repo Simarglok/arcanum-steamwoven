@@ -1,12 +1,12 @@
 using Arcanum.Data.Characters;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-064: the barter window's original layout (ledger BW1–BW5): the background by the follower rule, the shown grid from
 /// y 168 with 7 rows and its scroll, the gamble box, the hit test, a buy and a sale by drag, the round view's art and the quote line

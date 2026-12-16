@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-DEV-050: the debug mode of a run, a development aid that is never gameplay. It is off unless the start passes the lone user

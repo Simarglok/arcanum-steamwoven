@@ -6,7 +6,7 @@ using Arcanum.Simulation.Goals;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-3609: the PC victim's response (0x4A9AD0). An attacked hero attacks back outside a round with the auto attack option on when its goals allow it (no main run, or an idle one). Invented

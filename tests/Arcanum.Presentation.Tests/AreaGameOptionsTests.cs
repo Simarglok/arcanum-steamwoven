@@ -1,11 +1,11 @@
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-013 options window (ledger OP1–OP8): the original's table, the menu's window 6, the values and the settings file;
 /// ARC-UI-014 its project control, the rule mode.</summary>

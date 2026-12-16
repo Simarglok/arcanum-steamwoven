@@ -3,7 +3,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-WORLD-063 census (DAT_ROOT = the game folder): the junk piles (containers of prototype 3043, description 3023)
 /// the 80 interiors' data place, with their object flags; the session's piles are its own, and a map's piles are not ready.</summary>

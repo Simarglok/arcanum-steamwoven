@@ -1,9 +1,8 @@
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-SCRIPT-4011 (ledger IV86-IV88) opt-in (DAT_ROOT): installed items placed on the main map with an insert-item script (the statue 15085 also a remove-item script) run them on the way back: given to an NPC and
 // taken back, dropped and picked up again. A first-pickup script that removes itself (6051) runs once and leaves nothing to run.

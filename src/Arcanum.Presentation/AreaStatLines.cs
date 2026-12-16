@@ -3,7 +3,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Session;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-1924 (ledger IW46): the weapon stat lines (0x556220) and the armour stat lines (0x5566B0) the inventory windows' hot spots show in the bottom strip's message window.

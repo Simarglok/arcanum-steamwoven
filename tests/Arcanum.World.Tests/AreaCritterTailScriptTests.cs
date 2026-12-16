@@ -7,7 +7,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1771 (ledger CS12–CS14): the use-script host's answers to obj has bad associates (11) and obj is monster of type (19) over an invented map and the session's party, spell flags, object flags and critter flags, and a script run under the placed set

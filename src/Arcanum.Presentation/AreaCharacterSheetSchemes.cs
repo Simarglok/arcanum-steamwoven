@@ -1,6 +1,6 @@
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-1742: the original look of the character sheet's auto-level scheme page (window 0x64CA60, art 567, created by 0x55D060, drawn by 0x55D210,

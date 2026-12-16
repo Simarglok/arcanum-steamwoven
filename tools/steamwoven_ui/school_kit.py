@@ -57,7 +57,7 @@ except ImportError:  # run as a script
 Image = pngio.Image
 TOOL_VERSION = 2            # 1 was the first, rule-F build (the coloured dome and the symbol rebuilt; rejected 2026-11-25)
 MANIFEST = HERE / "kit.json"
-ROUND_PARTS_SOURCE = HERE.parents[1] / "tools" / "terrain-viewer" / "Core" / "AreaKitRoundParts.cs"   # the viewer's table of the round parts (the circle of each art) and the shadow's numbers
+ROUND_PARTS_SOURCE = HERE.parents[1] / "src" / "Arcanum.Presentation" / "AreaKitRoundParts.cs"   # the viewer's table of the round parts (the circle of each art) and the shadow's numbers
 PACK_DIR = "hd-packs/interface-redraw-4x"   # under `local/`
 STATE_FRAMES = {"idle": 0, "hover": 2, "pressed": 1}   # the pack's frame of each state (the original's order: f0 idle, f1 pressed, f2 hover)
 OVERSHOOT = 0.5             # units: how far the cut's circle may lie beyond the art's rectangle (the ring of a few arts touches the frame's edge; the frame cuts it there, as at run time)

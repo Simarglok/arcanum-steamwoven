@@ -1,13 +1,14 @@
 using Arcanum.Data.Area;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-RENDER-039: the hero's low attack (21) and throw (14): which ART an attack plays and at which rate (ledger WA4, WA5,
 /// WA9, MA1). Synthetic ARTs, archives and object rows only.</summary>

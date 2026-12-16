@@ -1,9 +1,8 @@
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-063: the lift of a held item onto the game cursor (ledger IW18, TT1) and the held cursor's image (CU7), no game data.</summary>
 [TestClass]

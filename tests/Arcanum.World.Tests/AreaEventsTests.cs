@@ -3,11 +3,10 @@ using Arcanum.Data.Scripts;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-WORLD-039 (event-queue slice E3), MIG12 S4 (ARC-DEV-123): the world runtime's frame step over the session's event queue
 /// (the pump of the viewer moved there). Entity ids, facts and scripts are invented. Game time is 8 times the host time that the

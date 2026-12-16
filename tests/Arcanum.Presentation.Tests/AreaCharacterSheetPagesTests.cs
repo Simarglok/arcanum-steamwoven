@@ -1,13 +1,13 @@
 using System.Text;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Skills;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-076 skills and tech pages of the character sheet (ledger CHW10–CHW16): the layout tables, the gauge and the degree colours,
 /// the hover texts, on invented tables (no original data).</summary>

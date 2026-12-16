@@ -6,11 +6,10 @@ using Arcanum.Data.Messages;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
 using Arcanum.Simulation.Reputation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-WORLD-058: the AREA viewer's greeting seam: the NPC's facts from its stored fields, its override script, the
 /// reputation candidates for its origin and faction, the session's labelled rolls and dialog rules, the texts of the module.</summary>

@@ -5,7 +5,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1514 (VBG3, 0x4A9F10): a neutral bystander that is no guard and perceives the victim of an attack is sent into FLEE from the attacker through the danger setter (0x4AABE0, state 2); the

@@ -2,11 +2,10 @@ using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Locks;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-COMBAT-008: the viewer's attackable objects over invented rows (no original data): a door, a window, a container, a
 /// junk pile, scenery and a trap, their baselines from stored fields, and what the session destroyed or switched off.</summary>

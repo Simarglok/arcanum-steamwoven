@@ -1,7 +1,7 @@
 using Arcanum.Data.Hd;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>What the frame source knows about one HD question right now.</summary>
 public enum HdSourceState { Unknown, Pending, Ready, Refused }

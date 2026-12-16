@@ -1,11 +1,10 @@
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Tests;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using static Arcanum.TerrainViewer.Tests.AreaAiRouteTests;
+using static Arcanum.World.Tests.AreaAiRouteTests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-MAGIC-036 (MA-5, ledger MV1–MV3): the AI host's immediate path relocation of an NPC or companion (the spell Movement component's type 0, 0x455350) over the invented 32 × 32 map of the route tests and an

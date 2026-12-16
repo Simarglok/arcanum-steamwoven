@@ -4,11 +4,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1755 (VB2-2 gap d): an NPC whose COMBAT_FOCUS is an object that is no critter (a trap's shooter object) runs the spell and item chooser over the object as its target. The original chooser 0x4ABC70 → 0x4ABF10 reads no

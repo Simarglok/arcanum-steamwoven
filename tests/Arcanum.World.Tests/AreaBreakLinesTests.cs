@@ -4,11 +4,10 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4548: the lines a container's break printed (its items' remove-item scripts) reach what the viewer shows after the hero's attack, a spell's or script's damage and an NPC's strike. An invented chest of one ring whose

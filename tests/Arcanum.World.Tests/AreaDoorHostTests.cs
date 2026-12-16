@@ -4,11 +4,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Locks;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-138 (MIG13 S7, goal-table.md §3.5, GT38–GT51): the door host over a session and invented portals. A door's change is its own goal run stepped by the frame step on the animation clock:

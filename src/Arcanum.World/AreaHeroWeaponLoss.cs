@@ -3,7 +3,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.World;
 
 /// <summary>
 /// ARC-COMBAT-1738 (ledger OH3, PI5; the damage step 0x4B4390 and its item-loss branches, messages 0x13, 0x16 and 0x17): whether an attack that struck the hero took its wielded

@@ -7,7 +7,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-3665: the PC victim's response in turn-based combat (0x4A9AD0 → 0x4B6E70). A hero hit out of combat mode enters it, the entry starts a round and the turn goes to the attacker. Invented

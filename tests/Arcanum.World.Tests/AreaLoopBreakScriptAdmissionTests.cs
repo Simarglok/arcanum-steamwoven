@@ -4,7 +4,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1166 (E5-e, ledger PG15): the use host's set holds loop break (20); the opt-in check counts the installed scripts that use it and how many each set admits whole.</summary>
 [TestClass]

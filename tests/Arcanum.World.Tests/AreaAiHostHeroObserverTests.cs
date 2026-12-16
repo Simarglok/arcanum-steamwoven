@@ -6,7 +6,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1773 (ledger CS5, CS6, CS11; 0x4AF260 and 0x4AF470 through the script conditions 28 and 29): the AI host answers a script's obj can see obj and obj can hear obj with the hero as the observer. Sight takes the hero's facing from the scene

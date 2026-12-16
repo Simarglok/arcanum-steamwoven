@@ -7,7 +7,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-SCRIPT-4021 census (DAT_ROOT = the game folder, ledger IV101): the placed NPCs of the 79 maps map mode opens whose auto-level scheme buys spells, tech degrees or tech skills (a magick or tech point write), those whose
 /// dialog can join them, and those placed wearing or carrying an item with a wield-on or wield-off script.</summary>

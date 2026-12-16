@@ -1,8 +1,8 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-2452: the Steamwoven prototype's plan (strip scale and places from the layout model) (the generated board is retired, ARC-UI-3143)</summary>
 [TestClass]

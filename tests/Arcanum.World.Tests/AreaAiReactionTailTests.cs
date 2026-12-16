@@ -4,11 +4,10 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1521 (VBG10, VB2-12): the tail of the reaction to an attack (0x4AA620). A surrendered NPC that keeps its surrender to another source runs the flee goal away from the new attacker (the

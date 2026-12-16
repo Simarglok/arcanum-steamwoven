@@ -1,5 +1,4 @@
 using Arcanum.Data.Terrain;
-using Arcanum.TerrainViewer.Core;
 using Godot;
 
 namespace Arcanum.TerrainViewer;

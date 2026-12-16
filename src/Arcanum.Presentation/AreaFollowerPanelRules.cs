@@ -1,6 +1,6 @@
 using Arcanum.Simulation.Party;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The state a menu row is drawn in (ledger FP8): normal white, greyed mid grey, or the bright colour under the pointer.</summary>
 public enum FollowerMenuRowState { Normal, Greyed }

@@ -50,7 +50,7 @@ class ZoneTableTests(unittest.TestCase):
         known = smoke.map_stages()
         for path in ("src/Arcanum.Godot/LauncherPanel.cs", "src/Arcanum.Godot/LauncherPanelSteam.cs",
                      "src/Arcanum.Godot/TerrainViewerGameFolder.cs", "tools/terrain-viewer/Godot/TerrainViewerLauncherTest.cs",
-                     "tools/terrain-viewer/Core/LauncherScreen.cs", "src/Arcanum.Session/Launcher/LauncherSettings.cs"):
+                     "src/Arcanum.Presentation/LauncherScreen.cs", "src/Arcanum.Session/Launcher/LauncherSettings.cs"):
             selection = smoke_zones.select_zones([path])
             self.assertIn("launcher", smoke_zones.stages_of(selection.pr_zones, known), path)
 
@@ -98,7 +98,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_ordinary_game_code_selects_the_core(self) -> None:
         selection = self.select("src/Arcanum.Session/GameSessionHeal.cs", "src/Arcanum.Godot/AreaInventoryPanel.cs",
-                                "tools/terrain-viewer/Core/AreaMainMenu.cs", "docs/x.md")
+                                "src/Arcanum.Presentation/AreaMainMenu.cs", "docs/x.md")
         self.assertEqual(selection.zones, (CORE,))
         self.assertEqual(selection.because[CORE][0], "src/Arcanum.Godot/AreaInventoryPanel.cs")
 
@@ -124,7 +124,7 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(self.select(path).zones, (), path)
         self.assertEqual(self.select("src/Arcanum.Godot/Arcanum.TerrainViewer.csproj").zones, (COMPLETE,))
         self.assertEqual(self.select("src/Arcanum.Executable/PeImage.cs", "src/Arcanum.Input.Godot/GodotInputAdapter.cs",
-                                     "tests/Arcanum.TerrainViewer.Tests/GridWireFixture.cs", "arcanum").zones, (CORE,))
+                                     "tests/Arcanum.World.Tests/GridWireFixture.cs", "arcanum").zones, (CORE,))
 
     def test_neighbouring_walk_and_click_files_add_their_zones(self) -> None:
         for path in ("src/Arcanum.World/AreaRealSteps.cs", "src/Arcanum.Simulation/Travel/WorldRoute.cs",
@@ -263,7 +263,7 @@ class ZonePlanTests(unittest.TestCase):
         self.assertGreaterEqual(long.estimate, 45 * 60)  # the declared seconds follow the minutes too
         self.assertIsNone(self.plan("pr", "--stages", "cast", "--no-build")[0].timeout)
         self.assertIsNone(smoke.soak_timeout(["soak"], (("ARC_SOAK_STAGE_MINUTES", "many"),)))  # the viewer refuses it itself
-        for touched in ("tools/terrain-viewer/Godot/TerrainViewerSoakSmoke.cs", "tools/terrain-viewer/Core/ViewerSoak.cs"):
+        for touched in ("tools/terrain-viewer/Godot/TerrainViewerSoakSmoke.cs", "src/Arcanum.Presentation/ViewerSoak.cs"):
             self.assertNotIn(SOAK, smoke_zones.select_zones([touched]).zones)
 
     def test_the_crash_site_zone_is_the_crash_site_smoke_step_alone(self) -> None:

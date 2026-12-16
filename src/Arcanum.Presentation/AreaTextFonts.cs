@@ -2,7 +2,7 @@ using Arcanum.Data.Content;
 using Arcanum.Presentation.Hud;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One placed line of art-font text: its offset from the text's rectangle and its glyphs (each with its x from the line's left).</summary>
 public sealed record AreaArtTextLine(int X, int Y, IReadOnlyList<(int X, AreaArtGlyph Glyph)> Glyphs);

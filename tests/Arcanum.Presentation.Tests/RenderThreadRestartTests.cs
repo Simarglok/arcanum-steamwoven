@@ -1,7 +1,7 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-RENDER-3420: the one restart into the engine's separate rendering thread.</summary>
 [TestClass]

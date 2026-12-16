@@ -6,7 +6,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>One window move of a <see cref="QuestWindowWalk"/>: the centre sector left and entered, the cell the actor stood on and whether the walk resumed its goal in the new window.</summary>
 public sealed record QuestWindowMove(AreaSectorCoordinate From, AreaSectorCoordinate To, AreaStepCell Actor, bool Resumed, long LoadMs);

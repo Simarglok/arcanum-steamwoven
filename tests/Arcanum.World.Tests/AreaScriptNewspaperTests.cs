@@ -5,11 +5,10 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1764 (ledger NP9–NP12): the dialog host answers queue newspaper (85) through the session's queue and float newspaper headline (86) through its float list, with the headline of the
 /// module's newspaper file; a host without the file floats nothing and stops nothing.</summary>

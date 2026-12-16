@@ -4,12 +4,11 @@ using Arcanum.Simulation.Animation;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using static Arcanum.TerrainViewer.Tests.AreaCompositionFixture;
+using static Arcanum.World.Tests.AreaCompositionFixture;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-RENDER-035: the scenery animation loop (ledger AS1–AS7) on synthetic scenery.</summary>
 [TestClass]

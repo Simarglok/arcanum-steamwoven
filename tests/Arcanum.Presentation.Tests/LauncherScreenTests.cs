@@ -1,10 +1,10 @@
 using Arcanum.Data.Content;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Session.Launcher;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-014: the launcher screen's rules (when it shows, the folder, rules, show-at-start, Play and Reset) on synthetic folders.</summary>
 [TestClass]

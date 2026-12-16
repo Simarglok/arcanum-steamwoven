@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-SCRIPT-4149: one step of a scenario: what the hero does (<see cref="Act"/>) and the key events it must leave in the log, in order, by ids (<see cref="Expect"/>). Only the kinds the expected list

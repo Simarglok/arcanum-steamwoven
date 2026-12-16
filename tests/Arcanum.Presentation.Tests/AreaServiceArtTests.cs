@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Simulation.Equipment;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1765: the item identify and repair windows' original layout (ledger IS2, IW20, IW26–IW27: the own window's frame with the NPC's image at half size and its quote line, no boxes;
 /// no game data).</summary>

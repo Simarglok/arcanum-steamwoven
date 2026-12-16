@@ -1,6 +1,6 @@
 using Arcanum.Scripting.Scr;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-3527: the first line of a dispatch that failed alone, in execution order.</summary>
 internal static class ScrFailureAsserts

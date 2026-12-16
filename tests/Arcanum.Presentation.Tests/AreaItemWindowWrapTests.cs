@@ -1,8 +1,8 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// ARC-UI-1115: a line of the item window that is longer than its rectangle (0x554F10 draws every line through the text draw 0x550A10,

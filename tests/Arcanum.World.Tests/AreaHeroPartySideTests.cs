@@ -3,11 +3,10 @@ using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-WORLD-067: the viewer builds the PC side of the party rules from the session hero when there is one, else from the labelled
 // diagnostic profile (charisma 8, level 1, no Persuasion). The hero is invented (charisma 13, alignment 40).

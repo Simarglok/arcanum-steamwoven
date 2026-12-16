@@ -8,11 +8,10 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-WORLD-106: the viewer's NPC combat values read what the session's NPC wears (invented values, no original data): a guard
 /// (0) wearing a torch (1) in its shield slot with a cup (2) in its pack; a break takes the torch off its build, and after a regeneration

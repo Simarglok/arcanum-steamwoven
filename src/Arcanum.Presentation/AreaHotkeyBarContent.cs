@@ -2,7 +2,7 @@ using Arcanum.Data.Content;
 using Arcanum.Presentation.Hud;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-UI-027: the hotkey bar's interface art from the game folder (<see cref="HotkeyBarRules.ArtNumbers"/>: the slot art, the
 /// light button, the skill-bar arts and the spell icons); ARC-UI-053: with the spell pane's (<see cref="SpellPaneRules.ArtNumbers"/>: its

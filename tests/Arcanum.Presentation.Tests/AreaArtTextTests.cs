@@ -1,8 +1,8 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-070 art-font text blend (ledger MW31): the blend of a font's flags, the original's arithmetic for one pixel, the
 /// glyph pixels a premultiplied-alpha canvas draws and the reference render, on synthetic values.</summary>

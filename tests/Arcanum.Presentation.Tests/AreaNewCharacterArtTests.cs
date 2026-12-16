@@ -1,10 +1,10 @@
 using Arcanum.Data.Characters;
+using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-068 new-character window art (ledger MW27–MW29): the art, the ten buttons' places, the name field's button and line,
 /// the hover bands and the description they choose, and the new character's view, on synthetic glyph frames and tables over the

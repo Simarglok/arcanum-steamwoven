@@ -20,7 +20,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 K = 3.6
-SRC = Path(__file__).resolve().parents[1] / "terrain-viewer" / "Core" / "AreaKitRoundParts.cs"
+SRC = Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "AreaKitRoundParts.cs"
 # art -> (master, the button's top left in page units, the table's dome centre in the art's units, the art size)
 SKILL_TABS = [(21, 17), (75, 17), (129, 17), (185, 17)]
 DISCIPLINE_TABS = [(8, 7), (34, 29), (61, 7), (88, 28), (116, 7), (142, 29), (171, 7), (198, 29)]

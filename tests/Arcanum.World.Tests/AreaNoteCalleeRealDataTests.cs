@@ -4,11 +4,10 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2806 (ledger TQ17, TQ18; issue #2806): opt-in real-data check (<c>DAT_ROOT</c>, the game folder) of the three notes of the loop shape (use scripts 1567, 1698, 1700, items of type 13): the use script loops over everyone near the note,

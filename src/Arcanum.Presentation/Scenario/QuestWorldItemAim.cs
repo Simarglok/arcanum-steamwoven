@@ -7,7 +7,7 @@ using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-DEV-4455 (viewer rules S1b): the item aiming cursor, the item use goals 39 and 41, the trap devices and the healing kit run in the kit through the host's own decisions

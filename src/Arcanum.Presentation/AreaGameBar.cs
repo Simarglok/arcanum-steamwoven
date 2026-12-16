@@ -3,7 +3,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Messages;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The two strips of the original's in-game interface (ledger GB1): the top strip window (0,0,800,41) and the bottom strip
 /// window (0,441,800,159) of the 800×600 screen.</summary>

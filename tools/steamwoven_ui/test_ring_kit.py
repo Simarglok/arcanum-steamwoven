@@ -424,7 +424,7 @@ class ViewerTableTests(unittest.TestCase):
     def test_the_viewers_ringed_buttons_are_this_tools_arts_with_their_circles(self):
         """ARC-UI-3347: `SteamwovenKitTable.RingFaces` names the plate of each ringed button outside the sheet's sockets, and `AreaKitRoundParts` holds its circle, as this tool's table does."""
         import re
-        source = (sk.HERE.parents[1] / "tools" / "terrain-viewer" / "Core" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        source = (sk.HERE.parents[1] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         block = source[source.index("RingFaces { get; }"):]
         block = block[:block.index("};")]
         viewer = {int(art): name for art, name in re.findall(r'\[(\d+)\] = "plate\.([a-z_]+)"', block)}

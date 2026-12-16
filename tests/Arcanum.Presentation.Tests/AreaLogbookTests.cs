@@ -1,16 +1,17 @@
 using System.Text;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-008 logbook over invented values and texts (no original data): entry order, date line, state labels and
 /// styles, the texts by intelligence, the notes and the refusal, and RQ through the conversation state.</summary>

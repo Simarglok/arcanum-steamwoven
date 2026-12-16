@@ -3,11 +3,10 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4092 (ledger NSC1, IAD1-IAD3): a talk's dialog script and a deferred call apply a fade and a make follow inside the action, over an invented content stack
 /// and map (no original data).</summary>

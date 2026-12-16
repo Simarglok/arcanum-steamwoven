@@ -5,7 +5,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4412 (ledger IAT38; exe 0x4654F0, 0x465170, 0x464C50 → 0x464C80, 0x464AE0): the hero's best-wield over the shown map's use host makes the original's moves one slot at a time (take-off, wield) and runs each
 /// item script at its line, so a later script reads what an earlier one did, a refused check puts the items back with their insertion scripts and a refused run never undoes the move (IAD4). On main a scripted choice was

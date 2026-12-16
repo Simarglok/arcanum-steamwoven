@@ -9,7 +9,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-3645 (slice 2o of epic #3523, ledger SS2) over invented slide scripts and an invented map (no original data): a slide run's effects are applied through the shared applier, by the shown map's use host

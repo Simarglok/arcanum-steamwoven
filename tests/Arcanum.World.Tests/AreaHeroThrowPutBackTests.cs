@@ -5,7 +5,7 @@ using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4478 (ledger IAT34, exe 0x54DE50, 0x575770 → 0x575930, 0x466640): a throw whose lift left the hero inactive (the wield off of installed script 30077 damages the wielder) ends at the click: the lifted item is put back, a worn one into its
 /// empty slot (wield on 24, then insert item 21), else the first pack cell that fits (21 only), else it stays on the tile; no get 4 and no throw script 6. On main the item stayed on the tile with the throw ended Changed.</summary>

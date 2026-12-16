@@ -4,7 +4,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-DEV-4515 (viewer rules slice S3b): the kit's projectiles. The rules are <see cref="AreaProjectileFlights"/> (Arcanum.World), the viewer's own; this world is their host program: the NPCs' arrows and thrown items launch

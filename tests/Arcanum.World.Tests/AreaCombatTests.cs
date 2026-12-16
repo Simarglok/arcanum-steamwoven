@@ -8,11 +8,10 @@ using Arcanum.Data.Terrain;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-COMBAT-005 viewer core: the attack playback, the status text, the facing, the fallen poses read on demand and the frame
 // overlay that holds them. Archives, ART and records are synthetic.

@@ -4,7 +4,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4380 (ledger IAT22): the examine run of a made item (<see cref="GameSessionOwner.RunItemExamine"/>, the session-level item host with the shown map's use host answering) applies its effect groups at their line in action order
 /// and consults no overlay set. On main the run planned them: an adjust stat was collected with the overlay that stops a later get stat, and a refused move applied nothing.</summary>

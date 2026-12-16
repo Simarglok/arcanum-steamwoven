@@ -5,7 +5,7 @@ using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-UI-051: the texts of the window's lines: <c>mes\inven_ui.mes</c> 9 (total weight), 6 (its unit), 10 (encumbrance),
 /// 11 (speed) and the encumbrance levels' names, <c>mes\critter.mes</c> 18 + level (0x45F930); the project's English when a file or line

@@ -2,7 +2,7 @@ using Arcanum.Input;
 using GamepadLab.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-GPAD-1374 (concept §0.1 to §0.4): the controller foundation the viewer hosts: the device in hand, its glyph family, the run-time
 /// switch of the scheme choice and the prompt line. Godot-free.</summary>

@@ -1,11 +1,10 @@
 using Arcanum.Data.Area;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-227: the pa condition's facts (an NPC's stored name number and mind-controlled flag by identity, ledger PN2) and the nk action's kill port in the AREA conversation host

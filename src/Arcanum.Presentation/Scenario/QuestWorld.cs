@@ -11,7 +11,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-SCRIPT-4149: the Godot-free world a headless quest scenario runs in: one shown map of the installed game, loaded by the viewer's own load operation, with the hosts the viewer builds

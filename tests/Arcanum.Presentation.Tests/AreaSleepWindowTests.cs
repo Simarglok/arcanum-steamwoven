@@ -1,7 +1,7 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1363: the sleep and wait window in the original's look (ledger SZ13, SWB6, SWB7): the layout and the push buttons.</summary>
 [TestClass]

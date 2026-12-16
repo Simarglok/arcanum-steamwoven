@@ -1,6 +1,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-RENDER-3427: the textures of the carried lights' lattice stay while the lattice fits them.</summary>
 [TestClass]

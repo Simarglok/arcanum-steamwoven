@@ -1,11 +1,10 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-RENDER-017 check (DAT_ROOT = the game folder): interiors load through the viewer's
 /// map path with a drawable plan, step evidence and a spawn the walker can leave.</summary>

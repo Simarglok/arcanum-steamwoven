@@ -1,7 +1,7 @@
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.World;
 
 /// <summary>
 /// ARC-UI-042: the tile under a point of the AREA viewer's world space, for the sound listener (the original puts it on the tile

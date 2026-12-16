@@ -1,11 +1,10 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-SCRIPT-4002 (ledger IV76-IV78) opt-in (DAT_ROOT): the installed script-made items with item-event scripts (create item, action 66, scripts 1299, 1596, 1604, 2639, 2641, 2676, 30284) run them on the hero's
 // moves: given to an NPC and taken back, dropped and picked up again, on the installed prototypes and Percival Toone's area; the one the session cannot run (a talisman to an NPC) is refused whole. ARC-SCRIPT-4010 (IV80, IV81): the crystal ball 15147,

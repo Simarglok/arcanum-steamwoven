@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 using Arcanum.Input;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-GPAD-1376: the evidence log's format, recorder and file; AC1 (off, local), AC2 (closed tokens only), AC3 (the summariser reads
 /// the same lines, checked against tools/input/evidence_summary.py's synthetic session).</summary>

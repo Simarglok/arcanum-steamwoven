@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Simulation.Technology;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-142 the schematic window's original look (ledger SW9–SW14): the layout tables as the executable's, the picture fit, the art list; no
 /// original data.</summary>

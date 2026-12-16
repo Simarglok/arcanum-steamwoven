@@ -1,12 +1,12 @@
 using Arcanum.Data.Traversal;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-DEV-051: the bug report's 120 s log, its folder beside the game or in the user folder, and its files.</summary>
 [TestClass]

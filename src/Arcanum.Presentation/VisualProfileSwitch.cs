@@ -2,7 +2,7 @@ using System.Text.Json;
 using Arcanum.Data.Hd;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The saved visual profile (ARC-RENDER-013 toggle protocol, step 2):
 /// <c>{"schema":1,"profile":"Legacy"|"Hd"}</c>. A missing, unreadable or unknown value loads as

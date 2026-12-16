@@ -6,7 +6,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1520 (VBG9; ledger AW18, VB3-16, VB3-17, VB3-18; 0x4AF260, 0x4AF470, 0x4AF640): the sight line and the sound line start at the

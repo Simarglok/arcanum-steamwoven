@@ -5,7 +5,7 @@ using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4473 (ledger IAT32; exe 0x464830, 0x4658E0, 0x463E20, 0x447220): a gold or ammunition move to a destination without a pile or stack changes its source first (the insert-item run, then the reduce or destroy) and only then makes the
 /// new destination object, so that object's get, insert check and insert-item see the reduced source; a refused new stack lies on the tile with its units while the source stays reduced, for the hero too; a refused restock line item runs its destroy script (2).

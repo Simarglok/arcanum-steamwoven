@@ -9,7 +9,7 @@ using Arcanum.Simulation.Ai;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-MAGIC-1167 (MA-10, ledger RZ1-RZ3): the raise script (point 18, 0x12) of a creature a heal brings back, through the use-script host (<see cref="AreaUseScriptHost.RunRaise"/>) over an invented content stack and map (no original data): the healer is the triggerer, a skip-default answer (or a script that runs past its last line) refuses the raise, run default does not; the opt-in check reads the installed scripts.</summary>
 [TestClass]

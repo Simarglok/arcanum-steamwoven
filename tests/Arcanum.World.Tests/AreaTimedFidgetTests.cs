@@ -7,7 +7,7 @@ using Arcanum.World;
 using GamepadLab.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-3979 (ledger ATB20–ATB29, TL30): the live timed random fidget: the 4 s chain on the real list and its life per setting, the pick and goal 2 on the picked critter, the frames of its

@@ -8,7 +8,7 @@ using Arcanum.Data.Terrain;
 using Arcanum.Simulation.Reaction;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One frame of a hover ring art: the visual record and frame key it is drawn under (a visual of its own, so the canvas
 /// uploads and draws it like any frame), its pixels, and the frame header's delta (<c>deltaX</c>, <c>deltaY</c>), which the ring's

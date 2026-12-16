@@ -4,11 +4,10 @@ using Arcanum.Data.Magic;
 using Arcanum.Data.Messages;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-MAGIC-008: the spells page of the character sheet (ledger SG1–SG8) over synthetic heroes and synthetic spell data
 /// (invented names, costs and values).</summary>

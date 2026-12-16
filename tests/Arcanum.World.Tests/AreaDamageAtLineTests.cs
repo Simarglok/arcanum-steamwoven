@@ -5,7 +5,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4360 (ledger IAT14, NSC1): the damage, heal, attack and add effect or remove effect requests of the heartbeat run apply at their line, in action order, through the paths the finish uses (invented content and map, no original
 /// data): each hook sees the state the earlier lines left and not the later ones, nothing of these groups is collected, and a request the host cannot plan is collected and holds the later ones back.</summary>

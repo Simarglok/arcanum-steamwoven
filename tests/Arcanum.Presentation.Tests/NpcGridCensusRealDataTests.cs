@@ -3,13 +3,13 @@ using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
 using Arcanum.Data.Inventory;
 using Arcanum.Data.Maps;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// ARC-AI-1654 census, opt-in (<c>DAT_ROOT</c>, the game folder): how full the installed NPC lists are as the original's room test (0x466510 → 0x4664C0) sees them. Every NPC holder of every installed whole map: its

@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-DEV-4315: the game's whole-session watchdog counters judge the same synthetic sessions as <c>tools/local_dev/log_watchdog.py</c>
 /// (the vectors file both read), and a report taken late names a hit whose lines left the 120 s log window.</summary>

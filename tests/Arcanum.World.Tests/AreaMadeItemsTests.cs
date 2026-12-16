@@ -5,9 +5,9 @@ using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using static Arcanum.TerrainViewer.Tests.AreaMadeItemFactsTests;
+using static Arcanum.World.Tests.AreaMadeItemFactsTests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-315 (B36, B01): the one answer to "is this entity an item the session made, and which prototype is it" that the readers looking an
 /// object row up by entity (projectile and thrown-item art, audio cues, the NPC armour read) share, over invented records (no original data): the hero's

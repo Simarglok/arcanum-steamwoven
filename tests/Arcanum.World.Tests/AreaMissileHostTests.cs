@@ -2,11 +2,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-139 (MIG13 S8, goal-table.md §3.5, GT52, GT56–GT58, GT62): the spell-missile host over a session and a fake cast host. A missile is a created object that owns its goal run, stepped by the frame

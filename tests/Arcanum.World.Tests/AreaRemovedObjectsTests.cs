@@ -1,11 +1,10 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-WORLD-065: an object the session destroyed or switched off no longer blocks a step through the live overlay
 /// (invented sector (0,0), open terrain, a blocking container on (11,10)).</summary>

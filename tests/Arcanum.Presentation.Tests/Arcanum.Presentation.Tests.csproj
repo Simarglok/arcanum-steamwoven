@@ -1,9 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Arcanum.TerrainViewer.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/Arcanum.Presentation/Arcanum.Presentation.csproj" />
+    <ProjectReference Include="../Arcanum.World.Tests/Arcanum.World.Tests.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="MSTest.TestFramework" />
     <PackageReference Include="MSTest.TestAdapter" />

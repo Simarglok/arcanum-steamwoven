@@ -1,7 +1,7 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1365: the experience progress strip of the bottom strip (ledger GB13, GB14; the draw 0x556C20): the table, the scaling of the
 /// progress, the whole pieces, the cut last row and the edges.</summary>

@@ -6,7 +6,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-021: one attack's floater outcome (<see cref="CombatFloaterHit"/>) from the session's results: the resolution, who took the

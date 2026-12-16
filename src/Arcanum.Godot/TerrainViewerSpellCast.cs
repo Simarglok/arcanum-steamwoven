@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Data.Area;
 using Arcanum.Input;
@@ -6,7 +7,6 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

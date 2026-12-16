@@ -1,9 +1,8 @@
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2824 opt-in census (DAT_ROOT = the game folder, ledger TQ17): the installed script lines that run call script at (55) and call script in (54), the scripts they

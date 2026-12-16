@@ -1,10 +1,10 @@
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-056 the original's cursor art (ledger CU1–CU6, CUA1): the art by mode, combat mode and called-shot key, the
 /// animation frames, and the installed art.</summary>

@@ -3,11 +3,10 @@ using Arcanum.Data.Maps;
 using Arcanum.Scripting.Scr;
 using Arcanum.Simulation.Movement;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-WORLD-4166 opt-in (DAT_ROOT): the installed Virgil stripped of what he wears, then given an armour and a weapon by the hero, wears them at his next best-items wield.
 [TestClass]

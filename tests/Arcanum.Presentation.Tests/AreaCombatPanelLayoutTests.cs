@@ -1,10 +1,10 @@
+using Arcanum.Presentation;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Skills;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-124 (ledger OH19): the combat panel of a hovered critter (0x554830) as the message window lays it out.</summary>
 [TestClass]

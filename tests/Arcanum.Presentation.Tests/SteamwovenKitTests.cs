@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-2461 (SWI-RUN-2, SWI-RUN-3, SWI-LAY-4, SWI-LAY-5): the kit set, its step choice, its composition into strips, caps, window backgrounds, plates and buttons, and the fallback when a part is missing. All with a synthetic kit.</summary>
 [TestClass]

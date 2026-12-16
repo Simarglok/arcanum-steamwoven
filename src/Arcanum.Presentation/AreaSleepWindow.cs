@@ -2,7 +2,7 @@ using Arcanum.Data;
 using Arcanum.Data.Content;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-1363 (ledger SZ13, SWB6, SWB7): the layout of the original's sleep and wait window (0x57B4F0), read from the 1.0.7.4 executable. The window is

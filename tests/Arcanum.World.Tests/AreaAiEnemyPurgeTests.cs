@@ -3,7 +3,7 @@ using Arcanum.Simulation.Ai;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1317 (ledger VAG6): the danger update's enemy-list pick purges entries of objects that no longer exist first, and the host writes the same purge to the saved list. Invented

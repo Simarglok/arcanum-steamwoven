@@ -1,8 +1,8 @@
+using Arcanum.Presentation;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1112: the Fate Point window (ledger FW1–FW6): the layout, the lines, the toggle buttons that follow the hero's fate and the open decision.</summary>
 [TestClass]

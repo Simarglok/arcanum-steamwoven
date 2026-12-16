@@ -1,6 +1,6 @@
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-1765: the parts of the item identify and repair window's original look that change from frame to frame (ledger IS2, IW20, IW26–IW27): the NPC's image art (null: none), the quote line's text

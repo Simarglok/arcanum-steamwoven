@@ -1,9 +1,8 @@
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2507 opt-in census (DAT_ROOT = the game folder, ledger TI5e): which installed scripts can run a dialog action (4) after a transform (40) in one run. The reach is the control flow of the lines with

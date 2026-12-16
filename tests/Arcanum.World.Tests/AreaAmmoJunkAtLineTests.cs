@@ -4,7 +4,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4519 (ledger IAT41; exe 0x4658E0, 0x578EA0, 0x463540): the remove-item run (28) of an ammunition stack a spend empties or the hero drops whole, and of the one item a dissolving junk pile releases, with the shown
 /// map's use host answering. Script 950 adjusts the hero's alignment by -200 and then reads it, setting the flag when it reads 100: the adjust applies at its line (once, nothing collected), the later read sees it, and the stack is deleted

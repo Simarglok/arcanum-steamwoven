@@ -9,7 +9,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-3942 (ledger TZ58-TZ61): a use run of the use-script host transforms the item in use. Synthetic rows and a synthetic script of the shape of the installed 1198

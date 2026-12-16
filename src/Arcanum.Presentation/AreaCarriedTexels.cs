@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-RENDER-3427: the textures the carried lights' lattice is written into. The lattice covers the lights where they stand, so its
 /// columns and rows change as a light moves by single pixels; the shader reads only the nodes inside the lattice's bounds, so the textures may be

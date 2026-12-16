@@ -1,10 +1,9 @@
 using Arcanum.Data.Maps;
 using Arcanum.Data.Traversal;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-WORLD-031 check (DAT_ROOT = the game folder): map mode reads each map's transitions from the content
 /// stack, opens interiors only, and loads a destination at its authored arrival.</summary>

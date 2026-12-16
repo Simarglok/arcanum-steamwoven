@@ -1,6 +1,6 @@
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-DEV-109 (MIG16 S2): what became of a request to open a window mode on the viewer's stack.</summary>
 public enum AreaWindowOpen

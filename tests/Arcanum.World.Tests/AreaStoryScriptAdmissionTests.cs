@@ -4,7 +4,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1165 (E5-c, ledger SQ1–SQ12): the viewer's script hosts hold the story and time commands of set S34 and answer them. The opt-in check counts the installed scripts that use one and how many each host
 /// set admits whole.</summary>

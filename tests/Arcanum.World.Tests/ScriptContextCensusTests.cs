@@ -3,7 +3,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-3524: the census walker over synthetic scripts (the installed data is read by <see cref="ScriptTriggerCensusTests"/>, opt-in).</summary>
 [TestClass]

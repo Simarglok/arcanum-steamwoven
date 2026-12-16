@@ -1,11 +1,10 @@
 using System.Diagnostics;
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4416 census (<c>DAT_ROOT</c> = the game folder; ARC-RENDER-027 and the headless half of the retired windowed <c>census</c> smoke stage): every map of the catalogue opens, in turn, through the

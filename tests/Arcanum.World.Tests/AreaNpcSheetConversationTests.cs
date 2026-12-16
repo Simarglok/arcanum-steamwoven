@@ -1,9 +1,8 @@
 using Arcanum.Scripting.Dialog;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-088: the AREA conversation host's window port for the dialog action c-e (ledger WN1, WN2): the talk ends and the host names
 /// the speaker whose sheet opens. Synthetic content: the invented SCR of <see cref="AreaReactionConversationTests"/> and an invented DLG whose

@@ -2,7 +2,7 @@ using Arcanum.Data.Traversal;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One directed step verdict as the movement authority returns it.</summary>
 public enum OverlayStepVerdict { Open, Blocked, Unknown, Unsupported }

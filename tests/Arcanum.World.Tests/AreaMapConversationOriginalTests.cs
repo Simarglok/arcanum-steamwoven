@@ -2,12 +2,11 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Scripting.Dialog;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Tests.Shared;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-WORLD-032 check (DAT_ROOT = the game folder): the dialog NPCs of every interior talk through the
 /// viewer's conversation host, from the map's own snapshot and the game's script content as map mode opens them (without
@@ -136,6 +135,6 @@ public sealed class AreaMapConversationOriginalTests
         pins.AddRange(stops.Select(s => $"{s.Key}|{s.Value}"));
         pins.Add($"floated lines|{floated.Count}");
         pins.AddRange(floated.GroupBy(f => f, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"floated {g.Key}|{g.Count()}"));
-        RealDataPins.Verify("tests/Arcanum.TerrainViewer.Tests/AreaMapConversationOriginalTests.pins.txt", TalkQuerySource, pins);
+        RealDataPins.Verify("tests/Arcanum.World.Tests/AreaMapConversationOriginalTests.pins.txt", TalkQuerySource, pins);
     }
 }

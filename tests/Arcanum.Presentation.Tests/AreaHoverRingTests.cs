@@ -3,11 +3,12 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 using Arcanum.Data.Messages;
 using Arcanum.Data.Terrain;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1117 (ledger OH2, OH4): the hover rings' rules over invented records and an invented game folder (no original data).</summary>
 [TestClass]

@@ -1,6 +1,5 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Objects;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.World;

@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-2771 (FR-UI-003): which Godot window mode "fullscreen" means on a platform. On macOS Godot's plain <c>Fullscreen</c> is the system's

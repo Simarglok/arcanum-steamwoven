@@ -3,7 +3,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-1932 (ledger VC38, VCG11): an NPC whose attack ART exists in no file after the missing-art repair fails the attack's start node

@@ -1,10 +1,9 @@
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-195: the AREA conversation host passes the companion port, so the fo condition and the wa, lv, so and sc actions read and change the speaker's party record in the session.

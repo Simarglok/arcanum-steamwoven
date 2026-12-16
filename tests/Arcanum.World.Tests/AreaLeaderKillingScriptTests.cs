@@ -5,11 +5,10 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2859 (TQ25, ledger LK1–LK3): a follower's leader-killing script (attachment point 20, the loop of the kill step 0x45DA20) through the use-script host (<see cref="AreaUseScriptHost.RunLeaderKilling"/>) over an

@@ -4,12 +4,11 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1481 (ledger VT1–VT6): the vitals commands of the use host's set (get hit points 107, get fatigue points 108, heal poison 128, and get stat of the poison level 24) over an invented content stack and map, for the PC (the session's
 /// life) and an NPC of the shown map (the world's <see cref="AreaScriptWorld.Vitals"/>); the writes go to <see cref="AreaScriptWorld.ScriptHealLife"/>. The food use script 30282 itself is checked against the installed data in the opt-in test.</summary>

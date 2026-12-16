@@ -6,11 +6,10 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4308: the parts ARC-SCRIPT-4298 lifted from the viewer into Arcanum.World had only the smoke stages behind them. Their branches, over invented portals and the strict owner fixture's companion

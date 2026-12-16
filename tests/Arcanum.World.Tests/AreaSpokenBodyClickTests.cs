@@ -2,7 +2,7 @@ using Arcanum.Simulation.Goals;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-304 (GT115): the click on a dead critter resolves to the talk (goal 21) when the body carries the spoken-with-dead spell flag and to the loot (goal 81) otherwise; the

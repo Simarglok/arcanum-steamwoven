@@ -1,11 +1,10 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-WORLD-066: the inventory and loot windows show an ammunition stack's units (invented seed: a corpse with cells, cells and
 // bullets on the ground).

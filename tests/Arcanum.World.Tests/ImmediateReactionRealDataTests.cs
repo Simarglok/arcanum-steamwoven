@@ -1,9 +1,8 @@
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4090 opt-in pin (DAT_ROOT = the game folder, ledger IAR4, IAD2): the installed script with a line that reads a reaction and can be reached after a line that changes

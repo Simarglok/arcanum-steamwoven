@@ -7,11 +7,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Technology;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-305 (B36, B01): the inventory host reads the facts of an item the session made (a <c>made:</c> entity, no object row in any map)
 /// from its prototype: wear slots, use facts and the window's lines, over invented records (no original data). The hero assembles a product whose

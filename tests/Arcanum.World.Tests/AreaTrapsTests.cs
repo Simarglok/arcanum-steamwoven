@@ -7,11 +7,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Traps;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-WORLD-110: the viewer's trap host over an invented content stack and map (scripts, entities, cells and flags are
 /// invented): the trap baseline of a row, a use that meets a trap before the use script, the walk's check of the next tile, the step onto a

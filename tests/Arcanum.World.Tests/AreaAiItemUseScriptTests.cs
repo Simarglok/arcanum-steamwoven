@@ -7,11 +7,10 @@ using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Goals;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1590 (item use 0x462CC0 → the use script 0x441980, ledger IU2, VT8): the AI host's item use of a food an NPC holds over invented rows, no original data. The scene's <see cref="AreaAiScene.ItemUseScript"/> runs the use script with the NPC as the user and the use's target as

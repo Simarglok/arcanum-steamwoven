@@ -7,7 +7,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4358 (ledger IAT11, NSC1): create object, create item, transfer item, destroy item named, set lock state and toggle open or closed of the heartbeat run apply at their line, in action order, through the
 /// paths the finish uses (invented content stack and map, no original data): the next line reads the host's state, no overlay is consulted, and a request collected earlier keeps the later ones collected (the guard).</summary>

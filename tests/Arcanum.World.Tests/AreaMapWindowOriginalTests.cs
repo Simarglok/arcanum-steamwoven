@@ -1,10 +1,9 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Maps;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-RENDER-024 check (DAT_ROOT = the game folder): the main world map loads in map mode as a window
 /// around its map-list start (the new-game start), around a sector asked or around a transfer arrival, with a drawable plan,

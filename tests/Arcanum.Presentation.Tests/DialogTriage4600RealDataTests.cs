@@ -1,17 +1,17 @@
 using System.Text.Json.Nodes;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Party;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-SCRIPT-4600 triage probe (<c>DAT_ROOT</c> = the game folder, <c>ARC_REPORT_ROOT</c> = the folder that holds the owner's Ctrl+B report folders, which stay local): it replays

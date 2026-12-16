@@ -1,8 +1,8 @@
+using Arcanum.Presentation.Scenario;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-SCRIPT-4300 scenario (<c>DAT_ROOT</c>, the game folder): the herbalist Ristezze's talk (dialog script 1040, quest 1037) of owner reports 2026-12-06 19-31-08, 19-45-55 and 19-47-40

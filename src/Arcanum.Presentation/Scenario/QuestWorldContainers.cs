@@ -2,7 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-DEV-4417 (viewer rules S1): the hero's open of a container in the kit, headless: the same <see cref="AreaContainerOpening"/> the viewer's click calls (the open attempt, the unlock and use

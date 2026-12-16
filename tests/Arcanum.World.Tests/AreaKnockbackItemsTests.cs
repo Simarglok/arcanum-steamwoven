@@ -5,11 +5,10 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-MAGIC-1230 (UO2-UO6 of ARC-RES-1109): an item lying on the ground is pushed by the knockback host through the session's ground cell, in the run of an NPC; the cast map answers its weight (the "weight below 5" area test) and

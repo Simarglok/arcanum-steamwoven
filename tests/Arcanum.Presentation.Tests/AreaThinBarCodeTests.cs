@@ -1,8 +1,8 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-3060: the four thin bars the HD pack has no frame for, drawn by code under the HD option (synthetic: no game art).</summary>
 [TestClass]

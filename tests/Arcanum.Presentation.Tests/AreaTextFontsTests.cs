@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-DEV-156 (B27, B28): the original's text fonts (art 27 and 229) as the message window, the pane names, the tooltip and the
 /// floaters place them (ledger ML4, ML6, HK21, CH10, MW26), on synthetic glyph frames.</summary>

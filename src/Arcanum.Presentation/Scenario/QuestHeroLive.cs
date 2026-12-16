@@ -8,7 +8,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-SCRIPT-4321: the scenario kit's live side of the one hero adapter (<see cref="HeroAdapter"/>, Arcanum.World, which the viewer uses too): the hero's body in the kit (the route follower and the grid actor, driven

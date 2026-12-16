@@ -7,7 +7,7 @@ using Arcanum.Simulation.Equipment;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-1121 (B30, IW25, IW29, IW41–IW43): the combat host reads the loot window's doll numbers for a body (invented values, no original data): a guard (0) wearing a
 /// body armour (1) at 1006 with normal resistance 20.</summary>

@@ -2,11 +2,10 @@ using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-DEV-080 (GI6 follow-up): the viewer's new sessions are seeded from the clock the way the original seeds its process generator,
 // so a load right after a relaunch under the Original setting does not start from a fixed seed; tests and smokes keep seed 0.

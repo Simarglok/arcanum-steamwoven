@@ -5,11 +5,10 @@ using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-004 viewer inventory host over an invented map (no original data): targets, taken items, transfers,
 /// window lines, re-attach after a load and the dialog port.</summary>

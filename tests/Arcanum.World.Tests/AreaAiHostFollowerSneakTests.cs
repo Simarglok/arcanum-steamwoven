@@ -7,7 +7,7 @@ using Arcanum.Simulation.Skills;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1560 (VBG7 for followers; ledger AW4, AW5; 0x45EDE0 with a follower as the prowler, 0x4AF260, 0x4AF470, 0x4AB460, 0x4AB990): a

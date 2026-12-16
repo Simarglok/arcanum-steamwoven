@@ -1,13 +1,13 @@
 using System.Text;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-066 pre-made browser art (ledger MW17–MW21, MW26): the art, the buttons' and fields' places, the stats' order and labels,
 /// the centring and the story's lines, and the browsed hero's view, on synthetic glyph frames and tables.</summary>

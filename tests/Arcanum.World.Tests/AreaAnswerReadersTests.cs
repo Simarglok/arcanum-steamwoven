@@ -4,11 +4,10 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4463 (ledger IAT33, IAD4, IAT28): the readers of a run's skip-default answer other than the destroy, dying, damage, will-KOS and examine readers of #4378 read the answer of a run the host refused after a line applied at
 /// its line, as the original's dispatcher returns it (0x441980 has no refusal). Scripts: 870 sets flag 2370, asks for a teleport of its attachee (refused by this host after the flag applied) and skips the default; 871 the same with

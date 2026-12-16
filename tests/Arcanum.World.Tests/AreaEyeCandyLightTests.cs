@@ -5,11 +5,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Goals;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-MAGIC-1229 (ledger IW2–IW5): the live light of a lit eye candy (Illuminate) is answered by the overlay host while its run is shown, in the first free of the owner's four overlay light slots.</summary>
 [TestClass]

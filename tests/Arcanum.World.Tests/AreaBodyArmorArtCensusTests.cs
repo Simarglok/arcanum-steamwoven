@@ -3,11 +3,10 @@ using Arcanum.Data.Inventory;
 using Arcanum.Data.Maps;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Sound;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-2351 (ledger AR8): how many installed NPCs show an armour part in their stored current art (field 1) against the body armour (slot 1006) their map data lists in their inventory.</summary>
 [TestClass]

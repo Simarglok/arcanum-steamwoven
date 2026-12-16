@@ -42,9 +42,9 @@ Code:
 Tests:
 - [`SessionSpellRecordsTests`](../../tests/Arcanum.Session.Tests/SessionSpellRecordsTests.cs);
 - [`SessionSpellCasterTests`](../../tests/Arcanum.Session.Tests/SessionSpellCasterTests.cs);
-- [`AreaSpellCastRealDataTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaSpellCastRealDataTests.cs);
+- [`AreaSpellCastRealDataTests`](../../tests/Arcanum.World.Tests/AreaSpellCastRealDataTests.cs);
 - [`SpellUiRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellUiRulesTests.cs),
-  [`AreaSpellCastingTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaSpellCastingTests.cs) (ARC-MAGIC-015);
+  [`AreaSpellCastingTests`](../../tests/Arcanum.World.Tests/AreaSpellCastingTests.cs) (ARC-MAGIC-015);
 - [`SpellMissileRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellMissileRulesTests.cs) and the missile census in
   `SpellEyeCandyRealDataTests` (ARC-MAGIC-018);
 - [`SpellPickRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellPickRulesTests.cs) (ARC-MAGIC-021).
@@ -448,12 +448,12 @@ spells and a click on one ends its spell (ledger [MB1–MB9](../research/ledger/
 Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.cs) (Simulation), the session's bar
 (`GameSessionOwner.QueryMaintainBar`, `QueryMaintainBarOpenSlots`, `MaintainBarTakes`, `StopMaintainedSpell` in
 [`GameSessionSpellRuns`](../../src/Arcanum.Session/GameSessionSpellRuns.cs)), `SessionSpellCaster.StopMaintainedSpell`,
-[`AreaMaintainBarLayout`](../../tools/terrain-viewer/Core/AreaMaintainBar.cs) (Core),
+[`AreaMaintainBarLayout`](../../src/Arcanum.Presentation/AreaMaintainBar.cs) (Core),
 [`AreaMaintainBarView`](../../src/Arcanum.Godot/AreaMaintainBarView.cs) and the host
 [`TerrainViewerMaintainBar`](../../src/Arcanum.Godot/TerrainViewerMaintainBar.cs). Tests:
 [`MaintainBarRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/MaintainBarRulesTests.cs), the bar case of
 [`SessionSpellRunTests`](../../tests/Arcanum.Session.Tests/SessionSpellRunTests.cs) and
-[`AreaMaintainBarTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaMaintainBarTests.cs).
+[`AreaMaintainBarTests`](../../tests/Arcanum.Presentation.Tests/AreaMaintainBarTests.cs).
 
 1. **Slots** (MB1, MB7). Five slots, each empty, showing its run, or stopping (its stop asked). The hero's effective intelligence / 4
    slots are open, at most five (MG12); the others are closed.

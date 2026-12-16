@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-DEV-2279: the window a soak run opens and holds idle (<c>ARC_SOAK_WINDOW</c>).</summary>
 public enum ViewerSoakWindow

@@ -1,7 +1,7 @@
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.World;
 
 /// <summary>Collect complete observation timestamps before closing a runtime watermark.</summary>
 public sealed class GridInputQueue

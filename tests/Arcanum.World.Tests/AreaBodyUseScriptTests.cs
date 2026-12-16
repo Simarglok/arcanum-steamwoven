@@ -7,12 +7,11 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Simulation.Movement;
 using Arcanum.Session;
 using Arcanum.Simulation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Buffers.Binary;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4205: the use script (point 1) of a looted body, run by the loot window's open (0x5724E5) and by the pick-pocket cursor (0x57A558); ledger LB1–LB6.</summary>
 [TestClass]

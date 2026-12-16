@@ -9,7 +9,7 @@ using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4485 (ledger IAT46; exe 0x4654F0 over the slots 1000 to 1008): an NPC's best-items wield (the AI gate's CHECK_WIELD and CHECK_WEAPON, the regeneration's wield) over the shown map's use host answering: each slot's move is made, then the
 /// scripts of its moves run at their lines in the original's order, so a later script (of the same slot or of a later slot) reads what an earlier one did and a later slot's choice reads the values an earlier slot's scripts left. On main the runs were planned

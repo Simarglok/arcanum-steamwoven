@@ -1,7 +1,7 @@
 using Arcanum.Session;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-1141 (GT198, GT210, GT211): the collision damage of a blocked knockback step (0x42EF60) asks the pushed NPC's taking-damage script (point 0x17) first, with no attacker, and a veto cancels the bump:

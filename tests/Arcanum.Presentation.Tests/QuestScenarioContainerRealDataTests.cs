@@ -1,13 +1,13 @@
 using Arcanum.Data.Maps;
 using Arcanum.Data.Traversal;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Simulation.Movement;
 using Arcanum.Session;
 using Arcanum.Simulation.Locks;
 using Arcanum.World;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4417 scenario (<c>DAT_ROOT</c>, the game folder): the game-state half of the retired windowed clicks of the smoke stage <c>container-click</c> (ARC-DEV-299, B23), headless, over every

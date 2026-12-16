@@ -5,11 +5,10 @@ using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-MAGIC-041 (ledger TI8): a deferred call whose script uses ammunition units (135) through the viewer's script host: it takes the cell from the hero's stack,

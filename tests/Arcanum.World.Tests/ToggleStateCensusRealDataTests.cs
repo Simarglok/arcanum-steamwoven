@@ -1,10 +1,9 @@
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2324 opt-in census (DAT_ROOT = the game folder, ledger OT7, OT8): every installed script that runs toggle state (56), by the focus kind of its object operand,

@@ -1,8 +1,8 @@
+using Arcanum.Presentation;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1736: the follower panel's show/hide button, scroll arrows, offset and the order menu's geometry and row states (ledger FP1–FP13).</summary>
 [TestClass]

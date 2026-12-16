@@ -1,5 +1,5 @@
+using Arcanum.Presentation;
 using Godot;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 
 namespace Arcanum.TerrainViewer;
@@ -167,11 +167,11 @@ public partial class TerrainCanvas : Node2D
     }
 
     // The source rectangle in the bound texture: the whole Legacy frame, times N for HD.
-    private (Texture2D Texture, Rect2 Source) WorldFrame(ImageTexture legacy, Core.HdBinding<ImageTexture> hd)
+    private (Texture2D Texture, Rect2 Source) WorldFrame(ImageTexture legacy, Arcanum.Presentation.HdBinding<ImageTexture> hd)
         => hd.Texture is { } texture ? (texture, new Rect2(0, 0, texture.GetWidth(), texture.GetHeight()))
             : (legacy, new Rect2(0, 0, legacy.GetWidth(), legacy.GetHeight()));
 
-    private void DrawActor(Core.HdBinding<ImageTexture> hd)
+    private void DrawActor(Arcanum.Presentation.HdBinding<ImageTexture> hd)
     {
         if (_showActor && _actorPlan is not null && _textures is not null)
         {
@@ -195,7 +195,7 @@ public partial class TerrainCanvas : Node2D
         }
     }
 
-    private void DrawStatics(IReadOnlyList<StaticSceneryDrawCommand> statics, Core.HdBinding<ImageTexture>[] hd)
+    private void DrawStatics(IReadOnlyList<StaticSceneryDrawCommand> statics, Arcanum.Presentation.HdBinding<ImageTexture>[] hd)
     {
         if (_textures is null) return;
         for (var index = 0; index < statics.Count; index++)

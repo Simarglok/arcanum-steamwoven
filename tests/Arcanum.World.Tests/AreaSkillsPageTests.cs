@@ -4,11 +4,10 @@ using Arcanum.Data.Messages;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Skills;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-009: the skills page of the character sheet (ledger SP1–SP8) over a synthetic hero with five unspent points
 /// and dexterity 8 (bow's key stat; invented values).</summary>

@@ -10,7 +10,7 @@ using Arcanum.Simulation.Reaction;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1733 (ledger CS1–CS12): the use-script host's answers to the nine critter-state and social conditions (<see cref="IScrCritterStateQueries"/>) over an invented map and the session's live state (spell flags and object flags of a row, critter flags, the reaction

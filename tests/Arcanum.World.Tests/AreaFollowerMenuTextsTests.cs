@@ -1,7 +1,7 @@
 using Arcanum.Simulation.Party;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 [TestClass]
 public sealed class AreaFollowerMenuTextsTests

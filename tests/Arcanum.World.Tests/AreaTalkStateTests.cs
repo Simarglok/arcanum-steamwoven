@@ -8,11 +8,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-2198: the state actions a talk's dialog script holds while the shown map's use host answers (<see cref="AreaScriptHost.TalkStateActions"/>): loops, play script eye candy, change script
 /// of another point of an object, critter disband and create item through the use host, a transform refused whole, and the movie and end-game actions of the endings. Invented content stack and map; no original data.</summary>

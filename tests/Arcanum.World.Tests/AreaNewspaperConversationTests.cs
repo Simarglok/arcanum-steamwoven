@@ -1,10 +1,9 @@
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-230 (ledger NQ1–NQ6): the AREA conversation host queues newspaper issues in the session's queue (np) and sets the speaker's origin as a session object field (or), kept only

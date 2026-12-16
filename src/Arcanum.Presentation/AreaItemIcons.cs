@@ -9,7 +9,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 public enum AreaItemIconStatus { InventoryArt, TypeIcon, NoIcon }
 

@@ -6,7 +6,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The pages of the sheet's right-hand panel, in the order of its four tabs (open 0x5597C0; the main page on the left never changes).</summary>
 public enum AreaSheetTab { Skills, Tech, Spells, Schemes }

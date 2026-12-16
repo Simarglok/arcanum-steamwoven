@@ -4,7 +4,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1163 (E5-a, ledger NS1–NS8): the use, placed, heartbeat and dying sets hold the nine NPC state actions the area hosts apply (change art number 59 since ARC-SCRIPT-1735); the opt-in check counts the installed scripts
 /// that use one of the nine actions and how many each set admits whole.</summary>
@@ -35,7 +35,7 @@ public sealed class AreaNpcStateScriptAdmissionTests
         var perAction = ScrAdmissionSet.NpcStateActions.ToDictionary(a => a, _ => 0);
         IEnumerable<int> Used(ScrProgram program) => program.Lines.SelectMany(l => new[] { l.OnTrue, l.OnFalse }).Select(c => c.Type).Where(ScrAdmissionSet.NpcStateActions.Contains).Distinct();
         // Ledger NS8: the scripts that use one of the nine actions, and per action how many use it.
-        var counts = ScriptAdmissionPins.Verify("tests/Arcanum.TerrainViewer.Tests/AreaNpcStateScriptAdmissionTests.pins.txt", "one of the nine NPC state actions (using action N: those with that one)", content,
+        var counts = ScriptAdmissionPins.Verify("tests/Arcanum.World.Tests/AreaNpcStateScriptAdmissionTests.pins.txt", "one of the nine NPC state actions (using action N: those with that one)", content,
             program => Used(program).Any(), sets,
             program => { foreach (var action in Used(program)) perAction[action]++; },
             () => perAction.OrderBy(p => p.Key).Select(p => $"using action {p.Key}|{p.Value}"));

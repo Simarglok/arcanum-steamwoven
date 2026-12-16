@@ -8,11 +8,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-WORLD-096: the viewer's restock host over an invented map (entities, cells, sets and prototypes are invented): the schedule at a
 // window open, the holders' facts and screen test, the merchant search in the window-sized area, the persistent flag, the sets and

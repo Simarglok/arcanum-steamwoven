@@ -4,11 +4,10 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1636 (VB2-2 gap d): an NPC whose COMBAT_FOCUS is an object that is no critter (a trap's shooter object, put there by the attack event 0x4A9650 → 0x4AABE0) fights it: the combat perform starts the attack goal on the object, the goal

@@ -1,13 +1,13 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 // ARC-UI-021 viewer core: an attack's session results as its floaters read them (the original's message conditions, ledger CH12,
 // CW2, CW3, CW7) and the combat.mes texts. Results are built by hand.

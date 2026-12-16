@@ -5,11 +5,10 @@ using Arcanum.Data.Maps;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Skills;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-SKILLS-006: the viewer's bridge from stored fields to lockpicks and the kit's lockpicks (invented values).
 [TestClass]

@@ -3,11 +3,10 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-136 (MIG13 S5b, docs/architecture/goal-table.md §3.7, TL39, TL41): the round on the table. The round start's interrupts call nothing (TH10), a turn set's free of the last run

@@ -1,6 +1,6 @@
 using Arcanum.Presentation.Steamwoven;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-2452: where the play screen's parts go in the Steamwoven layout (the column, docs/ui/steamwoven-interface-trd.md "Column mode"): the layout of

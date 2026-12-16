@@ -4,7 +4,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Skills;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One + or − press on the tech page: whether it changed the hero and the window's message.</summary>
 public sealed record AreaTechPress(bool Changed, string Message, SessionPointResult Result);

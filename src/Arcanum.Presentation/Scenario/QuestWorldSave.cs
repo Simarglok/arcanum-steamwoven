@@ -4,7 +4,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-SCRIPT-4294: what a scenario needs to follow one NPC's heartbeat and to save and load the game: the heartbeats it watches (an event for each run of a watched script, by script id), the probes of

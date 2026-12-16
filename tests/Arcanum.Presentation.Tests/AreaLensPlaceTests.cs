@@ -1,9 +1,9 @@
 using System.Text.Json;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-2714: the lens stands at its own place in the Original look and at the one common place with the generated interface.</summary>
 [TestClass]

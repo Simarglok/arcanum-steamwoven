@@ -2,12 +2,11 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Simulation.Goals;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-135 (MIG13 S5, docs/architecture/goal-table.md §3.3): the AI host's interrupts are the table's rule, not a drop. A starter interrupts the NPC's runs at its

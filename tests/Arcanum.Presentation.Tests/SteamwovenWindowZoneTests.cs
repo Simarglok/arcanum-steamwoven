@@ -1,8 +1,8 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-2575: the one hook the menu windows take their place from: the window zone of the column plan at its unit scale (the fitted column: frame height / 600).</summary>
 [TestClass]

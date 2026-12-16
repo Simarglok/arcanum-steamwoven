@@ -1,11 +1,10 @@
 using System.Diagnostics;
 using Arcanum.Data.Area;
 using Arcanum.Data.Messages;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-UI-005 check on the installed original (ARC_AREA_ORIGINAL=1 and the ARC_AREA_* inputs). Counts and
 /// comparisons only; no original text is asserted or printed.</summary>

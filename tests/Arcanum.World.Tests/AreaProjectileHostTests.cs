@@ -3,11 +3,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-140 (MIG13 S8b, goal-table.md §3.5, GT53–GT55, GT62): the projectile host over a session and a fake viewer. A projectile is a created object that owns its goal run (36), stepped by the frame step

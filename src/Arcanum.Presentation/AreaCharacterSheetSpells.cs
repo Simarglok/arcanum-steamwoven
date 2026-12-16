@@ -2,7 +2,7 @@ using System.Globalization;
 using Arcanum.Presentation.Hud;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-077: the original look of the character sheet's spells page (window 0x64C7B0, art 31 <c>char_spells</c>, callback 0x55DC60, drawn by

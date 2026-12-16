@@ -7,7 +7,7 @@ using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>What the item window's lines (0x554F10) are made of for one item: its fields, the PC's identification of it and the facts of
 /// the item's own state the session keeps (units, charges, condition), or none of them (the fields' own are then read).</summary>

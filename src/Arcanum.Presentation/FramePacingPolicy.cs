@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>Interactive frame-rate caps: the active display's refresh rate while the
 /// user is acting (input held or recent, camera moving), and at most

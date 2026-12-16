@@ -5,11 +5,10 @@ using Arcanum.Data.Maps;
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-WORLD-081 check (DAT_ROOT = the game folder): a main-map window around a generated elven forest sector lists its
 /// template sectors' scripts, the plant generator 30285 runs on entry with the PC beside a marker, and its herbs lie next to the marker,

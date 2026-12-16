@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-2891: the full-screen and two-strip menus in column mode (TRD "Column mode", owner decision 2026-11-19): the 800 × 600 plate fills the window's height from edge to edge, centred, everything beside it black; hit tests follow the plate.</summary>
 [TestClass]

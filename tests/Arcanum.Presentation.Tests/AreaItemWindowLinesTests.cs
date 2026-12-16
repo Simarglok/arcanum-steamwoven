@@ -1,12 +1,12 @@
 using Arcanum.Data.Combat;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-108 (ledger OH12–OH18): the lines of the item window after the name — a weapon's speed, the second line (effects text,
 /// weapon, armour, quantity, keys, usage bonus), the magick or tech line, the charges, uses or ammunition per shot, the weight and the hit

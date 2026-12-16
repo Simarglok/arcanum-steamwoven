@@ -1,14 +1,14 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 using Arcanum.Data.Objects;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Travel;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4448 scenario (<c>DAT_ROOT</c>, the game folder; viewer rules slice S2e): the game-state half of the windowed smoke stage <c>encounters</c> (ARC-WORLD-1159), headless over the kit's world on the start map's

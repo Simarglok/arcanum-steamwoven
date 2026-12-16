@@ -1,12 +1,13 @@
 using Arcanum.Data.Area;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Locks;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-107 (B37, ledger OH6, OH10): the fourth line of a hovered portal's, container's and scenery's window — a portal's and
 /// container's lock state at the left and the hit points "current/maximum" at the right edge, both red (0x555EC0, 0x556040, 0x555D80;

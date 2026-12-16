@@ -5,11 +5,10 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-025: the inventory window's drop and use (ledger IW5, IW6) over the session, with invented values and no original data:
 /// the icons' frame, the use's gate and facts, the original's item use over a recording world, and the drop of a taken item.</summary>

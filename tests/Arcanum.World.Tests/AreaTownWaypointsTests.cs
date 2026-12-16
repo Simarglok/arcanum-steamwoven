@@ -1,7 +1,7 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-UI-092: the town map's waypoint list (ledger WM85-WM88, WM105, WM107, WM108, WM110-WM125). Invented tiles only.
 [TestClass]

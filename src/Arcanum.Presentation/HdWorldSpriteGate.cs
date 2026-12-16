@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-RENDER-2175 (owner decision 2026-11-15): under the one HD option the world is drawn from Legacy art; the HD pack's
 /// sprite and terrain path is dormant (code, format and identity oracle stay). A developer sets <see cref="EnvironmentName"/>=1 to

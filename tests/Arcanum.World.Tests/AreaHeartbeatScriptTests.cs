@@ -6,11 +6,10 @@ using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-WORLD-114: an NPC's heartbeat script through the use-script host (<see cref="AreaUseScriptHost.RunHeartbeat"/>) over an
 /// invented content stack and map (no original data): kill (58) goes to the world, toggle state (56) switches the NPC off as a map change

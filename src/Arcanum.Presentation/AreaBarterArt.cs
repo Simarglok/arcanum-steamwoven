@@ -1,7 +1,7 @@
 using Arcanum.Simulation.Equipment;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-UI-064: a point of the barter window: a cell of the hero's grid (as <see cref="AreaInventoryDrag"/>), the drop or use box,
 /// the gamble box, a location of the shown object's grid (scroll included), or none. ARC-UI-1918: or a slot of the hero's own doll, with its toggle set

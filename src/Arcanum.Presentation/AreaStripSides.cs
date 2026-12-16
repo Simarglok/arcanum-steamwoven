@@ -1,6 +1,5 @@
-using Arcanum.TerrainViewer.Core;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-089: the fill of a strip's sides on a screen wider than 4:3 (ARC-RES-093 layout: the 800-unit strip centred, the rest filled by

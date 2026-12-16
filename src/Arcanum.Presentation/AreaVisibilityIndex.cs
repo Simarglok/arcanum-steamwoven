@@ -1,7 +1,7 @@
 using System.Numerics;
 using Arcanum.Data.Terrain;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>A coarse world grid over draw-command destinations that returns, for a view
 /// rectangle, a superset of the commands whose destination meets it, in ascending command

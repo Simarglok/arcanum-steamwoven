@@ -3,7 +3,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-SCRIPT-4298: the script hooks of the shown map's NPCs that a fight needs, wired as the viewer wires them (<c>TerrainViewerAi.cs</c>: <c>AiHeartbeat</c>, <c>AiCombatScript</c>, <c>DyingGoesOn</c>,

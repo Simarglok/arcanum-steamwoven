@@ -4,7 +4,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Clock;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>ARC-SCRIPT-4149: the game session of a headless scenario: a synthetic clock profile and an invented half-elf hero (as the conversation tests', never read from a player's save). ARC-SCRIPT-4298: sturdy enough (strength, constitution and dexterity 16) to stand a robbery fight that has no hero attack in it (the hero only walks).</summary>
 internal static class QuestSession

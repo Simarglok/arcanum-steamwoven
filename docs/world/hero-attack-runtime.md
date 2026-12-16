@@ -596,7 +596,7 @@ ledger [DA1–DA6](../research/ledger/combat.md#dying-animation-arc-render-040))
 resistances, conditions), `tests/Arcanum.Session.Tests/AttackStateTests.cs` (NPC values from fields, failures, the hero's attack
 until the kill with the experience, loot of a session kill, refusals before any roll, the aimed attack, the ranged refusal,
 experience-free sessions), `tests/Arcanum.Simulation.Tests/Combat/LineOfFireRulesTests.cs` and
-`tests/Arcanum.TerrainViewer.Tests/AreaLineOfFireTests.cs` (ARC-COMBAT-012: the geometry, samples, cover, walls, portals, the
+`tests/Arcanum.World.Tests/AreaLineOfFireTests.cs` (ARC-COMBAT-012: the geometry, samples, cover, walls, portals, the
 corner switch), `tests/Arcanum.Simulation.Tests/Combat/ProjectileRulesTests.cs` and `tests/Arcanum.Session.Tests/ProjectileStateTests.cs`
 (ARC-COMBAT-016: the direction and faced art, the flight along the line of fire's tiles and past it, the strike, stray, obstruction
 and range end; the shot decided at once and struck on arrival, the forced hit, the end, the limit, no shot after a restore; since
@@ -610,9 +610,9 @@ strike or a range end, the harmless return, its end and no mark after a restore)
 an NPC and the weapon lies at its cell after a restore, items without a cell stay, the hero's dropped weapon lies at its cell until it is picked up (ARC-WORLD-059), a crippled
 arm drops a torch it can no longer hold), `tests/Arcanum.Session.Tests/AttackWearStateTests.cs` (armour wear to the second break, the critical
 weapon effects and invulnerability, the hero's weapon to its break, bare hands never killing, an NPC attacker, object targets,
-missing item data, a refused step, refusals, and the wear of the hero's attack on a stone golem), `tests/Arcanum.TerrainViewer.Tests/AreaCombatTests.cs` (facing, the attack player, the status text,
+missing item data, a refused step, refusals, and the wear of the hero's attack on a stone golem), `tests/Arcanum.World.Tests/AreaCombatTests.cs` (facing, the attack player, the status text,
 `Repose`, the frame overlay, the dying animation and the pose read from a synthetic archive with its refusals),
-`tests/Arcanum.TerrainViewer.Tests/AreaHeroKnockdownTests.cs` (ARC-COMBAT-021: the stages, the refused get-up, a fall while
+`tests/Arcanum.Presentation.Tests/AreaHeroKnockdownTests.cs` (ARC-COMBAT-021: the stages, the refused get-up, a fall while
 getting up, the rebase, a body without the ARTs, the profile's fall and get-up, a synthetic body read with both, one or an unreadable
 one, and the down pose; the opt-in real-data
 `HeroBodyArtTests` count every body's fall and get-up frames) and the native smokes above; synthetic only in git.

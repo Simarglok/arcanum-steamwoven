@@ -3,11 +3,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-WORLD-075: outside combat mode a companion's follow walk passes living critters as the PC's does (the approach walks'
 /// path step asks for the request's flag 0x10, ledger LR2 and LR10); in combat mode they block it; under the Original rule mode its walk

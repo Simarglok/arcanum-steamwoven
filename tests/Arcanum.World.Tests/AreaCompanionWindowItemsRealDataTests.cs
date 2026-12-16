@@ -9,11 +9,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-SCRIPT-4121 checks (<c>DAT_ROOT</c>, the game folder; ledger CW1–CW4): the item questions the NPCs of the main map a dialog can join reach, and such an NPC of another
 /// main-map window answering them from its own list. Only numbers and outcomes are asserted and printed.</summary>

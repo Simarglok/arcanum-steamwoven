@@ -7,11 +7,10 @@ using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Locks;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2860 (TQ11, ledger UL1–UL3): the unlock script (attachment point 3) of a portal or container, which both open attempts (0x4AEB70, 0x4AED80) run before the lock test, through the use-script host

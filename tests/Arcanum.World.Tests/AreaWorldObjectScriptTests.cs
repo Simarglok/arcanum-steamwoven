@@ -6,11 +6,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1164 (E5-b, ledger WO1–WO10): the world-object actions and conditions of set S37 through the use-script host over an invented content stack and map (no original data): set lock state and toggle open or
 /// closed on a portal through the session's lock state, obj is open reading it, the blocked-sector list and the generators' block bits through the session, and create item into an NPC's inventory list. ARC-SCRIPT-1279 (ledger

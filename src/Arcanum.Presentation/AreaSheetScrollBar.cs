@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The sizes of the two arrow arts the bar measures itself with (art 317 above, art 318 below; 0x5804E0 reads them).</summary>
 public readonly record struct AreaScrollArrows(int TopWidth, int TopHeight, int BottomWidth, int BottomHeight);

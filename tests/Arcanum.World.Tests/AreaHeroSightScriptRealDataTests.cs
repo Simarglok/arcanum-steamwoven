@@ -9,7 +9,7 @@ using Arcanum.Simulation.Reaction;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1863 (ledger CS4, CS5, CS10): opt-in real-data check (<c>DAT_ROOT</c>, the game folder) that installed scripts asking obj is in dialog (26) of the PC and obj can see (28) toward the PC run under the use host with the answers the session and the sight check give.

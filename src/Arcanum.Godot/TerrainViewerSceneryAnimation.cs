@@ -1,7 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

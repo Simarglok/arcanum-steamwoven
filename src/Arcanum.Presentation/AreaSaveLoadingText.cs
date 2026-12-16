@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-3503 (ledger LS5): the line the original writes on the black screen while "Last Save" loads (window 9's init 0x544440):

@@ -7,11 +7,10 @@ using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1482 (ledger IT8, WE2, WE4, GT194–GT196): the deferred poison script of a wield-on item through the viewer's script host: the wield-on script of the installed poisoning items only schedules it (call script in), and it

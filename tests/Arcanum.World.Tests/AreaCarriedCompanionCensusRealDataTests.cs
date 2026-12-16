@@ -9,7 +9,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-SCRIPT-3530 census (DAT_ROOT = the game folder, ledger XM2): the NPCs a dialog can join (a DLG with a "jo" operation, attached at point 9 to a prototype or a placed object), what their dialog and
 /// deferred-call runs reach outside the set a carried companion ran before this task, and which of their scripts destroy or transform.</summary>

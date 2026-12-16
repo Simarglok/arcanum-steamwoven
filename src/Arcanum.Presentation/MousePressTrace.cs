@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-INPUT-1400: the viewer's evidence of how often one physical mouse press reaches it. The owner's reports showed single left

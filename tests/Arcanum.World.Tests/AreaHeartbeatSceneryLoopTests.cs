@@ -9,7 +9,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1815 (ledger SC21–SC23): the heartbeat set admits the focus kinds every scenery in the vicinity (15) and object variable (11), assign object (15) and float line (23). The main map's script 2231 (21 heartbeats of point 19) loops over the scenery

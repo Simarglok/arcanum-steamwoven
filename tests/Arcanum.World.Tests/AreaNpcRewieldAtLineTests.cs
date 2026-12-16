@@ -4,7 +4,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4411 (ledger IAT36): the rewield of an NPC's worn items after a magick or tech point write (the setter 0x4B0980 cases 22 and 23, then 0x465530) with the shown map's use host answering: the walk of the wear slots runs each
 /// worn item's wield off (25) and wield on (24) at their lines, every effect group applied as its line runs, so a later script reads what an earlier one did, and the runs read the NPC's effect list as it is then. On main the runs were planned

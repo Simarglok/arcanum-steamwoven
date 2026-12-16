@@ -1,10 +1,9 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Terrain;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using System.Security.Cryptography;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // Independently authored numeric source inputs and literal normal-branch oracles.
 // Shared by Core tests and the real Godot compositor; no rendered golden output,

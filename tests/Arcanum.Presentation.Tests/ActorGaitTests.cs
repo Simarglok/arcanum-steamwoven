@@ -1,13 +1,14 @@
 using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 [TestClass]
 public sealed class ActorGaitTests

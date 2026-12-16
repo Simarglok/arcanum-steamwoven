@@ -1,6 +1,6 @@
 using Arcanum.Session.Launcher;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-UI-4332: one face of the HD text font choice: where its file is in the repository (<see cref="Folder"/>, <see cref="FileName"/>) and in a package (<see cref="PackagedName"/>, a .bin so Godot
 /// does not import it), its weight axis (null for a static face) and its size, the em in original pixels at which the face sets the pilot's sample texts as wide as the original does

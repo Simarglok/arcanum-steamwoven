@@ -2,11 +2,10 @@ using Arcanum.Data.Characters;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Items;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-SKILLS-007: the inventory window's repair line over the session's condition of a kit item (invented values).
 [TestClass]

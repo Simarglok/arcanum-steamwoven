@@ -7,11 +7,10 @@ using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-COMBAT-025 (ledger OD1–OD4, OD12, DH9, GT94–GT97): damage that is no hero attack — a script's, a spell's, an acid's, a burn's — reaches an item
 /// lying on the shown map's ground and an item a critter wears, through the cast map's item rules (invented rows, no original data): a guard (0) wearing a body

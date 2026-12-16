@@ -4,7 +4,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-INPUT-1946 (0x4445A0): the Alt click moves a loose item within one tile onto the hero's tile (the session's ground cell), farther away nothing moves. Invented rows, cells and ids, no original data.</summary>
 [TestClass]

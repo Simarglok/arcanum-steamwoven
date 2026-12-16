@@ -1,10 +1,10 @@
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1918 (ledger IW26, IW30, IW14): the hero's own doll toggle of the windows of modes 1 to 4: the tables read from the executable (0x5CACE8, 0x5CAEC8, 0x5CAF18), the
 /// buttons' places, the hit test with the toggle set and the press, release and right release of the hero's worn items in the loot, steal and barter windows (no game data).</summary>

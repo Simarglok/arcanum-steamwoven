@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 public readonly record struct CameraState(double X, double Y, double Zoom, bool FitMode);
 

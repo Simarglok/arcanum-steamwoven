@@ -9,7 +9,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-WORLD-1157 (E2-a, ledger PO1 to PO6, SZ6): the AI host's spawner (<see cref="AreaAiHost.Spawn"/>) over a synthetic generator NPC: the rate's delay is the answer whatever was made, the session makes the copies

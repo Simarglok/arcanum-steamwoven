@@ -1,7 +1,7 @@
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One kit part to draw: the part, the device rectangle it fills, the part of that rectangle that lies inside the window (a cap beyond the window's edge is clipped), and whether the draw is exact (the baked pixels
 /// are the device pixels: sampled nearest, SWI-LAY-5) or scaled (sampled linear).</summary>

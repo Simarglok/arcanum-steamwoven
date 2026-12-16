@@ -1,6 +1,6 @@
 using Arcanum.Session.Launcher;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-RENDER-3420: the launcher's "separate rendering thread" setting. The engine picks its thread model only when it starts, so a
 /// start that wants the separate thread restarts the game once. The first process keeps the default model, so the launcher screen (and the

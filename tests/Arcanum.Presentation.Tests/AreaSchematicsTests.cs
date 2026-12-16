@@ -2,15 +2,16 @@ using System.Text;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
 using Arcanum.Data.Technology;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Technology;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-TECHNOLOGY-005 schematic window over invented records, texts and items (no original data): the learned and found
 /// tabs, the page wrap, the placeholder of an empty tab, the button state and its text, the completion text and sound, the refusals,

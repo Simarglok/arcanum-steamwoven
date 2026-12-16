@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-GPAD-1377 (epic #1371, concept §0.9): the whole-number scale of the original's windows and the smallest text a window may show on

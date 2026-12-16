@@ -7,11 +7,10 @@ using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4187 opt-in (<c>DAT_ROOT</c>, the game folder): the installed merchant of dialog script 1040 takes the quest items he was given into his shop container (resumed lines 8, 16 and 24 move an

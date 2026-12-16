@@ -1,9 +1,8 @@
 using Arcanum.Scripting.Dialog;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-190: the AREA conversation host's combat port for the dialog action CO (ledger SU13, DAC1, CA1–CA2). Synthetic content:
 /// the invented SCR of <see cref="AreaReactionConversationTests"/> and an invented DLG whose reply carries CO and a final line.</summary>

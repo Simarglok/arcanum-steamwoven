@@ -3,11 +3,10 @@ using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-031: the cast host's item lookup for the map's NPCs (invented values, no original data): an item an NPC holds is
 /// its NPC's with the spell facts of its row, a container's or an unknown item is no NPC's, and the cast map places a carried item at

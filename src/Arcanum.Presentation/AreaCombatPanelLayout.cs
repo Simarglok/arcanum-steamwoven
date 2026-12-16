@@ -3,7 +3,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Skills;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One interface art drawn at a place of the 800 × 600 screen (its top left).</summary>
 public sealed record AreaMessagePlacedArt(int Art, int X, int Y);

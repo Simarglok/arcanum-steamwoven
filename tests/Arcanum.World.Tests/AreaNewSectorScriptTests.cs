@@ -5,11 +5,10 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-2822 (ledger TQ7; 0x4F2330 → 0x441980, point 27): the new-sector script of a direct follower through the use-script host (<see cref="AreaUseScriptHost.RunNewSector"/>) over an invented content
 /// stack and map (no original data): the hero is the triggerer, the follower the attachee; a follower of the shown map and one carried from another map (its record from <see cref="AreaScriptWorld.Companions"/>) run it, a

@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using Arcanum.Session;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>MIG12 S4 (ARC-DEV-123): a synthetic host clock for the tests of the frame step. The host stamp of each session is kept here
 /// (the first call primes it, as the first frame of a host admits nothing), and a span of host milliseconds is spent as frames of at

@@ -12,6 +12,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Arcanum.Session.Tests" />
     <InternalsVisibleTo Include="Arcanum.TerrainViewer.Tests" />
+    <InternalsVisibleTo Include="Arcanum.Presentation.Tests" />
     <InternalsVisibleTo Include="Arcanum.World.Tests" />
   </ItemGroup>
 </Project>

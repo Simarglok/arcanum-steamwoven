@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The opening shop's art buttons (window 15, button table 0x5C5408; ledger MW30).</summary>
 public enum AreaShopArtButton { Accept, Back }

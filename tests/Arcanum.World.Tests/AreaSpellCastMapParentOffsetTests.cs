@@ -5,7 +5,7 @@ using Arcanum.Simulation.Magic;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-1934 (0x4ADE00, ledger RA7, VC56): the line of fire of a cast starts at the pixel offset of its parent. The cast map asks its <see cref="AreaSpellCastMap.ParentOffset"/> hook

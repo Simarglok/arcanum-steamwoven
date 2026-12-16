@@ -3,7 +3,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-304 (B24, SU15, GT218): the dialog point of a dead NPC. The conversation host's script gates see the NPC dead as the session holds it, so point 9 of a dead

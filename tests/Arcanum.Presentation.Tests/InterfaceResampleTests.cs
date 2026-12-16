@@ -1,7 +1,7 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-RENDER-3002, ARC-UI-148: the pixel size and the area filter of a pack frame at a device scale, on synthetic frames (no game art).</summary>
 [TestClass]

@@ -5,11 +5,10 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-SCRIPT-4250 check (<c>DAT_ROOT</c>, the game folder; ledger FM1): Virgil (dialog 1324), read from his main-map window and held on another map as the hero's companion, is named by his home map; installed
 /// script 1204 gives him its animation and installed script 1074 its heal of hit points, each by a deferred call that names him. Only numbers and outcomes are asserted and printed.</summary>

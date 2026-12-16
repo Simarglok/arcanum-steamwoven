@@ -1,6 +1,6 @@
 using Arcanum.Presentation.Steamwoven;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>Where a menu window lies in the Steamwoven layout: its top left in device pixels and the scale of one original unit (`f · 3.6`).</summary>
 public readonly record struct SteamwovenWindowPlace(double Scale, double X, double Y);

@@ -5,12 +5,11 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Simulation.Combat;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-312: a creature's dying script (attachment point 12, 0x45DA57) through the use-script host (<see cref="AreaUseScriptHost.RunDying"/>) over an invented content stack and map (no original data): the
 /// killer is the triggerer, the script's global flag write reaches the session (the shape of the installed 1805, 2137 and 2173, which set flag 2365), and skip default (or a script that runs off its end) stops the death

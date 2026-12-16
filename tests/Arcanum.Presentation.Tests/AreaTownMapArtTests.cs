@@ -1,8 +1,8 @@
 using System.Text;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 // ARC-UI-084: the town map of the world-map window (kind 2, ledger WM65-WM94). Synthetic data only.
 [TestClass]

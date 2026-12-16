@@ -1,12 +1,12 @@
 using Arcanum.Data.Maps;
 using Arcanum.Data.Traversal;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.World;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4418 scenario (<c>DAT_ROOT</c>, the game folder): the hero's script teleport to another map and back, headless (the game-state half of the retired

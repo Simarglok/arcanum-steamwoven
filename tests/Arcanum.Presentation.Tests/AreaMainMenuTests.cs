@@ -1,8 +1,8 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-011 main menu state (ledger MM1–MM7); ARC-UI-012 in-play windows, quit box and reopened root (SF1–SF3, MM6).</summary>
 [TestClass]

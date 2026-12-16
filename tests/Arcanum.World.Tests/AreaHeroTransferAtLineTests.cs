@@ -3,7 +3,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4396 (ledger IAT22): the hero's give or sale into an NPC's list and the take back, with the shown map's use host answering: the item move is made first and each of its scripts (the recipient's transfer script, the
 /// item's wield off, remove item and insert item) runs at its line, every effect group in action order (the original's order, 0x461CA0, 0x466640, 0x467860); a script never undoes the move and a gate script's effects stay when the move is

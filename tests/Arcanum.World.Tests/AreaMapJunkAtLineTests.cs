@@ -7,7 +7,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4530 (ledger IAT41; exe 0x463540 → 0x467860): the remove-item run (28) of the one item a junk pile of the map's data releases (the loot window's close, an NPC's pickup from it) with the shown map's use host answering.
 /// The item's script attachment is its map row's (script 950 adjusts the hero's alignment by -200 and then reads it, setting the flag when it reads 100): the adjust applies at its line (once, nothing collected), the later read sees it, and the

@@ -1,11 +1,10 @@
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-231 (MIG13 S14a, goal-table.md GT158–GT161): a script's walk to (69) and run to (74) start the NPC's goal 7 / 55 through the generic starter, retarget a walk in place and turn the run flag on

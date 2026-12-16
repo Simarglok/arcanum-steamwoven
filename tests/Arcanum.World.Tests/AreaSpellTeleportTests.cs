@@ -7,7 +7,7 @@ using Arcanum.Simulation.Travel;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-MAGIC-038 (ledger TP1–TP3): the teleport host over invented world-map data: the anti-teleport test measures an object on the start map from its own tile and on another map from its map's area; the area helper

@@ -1,8 +1,7 @@
 using Arcanum.Scripting.Dialog;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-191: the AREA conversation host's story state, known area and map area ports for the dialog codes SS, AR and IA (ledger DCC7, DAC7, SS1, WT2,
 /// GA2). Synthetic content: the invented SCR of <see cref="AreaReactionConversationTests"/> and an invented DLG.</summary>

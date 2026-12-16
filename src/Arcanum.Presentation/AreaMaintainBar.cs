@@ -1,7 +1,7 @@
 using Arcanum.Presentation.Hud;
 using Arcanum.Simulation.Magic;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>What a maintain-bar slot shows: a closed slot (its SplSlt art with its plugged art over it, taking no pointer), an open
 /// empty slot (its SplSlt art), or a slot holding a run (the run's spell icon as the button's art).</summary>

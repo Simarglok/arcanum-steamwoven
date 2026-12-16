@@ -8,7 +8,7 @@ using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-4660: what the AI host asks at every step a route plan assesses (the portals' passages as the walker meets them, the companions'

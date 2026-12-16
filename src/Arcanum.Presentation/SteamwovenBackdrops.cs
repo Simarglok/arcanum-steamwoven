@@ -1,7 +1,7 @@
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-2576 (SWI-BDR-4): the backdrop families of the census that an open menu window of the middle band can have. The letters are the census's ids

@@ -7,11 +7,10 @@ using Arcanum.Simulation.Equipment;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-282 (PF1, PF2, PF3): the AI host's bow attack over invented rows, no original data: a human NPC at world cell (10, 20) with every basic skill at 8 points, wielding a bow (range 12, arrow

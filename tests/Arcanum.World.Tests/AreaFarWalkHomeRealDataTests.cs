@@ -5,7 +5,6 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
@@ -13,7 +12,7 @@ using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4165 opt-in (<c>DAT_ROOT</c>, the game folder; <c>ARC_DOC_ROBBERY_SAVE</c>, a session save taken after the Shrouded Hills bank robbery's payment talk, only read): the NPC the talk sent

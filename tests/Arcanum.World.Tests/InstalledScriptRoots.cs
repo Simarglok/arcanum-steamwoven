@@ -5,7 +5,7 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-3524: the census roots of an installed game, read through the production readers: every prototype's scripts, every map's own sector files (objects, tile and sector scripts) and mobiles,
 /// the terrain templates, every dialog file's return lines and the slide scripts. An object without its own script field takes its prototype's, as the original does. Counts of what a reader refused are kept.</summary>

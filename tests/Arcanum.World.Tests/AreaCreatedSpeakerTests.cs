@@ -8,7 +8,7 @@ using Arcanum.Simulation.Reaction;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4626: a critter the session created whose row holds a dialog script is a speaker of the shown map's conversation host, talks, and is refused by the

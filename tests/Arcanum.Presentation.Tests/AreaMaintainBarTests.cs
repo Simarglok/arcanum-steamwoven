@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Simulation.Magic;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-MAGIC-026 maintain bar on the top strip (ledger MB1–MB9): layout, slot looks and the closing stops. Runs are invented.</summary>
 [TestClass]

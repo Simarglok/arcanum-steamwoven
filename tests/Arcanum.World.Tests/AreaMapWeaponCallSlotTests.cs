@@ -11,11 +11,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-3717 (ledger TZ24, TZ25): a map weapon's hit run calls its own wield-on script (point 24) with call script ex, which adds and removes effects of the attacker and keeps its counters in the weapon's point-24 slot. Synthetic scripts of
 /// the shapes of the installed 30056 and 30059; the opt-in check runs the installed pair on the original data.</summary>

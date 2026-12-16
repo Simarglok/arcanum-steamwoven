@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-UI-4283: one glyph of the HD text font in fine units (<see cref="AreaArtGlyph.Fine"/> per original pixel): its advance, the width its line counts when it is
 /// the last, the pixels its cell reaches left of the pen (zero or negative) and the cell's size in whole original pixels (its height is the original font's frames').</summary>

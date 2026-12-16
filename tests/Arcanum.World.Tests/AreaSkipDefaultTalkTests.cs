@@ -3,11 +3,10 @@ using System.Text;
 using Arcanum.Data.Area;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4143 (ledger SU15): a talk whose dialog script skips default without a dialog action starts no conversation, so the viewer opens no window, over an
 /// invented content stack and map (no original data).</summary>

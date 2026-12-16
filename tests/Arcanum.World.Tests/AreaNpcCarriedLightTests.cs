@@ -4,11 +4,10 @@ using Arcanum.Data.Combat;
 using Arcanum.Data.Lighting;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-MAGIC-1561 (ledger RM3c, IE5): the carried light of an NPC whose worn items the session recalculated (invented values, no original data): a guard wearing a torch with the large light flag (item flags 0x800) in its shield slot.

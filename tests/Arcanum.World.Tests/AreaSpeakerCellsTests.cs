@@ -4,7 +4,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1601 (exe 0x406DA0 field 2): a <c>d:</c>/<c>x:</c> reply measures from where the speaker stands now: a companion's cell, else the AI host's cell of the NPC, else its T0 cell.</summary>
 [TestClass]

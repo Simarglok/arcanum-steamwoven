@@ -4,7 +4,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1164 (E5-b, ledger WO1–WO10): the opt-in check counts the installed scripts that use one of the 13 world-object commands and how many each set admits whole.</summary>
 [TestClass]

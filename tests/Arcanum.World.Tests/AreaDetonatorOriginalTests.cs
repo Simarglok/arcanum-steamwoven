@@ -3,11 +3,10 @@ using Arcanum.Data.Magic;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-SCRIPT-2323 (ledger KV1-KV6) opt-in (DAT_ROOT): the installed detonator (prototype 15195, use script 29019) and plastique (15194, name 5699) on the installed technology record 176: its use casts the
 // explosion at each plastique lying in the vicinity and destroys it. Numbers only.

@@ -1,8 +1,9 @@
 using Arcanum.Data.Messages;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
+using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-018 interface bars (ledger GB1–GB7): layout, frames, the button states and sounds, texts and interface art names.</summary>
 [TestClass]

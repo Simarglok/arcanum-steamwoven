@@ -3,7 +3,7 @@ using Arcanum.Simulation.Ai;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-2820 (TQ12, 0x4A8570, 0x4B7630): the AI host hands the start-combat (15) and end-combat (16) points of an NPC to the scene's combat script with the NPC as attachee and the given source as triggerer, never stops the pass (the callers ignore the answer),
 /// and a subturn end of a critter asks point 16 with the critter itself as the triggerer while the hero's subturn end asks nothing. Invented sectors and NPCs, no original data.</summary>

@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-2577, ARC-UI-2891: the full-screen menus' plan in the Steamwoven layout: the 800 × 600 plate fitted to the window's height (the column menus), and hit tests that follow the drawn menu.</summary>
 [TestClass]

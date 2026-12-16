@@ -1,13 +1,13 @@
+using Arcanum.Presentation.Scenario;
 using Arcanum.Simulation.Items;
 using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4456 scenarios (<c>DAT_ROOT</c>, the game folder; viewer rules S1c): the game-state halves of the retired windowed smoke stages <c>inv-carry</c> (ARC-DEV-305: the hero's items and worn slots

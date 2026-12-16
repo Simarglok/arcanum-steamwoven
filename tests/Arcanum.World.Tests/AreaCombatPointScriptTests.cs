@@ -9,7 +9,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1483 (script trigger audit slice 5, ledger CP1–CP5): the combat-point scripts of a hit through the use-script host (<see cref="AreaUseScriptHost.RunCombatPoint"/>) over an invented content stack and map (no original data).

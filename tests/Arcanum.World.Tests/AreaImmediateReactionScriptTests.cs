@@ -4,11 +4,10 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4090 (ledger NSC1, NSC7, IAR1-IAR3): an object-point run of the use-script host applies its adjust reaction inside the action, over an invented content
 /// stack and map (no original data). The reaction is a number the fake AI host keeps; the scripts store what their get reaction lines read into global variables.</summary>

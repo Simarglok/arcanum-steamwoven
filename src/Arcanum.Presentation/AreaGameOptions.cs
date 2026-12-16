@@ -10,7 +10,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The original's cyclic control types (OP3): a slider bar, a list of a value file's texts, the module list.</summary>
 public enum AreaOptionKind { Slider, List, Modules }

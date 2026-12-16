@@ -1,11 +1,11 @@
 using System.Text;
 using Arcanum.Data.Messages;
 using Arcanum.Data.Written;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1877 the reading window in the original's look (ledger WR17–WR23) on synthetic glyph frames and invented texts: the layout read from the window's tables, the text draw's
 /// breaking, the fit test, the book's pages, the newspaper's columns, the telegram's form and the document's structure.</summary>

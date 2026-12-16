@@ -1,8 +1,8 @@
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-042: the listener's tile under a point of the AREA world space (the diamond of chart cell (u, v) is centred
 /// on (40·(v − u) + 40, 20·(u + v) + 20)).</summary>

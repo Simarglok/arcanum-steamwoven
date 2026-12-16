@@ -3,7 +3,7 @@ using Arcanum.Data.Maps;
 using Arcanum.Simulation.Travel;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-WORLD-056 check (DAT_ROOT = the game folder): one-waypoint world-map routes on the installed start map,
 /// from the Crash Site to each of the module's areas, over its terrain and own sector files: every planned journey lands on

@@ -3,11 +3,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Residency;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-DEV-104 (MIG9 S4): the viewer's residency open, arrival pre-cache and view square over invented rows of map 1; the hero stands at
 // 100,200 (sector 1,3). No original data.

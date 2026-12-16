@@ -1,11 +1,10 @@
 using Arcanum.Session;
 using Arcanum.Simulation.ChangeOfPlace;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-DEV-115 (MIG11 S4, RL29, ledger OS5): the new game's teleport of the hero to the start map is the session's change of place with the
 // start routine's flags (0x5412E0 read again: the request record's flag word is 0x45).

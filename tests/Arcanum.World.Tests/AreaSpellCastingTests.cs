@@ -2,11 +2,10 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Magic;
 using Arcanum.Session;
 using Arcanum.Simulation.Magic;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-MAGIC-015: the viewer's feedback lines of the cast host's log. Names and numbers are invented.
 [TestClass]

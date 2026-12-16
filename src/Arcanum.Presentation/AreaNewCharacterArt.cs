@@ -1,7 +1,7 @@
 using Arcanum.Data.Characters;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The new-character window's art buttons in its table's order (descriptor 0x5C4E28, button table 0x5C4C48; ledger MW27).</summary>
 public enum AreaNewCharacterArtButton

@@ -1,7 +1,7 @@
 using Arcanum.Data.Content;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One entry placed on a spread: its index in the tab's list, the column (0 left, 1 right), its top in the column, the lines
 /// it shows and whether the column's bottom cut it short (the original removes trailing characters, ledger LB15).</summary>

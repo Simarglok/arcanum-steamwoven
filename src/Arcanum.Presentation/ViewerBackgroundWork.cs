@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-DEV-3304: the background tasks that call into the engine (the interface HD resamples and warm-up, the
 /// launcher's installer and prototype builds). <see cref="Close"/> is called once, when the app leaves the tree: the work

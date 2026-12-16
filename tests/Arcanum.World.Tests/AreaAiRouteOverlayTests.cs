@@ -7,7 +7,7 @@ using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-4617: a route plan of the AI host keeps its occupancy overlay from one assessed step to the next while the session and the movers stay

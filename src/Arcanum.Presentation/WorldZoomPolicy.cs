@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>WORLD-only camera ratio; never an actor, asset, UI or physical pixel scale.</summary>
 public static class WorldZoomPolicy

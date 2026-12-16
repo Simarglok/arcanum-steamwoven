@@ -1,13 +1,13 @@
 using System.Buffers.Binary;
 using System.Text;
 using Arcanum.Data;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-039: the hero is drawn with its race and gender's body, not the fixed human woman.</summary>
 [TestClass]

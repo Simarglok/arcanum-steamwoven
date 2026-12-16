@@ -6,7 +6,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1756 (VB2-2 gap d): an NPC's attack on an object. The attack animation's node (0x42B9C0) reads the target's art and object flags, an object's included; the attack record's first step (0x4B3170) replaces a scenery

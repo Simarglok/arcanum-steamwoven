@@ -2,11 +2,10 @@ using System.Text;
 using Arcanum.Data;
 using Arcanum.Data.Audio;
 using Arcanum.Scripting.Dialog;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-043: the voice identity of an NPC line from its DLG (audio study SN21: script number and the number in the
 /// line's condition field; an empty or white-space field has no voice).</summary>

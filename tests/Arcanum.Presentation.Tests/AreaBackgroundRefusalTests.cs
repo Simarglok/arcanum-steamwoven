@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 // ARC-WORLD-069: the viewer names the Technophobia refusal of the insert check in its inventory and schematic messages.
 [TestClass]

@@ -2,7 +2,7 @@ using Arcanum.Data.Content;
 using Arcanum.Simulation.Combat;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-UI-056: the interface mode on top of the original's mode stack, as far as it picks the cursor (ledger CU1): the
 /// game (mode 0), the spell targeting cursor (mode 1), the skill targeting cursor (mode 2), or any other mode (a window).</summary>

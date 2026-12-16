@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-DEV-2190: the files and the model behind the in-game owner-checks overlay (synthetic folders only).</summary>
 [TestClass]

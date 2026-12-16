@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-3059 (owner decision 2026-11-20, #2937 option C): in the Steamwoven look the player chooses the world's zoom in whole steps (1x, 2x, 3x, 4x), capped by the composition's scale <c>s</c> plus a quarter step (device pixels per original unit,

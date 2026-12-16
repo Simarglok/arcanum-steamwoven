@@ -5,7 +5,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Messages;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The four buttons of the world-map window (art 811 and 812 are the zoom and whole-map buttons, 813 Travel, 139 the compass).</summary>
 public enum AreaWorldMapArtButton { Zoom, Whole, Travel, Compass }

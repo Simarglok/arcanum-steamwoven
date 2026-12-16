@@ -6,11 +6,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4203 opt-in check (DAT_ROOT = the game folder, ledger BD8): the installed NPC destroy scripts (point 2: 1807 on the main map, 1257 in the Pit, 2687 on the four Wheel Clan rows) are loaded from their

@@ -5,7 +5,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4359 (ledger IAT13, NSC1): the global and PC flag, variable, story state, quest, rumor, gold and slot writes of the heartbeat run apply at their line, in action order, through the paths the finish uses (invented content
 /// stack and map, no original data): the next line reads the host's own state (no overlay), nothing of these groups is collected, and a kill after them is applied at its line too (the guard of IAT11 no longer stops at them).</summary>

@@ -7,11 +7,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-MAGIC-042 (T-m1, ledger TI4–TI6): the host of a thrown item's hit and miss scripts over invented scripts and an invented map (no original data): the item becomes a created critter on its cell and is gone, a pet joins the PC's

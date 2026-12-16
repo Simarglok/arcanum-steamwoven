@@ -2,7 +2,7 @@ using Arcanum.Scripting.Dialog;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1732: the AREA conversation host's healer seam (the <c>h:</c> reply). Synthetic content: the invented SCR of
 /// <see cref="AreaReactionConversationTests"/> and an invented DLG whose one reply is the healer marker. The menu itself is the dialog runtime's

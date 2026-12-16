@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-2936 (epic #2446, owner decision 2026-11-19): the Original look as the centred 4:3 composition, s = min(W / 800, H / 600), a virtual screen of 800 n x 600 n pixels with n = ceil(s), black around it, the pointer mapped back to
 /// the original's screen, and the fixed 800 x 400 out-of-sight window.</summary>

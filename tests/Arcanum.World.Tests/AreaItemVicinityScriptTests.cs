@@ -8,7 +8,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2323 (ledger KV1-KV6): the every item in the vicinity loop of a use run of the use-script host, a synthetic script of the shape of the installed 29019 (assign the user to the attachee, then cast a

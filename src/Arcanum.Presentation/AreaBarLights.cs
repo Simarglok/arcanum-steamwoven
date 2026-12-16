@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The five light slots of the original's interface (ledger GB15): the order of its two button-art tables at 0x5C6524 (the idle
 /// art) and 0x5C6510 (the lit art), the slot number the game's light callback 0x556A90 takes. Slot 2 and slot 3 are the Map button's two

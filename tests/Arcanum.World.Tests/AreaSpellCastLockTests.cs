@@ -5,11 +5,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Magic;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-MAGIC-037 (MA-6): the shown map's portals and containers as a spell's lock flags read them — the session's lock identity and baseline, the lock level of the row (slot 37), the lock flags the session holds
 /// in the target object the area tests read — and a Magelock and an Unlocking Cantrip through the cast host on the cast map (invented rows, no original data).</summary>

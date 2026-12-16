@@ -1,9 +1,9 @@
 using Arcanum.Data.Area;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-057 hovered-object window and highlight decisions over invented records (no original data).</summary>
 [TestClass]

@@ -2,11 +2,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-146 (MIG13 S10b, goal-table.md §3.5, GT14): the hero's walk as a run of the goal table (goal 3, or 4 for a runner; owner pc) over a session and a fake body. The walk starter's gate, the

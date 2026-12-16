@@ -3,7 +3,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-RENDER-2197 opt-in (<c>DAT_ROOT</c>, the game folder; ledger SS1, SS2, FR-MEDIA-002): which slides the end-game script 997 and the ending scripts under it (2921–2928) queue for the global flags and the hero's quest states that pick the endings,

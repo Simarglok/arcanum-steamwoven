@@ -4,7 +4,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4634: a created critter that speaks (ARC-SCRIPT-4626) and follows the PC to another map keeps its dialog state there. The original keeps the local flags,

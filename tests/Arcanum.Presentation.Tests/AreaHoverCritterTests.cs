@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Simulation.Reaction;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-109 (ledger OH7, OH11): a hovered critter's second line and image as 0x553F70 draws them — the level at the right, an
 /// NPC's reaction, sneak state or alignment at the left, a dead critter's line alone, and the alignment image of a hero who detects

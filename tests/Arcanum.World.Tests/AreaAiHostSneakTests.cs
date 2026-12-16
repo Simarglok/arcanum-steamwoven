@@ -8,7 +8,7 @@ using Arcanum.Simulation.Skills;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1518 (VBG7; ledger AW4, AW5, ST5; 0x4AF260, 0x4AF470, 0x4AB460, 0x4AB990): sneaking has an effect on the AI. A concealed hero

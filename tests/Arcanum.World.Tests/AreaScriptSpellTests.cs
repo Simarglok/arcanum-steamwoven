@@ -10,11 +10,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Magic;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-MAGIC-030 (MT21b, ledger SC1–SC6): the spell conditions (has body spell 14, influenced by spell 35, knows spell 48, mastered spell college 49) and give spell mastery in college (112) through the
 /// use-script host and the talk host over an invented content stack and map (no original data): the hero's spell book and the NPC's spell flags answer the conditions, the mastery action writes the session's book
@@ -342,7 +341,7 @@ public sealed class AreaScriptSpellTests
             ("talk", AreaScriptHost.SkillTalkAdmission) };
         var blockers = new SortedDictionary<string, int>(StringComparer.Ordinal);
         // Ledger SC9: the scripts that use one of the five commands; the sets admit few of them whole.
-        ScriptAdmissionPins.Verify("tests/Arcanum.TerrainViewer.Tests/AreaScriptSpellTests.commands.pins.txt", "a spell condition (14, 35, 48, 52) or give spell mastery (112)", content,
+        ScriptAdmissionPins.Verify("tests/Arcanum.World.Tests/AreaScriptSpellTests.commands.pins.txt", "a spell condition (14, 35, 48, 52) or give spell mastery (112)", content,
             program => program.Lines.Any(l => OriginalSpellConditions.Contains(l.Condition.Type) || l.OnTrue.Type == ScrCatalogue.Action.GiveSpellMastery || l.OnFalse.Type == ScrCatalogue.Action.GiveSpellMastery),
             sets,
             // The first command of the talk set's refusal: what still keeps a script with a spell command from running.
@@ -363,7 +362,7 @@ public sealed class AreaScriptSpellTests
         int[] conditions = [ScrCatalogue.Condition.IsPolymorphed, ScrCatalogue.Condition.IsShrunk, ScrCatalogue.Condition.HasMirrorImage];
         int[] actions = [ScrCatalogue.Action.PlaySpellEyeCandy, ScrCatalogue.Action.StopScriptEyeCandy];
         var sets = new (string Name, ScrAdmissionSet Set)[] { ("use host", AreaUseScriptHost.Admission), ("talk", AreaScriptHost.SkillTalkAdmission) };
-        ScriptAdmissionPins.Verify("tests/Arcanum.TerrainViewer.Tests/AreaScriptSpellTests.state.pins.txt", "a spell-state condition (12, 13, 16) or action (104, 124)", content,
+        ScriptAdmissionPins.Verify("tests/Arcanum.World.Tests/AreaScriptSpellTests.state.pins.txt", "a spell-state condition (12, 13, 16) or action (104, 124)", content,
             program => program.Lines.Any(l => conditions.Contains(l.Condition.Type) || actions.Contains(l.OnTrue.Type) || actions.Contains(l.OnFalse.Type)), sets);
         // ARC-SCRIPT-1815: script 2231, which the main map's 21 heartbeats of point 19 carry, loops over the scenery around its NPC and stops a script eye candy; the scenery focus was its one missing command.
         Assert.IsTrue(content.Script(2231) is { Status: ScriptContentStatus.Read, Program: { } script2231 } && ScrAdmission.Admit(script2231, AreaUseScriptHost.Admission).IsAdmitted, "the main map's heartbeat 2231 (21 sites) is admitted whole");

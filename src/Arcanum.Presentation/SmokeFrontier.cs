@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-DEV-1900: the token of the `ARC-RENDER-007 frontier=` line. A viewer fault names itself by a leading `AREA_` code; many add

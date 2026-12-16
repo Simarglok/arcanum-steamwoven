@@ -1,7 +1,7 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-GPAD-1377: the whole-number scale of the original's windows on the handheld (1280 × 800, a 7 inch screen) and the
 /// smallest-text rule (9 px at least, 12 px recommended).</summary>

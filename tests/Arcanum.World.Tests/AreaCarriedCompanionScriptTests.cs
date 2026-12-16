@@ -7,11 +7,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-3530 (epic #3523, slice 7; ledger XM1–XM5): the scripts of a companion carried from its home map 1 to the shown map 2 run the whole engine, its
 /// record read as one of the shown map's and its state kept on its home map. Synthetic scripts over the strict owner fixture (no original data).</summary>

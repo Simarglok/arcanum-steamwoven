@@ -5,10 +5,9 @@ using Arcanum.Data;
 using Arcanum.Data.StaticObjects;
 using Arcanum.Data.Terrain;
 using Arcanum.Data.Traversal;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // Independently authored public wire fixtures. All three domains run real
 // DAT/ART/sector/static-chain decoders in ONE production load operation.

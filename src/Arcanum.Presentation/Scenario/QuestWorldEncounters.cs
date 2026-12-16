@@ -6,7 +6,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Travel;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-DEV-4448 (viewer rules S2e): the Random Encounters event and the world map's journey in the kit, headless. The event's host is the world's <see cref="AreaEncounterHost"/> over the tables the test gives, its place

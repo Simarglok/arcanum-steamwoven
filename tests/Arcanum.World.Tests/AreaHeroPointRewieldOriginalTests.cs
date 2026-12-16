@@ -2,11 +2,10 @@ using Arcanum.Data.Content;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-SCRIPT-4036 (ledger IV107–IV109) opt-in (DAT_ROOT): the installed starting hero wearing an installed item with wield scripts is rewielded by a sheet click that writes magick or tech points and by each point write of an
 // installed auto-level scheme.

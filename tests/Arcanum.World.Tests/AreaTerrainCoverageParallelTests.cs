@@ -3,7 +3,7 @@ using Arcanum.Data.Area;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-1454: the viewer's publication check (<c>AREA_TERRAIN_COVERAGE</c>) holds for every read of the synthetic strict owner, also when many

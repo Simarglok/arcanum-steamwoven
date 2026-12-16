@@ -1,12 +1,13 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-052: the loot window's original layout (ledger IW26–IW32): the holder's grid and its scroll, the hit test, the press and
 /// release of the holder's items, the boxes' refused art and the holder's image (no game data). ARC-UI-065: the steal window's frame, drops

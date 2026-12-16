@@ -1,10 +1,10 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>Opt-in ARC-RENDER-033 census (DAT_ROOT = the game folder): on every interior the strict plan reads, each scenery or
 /// trap with a destroyed ART (field 24) and each item held in an inventory resolves and decodes its art through the viewer's

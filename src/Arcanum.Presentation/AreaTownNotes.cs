@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One note of a town map (ledger WM91, WM127): its id, flags, picture pixel, type and text. The original's record has a label rectangle too (four ints,
 /// zero for every note that can exist) and 0x130 bytes; the viewer keeps the fields that matter.</summary>

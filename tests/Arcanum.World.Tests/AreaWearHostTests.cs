@@ -4,11 +4,10 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-COMBAT-008: the worn items the viewer passes to an attack's wear (invented values, no original data): the hero's kit
 /// by its durability values, an NPC's items in wear slots that are not broken, and the session's object conditions.</summary>

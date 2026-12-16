@@ -1,9 +1,9 @@
 using Arcanum.Data.Area;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-024 panel art (ledger PA1–PA6, CH9): the vials' art numbers, the compact panel and follower frame layouts, and the
 /// stored portrait of a critter record.</summary>

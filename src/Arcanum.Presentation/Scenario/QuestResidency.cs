@@ -3,7 +3,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-SCRIPT-4310: the residency and the sector cache of the shown map in the headless world, as the viewer opens them in its AI host build (<c>TerrainViewerAi.BuildAiHost</c>: <see cref="AreaResidency.Open(GameSessionOwner, AreaLoadResult, AreaInventoryMap, CellCoord?)"/>

@@ -4,7 +4,7 @@ using Arcanum.Simulation.Goals;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-4101 (ledger ATB32, ATB36): the level-5 interrupt of a concealment change (0x45EE90) over the hero and its follower tree, and the fidget of a PC or NPC whose

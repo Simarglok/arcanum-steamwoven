@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-062 save and load window art (ledger MW11–MW15): the art, the buttons' places, the rows' places, the scroll top, the
 /// row a press picks and the "..." fit, on synthetic glyph frames; ARC-UI-067 (MW22–MW25): the info display's places, placements,

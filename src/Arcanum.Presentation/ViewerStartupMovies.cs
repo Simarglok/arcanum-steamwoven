@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-3453 (owner request 2026-11-27): the option that skips the three start-up movies (the two logos and movie 8) before the first

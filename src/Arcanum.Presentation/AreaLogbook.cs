@@ -1,12 +1,13 @@
 using Arcanum.Data.Characters;
 using Arcanum.Data.Content;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>Why the logbook does not open: the original refuses it while the local PC is dead (ledger LB2).</summary>
 public enum AreaLogbookRefusal { None, Dead }

@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One whole-session watchdog finding: the rule, its severity, how often the pattern occurred, what it was about and when it
 /// was first and last seen.</summary>

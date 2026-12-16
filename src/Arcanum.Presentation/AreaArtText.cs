@@ -1,6 +1,6 @@
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-070: how a glyph of an art font meets the screen (ledger MW31). The text draw 0x535570 hands each glyph to the art blit

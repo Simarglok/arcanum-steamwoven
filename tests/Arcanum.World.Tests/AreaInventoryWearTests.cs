@@ -3,11 +3,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-015: the inventory window's paper doll, wear and take-off over the session (invented values, no original data): a
 /// hero whose kit torch the start wields, a torch taken from the ground, the doll lines, the wear slots, swap, take-off, refusals and

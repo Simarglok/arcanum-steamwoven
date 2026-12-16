@@ -8,7 +8,7 @@ using Arcanum.Simulation.Travel;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in check of the installed module's encounter tables (ARC-WORLD-1159, <c>DAT_ROOT</c> = the game folder): the census, selected group identities and live hosting on a synthetic sector.</summary>
 [TestClass]

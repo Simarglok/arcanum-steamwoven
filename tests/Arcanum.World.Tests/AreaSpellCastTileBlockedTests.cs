@@ -6,7 +6,7 @@ using Arcanum.Simulation.Magic;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-MAGIC-055 (PB1, 0x4D7110): the cast map's tile-blocked test is the step evidence's terrain verdict, so the "empty tile" areas (Wall of Fire, Wall of Stone, Fireflash) refuse
 /// blocking terrain; before it asked only whether the tile's sector was admitted. Invented evidence, no original data.</summary>

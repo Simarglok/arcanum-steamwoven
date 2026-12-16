@@ -5,7 +5,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4175 (ledger AR9): whom the installed scripts ask get armor (32) of, to decide whether any can see the answer for an NPC the session dressed

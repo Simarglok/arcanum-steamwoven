@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-1428 (follow-up of ARC-GPAD-1377, epic #1371): the text rule of the reading windows (telegram, newspaper, note, book, plaque) on the

@@ -1,11 +1,10 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Reputation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-WORLD-044: the AREA viewer's reaction reads the session PC's reputation sum for each speaker's origin and faction
 /// (its NPC fields), with or without a hero; synthetic catalogue and rows.</summary>

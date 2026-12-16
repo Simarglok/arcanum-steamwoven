@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One piece of the experience strip: interface art <paramref name="Art"/> drawn at (<paramref name="X"/>, <paramref name="Y"/>) of the
 /// bottom strip, at the art's own height and <paramref name="WidthPercent"/> percent of its width (100 for a whole piece, cut from the

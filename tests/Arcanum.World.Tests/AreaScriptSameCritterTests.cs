@@ -2,7 +2,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1899: the script hosts tell one critter named by two maps (a carried follower by its home map and by the shown map) by its own id; sector objects and the same code on one map keep the reference test.</summary>
 [TestClass]

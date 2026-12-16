@@ -1,8 +1,9 @@
-"""ARC-DEV-4303: `./arcanum smoke viewer-tests`, the terrain viewer's unit tests as a merge gate.
+"""ARC-DEV-4303: `./arcanum smoke viewer-tests`, the unit tests of the code the game client compiles against, as a merge gate.
 
-`tests/Arcanum.TerrainViewer.Tests` is outside the root solution, so the root check set never ran it, and a change to
-`AreaScriptFloat` (Arcanum.World) broke five of its tests on main unnoticed (#4301). This step runs the project's synthetic tests
-(`TestCategory!=RealData`, about 40 s) through the launch queue and writes one line into the same journal the smoke steps
+A change to `AreaScriptFloat` (Arcanum.World) once broke five viewer tests on main unnoticed (#4301), when those tests were outside the
+root solution. ARC-DEV-4426 moved most of them into `tests/Arcanum.World.Tests` and `tests/Arcanum.Presentation.Tests` (root solution) and
+left the tool code's tests in `tests/Arcanum.TerrainViewer.Tests`. This step runs the three projects' synthetic tests
+(`TestCategory!=RealData`) through the launch queue and writes one line into the same journal the smoke steps
 use (`smoke-stages.jsonl`, step `viewer-tests`, with the working-tree hash it started on). `./arcanum smoke verify-pr`
 (smoke_verify.py) then requires a passing line on these files for any diff that touches GATED, the same way it requires the
 smoke stages. The rule is docs/workflow/tasks.md#delivery-checks.
@@ -19,10 +20,11 @@ from typing import Callable, Iterable, Sequence
 from . import run_queue, smoke_history
 
 STEP = "viewer-tests"
-PROJECT = "tests/Arcanum.TerrainViewer.Tests"
+PROJECTS = ("tests/Arcanum.World.Tests", "tests/Arcanum.Presentation.Tests", "tests/Arcanum.TerrainViewer.Tests")
 FILTER = "TestCategory!=RealData"
 # What a diff must touch for the gate to apply: the code the viewer compiles against and the viewer with its tests.
-GATED = ("src/Arcanum.World/", "src/Arcanum.Session/", "src/Arcanum.Godot/", "tools/terrain-viewer/", PROJECT + "/")
+GATED = ("src/Arcanum.World/", "src/Arcanum.Session/", "src/Arcanum.Presentation/", "src/Arcanum.Godot/", "tools/terrain-viewer/",
+         *(project + "/" for project in PROJECTS))
 
 
 def gated_files(paths: Iterable[str]) -> tuple[str, ...]:
@@ -36,7 +38,8 @@ def dotnet() -> str:
 
 
 def command() -> list[str]:
-    return [dotnet(), "test", PROJECT, "--filter", FILTER, "-v", "q", "--nologo", "--logger", "console;verbosity=minimal"]
+    script = f'for p in "$@"; do "$0" test "$p" --filter "{FILTER}" -v q --nologo --logger "console;verbosity=minimal" || exit $?; done'
+    return ["/bin/sh", "-c", script, dotnet(), *PROJECTS]
 
 
 def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], None] = lambda line: print(line, flush=True),

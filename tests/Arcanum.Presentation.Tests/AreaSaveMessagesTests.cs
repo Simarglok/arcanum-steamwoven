@@ -1,8 +1,8 @@
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-DEV-168 (B34, B35): the save and load messages of the original (ledger SL9–SL11): which numbers, which entry types, the
 /// project's wording when the game's file does not read, and how the 3 s rule of the message window treats the notes.</summary>

@@ -4,7 +4,7 @@ using Arcanum.Data.StaticObjects;
 using Arcanum.Data.Terrain;
 using Arcanum.Data.Traversal;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // Public authored wire data, not a fabricated snapshot or permission list.
 internal sealed class GridWireFixture : IDisposable

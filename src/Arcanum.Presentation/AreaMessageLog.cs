@@ -1,7 +1,7 @@
 using Arcanum.Presentation.Hud;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>What one post did: whether the entry went into the log, whether the window now shows it (or the entry it repeats), and the
 /// sound the drawing played (null none).</summary>

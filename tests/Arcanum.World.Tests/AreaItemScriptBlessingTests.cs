@@ -12,11 +12,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-3786 (ledger TZ34): the item script host plans the add and remove blessing and curse actions (25 to 28) and answers obj has blessing and obj has curse (8, 9) on the hero's lists, in the move. The synthetic

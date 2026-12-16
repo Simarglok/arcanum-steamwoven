@@ -5,7 +5,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4120 opt-in census (DAT_ROOT = the game folder, ledger PC4): the reachable installed lines that queue a call (call script in 54, call script at 55), and among them the ones a script placed on an

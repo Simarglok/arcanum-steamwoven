@@ -4,7 +4,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-292: the immediate AI pass of a struck NPC. The original's damage step (0x4B4390) calls the AI pass once at its end for a victim that survives (0x4B52FC), and the ranged and melee miss

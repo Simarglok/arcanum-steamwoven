@@ -5,7 +5,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4364 (ledger IAT15, NSC1, CP12): adjust stat (89) of the heartbeat run applies at its line, in action order, through the path the finish uses (<c>ScrEffectApplier.ApplyState</c> with the host's adjust of an NPC's stat)
 /// (invented content stack and map, no original data): a later stat read is the session's own (no overlay: the stat is not in the interpreter's adjusted set), a later story write or kill sees it, nothing of it is collected.</summary>

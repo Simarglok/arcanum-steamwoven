@@ -2,10 +2,9 @@ using System.Collections.Concurrent;
 using Arcanum.Data.Area;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Traversal;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>What a census reads of one loaded interior: its published objects, step evidence, chart and transitions, and none of its pixels (a whole load keeps several times more).</summary>
 internal sealed record InteriorLoad(AreaSnapshot Snapshot, AreaStepSnapshot? Steps, AreaChart Chart, MapTransitionSet? Transitions, IReadOnlyDictionary<int, AreaMapDestination>? Destinations);

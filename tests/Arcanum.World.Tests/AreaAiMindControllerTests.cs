@@ -2,11 +2,10 @@ using Arcanum.Data.Magic;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Magic;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-WORLD-2144 (0x459040 with the mask OSF_MIND_CONTROLLED, read in the executable): the AI host's controller of a mind-controlled NPC is the parent of the spell run that sets the flag and holds the NPC. The NPC is

@@ -5,7 +5,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 // ARC-SCRIPT-4328: the hero's followers' bodies of a headless scenario are the shared AreaCompanionBodies (the viewer binds and drives the same class): this file is the kit's side of it, which templates are in
 // the group (the shown map's own speakers and the visitors from their home maps; the kit has no led map NPCs or created critters) and the live reads. Nothing here decides a rule.

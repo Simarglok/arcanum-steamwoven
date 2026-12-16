@@ -1,13 +1,14 @@
 using System.Text;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-030 (N10b): the new-character window (ledger NW1–NW5, BD4, BD10) over a synthetic generic hero and background table;
 /// ARC-UI-033: its portrait buttons (PO9) over a synthetic portrait file and its name field (NW6–NW8); ARC-UI-034: the character editor

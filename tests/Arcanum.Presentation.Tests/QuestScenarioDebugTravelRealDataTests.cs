@@ -1,11 +1,11 @@
 using Arcanum.Data.Area;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Travel;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4448 scenario (<c>DAT_ROOT</c>, the game folder; viewer rules slice S2e): the game-state half of the windowed smoke stage <c>debug-travel</c> (ARC-DEV-050, ARC-WORLD-120 D1), headless over the kit's world.

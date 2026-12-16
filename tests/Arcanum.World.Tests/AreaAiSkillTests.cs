@@ -9,12 +9,11 @@ using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Skills;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 using Arcanum.Simulation.Goals;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-WORLD-109 (NPC AI slice I10, skill goals): the AI host's skill goals 33, 34, 86 and 67 over invented rows, no original data: a

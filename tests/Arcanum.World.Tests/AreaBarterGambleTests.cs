@@ -11,7 +11,7 @@ using Arcanum.Simulation.Skills;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-UI-1740 (FR-ITEM-019, ledger BT6, BW3, SK5): the barter window's bet over a session (invented prototypes, prices and entities). The hero has intelligence
 // 20 and as many Gambling points as asked (level 4 each, to 20), so a level 20 hero against a merchant of level 0 has the capped effectiveness 95.

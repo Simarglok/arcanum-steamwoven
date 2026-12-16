@@ -4,7 +4,7 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-2750 (stat getter 0x4B0490, stats 17 and 19, the PC included): the hero's level and alignment in the host's hostility facts are the stored values with the

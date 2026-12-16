@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>Only frame-owned, complete observed levels can rearm world motion.</summary>
 public sealed class DiagnosticInputSafetyGate

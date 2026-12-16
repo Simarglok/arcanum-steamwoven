@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-RENDER-3416: which pool slot's kept state each slot of a new submission takes. A command is known by its key and keeps the state it

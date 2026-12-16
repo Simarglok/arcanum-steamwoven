@@ -4,11 +4,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-MAGIC-014: the cast map's direction of a tile offset, as the original numbers it (0x4B8D50). ARC-MAGIC-021: its
 /// placed rows (a companion where it stands now, none while on another map), which the cursor's pick asks for the objects on a

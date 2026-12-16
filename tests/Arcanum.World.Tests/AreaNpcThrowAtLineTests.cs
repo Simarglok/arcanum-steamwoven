@@ -1,5 +1,4 @@
 using Arcanum.Data.Area;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Scripts;
 using Arcanum.Session;
@@ -9,7 +8,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4451 (ledger IAT31): an NPC's throw and a critical's item drop with the shown map's use host answering: the item leaves the NPC first and the removal and throw scripts run at their lines, every effect group in action order
 /// (the original's order, 0x42AB90 → 0x4B3C00 → 0x466E00 → 0x467860, 0x441980, 0x461AB0); a throw script that declines gives the item back through the NPC's pickup. On main the runs were planned before the item moved: the earlier adjust was

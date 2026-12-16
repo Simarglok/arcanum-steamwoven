@@ -7,7 +7,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-366 (ledger XA9, XA8) on the installed original (opt-in, <c>DAT_ROOT</c>): the eight tech books' real insert script 30017 and remove

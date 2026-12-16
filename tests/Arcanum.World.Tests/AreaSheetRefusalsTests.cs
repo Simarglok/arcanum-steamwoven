@@ -3,11 +3,10 @@ using Arcanum.Data.Messages;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Skills;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-UI-078: the original's <c>charedit.mes</c> refusal of each page's + and − (ledger CP3–CP7, SP7, SG6, TD7, TD8, CHW23), on invented tables.</summary>
 [TestClass]

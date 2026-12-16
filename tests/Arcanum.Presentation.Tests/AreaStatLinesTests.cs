@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-1924 (ledger IW46): the weapon stat lines (0x556220) and the armour stat lines (0x5566B0) as the message window lays them out. All values are invented.</summary>
 [TestClass]

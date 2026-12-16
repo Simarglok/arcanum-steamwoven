@@ -5,7 +5,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1512 (VBG1): the host's back-off. The away path (0x41F3C0 with flag 0x800) gives the first clear line from the side opposite the target, and perform's back-off (0x4AC7B0) starts or retargets

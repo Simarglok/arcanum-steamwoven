@@ -1,10 +1,9 @@
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-196 (the fixture's dialog attachment loads the counters 1, 2, 0, 0): the AREA conversation host's state is the counter port, so lc reads and writes the byte counters of the speaker's dialog attachment, which the script host reads back.

@@ -6,11 +6,10 @@ using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-SCRIPT-4119 check (<c>DAT_ROOT</c>, the game folder; ledger CC5): the joinable NPC of dialog 1645, read from its main-map window, runs its installed heartbeat 1388 on another map as the hero's companion once
 /// global flag 2157 is set, and is destroyed on its home map. Only numbers and outcomes are asserted and printed.</summary>

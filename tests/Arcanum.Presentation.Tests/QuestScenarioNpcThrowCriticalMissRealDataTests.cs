@@ -1,13 +1,13 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4556 scenario (<c>DAT_ROOT</c>; viewer rules epic #4415): the critical-miss leg of an NPC's thrown dagger, headless over the kit's world on the town sector and the real flight rules

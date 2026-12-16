@@ -1,16 +1,15 @@
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Scripts;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Reaction;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4589 opt-in probe (DAT_ROOT = the game folder; the replay also ARC_REPORT_ROOT): where the hero obtains the item named 2801 that the Gladys (1006) and Archibald (1007) quest needs.

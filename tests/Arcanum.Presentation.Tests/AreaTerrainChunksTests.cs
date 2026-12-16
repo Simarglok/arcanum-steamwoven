@@ -1,10 +1,10 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Terrain;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 [TestClass]
 public sealed class AreaTerrainChunksTests

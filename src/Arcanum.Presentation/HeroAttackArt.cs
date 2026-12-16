@@ -3,7 +3,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-RENDER-039: which of the hero body's ARTs an attack plays and at which rate (ledger WA4, WA5, WA9, MA1). The attack animation

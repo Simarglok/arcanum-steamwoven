@@ -4,7 +4,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-3848 (0x4A9AD0, ledger BR8–BR10 and NB rows): an NPC whose boomerang is back responds to what it was thrown at: combat mode, the player's "auto attack" option, the goal tests and

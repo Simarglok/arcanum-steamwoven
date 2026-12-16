@@ -2,7 +2,7 @@ using System.Globalization;
 using Arcanum.Session;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 public enum AreaSaveListMode { Save, Load }
 

@@ -7,7 +7,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Technology;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The two tabs of the schematic window, in the original's order: learned (with the degrees) and found (documents).</summary>
 public enum AreaSchematicTab { Learned, Found }

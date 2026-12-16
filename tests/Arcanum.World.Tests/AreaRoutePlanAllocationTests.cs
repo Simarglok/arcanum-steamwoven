@@ -6,7 +6,7 @@ using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-4687: a route plan's assessed steps allocate no assessment, request or object evidence of their own (the route source assesses

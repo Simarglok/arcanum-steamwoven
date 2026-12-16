@@ -6,7 +6,7 @@ using Arcanum.Simulation.Goals;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-3915 opt-in (<c>DAT_ROOT</c>, the game folder; ledger TZ50-TZ53): the installed scripts that transform a placed NPC at a point of the use-script host, run on an invented NPC row against a session with a hero:

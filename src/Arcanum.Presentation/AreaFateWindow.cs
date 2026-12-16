@@ -4,7 +4,7 @@ using Arcanum.Data.Messages;
 using Arcanum.Simulation.Character;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-1112 (ledger FW1–FW6): the layout of the original's Fate Point window (0x56FC70, art 292), read from the 1.0.7.4 executable. The window

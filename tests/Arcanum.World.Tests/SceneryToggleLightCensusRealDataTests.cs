@@ -2,7 +2,7 @@ using Arcanum.Data.Lighting;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2585 opt-in survey (DAT_ROOT = the game folder, ledger OT2, OT10): which sceneries of the 79 maps carry a light, and which of the sceneries the installed scripts 1179 and 2407

@@ -2,7 +2,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Written;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One placed line of the reading window's text: the font art it is drawn in, its top left in the window and its glyphs (each with its x from the line's left).</summary>
 public sealed record AreaReadingLine(int Font, int X, int Y, IReadOnlyList<(int X, AreaArtGlyph Glyph)> Glyphs)

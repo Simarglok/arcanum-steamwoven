@@ -1,10 +1,10 @@
 using System.Text;
 using Arcanum.Data.Messages;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-077 spells page of the character sheet (ledger CHW17–CHW22): the layout tables, the colours of the five rows, the + and −
 /// slots, the hit order, on invented tables (no original data).</summary>

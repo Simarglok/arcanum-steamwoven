@@ -8,11 +8,10 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Traps;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-WORLD-101: the viewer's loot window on a container over an invented map (entities, cells, flags, sets and prototypes are invented):
 // the target, the admission (open attempt, unlock and use scripts), the open frame and its close, the first open's generation of a

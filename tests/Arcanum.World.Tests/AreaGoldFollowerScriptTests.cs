@@ -5,7 +5,7 @@ using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4067 (ledger MSC9–MSC11, MSC13): what the use-script host answers to has gold (2), adjust gold (35), has max followers (23) and waiting for leader (52), and the session's loss of gold. Synthetic rows only.

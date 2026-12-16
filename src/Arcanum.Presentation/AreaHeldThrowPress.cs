@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-SCRIPT-4483 (ledger IAT42; 0x54ED30): what a left press with an item on the cursor names. A press on an object of any kind but a wall (door, scenery,

@@ -3,4 +3,21 @@
     <AssemblyName>Arcanum.Presentation</AssemblyName>
     <RootNamespace>Arcanum.Presentation</RootNamespace>
   </PropertyGroup>
+  <!-- ARC-DEV-4426: the client's Godot-free window models, art and layout data, and the headless quest kit, above the world runtime.
+       Arcanum.World never references this project. -->
+  <ItemGroup>
+    <ProjectReference Include="../Arcanum.Data/Arcanum.Data.csproj" />
+    <ProjectReference Include="../Arcanum.Simulation/Arcanum.Simulation.csproj" />
+    <ProjectReference Include="../Arcanum.Scripting/Arcanum.Scripting.csproj" />
+    <ProjectReference Include="../Arcanum.Session/Arcanum.Session.csproj" />
+    <ProjectReference Include="../Arcanum.Input/Arcanum.Input.csproj" />
+    <ProjectReference Include="../Arcanum.World/Arcanum.World.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ARC-DEV-4315: the log watchdog's rules, shared with tools/local_dev/log_watchdog.py -->
+    <EmbeddedResource Include="../../tools/local_dev/log_watchdog_rules.json" LogicalName="log_watchdog_rules.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Arcanum.Presentation.Tests" />
+  </ItemGroup>
 </Project>

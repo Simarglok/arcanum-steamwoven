@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.World;
 
 /// <summary>One waypoint of the town map: the picture pixel of the click (where its icon is drawn and hit) and the tile location it stands for.</summary>
 public readonly record struct AreaTownWaypoint((long X, long Y) Pixel, (long X, long Y) Location);

@@ -1,10 +1,9 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-124 (MIG12 S5): the AI host takes part in the frame step. The goal runs step on the frame's world milliseconds (admitted animation

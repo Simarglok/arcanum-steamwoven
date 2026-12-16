@@ -24,9 +24,9 @@ Tests: [`WrittenTextsTests`](../../tests/Arcanum.Data.Tests/Written/WrittenTexts
 [`WrittenRealDataTests`](../../tests/Arcanum.Data.Tests/Written/WrittenRealDataTests.cs) (opt-in, `DAT_ROOT`),
 [`WrittenUseStateTests`](../../tests/Arcanum.Session.Tests/WrittenUseStateTests.cs),
 [`ScrReadingTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrReadingTests.cs),
-[`AreaReadingTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaReadingTests.cs), the PC-viewer filter in
-[`AreaScriptHostTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaScriptHostTests.cs) and
-[`AreaUseScriptHostTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaUseScriptHostTests.cs), the Godot self-test `ARC-UI-049 self-test PASS`
+[`AreaReadingTests`](../../tests/Arcanum.World.Tests/AreaReadingTests.cs), the PC-viewer filter in
+[`AreaScriptHostTests`](../../tests/Arcanum.World.Tests/AreaScriptHostTests.cs) and
+[`AreaUseScriptHostTests`](../../tests/Arcanum.World.Tests/AreaUseScriptHostTests.cs), the Godot self-test `ARC-UI-049 self-test PASS`
 and the native smoke `ARC-UI-049 native-smoke reading PASS`.
 
 ## Texts (Data, WR1, WR3–WR11)

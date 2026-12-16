@@ -1,10 +1,10 @@
 using Arcanum.Data.Combat;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-032: the fields the type icon (0x554C20, ledger HK17) reads from an item's stored fields; invented items.</summary>
 [TestClass]

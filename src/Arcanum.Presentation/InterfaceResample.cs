@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-RENDER-3002, ARC-UI-148: the pixel size of an interface frame at a device scale and the area (box) filter that resamples a pack frame to it. Godot-free.

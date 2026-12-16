@@ -1,6 +1,6 @@
 using Arcanum.Presentation.Steamwoven;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-2936 (epic #2446, owner decision 2026-11-19): the Original look (HD interface option off, Legacy art) is one centred 4:3 composition of the original's 800 × 600 screen, scaled to the window with

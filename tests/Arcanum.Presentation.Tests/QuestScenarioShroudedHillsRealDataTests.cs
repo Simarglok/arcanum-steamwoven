@@ -1,13 +1,13 @@
 using Arcanum.Data.Area;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-SCRIPT-4149 scenario (<c>DAT_ROOT</c>, the game folder): the Shrouded Hills quest chain of the owner's play check of epic #3523, driven headless through the viewer's hosts over game time on the

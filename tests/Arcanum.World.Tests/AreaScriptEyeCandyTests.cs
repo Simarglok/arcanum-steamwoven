@@ -11,7 +11,7 @@ using Arcanum.Simulation.Magic;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-1592 (ledger WE4, WE5): the script action 120 (play script eye candy) reaches the eye-candy host: the use host keeps each run's requests in action order for the viewer (<see cref="AreaUseScriptHost.TakeEyeCandies"/>), and

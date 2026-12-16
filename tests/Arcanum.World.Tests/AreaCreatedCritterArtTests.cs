@@ -3,7 +3,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-DEV-370 (E1-c2): the body of a created critter from its prototype's art id: the file the original names, found in the window's art archives, its stand pose, facing and mirrored hotspot, and the move
 // ARTs next to it. Archives and ART are synthetic.

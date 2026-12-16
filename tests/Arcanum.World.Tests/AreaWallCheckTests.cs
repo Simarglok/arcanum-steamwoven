@@ -1,9 +1,8 @@
 using Arcanum.Data.Area;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // Synthetic walls around the block whose corner is (10,10): the player's block spans (10..13, 10..13); the lattice
 // corners are every four tiles. Expectations are worked out by hand from the restated rule, not produced by the code.

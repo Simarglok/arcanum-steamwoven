@@ -2,11 +2,10 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-TECHNOLOGY-1619 (VB2-2 gap d, TT15): the attack event (0x4A9650) of an object that is no critter (a trap's shooter): the host describes the object to the hostility rules (<see cref="AreaAiScene.ObjectFacts"/>) and an NPC

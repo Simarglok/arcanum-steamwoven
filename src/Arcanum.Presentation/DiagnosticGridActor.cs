@@ -4,7 +4,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using GamepadLab.Core;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>Transactional presentation of one owned authoritative grid session.</summary>
 public sealed class DiagnosticGridActor

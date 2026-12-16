@@ -3,7 +3,7 @@ using Arcanum.Data.Maps;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-392: a map's transitions kept on the device for the next process. Synthetic content only; the store's folder is a temporary one the test owns,
 /// and the static settings it touches (the folder, the code stamp) are put back, so no other test or tool sees them.</summary>

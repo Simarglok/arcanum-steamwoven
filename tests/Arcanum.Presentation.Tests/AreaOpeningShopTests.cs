@@ -1,15 +1,15 @@
 using System.Buffers.Binary;
 using Arcanum.Data.Characters;
 using Arcanum.Data.StaticObjects;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using static Arcanum.TerrainViewer.Tests.AreaNewCharacterTests;
+using static Arcanum.Presentation.Tests.AreaNewCharacterTests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-036 (N10b slice 4, FR-CHAR-007): the opening shop (window 15, ledger OS1–OS6) over the new-character fixture: the kit
 /// made from the editor's draft (background money and items, clothes or jacket, lockpicks, bandages), the start with it (the best weapon

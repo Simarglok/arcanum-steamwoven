@@ -1,7 +1,7 @@
 using Arcanum.Data.Content;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The buttons of the original's dialog box (0x51EE30): one Accept, one Cancel, or both (a yes/no question).</summary>
 public enum AreaDialogBoxKind { Accept, Cancel, YesNo }

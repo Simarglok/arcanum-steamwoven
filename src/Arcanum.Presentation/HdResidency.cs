@@ -1,7 +1,7 @@
 using Arcanum.Data.Hd;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One draw's HD outcome: the HD texture to bind, or the reason it draws Legacy.
 /// A default value (no texture, no reason) means the draw was not an HD candidate.</summary>

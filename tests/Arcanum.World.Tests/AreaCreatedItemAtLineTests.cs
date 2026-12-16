@@ -2,7 +2,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4397 (ledger IAT25): the hero's new item (a disarmed trap's device, a script's create item) with the shown map's use host answering: the get script (4) applies at its lines first, the item is made, and the insert-item script (21) then runs at its
 /// lines over the made item, each effect group in action order (the original's order, 0x4617F0 → 0x461810 → 0x466640). On main the runs were planned: the get script's adjust was collected and the insert script's read of it was refused.</summary>

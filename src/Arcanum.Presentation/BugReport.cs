@@ -4,7 +4,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-DEV-051: what a line of the bug report's log came from: an engine log message, an engine error or warning, or a
 /// session event the viewer records (a map, cell, combat or window change, a message-log entry, fired queue events).</summary>

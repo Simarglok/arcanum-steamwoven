@@ -6,7 +6,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1519 (VBG8; ledger VB3-16, VB3-17; 0x4AF260, 0x4AF470, 0x4B0EE0): the observer's state in sight and hearing. A blinded

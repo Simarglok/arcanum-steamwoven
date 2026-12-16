@@ -1,6 +1,6 @@
 using Arcanum.Presentation.Steamwoven;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-2891 (TRD "Column mode", epic #2446): the full-screen menus (main, single player, new game, in-play, options) and the two-strip screens (save, load, pre-made, new character, editor, shop) in column mode.

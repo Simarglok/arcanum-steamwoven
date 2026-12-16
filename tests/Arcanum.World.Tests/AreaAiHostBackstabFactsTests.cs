@@ -6,7 +6,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-COMBAT-1929 (0x45F9D0, 0x45EFF0, 0x4AF260, 0x4AF470 from the context builder 0x4B2210): the AI host's backstab facts of the hero's strike on an NPC and of an NPC's strike on the hero.

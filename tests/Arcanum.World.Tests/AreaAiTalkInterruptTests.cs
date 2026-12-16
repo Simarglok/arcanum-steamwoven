@@ -3,7 +3,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-DEV-2074: the interrupt of the can-speak test (0x4AD800 at flag 0, <see cref="AreaAiHost.InterruptForTalk"/>) answers false, so the test answers 3, only for a run that refuses it (a priority-3 goal at level 2);

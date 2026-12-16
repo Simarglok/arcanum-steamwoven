@@ -5,11 +5,10 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>Opt-in ARC-SCRIPT-4145 check (<c>DAT_ROOT</c>, the game folder): Virgil, followed into the main-map window around Doc Roberts, which does not list him, keeps his AI tick through the
 /// event pass. Only numbers and outcomes are asserted.</summary>

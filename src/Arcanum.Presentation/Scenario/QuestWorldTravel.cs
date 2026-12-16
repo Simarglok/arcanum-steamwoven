@@ -3,7 +3,7 @@ using Arcanum.Simulation.ChangeOfPlace;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core.Scenario;
+namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
 /// ARC-DEV-4418 (viewer rules S2): the hero's change of map in the kit, headless. A queued transfer (a jump point, a script's teleport) is taken as the

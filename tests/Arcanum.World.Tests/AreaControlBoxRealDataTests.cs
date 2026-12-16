@@ -4,11 +4,10 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-161 (B37): the Control Box of the Panarii temple (description 30605) as the viewer's attack targets read it from the
 /// installed data (opt-in, DAT_ROOT = the game folder; counts and numbers only).</summary>

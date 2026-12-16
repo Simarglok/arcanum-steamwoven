@@ -5,7 +5,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4093 (ledger IAT7-IAT10): the heartbeat, new-sector, tile, sector and slide runs apply a fade and a make follow inside the action, as the dialog host's do, over an
 /// invented content stack and map (no original data); and the engine asserts its frame thread.</summary>

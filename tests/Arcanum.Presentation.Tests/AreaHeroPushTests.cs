@@ -1,14 +1,15 @@
 using Arcanum.Data.Traversal;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// ARC-DEV-287 (MIG13 tail T6, goal-table.md Tail T6): the hero pushed by a knockback. The grid session's relocation (a settled actor on another cell, facing and time kept, a step under way dropped) and the AI host's

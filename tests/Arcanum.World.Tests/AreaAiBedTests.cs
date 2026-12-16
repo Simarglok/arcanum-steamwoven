@@ -7,7 +7,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-WORLD-1162 (E3-d slice 2, ledger SWB16–SWB21): an NPC's bed over invented rows. The NPC (0) stands at world cell (10, 20); its night standpoint holds a bed, its day standpoint (20, 25) none. The standpoint step's near

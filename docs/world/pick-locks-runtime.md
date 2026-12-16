@@ -99,8 +99,8 @@ Armed lockpicks (the item cursor of the lockpicks, interface mode 16) on a conta
 
 `tests/Arcanum.Simulation.Tests/Skills/PickLockRulesTests.cs`, `tests/Arcanum.Session.Tests/PickLockStateTests.cs` (unlock and
 relock, lock, jam and its day relock, fate without lockpicks, junk pile, refusals, the turn-based charge),
-`tests/Arcanum.Session.Tests/FollowerSkillsStateTests.cs` (an NPC as the user of a pick and of a disarm), `tests/Arcanum.TerrainViewer.Tests/AreaAiSkillTests.cs` (the AI host's attempt),
-`tests/Arcanum.TerrainViewer.Tests/AreaPickLockTests.cs`, the viewer self-test (the pick button) and the native smoke
+`tests/Arcanum.Session.Tests/FollowerSkillsStateTests.cs` (an NPC as the user of a pick and of a disarm), `tests/Arcanum.World.Tests/AreaAiSkillTests.cs` (the AI host's attempt),
+`tests/Arcanum.World.Tests/AreaPickLockTests.cs`, the viewer self-test (the pick button) and the native smoke
 (`ARC-SKILLS-006 native-smoke pick PASS` on a map with a locked door and the halfling-male hero).
 
 ARC-INPUT-1123: the start of the armed lockpicks asks the 4 action points of the item cursor (IA4) before mode 16 opens, as the original does; with no points left in a

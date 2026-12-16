@@ -4,7 +4,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-AI-1653 (ledger VBG19; the shown-pose test 0x426E80, the unconceal goal's end node 0x42AFB0 → 0x45EE30): a concealed follower shows the crouch art

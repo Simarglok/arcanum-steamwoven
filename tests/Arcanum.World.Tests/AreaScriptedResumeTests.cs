@@ -1,11 +1,10 @@
 using Arcanum.Session;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-2961 (ledger TG10): a conversation a use, tile or call-script run opened reads the speaker's dialog slot (point 9) for its LF and LC, and its "return to script" end resumes that slot

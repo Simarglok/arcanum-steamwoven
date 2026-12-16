@@ -1,12 +1,12 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
+using Arcanum.Presentation.Scenario;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core.Scenario;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4445 scenario (<c>DAT_ROOT</c>, the game folder): the game-state half of the windowed smoke stage <c>walk</c> (ARC-WORLD-042), headless. From the new-game start on the main map the hero

@@ -2,15 +2,16 @@ using System.Text;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
 using Arcanum.Data.Reputations;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-UI-074: the logbook window's original look over invented values (no original data): the layout table, the spread
 /// layout rules of 0x53F8F0, the tab order and the game folder's own labels.</summary>

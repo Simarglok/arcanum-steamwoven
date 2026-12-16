@@ -1,7 +1,7 @@
 using System.Globalization;
 using Arcanum.Input;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>The session's file: <c>evidence-yyyyMMdd-HHmmss.jsonl</c> in the folder (UTC, in the name only), each append flushed so a crash
 /// loses at most the line being written. A folder that can not be made or a file that can not be created gives null.</summary>

@@ -3,7 +3,7 @@ using Arcanum.Scripting.Dialog;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-1533 (ledger DIR3): the AREA host's directions seam: the area names and locations of the module's area table, the speaker's location (its T0 cell or where it stands now).</summary>
 [TestClass]

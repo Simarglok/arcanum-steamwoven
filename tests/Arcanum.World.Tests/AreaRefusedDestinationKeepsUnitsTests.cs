@@ -5,7 +5,7 @@ using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4505 (ledger IAT32; exe 0x464830, 0x4658E0, 0x461810, 0x466640, 0x4D3380, 0x572640): after a pile or stack move changed its source, no refusal of the destination loses the units: the original's object already lies on the tile and
 /// nothing can abort the move after the source changed (a map change a script asks for is only requested). A get script whose run fails or sends the hero to another map, or a tile that is gone after the insert check, leave the new pile or stack on the tile

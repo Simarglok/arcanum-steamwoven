@@ -4,7 +4,7 @@ using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-SCRIPT-4370 (ledger IAT17): the plain object points of the use host (use, trap use, examine, catching thief, caught thief, will KOS, leader sleeping, danger, combat pass, leader killing, unlock, raise) run as immediate runs: adjust stat,
 /// story write and kill apply at their line in action order (the adjust stat of 950 is read by the next line, the kill of 951 sees the adjusted alignment and the story state), nothing is collected (invented content, no original data). On main

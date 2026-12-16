@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One owner check as the QA page writes it into <c>checks.json</c> (ARC-DEV-2186 step format).</summary>
 public sealed record OwnerQaStep(string Id, string Section, string Step, string Expected, string ListStatus);

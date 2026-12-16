@@ -6,7 +6,7 @@ using Arcanum.Data.Messages;
 using Arcanum.Simulation.Travel;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>One line of <c>rules/townmap.mes</c> (WM66): the town map's number, its name (the text cut at <c>[w:</c> with the trailing blanks
 /// removed; it names the folder and the tile files) and the whole flag (the map is shown whole from the start).</summary>

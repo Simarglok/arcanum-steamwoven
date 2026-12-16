@@ -2,11 +2,10 @@ using System.Text;
 using Arcanum.Data.Messages;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-UI-046: the level-up message as the original composes it (ledger OL27; 0x4A7030 and the purchase log 0x4A7B90). All texts are
 // invented synthetic MES lines.

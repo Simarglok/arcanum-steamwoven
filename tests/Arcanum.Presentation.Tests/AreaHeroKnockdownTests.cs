@@ -1,11 +1,12 @@
 using System.Buffers.Binary;
 using Arcanum.Data;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.World.Tests;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.Presentation.Tests;
 
 /// <summary>ARC-COMBAT-021: the AREA hero falls when it goes unconscious, lies on the fall's last frame and gets up when it comes round
 /// (ledger UC1–UC4).</summary>

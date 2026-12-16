@@ -1,10 +1,9 @@
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
-using Arcanum.TerrainViewer.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-TECHNOLOGY-006: the AREA conversation host's schematic port for the dialog action SU (ledger NC1–NC2). Synthetic content:
 /// the invented SCR of <see cref="AreaReactionConversationTests"/> and an invented DLG whose reply carries SU.</summary>

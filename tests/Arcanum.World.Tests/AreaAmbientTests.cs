@@ -3,11 +3,10 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Lighting;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 // ARC-RENDER-010. Literal ART ids and hand-computed hours; no production helper supplies expectations.
 [TestClass]

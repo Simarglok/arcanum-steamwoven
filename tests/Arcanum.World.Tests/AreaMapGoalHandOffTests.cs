@@ -1,11 +1,10 @@
 using Arcanum.Data.Traversal;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-WORLD-042: a route goal carried across a window move: kept when the new window holds it, else approached
 /// through the window's cell nearest it and handed on; nothing when no cell is nearer.</summary>

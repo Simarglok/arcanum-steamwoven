@@ -1,9 +1,8 @@
 using System.Runtime.CompilerServices;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-134 (MIG13 S4): the AI host's goal runs are session runs stepped by the frame step, so a test steps them as the viewer binds them: the frame step's
 /// goal-step host (<see cref="AreaAiGoalSteps"/>) and the host's frame participant (<see cref="AreaAiFrameParticipant"/>).</summary>

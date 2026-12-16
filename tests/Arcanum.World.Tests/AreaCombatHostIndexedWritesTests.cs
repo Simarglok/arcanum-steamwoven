@@ -5,7 +5,7 @@ using Arcanum.Simulation.Equipment;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-MAGIC-1475 (FR-MAGIC-007): the combat host reads an NPC with the base stats and resistances a TraitIdx spell wrote into it (<see cref="SessionCritterIndexedWrites"/>)
 /// laid over the stored fields: by identity, in the session-less build, in the doll ratings (magic resistance) and in the session build. Invented rows, no original data.</summary>

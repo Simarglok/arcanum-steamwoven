@@ -1,9 +1,8 @@
 using Arcanum.Scripting.Dialog;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace Arcanum.TerrainViewer.Tests;
+namespace Arcanum.World.Tests;
 
 /// <summary>ARC-DEV-193: the AREA conversation host's hostility port, the reply step's hostile check (ledger HR1–HR3). Synthetic content: the
 /// invented SCR of <see cref="AreaReactionConversationTests"/> and an invented DLG whose one reply goes to a node.</summary>

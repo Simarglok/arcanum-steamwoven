@@ -1,4 +1,4 @@
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>A relit light as the selector sees it (geometry only, world pixels); <see cref="Carried"/> marks a light that rides with a creature.</summary>
 public readonly record struct RelightCandidate(float X, float Y, float Radius, bool Carried);

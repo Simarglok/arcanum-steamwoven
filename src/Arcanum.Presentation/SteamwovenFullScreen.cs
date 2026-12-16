@@ -1,6 +1,6 @@
 using Arcanum.Presentation.Steamwoven;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>
 /// ARC-UI-2577, ARC-UI-2891 (docs/ui/steamwoven-interface-trd.md "Column mode"): where a full-screen menu (an original 800 × 600 background: the main, single-player,

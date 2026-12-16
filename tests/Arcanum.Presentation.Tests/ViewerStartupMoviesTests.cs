@@ -1,6 +1,7 @@
-using Arcanum.TerrainViewer.Core;
 
-namespace Arcanum.TerrainViewer.Tests;
+using Arcanum.Presentation;
+
+namespace Arcanum.Presentation.Tests;
 
 [TestClass]
 public sealed class ViewerStartupMoviesTests

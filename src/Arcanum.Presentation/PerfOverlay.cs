@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Arcanum.TerrainViewer.Core;
+namespace Arcanum.Presentation;
 
 /// <summary>ARC-DEV-3389: what a key event means for the performance overlay.</summary>
 public enum PerfOverlayRoute { PassThrough, Toggle, Consumed }
