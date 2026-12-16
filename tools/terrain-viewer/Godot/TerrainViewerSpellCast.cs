@@ -210,16 +210,14 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-053: a critter the session created on this map (a summoned creature) stands on its creation cell until the AI host moves it.
         foreach (var (made, row) in SpellCreatedCritters()) if (!placed.ContainsKey(row.Key)) placed[row.Key] = (made.Cell.X, made.Cell.Y);
         if (_areaCompanions is not { } group || _readyArea is not { } area || group.Map.RuntimeMap != area.Snapshot.RuntimeMap) return placed;
-        foreach (var key in group.Absent) placed[key] = null;
-        foreach (var companion in group.Companions) placed[companion.Key] = group.WorldCell(companion.Speaker);
+        group.PlaceForCast(placed);
         return placed;
     }
 
-    // ARC-DEV-076 (MIG3): the companions carried here from another map: spell targets and party members through their home map's record.
+    // ARC-DEV-076 (MIG3), ARC-MAGIC-4644: the companions whose rows the shown window does not hold (another window of this map, or their home map): spell targets, casters and party members through their home record.
     private IReadOnlyList<(string Entity, AreaObjectRecord Row)> SpellVisitingCompanions() =>
         [.. (_areaCompanions is { } group && _readyArea is { } area && group.Map.RuntimeMap == area.Snapshot.RuntimeMap
-            ? group.Companions.Where(companion => companion.Template.Home.RuntimeMap != area.Snapshot.RuntimeMap)
-                .Select(companion => (companion.Entity, companion.Speaker.Row))
+            ? group.CastVisitors()
             : []).Concat(SpellCreatedCritters().Select(created => (created.Made.Entity, created.Row)))];
 
     // ARC-MAGIC-053: the critters the session created on the shown map with their rows (built from their prototypes, by identity): spell targets and party members like a map NPC, found by the cast map as

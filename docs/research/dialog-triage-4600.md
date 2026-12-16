@@ -30,7 +30,10 @@ DAT_ROOT=/Applications/Arcanum ARC_REPORT_ROOT=<main checkout>/artifacts/package
   --filter "FullyQualifiedName~DialogTriage4600RealDataTests" -v q --nologo --logger "console;verbosity=minimal"
 ```
 
-Result on the triage checkout: 4 of 4 pass (they assert today's behaviour).
+Result on the triage checkout: 4 of 4 pass (they assert that checkout's behaviour). Since ARC-SCRIPT-4639 the two refused
+join asserts expect the refusal line and the one reply that leads to node 137; the refusal routine and its override are
+read in [ledger RF1-RF3](ledger/social.md#refused-join-arc-script-4639) (0x413A90 reaches 0x418870 through the line picker
+0x418780, not directly).
 
 ## Map: source issue to classification
 
