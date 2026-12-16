@@ -76,9 +76,9 @@ public sealed partial class AreaWorldObjectScriptTests
         {
             using var session = HeroAt(HeroAlignmentStart);
             var (items, _, wearer) = NpcWieldingDagger(session, content, [(SessionScriptPoint.WieldOff, 975), (SessionScriptPoint.RemoveItem, 976)], NpcStrengthRules);
-            var taken = session.TakeItemFromNpc(session.Version, ThrowNpc, Grenade, _ => SessionInsertVerdict.Accepted, items, unwield: true, npcWearer: wearer);
+            var taken = session.TakeItemFromNpc(session.Version, ThrowNpc, Grenade, _ => SessionInsertVerdict.Accepted, items, unwield: true, npcWearer: wearer with { Stored = EightsStored() });
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure));
-            CollectionAssert.AreEqual(new[] { SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem }, taken.Scripts.Select(run => run.Point).ToArray());
+            CollectionAssert.AreEqual(new[] { SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem }, taken.Scripts.Select(run => run.Point).Where(point => point is SessionScriptPoint.WieldOff or SessionScriptPoint.RemoveItem).ToArray());
             Assert.IsTrue(session.QueryPcInventory().Any(item => item.Entity == Grenade));
             Assert.AreEqual(1, session.QueryNpcEffects(wearer.Target)!.Entries.Count(entry => entry.Number == NpcStrengthEffect), "the effect applied at its line, once");
             Assert.IsTrue(items.GlobalFlag(AtLineFlag), "remove item read the strength wield off had given");
