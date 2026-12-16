@@ -58,6 +58,8 @@ public sealed class QuestScenarioWindowWalkRealDataTests
             Assert.AreSame(host, next.Ai, "the map's host is kept");
             Assert.AreEqual((1, move), next.AiHostCounts, "built once, rebound once per move");
             Assert.AreSame(session, next.Ai.Session);
+            Assert.AreEqual(next.Chart, next.Ai.Scene.Chart, "the host was given the new window's scene");
+            Assert.AreNotEqual(world.Chart, next.Ai.Scene.Chart);
             next.Frames(20);
             Assert.AreEqual(0, next.GoalStepsUnhandled, "the rebound host takes the new world's goal steps");
             world = next;
