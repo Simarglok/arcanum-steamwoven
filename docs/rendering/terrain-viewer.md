@@ -139,7 +139,9 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   **macOS with the Metal driver (ARC-DEV-4696):** the setting is not applied, because the separate thread leaves Metal command buffers and
   drawables in native memory every frame ([measurement](../research/memory-growth-4590.md),
   [cost of the safe thread](../research/render-thread-cost-4700.md)). The game does not restart, the checkbox text says so, and the
-  stored value stays (not rewritten), so it applies again on another platform or driver.
+  stored value stays (not rewritten), so it applies again on another platform or driver. A macOS start on another driver (for example
+  `--rendering-driver opengl3`, which the engine consumes) restarts with that rendering method and driver named, so the restarted
+  process does not fall back to Metal.
 - **Install from GOG installer…** (ARC-DEV-074, [research](../workflow/packaging.md) option A) is for a player
   without Windows who has the GOG offline installer (`setup_arcanum_….exe`, Inno Setup 5.6.2, one file). It first looks for
   the free `innoextract` tool (zlib licence; `PATH`, then `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin`,

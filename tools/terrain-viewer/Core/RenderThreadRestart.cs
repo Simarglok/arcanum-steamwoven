@@ -31,6 +31,21 @@ public static class RenderThreadRestart
     /// <see cref="Ignored"/>.</summary>
     public static bool Needed(bool wanted, bool restarted, bool automated, bool ignored) => wanted && !restarted && !automated && !ignored;
 
+    /// <summary>The restarted process's command line, or null when this start does not restart (<see cref="Needed"/>, with
+    /// <see cref="Ignored"/> on <paramref name="driver"/>). The engine consumes <c>--rendering-method</c> and <c>--rendering-driver</c>, so on
+    /// macOS the command line names the method and driver this process runs on: without them a child of a start on another driver would
+    /// fall back to the project's Metal.</summary>
+    public static string[]? Child(bool wanted, bool restarted, bool automated, bool macOS, string method, string driver,
+        IEnumerable<string> engine, IEnumerable<string> user, string? projectPath)
+    {
+        ArgumentNullException.ThrowIfNull(method);
+        ArgumentNullException.ThrowIfNull(driver);
+        ArgumentNullException.ThrowIfNull(engine);
+        if (!Needed(wanted, restarted, automated, Ignored(macOS, driver))) return null;
+        if (macOS) engine = engine.Where(argument => argument is not ("--" or "++")).Concat(["--rendering-method", method, "--rendering-driver", driver]);
+        return Arguments(engine, user, projectPath);
+    }
+
     /// <summary>The restarted process's command line: the engine option, the engine arguments the engine reports for this start (it leaves
     /// out those it consumed itself, such as <c>--audio-driver</c>), then the user arguments
     /// (without <c>--launcher</c>, whose screen the first process showed) and <see cref="Flag"/>. <paramref name="projectPath"/> is the project folder of a start from sources (the engine consumes its own

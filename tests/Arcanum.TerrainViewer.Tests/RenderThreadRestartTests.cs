@@ -41,6 +41,18 @@ public sealed class RenderThreadRestartTests
             RenderThreadRestart.Arguments(["--scene", "Main.tscn", "--"], ["--launcher", "--debug-mode", RenderThreadRestart.Flag], "/p"));
 
     [TestMethod]
+    public void On_macOS_the_child_keeps_an_overridden_driver_and_Metal_has_no_child()
+    {
+        // The engine consumed --rendering-method and --rendering-driver: they are not among its arguments.
+        CollectionAssert.AreEqual(
+            new[] { "--render-thread", "separate", "--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3", "--", RenderThreadRestart.Flag },
+            RenderThreadRestart.Child(true, false, false, macOS: true, "gl_compatibility", "opengl3", [], [], projectPath: null));
+        Assert.IsNull(RenderThreadRestart.Child(true, false, false, macOS: true, "mobile", "metal", [], [], projectPath: null), "plain Metal");
+        CollectionAssert.AreEqual(new[] { "--render-thread", "separate", "--", RenderThreadRestart.Flag },
+            RenderThreadRestart.Child(true, false, false, macOS: false, "forward_plus", "d3d12", [], [], projectPath: null), "other platforms as before");
+    }
+
+    [TestMethod]
     public void The_mark_is_taken_from_the_arguments()
     {
         var args = new List<string> { RenderThreadRestart.Flag };
