@@ -8,7 +8,8 @@ from pathlib import Path
 
 from tools.steamwoven_ui import build_kit, fixtures, pngio, window_parts
 
-STAND_INS = Path(__file__).resolve().parents[1] / "terrain-viewer" / "Godot" / "AreaKitStandIns.cs"
+VIEWER = Path(__file__).resolve().parents[1] / "terrain-viewer"
+STAND_INS = VIEWER / "Godot" / "AreaKitStandIns.cs"
 
 
 class WindowPartTests(unittest.TestCase):
@@ -45,7 +46,30 @@ class WindowPartTests(unittest.TestCase):
             if part.ident == "fixture.count_pit":  # five of them, 23 units apart: the viewer's y is 71 + 23 k
                 self.assertIn(f'"fixture.count_pit", {x}, y - {71 - y},', source)
                 continue
+            if part.ident == "fixture.holder_frame_loot":  # ARC-UI-4613: drawn within a unit of its cut, moved by the offsets measured on the original
+                (drawn,) = re.findall(rf'"{part.ident}", ([\d.]+)f, ([\d.]+)f', source)
+                self.assertTrue(abs(float(drawn[0]) - x) < 1 and abs(float(drawn[1]) - y) < 1, drawn)
+                continue
+            if part.ident == "fixture.holder_dot_loot":  # ARC-UI-4613: drawn six times; one of the places (the dot the part was cut from) is within 1.5 units of the cut
+                (table,) = re.findall(r"HolderDotCorners = \[(.*)\];", source)
+                corners = [(float(a), float(b)) for a, b in re.findall(r"\(([\d.]+)f, ([\d.]+)f\)", table)]
+                self.assertEqual(len(corners), 6)
+                self.assertTrue(any(abs(a - x) < 1.5 and abs(b - y) < 1.5 for a, b in corners), corners)
+                self.assertIn(f'foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "{part.ident}"', source)
+                continue
             found = re.findall(rf'"{re.escape(part.ident)}", (\d+), (\d+)', source)
+            if part.ident == "fixture.schem_page":  # ARC-UI-4230: not drawn any more; the unruled sheet and its ruling are laid at its corner instead
+                self.assertEqual(found, [])
+                composer = (VIEWER / "Core" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+                view = (VIEWER / "Godot" / "AreaSchematicWindowView.cs").read_text(encoding="utf-8")
+                self.assertIn(f"SchematicSheetAt {{ get; }} = ({x}, {y});", composer)
+                self.assertIn("var (x, y) = SteamwovenKitTable.SchematicSheetAt;", view)
+                for layer in ("SchematicPaper", "SchematicGrid"):
+                    self.assertIn(f"AreaKitFixtures.Layer(SteamwovenKitTable.{layer})", view)
+                self.assertIn("var rect = new Rect2(x, y, width, height);", view)  # both layers lie in one box, at the corner itself
+                self.assertIn("paper.Add(new(sheet.Part, sheet.Texture, rect));", view)
+                self.assertIn("ruling.Add(new(grid.Part, grid.Texture, rect));", view)
+                continue
             self.assertEqual(found, [(str(x), str(y))], part.ident)
 
     def test_a_frame_of_another_size_is_refused(self) -> None:

@@ -3318,7 +3318,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         return true;
     }
 
-    // ARC-SCRIPT-4672 (IAT53): a deferred call joins the session's queue at its line, and a sector or generator toggle is written there, each through the applier the finish uses.
+    // ARC-SCRIPT-4672 (IAT54): a deferred call joins the session's queue at its line, and a sector or generator toggle is written there, each through the applier the finish uses.
     // A toggle the finish would refuse stays collected; a write that began and failed refuses the run at its finish.
     private bool CallAtLine(ScrCallRequest call, ImmediateScope scope)
     {

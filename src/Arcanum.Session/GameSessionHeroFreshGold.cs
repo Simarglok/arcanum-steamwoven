@@ -11,6 +11,16 @@ public sealed partial class GameSessionOwner
     // SessionHeroGrid.GoldEntity while they run). The pile's insert-item script runs at its line after the move (EndFreshHeroGold), ARC-SCRIPT-4449, ledger IAT27.
     private sealed record FreshHeroGold(ItemScriptRuns Runs, bool Declined, bool HasInsert);
 
+    // Whether the hero's new gold pile would run a script (its prototype's get or insert-item).
+    private bool FreshHeroGoldScripted()
+    {
+        if (_inventory.Gold != 0) return false;
+        var before = _pendingMade;
+        _pendingMade = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
+        try { return InheritedSlot(SessionHeroGrid.GoldEntity, SessionScriptPoint.Get) is not null || InheritedSlot(SessionHeroGrid.GoldEntity, SessionScriptPoint.InsertItem) is not null; }
+        finally { _pendingMade = before; }
+    }
+
     // A refusal after the new pile's get script applied at its line: what the script did stays (IE1, GateKept).
     private InventoryMutationResult FreshRefused(FreshHeroGold? pile, InventoryMutationResult refusal) => pile is not null ? GateKept(pile.Runs, refusal) : refusal;
 
@@ -18,8 +28,9 @@ public sealed partial class GameSessionOwner
     /// A hero that holds no gold pile is given a new gold object (the fresh insert path of the original makes it and moves it in), so its prototype's get (4) script runs first with the hero as the triggerer, before the insert check; an answer that skips the default
     /// refuses the insert (the pile stays on the hero's tile, as for a grid with no place). A hero that holds a pile grows it and runs nothing (ARC-SCRIPT-2909, ledger TQ19: the original raises an existing pile's quantity directly and creates no object). Null when the call makes no new pile or the prototype has neither point;
     /// a refusal when the prototype has one and there is no <paramref name="scripts"/> host (<see cref="GameSessionFailure.ItemScriptUnsupported"/>) or a run the session cannot apply.
+    /// ARC-SCRIPT-4649: for a <paramref name="salePayment"/> (the sold item already moved) a get run the session cannot apply does not refuse: the coins are given and <see cref="EndFreshHeroGold"/> names the failure.
     /// </summary>
-    private (InventoryMutationResult? Refusal, FreshHeroGold? Pile) BeginFreshHeroGold(ISessionItemScriptHost? scripts)
+    private (InventoryMutationResult? Refusal, FreshHeroGold? Pile) BeginFreshHeroGold(ISessionItemScriptHost? scripts, bool salePayment = false)
     {
         if (_inventory.Gold != 0) return (null, null);
         var before = _pendingMade;
@@ -36,7 +47,7 @@ public sealed partial class GameSessionOwner
             {
                 var gate = runs.Run(SessionScriptPoint.Get, SessionHeroGrid.GoldEntity, SessionEventKinds.PlayerEntity, null);
                 ThrowIfDisposed();
-                if (runs.Failure != GameSessionFailure.None) return (GateKept(runs, RejectItem(runs.Failure)), null);
+                if (runs.Failure != GameSessionFailure.None && !salePayment) return (GateKept(runs, RejectItem(runs.Failure)), null);
                 declined = gate?.Outcome == ScrOutcome.SkipDefault;
             }
             return (null, new(runs, declined, hasInsert));

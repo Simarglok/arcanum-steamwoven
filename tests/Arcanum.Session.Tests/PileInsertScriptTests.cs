@@ -221,7 +221,7 @@ public sealed class PileInsertScriptTests
     }
 
     [TestMethod]
-    public void A_sale_whose_payment_run_cannot_be_finished_moves_the_item_and_refuses_the_payment()
+    public void A_sale_whose_payment_run_cannot_be_finished_is_paid_and_names_the_failure()
     {
         using var owner = Hero();
         var host = new Host(owner);
@@ -230,13 +230,38 @@ public sealed class PileInsertScriptTests
         CollectionAssert.AreEqual(new[] { "hero reads it" }, sold.Messages.Select(message => message.Text).ToArray(), "the payment's printed line reaches the sale's result");
         Assert.AreEqual(SessionScriptPoint.InsertItem, sold.Scripts.Single().Point);
 
-        // ARC-SCRIPT-4627: the payment's run applies at its line, after the item moved: one the session cannot finish refuses the payment only (the shown map's behaviour; a limit, see the issue of this test).
+        // ARC-SCRIPT-4649 (IAD4, NT1): the payment's run is made after the item moved, so a step the session cannot apply names the failure and the coins are still paid.
         using var other = Hero();
         var bad = new Host(other);
         bad.Programs[InsertScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
-        var refused = other.BarterSell(other.Version, "merchant", "kit:1", 1, 4, Bullets, Accept, scripts: bad);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 1L), (refused.Disposition, refused.Failure, other.Version.Revision));
+        var (gold, merchant) = (other.QueryGold(), other.QueryNpcGold("merchant"));
+        var paid = other.BarterSell(other.Version, "merchant", "kit:1", 1, 4, Bullets, Accept, scripts: bad);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (paid.Disposition, paid.Failure));
+        Assert.AreEqual((gold + 4, merchant - 4), (other.QueryGold(), other.QueryNpcGold("merchant")));
         Assert.IsFalse(other.QueryHeroKit().Any(item => item.Entity == "kit:1"), "the item is with the merchant");
+        Assert.AreEqual(other.Version, paid.Version);
+    }
+
+    [TestMethod]
+    public void A_sale_to_a_hero_without_coins_is_paid_when_the_new_piles_get_run_cannot_be_finished()
+    {
+        using var owner = Hero();
+        var host = new Host(owner);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveGoldToNpc(owner.Version, "virgil", owner.QueryGold(), GoldPile, Accept, host).Disposition);
+        // The hero's new gold pile has its prototype's get script (4), whose step the session cannot apply (ARC-SCRIPT-4649, the same half sale as a failed insert-item run).
+        owner.AttachItemScripts(prototype => prototype == SessionHeroGrid.GoldPrototype ? [new(SessionScriptPoint.Get, 703, 0, 0)] : null);
+        host.Programs[703] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
+        // The merchant's pile has no script here, so only the hero's own pile can refuse.
+        host.Scripted.Clear();
+        var merchant = owner.QueryNpcGold("merchant");
+        var revision = owner.Version.Revision;
+        var bare = owner.BarterSell(owner.Version, "merchant", "kit:1", 1, 4, Bullets, Accept);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (bare.Disposition, bare.Failure, owner.Version.Revision), "no host: nothing moved");
+
+        var paid = owner.BarterSell(owner.Version, "merchant", "kit:1", 1, 4, Bullets, Accept, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (paid.Disposition, paid.Failure));
+        Assert.AreEqual((4, merchant - 4), (owner.QueryGold(), owner.QueryNpcGold("merchant")));
+        Assert.IsFalse(owner.QueryHeroKit().Any(item => item.Entity == "kit:1"));
     }
 
     [TestMethod]

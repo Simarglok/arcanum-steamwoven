@@ -11,6 +11,7 @@ channel and the two gears. The rule-drawn stand-ins of ARC-UI-3098 are flat shap
 
   - **rect**: a pit or a field with a straight brass rim: the rim's outer rectangle (HD px).
   - **colour**: a figured brass frame (`sheet_parts.classify`: black, brass or bright) or the pale paper of the page, closed, filled and opened; the piece that holds the anchor.
+  - **rule**: nothing is cut: the part is drawn from numbers measured on the original (the holder's picture frame and its studs, ARC-UI-4613).
   - **shapes**: a sign on the wood whose dark or rusty pixels are the wood's own colours (the gears, the count signs, the legend): outlines traced round it (HD px), minus the holes that show the wood.
 
 The three item-grid pits (`fixture.pack_pit`, `fixture.holder_pit_loot`, `fixture.holder_pit_barter`) are then re-ruled by `pit_rim.py` (ARC-UI-4615): the HD frame's rim is 3.1 units thick and casts a shadow lower right, the original's is 2 units with a shadow only below.
@@ -23,6 +24,7 @@ No original or derived pixel is in git: this file holds the rule and the places.
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -64,7 +66,7 @@ class WindowPart:
     width: int
     height: int
     offset: int  # the art's x in the window's units (the pack's art 221 stands at 358)
-    find: str  # "rect", "brass", "paper" or "shapes"
+    find: str  # "rect", "brass", "paper", "shapes" or "rule"
     rect: tuple[int, int, int, int] = (0, 0, 0, 0)  # "rect": the rim's outer corners (x0, y0, x1, y1) in HD px
     anchor: tuple[int, int] = (0, 0)  # "brass" and "paper": a point inside the part (art units)
     shapes: tuple[Polygon, ...] = ()  # "shapes": the outlines (HD px)
@@ -86,6 +88,86 @@ def _squares(*boxes: tuple[int, int, int, int]) -> tuple[Polygon, ...]:
 def _traced(origin: tuple[int, int], zoom: int, *points: Point) -> Polygon:
     """An outline traced on a zoomed view of the frame: `origin` is the view's corner in HD px, `zoom` its pixels per HD px."""
     return tuple((origin[0] + x / zoom, origin[1] + y / zoom) for x, y in points)
+
+
+# ARC-UI-4613: the holder's picture frame and its studs are drawn by rule, to the sizes, places and colours measured on the original's art 234 (owner: "as in the original"). No pixel of it is used.
+# The frame: a flat 2-unit brass band round the black picture box; each side's colour along its length (six stops, left to right or top to bottom).
+RIM = 2.0
+RIM_STOPS = {
+    "top": ((127, 98, 48), (125, 97, 47), (118, 88, 42), (123, 93, 43), (127, 97, 48), (128, 100, 50)),
+    "bottom": ((173, 138, 84), (175, 139, 83), (160, 119, 67), (156, 117, 66), (155, 114, 65), (163, 124, 70)),
+    "left": ((129, 100, 48), (127, 97, 48), (121, 91, 42), (124, 94, 44), (123, 97, 46), (126, 101, 50)),
+    "right": ((161, 123, 64), (171, 134, 72), (168, 128, 70), (171, 134, 73), (173, 138, 74), (173, 138, 74)),
+}
+# One stud, fitted (in units from the nub's corner; its box starts STUD_MARGIN units up and left of it, so the wide shadow is whole) on the six studs of the original: a small lit nub with a light spot up and left, warm brass turning dark below, and its shadow patch down and right.
+STUD_MARGIN = 4
+STUD_NUB = (4.48, 4.5, 2.22, 1.9, 0.6)  # centre x, y, radii x, y, edge softness
+STUD_SPOT = (3.53, 3.67, 1.62)  # centre x, y, radius
+STUD_LIGHT, STUD_BODY, STUD_LOW = (255, 255, 220), (112, 74, 22), (28, 20, 12)
+STUD_LOW_REACH = 2.4  # units below the centre at which the brass has turned to STUD_LOW
+STUD_SHADOW = (6.56, 8.63, 4.4, 2.6, 0.63, 1.0)  # centre x, y, radii x, y, alpha, edge softness
+STUD_TAIL = (5.8, 4.9, 2.0, 1.66, 0.95, 0.9)  # the dim brass right of the nub: centre x, y, radii x, y, alpha, edge softness
+STUD_DIM = (145, 104, 44)
+RULE_SAMPLES = 4  # samples a master pixel per axis
+
+
+def _smooth(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _stud(u: float, v: float) -> tuple[float, float, float, float]:
+    """The stud at (u, v) units of its box: premultiplied colour and alpha."""
+    sx, sy, sa, sb, alpha, soft = STUD_SHADOW
+    shadow = alpha * _smooth((1.0 + soft / 2.0 - math.hypot((u - sx) / sa, (v - sy) / sb)) / soft)
+    tx, ty, ta, tb, talpha, tsoft = STUD_TAIL
+    tail = talpha * _smooth((1.0 + tsoft / 2.0 - math.hypot((u - tx) / ta, (v - ty) / tb)) / tsoft)
+    under = tail + shadow * (1.0 - tail)  # the dim brass to the nub's right over its shadow
+    dim = [c * tail for c in STUD_DIM]
+    cx, cy, rx, ry, edge = STUD_NUB
+    cover = _smooth((1.0 + edge / 2.0 - math.hypot((u - cx) / rx, (v - cy) / ry)) / edge)
+    if cover <= 0.0:
+        return dim[0], dim[1], dim[2], under
+    hx, hy, hr = STUD_SPOT
+    spot = math.exp(-((u - hx) ** 2 + (v - hy) ** 2) / hr ** 2)
+    low = _smooth((v - cy) / STUD_LOW_REACH)
+    colour = [(STUD_BODY[c] * (1.0 - low) + STUD_LOW[c] * low) * (1.0 - spot) + STUD_LIGHT[c] * spot for c in range(3)]
+    r, g, b = (colour[c] * cover + dim[c] * (1.0 - cover) for c in range(3))
+    return r, g, b, cover + under * (1.0 - cover)
+
+
+def _frame(u: float, v: float, width: int, height: int) -> tuple[float, float, float, float]:
+    """The picture frame at (u, v) units of its box: the brass band by its nearest side, black inside it."""
+    distance, side = min((u, "left"), (width - u, "right"), (v, "top"), (height - v, "bottom"))
+    if distance >= RIM:
+        return 0.0, 0.0, 0.0, 1.0
+    stops = RIM_STOPS[side]
+    along = (v / height if side in ("left", "right") else u / width) * len(stops) - 0.5
+    first = max(0, min(int(math.floor(along)), len(stops) - 2))
+    share = max(0.0, min(along - first, 1.0))
+    r, g, b = (stops[first][c] * (1.0 - share) + stops[first + 1][c] * share for c in range(3))
+    return r, g, b, 1.0
+
+
+def draw_rule(part: "WindowPart") -> pngio.Image:
+    """The master of a part drawn by rule, RGBA straight, each pixel the mean of RULE_SAMPLES x RULE_SAMPLES samples."""
+    width, height = fixtures.snap(part.width), fixtures.snap(part.height)
+    out = pngio.Image.blank(width, height)
+    for y in range(height):
+        for x in range(width):
+            total = [0.0, 0.0, 0.0, 0.0]
+            for j in range(RULE_SAMPLES):
+                for i in range(RULE_SAMPLES):
+                    u = (x + (i + 0.5) / RULE_SAMPLES) * part.width / width
+                    v = (y + (j + 0.5) / RULE_SAMPLES) * part.height / height
+                    sample = _stud(u - STUD_MARGIN, v - STUD_MARGIN) if part.ident == "fixture.holder_dot_loot" else _frame(u, v, part.width, part.height)
+                    total = [t + s for t, s in zip(total, sample)]
+            alpha = total[3] / RULE_SAMPLES ** 2
+            if alpha <= 0.0:
+                continue
+            colour = [min(255, int(total[c] / RULE_SAMPLES ** 2 / alpha + 0.5)) for c in range(3)]
+            out.data[(y * width + x) * 4:(y * width + x) * 4 + 4] = bytes(colour + [int(alpha * 255 + 0.5)])
+    return out
 
 
 COUNT_SIGNS = (
@@ -128,6 +210,9 @@ PARTS: tuple[WindowPart, ...] = (
     WindowPart("fixture.weapon_frame", 223, 21, 311, 101, 89, 0, "brass", anchor=(50, 370)),
     WindowPart("fixture.shield_frame", 223, 246, 311, 101, 89, 0, "brass", anchor=(310, 370)),
     WindowPart("fixture.holder_pit_loot", 234, 2, 130, 354, 270, 0, "rect", rect=(19, 532, 1403, 1586), ground=True),
+    WindowPart("fixture.holder_frame_loot", 234, 181, 31, 68, 68, 0, "rule"),
+    WindowPart("fixture.holder_dot_loot", 234, 163, 57, 20, 20, 0, "rule"),
+    WindowPart("fixture.panel_divider", 234, 356, 0, 2, 400, 0, "rect", rect=(1425, 0, 1432, 1600)),
     WindowPart("fixture.holder_pit_barter", 235, 3, 163, 353, 236, 0, "rect", rect=(24, 663, 1396, 1579), ground=True),
     WindowPart("fixture.quote_field", 235, 79, 122, 272, 43, 0, "rect", rect=(327, 499, 1391, 645), ground=True),
     WindowPart("fixture.schem_page", 365, 193, 6, 533, 381, 0, "paper", anchor=(230, 40)),
@@ -201,6 +286,8 @@ def flatten(frame: pngio.Image) -> pngio.Image:
 
 def build_part(frame: pngio.Image, part: WindowPart) -> pngio.Image:
     """The master of one part from the flattened frame of its art: the read box found and cut, the part's box of it premultiplied and reduced to the part's master size, straight again."""
+    if part.find == "rule":
+        return draw_rule(part)
     margin = READ_MARGIN + (part.reach - sheet_parts.REACH) // HD  # the unshadowed ring lies beyond the reach
     x0, y0 = max(part.x - margin, 0), max(part.y - margin, 0)
     x1, y1 = min(part.x + part.width + margin, frame.w // HD), min(part.y + part.height + margin, frame.h // HD)
@@ -261,7 +348,7 @@ def self_test() -> int:
             problems.append(f"{part.ident}: not a fixture of the kit or its size differs from the fixture's")
         box = (part.x * HD, part.y * HD, (part.x + part.width) * HD, (part.y + part.height) * HD)
         points = [(part.rect[0], part.rect[1]), (part.rect[2], part.rect[3])] if part.find == "rect" else [p for polygon in part.shapes for p in polygon] if part.find == "shapes" else [(part.anchor[0] * HD, part.anchor[1] * HD)]
-        if not points or any(not (box[0] <= x <= box[2] and box[1] <= y <= box[3]) for x, y in points):
+        if part.find != "rule" and (not points or any(not (box[0] <= x <= box[2] and box[1] <= y <= box[3]) for x, y in points)):
             problems.append(f"{part.ident}: its outline or anchor leaves its box")
     # a synthetic pit: brass rim, near-black ground, a see-through window, a cast shadow down and right, on grainy wood
     picture, _ = sheet_parts._synthetic(200, 160, (-500, -500), 1)  # bare wood

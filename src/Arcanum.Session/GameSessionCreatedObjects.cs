@@ -290,6 +290,118 @@ public sealed partial class GameSessionOwner
         }
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4634: the map an edit of <paramref name="key"/> names once placed. A created critter is one object in one place, as the original keeps its fields on the
+    /// object, so a value written under its entity lands on the map it stands on whatever map the caller named (a host still bound to the map it just left, a script that
+    /// names the shown map), and a removal removes its one row: an object field's on the map its record names, a per-map key's on the map the critter stands on. A refusal
+    /// would fail a talk or a script step for a map name the original never asks for. Every other key keeps the caller's map.
+    /// </summary>
+    internal SessionMapId CreatedCritterEditMap(SessionMapId map, MapChangeKey key, bool removal)
+    {
+        if (HeldCreatedCritter(key) is not { } held) return map;
+        return removal && ObjectStateVocabulary.Mobile(key) && _maps.RecordMap(key) is { } record ? record : held.Map;
+    }
+
+    /// <summary>ARC-SCRIPT-4634: the created critter the session holds that <paramref name="key"/> is an entity key of, or null (a key of no such critter, an
+    /// <c>oid:critter:</c> spelling of none among them, keeps the caller's map and every edit of it like any other key). Allocates nothing.</summary>
+    private SessionCreatedObject? HeldCreatedCritter(MapChangeKey key) =>
+        key.Scope == MapChangeScope.Entity && key.Entity is { } entity && entity.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal) &&
+        _inventory.Objects.CreatedObject(entity) is { Kind: SessionCreatedKind.Critter } held ? held : null;
+
+    /// <summary>ARC-SCRIPT-4634: the one placed batch of a write path (<see cref="SetMapChange"/>, <see cref="ClearMapChange"/>, <see cref="ApplyChanges"/>, an item script's
+    /// map edits, a script trap's edits), which both its budget check and its commit use: each edit of a held created critter's key placed by <see cref="CreatedCritterEditMap"/>,
+    /// and of such a key only the last edit (the newest; <see cref="EffectiveChanges"/> compares each edit with the stored value alone and would keep an earlier one), at the
+    /// place of that last edit. A batch without a held created critter's key is returned as given, with nothing allocated.</summary>
+    internal IReadOnlyList<MapChangeEdit> PlaceCreatedCritterEdits(IReadOnlyList<MapChangeEdit> edits)
+    {
+        for (var i = 0; i < edits.Count; i++)
+            if (HeldCreatedCritter(edits[i].Key) is not null) return PlaceHeldCritterEdits(edits);
+        return edits;
+    }
+
+    private MapChangeEdit[] PlaceHeldCritterEdits(IReadOnlyList<MapChangeEdit> edits)
+    {
+        var last = new Dictionary<MapChangeKey, int>();
+        for (var i = 0; i < edits.Count; i++) if (HeldCreatedCritter(edits[i].Key) is not null) last[edits[i].Key] = i;
+        var placed = new List<MapChangeEdit>(edits.Count);
+        for (var i = 0; i < edits.Count; i++)
+        {
+            var edit = edits[i];
+            if (!last.TryGetValue(edit.Key, out var newest)) placed.Add(edit);
+            else if (newest == i) placed.Add(edit with { Map = CreatedCritterEditMap(edit.Map, edit.Key, edit.Value is null) });
+        }
+        return [.. placed];
+    }
+
+    // ARC-SCRIPT-4634: whether a traveller is a held created critter on another map than the destination; a HashSet (the transfer plan's) or a list allocates nothing.
+    private bool CreatedCritterLeaves(IReadOnlyCollection<string> travelling, SessionMapId destination)
+    {
+        if (travelling.Count == 0) return false;
+        if (travelling is HashSet<string> set)
+        {
+            foreach (var entity in set) if (CreatedCritterLeaves(entity, destination)) return true;
+            return false;
+        }
+        if (travelling is IReadOnlyList<string> list)
+        {
+            for (var i = 0; i < list.Count; i++) if (CreatedCritterLeaves(list[i], destination)) return true;
+            return false;
+        }
+        foreach (var entity in travelling) if (CreatedCritterLeaves(entity, destination)) return true;
+        return false;
+    }
+
+    private bool CreatedCritterLeaves(string entity, SessionMapId destination) =>
+        entity.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal) &&
+        _inventory.Objects.CreatedObject(entity) is { Kind: SessionCreatedKind.Critter } held && held.Map != destination;
+
+    /// <summary>
+    /// ARC-SCRIPT-4634: the step's edits with the records of the created critters among <paramref name="travelling"/> that leave their map for <paramref name="destination"/>
+    /// carried there. The original keeps an object's changed fields (its script attachments' local flags, counters and scripts among them) on the object itself and moves
+    /// the object whole (OM9, OM10, SA1–SA7, FM1), so such a critter has one value per key afterwards, recorded on the destination: one write there per key (an object field
+    /// moves by it), and every row of a per-map key on another map removed. The value is the newest the session knows: the step's own last edit of the key (its teleport
+    /// map, <see cref="WithTeleportMaps"/>, among them; null returns the key to its baseline), taken from the step's edits as given (<see cref="PlaceCreatedCritterEdits"/>
+    /// keeps the last one of each key) before <see cref="EffectiveChanges"/> drops those that repeat a stored value. Without one, the critter's writes all land on the map
+    /// it stands on (<see cref="CreatedCritterEditMap"/>), so its rows are there; the destination's row, else the lowest map's, is only the fallback for rows a session kept
+    /// on several maps before this rule, whose order it never recorded. The edits go through the step's budget check with its others, so a refusal changes nothing.
+    /// </summary>
+    internal IReadOnlyList<MapChangeEdit> CarryCreatedCritterRecords(IReadOnlyList<MapChangeEdit> edits, IReadOnlyCollection<string> travelling, SessionMapId destination) =>
+        CreatedCritterLeaves(travelling, destination) ? CarryLeavingCritterRecords(edits, travelling, destination) : edits;
+
+    private MapChangeEdit[] CarryLeavingCritterRecords(IReadOnlyList<MapChangeEdit> edits, IReadOnlyCollection<string> travelling, SessionMapId destination)
+    {
+        var sources = new Dictionary<string, SessionMapId>(StringComparer.Ordinal);
+        foreach (var entity in travelling)
+            if (CreatedCritterLeaves(entity, destination)) sources[entity] = _inventory.Objects.CreatedObject(entity)!.Map;
+        bool Carried(MapChangeKey key) => key.Scope == MapChangeScope.Entity && key.Entity is { } entity && sources.ContainsKey(entity);
+        var stepped = new Dictionary<MapChangeKey, long?>();
+        foreach (var edit in edits.Where(edit => Carried(edit.Key))) stepped[edit.Key] = edit.Value;
+        var carried = new List<MapChangeEdit>();
+        foreach (var (entity, source) in sources.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            var rows = _maps.EntityRecords(entity);
+            foreach (var key in rows.Select(row => row.Key).Distinct())
+            {
+                var held = rows.Where(row => row.Key == key).ToArray();
+                long? value = stepped.Remove(key, out var newest) ? newest
+                    : (held.Where(row => row.Map == source).Concat(held.Where(row => row.Map == destination)).Concat(held)).First().Value;
+                if (ObjectStateVocabulary.Mobile(key))
+                {
+                    // One record: a write naming the destination moves it, a removal names the map it is on.
+                    carried.Add(value is null ? new(held[0].Map, key, null) : new(destination, key, value));
+                    continue;
+                }
+                foreach (var row in held.Where(row => row.Map != destination)) carried.Add(new(row.Map, key, null));
+                var there = held.Where(row => row.Map == destination).Select(row => (long?)row.Value).FirstOrDefault();
+                if (value != there) carried.Add(new(destination, key, value));
+            }
+        }
+        // The step's writes of keys the critters had no record of yet; a removal of such a key changes nothing.
+        foreach (var (key, value) in stepped)
+            if (value is not null) carried.Add(new(destination, key, value));
+        return [.. carried, .. edits.Where(edit => !Carried(edit.Key))];
+    }
+
     /// <summary>ARC-DEV-347: the created scenery and eye-candy objects lying on <paramref name="map"/> now, in the order they were created.</summary>
     public IReadOnlyList<SessionCreatedObject> QueryCreatedObjects(SessionMapId map)
     {

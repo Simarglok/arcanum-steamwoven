@@ -1333,10 +1333,10 @@ public sealed record ScrRunOptions
     /// (an object state, effect change, creation, story or store write, or another request the finish applies) does: the finish would apply it after the later one. What the host applied this way stays applied
     /// whatever the rest of the run comes to (IAR3).</summary>
     public Func<ScrObjectStateRequest, bool>? ApplyAtAction { get; init; }
-    /// <summary>ARC-SCRIPT-4672 (ledger IAT53): when set, a deferred call (call script in or at, remove script call) is offered to the host as its line runs, under the rule of <see cref="ApplyAtAction"/>; true means the
+    /// <summary>ARC-SCRIPT-4672 (ledger IAT54): when set, a deferred call (call script in or at, remove script call) is offered to the host as its line runs, under the rule of <see cref="ApplyAtAction"/>; true means the
     /// host queued it (or began to and failed, which it notes and refuses the run for), and it is then not among <see cref="ScrEffects.Calls"/>.</summary>
     public Func<ScrCallRequest, bool>? ApplyCallAtAction { get; init; }
-    /// <summary>ARC-SCRIPT-4672 (ledger IAT53): when set, a sector or monster generator toggle is offered to the host as its line runs, under the rule of <see cref="ApplyAtAction"/>, so a later line reads the change; true
+    /// <summary>ARC-SCRIPT-4672 (ledger IAT54): when set, a sector or monster generator toggle is offered to the host as its line runs, under the rule of <see cref="ApplyAtAction"/>, so a later line reads the change; true
     /// means the host applied it (or began to and failed), and it is then not among <see cref="ScrEffects.WorldChanges"/>.</summary>
     public Func<ScrWorldRequest, bool>? ApplyWorldAtAction { get; init; }
     /// <summary>ARC-SCRIPT-4358 (ledger IAT12): when set, a create object (PG1) is offered to the host as its line runs, under the rule of <see cref="ApplyAtAction"/>; true means the host made it, and it is then not among
