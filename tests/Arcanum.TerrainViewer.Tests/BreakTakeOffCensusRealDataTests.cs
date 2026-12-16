@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-4264 opt-in census (DAT_ROOT = the game folder): the weapons (type 5) and armour (type 7) the installation holds that can leave a wear slot at a first break, over every prototype and every map's own sector files and mobiles
-/// (an object without its own field takes its prototype's): those that carry a drop (5), insert-item (21), wield-off (25) or remove-item (28) script, those with a spell whose record names the unwear trigger and those with the item flag 0x20.
+/// (an object without its own field takes its prototype's): those that carry a drop (5), insert-item (21), wield-off (25) or remove-item (28) script, those with a spell whose record names the unwear trigger and those with the item flag 0x20. ARC-SCRIPT-4694: and which of those scripts print a line or play an eye candy.
 /// <c>ARC_BREAK_TAKEOFF_REPORT</c>, when set, names a text file the rows are written to.
 /// </summary>
 [TestClass]
@@ -79,8 +79,24 @@ public sealed class BreakTakeOffCensusRealDataTests
                 var (point, script) = (int.Parse(key[2]), int.Parse(key[4]));
                 admitted[(point, script)] = content.Script(script) is { Status: ScriptContentStatus.Read, Program: { } program } && ScrAdmission.Admit(program, SessionItemScripts.Admission).IsAdmitted;
             }
+        // ARC-SCRIPT-4694: which of those scripts have a line that prints (print line, float line) or plays an eye candy.
+        var shows = new SortedDictionary<(int Point, int Script), string>();
+        using (var content = ScriptContent.Over(stack))
+            foreach (var (point, script) in admitted.Keys)
+                if (content.Script(script).Program is { } program)
+                {
+                    var actions = program.Lines.SelectMany(line => new[] { line.OnTrue.Type, line.OnFalse.Type }).ToHashSet();
+                    var what = string.Join("+", new[]
+                    {
+                        actions.Contains(ScrCatalogue.Action.PrintLine) ? "print" : null,
+                        actions.Contains(ScrCatalogue.Action.FloatLine) ? "float" : null,
+                        actions.Contains(ScrCatalogue.Action.PlayScriptEyeCandy) || actions.Contains(ScrCatalogue.Action.PlaySpellEyeCandy) ? "eyecandy" : null,
+                    }.Where(name => name is not null));
+                    if (what.Length > 0) shows[(point, script)] = what;
+                }
         var report = counts.Select(pair => $"{pair.Key}: {pair.Value}")
-            .Concat(admitted.Where(a => !a.Value).Select(a => $"not admitted: point {a.Key.Point} script {a.Key.Script}")).Append($"scripts {admitted.Count}").ToArray();
+            .Concat(admitted.Where(a => !a.Value).Select(a => $"not admitted: point {a.Key.Point} script {a.Key.Script}")).Append($"scripts {admitted.Count}")
+            .Concat(shows.Select(pair => $"shows: point {pair.Key.Point} script {pair.Key.Script} {pair.Value}")).ToArray();
         if (Environment.GetEnvironmentVariable("ARC_BREAK_TAKEOFF_REPORT") is { Length: > 0 } output) File.WriteAllLines(output, report);
         foreach (var line in report) Console.WriteLine("BREAK-TAKEOFF-CENSUS|" + line);
         // Ledger BTO1: wearables carry points 21 and 25 (no 28, no 5), every one of those scripts is admitted, three spells of wearables name the unwear trigger and no wearable has the no-drop flag, and two placed armour objects carry both an unwear spell and a take-off point.
@@ -88,6 +104,7 @@ public sealed class BreakTakeOffCensusRealDataTests
         Assert.IsTrue(admitted.Values.All(a => a), string.Join(", ", admitted.Where(a => !a.Value).Select(a => a.Key)));
         CollectionAssert.AreEqual(new[] { "168", "182", "84" }, counts.Keys.Where(k => k.Contains(" unwear spell ")).Select(k => k.Split(' ')[3]).Distinct().Order(StringComparer.Ordinal).ToArray());
         Assert.IsFalse(counts.Keys.Any(k => k.Contains(" no-drop ")));
+        CollectionAssert.AreEqual(new[] { "21:1341 print" }, shows.Select(pair => $"{pair.Key.Point}:{pair.Key.Script} {pair.Value}").ToArray(), "one take-off script of a wearable prints, none plays an eye candy");
         Assert.AreEqual(2, counts.GetValueOrDefault("placed both type 7"), "two placed armour objects have both, so the order of the spells and the points can show on them");
     }
 }
