@@ -24,17 +24,17 @@ public sealed partial class QuestWorld
     public int ProjectilesInFlight => _projectileHost is { } host && ReferenceEquals(host.Session, Session) ? host.Projectiles.Count : 0;
 
     /// <summary>The projectile host of this world's session (built on first use).</summary>
-    internal AreaProjectileHost ProjectileHostNow()
+    public AreaProjectileHost ProjectileHostNow()
     {
         if (_projectileHost is { } host && ReferenceEquals(host.Session, Session)) return host;
         _projectileHost?.LoseAll("the session changed");
         return _projectileHost = new(Session, Flights);
     }
 
-    internal AreaObjectTargets? ObjectTargetsNow() => _portals is null ? null : _objectTargets ??= AreaObjectTargets.From(Area.Snapshot, _portals, Map);
+    public AreaObjectTargets? ObjectTargetsNow() => _portals is null ? null : _objectTargets ??= AreaObjectTargets.From(Area.Snapshot, _portals, Map);
 
     /// <summary>The viewer's line-of-fire ask (<c>AiLineOfFire</c>): the map as the line reads it now, built once a frame.</summary>
-    internal AreaLineOfFire? LineOfFireNow()
+    public AreaLineOfFire? LineOfFireNow()
     {
         if (_lineOfFire is { } cached && cached.Frame == FrameCount) return cached.Map;
         var map = AreaLineOfFireNow.Build(Hero.Session as AreaGridSession, Area.Snapshot.Objects, Session, PcOverlay.Pc(), _bodies?.Group, _ai, ObjectTargetsNow(), Combat, Area.Snapshot.RuntimeMap, _portals);
