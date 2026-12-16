@@ -1,7 +1,11 @@
 using System.Diagnostics;
 using Arcanum.Data.Area;
+using Arcanum.Data.Characters;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -39,9 +43,18 @@ public sealed class CorpsePass4594Tests
         return scene;
     }
 
+    private static SessionLifeTarget Target(AreaAiRouteTests.Scene scene) =>
+        scene.Combat!.Build(scene.Session, scene.Npc).Combat?.Target ?? throw new AssertFailedException("the NPC has no combat build");
+
+    private static void Hurt(AreaAiRouteTests.Scene scene, SessionLifeTarget target, int damage) =>
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.ApplyDamage(scene.Session.Version, target, new LifeDamage { HitPoints = damage }).Disposition);
+
+    private static void Write(AreaAiRouteTests.Scene scene, CharacterStat stat, int value) =>
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.WriteCritterStat(scene.Session.Version, new SessionMapId(AreaAiRouteTests.Map), scene.Npc, (int)stat, value).Disposition);
+
     private static void Kill(AreaAiRouteTests.Scene scene)
     {
-        var target = scene.Combat!.Build(scene.Session, scene.Npc).Combat?.Target ?? throw new AssertFailedException("the NPC has no combat build");
+        var target = Target(scene);
         Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.Kill(scene.Session.Version, target).Disposition);
     }
 
@@ -111,6 +124,70 @@ public sealed class CorpsePass4594Tests
         Assert.IsFalse(scene.Host.StepClear(AiSchedulerRules.Pc, far), "a mover with no life holds its cell");
     }
 
+    // ARC-WORLD-4635: poison lowers the maximum under the damage carried with no death, so no mark; the original's dead test (0x45D8D0) is
+    // that arithmetic, and the cell holds no step until the poison is gone.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void An_npc_whose_maximum_fell_under_its_damage_blocks_no_step(RuleMode rules)
+    {
+        var scene = Scene(rules);
+        using var session = scene.Session;
+        // The invented NPC's constitution of 20 takes no poison: a stat write lowers it first.
+        Write(scene, CharacterStat.Constitution, 5);
+        var target = Target(scene);
+        var max = session.QueryLife(target).View!.Status.MaxHitPoints;
+        Hurt(scene, target, max - 1);
+        Assert.IsFalse(scene.Host.MoverDead(scene.Npc));
+        Assert.IsFalse(scene.Host.StepClear(AiSchedulerRules.Pc, Body), "one hit point left holds the cell");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetPoisonLevel(session.Version, target, 500).Disposition);
+        Assert.IsTrue(session.QueryLife(target).View!.Status.IsDead);
+        Assert.IsFalse(session.QueryNpcDead(scene.Npc), "no death ran, so no mark");
+        Assert.IsTrue(scene.Host.MoverDead(scene.Npc));
+        Assert.IsTrue(scene.Host.StepClear(AiSchedulerRules.Pc, Body));
+
+        var evaluations = scene.Host.LifeEvaluations;
+        for (var i = 0; i < 50; i++) Assert.IsTrue(scene.Host.MoverDead(scene.Npc));
+        Assert.AreEqual(evaluations, scene.Host.LifeEvaluations, "evaluated once per change, not per step");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetPoisonLevel(session.Version, target, 0).Disposition);
+        Assert.IsFalse(scene.Host.MoverDead(scene.Npc), "a cured NPC holds its cell again");
+        Assert.IsFalse(scene.Host.StepClear(AiSchedulerRules.Pc, Body));
+    }
+
+    // ARC-WORLD-4635: a stat write lowers the maximum and writes neither damage nor a life record (the original's base stat setter 0x4B0980).
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void An_npc_whose_maximum_a_stat_write_takes_blocks_no_step(RuleMode rules)
+    {
+        var scene = Scene(rules);
+        using var session = scene.Session;
+        var target = Target(scene);
+        Hurt(scene, target, session.QueryLife(target).View!.Status.MaxHitPoints - 1);
+        Assert.IsFalse(scene.Host.MoverDead(scene.Npc));
+        Write(scene, CharacterStat.Strength, 1);
+        Assert.IsTrue(scene.Host.MoverDead(scene.Npc));
+        Assert.IsTrue(scene.Host.StepClear(AiSchedulerRules.Pc, Body));
+    }
+
+    // ARC-WORLD-4635: the same through a maximum hit points effect, which changes no life record when it leaves the NPC unharmed.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void An_npc_whose_maximum_an_effect_takes_blocks_no_step(RuleMode rules)
+    {
+        var scene = Scene(rules);
+        using var session = scene.Session;
+        var target = Target(scene);
+        Assert.IsFalse(scene.Host.MoverDead(scene.Npc));
+        var rule = new SessionEffectDefinition(150, [new EffectChange(EffectAttributeKind.Special, 0, EffectChangeOperator.Maximum, 0)]);
+        Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, target, rule, EffectCause.Spell).Failure);
+        Assert.IsTrue(scene.Host.MoverDead(scene.Npc));
+        Assert.IsTrue(scene.Host.StepClear(AiSchedulerRules.Pc, Body));
+    }
+
     // ARC-WORLD-4594 (perf): a session revision makes the hero's overlay read each mover's death mark again, which builds no combat record; the
     // overlay itself is kept while nobody died. 400 movers and 300 revisions; the time is printed, not asserted.
     [TestMethod]
@@ -123,12 +200,14 @@ public sealed class CorpsePass4594Tests
         var grid = new AreaGridSession(scene.Steps!, SimulationTime.At(0), StepDuration.Of(1), chart: Chart, start: AreaAiRouteTests.HeroCell);
         var overlay = new AreaPcOverlay(new Live(scene, grid));
         var first = overlay.Pc();
+        var evaluations = scene.Host.LifeEvaluations;
         var clock = Stopwatch.StartNew();
         for (var i = 0; i < 300; i++)
         {
             Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.SetQuestState(scene.Session.Version, 1001 + i, SessionQuestState.Accepted).Disposition);
             Assert.AreSame(first, overlay.Pc(), "kept while nobody died");
         }
+        Assert.AreEqual(evaluations, scene.Host.LifeEvaluations, "ARC-WORLD-4635: a revision evaluates no mover's life");
         Console.WriteLine($"ARC-WORLD-4594 overlay: 300 revisions x 400 movers in {clock.Elapsed.TotalMilliseconds:F1} ms");
     }
 }
