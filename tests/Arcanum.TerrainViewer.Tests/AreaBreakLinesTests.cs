@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
@@ -30,11 +31,11 @@ public sealed class AreaBreakLinesTests
     });
 
     // The shown map's session with the chest and its ring, over a host that runs the ring's remove-item script (a break walks its items at their lines on the hero's map only).
-    private static AreaAiHostRebindTests.Fixture Stocked()
+    private static AreaAiHostRebindTests.Fixture Stocked(GameSessionLimits? limits = null)
     {
         var ring = new SessionItemFacts(new(SessionItemType.Generic, 15199, 5600, 100), 5, 0, 0, null, [SessionScriptPoint.RemoveItem]);
         var f = AreaAiHostRebindTests.Open(extra: (new SessionSeedHolder(Chest, SessionHolderKind.Container, false, false, [], ["ring"]), new SessionSeedItem("ring", ring, null), ChestRow(),
-            ChestRow() with { Key = ChestRow().Key with { SourceIndex = 7, ObjectIdSha256 = new string('d', 64) } }));
+            ChestRow() with { Key = ChestRow().Key with { SourceIndex = 7, ObjectIdSha256 = new string('d', 64) } }), limits: limits);
         var scripts = new AreaWorldObjectScriptTests.RemoveLineHost();
         f.Session.AttachObjectBreakScripts(() => scripts);
         return f;
@@ -72,6 +73,46 @@ public sealed class AreaBreakLinesTests
         var hit = map.TakeObjectHits().Single();
         Assert.IsTrue(hit.Hit.Broken);
         AssertLine(hit.Messages);
+    }
+
+    // ARC-SCRIPT-4670: a chest with flag 0x200 whose never-run generation makes two items: the break's regeneration prints (the clear's remove-item run of the ring, then the made items' get runs) before its spill walk is checked.
+    private sealed class RegeneratingWorld(ISessionItemScriptHost scripts) : ISessionRestockWorld
+    {
+        public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
+        public RestockHolder? RestockFacts(SessionMapId map, string entity) => new(RestockHolderKind.Container, 5, false, false, RestockRules.GeneratedOnceFlag, false);
+        public string? RestockMerchant(SessionMapId map, string container) => null;
+        public bool Persistent(SessionMapId map, string item) => false;
+        public SessionRestockSet RestockSet(int source) => new(SessionRestockSetStatus.Read, new(0, 0, [new RestockLine(100, 1), new RestockLine(100, 1)]));
+        public SessionRestockItem? RestockItem(int basicPrototype) => new(new(SessionItemType.Generic, 9101, 2301, 32301));
+        public SessionItemKind RestockPileKind => SessionHeroGrid.GoldKind;
+        public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => _ => SessionInsertVerdict.Accepted;
+        public SessionGeneratedOnceFacts? GeneratedOnceFacts(SessionMapId map, string container) => new(ChestCell.X, "chest"u8.ToArray());
+        public bool RestockReady => true;
+        public ISessionItemScriptHost? ItemScriptHost => scripts;
+        public ISessionItemScriptHost? ItemScripts(SessionMapId map) => scripts;
+    }
+
+    [TestMethod]
+    public void A_spell_or_script_damage_whose_break_is_refused_after_printing_queues_the_lines_alone()
+    {
+        // Only one created item fits the session and the break would lay two, so the spill walk refuses the break (BudgetExceeded) after the regeneration ran.
+        using var f = Stocked(new GameSessionLimits(maxCreatedItems: 1));
+        var scripts = new AreaWorldObjectScriptTests.RemoveLineHost { GetScript = 705 };
+        f.Session.AttachObjectBreakScripts(() => scripts);
+        f.Session.AttachItemScripts(prototype => prototype == 9101 ? [new SessionPrototypeScript(SessionScriptPoint.Get, 705, 0, 0)] : null);
+        f.Session.GenerateOnceWorld = () => new RegeneratingWorld(scripts);
+        var row = ChestRow();
+        var map = new AreaSpellCastMap(f.Session, 1, AreaAiHostRebindTests.Sector(0, 0), [row], f.Combat, () => null, () => null,
+            objects: _ => new AreaObjectAttackTarget(Chest, row, DamageableObjectKind.Container, Target(), null, null, null));
+
+        Assert.IsFalse(map.DamageObject(map.Id(row), new AttackDamage(DamageRecipient.Target, DamageByType.Zero, DamageByType.Zero, 100, 0, 0, DamageMultiplier.None, false,
+            CriticalHitEffects.None, CriticalMissEffects.None, false, DamagePrevention.None)));
+
+        Assert.AreEqual(SessionObjectCondition.Whole, f.Session.QueryObjectCondition(ChestMap, Chest, DamageableObjectKind.Container), "the break was refused");
+        var hit = map.TakeObjectHits().Single();
+        Assert.IsTrue(hit.WitnessOnly);
+        Assert.IsFalse(hit.Hit.Broken);
+        CollectionAssert.AreEqual(new[] { "line of 704", "line of 705", "line of 705" }, AreaScriptMessages.MessageEntries(hit.Messages).Select(entry => entry.Title).ToArray(), "the clear's line, then the made items'");
     }
 
     [TestMethod]

@@ -71,6 +71,9 @@ public sealed partial class GameSessionOwner
         return Changed();
     }
 
+    // ARC-SCRIPT-4679: whether a first record for the critter would not fit (<see cref="WriteTraitArt"/> would refuse it).
+    internal bool TraitArtFull(string entity) => !_traitArt.ContainsKey(entity) && _traitArt.Count >= MaxTraitArtCritters;
+
     private IReadOnlyList<SessionTraitArtRecord> CaptureTraitArt() => QueryAllTraitArt();
 
     private static GameSessionFailure ImportTraitArt(IReadOnlyList<SessionTraitArtRecord> saved, out ImmutableSortedDictionary<string, SessionTraitArt> art)

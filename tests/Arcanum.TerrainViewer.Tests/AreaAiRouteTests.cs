@@ -77,7 +77,8 @@ public sealed class AreaAiRouteTests
         Func<int, bool>? mapListed = null, IAreaHeroPush? heroPush = null, AreaAiBeds? beds = null, Func<string, string?, bool>? takingDamage = null,
         Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null, bool corridor = false, int size = 32,
         Func<CellCoord, bool>? wall = null, Func<IReadOnlySet<AreaObjectKey>>? removed = null, Func<IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)>>? others = null,
-        Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>? objects = null, Func<IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? passages = null)
+        Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>? objects = null, Func<IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? passages = null,
+        Dictionary<AreaStepCell, AreaStepWallEdge[]>? walls = null, Func<GameSessionOwner, AreaAiScene, AreaAiScene>? adjust = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var heroDefinition = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -100,7 +101,7 @@ public sealed class AreaAiRouteTests
             terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, corridor && y != NpcCell.Y || wall?.Invoke(new(x, y)) == true ? CardinalTraversalDisposition.Blocked : CardinalTraversalDisposition.Open,
                 AreaStepTerrainSource.TileName, "TEST");
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
-            objects ?? new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
+            objects ?? new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), walls ?? new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
         var walks = new Walks(new(Entity(0), row, NpcCell));
         var scene = new AreaAiScene
         {
@@ -110,6 +111,7 @@ public sealed class AreaAiRouteTests
             Removed = removed, Passages = passages,
             Followers = companion ? walks : null,
         };
+        if (adjust is not null) scene = adjust(session, scene);
         AreaAiHost? host = null;
         var events = new AreaEventWorld(() => combat, () => null, ai: () => host);
         AreaAiHost Build() => new(session, scene, events, new AreaCombatWorld(Map, () => [], _ => null));

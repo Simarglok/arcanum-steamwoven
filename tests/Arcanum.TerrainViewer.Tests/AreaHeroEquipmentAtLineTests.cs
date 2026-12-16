@@ -1,4 +1,6 @@
+using Arcanum.Data.Characters;
 using Arcanum.Data.Scripts;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Session;
 using Arcanum.World;
@@ -16,11 +18,12 @@ public sealed partial class AreaWorldObjectScriptTests
 
     private sealed record Ring(string Entity, SessionWearableItem Wearable);
 
-    private static (AreaItemScriptHost Items, Ring A, Ring B) RingsWith(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] a, (int Point, int Script)[] b, AreaScriptWorld? world = null)
+    private static (AreaItemScriptHost Items, Ring A, Ring B) RingsWith(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] a, (int Point, int Script)[] b, AreaScriptWorld? world = null,
+        Func<int, EffectRule?>? effects = null)
     {
         // The use host's own item host (the one a script's destroy item named runs the item events through) is the same standing one.
         AreaUseScriptHost host = null!;
-        var items = new AreaItemScriptHost(session, [], content, shownScripts: () => host);
+        var items = new AreaItemScriptHost(session, [], content, effects, shownScripts: () => host);
         host = new AreaUseScriptHost(session, 1, [], [], content, world ?? World()) { ItemScripts = items };
         session.AttachItemScripts(prototype => prototype == RingA.Prototype ? [.. a.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))]
             : prototype == RingB.Prototype ? [.. b.Select(s => new SessionPrototypeScript(s.Point, s.Script, 0, 0))] : null);
@@ -36,6 +39,24 @@ public sealed partial class AreaWorldObjectScriptTests
 
     private static EquipmentMutationResult Wear(GameSessionOwner session, AreaItemScriptHost items, Ring ring, SessionInsertCheck insert) =>
         session.Equip(session.Version, ring.Entity, EquipmentSlot.Ring1, ring.Wearable, (_, _) => true, insert, items);
+
+    [TestMethod]
+    [DataRow(true), DataRow(false)]
+    public void A_wield_on_adds_a_race_cause_effect_at_its_line_between_two_item_effects(bool shownMap)
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            // Rules without stat changes, as effects 240, 245 and 237 of the installed data have none for the race cause one (245).
+            static EffectRule? Rules(int number) => number is 237 or 240 or 245 ? new(number, true, [new(EffectAttributeKind.Resistance, number == 245 ? 2 : 0, EffectChangeOperator.Add, -5)]) : null;
+            var (items, a, _) = RingsWith(session, content, [(SessionScriptPoint.WieldOn, 998)], [], effects: Rules);
+            if (!shownMap) items = new AreaItemScriptHost(session, [], content, Rules);
+            var worn = Wear(session, items, a, AcceptInsert);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (worn.Disposition, worn.Failure), string.Join("; ", worn.Scripts.Select(run => run.Run.Stop)));
+            CollectionAssert.AreEqual(new[] { new SessionEffect(240, EffectCause.Item), new SessionEffect(245, EffectCause.Race), new SessionEffect(237, EffectCause.Item) },
+                session.QueryHeroEffects()!.Effects.ToArray());
+        });
+    }
 
     [TestMethod]
     public void A_swap_removes_the_occupant_first_so_the_new_item_s_wield_on_reads_the_occupant_s_wield_off_applied_at_its_line()

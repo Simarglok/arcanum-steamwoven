@@ -253,6 +253,17 @@ flags the invalid Metal texture counter (#3333). The method of a controlled run 
 sections, collections and route plans) and its findings for the Shrouded Hills stalls are in
 [the correlation study](../research/perf-correlation-4597.md).
 
+## Native memory growth (ARC-DEV-4590)
+
+    heap -s "$(pgrep -nx "$GAME")" > a.txt; sleep 180; heap -s "$(pgrep -nx "$GAME")" > b.txt
+
+**You see** the bytes and blocks of every malloc zone (`All zones:`) and one row per class (`COUNT BYTES AVG CLASS_NAME
+TYPE BINARY`); subtract the rows of the two readings to name what grows. For the call stacks start the game with
+`MallocStackLogging=lite` and read `malloc_history <pid> -callTree -invert -collapseRecursion` (hundreds of MB of
+text). Compare a suspect setting by changing only that one argument of the same package. Found this way: the separate
+rendering thread leaves Metal command buffers in native memory every frame (#4696,
+[the memory study](../research/memory-growth-4590.md)).
+
 ## .NET counters (does not work)
 
 `dotnet-counters` 9.0.661903 listed the packaged game (`ps`) and opened a session on it, but received **no values**:

@@ -359,10 +359,14 @@ public sealed class ItemWorldScriptTests
 
         // ARC-SCRIPT-4671: set, the host gives a quest experience request at its line, as the use host does.
         public bool AppliesStates { get; init; }
+        // ARC-SCRIPT-4672: set, the host writes a sector or generator toggle to the session at its line, as the use host does.
+        public bool AppliesWorld { get; init; }
         public Action? AtState { get; set; }
 
         public ISessionImmediateItemRun BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) =>
-            AppliesStates && Applies is { } session
+            AppliesWorld && Applies is { } world
+                ? new HandUpRun(new CollectedItemRun(rules, admission), ApplyHandUps) { Options = new() { Rules = rules, Admission = admission, ApplyWorldAtAction = change => WriteAtLine(world, change) } }
+                : AppliesStates && Applies is { } session
                 ? new HandUpRun(new CollectedItemRun(rules, admission), ApplyHandUps)
                 {
                     Options = new()
@@ -380,6 +384,15 @@ public sealed class ItemWorldScriptTests
                     },
                 }
                 : new HandUpRun(new CollectedItemRun(rules, admission), ApplyHandUps);
+
+        private static bool WriteAtLine(GameSessionOwner session, ScrWorldRequest change)
+        {
+            if (change.Change == ScrWorldChange.SectorBlocked)
+                Assert.AreNotEqual(GameSessionDisposition.Rejected, session.SetSectorBlocked(session.Version, Exterior, change.A, change.B, change.Blocked).Disposition);
+            else if (session.QueryGeneratorSlot(change.A) is { } slot && slot.Blocked != change.Blocked)
+                Assert.AreNotEqual(GameSessionDisposition.Rejected, session.ToggleGeneratorBlock(session.Version, change.A).Disposition);
+            return true;
+        }
 
         private void ApplyHandUps()
         {
@@ -894,11 +907,11 @@ public sealed class ItemWorldScriptTests
     public void A_second_toggle_of_the_same_slot_in_one_move_puts_it_back_and_other_slots_are_kept()
     {
         using var twice = Owner();
-        Assert.AreEqual(GameSessionDisposition.Changed, twice.PickUpItem(twice.Version, "oid:tome", Accept, new Host(ToggleGenTwice)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, twice.PickUpItem(twice.Version, "oid:tome", Accept, new Host(ToggleGenTwice) { Applies = twice, AppliesWorld = true }).Disposition);
         Assert.AreEqual(false, Blocked(twice), "two toggles end where they began");
 
         using var two = Owner();
-        Assert.AreEqual(GameSessionDisposition.Changed, two.PickUpItem(two.Version, "oid:tome", Accept, new Host(ToggleTwoSlots)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, two.PickUpItem(two.Version, "oid:tome", Accept, new Host(ToggleTwoSlots) { Applies = two, AppliesWorld = true }).Disposition);
         Assert.AreEqual((false, true), (Blocked(two), Blocked(two, GeneratorSlot + 1)), "the first slot toggled twice, the second once");
     }
 
@@ -906,7 +919,7 @@ public sealed class ItemWorldScriptTests
     public void A_later_read_in_the_run_sees_the_toggle_and_a_slot_outside_the_table_changes_nothing()
     {
         using var owner = Owner();
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(ToggleGenThenRead)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(ToggleGenThenRead) { Applies = owner, AppliesWorld = true }).Disposition);
         Assert.AreEqual((true, NewArt, NewArt), (Blocked(owner), (int)Art(owner, "case")!, (int)Art(owner, "other")!), "condition 46 read after the toggle sees the blocked slot");
 
         using var outside = Owner();
@@ -927,9 +940,8 @@ public sealed class ItemWorldScriptTests
         Assert.AreEqual((ScrWorldChange.SectorBlocked, 1, 1, true), (handUp.Effects.WorldChanges[0].Change, handUp.Effects.WorldChanges[0].A, handUp.Effects.WorldChanges[0].B, handUp.Effects.WorldChanges[0].Blocked));
 
         using var twice = Owner();
-        Assert.AreEqual(GameSessionDisposition.Changed, twice.PickUpItem(twice.Version, "oid:tome", Accept, new Host(ToggleSectorTwice)).Disposition);
-        var changes = twice.TakeItemScriptHandUps().Single().Effects.WorldChanges;
-        CollectionAssert.AreEqual(new[] { true, false }, changes.Select(change => change.Blocked).ToArray(), "the second toggle reads the first");
+        Assert.AreEqual(GameSessionDisposition.Changed, twice.PickUpItem(twice.Version, "oid:tome", Accept, new Host(ToggleSectorTwice) { Applies = twice, AppliesWorld = true }).Disposition);
+        Assert.IsFalse(twice.QuerySectorBlocked(Exterior, 1, 1), "the second toggle reads the first, written at its line");
     }
 
     // Two moves before the host takes anything: the examine of two made items, each with its own script.

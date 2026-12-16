@@ -67,6 +67,10 @@ public static class AreaAiAssembly
         ArgumentNullException.ThrowIfNull(live);
         ArgumentNullException.ThrowIfNull(session);
         var group = live.Group;
+        // ARC-AI-4660: a route plan asks the passages and the companions at every step it assesses, and a failed plan may assess
+        // twenty thousand steps; these answer from what they built the step before while it still holds (see each).
+        var passages = new PassageViews();
+        var companions = new CompanionCells(chart);
         return new AreaAiScene
         {
             RuntimeMap = map, Chart = chart, Steps = steps, Npcs = npcs, LedOut = ledOut, Combat = combat,
@@ -74,10 +78,10 @@ public static class AreaAiAssembly
             DoorWorld = () => live.Doors,
             Passages = () => live.Portals is { } portals && live.Session is { } shown ? portals.Passages(shown) : null,
             // ARC-SCRIPT-2860 (UL3): a walker's step test asks a portal's unlock script with that walker as the triggerer.
-            PassagesOf = walker => live.Portals is { } portals && live.Session is { } shown ? portals.Passages(shown, walker) : null,
+            PassagesOf = walker => live.Portals is { } portals && live.Session is { } shown ? passages.Of(portals, shown, walker) : null,
             ClosedPortalsOf = step => live.Portals is { } portals && live.Session is { } shown ? [.. portals.CrossedClosed(shown, step, open: true).Select(p => p.Entity)] : [],
             HeroCell = live.HeroCell,
-            Companions = () => live.Group is { } now ? now.Companions.Select(c => (c.Entity, c.Key, World(chart.ToWorld(c.Grid.State.CommittedCell)))).ToArray() : [],
+            Companions = () => live.Group is { } now ? companions.Of(now) : [],
             // ARC-AI-1515 (0x4A9650): the follow check of a companion the hero hit reads the conversation state's PC side, as its loyalty step does.
             FollowFacts = entity => live.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion && live.TalkState is { } state
                 ? AreaCompanionLoyalty.Facts(session, companion, state) : null,
@@ -96,7 +100,59 @@ public static class AreaAiAssembly
             NpcSheet = live.NpcSheet,
         };
 
-        static CellCoord World(AreaStepCell cell) => new(checked((int)cell.X), checked((int)cell.Y));
+    }
+
+    private static CellCoord World(AreaStepCell cell) => new(checked((int)cell.X), checked((int)cell.Y));
+
+    // ARC-AI-4660: the passage view of the last portals, session and walker asked. A view holds nothing but those three and reads the
+    // session at each lookup, so the same view answers every lookup as a new one would; only another walker, session or map's portals
+    // takes a new one.
+    internal sealed class PassageViews
+    {
+        private (AreaPortals Portals, GameSessionOwner Session, string Walker, IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage> View)? _last;
+
+        public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage> Of(AreaPortals portals, GameSessionOwner session, string walker)
+        {
+            if (_last is { } last && ReferenceEquals(last.Portals, portals) && ReferenceEquals(last.Session, session) && string.Equals(last.Walker, walker, StringComparison.Ordinal))
+                return last.View;
+            var view = portals.Passages(session, walker);
+            _last = (portals, session, walker, view);
+            return view;
+        }
+    }
+
+    // ARC-AI-4660: the companions with their committed cells (world cells), read from the group at each question. While the group holds the
+    // same companions in the same order, each on the cell it had, the list built the last time is answered again (the same instance, so the
+    // host's overlay stamp compares it by reference); otherwise a new list. The check reads only the companion objects and their grids: a
+    // companion's entity id is a new string at each read, and an entity and key follow from the companion's template, which never changes.
+    internal sealed class CompanionCells(AreaChart chart)
+    {
+        private AreaCompanion[] _companions = [];
+        private IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)> _view = [];
+
+        public IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)> Of(AreaCompanionGroup group)
+        {
+            ArgumentNullException.ThrowIfNull(group);
+            var now = group.Companions;
+            if (now.Count == _companions.Length)
+            {
+                var same = true;
+                for (var index = 0; index < now.Count && same; index++)
+                    same = ReferenceEquals(now[index], _companions[index]) && Cell(now[index]) == _view[index].Cell;
+                if (same) return _view;
+            }
+            var companions = new AreaCompanion[now.Count];
+            var cells = new (string Entity, AreaObjectKey Key, CellCoord Cell)[now.Count];
+            for (var index = 0; index < cells.Length; index++)
+            {
+                companions[index] = now[index];
+                cells[index] = (now[index].Entity, now[index].Key, Cell(now[index]));
+            }
+            _companions = companions; _view = Array.AsReadOnly(cells);
+            return _view;
+        }
+
+        private CellCoord Cell(AreaCompanion companion) => World(chart.ToWorld(companion.Grid.State.CommittedCell));
     }
 
     /// <summary>

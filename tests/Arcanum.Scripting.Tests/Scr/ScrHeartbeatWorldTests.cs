@@ -193,9 +193,9 @@ public sealed class ScrHeartbeatWorldTests
     }
 
     [TestMethod]
-    public void A_toggle_or_kill_earlier_in_the_run_counts_for_a_later_test()
+    public void A_toggle_or_kill_at_its_line_counts_for_a_later_test()
     {
-        // The original flips the flag and kills at once: toggled twice is on again, a kill is dead.
+        // The original flips the flag and kills at once: toggled twice is on again, a kill is dead. Left collected, the run reads the host's unchanged state.
         foreach (var (action, condition, toggles, held) in new[]
         {
             (ScrCatalogue.Action.ToggleState, ScrCatalogue.Condition.IsSwitchedOff, 1, true), (ScrCatalogue.Action.ToggleState, ScrCatalogue.Condition.IsSwitchedOff, 2, false),
@@ -204,11 +204,20 @@ public sealed class ScrHeartbeatWorldTests
         {
             var lines = Enumerable.Repeat(Do(C(action, (Attachee, -1))), toggles)
                 .Append(L(C(condition, (Attachee, -1)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault))).ToArray();
-            var host = Host(Program(lines));
-            host.Dead[Npc] = false; host.Off[Npc] = false;
             var set = new ScrAdmissionSet("test-order", Set.Conditions, Set.Actions.Concat([ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.Kill]), Set.ValueKinds, Set.FocusKinds);
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Npc, null), host, new() { Admission = set });
-            Assert.AreEqual(held ? ScrOutcome.SkipDefault : ScrOutcome.RunDefault, run.Outcome, $"action {action} × {toggles}");
+            foreach (var applies in new[] { true, false })
+            {
+                var host = Host(Program(lines));
+                host.Dead[Npc] = false; host.Off[Npc] = false;
+                var options = new ScrRunOptions { Admission = set };
+                if (applies) options = options with { ApplyAtAction = request =>
+                {
+                    if (request.Change == ScrObjectStateChange.Kill) host.Dead[request.Object] = true; else host.Off[request.Object] = !host.Off[request.Object];
+                    return true;
+                } };
+                var run = ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Npc, null), host, options);
+                Assert.AreEqual(applies && held ? ScrOutcome.SkipDefault : ScrOutcome.RunDefault, run.Outcome, $"action {action} × {toggles}, applied {applies}");
+            }
         }
     }
 

@@ -1284,11 +1284,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         : CarriedItemRow(obj) is not null || _session.QueryPlacedItems().Any(p => p.Entity == obj.Code && (p.Map.RuntimeMap == obj.Map || p.Origin?.RuntimeMap == obj.Map)) || _session.QueryItemLastDrop(obj.Code) is not null;
 
     /// <summary>ARC-SCRIPT-049 (HW1): the PC's and an NPC's death as the session holds it (an NPC: its map data or a kill); null for any
-    /// other object (an object's hit points are not read here) and for an object of no loaded row.</summary>
+    /// other object (an object's hit points are not read here) and for an object of no loaded row. ARC-WORLD-4665: the condition (0x4451B0, case 22)
+    /// asks the dead test 0x45D8D0, so an NPC whose maximum fell under its damage with no death is dead (<see cref="GameSessionOwner.QueryNpcDeadByLife"/>).</summary>
     public bool? IsDead(ScrObjectRef obj)
     {
         if (IsPc(obj)) return _session.QueryHeroLife()?.Status.IsDead ?? false;
-        return Row(obj) is { Type: NpcType } ? _session.QueryNpcDead(obj.Code) : null;
+        return Row(obj) is { Type: NpcType } ? _session.QueryNpcDeadByLife(obj.Code) : null;
     }
 
     /// <summary>ARC-SCRIPT-049 (HW2): the "off" object flag of the row's map data, or for an NPC (of the shown map or a carried follower's home map, ARC-WORLD-1436) what <see cref="NpcOff"/> says:
@@ -1611,7 +1612,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         if (!StandsHere(attachee) || Row(attachee) is not { } row) return ScrDialogState.Normal;
         var state = ScrDialogState.Normal;
-        if (_session.QueryNpcDead(attachee.Code)) state |= ScrDialogState.Dead;
+        // ARC-WORLD-4665: the dispatcher's gate (0x4449B0, point 9) asks the dead test 0x45D8D0, a maximum fallen under the damage included.
+        if (_session.QueryNpcDeadByLife(attachee.Code)) state |= ScrDialogState.Dead;
         if (IsSurrendered(attachee) == true) state |= ScrDialogState.Surrendered;
         if (IsMindControlled(row)) state |= ScrDialogState.MindControlled;
         return state;
@@ -2864,7 +2866,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 _applyRefused = immediate!.FailedWhy;
                 // The request applied in part at its line: the rest of the run is left unapplied, as a refused run's.
                 RefusedRequest = failedAtLine;
-                finished = new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {(failedAtLine is ScrObjectStateRequest failedState ? $"{failedState.Change} of {failedState.Object.Code}" : failedAtLine is ScrCreateRequest failedCreation ? $"create object {failedCreation.Prototype} near {failedCreation.Near.Code}" : failedAtLine is ScrWriteback failedSlot ? $"the slot of point {failedSlot.Point} of {failedSlot.Attachee?.Code ?? "no object"}" : failedAtLine is ScrEffects ? "a flag, variable, story or quest write" : "a request")} failed at its line");
+                finished = new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {(failedAtLine is ScrObjectStateRequest failedState ? $"{failedState.Change} of {failedState.Object.Code}" : failedAtLine is ScrCreateRequest failedCreation ? $"create object {failedCreation.Prototype} near {failedCreation.Near.Code}" : failedAtLine is ScrWriteback failedSlot ? $"the slot of point {failedSlot.Point} of {failedSlot.Attachee?.Code ?? "no object"}" : failedAtLine is ScrEffects ? "a flag, variable, story or quest write" : failedAtLine is ScrCallRequest failedCall ? $"the deferred call of script {failedCall.Script}" : failedAtLine is ScrWorldRequest failedToggle ? $"the toggle {failedToggle.Change} ({failedToggle.A},{failedToggle.B})" : "a request")} failed at its line");
             }
             else
             finished = _thrown is null && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
@@ -3206,6 +3208,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         ApplyCreationAtAction = creation => CreatedAtLine(creation, scope),
         ApplyStateAtAction = fragment => StateAtLine(fragment, scope, addAward ?? _awards.Add),
         ApplySlotAtAction = write => SlotAtLine(write, scope),
+        ApplyCallAtAction = call => CallAtLine(call, scope),
+        ApplyWorldAtAction = change => WorldAtLine(change, scope),
     };
 
     /// <summary>ARC-SCRIPT-4369 (ledger IAT16): the options of a dialog or dialog call run of the dialog host (<see cref="AreaScriptHost.RunOptions"/>) as one immediate run of this host: every effect group the earlier parts moved
@@ -3313,6 +3317,25 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         scope.Applied = true;
         var why = ScrEffectApplier.ApplyState(_session, fragment, IsPc, addAward, BlessingEffects, AdjustNpcStat) ?? ScrEffectApplier.ApplyEffectChanges(_session, fragment, IsPc, EffectDefinition, NpcEffectTarget);
         if (why is not null && scope.Failed is null) (scope.Failed, scope.FailedWhy) = (fragment, why);
+        return true;
+    }
+
+    // ARC-SCRIPT-4672 (IAT54): a deferred call joins the session's queue at its line, and a sector or generator toggle is written there, each through the applier the finish uses.
+    // A toggle the finish would refuse stays collected; a write that began and failed refuses the run at its finish.
+    private bool CallAtLine(ScrCallRequest call, ImmediateScope scope)
+    {
+        if (scope.Failed is not null) return false;
+        scope.Applied = true;
+        if (ScrEffectApplier.ApplyCalls(_session, [call]) is { } why) (scope.Failed, scope.FailedWhy) = (call, why);
+        return true;
+    }
+
+    private bool WorldAtLine(ScrWorldRequest change, ImmediateScope scope)
+    {
+        if (scope.Failed is not null) return false;
+        if (ObjectStateRefusal([change], []) is not null) { RefusedRequest = null; return false; }
+        scope.Applied = true;
+        if (!ScrEffectApplier.ApplyWorldChanges(_session, [change], _shownMap)) scope.Failed = change;
         return true;
     }
 

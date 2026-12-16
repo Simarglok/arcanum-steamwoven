@@ -5191,7 +5191,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             var movers = Movers.Version;
             var hero = Tile(Pc);
             var companions = _scene.Companions?.Invoke() ?? [];
-            if (built is { } known && known.Session == session && known.Movers == movers && known.Hero == hero && known.Companions.SequenceEqual(companions)) return known.Value;
+            if (built is { } known && known.Session == session && known.Movers == movers && known.Hero == hero
+                && (ReferenceEquals(known.Companions, companions) || known.Companions.SequenceEqual(companions))) return known.Value;
             var value = Occupancy(mover, target, companions);
             built = (session, movers, hero, companions, value);
             return value;

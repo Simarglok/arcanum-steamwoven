@@ -223,7 +223,7 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         public NoMapItemRun(AreaItemScriptHost host, ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward)
         {
             (_host, _item) = (host, item);
-            Options = new() { Rules = rules, Admission = admission, ApplyStateAtAction = fragment => StateAtLine(fragment, addAward) };
+            Options = new() { Rules = rules, Admission = admission, ApplyStateAtAction = fragment => StateAtLine(fragment, addAward), ApplyWorldAtAction = GeneratorAtLine };
         }
 
         public ScrRunOptions Options { get; }
@@ -244,11 +244,20 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
                     && !(state.Object == _item && state.Change is ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Rename)))
                 ? "a request of the run needs its map shown" : null;
 
-        // An effect the session's public add and remove take as it is: a rule the host has, no magick/tech aptitude change (the use host applies none at a line either), and for an add a cause of the durable entries' own. The race cause of a rule without stat
-        // changes (installed script 30155) is admitted by the session's planned step alone.
+        // An effect the session's public add and remove take as it is: a rule the host has, no magick/tech aptitude change (the use host applies none at a line either), and for an add a cause of the durable entries' own. The race cause of a rule without stat changes (installed script 30155) stays collected here and the session's planned step admits it.
         private bool PlainEffect(ScrEffectRequest change) =>
             _host.EffectDefinition(change.Effect) is { } rule && !rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute is 16 or 22 or 23)
             && (change.Change != ScrEffectChange.Add || Enum.IsDefined((Arcanum.Simulation.Character.EffectCause)change.Cause) && (Arcanum.Simulation.Character.EffectCause)change.Cause is not (Arcanum.Simulation.Character.EffectCause.Race or Arcanum.Simulation.Character.EffectCause.Gender or Arcanum.Simulation.Character.EffectCause.Injury));
+
+        // ARC-SCRIPT-4672 (IAT54): the generator table is game-wide, so its toggle applies at its line with no map too; a sector toggle needs the shown map and stays collected.
+        private bool GeneratorAtLine(ScrWorldRequest change)
+        {
+            if (_failed || change.Change != ScrWorldChange.GeneratorBlocked) return false;
+            _applied = true;
+            if (!ScrEffectApplier.ApplyWorldChanges(_host._session, [change], shownMap: 0))
+                (_failed, FailedWhy) = (true, "the session refused a generator toggle");
+            return true;
+        }
 
         private bool StateAtLine(ScrEffects fragment, Action<SessionExperienceAward> addAward)
         {

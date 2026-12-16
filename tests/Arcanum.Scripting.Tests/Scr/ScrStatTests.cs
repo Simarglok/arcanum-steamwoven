@@ -106,18 +106,16 @@ public sealed class ScrStatTests
 
     // ARC-SCRIPT-3974 (GS8): the damage bonus is derived from strength, so a read after the run's own adjustment of strength would be stale.
     [TestMethod]
-    public void A_damage_bonus_read_after_an_adjust_of_strength_cannot_read_the_pending_write()
+    public void A_damage_bonus_read_after_an_adjust_of_strength_answers_the_live_host()
     {
         var set = new ScrAdmissionSet("stat-adjust", Set.Conditions, Set.Actions.Append(ScrCatalogue.Action.AdjustStat), Set.ValueKinds, Set.FocusKinds);
-        foreach (var (adjusted, stale) in new[] { (0, true), (1, false) })
-        {
-            var (run, _) = Run(Program(Do(GetStat(9, Triggerer, 0)), Do(C(ScrCatalogue.Action.ReturnRunDefault))), h => h.Stats[(Pc, 9)] = 2);
-            Assert.IsFalse(run.Unanswered(), "without an adjustment the read goes on");
-            var host = new StatHost(new FakeHost());
-            host.Stats[(Pc, 9)] = 2;
-            host.Inner.Attach(Npc, Use, 2023, Program(Do(C(ScrCatalogue.Action.AdjustStat, N(adjusted), (Triggerer, 0), N(1))), Do(GetStat(9, Triggerer, 0)), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
-            Assert.AreEqual(stale, ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new() { Admission = set }).Unanswered(), $"after an adjustment of stat {adjusted}");
-        }
+        var host = new StatHost(new FakeHost());
+        host.Stats[(Pc, 9)] = 2;
+        host.Inner.Attach(Npc, Use, 2023, Program(Do(C(ScrCatalogue.Action.AdjustStat, N(0), (Triggerer, 0), N(1))), Do(GetStat(9, Triggerer, 0)),
+            L(C(ScrCatalogue.Condition.Equal, (Counter, 0), N(3)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault))));
+        var run = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new() { Admission = set, ApplyStateAtAction = fragment => { if (fragment.States.Count == 0) return false; host.Stats[(Pc, 9)] = 3; return true; } });
+        Assert.IsFalse(run.Unanswered());
+        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome);
     }
 
     [TestMethod]

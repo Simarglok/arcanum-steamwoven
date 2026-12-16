@@ -46,23 +46,6 @@ internal sealed class ScrInterpreter
         public readonly List<ScrCreateRequest> Creations = new();
         // ARC-WORLD-114: the toggle-state and kill requests (SU6, PM1).
         public readonly List<ScrObjectStateRequest> ObjectStates = new();
-        // ARC-SCRIPT-049: the objects the dispatch's toggle states left flipped (odd count) and the ones it killed, which its later dead and
-        // switched-off tests read (the original flips the flag and kills at once).
-        public readonly HashSet<ScrObjectRef> Toggled = new(), Killed = new();
-        // ARC-SCRIPT-1661 (CP12): the (object, stat) pairs the dispatch's adjust stats wrote, which a later get stat of the same pair cannot read (the original writes at once; the host applies after the run), so that line fails.
-        public readonly HashSet<(ScrObjectRef Object, int Stat)> AdjustedStats = new();
-        // ARC-SCRIPT-1163 (NS1): the objects the dispatch's critter disbands let go, which its later following tests read (the original removes the leader at once).
-        public readonly HashSet<ScrObjectRef> Disbanded = new();
-        // ARC-SCRIPT-1899 (0x45DE90, 0x45DFC0): the dispatch's own make follows and disbands in order (a disband is a null leader), which its later following tests read: the original joins and leaves inline, the host applies after the run.
-        public readonly List<(ScrObjectRef Follower, ScrObjectRef? Leader)> InlineLeaders = new();
-        // ARC-SCRIPT-1772 (CQ4, CQ5): the objects the dispatch's toggle invulnerability left flipped (odd count), which its later invulnerable tests read; the objects whose faction a set faction wrote, which a later get faction cannot read (the host applies after the run), so that
-        // line fails; and the name numbers its renames wrote, which a later is-named test of the same object reads (the original writes the field at once). A rename the host cannot apply refuses the whole run, so the read is only ever of an NPC.
-        public readonly HashSet<ScrObjectRef> InvulnerabilityToggled = new(), FactionSet = new();
-        public readonly Dictionary<ScrObjectRef, int> Names = new();
-        // ARC-SCRIPT-1164 (E5-b): the sector and generator toggles of the dispatch, which its later conditions and toggles read back (the original writes the tables at once), the open states its open toggles left, and the requests themselves.
-        public readonly Dictionary<(int X, int Y), bool> SectorBlocked = new();
-        public readonly Dictionary<int, bool> GeneratorBlocked = new();
-        public readonly Dictionary<ScrObjectRef, bool> OpenStates = new();
         public readonly List<ScrWorldRequest> WorldChanges = new();
         // ARC-SCRIPT-050: the float lines (FL4).
         public readonly List<ScrFloatLine> Floats = new();
@@ -87,13 +70,6 @@ internal sealed class ScrInterpreter
         public readonly SortedDictionary<(ScrObjectRef Pc, int Index), int> PcVariables = new(ScrPcOrder.Instance);
         public readonly SortedDictionary<(ScrObjectRef Pc, int Index), bool> PcFlags = new(ScrPcOrder.Instance);
         public int? Story, StoryBefore;
-        // ARC-SCRIPT-1165 (E5-c): what the dispatch's own story actions changed, which its later conditions read back (the original changes the game at once): the global
-        // quest states it wrote, the rumors it quelled, and the blessings and curses of a PC it added (true) or removed (false), keyed by the object, the kind (true = curse) and the number.
-        public readonly Dictionary<int, int> GlobalQuests = new();
-        public readonly HashSet<int> Quelled = new(), Learned = new();
-        public readonly Dictionary<(ScrObjectRef Object, bool Curse, int Number), bool> Blessings = new();
-        // ARC-SCRIPT-4067 (MSC9): what the dispatch's own adjust gold requests changed of a PC's gold, which its later conditions and requests read back.
-        public readonly Dictionary<ScrObjectRef, long> GoldChanges = new();
         // Lines executed by every run of the dispatch (a project bound across nested calls).
         public int Executed;
         // ARC-SCRIPT-3527: the failed clauses of the dispatch, each once.
@@ -310,7 +286,6 @@ internal sealed class ScrInterpreter
         // SG1: the guard conditions, one object each; the quest state's second value is its third operand.
         ScrCatalogue.Condition.PcQuestState => ScrGuards.Holds(c.Type, Object(c, 0, line), Get(c, 1), Get(c, 2), Queries),
         // ARC-SCRIPT-1772 (CQ5): an object the run renamed answers its new name number (the guard's mind-control test stays the host's).
-        ScrCatalogue.Condition.IsNamed when _shared.Names.Count > 0 && Object(c, 0, line) is var named && _shared.Names.TryGetValue(named, out var renamed) => !Queries.IsMindControlled(named) && renamed == Get(c, 1),
         ScrCatalogue.Condition.HasItemNamed or ScrCatalogue.Condition.IsNamed or ScrCatalogue.Condition.IsWieldingItem or ScrCatalogue.Condition.HasReputation
             => ScrGuards.Holds(c.Type, Object(c, 0, line), Get(c, 1), 0, Queries),
         // CP9 (0x4451B0 case 0x25): the objects of the operand that are NPCs with the animal critter flag; the list rule of the other object tests.
@@ -325,7 +300,7 @@ internal sealed class ScrInterpreter
         ScrCatalogue.Condition.IsInvisible => ListHolds(c, obj => CritterStates.IsInvisible(obj) ?? throw new MissingObjectStop(line)),
         ScrCatalogue.Condition.IsSurrendered => ListHolds(c, obj => CritterStates.IsSurrendered(obj) ?? throw new MissingObjectStop(line)),
         ScrCatalogue.Condition.IsInDialog => ListHolds(c, obj => CritterStates.IsInDialog(obj) ?? throw new MissingObjectStop(line)),
-        ScrCatalogue.Condition.IsInvulnerable => ListHolds(c, obj => _shared.InvulnerabilityToggled.Contains(obj) != (CritterStates.IsInvulnerable(obj) ?? throw new MissingObjectStop(line))),
+        ScrCatalogue.Condition.IsInvulnerable => ListHolds(c, obj => CritterStates.IsInvulnerable(obj) ?? throw new MissingObjectStop(line)),
         ScrCatalogue.Condition.IsUndead => ListHolds(c, obj => CritterStates.IsUndead(obj) ?? throw new MissingObjectStop(line)),
         ScrCatalogue.Condition.IsProwling => ListHolds(c, obj => CritterStates.IsProwling(obj) ?? throw new MissingObjectStop(line)),
         // CS12–CS14 (ARC-SCRIPT-1771; 0x4451B0 cases 11, 19 and 34): bad associates and monster of type follow the list rule (the type is read once for the whole list; the original reads the list first, 0x44B4E0, then the value, 0x44BA70, which differs only if reading the value could stop the run); within range takes the first object of operand 0 and three values, and is true when the tile distance
@@ -340,8 +315,8 @@ internal sealed class ScrInterpreter
         ScrCatalogue.Condition.ItemsBeingRewielded => Items.ItemsBeingRewielded(),
         // HW1, HW2: the dead test (0x45D8D0) and the "off" object flag over the operand's objects, true by the list rule of SG6; an object the
         // host does not know stops the run.
-        ScrCatalogue.Condition.IsDead => ListHolds(c, obj => _shared.Killed.Contains(obj) || (States.IsDead(obj) ?? throw new MissingObjectStop(line))),
-        ScrCatalogue.Condition.IsSwitchedOff => ListHolds(c, obj => _shared.Toggled.Contains(obj) != (States.IsSwitchedOff(obj) ?? throw new MissingObjectStop(line))),
+        ScrCatalogue.Condition.IsDead => ListHolds(c, obj => States.IsDead(obj) ?? throw new MissingObjectStop(line)),
+        ScrCatalogue.Condition.IsSwitchedOff => ListHolds(c, obj => States.IsSwitchedOff(obj) ?? throw new MissingObjectStop(line)),
         // SC1: the four body bits (0x3C) of the spell flags (case 0x4458D5, field 0x14 through 0x406CA0), over the operand's objects by the list rule of SG6.
         ScrCatalogue.Condition.HasBodySpell => ListHolds(c, obj => ((Spells.SpellFlags(obj) ?? throw new MissingObjectStop(line)) & BodySpellFlags) != 0),
         // SC18 (ARC-SCRIPT-1734, 0x4451B0 cases 0xC, 0xD, 0x10): polymorphed (0x20000), shrunk (0x80000) and mirror image (0x40000), each a single bit of the same spell flags word (field 0x14, 0x406CA0), over the operand's objects by the list rule of SG6.
@@ -435,7 +410,7 @@ internal sealed class ScrInterpreter
                 // null handle (TE9: whether it still exists is decided when the call fires).
                 var script = Get(a, 0); var at = Get(a, 1);
                 var triggerer = OptionalObject(a, 2); var attachee = OptionalObject(a, 3);
-                _calls.Add(new(ScrCallKind.Schedule, script, at, triggerer, attachee, CallDelay(Get(a, 4))));
+                CollectOrApplyCall(new(ScrCallKind.Schedule, script, at, triggerer, attachee, CallDelay(Get(a, 4))));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.CallScriptAt:
@@ -445,11 +420,11 @@ internal sealed class ScrInterpreter
                 var script = Get(a, 0); var at = Get(a, 1);
                 var triggerer = OptionalObject(a, 2); var attachee = OptionalObject(a, 3);
                 var time = (_host as IScrTimeQueries)?.Time() ?? throw new UnansweredStop();
-                _calls.Add(new(ScrCallKind.Schedule, script, at, triggerer, attachee, CallAtDelay(Get(a, 4), time)));
+                CollectOrApplyCall(new(ScrCallKind.Schedule, script, at, triggerer, attachee, CallAtDelay(Get(a, 4), time)));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.RemoveScriptCall:
-                _calls.Add(new(ScrCallKind.Remove, Get(a, 0), 0, null, OptionalObject(a, 1), 0));
+                CollectOrApplyCall(new(ScrCallKind.Remove, Get(a, 0), 0, null, OptionalObject(a, 1), 0));
                 return (Step.Next, 0);
             case ScrCatalogue.Action.Dialog:
             {
@@ -558,12 +533,7 @@ internal sealed class ScrInterpreter
                 if (OptionalObject(a, 1) is { } obj)
                 {
                     var request = new ScrStateRequest(a.Type == ScrCatalogue.Action.MarkMapLocation ? ScrStateKind.KnownArea : ScrStateKind.Rumor, obj, number);
-                    if (!StateAppliedAtAction(request))
-                    {
-                        _states.Add(request);
-                        // SQ3 (ARC-SCRIPT-1165): a rumor the PC learned in this run is known to the run's later rumor-known tests.
-                        if (a.Type == ScrCatalogue.Action.SetRumor && _host.IsPc(obj)) _shared.Learned.Add(number);
-                    }
+                    if (!StateAppliedAtAction(request)) _states.Add(request);
                 }
                 return (Step.Next, 0);
             }
@@ -661,9 +631,6 @@ internal sealed class ScrInterpreter
                 // that cannot answer (GS3) fails the line alone (ARC-SCRIPT-4058).
                 var stat = Get(a, 0);
                 var who = Object(a, 1, line);
-                // ARC-SCRIPT-3974 (GS8): the damage bonus is derived from strength, so a pending adjustment of strength makes it stale too.
-                if (_shared.AdjustedStats.Contains((who, stat)) || (stat == DamageBonusStat && _shared.AdjustedStats.Contains((who, StrengthStat))))
-                    throw new UnansweredStop();
                 var value = Stats.EffectiveStat(who, stat) ?? throw new UnansweredStop();
                 if (stat == DumbStat && value > DumbStat && Stats.IsDumbByBackground(who)) value = 1;
                 Set(a, 2, value, line);
@@ -677,15 +644,10 @@ internal sealed class ScrInterpreter
                 var amount = Get(a, 1);
                 if (amount == 0) return (Step.Next, 0);
                 if (!GoldFollowers.CanAdjustGold(who, amount)) throw new UnansweredStop();
-                var held = GoldOf(who) ?? throw new UnansweredStop();
+                var held = GoldFollowers.GoldHeld(who) ?? throw new UnansweredStop();
                 if (held + amount >= 0)
                 {
-                    var request = new ScrStateRequest(ScrStateKind.AdjustGold, who, 0, amount);
-                    if (!StateAppliedAtAction(request))
-                    {
-                        _states.Add(request);
-                        _shared.GoldChanges[who] = _shared.GoldChanges.GetValueOrDefault(who) + amount;
-                    }
+                    CollectOrApplyState(new(ScrStateKind.AdjustGold, who, 0, amount));
                 }
                 return (Step.Next, 0);
             }
@@ -698,13 +660,8 @@ internal sealed class ScrInterpreter
                 {
                     if (!AdjustStats.CanAdjustStat(who, stat)) throw new UnansweredStop();
                     var delta = Get(a, 2);
-                    // ARC-SCRIPT-4364 (ledger IAT15): applied at its line when the host takes it (a later stat read is the host's own); collected, with the overlay that stops a later read of the stat, otherwise.
-                    var request = new ScrStateRequest(ScrStateKind.AdjustStat, who, stat, delta);
-                    if (!StateAppliedAtAction(request))
-                    {
-                        _states.Add(request);
-                        _shared.AdjustedStats.Add((who, stat));
-                    }
+                    // ARC-SCRIPT-4364 (ledger IAT15): applied at its line when the host takes it, so a later stat read is the host's own.
+                    CollectOrApplyState(new(ScrStateKind.AdjustStat, who, stat, delta));
                 }
                 return (Step.Next, 0);
             }
@@ -744,14 +701,7 @@ internal sealed class ScrInterpreter
                 // SU6, PM1: each object of operand 0 in turn (0x44B4E0's list); toggle state flips its "off" flag, kill is a death with no
                 // killer. An empty list does nothing.
                 var change = a.Type == ScrCatalogue.Action.Kill ? ScrObjectStateChange.Kill : ScrObjectStateChange.ToggleOff;
-                foreach (var obj in Objects(a, 0))
-                {
-                    var request = new ScrObjectStateRequest(change, obj);
-                    // ARC-SCRIPT-4357 (IAT11): applied at its line, the live host answers a later dead or switched-off test, so the overlay is not written.
-                    if (CollectOrApply(request)) continue;
-                    if (change == ScrObjectStateChange.Kill) _shared.Killed.Add(obj);
-                    else if (!_shared.Toggled.Remove(obj)) _shared.Toggled.Add(obj);
-                }
+                foreach (var obj in Objects(a, 0)) CollectOrApply(new(change, obj));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.MagickTechAdjustment:
@@ -836,7 +786,7 @@ internal sealed class ScrInterpreter
             {
                 // HW4: the first object of operand 0 and the faction; an absent object changes nothing (0x45D0C0 returns at a null handle).
                 var faction = Get(a, 1);
-                if (OptionalObject(a, 0) is { } obj && !CollectOrApply(new(ScrObjectStateChange.SetFaction, obj, faction))) _shared.FactionSet.Add(obj);
+                if (OptionalObject(a, 0) is { } obj) CollectOrApply(new(ScrObjectStateChange.SetFaction, obj, faction));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.GetSocialClass:
@@ -846,7 +796,6 @@ internal sealed class ScrInterpreter
                 // CQ1–CQ3 (0x447220 cases 0x26, 0x27, 0x59): the first object of operand 0 (0x44B960) and the store of operand 1; the NPC's field through the getter (0x45D010 social class, 0x45D290 origin, 0x45D080 faction), 0 for any other object type. An absent object
                 // stops the run (the project rule of the single-object reads); a host that cannot answer fails the line. A faction the run's own set faction wrote is not read back (the host applies after the run).
                 var obj = Object(a, 0, line);
-                if (a.Type == ScrCatalogue.Action.GetFaction && _shared.FactionSet.Contains(obj)) throw new UnansweredStop();
                 var value = (a.Type switch
                 {
                     ScrCatalogue.Action.GetSocialClass => CritterFields.SocialClassOf(obj),
@@ -890,7 +839,7 @@ internal sealed class ScrInterpreter
                 // CQ4 (case 0x39): each object of operand 0 in list order (0x44B4E0); the flag 0x400000 is flipped at once in the original, so a later invulnerable test of the run reads the flipped state through the parity set. An empty list does nothing.
                 foreach (var obj in Objects(a, 0))
                 {
-                    if (!CollectOrApply(new(ScrObjectStateChange.ToggleInvulnerability, obj)) && !_shared.InvulnerabilityToggled.Remove(obj)) _shared.InvulnerabilityToggled.Add(obj);
+                    CollectOrApply(new(ScrObjectStateChange.ToggleInvulnerability, obj));
                 }
                 return (Step.Next, 0);
             }
@@ -899,7 +848,7 @@ internal sealed class ScrInterpreter
                 // CQ5 (case 0x5C): the first object of operand 0 and the number of operand 1, written to the object's name field (0x4EFDD0 with field 0x16) with no type test. An absent object changes nothing (a project choice, as for set faction: the original writes
                 // through a null handle).
                 var name = Get(a, 1);
-                if (OptionalObject(a, 0) is { } obj && !CollectOrApply(new(ScrObjectStateChange.Rename, obj, name))) _shared.Names[obj] = name;
+                if (OptionalObject(a, 0) is { } obj) CollectOrApply(new(ScrObjectStateChange.Rename, obj, name));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.Destroy:
@@ -950,10 +899,7 @@ internal sealed class ScrInterpreter
                 // TI6: the first object of operand 0 follows the first object of operand 1, the follow check skipped (force 1); nothing without both (a project choice: the original reads null handles). The run goes on.
                 if (OptionalObject(a, 0) is { } follower && OptionalObject(a, 1) is { } leader)
                 {
-                    // ARC-SCRIPT-4675: a follower an earlier line disbanded is one again, whether the host took either change or not.
                     CollectOrApply(new(ScrObjectStateChange.MakeFollow, follower, Other: leader));
-                    _shared.Disbanded.Remove(follower);
-                    _shared.InlineLeaders.Add((follower, leader));
                 }
                 return (Step.Next, 0);
             }
@@ -967,11 +913,7 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.CritterDisband:
             {
                 // NS1: the first object of operand 0 goes to the disband (0x45DFC0, force 1); the run goes on. An absent object changes nothing (a project choice: the original reads the null handle's fields).
-                if (OptionalObject(a, 0) is { } obj)
-                {
-                    if (!CollectOrApply(new(ScrObjectStateChange.Disband, obj))) _shared.Disbanded.Add(obj);
-                    _shared.InlineLeaders.Add((obj, null));
-                }
+                if (OptionalObject(a, 0) is { } obj) CollectOrApply(new(ScrObjectStateChange.Disband, obj));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.SetReaction:
@@ -1034,11 +976,7 @@ internal sealed class ScrInterpreter
             {
                 // WO4 (case 0x58): the first object of operand 0, a portal (opened or closed at once) or a container (opened or closed by one frame); any other object type does nothing. The run keeps the state the toggle leaves, so its later obj is open tests read it.
                 if (OptionalObject(a, 0) is not { } toggled) return (Step.Next, 0);
-                // ARC-SCRIPT-4358 (IAT12): applied at its line, the live host answers a later obj is open test, so the overlay is not written.
-                var toggle = new ScrObjectStateRequest(ScrObjectStateChange.ToggleOpenClosed, toggled);
-                if (CollectOrApply(toggle)) return (Step.Next, 0);
-                var open = _shared.OpenStates.TryGetValue(toggled, out var left) ? left : WorldObjects.IsOpen(toggled) ?? false;
-                _shared.OpenStates[toggled] = !open && (WorldObjects.CanOpen(toggled) ?? false);
+                CollectOrApply(new(ScrObjectStateChange.ToggleOpenClosed, toggled));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.SetWrittenStart:
@@ -1053,9 +991,7 @@ internal sealed class ScrInterpreter
                 // WO5 (case 0x6A): the sector of the two numbers (y ORed with x's sign word) is put on the blocked list when it is not on it and taken off when it is; the request carries the state it ends in.
                 var x = Get(a, 0);
                 var y = Get(a, 1) | (x >> 31);
-                var blocked = !SectorIsBlockedNow(x, y);
-                _shared.SectorBlocked[(x, y)] = blocked;
-                _shared.WorldChanges.Add(new(ScrWorldChange.SectorBlocked, x, y, blocked));
+                CollectOrApplyWorld(new(ScrWorldChange.SectorBlocked, x, y, !WorldObjects.SectorBlocked(x, y)));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.ToggleMonsterGenerator:
@@ -1063,9 +999,7 @@ internal sealed class ScrInterpreter
                 // WO9 (case 0x6E): bit 0x80 of the slot's byte is set when clear and cleared when set; a slot outside 0..255 changes nothing (0x4BABF0 and 0x4BABD0 test the range).
                 var slot = Get(a, 0);
                 if (slot is < 0 or > 255) return (Step.Next, 0);
-                var blocked = !GeneratorIsBlockedNow(slot);
-                _shared.GeneratorBlocked[slot] = blocked;
-                _shared.WorldChanges.Add(new(ScrWorldChange.GeneratorBlocked, slot, 0, blocked));
+                CollectOrApplyWorld(new(ScrWorldChange.GeneratorBlocked, slot, 0, !WorldObjects.GeneratorBlocked(slot)));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.TouchArt:
@@ -1284,12 +1218,7 @@ internal sealed class ScrInterpreter
                 var quest = Get(a, 0); var state = Get(a, 1);
                 if (GlobalQuest(quest) is not (4 or 6) && state is 4 or 6)
                 {
-                    var request = new ScrStateRequest(ScrStateKind.GlobalQuestState, null, quest, state);
-                    if (!StateAppliedAtAction(request))
-                    {
-                        _shared.GlobalQuests[quest] = state;
-                        _states.Add(request);
-                    }
+                    CollectOrApplyState(new(ScrStateKind.GlobalQuestState, null, quest, state));
                 }
                 return (Step.Next, 0);
             }
@@ -1300,20 +1229,14 @@ internal sealed class ScrInterpreter
             {
                 // SQ8 (0x4C42F0, 0x4C4450, 0x4C3E40, 0x4C3FA0; cases 25 to 28): the number, then every object operand 1 names in list order; a PC only (BC3–BC5, the host decides what an object is).
                 var number = Get(a, 0);
-                var (kind, curse, add) = a.Type switch
+                var kind = a.Type switch
                 {
-                    ScrCatalogue.Action.AddBlessing => (ScrStateKind.AddBlessing, false, true),
-                    ScrCatalogue.Action.RemoveBlessing => (ScrStateKind.RemoveBlessing, false, false),
-                    ScrCatalogue.Action.AddCurse => (ScrStateKind.AddCurse, true, true),
-                    _ => (ScrStateKind.RemoveCurse, true, false),
+                    ScrCatalogue.Action.AddBlessing => ScrStateKind.AddBlessing,
+                    ScrCatalogue.Action.RemoveBlessing => ScrStateKind.RemoveBlessing,
+                    ScrCatalogue.Action.AddCurse => ScrStateKind.AddCurse,
+                    _ => ScrStateKind.RemoveCurse,
                 };
-                foreach (var obj in Objects(a, 1))
-                {
-                    var request = new ScrStateRequest(kind, obj, number);
-                    if (StateAppliedAtAction(request)) continue;
-                    _states.Add(request);
-                    if (_host.IsPc(obj)) _shared.Blessings[(obj, curse, number)] = add;
-                }
+                foreach (var obj in Objects(a, 1)) CollectOrApplyState(new(kind, obj, number));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.QuellRumor:
@@ -1322,12 +1245,7 @@ internal sealed class ScrInterpreter
                 var rumor = Get(a, 0);
                 if (OptionalObject(a, 1) is { } obj)
                 {
-                    var request = new ScrStateRequest(ScrStateKind.QuellRumor, obj, rumor);
-                    if (!StateAppliedAtAction(request))
-                    {
-                        _states.Add(request);
-                        if (_host.IsPc(obj)) _shared.Quelled.Add(rumor);
-                    }
+                    CollectOrApplyState(new(ScrStateKind.QuellRumor, obj, rumor));
                 }
                 return (Step.Next, 0);
             }
@@ -1350,13 +1268,7 @@ internal sealed class ScrInterpreter
             {
                 // SQ12 (0x4C5070, case 119 at 0x44A39F): the objects of operand 0, then the quest of operand 1; a quest whose game-wide state is botched (6) goes back to 2 and a PC's record loses its botched mark.
                 var quest = Get(a, 1);
-                foreach (var obj in Objects(a, 0))
-                {
-                    var request = new ScrStateRequest(ScrStateKind.QuestUnbotched, obj, quest);
-                    if (StateAppliedAtAction(request)) continue;
-                    _states.Add(request);
-                    if (_host.IsPc(obj) && GlobalQuest(quest) == 6) _shared.GlobalQuests[quest] = 2;
-                }
+                foreach (var obj in Objects(a, 0)) CollectOrApplyState(new(ScrStateKind.QuestUnbotched, obj, quest));
                 return (Step.Next, 0);
             }
             case ScrCatalogue.Action.GetDaySinceStartup:
@@ -1658,7 +1570,7 @@ internal sealed class ScrInterpreter
     // own is no change and asks nothing, as the finish leaves it out.
     private bool StateWritesCollected() =>
         _shared.Flags.Count != 0 || _shared.GlobalVariables.Count != 0 || _shared.PcVariables.Count != 0 || _shared.PcFlags.Count != 0 || _shared.Story != _shared.StoryBefore || _shared.States.Count != 0
-        || _shared.GlobalQuests.Count != 0 || _shared.Quelled.Count != 0 || _shared.Learned.Count != 0 || _shared.Blessings.Count != 0 || _shared.GoldChanges.Count != 0 || _shared.TownMaps.Count != 0
+        || _shared.TownMaps.Count != 0
         || _shared.EffectChanges.Count != 0;
 
     private bool CanApplyState => _options.ApplyStateAtAction is not null && !StateWritesCollected();
@@ -1721,9 +1633,9 @@ internal sealed class ScrInterpreter
         return globals.Length + variables.Length + flags.Length == 0 ? null : new ScrStoreWrites(globals, variables, flags);
     }
 
-    // One object of a guard condition's list (the single-object arms above, with the run's renames for is named).
-    private bool GuardHolds(ScrClause c, ScrObjectRef obj) => c.Type == ScrCatalogue.Condition.IsNamed && _shared.Names.TryGetValue(obj, out var renamed) ? !Queries.IsMindControlled(obj) && renamed == Get(c, 1)
-        : ScrGuards.Holds(c.Type, obj, Get(c, 1), c.Type == ScrCatalogue.Condition.PcQuestState ? Get(c, 2) : 0, Queries);
+    // One object of a guard condition's list (the single-object arms above).
+    private bool GuardHolds(ScrClause c, ScrObjectRef obj) =>
+        ScrGuards.Holds(c.Type, obj, Get(c, 1), c.Type == ScrCatalogue.Condition.PcQuestState ? Get(c, 2) : 0, Queries);
 
     private ScrObjectRef Object(ScrClause c, int slot, int line) => OptionalObject(c, slot) ?? throw new MissingObjectStop(line);
 
@@ -1798,21 +1710,12 @@ internal sealed class ScrInterpreter
     }
 
     // ARC-SCRIPT-1899: both operands are read first (a missing second object stops the run as before), then the leader is compared with the second object by the host's identity test.
-    private bool FollowsObject(ScrObjectRef critter, ScrObjectRef leader) => LeaderOf(critter) is { } found && _host.SameObject(found, leader);
+    private bool FollowsObject(ScrObjectRef critter, ScrObjectRef leader) => _host.Leader(critter) is { } found && _host.SameObject(found, leader);
 
-    // ARC-SCRIPT-1899: the critter's leader as the run has left it: the last make follow or disband of the dispatch on the same object (told by the host's identity test), else the host's own answer.
-    private ScrObjectRef? LeaderOf(ScrObjectRef critter)
-    {
-        for (var i = _shared.InlineLeaders.Count - 1; i >= 0; i--)
-            if (_host.SameObject(_shared.InlineLeaders[i].Follower, critter)) return _shared.InlineLeaders[i].Leader;
-        return _host.Leader(critter);
-    }
-
-    // The leader's direct followers from the host (GF2, FK2): the first ScrWorld.VicinityListCap under the Original profile; a follower the run itself disbanded (held until applied) is already off the array in the original.
+    // The leader's direct followers from the host (GF2, FK2): the first ScrWorld.VicinityListCap under the Original profile.
     private IEnumerable<ScrObjectRef> DirectFollowers(ScrObjectRef leader)
     {
         var followers = Groups.FollowersOf(leader) ?? throw new InvalidOperationException("SCR_GROUP_FOLLOWERS_NULL");
-        if (_shared.Disbanded.Count > 0) followers = followers.Where(follower => !_shared.Disbanded.Contains(follower)).ToArray();
         return _options.Rules.VicinityListCapped ? followers.Take(ScrWorld.VicinityListCap) : followers;
     }
 
@@ -1899,11 +1802,10 @@ internal sealed class ScrInterpreter
     private bool HasGoldHolds(ScrClause c, int line)
     {
         var amount = Get(c, 1);
-        return ListHolds(c, obj => (GoldOf(obj) ?? throw new MissingObjectStop(line)) >= amount);
+        return ListHolds(c, obj => (GoldFollowers.GoldHeld(obj) ?? throw new MissingObjectStop(line)) >= amount);
     }
 
     // The gold of an object as the dispatch left it.
-    private long? GoldOf(ScrObjectRef obj) => GoldFollowers.GoldHeld(obj) is { } held ? held + _shared.GoldChanges.GetValueOrDefault(obj) : null;
 
     private IScrGoldFollowerQueries GoldFollowers => _host as IScrGoldFollowerQueries
         ?? throw new InvalidOperationException("SCR_GOLD_FOLLOWER_QUERIES_REQUIRED: the admission set holds a gold or follower command and the host cannot answer it.");
@@ -1949,15 +1851,15 @@ internal sealed class ScrInterpreter
     private IScrStoryQueries Storyline => _host as IScrStoryQueries
         ?? throw new InvalidOperationException("SCR_STORY_QUERIES_REQUIRED: the admission set holds a story or time command the host cannot answer.");
 
-    private int GlobalQuest(int quest) => _shared.GlobalQuests.TryGetValue(quest, out var state) ? state : Storyline.GlobalQuestState(quest);
+    private int GlobalQuest(int quest) => Storyline.GlobalQuestState(quest);
 
-    private bool RumorQuelled(int rumor) => _shared.Quelled.Contains(rumor) || Storyline.RumorQuelled(rumor);
+    private bool RumorQuelled(int rumor) => Storyline.RumorQuelled(rumor);
 
     private bool BlessingHolds(ScrClause c, int line)
     {
         var curse = c.Type == ScrCatalogue.Condition.HasCurse;
         var number = Get(c, 1);
-        return ListHolds(c, obj => _shared.Blessings.TryGetValue((obj, curse, number), out var held) ? held : Storyline.HasBlessing(obj, number, curse) ?? throw new MissingObjectStop(line));
+        return ListHolds(c, obj => Storyline.HasBlessing(obj, number, curse) ?? throw new MissingObjectStop(line));
     }
 
     private bool KnownRumor(ScrClause c, int line)
@@ -1966,7 +1868,7 @@ internal sealed class ScrInterpreter
         var obj = OptionalObject(c, 0);
         var rumor = Get(c, 1);
         if (obj is not { } who) return false;
-        return (_shared.Learned.Contains(rumor) && _host.IsPc(who)) || (Storyline.RumorKnown(who, rumor) ?? throw new MissingObjectStop(line));
+        return Storyline.RumorKnown(who, rumor) ?? throw new MissingObjectStop(line);
     }
 
     // WO4, WO5, WO9: the open state, the sector blocked list and the generator block bits as the run sees them (its own toggles first), then the host's.
@@ -1990,16 +1892,25 @@ internal sealed class ScrInterpreter
     }
 
     // Whether no change waits for the run's finish, which would apply it after a later change the host took at its line. What a run only shows or plays
-    // (printed and float lines, sound effects, eye candies, readings, schematic windows, slides) is no such change. A deferred call, a sound scheme and a
-    // newspaper request are session state a script raised by a later change may write too, so they are.
+    // (printed and float lines, sound effects, eye candies, readings, schematic windows, slides) is no such change, nor is a dialog action: the conversation starts after
+    // the run either way. A sound scheme and a newspaper request are session state a script raised by a later change may write too, so they are.
     private bool NothingPending() =>
-        _shared.Dialog is null && _shared.Teleports.Count == 0 && _shared.Schemes.Count == 0 && _shared.SkillUses.Count == 0 && _shared.States.Count == 0 && _shared.EffectChanges.Count == 0
-        && _shared.Creations.Count == 0 && _shared.ObjectStates.Count == 0 && _shared.AdjustedStats.Count == 0 && _shared.InvulnerabilityToggled.Count == 0 && _shared.FactionSet.Count == 0
-        && _shared.Names.Count == 0 && _shared.SectorBlocked.Count == 0 && _shared.GeneratorBlocked.Count == 0 && _shared.OpenStates.Count == 0 && _shared.WorldChanges.Count == 0
+        _shared.Teleports.Count == 0 && _shared.Schemes.Count == 0 && _shared.SkillUses.Count == 0 && _shared.States.Count == 0 && _shared.EffectChanges.Count == 0
+        && _shared.Creations.Count == 0 && _shared.ObjectStates.Count == 0 && _shared.WorldChanges.Count == 0
         && _shared.TownMaps.Count == 0 && _shared.AmmoUses.Count == 0 && _shared.Fades.Count == 0 && _shared.SlotWrites.Count == 0 && _shared.Slots.Count == 0 && _shared.Flags.Count == 0
-        && _shared.GlobalVariables.Count == 0 && _shared.PcVariables.Count == 0 && _shared.PcFlags.Count == 0 && _shared.Story == _shared.StoryBefore && _shared.GlobalQuests.Count == 0
-        && _shared.Quelled.Count == 0 && _shared.Learned.Count == 0 && _shared.Blessings.Count == 0 && _shared.GoldChanges.Count == 0
+        && _shared.GlobalVariables.Count == 0 && _shared.PcVariables.Count == 0 && _shared.PcFlags.Count == 0 && _shared.Story == _shared.StoryBefore
         && _shared.Calls.Count == 0 && _shared.Newspapers.Count == 0 && !_shared.Sounds.Exists(sound => sound.Kind == ScrSoundKind.Scheme);
+
+    // ARC-SCRIPT-4672 (NSC1): a deferred call and a sector or generator toggle are offered at their line like an object state, so no later line reads stale state.
+    private void CollectOrApplyCall(ScrCallRequest request)
+    {
+        if (!(_options.ApplyCallAtAction is { } apply && NothingPending() && apply(request))) _calls.Add(request);
+    }
+
+    private void CollectOrApplyWorld(ScrWorldRequest request)
+    {
+        if (!(_options.ApplyWorldAtAction is { } apply && NothingPending() && apply(request))) _shared.WorldChanges.Add(request);
+    }
 
     // ARC-SCRIPT-4092 (NSC1, IAD1): the clock jumps inside the fade, so a later call script in counts from the jumped time. Not offered when an earlier collected request would
     // then be applied, and stamped, after the jump.
@@ -2009,15 +1920,11 @@ internal sealed class ScrInterpreter
         && _shared.Teleports.Count == 0 && _shared.Slides.Count == 0
         && apply(fade);
 
-    private bool IsOpenNow(ScrObjectRef obj, int line) => _shared.OpenStates.TryGetValue(obj, out var open) ? open : WorldObjects.IsOpen(obj) ?? throw new MissingObjectStop(line);
+    private bool IsOpenNow(ScrObjectRef obj, int line) => WorldObjects.IsOpen(obj) ?? throw new MissingObjectStop(line);
 
-    private bool SectorIsBlockedNow(int x, int y)
-    {
-        var key = (x, y | (x >> 31));
-        return _shared.SectorBlocked.TryGetValue(key, out var blocked) ? blocked : WorldObjects.SectorBlocked(key.Item1, key.Item2);
-    }
+    private bool SectorIsBlockedNow(int x, int y) => WorldObjects.SectorBlocked(x, y | (x >> 31));
 
-    private bool GeneratorIsBlockedNow(int slot) => slot is >= 0 and <= 255 && (_shared.GeneratorBlocked.TryGetValue(slot, out var blocked) ? blocked : WorldObjects.GeneratorBlocked(slot));
+    private bool GeneratorIsBlockedNow(int slot) => slot is >= 0 and <= 255 && WorldObjects.GeneratorBlocked(slot);
 
     private IScrSpellQueries Spells => _host as IScrSpellQueries
         ?? throw new InvalidOperationException("SCR_SPELL_QUERIES_REQUIRED: the admission set holds a spell condition and the host cannot answer it.");

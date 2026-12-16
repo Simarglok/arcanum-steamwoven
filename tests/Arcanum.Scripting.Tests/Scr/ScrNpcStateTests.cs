@@ -33,15 +33,18 @@ public sealed class ScrNpcStateTests
     }
 
     [TestMethod]
-    public void Disband_hands_the_first_object_to_the_host_and_the_run_reads_the_leader_gone()
+    public void Disband_hands_the_first_object_to_the_host_and_the_run_reads_its_leader()
     {
-        // NS1: the original lets the object go at once, so the run's own following test afterwards reads false.
+        // NS1: the original lets the object go at once; a host that applies at the line answers the run's later following test.
+        var program = Program(
+            L(C(ScrCatalogue.Condition.FollowingPc, (AttacheeKind, 0), (TriggererKind, 0)), C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0)), C(ScrCatalogue.Action.ReturnRunDefault)),
+            L(C(ScrCatalogue.Condition.FollowingPc, (AttacheeKind, 0), (TriggererKind, 0)), C(ScrCatalogue.Action.ReturnRunDefault), C(ScrCatalogue.Action.ReturnSkipDefault)));
         var host = new FakeHost();
         host.Leaders[Npc] = Pc;
-        var run = Run(Program(
-            L(C(ScrCatalogue.Condition.FollowingPc, (AttacheeKind, 0), (TriggererKind, 0)), C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0)), C(ScrCatalogue.Action.ReturnRunDefault)),
-            L(C(ScrCatalogue.Condition.FollowingPc, (AttacheeKind, 0), (TriggererKind, 0)), C(ScrCatalogue.Action.ReturnRunDefault), C(ScrCatalogue.Action.ReturnSkipDefault))), host);
-        CollectionAssert.AreEqual(new[] { new ScrObjectStateRequest(ScrObjectStateChange.Disband, Npc) }, run.Effects.ObjectStates.ToArray());
+        host.Attach(Npc, ScrPoint.Heartbeat, Script, program);
+        var requests = new List<ScrObjectStateRequest>();
+        var run = ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Pc, null), host, Live(host, requests));
+        CollectionAssert.AreEqual(new[] { new ScrObjectStateRequest(ScrObjectStateChange.Disband, Npc) }, requests);
         Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, "not following after the disband");
     }
 
@@ -51,6 +54,18 @@ public sealed class ScrNpcStateTests
         Admission = new("test-npc-join", Narrow.Conditions, Narrow.Actions.Append(ScrCatalogue.Action.MakeFollow), Narrow.ValueKinds, Narrow.FocusKinds, counterIndexWraps: true),
     };
 
+    // A run whose follows and disbands write the host's leaders at their line.
+    private static ScrRunOptions Live(FakeHost host, List<ScrObjectStateRequest> requests) => JoinOptions with
+    {
+        ApplyAtAction = request =>
+        {
+            requests.Add(request);
+            if (request.Change == ScrObjectStateChange.MakeFollow) host.Leaders[request.Object] = request.Other!.Value;
+            else host.Leaders.Remove(request.Object);
+            return true;
+        },
+    };
+
     private static ScrRunResult RunJoin(ScrProgram program, FakeHost host)
     {
         host.Attach(Npc, ScrPoint.Heartbeat, Script, program);
@@ -58,31 +73,35 @@ public sealed class ScrNpcStateTests
     }
 
     [TestMethod]
-    public void A_make_follow_of_the_run_is_read_by_its_later_following_test()
+    public void A_make_follow_at_its_line_is_read_by_the_later_following_test()
     {
-        // 0x45DE90: the original joins inline, so the run's own following test afterwards reads true (the host applies the join after the run).
-        var run = RunJoin(Program(
+        // 0x45DE90: the original joins inline.
+        var program = Program(
             L(C(ScrCatalogue.Condition.FollowingPc, (AttacheeKind, 0), (TriggererKind, 0)), C(ScrCatalogue.Action.ReturnRunDefault), C(ScrCatalogue.Action.MakeFollow, (AttacheeKind, 0), (TriggererKind, 0))),
-            L(C(ScrCatalogue.Condition.FollowingPc, (AttacheeKind, 0), (TriggererKind, 0)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault))), new FakeHost());
-        CollectionAssert.AreEqual(new[] { new ScrObjectStateRequest(ScrObjectStateChange.MakeFollow, Npc, Other: Pc) }, run.Effects.ObjectStates.ToArray());
+            L(C(ScrCatalogue.Condition.FollowingPc, (AttacheeKind, 0), (TriggererKind, 0)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault)));
+        var host = new FakeHost();
+        var requests = new List<ScrObjectStateRequest>();
+        host.Attach(Npc, ScrPoint.Heartbeat, Script, program);
+        var run = ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Pc, null), host, Live(host, requests));
+        CollectionAssert.AreEqual(new[] { new ScrObjectStateRequest(ScrObjectStateChange.MakeFollow, Npc, Other: Pc) }, requests);
         Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, "following after the make follow");
     }
 
     [TestMethod]
-    public void A_make_follow_after_a_disband_of_the_run_reads_the_new_leader_and_a_disband_after_it_reads_none()
+    public void The_last_of_disband_and_make_follow_at_their_lines_is_the_leader_read()
     {
-        var host = new FakeHost();
-        host.Leaders[Npc] = Pc;
-        var joined = RunJoin(Program(
-            Do(C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0))),
-            Do(C(ScrCatalogue.Action.MakeFollow, (AttacheeKind, 0), (TriggererKind, 0))),
-            L(C(ScrCatalogue.Condition.FollowingPc, (AttacheeKind, 0), (TriggererKind, 0)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault))), host);
-        Assert.AreEqual(ScrOutcome.SkipDefault, joined.Outcome, "disband then join: following again");
-        var left = RunJoin(Program(
-            Do(C(ScrCatalogue.Action.MakeFollow, (AttacheeKind, 0), (TriggererKind, 0))),
-            Do(C(ScrCatalogue.Action.CritterDisband, (AttacheeKind, 0))),
-            L(C(ScrCatalogue.Condition.FollowingPc, (AttacheeKind, 0), (TriggererKind, 0)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault))), host);
-        Assert.AreEqual(ScrOutcome.RunDefault, left.Outcome, "join then disband: following no one");
+        ScrRunOutcome(ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.MakeFollow, ScrOutcome.SkipDefault, "disband then join: following again");
+        ScrRunOutcome(ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.CritterDisband, ScrOutcome.RunDefault, "join then disband: following no one");
+
+        static void ScrRunOutcome(int first, int second, ScrOutcome expected, string message)
+        {
+            Clause Act(int type) => type == ScrCatalogue.Action.MakeFollow ? C(type, (AttacheeKind, 0), (TriggererKind, 0)) : C(type, (AttacheeKind, 0));
+            var host = new FakeHost();
+            host.Leaders[Npc] = Pc;
+            host.Attach(Npc, ScrPoint.Heartbeat, Script, Program(Do(Act(first)), Do(Act(second)),
+                L(C(ScrCatalogue.Condition.FollowingPc, (AttacheeKind, 0), (TriggererKind, 0)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault))));
+            Assert.AreEqual(expected, ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Pc, null), host, Live(host, [])).Outcome, message);
+        }
     }
 
     [TestMethod]

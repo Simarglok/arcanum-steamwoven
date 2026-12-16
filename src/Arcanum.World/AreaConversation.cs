@@ -961,13 +961,14 @@ public sealed class AreaConversationHost
         return crafter;
     }
 
-    // SU (ledger NC1): the original's open refuses a dead crafter or viewer; the session knows both lives.
+    // SU (ledger NC1): the original's open (0x56D130) refuses a dead crafter or viewer; the session knows both lives. ARC-WORLD-4665: both by the dead
+    // test 0x45D8D0, so a crafter whose maximum fell under its damage with no death is refused too (QueryNpcDeadByLife).
     private sealed class SchematicPort(AreaConversationHost host) : IDialogSchematicPort
     {
         public DialogCommandResult Execute(OpenSchematicsCommand command)
         {
             if (command.PlayerCharacter != AreaConversationState.PcParticipant || host.SpeakerEntity(command.Npc) is not { } entity) return DialogCommandResult.Rejected;
-            if (host._session.QueryNpcDead(entity) || host._session.QueryHeroLife() is { Status.IsDead: true }) return DialogCommandResult.Rejected;
+            if (host._session.QueryNpcDeadByLife(entity) || host._session.QueryHeroLife() is { Status.IsDead: true }) return DialogCommandResult.Rejected;
             host.SchematicCrafter = entity;
             return DialogCommandResult.Applied;
         }
