@@ -360,6 +360,7 @@ src/Arcanum.Presentation/Hud/QuantityPane.cs,IconArtId,exempt,reference
 src/Arcanum.Presentation/Hud/SpellPane.cs,ShownColleges,pending,
 src/Arcanum.Presentation/Hud/StripTextEntry.cs,Bind,exempt,host
 src/Arcanum.Presentation/Hud/StripTextEntry.cs,Replace,exempt,host
+src/Arcanum.Presentation/Scenario/QuestWorldSpells.cs,MissileArt,exempt,reference
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,OpensWindow,pending,
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,ReadCollege,pending,
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,ReadCompanion,pending,
@@ -1107,6 +1108,7 @@ src/Arcanum.World/AreaScriptStoryQueries.cs,RumorKnown,exempt,host
 src/Arcanum.World/AreaShopMerchant.cs,Start,pending,
 src/Arcanum.World/AreaSpellCastMap.cs,Direction,pending,
 src/Arcanum.World/AreaSpellCastMap.cs,TileBlocked,pending,
+src/Arcanum.World/AreaSpellLaunch.cs,Npc,exempt,host
 src/Arcanum.World/AreaSpellTeleport.cs,MapAreaLocation,pending,
 src/Arcanum.World/AreaSpellTeleport.cs,Portal,pending,
 src/Arcanum.World/AreaTraps.cs,Attack,pending,

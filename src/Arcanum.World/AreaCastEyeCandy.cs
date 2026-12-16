@@ -9,8 +9,9 @@ public static class AreaCastEyeCandy
     public static EyeCandyParts Parts(SpellEyeCandyFlags flags) =>
         new((flags & SpellEyeCandyFlags.Foreground) != 0, (flags & SpellEyeCandyFlags.Background) != 0, (flags & SpellEyeCandyFlags.Underlay) != 0);
 
-    /// <summary>The timing part (0x431340): the underlay, else the foreground, else the background; the background animates beside a foreground. The pace is the rate of the part the play built last
-    /// (0x4315B0): the underlay, else the background, else the foreground. <paramref name="clip"/> reads one part's ART (null when it does not read).</summary>
+    // The timing part (0x431340): the underlay, else the foreground, else the background; the background animates beside a foreground. The pace is the rate of the part the play built last
+    // (0x4315B0): the underlay, else the background, else the foreground.
+    /// <summary>The timing, background and pace clips of a cast entry's parts; <paramref name="clip"/> reads one part's ART (null when it does not read).</summary>
     public static (EyeCandyClip? Timing, EyeCandyClip? Background, EyeCandyClip? Pace) Clips(uint art, EyeCandyParts parts, Func<uint, EyeCandyVariant, EyeCandyClip?> clip)
     {
         ArgumentNullException.ThrowIfNull(clip);
