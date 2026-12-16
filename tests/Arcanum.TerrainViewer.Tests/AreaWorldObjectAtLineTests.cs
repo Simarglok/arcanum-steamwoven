@@ -180,8 +180,12 @@ public sealed partial class AreaWorldObjectScriptTests
         private const int RemoveScript = 704;
         private static readonly ScrProgram Printing = AreaAiShotTests.PickupScripts.Make(skip: false);
 
-        public ScrSlot? Slot(ScrObjectRef attachee, int point) => attachee.Code == "ring" && point == SessionScriptPoint.RemoveItem ? new ScrSlot(RemoveScript, 0, 0) : null;
-        public ScrScriptLookup Script(int number) => number == RemoveScript ? ScrScriptLookup.Of(Printing) : ScrScriptLookup.Missing;
+        /// <summary>ARC-SCRIPT-4670: the script of every other item's get point, which prints too; 0 for none. Each line's text then names its script, so an order can be read.</summary>
+        public int GetScript { get; init; }
+
+        public ScrSlot? Slot(ScrObjectRef attachee, int point) => attachee.Code == "ring" && point == SessionScriptPoint.RemoveItem ? new ScrSlot(RemoveScript, 0, 0)
+            : GetScript != 0 && attachee.Code != "ring" && point == SessionScriptPoint.Get ? new ScrSlot(GetScript, 0, 0) : null;
+        public ScrScriptLookup Script(int number) => number == RemoveScript || number == GetScript && GetScript != 0 ? ScrScriptLookup.Of(Printing) : ScrScriptLookup.Missing;
         public bool GlobalFlag(int index) => false;
         public int StoryState() => throw new InvalidOperationException("not admitted");
         public bool IsMonsterGenerator(ScrObjectRef attachee) => false;
@@ -192,7 +196,7 @@ public sealed partial class AreaWorldObjectScriptTests
         public ScrObjectRef? Leader(ScrObjectRef critter) => null;
         public bool IsJilted(ScrObjectRef critter) => false;
         public bool IsPc(ScrObjectRef critter) => critter.Code == SessionEventKinds.PlayerEntity;
-        public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, "line", "test");
-        public SessionPrintedLine PrintedLineForNpc(int script, int line) => new(SessionPrintedLineStatus.Shown, "line", "test");
+        public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, GetScript == 0 ? "line" : $"line of {script}", "test");
+        public SessionPrintedLine PrintedLineForNpc(int script, int line) => PrintedLine(script, line);
     }
 }
