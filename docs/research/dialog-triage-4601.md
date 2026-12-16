@@ -177,7 +177,7 @@ talk can be repeated after the hero raises persuasion. In a copy of the save wit
 offers 121, runs the six replies (101, 111, 121, 21, 33, 42) and the hero holds item 2801 (rows of the probe: `101>111` against
 `101>111>121>21>33>42`). Every other reply that gives it (51, 52, 171, and 102 behind the flag only reply 179 sets)
 lies behind node 40 or 170. The script opens this dialog at line 1 or 100: no reply path from line 1 reaches node
-40 in that conversation, and from line 100 the only one goes through reply 121. The item is also in Archibald's
+40 in that conversation, and every path from 100 to 40 passes through reply 121. The item is also in Archibald's
 inventory, so the game's ordinary theft or looting applies to it; neither was replayed.
 
 Busy refusal and retry (AC2): in the report state Archibald is put on a priority-3 run (a perform-animation run),
