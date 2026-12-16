@@ -1001,6 +1001,7 @@ src/Arcanum.World/AreaShopMerchant.cs,Start,pending,
 src/Arcanum.World/AreaSpellCastMap.cs,Direction,pending,
 src/Arcanum.World/AreaSpellCastMap.cs,TileBlocked,pending,
 src/Arcanum.World/AreaSpellTeleport.cs,MapAreaLocation,pending,
+src/Arcanum.World/AreaSpellTeleport.cs,Pick,exempt,host
 src/Arcanum.World/AreaSpellTeleport.cs,Portal,pending,
 src/Arcanum.World/AreaTraps.cs,Attack,pending,
 src/Arcanum.World/AreaTraps.cs,DisarmByNpc,exempt,host

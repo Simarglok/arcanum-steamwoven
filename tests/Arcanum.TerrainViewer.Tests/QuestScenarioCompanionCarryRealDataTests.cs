@@ -64,7 +64,10 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
             Assert.AreEqual(home, companion.Template.Home.RuntimeMap, "it is a visitor of the other map");
             Assert.AreEqual(CompanionStanding.Following, companion.Standing);
             Within(there, companion, "on arrival");
+            Assert.IsTrue(session.QueryTeleportedMarks(new SessionMapId(there.MapNumber)).All(m => m.Entity != led), "the open of the destination took the led NPC's mark off");
+            Assert.IsTrue(there.TeleportedNotices.Any(n => n.Entity == led), "the open notified the led NPC");
 
+            Assert.IsNotNull(AreaCompanionPlacement.HomeCell(session, companion.Template.Home, entity), "the transfer recorded the stored cell of its object on its home map");
             Talks(there, entity);
             Gives(there, entity);
             Fights(there, entity);
@@ -79,7 +82,9 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
                 var back = Body(again, entity);
                 Assert.AreEqual(CompanionStanding.Following, back.Standing, "it still follows");
                 Assert.AreEqual(companion.Template.Key, back.Template.Key);
-                Assert.IsTrue(back.Template.Commands.Count > 0, "its body was read from its home map");
+                var drawnFrames = back.Template.Commands.Select(c => c.Frame).Distinct().ToArray();
+                var read = again.Homes.Reads.Where(r => r.Map == home && r.Template(entity) is not null).ToArray();
+                Assert.IsTrue(drawnFrames.Length > 0 && drawnFrames.All(frame => read.Any(r => r.Frames.ContainsKey(frame))), "its body and the frames it draws were read from its home map");
                 var window = AreaVisitors.HomeWindow(again.Session, back.Template.Home.RuntimeMap);
                 var resolver = new RecordResolver(again.Inventory.Maps.Where(m => m.RuntimeMap == again.MapNumber), new AreaMapRecords(again.Launch, again.Homes, _ => window));
                 var found = resolver.Resolve(entity, back.Template.Home.RuntimeMap);
@@ -137,6 +142,7 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
             back.BindFollowers();
             Assert.AreNotSame(session, back.Session, "the load published a new session");
             Assert.AreEqual(at, back.HeroCell, "the hero stands on the saved cell");
+            Assert.AreEqual(data.StartRuntime, back.Session.QueryActor().Map.RuntimeMap, "on the main map");
             Carried(back, entity, "after the quick load");
             Carried(back, led, "after the quick load (the NPC without a dialog)");
         }
@@ -277,6 +283,7 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
         Assert.IsNotNull(host.Find(entity), "the visitor's base record resolves");
         world.WaitUntil(() => host.TraceOf(target.Entity)?.Route is not null, 20);
         if (host.RunOf(target.Entity) is { Bottom.Goal: Arcanum.Simulation.Goals.GoalType.Wander or Arcanum.Simulation.Goals.GoalType.WanderSeekDarkness }) host.InterruptAnimations(target.Entity);
+        Assert.IsNull(host.TraceOf(target.Entity)?.Hit, "the NPC bit nobody before the hero's attack");
         host.HeroAttacked(target.Entity);
         world.WaitUntil(() => host.TraceOf(target.Entity)?.Hit is not null, 4000);
         Assert.IsTrue(host.TraceOf(target.Entity)?.Hit is { } bite && !bite.StartsWith(nameof(GameSessionDisposition.Rejected), StringComparison.Ordinal), "the NPC's bite resolved: " + host.TraceOf(target.Entity)?.Hit);
@@ -298,11 +305,19 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
         var host = world.Ai;
         Assert.AreEqual(home, session.QueryTeleportMap(entity), "the carry gave it the map it left as its teleport map");
         Assert.IsTrue(host.RunCompanions.Contains(entity), "the AI host runs the free companion");
+        var shown = world.MapNumber;
         if (!host.RunWaypoints(entity)) host.RunStandpoints(entity);
+        var route = host.TraceOf(entity)?.Route;
+        Assert.IsTrue(route is not null && route.Contains("RequestTeleport", StringComparison.Ordinal) && route.Contains($"to map {home}", StringComparison.Ordinal), "the forced pass asked for the change of place: " + route);
         Assert.AreEqual(AreaMapChange.NpcChangeKind.Homecoming, world.PingNpcChange().Kind);
         var where = AreaCompanionPlacement.Where(session, new(home), entity);
         Assert.IsTrue(where.Error is null && where.Map == new SessionMapId(home), "its place is its home map again: " + where.Error);
         Assert.IsFalse(world.Group()?.Companions.Any(c => c.Entity == entity) == true, "the destination's group no longer holds it");
+        Assert.AreEqual(shown, session.QueryActor().Map.RuntimeMap, "the hero stays on the destination");
+        Assert.IsTrue(session.QueryChangeOfPlace() is null && !session.ChangeOfPlaceInProgress, "the slot is empty again");
+        Assert.AreEqual(home, session.QueryTeleportMap(entity), "the tie to its map stays");
+        var mark = session.QueryTeleportedMarks(new SessionMapId(home)).SingleOrDefault(m => m.Entity == entity);
+        Assert.IsTrue(mark.Entity == entity && (where.Placement is not { } placement || placement.World == mark.Cell), "the homecoming left its teleported mark on the home map");
     }
 
     private static void Delete(string directory)

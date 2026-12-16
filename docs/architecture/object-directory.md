@@ -95,9 +95,8 @@ home map (attached to the session by the host: the given maps with the host, a m
   index). Only the dialog port attaches: the steal (`TakeItemFromNpc`) has no such hook in the viewer, so it moves from a read-on-demand home map only after something
   else (the combat host's holder index) attached its seed. The other direction, the hero giving an item to a companion of another map (`GiveItemToNpc`), already knew every attached seed and keeps the item's
   origin (`Given`); a companion's item the hero gave back is in its list again.
-- **Smoke.** The `transfer` stage's visitor talk is followed by `visitor-give` (`ARC-DEV-087 native-smoke visitor-give`): on the cave (map 79) the dialog port takes an item
-  from Virgil, whose home is the main map's window (map 1), the hero's list holds it with origin 1, and the hero gives it back. It needs a hero (`--hero human-male`);
-  without one it prints `NONE`. Observed on the original data: PASS (candidates 2, item name 2000).
+- **Scenario.** The visitor talk of `QuestScenarioCompanionCarryRealDataTests` (ARC-DEV-4527) is followed by the gift: on the cave (map 79) the dialog port takes an item
+  from Virgil, whose home is the main map's window (map 1), the hero's list holds it with origin 1, and the hero gives it back.
 
 ## MIG6d-1: what is built
 
