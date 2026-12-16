@@ -148,6 +148,18 @@ public sealed class HolderTransferScriptTests
         Assert.AreEqual(true, ReadFlag(owner, 3));
     }
 
+    // ARC-SCRIPT-4094 (IAT50): the plan runs no gate, so it stops there: a check the move makes after the gate is not the plan's refusal.
+    [TestMethod]
+    public void The_plan_stops_at_a_holder_gate_it_does_not_run()
+    {
+        using var owner = Hero();
+        var name = owner.QueryHeroKit().Single(item => item.Entity == "kit:1").Kind.Name;
+        var host = Hosted(owner, "virgil", C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnSkipDefault));
+        Assert.IsNull(owner.QueryNamedItemTransfer(null, "virgil", name, host, _ => SessionInsertVerdict.NoRoom).Refusal);
+        CollectionAssert.DoesNotContain(host.Asked, $"slot virgil {SessionScriptPoint.Transfer}");
+        Assert.AreEqual((0L, (bool?)false), (owner.Version.Revision, ReadFlag(owner, 3)));
+    }
+
     [TestMethod]
     public void A_declined_barter_sale_pays_nothing_and_a_declined_dialog_handover_takes_the_settle_fallback()
     {

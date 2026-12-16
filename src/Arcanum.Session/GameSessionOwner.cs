@@ -2482,6 +2482,9 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-SCRIPT-4396, ARC-SCRIPT-4628 (ledger IAT22; 0x461CA0): the gate runs at its line and the move is made before its scripts, the looted NPC's wield-off run included; a dry run runs none of them (ARC-SCRIPT-4094).
         var atLine = !_transferDryRun && scripts is not null;
         if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
+        // ARC-SCRIPT-4094 (IAT50): the plan runs no gate (the hero's transfer script, the item's get script), so what the move checks after it is the move's to answer.
+        if (_transferDryRun && scripts is not null && (parented ? scripts.Slot(new(map.RuntimeMap, SessionEventKinds.PlayerEntity), SessionScriptPoint.Transfer) is not null : facts.HasScript(SessionScriptPoint.Get)))
+            return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         var runs = !atLine ? null : new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = facts.Complexity }, wearer) { AtLine = true };
         gateAtLine = runs;
         if (runs is not null && wearer is not null) runs.NpcTriggerer = true;

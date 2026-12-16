@@ -406,6 +406,7 @@ public sealed partial class GameSessionOwner
         if (!had && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return RejectItem(GameSessionFailure.BudgetExceeded);
         record[slot] = item;
         _inventory.NpcWorn[npc] = record;
+        var written = new SortedDictionary<EquipmentSlot, string>(record);
         InventoryMutationResult result;
         try
         {
@@ -418,10 +419,20 @@ public sealed partial class GameSessionOwner
             if (had) _inventory.NpcWorn[npc] = before!; else _inventory.NpcWorn.Remove(npc);
             throw;
         }
-        // The item reached the NPC's list (a sale, or a payment that failed after the move): it stays on the slot; else the record is as it was.
-        if (_inventory.NpcOf(item) != npc)
+        // The item reached the NPC's list (a sale, or a payment that failed after the move): it stays on the slot; else the record is as it was. A record the merchant's runs changed at their lines (ARC-SCRIPT-4094: one that destroyed the sold item) keeps
+        // their changes and only loses the sold item.
+        if (_inventory.NpcOf(item) != npc && _inventory.NpcWorn.TryGetValue(npc, out var now))
         {
-            if (had) _inventory.NpcWorn[npc] = before!; else _inventory.NpcWorn.Remove(npc);
+            if (now.SequenceEqual(written))
+            {
+                if (had) _inventory.NpcWorn[npc] = before!; else _inventory.NpcWorn.Remove(npc);
+            }
+            else if (now.TryGetValue(slot, out var worn) && worn == item)
+            {
+                var kept = new SortedDictionary<EquipmentSlot, string>(now);
+                kept.Remove(slot);
+                _inventory.NpcWorn[npc] = kept;
+            }
         }
         return result;
     }

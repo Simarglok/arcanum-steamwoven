@@ -85,7 +85,11 @@ public sealed partial class GameSessionOwner
             var failure = runs.FinishAtLine();
             ThrowIfDisposed();
             if (kept && _revision != long.MaxValue) Revise();
-            if (failure != GameSessionFailure.None) return AtLineEnded(runs, into?.Entity ?? item, verdict, null, moved);
+            if (failure != GameSessionFailure.None)
+            {
+                if (into is not null && !IsItemDestroyed(item)) DestroyObject(item);
+                return new(GameSessionDisposition.Changed, failure, into?.Entity ?? item, verdict, Version) { Scripts = runs.Runs, Messages = runs.Messages };
+            }
             (removal, runs) = (runs, new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items, slotWearer) { AtLine = true });
             if (points.WieldOn && !IsItemDestroyed(item))
             {

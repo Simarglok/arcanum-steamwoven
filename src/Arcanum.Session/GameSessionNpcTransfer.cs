@@ -410,6 +410,8 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-4396, ARC-SCRIPT-4094 (ledger IAT22, IAT50): the gate runs at its line and the move is made before its scripts (below); a dry run runs none of them.
         var atLine = !_transferDryRun && scripts is not null;
         if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
+        // ARC-SCRIPT-4094 (IAT50): the plan runs no gate, so what the move checks after it is the move's to answer: a gate that declines the give reaches none of it.
+        if (holderTransfer && _transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (holderTransfer && atLine)
         {
             var gateMap = _actor.Map;

@@ -315,7 +315,7 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, verdict, Version);
     }
 
-    // ARC-MAGIC-2252: set while a move is only tried (QueryNamedItemTransfer): the scripts are run and prepared as the move runs them and the move returns before anything applies.
+    // ARC-MAGIC-2252: set while a move is only tried (QueryNamedItemTransfer): the move makes its own checks, runs no item script and returns before anything applies.
     private bool _transferDryRun;
 
     private InventoryMutationResult DryRunTransfer(string? from, string? to, string item, ISessionItemScriptHost? scripts, SessionInsertCheck? insertCheck)
