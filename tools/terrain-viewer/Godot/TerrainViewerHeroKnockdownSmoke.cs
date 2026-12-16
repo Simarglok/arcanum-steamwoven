@@ -75,7 +75,7 @@ public partial class ViewerToolsApp
             Require(_worldRouteClick == "ignored (the hero is down)" && !HeroWalking, $"a ground press while down does nothing: {_worldRouteClick}");
             Require(_worldClickDrops == dropsBefore + 1 && _worldClickDropReason == _worldRouteClick, "ARC-INPUT-3133: the dropped press is counted with its reason");
             for (var i = 0; i < 20; i++) Frame(new Vec2(1, 0));
-            Require(grid.State.CommittedCell == cell && grid.State.Phase == MovementPhase.Settled, $"the stick did not move the lying hero: {cell} -> {grid.State.CommittedCell}");
+            Require(grid.State.CommittedCell == cell && grid.State.Phase == MovementPhase.Settled && _heroKnockdown.Stage == AreaKnockdownStage.Down, $"the stick did not move the lying hero: {cell} -> {grid.State.CommittedCell}");
 
             // Healed, it gets up (drawn), stands and takes a press again.
             session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = fatigue + 3 });
