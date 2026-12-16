@@ -149,17 +149,24 @@ public sealed class ScrCombatPointTailTests
     }
 
     [TestMethod]
-    public void A_get_stat_after_an_adjust_of_the_same_stat_cannot_read_the_pending_write()
+    public void A_get_stat_after_an_adjust_answers_the_live_host()
     {
-        // The host applies the adjustments after the run, so the run's own read of the adjusted stat would see the old value: that line fails instead.
-        var program = Program(Do(C(ScrCatalogue.Action.AdjustStat, N(19), (Triggerer, 0), N(-200))), Do(C(ScrCatalogue.Action.GetStat, N(19), (Triggerer, 0), (Local, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        var inner = new FakeHost();
-        inner.Attach(Sword, 7, 700, program);
-        var host = new StatHost(inner);
+        var program = Program(Do(C(ScrCatalogue.Action.AdjustStat, N(19), (Triggerer, 0), N(-200))), Do(C(ScrCatalogue.Action.GetStat, N(19), (Triggerer, 0), (Local, 0))),
+            L(C(ScrCatalogue.Condition.Equal, (Local, 0), N(100)), C(ScrCatalogue.Action.SetGlobalFlag, N(7)), C(0)), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         var set = new ScrAdmissionSet("tail-stat", Set.Conditions, Set.Actions.Append(ScrCatalogue.Action.GetStat), Set.ValueKinds, Set.FocusKinds);
-        var run = Hit(host, set);
-        Assert.IsTrue(run.Unanswered());
-        Assert.AreEqual(1, run.Effects.States.Count, "the adjustment of the line before stays");
+        foreach (var applies in new[] { true, false })
+        {
+            var inner = new FakeHost();
+            inner.Attach(Sword, 7, 700, program);
+            var host = new StatHost(inner);
+            host.Stats[(Pc, 19)] = 300;
+            var options = new ScrRunOptions { Admission = set };
+            if (applies) options = options with { ApplyStateAtAction = fragment => { foreach (var request in fragment.States) host.Stats[(Pc, request.Number)] += request.Value; return fragment.States.Count > 0; } };
+            var run = ScrDispatcher.RunObject(new(7, Sword, Pc, Victim), host, options);
+            Assert.IsFalse(run.Unanswered());
+            Assert.AreEqual(applies ? 1 : 0, run.Effects.GlobalFlags.Count, "the read is the host's own value");
+            Assert.AreEqual(applies ? 0 : 1, run.Effects.States.Count);
+        }
     }
 
     private sealed class StatHost(FakeHost inner) : IScrHost, IScrCritterQueries, IScrStatAdjustQueries, IScrStatQueries
@@ -167,7 +174,8 @@ public sealed class ScrCombatPointTailTests
         public bool? IsAnimal(ScrObjectRef obj) => null;
         public bool? IsInCombat(ScrObjectRef obj) => null;
         public bool CanAdjustStat(ScrObjectRef obj, int stat) => obj == Pc && stat == 19;
-        public int? EffectiveStat(ScrObjectRef obj, int stat) => 0;
+        public Dictionary<(ScrObjectRef, int), int> Stats { get; } = new();
+        public int? EffectiveStat(ScrObjectRef obj, int stat) => Stats.GetValueOrDefault((obj, stat));
         public bool IsDumbByBackground(ScrObjectRef obj) => false;
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => inner.Slot(attachee, point);
         public ScrScriptLookup Script(int number) => inner.Script(number);

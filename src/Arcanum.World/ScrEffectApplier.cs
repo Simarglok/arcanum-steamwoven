@@ -74,8 +74,14 @@ internal static class ScrEffectApplier
     /// <summary>Deferred-call requests (schedule and remove) go to the session's queue in action order; a refused request stops the later steps.</summary>
     public static string? ApplyCalls(GameSessionOwner session, ScrEffects effects)
     {
-        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects);
-        foreach (var request in effects.Calls)
+        ArgumentNullException.ThrowIfNull(effects);
+        return ApplyCalls(session, effects.Calls);
+    }
+
+    public static string? ApplyCalls(GameSessionOwner session, IReadOnlyList<ScrCallRequest> calls)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(calls);
+        foreach (var request in calls)
         {
             var queued = request.Kind == ScrCallKind.Schedule
                 ? session.ScheduleScriptCall(session.Version, new(request.Script, request.Line, AreaScriptHost.Role(request.Triggerer), AreaScriptHost.Role(request.Attachee)), request.DelayMs)
@@ -326,8 +332,14 @@ internal static class ScrEffectApplier
     /// <summary>ARC-SCRIPT-1164 (WO5, WO9): the sector and generator toggles, each to the state the run left it in; a session rejection stops the later steps (false).</summary>
     public static bool ApplyWorldChanges(GameSessionOwner session, ScrEffects effects, int shownMap, bool generators = true)
     {
-        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(effects);
-        foreach (var change in effects.WorldChanges)
+        ArgumentNullException.ThrowIfNull(effects);
+        return ApplyWorldChanges(session, effects.WorldChanges, shownMap, generators);
+    }
+
+    public static bool ApplyWorldChanges(GameSessionOwner session, IReadOnlyList<ScrWorldRequest> changes, int shownMap, bool generators = true)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(changes);
+        foreach (var change in changes)
         {
             if (change.Change == ScrWorldChange.SectorBlocked)
             {

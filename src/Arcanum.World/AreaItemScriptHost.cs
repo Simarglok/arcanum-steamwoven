@@ -223,7 +223,7 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         public NoMapItemRun(AreaItemScriptHost host, ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward)
         {
             (_host, _item) = (host, item);
-            Options = new() { Rules = rules, Admission = admission, ApplyStateAtAction = fragment => StateAtLine(fragment, addAward) };
+            Options = new() { Rules = rules, Admission = admission, ApplyStateAtAction = fragment => StateAtLine(fragment, addAward), ApplyWorldAtAction = GeneratorAtLine };
         }
 
         public ScrRunOptions Options { get; }
@@ -249,6 +249,16 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         private bool PlainEffect(ScrEffectRequest change) =>
             _host.EffectDefinition(change.Effect) is { } rule && !rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute is 16 or 22 or 23)
             && (change.Change != ScrEffectChange.Add || Enum.IsDefined((Arcanum.Simulation.Character.EffectCause)change.Cause) && (Arcanum.Simulation.Character.EffectCause)change.Cause is not (Arcanum.Simulation.Character.EffectCause.Race or Arcanum.Simulation.Character.EffectCause.Gender or Arcanum.Simulation.Character.EffectCause.Injury));
+
+        // ARC-SCRIPT-4672 (IAT53): the generator table is game-wide, so its toggle applies at its line with no map too; a sector toggle needs the shown map and stays collected.
+        private bool GeneratorAtLine(ScrWorldRequest change)
+        {
+            if (_failed || change.Change != ScrWorldChange.GeneratorBlocked) return false;
+            _applied = true;
+            if (!ScrEffectApplier.ApplyWorldChanges(_host._session, [change], shownMap: 0))
+                (_failed, FailedWhy) = (true, "the session refused a generator toggle");
+            return true;
+        }
 
         private bool StateAtLine(ScrEffects fragment, Action<SessionExperienceAward> addAward)
         {

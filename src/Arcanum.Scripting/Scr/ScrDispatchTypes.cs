@@ -1329,10 +1329,16 @@ public sealed record ScrRunOptions
     /// <summary>ARC-SCRIPT-3555: where failed lines are recorded; null is <see cref="ScrRefusalRecord.Shared"/>.</summary>
     public ScrRefusalRecord? Record { get; init; }
     /// <summary>ARC-SCRIPT-4090, ARC-SCRIPT-4675 (ledger NSC1, IAT52): when set, every object-state request but a transform (40) is offered to the host as its line runs, so a later line reads the change; true means the
-    /// host applied it, and the request is then not among <see cref="ScrEffects.ObjectStates"/>. What the run printed, played or showed before it does not stop the offer (a deferred call, a sound scheme and a newspaper request do). A change the host left collected
+    /// host applied it, and the request is then not among <see cref="ScrEffects.ObjectStates"/>. What the run printed, played or showed before it does not stop the offer (a sound scheme and a newspaper request do). A change the host left collected
     /// (an object state, effect change, creation, story or store write, or another request the finish applies) does: the finish would apply it after the later one. What the host applied this way stays applied
     /// whatever the rest of the run comes to (IAR3).</summary>
     public Func<ScrObjectStateRequest, bool>? ApplyAtAction { get; init; }
+    /// <summary>ARC-SCRIPT-4672 (ledger IAT53): when set, a deferred call (call script in or at, remove script call) is offered to the host as its line runs, under the rule of <see cref="ApplyAtAction"/>; true means the
+    /// host queued it (or began to and failed, which it notes and refuses the run for), and it is then not among <see cref="ScrEffects.Calls"/>.</summary>
+    public Func<ScrCallRequest, bool>? ApplyCallAtAction { get; init; }
+    /// <summary>ARC-SCRIPT-4672 (ledger IAT53): when set, a sector or monster generator toggle is offered to the host as its line runs, under the rule of <see cref="ApplyAtAction"/>, so a later line reads the change; true
+    /// means the host applied it (or began to and failed), and it is then not among <see cref="ScrEffects.WorldChanges"/>.</summary>
+    public Func<ScrWorldRequest, bool>? ApplyWorldAtAction { get; init; }
     /// <summary>ARC-SCRIPT-4358 (ledger IAT12): when set, a create object (PG1) is offered to the host as its line runs, under the rule of <see cref="ApplyAtAction"/>; true means the host made it, and it is then not among
     /// <see cref="ScrEffects.Creations"/>.</summary>
     public Func<ScrCreateRequest, bool>? ApplyCreationAtAction { get; init; }

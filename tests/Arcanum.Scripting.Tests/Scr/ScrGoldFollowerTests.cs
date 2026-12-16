@@ -88,8 +88,13 @@ public sealed class ScrGoldFollowerTests
     {
         var host = With(Do(Adjust(-300)), L(Gold(200), Store(1), Store(2)), Do(Adjust(-300)), Do(Adjust(0)), Do(Adjust(-200)), L(Gold(1), Store(3), C(0)));
         host.Gold[Pc] = 500;
-        var run = Run(host);
-        CollectionAssert.AreEqual(new[] { ((int)ScrStateKind.AdjustGold, -300), ((int)ScrStateKind.AdjustGold, -200) }, Requests(run), "the uncovered loss and the zero ask nothing");
+        var requests = new List<(int, int)>();
+        var run = ScrDispatcher.RunObject(new(7, Npc, Pc, null), host, new() { Admission = Set, ApplyStateAtAction = fragment =>
+        {
+            foreach (var request in fragment.States) { requests.Add(((int)request.Kind, request.Value)); host.Gold[request.Object!.Value] += request.Value; }
+            return true;
+        } });
+        CollectionAssert.AreEqual(new[] { ((int)ScrStateKind.AdjustGold, -300), ((int)ScrStateKind.AdjustGold, -200) }, requests, "the uncovered loss and the zero ask nothing");
         Assert.AreEqual(1u, Stored(run), "200 are left after the first loss, none after the last");
         var least = With(Do(Adjust(int.MinValue)));
         least.Gold[Pc] = int.MaxValue;

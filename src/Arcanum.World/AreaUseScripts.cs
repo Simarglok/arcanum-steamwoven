@@ -2864,7 +2864,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 _applyRefused = immediate!.FailedWhy;
                 // The request applied in part at its line: the rest of the run is left unapplied, as a refused run's.
                 RefusedRequest = failedAtLine;
-                finished = new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {(failedAtLine is ScrObjectStateRequest failedState ? $"{failedState.Change} of {failedState.Object.Code}" : failedAtLine is ScrCreateRequest failedCreation ? $"create object {failedCreation.Prototype} near {failedCreation.Near.Code}" : failedAtLine is ScrWriteback failedSlot ? $"the slot of point {failedSlot.Point} of {failedSlot.Attachee?.Code ?? "no object"}" : failedAtLine is ScrEffects ? "a flag, variable, story or quest write" : "a request")} failed at its line");
+                finished = new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {(failedAtLine is ScrObjectStateRequest failedState ? $"{failedState.Change} of {failedState.Object.Code}" : failedAtLine is ScrCreateRequest failedCreation ? $"create object {failedCreation.Prototype} near {failedCreation.Near.Code}" : failedAtLine is ScrWriteback failedSlot ? $"the slot of point {failedSlot.Point} of {failedSlot.Attachee?.Code ?? "no object"}" : failedAtLine is ScrEffects ? "a flag, variable, story or quest write" : failedAtLine is ScrCallRequest failedCall ? $"the deferred call of script {failedCall.Script}" : failedAtLine is ScrWorldRequest failedToggle ? $"the toggle {failedToggle.Change} ({failedToggle.A},{failedToggle.B})" : "a request")} failed at its line");
             }
             else
             finished = _thrown is null && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
@@ -3206,6 +3206,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         ApplyCreationAtAction = creation => CreatedAtLine(creation, scope),
         ApplyStateAtAction = fragment => StateAtLine(fragment, scope, addAward ?? _awards.Add),
         ApplySlotAtAction = write => SlotAtLine(write, scope),
+        ApplyCallAtAction = call => CallAtLine(call, scope),
+        ApplyWorldAtAction = change => WorldAtLine(change, scope),
     };
 
     /// <summary>ARC-SCRIPT-4369 (ledger IAT16): the options of a dialog or dialog call run of the dialog host (<see cref="AreaScriptHost.RunOptions"/>) as one immediate run of this host: every effect group the earlier parts moved
@@ -3313,6 +3315,25 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         scope.Applied = true;
         var why = ScrEffectApplier.ApplyState(_session, fragment, IsPc, addAward, BlessingEffects, AdjustNpcStat) ?? ScrEffectApplier.ApplyEffectChanges(_session, fragment, IsPc, EffectDefinition, NpcEffectTarget);
         if (why is not null && scope.Failed is null) (scope.Failed, scope.FailedWhy) = (fragment, why);
+        return true;
+    }
+
+    // ARC-SCRIPT-4672 (IAT53): a deferred call joins the session's queue at its line, and a sector or generator toggle is written there, each through the applier the finish uses.
+    // A toggle the finish would refuse stays collected; a write that began and failed refuses the run at its finish.
+    private bool CallAtLine(ScrCallRequest call, ImmediateScope scope)
+    {
+        if (scope.Failed is not null) return false;
+        scope.Applied = true;
+        if (ScrEffectApplier.ApplyCalls(_session, [call]) is { } why) (scope.Failed, scope.FailedWhy) = (call, why);
+        return true;
+    }
+
+    private bool WorldAtLine(ScrWorldRequest change, ImmediateScope scope)
+    {
+        if (scope.Failed is not null) return false;
+        if (ObjectStateRefusal([change], []) is not null) { RefusedRequest = null; return false; }
+        scope.Applied = true;
+        if (!ScrEffectApplier.ApplyWorldChanges(_session, [change], _shownMap)) scope.Failed = change;
         return true;
     }
 
