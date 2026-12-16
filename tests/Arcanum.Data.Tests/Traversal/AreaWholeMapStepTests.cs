@@ -128,6 +128,23 @@ public sealed class AreaWholeMapStepTests
         var plain = snapshot.Assess(snapshot.Request(new(20, 20), new(21, 20), CardinalTraversalDirection.XPlus));
         Assert.AreEqual(0, plain.Objects.Count + plain.Gaps.Count + plain.Portals.Count);
         Assert.IsNotInstanceOfType(plain.Gaps, typeof(System.Collections.ICollection));
+        // Enumerating an empty view allocates nothing (a portal test enumerates the portals of every open step).
+        static int Enumerate(AreaStepAssessment a)
+        {
+            var count = 0;
+            foreach (var _ in a.Objects) count++;
+            foreach (var _ in a.Gaps) count++;
+            foreach (var _ in a.Portals) count++;
+            return count;
+        }
+        Assert.AreEqual(0, Enumerate(plain));
+        GC.Collect();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var seen = 0;
+        for (var i = 0; i < 1000; i++) seen += Enumerate(plain);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.AreEqual(0, seen);
+        Assert.AreEqual(0L, allocated, $"empty views allocated {allocated} bytes");
     }
 
     [TestMethod]

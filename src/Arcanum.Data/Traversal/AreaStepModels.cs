@@ -142,7 +142,8 @@ public sealed class AreaStepAssessment
         internal static readonly OwnedView<T> Empty = new([]);
         public T this[int index] => owned[index];
         public int Count => owned.Count;
-        public IEnumerator<T> GetEnumerator() => owned.GetEnumerator();
+        // An empty view enumerates through the runtime's shared empty enumerator, so it allocates nothing.
+        public IEnumerator<T> GetEnumerator() => owned.Count == 0 ? ((IEnumerable<T>)Array.Empty<T>()).GetEnumerator() : owned.GetEnumerator();
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
