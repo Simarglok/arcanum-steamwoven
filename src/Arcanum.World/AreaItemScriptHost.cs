@@ -212,9 +212,6 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
     public ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) =>
         _shown?.Invoke() is { } host && host.ShownMap == item.Map ? host.BeginItemRun(rules, admission, item, addAward, npcHolder) : new NoMapItemRun(this, rules, admission, addAward);
 
-    /// <summary>ARC-SCRIPT-4611: an item move applies at its line whatever map is shown (a headless session, the best-wield callers before a map is shown): the shown map's use host when the item is on its map, else the state-only run above.</summary>
-    public bool AppliesAtLine(int map) => true;
-
     /// <summary>ARC-SCRIPT-4611: the immediate run of an item event with no use host of the item's map. Only what a session applies by itself (state writes and effect changes of the hero and the game) applies at its line; a request that needs the map's objects, a creation, a
     /// fade or a slot write is collected and the session plans it as before (no shown map answers its refusal).</summary>
     private sealed class NoMapItemRun : ISessionImmediateItemRun

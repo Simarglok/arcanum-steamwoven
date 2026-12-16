@@ -33,7 +33,6 @@ public sealed class GoldRecordStoreKeepsCoinsTests
         public SessionPrintedLine PrintedLine(int script, int line) { Probed = true; _probe(); return _inner.PrintedLine(script, line); }
         public SessionPrintedLine PrintedLineForNpc(int script, int line) { Probed = true; _probe(); return _inner.PrintedLineForNpc(script, line); }
         public bool Probed { get; private set; }
-        public bool AppliesAtLine(int map) => true;
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => _points.Contains(point) ? new ScrSlot(GetScript, 0, 0) : null;
         public ScrScriptLookup Script(int number) => _inner.Script(number);
         public bool GlobalFlag(int index) => _inner.GlobalFlag(index);

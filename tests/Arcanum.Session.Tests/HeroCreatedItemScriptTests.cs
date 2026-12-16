@@ -63,17 +63,19 @@ public sealed class HeroCreatedItemScriptTests
     }
 
     [TestMethod]
-    public void A_get_script_that_skips_the_default_refuses_the_new_hero_stack_and_the_source_keeps_its_units()
+    public void A_get_script_that_skips_the_default_leaves_the_new_hero_stack_on_the_tile()
     {
         using var owner = Hero();
         var host = new Host(owner);
         host.Programs[GetScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnSkipDefault));
         var revision = owner.Version.Revision;
         var refused = owner.TakeAmmoFromNpc(owner.Version, "archer", "arrows", 30, Bullets, Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, (int?)SessionScriptPoint.Get), (refused.Disposition, refused.Failure, refused.DeclinedBy));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, (int?)SessionScriptPoint.Get), (refused.Disposition, refused.Failure, refused.DeclinedBy));
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Get, "made:1") }, Points(refused), "the insert-item script is not run");
-        Assert.AreEqual((revision, 0), (owner.Version.Revision, owner.QueryHeroAmmo().Count));
-        Assert.AreEqual(false, ReadFlag(owner, 3) == true, "a refused move applies none of its script's effects");
+        // The source changed first (ARC-SCRIPT-4473): the refused new stack lies on the hero's tile.
+        Assert.AreEqual(("made:1", 0), (owner.QueryPlacedItems().Single().Entity, owner.QueryHeroAmmo().Count));
+        Assert.IsTrue(owner.Version.Revision > revision);
+        Assert.AreEqual(true, ReadFlag(owner, 3), "what the get script did stays (IE1)");
     }
 
     [TestMethod]
@@ -90,14 +92,15 @@ public sealed class HeroCreatedItemScriptTests
     }
 
     [TestMethod]
-    public void An_insert_check_refusal_after_the_get_script_applies_none_of_the_hero_stacks_effects()
+    public void An_insert_check_refusal_after_the_get_script_leaves_the_new_hero_stack_on_the_tile()
     {
         using var owner = Hero();
         var host = new Host(owner);
         var refused = owner.TakeAmmoFromNpc(owner.Version, "archer", "arrows", 30, Bullets, _ => SessionInsertVerdict.NoRoom, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, SessionInsertVerdict.NoRoom), (refused.Disposition, refused.Failure, refused.Verdict));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, SessionInsertVerdict.NoRoom), (refused.Disposition, refused.Failure, refused.Verdict));
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Get, "made:1") }, Points(refused));
-        Assert.AreEqual(false, ReadFlag(owner, 3) == true);
+        Assert.AreEqual(true, ReadFlag(owner, 3));
+        Assert.AreEqual("made:1", owner.QueryPlacedItems().Single().Entity);
     }
 
     [TestMethod]

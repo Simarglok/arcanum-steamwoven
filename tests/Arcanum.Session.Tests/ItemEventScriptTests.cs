@@ -83,7 +83,7 @@ public sealed class ItemEventScriptTests
         host.Slots[("charm", SessionScriptPoint.InsertItem)] = InsertScript;
         host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.Assign, (Flag, 7), (Flag, 3)), C(ScrCatalogue.Action.ReturnSkipDefault));
         var picked = owner.PickUpItem(owner.Version, "charm", item => { checks.Add(string.Join(",", host.Asked)); return SessionInsertVerdict.Accepted; }, host);
-        Assert.AreEqual((GameSessionDisposition.Changed, "charm", (int?)null, 1L), (picked.Disposition, picked.Item, picked.DeclinedBy, owner.Version.Revision));
+        Assert.AreEqual((GameSessionDisposition.Changed, "charm", (int?)null, 2L), (picked.Disposition, picked.Item, picked.DeclinedBy, owner.Version.Revision));
         CollectionAssert.AreEqual(new[] { $"slot charm {SessionScriptPoint.Get}" }, checks, "the get script ran before the insert check");
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Get, "charm"), (SessionScriptPoint.InsertItem, "charm") }, Runs(picked));
         Assert.AreEqual((true, true), (ReadFlag(owner, 3), ReadFlag(owner, 7)));
@@ -140,7 +140,7 @@ public sealed class ItemEventScriptTests
         host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.Assign, (Flag, 7), (Flag, 3)), C(ScrCatalogue.Action.ReturnSkipDefault));
         var looted = owner.LootItem(owner.Version, "corpse", "torn", _ => SessionInsertVerdict.Accepted, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, "torn"), (looted.Disposition, looted.Failure, looted.Item));
-        Assert.AreEqual(1L, owner.Version.Revision, "a flag write outside the session moves no session revision");
+        Assert.AreEqual(2L, owner.Version.Revision, "a flag write outside the session moves no session revision");
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Transfer, SessionEventKinds.PlayerEntity), (SessionScriptPoint.RemoveItem, "torn"),
             (SessionScriptPoint.InsertItem, "torn") }, Runs(looted), "skip default of the remove-item script is ignored");
         Assert.AreEqual(ScrStop.NoScript, looted.Scripts[0].Run.Stop, "the PC has no transfer script here");
@@ -201,30 +201,32 @@ public sealed class ItemEventScriptTests
         host.Slots[("torn", SessionScriptPoint.RemoveItem)] = RemoveScript;
         host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.SetLocalFlag, (Number, 1)), C(ScrCatalogue.Action.ReturnRunDefault));
         var looted = owner.LootItem(owner.Version, "corpse", "torn", _ => SessionInsertVerdict.Accepted, host);
-        Assert.AreEqual((GameSessionDisposition.Changed, 1L), (looted.Disposition, owner.Version.Revision));
+        Assert.AreEqual((GameSessionDisposition.Changed, 2L), (looted.Disposition, owner.Version.Revision));
         Assert.AreEqual(new SessionItemScriptSlot("torn", SessionScriptPoint.RemoveItem, RemoveScript, 1u << 1, 0), owner.QueryItemScriptSlots().Single());
         Assert.IsTrue(owner.QueryPcInventory().Any(item => item.Entity == "torn"));
     }
 
     [TestMethod]
-    public void A_refused_later_run_or_insert_check_drops_every_write_of_the_transfer()
+    public void A_failed_later_run_keeps_the_move_and_a_refused_insert_check_keeps_the_gates_write()
     {
         using var owner = Seeded();
         var host = new Host();
         host.Slots[(SessionEventKinds.PlayerEntity, SessionScriptPoint.Transfer)] = TransferScript;
         host.Slots[("torn", SessionScriptPoint.RemoveItem)] = RemoveScript;
         host.Programs[TransferScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
-        // An effect the host has no rule for: refused, and the transfer script's write goes with it.
+        // An effect the host has no rule for: the remove-item run fails after the move, which stays with the gate's write (IAD4).
         host.Programs[RemoveScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)));
-        var refused = owner.LootItem(owner.Version, "corpse", "torn", _ => SessionInsertVerdict.Accepted, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L), (refused.Disposition, refused.Failure, owner.Version.Revision));
-        Assert.AreEqual(2, refused.Scripts.Count, "the insert-item script is not run after a refused run");
-        Assert.AreEqual(false, ReadFlag(owner, 3));
+        var failed = owner.LootItem(owner.Version, "corpse", "torn", _ => SessionInsertVerdict.Accepted, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (failed.Disposition, failed.Failure));
+        Assert.AreEqual(2, failed.Scripts.Count, "the insert-item script is not run after a failed run");
+        Assert.AreEqual(false, ReadFlag(owner, 3), "this host applies nothing at a line: the collected writes go with the failed run");
+        CollectionAssert.AreEqual(new[] { "torn" }, Pc(owner));
 
-        // Session policy: an insert check refusal after the gate drops the gate's write too.
-        var heavy = owner.LootItem(owner.Version, "corpse", "boots", _ => SessionInsertVerdict.TooHeavy, host);
-        Assert.AreEqual((GameSessionFailure.InsertRefused, 1, false), (heavy.Failure, heavy.Scripts.Count, ReadFlag(owner, 3)));
-        Assert.AreEqual(0L, owner.Version.Revision);
+        // An insert check refusal after the gate keeps what the gate did at its line (IE1).
+        using var other = Seeded();
+        var heavy = other.LootItem(other.Version, "corpse", "boots", _ => SessionInsertVerdict.TooHeavy, host);
+        Assert.AreEqual((GameSessionFailure.InsertRefused, 1, true), (heavy.Failure, heavy.Scripts.Count, ReadFlag(other, 3)));
+        Assert.AreEqual(0, Pc(other).Length);
     }
 
     [TestMethod]
@@ -255,15 +257,16 @@ public sealed class ItemEventScriptTests
     }
 
     [TestMethod]
-    public void A_call_back_into_the_session_during_a_gate_makes_the_transfer_stale()
+    public void A_call_back_into_the_session_during_a_gate_is_part_of_what_the_gate_did()
     {
         using var owner = Seeded();
         var host = new Host();
         host.Slots[("charm", SessionScriptPoint.Get)] = GetScript;
         host.Programs[GetScript] = Program(C(ScrCatalogue.Action.ReturnRunDefault));
         host.DuringSlot = () => owner.PickUpItem(owner.Version, "apple", _ => SessionInsertVerdict.Accepted);
-        var stale = owner.PickUpItem(owner.Version, "charm", _ => SessionInsertVerdict.Accepted, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.StaleVersion, 1), (stale.Disposition, stale.Failure, stale.Scripts.Count));
-        CollectionAssert.AreEqual(new[] { "apple" }, Pc(owner));
+        // The gate runs at its line: what a call back from it moved is the state the pickup goes on from.
+        var picked = owner.PickUpItem(owner.Version, "charm", _ => SessionInsertVerdict.Accepted, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 2), (picked.Disposition, picked.Failure, picked.Scripts.Count));
+        CollectionAssert.AreEquivalent(new[] { "apple", "charm" }, Pc(owner));
     }
 }

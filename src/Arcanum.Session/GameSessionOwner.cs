@@ -2267,25 +2267,20 @@ public sealed partial class GameSessionOwner : IDisposable
         // The script host answers for the shown map's rows: an item whose row is another map's seed row is not run, so it is refused.
         if (scripted && (scripts is null || ItemRowOfOtherMap(placed.Entity, scripts))) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         bool Stale() => _revision != revision || _actor.Map != map || _flags.Version != flagVersion || _inventory.PlacedItem(placed.Entity) != placed;
-        // ARC-SCRIPT-4396 (ledger IAT22): over the shown map's use host the gate runs at its line and the move is made before its scripts.
-        var atLine = scripted && scripts!.AppliesAtLine(map.RuntimeMap);
-        if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
-        var runs = scripted ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [placed.Entity] = complexity }) { AtLine = atLine } : null;
-        if (atLine) gateAtLine = runs;
+        // ARC-SCRIPT-4396 (ledger IAT22): the gate runs at its line and the move is made before its scripts.
+        if (scripted && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
+        var runs = scripted ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [placed.Entity] = complexity }) { AtLine = true } : null;
+        gateAtLine = runs;
         if (runs is not null && (hasGet || pile is not null))
         {
             var gatePoint = pile is null ? SessionScriptPoint.Get : SessionScriptPoint.Transfer;
             var gate = pile is null ? runs.Run(gatePoint, placed.Entity, SessionEventKinds.PlayerEntity, null) : runs.Run(gatePoint, SessionEventKinds.PlayerEntity, pile, placed.Entity);
             ThrowIfDisposed();
-            if (!atLine && Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(gatePoint, runs);
             // The gate's lines changed the session: what the later checks compare against starts from here. A gate that took the item away, changed the stack it merges into or moved the hero ends the move.
-            if (atLine)
-            {
-                (revision, flagVersion) = (_revision, _flags.Version);
-                if (Stale() || _durability.Destroyed.Contains(placed.Entity) || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
-            }
+            (revision, flagVersion) = (_revision, _flags.Version);
+            if (Stale() || _durability.Destroyed.Contains(placed.Entity) || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
         }
         // ARC-DEV-333 (B48): the room test of the insert check (WE4): a pickup needs a free grid place unless the ammunition joins a held stack.
         var verdict = HeroInsertVerdict(insertCheck(new SessionInventoryItem(placed.Entity, placedFacts)), complexity, Incoming(placed.Entity, placedFacts),
@@ -2294,7 +2289,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (_revision != revision || _inventory.PlacedItem(placed.Entity) != placed || _actor.Map != placed.Map || runs is not null && _flags.Version != flagVersion)
             return RejectItem(GameSessionFailure.StaleVersion, verdict) with { Scripts = runs?.Runs ?? [] };
         if (verdict != SessionInsertVerdict.Accepted) return RejectItem(GameSessionFailure.InsertRefused, verdict) with { Scripts = runs?.Runs ?? [] };
-        if (atLine)
+        if (runs is not null)
         {
             // The original's order (0x461810, 0x461CA0 from a pile): the move is made, then remove item 28 (from a pile) and insert item 21 run at their lines; a merge into a stack deletes the incoming item after them.
             if (into is { } joined) _inventory.Ammo[joined.Entity] = joined with { Units = joined.Units + _inventory.Ammo[placed.Entity].Units };
@@ -2302,24 +2297,11 @@ public sealed partial class GameSessionOwner : IDisposable
             Revise();
             var moved = _revision;
             ScrRunResult? lineInsert = null;
-            if (hasRemove) runs!.Run(SessionScriptPoint.RemoveItem, placed.Entity, pile!, null);
-            if (runs!.Failure == GameSessionFailure.None && hasInsert && !_durability.Destroyed.Contains(placed.Entity)) lineInsert = runs.Run(SessionScriptPoint.InsertItem, placed.Entity, SessionEventKinds.PlayerEntity, null);
+            if (hasRemove) runs.Run(SessionScriptPoint.RemoveItem, placed.Entity, pile!, null);
+            if (runs.Failure == GameSessionFailure.None && hasInsert && !_durability.Destroyed.Contains(placed.Entity)) lineInsert = runs.Run(SessionScriptPoint.InsertItem, placed.Entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
             if (into is not null && !_durability.Destroyed.Contains(placed.Entity)) DestroyObject(placed.Entity);
             return AtLineEnded(runs, placed.Entity, verdict, lineInsert, moved);
-        }
-        // The insert-item script runs after the insertion and cannot cancel it (IF10); it is made here and applied with the move, or the whole pickup is refused.
-        ScrRunResult? insertRun = null;
-        if (runs is not null)
-        {
-            if (hasRemove) runs.Run(SessionScriptPoint.RemoveItem, placed.Entity, pile!, null);
-            if (runs.Failure == GameSessionFailure.None && hasInsert) insertRun = runs.Run(SessionScriptPoint.InsertItem, placed.Entity, SessionEventKinds.PlayerEntity, null);
-            ThrowIfDisposed();
-            if (Stale()) return RejectItem(GameSessionFailure.StaleVersion, verdict) with { InsertScript = insertRun, Scripts = runs.Runs };
-            runs.Prepare();
-            if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure, verdict) with { InsertScript = insertRun, Scripts = runs.Runs };
-            // The runs' changes apply before the move, so a merged item's deletion drops the slots its own run kept.
-            runs.Commit();
         }
         if (into is { } stack)
         {
@@ -2329,8 +2311,7 @@ public sealed partial class GameSessionOwner : IDisposable
         }
         else _inventory.Return(placed);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, placed.Entity, verdict, new(_identity, _revision))
-            { InsertScript = insertRun, Scripts = runs?.Runs ?? [], Messages = runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, placed.Entity, verdict, new(_identity, _revision));
     }
 
     private InventoryMutationResult TakePlacedGold(SessionPlacedItem placed)
@@ -2498,8 +2479,8 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-MAGIC-1743 (IE3, IE5, IE6): the wearer of a looted worn item's wield-off run is its NPC when the host gives its context (its effect list the run changes, its stats the run reads); the NPC is then the
         // triggerer of the gate, wield-off and remove-item runs (the insert-item run keeps the hero as the triggerer). Without the context the run is the hero-wearer run of before.
         var wearer = worn && wieldOff && npcWearer is not null && holder is not null && KnownNpc(holder) ? new NpcWearer(holder, npcWearer.Target, NpcStatsOverSheet(holder, npcWearer.Stored)) : null;
-        // ARC-SCRIPT-4396 (ledger IAT22): over the shown map's use host the gate runs at its line and the move is made before its scripts; the wearer's runs (#4411) and a dry run keep the planned order.
-        var atLine = !_transferDryRun && wearer is null && scripts is not null && scripts.AppliesAtLine(map.RuntimeMap);
+        // ARC-SCRIPT-4396, ARC-SCRIPT-4628 (ledger IAT22; 0x461CA0): the gate runs at its line and the move is made before its scripts, the looted NPC's wield-off run included; only a dry run plans them.
+        var atLine = !_transferDryRun && scripts is not null;
         if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
         var runs = scripts is null ? null : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = facts.Complexity }, wearer) { AtLine = atLine };
         if (atLine) gateAtLine = runs;
@@ -2599,6 +2580,7 @@ public sealed partial class GameSessionOwner : IDisposable
             ScrRunResult? lineInsert = null;
             if (wieldOff) runs!.Run(SessionScriptPoint.WieldOff, item.Entity, holder!, null);
             if (runs!.Failure == GameSessionFailure.None && parented && facts.HasScript(SessionScriptPoint.RemoveItem) && !_durability.Destroyed.Contains(item.Entity)) runs.Run(SessionScriptPoint.RemoveItem, item.Entity, holder!, null);
+            if (wearer is not null) runs.NpcTriggerer = false;
             if (runs.Failure == GameSessionFailure.None && !refused && facts.HasScript(SessionScriptPoint.InsertItem) && !_durability.Destroyed.Contains(item.Entity))
                 lineInsert = runs.Run(SessionScriptPoint.InsertItem, item.Entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
@@ -2609,9 +2591,7 @@ public sealed partial class GameSessionOwner : IDisposable
         ScrRunResult? insertRun = null;
         if (runs is not null)
         {
-            // The original moves the item first and then runs these scripts, whose results it ignores (IE3, IF10). The admitted
-            // commands read nothing the move changes, so the runs are made before the commit and applied with it, or the whole
-            // transfer is refused.
+            // ARC-MAGIC-2252: only a dry run (QueryNamedItemTransfer) reaches here with runs: every run is made and prepared, in the move's order, and nothing is applied.
             // ARC-DEV-202: a worn item's wield-off script (25) runs before its remove-item script (28), with the body as triggerer (PI2).
             if (wieldOff) runs.Run(SessionScriptPoint.WieldOff, item.Entity, holder!, null);
             if (runs.Failure == GameSessionFailure.None && parented && facts.HasScript(SessionScriptPoint.RemoveItem)) runs.Run(SessionScriptPoint.RemoveItem, item.Entity, holder!, null);
@@ -2623,14 +2603,12 @@ public sealed partial class GameSessionOwner : IDisposable
             runs.Prepare();
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure, shown) with { InsertScript = insertRun, Scripts = runs.Runs };
         }
-        // ARC-MAGIC-2252: a dry run (QueryNamedItemTransfer) ends where the move would apply: every run is made and prepared, nothing is applied.
         if (_transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, item.Entity, shown, Version);
         Move(true);
-        runs?.Commit();
         if (refused) PlaceHeroItem(item.Entity, _actor.Cell);
         else Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, item.Entity, shown, new(_identity, _revision))
-            { InsertScript = insertRun, Scripts = runs?.Runs ?? [], Messages = runs?.Messages ?? [], PcMessage = noDrop ? NoDropMessage : null };
+            { PcMessage = noDrop ? NoDropMessage : null };
     }
 
     /// <summary>ARC-MAGIC-022: the pickup executor (0x4CBAA0, IU10) through <paramref name="triggers"/> for an item that entered the hero's

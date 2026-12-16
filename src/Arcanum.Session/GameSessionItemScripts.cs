@@ -347,19 +347,6 @@ public sealed partial class GameSessionOwner
         /// <summary>The wearer's entity: the hero's, or the NPC's.</summary>
         private string Wearer => _npc?.Entity ?? SessionEventKinds.PlayerEntity;
 
-        /// <summary>ARC-MAGIC-1684, ARC-SCRIPT-4022: an effect the runs added to or removed from an NPC wearer's list changes a skill the best-items choice scores a weapon with (bow, melee, throwing, firearms), which the session does not model.</summary>
-        internal bool NpcWeaponSkillEffects { get; private set; }
-
-        private static bool TouchesWeaponSkills(SessionEffectDefinition definition) => definition.Changes.Any(c => c.Kind switch
-        {
-            Arcanum.Data.Characters.EffectAttributeKind.BasicSkill => c.Attribute is (int)Skill.Bow or (int)Skill.Melee or (int)Skill.Throwing,
-            Arcanum.Data.Characters.EffectAttributeKind.TechSkill => c.Attribute == SkillRules.FamilyIndex(Skill.Firearms),
-            _ => false,
-        });
-
-        /// <summary>ARC-MAGIC-1684: the number of actions the runs so far have made on an NPC wearer's effect list (0 for the hero).</summary>
-        internal int NpcEffectChanges => _npcOps.Count;
-
         /// <summary>
         /// ARC-MAGIC-1684, ARC-SCRIPT-4022: what the best-items choice reads of an NPC wearer (<see cref="EquipmentChooser"/>: its damage bonus, aptitude and extraordinary intelligence, and the dexterity and perception that cap its weapon skills) under the
         /// effect list the runs so far left, as the character rules derive them from the NPC's stored stats; null for the hero as wearer and for stored values or a list the rules refuse.
@@ -462,7 +449,7 @@ public sealed partial class GameSessionOwner
         internal bool Live { get; private set; }
 
         /// <summary>
-        /// ARC-SCRIPT-4395 (IAT23): the end of runs made after the move was applied (<see cref="AtLine"/> over a host that answers <see cref="ISessionItemScriptHost.AppliesAtLine"/>): what the run collected instead of applying at its line is checked and committed;
+        /// ARC-SCRIPT-4395 (IAT23): the end of runs made after the move was applied (<see cref="AtLine"/>): what the run collected instead of applying at its line is checked and committed;
         /// a run refused (or a check that fails) keeps what applied at its line and its own slots, never the move (IAD4). Returns the failure, <see cref="GameSessionFailure.None"/> when the runs ended whole. The caller takes the move's revision.
         /// </summary>
         internal GameSessionFailure FinishAtLine()
@@ -1012,7 +999,6 @@ public sealed partial class GameSessionOwner
             {
                 var index = entries.FindIndex(entry => entry.Number == number);
                 if (index < 0) return GameSessionFailure.None;
-                if (definitions.TryGetValue(number, out var leaving)) NpcWeaponSkillEffects |= wearer && TouchesWeaponSkills(leaving);
                 entries.RemoveAt(index);
                 ops.Add(new(null, default, 0, number, 1, null));
                 return GameSessionFailure.None;
@@ -1025,7 +1011,6 @@ public sealed partial class GameSessionOwner
             if (definitions.TryGetValue(number, out var known) && !known.Changes.IsEmpty && !known.SameAs(definition)) return GameSessionFailure.EffectMismatch;
             if (entries.Count >= SessionNpcEffectLimits.MaxEntries) return GameSessionFailure.EffectCapacityExceeded;
             definitions[number] = definition;
-            NpcWeaponSkillEffects |= wearer && TouchesWeaponSkills(definition);
             entries.Add(new SessionEffect(number, cause));
             ops.Add(new(definition, cause, 1, null, 0, null));
             return GameSessionFailure.None;

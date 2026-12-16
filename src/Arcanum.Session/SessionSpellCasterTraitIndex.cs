@@ -76,7 +76,7 @@ public sealed partial class SessionSpellCaster
         // Magick and tech points run the rewield (0x465530) after the store (ARC-MAGIC-1644, RM3c): the runs of the worn items' wield scripts are planned here over the stats with the new value laid in, and applied after the write.
         // Not ready (nothing written) when the NPC is not listed or a run cannot be applied.
         GameSessionOwner.ItemScriptRuns? rewield = null;
-        // ARC-SCRIPT-4411 (IAT36): over a host that applies at a line the store comes first and the rewield runs at its lines after it, as the setter does; nothing is planned. Not ready (nothing written) as before when the NPC is not listed or a scripted row is unreadable.
+        // ARC-SCRIPT-4411 (IAT36): the store comes first and the rewield runs at its lines after it, as the setter does; nothing is planned. Not ready (nothing written) as before when the NPC is not listed or a scripted row is unreadable.
         ISessionItemScriptHost? atLine = null;
         IReadOnlyList<int>? laidStats = null;
         if (data.Index is 22 or 23)
@@ -208,7 +208,7 @@ public sealed partial class SessionSpellCaster
         // Magick and tech points run the rewield (0x465530) after the store (ARC-MAGIC-1744, RM3c, IE7): the runs of the worn items' wield scripts are planned over the hero's stats with the new value laid in, and applied after the write.
         // Not ready (nothing written) when a run cannot be applied or a wield script has no script host.
         GameSessionOwner.ItemScriptRuns? rewield = null;
-        // ARC-SCRIPT-4395 (IAT23): over a host that applies at a line the store comes first and the rewield runs at its lines after it, as the setter does; nothing is planned.
+        // ARC-SCRIPT-4395 (IAT23): the store comes first and the rewield runs at its lines after it, as the setter does; nothing is planned.
         ISessionItemScriptHost? atLine = null;
         // ARC-SCRIPT-4611: the rewield runs at its lines whatever map is shown; a worn wield script with no host leaves the write not ready.
         if (data.Index is 22 or 23 && !_owner.HeroRewieldReady() && (atLine = ItemScripts?.Invoke()) is null) return null;

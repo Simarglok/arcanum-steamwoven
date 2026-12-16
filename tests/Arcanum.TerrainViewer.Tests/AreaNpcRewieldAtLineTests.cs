@@ -30,7 +30,6 @@ public sealed partial class AreaWorldObjectScriptTests
         {
             using var session = HeroAt(HeroAlignmentStart);
             var (items, _, wearer) = NpcWieldingDagger(session, content, [(SessionScriptPoint.WieldOff, 977), (SessionScriptPoint.WieldOn, 978)]);
-            Assert.IsTrue(items.AppliesAtLine(1));
             var (failure, runs) = session.RewieldNpcAtLine(new(1), wearer.Target, ThrowNpc, EightsStored(), items);
             Assert.AreEqual(GameSessionFailure.None, failure);
             Assert.AreEqual(2, runs!.Runs.Count, "wield off, then wield on");
@@ -66,6 +65,23 @@ public sealed partial class AreaWorldObjectScriptTests
             var (failure, runs) = session.RewieldNpcAtLine(new(1), wearer.Target, ThrowNpc, EightsStored(), items);
             Assert.AreEqual((GameSessionFailure.None, null), (failure, runs));
             Assert.AreEqual(before, session.Version);
+        });
+    }
+
+    // ARC-SCRIPT-4628 (ledger IAT22, IAT49; 0x461CA0): a worn item the hero takes off an NPC moves first, then its wield-off and remove-item scripts apply at their lines over the shown map's use host: the effect the first puts on the NPC is there once and the second reads it.
+    [TestMethod]
+    public void A_worn_item_taken_from_an_npc_runs_wield_off_then_remove_item_after_the_move_over_the_shown_map()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var (items, _, wearer) = NpcWieldingDagger(session, content, [(SessionScriptPoint.WieldOff, 975), (SessionScriptPoint.RemoveItem, 976)], NpcStrengthRules);
+            var taken = session.TakeItemFromNpc(session.Version, ThrowNpc, Grenade, _ => SessionInsertVerdict.Accepted, items, unwield: true, npcWearer: wearer with { Stored = EightsStored() });
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure));
+            CollectionAssert.AreEqual(new[] { SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem }, taken.Scripts.Select(run => run.Point).Where(point => point is SessionScriptPoint.WieldOff or SessionScriptPoint.RemoveItem).ToArray());
+            Assert.IsTrue(session.QueryPcInventory().Any(item => item.Entity == Grenade));
+            Assert.AreEqual(1, session.QueryNpcEffects(wearer.Target)!.Entries.Count(entry => entry.Number == NpcStrengthEffect), "the effect applied at its line, once");
+            Assert.IsTrue(items.GlobalFlag(AtLineFlag), "remove item read the strength wield off had given");
         });
     }
 }

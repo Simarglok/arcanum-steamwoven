@@ -454,15 +454,9 @@ public interface ISessionItemScriptHost : IScrHost
     /// write inside the action (IAD1, the item-event read of the same task): the shown map's use host's immediate options for the item the
     /// script is attached to. The run offers each applicable request to them in action order, so a later line and the move after it read the
     /// changed state. <paramref name="addAward"/> takes the experience awards the run's quest writes give. Null when the host cannot apply at
-    /// a line (no shown map, no use host): the run is then planned and committed whole, as before. Dispose the answer when the run is over.
+    /// a line (no use host): the run's requests are then collected and committed when the run ends. Dispose the answer when the run is over.
     /// </summary>
     ISessionImmediateItemRun? BeginImmediateRun(ScrRuleProfile rules, ScrAdmissionSet admission, ScrObjectRef item, Action<SessionExperienceAward> addAward, string? npcHolder = null) => null;
-
-    /// <summary>
-    /// ARC-SCRIPT-4395 (ledger IAT23): whether <see cref="BeginImmediateRun"/> answers for items of <paramref name="map"/>, asked before a move so that the move can be applied first and its scripts run at their line (the original's order). A host that
-    /// answers false keeps the planned order (the scripts planned, the move committed whole).
-    /// </summary>
-    bool AppliesAtLine(int map) => false;
 }
 
 /// <summary>ARC-SCRIPT-4380: one item event's run applied at its lines (<see cref="ISessionItemScriptHost.BeginImmediateRun"/>). What applied stays applied whatever the run comes to (IAD4).</summary>

@@ -129,24 +129,19 @@ public sealed partial class GameSessionOwner
         bool Stale() => _revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != map || _flags.Version != flagVersion || _inventory.PlacedItem(item) != placed ||
             !ReferenceEquals(_inventory.Objects.PileOf(item), pile) || !KnownNpc(npc) || _durability.Destroyed.Contains(item) || _inventory.Taken.Contains(item) && placed is null;
         // ARC-AI-1655 (0x461810): the item's get script runs before the insert check, with the NPC as the triggerer; skip default leaves the item where it lies.
-        // ARC-SCRIPT-4396 (ledger IAT22): over the shown map's use host the get script runs at its line and the move is made before the other scripts.
-        var atLine = any && scripts!.AppliesAtLine(map.RuntimeMap);
-        if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
-        var runs = any ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true, AtLine = atLine } : null;
-        if (atLine) gateAtLine = runs;
+        // ARC-SCRIPT-4396 (ledger IAT22): the get script runs at its line and the move is made before the other scripts.
+        if (any && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
+        var runs = any ? new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = facts.Complexity }) { NpcTriggerer = true, AtLine = true } : null;
+        gateAtLine = runs;
         if (runs is not null && hasGet)
         {
             var gate = runs.Run(SessionScriptPoint.Get, item, npc, null);
             ThrowIfDisposed();
-            if (!atLine && Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Get, runs);
             // The gate's lines changed the session: what the later checks compare against starts from here.
-            if (atLine)
-            {
-                (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
-                if (Stale() || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
-            }
+            (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
+            if (Stale() || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
         }
         var verdict = insertCheck(new SessionInventoryItem(item, facts));
         ThrowIfDisposed();
@@ -198,34 +193,21 @@ public sealed partial class GameSessionOwner
         {
             if (mapPile is not null && mapPileHolder is not null && _inventory.Seeds.TryGetValue(mapPile.Map, out var standing)) DissolveMapJunkPile(Version, mapPile, standing, mapPileHolder, scripts, refuse: false);
         }
-        if (atLine)
+        if (runs is not null)
         {
             // The original's order (0x4617F0 → 0x461810, 0x466640): the move is made, then remove item 28 (from a pile; the pile is checked after it, 0x467860) and insert item 21 run at their lines; a merge into a stack deletes the item after them.
             Move(false);
             ScrRunResult? lineInsert = null;
-            if (hasRemove) runs!.Run(SessionScriptPoint.RemoveItem, item, pileEntity!, null);
+            if (hasRemove) runs.Run(SessionScriptPoint.RemoveItem, item, pileEntity!, null);
             Leave();
             Revise();
             LeaveMap();
             var moved = _revision;
-            if (runs!.Failure == GameSessionFailure.None && hasInsert && !_durability.Destroyed.Contains(item)) lineInsert = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
+            if (runs.Failure == GameSessionFailure.None && hasInsert && !_durability.Destroyed.Contains(item)) lineInsert = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
             ThrowIfDisposed();
             if (into is not null && !_durability.Destroyed.Contains(item)) DestroyObject(item);
             return AtLineEnded(runs, into?.Entity ?? item, verdict, lineInsert, moved);
         }
-        // The insert-item script runs after the insertion and cannot cancel it (IF10); its admitted commands read nothing the move changes, so it runs here and is applied with the move, or the whole pickup is refused.
-        ScrRunResult? insertRun = null;
-        if (runs is not null)
-        {
-            if (hasRemove) runs.Run(SessionScriptPoint.RemoveItem, item, pileEntity!, null);
-            if (runs.Failure == GameSessionFailure.None && hasInsert) insertRun = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
-            ThrowIfDisposed();
-            if (Stale()) return RejectItem(GameSessionFailure.StaleVersion, verdict) with { InsertScript = insertRun, Scripts = runs.Runs };
-            runs.Prepare();
-            if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure, verdict) with { InsertScript = insertRun, Scripts = runs.Runs };
-        }
-        // The runs' changes (flags, kept slots) apply before the move, so a merged item's deletion drops the slots its own run kept.
-        runs?.Commit();
         Move(true);
         if (pile is not null) _inventory.Objects.LeaveItem(item);
         CancelDecay(item);
@@ -235,6 +217,6 @@ public sealed partial class GameSessionOwner
         if (pile is not null && _inventory.Objects.Pile(pile.Entity) is { } left) DissolveJunkPile(left, scripts);
         Revise();
         if (mapPile is not null && mapPileHolder is not null && _inventory.Seeds.TryGetValue(mapPile.Map, out var standing)) DissolveMapJunkPile(Version, mapPile, standing, mapPileHolder, scripts, refuse: false);
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, into?.Entity ?? item, verdict, Version) { InsertScript = insertRun, Scripts = runs?.Runs ?? [], Messages = runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, into?.Entity ?? item, verdict, Version);
     }
 }

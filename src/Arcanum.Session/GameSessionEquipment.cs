@@ -410,7 +410,7 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, current?.Entity, verdict, Version);
     }
 
-    // ARC-SCRIPT-4395 (ledger IAT23; exe 0x464AE0, 0x4677B0, 0x467CB0): the move of Equip in the original's order, over a host that applies at a line. Every step of the move is made, then its scripts run at their line (every effect group applies as its
+    // ARC-SCRIPT-4395 (ledger IAT23; exe 0x464AE0, 0x4677B0, 0x467CB0): the move of Equip in the original's order. Every step of the move is made, then its scripts run at their line (every effect group applies as its
     // line runs, in action order): the item out of its place (25, 28 when it was worn), the occupant out of the slot (25, 28), the insert check, then the occupant into the inventory (21) and the item into the slot (24, 21); a refused check puts the item back
     // first (worn again when it was worn) and then the occupant, and their scripts run again (ledger IE6). A script never undoes a move and a run refused after lines applied keeps them (IAD4): the move stands and the result names the failure. The checks that
     // the original makes before any move were made by the caller.

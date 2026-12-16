@@ -4,7 +4,7 @@ using Arcanum.Simulation.Combat;
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4450 (ledger IAT29): the item scripts of the hero's throw over a host that applies at a line, in the original's order. Contract: docs/world/hero-attack-runtime.md (Throw script), docs/research/ledger/scripts.md.
+/// ARC-SCRIPT-4450 (ledger IAT29): the item scripts of the hero's throw, in the original's order. Contract: docs/world/hero-attack-runtime.md (Throw script), docs/research/ledger/scripts.md.
 /// </summary>
 public sealed partial class GameSessionOwner
 {
