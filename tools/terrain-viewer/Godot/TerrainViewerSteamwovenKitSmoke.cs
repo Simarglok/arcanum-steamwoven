@@ -403,10 +403,11 @@ public partial class ViewerToolsApp
             require(KitLookCapture || Near(aboveBottom, colours[0]) && Near(belowBottom, KitSaveBottom), $"[{tag}] the body meets the bottom strip with no gap (above {aboveBottom}, below {belowBottom})");
             if (composed.BodyPieces.Count > 1)
             {
-                // The barter window's two pieces meet at their joint: the pixel row just below the strip's seam, one device pixel either side.
+                // The barter window's two pieces meet at their joint: the pixel row just below the strip's seam, either side of the divider's line and dark column (ARC-UI-4701: units 356 to 359 of the 800, drawn over the joint).
                 var joint = composed.BodyPieces[0].Rect.Right;
+                var unit = (joint - composed.Body.Rect.X) / 358.0;   // the merchant's piece is 358 units wide
                 var y = composed.Body.Rect.Y + 3;
-                var (leftOfJoint, rightOfJoint) = (Pixel(joint - 2, y), Pixel(joint + 1, y));
+                var (leftOfJoint, rightOfJoint) = (Pixel(joint - (int)Math.Ceiling(2.5 * unit) - 1, y), Pixel(joint + (int)Math.Ceiling(1.5 * unit) + 1, y));
                 require(KitLookCapture || Near(leftOfJoint, colours[0]) && Near(rightOfJoint, colours[1]), $"[{tag}] the merchant's side meets the inventory's piece with no gap (left {leftOfJoint}, right {rightOfJoint})");
             }
         }
