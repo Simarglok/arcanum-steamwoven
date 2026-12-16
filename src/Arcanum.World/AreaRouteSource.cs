@@ -73,14 +73,20 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
     /// that assessment.</summary>
     public int ExtraCost(CellCoord from, NeighborDirection direction) => Assessment(from, direction).WindowJump is null ? 0 : WindowJumpCost;
 
-    // The last assessed step: T0 evidence is immutable, so reusing it for the same step is exact.
+    // The last assessed step: T0 evidence is immutable, so reusing it for the same step is exact. ARC-AI-4687: it is the scratch's own
+    // assessment, refilled by the next step this source assesses; it never leaves this source (every member above answers from it and lets
+    // go of it), so no caller holds it past the step. The callbacks the overlay runs (dead, occupancy, passages) must not assess a step
+    // with this same source while it reads the assessment.
+    private AreaStepScratch? _scratch;
     private (CellCoord From, NeighborDirection Direction, AreaStepAssessment Value)? _last;
     private AreaStepAssessment Assessment(CellCoord from, NeighborDirection direction)
     {
         if (_last is { } last && last.From == from && last.Direction == direction) return last.Value;
         var to = RoutePlanner.Neighbor(from, direction);
+        // The scratch is refilled below: a step that throws leaves no stale cache behind.
+        _last = null;
         // ARC-WORLD-051: doors and windows by their runtime state, as the actor's steps admit them.
-        var assessment = Snapshot.Assess(Snapshot.Request(Chart.ToWorld(from), Chart.ToWorld(to), GridReplay.MapDirection(direction)), portals?.Invoke());
+        var assessment = Snapshot.Assess(Chart.ToWorld(from), Chart.ToWorld(to), GridReplay.MapDirection(direction), portals?.Invoke(), _scratch ??= new());
         _last = (from, direction, assessment);
         return assessment;
     }

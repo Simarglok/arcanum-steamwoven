@@ -108,7 +108,9 @@ public sealed class AreaStepGap
     public AreaStepObjectRole? Role { get; }
 }
 
-/// <summary>Immutable directed step result, not a permit. Supported carries a disposition; Blocked keeps unrelated gaps.</summary>
+/// <summary>Immutable directed step result, not a permit. Supported carries a disposition; Blocked keeps unrelated gaps. The one exception
+/// is the assessment an <see cref="AreaStepScratch"/> owns (ARC-AI-4687): it is refilled by the scratch's next step and is never handed out
+/// past the caller that owns the scratch.</summary>
 public sealed class AreaStepAssessment
 {
     internal AreaStepAssessment(AreaStepRequest request, AreaStepInputIdentity identity, long epoch, CardinalTraversalCoverage coverage,
@@ -128,16 +130,50 @@ public sealed class AreaStepAssessment
         List<AreaObjectKey>? portals, bool owned)
     {
         _ = owned;
+        _request = request;
+        Fill(identity, epoch, request.From, request.To, request.Direction, coverage, disposition, reason, terrain, ReadOnly(objects), ReadOnly(gaps),
+            wallBlocker, windowJump, ReadOnly(portals));
+    }
+
+    // ARC-AI-4687: the scratch's own assessment, filled by its first step.
+    private AreaStepAssessment(AreaStepSnapshot snapshot)
+    {
+        _snapshot = snapshot; InputIdentity = snapshot.InputIdentity; ReasonCode = "";
+        DestinationTerrain = null; Objects = OwnedView<AreaStepObjectEvidence>.Empty; Gaps = OwnedView<AreaStepGap>.Empty; Portals = OwnedView<AreaObjectKey>.Empty;
+    }
+
+    /// <summary>ARC-AI-4687: <paramref name="scratch"/>'s assessment refilled for the step <paramref name="snapshot"/> assessed (the scratch's lists,
+    /// null: none); its request is made only when asked for.</summary>
+    internal static AreaStepAssessment Refill(AreaStepScratch scratch, AreaStepSnapshot snapshot, AreaStepCell from, AreaStepCell to, CardinalTraversalDirection direction,
+        CardinalTraversalCoverage coverage, CardinalTraversalDisposition? disposition, string reason, AreaStepTerrainEvidence? terrain,
+        List<AreaStepObjectEvidence>? objects, List<AreaStepGap>? gaps, AreaObjectKey? wallBlocker, AreaObjectKey? windowJump, List<AreaObjectKey>? portals)
+    {
+        var assessment = scratch.Assessment ??= new(snapshot);
+        assessment._snapshot = snapshot; assessment._request = null;
+        assessment.Fill(snapshot.InputIdentity, snapshot.EvidenceEpoch, from, to, direction, coverage, disposition, reason, terrain,
+            objects is null || objects.Count == 0 ? OwnedView<AreaStepObjectEvidence>.Empty : scratch.ObjectsView,
+            gaps is null || gaps.Count == 0 ? OwnedView<AreaStepGap>.Empty : scratch.GapsView,
+            wallBlocker, windowJump, portals is null || portals.Count == 0 ? OwnedView<AreaObjectKey>.Empty : scratch.PortalsView);
+        return assessment;
+    }
+
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(Portals), nameof(InputIdentity), nameof(ReasonCode), nameof(Objects), nameof(Gaps))]
+    private void Fill(AreaStepInputIdentity identity, long epoch, AreaStepCell from, AreaStepCell to, CardinalTraversalDirection direction,
+        CardinalTraversalCoverage coverage, CardinalTraversalDisposition? disposition, string reason, AreaStepTerrainEvidence? terrain,
+        IReadOnlyList<AreaStepObjectEvidence> objects, IReadOnlyList<AreaStepGap> gaps, AreaObjectKey? wallBlocker, AreaObjectKey? windowJump,
+        IReadOnlyList<AreaObjectKey> portals)
+    {
         if ((coverage == CardinalTraversalCoverage.Supported) != disposition.HasValue) throw new ArgumentException("Whole Supported requires disposition.");
-        WallBlocker = wallBlocker; WindowJump = windowJump; Portals = ReadOnly(portals);
-        Request = request; InputIdentity = identity; EvidenceEpoch = epoch; Coverage = coverage; Disposition = disposition; ReasonCode = reason;
-        DestinationTerrain = terrain; Objects = ReadOnly(objects); Gaps = ReadOnly(gaps);
+        WallBlocker = wallBlocker; WindowJump = windowJump; Portals = portals;
+        InputIdentity = identity; EvidenceEpoch = epoch; From = from; To = to; Direction = direction;
+        Coverage = coverage; Disposition = disposition; ReasonCode = reason;
+        DestinationTerrain = terrain; Objects = objects; Gaps = gaps;
     }
 
     private static IReadOnlyList<T> ReadOnly<T>(List<T>? owned) => owned is null || owned.Count == 0 ? OwnedView<T>.Empty : new OwnedView<T>(owned);
 
     /// <summary>A read-only view of a list only it holds: <see cref="IReadOnlyList{T}"/> and nothing else, so no cast reaches the list.</summary>
-    private sealed class OwnedView<T>(List<T> owned) : IReadOnlyList<T>
+    internal sealed class OwnedView<T>(List<T> owned) : IReadOnlyList<T>
     {
         internal static readonly OwnedView<T> Empty = new([]);
         public T this[int index] => owned[index];
@@ -147,30 +183,74 @@ public sealed class AreaStepAssessment
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
-    public AreaStepRequest Request { get; }
+    private AreaStepRequest? _request;
+    private AreaStepSnapshot? _snapshot;
+
+    /// <summary>The step's request; a scratch's assessment makes it (with the snapshot's declared context) only when asked.</summary>
+    public AreaStepRequest Request => _request ??= _snapshot!.Request(From, To, Direction);
     /// <summary>ARC-WORLD-051: the doors and windows on the step's legs (whole maps), in leg order; a closed one the step
     /// passes is the one the walker opens.</summary>
-    public IReadOnlyList<AreaObjectKey> Portals { get; }
-    public AreaStepInputIdentity InputIdentity { get; }
+    public IReadOnlyList<AreaObjectKey> Portals { get; private set; }
+    public AreaStepInputIdentity InputIdentity { get; private set; }
     public string EvidenceSha256 => InputIdentity.EvidenceSha256;
-    public long EvidenceEpoch { get; }
+    public long EvidenceEpoch { get; private set; }
     public string ContextFingerprint => Request.Context.Fingerprint;
-    public AreaStepCell From => Request.From;
-    public AreaStepCell To => Request.To;
-    public CardinalTraversalDirection Direction => Request.Direction;
-    public CardinalTraversalCoverage Coverage { get; }
-    public CardinalTraversalDisposition? Disposition { get; }
-    public string ReasonCode { get; }
+    public AreaStepCell From { get; private set; }
+    public AreaStepCell To { get; private set; }
+    public CardinalTraversalDirection Direction { get; private set; }
+    public CardinalTraversalCoverage Coverage { get; private set; }
+    public CardinalTraversalDisposition? Disposition { get; private set; }
+    public string ReasonCode { get; private set; }
     public bool CompleteCoverage => Coverage == CardinalTraversalCoverage.Supported && Gaps.Count == 0;
-    public AreaStepTerrainEvidence? DestinationTerrain { get; }
-    public IReadOnlyList<AreaStepObjectEvidence> Objects { get; }
-    public IReadOnlyList<AreaStepGap> Gaps { get; }
+    public AreaStepTerrainEvidence? DestinationTerrain { get; private set; }
+    public IReadOnlyList<AreaStepObjectEvidence> Objects { get; private set; }
+    public IReadOnlyList<AreaStepGap> Gaps { get; private set; }
     /// <summary>The first solid wall whose edge the step crosses, when that decided the result.</summary>
-    public AreaObjectKey? WallBlocker { get; }
+    public AreaObjectKey? WallBlocker { get; private set; }
     /// <summary>ARC-WORLD-021: the window wall piece this cardinal step crosses (a walker vaults it, research
     /// ARC-RES-047 W1–W4), whatever the verdict except a wall that blocks the edge; the step is a jump only when it is
     /// Open. Null when the step crosses no window.</summary>
-    public AreaObjectKey? WindowJump { get; }
+    public AreaObjectKey? WindowJump { get; private set; }
+}
+
+/// <summary>
+/// ARC-AI-4687: the reusable step evidence of one caller that assesses many steps in a row (a route plan's step source): the lists one step
+/// fills, the one assessment <see cref="AreaStepSnapshot.Assess(AreaStepCell, AreaStepCell, CardinalTraversalDirection, IReadOnlyDictionary{AreaObjectKey, AreaPortalPassage}?, AreaStepScratch)"/>
+/// refills for every step, and the object evidence by object evaluation and role (immutable, so shared by every step that names the same
+/// object). The assessment it returns is valid until the scratch's next step: the owner reads it and lets go of it, never stores or hands it
+/// out, and uses one scratch on one thread.
+/// </summary>
+public sealed class AreaStepScratch
+{
+    // A bound on the object evidence kept: a scratch that outlives many maps starts over instead of growing.
+    internal const int EvidenceLimit = 4096;
+
+    public AreaStepScratch()
+    {
+        ObjectsView = new(Objects); GapsView = new(Gaps); PortalsView = new(Portals);
+    }
+
+    internal readonly List<AreaStepObjectEvidence> Objects = [];
+    internal readonly List<AreaStepGap> Gaps = [];
+    internal readonly List<AreaObjectKey> Portals = [];
+    internal readonly AreaStepAssessment.OwnedView<AreaStepObjectEvidence> ObjectsView;
+    internal readonly AreaStepAssessment.OwnedView<AreaStepGap> GapsView;
+    internal readonly AreaStepAssessment.OwnedView<AreaObjectKey> PortalsView;
+    internal AreaStepAssessment? Assessment;
+    private readonly Dictionary<AreaStepObjectEvaluation, AreaStepObjectEvidence?[]> _evidence = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The scratch's next step: its lists emptied.</summary>
+    internal void Begin() { Objects.Clear(); Gaps.Clear(); Portals.Clear(); }
+
+    internal AreaStepObjectEvidence Evidence(AreaStepObjectEvaluation evaluation, AreaStepObjectRole role)
+    {
+        if (!_evidence.TryGetValue(evaluation, out var roles))
+        {
+            if (_evidence.Count >= EvidenceLimit) _evidence.Clear();
+            _evidence.Add(evaluation, roles = new AreaStepObjectEvidence?[3]);
+        }
+        return roles[(int)role] ??= new(evaluation, role);
+    }
 }
 
 /// <summary>How an edge decides a step. <see cref="Legacy"/> is the pinned-profile rule: an opening

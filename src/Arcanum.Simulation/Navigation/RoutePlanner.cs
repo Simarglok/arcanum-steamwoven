@@ -24,7 +24,7 @@ public static class RoutePlanner
         if (from == target) return new(from, target, RouteOutcome.AlreadyAtTarget, null, "ROUTE_ALREADY_AT_TARGET", [], 0, 0, 0, 0, 0, 0);
         if (Math.Abs((long)target.X - from.X) > limits.AxisDistance || Math.Abs((long)target.Y - from.Y) > limits.AxisDistance)
             return Refused(from, target, "ROUTE_TARGET_OUT_OF_RANGE");
-        var map = new SourceMap(source, target, avoid);
+        using var map = new SourceMap(source, target, avoid);
         OriginalPath path;
         try { path = OriginalPathRequest.Request(map, from, target, limits.Budget); }
         catch (OverflowException) { return Refused(from, target, "ROUTE_COORDINATE_OVERFLOW"); }
@@ -64,7 +64,7 @@ public static class RoutePlanner
         if (from == target) return Refused(from, target, "ROUTE_APPROACH_ON_TARGET");
         if (Math.Abs((long)target.X - from.X) > limits.AxisDistance || Math.Abs((long)target.Y - from.Y) > limits.AxisDistance)
             return Refused(from, target, "ROUTE_TARGET_OUT_OF_RANGE");
-        var map = new SourceMap(source, target);
+        using var map = new SourceMap(source, target);
         OriginalPath path;
         try { path = OriginalPathRequest.Request(map, from, target, Math.Min(RouteLimits.WalkBudget(from, target), limits.Budget), intoGoal: true); }
         catch (OverflowException) { return Refused(from, target, "ROUTE_COORDINATE_OVERFLOW"); }
@@ -117,7 +117,8 @@ public static class RoutePlanner
     {
         ArgumentNullException.ThrowIfNull(source);
         if (!source.Contains(from)) return null;
-        try { return OriginalPathRequest.Away(new SourceMap(source, target), from, target, range); }
+        using var map = new SourceMap(source, target);
+        try { return OriginalPathRequest.Away(map, from, target, range); }
         catch (OverflowException) { return null; }
     }
 
@@ -138,14 +139,42 @@ public static class RoutePlanner
     /// The caller's step evidence as the request's map: a step leaves the area outside it; no tile is blocked by itself (the step's
     /// verdict decides); an Open step passes, across a window piece when it has extra cost; a refused cardinal step the source says an
     /// object refused drops its tile; every step costs 10; the goal's gate is an admitted neighbour entering it by an Open step. Each
-    /// directed step is asked at most once per plan.
+    /// directed step is asked at most once per plan. ARC-AI-4687: the steps asked are one table (verdict and extra cost) the thread lends
+    /// to one plan at a time and gets back empty when the map is disposed; a plan that starts while another holds it (a source that plans
+    /// again inside a step) gets a table of its own.
     /// </summary>
-    internal sealed class SourceMap(IRouteStepSource source, CellCoord target, IReadOnlySet<CellCoord>? avoid = null) : IOriginalPathMap
+    internal sealed class SourceMap(IRouteStepSource source, CellCoord target, IReadOnlySet<CellCoord>? avoid = null) : IOriginalPathMap, IDisposable
     {
-        private readonly Dictionary<(CellCoord, NeighborDirection), RouteStepVerdict> _verdicts = [];
-        private readonly Dictionary<(CellCoord, NeighborDirection), int> _extras = [];
-        private int _blocked, _unknown, _unsupported;
+        // A table grown past this many steps is not kept for the next plan (a 64 × 64 window has 32 768 directed steps).
+        internal const int KeptSteps = 1 << 16;
+        [ThreadStatic] private static Dictionary<(CellCoord, NeighborDirection), Asked>? t_spare;
+
+        private Dictionary<(CellCoord, NeighborDirection), Asked>? _asked = Rent();
+        private int _assessed, _blocked, _unknown, _unsupported;
         internal bool Unknown => _unknown > 0;
+
+        // One asked step: its verdict, and its extra cost once asked (an Open step's), else -1.
+        private readonly record struct Asked(RouteStepVerdict Verdict, int Extra);
+
+        private static Dictionary<(CellCoord, NeighborDirection), Asked> Rent()
+        {
+            var spare = t_spare;
+            t_spare = null;
+            return spare ?? [];
+        }
+
+        /// <summary>Gives the table back to the thread, emptied (the plan's result already counts what it needs).</summary>
+        public void Dispose()
+        {
+            var asked = _asked;
+            _asked = null;
+            if (asked is null) return;
+            var keep = asked.Count <= KeptSteps;
+            asked.Clear();
+            if (keep) t_spare = asked;
+        }
+
+        private Dictionary<(CellCoord, NeighborDirection), Asked> Table => _asked ?? throw new ObjectDisposedException(nameof(SourceMap));
 
         public CellCoord? Step(CellCoord from, int rotation)
         {
@@ -181,28 +210,32 @@ public static class RoutePlanner
 
         private RouteStepVerdict Verdict(CellCoord cell, NeighborDirection direction)
         {
-            if (_verdicts.TryGetValue((cell, direction), out var known)) return known;
+            var table = Table;
+            if (table.TryGetValue((cell, direction), out var known)) return known.Verdict;
             var verdict = source.Assess(cell, direction);
             if (!Enum.IsDefined(verdict)) throw new InvalidOperationException("ROUTE_VERDICT_INVALID");
-            _verdicts.Add((cell, direction), verdict);
+            table.Add((cell, direction), new(verdict, -1));
+            _assessed++;
             if (verdict == RouteStepVerdict.Blocked) _blocked++;
             else if (verdict == RouteStepVerdict.Unknown) _unknown++;
             else if (verdict == RouteStepVerdict.Unsupported) _unsupported++;
             return verdict;
         }
 
-        // Extra cost of an Open step, asked once per step and bounded.
+        // Extra cost of an Open step (asked only after its verdict), asked once per step and bounded.
         private int Extra(CellCoord cell, NeighborDirection direction)
         {
-            if (_extras.TryGetValue((cell, direction), out var known)) return known;
+            var table = Table;
+            var known = table[(cell, direction)];
+            if (known.Extra >= 0) return known.Extra;
             var extra = source.ExtraCost(cell, direction);
             if (extra is < 0 or > MaximumExtraCost) throw new InvalidOperationException("ROUTE_EXTRA_COST_INVALID");
-            _extras.Add((cell, direction), extra);
+            table[(cell, direction)] = known with { Extra = extra };
             return extra;
         }
 
         internal RoutePlan Done(CellCoord from, RouteLimits limits, RouteOutcome outcome, RouteMethod? method, NeighborDirection[] steps, string reason, int expansions,
             CellCoord? end = null) =>
-            new(from, end ?? target, outcome, method, reason, steps, limits.SegmentSteps, _verdicts.Count, expansions, _blocked, _unknown, _unsupported);
+            new(from, end ?? target, outcome, method, reason, steps, limits.SegmentSteps, _assessed, expansions, _blocked, _unknown, _unsupported);
     }
 }
