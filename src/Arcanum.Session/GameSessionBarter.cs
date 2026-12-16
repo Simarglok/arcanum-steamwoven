@@ -324,11 +324,11 @@ public sealed partial class GameSessionOwner
     /// through <see cref="GiveAmmoToNpc"/> (a new NPC stack of <paramref name="newStackKind"/>); then the NPC pays <c>count × unitPrice</c>
     /// through <see cref="TakeGoldFromNpc"/>. Refused before any effect, beyond those calls' refusals: <see cref="BarterBuy"/>'s input
     /// checks, an NPC with fewer coins than the total (<see cref="GameSessionFailure.GoldShort"/>, the original's rolled-back stack sale),
-    /// a pile with an insert-item script when there is no <paramref name="scripts"/> host or its run cannot be applied (the payment's run is tried before the item moves; ARC-SCRIPT-2855, <see cref="GameSessionFailure.ItemScriptUnsupported"/>), a hero sum past 32 bits or a full record
+    /// a payment pile whose scripts cannot be run at all (no <paramref name="scripts"/> host, a row the host does not read; ARC-SCRIPT-2855, <see cref="GameSessionFailure.ItemScriptUnsupported"/>), a hero sum past 32 bits or a full record
     /// budget (<see cref="GameSessionFailure.BudgetExceeded"/>). ARC-WORLD-090: with a <paramref name="container"/> the item goes into the
     /// container's list (0x578EA0 moves a sold item into the shown object: <see cref="GiveItemToNpc"/>'s rules with the container as
     /// holder; units of ammunition join its first stack of the type, which the original's lookup never finds, AMA5); the coins still come
-    /// from the NPC. With <paramref name="identify"/> (a merchant that is not a follower, BT5) a whole item that moved is marked identified
+    /// from the NPC. ARC-SCRIPT-4649 (IAD4): a payment script run that fails after the item moved does not stop the payment: the coins are paid and the changed result names the failure. With <paramref name="identify"/> (a merchant that is not a follower, BT5) a whole item that moved is marked identified
     /// in the move's revision; a full identified budget refuses before any effect. ARC-MAGIC-1743: with <paramref name="scripts"/> a sold item with item event scripts runs them as the move does
     /// (<see cref="GiveItemToNpc"/>); without a host it is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>).
     /// </summary>
@@ -355,8 +355,9 @@ public sealed partial class GameSessionOwner
         {
             if (_hero is null) return RejectItem(GameSessionFailure.GoldUnavailable);
             if (NpcPile(npc) is not { } pile || pile.Quantity < total) return RejectItem(GameSessionFailure.GoldShort);
-            // ARC-SCRIPT-2855: the payment's insert-item script (21 on the merchant's pile) is tried before the item moves, so a run the session cannot apply refuses the sale with nothing moved; the payment runs it again for real.
+            // ARC-SCRIPT-2855, ARC-SCRIPT-4649: what keeps the payment's scripts from running at all (no host, a row the host does not read) refuses the sale here, with nothing moved. A run that is made and then fails is found only after the item moved, and the coins are paid then.
             if (RunPileInsert(scripts, pile.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, pile.Quantity == total ? npc : null, probe: true) is { Failure: not GameSessionFailure.None } probe) return RejectItem(probe.Failure);
+            if (scripts is null && FreshHeroGoldScripted()) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
             if (_inventory.Gold + total > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
             if (pile.Quantity == total ? !_durability.Records.ContainsKey(pile.Entity) && _durability.Count >= _limits.MaxDurabilityRecords
                 : !_inventory.Piles.ContainsKey(pile.Entity) && GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
@@ -367,9 +368,9 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-2827: the merchant's transfer script declined the item (DeclinedBy): it stays with the hero and nothing is paid. ARC-SCRIPT-2911: a new stack whose get script skipped the default (DeclinedBy = Get, Changed) lies on the
         // ground and the original's call reports success, so the units are paid for.
         if (moved.Disposition != GameSessionDisposition.Changed || moved.DeclinedBy is { } declined && declined != SessionScriptPoint.Get || total == 0) return moved;
-        var paid = TakeGoldFromNpc(Version, npc, (int)total, scripts: scripts);
+        var paid = TakeGoldFrom(Version, npc, (int)total, null, scripts, salePayment: true);
         return paid.Disposition == GameSessionDisposition.Changed
-            ? moved with { Version = Version, InsertScript = paid.InsertScript ?? moved.InsertScript, Scripts = [.. moved.Scripts, .. paid.Scripts], Messages = [.. moved.Messages, .. paid.Messages] }
+            ? moved with { Failure = moved.Failure != GameSessionFailure.None ? moved.Failure : paid.Failure, Version = Version, InsertScript = paid.InsertScript ?? moved.InsertScript, Scripts = [.. moved.Scripts, .. paid.Scripts], Messages = [.. moved.Messages, .. paid.Messages] }
             : paid with { Item = moved.Item, Version = Version, Scripts = moved.Scripts, InsertScript = moved.InsertScript, Messages = moved.Messages };
     }
 

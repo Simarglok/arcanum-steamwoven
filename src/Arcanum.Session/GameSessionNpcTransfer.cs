@@ -47,7 +47,10 @@ public sealed partial class GameSessionOwner
     /// one the list does not hold is <see cref="GameSessionFailure.ItemNotAvailable"/>); without it the holder's first pile.
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x464830, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    public InventoryMutationResult TakeGoldFromNpc(GameSessionVersion expected, string npc, int count, string? pile = null, ISessionItemScriptHost? scripts = null)
+    public InventoryMutationResult TakeGoldFromNpc(GameSessionVersion expected, string npc, int count, string? pile = null, ISessionItemScriptHost? scripts = null) => TakeGoldFrom(expected, npc, count, pile, scripts, salePayment: false);
+
+    // TakeGoldFromNpc's body; ARC-SCRIPT-4649: salePayment is a barter sale's payment, made after the sold item moved (TakeGold).
+    private InventoryMutationResult TakeGoldFrom(GameSessionVersion expected, string npc, int count, string? pile, ISessionItemScriptHost? scripts, bool salePayment)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(npc) || npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) || count < 0 ||
@@ -61,10 +64,10 @@ public sealed partial class GameSessionOwner
         if (pile is not null && !piles.Any(found => found.Entity == pile)) return RejectItem(GameSessionFailure.ItemNotAvailable);
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         var chosen = pile is null ? piles.Select(found => ((string Entity, int Quantity, SessionItemFacts? Facts)?)found).FirstOrDefault() : piles.First(found => found.Entity == pile);
-        return TakeGold(chosen, count, npc, scripts);
+        return TakeGold(chosen, count, npc, scripts, salePayment);
     }
 
-    private InventoryMutationResult TakeGold((string Entity, int Quantity, SessionItemFacts? Facts)? from, int count, string holder, ISessionItemScriptHost? scripts = null)
+    private InventoryMutationResult TakeGold((string Entity, int Quantity, SessionItemFacts? Facts)? from, int count, string holder, ISessionItemScriptHost? scripts = null, bool salePayment = false)
     {
         if (from is not { } pile || pile.Quantity < count) return RejectItem(GameSessionFailure.GoldShort);
         var emptied = pile.Quantity == count;
@@ -72,12 +75,13 @@ public sealed partial class GameSessionOwner
             : !_inventory.Piles.ContainsKey(pile.Entity) && GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         if ((long)_inventory.Gold + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-        // ARC-SCRIPT-2855 (NT1): the pile's insert-item script (21) runs first with the hero as the triggerer; the runs are applied with the move or the whole move is refused.
+        // ARC-SCRIPT-2855 (NT1): the pile's insert-item script (21) runs first with the hero as the triggerer; a run that fails refuses the take (a sale's payment excepted, ARC-SCRIPT-4649, below).
         // The checks above rest on the state before the run (the original has no refusal after the event runs, 0x464830); the run's effects are made at once.
         var insert = RunPileInsert(scripts, pile.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, pile.Quantity == count ? holder : null);
-        if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
+        // ARC-SCRIPT-4649 (IAD4, NT1): a sale's payment follows the moved item, so a run that was made and failed cannot refuse it: the coins are paid and the result names the failure. No run made (no host, another map's row) still refuses.
+        if (insert.Failure != GameSessionFailure.None && !(salePayment && insert.Line is not null)) return insert.Refused(RejectItem(insert.Failure));
         // ARC-SCRIPT-2910: the hero's first pile is a new gold object moved in through the fresh path, so its prototype's get script runs before the insert check (after the source's insert-item above, as the original's order).
-        var (freshRefusal, fresh) = BeginFreshHeroGold(scripts);
+        var (freshRefusal, fresh) = BeginFreshHeroGold(scripts, salePayment);
         if (freshRefusal is { } refusedFresh) return insert.Refused(refusedFresh);
         // ARC-WORLD-1132: a hero with no gold pile and no free grid place for one gets no coins, the new pile stays on the ground (so it does when the get script skipped the default).
         GoldGround? ground = null;

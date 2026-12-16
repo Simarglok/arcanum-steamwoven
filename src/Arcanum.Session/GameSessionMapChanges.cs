@@ -187,6 +187,21 @@ internal sealed class SessionMapChanges
     internal SessionMapId? RecordMap(MapChangeKey key) =>
         ObjectStateVocabulary.Mobile(key) && _fields.TryGetValue((key.Entity!, key.Property), out var field) ? field.Map : null;
 
+    /// <summary>ARC-SCRIPT-4634: every record kept under one mobile entity, its object fields (by identity, on the map their record names) and the
+    /// entity-scoped per-map changes on any map, as map, key and value in map and canonical key order. A static entity has none here.</summary>
+    internal IReadOnlyList<(SessionMapId Map, MapChangeKey Key, long Value)> EntityRecords(string entity)
+    {
+        var rows = new List<(SessionMapId Map, MapChangeKey Key, long Value)>();
+        foreach (var ((owner, property), field) in _fields)
+            if (owner == entity) rows.Add((field.Map, MapChangeKey.ForEntity(owner, property), field.Value));
+        foreach (var (map, changes) in _maps)
+            foreach (var (key, value) in changes)
+                if (key.Scope == MapChangeScope.Entity && key.Entity == entity) rows.Add((map, key, value));
+        rows.Sort(static (left, right) => left.Map.RuntimeMap != right.Map.RuntimeMap ? left.Map.RuntimeMap.CompareTo(right.Map.RuntimeMap)
+            : MapChangeKeyComparer.Instance.Compare(left.Key, right.Key));
+        return rows;
+    }
+
     /// <summary>Changes per map, the object fields counted under the map their record names.</summary>
     internal Dictionary<SessionMapId, int> Counts()
     {
