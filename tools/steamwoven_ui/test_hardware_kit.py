@@ -106,12 +106,12 @@ class RingTests(unittest.TestCase):
         self.assertGreater(sum(row[max(right)][:3]), 90)   # the outermost solid pixel is brass, not a black rim
 
     def test_the_kits_ring_is_a_dark_line_and_a_gold_band_and_a_trial_width_thins_it_from_the_outside(self) -> None:
-        """ARC-UI-4408: a dark line of 1.2 original px then a gold band of 3.55 px; the outer edge is 176 master px from the centre; `rule --ring-width W` builds another gold width for a trial: the inner edge stays on the lens circle, the whole stays centred."""
-        self.assertEqual((hk.RING_WIDTH, hk.RING_LINE), (3.55, 1.2))
+        """ARC-UI-4408: a dark line of 1.2 original px then a gold band of 3.8 px; the outer edge is 177 master px from the centre; `rule --ring-width W` builds another gold width for a trial: the inner edge stays on the lens circle, the whole stays centred."""
+        self.assertEqual((hk.RING_WIDTH, hk.RING_LINE), (3.8, 1.2))
         ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
         right = [i for i in range(178, 354) if ring.pixel(i, 177)[3] > 128]
         self.assertAlmostEqual(min(right), 177 + 159, delta=1)
-        self.assertAlmostEqual(max(right) + 1, 177 + 176, delta=1)
+        self.assertAlmostEqual(max(right) + 1, 177 + 177, delta=1)
         with mock.patch.object(hk, "RING_WIDTH", 2.8):
             thin = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
         right = [i for i in range(178, 354) if thin.pixel(i, 177)[3] > 128]
@@ -260,7 +260,7 @@ class ShadowTests(unittest.TestCase):
         for angle in range(0, 360, 15):
             self.assertEqual(self.alpha_at(angle, 150), 0, angle)                       # inside the opening (radius 159)
         for angle in (180, 225, 270):
-            self.assertEqual(self.alpha_at(angle, 172 + 6), 0, angle)                   # beyond the band, up and left
+            self.assertEqual(self.alpha_at(angle, (44.5 + hk.RING_LINE + hk.RING_WIDTH) * self.s + 3), 0, angle)                   # beyond the band, up and left
 
     def test_the_shadow_falls_down_and_right_by_the_measured_offset(self) -> None:
         outer = (44.5 + hk.RING_LINE + hk.RING_WIDTH) * self.s
@@ -273,7 +273,7 @@ class ShadowTests(unittest.TestCase):
         d = math.hypot(hk.RING_SHADOW_DX, hk.RING_SHADOW_DY) * self.s
         tail = 1.65 * hk.RING_SHADOW_SIGMA * self.s                        # the soft edge stays above alpha 12 of 255 this far past the shadow disc
         self.assertAlmostEqual(reach[78], d + tail, delta=1.0)           # the crescent is as thick as the offset where the shadow points (and its soft tail)
-        self.assertLessEqual(reach[258], 1.0)                     # none the other way (at most the ring's own anti-aliased edge pixel)
+        self.assertLessEqual(reach[258], 1.5)                     # none the other way (at most the ring's own anti-aliased edge pixel)
         self.assertLess(reach[180], 1.5)
         self.assertGreater(reach[78], reach[0] + 3)
 

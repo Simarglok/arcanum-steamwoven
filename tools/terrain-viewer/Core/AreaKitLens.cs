@@ -18,7 +18,7 @@ public static class AreaKitLens
     /// 2.35 units at most beyond the band, none in the opening), so the window draws the one part and no background carries the shadow; the ring's centre is the picture's centre.</summary>
     public const int RingMaster = 378;
 
-    /// <summary>The outer radius in master pixels of the ARC-UI-3296 ring (3.4 units on the 159 px lens circle), which the baked soft shadow of older surfaces (<c>lens_holes</c>, #2929, #2930) used; the ring part is wider since ARC-UI-4408 (176 px) and its own shadow does not depend on this.</summary>
+    /// <summary>The outer radius in master pixels of the ARC-UI-3296 ring (3.4 units on the 159 px lens circle), which the baked soft shadow of older surfaces (<c>lens_holes</c>, #2929, #2930) used; the ring part is wider since ARC-UI-4408 (177 px) and its own shadow does not depend on this.</summary>
     public const int RingOuterMaster = 171;
 
     /// <summary>The master row of a composed surface at which the window zone's piece starts.</summary>
