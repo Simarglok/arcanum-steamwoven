@@ -5,7 +5,7 @@ using Arcanum.Data;
 using Arcanum.Presentation.Animation;
 using Godot;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 internal static class SyntheticFixture
 {

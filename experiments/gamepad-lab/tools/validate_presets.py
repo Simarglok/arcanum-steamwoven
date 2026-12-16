@@ -115,7 +115,7 @@ def shared(root: Path, dotnet: str) -> int:
         subprocess.run([dotnet, 'restore', project, '--locked-mode'], check=True)
         subprocess.run([dotnet, 'test', project, '-c', 'Release', '--no-restore', '--filter', 'TestCategory!=RealData'], check=True)
     viewer = root / 'tools/terrain-viewer/Godot'
-    project = viewer / 'Arcanum.TerrainViewer.csproj'
+    project = viewer / 'Arcanum.TerrainViewer.Tools.csproj'
     subprocess.run([dotnet, 'restore', str(project), '--locked-mode'], check=True)
     subprocess.run([dotnet, 'build', str(project), '-c', 'Debug', '--no-restore'], check=True)
     godot = '/Applications/Godot_mono.app/Contents/MacOS/Godot'

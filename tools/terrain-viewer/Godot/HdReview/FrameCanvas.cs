@@ -1,6 +1,6 @@
 using Godot;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 public partial class FrameCanvas : Control
 {

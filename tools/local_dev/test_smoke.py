@@ -143,7 +143,7 @@ class PlanTests(unittest.TestCase):
                           "--crash-site")
         self.assertEqual([(step.name, step.kind, step.gate) for step in steps],
                          [("build", "dotnet", True), ("crash-site", "window", False), ("stages", "window", False)])
-        self.assertIn("dotnet restore tools/terrain-viewer/Godot/Arcanum.TerrainViewer.sln --locked-mode", steps[0].command[2])
+        self.assertIn("dotnet restore tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --locked-mode", steps[0].command[2])
         crash, stages = steps[1].command, steps[2].command
         self.assertIn("--native-smoke", crash)
         self.assertNotIn("--area-map", crash)

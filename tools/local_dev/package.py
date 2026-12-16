@@ -42,7 +42,9 @@ except ImportError:
     import focus_guard  # type: ignore[no-redef]
 
 ROOT = Path(__file__).resolve().parents[2]
-PROJECT = Path("tools/terrain-viewer/Godot")
+# ARC-DEV-4710: the package is exported from the game client's own project; the tool project (tools/terrain-viewer/Godot, with the
+# smoke and probes) references it and is never exported for the player.
+PROJECT = Path("src/Arcanum.Godot")
 SOLUTION = PROJECT / "Arcanum.TerrainViewer.sln"
 GODOT = Path("/Applications/Godot_mono.app/Contents/MacOS/Godot")
 SDK_VERSION = "8.0.425"
@@ -73,7 +75,8 @@ ICON_SETTING = f'config/icon.{FEATURE}="res://{PROJECT_ICON}"'
 PROFILING_NAME = "Arcanum Steamwoven Profiling"
 PROFILING_INSTRUCTION = Path("docs/workflow/mac-performance-monitoring.md")
 DEBUG_ENTITLEMENT = "com.apple.security.get-task-allow"
-SMOKE_PASS = ("ARC-UI-014 native-smoke launcher PASS", "ARC-UI-011 native-smoke main menu PASS")
+# The game's own answer to --native-smoke: a start check of the launcher and the main menu (TerrainViewerStartCheck.cs).
+SMOKE_PASS = ("ARC-DEV-4710 start check launcher PASS", "ARC-DEV-4710 start check main menu PASS")
 SMOKE_MINUTES = 10.0
 HELD_EXIT = 119  # ARC-DEV-3949/4053: not installed because the owner was playing; no failure of the commit
 DROPPED_PREFIXES = ("ARC_", "ARCANUM_", "DAT_ROOT", "LAUNCHER_SETTINGS_", "WORLD_DIAGNOSTIC_")
@@ -480,7 +483,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         else:
             # An automated run keeps its settings and saves in an isolated folder (ViewerStoragePaths); the launcher file is
             # a fresh one, so the launcher detects the game folder as a player's first start would.
-            smoke_environment = dict(environment, LAUNCHER_SETTINGS_TEST_PATH=str(work / "launcher.cfg"), ARC_AREA_MAP_SMOKE_ONLY="menu")
+            smoke_environment = dict(environment, LAUNCHER_SETTINGS_TEST_PATH=str(work / "launcher.cfg"))
             # ARC-DEV-4053: the build before it may have taken minutes; the app is not started beside a game of the owner.
             reason = owner_playing() if hold_while_playing else None
             if reason is not None:

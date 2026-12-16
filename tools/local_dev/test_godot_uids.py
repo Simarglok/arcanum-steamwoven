@@ -14,6 +14,7 @@ import tools.local_dev  # noqa: F401  (ARC-DEV-3829: drops a caller's GIT_DIR an
 
 REPO = Path(__file__).resolve().parents[2]
 VIEWER = "tools/terrain-viewer/Godot"
+GAME = "src/Arcanum.Godot"
 # The lab's own .gitignore drops *.uid: nothing refers to its scripts by id.
 IGNORING_PROJECTS = frozenset({"experiments/gamepad-lab"})
 SIDECAR = re.compile(rb"uid://[a-z0-9]+\n")
@@ -58,6 +59,7 @@ class RepositoryTests(unittest.TestCase):
     def test_every_tracked_script_of_a_godot_project_has_its_own_tracked_uid(self):
         files = tracked(REPO)
         self.assertIn(VIEWER, projects(files))
+        self.assertIn(GAME, projects(files))
         self.assertEqual([], uid_problems(REPO, files))
 
     def test_the_skipped_projects_still_ignore_uid_files(self):

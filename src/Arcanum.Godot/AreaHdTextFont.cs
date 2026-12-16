@@ -88,9 +88,10 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
     public static byte[]? ReadFile(AreaHdTextFontSpec? spec = null)
     {
         spec ??= AreaHdTextFontSpec.All[0];
-        foreach (var path in new[] { "res://" + AreaHdTextFontSpec.PackageFolder + "/" + spec.PackagedName, ProjectSettings.GlobalizePath("res://") + "../../../assets/fonts/" + spec.Folder + "/" + spec.FileName })
+        var checkout = ViewerCheckout.Above(ProjectSettings.GlobalizePath("res://"));
+        foreach (var path in new[] { "res://" + AreaHdTextFontSpec.PackageFolder + "/" + spec.PackagedName, checkout is null ? null : checkout + "/assets/fonts/" + spec.Folder + "/" + spec.FileName })
         {
-            if (!(path.StartsWith("res://") ? Godot.FileAccess.FileExists(path) : System.IO.File.Exists(path))) continue;
+            if (path is null || !(path.StartsWith("res://") ? Godot.FileAccess.FileExists(path) : System.IO.File.Exists(path))) continue;
             using var access = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read);
             if (access is not null && access.GetLength() is > 0 and < 8 * 1024 * 1024) return access.GetBuffer((long)access.GetLength());
         }

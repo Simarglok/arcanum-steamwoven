@@ -13,8 +13,8 @@ class HostfxrValidationTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.app = Path(self.temporary.name) / "Viewer.app"
         self.libraries = [
-            self.app / "Contents/Resources/data_Arcanum.TerrainViewer_macos_arm64/libhostfxr.dylib",
-            self.app / "Contents/Resources/data_Arcanum.TerrainViewer_macos_x86_64/libhostfxr.dylib",
+            self.app / "Contents/Resources/data_Arcanum.TerrainViewer.Tools_macos_arm64/libhostfxr.dylib",
+            self.app / "Contents/Resources/data_Arcanum.TerrainViewer.Tools_macos_x86_64/libhostfxr.dylib",
         ]
         for library in self.libraries:
             library.parent.mkdir(parents=True)
