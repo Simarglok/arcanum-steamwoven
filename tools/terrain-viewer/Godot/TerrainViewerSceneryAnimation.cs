@@ -16,19 +16,19 @@ namespace Arcanum.TerrainViewer;
 // unanimated). A table-exhaustion sweep ends the loops for good, as in the original (GT98).
 public partial class TerrainViewerApp
 {
-    private AreaSceneryAnimation? _sceneryAnimation;
-    private AreaSceneryHost? _sceneryHost;
+    private protected AreaSceneryAnimation? _sceneryAnimation;
+    private protected AreaSceneryHost? _sceneryHost;
     // The plan the loops were made from (not the load result, which a retired generation must be free to release).
     private AreaScenePlan? _sceneryStamp;
-    private Dictionary<AreaObjectKey, AreaDrawCommand> _sceneryBodies = [];
+    private protected Dictionary<AreaObjectKey, AreaDrawCommand> _sceneryBodies = [];
     // The occupancy revision the beds were last drawn at (ARC-WORLD-1162).
     private long _bedRevisionDrawn = -1;
 
     /// <summary>The scenery host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed). The goal-step router goes through this; <see cref="ProcessAreaSceneryAnimation"/> replaces the stale host.</summary>
-    private AreaSceneryHost? ShownSceneryHost => _sceneryHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
+    private protected AreaSceneryHost? ShownSceneryHost => _sceneryHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
 
     /// <summary>Per frame: a newly shown map (or session) gets its loops and their runs; a loop whose run moved a frame redraws the scenery's body.</summary>
-    private void ProcessAreaSceneryAnimation()
+    private protected void ProcessAreaSceneryAnimation()
     {
         if (_readyArea is not { } area || _areaSession is not { } session || HeroWorldCell() is null)
         {

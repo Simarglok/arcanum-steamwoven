@@ -13,13 +13,13 @@ namespace Arcanum.TerrainViewer;
 // not active, 0x45D790). In a turn-based round the hero gets up only on its own subturn, paying the get-up's 5 action points (A3, CT3).
 public partial class TerrainViewerApp
 {
-    private readonly AreaHeroKnockdown _heroKnockdown = new();
+    private protected readonly AreaHeroKnockdown _heroKnockdown = new();
     // The session's identity and the map generation the knockdown follows (no reference to the result, which a reload must free).
     private (Arcanum.Session.GameSessionOwnerIdentity? Session, long? Generation, ActorDiagnosticProfile? Profile) _heroKnockdownFor;
     private long? _heroKnockdownMs;
     private int _heroKnockdownOctant;
     // ARC-DEV-189 (MIG13 S13c): the hero's knock-down goal (62) forces the fall while it runs: a knock-down result leaves the hero conscious, so its life state alone does not show it.
-    private bool _heroForcedDown;
+    private protected bool _heroForcedDown;
     // ARC-COMBAT-1793: the dying animation (7, 17, 18 or 19) the hero's dying goal (31) named at its death, read from the goal's frame before the fall starts; 0 when none was seen (a hero that was already
     // down when killed, a death found at a rebase after a load or a map change, a goal the host did not run): the hero then falls plain, as before.
     private int _heroDyingAnimation;
@@ -48,12 +48,12 @@ public partial class TerrainViewerApp
 
     /// <summary>The hero lies or is down in the session: it takes no world command.</summary>
     // ARC-DEV-189: a knock-down result on a conscious hero lies from the start of its goal 62 (the forced fall), before the viewer's fall plays; the viewer's own get-up stage is the machine's Lying.
-    private bool HeroLyingDown => _heroKnockdown.Lying || _heroForcedDown || _areaSession?.QueryHeroLife()?.Status is { IsDead: true } or { IsUnconscious: true }
+    private protected bool HeroLyingDown => _heroKnockdown.Lying || _heroForcedDown || _areaSession?.QueryHeroLife()?.Status is { IsDead: true } or { IsUnconscious: true }
         || ShownHeroRunsHost?.DownRun is { Bottom.Goal: Arcanum.Simulation.Goals.GoalType.KnockDown };
 
     /// <summary>Per world frame, before the hero's input: follows the session hero's consciousness and moves the fall or the get-up on
     /// by the world clock.</summary>
-    private void ProcessHeroKnockdown()
+    private protected void ProcessHeroKnockdown()
     {
         if (_readyArea is not { } area || _readyMode != TerrainViewerMode.Area || _areaSession is not { } session
             || _worldActor.Session is not AreaGridSession grid || session.QueryHeroLife()?.Status is not { } status)

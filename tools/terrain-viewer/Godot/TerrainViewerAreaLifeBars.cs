@@ -9,11 +9,11 @@ namespace Arcanum.TerrainViewer;
 // life through the combat host's values on the shown map (a visiting companion's on its home map). Plain Godot controls.
 public partial class TerrainViewerApp
 {
-    private AreaHeroGauges? _heroGauges;
-    private (Arcanum.Session.GameSessionOwner? Session, long Revision, bool Shown, bool InBars, bool Hidden, object? Font)? _heroGaugeStamp;
+    private protected AreaHeroGauges? _heroGauges;
+    private protected (Arcanum.Session.GameSessionOwner? Session, long Revision, bool Shown, bool InBars, bool Hidden, object? Font)? _heroGaugeStamp;
     // Automated runs draw the gauges only when their smoke asks (or the interface bars are drawn), as the bars (ARC-UI-018), so the
     // readback smokes see the scene they expect.
-    private bool _lifeBarsForSelfTest;
+    private protected bool _lifeBarsForSelfTest;
 
     /// <summary>Shows the PC's gauges while a session with a hero drives crash-site-area: in the interface bar's vials while the bars
     /// are shown, else in their own panel while no window is open, and over any window or dialog while F10 has hidden the bar
@@ -36,12 +36,12 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>A companion's life by identity (ARC-DEV-076, MIG3): its combat values wherever it stands, or null when the host has none.</summary>
-    private AreaLife? CompanionLife(AreaCompanion companion) =>
+    private protected AreaLife? CompanionLife(AreaCompanion companion) =>
         _areaSession is { } session && _combatHost is { } host ? AreaLife.Of(session, host, companion.Entity) : null;
 
     /// <summary>The hovered object's bars: a companion's or an NPC's life with whether it follows the PC (CH8's
     /// "current/maximum"), or null for anything else (no combat values, not a critter).</summary>
-    private (AreaLife Life, bool PcSide)? HoverLife(AreaObjectKey key)
+    private protected (AreaLife Life, bool PcSide)? HoverLife(AreaObjectKey key)
     {
         if (_areaSession is not { } session || _combatHost is not { } host || _readyMode != TerrainViewerMode.Area) return null;
         if (_areaCompanions?.Companions.FirstOrDefault(c => c.Speaker.Row.Key == key) is { } companion)
@@ -51,6 +51,4 @@ public partial class TerrainViewerApp
     }
 
     internal AreaHeroGauges? HeroGaugesForSelfTest => _heroGauges;
-    internal (int Health, string HealthText, int Fatigue, string FatigueText, bool Poisoned)? HoverBarsForSelfTest =>
-        _hoverPanel?.Visible == true ? _hoverBars?.ValuesForSelfTest : null;
 }

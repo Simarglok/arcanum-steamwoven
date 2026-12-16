@@ -18,8 +18,8 @@ namespace Arcanum.TerrainViewer;
 // the item use and the held cursor are not ready and say so. ARC-UI-1113: the pick pocket button arms the pick pocket's cursor.
 public partial class TerrainViewerApp
 {
-    private string? _hotkeyNotice;
-    private int _hotkeyActivations;
+    private protected string? _hotkeyNotice;
+    private protected int _hotkeyActivations;
 
     private bool HotkeysActive => SpellMapActive && _areaSession?.QueryHero() is not null;
 
@@ -112,7 +112,7 @@ public partial class TerrainViewerApp
     private bool SpellEndsDialog(int spell) => SpellCasterNow() is not null && _spellRecords is { } records && spell >= 0 && spell < records.Length && records[spell].Data.Enabled;
 
     /// <summary>The activation (0x54FCF0): the PC's test, then the entry's type.</summary>
-    private void ActivateHotkey(HotkeyEntry entry, string key)
+    private protected void ActivateHotkey(HotkeyEntry entry, string key)
     {
         var session = _areaSession!;
         var life = session.QueryHeroLife()?.Status;
@@ -184,7 +184,7 @@ public partial class TerrainViewerApp
     }
 
     // The hotkey wear (0x550000): the slot's occupant goes back to the pack; a refusal leaves both where they were. Null when worn.
-    private string? WearFromHotkey(GameSessionOwner session, string item, EquipmentSlot slot)
+    private protected string? WearFromHotkey(GameSessionOwner session, string item, EquipmentSlot slot)
     {
         if (WornSlotOf(session, item) == slot) return null;
         if (_inventoryHost?.Wearable(session, item, _areaKitWear) is not { } wearable) return $"{item} has no wear values here";

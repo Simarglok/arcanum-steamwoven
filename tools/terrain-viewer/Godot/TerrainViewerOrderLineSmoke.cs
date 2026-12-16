@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-2305 (ledger BM5): the typed order line, a part of the "companion-click" stage (it needs the joined companion the stage already has): Enter opens bar mode 7 with the Legacy
     // art and an empty text, typed characters edit it (Backspace), Enter sends "name wait" to the follower he names and closes the line, an empty Enter closes it and sends nothing, and

@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-1364 (ledger GB15), part of the bar smoke (ARC_AREA_MAP_SMOKE_ONLY=bar): the top strip's buttons light from game events through the
     // production route (the session's writes and the level-up hook), the art on the button is the lit art, the button's own window puts the light

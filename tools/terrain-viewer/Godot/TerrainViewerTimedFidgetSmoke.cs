@@ -9,7 +9,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private string? _timedFidgetNpc;
     // ARC-COMBAT-3979 native observation (stage "fidget", only when named, map mode with --hero, AI on, the start map): the chain arms by itself and its event falls due within the first 4 s

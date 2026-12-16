@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-3623 (ledger IB1-IB5), part of ARC_AREA_MAP_SMOKE_ONLY=bar: F10 hides both strips and the compact panel takes the
     // gauges; Ctrl+F10 and a release without its press do nothing; the inventory, sheet and logbook bring the hidden bar back and

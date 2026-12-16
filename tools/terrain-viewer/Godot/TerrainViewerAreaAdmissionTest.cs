@@ -88,7 +88,7 @@ public static partial class TerrainViewerSelfTest
                                 || (Math.Abs(c.R*255-24)<=2 && Math.Abs(c.G*255-218)<=2 && Math.Abs(c.B*255-236)<=2)) visible++;
                         }
                         if(visible==0) throw new InvalidOperationException($"AREA sparse fixture not visibly rendered main={ReferenceEquals(viewport,host.GetViewport())} size={size} zoom={zoom} offset={offset} reflected={reflected} transform={viewport.CanvasTransform} visibleCommands={canvas.AreaVisibleCount}");
-                        var admitted=TerrainViewerApp.TryAreaPixel(command,frames,canvas.AreaVisibleCommands,image,viewport,null,null,zoom,out _,out var diagnostic);
+                        var admitted=ViewerToolsApp.TryAreaPixel(command,frames,canvas.AreaVisibleCommands,image,viewport,null,null,zoom,out _,out var diagnostic);
                         if(diagnostic.UniqueScreenCenters!=diagnostic.Admitted+diagnostic.Rejections.Values.Sum())
                             throw new InvalidOperationException("AREA admission first-rejection partition");
                         evidence.Add(new{MainViewport=ReferenceEquals(viewport,host.GetViewport()),size.X,size.Y,Zoom=zoom,Offset=offset.ToString(),reflected,VisiblePalettePixels=visible,Admitted=admitted,Diagnostic=diagnostic});
@@ -111,7 +111,7 @@ public static partial class TerrainViewerSelfTest
                             using(var opaque=viewport.GetTexture().GetImage())
                             {
                                 AssertPixel(opaque,121,111,10,20,200,255);
-                                if(TerrainViewerApp.TryAreaPixel(command,coveredFrames,canvas.AreaVisibleCommands,opaque,viewport,null,null,zoom,out _,out var denied)
+                                if(ViewerToolsApp.TryAreaPixel(command,coveredFrames,canvas.AreaVisibleCommands,opaque,viewport,null,null,zoom,out _,out var denied)
                                     || denied.Rejections.GetValueOrDefault("later-alpha")==0)
                                     throw new InvalidOperationException("AREA_NEAREST_OPAQUE_OCCLUDER_ADMITTED");
                             }
@@ -124,7 +124,7 @@ public static partial class TerrainViewerSelfTest
                             canvas.PublishArea(coveredPlan,holeFrames,synthetic.Result.ActorPlan!,input,cache);await Settle();
                             using var hole=viewport.GetTexture().GetImage();
                             AssertPixel(hole,121,111,231,37,19,255);
-                            if(!TerrainViewerApp.TryAreaPixel(command,holeFrames,canvas.AreaVisibleCommands,hole,viewport,null,null,zoom,out var through,out _))
+                            if(!ViewerToolsApp.TryAreaPixel(command,holeFrames,canvas.AreaVisibleCommands,hole,viewport,null,null,zoom,out var through,out _))
                                 throw new InvalidOperationException("AREA_NEAREST_TRANSPARENT_HOLE_REJECTED");
                             using var value=System.Text.Json.JsonSerializer.SerializeToDocument(through);
                             if(value.RootElement.GetProperty("SourceX").GetInt32()!=3 || value.RootElement.GetProperty("SourceY").GetInt32()!=3

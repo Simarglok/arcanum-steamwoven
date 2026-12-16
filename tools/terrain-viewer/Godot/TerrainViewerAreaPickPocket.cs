@@ -21,14 +21,14 @@ public partial class TerrainViewerApp
 {
     // ARC-DEV-110 (MIG16 S3): the armed skill is interface mode 2 (skill target) on the viewer's stack, read as PickPocketArmed.
     // The NPC whose pocket the window shows in steal mode, and the press waiting for its walk.
-    private string? _pickPocketVictim;
+    private protected string? _pickPocketVictim;
 
     /// <summary>The last attempt's result and consequences, for the smoke.</summary>
-    private (SessionPickPocketResult Result, AreaPickPocketCaught? Caught)? _lastPickPocket;
-    private AreaPickPocketStart? _lastPickPocketStart;
+    private protected (SessionPickPocketResult Result, AreaPickPocketCaught? Caught)? _lastPickPocket;
+    private protected AreaPickPocketStart? _lastPickPocketStart;
 
     /// <summary>The palette's Pick pocket: the next left press on an NPC picks its pocket.</summary>
-    private void ArmPickPocket()
+    private protected void ArmPickPocket()
     {
         if (_areaSession?.QueryHero() is null || !InventoryActive) { _inventoryStatus = "pick pocket: no hero or no area inventory"; RefreshAreaStatus(); return; }
         if (AreaAiHostNow() is null) { _inventoryStatus = "pick pocket: not ready (the map's AI host is off)"; RefreshAreaStatus(); return; }
@@ -92,7 +92,7 @@ public partial class TerrainViewerApp
         if (target.StartsWith("pp:", StringComparison.Ordinal)) _pickPocketPending = (target[3..], item, plant);
     }
 
-    private void CancelPickPocket(string why)
+    private protected void CancelPickPocket(string why)
     {
         // The skill run waiting or walking on the table goes with the cancel; so does an attempt not yet made.
         try { _heroRunsHost?.EndSkill("ROUTE_STOPPED_BY_SKILL_END"); }
@@ -123,7 +123,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The frame's safe point of the pick pocket: the attempt goal 86 asked for is made, or the window says the run ended without it.</summary>
-    private void ProcessPickPocketPending()
+    private protected void ProcessPickPocketPending()
     {
         if (_pickPocketPending is { } asked)
         {
@@ -144,7 +144,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The start's rules (PP1) on an NPC the hero sees: the steal window, a body's loot, or a refusal.</summary>
-    private void StartPickPocket(string npc)
+    private protected void StartPickPocket(string npc)
     {
         _lastPickPocketStart = null;
         if (_areaSession is not { } session || AreaAiHostNow() is not { } ai || _combatHost is not { } combat) { _inventoryStatus = "pick pocket: not ready"; RefreshAreaStatus(); return; }

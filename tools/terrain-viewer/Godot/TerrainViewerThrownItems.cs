@@ -12,7 +12,7 @@ public partial class TerrainViewerApp
     // same script at both points: it transforms the item into a critter of a basic prototype (action 40), makes it follow the PC (21) or has it attack everyone in the vicinity (36). The hook is the thrown item's landing
     // (EndOnTile, after the session's landing): a strike that hit runs point 7 with the struck object as the extra object, a strike that missed or hit a wall and a flight that ended short run point 8. An NPC's thrown
     // item runs none (it is the AI's grenade: no script is attached to the installed ones).
-    private readonly List<AreaThrownItemRun> _thrownItemRunsForSelfTest = [];
+    private protected readonly List<AreaThrownItemRun> _thrownItemRunsForSelfTest = [];
 
     /// <summary>The runs of thrown items' scripts since the smoke last cleared the list (smoke stages read it).</summary>
     internal IReadOnlyList<AreaThrownItemRun> ThrownItemRunsForSelfTest => _thrownItemRunsForSelfTest;

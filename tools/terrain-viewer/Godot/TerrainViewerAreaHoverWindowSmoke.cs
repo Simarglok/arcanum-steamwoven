@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // the pointer is not darker and at least one channel is brighter unless already full, and describes it in the message window (an item's
 // window, or the object's image and name) without the floating tooltip; leaving it takes the highlight and the window away. A
 // click-through body under a point is never the pick. ARC_AREA_HOVER_WINDOW_CAPTURE saves in-app readbacks to the caller's ignored path.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunAreaHoverWindowSmokeAsync()
     {

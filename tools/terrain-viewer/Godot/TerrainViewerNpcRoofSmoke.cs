@@ -9,7 +9,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-WORLD-2792 native observation (stage "npc-roof", only when named, map mode with --hero, AI on, the main map at --sector 1450,1323): the roof covers a body by the tile it stands on now (RF10), not by its T0 tile.
     // Farkhus (the shack's NPC, stored off in the map data and switched on by his heartbeat's toggle state, script 2791) stands inside the roofed shack at T0. The stage switches him on, lets the AI host walk him out of the

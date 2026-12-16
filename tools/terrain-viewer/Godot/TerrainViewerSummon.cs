@@ -25,7 +25,7 @@ public partial class TerrainViewerApp
     private readonly HashSet<string> _createdLoopNone = new(StringComparer.Ordinal);
 
     /// <summary>ARC-DEV-352: the type, object flags and scenery flags of the module's prototype file <paramref name="file"/>, or null when it does not read.</summary>
-    private SessionSummonPrototype? SummonPrototypeOf(int file)
+    private protected SessionSummonPrototype? SummonPrototypeOf(int file)
     {
         if (_createdPrototypeRead is not { } read) return null;
         if (!ReferenceEquals(_summonPrototypesRead, read)) { _summonPrototypes.Clear(); _summonPrototypesRead = read; }
@@ -48,7 +48,7 @@ public partial class TerrainViewerApp
     }
 
     // The creation notices and inventories queued for the summoned critters, for the smokes.
-    private readonly List<string> _summonedCrittersForSelfTest = [];
+    private protected readonly List<string> _summonedCrittersForSelfTest = [];
 
     /// <summary>
     /// ARC-MAGIC-053 (E1-e, SUM5, TG9): a critter the Summon component made on the shown map is handed to the resolver and the AI host at once (the record's next components, the ObjFlag and EyeCandy lines on
@@ -76,7 +76,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-352 (EC11, EC14): per frame, the eye-candy callbacks reached since the last frame call their runs back (the CALLBACK or END_CALLBACK action), in order; the log follows.</summary>
-    private void ProcessEyeCandyCallbacks()
+    private protected void ProcessEyeCandyCallbacks()
     {
         if (ShownEyeCandyHost is { Callbacks.Count: > 0 } shown)
         {

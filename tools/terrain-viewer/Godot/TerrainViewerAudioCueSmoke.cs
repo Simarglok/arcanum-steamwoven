@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-UI-042 native smoke on the original installation: the hero's tile has a footstep class and a footstep cue
     /// plays one of the original's footstep ids on the effects channel; a source far to the right (beyond the large maximum

@@ -26,27 +26,27 @@ namespace Arcanum.TerrainViewer;
 // map), with no game time and no discovered area. Without the debug mode there is no area list and no teleport.
 public partial class TerrainViewerApp
 {
-    private AreaWorldMapPanel? _worldMapPanel;
-    private AreaWorldMap? _worldMap;
-    private string? _worldMapStatus;
+    private protected AreaWorldMapPanel? _worldMapPanel;
+    private protected AreaWorldMap? _worldMap;
+    private protected string? _worldMapStatus;
     private string? _worldMapMessage;
     private Task<AreaWorldMapDataLoad>? _worldMapDataTask;
     private string? _worldMapDataModule;
-    private AreaWorldMapDataLoad? _worldMapData;
+    private protected AreaWorldMapDataLoad? _worldMapData;
     // ARC-UI-073: the original look's art and tiles, read once a module beside the data (null without a game folder or when they did not read).
-    private Task<AreaWorldMapArtContent>? _worldMapArtTask;
-    private AreaWorldMapArtLook? _worldMapArtLook;
+    private protected Task<AreaWorldMapArtContent>? _worldMapArtTask;
+    private protected AreaWorldMapArtLook? _worldMapArtLook;
     private bool _worldMapArtAdopted;
     // ARC-UI-084: the town-map files, opened beside the data for the same module (null without a game folder or when they did not open).
-    private Task<AreaTownMapSource?>? _townMapTask;
+    private protected Task<AreaTownMapSource?>? _townMapTask;
     private AreaTownMapSource? _townMapSource;
     // The smoke's journey part needs the walkable world, which a PC in a town-map sector does not have: after its town checks it sets this (smoke only).
-    private bool _worldMapTownGateOffForSmoke;
-    private bool WorldMapOpen => WindowOpen(InterfaceMode.WorldMap);
-    private bool WorldMapActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area && _readyMapName is not null;
+    private protected bool _worldMapTownGateOffForSmoke;
+    private protected bool WorldMapOpen => WindowOpen(InterfaceMode.WorldMap);
+    private protected bool WorldMapActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area && _readyMapName is not null;
 
     // ARC-SCRIPT-1358: the session whose talk ended with an l: reply; the map opens once the dialog window has left the stack.
-    private Arcanum.Session.GameSessionOwner? _dialogWorldMapPending;
+    private protected Arcanum.Session.GameSessionOwner? _dialogWorldMapPending;
     private int _dialogWorldMapWaits;
 
     /// <summary>An <c>l:</c> reply ended the conversation (<see cref="Arcanum.Scripting.Dialog.DialogEndKind.WorldMapWindow"/>): the world map opens as
@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
         _dialogWorldMapPending = _areaSession;
     }
 
-    private void TakeDialogWorldMap()
+    private protected void TakeDialogWorldMap()
     {
         if (_dialogWorldMapPending is not { } session) return;
         if (!ReferenceEquals(session, _areaSession) || !WorldMapActive) { _dialogWorldMapPending = null; return; }
@@ -93,14 +93,14 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The town-map files once their background open is done (null before, and when they did not open).</summary>
-    private AreaTownMapSource? AdoptTownMapSource()
+    private protected AreaTownMapSource? AdoptTownMapSource()
     {
         if (_townMapSource is null && _townMapTask is { IsCompletedSuccessfully: true } task) _townMapSource = task.Result;
         return _townMapSource;
     }
 
     /// <summary>Builds the window's textures once the background read is done; the window keeps the diagnostic look until then and when the art did not read.</summary>
-    private AreaWorldMapArtLook? AdoptWorldMapArt()
+    private protected AreaWorldMapArtLook? AdoptWorldMapArt()
     {
         if (_worldMapArtAdopted || _worldMapArtTask is not { IsCompleted: true } task) return _worldMapArtLook;
         _worldMapArtAdopted = true;
@@ -130,7 +130,7 @@ public partial class TerrainViewerApp
         return _worldMapArtLook;
     }
 
-    private void AdoptWorldMapData()
+    private protected void AdoptWorldMapData()
     {
         if (_worldMapData is not null || _worldMapDataTask is not { IsCompleted: true } task) return;
         _worldMapData = task.IsCompletedSuccessfully ? task.Result
@@ -139,7 +139,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-048 world-map data status={_worldMapData.Status} detail={_worldMapData.Detail}");
     }
 
-    private void OpenWorldMap()
+    private protected void OpenWorldMap()
     {
         if (!WorldMapActive || !WindowCanOpen(InterfaceMode.WorldMap)) return;
         // ARC-WORLD-1159 (0x560720): the opener is refused (message 602) for 4,000 real milliseconds after an encounter.
@@ -252,7 +252,7 @@ public partial class TerrainViewerApp
     // radius). The viewer watches the hero's committed cell once per frame; a cell outside the town's picture reveals nothing.
     private (GameSessionOwner? Session, long X, long Y, int Town) _townRevealLast;
 
-    private void RevealWalkedTownMapCell()
+    private protected void RevealWalkedTownMapCell()
     {
         if (!WorldMapActive || _areaSession is not { } session || _worldActor.Session is not AreaGridSession) return;
         var (x, y) = PcCell();
@@ -269,14 +269,14 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>WM65: the town-map number of the sector the PC stands in, read from the sectors the shown map loaded (0 = none).</summary>
-    private (long X, long Y) PcCell()
+    private protected (long X, long Y) PcCell()
     {
         if (_worldActor.Session is not AreaGridSession located) return default;
         var at = located.Chart.ToWorld(located.State.CommittedCell);
         return (at.X, at.Y);
     }
 
-    private int PcTownMapNumber()
+    private protected int PcTownMapNumber()
     {
         if (_readyArea is not { } area || _worldActor.Session is not AreaGridSession located) return 0;
         var at = located.Chart.ToWorld(located.State.CommittedCell);
@@ -307,7 +307,7 @@ public partial class TerrainViewerApp
             ? AreaTownNotes.Restore(saved.Notes.Select(n => new AreaTownNote(n.Id, n.Flags, n.PixelX, n.PixelY, n.Type, n.Text)), saved.NextId)
             : new AreaTownNotes();
 
-    private bool RecordTownNotes(GameSessionOwner session, int town, AreaTownNotes notes)
+    private protected bool RecordTownNotes(GameSessionOwner session, int town, AreaTownNotes notes)
     {
         var result = session.RecordTownNotes(session.Version, town, notes.NextId, [.. notes.Items.Select(n => new SessionTownNote(n.Id, n.Flags, n.PixelX, n.PixelY, n.Type, n.Text))]);
         if (result.Disposition == GameSessionDisposition.Rejected) GD.Print($"ARC-UI-104 town map {town} notes refused: {result.Failure}");
@@ -316,7 +316,7 @@ public partial class TerrainViewerApp
 
     // ARC-UI-110 (Steamwoven rules): the notes of the map view and of the continent view live in the session like the towns' (`story.mapNotes`, schema 82); the window works on a
     // list read from it and hands the list back when the quill changed it.
-    private static AreaTownNotes MapNotesOf(GameSessionOwner session, int view) =>
+    private protected static AreaTownNotes MapNotesOf(GameSessionOwner session, int view) =>
         session.QueryMapNotes(view) is { } saved
             ? AreaTownNotes.Restore(saved.Notes.Select(n => new AreaTownNote(n.Id, n.Flags, n.PixelX, n.PixelY, n.Type, n.Text)), saved.NextId)
             : new AreaTownNotes();
@@ -353,7 +353,7 @@ public partial class TerrainViewerApp
             : [];
 
     // ARC-UI-092, WM89, WM107, WM108: Travel in the town map closes the window and walks the PC to the first waypoint like a ground click; the other waypoints are stacked in the same run (ARC-DEV-322).
-    private void StartTownTravel()
+    private protected void StartTownTravel()
     {
         if (!WorldMapOpen || _townWaypoints.Count == 0 || _worldActor.Session is not AreaGridSession located) return;
         var tiles = _townWaypoints.Items.Select(w => w.Location).ToList();
@@ -396,7 +396,7 @@ public partial class TerrainViewerApp
         catch (OverflowException) { return HeroRequestOutcome.Ignored; } // a tile far outside the chart: no walk to it
     }
 
-    private readonly AreaTownWaypoints _townWaypoints = new();
+    private protected readonly AreaTownWaypoints _townWaypoints = new();
     private (GameSessionOwner Session, int Map, int Town) _townWaypointsKey;
 
     /// <summary>
@@ -405,7 +405,7 @@ public partial class TerrainViewerApp
     /// straight-line retry) must find the path. Blockers are the route planner's (walls, scenery, creatures it knows, doors); whether the original also refuses a target
     /// holding a creature, container or scenery is read as F1 (WM118). The original's stale search budget (WM115) is a technical flaw not reproduced: each test has its own budget.
     /// </summary>
-    private bool TownPathExists((long X, long Y) start, (long X, long Y) target)
+    private protected bool TownPathExists((long X, long Y) start, (long X, long Y) target)
     {
         if (start == target || Math.Abs(start.X - target.X) >= 32 || Math.Abs(start.Y - target.Y) >= 32) return false;
         if (_worldActor.Session is not AreaGridSession located || WorldRoute(located) is not { } route) return false;
@@ -420,7 +420,7 @@ public partial class TerrainViewerApp
         catch (OverflowException) { return false; }
     }
 
-    private void WorldMapWaypoint(Func<AreaWorldMapRefusal> add, string what)
+    private protected void WorldMapWaypoint(Func<AreaWorldMapRefusal> add, string what)
     {
         if (!WorldMapOpen || _worldMap is null) return;
         var refusal = add();
@@ -488,7 +488,7 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    private void RenderWorldMap(string? message)
+    private protected void RenderWorldMap(string? message)
     {
         _worldMapMessage = message;
         _worldMapPanel?.Render(message);
@@ -528,7 +528,7 @@ public partial class TerrainViewerApp
 
     // The step's game time: a jump of game and animation time (TL26), through the session alone; the events it made due fire in the same frame step
     // (the pass that follows the step), and the lighting follows the hour changed it reports (TickAreaClock).
-    private void JumpWorldMapClock(long gameMs)
+    private protected void JumpWorldMapClock(long gameMs)
     {
         var result = _areaSession!.JumpClocks(_areaSession.QueryClockSnapshot().Token, gameMs);
         if (result.Disposition == Arcanum.Simulation.Clock.ClockMutationDisposition.Rejected) GD.Print("ARC-UI-048 clock refused " + result.Failure);
@@ -554,7 +554,7 @@ public partial class TerrainViewerApp
     /// and an arrival is taken whenever its sector is loaded, walkable or not). ARC-DEV-115 (MIG11 S4, WT12, RL24, RL29): the landing is
     /// the session's change of place (caller <see cref="ChangeOfPlaceCaller.WorldMapLanding"/>, blank-screen flag alone), requested for
     /// the start map and pinged in the same frame (<see cref="TerrainViewerApp.RequestWorldMapLanding"/>).</summary>
-    private void LandWorldMap(TravelLocation landing, string why, bool teleport = false, ChangeOfPlaceCaller caller = ChangeOfPlaceCaller.WorldMapLanding,
+    private protected void LandWorldMap(TravelLocation landing, string why, bool teleport = false, ChangeOfPlaceCaller caller = ChangeOfPlaceCaller.WorldMapLanding,
         ChangeOfPlaceFlags flags = AreaChangeOfPlace.LandingFlags, bool? onStartMap = null)
     {
         var steps = _worldMap?.Steps ?? 0; var hours = (_worldMap?.GameMs ?? 0) / WorldJourney.MsPerSector;
@@ -581,14 +581,14 @@ public partial class TerrainViewerApp
     }
 
     // W, a controller cancel or the button (Escape is the menu's key, not this window's): before the journey the panel closes; during it the PC lands where it stands (WT12).
-    private void CloseWorldMapByPlayer()
+    private protected void CloseWorldMapByPlayer()
     {
         if (!WorldMapOpen || _worldMap is null) return;
         if (_worldMap.Travelling) { LandWorldMap(_worldMap.Cancel(), "cancelled"); return; }
         EndWorldMap();
     }
 
-    private void EndWorldMap()
+    private protected void EndWorldMap()
     {
         if (_worldMapPanel is null || !WorldMapOpen) { _worldMap = null; return; }
         GD.Print("ARC-UI-048 world map closed");

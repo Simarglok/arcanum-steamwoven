@@ -19,10 +19,9 @@ namespace Arcanum.TerrainViewer;
 // follower never stops short (a denied step, no route or a partial corridor fails the smoke at once), the actor's cell
 // changes by no more than a second's run a frame, every window move publishes it on the cell it stood on, inside the new
 // core and drawn, and no move is given up. Named on another map, the stage fails (it would prove nothing).
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private const string WalkMap = "Arcanum1-024-fixed";
-    private CancellationTokenSource? _walkPlanCancellation;
     // A second's walk is at most 6 steps: the run takes 9 steps in 1.578 s (ARC-WORLD-020 native smoke).
     // ARC-DEV-4445/4490 (viewer rules S2b): the stage is always a stub (--all does not change it): it plans and walks only to WalkSampleGoal, route cell 71 of the full route, the first
     // window move and its drawn window (the route over the windows, its steering, the move decisions and the actor's cell on each move are the headless QuestScenarioWindowWalkRealDataTests over the

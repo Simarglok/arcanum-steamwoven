@@ -17,8 +17,8 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private (GameSessionOwner Session, AreaConversationHost Host, string Entity, int Speaker)? _npcSheetPending;
-    private AreaNpcSheetPages? _sheetNpc;
-    private string? _sheetNpcStatus;
+    private protected AreaNpcSheetPages? _sheetNpc;
+    private protected string? _sheetNpcStatus;
     // ARC-UI-1127: the critter an Identify cast named (session, the cast host's id, its map row) waits here until nothing else owns input.
     private (GameSessionOwner Session, string Entity, AreaObjectRecord Row)? _identifySheetPending;
     // ARC-RES-1327 (E8-g, ledger XR3, XR4): the container an Identify cast named waits for its inventory window in mode 4 (See Contents), the item for its description window.
@@ -29,9 +29,9 @@ public partial class TerrainViewerApp
     // ARC-UI-1411 (ledger XR4): the portal or scenery an Identify cast named waits for its object window (the hover window's, 0x57CCF0).
     private (GameSessionOwner Session, AreaObjectKey Key)? _identifyObjectPending;
     /// <summary>The last Identify portal or scenery window's object type and whether the object window was drawn for it, for the smoke.</summary>
-    internal (AreaObjectKey Key, bool Shown)? LastIdentifyObjectForSelfTest { get; private set; }
+    internal (AreaObjectKey Key, bool Shown)? LastIdentifyObjectForSelfTest { get; private protected set; }
     /// <summary>The last Identify item description's item and whether the item window was drawn for it, for the smoke.</summary>
-    internal (string Item, bool Shown)? LastIdentifyDescriptionForSelfTest { get; private set; }
+    internal (string Item, bool Shown)? LastIdentifyDescriptionForSelfTest { get; private protected set; }
 
     /// <summary>The last Identify sheet's entity and whether it opened, for the smoke.</summary>
     internal (string Entity, bool Opened)? LastIdentifySheetForSelfTest { get; private set; }
@@ -111,13 +111,13 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>A c-e reply ended the conversation (<see cref="Arcanum.Scripting.Dialog.DialogEndKind.NpcSheetWindow"/>): the sheet opens for the speaker once nothing else owns input.</summary>
-    private void QueueDialogNpcSheet(AreaConversationHost host, (string Entity, int Speaker) speaker)
+    private protected void QueueDialogNpcSheet(AreaConversationHost host, (string Entity, int Speaker) speaker)
     {
         GD.Print($"ARC-UI-088 dialog npc sheet speaker={speaker.Entity}");
         _npcSheetPending = (_areaSession!, host, speaker.Entity, speaker.Speaker);
     }
 
-    private void TakeDialogNpcSheet()
+    private protected void TakeDialogNpcSheet()
     {
         TakeIdentifySheet();
         if (_npcSheetPending is not { } pending) return;

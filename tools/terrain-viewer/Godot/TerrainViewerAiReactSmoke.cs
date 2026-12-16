@@ -13,7 +13,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-1660: the cast refuses without a line of fire (spell.mes 604, 0x456BC0), so the victim choice tests the line from the hero's cell as the cast map does (the same trace) before taking an animal.
     private bool ClearLineOfFire(AreaStepCell heroWorld, AreaObjectRecord victim)

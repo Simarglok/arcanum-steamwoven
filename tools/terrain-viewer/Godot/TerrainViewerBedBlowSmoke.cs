@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-COMBAT-2167 (stage "bed-blow", only when named, with --hero, on the Crash Site cave): the viewer glue of the hero's blow on an occupied bed (ARC-COMBAT-1942, 0x4B3170 SC16). A living cave NPC is seated in one of the cave's
     // beds with the occupancy's seat and the sleeping flags 0x1000 and 0x100 (what the host's standpoint seat writes; its bed record and latch are not), the hero stands next to the bed in combat mode and Alt-clicks it. The first blow takes the sleeper out of the bed

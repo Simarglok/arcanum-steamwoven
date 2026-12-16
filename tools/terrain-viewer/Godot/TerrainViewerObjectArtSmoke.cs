@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>
     /// ARC-SCRIPT-1735 (E5-a tail, ledger NS5, NS9) native observation (stage "object-art", only when named, with --hero, on a map window with the inventory active): a scenery of the shown map takes another art id the way a script's

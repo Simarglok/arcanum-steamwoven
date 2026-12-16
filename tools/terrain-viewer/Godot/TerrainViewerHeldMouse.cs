@@ -12,31 +12,23 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // The held flag 0x64C6D8: a tile walk press happened and the left button has not been released since.
-    private bool _heldWalkFlag;
+    private protected bool _heldWalkFlag;
     // The left button's stamp (0x6046EC): the real clock (ms) of its last press record; null when no press the world took is held.
     private ulong? _leftStampMs;
-    private int _heldRepeats;
+    private protected int _heldRepeats;
     // Self-test hooks: the button state, the clock and the pointer (a point and whether a control covers it) of an automated run.
     // A left press that arrived through the input events and has not yet reached the mode-0 handler (the armed cursors and skills take their presses on the press; the repeat is for the ordinary mode-0 press only).
     private bool _pressFromInput;
-    private bool? _leftDownForSelfTest;
-    private ulong? _clockMsForSelfTest;
-    private (Vector2 Point, bool OverGui)? _heldPointerForSelfTest;
-
-    /// <summary>Repeats the polled mouse posted for a held left button (a smoke and the diagnostic line read it).</summary>
-    internal int HeldMouseRepeats => _heldRepeats;
+    private protected bool? _leftDownForSelfTest;
+    private protected ulong? _clockMsForSelfTest;
+    private protected (Vector2 Point, bool OverGui)? _heldPointerForSelfTest;
     internal bool HeldWalkFlag => _heldWalkFlag;
-
-    internal void HeldMouseForSelfTest(bool? leftDown, ulong? clockMs, (Vector2 Point, bool OverGui)? pointer)
-    {
-        _leftDownForSelfTest = leftDown; _clockMsForSelfTest = clockMs; _heldPointerForSelfTest = pointer;
-    }
 
     private bool LeftButtonDown => _leftDownForSelfTest ?? Godot.Input.IsMouseButtonPressed(MouseButton.Left);
     private ulong HeldClockMs => _clockMsForSelfTest ?? Time.GetTicksMsec();
 
     /// <summary>A left press the world's click handler takes stamps the button (the poll's first record) when the button is really down.</summary>
-    private void NoteLeftPress()
+    private protected void NoteLeftPress()
     {
         _pressFromInput = false;
         // Only a button that is down can be held: a press fed in with no button state behind it (a smoke's, an event with no real button) is released at once and has no repeats.
@@ -44,13 +36,13 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The release of the left button: the flag is cleared and the stamp dropped (the walk goes on, GT112).</summary>
-    private void NoteLeftRelease() { _leftStampMs = null; _heldWalkFlag = false; }
+    private protected void NoteLeftRelease() { _leftStampMs = null; _heldWalkFlag = false; }
 
     /// <summary>
     /// The polled mouse of one frame (0x4FF5A0): a released button ends the hold; a held one whose stamp is more than 250 ms old (<see cref="HeroInputRules.HeldRepeatDue"/>) posts an ordinary press at the pointer's
     /// point now, with the modifier keys now (GT107, GT111), and stamps again.
     /// </summary>
-    private void PollHeldMouse()
+    private protected void PollHeldMouse()
     {
         if (!LeftButtonDown) { if (_leftStampMs is not null || _heldWalkFlag) NoteLeftRelease(); return; }
         if (_leftStampMs is not { } stamp || !_worldFocused) return;

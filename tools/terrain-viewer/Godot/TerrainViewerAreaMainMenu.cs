@@ -32,28 +32,28 @@ public partial class TerrainViewerApp
 {
     /// <summary>ARC-UI-012: what the start scene does once it is published: open the main menu again, or start a new game as a hero.</summary>
     /// <summary>ARC-DEV-387: <c>LoadSave</c> opens the scene a save from the menu was made on (the start map is not loaded for it) and loads the save into it.</summary>
-    private enum SceneFlowKind { Menu, NewGame, LoadSave }
-    private sealed record SceneFlowRequest(SceneFlowKind Kind, int Hero, string? Map, AreaNewCharacter? Creation = null, string? SaveName = null, string? SavePrefix = null);
+    private protected enum SceneFlowKind { Menu, NewGame, LoadSave }
+    private protected sealed record SceneFlowRequest(SceneFlowKind Kind, int Hero, string? Map, AreaNewCharacter? Creation = null, string? SaveName = null, string? SavePrefix = null);
     /// <summary>What a new game needs to make its session as this scene's launch made it.</summary>
     private sealed record NewGameRecipe(ProfileBinding Clock, Guid Module, AreaStepCell Spawn, int RuntimeMap, ReputationCatalog? Reputations);
 
-    private AreaMainMenuPanel? _mainMenuPanel;
-    private AreaMainMenu? _mainMenu;
+    private protected AreaMainMenuPanel? _mainMenuPanel;
+    private protected AreaMainMenu? _mainMenu;
     private NewGameRecipe? _newGameRecipe;
     private bool _mainMenuShown;
-    private string? _mainMenuStatus;
+    private protected string? _mainMenuStatus;
     private readonly Dictionary<int, AreaHeroLoad> _mainMenuHeroes = [];
     private AreaHeroLoad? _mainMenuNewCharacter;
-    private Func<AreaPremadeHero, AreaHeroLoad>? _heroLoaderForSelfTest;
-    private Action? _mainMenuExitForSelfTest;
+    private protected Func<AreaPremadeHero, AreaHeroLoad>? _heroLoaderForSelfTest;
+    private protected Action? _mainMenuExitForSelfTest;
     /// <summary>The pre-made hero whose tables the menu adopted last (null: none).</summary>
-    private AreaPremadeHero? _menuTablesHero;
+    private protected AreaPremadeHero? _menuTablesHero;
     /// <summary>ARC-UI-012: the arguments the run was launched with (the start scene is loaded from them).</summary>
-    private TerrainViewerArguments? _launchArguments;
-    private SceneFlowRequest? _sceneFlow;
+    private protected TerrainViewerArguments? _launchArguments;
+    private protected SceneFlowRequest? _sceneFlow;
     private AreaMainMenuTexts? _mainMenuTexts;
-    private Func<TerrainViewerArguments, Task>? _sceneLoadForSelfTest;
-    private bool MainMenuOpen => _mainMenuPanel?.IsOpen == true;
+    private protected Func<TerrainViewerArguments, Task>? _sceneLoadForSelfTest;
+    private protected bool MainMenuOpen => _mainMenuPanel?.IsOpen == true;
 
     /// <summary>After a scene is published: opens the menu the first time, when asked for and the scene has a session.</summary>
     private void MaybeOpenMainMenu(TerrainViewerArguments arguments)
@@ -82,7 +82,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The menu's texts, read once a run (the game's MainMenu.mes, or the project's with the reason).</summary>
-    private AreaMainMenuTexts MainMenuTexts(TerrainViewerArguments arguments)
+    private protected AreaMainMenuTexts MainMenuTexts(TerrainViewerArguments arguments)
     {
         if (_mainMenuTexts is { } read) return read;
         var texts = SelfTestBootstrap ? AreaMainMenuTexts.Project("self-test: no game folder") : AreaMainMenuTexts.Load(arguments.ModulePath);
@@ -90,7 +90,7 @@ public partial class TerrainViewerApp
         return _mainMenuTexts = texts;
     }
 
-    private void OpenMainMenu(AreaMainMenuTexts texts, AreaMenuWindow root = AreaMenuWindow.Main, bool reopened = false, bool early = false)
+    private protected void OpenMainMenu(AreaMainMenuTexts texts, AreaMenuWindow root = AreaMenuWindow.Main, bool reopened = false, bool early = false)
     {
         // A menu waiting under the save list (or for its window to open) is not replaced.
         // ARC-UI-026: the death screen still covering the game is the one modal state the menu opens under (it fades in over it).
@@ -150,7 +150,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Why the shown scene is not the start scene a new game starts on, or null. The original's new game puts the PC on the
     /// start map (runtime map 1) at its map-list location; the shown map must be it, with the session this scene's launch made.</summary>
-    private string? StartSceneRefusal()
+    private protected string? StartSceneRefusal()
     {
         if (_readyArea is null) return "no scene";
         // The exterior mode shows the start map's Crash Site; map mode shows it when the map is runtime map 1.
@@ -264,7 +264,7 @@ public partial class TerrainViewerApp
         HeroDeathSceneReady();
     }
 
-    private void RenderMainMenu()
+    private protected void RenderMainMenu()
     {
         // ARC-UI-038: the opening shop's barter window goes with the shop's session (its Back, the start, the menu's end).
         if (_barterInShop && !ShopBarterActive) EndBarter();
@@ -298,7 +298,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-030: the character-creation rules of the rule setting the launcher and options window hold (NW4).</summary>
-    private CharacterCreationRuleProfile CreationRules() => GameRules.For(_ruleMode).Creation;
+    private protected CharacterCreationRuleProfile CreationRules() => GameRules.For(_ruleMode).Creation;
 
     /// <summary>ARC-UI-030: the new character's name in the status lines (ARC-UI-033: its name field, with its race and gender).</summary>
     private static string CreationName(AreaNewCharacter creation) => $"{creation.NameText()}, a new {creation.Race} {creation.Gender} character";
@@ -324,7 +324,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>A pre-made hero read once a run (as the launch's --hero reads it; cheap), kept for the browser and the start.</summary>
-    private AreaHeroLoad MainMenuHero(int index)
+    private protected AreaHeroLoad MainMenuHero(int index)
     {
         if (_mainMenuHeroes.TryGetValue(index, out var cached)) return cached;
         var premade = AreaStartingHero.Premade[index];
@@ -335,7 +335,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Runs one step of the menu and then the command it returns.</summary>
-    private void MainMenuCommand(Func<AreaMenuCommand> step, bool cancels = false)
+    private protected void MainMenuCommand(Func<AreaMenuCommand> step, bool cancels = false)
     {
         if (!MainMenuOpen || _mainMenu is null || MenuInputBlockedByFade) return;
         // ARC-DEV-381: a choice that waits for the start scene takes no other input; Escape or Back takes it back.
@@ -486,7 +486,7 @@ public partial class TerrainViewerApp
     /// <param name="sceneFlow">ARC-UI-012: on another scene than the start scene, load the start scene and start there (null is
     /// returned once that load began); false refuses instead.</param>
     /// <param name="creation">ARC-UI-030: start as this new character instead (<paramref name="index"/> is then ignored).</param>
-    private string? StartNewGame(int index, bool sceneFlow = true, AreaNewCharacter? creation = null)
+    private protected string? StartNewGame(int index, bool sceneFlow = true, AreaNewCharacter? creation = null)
     {
         using var span = PerfProbe.Span("game.new");
         AreaHeroLoad hero;
@@ -639,7 +639,7 @@ public partial class TerrainViewerApp
         StopMenuMusic();
     }
 
-    private void EndMainMenu(string reason)
+    private protected void EndMainMenu(string reason)
     {
         if (_mainMenu is null) return;
         GD.Print("ARC-UI-011 main menu closed: " + reason);
@@ -682,7 +682,7 @@ public partial class TerrainViewerApp
     /// <summary>While open the menu owns the keys: Escape goes back (or continues play, exits from a reopened main menu, answers
     /// the quit box no), a typed letter chooses its button (MM6, SF2, SF3). ARC-UI-013: in the options window Up and Down move the
     /// focus, Left and Right change the focused control, and the O key closes the menu from play (OP7).</summary>
-    private void HandleMainMenuKey(InputEventKey key)
+    private protected void HandleMainMenuKey(InputEventKey key)
     {
         if (key.Echo || _mainMenu is null) return;
         var routed = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
@@ -736,7 +736,7 @@ public partial class TerrainViewerApp
     private AreaMenuWindow _menuKeysWindow;
     private readonly HashSet<Key> _menuKeysArmed = [];
 
-    private void HandleMainMenuPulse(IntentFrame intent)
+    private protected void HandleMainMenuPulse(IntentFrame intent)
     {
         if (_mainMenu is null) return;
         if (intent.Cancel) MainMenuCommand(() => _mainMenu.Escape(), cancels: true);
@@ -802,7 +802,7 @@ public partial class TerrainViewerApp
     /// physical O key acts on every layout (as the options window's own O does) and a typed O on another key does nothing; while Ctrl or Alt is held
     /// the poll queues no scan code for a non-modifier key, so Ctrl+O and Alt+O do nothing (Shift+O works).
     /// </summary>
-    private bool RouteOptionsKey(InputEventKey key, WorldKeyDecision decision)
+    private protected bool RouteOptionsKey(InputEventKey key, WorldKeyDecision decision)
     {
         if (!QuickKeysActive) return false;
         if (key.PhysicalKeycode != Key.O) return decision.Key == WorldKey.O; // a typed O elsewhere on the layout is no key of the original (swallowed, nothing happens)
@@ -823,7 +823,7 @@ public partial class TerrainViewerApp
         return consumed;
     }
 
-    private bool _optionsKeyArmed;
+    private protected bool _optionsKeyArmed;
 
     // ARC-INPUT-1124: an Escape pressed while the in-play route owned it; its release opens the menu (the original acts on key up).
     private bool _gameMenuEscapeArmed;
@@ -834,334 +834,4 @@ public partial class TerrainViewerApp
 
 public partial class TerrainViewerApp
 {
-    // Native observation (ARC_AREA_MAP_SMOKE_ONLY=menu, map mode on the start map with --main-menu true), on a temporary save folder:
-    // the menu opened over the published map with the game's own texts; each step goes by the button's own hotkey letter through the
-    // production key route. "Last Save" with no save stays; the browser reads the real pre-made heroes; Start begins a new game as
-    // the first hero (its prototype, gold and main-menu flag in the new session); after F7, a reopened menu's "Last Save" loads it.
-    private async Task RunAreaMainMenuSmokeAsync()
-    {
-        static void Require(bool value, string why)
-        {
-            if (value) return;
-            // The scene's failure line names only the exception's type: the reason is printed first.
-            GD.Print("ARC-UI-011 main menu smoke FAILED: " + why);
-            throw new InvalidOperationException("ARC-UI-011 main menu smoke: " + why);
-        }
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-ui-011-").FullName;
-        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
-        _worldFocusSimulationForSelfTest = true; _worldFocused = true;
-        _saveLibraryForSelfTest = new(directory);
-        try
-        {
-            void Choose(int message)
-            {
-                var button = _mainMenu!.Shown.FirstOrDefault(shown => shown.Message == message) ?? throw new InvalidOperationException("ARC-UI-011 main menu smoke: no button " + message);
-                var letter = _mainMenu.Texts.Hotkey(button) ?? throw new InvalidOperationException("ARC-UI-011 main menu smoke: no letter for " + message);
-                var key = letter is >= 'A' and <= 'Z' ? (Key)letter : Key.None;
-                InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = char.ToLowerInvariant(letter), Pressed = true });
-                InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = char.ToLowerInvariant(letter), Pressed = false });
-            }
-            Require(_arguments?.MainMenu == true && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Main, "the menu is open over the map (run with --main-menu true)");
-            var texts = _mainMenu!.Texts;
-            Require(texts.FromGame && texts.Text(10).Length > 0 && texts.Text(52).Length > 0, "the texts come from the game: " + texts.Detail);
-            await MainMenuArtForSmoke(Require);
-            Require(_mainMenu.NewGameRefusal is null, "a new game can start on this map: " + _mainMenu.NewGameRefusal);
-            // ARC-DEV-381 (O1): the menu opened while the start map loaded; the choices that need the scene wait for it.
-            EarlyMenuForSmoke(Require, Choose);
-            var placeholder = _areaSession;
-            // ARC-DEV-332, ARC-UI-139: the menu plays the opening map's sector pair (the shop map's 26/29, "Main Menu") through its own scheme player (no
-            // session): it began when the menu opened, before the scene, and went on across the scene's attach; the scene's own scheme is not played.
-            if (_audio is not null && AreaSoundCatalog() is not null && SoundWorld().Maps is { } menuMaps && Arcanum.Data.Audio.MainMenuSound.Choose(menuMaps) is { } menuPlace)
-            {
-                var menuSector = menuPlace.Sector is { } menuCoordinate ? SectorSound((menuPlace.Map.Catalogue, menuCoordinate.Id)) : null;
-                var menuMusic = menuSector is { } menuRecord && (menuRecord.MusicScheme != 0 || menuRecord.AmbientScheme != 0) ? menuRecord.MusicScheme : MapSoundDefault(menuPlace.Map.Catalogue)?.Music ?? 0;
-                Require(_menuMusic is { } menuState && menuState.Slot0?.Id == menuMusic && menuState.Voices.Count > 0,
-                    $"the menu plays the opening map's scheme {menuMusic} through its own player: slot {_menuMusic?.Slot0?.Id} voices {_menuMusic?.Voices.Count}");
-                GD.Print($"ARC-DEV-332 native-smoke menu-sound PASS map={menuPlace.Map.Name} music={menuMusic} voices={_menuMusic!.Voices.Count} (ARC-UI-139, no session)");
-            }
-            Choose(10);
-            Require(_mainMenu.Window == AreaMenuWindow.SinglePlayer, "single player by its letter");
-            Choose(52);
-            Require(MainMenuOpen && ReferenceEquals(placeholder, _areaSession) && _mainMenu.Notice == "no save to continue from", "Last Save without a save stayed");
-            Choose(50);
-            // ARC-UI-2489 (M03): the new-game window, as NAME-newgame.png beside ARC_AREA_MENU_CAPTURE's main window.
-            if (System.Environment.GetEnvironmentVariable("ARC_AREA_MENU_CAPTURE") is { Length: > 0 } newGameCapture)
-            {
-                Require(_mainMenu.Window == AreaMenuWindow.NewGame, "the new game window opened for its capture: " + _mainMenu.Window);
-                for (var i = 0; i < 2; i++)
-                {
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                }
-                using var newGameShot = GetViewport().GetTexture().GetImage();
-                Require(newGameShot.SavePng(System.IO.Path.ChangeExtension(newGameCapture, null) + "-newgame.png") == Error.Ok, "the new game capture saved");
-            }
-            Choose(420);
-            Require(_mainMenu.Window == AreaMenuWindow.PickCharacter, "the pre-made browser opened");
-            // ARC-UI-066: the browser in the original's look, browsed by its arrows.
-            await PremadeBrowserArtForSmoke(Require);
-            var first = MainMenuHero(0);
-            var definition = first.Definition ?? throw new InvalidOperationException("ARC-UI-011 main menu smoke: the first hero did not read: " + first.Detail);
-            Require(first.Status == AreaHeroStatus.Ready && _mainMenuPanel!.HeroForSelfTest.StartsWith("1/12 halfling-male\n", StringComparison.Ordinal),
-                "the first real hero reads: " + first.Status + " " + first.Detail);
-            MainMenuCommand(() => { _mainMenu!.Browse(1); return AreaMenuCommand.Nothing; });
-            Require(MainMenuHero(1).Status == AreaHeroStatus.Ready && _mainMenuPanel!.HeroForSelfTest.StartsWith("2/12 gnome-male\n", StringComparison.Ordinal), "Next read the second hero");
-            MainMenuCommand(() => { _mainMenu!.Browse(-1); return AreaMenuCommand.Nothing; });
-            // ARC-UI-066: Start pressed and released over itself in the browser's art.
-            await ClickPremadeForSmoke(AreaPremadeBrowserButton.Start);
-            var session = _areaSession!;
-            var flags = session.Flags;
-            var flag = flags.Read(new Arcanum.Scripting.GlobalFlags.GlobalFlagReadRequest(new(Guid.NewGuid()), flags.Version, new(first.Flag!.Value)));
-            Require(!MainMenuOpen && !ReferenceEquals(placeholder, session) && session.QueryHero()?.Prototype == first.Definition!.Prototype
-                && session.QueryGold() == first.Definition.Gold && flag.Value == true, $"the new game is the first hero's: {_quickSaveStatus} {session.QueryHero()?.Prototype} flag {flag.Status} {flag.Value}");
-            Require(_menuMusic is null, "the menu's song ended with the menu (ARC-UI-139)");
-            // ARC-DEV-332: the start map opened: its arrival sector's pair (else the map's default) plays, no scheme of the menu is left.
-            if (_audio is not null && AreaSoundCatalog() is not null && _readyArea is { } startedArea)
-            {
-                var arrival = CurrentSoundSector() is { } arrivalKey ? SectorSound(arrivalKey) : null;
-                var startMusic = arrival is { } record && (record.MusicScheme != 0 || record.AmbientScheme != 0) ? record.MusicScheme : MapSoundDefault(startedArea.Snapshot.CatalogueMap)?.Music ?? 0;
-                Require(session.QuerySound().State.Slot0 == startMusic, $"the new game plays the start map's scheme {startMusic}: slots {session.QuerySound().State.Slot0}/{session.QuerySound().State.Slot1}");
-                GD.Print($"ARC-DEV-332 native-smoke new-game-sound PASS music={startMusic}");
-            }
-            // ARC-UI-069: and its player name (field 0x10E, MW21), the save info's name.
-            Require(session.QueryHero()!.PlayerName.Length > 0 && session.QueryHero()!.PlayerName.SequenceEqual(first.Read!.Hero!.PlayerName),
-                $"the started hero keeps its player name: {AreaStartingHero.Name(session.QueryHero()!)}");
-            // ARC-UI-068: the hero keeps its story's number (field 0x102, MW19).
-            Require(session.QueryHeroBackgroundDescription() == first.Read!.Hero!.BackgroundDescription && first.Read.Hero.BackgroundDescription > 1000,
-                $"the started hero keeps its background description: {session.QueryHeroBackgroundDescription()} (read {first.Read.Hero.BackgroundDescription})");
-            for (var i = 0; i < 3; i++)
-            {
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            }
-            QuickKey(Key.F7);
-            Require(_saveLibraryForSelfTest.AutoSlot.Exists, "F7 saved the new game: " + _quickSaveStatus);
-            // ARC-UI-115: cover Save as well as Load without the scene smoke's unrelated map handoff.
-            if (System.Environment.GetEnvironmentVariable("ARC_SAVE_HD_VERIFY") == "1")
-            {
-                OpenSaveList(AreaSaveListMode.Save);
-                Require(SaveListOpen && _saveList!.Mode == AreaSaveListMode.Save, "HD probe opened the save window");
-                await SaveListArtForSmoke(Require);
-                EndSaveList(); // inspect only; the temporary auto-save is the only save written
-            }
-            // ARC-UI-062: Load Game shows the load window in the original's look with the auto-save listed; a press on its row selects
-            // it, and Previous Screen pressed and released over itself gives the menu back.
-            OpenMainMenu(texts);
-            Choose(10); Choose(51);
-            Require(SaveListOpen && _saveList!.Mode == AreaSaveListMode.Load && _saveList.Entries.Count == 1, "Load Game opened the load window with the auto-save");
-            await SaveListArtForSmoke(Require);
-            var saveArt = _saveListPanel!.ArtForSelfTest;
-            // ARC-UI-3888: no press is left held across a frame, where the engine's hover drop can take it away.
-            async Task Click(Vector2 at)
-            {
-                foreach (var pressed in new[] { true, false })
-                    GetViewport().PushInput(new InputEventMouseButton
-                    {
-                        ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
-                    });
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            }
-            var (rowX, rowY, _, _) = AreaSaveListArtLayout.Row(0);
-            await Click(saveArt.ScreenPointForSelfTest(rowX + 10, rowY + 10));
-            Require(SaveListOpen && _saveList!.Selected == 0, "a press on the auto-save's row selects it: " + _saveList?.Selected);
-            await SaveInfoForSmoke(Require, Click);
-            var (_, backX, backY) = AreaSaveListArtLayout.Button(AreaSaveListArtButton.Back);
-            await Click(saveArt.ScreenPointForSelfTest(backX + 30, backY + 30));
-            Require(!SaveListOpen && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.SinglePlayer, "Previous Screen closed the load window back to the menu: " + _mainMenu?.Window);
-            Choose(52);
-            Require(!MainMenuOpen && !ReferenceEquals(session, _areaSession) && _areaSession!.QueryHero()?.Prototype == definition.Prototype
-                && _quickSaveStatus?.StartsWith("Last save quick loaded", StringComparison.Ordinal) == true, "Last Save loaded the auto-save: " + _quickSaveStatus);
-            Require(_areaSession!.Experience is not null && _areaSession.AutoLevel is not null && _areaEffectRules is not null && _areaKitHealing is not null
-                && _arguments!.Hero?.Name == "halfling-male", "the hero's tables came with the new game and the load");
-            for (var i = 0; i < 3; i++)
-            {
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            }
-            GD.Print("ARC-UI-011 native-smoke main menu PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Texts = texts.Detail, Map = _readyMapName, Hero = first.Hero.Name, definition.Prototype, Flag = first.Flag, definition.Gold,
-                LastSave = "auto-save", Revision = _areaSession!.Version.Revision }));
-
-            // ARC-UI-030: New Character on the real generic start and background table: a dwarf's refused gender press keeps the
-            // background (Steamwoven, the automated run's setting), an elf woman takes a background, and Accept starts her.
-            OpenMainMenu(texts);
-            Choose(10); Choose(50); Choose(421);
-            Require(_mainMenu!.Window == AreaMenuWindow.NewCharacter, "New Character opened its window: " + _mainMenu.Notice);
-            // ARC-UI-068: the window in the original's look, its arrows, bands and name field by the pointer.
-            await NewCharacterArtForSmoke(Require);
-            var creation = _mainMenu.Creation!;
-            Require(creation.Race == Arcanum.Simulation.Character.CharacterRace.Human && creation.Gender == Arcanum.Simulation.Character.CharacterGender.Male
-                && creation.Background == 0 && creation.Chosen is null && creation.Generic.Backgrounds is not null && creation.BackgroundText() is not null,
-                "the generic human man with the real background table: " + creation.Generic.BackgroundsDetail);
-            void Press(AreaNewCharacterButton button) => _mainMenuPanel!.CreationPressForSelfTest(button);
-            Press(AreaNewCharacterButton.RaceNext); Press(AreaNewCharacterButton.BackgroundNext);
-            var dwarfBackground = creation.Chosen;
-            Press(AreaNewCharacterButton.GenderNext);
-            Require(creation.Race == Arcanum.Simulation.Character.CharacterRace.Dwarf && creation.Gender == Arcanum.Simulation.Character.CharacterGender.Male
-                && dwarfBackground is not null && creation.Chosen == (CreationRules().RefusedGenderClearsBackground ? null : dwarfBackground),
-                $"the dwarf's gender press under {CreationRules().Name}: {creation.Chosen}");
-            Press(AreaNewCharacterButton.RaceNext); Press(AreaNewCharacterButton.GenderNext);
-            Require(creation.Race == Arcanum.Simulation.Character.CharacterRace.Elf && creation.Gender == Arcanum.Simulation.Character.CharacterGender.Female
-                && creation.Chosen is null, "an elf woman, background cleared");
-            Press(AreaNewCharacterButton.BackgroundNext);
-            var chosen = creation.Chosen ?? throw new InvalidOperationException("ARC-UI-030 new character smoke: no background landed");
-            // ARC-UI-068: the art shows her background's name, and its story when its number is above 1000 (MW19).
-            var elfArt = _mainMenuPanel!.NewCharacterArtForSelfTest.ViewForSelfTest;
-            Require(elfArt is not null && elfArt.Character.BackgroundName.Length > 0
-                && (chosen.Description > AreaPremadeBrowserArtLayout.DefaultDescription ? elfArt.Character.DescriptionTitle is null : elfArt.Character.DescriptionTitle is not null),
-                $"the art shows her background {chosen.Background} ({chosen.Description}): {elfArt?.Character.BackgroundName}");
-            // ARC-UI-033: the elf woman's portraits from the real file (her first after the gender change, then next and previous), the
-            // default name refused by Accept (506), and a name typed through the window's keys.
-            var portraits = creation.Generic.Portraits ?? throw new InvalidOperationException("ARC-UI-033 new character smoke: portraits " + creation.Generic.PortraitsDetail);
-            var woman = new Arcanum.Data.Characters.PortraitSubject((int)creation.Race, Arcanum.Data.Characters.PortraitCatalogue.FemaleGender);
-            var firstPortrait = creation.Portrait;
-            Require(firstPortrait == portraits.First(woman) && creation.PortraitText() is not null, $"the elf woman's first portrait: {firstPortrait}");
-            Press(AreaNewCharacterButton.PortraitNext);
-            var secondPortrait = creation.Portrait;
-            Require(secondPortrait != firstPortrait && portraits.Allows(secondPortrait, woman), $"portrait next: {secondPortrait}");
-            Press(AreaNewCharacterButton.PortraitPrevious); Press(AreaNewCharacterButton.PortraitNext);
-            Require(creation.Portrait == secondPortrait, "portrait previous and next again");
-            _mainMenuPanel!.AcceptForSelfTest();
-            Require(MainMenuOpen && _mainMenu.Window == AreaMenuWindow.NewCharacter && _mainMenu.Notice == _mainMenu.Texts.Text(CharacterNameRules.RefusalMessage)
-                && creation.Name.SequenceEqual(creation.DefaultName), "Accept refused the default name: " + _mainMenu.Notice);
-            _mainMenuPanel.NameClickForSelfTest();
-            Require(creation.TypingName && creation.Name.IsEmpty, "a click on the name field cleared it");
-            foreach (var typed in "Velaa")
-                HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.A, Unicode = typed });
-            HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Backspace });
-            HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter });
-            Require(!creation.TypingName && creation.NameText() == "Vela" && _mainMenuPanel.NewCharacterArtForSelfTest.ViewForSelfTest?.Character.Name == "Vela",
-                "the typed name: " + _mainMenuPanel.NewCharacterArtForSelfTest.ViewForSelfTest?.Character.Name);
-            var beforeAccept = _areaSession;
-            // ARC-UI-034: Accept opens the character editor on her draft; the real stats, skills and spells pages spend her points: willpower
-            // (the original's sheet order, row 7), a hit point, the first skill and a college 1 spell (willpower 9 lets rank 1 be learned); a
-            // second hit-point − is refused at the opening. ARC-UI-036: Return opens the opening shop with her kit; its Back returns to the
-            // editor, where the willpower bought before the shop is still free (taken back and bought again); Return twice starts the game
-            // with the presses replayed, the kit's gold and items and its best weapon and body armour worn.
-            _mainMenuPanel!.AcceptForSelfTest();
-            Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.CharacterEditor && CharacterEditorShown && ReferenceEquals(beforeAccept, _areaSession)
-                && _editorPanel!.StatsForSelfTest is { UnspentPoints: 5, EditorOpen: true } && _editorPanel.SkillsForSelfTest is not null,
-                "Accept opened the character editor: " + _mainMenu?.Notice);
-            var willpower = _editorPanel!.StatsForSelfTest!.Rows[7];
-            Require(willpower.Stat == Arcanum.Simulation.Character.CharacterStat.Willpower && willpower.Value == 8, "row 7 is willpower 8: " + AreaStatsPage.Line(willpower));
-            // ARC-UI-147: with the game's art the editor is the sheet's original look and the willpower's + is pressed by the pointer on it.
-            if (_editorPanel.ArtMode) await CharacterEditorArtForSmoke(Require);
-            else _editorPanel!.StatPlusForSelfTest(7).EmitSignal(BaseButton.SignalName.Pressed);
-            _editorPanel!.StatPlusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            _editorPanel!.SkillPlusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            _editorPanel!.CollegeTabForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            _editorPanel!.SpellPlusForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
-            var learned = _editorPanel!.SkillMessageForSelfTest;
-            _editorPanel!.StatMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            _editorPanel!.StatMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            var editorPresses = _mainMenu!.Creation!.Presses.Count;
-            Require(_editorPanel!.StatsForSelfTest is { UnspentPoints: 2 } && editorPresses == 5 && learned.StartsWith("learned ", StringComparison.Ordinal)
-                && _editorPanel!.SkillMessageForSelfTest == "refused: nothing bought since the sheet opened to refund",
-                $"the editor's presses: {editorPresses} learned='{learned}' last='{_editorPanel!.SkillMessageForSelfTest}'");
-            HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter });
-            var shopKit = _mainMenu!.Creation!.Kit ?? throw new InvalidOperationException("ARC-UI-036 opening shop smoke: no kit (" + _mainMenu.Notice + ")");
-            Require(MainMenuOpen && _mainMenu.Window == AreaMenuWindow.Shop && !CharacterEditorShown && shopKit is { Background: var kitBackground, Clothes: not null }
-                && kitBackground == chosen.Background && shopKit.Gold == creation.Generic.Backgrounds!.Block(chosen.Background).Block!.Money
-                && shopKit.Items.Contains(shopKit.Clothes!.Value) && ReferenceEquals(beforeAccept, _areaSession)
-                && (_mainMenuPanel!.ShopForSelfTest.StartsWith($"gold {shopKit.Gold}", StringComparison.Ordinal) || _mainMenuPanel.ShopForSelfTest.StartsWith("trading with ", StringComparison.Ordinal)
-                    || _mainMenuPanel.ShopArtMode),
-                $"Return opened the opening shop with her kit: {_mainMenu.Notice} '{_mainMenuPanel!.ShopForSelfTest}'");
-            // ARC-UI-038: the shop map's merchant (loaded behind the menu since the new-character window) opens its barter above the shop:
-            // the chest's regenerated coins are the merchant's; the cheapest ware she can pay is bought.
-            async Task<AreaShopSession> ShopBarterAsync()
-            {
-                for (long until = 0; _mainMenu is { Window: AreaMenuWindow.Shop, ShopNote: AreaMainMenu.ShopLoading } && SmokeWaiting(ref until);)
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                var opened = _mainMenu?.Creation?.Shop ?? throw new InvalidOperationException("ARC-UI-038 shop barter smoke: no shop session (" + _mainMenu?.ShopNote + ")");
-                Require(BarterOpen && _barterInShop && ReferenceEquals(_barterSession, opened.Owner) && opened.Owner!.QueryActor().Map.RuntimeMap == opened.Map.RuntimeMap
-                    && _barter!.View() is { MerchantGold: > 0, Wares.Count: > 0 }
-                    && (_mainMenuPanel!.ShopForSelfTest.StartsWith("trading with ", StringComparison.Ordinal) || _mainMenuPanel.ShopArtMode),
-                    $"the shop's barter opened on the shop map: {_mainMenu?.ShopNote} '{_mainMenuPanel!.ShopForSelfTest}'");
-                return opened;
-            }
-            (string Entity, int Price) BuyCheapest()
-            {
-                var view = _barter!.View();
-                var ware = view.Wares.Where(line => line.Quote.Refusal == Arcanum.Simulation.Items.TradeRefusal.None && line.Count == 1 && line.Quote.Price <= view.HeroGold)
-                    .OrderBy(line => line.Quote.Price).FirstOrDefault() ?? throw new InvalidOperationException("ARC-UI-038 shop barter smoke: no ware she can pay");
-                // The window's Buy button runs this handler.
-                BuyFromMerchant(ware.Entity);
-                Require(_barter!.View().HeroGold == view.HeroGold - ware.Quote.Price && _barter.View().Hero.Any(line => line.Entity == ware.Entity),
-                    $"she bought {ware.Text} for {ware.Quote.Price}: {_barterMessage}");
-                return (ware.Entity, ware.Quote.Price);
-            }
-            var firstShop = await ShopBarterAsync();
-            var firstShopView = _barter!.View();
-            var firstBuy = BuyCheapest();
-            var firstOwner = firstShop.Owner!;
-            // ARC-UI-069: the shop in the original's look; its Back clicked in the art.
-            await ShopArtForSmoke(Require, back: true);
-            Require(_mainMenu!.Window == AreaMenuWindow.CharacterEditor && CharacterEditorShown && _mainMenu.Creation!.Kit is null, "the shop's Back returned to the editor");
-            Require(!BarterOpen && firstShop.Owner is null && _mainMenu.Creation.Shop is null, "the shop's Back closed the barter and dropped the shop's session");
-            _editorPanel!.StatMinusForSelfTest(7).EmitSignal(BaseButton.SignalName.Pressed);
-            var refundedAfterShop = _editorPanel!.StatsForSelfTest is { UnspentPoints: 3 } && _editorPanel.StatsForSelfTest.Rows[7].Value == 8;
-            _editorPanel!.StatPlusForSelfTest(7).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(refundedAfterShop && _editorPanel!.StatsForSelfTest is { UnspentPoints: 2 } && _mainMenu!.Creation!.Presses.Count == editorPresses + 2,
-                "the willpower bought before the shop was taken back and bought again: " + _editorPanel!.SkillMessageForSelfTest);
-            HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter });
-            Require(_mainMenu!.Window == AreaMenuWindow.Shop && _mainMenu.Creation!.Kit is { } again && again.Items.SequenceEqual(shopKit.Items), "Return opened the shop again");
-            var shop = await ShopBarterAsync();
-            Require(!ReferenceEquals(shop.Owner, firstOwner) && _barter!.View().HeroGold == shopKit.Gold, "the shop opened anew: the first trade went with its Back");
-            var bought = BuyCheapest();
-            Require(_barterPanel!.ArtView?.Pc.Any(line => line.Entity == bought.Entity) == true, "the bought ware is on the hero's side of the original look");
-            var shopMap = shop.Map;
-            var shopOwner = shop.Owner;
-            HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter });
-            var made = _areaSession!.QueryHero();
-            Require(!MainMenuOpen && !CharacterEditorShown && !ReferenceEquals(beforeAccept, _areaSession) && made is { Race: Arcanum.Simulation.Character.CharacterRace.Elf,
-                Gender: Arcanum.Simulation.Character.CharacterGender.Female, Level: 1, UnspentPoints: 2 }
-                && made.Stats[(int)Arcanum.Simulation.Character.CharacterStat.Willpower] == 9 && made.Advancement.HitPointPoints == 0
-                && made.Advancement.BasicSkills[0] == 1 && made.Advancement.Colleges[0] == 1 && !_areaSession.HeroEditorOpen
-                && made.Prototype == AreaStartingHero.GenericPrototype + Arcanum.Data.Characters.PremadeHeroReader.PrototypeOffset
-                && _areaSession.QueryHeroBackground() == chosen.Background && _areaSession.QueryHeroBackgroundDescription() == chosen.Description
-                && _areaSession.QueryHeroEffects()!.Effects.Count(e => e.Cause == Arcanum.Simulation.Character.EffectCause.Background) == 1
-                && _areaSession.QueryGold() == shopKit.Gold - bought.Price && _areaSession.QueryHeroKit().Count == shopKit.Kit.Count, $"Accept started the elf woman: {_quickSaveStatus} {made?.Race} {made?.Gender} bg {_areaSession.QueryHeroBackground()} gold {_areaSession.QueryGold()}");
-            // ARC-UI-038: the game goes on with the shop's session: the bought ware is hers and the PC stands on the start map.
-            Require(ReferenceEquals(_areaSession, shopOwner) && shop.Owner is null && !BarterOpen && _areaSession.QueryActor().Map.RuntimeMap == CurrentAreaMap && CurrentAreaMap != shopMap.RuntimeMap
-                && (_areaSession.QueryMadeItems().Any(item => item.Entity == bought.Entity) || _areaSession.QueryPcInventory().Any(item => item.Entity == bought.Entity)),
-                $"the started game is the shop's session with the bought ware on the start map: map {_areaSession.QueryActor().Map.RuntimeMap} shown {CurrentAreaMap}");
-            Require(made!.Portrait == secondPortrait && AreaStartingHero.Name(made) == "Vela", $"the session's portrait and name: {made.Portrait} {AreaStartingHero.Name(made)}");
-            for (var i = 0; i < 3; i++)
-            {
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            }
-            GD.Print("ARC-UI-030 native-smoke new character PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Backgrounds = creation.Generic.Backgrounds!.Count, DwarfBackground = dwarfBackground!.Background, Rules = CreationRules().Name,
-                chosen.Background, chosen.Description, chosen.Effect, made!.Prototype, Revision = _areaSession.Version.Revision }));
-            GD.Print("ARC-UI-034 native-smoke character editor PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Presses = editorPresses, made.UnspentPoints, Willpower = made.Stats[(int)Arcanum.Simulation.Character.CharacterStat.Willpower],
-                Skill = made.Advancement.BasicSkills[0], College = made.Advancement.Colleges[0], Learned = learned, Life = _areaSession.QueryHeroLife()?.Status.HitPoints }));
-            var armour = _areaSession.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Armor);
-            GD.Print("ARC-UI-036 native-smoke opening shop PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                shopKit.Background, shopKit.Gold, Items = string.Join(",", shopKit.Items), Kit = shopKit.Kit.Count, shopKit.Clothes, shopKit.Jacket,
-                shopKit.Skipped, Armour = armour?.Entity, Worn = _areaSession.QueryEquipment().Worn.Count, RefundedAfterShop = refundedAfterShop,
-                Presses = editorPresses + 2 }));
-            GD.Print("ARC-UI-038 native-smoke shop merchant PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                shopMap.Name, shopMap.RuntimeMap, shopMap.Merchant, Container = shop.Barter.Merchant.Container, MerchantGold = firstShopView.MerchantGold,
-                Wares = firstShopView.Wares.Count, Created = shop.ContainerRegeneration?.Regeneration?.Created.Count, FirstBuy = firstBuy.Price, Bought = bought.Entity,
-                bought.Price, Gold = _areaSession.QueryGold(), Map = _areaSession.QueryActor().Map.RuntimeMap, Worn = _areaSession.QueryEquipment().Worn.Count }));
-            GD.Print("ARC-UI-033 native-smoke name and portrait PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Portraits = portraits.GameCount, FirstPortrait = firstPortrait, made.Portrait, NameBytes = made.PlayerName.Length,
-                DefaultNameBytes = creation.DefaultName.Length, Refusal = CharacterNameRules.RefusalMessage }));
-            // ARC-DEV-387: a game saved here, then Last Save before any scene: the save's own map loads and the save into it.
-            QuickKey(Key.F7);
-            Require(_saveLibraryForSelfTest.AutoSlot.Exists, "F7 saved the game for the last-save check: " + _quickSaveStatus);
-            // ARC-UI-3503: the load window's load from the main menu shows the loading line too.
-            await ListLoadFromMenuForSmoke(Require, Choose, texts);
-            await LastSaveBeforeSceneForSmoke(Require, Choose, texts);
-        }
-        finally
-        {
-            if (_mainMenu is not null) EndMainMenu("smoke end");
-            _saveLibraryForSelfTest = null; _quickKeys.Reset();
-            _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
-            System.IO.Directory.Delete(directory, recursive: true);
-        }
-    }
 }

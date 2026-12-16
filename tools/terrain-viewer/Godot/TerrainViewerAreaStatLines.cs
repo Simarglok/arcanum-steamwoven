@@ -9,9 +9,9 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>The last stat lines the hot spots showed, for the smoke.</summary>
-    internal (AreaStatRequest Request, AreaMessageEntry Entry)? LastStatLinesForSelfTest { get; private set; }
+    internal (AreaStatRequest Request, AreaMessageEntry Entry)? LastStatLinesForSelfTest { get; private protected set; }
 
-    private void ShowStatLines(AreaStatRequest request)
+    private protected void ShowStatLines(AreaStatRequest request)
     {
         var texts = _gameBarContent?.Texts ?? AreaGameBarTexts.Project("no interface bars");
         var weapon = request.Target is AreaStatTarget.HeroWeapon or AreaStatTarget.PartnerWeapon;

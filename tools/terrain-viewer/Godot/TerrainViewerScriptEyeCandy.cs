@@ -18,18 +18,18 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // Smoke seams and the log: the requests taken, and those the host started.
-    private int _scriptEyeCandyTaken, _scriptEyeCandyPlayed, _scriptEyeCandySounds, _scriptEyeCandyStopTaken, _scriptEyeCandyStopped;
+    private protected int _scriptEyeCandyTaken, _scriptEyeCandyPlayed, _scriptEyeCandySounds, _scriptEyeCandyStopTaken, _scriptEyeCandyStopped;
     // ARC-SCRIPT-1829: the rotation the last plays turned their art to, and the looping voices of the runs still shown (stopped when their run ends).
-    private readonly List<(string Owner, int Number, int Rotation, int Sound)> _scriptEyeCandyTurnedForSelfTest = [];
+    private protected readonly List<(string Owner, int Number, int Rotation, int Sound)> _scriptEyeCandyTurnedForSelfTest = [];
     private readonly Dictionary<Arcanum.Simulation.Goals.GoalHandle, ViewerAudioHandle> _scriptEyeCandyVoices = [];
-    private readonly List<(string Owner, int Number)> _scriptEyeCandyPlayedForSelfTest = [];
-    private readonly List<(string Owner, int Number)> _scriptEyeCandyStoppedForSelfTest = [];
-    private readonly List<(string Owner, int Number)> _scriptSpellEyeCandyPlayedForSelfTest = [];
+    private protected readonly List<(string Owner, int Number)> _scriptEyeCandyPlayedForSelfTest = [];
+    private protected readonly List<(string Owner, int Number)> _scriptEyeCandyStoppedForSelfTest = [];
+    private protected readonly List<(string Owner, int Number)> _scriptSpellEyeCandyPlayedForSelfTest = [];
     // ARC-MAGIC-1830: the requests of the item event scripts a session move ran (an NPC's rewield or wield), queued by the code that applied the move and taken with the script hosts' above.
     private readonly List<AreaScriptEyeCandy> _queuedScriptEyeCandies = [];
 
     /// <summary>ARC-MAGIC-1830: queues the requests among the eye candy requests of item event scripts a session move ran (<see cref="AreaScriptEyeCandy.Of(IEnumerable{ScrEyeCandy})"/>) for the next <see cref="SyncScriptEyeCandies"/>.</summary>
-    private void QueueScriptEyeCandies(IEnumerable<ScrEyeCandy> candies) => _queuedScriptEyeCandies.AddRange(AreaScriptEyeCandy.Of(candies));
+    private protected void QueueScriptEyeCandies(IEnumerable<ScrEyeCandy> candies) => _queuedScriptEyeCandies.AddRange(AreaScriptEyeCandy.Of(candies));
 
     /// <summary>The play requests the script hosts collected, played now on the shown map (the viewer asks for them every frame, before the eye candies are drawn); a request that cannot play (no cast host, another map, an entry without a run) is logged and dropped.</summary>
     private void SyncScriptEyeCandies()

@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-WORLD-114, ARC_AREA_MAP_SMOKE_ONLY=premade, map mode on the start map with --hero): the AI turns on and the
     // hero stands by the north, then the south group of the twelve pre-made heroes' NPCs. Their heartbeat scripts (1781 + i) run from the

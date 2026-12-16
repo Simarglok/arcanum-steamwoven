@@ -17,7 +17,7 @@ public partial class TerrainViewerApp
 {
     private readonly HashSet<SpellCastEvent> _movementTaken = new(ReferenceEqualityComparer.Instance);
     // The relocations the host made or refused, for the smoke: the critter, where it stood, the tiles walked and the text the host gave.
-    private readonly List<(string Target, CellCoord From, int Tiles, string Result)> _movementsForSelfTest = [];
+    private protected readonly List<(string Target, CellCoord From, int Tiles, string Result)> _movementsForSelfTest = [];
 
     /// <summary>A cast host log entry asking for a relocation along the path (a Movement component of type 0): the critter goes toward the entry's tile (x in the value, y in the detail).</summary>
     private void TakeMovementEvent(SpellCastEvent entry)

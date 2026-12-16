@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-WORLD-1162 (E3-d) native observation (stage "bed", only when named, with --hero, on the Crash Site cave): the beds of the shown map (scenery of art type 4, sub-type 0x16) on the real data. A bed whose use slot holds no
     // script refuses the hero with message 8 of sleepUI.mes (the script entry point's "run default", SWB5) and seats nobody; an occupied bed refuses with message 10; a bed whose script ends "skip default" (the cave's script

@@ -17,7 +17,7 @@ public partial class TerrainViewerApp
     /// <summary>The restock host of the area session now: once the barter data (inventory sources, item prototypes) loaded or failed to
     /// load (then without them), over the shown session and inventory host; null while it loads (a due restock event then waits a
     /// minute).</summary>
-    private AreaRestockHost? RestockHostNow()
+    private protected AreaRestockHost? RestockHostNow()
     {
         if (_areaSession is not { } session || _inventoryHost is not { } inventory) return null;
         AdoptBarterData();
@@ -41,7 +41,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The game window in area pixels: the viewport's visible rectangle through the canvas transform (what the viewer shows,
     /// at its zoom), or null without a shown area.</summary>
-    private AreaPixelRect? AreaGameWindow()
+    private protected AreaPixelRect? AreaGameWindow()
     {
         if (_readyArea is null || _canvas is null) return null;
         var view = GetViewport().GetVisibleRect();

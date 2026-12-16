@@ -10,14 +10,13 @@ namespace Arcanum.TerrainViewer;
 // between the strips in the original's screen. Escape leaves the entry (the menu does not open over it).
 public partial class TerrainViewerApp
 {
-    private readonly MapNoteEntry _mapNote = new();
-    private AreaMapNoteEntryView? _mapNoteView;
+    private protected readonly MapNoteEntry _mapNote = new();
+    private protected AreaMapNoteEntryView? _mapNoteView;
     private (object? Art, object? Font)? _mapNoteShown;
     private int _mapNoteShownRevision = -1;
     private int _mapNoteReleasesForSelfTest;
 
     internal MapNoteEntry MapNoteForSelfTest => _mapNote;
-    internal AreaMapNoteEntryView? MapNoteViewForSelfTest => _mapNoteView is { Visible: true } ? _mapNoteView : null;
     internal int MapNoteReleasesForSelfTest => _mapNoteReleasesForSelfTest;
 
     /// <summary>The window's questions to the host (set once with the panel): whether the strip can run the entry now, and the radio group's marker.</summary>
@@ -32,7 +31,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per frame while the bars show: the entry over the strip while the map window's quill has a note open; the entry follows the window's (opened by a press on
     /// the map, closed by the accept, Escape, a right press or the window going away).</summary>
-    private void SyncMapNoteEntry()
+    private protected void SyncMapNoteEntry()
     {
         if (_gameBarPanel is null) return;
         if (_mapNoteView is null)
@@ -69,19 +68,10 @@ public partial class TerrainViewerApp
         }
     }
 
-    private void OpenMapNote()
+    private protected void OpenMapNote()
     {
         _mapNote.Open(_worldMapPanel!.NoteEntryOpenedText);
         GD.Print($"ARC-UI-2306 note entry opened text=\"{_mapNote.Text}\" marker={_mapNote.Marker}");
-    }
-
-    /// <summary>The smoke's typing: the open entry gets <paramref name="text"/> in place of its own, as the keys would type it.</summary>
-    internal void TypeMapNoteForSelfTest(string text)
-    {
-        if (!_mapNote.IsOpen) OpenMapNote();
-        _mapNote.Clear();
-        foreach (var c in text) _mapNote.Type(c);
-        _worldMapPanel!.SetNoteText(_mapNote.Text);
     }
 
     /// <summary>The bars went away (the menu, a window): the entry ends as Escape does, and its pane goes.</summary>
@@ -116,7 +106,7 @@ public partial class TerrainViewerApp
         _mapNote.Close();
     }
 
-    private void MapNoteButtonReleased(MapNoteAction action, bool over)
+    private protected void MapNoteButtonReleased(MapNoteAction action, bool over)
     {
         if (!over || !_mapNote.IsOpen || _worldMapPanel is not { EditingNote: true }) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "note entry button");
@@ -130,7 +120,7 @@ public partial class TerrainViewerApp
         }
     }
 
-    private void MapNoteMarkerReleased(int type, bool over)
+    private protected void MapNoteMarkerReleased(int type, bool over)
     {
         if (!over || !_mapNote.IsOpen) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "note entry marker");

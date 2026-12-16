@@ -14,7 +14,7 @@ public partial class TerrainViewerApp
     private GameSessionOwner? _menuCarriedSession;
     private bool _menuCarried, _saveListCarried;
     /// <summary>The hero was teleported since the open save window took its preview: the preview is taken again at the save (MT6).</summary>
-    private bool _saveListThumbnailStale;
+    private protected bool _saveListThumbnailStale;
 
     private bool MenuSurfacesCarried => _menuCarriedSession is not null;
 

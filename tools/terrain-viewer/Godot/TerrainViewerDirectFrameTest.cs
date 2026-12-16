@@ -43,7 +43,7 @@ public static partial class TerrainViewerSelfTest
             bool Current(HdInterfaceTexture t) => t.IsAreaResampled && t.AreaScale == InterfaceHd.DirectScale(device, 4);
             async Task<bool> Settled(HdInterfaceTexture t)
             {
-                for (long until = 0; TerrainViewerApp.SmokeWaiting(ref until);)
+                for (long until = 0; ViewerToolsApp.SmokeWaiting(ref until);)
                 {
                     if (Current(t) && InterfaceHd.DirectPending == 0) return true;
                     await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -111,7 +111,7 @@ public static partial class TerrainViewerSelfTest
                     await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
             }
-            try { await InterfaceHd.WaitDirectDrawnAsync(Frames); }
+            try { await InterfaceHdSmokeWaits.WaitDirectDrawnAsync(Frames); }
             finally { held?.Dispose(); }
             Require(tick >= 6 && InterfaceHd.DirectPending == 0 && Current(texture), $"a scale asked for during the wait is waited for ({tick} frames, {InterfaceHd.DirectPending} pending, copy of {texture.AreaScale})");
             // A resample asked for and finished inside the window leaves nothing pending: the new request alone asks for one more window.
@@ -123,12 +123,12 @@ public static partial class TerrainViewerSelfTest
                     if (++steps == 1)
                     {
                         device = 3.5f; _ = texture.IsHd;
-                        for (long until = 0; InterfaceHd.DirectPending > 0 && TerrainViewerApp.SmokeWaiting(ref until);) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+                        for (long until = 0; InterfaceHd.DirectPending > 0 && ViewerToolsApp.SmokeWaiting(ref until);) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
                     }
                     await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
             }
-            await InterfaceHd.WaitDirectDrawnAsync(Quick);
+            await InterfaceHdSmokeWaits.WaitDirectDrawnAsync(Quick);
             Require(steps >= 4 && Current(texture), $"a resample started and finished inside the window asks for one more window ({steps} steps, copy of {texture.AreaScale})");
 
             // ARC-RENDER-3045: a frame the pack has no redraw for fails once; another scale does not start another worker.
@@ -138,7 +138,7 @@ public static partial class TerrainViewerSelfTest
             device = 4f / 3f;
             strayTexture.ScaleSource = () => device;
             Require(!strayTexture.IsHd, "a frame the pack has no redraw for draws Legacy");
-            for (long until = 0; InterfaceHd.DirectPending > 0 && TerrainViewerApp.SmokeWaiting(ref until);) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (long until = 0; InterfaceHd.DirectPending > 0 && ViewerToolsApp.SmokeWaiting(ref until);) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(InterfaceHd.DirectPending == 0 && !strayTexture.IsHd, "the failed resample settles");
             device = 1.8f;
             Require(!strayTexture.IsHd && InterfaceHd.DirectPending == 0, "another scale of the same frame starts no worker (negative cache)");

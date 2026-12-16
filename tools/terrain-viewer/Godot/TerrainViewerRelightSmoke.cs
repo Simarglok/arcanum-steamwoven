@@ -11,7 +11,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-RES-1978 (FR-LIGHT-013 experiment) native observation (stage "relight", only when named, with --hero, on a lit map: the Crash Site cave):
     // the relit look (AreaRelight) against Legacy on the same frames, through the production draw path.

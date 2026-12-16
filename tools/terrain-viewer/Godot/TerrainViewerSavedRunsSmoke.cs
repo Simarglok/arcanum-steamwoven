@@ -11,7 +11,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-208 (MIG14 S2, smoke plan SM08 / SM30 part) native observation (stage "saved-runs", only when named, map mode with --hero, AI on, a town: --sector 1409,1314): after the
     // town's route NPCs have been walking for ninety seconds of game time, F7 saves and F8 loads on the same map (ARC-DEV-211: with a maintained spell of the hero holding a slot of the maintain bar,

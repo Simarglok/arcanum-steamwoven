@@ -10,7 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-COMBAT-004) with --hero, on the installed exterior after the run stage or in map mode after
     // the hero stage: R puts the hero in combat mode (status line), a Ctrl click runs a route and every fifth run step

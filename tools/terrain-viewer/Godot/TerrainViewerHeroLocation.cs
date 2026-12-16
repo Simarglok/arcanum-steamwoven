@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>Whether the session has a hero place to read: a hero on a grid and a session to hold it.</summary>
-    private bool HeroLocationKnown() => _worldActor.Session is AreaGridSession && _areaSession is not null;
+    private protected bool HeroLocationKnown() => _worldActor.Session is AreaGridSession && _areaSession is not null;
 
     /// <summary>Writes the hero's committed cell and facing after an advance of its grid. False when nothing could be written (the hero is not the
     /// shown grid's, a transfer waits, the session's actor stands on another map, or the session refused the placement).</summary>

@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-WORLD-101) with --hero, map mode, before the junk pile stage (which breaks a container): once the barter data
     // has loaded, the loot open of a standing container with flag 0x200 that the player's attempt opens passes its admission, generates the

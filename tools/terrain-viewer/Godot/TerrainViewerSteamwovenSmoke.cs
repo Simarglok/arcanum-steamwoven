@@ -10,7 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-2452: opt-in part of the native bar smoke (ARC_AREA_BAR_STEAMWOVEN=1, with ARC_HD_PACK: the HD option runs the HD path, ARC-UI-3143). The play screen is laid out by the
     // Steamwoven layout model (the column, ARC-UI-2926: the full-width layout and its variants are gone) at each size of ARC_STEAMWOVEN_SIZES (default: the TRD's verification sizes, SWI-VER-6) for each variant of
@@ -743,6 +743,6 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-2576 lens [{tag}] {name} round views={lenses.Count} places(units from the zone corner)={places}");
     }
 
-    /// <summary>ARC-UI-3143, ARC-DEV-3698: waits until the pack frames drawn are the copies of the device scales claimed now (<see cref="InterfaceHd.WaitDirectDrawnAsync"/>).</summary>
-    private static Task WaitFramesResampledAsync(Func<int, Task> frames) => InterfaceHd.WaitDirectDrawnAsync(frames);
+    /// <summary>ARC-UI-3143, ARC-DEV-3698: waits until the pack frames drawn are the copies of the device scales claimed now (<see cref="InterfaceHdSmokeWaits.WaitDirectDrawnAsync"/>).</summary>
+    private static Task WaitFramesResampledAsync(Func<int, Task> frames) => InterfaceHdSmokeWaits.WaitDirectDrawnAsync(frames);
 }

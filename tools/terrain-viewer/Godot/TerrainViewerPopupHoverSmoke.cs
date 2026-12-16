@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-UI-3912, a part of the bar toggle smoke (the bar hidden by F10): hovering an object (item, container, portal or scenery)
     /// and a critter draws its window in the compact popup with no floating tooltip; the pointer on the popup changes nothing; it goes 3 s

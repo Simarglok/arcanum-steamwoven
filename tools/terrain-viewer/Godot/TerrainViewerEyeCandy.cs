@@ -24,7 +24,7 @@ public partial class TerrainViewerApp
 {
     /// <summary>One cast eye candy shown on an object (the casting goal's own animation): the entry (table index), its art id (frame 0), its parts and its timing. The eye candy of a goal run of its own is
     /// <see cref="ShownOverlay"/> (ARC-DEV-143).</summary>
-    private sealed class ShownEyeCandy
+    private protected sealed class ShownEyeCandy
     {
         public required int Sequence { get; init; }
         public required string Object { get; init; }
@@ -39,14 +39,14 @@ public partial class TerrainViewerApp
     /// <summary>One part set the draw places: where it came from (a cast's sequence or a run's handle), its owner, entry, art, parts and frames.</summary>
     private readonly record struct EyeCandyDraw(string Label, string Object, int Index, uint Art, EyeCandyParts Parts, int Frame, int BackgroundFrame);
 
-    private readonly List<ShownEyeCandy> _eyeCandies = [];
-    private Dictionary<AreaObjectKey, AreaDrawCommand> _eyeCandyBodies = [];
+    private protected readonly List<ShownEyeCandy> _eyeCandies = [];
+    private protected Dictionary<AreaObjectKey, AreaDrawCommand> _eyeCandyBodies = [];
     private int _eyeCandySequence;
     // Smoke seams: the entries drawn, and the cast animations' release and end times after their start.
-    private readonly HashSet<int> _eyeCandyDrawnForSelfTest = [];
-    private readonly List<(int Index, long ReleaseMs, long EndMs, bool Immediate)> _castTimingsForSelfTest = [];
+    private protected readonly HashSet<int> _eyeCandyDrawnForSelfTest = [];
+    private protected readonly List<(int Index, long ReleaseMs, long EndMs, bool Immediate)> _castTimingsForSelfTest = [];
 
-    private SpellEyeCandyTable? EyeCandyTable => _spellData?.EyeCandy;
+    private protected SpellEyeCandyTable? EyeCandyTable => _spellData?.EyeCandy;
 
     /// <summary>ARC-SCRIPT-1592: the eye-candy entry of a goal's entry reference (the list and the index in it, <see cref="EyeCandyEntryRef"/>): the spell, script, animation or weapon list; the other lists (combat, trap) are not read yet.</summary>
     private SpellEyeCandyEntry? EyeCandyEntryOf(int entry) => EyeCandyEntryRef.ListOf(entry) switch
@@ -63,7 +63,7 @@ public partial class TerrainViewerApp
     /// ARC-RENDER-2035 (ledger RH10, PF4; the flight start): the steps a flight takes in one tick for <paramref name="weaponPrototype"/>, the prototype number of the flight's weapon (a launcher for a shot, the thrown item for a throw;
     /// null when none, or when it is no weapon object, type 5: the original reads the entry only for a weapon): the <c>Proj Speed:</c> of the weapon list's kind-2 entry (<see cref="WeaponHitEffectRules.Projectile"/>), 4 for none.
     /// </summary>
-    private int WeaponFlightSteps(int? weaponPrototype) =>
+    private protected int WeaponFlightSteps(int? weaponPrototype) =>
         weaponPrototype is { } prototype && WeaponHitEffectRules.Index(prototype, WeaponHitEffectRules.Projectile) is { } index && _spellData?.WeaponEyeCandy is { } list
             ? WeaponHitEffectRules.StepsPerTick(list.At(index).ProjectileSpeed) : ProjectileRules.DefaultStepsPerTick;
 
@@ -77,7 +77,7 @@ public partial class TerrainViewerApp
             && (!parts.Underlay || Count(p => p.Underlay) < UnderlaySlots);
     }
 
-    private static EyeCandyParts PartsOf(SpellEyeCandyFlags flags) =>
+    private protected static EyeCandyParts PartsOf(SpellEyeCandyFlags flags) =>
         new((flags & SpellEyeCandyFlags.Foreground) != 0, (flags & SpellEyeCandyFlags.Background) != 0, (flags & SpellEyeCandyFlags.Underlay) != 0);
 
     /// <summary>The clip of an eye-candy part (its ART's frames, action frame and rate); null when the ART does not read.</summary>
@@ -96,7 +96,7 @@ public partial class TerrainViewerApp
 
     // The timing part (0x431340): the underlay, else the foreground, else the background; the background animates beside a foreground.
     // The pace is the rate of the part the play built last (0x4315B0): the underlay, else the background, else the foreground.
-    private (EyeCandyClip? Timing, EyeCandyClip? Background, EyeCandyClip? Pace) EyeCandyClips(uint art, EyeCandyParts parts)
+    private protected (EyeCandyClip? Timing, EyeCandyClip? Background, EyeCandyClip? Pace) EyeCandyClips(uint art, EyeCandyParts parts)
     {
         var timing = parts.Underlay ? EyeCandyClipOf(art, EyeCandyVariant.Underlay)
             : parts.Foreground ? EyeCandyClipOf(art, EyeCandyVariant.Foreground)
@@ -138,13 +138,13 @@ public partial class TerrainViewerApp
 
     // ARC-DEV-143: the log entries already taken (by reference); a replaced cast host's entries can be flushed twice and an add must not start two runs from one entry.
     private readonly HashSet<SpellCastEvent> _eyeCandyTaken = new(ReferenceEqualityComparer.Instance);
-    private AreaEyeCandyHost? _eyeCandyHost;
+    private protected AreaEyeCandyHost? _eyeCandyHost;
     // ARC-MAGIC-1280: the host whose restored lit runs took their slots (once its cast host was the session's).
     private AreaEyeCandyHost? _eyeCandyAdopted;
     private readonly Dictionary<(uint Art, EyeCandyParts Parts), EyeCandyFacts?> _eyeCandyFacts = [];
 
     /// <summary>The overlay host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed, so reading its goals throws). Read-only users go through this; <see cref="EyeCandyHostNow"/> replaces the stale host.</summary>
-    private AreaEyeCandyHost? ShownEyeCandyHost => _eyeCandyHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
+    private protected AreaEyeCandyHost? ShownEyeCandyHost => _eyeCandyHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
 
     /// <summary>The overlay host of the shown session: a new session (a reload, a carried session) gives up the old host's runs first.</summary>
     private AreaEyeCandyHost? EyeCandyHostNow()
@@ -218,7 +218,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The cast eye candies and the overlay runs go (a map change, a replaced session); a hovering object keeps its offset.</summary>
-    private void ClearEyeCandy(string why, bool keepRestoredOverlays = false)
+    private protected void ClearEyeCandy(string why, bool keepRestoredOverlays = false)
     {
         var overlays = ShownEyeCandyHost?.Shown().Count() ?? 0;
         // ARC-MAGIC-1280: the cast host of a loaded session is built after its first goal step, which built the overlay host for the runs the load restored: those runs are the session's own, not a replaced session's.
@@ -230,7 +230,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame: the cast eye candies' own timing steps with their goal; the overlay runs step on the animation clock inside the frame step. Here the ended cast ones go and the parts of both are drawn.</summary>
-    private void ProcessAreaEyeCandy()
+    private protected void ProcessAreaEyeCandy()
     {
         var overlays = ShownEyeCandyHost?.Shown().Any() ?? false;
         if (_eyeCandies.Count == 0 && !overlays) { if (_eyeCandyBodies.Count > 0) { _eyeCandyBodies = []; _canvas?.SetAreaMovingBodies(AreaMovingCommands()); } return; }
@@ -311,7 +311,7 @@ public partial class TerrainViewerApp
     }
 
     // The weapon eye-candy entries whose sound the add played, for the self-test (entry, owner).
-    private readonly List<(int Entry, string Owner)> _weaponEyeCandySoundsForSelfTest = [];
+    private protected readonly List<(int Entry, string Owner)> _weaponEyeCandySoundsForSelfTest = [];
 
     /// <summary>
     /// ARC-RENDER-1990, ARC-RENDER-2011 (the weapon effect's add): an entry of the weapon list added to <paramref name="owner"/> (the victim of a hit, the attacker of a begin or a swing), its art turned to <paramref name="rotation"/> (the attacker's
@@ -333,7 +333,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Where an eye candy's object stands: the hero at its committed cell, an NPC or companion at its live cell.</summary>
-    private CellCoord? EyeCandyCell(GameSessionOwner owner, string obj)
+    private protected CellCoord? EyeCandyCell(GameSessionOwner owner, string obj)
     {
         if (obj == SessionSpellCaster.Hero) return HeroWorldCell();
         // ARC-DEV-352: a summoned object (the flash) at its cell.

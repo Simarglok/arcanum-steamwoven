@@ -10,10 +10,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    // Charges the host made (step, attack, pickup, loot, use) with their cost and outcome, for the smoke.
-    private readonly List<(string What, int Cost, AreaHeroCharge Charge)> _chargeLog = [];
 
     // Native observation (ARC-COMBAT-020, the turn-based round) with --hero, after the cast stage: the hero stands three cells from the
     // living NPC with the fewest hit points. Space turns the setting on (no round out of combat mode); R enters combat mode and round 1

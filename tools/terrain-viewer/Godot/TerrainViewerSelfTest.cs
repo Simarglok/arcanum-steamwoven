@@ -24,7 +24,7 @@ public static partial class TerrainViewerSelfTest
             try { new Dictionary<string, int>()["missing-key"] = new Dictionary<string, int>()["missing-key"]; }
             catch (KeyNotFoundException lookup)
             {
-                var detail = TerrainViewerApp.FailureDetail(lookup, 3);
+                var detail = ViewerToolsApp.FailureDetail(lookup, 3);
                 if (!detail.StartsWith("KeyNotFoundException | KeyNotFoundException: ", StringComparison.Ordinal) || !detail.Contains("missing-key", StringComparison.Ordinal)
                     || !detail.Contains(" | at ", StringComparison.Ordinal) || detail.Split(" <- ").Length > 3)
                     throw new InvalidOperationException("STREAM_FAILURE_DETAIL " + detail);
@@ -79,7 +79,7 @@ public static partial class TerrainViewerSelfTest
             }
             if (System.Environment.GetEnvironmentVariable("ARC_WORLD_MAIN_SETTINGS_PROBE") == "1")
             {
-                if (host is not TerrainViewerApp app) throw new InvalidOperationException("MAIN_SETTINGS_APP_REQUIRED");
+                if (host is not ViewerToolsApp app) throw new InvalidOperationException("MAIN_SETTINGS_APP_REQUIRED");
                 app.SelfTestBootstrap = true; app.SetProcess(false);
                 var fixture = WorldFixture();
                 app.PublishSyntheticForSelfTest(fixture.Arguments, fixture.Result);
@@ -415,7 +415,7 @@ public static partial class TerrainViewerSelfTest
     {
         var fixture = WorldFixture();
         var viewport = new SubViewport { Size = new Vector2I(512, 300), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var app = new TerrainViewerApp { SelfTestBootstrap = true }; app.SetProcess(false);
+        var app = new ViewerToolsApp { SelfTestBootstrap = true }; app.SetProcess(false);
         viewport.AddChild(app);
         host.AddChild(viewport);
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -809,7 +809,7 @@ public static partial class TerrainViewerSelfTest
         // timing claim. The app may use decoded textures while a load's local
         // task is active, but no scene-lifetime app field may retain that
         // result or its decoded texture dictionary after cache upload.
-        var retainsDecodedData = typeof(TerrainViewerApp).GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+        var retainsDecodedData = new[] { typeof(TerrainViewerApp), typeof(ViewerToolsApp) }.SelectMany(type => type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
             .Any(field => field.FieldType == typeof(TerrainLoadResult) || ReferencesDecodedTexture(field.FieldType));
         if (retainsDecodedData) throw new InvalidOperationException("Ready app state retains decoded terrain textures instead of HUD metrics.");
     }

@@ -12,7 +12,7 @@ using GamepadLab.Core;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-DEV-129: puts the hero's life back as an AI stage found it. A stage's fights can kill the hero (the follower stage's freed
     /// follower and the NPC do, ARC-WORLD-119), and a plain heal does nothing for a dead one, so the hero stayed dead for the stages after

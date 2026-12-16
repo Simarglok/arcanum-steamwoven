@@ -18,7 +18,7 @@ public static partial class TerrainViewerSelfTest
         Require(payload.Status == SoundPayloadStatus.Admitted && payload.Wav!.FrameCount == 22050, "synthetic WAV admitted");
         var busesBefore = AudioServer.BusCount;
         var backend = ViewerAudioBackend.Create(host);
-        TerrainViewerApp.MuteMasterForTests();  // ARC-DEV-403: the test tones are not heard
+        ViewerToolsApp.MuteMasterForTests();  // ARC-DEV-403: the test tones are not heard
         var audible = backend.Audible;
         try
         {
@@ -92,8 +92,8 @@ public static partial class TerrainViewerSelfTest
             else OS.SetEnvironment(AudioVolumesStore.TestVariable, previous);
             System.IO.Directory.Delete(root, true);
         }
-        Require(TerrainViewerApp.InterfaceSoundIds.Distinct().Count() == TerrainViewerApp.InterfaceSoundIds.Count
-            && TerrainViewerApp.InterfaceSoundIds.All(id => id is >= 3000 and <= 3028), "interface ids");
+        Require(ViewerToolsApp.InterfaceSoundIds.Distinct().Count() == ViewerToolsApp.InterfaceSoundIds.Count
+            && ViewerToolsApp.InterfaceSoundIds.All(id => id is >= 3000 and <= 3028), "interface ids");
         GD.Print($"ARC-UI-040 self-test audio PASS decode/start ({(audible ? "device" : "silent, no device")}), loop, flatten, refusals, voice limit, overdue reclaim, generations, buses removed, volume file");
     }
 

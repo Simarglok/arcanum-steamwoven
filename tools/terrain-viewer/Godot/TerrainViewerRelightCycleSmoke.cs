@@ -12,7 +12,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-RES-2000 (follow-up of ARC-RES-1978, FR-LIGHT-013 and FR-PRODUCT-007): stage "relight" with ARC_RELIGHT_SCENE=cycle, the main map at the Crash Site, with --hero. At the night hour, the night-weighted relit look at the shipped strength, three measurements the first experiment left open:
     //  1. walk-cycle flicker (the hero carries no light; two lamps stand beside it, lit in the relit list only): the hero's own Walk frames 0..N-1 of every facing drawn one after the other through the production draw path (the pose is forced in place, so the camera and the

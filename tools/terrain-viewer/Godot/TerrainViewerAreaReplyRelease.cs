@@ -10,12 +10,12 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // A left press began while the dialog was open: its release is the reply click's (the press that picked the reply; a press elsewhere on the dialog whose dialog then ends by itself is taken for it too).
-    private bool _replyPressDown;
+    private protected bool _replyPressDown;
     // The release's screen point and the frames it has waited for the window the reply opens (the viewer opens it on a later frame than the press).
-    private (Vector2 At, int Frames)? _replyRelease;
-    private const int ReplyReleaseWaitFrames = 12;
+    private protected (Vector2 At, int Frames)? _replyRelease;
+    private protected const int ReplyReleaseWaitFrames = 12;
     /// <summary>Where the last owed release went (self-test): "item-service", "sheet", "schematics", "dropped" or null.</summary>
-    internal string? ReplyReleaseTargetForSelfTest { get; private set; }
+    internal string? ReplyReleaseTargetForSelfTest { get; private protected set; }
 
     /// <summary>Called for every input event of the world: remembers a left press that began while the dialog was open and, at its release, hands the release to the window the reply
     /// opened. True when a window took the release.</summary>
@@ -32,7 +32,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame: an owed release waits a few frames for the window the reply opens, then is dropped.</summary>
-    private void SyncReplyRelease()
+    private protected void SyncReplyRelease()
     {
         if (_replyRelease is not { } owed) return;
         if (DeliverReplyRelease()) return;

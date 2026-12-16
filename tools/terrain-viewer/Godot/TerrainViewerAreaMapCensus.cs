@@ -11,11 +11,8 @@ namespace Arcanum.TerrainViewer;
 // AreaMapCensusRealDataTests. What needs the window stays here: each sampled map opens through the ordinary map load, publishes with no
 // failure (texture and art preparation included), draws a frame with visible draw commands and keeps the frame periods of the seven frames
 // after the publication's first within the frame budget. A load that fails is recorded for its map and the sample goes on.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    // About two to three times the slowest frame period observed over five runs (121-169 ms, once 301 ms; the owner's Mac, 2026-10-21): the
-    // budget bounds stalls (a visible window; frames are paced at the display rate and other processes move them), not a frame rate.
-    internal const long CensusFrameBudgetMs = 750;
     private const int CensusFrames = 8;
     // The sampled maps of the windowed census (the catalogue names; a missing one fails the stage).
     private static readonly string[] CensusSample = ["Arcanum1-024-fixed", "crash site cave", "k'na tha"];
@@ -23,7 +20,7 @@ public partial class TerrainViewerApp
     private string? _censusLoadFailure;
 
     /// <summary>While the census loads a map, a load failure is recorded for that map instead of ending the native smoke.</summary>
-    private bool CensusLoadFailed(string frontier)
+    private bool CensusRecordFailure(string frontier)
     {
         if (!_censusLoading) return false;
         _censusLoadFailure = frontier;

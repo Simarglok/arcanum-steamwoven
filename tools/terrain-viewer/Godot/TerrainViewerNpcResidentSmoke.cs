@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-170 (B06, smoke plan SM05) native observation (stage "npc-resident", only when named, map mode with --hero, AI on, a town: --sector 1409,1314): the NPCs of the
     // town that keep a waypoint list or a standpoint are leaderless route NPCs; the AI host's pass starts their walks (the unforced waypoint and standpoint steps, goal 7), so at

@@ -19,7 +19,7 @@ namespace Arcanum.TerrainViewer;
 // could not be saved). =0 switches the reset off, to tell a leak from a stage's own failure.
 // Limits: what the viewer holds outside the session is not reset (its windows, caches, the world map's open state); a loaded session is not the fresh one
 // in what the viewer computes per frame (the town map's tile under the hero is revealed once per session instance, so the baseline takes it before it is saved).
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private string? _smokeBaselineName;
     private (int Map, AreaStepCell Hero, SessionRandomState Random, IReadOnlySet<string> Party)? _smokeBaseline;

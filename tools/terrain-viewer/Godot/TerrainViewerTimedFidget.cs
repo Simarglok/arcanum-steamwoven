@@ -12,10 +12,10 @@ namespace Arcanum.TerrainViewer;
 // frames are the AI host's art writes, drawn here with the critter's stand ART (a Wine drinker's stunned ART is drawn with the fallen poses and, for the hero, the stun pose).
 public partial class TerrainViewerApp
 {
-    private readonly AreaTimedFidget _timedFidget = new();
+    private protected readonly AreaTimedFidget _timedFidget = new();
     /// <summary>Smoke observation: the fidget runs started, the fidget sounds asked and the distinct stand frames drawn.</summary>
-    private int _timedFidgetStarts, _timedFidgetSounds;
-    private readonly HashSet<AreaFrameKey> _timedFidgetFrames = [];
+    private protected int _timedFidgetStarts, _timedFidgetSounds;
+    private protected readonly HashSet<AreaFrameKey> _timedFidgetFrames = [];
 
     /// <summary>Arms the chain in the game being played, or leaves it dead (the Original setting's rules).</summary>
     private void SyncTimedFidget()
@@ -37,7 +37,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>SZ8: the cells of the 800 x 400 rectangle at the original screen's top left, whose play view's middle is the view's middle (the constant size in both settings, decision 2026-11-07).</summary>
-    private AreaFidgetCells? TimedFidgetCells()
+    private protected AreaFidgetCells? TimedFidgetCells()
     {
         if (_readyArea is null || _canvas is null) return null;
         var view = GetViewport().GetVisibleRect();
@@ -81,7 +81,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The stand clip the fidget nodes time an NPC's or a follower's play with: the frames and rate of the ART it is drawn with.</summary>
-    private AiAnimationClip? FidgetStandClip(string entity)
+    private protected AiAnimationClip? FidgetStandClip(string entity)
     {
         if (entity == AiSchedulerRules.Pc) return new(_worldActor.Profile.Idle.FramesPerGroup, _worldActor.Profile.Idle.RawFramesPerSecond);
         if (_aiHost is not { } host || _readyArea is not { } area || FidgetVisual(area, entity) is not { } visual || FidgetStandArt(host, entity, visual) is not { } stand) return null;

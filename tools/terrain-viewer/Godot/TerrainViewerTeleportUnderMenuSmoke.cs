@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-SCRIPT-3630 (stage "talk-teleport", after the window teleports, the hero on the main map): a script's hero teleport under the Esc menu, the options screen and the save and
     /// load lists applies on the same map and to another map with the screen left up; it waits under the quit, overwrite and delete questions; a save made afterwards records the new map and place

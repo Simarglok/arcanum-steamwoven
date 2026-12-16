@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // point lies in (location_normalize 0x4B9420: half way along a step), so the hero takes the outdoor shade in the frame that commits the far cell, not
 // when the vault ends (towards +X/+Y) or when it starts (towards -X/-Y), which the placement's floor of the position did before. One window towards
 // +X/+Y and one towards -X/-Y are tried (each when the map has an open indoor-to-outdoor window step reachable from the spawn; a missing kind is reported, not failed; a map with neither prints SKIP).
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private const int IndoorFadeSearchLimit = 400_000;
 

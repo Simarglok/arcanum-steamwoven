@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-UI-4283 (owner decision 2026-12-08, #4246): with the HD interface on, every text of the original's interface font Flare12 (art 229) is drawn with Alegreya SemiBold. This file holds the smoke's two parts of it:
 // the look a capture run asks for (a window size, the HD interface on; the font itself is switched off with ARC_HD_TEXT_FONT=off, for the "before" picture) and the stage "hd-text" (AC4, AC5).
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private const string HdTextCode = "ARC-UI-4283";
     // The message window's spell body (two rows): the descriptions that need a third line with the HD text font at 12.4 px per em; see the stage.

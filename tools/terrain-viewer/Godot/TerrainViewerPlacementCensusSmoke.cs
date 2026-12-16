@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-308 (B07, smoke plan SM07) native observation (stage "placement-census", only when named, map mode with --hero, AI on, the start map; read-only): the map's NPC rows around the hero (the session's residency
     // holds every mobile row of the open map, as the original's map load does) against the AI host's NPCs, before the AI's first tick (the few frames that place the hero have run) has moved one: an NPC the host holds stands on its row's cell and has a

@@ -26,12 +26,12 @@ namespace Arcanum.TerrainViewer;
 // (AreaConversationHost.AdmitVisitor); there is no second host and no routing between hosts.
 public partial class TerrainViewerApp
 {
-    private AreaConversationHost? _conversationHost;
-    private AreaConversationPanel? _conversationPanel;
-    private string? _conversationNotice;
+    private protected AreaConversationHost? _conversationHost;
+    private protected AreaConversationPanel? _conversationPanel;
+    private protected string? _conversationNotice;
     // ARC-DEV-169: the dialog goal 21's last node asked for, opened at the frame's next safe point (ProcessTalkAfterRoute).
-    private AreaSpeaker? _talkOpenPending;
-    private bool ConversationOpen => WindowOpen(InterfaceMode.Dialog);
+    private protected AreaSpeaker? _talkOpenPending;
+    private protected bool ConversationOpen => WindowOpen(InterfaceMode.Dialog);
 
     private void BindAreaConversations(TerrainViewerArguments arguments, AreaLoadResult area)
     {
@@ -100,7 +100,7 @@ public partial class TerrainViewerApp
 
     // ARC-SCRIPT-011: the module's script content, opened once per module archive (path and the area's module digest) and
     // kept for reloads and the cave; a content that saw a file change is opened again at the next publication.
-    private (string Module, string? ModuleSha256, AreaScriptContentLoad Load)? _conversationContent;
+    private protected (string Module, string? ModuleSha256, AreaScriptContentLoad Load)? _conversationContent;
 
     private AreaScriptContentLoad ConversationContent(string module, string? moduleSha256)
     {
@@ -128,9 +128,9 @@ public partial class TerrainViewerApp
         _conversationHost = null; _conversationNotice = null; _talkOpenPending = null; _conversationEndPending = null; _voiceStart = null; _storyStatus = null;
     }
 
-    private bool TalkMapActive => _conversationHost is not null && (!InCave || _areaCompanions is { Companions.Count: > 0 });
+    private protected bool TalkMapActive => _conversationHost is not null && (!InCave || _areaCompanions is { Companions.Count: > 0 });
 
-    private (long X, long Y)? ActorCell()
+    private protected (long X, long Y)? ActorCell()
     {
         if (_worldActor.Session is not AreaGridSession session) return null;
         var world = session.Chart.ToWorld(session.State.CommittedCell);
@@ -145,14 +145,14 @@ public partial class TerrainViewerApp
     /// <summary>The speaker of the object <paramref name="identity"/> standing in the shown map's world: one of the map's own dialog NPCs, a
     /// critter the session created there that holds a dialog script (ARC-SCRIPT-4626), or (ARC-DEV-081, MIG5) a companion carried here from
     /// another map, listed by the one host as it is asked for; null for anything else.</summary>
-    private AreaSpeaker? PresentSpeaker(AreaObjectKey identity)
+    private protected AreaSpeaker? PresentSpeaker(AreaObjectKey identity)
     {
         AdmitCompanionSpeakers();
         return _conversationHost!.Speakers.FirstOrDefault(candidate => candidate.Row.Key == identity && SpeakerPresent(candidate));
     }
 
     /// <summary>Lists every companion standing here as a speaker of the host (idempotent; a companion of the map's own is already listed).</summary>
-    private void AdmitCompanionSpeakers()
+    private protected void AdmitCompanionSpeakers()
     {
         // ARC-SCRIPT-4626: first, so a created critter in the party keeps its dialog script (its companion template has none).
         AdmitCreatedSpeakers();
@@ -204,7 +204,7 @@ public partial class TerrainViewerApp
         _conversationHost is { } host && (host.Speakers.Contains(speaker) || (SelfTestBootstrap && ReferenceEquals(speaker, _selfTestStandInSpeaker))) ? host : null;
 
     // The viewer self-test's stand-in speaker (a map row; the synthetic core has no dialog NPC), routed to the shown host.
-    private AreaSpeaker? _selfTestStandInSpeaker;
+    private protected AreaSpeaker? _selfTestStandInSpeaker;
 
     /// <summary>ARC-DEV-081: before a deferred call runs, lists its attachee when that is a companion standing here, so the host takes
     /// it as one of its own objects (<see cref="AreaScriptHost.Local"/>).</summary>
@@ -229,7 +229,7 @@ public partial class TerrainViewerApp
     private bool TryAreaTalk(Vector2 screen, bool shift = false) => SpeakerAtScreen(screen) is { } speaker && TryAreaTalk(speaker, shift);
 
     /// <summary>The talk click on one speaker (ARC-DEV-280: a press on the object, or the release on a follower's portrait, 0x54ED30 either way).</summary>
-    private bool TryAreaTalk(AreaSpeaker speaker, bool shift = false)
+    private protected bool TryAreaTalk(AreaSpeaker speaker, bool shift = false)
     {
         if (ConversationOpen || ActorCell() is null) return false;
         if (HeroRunsHost() is null)
@@ -251,7 +251,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The target string a talk goal holds for <paramref name="speaker"/>: its session entity (a creature of the shown map, or a companion carried here), else the speaker's index in the host.</summary>
-    private string TalkTargetOf(AreaSpeaker speaker) =>
+    private protected string TalkTargetOf(AreaSpeaker speaker) =>
         (_combatHost is not null && _areaSession is not null ? AreaTargetOf(speaker.Row.Key)?.Entity : null) ?? "speaker:" + speaker.Index;
 
     /// <summary>The speaker a talk goal's target string names, or null when it is not one the host lists.</summary>
@@ -262,7 +262,7 @@ public partial class TerrainViewerApp
     /// The old walk-to-talk cancel: the talk goal ends (its walk stops with it) and a dialog still asked for is dropped. The click that replaces the talk with another action interrupts the run
     /// through the table already; the sites that call this for a quick load, a downed hero, the stick, a reset or a round's start are the ones the table's own sweeps do not reach.
     /// </summary>
-    private void CancelTalkApproach(string why)
+    private protected void CancelTalkApproach(string why)
     {
         var ended = ShownHeroRunsHost?.EndTalk(why) == true; // (a host that still belongs to a replaced session has given its runs up already)
         if (_talkOpenPending is null && !ended) return;
@@ -277,7 +277,7 @@ public partial class TerrainViewerApp
     }
 
     // ARC-DEV-177: the NPC whose conversation the AI gate ended (its partner turned to combat or fled): the dialog closes at the frame's next safe point.
-    private string? _conversationEndPending;
+    private protected string? _conversationEndPending;
 
     /// <summary>
     /// ARC-DEV-177 (MIG13 S11e, GT138): the dialog-end callback of the AI gate (0x5678D0): the dialog with that NPC ends as any exit does (the reaction conversation closes, the NPC remembers the PC). In the original a dialog under a window (the barter) is suspended and the callback does nothing; here the barter closes the dialog
@@ -308,28 +308,20 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-SCRIPT-4327: the dialog flow of the game (Arcanum.World), over this viewer's windows, voice, bubbles and live reads (<see cref="ViewerDialogLive"/>); the quest kit shares it.</summary>
     private AreaDialogFlow? _dialogFlow;
-    private AreaDialogFlow DialogFlow => _dialogFlow ??= new AreaDialogFlow(new ViewerDialogLive(this));
+    private protected AreaDialogFlow DialogFlow => _dialogFlow ??= new AreaDialogFlow(new ViewerDialogLive(this));
 
     // The flow's state as the viewer and its smokes read it (the names they used before the flow moved to Arcanum.World).
-    private AreaSpeaker? _conversationSpeaker { get => DialogFlow.Speaker; set => DialogFlow.Speaker = value; }
-    private AreaConversationStart? _voiceStart { get => DialogFlow.VoiceStart; set => DialogFlow.VoiceStart = value; }
+    private protected AreaSpeaker? _conversationSpeaker { get => DialogFlow.Speaker; set => DialogFlow.Speaker = value; }
+    private protected AreaConversationStart? _voiceStart { get => DialogFlow.VoiceStart; set => DialogFlow.VoiceStart = value; }
     private Arcanum.Session.SessionDialogPartyPort? _conversationParty { get => DialogFlow.Party; set => DialogFlow.Party = value; }
-    private bool _conversationScripted { get => DialogFlow.Scripted; set => DialogFlow.Scripted = value; }
-    private int _finalLineStartsForSelfTest => DialogFlow.FinalLineStarts;
-    private int _deadTalkStarts => DialogFlow.DeadTalkStarts;
-    private AreaConversationStartStatus? _deadTalkStatus => DialogFlow.DeadTalkStatus;
     private Arcanum.Scripting.Scr.ScrDialogStart? _heartbeatDialog { get => DialogFlow.HeartbeatDialog; set => DialogFlow.HeartbeatDialog = value; }
 
-    private void BeginConversation(AreaSpeaker speaker, bool replaceWindows = false) => DialogFlow.BeginConversation(speaker, replaceWindows);
-
-    private void PresentTalkStart(AreaConversationHost host, AreaSpeaker speaker, AreaConversationStart start, bool replaceWindows) => DialogFlow.PresentTalkStart(host, speaker, start, replaceWindows);
-
-    private void BeginScriptedConversation(AreaSpeaker speaker, Arcanum.Scripting.Scr.ScrDialogStart dialog) => DialogFlow.BeginScriptedConversation(speaker, dialog);
+    private protected void BeginConversation(AreaSpeaker speaker, bool replaceWindows = false) => DialogFlow.BeginConversation(speaker, replaceWindows);
 
     private void BeginScriptedConversation(Arcanum.Scripting.Scr.ScrDialogStart dialog) => DialogFlow.BeginScriptedConversation(dialog);
 
     // ARC-WORLD-118: set by a native smoke stage that observes scripted conversations (the wreck and opening stages); the others hold them.
-    private bool _smokeTakesScriptedConversations;
+    private protected bool _smokeTakesScriptedConversations;
 
     /// <summary>
     /// ARC-UI-2028 (ledger DF1, DF2): the NPC's last line is spoken as the dialog ends: its voice plays on (the voice of the node before stops first), and a dialog that ended at its start also floats the line as a bubble
@@ -387,10 +379,10 @@ public partial class TerrainViewerApp
     }
 
     // ARC-UI-4173: the answer of the last turn of the hero toward the dialog's speaker; read by the talk smoke.
-    private HeroRequestResult? _heroFaceSpeakerForSelfTest;
+    private protected HeroRequestResult? _heroFaceSpeakerForSelfTest;
 
     // ARC-UI-2049: how many times the dialog's speech display asked its speaker to face the hero (every NPC line of a dialog, the last line included); read by the talk smoke.
-    private int _speakerFaceCallsForSelfTest;
+    private protected int _speakerFaceCallsForSelfTest;
 
     /// <summary>ARC-UI-1120 (HK25): the examine of the dialog's speaker at the dialog start, once; the speaker's window is described again even when
     /// the pointer already held it (the original draws it afresh), and a speaker the shown map's hover index does not list (a companion carried
@@ -406,10 +398,10 @@ public partial class TerrainViewerApp
         else ExamineAllows(speaker.Row);
     }
 
-    private int _dialogExaminesForSelfTest;
+    private protected int _dialogExaminesForSelfTest;
 
     /// <summary>ARC-DEV-109: shows the conversation panel through the stack (mode 3); the smoke that holds a conversation open uses it too.</summary>
-    private bool ShowConversationPanel(string title, DialogConversation? conversation, string? note) =>
+    private protected bool ShowConversationPanel(string title, DialogConversation? conversation, string? note) =>
         OpenWindowMode(InterfaceMode.Dialog, () =>
         {
             // ARC-UI-071 (B29): the panel's texts in the original's font art (null without a game folder: the viewer's font).
@@ -421,7 +413,7 @@ public partial class TerrainViewerApp
             _conversationPanel.Open(title, conversation, note);
         }, () => _conversationPanel!.CloseView());
 
-    private void EndConversation() => EndConversation(resume: false);
+    private protected void EndConversation() => EndConversation(resume: false);
 
     private void EndConversation(bool resume)
     {
@@ -463,9 +455,9 @@ public partial class TerrainViewerApp
     /// ARC-UI-2268 (answers #2073): the dialog window is the original's reply band in both settings, with no header, outcome, effects ledger, hint, Leave or cancel leave;
     /// the diagnostic panel (plain stack, chrome) draws only when the process is started with ARC_DIALOG_DIAGNOSTICS=1.
     /// </summary>
-    private static readonly bool DialogDiagnostics = System.Environment.GetEnvironmentVariable("ARC_DIALOG_DIAGNOSTICS") == "1";
+    private protected static readonly bool DialogDiagnostics = System.Environment.GetEnvironmentVariable("ARC_DIALOG_DIAGNOSTICS") == "1";
 
-    private bool DialogRepliesNumbered => _areaSession?.Rules.Interface.DialogRepliesUnnumbered != true;
+    private protected bool DialogRepliesNumbered => _areaSession?.Rules.Interface.DialogRepliesUnnumbered != true;
 
     private void HandleConversationPulse(IntentFrame intent)
     {

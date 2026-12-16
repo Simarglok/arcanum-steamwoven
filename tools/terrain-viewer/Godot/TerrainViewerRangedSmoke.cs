@@ -11,11 +11,8 @@ using ScrPoint = Arcanum.Scripting.Scr.ScrPoint;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    // ARC-COMBAT-015: the session's last attack result on an NPC and the walks stopped at a clear shot, for the ranged smoke.
-    private SessionAttackResult? _lastCritterAttackForSelfTest;
-    private int _clearShotStops;
 
     private const int LentBowRange = 10;
     // ARC-COMBAT-2573: the most shots the projectile leg fires to see a hit land (the hit chance is a seeded roll, 25 % at the hero's bow level).

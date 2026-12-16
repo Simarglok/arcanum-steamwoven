@@ -27,7 +27,7 @@ public static partial class TerrainViewerSelfTest
             "--resource", "synthetic-terrain", "--actor-resource", "synthetic-actor", "--prototypes", "synthetic-prototypes",
             "--area-mobile", "synthetic-mobile", "--area-effects", "synthetic-effects", "--area-patch", "synthetic-patch", "--source-id", "synthetic"]);
         var viewport = new SubViewport { Size = new(800, 600), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var app = new TerrainViewerApp { SelfTestBootstrap = true };
+        var app = new ViewerToolsApp { SelfTestBootstrap = true };
         viewport.AddChild(app); host.AddChild(viewport);
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         app.SetProcess(false); app.SetProcessInput(false);
@@ -49,7 +49,7 @@ public static partial class TerrainViewerSelfTest
     }
 }
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-UI-2968: the save window's art and the dialog box's art made of solid colours and a synthetic font of 6-pixel cells, which the synthetic module's
     /// missing game folder cannot give.</summary>

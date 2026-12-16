@@ -13,7 +13,7 @@ public partial class TerrainViewerApp
     // The hero's pending best-items steps, one for each restore.
     private int _traitRestores;
     // For the smoke: what the last best-items call did.
-    private string _traitEquipmentResult = "none";
+    private protected string _traitEquipmentResult = "none";
 
     /// <summary>A cast host log entry of the hero's monster body: queues the best-items choice of a restore.</summary>
     private void TakeTraitEvent(SpellCastEvent entry)

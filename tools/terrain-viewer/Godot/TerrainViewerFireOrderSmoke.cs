@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 // twice on four frames of its loop, once as drawn and once with that scenery left out (the canvas's AreaSmokeOmitted seam): the pixels the scenery changes inside its
 // sprite's rectangle must number at least FireOrderMinimumPixels each time (a sprite drawn over the whole scenery leaves it nothing to change; one that covers only part of it is not detected). Prints the counts;
 // skips a map without animated scenery near the hero.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private const int FireOrderMinimumPixels = 80, FireOrderLoops = 4, FireOrderFrames = 4;
 

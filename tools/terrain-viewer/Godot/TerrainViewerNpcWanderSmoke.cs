@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-AI-1313 (VAG2, VA19) native observation (stage "npc-wander", only when named, map mode with --hero, AI on, the altar's window: --sector 1452,1291): the standpoint step starts the wander goal 65 for a wanderer at its
     // standpoint, and the goal draws tiles within four of the tether and walks there (nodes 0x425930, then the walk, goal 7). The map's own NPCs carry no wander flag the stage could rely on, so it gives the first living free NPC the

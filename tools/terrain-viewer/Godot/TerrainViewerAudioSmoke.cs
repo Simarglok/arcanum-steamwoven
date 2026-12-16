@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-UI-040 native smoke on the original installation: the area module's sound catalogue opens, every fixed
     /// interface sound resolves, is admitted, decodes and starts on the effects channel, and the world-map travel music (an

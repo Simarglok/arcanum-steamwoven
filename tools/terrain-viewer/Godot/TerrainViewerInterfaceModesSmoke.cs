@@ -13,7 +13,7 @@ namespace Arcanum.TerrainViewer;
 // does not); the number row picks a hotkey slot with a window open. ARC-DEV-306 adds the item steps of SM23 (TerrainViewerInventoryItemsSmoke:
 // the mouse drop on a hotkey slot, the right-release use, a note's reading, the Spells button). Not covered: boots, the sort buttons and the
 // worn/bag switch, which need the kit and the inventory rows the other stages own.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunAreaInterfaceModesSmokeAsync()
     {

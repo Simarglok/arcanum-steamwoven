@@ -10,10 +10,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    // ARC-AI-1757: the strikes an NPC landed on an object through the AI host (shooter, struck object's entity, damage this strike dealt), for the npc-object stage.
-    private readonly List<(string Shooter, string? Struck, int? Damage)> _npcObjectStrikesForSelfTest = [];
 
     // ARC-AI-1757 (the viewer leg of ARC-AI-1636, VB2-2 gap d) native observation (stage "npc-object", only when named, map mode with --hero, AI on, the town): a free NPC of the map is put into COMBAT_FOCUS on a scenery or container of the
     // shown map by the attack event of that object (the event 0x4A9650 an object attacker gives, as a trap's shooter does, AreaAiHost.SpellAttacked), with the real map rows, the cast map's object facts and the session's object attack; no

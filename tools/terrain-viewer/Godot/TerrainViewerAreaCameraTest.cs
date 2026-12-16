@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>S4: camera/Fit/pan/zoom/persistence on the published AREA app.
     /// Expectations are literal policy facts (envelope center, minimum zoom,

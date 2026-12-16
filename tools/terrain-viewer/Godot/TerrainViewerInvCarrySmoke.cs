@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-305 (B01, B36, smoke plan SM02) native observation (stage "inv-carry", only when named, with --hero and --debug-mode, at the Crash Site): a stub of one window move. The hero takes what a dead
     // body of the map holds (at most six items, as the Take all button does) and the report's note, an item the session makes (a made item, which has no object row in any map) is worn through the window's own

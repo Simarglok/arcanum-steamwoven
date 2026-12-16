@@ -19,25 +19,25 @@ namespace Arcanum.TerrainViewer;
 // each NPC open resets the tab, discipline and page, as the original does (NC5).
 public partial class TerrainViewerApp
 {
-    private AreaSchematicsPanel? _schematicsPanel;
-    private string? _schematicsStatus;
-    private (GameSessionOwner Session, long Revision, AreaSchematicTab Tab, int Discipline, int Page, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? _schematicsStamp;
+    private protected AreaSchematicsPanel? _schematicsPanel;
+    private protected string? _schematicsStatus;
+    private protected (GameSessionOwner Session, long Revision, AreaSchematicTab Tab, int Discipline, int Page, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? _schematicsStamp;
     // ARC-TECHNOLOGY-006: the NPC crafter of the open window, null for the hero.
-    private SessionNpcCrafter? _schematicCrafter;
-    private AreaSchematicTab _schematicTab;
-    private readonly (int Discipline, int Page)[] _schematicTabState = new (int, int)[2];
+    private protected SessionNpcCrafter? _schematicCrafter;
+    private protected AreaSchematicTab _schematicTab;
+    private protected readonly (int Discipline, int Page)[] _schematicTabState = new (int, int)[2];
     private GameSessionOwner? _schematicSession;
-    private Task<AreaSchematicDataLoad>? _schematicDataTask;
+    private protected Task<AreaSchematicDataLoad>? _schematicDataTask;
     private string? _schematicDataModule;
-    private AreaSchematicDataLoad? _schematicData;
-    private string? _schematicMessage;
+    private protected AreaSchematicDataLoad? _schematicData;
+    private protected string? _schematicMessage;
     // SW8: the session whose script or dialog asked to open the window and the NPC crafter it named (null for the PC); a replaced
     // session (a quick load) drops the request.
-    private (GameSessionOwner Session, SessionNpcCrafter? Crafter)? _schematicScriptOpen;
+    private protected (GameSessionOwner Session, SessionNpcCrafter? Crafter)? _schematicScriptOpen;
     // The window's sound requests, newest last (the self-test and the smoke read them; the audio may be absent).
-    private readonly Queue<int> _schematicSounds = new();
-    private bool SchematicsOpen => WindowOpen(InterfaceMode.Schematic);
-    private bool SchematicsActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
+    private protected readonly Queue<int> _schematicSounds = new();
+    private protected bool SchematicsOpen => WindowOpen(InterfaceMode.Schematic);
+    private protected bool SchematicsActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
     /// <summary>Starts loading the schematic data for this module once; a reload, the cave or a map transfer reuses them.</summary>
     private void BindAreaSchematics(TerrainViewerArguments arguments)
@@ -49,7 +49,7 @@ public partial class TerrainViewerApp
         _schematicDataTask = Task.Run(() => AreaSchematics.LoadData(module));
     }
 
-    private void AdoptSchematicData()
+    private protected void AdoptSchematicData()
     {
         if (_schematicData is not null || _schematicDataTask is not { IsCompleted: true } task) return;
         _schematicData = task.IsCompletedSuccessfully ? task.Result
@@ -58,22 +58,22 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-TECHNOLOGY-005 schematic data status={_schematicData.Status} detail={_schematicData.Detail}");
     }
 
-    private (int Discipline, int Page) SchematicPosition => _schematicTabState[(int)_schematicTab];
+    private protected (int Discipline, int Page) SchematicPosition => _schematicTabState[(int)_schematicTab];
 
     private AreaSchematicsBuild BuildSchematics() => AreaSchematics.Build(_areaSession!, _schematicData?.Data, _schematicTab,
         SchematicPosition.Discipline, SchematicPosition.Page, SchematicItems, AreaHoverIndex.TextProfile, _schematicCrafter);
 
     /// <summary>ARC-TECHNOLOGY-006: an NPC's crafter facts by identity (ARC-DEV-076; sheet, scheme and effect stat changes), or null.</summary>
-    private SessionNpcCrafter? AreaNpcCrafter(string entity) =>
+    private protected SessionNpcCrafter? AreaNpcCrafter(string entity) =>
         _combatHost is { } host && _areaEffectRules is { } effects && host.Fields(entity) is { } fields
             && AreaAdvancement.Npc(entity, fields, effects) is { } npc ? new SessionNpcCrafter(npc.Loaded, npc.Modifiers) : null;
 
     // The viewer keeps no inventory locations: every held item is in the bag; the session knows the worn and broken ones.
-    private static readonly SessionCraftLookup SchematicItems = _ => new SessionCraftFacts(0);
+    private protected static readonly SessionCraftLookup SchematicItems = _ => new SessionCraftFacts(0);
 
     /// <param name="replaceWindows">ARC-UI-1125: a script's request (the opener 0x56D130 pops whatever mode is on top, SA40): an open window other
     /// than the dialog leaves first, once the window has a view to show (a refusal leaves the open window as it is).</param>
-    private void OpenSchematics(SessionNpcCrafter? crafter = null, bool replaceWindows = false)
+    private protected void OpenSchematics(SessionNpcCrafter? crafter = null, bool replaceWindows = false)
     {
         if (!SchematicsActive || !replaceWindows && !WindowCanOpen(InterfaceMode.Schematic)) return;
         AdoptSchematicData();
@@ -136,7 +136,7 @@ public partial class TerrainViewerApp
         (_areaSession!, _areaSession!.Version.Revision, _schematicTab, SchematicPosition.Discipline, SchematicPosition.Page, _schematicData?.Data, _schematicCrafter);
 
     /// <summary>SW4: a list tab press acts only from the other tab, keeps each tab's own discipline and page, and plays 3011.</summary>
-    private void SelectSchematicTab(AreaSchematicTab tab)
+    private protected void SelectSchematicTab(AreaSchematicTab tab)
     {
         if (!SchematicsOpen || tab == _schematicTab) return;
         _schematicTab = tab; _schematicMessage = null;
@@ -145,7 +145,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>SW4: a discipline tab sets the discipline, goes to page 0 and plays 3010.</summary>
-    private void SelectSchematicDiscipline(int discipline)
+    private protected void SelectSchematicDiscipline(int discipline)
     {
         if (!SchematicsOpen || discipline is < 0 or >= AreaSchematics.Disciplines) return;
         _schematicTabState[(int)_schematicTab] = (discipline, 0); _schematicMessage = null;
@@ -154,7 +154,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>SW4: previous and next move one page and play 3010; the window disables them on the first and last page.</summary>
-    private void TurnSchematicPage(int by)
+    private protected void TurnSchematicPage(int by)
     {
         if (!SchematicsOpen || _schematicsPanel!.View is not { } view) return;
         var page = view.Page + by;
@@ -167,7 +167,7 @@ public partial class TerrainViewerApp
     /// <summary>The assemble button: a refused state shows its text (schematic_text 0 or 1); otherwise the session assembles,
     /// and the completion shows text 2 and plays 3018 + the discipline (SW6). An NPC crafter's assembly takes the components from its
     /// list and puts the products into it (SW7); the viewer has no NPC weight or room model, so its insert check accepts.</summary>
-    private void AssembleSchematic()
+    private protected void AssembleSchematic()
     {
         if (!SchematicsOpen || _schematicsPanel!.View is not { Placeholder: false } view || _schematicData?.Data is not { } data) return;
         if (view.Button != AssemblyButton.CanAssemble) { ShowSchematicMessage(view.ButtonText); Render(); return; }
@@ -194,17 +194,17 @@ public partial class TerrainViewerApp
         SyncAreaSchematics(force: true);
     }
 
-    private void Render()
+    private protected void Render()
     {
         if (BuildSchematics().View is { } view) _schematicsPanel!.Render(view, _schematicMessage);
     }
 
     // The player closed it (T, Escape, Cancel, the button): the close sound plays (SW3); a teardown closes it silently.
-    private void CloseSchematicsByPlayer() => EndSchematics(byPlayer: true);
+    private protected void CloseSchematicsByPlayer() => EndSchematics(byPlayer: true);
 
-    private void EndSchematics() => EndSchematics(byPlayer: false);
+    private protected void EndSchematics() => EndSchematics(byPlayer: false);
 
-    private void EndSchematics(bool byPlayer)
+    private protected void EndSchematics(bool byPlayer)
     {
         if (_schematicsPanel is null || !SchematicsOpen) return;
         GD.Print("ARC-TECHNOLOGY-005 schematics closed");
@@ -215,7 +215,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per frame while open: a changed or replaced session, another tab, discipline or page, or newly loaded data rebuild
     /// the window; a session that can no longer show it (gone, or its hero died) closes it.</summary>
-    private void SyncAreaSchematics(bool force = false)
+    private protected void SyncAreaSchematics(bool force = false)
     {
         TakeScriptSchematics();
         if (!SchematicsOpen) { AdoptSchematicData(); return; }
@@ -233,7 +233,7 @@ public partial class TerrainViewerApp
     /// (ARC-TECHNOLOGY-006) a conversation's `su`. The window opens once no palette or other panel outside the stack owns input
     /// (an open dialog or window is replaced, ARC-UI-1467 and ARC-UI-1125; `su` ends its dialog first): the PC's own, or an NPC crafter's from its home map's data.
     /// </summary>
-    private void TakeScriptSchematics()
+    private protected void TakeScriptSchematics()
     {
         if (_readyMode != TerrainViewerMode.Area) { _schematicScriptOpen = null; return; }
         if (_conversationHost is { } talk) QueueScriptSchematics(talk.Scripts.TakeSchematics());
@@ -250,14 +250,14 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-TECHNOLOGY-006: `su` ended the conversation (<see cref="DialogEndKind.SchematicWindow"/>): the window opens with that NPC
     /// as crafter once nothing else owns input.</summary>
-    private void QueueDialogSchematics(string npc)
+    private protected void QueueDialogSchematics(string npc)
     {
         if (AreaNpcCrafter(npc) is not { } crafter) { _schematicsStatus = "su: no data of the NPC crafter"; RefreshAreaStatus(); return; }
         GD.Print($"ARC-TECHNOLOGY-006 dialog schematics crafter={npc}");
         _schematicScriptOpen = (_areaSession!, crafter);
     }
 
-    private void QueueScriptSchematics(IEnumerable<AreaSchematicScriptOpen> requests)
+    private protected void QueueScriptSchematics(IEnumerable<AreaSchematicScriptOpen> requests)
     {
         foreach (var request in requests)
         {

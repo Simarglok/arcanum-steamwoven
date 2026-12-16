@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-142 native observation (inside the stage "tech-craft", whose hero has Herbology degrees and the game's data): the schematic window opens in the original's
     // look (art 365, the round view's lens), a click on a discipline tab, the page buttons and the list tabs acts as the art buttons do, the previous button is gone on the

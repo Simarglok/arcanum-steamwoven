@@ -24,7 +24,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-SCRIPT-4321: the hero adapter the viewer shares with the scenario kit (the feet, the starts of the hero's goals, the turn) over the viewer's live reads.</summary>
     internal HeroAdapter HeroAdapter => _heroAdapter ??= new(_heroLive ??= new ViewerHeroLive(this));
 
-    private HeroRequestHost HeroRequests => _heroRequestHost ??= new(HeroAdapter);
+    private protected HeroRequestHost HeroRequests => _heroRequestHost ??= new(HeroAdapter);
 
     /// <summary>The hero's goal 53 (the turn toward a tile) is a run of the table or waits for the hero to stand.</summary>
     internal bool HeroTurning => HeroAdapter.Turning; // through the shown session's host: a replaced session's is given up first

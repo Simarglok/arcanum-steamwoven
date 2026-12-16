@@ -93,7 +93,7 @@ public partial class TerrainViewerApp
         if (failure != Error.Ok) LauncherHdProblem("the folder dialog did not open (" + failure + ")");
     }
 
-    private void LauncherHdPackFolderChosen(string folder)
+    private protected void LauncherHdPackFolderChosen(string folder)
     {
         // Cancelled, the launcher closed meanwhile, or Play is under way (the rows are off then): the setting stays as it is.
         if (folder.Length == 0 || _launcher is not { Busy: false }) return;
@@ -102,7 +102,4 @@ public partial class TerrainViewerApp
         _launcherHdPackNote = HdPackSourceText();
         LauncherHdProblem(GameSettingsProblem());
     }
-
-    /// <summary>The self-test's way to give the folder the dialog would return.</summary>
-    internal void LauncherHdPackFolderForSelfTest(string folder) => LauncherHdPackFolderChosen(folder);
 }

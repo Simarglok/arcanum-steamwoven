@@ -6,7 +6,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-3485, ARC-DEV-3726: a smoke's size is the viewport's, read and set on its own node. DisplayServer's window is the OS
 // window's: on macOS Godot drops WindowSetSize without a word while that window fills its screen's visible frame (a screen
 // smaller than the smoke's size), and WindowGetSize then answers that OS window's size, not the viewport that Window.Size set.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private Vector2I SmokeViewportSize() => GetViewport() is SubViewport sub ? sub.Size : GetWindow().Size;
 

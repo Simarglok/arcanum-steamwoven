@@ -21,31 +21,21 @@ public partial class TerrainViewerApp
     private IReadOnlyList<int?>? _areaKitThrowWeight;
     // ARC-DEV-4515: the projectile rules live in Arcanum.World (AreaProjectileFlights), shared with the headless tests; the viewer is their host program (ProjectileLive). What the flights did so far is the rules' own record.
     private AreaProjectileFlights? _flights;
-    private AreaProjectileFlights Flights => _flights ??= new(new ProjectileLive(this));
-    private List<(SessionShot Shot, ProjectileStrikeKind Strike, string? Struck)> _projectileEndsForSelfTest => Flights.Ends;
-    private List<(string Item, CellCoord Tile, GameSessionDisposition Disposition)> _thrownLandingsForSelfTest => Flights.ThrownLandings;
-    private List<(SessionShot Shot, CellCoord From, CellCoord To)> _boomerangTurnsForSelfTest => Flights.BoomerangTurns;
-    private List<(long Shot, string Thrower, string? Target, bool Attacks)> _npcBoomerangBacksForSelfTest => Flights.NpcBoomerangBacks;
-    private List<(SessionShot Shot, string Item, CellCoord Tile, IReadOnlyList<int> Spells, int Started)> _shotEndItemEventsForSelfTest => Flights.ShotEndItemEvents;
-    private List<(SessionShot Shot, bool Destination, string Attacker, string Weapon, string? Target, bool Thrown, IReadOnlyList<int> Points)> _shotEndScriptsForSelfTest => Flights.ShotEndScripts;
-    private List<(long Shot, bool Hit, string Shooter)> _npcShotLaunchesForSelfTest => Flights.NpcShotLaunches;
-    private List<(long Shot, string Struck, GameSessionDisposition Disposition, int? Damage)> _npcShotStrikesForSelfTest => Flights.NpcShotStrikes;
-    private List<(long Shot, string Item, bool Hit, string Thrower, CellCoord From, CellCoord To, bool InFlight, CellCoord? Lying)> _npcThrowLaunchesForSelfTest => Flights.NpcThrowLaunches;
-    private int _projectilesUnlaunchedForSelfTest => Flights.Unlaunched;
+    private protected AreaProjectileFlights Flights => _flights ??= new(new ProjectileLive(this));
     private void Ended(AreaProjectile projectile, ProjectileStrikeKind kind, string? struck, string detail) => Flights.Ended(projectile, kind, struck, detail);
     private void EndOnTile(AreaProjectile projectile, int? scriptPoint = null, string? scriptTarget = null, bool afterStrike = false) => Flights.EndOnTile(projectile, scriptPoint, scriptTarget, afterStrike);
-    private bool AiLaunchShot(string shooter, string target, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchShot(shooter, target, shot, from, destination);
+    private protected bool AiLaunchShot(string shooter, string target, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchShot(shooter, target, shot, from, destination);
     private bool AiLaunchShotAtObject(string shooter, AreaObjectRecord blocker, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchShotAtObject(shooter, blocker, shot, from, destination);
     private bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchThrown(thrower, shot, from, destination);
     private bool RunWeaponPoints(IReadOnlyList<int> points, Arcanum.Scripting.Scr.ScrObjectRef weapon, Arcanum.Scripting.Scr.ScrObjectRef attacker, Arcanum.Scripting.Scr.ScrObjectRef? target, string label) => Flights.RunWeaponPoints(points, weapon, attacker, target, label);
 
     // The smoke's lent projectile art (with its lent bow, ARC-COMBAT-016); null in play.
-    private int? _lentMissileArtForSelfTest;
+    private protected int? _lentMissileArtForSelfTest;
     // The smoke's lent throw weight (with its lent throwing dagger, ARC-COMBAT-017); null in play.
-    private int? _lentThrowWeightForSelfTest;
+    private protected int? _lentThrowWeightForSelfTest;
 
     /// <summary>The projectiles in flight now (the shown session's host, in the order they left); none without one (ARC-DEV-240: a host of a replaced session shows none).</summary>
-    private IReadOnlyList<AreaProjectile> _projectiles => ShownProjectileHost?.Projectiles ?? [];
+    private protected IReadOnlyList<AreaProjectile> _projectiles => ShownProjectileHost?.Projectiles ?? [];
 
     /// <summary>The projectile host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed). The goal-step router goes through this; <see cref="ProjectileHost"/> replaces the stale host.</summary>
     private AreaProjectileHost? ShownProjectileHost => _projectileHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
@@ -245,7 +235,7 @@ public partial class TerrainViewerApp
 
 
     // ARC-COMBAT-3666 (the ranged smoke): the AI host is built for a returned boomerang's response and retired after it.
-    private bool _aiLentForReturnSelfTest;
+    private protected bool _aiLentForReturnSelfTest;
 
     /// <summary>ARC-COMBAT-019, ARC-COMBAT-3666 (the second end of 0x4B2690 -> 0x4A9AD0 with the hero and the goal's target object): back in the hand, the hero responds to what the shot was fired at (the goal's target
     /// slot: the clicked target, or the line of fire's blocker, not a critter a stray strike hit on the way) through the AI host (<see cref="AreaAiHost.HeroBoomerangBack"/>) and the attack starter
@@ -373,7 +363,7 @@ public partial class TerrainViewerApp
 
 
     /// <summary>Every projectile ends (a map change, a reload): the shots are given up.</summary>
-    private void ClearAreaProjectiles(string why)
+    private protected void ClearAreaProjectiles(string why)
     {
         _projectileHost?.LoseAll(why);
         _knockbackHost?.LoseAll(why);
@@ -383,7 +373,7 @@ public partial class TerrainViewerApp
     }
 
     // The projectiles' draw commands, keyed by shot.
-    private Dictionary<AreaObjectKey, AreaDrawCommand> _projectileBodies = [];
+    private protected Dictionary<AreaObjectKey, AreaDrawCommand> _projectileBodies = [];
 
     /// <summary>
     /// ARC-COMBAT-016: each projectile drawn from its faced art (its frame advanced once per step) at its tile, moved by its pixel
@@ -427,7 +417,7 @@ public partial class TerrainViewerApp
         _canvas?.SetAreaMovingBodies(AreaMovingCommands());
     }
 
-    private CellCoord HeroCellNow(AreaGridSession session)
+    private protected CellCoord HeroCellNow(AreaGridSession session)
     {
         var cell = session.Chart.ToWorld(session.State.CommittedCell);
         return new(checked((int)cell.X), checked((int)cell.Y));
@@ -435,7 +425,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Where a row stands now: a companion at its live cell, anything else at its map cell (NPCs do not move here); null when
     /// it is gone (destroyed, switched off, a dead NPC still lies where it fell).</summary>
-    private CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row)
+    private protected CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row)
     {
         if (_areaCompanions is { } group && group.Companions.FirstOrDefault(c => c.Speaker.Row.Key == row.Key) is { } companion)
         {

@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>Fills the overlay synchronously for a test (the ordinary route is one bounded batch per frame).</summary>
     internal void PassabilityOverlayFillForSelfTest()
@@ -234,7 +234,7 @@ public partial class TerrainViewerApp
     internal void SetPassabilityOverlayForSelfTest(bool on) { RequireExplicitTest(); SetPassabilityOverlay(on); }
 }
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-RENDER-008 AC3 on authenticated original data, through the live session's own production
     /// assessor: a known matched Open/Blocked pair with its reverse, at least one positive directional Blocked,

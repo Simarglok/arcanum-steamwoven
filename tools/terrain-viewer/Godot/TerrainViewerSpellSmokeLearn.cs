@@ -5,7 +5,7 @@ using Arcanum.Simulation.Magic;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-248: the cast smoke's spell learning, shared with the stages that cast (moved unchanged from the cast smoke).
     internal static bool DamagingSmokeSpell(SessionSpellRecord r) => r.Data.Number < SpellRecord.CollegeSpells && r.Data.Cost > 0 && r.Data.Enabled

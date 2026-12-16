@@ -18,13 +18,13 @@ namespace Arcanum.TerrainViewer;
 // stored in the launcher's settings file (ARC-DEV-046's store), which the launcher screen also writes; each ordinary run starts in it.
 public partial class TerrainViewerApp
 {
-    private GameSettingsStore? _gameSettingsStore;
-    private AreaGameSettings _gameSettings = AreaGameSettings.Defaults;
+    private protected GameSettingsStore? _gameSettingsStore;
+    private protected AreaGameSettings _gameSettings = AreaGameSettings.Defaults;
     private string _gameSettingsOrigin = "default";
     private AreaOptionsTexts? _optionsTexts;
-    private RuleMode _ruleMode = RuleMode.Steamwoven;
+    private protected RuleMode _ruleMode = RuleMode.Steamwoven;
 
-    private void ConfigureGameSettings()
+    private protected void ConfigureGameSettings()
     {
         _gameSettingsStore = new GameSettingsStore(AutomatedVisualRun);
         _gameSettings = _gameSettingsStore.Load();
@@ -44,10 +44,10 @@ public partial class TerrainViewerApp
         _audioVolumes.Effects, _audioVolumes.Voice, _audioVolumes.Music, _ruleMode, _gameSettings.Floats, _gameSettings.FloatSpeed,
         EvidenceRecording, EvidenceRecording ? _evidenceTask : 0, _gameSettings.Controls, _gameSettings.CombatTaunts, _gameSettings.ViolenceFilter, _gameSettings.Brightness, _gameSettings.AutoSwitchWeapons, _gameSettings.FollowerSkills, _gameSettings.TextDuration);
 
-    private AreaBrightnessLayer? _brightnessLayer;
+    private protected AreaBrightnessLayer? _brightnessLayer;
 
     /// <summary>ARC-UI-1737: the brightness layer shows the saved value (created at the first non-zero value, hidden at 0) and the AI host reads the saved violence filter.</summary>
-    private void ApplyDisplayOptions()
+    private protected void ApplyDisplayOptions()
     {
         if (_brightnessLayer is null && _gameSettings.Brightness > 0) { _brightnessLayer = new AreaBrightnessLayer(); AddChild(_brightnessLayer); }
         _brightnessLayer?.Apply(_gameSettings.Brightness);
@@ -73,7 +73,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Applies a change the options window asked for; null when it took effect, else why the setting stayed.</summary>
-    private string? ApplyOptionChange(AreaOption option, int value)
+    private protected string? ApplyOptionChange(AreaOption option, int value)
     {
         string? refused = null;
         switch (option)
@@ -177,7 +177,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The settings a session takes from the player rather than from a save: the difficulty (its skill and experience readers,
     /// ARC-WORLD-030) and the rule mode (ARC-UI-014). Neither is saved with it.</summary>
-    private void ApplySessionSettings(GameSessionOwner session)
+    private protected void ApplySessionSettings(GameSessionOwner session)
     {
         if (session.SelectDifficulty(_gameSettings.SessionDifficulty) == GameSessionDisposition.Rejected)
             GD.Print($"ARC-UI-013 difficulty {_gameSettings.SessionDifficulty} refused by the session");
@@ -186,7 +186,7 @@ public partial class TerrainViewerApp
         else if (rules == GameSessionDisposition.Changed) GD.Print($"ARC-UI-014 rules {session.Rules.Name}");
     }
 
-    private void SaveGameSettings(AreaGameSettings settings)
+    private protected void SaveGameSettings(AreaGameSettings settings)
     {
         if (settings == _gameSettings) return;
         _gameSettings = settings;

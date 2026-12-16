@@ -3,7 +3,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-DEV-3389, ARC_AREA_MAP_SMOKE_ONLY=report): through the production key route Ctrl+F shows the overlay and
     // hides it again, a held Ctrl+F does not flicker it, over the open logbook it toggles and a bare F does not, the shown panel reports

@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-116: opt-in extension of the native bar smoke. The pack and captures stay local.
     // The existing smoke supplies isolated settings; no game settings are saved here.

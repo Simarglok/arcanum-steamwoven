@@ -17,13 +17,12 @@ public partial class TerrainViewerApp
     private readonly List<AreaRelight.Light> _wispLights = [];
 
     /// <summary>The wisps' glow in the relit look: on (the default); <c>ARC_RELIGHT_WISPS=off</c> takes it away for a comparison (the "before" of a capture) and <see cref="SetWispGlow"/> does the same for a smoke.</summary>
-    internal static bool WispGlowOn { get; private set; } = !string.Equals(OS.GetEnvironment("ARC_RELIGHT_WISPS"), "off", StringComparison.OrdinalIgnoreCase);
+    internal static bool WispGlowOn { get; private protected set; } = !string.Equals(OS.GetEnvironment("ARC_RELIGHT_WISPS"), "off", StringComparison.OrdinalIgnoreCase);
     /// <summary>The owner's tuning knob for the glow's strength: a factor on every kind's own strength (<c>ARC_RELIGHT_WISP_STRENGTH</c>, 1 by default).</summary>
     internal static float WispStrengthFactor { get; } = float.TryParse(OS.GetEnvironment("ARC_RELIGHT_WISP_STRENGTH"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var factor) && factor >= 0 ? factor : 1f;
-    internal void SetWispGlow(bool on) { WispGlowOn = on; _canvas?.RefreshRelight(); }
 
     /// <summary>The wisps' glows for the relit look as lights in world pixels (what the canvas appends to the carried lights at each submission); none while no map is shown. ARC-RENDER-3127: the list is reused by the next call (the canvas copies it at once).</summary>
-    private IReadOnlyList<AreaRelight.Light> WispRelitLights()
+    private protected IReadOnlyList<AreaRelight.Light> WispRelitLights()
     {
         if (!WispGlowOn || _readyArea is not { } area || area.Lighting?.Local is not { } local) return [];
         if (!ReferenceEquals(_wispRowsFor, area)) { _wispRows = AreaWispGlows.Rows(area.Snapshot.Objects); _wispRowsFor = area; }

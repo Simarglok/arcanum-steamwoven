@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     private GameSessionOwner? _barLightsSession;
     private long _barLightsRevision = -1;
     private SessionInterfaceStamp? _barLightsStamp;
-    private int _barLightsLit;
+    private protected int _barLightsLit;
     // ARC-UI-1542: the sector's last seen town-map answer (null before the first look of a session), and whether the lights came from a save: a restored
     // face holds until the answer changes, as the original's stored map mode does until the next map callback (0x556B70).
     private bool? _barLightsTownMap;
@@ -52,7 +52,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-1542: hands the lit state to the session so a save holds it (a session records the same state as no change).</summary>
-    private void RecordBarLights(GameSessionOwner session)
+    private protected void RecordBarLights(GameSessionOwner session)
     {
         var lights = _gameBar.Lights;
         session.RecordBarLights(new(lights.LitMask, (int)lights.MapMode));

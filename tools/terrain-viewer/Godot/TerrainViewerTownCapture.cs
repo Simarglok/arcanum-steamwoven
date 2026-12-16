@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 // closed, no overlay, the pointer's highlight and rings cleared. It dumps every town's .tmi record and the town's tile list (tiles.txt) beside the shots. Job: {"out":DIR,"w":W,"h":H,"zoom":Z,"town":NAME,
 // "hour":H (optional, the area clock is moved forward to that hour),"shots":[{"name":S,"dx":PX,"dy":PX}]} (dx, dy: full-scale picture pixels from the picture centre, which
 // is the origin location). The output is written beside the job and is never committed.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>The job file of the town-map render when the run selects the door-close stage and ARC_TOWNCAP names it; otherwise null.</summary>
     private static string? TownCaptureJob(TerrainViewerSmokeStageSet stages) =>

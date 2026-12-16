@@ -19,10 +19,10 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // The teleport spell the world map is open for: the run's source and the spell number (0x5C9220, -1 when none), null outside the mode.
-    private (string Source, int Spell)? _teleportMode;
+    private protected (string Source, int Spell)? _teleportMode;
 
     // The teleport host the cast host asks: the anti-teleport test and the area helper over the world-map data and the shown map.
-    private AreaSpellTeleport NewSpellTeleportHost() => new(() => _worldMapData?.Data, () => _readyArea is null ? 0 : CurrentAreaMap, WhereForTeleport,
+    private protected AreaSpellTeleport NewSpellTeleportHost() => new(() => _worldMapData?.Data, () => _readyArea is null ? 0 : CurrentAreaMap, WhereForTeleport,
         _areaSession?.Rules.Travel);
 
     private CellCoord? WhereForTeleport(string id) => id == SessionSpellCaster.Hero ? HeroWorldCell() : AiFrameHost()?.Tile(id);
@@ -34,7 +34,7 @@ public partial class TerrainViewerApp
         else if (entry.Kind == SpellCastEventKind.TeleportMap && entry.Object is { } source) OpenTeleportWorldMap(source, entry.Value);
     }
 
-    private readonly List<string> _teleportsForSelfTest = [];
+    private protected readonly List<string> _teleportsForSelfTest = [];
 
     private void PortalTeleport(string target, TravelLocation landing)
     {
@@ -62,7 +62,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>A click or an area marker of the world map in the teleport mode (0x5618B0): <paramref name="click"/> is the clicked location. Returns false outside the mode.</summary>
-    private bool TeleportPick(TravelLocation click)
+    private protected bool TeleportPick(TravelLocation click)
     {
         if (_teleportMode is not { } mode || !WorldMapOpen || _worldMapData?.Data is not { } data || _areaSession is not { } owner) return false;
         var area = WorldTravelGeometry.NearestKnownArea(data.TravelAreas, owner.IsAreaKnown, click, WorldJourney.SnapDistance);

@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-DEV-202, bug B03, SM03; ARC_AREA_MAP_SMOKE_ONLY=loot-worn, map mode with --hero): an NPC of the map that
     // wears an item (a dead one if the map data has any, else the first living one in entity order, killed through the session's life

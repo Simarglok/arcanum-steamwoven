@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-UI-4004, a part of the bar toggle smoke, entered with the bar shown: a hovered trap's name (a project name; the smoke's
     /// map need not hold a trap), drawn right after a stored message as the hover window draws it, takes the message window at once, centred

@@ -11,7 +11,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-250 (B12, smoke plan SM08) native observation (stage "cast-multi", only when named, map mode with --hero, AI on, the elven ruins): a damage spell that hits every critter within its radius of the
     // target is cast at one of three animals standing within that radius of it; the AI moves them, so they have usually moved by the time the missile arrives (the stage requires that at least one has).

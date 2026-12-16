@@ -32,7 +32,7 @@ from . import config, focus_guard, launch, log_watchdog, red_flag, run_log, run_
 ROOT = Path(__file__).resolve().parents[2]
 VIEWER = Path("tools/terrain-viewer/Godot")
 SOLUTION = VIEWER / "Arcanum.TerrainViewer.sln"
-STAGES_SOURCE = VIEWER / "TerrainViewerAreaMapStream.cs"
+STAGES_SOURCE = VIEWER / "TerrainViewerAreaMapStreamSmokeParts.cs"
 DEFAULT_GODOT = "/Applications/Godot_mono.app/Contents/MacOS/Godot"
 MAIN_MAP = "Arcanum1-024-fixed"
 # The Crash Site smoke: the viewer's pinned Crash Site exterior regression (area mode without --area-map), with the
@@ -160,7 +160,7 @@ LAUNCHER = "launcher"
 LAUNCHER_THEN = ("menu",)
 LAUNCHER_START = "^ARC-UI-014 launcher open reason=Requested "
 # The stages the viewer runs only when `map` is not in the list (its else branch), and those of them the map battery runs
-# as well (the tests read both from TerrainViewerApp.cs).
+# as well (the tests read both from TerrainViewerNativeSmoke.cs).
 ALONE_STAGES = frozenset({"barter", "menu", "scene", "options", "plants", "bar", "life", "floaters", "death", "slides", "ai", "fidget",
                           "ai-turn-based", "ai-cast", "ai-follower", "premade", "opening", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "wreck", "altar", "inv-ui", "npc-resident", "saved-runs", "npc-door", "npc-roof", "npc-tile", "please-move", "npc-wander", "tile-ghost", "container-click", "fire-order", "indoor-fade", "critter-fall", "save-resume", "cast-multi", "companion-click", "ai-react", "placement-census", "spell-end", "ai-cast-pass", "hold-hero", "spell-effects", "movement", "spirit-talk", "healer-talk", "kerghan-talk", "hd-text", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "script-triggers", "script-kill-pc", "scenery-use", "weapon-hit", "encounters", "relight", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "trait-body", "weapon-art", "body-styles", "perf", "perf-menu", "soak", "soak-moves"})
 BATTERY_ALSO = frozenset({"cast", "turn-based", "knockdown", "ranged", "container", "junk", "hover", "report", "door-close"})

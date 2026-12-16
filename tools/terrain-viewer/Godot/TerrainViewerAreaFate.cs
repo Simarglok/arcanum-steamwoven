@@ -18,16 +18,16 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private CanvasLayer? _fateLayer;
-    private AreaFateView? _fateView;
+    private protected AreaFateView? _fateView;
     private Task<AreaFateContent>? _fateContentTask;
-    private AreaFateContent? _fateContent;
+    private protected AreaFateContent? _fateContent;
     private string? _fateModule;
     private GameSessionOwner? _fateSession;
     private string? _fateNotice;
     // Native observation (self-test and smoke): the arm and undo calls and their answers, newest last.
-    private readonly List<(int Kind, bool Arm, GameSessionDisposition Disposition, GameSessionFailure Failure)> _fateLog = [];
+    private protected readonly List<(int Kind, bool Arm, GameSessionDisposition Disposition, GameSessionFailure Failure)> _fateLog = [];
 
-    private bool FateOpen => _fateView is { Visible: true };
+    private protected bool FateOpen => _fateView is { Visible: true };
     private bool FateActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
     /// <summary>Starts reading the window's art and lines for this module (once; a reload, the cave or a map transfer reuses them).</summary>
@@ -42,7 +42,7 @@ public partial class TerrainViewerApp
             : Task.Run(() => AreaFateContent.Load(module));
     }
 
-    private AreaFateContent? AdoptFateContent()
+    private protected AreaFateContent? AdoptFateContent()
     {
         if (_fateContent is null && _fateContentTask is { IsCompleted: true } task)
         {
@@ -157,8 +157,5 @@ public partial class TerrainViewerApp
 
     // Native observation (self-test and smoke).
     internal bool FateOpenForSelfTest => FateOpen;
-    internal AreaFateView? FateViewForSelfTest => _fateView;
-    internal IReadOnlyList<(int Kind, bool Arm, GameSessionDisposition Disposition, GameSessionFailure Failure)> FateLogForSelfTest => _fateLog;
-    internal bool FateArtReadyForSelfTest => AdoptFateContent() is { Ready: true };
     internal void ToggleFateForSelfTest() => ToggleFate("self-test");
 }

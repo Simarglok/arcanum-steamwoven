@@ -10,7 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-335 (V7d, B50) native observation (stage "worn-light", only when named, with --hero, on a lit map): a light worn by the hero
     // lights the area around it (ledger EQ12, LT12). The hero's wielded item is worn again with a large light, as the ranged stage lends a

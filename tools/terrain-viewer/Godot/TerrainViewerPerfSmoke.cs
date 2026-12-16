@@ -11,15 +11,8 @@ namespace Arcanum.TerrainViewer;
 //   another that does): the startup marks (process start, load begin, worker, publication, first frame), each window key (I C L T W M) opened
 //   six times through the production key route (iteration 0 is the cold open), then a map change out through an exit and back.
 //   perf-menu (map mode with --main-menu): the same startup marks to the main menu's first frame, then a new game from the menu.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    /// <summary>Marks <paramref name="name"/> once the next frame is drawn (the probe off: nothing); a headless run draws none.</summary>
-    private void PerfMarkAfterDraw(string name)
-    {
-        if (!PerfProbe.Enabled || DisplayServer.GetName() == "headless") return;
-        RenderingServer.Singleton.Connect(RenderingServer.SignalName.FramePostDraw, Callable.From(() => PerfProbe.Mark(name)), (uint)GodotObject.ConnectFlags.OneShot);
-    }
-
     private static double PerfMedian(IReadOnlyList<double> values)
     {
         if (values.Count == 0) return 0;

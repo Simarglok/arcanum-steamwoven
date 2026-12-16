@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-COMBAT-008) with --hero, the last stage of map mode (the map keeps what the hits did): in combat mode the
     // hero Alt-clicks the drawn door, window, container (not a junk pile, which never breaks) or scenery it can damage that has the

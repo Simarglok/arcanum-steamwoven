@@ -13,7 +13,7 @@ namespace Arcanum.TerrainViewer;
 // session carried and the actor at the landing. MIG12 S8 (ARC-DEV-127): the steps are the session's real-time events (the first 50 ms
 // after Enter, each next 62 ms after it), which the smoke's own frame stamps move (an automated run has no live flow) while the open map
 // holds the Menu pause (until MIG12 S7): the steps fall due behind it and only their jumps move game time. Prints counts and outcomes only.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunAreaWorldMapSmokeAsync()
     {

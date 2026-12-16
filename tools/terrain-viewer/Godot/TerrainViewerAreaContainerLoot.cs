@@ -23,21 +23,19 @@ public partial class TerrainViewerApp
     private int _containerLootMap;
 
     /// <summary>The last container open's result, for the smoke.</summary>
-    private AreaContainerOpen? _lastContainerOpen;
+    private protected AreaContainerOpen? _lastContainerOpen;
 
     // ARC-RES-1327 (ledger XR3, XR16): the container whose See Contents window (inventory window mode 4) is open or about to open; null when the open window is no such one.
-    private string? _contentsHolder;
+    private protected string? _contentsHolder;
     /// <summary>The open inventory window is the See Contents window of a container: it moves nothing (no take, put, drop, use or wear; the arrange button still lays the hero's grid out).</summary>
-    private bool ContentsWindow => _contentsHolder is not null && InventoryOpen;
-    /// <summary>The container of the open See Contents window (null none), for the smoke.</summary>
-    internal string? ContentsHolderForSelfTest => ContentsWindow ? _contentsHolder : null;
+    private protected bool ContentsWindow => _contentsHolder is not null && InventoryOpen;
 
     /// <summary>
     /// ARC-RES-1327 (E8-g, ledger XR3, LW1–LW3, XR16): the Identify component on a container (<see cref="SpellCastEventKind.IdentifyContainer"/>) opens the inventory window on it in mode 4: no open attempt
     /// (a locked container shows its items), no use script, no open frame or sound, a container with flag 0x200 generated first, the window is the loot window's frame (interface mode 10) with nothing to
     /// move, and its close runs the junk-pile check without closing the lid (<see cref="CloseContainer"/>).
     /// </summary>
-    private void OpenContainerContents(AreaInventoryTarget target)
+    private protected void OpenContainerContents(AreaInventoryTarget target)
     {
         _lastContainerOpen = null;
         if (!InventoryActive || InventoryOpen || !WindowCanOpen(InterfaceMode.Loot) || _inventoryHost!.Map(CurrentAreaMap) is not { } map)
@@ -61,7 +59,7 @@ public partial class TerrainViewerApp
         OpenInventory(target.Entity);
     }
 
-    private void OpenContainer(AreaInventoryTarget target)
+    private protected void OpenContainer(AreaInventoryTarget target)
     {
         _lastContainerOpen = null;
         // ARC-DEV-109: another window on the stack refuses the open before the session part below runs (the container would stay open there).
@@ -153,7 +151,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Whether the loot window shows a container of the map (an item's decay then waits, ledger ID6).</summary>
-    private bool ContainerLootOpen => InventoryOpen && _containerLootSession is not null && ReferenceEquals(_containerLootSession, _areaSession);
+    private protected bool ContainerLootOpen => InventoryOpen && _containerLootSession is not null && ReferenceEquals(_containerLootSession, _areaSession);
 
     /// <summary>The loot window shows a container: a container of the map (also the See Contents window) or a junk pile the session made. The original's pickup switch (0x5E8800) is lowered while it
     /// does (0x5727B0, 0x573440): an item's decay waits (ID6) and no NPC starts a pickup (ARC-AI-1486).</summary>

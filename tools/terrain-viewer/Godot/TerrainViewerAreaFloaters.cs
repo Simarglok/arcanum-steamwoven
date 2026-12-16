@@ -17,16 +17,16 @@ namespace Arcanum.TerrainViewer;
 // NPC where it stands now, an object on its cell. The lines belong to the shown map: a new scene drops them.
 public partial class TerrainViewerApp
 {
-    private const string HeroFloater = AiSchedulerRules.Pc;
-    private AreaFloaterLayer? _floaters;
-    private object? _floaterScene;
+    private protected const string HeroFloater = AiSchedulerRules.Pc;
+    private protected AreaFloaterLayer? _floaters;
+    private protected object? _floaterScene;
     // An owner's cell when the line was made, for an object no live lookup finds.
-    private readonly Dictionary<string, (long X, long Y)> _floaterCells = new(StringComparer.Ordinal);
+    private protected readonly Dictionary<string, (long X, long Y)> _floaterCells = new(StringComparer.Ordinal);
     private string? _combatTextsModule;
     private Task<AreaCombatTexts>? _combatTextsTask;
     private AreaCombatTexts? _combatTexts;
     // Smokes step the lines by their own clock.
-    private bool _floaterClockForSelfTest;
+    private protected bool _floaterClockForSelfTest;
 
     /// <summary>Starts reading the floaters' texts for this module once (a reload, the cave or a map transfer reuses them).</summary>
     private void BindCombatTexts(TerrainViewerArguments arguments)
@@ -38,7 +38,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The texts, waiting at most a second for a read still running (the project's text after that, read again next time).</summary>
-    private AreaCombatTexts CombatTexts()
+    private protected AreaCombatTexts CombatTexts()
     {
         if (_combatTexts is { } read) return read;
         if (_combatTextsTask is not { } task) return AreaCombatTexts.Project("not bound");
@@ -56,7 +56,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The floaters of an attack on a critter by <paramref name="attacker"/> on <paramref name="target"/> (entities, or the
     /// hero's <see cref="HeroFloater"/>).</summary>
-    private void FloatCritterAttack(SessionAttackResult result, string attacker, string target)
+    private protected void FloatCritterAttack(SessionAttackResult result, string attacker, string target)
     {
         var hit = AreaCombatFloaters.Of(result, FloaterSideOf(attacker), FloaterSideOf(target));
         Float(hit, attacker, result.Recipient == Arcanum.Simulation.Combat.DamageRecipient.Attacker ? attacker : target);
@@ -102,10 +102,10 @@ public partial class TerrainViewerApp
     // interface's float callback (0x568430 → its speech display 0x568540), which makes a text bubble over the speaker (0x4D5FE0, ledger TB19): white for
     // anyone, green for a PC, living the "text duration" setting. The same queue carries the lines of tile scripts, of the followers' comments and of a
     // greeting that opens no window.
-    private int _scriptFloats;
+    private protected int _scriptFloats;
 
     // ARC-DEV-298 (B20): the float lines of tile scripts (owner, text), queued when the run was applied.
-    private readonly Queue<(string Owner, string Text, string? Listener, int Voice)> _tileScriptFloats = new();
+    private protected readonly Queue<(string Owner, string Text, string? Listener, int Voice)> _tileScriptFloats = new();
 
     /// <summary>The bubble clock: the real one (the original's timeGetTime), or the smoke's own.</summary>
     private long BubbleNowMs() => _floaterClockForSelfTest ? BubbleClockForSelfTest : (long)Time.GetTicksMsec();
@@ -113,7 +113,7 @@ public partial class TerrainViewerApp
     internal long BubbleClockForSelfTest { get; set; }
 
     /// <summary>ARC-UI-1997: a text bubble over <paramref name="owner"/> (the speech display makes one): the owner's old bubble is replaced; true when it was made.</summary>
-    private bool Bubble(string owner, string text, bool dialogLine = false, bool persistent = false, string? listener = null)
+    private protected bool Bubble(string owner, string text, bool dialogLine = false, bool persistent = false, string? listener = null)
     {
         if (_readyMode != TerrainViewerMode.Area || _readyArea is null || string.IsNullOrWhiteSpace(text)) return false;
         var layer = FloaterLayer();
@@ -134,7 +134,7 @@ public partial class TerrainViewerApp
     /// NPC speaker turns through the AI host (<see cref="AreaAiHost.FaceListener"/>), the hero through the hero request host's rotate starter (<see cref="FaceRequest"/>: refused for a hero that cannot act or has a main run).
     /// Nothing turns for a listener that is the speaker itself (the script float line over the PC) or one with no cell here. True when the speaker was turned (the hero: when its rotate starter started a turn).
     /// </summary>
-    private bool FaceListenerOf(string speaker, string listener)
+    private protected bool FaceListenerOf(string speaker, string listener)
     {
         if (speaker == listener) return false;
         if (speaker != HeroFloater) return AreaAiHostNow()?.FaceListener(speaker, listener) ?? false;
@@ -146,7 +146,7 @@ public partial class TerrainViewerApp
     }
 
     // ARC-UI-4173: the answer of the last turn of the speaking hero toward its listener; read by the floaters smoke.
-    private HeroRequestResult? _heroFaceListenerForSelfTest;
+    private protected HeroRequestResult? _heroFaceListenerForSelfTest;
 
     /// <summary>The bubble owner a float line's listener names: the hero's, or the object's entity code; null when the line has no listener.</summary>
     private static string? ListenerOwner(ScrObjectRef? listener) => listener is not { } object_ ? null : object_.Code == AreaScriptHost.PcCode ? HeroFloater : object_.Code;
@@ -184,7 +184,7 @@ public partial class TerrainViewerApp
     /// final line sets the same value in the same call and frame, so that restart changes nothing and the final line's bubble lives one default life from the dialog's end;
     /// a bubble that is not the dialog line (a float line made while the dialog waited) is restarted by the close too. A speaker with no cell on the shown map keeps its bubble (created, not drawn).
     /// </summary>
-    private void ExpireDialogLineBubbleOf(string owner)
+    private protected void ExpireDialogLineBubbleOf(string owner)
     {
         if (_floaters is not { } layer) return;
         layer.Bubbles.SetLife(owner, TextBubbleRules.DefaultLife, BubbleNowMs());
@@ -195,7 +195,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-2034 (TB16): whether the object a bubble floats over has been destroyed or switched off: a map object the session removed (the same set the view and the
     /// step rules use), or a created critter the session no longer holds. The hero never is; an owner that is no object of the scene is not.</summary>
-    private bool BubbleOwnerGone(string owner)
+    private protected bool BubbleOwnerGone(string owner)
     {
         if (owner == HeroFloater || _areaSession is not { } session) return false;
         if (owner.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal)) return session.QueryCreatedObject(owner) is null;
@@ -226,7 +226,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-2034 fade clear-all runs={runs}");
     }
 
-    private void TickScriptFloats()
+    private protected void TickScriptFloats()
     {
         ClearBubblesOfScriptFades();
         while (_tileScriptFloats.Count > 0)
@@ -249,7 +249,7 @@ public partial class TerrainViewerApp
         if (voice >= 0 && _audio is not null) ExecuteVoice(new(Arcanum.Presentation.Audio.DialogVoiceCommandKind.Play, voice));
     }
 
-    private AreaFloaterLayer FloaterLayer()
+    private protected AreaFloaterLayer FloaterLayer()
     {
         if (_floaters is { } layer) return layer;
         // ARC-DEV-156 (B28): the lines in the original's font art 229 when it read (the viewer's font without a game folder).
@@ -273,7 +273,7 @@ public partial class TerrainViewerApp
     /// burn's, a script's) floats its lines over the victim as the original's damage function does (CH12), and the experience awards a
     /// spell or a PC-placed trap earned (ARC-DEV-295) show their level-up messages and level the followers like a weapon's.
     /// </summary>
-    private void TickCasterDamage()
+    private protected void TickCasterDamage()
     {
         // A caster left over from another session (a quick load) is not drained against the new one.
         if (_spellCaster is not { } caster || !ReferenceEquals(caster.Owner, _areaSession)) return;
@@ -300,7 +300,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Each frame: a new scene drops the lines; otherwise they rise (every 50 ms or more) and are drawn where their objects are.</summary>
-    private void TickFloaters()
+    private protected void TickFloaters()
     {
         TickScriptFloats();
         TickCasterDamage();
@@ -320,7 +320,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The cell an owner stands on now: the hero's committed cell, a companion's live cell, an NPC the AI walked, a map row's
     /// cell; else the cell it had when its line was made.</summary>
-    private (long X, long Y)? FloaterCell(string owner)
+    private protected (long X, long Y)? FloaterCell(string owner)
     {
         if (owner == HeroFloater)
         {
@@ -337,7 +337,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-2289: an owner's tile centre on the screen, as for a bubble; the layer takes the 90 px rise itself, in the original's pixels at the screen's whole factor.</summary>
-    private Vector2? FloaterAnchor(string owner) => ObjectScreenPoint(owner, 0);
+    private protected Vector2? FloaterAnchor(string owner) => ObjectScreenPoint(owner, 0);
 
     /// <summary>ARC-UI-1997: a bubble's anchor, the owner's tile centre on the screen with the original's (40, 20), without the draw offset.</summary>
     private Vector2? BubbleAnchorOf(string owner) => ObjectScreenPoint(owner, 0);
@@ -349,6 +349,4 @@ public partial class TerrainViewerApp
         var projected = TerrainGeometry.Project(checked((int)(cell.X - chart.OriginX)), checked((int)(cell.Y - chart.OriginY)));
         return _canvas.GetGlobalTransformWithCanvas() * new Vector2(projected.X + TextBubbleRules.AnchorX, projected.Y + TextBubbleRules.AnchorY - rise);
     }
-
-    internal AreaFloaterLayer? FloatersForSelfTest => _floaters;
 }

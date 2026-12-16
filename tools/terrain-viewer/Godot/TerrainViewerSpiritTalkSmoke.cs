@@ -9,7 +9,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-304 (B24, SM26) native observation (stage "spirit-talk", only when named, with --hero, on the Crash Site window): the spell "spirit of the dead" (spell 56) sets the spell flag
     // OSF_SPOKEN_WITH_DEAD (0x2000000) on a dead critter and removes it at its END (the ObjFlag component 0x454A10, no other effect). What the executable does with that flag (GT216-GT218): the click

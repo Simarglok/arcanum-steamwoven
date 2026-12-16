@@ -16,9 +16,8 @@ namespace Arcanum.TerrainViewer;
 // conversation rebuilds the group, so it becomes a companion, follows the PC placed 6 cells
 // away on a cell it can walk to, to within 2, and is drawn there (or hidden by a roof over its cell). It stays following, so the transfer smoke that runs next carries it
 // (ARC-WORLD-037 native-smoke carry).
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    private string? _smokeCompanion;
     // ARC-AI-1695: the NPC of the start map without a dialog that the follow smoke force-joined as well (what Dominate Will does), so the transfer carries it too.
     private string? _smokeLedNpc;
 

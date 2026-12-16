@@ -19,11 +19,11 @@ namespace Arcanum.TerrainViewer;
 // or a quick load across maps rebinds them on the same session clock.
 public partial class TerrainViewerApp
 {
-    private AreaAmbientDriver? _areaAmbient;
+    private protected AreaAmbientDriver? _areaAmbient;
     // ARC-WORLD-039: the event world the clock's pump asks; it reads the viewer's current combat and conversation hosts.
-    private AreaEventWorld? _areaEventWorld;
+    private protected AreaEventWorld? _areaEventWorld;
     // ARC-WORLD-092: its AI ticks run through the shown map's AI host; ARC-WORLD-096: its restock events through the restock host.
-    private AreaEventWorld AreaEvents => _areaEventWorld ??= new AreaEventWorld(() => _combatHost, () => _conversationHost, AdmitCallAttachee,
+    private protected AreaEventWorld AreaEvents => _areaEventWorld ??= new AreaEventWorld(() => _combatHost, () => _conversationHost, AdmitCallAttachee,
         () => LootWindowOnContainer, () => _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai : null,
         () => _combatHost is not null && _worldActor.Session is AreaGridSession ? AreaCombatWorldNow() : null, RestockHostNow, EncounterHostNow, () => _readingData?.Data?.Texts,
         // ARC-MAGIC-1684: an NPC's best-items wield (its regeneration, the AI gate's re-wield) runs its items' move scripts through the shown map's item script host.
@@ -33,7 +33,7 @@ public partial class TerrainViewerApp
         // ARC-SCRIPT-4203: a decayed body's destroy script, through the shown map's use-script host; the frame shows the kept run (ShowDestroyPointRuns).
         bodyMayDestroy: (map, entity) => map.RuntimeMap != CurrentAreaMap || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host || host.DestroyPointAllows(entity));
 
-    private readonly Queue<Arcanum.Scripting.Scr.ScrDialogStart> _callDialogs = new();
+    private protected readonly Queue<Arcanum.Scripting.Scr.ScrDialogStart> _callDialogs = new();
     // ARC-SCRIPT-2966: a talk held behind a panel keeps the first of these (a note script that queues itself every 2 s would pile them up; only the first one met can open anyway, the rest drop at an open conversation).
     private const int MaxHeldCallDialogs = 16;
 
@@ -98,11 +98,11 @@ public partial class TerrainViewerApp
     }
 
     // The sector the lighting follows: the actor's, on the shown map (each map has its own source).
-    private long AmbientSector() => ActiveAreaSector();
+    private protected long AmbientSector() => ActiveAreaSector();
 
     // The sector under the actor's committed cell on the shown map's own chart (the exterior spawn
     // before the first session exists).
-    private long ActiveAreaSector()
+    private protected long ActiveAreaSector()
     {
         var cell = _worldActor.Session is AreaGridSession session ? session.Chart.ToWorld(session.State.CommittedCell)
             : _readyArea is { } area ? area.Plan.Chart.ToWorld(area.Plan.Chart.Spawn) : AreaGridSession.Cell(AreaGridSession.Spawn);
@@ -113,15 +113,15 @@ public partial class TerrainViewerApp
     // light's animation when the light enters its sector list at load). ARC-DEV-125: it is the frame clocks' world milliseconds since
     // the frame in which it bound, so it stands still while the game pauses, is cut with a long frame like every animation and is not
     // moved by a jump (a world-map step or a round's second does not run the lights for minutes).
-    private double _lightAnimationMs;
-    private string? _lightAnimationKey;
+    private protected double _lightAnimationMs;
+    private protected string? _lightAnimationKey;
     private long? _lightAnimationBaseMs;
 
     private void ResetLightAnimation() { _lightAnimationMs = 0; _lightAnimationKey = null; _lightAnimationBaseMs = null; }
 
     // The hour's form posed at the animation time (AtHour first: a posed view keeps no day form). Pure: the draw-time
     // companion delegate calls it too.
-    private AreaLocalLighting? LightsNow(AreaLocalLighting? local, AreaAmbientDriver driver) =>
+    private protected AreaLocalLighting? LightsNow(AreaLocalLighting? local, AreaAmbientDriver driver) =>
         SceneryLit(local)?.AtHour(driver.Selection.Hour).AtAnimation((long)_lightAnimationMs);
 
     // ARC-SCRIPT-2585 (ledger OT10): a scenery a script's toggle state (56) switched off or on keeps its lights in step with the flag. The sceneries' states are the session's
@@ -208,7 +208,7 @@ public partial class TerrainViewerApp
     }
 
     // One production tick at the given host time; the frame loop passes the monotonic engine clock.
-    private void TickAreaClock(long hostMilliseconds)
+    private protected void TickAreaClock(long hostMilliseconds)
     {
         // ARC-WORLD-1160: the sleep window's steps are real-time events, which a frame's pass spends before the game's (TL27); the cover follows the fade.
         _clockHostMs = hostMilliseconds;
@@ -253,7 +253,7 @@ public partial class TerrainViewerApp
 
     // Off sends no ambient at all (identical white pixels), so unlit views keep terrain chunks
     // even where a chunk mixes indoor and outdoor tiles. Local lights are part of the lit view only.
-    private void PushAreaAmbient() { PushRelightMapLights(); PushAreaAmbientView(); }
+    private protected void PushAreaAmbient() { PushRelightMapLights(); PushAreaAmbientView(); }
 
     // ARC-RES-1978: the map's stationary lights of the shown hour, for the relit look (read only; nothing is drawn from it while that look is off).
     private void PushRelightMapLights()
@@ -344,7 +344,7 @@ public partial class TerrainViewerApp
     /// has the penalty of the original's white, 254) on a map without lighting, before one is shown, or for a cell the lighting has no tile for, where the original's
     /// sampler answers 0 and the colour is white.
     /// </summary>
-    private int AreaCellLightLevel(long worldX, long worldY)
+    private protected int AreaCellLightLevel(long worldX, long worldY)
     {
         const int Full = Arcanum.Simulation.Combat.AttackRules.MaxLightLevel, Reach = 1024;
         if (_cellLightForSelfTest is { } fixedLevel) return fixedLevel;
@@ -362,10 +362,10 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-WORLD-1149 smoke seam: a stage that judges something other than the darkness penalty (the tech-products grenade, in the dark cave)
     /// fixes the level every check reads at full light for its throws; null: the shown lighting's.</summary>
-    private int? _cellLightForSelfTest;
+    private protected int? _cellLightForSelfTest;
 
     /// <summary>ARC-WORLD-1149: the light level at the cell a critter row stands on now (<see cref="AreaCellLightLevel"/>); full light for a row without a cell.</summary>
-    private int AreaRowLightLevel(AreaObjectRecord row)
+    private protected int AreaRowLightLevel(AreaObjectRecord row)
     {
         if (row.WorldX is null || row.WorldY is null) return Arcanum.Simulation.Combat.AttackRules.MaxLightLevel;
         var (x, y) = LiveWorldCell(row);
@@ -373,7 +373,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame: gives the canvas the hero's carried light when the worn light, the shown lighting or the toggle changed.</summary>
-    private void TickCarriedLight()
+    private protected void TickCarriedLight()
     {
         if (_canvas is null) return;
         TickWispGlow();
@@ -466,7 +466,7 @@ public partial class TerrainViewerApp
     }
 
     // Palette actions (ARC-INPUT-001 route: diagnostics live in the palette, not on game keys).
-    private void PaletteGameHour()
+    private protected void PaletteGameHour()
     {
         if (_areaAmbient is null) { _worldPanel?.SetActionStatus("Game time unavailable: no area lighting loaded"); return; }
         _areaAmbient.AdvanceHours(1, AmbientSector());
@@ -479,7 +479,7 @@ public partial class TerrainViewerApp
         _areaAmbient.Enabled = !_areaAmbient.Enabled;
         AreaAmbientChanged(_areaAmbient.Enabled ? "Ambient lighting ON" : "Ambient lighting OFF (unlit source pixels)");
     }
-    private void AreaAmbientChanged(string action)
+    private protected void AreaAmbientChanged(string action)
     {
         PushAreaAmbient(); BindAreaAmbientPalette(); _worldPanel?.SetActionStatus(action); RefreshReadyStatus();
         GD.Print("ARC-RENDER-010 lighting-input " + AreaAmbientReceipt());
@@ -507,7 +507,7 @@ public partial class TerrainViewerApp
     private int _loggedCallRefusals;
     private readonly SessionEventLogThrottle _sessionEventLog = new();
 
-    private void LogAreaEvents(AreaAmbientDriver driver) => LogAreaEvents(driver.Events);
+    private protected void LogAreaEvents(AreaAmbientDriver driver) => LogAreaEvents(driver.Events);
 
     private void LogAreaEvents(FrameStep? frame)
     {
@@ -554,7 +554,7 @@ public partial class TerrainViewerApp
     }
 
     // Numbers only: scheme id, hour, sector and digests; never colour values.
-    private string AreaAmbientReceipt()
+    private protected string AreaAmbientReceipt()
     {
         var driver = _areaAmbient!; var selection = driver.Selection;
         return System.Text.Json.JsonSerializer.Serialize(new {
@@ -563,145 +563,5 @@ public partial class TerrainViewerApp
             selection.SchemeId, selection.FromMapDefault, selection.Sector, AmbientRevision = driver.Revision, driver.Enabled,
             Map = _readyArea?.Snapshot.CatalogueMap, StationaryLights = (_readyArea?.Lighting?.Local?.LightCount ?? 0) - (_readyArea?.Lighting?.Local?.ObjectLightCount ?? 0), ObjectLights = _readyArea?.Lighting?.Local?.ObjectLightCount ?? 0,
             TerrainChunks = _canvas?.AreaChunkCount ?? 0 });
-    }
-
-    // Native smoke: ordinary source-pixel gates run unlit; this phase then checks lit pixels
-    // against source * ambient / 255 at several whole hours, through the same compositor path.
-    private async Task RunAreaLightingSmokeAsync(AreaLoadResult area)
-    {
-        if (_areaAmbient is not { } driver || area.Lighting is not { } lighting) throw new InvalidOperationException("AREA_LIGHTING_REQUIRED");
-        var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_LIGHTING_CAPTURE");
-        // Spread terrain candidates across the whole chart (fixed stride): edge cells can be
-        // uniformly black, where no tint is observable.
-        var lit = area.Plan.Commands.Where(command => command.Identity is null && lighting.Channels[command.Visual] != AreaAmbientChannel.Unlit).ToArray();
-        var terrain = lit.Where((_, index) => index % Math.Max(1, lit.Length / 64) == 0).Take(64).ToArray();
-        var bodies = area.Plan.Commands.Where(command => command.Identity is not null && !command.Blended
-            && lighting.Channels[command.Visual] != AreaAmbientChannel.Unlit)
-            .OrderByDescending(command => (long)command.Destination.Width * command.Destination.Height).Take(64).ToArray();
-        driver.Enabled = true;
-        var hours = new List<int>(); var tinted = new int[2]; var neutral = new List<string>();
-        // A channel this close to white changes source pixels by at most 15/255, often within the
-        // observation tolerance; such an hour is recorded as near-neutral for that group if no
-        // tinted pixel is found, instead of passing vacuously. Darker hours must be observed.
-        static bool NearNeutral(AmbientColor color) => color.R >= 240 && color.G >= 240 && color.B >= 240;
-        // ARC-RENDER-029: the samples hold the camera, as the blend samples do (ARC-RENDER-023).
-        await WithAreaSmokeCameraHeld(async () =>
-        {
-            foreach (var advance in new[] { 0, 6, 9, 6 })
-            {
-                if (advance > 0) driver.AdvanceHours(advance, ActiveAreaSector());
-                var selection = driver.Selection;
-                if (selection.Hour != driver.Clock.Hour || selection.Pair != lighting.Source.Schemes[selection.SchemeId].At(driver.Clock.Hour))
-                    throw new InvalidOperationException("AREA_LIGHTING_HOURLY_SELECTION");
-                PushAreaAmbient();
-                foreach (var (group, groupIndex) in new[] { terrain, bodies }.Select((group, index) => (group, index)))
-                {
-                    var found = false; var rejections = new List<Dictionary<string, int>>();
-                    foreach (var command in group)
-                    {
-                        _camera!.ResetWorld(new GamepadLab.Core.Vec2(command.Destination.X + command.Destination.Width / 2d,
-                            command.Destination.Y + command.Destination.Height / 2d), WorldViewport, 1);
-                        var view = _camera.State;
-                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                        using var image = GetViewport().GetTexture().GetImage();
-                        if (_camera.State != view) throw new InvalidOperationException($"AREA_LIGHTING_CAMERA_MOVED {view} {_camera.State}");
-                        var channel = lighting.Channels[command.Visual];
-                        var ambient = channel == AreaAmbientChannel.Indoor ? selection.Pair.Indoor : selection.Pair.Outdoor;
-                        if (!TryAreaPixel(command, AreaFramesOf(area), _canvas!.AreaVisibleCommands, image, GetViewport(), _hud!.Rect,
-                            _readyActor is { } actor ? new Rect2(actor.Destination.X - 5, actor.Destination.Y - 5, actor.Destination.Width + 10, actor.Destination.Height + 10) : null,
-                            1, out _, out var diagnostics, ambient, covers: _canvas.AreaVisibleCovers)) { rejections.Add(diagnostics.Rejections); continue; }
-                        found = true; break;
-                    }
-                    if (found) { tinted[groupIndex]++; continue; }
-                    var channels = group.Select(command => lighting.Channels[command.Visual]).Distinct()
-                        .Select(channel => channel == AreaAmbientChannel.Indoor ? selection.Pair.Indoor : selection.Pair.Outdoor);
-                    if (!channels.All(NearNeutral)) GD.Print("ARC-RENDER-010 lighting-rejections " + System.Text.Json.JsonSerializer.Serialize(rejections
-                        .SelectMany(row => row).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Sum(pair => pair.Value))));
-                    if (!channels.All(NearNeutral)) throw new InvalidOperationException($"AREA_LIGHTING_PIXEL_NOT_OBSERVED_{(groupIndex == 0 ? "TERRAIN" : "BODY")}_HOUR{driver.Clock.Hour:00}");
-                    neutral.Add($"{(groupIndex == 0 ? "terrain" : "body")}@{driver.Clock.Hour:00}");
-                }
-                hours.Add(driver.Clock.Hour);
-                if (!string.IsNullOrWhiteSpace(capture))
-                {
-                    _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); RefreshAreaStatus();
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                    using var shot = GetViewport().GetTexture().GetImage();
-                    if (shot.SavePng(System.IO.Path.Combine(capture, $"area-lighting-hour{driver.Clock.Hour:00}.png")) != Error.Ok)
-                        throw new InvalidOperationException("AREA_LIGHTING_CAPTURE_FAILED");
-                }
-            }
-            return hours.Count;
-        });
-        if (tinted[0] == 0 || tinted[1] == 0) throw new InvalidOperationException("AREA_LIGHTING_TINT_NEVER_OBSERVED");
-        GD.Print($"ARC-RENDER-010 native-smoke lighting PASS hours={string.Join(',', hours)} tinted terrain={tinted[0]} body={tinted[1]} neutral=[{string.Join(',', neutral)}] " + AreaAmbientReceipt());
-    }
-
-    // ARC-WORLD-010 native smoke: the production tick at literal host times (no live flow in automation).
-    // Time flows to the next hour boundary at 8x and the scheme follows; the palette and a dialog do not pause it (MIG12 S7);
-    // the palette's +1 hour is an explicit wait on top of the flow; a capture carries
-    // the time and applied scheme and a restore of it (a separate owner, the live session untouched) agrees.
-    private void RunAreaClockSmoke()
-    {
-        if (_areaAmbient is not { } driver || _areaSession is not { } session || _conversationPanel is null) throw new InvalidOperationException("AREA_CLOCK_REQUIRED");
-        if (WorldModal) ToggleWorldSettings();
-        // After the quick-load phase the session is a restored one: the driver must be bound to it.
-        if (!ReferenceEquals(driver.Clock.OwnerIdentity, session.QueryClockSnapshot().OwnerIdentity)) throw new InvalidOperationException("AREA_CLOCK_DRIVER_NOT_REBOUND");
-        var host = 10_000_000L;
-        TickAreaClock(host);
-        var start = driver.Clock;
-        if (start.PauseDisposition.Paused) throw new InvalidOperationException("AREA_CLOCK_PAUSED_AT_START");
-        var remaining = AreaAmbientDriver.HourMilliseconds - start.MillisecondOfDay % AreaAmbientDriver.HourMilliseconds;
-        var frames = 0;
-        while (driver.Clock.Hour == start.Hour)
-        {
-            if (++frames > 2_000) throw new InvalidOperationException("AREA_CLOCK_DID_NOT_FLOW");
-            TickAreaClock(host += 250);
-        }
-        var flowed = driver.Clock;
-        if (frames != (remaining + 1_999) / 2_000 || flowed.GameTimestampMs != start.GameTimestampMs + frames * 2_000L
-            || driver.Selection.Hour != flowed.Hour || session.QueryLighting() != new SessionLightingState(driver.Selection.SchemeId, flowed.Hour))
-            throw new InvalidOperationException($"AREA_CLOCK_HOUR_FLOW frames={frames} remaining={remaining}");
-
-        // ARC-DEV-126 (MIG12 S7, GQ3 A): the palette and a dialog are not pause raisers; game time flows behind them at the same 8x, and the palette's
-        // +1 hour is an explicit wait on top of it. Only the Esc menu pauses (the frame clock smoke opens the menu on the map stage).
-        const long behind = 400 * 2_000L;
-        ToggleWorldSettings();
-        if (!PaletteOpen) throw new InvalidOperationException("AREA_CLOCK_PALETTE_NOT_OPEN");
-        for (var i = 0; i < 400; i++) TickAreaClock(host += 250);
-        var palette = driver.Clock;
-        if (driver.MenuPaused || palette.PauseDisposition.Paused || palette.GameTimestampMs != flowed.GameTimestampMs + behind) throw new InvalidOperationException("AREA_CLOCK_PALETTE_PAUSED");
-        PaletteGameHour();
-        var waited = driver.Clock;
-        if (waited.GameTimestampMs != palette.GameTimestampMs + AreaAmbientDriver.HourMilliseconds || driver.MenuPaused
-            || session.QueryLighting() != new SessionLightingState(driver.Selection.SchemeId, waited.Hour)) throw new InvalidOperationException("AREA_CLOCK_WAIT");
-        ToggleWorldSettings();
-        TickAreaClock(host += 100);
-        var resumed = driver.Clock;
-        if (driver.MenuPaused || resumed.GameTimestampMs != waited.GameTimestampMs + 800) throw new InvalidOperationException("AREA_CLOCK_PALETTE_FLOW");
-
-        if (!ShowConversationPanel("ARC-WORLD-010 smoke", null, "[clock pause check]")) throw new InvalidOperationException("AREA_CLOCK_DIALOG_NOT_OPENED");
-        for (var i = 0; i < 400; i++) TickAreaClock(host += 250);
-        var dialog = driver.Clock;
-        if (!ConversationOpen || driver.MenuPaused || dialog.GameTimestampMs != resumed.GameTimestampMs + behind) throw new InvalidOperationException("AREA_CLOCK_DIALOG_PAUSED");
-        EndConversation();
-        TickAreaClock(host += 100);
-        var after = driver.Clock;
-        if (driver.MenuPaused || after.GameTimestampMs != dialog.GameTimestampMs + 800) throw new InvalidOperationException("AREA_CLOCK_DIALOG_FLOW");
-
-        var snapshot = session.Capture();
-        var text = GameSessionSnapshotCodec.Encode(snapshot);
-        var decoded = GameSessionSnapshotCodec.TryDecode(text);
-        if (decoded.Snapshot is not { } saved || saved.Clock.GameTimestampMs != after.GameTimestampMs || saved.Lighting != session.QueryLighting())
-            throw new InvalidOperationException("AREA_CLOCK_SNAPSHOT " + decoded.Failure);
-        var restored = GameSessionOwner.Restore(saved, new(saved.Identity, after.ProfileBinding, new(Guid.NewGuid())));
-        using (var owner = restored.Owner ?? throw new InvalidOperationException("AREA_CLOCK_RESTORE_" + restored.Failure))
-            if (owner.QueryClockSnapshot().GameTimestampMs != after.GameTimestampMs || owner.QueryLighting() != saved.Lighting)
-                throw new InvalidOperationException("AREA_CLOCK_RESTORE_STATE");
-        GD.Print("ARC-WORLD-010 native-smoke clock PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-            Start = start.GameTimestampMs, FlowFrames = frames, Flowed = flowed.GameTimestampMs, FlowedHour = flowed.Hour,
-            PaletteWait = waited.GameTimestampMs, Resumed = resumed.GameTimestampMs, DialogFlowed = dialog.GameTimestampMs,
-            After = after.GameTimestampMs, saved.Lighting, SnapshotSchema = saved.SchemaVersion, SnapshotChars = text.Length }));
     }
 }
