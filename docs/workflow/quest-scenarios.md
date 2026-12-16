@@ -224,6 +224,18 @@ The windowed stage `npc-throw` stays as a stub of one throw (13.2 s to 1.3 s): t
 
 Limits of the kit's side: no cast host for a shot's end item event (a thrown item with a spell fires nothing), no weapon eye-candy list (every flight has the default pace of four steps a tick), no hero shot, no trap's shot, no floaters, status line or drawn bodies, and an NPC's object hit (`NpcObjectHit`) is only noted.
 
+## NPC shot (`QuestScenarioNpcShotRealDataTests`, ARC-DEV-4550, viewer rules slice S3 remainder)
+
+The twin of the game-state half of `npc-shot`, over the same `AreaProjectileFlights`: a real archer of the town sector (worn weapon with a projectile art, no lent weapon).
+
+| Test | Twin of (game-state half) | Observation |
+| --- | --- | --- |
+| `An_archers_arrows_fly_end_and_hurt_the_hero_only_by_a_decided_hit` | `npc-shot` (ARC-DEV-282, ARC-COMBAT-1766) | shot after shot until a decided hit and a decided miss were both judged: each flight ends with no shot left, an end without a strike asks the bow's end points at most once (archer, hero), a hit that reaches the hero damages it, a miss hurts nobody it was aimed at |
+| `A_missed_arrow_strikes_the_object_that_stops_its_way` | `npc-shot` object leg (ARC-COMBAT-1140) | a session-decided miss flies past its destination and damages the door, container or scenery that stops its line of fire |
+| `An_NPCs_boomerang_turns_once_and_comes_back_to_the_thrower` | `npc-shot` boomerang leg (ARC-COMBAT-3848) | the archer's weapon takes an installed boomerang's fields: it stays in the hand, turns once toward the thrower's tile, no other throw while it is away, the thrower answers the return |
+
+The windowed stage `npc-shot` stays as a stub of one shot: the viewer's own wiring of an NPC's arrow and the arrow drawn in flight.
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the viewer's Core)
