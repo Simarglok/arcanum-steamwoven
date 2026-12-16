@@ -34,7 +34,7 @@ public sealed class ScrOfferAtLineTests
         ScrAdmissionSet.S1.Actions.Concat([ScrCatalogue.Action.Kill, ScrCatalogue.Action.ToggleState, ScrCatalogue.Action.Destroy, ScrCatalogue.Action.StopAttacking, ScrCatalogue.Action.SetFaction,
             ScrCatalogue.Action.ToggleInvulnerability, ScrCatalogue.Action.Rename, ScrCatalogue.Action.WalkTo, ScrCatalogue.Action.CritterDisband, ScrCatalogue.Action.MakeFollow, ScrCatalogue.Action.SetReaction,
             ScrCatalogue.Action.AdjustReaction, ScrCatalogue.Action.SetDayStandpoint, ScrCatalogue.Action.ChangeArtNumber, ScrCatalogue.Action.Damage, ScrCatalogue.Action.AddEffect,
-            ScrCatalogue.Action.PlaySound, ScrCatalogue.Action.PrintLine, ScrCatalogue.Action.PlayScriptEyeCandy]).Distinct(),
+            ScrCatalogue.Action.PlaySound, ScrCatalogue.Action.PlaySoundScheme, ScrCatalogue.Action.CallScriptIn, ScrCatalogue.Action.PrintLine, ScrCatalogue.Action.PlayScriptEyeCandy]).Distinct(),
         ScrAdmissionSet.S1.ValueKinds, [ScrFocusKind.Triggerer, ScrFocusKind.Attachee, ScrFocusKind.Player]);
 
     private static readonly Clause[] Outputs =
@@ -80,6 +80,19 @@ public sealed class ScrOfferAtLineTests
         CollectionAssert.AreEqual(new[] { "effect 7", nameof(ScrObjectStateChange.StopAttacking), "effect 8" }, order);
         Assert.AreEqual(0, run.Effects.EffectChanges.Count);
         Assert.AreEqual(2, run.Effects.Lines.Count, "the output is still the finish's");
+    }
+
+    [TestMethod]
+    public void A_sound_scheme_and_a_deferred_call_are_session_state_and_hold_a_later_change()
+    {
+        var offered = new List<ScrObjectStateRequest>();
+        var options = new ScrRunOptions { Admission = Admission, ApplyAtAction = request => { offered.Add(request); return true; } };
+        foreach (var earlier in new[] { C(ScrCatalogue.Action.PlaySoundScheme, N(15), N(39)), C(ScrCatalogue.Action.CallScriptIn, N(Script), N(0), (AttacheeKind, 0), (TriggererKind, 0), N(10)) })
+        {
+            var run = Run(options, earlier, C(ScrCatalogue.Action.StopAttacking, (AttacheeKind, 0)));
+            Assert.IsNull(run.FirstFailure(), run.FirstFailure()?.ToString());
+            Assert.AreEqual((0, 1), (offered.Count, run.Effects.ObjectStates.Count), earlier.Type.ToString());
+        }
     }
 
     [TestMethod]

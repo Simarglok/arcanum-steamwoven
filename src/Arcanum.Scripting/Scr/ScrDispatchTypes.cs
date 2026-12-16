@@ -1329,7 +1329,7 @@ public sealed record ScrRunOptions
     /// <summary>ARC-SCRIPT-3555: where failed lines are recorded; null is <see cref="ScrRefusalRecord.Shared"/>.</summary>
     public ScrRefusalRecord? Record { get; init; }
     /// <summary>ARC-SCRIPT-4090, ARC-SCRIPT-4675 (ledger NSC1, IAT52): when set, every object-state request but a transform (40) is offered to the host as its line runs, so a later line reads the change; true means the
-    /// host applied it, and the request is then not among <see cref="ScrEffects.ObjectStates"/>. What the run printed, played, showed or scheduled before it does not stop the offer. A change the host left collected
+    /// host applied it, and the request is then not among <see cref="ScrEffects.ObjectStates"/>. What the run printed, played or showed before it does not stop the offer (a deferred call, a sound scheme and a newspaper request do). A change the host left collected
     /// (an object state, effect change, creation, story or store write, or another request the finish applies) does: the finish would apply it after the later one. What the host applied this way stays applied
     /// whatever the rest of the run comes to (IAR3).</summary>
     public Func<ScrObjectStateRequest, bool>? ApplyAtAction { get; init; }

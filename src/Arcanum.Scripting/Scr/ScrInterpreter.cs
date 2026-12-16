@@ -1989,15 +1989,17 @@ internal sealed class ScrInterpreter
         if (!(_options.ApplyStateAtAction is { } apply && NothingPending() && apply(new ScrEffects(null, null, Array.Empty<ScrFlagWrite>(), null, effectChanges: [request])))) _shared.EffectChanges.Add(request);
     }
 
-    // Whether no change waits for the run's finish, which would apply it after a later change the host took at its line. What a run only shows, plays or
-    // schedules (printed and float lines, sounds, eye candies, newspapers, readings, schematic windows, slides, deferred calls) is no such change.
+    // Whether no change waits for the run's finish, which would apply it after a later change the host took at its line. What a run only shows or plays
+    // (printed and float lines, sound effects, eye candies, readings, schematic windows, slides) is no such change. A deferred call, a sound scheme and a
+    // newspaper request are session state a script raised by a later change may write too, so they are.
     private bool NothingPending() =>
         _shared.Dialog is null && _shared.Teleports.Count == 0 && _shared.Schemes.Count == 0 && _shared.SkillUses.Count == 0 && _shared.States.Count == 0 && _shared.EffectChanges.Count == 0
         && _shared.Creations.Count == 0 && _shared.ObjectStates.Count == 0 && _shared.AdjustedStats.Count == 0 && _shared.InvulnerabilityToggled.Count == 0 && _shared.FactionSet.Count == 0
         && _shared.Names.Count == 0 && _shared.SectorBlocked.Count == 0 && _shared.GeneratorBlocked.Count == 0 && _shared.OpenStates.Count == 0 && _shared.WorldChanges.Count == 0
         && _shared.TownMaps.Count == 0 && _shared.AmmoUses.Count == 0 && _shared.Fades.Count == 0 && _shared.SlotWrites.Count == 0 && _shared.Slots.Count == 0 && _shared.Flags.Count == 0
         && _shared.GlobalVariables.Count == 0 && _shared.PcVariables.Count == 0 && _shared.PcFlags.Count == 0 && _shared.Story == _shared.StoryBefore && _shared.GlobalQuests.Count == 0
-        && _shared.Quelled.Count == 0 && _shared.Learned.Count == 0 && _shared.Blessings.Count == 0 && _shared.GoldChanges.Count == 0;
+        && _shared.Quelled.Count == 0 && _shared.Learned.Count == 0 && _shared.Blessings.Count == 0 && _shared.GoldChanges.Count == 0
+        && _shared.Calls.Count == 0 && _shared.Newspapers.Count == 0 && !_shared.Sounds.Exists(sound => sound.Kind == ScrSoundKind.Scheme);
 
     // ARC-SCRIPT-4092 (NSC1, IAD1): the clock jumps inside the fade, so a later call script in counts from the jumped time. Not offered when an earlier collected request would
     // then be applied, and stamped, after the jump.

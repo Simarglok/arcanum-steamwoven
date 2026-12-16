@@ -491,10 +491,19 @@ public sealed partial class GameSessionOwner
         private bool ApplyOwnItemState(ScrObjectStateRequest request)
         {
             var from = _artEdits.Count;
+            var code = request.Object.Code;
+            bool? offBefore = _offState.TryGetValue(code, out var off) ? off : null;
+            int? nameBefore = _namePending.TryGetValue(code, out var name) ? name : null;
             if (!(request.Change == ScrObjectStateChange.ToggleOff ? PlanOff(request.Object) : PlanName(request.Object, request.Value))) return false;
             var edits = _owner.EffectiveChanges(_artEdits.GetRange(from, _artEdits.Count - from));
             _artEdits.RemoveRange(from, _artEdits.Count - from);
-            if (!_owner.ChangesFit(edits)) return false;
+            if (!_owner.ChangesFit(edits))
+            {
+                // The request is collected and planned again by Accept, over the pending values as they were.
+                if (offBefore is { } wasOff) _offState[code] = wasOff; else _offState.Remove(code);
+                if (nameBefore is { } wasName) _namePending[code] = wasName; else _namePending.Remove(code);
+                return false;
+            }
             _owner.SetChanges(edits);
             _ownApplied = AppliedAtLine = _wrote = true;
             return true;
