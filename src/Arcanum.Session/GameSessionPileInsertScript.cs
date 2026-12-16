@@ -23,7 +23,7 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-SCRIPT-2855 (ledger NT1, AM4, the gold and ammunition-unit moves of the original): a move of coins or ammunition units that has a destination fires the insert-item event (21) on the source pile first, with the destination as the triggerer and the
     /// pile as the attachee, before the pile is changed; the answer cannot refuse. The pile's script is the one its seed row lists, or for a made or kit pile its slot or prototype array; the host answers for the shown map's rows, so a pile with the point on another map's row, or without a
-    /// <paramref name="scripts"/> or standing host, is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), as is a run the session cannot apply (the move is refused whole, never made with the script skipped). The run applies at its line here, whatever map is shown (ARC-SCRIPT-4627), and the
+    /// <paramref name="scripts"/> or standing host, is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), as is a run the session cannot apply (the move is refused; a barter sale's payment, made after the sold item moved, is paid instead and names the failure, ARC-SCRIPT-4649; an emptied pile's removal (28) is then not run, IAD4). The run applies at its line here, whatever map is shown (ARC-SCRIPT-4627), and the
     /// caller ends it after the move (<see cref="PileInsert.Result"/>). A pile without the point is no run at all.
     /// </summary>
     private PileInsert RunPileInsert(ISessionItemScriptHost? scripts, string pile, string triggerer, bool npcTriggerer, string? removedFrom = null, bool probe = false) => RunPileInserts(scripts, [pile], triggerer, npcTriggerer, removedFrom, probe);

@@ -75,7 +75,7 @@ public sealed partial class GameSessionOwner
             : !_inventory.Piles.ContainsKey(pile.Entity) && GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         if ((long)_inventory.Gold + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-        // ARC-SCRIPT-2855 (NT1): the pile's insert-item script (21) runs first with the hero as the triggerer; the runs are applied with the move or the whole move is refused.
+        // ARC-SCRIPT-2855 (NT1): the pile's insert-item script (21) runs first with the hero as the triggerer; a run that fails refuses the take (a sale's payment excepted, ARC-SCRIPT-4649, below).
         // The checks above rest on the state before the run (the original has no refusal after the event runs, 0x464830); the run's effects are made at once.
         var insert = RunPileInsert(scripts, pile.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, pile.Quantity == count ? holder : null);
         // ARC-SCRIPT-4649 (IAD4, NT1): a sale's payment follows the moved item, so a run that was made and failed cannot refuse it: the coins are paid and the result names the failure. No run made (no host, another map's row) still refuses.
