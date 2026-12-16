@@ -13,25 +13,19 @@ namespace Arcanum.TerrainViewer;
 // (<see cref="HoveredKeyNow"/>). The order menu's own rows have their own cases of the callback (OL34) and are not read here.
 public partial class TerrainViewerApp
 {
-    private AreaObjectKey? _portraitHoverKey;
-    private int _portraitHoversForSelfTest;
+    private protected AreaObjectKey? _portraitHoverKey;
+    private protected int _portraitHoversForSelfTest;
     // The examine's answer for the follower hovered by his portrait (true: the description follows), kept so a redraw of his window (the bars shown again) does not run the script a second time.
     private bool? _portraitAllows;
 
     /// <summary>The object the hover shows now: the one under the pointer, else the follower whose portrait the pointer rests on.</summary>
     private AreaObjectKey? HoveredKeyNow => _hoverKey ?? _portraitHoverKey;
 
-    /// <summary>How many portrait hovers described a follower (the entry's examine, once each).</summary>
-    internal int PortraitHoversForSelfTest => _portraitHoversForSelfTest;
-
-    /// <summary>The follower the portrait hover describes now (null none).</summary>
-    internal AreaObjectKey? PortraitHoverKeyForSelfTest => _portraitHoverKey;
-
     /// <summary>HK26: the pointer entered <paramref name="entity"/>'s portrait with no menu open. A dialog that is active (the dialog window is open)
     /// leaves it alone. The follower's examine script runs once and its description follows unless it answered skip default; the script's
     /// printed lines go to the message window. The window is drawn only while the interface bars show (as the dialog start's, HK25), the script runs
     /// either way.</summary>
-    private void FollowerPortraitHovered(string entity)
+    private protected void FollowerPortraitHovered(string entity)
     {
         if (ConversationOpen || _followerPortraits is not { MenuShown: false } || _readyArea is null
             || _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is not { } companion) return;

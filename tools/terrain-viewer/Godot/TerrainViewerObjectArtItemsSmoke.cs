@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>
     /// ARC-SCRIPT-1779 (ledger AN10) native observation (part of the stage "object-art", only when named, with --hero, on a map window with the inventory active): an item takes another ground art id the way a script's change art number

@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>
     /// Bounded public main-window scheduling control. Real Window focus is a
@@ -30,7 +30,7 @@ public partial class TerrainViewerApp
         {
             // Native frames, not elapsed sleeps or forced flags; the window system answers in real time, so the wait is bounded by the clock and the first frames are traced.
             var frame = 0;
-            for (long until = 0; TerrainViewerApp.SmokeWaiting(ref until, 10_000);)
+            for (long until = 0; ViewerToolsApp.SmokeWaiting(ref until, 10_000);)
             {
                 await NextFrameAsync();
                 if (frame++ < 8) TraceWorldInput($"MainProbe:focus-required={focused}");

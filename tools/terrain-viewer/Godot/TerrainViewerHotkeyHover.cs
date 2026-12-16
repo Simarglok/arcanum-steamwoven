@@ -14,7 +14,7 @@ namespace Arcanum.TerrainViewer;
 // ML7). The inventory window describes the item under a still pointer the same way (0x573C74).
 public partial class TerrainViewerApp
 {
-    private int _hotkeyDescriptionsForSelfTest;
+    private protected int _hotkeyDescriptionsForSelfTest;
 
     private void HotkeySlotEntered(int entry)
     {
@@ -62,7 +62,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The weapon's spells replaced the spells or the other way round: the old mode's name goes (0x5506C0's mode build).</summary>
-    private void ClearMessagePaneName()
+    private protected void ClearMessagePaneName()
     {
         if (_messageLog.PaneName is null) return;
         _messageLog.ClearPaneName();
@@ -70,7 +70,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The bar mode a pane holds the window in: 8 the weapon's spells, 1 the spells, 2 the skills (ML8).</summary>
-    private int MessagePaneMode => _itemPaneItem is not null ? 8 : _gameBar.IsOn(AreaBarButton.Spells) ? 1 : 2;
+    private protected int MessagePaneMode => _itemPaneItem is not null ? 8 : _gameBar.IsOn(AreaBarButton.Spells) ? 1 : 2;
 
     /// <summary>0x57CCF0 for an item: the item's examine script first (<see cref="ExamineAllows"/>, ARC-DEV-326), then the item
     /// window in the message mode (0x554F10's first part), its name in a pane's text area. ARC-UI-1411 (ledger XR4): the original's wrapper
@@ -103,7 +103,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-1451: the kind of an item the hero dropped or threw that lies on the map, from the session's placed items (a made item
     /// has no map row; a kit item has none either). Null for any other item.</summary>
-    private static SessionItemKind? PlacedItemKind(GameSessionOwner session, string item) =>
+    private protected static SessionItemKind? PlacedItemKind(GameSessionOwner session, string item) =>
         session.QueryPlacedItems().FirstOrDefault(placed => placed.Entity == item)?.Kind;
 
     /// <summary>ARC-UI-1458: the kind of a made or kit item that has no map row and that none of the hero's lists or the ground holds: one an NPC's or
@@ -112,7 +112,7 @@ public partial class TerrainViewerApp
         session.QueryPrototypeItemKind(item);
 
     /// <summary>The map row of an item any held map lists (an item lying on the map, one an NPC or container holds, one the hero took); null for none.</summary>
-    private AreaObjectRecord? ItemMapRow(string item)
+    private protected AreaObjectRecord? ItemMapRow(string item)
     {
         foreach (var map in _inventoryHost?.Maps ?? [])
             if (map.TryGetRow(item, out var found)) return found;
@@ -133,7 +133,7 @@ public partial class TerrainViewerApp
     /// The run's printed lines go to the message window as the original's print line does, its effects are the session's. An object with no
     /// script, a viewer without the script content or a run the viewer cannot apply (<see cref="AreaUseScriptHost.ExamineSkips"/>) describes as before.
     /// </summary>
-    private bool ExamineAllows(AreaObjectRecord row)
+    private protected bool ExamineAllows(AreaObjectRecord row)
     {
         if (_readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host) return true;
         var ran = Awarded(host, host.RunExamine(row, session.Rules.Scripts));
@@ -153,7 +153,7 @@ public partial class TerrainViewerApp
     /// message window. An item with no script, a viewer without the script content or a run the session cannot apply (refused, nothing applied)
     /// describes as before.
     /// </summary>
-    private bool ExamineAllowsMade(GameSessionOwner session, string item)
+    private protected bool ExamineAllowsMade(GameSessionOwner session, string item)
     {
         if (RowlessItemKind(session, item) is null || _inventoryHost?.ItemScripts(session) is not { } host) return true;
         var ran = session.RunItemExamine(session.Version, item, host);
@@ -165,14 +165,7 @@ public partial class TerrainViewerApp
     }
 
     private int _examineRunsForSelfTest;
-    private int _examineSkipsForSelfTest;
-
-    /// <summary>ARC-UI-108: the texts the item window shown now draws (the name and every non-empty line after it, 0x554F10); 0 when none is shown.</summary>
-    internal int ItemWindowTextsForSelfTest => _messageLog.Shown is { Kind: AreaMessageKind.Item, ItemLines: var lines }
-        ? 1 + (lines is null ? 0 : new[] { lines.Speed, lines.Second, lines.Third, lines.ThirdRight, lines.Weight, lines.HitPoints }.Count(text => text.Length > 0)) : 0;
-
-    /// <summary>ARC-UI-108: the lines of the item window shown now (null none, or the item's facts were not known).</summary>
-    internal AreaItemLines? ItemWindowLinesForSelfTest => _messageLog.Shown is { Kind: AreaMessageKind.Item } entry ? entry.ItemLines : null;
+    private protected int _examineSkipsForSelfTest;
 
     /// <summary>ARC-UI-108: what the item window reads of the local PC and of the item's own state (null without a hero or the bars' texts).</summary>
     private AreaItemWindowContext? ItemWindowContext(GameSessionOwner? session, string? entity) =>

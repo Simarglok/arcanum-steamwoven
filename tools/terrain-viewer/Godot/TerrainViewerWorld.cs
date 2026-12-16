@@ -13,56 +13,44 @@ using Input = global::Godot.Input;
 
 public partial class TerrainViewerApp
 {
-    private GodotInputAdapter _worldAdapter = new() { WorldRoute = true };
-    private InputStateReducer _worldReducer = new();
-    private DiagnosticInputSafetyGate _worldGate = new();
-    private DiagnosticGridActor _worldActor = new();
-    private GridInputQueue _worldGridInput = new();
+    private protected GodotInputAdapter _worldAdapter = new() { WorldRoute = true };
+    private protected InputStateReducer _worldReducer = new();
+    private protected DiagnosticInputSafetyGate _worldGate = new();
+    private protected DiagnosticGridActor _worldActor = new();
+    private protected GridInputQueue _worldGridInput = new();
     // ARC-WORLD-007: LMB click-to-move, bound only to the whole-core AREA session. The
     // follower belongs to exactly one session; a reset/reload session gets a fresh one.
-    private RouteFollower? _worldRoute;
+    private protected RouteFollower? _worldRoute;
     private IGridSession? _worldRouteSession;
-    private string _worldRouteDiagnostic = "no click yet";
-    private string _worldRouteClick = "none";
+    private protected string _worldRouteDiagnostic = "no click yet";
+    private protected string _worldRouteClick = "none";
     // ARC-INPUT-3133: every world press that ends with no route, goal or action says why (the log line and these two fields).
-    private int _worldClickDrops;
-    private string? _worldClickDropReason;
+    private protected int _worldClickDrops;
+    private protected string? _worldClickDropReason;
     // ARC-WORLD-016: a route step denied by a live companion is planned again a few times for the same goal.
     private bool _worldActorDenied;
     private (CellCoord? Goal, int Count) _worldActorRetries;
     private const int ActorDenialRetries = 8;
-    private bool _worldResetPending;
-    private bool _worldReloadPending;
-    private IGridSession? _worldLifecycleSession;
-    private string _worldGridDiagnostic = "No step assessment yet";
+    private protected bool _worldResetPending;
+    private protected bool _worldReloadPending;
+    private protected IGridSession? _worldLifecycleSession;
+    private protected string _worldGridDiagnostic = "No step assessment yet";
     private string? _worldLastStepAttempt;
-    private SimulationTime? _worldTestTime;
-    private SimulationTime? _worldObservationTime;
+    private protected SimulationTime? _worldTestTime;
+    private protected SimulationTime? _worldObservationTime;
     // ARC-DEV-125 (MIG12 S6): the world time. A test's literal time first (automated runs drive their own); in play the session's frame
     // clocks (the world milliseconds the frame's participant carried, so the walk, the attack and cast, projectiles, missiles, eye candy,
     // the dying animations, scenery and pools stop with the Esc pause and never run ahead of the clock the events see); the host's own
     // time only where no frame runs (no lighting driver, a WORLD diagnostic scene, before the first frame).
-    private SimulationTime WorldTime => _worldObservationTime ?? _worldTestTime ?? LiveWorldTime();
-    private readonly WorldTimeline _worldTimeline = new();
+    private protected SimulationTime WorldTime => _worldObservationTime ?? _worldTestTime ?? LiveWorldTime();
+    private protected readonly WorldTimeline _worldTimeline = new();
     // The frame participant of the bound ambient driver (null while none is bound).
-    private FrameClockTap? _frameTap;
+    private protected FrameClockTap? _frameTap;
     // A smoke that drives the frame clock by literal host stamps (TickAreaClock) and reads the world time from it.
-    private bool _frameClockForSelfTest;
-    private bool LiveFrameClock => _frameTap is not null && (!(SelfTestBootstrap || _nativeSmoke) || _frameClockForSelfTest);
+    private protected bool _frameClockForSelfTest;
+    private protected bool LiveFrameClock => _frameTap is not null && (!(SelfTestBootstrap || _nativeSmoke) || _frameClockForSelfTest);
     private SimulationTime LiveWorldTime() => SimulationTime.At(_worldTimeline.Read(LiveFrameClock ? _frameTap : null, (long)Time.GetTicksUsec()), 1_000_000);
-    // ARC-WORLD-025: a smoke stage drives the actor on test time, which can run ahead of the wall clock. The time it
-    // restores must not be older than the actor's session or the stage's last observation, or the next observation (a
-    // quarantine on a pad change, the next frame) is refused as late or non-monotonic (GRID_OBSERVATION_LATE_OR_INVALID,
-    // GRID_OBSERVATION_NONMONOTONIC): the clock then stays at the later of the two, possibly for the rest of the smoke.
-    // Call it after the stage's last observation (its pad release), never before.
-    private void RestoreWorldTestTime(SimulationTime? saved)
-    {
-        var floor = _worldTestTime;
-        if (_worldActor.Session?.State.Time is { } session && (floor is null || floor.Value.Value < session.Value)) floor = session;
-        var restored = saved ?? SimulationTime.At(Time.GetTicksUsec(), 1_000_000);
-        _worldTestTime = floor is { } latest && restored.Value < latest.Value ? latest : saved;
-    }
-    private void WorldObservation(Action action)
+    private protected void WorldObservation(Action action)
     {
         if (_worldObservationTime.HasValue) { action(); return; }
         _worldObservationTime = WorldTime;
@@ -86,17 +74,9 @@ public partial class TerrainViewerApp
         }
         finally { _worldObservationTime = null; }
     }
-    // ARC-DEV-2005: a lifted literal frame is told in the log (the first few), so a run that went on past a stalled clock shows it.
-    private int _frameLifts;
-    private SimulationTime LiftedFrameTime(SimulationTime literal)
-    {
-        var lifted = SelfTestFrameClock.Frame(literal, _worldGridInput.Newest, _worldActor.Session?.State.Time);
-        if (lifted != literal && ++_frameLifts <= 5) GD.Print($"ARC-DEV-2005 frame-lifted literal={ClockSeconds(literal)} to={ClockSeconds(lifted)} (lift {_frameLifts})");
-        return lifted;
-    }
     // ARC-DEV-2005: the last observations of a smoke (who stamped which time), kept for the clock-state line of a refused one.
     private readonly Queue<string> _recentObservations = new();
-    private static string ClockSeconds(SimulationTime? t) => t is { } v && v.Value.IsValid
+    private protected static string ClockSeconds(SimulationTime? t) => t is { } v && v.Value.IsValid
         ? ((double)v.Value.Numerator / (double)v.Value.Denominator).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "-";
     private void NoteObservation(Action action)
     {
@@ -135,33 +115,33 @@ public partial class TerrainViewerApp
         }
         catch (Exception) { return type; }
     }
-    private void RetireWorldLifecycle()
+    private protected void RetireWorldLifecycle()
     {
         _worldResetPending = false; _worldReloadPending = false; _worldLifecycleSession = null; _worldPaletteReloadRequested = false;
     }
-    private readonly DiagnosticInputSettingsStore _worldStore = new();
-    private readonly DiagnosticZoomSettingsStore _worldZoomStore = new();
+    private protected readonly DiagnosticInputSettingsStore _worldStore = new();
+    private protected readonly DiagnosticZoomSettingsStore _worldZoomStore = new();
     private double _worldStoredZoom = 2;
     /// <summary>The zoom new maps open at: in the Steamwoven look the whole step the game setting resolves to at the window's scale (ARC-UI-3059), else the diagnostic preference.</summary>
-    private double _worldPreferredZoom { get => SteamwovenWorldZoomActive ? SteamwovenWorldZoomStep : _worldStoredZoom; set => _worldStoredZoom = value; }
+    private protected double _worldPreferredZoom { get => SteamwovenWorldZoomActive ? SteamwovenWorldZoomStep : _worldStoredZoom; set => _worldStoredZoom = value; }
     private double? _worldDriveZoom;
     private bool _steamwovenZoomWasActive;
-    private bool _worldFitView;
-    private bool _worldZoomPending;
-    private bool _worldZoomSaveFailed;
+    private protected bool _worldFitView;
+    private protected bool _worldZoomPending;
+    private protected bool _worldZoomSaveFailed;
     private double _worldZoomSettled;
-    private DiagnosticInputSettingsPanel? _worldPanel;
-    private InputSettings _worldSettings = DiagnosticWorldPolicy.DefaultInputSettings;
+    private protected DiagnosticInputSettingsPanel? _worldPanel;
+    private protected InputSettings _worldSettings = DiagnosticWorldPolicy.DefaultInputSettings;
     // Diagnostic chord ownership comes before every other keyboard mapping.
-    private readonly DiagnosticPaletteChord _worldChord = new();
-    private string? _worldLastReserved;
-    private bool _worldFocused = true;
-    private Window? _worldFocusWindow;
+    private protected readonly DiagnosticPaletteChord _worldChord = new();
+    private protected string? _worldLastReserved;
+    private protected bool _worldFocused = true;
+    private protected Window? _worldFocusWindow;
     // One initialization owns the panel and every subscription; ExitWorld
     // consumes it once and a later InitializeWorld acquires a fresh set.
-    private bool _worldInitialized;
-    private Action<string>? _worldInputTraceForSelfTest;
-    private void TraceWorldInput(string seam)
+    private protected bool _worldInitialized;
+    private protected Action<string>? _worldInputTraceForSelfTest;
+    private protected void TraceWorldInput(string seam)
     {
         if (_worldInputTraceForSelfTest is null) return;
         var focus = GetViewport().GuiGetFocusOwner();
@@ -178,24 +158,24 @@ public partial class TerrainViewerApp
         }));
     }
 
-    private bool _worldUiFocused;
-    private int _worldMenuAnalogDirection;
-    private bool IsWorld => _arguments is not null || _readyMode is not null;
-    private bool PaletteOpen => _worldPanel?.IsOpen == true;
+    private protected bool _worldUiFocused;
+    private protected int _worldMenuAnalogDirection;
+    private protected bool IsWorld => _arguments is not null || _readyMode is not null;
+    private protected bool PaletteOpen => _worldPanel?.IsOpen == true;
     // ARC-DEV-109 (MIG16 S2): the windows that are modes (conversation, inventory, sheet, logbook, schematics, barter, reading, world map)
     // are read from the interface mode stack; the panels outside the stack keep their own flags.
     // This is the hero's INPUT gate and the cursor's, not the clock's: since ARC-DEV-126 (MIG12 S7, GQ3 A) a window, the palette or the bug report no longer stops the world.
-    private bool WorldModal => PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen || HeroDeathCovering || MovieCovering || ReportModalOpen;
+    private protected bool WorldModal => PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen || HeroDeathCovering || MovieCovering || ReportModalOpen;
     // ARC-DEV-126: the one raiser of the pause is the Esc menu and a save or load list (TL23); the options screen the menu leads to is under it. `_mainMenu` covers the frames in which the menu's panel is hidden while it waits for the save list to open.
-    private bool WorldMenuPause => QuitAsking || ((MainMenuOpen || SaveListOpen || _mainMenu is not null) && _mainMenu is not { OpenedByOptionsKey: true }); // ARC-DEV-2270: the quit box freezes the clocks as the original's modal loop does (exe 0x51EA60 runs no ping) // ARC-UI-2026: the O key's options window does not pause (0x541180 kind 4)
+    private protected bool WorldMenuPause => QuitAsking || ((MainMenuOpen || SaveListOpen || _mainMenu is not null) && _mainMenu is not { OpenedByOptionsKey: true }); // ARC-DEV-2270: the quit box freezes the clocks as the original's modal loop does (exe 0x51EA60 runs no ping) // ARC-UI-2026: the O key's options window does not pause (0x541180 kind 4)
     // ARC-DEV-126: the death cover and its slide show are frames in which the original does not ping (TL25): no stamp is observed and no clock moves.
     // ARC-RENDER-1170: a movie is such a frame too (TL25).
-    private bool WorldFrozenFrame => HeroDeathCovering || MovieCovering;
-    private bool WorldUiFocus => !WorldModal && GetViewport().GuiGetFocusOwner() is not null;
-    private Vec2 WorldAnchor => _worldActor.FootAnchor;
-    private Vector2 WorldViewport => GetViewport().GetVisibleRect().Size;
+    private protected bool WorldFrozenFrame => HeroDeathCovering || MovieCovering;
+    private protected bool WorldUiFocus => !WorldModal && GetViewport().GuiGetFocusOwner() is not null;
+    private protected Vec2 WorldAnchor => _worldActor.FootAnchor;
+    private protected Vector2 WorldViewport => GetViewport().GetVisibleRect().Size;
 
-    private void InitializeWorld()
+    private protected void InitializeWorld()
     {
         if (_worldInitialized) return;
         _worldInitialized = true;
@@ -247,15 +227,15 @@ public partial class TerrainViewerApp
         _worldUiFocused = WorldUiFocus;
         QuarantineWorld();
     }
-    private void SelectStartupPads() => _worldReducer.SetStartupDevices(LivePads());
-    private InputContext WorldContext(double delta = 0, bool advance = false) => new(
+    private protected void SelectStartupPads() => _worldReducer.SetStartupDevices(LivePads());
+    private protected InputContext WorldContext(double delta = 0, bool advance = false) => new(
         CameraDeadzone: _worldSettings.CameraDeadzone, ActorDeadzone: _worldSettings.ActorDeadzone,
         CameraSensitivity: _worldSettings.CameraSensitivity, ActorSensitivity: _worldSettings.ActorSensitivity,
         Delta: delta, Zoom: _camera?.State.Zoom ?? 1, InvertCameraX: _worldSettings.InvertCameraX,
         InvertCameraY: _worldSettings.InvertCameraY, Modal: WorldModal || WorldUiFocus, AdvanceTime: advance)
     { WorldZoomEnabled = true, KeyboardCameraFixedSign = true, ScrollUnderModal = WorldModal && WorldScrollsGameView };
 
-    private void QuarantineWorld() => WorldObservation(() => QuarantineWorldObserved(true));
+    private protected void QuarantineWorld() => WorldObservation(() => QuarantineWorldObserved(true));
     /// <summary>ARC-RENDER-3362: the frame of a window without complete input (no focus): quarantine, then the frame's neutral advance, with one publication of the
     /// selection (the advance's own, or one after it when it published none).</summary>
     private void QuarantineAndAdvanceWorld()
@@ -280,8 +260,8 @@ public partial class TerrainViewerApp
         _dragging = false; _camera?.SafetyResetWorld();
         if (publish && _readyMode is not null && _readyActorPlan is not null) PublishWorldSelection();
     }
-    private void ResetWorldScene() => WorldObservation(() => RequestWorldLifecycle(false));
-    private void RequestWorldLifecycle(bool reload)
+    private protected void ResetWorldScene() => WorldObservation(() => RequestWorldLifecycle(false));
+    private protected void RequestWorldLifecycle(bool reload)
     {
         QuarantineWorld();
         if (_worldActor.Session is null) return;
@@ -290,7 +270,7 @@ public partial class TerrainViewerApp
         FlushWorldZoom(); _worldFitView = false;
         RefreshReadyStatus();
     }
-    private void ToggleWorldSettings()
+    private protected void ToggleWorldSettings()
     {
         if (!_worldInitialized || !IsWorld || _worldPanel is null || ConversationOpen || InventoryOpen || SheetOpen || LogbookOpen || SchematicsOpen || BarterOpen || ItemServiceOpen || ReadingOpen || SleepOpen || WorldMapOpen || SaveListOpen || MainMenuOpen) return;
         QuarantineWorld();
@@ -299,7 +279,7 @@ public partial class TerrainViewerApp
         _worldAdapter.PaletteOpen = _worldPanel.IsOpen;
         RefreshReadyStatus();
     }
-    private void SaveWorldSettings(InputSettings settings)
+    private protected void SaveWorldSettings(InputSettings settings)
     {
         TraceWorldInput("Save:before");
         _worldSettings = settings.Validated(DiagnosticWorldPolicy.DefaultInputSettings); QuarantineWorld();
@@ -308,7 +288,7 @@ public partial class TerrainViewerApp
         TraceWorldInput("Save:after");
     }
     // Preferences only: the scene, actor and Follow are not reset (Reset scene is separate).
-    private void ResetWorldSettings()
+    private protected void ResetWorldSettings()
     {
         SaveWorldSettings(DiagnosticWorldPolicy.DefaultInputSettings);
         // ARC-UI-3059: in the Steamwoven look the reset leaves the player's world zoom setting alone (it resets the diagnostic preference only).
@@ -316,7 +296,7 @@ public partial class TerrainViewerApp
         _worldPanel?.Bind(_worldSettings);
         _worldPanel?.SetActionStatus("Preferences reset to defaults (input false/false, zoom 2.00); scene unchanged.");
     }
-    private void PaletteResetScene()
+    private protected void PaletteResetScene()
     {
         if (_worldActor.Session is null) { _worldPanel?.SetActionStatus("Reset scene unavailable: no ready scene."); return; }
         ResetWorldScene();
@@ -341,7 +321,7 @@ public partial class TerrainViewerApp
         if (_worldPanel is { } panel && GodotObject.IsInstanceValid(panel))
             panel.SetActionStatus($"Scene FAILED: stage={error.Stage} code={error.Code}; the old scene is not republished.");
     }
-    private void PaletteReload()
+    private protected void PaletteReload()
     {
         if (_arguments is null || _worldActor.Session is null) { _worldPanel?.SetActionStatus("Reload unavailable: no loaded source."); return; }
         WorldObservation(() => RequestWorldLifecycle(true));
@@ -361,7 +341,7 @@ public partial class TerrainViewerApp
         if (_exiting || _worldPanel is null || !GodotObject.IsInstanceValid(_worldPanel) || !_worldPanel.IsInsideTree()) return;
         _worldPanel.BindZoom(_camera?.State.Zoom ?? _worldPreferredZoom, _worldPreferredZoom, _worldFitView, _worldZoomPending, _worldZoomSaveFailed);
     }
-    private void SetPreferredWorldZoom(double value) => ApplyPreferredWorldZoom(value, false);
+    private protected void SetPreferredWorldZoom(double value) => ApplyPreferredWorldZoom(value, false);
     private void ApplyPreferredWorldZoom(double value, bool continuous)
     {
         if (!double.IsFinite(value) || _camera is null) return;
@@ -387,12 +367,12 @@ public partial class TerrainViewerApp
         BindWorldZoom(); RefreshReadyStatus();
     }
     private void StepPreferredWorldZoom(double factor) => SetPreferredWorldZoom(WorldZoomPolicy.Step(_camera!.State.Zoom, factor));
-    private void FitWorldView()
+    private protected void FitWorldView()
     {
         QuarantineWorld(); _camera?.Fit(WorldViewport); _worldFitView = true;
         BindWorldZoom(); RefreshReadyStatus();
     }
-    private void FlushWorldZoom()
+    private protected void FlushWorldZoom()
     {
         if (!_worldZoomPending) return;
         try { _worldZoomStore.Save(_worldStoredZoom); _worldZoomPending = false; _worldZoomSaveFailed = false; }
@@ -405,7 +385,7 @@ public partial class TerrainViewerApp
         _worldZoomSettled = Math.Min(.25, _worldZoomSettled + Math.Min(delta, .25));
         if (_worldZoomSettled >= .25) FlushWorldZoom();
     }
-    private void WorldConnectionChanged(long id, bool connected)
+    private protected void WorldConnectionChanged(long id, bool connected)
     {
         if (_worldInitialized) WorldObservation(() => WorldConnectionObserved(id, connected));
     }
@@ -444,7 +424,7 @@ public partial class TerrainViewerApp
     private void WorldWindowFocusEntered() => ObserveWorldFocus(true);
     // Raw focus-exit signals of the world window, also under simulated focus: the native smoke checks that opening the follower
     // order menu does not take the window's focus, as an embedded popup did (ARC-WORLD-046).
-    private int _worldFocusExitSignals;
+    private protected int _worldFocusExitSignals;
     private void WorldWindowFocusExited() { _worldFocusExitSignals++; ObserveWorldFocus(false); }
     private void ObserveWorldFocus(bool focused)
     {
@@ -464,7 +444,7 @@ public partial class TerrainViewerApp
             TraceWorldInput("NativeFocus:transition");
         });
     }
-    private void HandleWorldPulse(IntentFrame intent, bool ownsMenuAnalog)
+    private protected void HandleWorldPulse(IntentFrame intent, bool ownsMenuAnalog)
     {
         if (_worldInputTraceForSelfTest is not null) TraceWorldInput($"Pulse accepted={intent.Accepted} confirm={intent.Confirm}");
         if (!intent.Accepted) return;
@@ -525,7 +505,7 @@ public partial class TerrainViewerApp
     }
     /// <summary>Production aggregation seam. Tests provide complete simulated levels,
     /// not cached neutral; ordinary input always comes from the pinned OS APIs above.</summary>
-    private void ApplyWorldObservedFrame(double delta, bool complete, RawInputFrame keyboard, IReadOnlyList<RawInputFrame> controllers, string provenance)
+    private protected void ApplyWorldObservedFrame(double delta, bool complete, RawInputFrame keyboard, IReadOnlyList<RawInputFrame> controllers, string provenance)
     {
         // Admit completeness before timing or UI reduction. Cached/partial input
         // must not leave Walk, drag, or Manual-return eligibility latched.
@@ -611,7 +591,7 @@ public partial class TerrainViewerApp
     }
     // ARC-DEV-380: set by a scene publication; the next PublishWorldSelection is timed.
     private bool _perfFirstSelection;
-    private void PublishWorldSelection()
+    private protected void PublishWorldSelection()
     {
         // Child canvases have already left the tree when the parent exits.
         // Exit quarantine disposes input/runtime, never republishes a scene.
@@ -773,7 +753,7 @@ public partial class TerrainViewerApp
         _worldActorRetries = (goal, count + 1);
         GD.Print($"ARC-WORLD-016 route replanned around a companion target={goal} retry={count + 1}");
     }
-    private Action<GridAdvance>? _worldAdvanceObserverForSelfTest;
+    private protected Action<GridAdvance>? _worldAdvanceObserverForSelfTest;
     private void PublishWorldAdvance(IGridSession session, GridAdvance advance)
     {
         _worldAdvanceObserverForSelfTest?.Invoke(advance);
@@ -813,7 +793,7 @@ public partial class TerrainViewerApp
         foreach (var item in advance.Movement.Events)
             GD.Print("ARC-WORLD-003 event=" + System.Text.Json.JsonSerializer.Serialize(item));
     }
-    private RouteFollower? WorldRoute(IGridSession session)
+    private protected RouteFollower? WorldRoute(IGridSession session)
     {
         if (session is not AreaGridSession area || _readyMode != TerrainViewerMode.Area) return null;
         if (!ReferenceEquals(_worldRouteSession, session))
@@ -839,7 +819,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The same live occupancy, portals, critter rule and death state for route planning and object approach selection.</summary>
-    private AreaRouteSource RouteSourceFor(AreaGridSession area) => new(area.Snapshot, area.Chart, area.Occupancy,
+    private protected AreaRouteSource RouteSourceFor(AreaGridSession area) => new(area.Snapshot, area.Chart, area.Occupancy,
         () => area.Portals?.Invoke(), () => !HeroInCombatMode, AreaCritterDeadNow);
 
     // ARC-DEV-323: set while the steal window's close quarantines the input gate: the route stops, the hero's goal runs (a walking theft) are not interrupted.
@@ -849,7 +829,7 @@ public partial class TerrainViewerApp
     /// Stops the hero's walk: the route and, ARC-DEV-149, the walk's run on the table (the level-3 interrupt: a route stop is "another action replaced the walk", and the table's walk would otherwise
     /// go on stepping the hero). The raw route stop (<see cref="StopWorldRouteOnly"/>) is the table's own.
     /// </summary>
-    private void StopWorldRoute(string reason)
+    private protected void StopWorldRoute(string reason)
     {
         // ARC-DEV-189: not while the hero's knock-down or get-up plays: a level-3 interrupt would end that run (priority 3), and the hero lying takes no ordinary action that replaces it.
         // ARC-COMBAT-2172: nor for the hero-down stop (HERO_DOWN, after a blow on the hero) while its stun (goal 57, priority 1) plays: that stop is not an action of its own, so it must not cut the stun short (the stunned hero takes
@@ -867,7 +847,7 @@ public partial class TerrainViewerApp
         _worldRouteDiagnostic = DescribeWorldRoute(route);
         GD.Print($"ARC-WORLD-007 route stop reason={reason} target={route.Target}");
     }
-    private static string DescribeWorldRoute(RouteFollower route) =>
+    private protected static string DescribeWorldRoute(RouteFollower route) =>
         $"{route.Status} target={route.Target?.ToString() ?? "none"}{(route.StopReason is { } reason ? " " + reason : "")}"
         + $" plan={route.LastPlan?.ReasonCode ?? "none"} segments={route.PlannedSegments}";
     /// <summary>ARC-WORLD-007: an unhandled LMB press on the ground sets the route goal (KM-03). Native
@@ -907,9 +887,9 @@ public partial class TerrainViewerApp
         }
     }
     /// <summary>The guards a world left press passes (ARC-UI-005 hover shows the same answer).</summary>
-    private bool WorldClickInputOpen => _worldFocused && GameViewModeOpen && !WorldUiFocus && _readyActorPlan is not null
+    private protected bool WorldClickInputOpen => _worldFocused && GameViewModeOpen && !WorldUiFocus && _readyActorPlan is not null
         && _worldGate.IsOpen && _worldLifecycleSession is null;
-    private void WorldRouteClick(Vector2 screen, bool ctrl = false, bool alt = false, bool shift = false, bool repeat = false)
+    private protected void WorldRouteClick(Vector2 screen, bool ctrl = false, bool alt = false, bool shift = false, bool repeat = false)
     {
         if (_worldActor.Session is not { } session || WorldRoute(session) is not { } route || _canvas is null)
         {
@@ -1071,7 +1051,7 @@ public partial class TerrainViewerApp
     private static bool CharacterKeySilenced(InputEventKey key, Key routed)
         => OriginalWorldKeyboard.CharacterKeySilenced(GodotInputAdapter.ToWorldKey(routed), KeyModifiers(key));
 
-    private void InputWorld(InputEvent input)
+    private protected void InputWorld(InputEvent input)
     {
         // ARC-UI-1504: a load waits for its screen's first frame; nothing the player presses in between reaches the game it replaces (releases still do, so no held key stays down).
         if (_worldInitialized && !_exiting && (_pendingLoad is null || input is InputEventKey { Pressed: false } or InputEventMouseButton { Pressed: false })) WorldObservation(() => InputWorldObserved(input));
@@ -1310,24 +1290,6 @@ public partial class TerrainViewerApp
         if (StickWalksOnTable) direction = null;
         _worldGridInput.Observe(session, WorldTime, direction is { } d ? ActorIntent.Toward(d) : ActorIntent.Neutral);
     }
-    internal void WorldFrameForSelfTest(RawInputFrame keyboard, IReadOnlyList<RawInputFrame> controllers, double delta, bool complete = true, SimulationTime? observationTime = null)
-    {
-        if (!SelfTestBootstrap && !_nativeSmoke) throw new InvalidOperationException("Simulation requires an explicit test launch.");
-        // The script clock is independent of camera delta, including zero,
-        // invalid and huge zoom deltas. Exact motion tests supply literal times.
-        // ARC-DEV-1251: never earlier than what the queue has observed (a quarantine at the wall clock before the first frame).
-        // ARC-DEV-2005: a literal time is lifted to what the queue or the session has seen when it lags a little (SelfTestFrameClock.Frame).
-        _worldTestTime = observationTime is { } literal ? LiftedFrameTime(literal)
-            : SelfTestFrameClock.Next(_worldTestTime ?? _worldActor.Session?.State.Time ?? WorldTime, _worldGridInput.Newest);
-        WorldObservation(() => ApplyWorldObservedFrame(delta, complete, keyboard, controllers, "SIMULATION complete-level frame (not physical evidence)"));
-        // ARC-DEV-1748: every smoke frame (AreaSmokeFrame, the cast/talk smokes' own frames, the AI stages') ends here, and the frame's view touch may have asked the chart over the loaded sectors for more;
-        // the next frame's AI step plans a route into such a sector only once the background read is done, which wall time (machine load) would otherwise decide. Nothing to wait for without a chart.
-        if (!SettleSectorChartForSmoke())
-        {
-            GD.Print("ARC-DEV-1748 smoke frame FAIL: the sector chart's background read did not finish: " + SectorChartState());
-            throw new InvalidOperationException("SMOKE_SECTOR_CHART_NOT_SETTLED");
-        }
-    }
     private RawInputFrame WorldKeyboardRouting(RawInputFrame raw)
     {
         // Host-side enforcement of the WORLD keyboard route, independent of the
@@ -1342,34 +1304,6 @@ public partial class TerrainViewerApp
             return raw with { Confirm = false, Cancel = _worldAdapter.IsKeyHeld(Key.Escape), Previous = false, Next = false };
         return raw;
     }
-    internal DiagnosticActorState WorldStateForSelfTest => _worldActor.State;
-    internal SimulationTime WorldTimeForSelfTest => _worldTestTime ?? WorldTime;
-    internal void WorldSettleForSelfTest(params RawInputFrame[] controllers)
-    {
-        // Bounded independent receipt observations, not camera-delta integration.
-        // Live D=1/2 means eight 1/10-second receipts suffice for a fresh neutral
-        // to seal, return/finish and close its settlement frontier.
-        for (var i = 0; i < 8; i++) WorldFrameForSelfTest(new(-1, default), controllers, .1);
-        if (_worldActor.Session?.State.Phase != MovementPhase.Settled)
-            throw new InvalidOperationException("GRID_TEST_SETTLEMENT_REQUIRED");
-    }
-    internal void WorldZoomForSelfTest(double zoom)
-    {
-        if (!SelfTestBootstrap && !_nativeSmoke) throw new InvalidOperationException("Explicit test launch required.");
-        SetPreferredWorldZoom(zoom);
-    }
-    internal void WorldFitFollowForSelfTest()
-    {
-        if (!SelfTestBootstrap && !_nativeSmoke) throw new InvalidOperationException("Explicit test launch required.");
-        _camera!.Fit(WorldViewport);
-        _camera.ResetWorld(WorldAnchor, WorldViewport, _camera.State.Zoom);
-    }
-    internal CameraFollowState WorldFollowForSelfTest => _camera!.FollowState;
-    internal void WorldFocusForSelfTest(bool focused)
-    {
-        if (!SelfTestBootstrap && !_nativeSmoke) throw new InvalidOperationException("Simulation requires an explicit test launch.");
-        _worldFocused = focused; QuarantineWorld();
-    }
     private string WorldStatus()
     {
         var s = _worldActor.State;
@@ -1381,7 +1315,7 @@ public partial class TerrainViewerApp
         var runtime = _worldActor.Session?.State;
         return zoomStatus + $" | Grid committed={runtime?.CommittedCell} continuous anchor=({runtime?.Anchor.U},{runtime?.Anchor.V}) phase={runtime?.Phase} time={runtime?.Time.Value} step={runtime?.Segment?.Key.ProposedStepId} opportunity={runtime?.LastOpportunity?.OpportunityId} | {(_worldActor.Session is AreaGridSession ? "whole Crash Site core (9 sectors) at new-game T0, core edge refused" : "small diagnostic test area x4..8/y0..3 sector1452,1290")} spawn(6,1); movement may stop without visible obstacles; {(_worldActor.Session is AreaGridSession { Timing: not null } ? "step time from the hero body's ART stride by gait (ARC-WORLD-020, ARC-UI-039)" : "D=1/2s diagnostic NOT original speed")} | {_worldGridDiagnostic} | lifecycle={(_worldReloadPending ? "reload pending settled" : _worldResetPending ? "reset pending settled" : "active")} | Actor: {profile.Id} {s.Action} Frame: {_worldActor.CurrentFrame} | ART clock Idle{profile.Idle.RawFramesPerSecond}/Walk{_worldActor.AreaGaitTiming?.ArtRate(MovementGait.Walk) ?? profile.Walk.RawFramesPerSecond}{(_worldActor.Session is AreaGridSession ? $"/Run{_worldActor.AreaGaitTiming?.ArtRate(MovementGait.Run) ?? profile.Run!.RawFramesPerSecond}/Vault{profile.Vault!.RawFramesPerSecond}" : "")} | Facing: octant{s.Facing} source{binding.SourceFacing} group{binding.PhysicalGroup} flip{binding.FlipX} | Camera: {_camera!.FollowState.Mode} | neutral gate {(_worldGate.IsOpen ? "open" : "quarantined")} | Diagnostic palette: Ctrl+Shift+F9 / on-screen button / gamepad Start (Fit, Reset scene, Reload, exact zoom) | Gamepad: left stick eight screen sectors, right stick pan, LT/RT zoom | Keyboard/mouse (original route): arrows pan (fixed direction); original keys reserved, NOT IMPLEMENTED except Num Lock (always run), Ctrl+LMB (run once) and F1–F6 (follower orders while the session party is wired, ARC-WORLD-046) in crash-site-area; {(_worldActor.Session is AreaGridSession && _readyMode == TerrainViewerMode.Area ? "LMB click-to-move route " + _worldRouteDiagnostic + " (last click " + _worldRouteClick + ")" : "LMB click-to-move only in crash-site-area")}; no WASD/debug keys except H (visual Legacy/HD){(_worldLastReserved is null ? "" : " | last reserved key: " + _worldLastReserved)} | {PassabilityOverlayStatus()} | {_canvas!.HdStatusText()} | {VisualHudStatus()} |{(_worldActor.Session is AreaGridSession ? " " + GaitHudStatus() + " |" : "")} original motion/spawn/occlusion parity NOT_VERIFIED";
     }
-    private void ExitWorld()
+    private protected void ExitWorld()
     {
         if (!_worldInitialized) return;
         // Consume this initialization before any callbacks. Retirement and tree

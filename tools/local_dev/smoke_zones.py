@@ -136,6 +136,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     (_V + "TerrainViewerHeroRequests.cs", (WALK,), "hero walk requests"), (_V + "TerrainViewerHeroRuns.cs", (WALK,), "hero walk runs"),
     (_V + "TerrainViewerHeroLocation.cs", (WALK,), "hero location"), (_V + "TerrainViewerStickWalk.cs", (WALK,), "held walk"),
     (_V + "TerrainViewerWorld.cs", (WALK,), "world loop"),
+    (_V + "TerrainViewerAreaMapStream.cs", (WALK,), "window moves"),
     ("src/Arcanum.Simulation/Navigation/", (WALK,), "paths"), ("src/Arcanum.Simulation/Movement/", (WALK,), "movement"),
     ("src/Arcanum.Simulation/Residency/", (WALK,), "sector residency"),
     ("src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs", (WALK,), "hero walk goals"),
@@ -174,6 +175,9 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     (_V + "TerrainViewerAreaPortals.cs", (CRASH_SITE,), "portals"), (_V + "TerrainViewerAreaPortalSmoke.cs", (CRASH_SITE,), "portals"),
     (_V + "TerrainViewerTeleport.cs", (CRASH_SITE,), "teleport"), (_V + "TerrainViewerChangeOfPlace.cs", (CRASH_SITE,), "change of place"),
     # census: the catalogue and the map readers
+    # ARC-DEV-4425: members that moved out of files with their own rows keep what those selected
+    (_V + "TerrainViewerAppSmokeParts.cs", _ALL, "the client's start smoke members"),
+    (_V + "TerrainViewerToolSeams.cs", (WALK, CENSUS), "walk and census seams"),
     (_V + "TerrainViewerAreaMapCensus.cs", (CENSUS,), "census stage"), ("src/Arcanum.World/AreaMapRecords.cs", (CENSUS,), "map records"),
     ("src/Arcanum.World/WholeMapMobileRows.cs", (CENSUS,), "whole-map rows"), ("src/Arcanum.World/MapResidentRows.cs", (CENSUS,), "map rows"),
     ("src/Arcanum.World/AreaStartMapAreas.cs", (CENSUS,), "map catalogue"),
@@ -184,9 +188,11 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
 # logic: the viewer's start and stage dispatch, and the window moves. They select `core`; only a change to a line that is
 # more than such a registration adds the zones here (always, when the diff's lines cannot be read).
 REGISTRATIONS: dict[str, tuple[re.Pattern[str], tuple[str, ...]]] = {
-    _V + "TerrainViewerApp.cs": (re.compile(r"^\s*$|^\s*//|^[\s}{]*(else )?if \((\w+ is not null && )?(Stage\(|only\??\.Contains\()\"[a-z0-9-]+\"\)( == true)?\) *[{]? *await \w+\([^;]*\);"),
+    # the client's start and load path: any code line selects the shared zones (its dispatch lines are in the tool app's file)
+    _V + "TerrainViewerApp.cs": (re.compile(r"^\s*$|^\s*//"), (COMPLETE,)),
+    _V + "TerrainViewerNativeSmoke.cs": (re.compile(r"^\s*$|^\s*//|^[\s}{]*(else )?if \((\w+ is not null && )?(Stage\(|only\??\.Contains\()\"[a-z0-9-]+\"\)( == true)?\) *[{]? *await \w+\([^;]*\);"),
                                  (COMPLETE,)),
-    _V + "TerrainViewerAreaMapStream.cs": (re.compile(r"^\s*$|MapSmokeStageNames\s*=\s*\["), (WALK,)),
+    _V + "TerrainViewerAreaMapStreamSmokeParts.cs": (re.compile(r"^\s*$|MapSmokeStageNames\s*=\s*\["), (WALK,)),
 }
 
 
@@ -224,7 +230,9 @@ def select_zones(paths: Iterable[str], lines: Callable[[str], Sequence[str]] | N
     because: dict[str, list[str]] = {}
     uncovered, unmapped = [], []
     for path in paths:
-        rows = [(pattern, zones) for pattern, zones, _ in TRIGGERS if pattern_matches(pattern, path)]
+        # ARC-DEV-4425: X.cs's smoke members are in XSmokeParts.cs, which therefore also selects what X.cs selects
+        origin = path[:-len("SmokeParts.cs")] + ".cs" if path.startswith(_V) and path.endswith("SmokeParts.cs") and path not in REGISTRATIONS else path
+        rows = [(pattern, zones) for pattern, zones, _ in TRIGGERS if pattern_matches(pattern, path) or pattern_matches(pattern, origin)]
         vetoed = any(not zones for _, zones in rows)  # a `none` row beats the generic rows (`*.csproj`, ...)
         hit = [zones for pattern, zones in rows if not (vetoed and pattern.startswith("*"))]
         chosen = {zone for zones in hit for zone in zones} if rows else {COMPLETE}

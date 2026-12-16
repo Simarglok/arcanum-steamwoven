@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-UI-3928, a part of the bar toggle smoke (the bar hidden by F10): the slots stand in the hidden bar's window (ledger
     /// IB19) without the recent-action and light buttons; entering a slot describes it in the compact popup; its number key and a left

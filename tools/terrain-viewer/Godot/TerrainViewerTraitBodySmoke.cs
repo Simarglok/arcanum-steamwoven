@@ -9,7 +9,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>
     /// ARC-MAGIC-046 (MA-8 second slice) native observation (stage "trait-body", only when named, with --hero, on a map window with the inventory active): Polymorph (spell 49) cast by a script with no caster

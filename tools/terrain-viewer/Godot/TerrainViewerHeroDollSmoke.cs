@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>
     /// ARC-UI-1918: the hero's own doll toggle of a window of modes 1 to 4 on the original art (the real-data smokes <c>loot-worn</c>, <c>pickpocket</c>, <c>barter</c>, <c>item-aim</c>): the shared steps of

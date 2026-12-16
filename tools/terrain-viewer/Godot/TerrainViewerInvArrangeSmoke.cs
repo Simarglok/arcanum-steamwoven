@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-DEV-339, bug B54; ARC_AREA_MAP_SMOKE_ONLY=inv-arrange, map mode with --hero): the own inventory window in the
     // game's art draws the arrange button (art 340, 763, 197); with one of the hero's items first moved to the grid's last free cell, a press and

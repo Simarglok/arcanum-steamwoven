@@ -10,7 +10,7 @@ public partial class TerrainViewerApp
 {
     // The chord rule of Ctrl+F (Ctrl alone; the consumed press owns its echoes and release), for U.
     private readonly PerfOverlayChord _sourceChord = new();
-    private AreaSourceOverlayLayer? _sourceOverlay;
+    private protected AreaSourceOverlayLayer? _sourceOverlay;
 
     /// <summary>After the other diagnostic keys in the WORLD input route. True when the event is the overlay's.</summary>
     private bool RouteSourceOverlayInput(InputEvent input)
@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    private void ShowSourceOverlay(bool on)
+    private protected void ShowSourceOverlay(bool on)
     {
         if (on && !InterfaceHd.Enabled) { GD.Print("ARC-UI-4215 source overlay not shown: it needs the HD option"); return; }
         if (on == (_sourceOverlay is not null)) return;

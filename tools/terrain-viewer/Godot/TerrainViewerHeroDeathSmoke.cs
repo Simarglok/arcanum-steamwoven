@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC_AREA_MAP_SMOKE_ONLY=death, map mode on the start map with --main-menu true), on the wall clock: the windowed stub of the stage (ARC-DEV-4419).
     // After a new game as the first pre-made hero, the hero dies (killed through the session). Five seconds after the dying animation the screen fades to black, the installed

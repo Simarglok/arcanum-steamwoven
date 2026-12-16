@@ -20,21 +20,21 @@ public partial class TerrainViewerApp
     private sealed record PositionalVoice(ViewerAudioHandle Handle, SoundPoint Point, PositionalSize Size);
 
     private readonly List<PositionalVoice> _positionalVoices = [];
-    private SoundPoint? _soundListener;
+    private protected SoundPoint? _soundListener;
     // The view-centre tile the listener last followed: an effects volume change moves the listener to the PC (SN7) until the
     // view's tile changes again.
     private SoundPoint? _viewListenerTile;
-    private (string Module, ContentPrototypes? Prototypes, TileSoundTable? Tiles, string Detail)? _cueContent;
+    private protected (string Module, ContentPrototypes? Prototypes, TileSoundTable? Tiles, string Detail)? _cueContent;
     private (AreaSnapshot Snapshot, Dictionary<(long X, long Y), uint> Art)? _tileArt;
     private readonly Dictionary<int, ObjectSoundFields?> _prototypeSounds = [];
     private readonly Dictionary<int, SoundPayload> _cuePayloads = [];
-    private readonly Dictionary<string, int> _cuePlays = new(StringComparer.Ordinal);
+    private protected readonly Dictionary<string, int> _cuePlays = new(StringComparer.Ordinal);
     private (int Frame, ActorDiagnosticAction Action)? _stepFrame;
-    private string? _cueNotice;
+    private protected string? _cueNotice;
     private const int MaxCuePayloads = 256;
 
     /// <summary>The prototype index and the tile sound classes of the area's module, opened once over the catalogue's stack.</summary>
-    private (ContentPrototypes? Prototypes, TileSoundTable? Tiles) CueContent()
+    private protected (ContentPrototypes? Prototypes, TileSoundTable? Tiles) CueContent()
     {
         if (_arguments?.ModulePath is not { } module || SoundCatalogFor(module) is null || _soundContent?.Stack is not { } stack) return (null, null);
         if (_cueContent is { } cached && cached.Module == module) return (cached.Prototypes, cached.Tiles);
@@ -53,7 +53,7 @@ public partial class TerrainViewerApp
 
     private void StopPositionalSound() { _positionalVoices.Clear(); _sceneryVoices.Clear(); _gaitFrames.Clear(); _soundListener = null; _viewListenerTile = null; _stepFrame = null; }
 
-    private static PositionalProfile Positional(SoundPositionalProfile profile)
+    private protected static PositionalProfile Positional(SoundPositionalProfile profile)
     {
         static PositionalRange Range(SoundSizeParameters size) => new(size.MinRadius, size.MaxRadius, size.MaxVolumePercent);
         return new(Range(profile.Small), Range(profile.Medium), Range(profile.Large), Range(profile.ExtraLarge), profile.MinPanDistance, profile.MaxPanDistance);
@@ -93,7 +93,7 @@ public partial class TerrainViewerApp
         _inventoryHost?.Maps.Select(map => map.TryGetRow(entity, out var row) ? row : null).FirstOrDefault(row => row is not null);
 
     /// <summary>The footstep class of the ground tile at a world cell (the area's terrain), or null.</summary>
-    private int? TileSoundAt(long x, long y)
+    private protected int? TileSoundAt(long x, long y)
     {
         if (_readyArea is not { } area || CueContent().Tiles is not { } tiles) return null;
         if (_tileArt is not { } art || !ReferenceEquals(art.Snapshot, area.Snapshot))
@@ -126,7 +126,7 @@ public partial class TerrainViewerApp
         MoveSoundListener(listener, catalog);
     }
 
-    private void MoveSoundListener(SoundPoint listener, SoundCatalog catalog)
+    private protected void MoveSoundListener(SoundPoint listener, SoundCatalog catalog)
     {
         _soundListener = listener;
         if (_audio is null) return;
@@ -142,7 +142,7 @@ public partial class TerrainViewerApp
     /// <summary>Plays <paramref name="cue"/> on the world cell (<paramref name="x"/>, <paramref name="y"/>): the variant drawn
     /// with the audio generator, the material fallback of a weapon hit (an empty record falls back only in the Steamwoven
     /// setting, rule SN23), the start volume and pan from the listener. Returns the id and what the backend did.</summary>
-    private (int Id, ViewerAudioResult? Result) PlayCueAt(SoundCue cue, long x, long y, PositionalSize size, string kind, bool loop = false)
+    private protected (int Id, ViewerAudioResult? Result) PlayCueAt(SoundCue cue, long x, long y, PositionalSize size, string kind, bool loop = false)
     {
         if (_audio is null || AreaSoundCatalog() is not { } catalog) return (cue.Id, null);
         var emptyFallsBack = _areaSession?.Rules.Sound.EmptyHitRecordSilent != true;
@@ -182,7 +182,7 @@ public partial class TerrainViewerApp
         PlayHeroFootstep(grid);
     }
 
-    private (int Id, ViewerAudioResult? Result)? PlayHeroFootstep(AreaGridSession grid)
+    private protected (int Id, ViewerAudioResult? Result)? PlayHeroFootstep(AreaGridSession grid)
     {
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
         var hero = HeroSounds();
@@ -252,7 +252,7 @@ public partial class TerrainViewerApp
     }
 
     // The deaths whose bark played (by death time), so the attack's own call and the dying animation's start (any killer) play it once.
-    private readonly Dictionary<(int Map, string Entity), long?> _dyingBarked = [];
+    private protected readonly Dictionary<(int Map, string Entity), long?> _dyingBarked = [];
 
     /// <summary>
     /// ARC-DEV-296 (B38, SN26): an NPC's dying bark, played where the dying animation starts (<c>AGbeginAnimDying</c>, 0x42D570), so for

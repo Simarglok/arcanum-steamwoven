@@ -31,7 +31,7 @@ public static partial class TerrainViewerSelfTest
             "--area-mobile", "synthetic-mobile", "--area-effects", "synthetic-effects", "--area-patch", "synthetic-patch", "--source-id", "synthetic",
             "--main-menu", "true"]);
         var viewport = new SubViewport { Size = new(800, 600), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var app = new TerrainViewerApp { SelfTestBootstrap = true };
+        var app = new ViewerToolsApp { SelfTestBootstrap = true };
         viewport.AddChild(app); host.AddChild(viewport);
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         app.SetProcess(false); app.SetProcessInput(false);
@@ -52,7 +52,7 @@ public static partial class TerrainViewerSelfTest
     }
 }
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private string? _mainMenuDirectoryForSelfTest;
     private int _mainMenuExitsForSelfTest;

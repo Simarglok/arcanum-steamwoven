@@ -9,10 +9,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    // ARC-WORLD-081: the PC's place the script world reports while the plants smoke runs (null: the walking actor's cell).
-    private CellCoord? _plantSmokePcCell;
 
     // Native observation (ARC_AREA_MAP_SMOKE_ONLY=plants, a main-map window around a generated sector): the core sector scripts of the
     // window's template sectors are the plant generator's; with the PC reported on a core marker (scenery named 1673) the marker's

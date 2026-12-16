@@ -20,10 +20,10 @@ public partial class TerrainViewerApp
     private bool _disarmArmed;
 
     /// <summary>The last disarm press, for the smoke.</summary>
-    private AreaTrapDisarm? _lastDisarm;
+    private protected AreaTrapDisarm? _lastDisarm;
 
     /// <summary>ARC-SKILLS-1156: the armed skill cursor is the disarm traps one.</summary>
-    private bool DisarmArmed => _disarmArmed && TargetModeOpen(InterfaceMode.SkillTarget);
+    private protected bool DisarmArmed => _disarmArmed && TargetModeOpen(InterfaceMode.SkillTarget);
 
     /// <summary>The hotkey bar's Disarm traps entry (the skill bar's start): arms the skill cursor; the next left press on a trap runs the skill.</summary>
     private string ArmDisarmTraps()
@@ -39,7 +39,7 @@ public partial class TerrainViewerApp
         return "disarm traps: press a trapped object";
     }
 
-    private void CancelDisarm(string why)
+    private protected void CancelDisarm(string why)
     {
         if (!DisarmArmed) { _disarmArmed = false; return; }
         CloseTargetMode(InterfaceMode.SkillTarget);

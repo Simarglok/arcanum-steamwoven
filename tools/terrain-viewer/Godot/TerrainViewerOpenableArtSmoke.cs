@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>
     /// ARC-SCRIPT-1778 (ledger AD1, AD2, LK10, LK13, LW2) native observation (part of the stage "object-art", only when named, with --hero, on a map window with the inventory active): a container and a door of the shown map take another art id the

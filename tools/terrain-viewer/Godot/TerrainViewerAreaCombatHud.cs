@@ -18,22 +18,22 @@ namespace Arcanum.TerrainViewer;
 // compact windows.
 public partial class TerrainViewerApp
 {
-    private AreaCombatHud? _combatHud;
+    private protected AreaCombatHud? _combatHud;
     // The pending cost (the last action-point check's) and the session it belongs to; a new session or the end of a round resets it.
-    private int _apPending;
+    private protected int _apPending;
     private WeakReference<GameSessionOwner>? _apPendingSession;
     // The subturns the session had started when the pending cost was last kept: a subturn start runs the check with cost 0 (CH4, 0x4B75D0).
     private long _apSeenSubturns = -1;
-    private (GameSessionOwner? Session, int Turn, int Current, int Points, int Participants, int Pending, int Cue, bool Shown, bool InBars, bool Compact, string? List, Texture2D? Art, bool ButtonActive)? _combatHudStamp;
+    private protected (GameSessionOwner? Session, int Turn, int Current, int Points, int Participants, int Pending, int Cue, bool Shown, bool InBars, bool Compact, string? List, Texture2D? Art, bool ButtonActive)? _combatHudStamp;
     // The running lights' clock: it advances only while another participant acts and starts at 0 with the round (CH5).
     private long _cueMs;
     private ulong _cueTick;
     // Automated runs draw the HUD only when their smoke asks (or the interface bars are drawn), as the gauges (ARC-UI-020).
-    private bool _combatHudForSelfTest;
+    private protected bool _combatHudForSelfTest;
     // ARC-UI-1888: synthetic art for the smoke (an interface art number to its frames), in place of the bars' art that an automated run does not read.
-    private Func<int, Texture2D[]?>? _combatHudArtForSelfTest;
+    private protected Func<int, Texture2D[]?>? _combatHudArtForSelfTest;
     // ARC-UI-2940: the turn-order list draws only in the original's text font, which an automated run does not read: a smoke gives a synthetic one.
-    private AreaArtFontFace? _combatHudFontForSelfTest;
+    private protected AreaArtFontFace? _combatHudFontForSelfTest;
 
     /// <summary>A subturn start clears the pending cost (the original's subturn start runs the action-point check with 0, CH4); called before any
     /// read or write of the pending cost of <paramref name="round"/>.</summary>
@@ -45,7 +45,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame: the HUD while a round runs, else hidden. Cheap when nothing it reads has changed.</summary>
-    private void RefreshCombatHud()
+    private protected void RefreshCombatHud()
     {
         var session = _areaSession;
         var round = InTurnBasedRound ? session?.QueryCombatRound() : null;
@@ -106,14 +106,6 @@ public partial class TerrainViewerApp
     {
         if (!CombatModeActive || WorldModal) { _turnBasedNotice = "end turn ignored: a window or dialog owns input"; RefreshAreaStatus(); return; }
         EndHeroSubturn();
-    }
-
-    /// <summary>Presses and releases the end-turn button as the pointer would (the smoke); false when the button is not drawn.</summary>
-    internal bool EndTurnClickForSelfTest()
-    {
-        if (_combatHud is not { EndTurnShownForSelfTest: true } hud) return false;
-        hud.EndTurnClickForSelfTest();
-        return true;
     }
 
     /// <summary>The round list's name of a participant: the hero, an NPC as the hover names it (its description), else its map number.</summary>

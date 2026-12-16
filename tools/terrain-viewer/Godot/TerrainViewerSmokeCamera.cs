@@ -6,7 +6,7 @@ namespace Arcanum.TerrainViewer;
 // blend and sweep checks failed this way whenever the window happened to be focused). ARC-RENDER-029: the exterior class
 // and lighting samples, the cave lighting samples and the HD identity views hold it too (the exterior smoke stopped at its
 // first class sample).
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task<T> WithAreaSmokeCameraHeld<T>(Func<Task<T>> run)
     {

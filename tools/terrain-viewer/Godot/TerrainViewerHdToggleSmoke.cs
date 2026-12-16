@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 /// middle of every step (by the H key while the world owns input, by the setting while a dialog is
 /// open). The Session snapshots must be byte-identical and every drawn item must keep its world
 /// destination. The pack is a nearest 4× pack in a temporary directory outside the repository.</summary>
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private enum VisualScenarioPlan { Legacy, Hd, Switching }
 

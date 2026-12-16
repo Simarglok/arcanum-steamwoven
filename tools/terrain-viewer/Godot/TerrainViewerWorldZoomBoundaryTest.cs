@@ -4,9 +4,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    private bool _worldFocusSimulationForSelfTest;
 
     private void WorldZoomExtremeFrameMatrixForSelfTest()
     {

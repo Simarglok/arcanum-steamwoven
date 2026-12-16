@@ -3,7 +3,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-UI-3059: in the Steamwoven column at <paramref name="size"/> the world is drawn at the whole step the setting gives (automatic: the highest step the scale offers, then each step offered); steps above the cap read as the cap;
     /// the screen-to-world mapping (the canvas transform) has the step's scale, and the out-of-sight window the rules test is the viewport over the step (decision 2026-11-07). Checked only with a shown area

@@ -15,9 +15,7 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class TerrainViewerApp
 {
-    private (AreaWorldMapData Data, AreaEncounterHost Host)? _encounterHost;
-    /// <summary>The real time the world map stays refused after an encounter (0x560720, the UI action 13 delay).</summary>
-    internal const long WorldMapEncounterLockMs = AreaEncounterAftermath.WorldMapLockMs;
+    private protected (AreaWorldMapData Data, AreaEncounterHost Host)? _encounterHost;
 
     /// <summary>The encounter host of the pass world: the tables of the loaded world-map data; null until it is loaded (no event is armed before).</summary>
     private AreaEncounterHost? EncounterHostNow()
@@ -30,7 +28,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The place the Random Encounters hook acts at, or null when it does nothing (0x5595B0): the decision is <see cref="AreaEncounterSites"/>'s, the viewer's live side is <see cref="ViewerEncounterLive"/>.</summary>
-    private SessionEncounterSite? EncounterSiteNow() => AreaEncounterSites.At(new ViewerEncounterLive(this));
+    private protected SessionEncounterSite? EncounterSiteNow() => AreaEncounterSites.At(new ViewerEncounterLive(this));
 
     /// <summary>After a pass: logs what the Random Encounters events did and acts on a fired one as the hook does (0x5595B0): <see cref="AreaEncounterAftermath"/>. The opener of the world map refuses while the lock runs.</summary>
     private void HandleEncounterNotices(long hostMs)
@@ -44,7 +42,7 @@ public partial class TerrainViewerApp
     }
 
     // ARC-DEV-4448: the count of fired rolls, the last notice and the world map's lock after one are the aftermath record's (Arcanum.World).
-    private readonly AreaEncounterAftermath _encounterAftermath = new();
+    private protected readonly AreaEncounterAftermath _encounterAftermath = new();
 
     /// <summary>The viewer's live side of the encounter place and aftermath: its area session, the window's sectors, the world map panel, the rest window and the created-inventory queue.</summary>
     private sealed class ViewerEncounterLive(TerrainViewerApp app) : IEncounterSiteLive, IEncounterAftermathLive
@@ -68,8 +66,5 @@ public partial class TerrainViewerApp
     }
 
     // The stage "encounters" turns the encounters on in a native smoke run (they are off for every other stage).
-    private bool _encountersForSmoke;
-    internal long WorldMapLockedUntilForSelfTest => _encounterAftermath.LockedUntilMs;
-    internal int EncountersFiredForSelfTest => _encounterAftermath.Fired;
-    internal SessionEncounterNotice? LastEncounterNoticeForSelfTest => _encounterAftermath.Last;
+    private protected bool _encountersForSmoke;
 }

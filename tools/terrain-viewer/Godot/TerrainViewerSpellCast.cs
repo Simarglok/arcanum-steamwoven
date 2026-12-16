@@ -31,29 +31,29 @@ namespace Arcanum.TerrainViewer;
 // 0x5570D0).
 public partial class TerrainViewerApp
 {
-    private SessionSpellRecord[]? _spellRecords;
-    private SessionSpellCaster? _spellCaster;
-    private AreaSpellCastMap? _spellCastMap;
+    private protected SessionSpellRecord[]? _spellRecords;
+    private protected SessionSpellCaster? _spellCaster;
+    private protected AreaSpellCastMap? _spellCastMap;
     private object? _spellCasterStamp;
-    private AreaSpellPane? _spellPane;
-    private SpellTargeting? _spellTargeting;
-    private SpellCastGoal? _spellGoal;
+    private protected AreaSpellPane? _spellPane;
+    private protected SpellTargeting? _spellTargeting;
+    private protected SpellCastGoal? _spellGoal;
     // ARC-UI-016: the item whose spell pane is open (bar mode 8), or null for the spell list.
-    private string? _itemPaneItem;
+    private protected string? _itemPaneItem;
     // The weapon pane last built and what it was built from (the session's revision, the weapon, open, the spell data).
-    private ((GameSessionOwner, long, string, bool, object?) Stamp, AreaWeaponSpellPane? Pane)? _weaponPaneCache;
+    private protected ((GameSessionOwner, long, string, bool, object?) Stamp, AreaWeaponSpellPane? Pane)? _weaponPaneCache;
     // ARC-MAGIC-019: the casts queued beneath the playing goal, first cast first (the original inserts each at the bottom of the
     // caster's goal stack, 0x44D9B0).
-    private readonly List<SpellCastGoal> _spellQueue = [];
-    private string? _spellNotice;
+    private protected readonly List<SpellCastGoal> _spellQueue = [];
+    private protected string? _spellNotice;
     // The Alt keys held, left and right apart (the original adds the non-party bit back only when the last one is released).
     private bool _spellAltLeft, _spellAltRight;
-    private int _spellLogSeen;
-    private int _spellCasts, _spellQueuedStarts, _spellTargetFailedAtStart;
+    private protected int _spellLogSeen;
+    private protected int _spellCasts, _spellQueuedStarts, _spellTargetFailedAtStart;
 
     /// <summary>The open targeting cursor: the spell, its record and the cursor's mask (the Alt keys change it); ARC-UI-016: the item
     /// that is the cast's source (null for the hero's own spell).</summary>
-    private sealed class SpellTargeting(int spell, SessionSpellRecord record, ulong mask, string? item = null)
+    private protected sealed class SpellTargeting(int spell, SessionSpellRecord record, ulong mask, string? item = null)
     {
         public int Spell { get; } = spell;
         public SessionSpellRecord Record { get; } = record;
@@ -64,7 +64,7 @@ public partial class TerrainViewerApp
     /// <summary>A casting goal playing: its run, spell and target, when it started (the first frame after the click, on the frames'
     /// clock), its eye candy (ARC-MAGIC-017: it times the release frame and the end) and whether its release frame fired.
     /// ARC-MAGIC-018: the target object (null for a tile) and tile its missile flies to.</summary>
-    private sealed class SpellCastGoal(SessionSpellCaster caster, int run, int spell, string? targetObject, SpellLocation targetTile)
+    private protected sealed class SpellCastGoal(SessionSpellCaster caster, int run, int spell, string? targetObject, SpellLocation targetTile)
     {
         public SessionSpellCaster Caster { get; } = caster;
         public int Run { get; } = run;
@@ -101,10 +101,10 @@ public partial class TerrainViewerApp
     // a live run whose holder was cleared never is.
     private GameSessionOwner? _castOwner;
 
-    private bool SpellMapActive => AttackMapActive && _readyArea is not null && _worldActor.Session is AreaGridSession;
+    private protected bool SpellMapActive => AttackMapActive && _readyArea is not null && _worldActor.Session is AreaGridSession;
 
     /// <summary>The records in the rules' types, once the spell data is there.</summary>
-    private SessionSpellRecord[]? SpellRecordsNow()
+    private protected SessionSpellRecord[]? SpellRecordsNow()
     {
         AdoptSpellData();
         if (_spellRecords is null && _spellData?.Data is { } data) _spellRecords = AreaSpellCasting.Records(data);
@@ -112,7 +112,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The cast host over the shown map, rebuilt when the session, the map or its actor change.</summary>
-    private SessionSpellCaster? SpellCasterNow()
+    private protected SessionSpellCaster? SpellCasterNow()
     {
         if (!SpellMapActive || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession grid || _readyArea is not { } area
             || SpellRecordsNow() is not { } records) return null;
@@ -196,7 +196,7 @@ public partial class TerrainViewerApp
     // ARC-UI-016: the spell facts of an item the hero holds, kit or taken; the cast host's item lookup asks it first, then the shown
     // map's NPCs (ARC-UI-031).
     // ARC-DEV-140: thrownOnMap lets the cast host's lookup see a thrown item lying on the map; item use does not.
-    private SessionItemSpells? HeroItemSpells(string id, bool thrownOnMap = false) =>
+    private protected SessionItemSpells? HeroItemSpells(string id, bool thrownOnMap = false) =>
         _lentItemSpellsForSelfTest is { } lent && lent.Entity == id ? lent
         : _areaSession is { } owner && _inventoryHost is { } host ? host.ItemSpells(owner, id, _areaKitItemSpells, thrownOnMap) : null;
 
@@ -242,7 +242,7 @@ public partial class TerrainViewerApp
             && Equals((owner, area, grid, (object?)_areaPortals), _spellCasterStamp) ? _spellCaster : null;
     }
 
-    private CellCoord? HeroWorldCell()
+    private protected CellCoord? HeroWorldCell()
     {
         if (_worldActor.Session is not AreaGridSession grid) return null;
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
@@ -266,7 +266,7 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    private void ShowSpellPane()
+    private protected void ShowSpellPane()
     {
         if (_spellPane is null)
         {
@@ -296,7 +296,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per frame: the pane follows the hero's spell book; the casting goal plays; a window, a lost hero or another map
     /// closes the cursor and ends the goal.</summary>
-    private void ProcessAreaSpells()
+    private protected void ProcessAreaSpells()
     {
         // ARC-DEV-338 (B53): a run that has no casting goal begins by its magic-tech event (a script's cast without a caster, 0x455C30: 2 ms later), which the frame step fires: its Begin
         // components (the eye candy of the ghost of Brego, the spoken-with-dead flag) log into the cast host with no call of the viewer's own behind them. Posted here on each world frame.
@@ -565,7 +565,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The weapon button and the weapon's spell pane now: the pane closes (bar mode 0) once its item is no longer the wielded
     /// weapon (the inventory callback 0x5570D0); null without a weapon the cast host knows.</summary>
-    private AreaWeaponSpellPane? WeaponPaneNow()
+    private protected AreaWeaponSpellPane? WeaponPaneNow()
     {
         var weapon = HeroWeapon();
         if (_itemPaneItem is not null && _itemPaneItem != weapon)
@@ -613,7 +613,7 @@ public partial class TerrainViewerApp
 
     /// <summary>A spell pressed in the pane (0x57BC70); ARC-UI-016: with <paramref name="item"/> the item is the cast's source and its
     /// holder, the hero, the caster.</summary>
-    private void ActivateSpell(int spell, string? item = null)
+    private protected void ActivateSpell(int spell, string? item = null)
     {
         if (_spellTargeting is not null) CancelSpellTargeting(null);
         if (_areaSession is not { } owner || SpellCasterNow() is null || _spellRecords is not { } records || spell < 0 || spell >= records.Length)
@@ -707,7 +707,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The cursor's cancel (0x57BFF0): the cursor closes (mode 1 leaves the stack, and the mode below it, if any, goes too, SA38);
     /// a goal already playing goes on.</summary>
-    private void CancelSpellTargeting(string? why)
+    private protected void CancelSpellTargeting(string? why)
     {
         if (_spellTargeting is null) return;
         // ARC-MAGIC-1336: a cursor over a loot window takes the window with it when it leaves (SA38); the stack only hides the panel, so the loot window's close runs here (the lid, the junk pile, the theft).
@@ -719,7 +719,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Closes the cursor and ends a playing goal (a goal ended before its release frame frees its run, 0x429CD0).</summary>
-    private void CancelSpellCast(string? why)
+    private protected void CancelSpellCast(string? why)
     {
         CancelSpellTargeting(why);
         // A goal ends through its own host while its session is the shown one (a map change frees its run, 0x429CD0); a goal of a
@@ -751,7 +751,7 @@ public partial class TerrainViewerApp
     }
 
     // A visiting companion's row is another map's, so it has no id here (its key could name another row of this map).
-    private string? SpellPickId(AreaObjectKey key) => _spellCastMap?.IdOf(key);
+    private protected string? SpellPickId(AreaObjectKey key) => _spellCastMap?.IdOf(key);
 
     // A key-up lost to a focus change cannot leave an Alt held: some Alt must still be down (as the attack's left Alt).
     private bool SpellAltHeld => (_spellAltLeft || _spellAltRight) && Godot.Input.IsKeyPressed(Key.Alt);
@@ -825,7 +825,7 @@ public partial class TerrainViewerApp
     // ---- the cast and its goal ----
 
     /// <summary>The cast at a target (0x57C110) and, when the run starts, its casting goal's start (0x429B50).</summary>
-    private void CastSpell(int spell, string? target, SpellLocation tile, string? item = null, Func<SessionSpellCaster, SpellCastAttempt>? script = null)
+    private protected void CastSpell(int spell, string? target, SpellLocation tile, string? item = null, Func<SessionSpellCaster, SpellCastAttempt>? script = null)
     {
         if (SpellCasterNow() is not { } caster) return;
         // ARC-DEV-318: a restored cast not adopted yet is the playing one; this host has seen the session's casts from now on.
@@ -892,7 +892,7 @@ public partial class TerrainViewerApp
     /// source and parent) starts the run, and the casting goal plays as the hero's own cast does (queued under a playing cast, a round's action points). A hero who is down casts nothing (a project choice: the original has no
     /// test). The text says what happened.
     /// </summary>
-    private string CastByScriptAsHero(string target, int spell, bool free, bool unresistable)
+    private protected string CastByScriptAsHero(string target, int spell, bool free, bool unresistable)
     {
         if (_areaSession is not { } session || SpellCasterNow() is null) return "no cast host";
         if (session.QueryHeroLife() is not { Status.IsActive: true }) return "the hero is down";
@@ -919,7 +919,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The cast host's new log entries as the status notice and a message window entry.</summary>
-    private void FlushSpellLog(string? lead)
+    private protected void FlushSpellLog(string? lead)
     {
         if (_spellCaster is not { } caster) return;
         var from = _spellLogSeen;
@@ -1004,7 +1004,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Log entries as the status notice and a message window entry (ARC-MAGIC-018: also a replaced host's own entries, for a
     /// missile that left with it).</summary>
-    private void PostSpellLog(string? lead, IEnumerable<SpellCastEvent> entries)
+    private protected void PostSpellLog(string? lead, IEnumerable<SpellCastEvent> entries)
     {
         var lines = new List<string>();
         if (lead is not null) lines.Add(lead);
@@ -1053,7 +1053,7 @@ public partial class TerrainViewerApp
           + (_spellNotice is null ? "" : ": " + _spellNotice);
 
     /// <summary>Outside a turn-based round a casting goal charges no action points: the world it is given then is never asked.</summary>
-    private sealed class NoSpellCombat : ISessionCombatWorld
+    private protected sealed class NoSpellCombat : ISessionCombatWorld
     {
         public static readonly NoSpellCombat Instance = new();
 

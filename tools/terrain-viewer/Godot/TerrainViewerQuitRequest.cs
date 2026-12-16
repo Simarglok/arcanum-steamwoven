@@ -14,16 +14,16 @@ namespace Arcanum.TerrainViewer;
 // issue #2270: the game closed on a Cmd+Q).
 public partial class TerrainViewerApp
 {
-    private readonly QuitRequestGate _quitGate = new();
-    private AreaQuitPanel? _quitPanel;
+    private protected readonly QuitRequestGate _quitGate = new();
+    private protected AreaQuitPanel? _quitPanel;
     private bool _quitIntercept;
     private Control? _quitFocus;
     private AreaMainMenuTexts? _quitTexts;
     private string? _quitTextsModule;
     /// <summary>The smoke's stand-in for ending the process and for the millisecond clock.</summary>
-    private Action<string>? _quitForSelfTest;
-    private Func<long>? _quitClockForSelfTest;
-    private bool QuitAsking => _quitPanel?.Asking == true;
+    private protected Action<string>? _quitForSelfTest;
+    private protected Func<long>? _quitClockForSelfTest;
+    private protected bool QuitAsking => _quitPanel?.Asking == true;
 
     /// <summary>Takes the window's close requests over from Godot (which would end the game at once) when this run is interactive.</summary>
     private void InstallQuitRequest()
@@ -42,7 +42,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>One close request: the first asks the question, a stream of repeats that lasts quits at once (when the setting is on).</summary>
-    private void HandleCloseRequest()
+    private protected void HandleCloseRequest()
     {
         if (_exiting) return;
         var decision = _quitGate.Request(_quitClockForSelfTest?.Invoke() ?? (long)Time.GetTicksMsec(), _launcherSettings.HoldToQuit);
@@ -81,7 +81,7 @@ public partial class TerrainViewerApp
         return _quitPanel;
     }
 
-    private AreaMainMenuTexts QuitTextsNow()
+    private protected AreaMainMenuTexts QuitTextsNow()
     {
         var module = SelfTestBootstrap ? null : _arguments?.ModulePath;
         if (_quitTexts is null || module != _quitTextsModule)

@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-053 native observation, inside the hotkey-bar smoke of the cast stage (the bars show; a hero who knows <spell>): M opens the
     // spell pane in the bottom strip with the background art 8 and the diagnostic pane lists no spell; the college buttons are those the hero

@@ -9,7 +9,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     internal const string WeaponHitCode = "ARC-RENDER-1990";
 

@@ -17,25 +17,25 @@ namespace Arcanum.TerrainViewer;
 // two scenes are both loaded, so its swap has no load to show.
 public partial class TerrainViewerApp
 {
-    private readonly AreaTransitionScreen _transitionScreen = new();
-    private AreaTransitionPanel? _transitionPanel;
+    private protected readonly AreaTransitionScreen _transitionScreen = new();
+    private protected AreaTransitionPanel? _transitionPanel;
     private bool _transitionClockRead;
     private bool _saveLoadingTextRead;
     // A hero change that waits for its fade-out: runs when the screen is black.
     private Func<bool>? _fadingChange;
     private GameSessionOwner? _fadingOwner;
     private object? _fadingGrid;
-    private int _transitionLoads;
-    private int _transitionClockFramesDrawn;
-    private int _transitionSoundsPlayed;
-    private int _transitionMoviesSkipped;
+    private protected int _transitionLoads;
+    private protected int _transitionClockFramesDrawn;
+    private protected int _transitionSoundsPlayed;
+    private protected int _transitionMoviesSkipped;
 
     /// <summary>True while a hero change waits for its fade-out to finish.</summary>
-    private bool TransitionFadePending => _fadingChange is not null;
+    private protected bool TransitionFadePending => _fadingChange is not null;
 
     /// <summary>Per frame, on the frame's real time (a smoke's frame brings its own tenth of a second): moves the veil and the clock on, draws
     /// them, and carries out the hero change that waited for the black screen.</summary>
-    private void TickTransitionScreen(double milliseconds)
+    private protected void TickTransitionScreen(double milliseconds)
     {
         if (!_transitionScreen.Covering && _fadingChange is null && _transitionPanel is null && _pendingLoad is null) return;
         // A frame that took long (a map published on the main thread) does not eat a fade: one step is at most a quarter of a second.

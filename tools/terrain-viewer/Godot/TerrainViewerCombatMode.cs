@@ -19,7 +19,7 @@ namespace Arcanum.TerrainViewer;
 // release in the world leaves combat mode too (WorldRightRelease).
 public partial class TerrainViewerApp
 {
-    private string _combatModeNotice = "R toggles combat mode, a right click leaves it";
+    private protected string _combatModeNotice = "R toggles combat mode, a right click leaves it";
     // A right press the world took (a macOS Ctrl+click, closing the spell cursor): its release does nothing more.
     private bool _rightPressTaken;
     // ARC-DEV-201: the right press closed a window on a bar, so its release is no game-view release.
@@ -27,13 +27,12 @@ public partial class TerrainViewerApp
     // Run steps of the current move in combat mode (the source counts them per move goal).
     private int _combatRunSteps;
     // ARC-DEV-147: the run charges the session took (a smoke counts them: the fatigue recovers on the session clock, which the held stick's table walk now ticks).
-    private int _combatRunCharges;
-    internal int CombatRunCharges => _combatRunCharges;
+    private protected int _combatRunCharges;
     private (GameSessionOwner Session, long Revision, string Text)? _combatModeStatus;
 
-    private bool CombatModeActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
+    private protected bool CombatModeActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
-    private bool HeroInCombatMode => _areaSession is { } session && session.QueryHero() is not null && session.QueryCombatMode(SessionCombatant.Hero);
+    private protected bool HeroInCombatMode => _areaSession is { } session && session.QueryHero() is not null && session.QueryCombatMode(SessionCombatant.Hero);
 
     /// <summary>The original Ready/Unready key (R) toggles the hero's combat mode on a fresh press. True when the key
     /// belongs to it, so it is not reported as a reserved, unimplemented original key.</summary>
@@ -46,7 +45,7 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    private void ToggleCombatMode()
+    private protected void ToggleCombatMode()
     {
         var session = _areaSession!;
         if (session.QueryHero() is null) { _combatModeNotice = "combat mode needs a hero (start with --hero)"; RefreshAreaStatus(); return; }
@@ -81,7 +80,7 @@ public partial class TerrainViewerApp
     /// combat mode. Then (ARC-DEV-145, RR5) the hero's runs are interrupted at level 3 and it turns toward the pointer.
     /// An armed targeting (spell, lockpicks, pick pocket, a follower's walk or attack order or its open menu) takes no release.
     /// </summary>
-    private void WorldRightRelease(Vector2 screen)
+    private protected void WorldRightRelease(Vector2 screen)
     {
         if (!CombatModeActive || _areaSession is not { } session || session.QueryHeroLife() is not { } life) return;
         if (!WorldClickInputOpen || AreaTransferPending) return;
@@ -118,7 +117,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Before a dialog starts: false when the hero must stay in combat mode (under attack); a refused deactivation
     /// of a stunned hero lets the dialog go ahead, as the source does.</summary>
-    private bool LeaveCombatModeForDialog()
+    private protected bool LeaveCombatModeForDialog()
     {
         if (!HeroInCombatMode) return true;
         var session = _areaSession!;
@@ -150,7 +149,7 @@ public partial class TerrainViewerApp
     /// as a master of prowling (ARC-SKILLS-008).</summary>
     // ARC-WORLD-087: from encumbrance level 4 the hero walks too (ledger WE9).
     // ARC-RENDER-2539 (0x42EDC0): a concealed hero below prowling expert steps the stealth walk (animation 3), a run wanted ignored.
-    private MovementGait StepGait() => HeroSneaks() ? MovementGait.Sneak
+    private protected MovementGait StepGait() => HeroSneaks() ? MovementGait.Sneak
         : _worldGait == MovementGait.Run && (HeroFatigue() is <= 0 || !StealthAllowsRun() || _areaSession?.QueryHeroCarry() is { CanRun: false })
         ? MovementGait.Walk : _worldGait;
 
@@ -179,7 +178,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The hero leaves combat mode with a map change (the source's teleport).</summary>
-    private void LeaveCombatModeForMapChange()
+    private protected void LeaveCombatModeForMapChange()
     {
         if (!HeroInCombatMode) return;
         var session = _areaSession!;

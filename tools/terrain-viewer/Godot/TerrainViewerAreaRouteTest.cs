@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>
     /// ARC-WORLD-007 stage 2 over the strict synthetic AREA fixture (blocker at 5,1): LMB clicks through the production

@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 // hit-point packet that leaves it below 20 % turns the portrait red; hovering it shows "current/maximum", hovering another NPC
 // with combat values shows a percent; with the interface bars drawn the gauges fill their vials. The stage leaves the hero poisoned
 // and the NPC joined, wounded and drained of half its fatigue and recovering. ARC_AREA_LIFE_CAPTURE saves in-app readbacks to the caller's ignored path.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunAreaLifeBarsSmokeAsync()
     {

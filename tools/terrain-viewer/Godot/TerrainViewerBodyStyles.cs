@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
     /// its flags now ask for, less what the map data's own flags already did to its T0 body (<see cref="AreaBodyStyleRules.Delta"/>); and the hero's. The local player sees invisible objects when
     /// its spell flags hold detects-invisible or its perception is extraordinary (0x458A80, 0x4B0EE0).
     /// </summary>
-    private void SyncAreaBodyStyles()
+    private protected void SyncAreaBodyStyles()
     {
         if (_canvas is null) return;
         if (_readyArea is not { } area || _areaSession is not { } session || _combatHost is null || _inventoryHost is null

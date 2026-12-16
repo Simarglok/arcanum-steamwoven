@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-4215: the part of the kit smoke (variant "kit") that runs at 2560 x 1440: the source overlay over the play screen and the inventory with the synthetic kit, one outline colour of each source read back by pixel
     // (kit parts; stand-ins for the fixtures a second synthetic set leaves out; the HD pack's frames; a Legacy frame of an art made up here, which no pack holds), the summary's lines, a background missing with its reason,

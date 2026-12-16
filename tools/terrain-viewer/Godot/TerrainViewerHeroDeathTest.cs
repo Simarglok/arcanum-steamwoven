@@ -32,7 +32,7 @@ public static partial class TerrainViewerSelfTest
             "--resource", "synthetic-terrain", "--actor-resource", "synthetic-actor", "--prototypes", "synthetic-prototypes",
             "--area-mobile", "synthetic-mobile", "--area-effects", "synthetic-effects", "--area-patch", "synthetic-patch", "--source-id", "synthetic"]);
         var viewport = new SubViewport { Size = new(800, 600), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var app = new TerrainViewerApp { SelfTestBootstrap = true };
+        var app = new ViewerToolsApp { SelfTestBootstrap = true };
         viewport.AddChild(app); host.AddChild(viewport);
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         app.SetProcess(false); app.SetProcessInput(false);
@@ -54,7 +54,7 @@ public static partial class TerrainViewerSelfTest
     }
 }
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     internal string AreaHeroDeathForSelfTest()
     {

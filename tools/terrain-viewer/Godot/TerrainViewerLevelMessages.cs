@@ -11,13 +11,13 @@ namespace Arcanum.TerrainViewer;
 // background once per module. ARC-UI-023: the entries go to the original's message log in the bottom strip (ledger ML1–ML8).
 public partial class TerrainViewerApp
 {
-    private readonly AreaMessageLog _messageLog = new();
+    private protected readonly AreaMessageLog _messageLog = new();
     // The self-test moves the log's real-time clock forward to pass the quiet time after a stored entry (ML2) without waiting.
-    private long _messageClockShiftForSelfTest;
+    private protected long _messageClockShiftForSelfTest;
     private string? _levelTextsModule;
     private Task<(AreaLevelTextsStatus Status, AreaLevelTexts Texts, string Detail)>? _levelTextsTask;
     private AreaLevelTexts? _levelTexts;
-    private int _levelMessagesPosted;
+    private protected int _levelMessagesPosted;
     private readonly List<SessionLevelUp> _pendingLevelUps = [];
     // The session the window's entries and the queue belong to: a map transfer carries it, a quick load or a new game replaces it.
     private GameSessionOwner? _levelMessagesSession;
@@ -33,7 +33,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The loaded texts, waiting at most <paramref name="wait"/> for a load still running; null while it runs (the entries wait
     /// in the queue), none when the load failed or threw.</summary>
-    private AreaLevelTexts? LevelTexts(TimeSpan wait)
+    private protected AreaLevelTexts? LevelTexts(TimeSpan wait)
     {
         if (_levelTexts is not null) return _levelTexts;
         if (_levelTextsTask is not { } task) return AreaLevelTexts.None;
@@ -53,7 +53,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Queues one message-window entry per level the award wrote and posts them (waiting up to a second for the texts; while
     /// they still load the entries wait and the next frame posts them).</summary>
-    private void ShowLevelUps(SessionExperienceAward? award)
+    private protected void ShowLevelUps(SessionExperienceAward? award)
     {
         if (award?.LevelUps is not { Count: > 0 } levels) return;
         SyncLevelMessageSession();
@@ -83,7 +83,7 @@ public partial class TerrainViewerApp
         }
     }
 
-    private int _itemRefusalMessagesPosted;
+    private protected int _itemRefusalMessagesPosted;
 
     /// <summary>ARC-SCRIPT-3957: posts the message of each new item the hero was refused since the last call (a script's create item, a new gold pile, a trap's device, a newspaper). The receipts stay with the session until the texts are there.</summary>
     private void FlushItemRefusalMessages(TimeSpan wait)
@@ -100,7 +100,7 @@ public partial class TerrainViewerApp
         }
     }
 
-    private int _blessingMessagesPosted;
+    private protected int _blessingMessagesPosted;
 
     /// <summary>ARC-UI-3873: posts the "received" entry of each blessing or curse the hero got since the last call, whichever script host added it. The receipts stay with the session until the logbook texts are there.</summary>
     private void FlushBlessingMessages()
@@ -176,7 +176,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Empties the log and drops the queued entries (another session, or the native smoke's own entries).</summary>
-    private void ClearLevelMessages()
+    private protected void ClearLevelMessages()
     {
         _pendingLevelUps.Clear();
         _messageLog.Clear();
@@ -184,10 +184,10 @@ public partial class TerrainViewerApp
         SyncMessagePopup();
     }
 
-    private long MessageLogNow => (long)Time.GetTicksMsec() + _messageClockShiftForSelfTest;
+    private protected long MessageLogNow => (long)Time.GetTicksMsec() + _messageClockShiftForSelfTest;
 
     /// <summary>ARC-UI-023: posts an entry to the message log and plays the sound its drawing plays (ML5).</summary>
-    private AreaMessagePost PostMessage(AreaMessageEntry entry, string what)
+    private protected AreaMessagePost PostMessage(AreaMessageEntry entry, string what)
     {
         var post = _messageLog.Post(entry, MessageLogNow);
         // ARC-DEV-051: a stored entry is a session event of the bug report's log.
@@ -201,64 +201,4 @@ public partial class TerrainViewerApp
 
 public partial class TerrainViewerApp
 {
-    /// <summary>ARC-UI-046 native observation on the original installation: the level texts load with every file, and an award built
-    /// here (no session change: one points level, one scheme level naming a stat, a degree and the completion) goes through the
-    /// production display path. The entries read the player's title, level and points formats and purchase names, not the project's
-    /// labels, and each plays the level-up sound. Counts and checks only; no text is printed.</summary>
-    private Task RunAreaLevelMessageSmokeAsync()
-    {
-        static void Require(bool value, string why) { if (value) return; GD.Print("ARC-UI-046 level message smoke FAIL: " + why); throw new InvalidOperationException("ARC-UI-046 level message smoke: " + why); }
-        var texts = LevelTexts(TimeSpan.FromSeconds(60)) ?? AreaLevelTexts.None;
-        Require(texts.Missing.Count == 0, "level texts missing: " + string.Join(", ", texts.Missing));
-        var scheme = new SessionLevelUpScheme(true, [new(Arcanum.Simulation.Character.AdvancementTrack.Stat, 0, 9),
-            new(Arcanum.Simulation.Character.AdvancementTrack.TechDiscipline, 0, 1)], Completed: true);
-        var award = new SessionExperienceAward(0, 2, 3, null, null, [new(7, 9, null), new(8, 0, scheme)]);
-        var (posted, played) = (_levelMessagesPosted, _interfaceSoundsPlayed);
-        ShowLevelUps(award);
-        Require(_levelMessagesPosted == posted + 2, "two entries posted");
-        var history = _messageLog.History;
-        var (points, schemed) = (history[^2], history[^1]);
-        string Text(string path, int number) => texts.Text(path, number) ?? throw new InvalidOperationException($"ARC-UI-046 level message smoke: {path} {number} missing");
-        Require(points.Title == Text(AreaLevelTexts.InterfacePath, AreaLevelMessages.TitleMessage)
-            && points.Line == AreaLevelMessages.Format(Text(AreaLevelTexts.InterfacePath, AreaLevelMessages.LevelMessage), 7)
-            && points.Detail == AreaLevelMessages.Format(Text(AreaLevelTexts.InterfacePath, AreaLevelMessages.PointsMessage), 9)
-            && !points.Line.Contains("%d") && !points.Detail.Contains("%d"), "the points entry reads the player's title and formats");
-        Require(schemed.Detail.StartsWith(Text(AreaLevelTexts.LevelPath, AreaLevelMessages.SchemeMessage), StringComparison.Ordinal)
-            && schemed.Detail.Contains(Text(AreaLevelTexts.StatPath, 0) + " 9, ", StringComparison.Ordinal)
-            && schemed.Detail.Contains(Text(AreaLevelTexts.TechPath, 0) + " " + Text(AreaLevelTexts.TechPath, AreaLevelMessages.FirstDegreeName + 1), StringComparison.Ordinal)
-            && schemed.Detail.EndsWith(" " + Text(AreaLevelTexts.LevelPath, AreaLevelMessages.CompletedMessage), StringComparison.Ordinal)
-            && _messageLog.Shown == schemed && schemed.Scheme, "the scheme entry names the player's texts and is shown");
-        Require(_audio is null || _interfaceSoundsPlayed == played + 2, "each entry played the level-up sound: " + _cueNotice);
-        // The entries were built here: the window empties so later stages see none of them.
-        var shownHistory = history.Count;
-        ClearLevelMessages();
-        GD.Print("ARC-UI-046 native-smoke level message PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-            Entries = 2, Missing = texts.Missing.Count, Sounds = _interfaceSoundsPlayed - played, History = shownHistory, Parity = "NOT_VERIFIED" }));
-        RunAreaEncumbranceSmoke(texts);
-        return Task.CompletedTask;
-    }
-
-    /// <summary>ARC-WORLD-087 native observation: the hero's effect tables hold effect 158 as a rule the session admits with a speed change
-    /// (stat 11), each level's message (<c>mes\critter.mes</c> 11..17) is the player's text, and an entry goes through the production
-    /// window path. Counts and checks only; no text is printed.</summary>
-    private void RunAreaEncumbranceSmoke(AreaLevelTexts texts)
-    {
-        static void Require(bool value, string why) { if (value) return; GD.Print("ARC-WORLD-087 encumbrance smoke FAIL: " + why); throw new InvalidOperationException("ARC-WORLD-087 encumbrance smoke: " + why); }
-        if (_areaEffectRules is null || _areaSession is null) { GD.Print("ARC-WORLD-087 native-smoke encumbrance SKIP no hero tables or session"); return; }
-        var rule = _areaEffectRules(Arcanum.Simulation.Items.CarryRules.EffectNumber);
-        Require(rule is not null, "effect 158 missing");
-        var definition = SessionEffectDefinition.FromRule(rule!);
-        Require(definition.Changes.Any(c => c.Kind == Arcanum.Data.Characters.EffectAttributeKind.Stat && c.Attribute == 11), "effect 158 changes the speed");
-        _areaSession!.AttachEncumbranceEffect(definition);
-        var lines = Enumerable.Range(0, Arcanum.Simulation.Items.CarryRules.Levels).Count(level => texts.Text(AreaLevelTexts.CritterPath, AreaLevelMessages.EncumbranceMessage + level) is not null);
-        Require(lines == Arcanum.Simulation.Items.CarryRules.Levels, $"critter.mes level lines {lines}/7");
-        var played = _interfaceSoundsPlayed;
-        PostMessage(AreaLevelMessages.Encumbrance(4, texts), "encumbrance");
-        Require(_messageLog.Shown is { Kind: AreaMessageKind.Message } shown && shown.Title == texts.Text(AreaLevelTexts.CritterPath, AreaLevelMessages.EncumbranceMessage + 4),
-            "the level-4 entry is shown");
-        Require(_audio is null || _interfaceSoundsPlayed == played + 1, "the message entry played its sound (3004): " + _cueNotice);
-        ClearLevelMessages();
-        GD.Print("ARC-WORLD-087 native-smoke encumbrance PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-            Changes = definition.Changes.Length, Lines = lines, Level = _areaSession.QueryHeroCarry()?.Level, Parity = "NOT_VERIFIED" }));
-    }
 }

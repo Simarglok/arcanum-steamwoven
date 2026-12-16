@@ -19,20 +19,20 @@ namespace Arcanum.TerrainViewer;
 // buttons yet.
 public partial class TerrainViewerApp
 {
-    private AreaCharacterSheetPanel? _sheetPanel;
-    private Task<AreaSkillTextsLoad>? _skillTextsTask;
+    private protected AreaCharacterSheetPanel? _sheetPanel;
+    private protected Task<AreaSkillTextsLoad>? _skillTextsTask;
     private string? _skillTextsModule;
-    private AreaSkillTextsLoad? _skillTexts;
-    private Task<AreaSpellDataLoad>? _spellDataTask;
+    private protected AreaSkillTextsLoad? _skillTexts;
+    private protected Task<AreaSpellDataLoad>? _spellDataTask;
     private string? _spellDataModule;
-    private AreaSpellDataLoad? _spellData;
+    private protected AreaSpellDataLoad? _spellData;
     private int _sheetCollege;
-    private string? _sheetStatus;
+    private protected string? _sheetStatus;
     private (GameSessionOwner Session, long Revision)? _sheetStamp;
-    private bool SheetOpen => WindowOpen(InterfaceMode.Character);
-    private bool SheetActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
+    private protected bool SheetOpen => WindowOpen(InterfaceMode.Character);
+    private protected bool SheetActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
-    private void OpenSheet()
+    private protected void OpenSheet()
     {
         if (!SheetActive || !WindowCanOpen(InterfaceMode.Character)) return;
         AdoptSkillTexts(); AdoptSpellData();
@@ -95,7 +95,7 @@ public partial class TerrainViewerApp
         RefreshReadyStatus();
     }
 
-    private void EndSheet()
+    private protected void EndSheet()
     {
         if (_sheetPanel is null || !SheetOpen) return;
         GD.Print("ARC-UI-007 sheet closed");
@@ -108,7 +108,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per frame while open: a changed or replaced session rebuilds the sheet; a session that can no longer show it
     /// (gone, or its hero died) closes it.</summary>
-    private void SyncAreaSheet()
+    private protected void SyncAreaSheet()
     {
         TakeDialogNpcSheet();
         if (!SheetOpen) return;
@@ -141,7 +141,7 @@ public partial class TerrainViewerApp
         _skillTextsTask = Task.Run(() => AreaSkillsPage.LoadTexts(module));
     }
 
-    private void AdoptSkillTexts()
+    private protected void AdoptSkillTexts()
     {
         if (_skillTexts is not null || _skillTextsTask is not { IsCompleted: true } task) return;
         _skillTexts = task.IsCompletedSuccessfully ? task.Result
@@ -150,7 +150,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-009 skill texts status={_skillTexts.Status} detail={_skillTexts.Detail}");
     }
 
-    private AreaSkillsPageView? BuildSkillsPage() => AreaSkillsPage.Build(_areaSession!, _skillTexts?.Texts, AreaHoverIndex.TextProfile);
+    private protected AreaSkillsPageView? BuildSkillsPage() => AreaSkillsPage.Build(_areaSession!, _skillTexts?.Texts, AreaHoverIndex.TextProfile);
 
     /// <summary>Starts loading the spell data for this module once, as the skill texts.</summary>
     private void BindAreaSpellData(TerrainViewerArguments arguments)
@@ -161,7 +161,7 @@ public partial class TerrainViewerApp
         _spellDataTask = Task.Run(() => AreaSpellsPage.LoadData(module));
     }
 
-    private void AdoptSpellData()
+    private protected void AdoptSpellData()
     {
         if (_spellData is not null || _spellDataTask is not { IsCompleted: true } task) return;
         _spellData = task.IsCompletedSuccessfully ? task.Result
@@ -170,14 +170,14 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-MAGIC-008 spell data status={_spellData.Status} detail={_spellData.Detail} {_spellData.EyeCandyDetail}");
     }
 
-    private AreaSpellsPageView? BuildSpellsPage() => AreaSpellsPage.Build(_areaSession!, _spellData?.Data, _sheetCollege);
+    private protected AreaSpellsPageView? BuildSpellsPage() => AreaSpellsPage.Build(_areaSession!, _spellData?.Data, _sheetCollege);
 
     /// <summary>ARC-UI-1742: the hero's scheme page (null without the name files, so without the original look).</summary>
-    private AreaSchemesPageView? BuildSchemesPage() =>
+    private protected AreaSchemesPageView? BuildSchemesPage() =>
         _sheetArtContent is { ArtReady: true } content && _areaSession is { } session ? AreaSchemesPage.BuildForHero(session, content.Texts) : null;
 
     /// <summary>ARC-UI-1742: the NPC sheet's scheme page: the NPC's own scheme named, the list read-only (mode 2, ledger ALP7).</summary>
-    private AreaSchemesPageView? NpcSchemes() =>
+    private protected AreaSchemesPageView? NpcSchemes() =>
         _sheetArtContent is { ArtReady: true } content && _sheetNpc is { } npc ? AreaSchemesPage.Build(content.Texts, npc.AutoLevelScheme) : null;
 
     /// <summary>ARC-UI-1742: a row of the scheme page: the hero's auto-level scheme becomes that scheme (0x4A6D90, ledger ALP5); nothing is bought now.</summary>
@@ -225,7 +225,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-034: a + or − press on the stats page: one call of the session's point pool, its message, and the sheet rebuilt.</summary>
-    private void PressStat(int row, bool spend)
+    private protected void PressStat(int row, bool spend)
     {
         if (!SheetOpen || !SheetActive || _sheetNpc is not null) return;
         var press = spend ? AreaStatsPage.Spend(_areaSession!, row) : AreaStatsPage.Refund(_areaSession!, row);
@@ -236,7 +236,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-076: a + or − press on the tech page: one call of the session's point pool (the technology lane), its message, and the sheet rebuilt.</summary>
-    private void PressTech(int discipline, bool spend)
+    private protected void PressTech(int discipline, bool spend)
     {
         if (!SheetOpen || !SheetActive || _sheetNpc is not null) return;
         var press = spend ? AreaTechPage.Spend(_areaSession!, discipline) : AreaTechPage.Refund(_areaSession!, discipline);

@@ -13,7 +13,7 @@ namespace Arcanum.TerrainViewer;
 // the item's facts, an item taken on another map included); a written item's use opens the reading window (0x462CC0 → 0x4606F0); the
 // bar's Spells button (its handler, not a pointer press) opens the spell pane with the colleges the hero has a rank in (B41). The items are
 // taken on the current map, so the resolver's read of another map is covered by AreaInventoryHostOffMapFactsTests, not here.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunInventoryItemStepsAsync(List<string> steps)
     {

@@ -3,7 +3,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-1200, ARC-UI-3143: the opt-in window-art part (ARC_AREA_WINDOW_ART=legacy|hd, see WindowArtSmokeAsync) for a pane of the bottom strip: the message window (354), the spell
     // pane (8) and the skill pane (274): the Legacy art, or the pack's redraw when the HD interface is on.

@@ -19,25 +19,22 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // ARC-UI-086: an ammunition stack on the cursor carries the units to throw (the lift's quantity question) and the kind the split makes.
-    private sealed record GameCursorItem(string Item, string Name, GameSessionOwner Owner, int Map, int? Count = null, SessionItemKind? StackKind = null);
+    private protected sealed record GameCursorItem(string Item, string Name, GameSessionOwner Owner, int Map, int? Count = null, SessionItemKind? StackKind = null);
 
-    private GameCursorItem? _gameCursorItem;
-    private string? _heldThrowNotice;
+    private protected GameCursorItem? _gameCursorItem;
+    private protected string? _heldThrowNotice;
     // When the notice was set: it shows while an item is held and for a while after.
     private ulong _heldThrowNoticeAt;
     private const ulong HeldThrowNoticeMs = 8000;
-    private SessionHeroThrowResult? _lastHeldThrowForSelfTest;
-    internal string? GameCursorItemForSelfTest => _gameCursorItem?.Item;
-    internal int? GameCursorCountForSelfTest => _gameCursorItem?.Count;
+    private protected SessionHeroThrowResult? _lastHeldThrowForSelfTest;
     internal SessionHeroThrowResult? LastHeldThrowForSelfTest => _lastHeldThrowForSelfTest;
-    internal string? HeldThrowNoticeForSelfTest => _heldThrowNotice;
 
     /// <summary>
     /// The map drop with flag 4 of a held item of the own window (IW18; the use icon's for <c>OIF_USE_IS_THROW</c>, IW6): the lift's
     /// checks (<see cref="AreaHeldThrow.Lift"/>: the original's remove check refuses a no-drop item, a few script mixes are NOT READY) leave a refused
     /// item where it was with the reason in the window; otherwise the window closes and the item is on the game cursor.
     /// </summary>
-    private void LiftToGameCursor(string item, string source)
+    private protected void LiftToGameCursor(string item, string source)
     {
         if (!InventoryOpen || !InventoryActive || _inventoryPanel!.Holder is not null) return;
         var session = _areaSession!;
@@ -143,7 +140,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The held item goes back (0x575770): the cursor is empty and the item stays in the hero's pack or slot.</summary>
-    private void PutBackGameCursorItem(string why)
+    private protected void PutBackGameCursorItem(string why)
     {
         if (_gameCursorItem is not { } held) return;
         _gameCursorItem = null;
@@ -154,7 +151,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per frame: a held item goes back when its map or session is no longer shown, a window opens, or the hero no longer holds
     /// it (PROJECT: the original keeps the item on the cursor; here it never left the hero).</summary>
-    private void ProcessGameCursorItem()
+    private protected void ProcessGameCursorItem()
     {
         if (_gameCursorItem is not { } held) return;
         if (!InventoryActive || !ReferenceEquals(held.Owner, _areaSession) || held.Map != CurrentAreaMap) PutBackGameCursorItem("the map changed");
@@ -457,7 +454,7 @@ public partial class TerrainViewerApp
     /// The session's throw of <paramref name="held"/> at <paramref name="tile"/> (TT2 → <see cref="GameSessionOwner.ThrowHeroItem"/>): the struck critter is the
     /// line of fire's living NPC blocker, else the critter the press named (TT6, TW11), else none: a tile press names no critter (the line of fire skips the target tile's own objects, TW10); a companion named is NOT READY (the item stays). <see cref="HeldThrowStruck"/> never names a dead critter as the struck object (the line of fire passes it and the tile fallback skips it, so the item flies to the location), as the original's line of fire never does (ARC-COMBAT-2416, TW9); the press itself still takes an object's tile with no dead filter, and the original's click-through of corpses in combat mode is not reproduced. The session rolls against a corpse only for a struck critter that died before the roll (ARC-COMBAT-2392). ARC-COMBAT-2425 (TW11): the critter standing on a pressed tile is not named; the item lands there striking nothing (the original's hit with no struck object), a hit roll with no defender and the miss's scatter strikes of such a throw are NOT READY (#2435). On success each shot flies.
     /// </summary>
-    private SessionHeroThrowResult? PerformHeroThrow(GameCursorItem held, CellCoord tile, AreaObjectKey? pressed = null)
+    private protected SessionHeroThrowResult? PerformHeroThrow(GameCursorItem held, CellCoord tile, AreaObjectKey? pressed = null)
     {
         if (_areaSession is not { } owner || _worldActor.Session is not AreaGridSession grid || _combatHost is null) return null;
         var from = HeroCellNow(grid);
@@ -627,7 +624,7 @@ public partial class TerrainViewerApp
         _areaSession is { } session && AreaMadeItems.Prototype(session, item) is { } prototype ? PrototypeItems()?.Fields(prototype) : null;
 
     /// <summary>ARC-COMBAT-2435: the seed the next held throw's roll starts from (a smoke whose throw at a tile must hit: the hit roll of seed 727 is 1); cleared by that throw.</summary>
-    private ulong? _heldThrowSeedForSelfTest;
+    private protected ulong? _heldThrowSeedForSelfTest;
 
     private void SetHeldThrowNotice(string notice) { _heldThrowNotice = notice; _heldThrowNoticeAt = Time.GetTicksMsec(); }
 

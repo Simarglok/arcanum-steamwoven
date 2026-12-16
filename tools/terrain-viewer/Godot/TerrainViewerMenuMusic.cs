@@ -17,7 +17,7 @@ public partial class TerrainViewerApp
     /// <summary>The menu has no game clock; its scheme plays at every hour (a reversed or short window in another module's menu scheme is not modelled).</summary>
     private const int MenuMusicHour = 12;
 
-    private sealed class MenuMusicState(SchemePlayer player, SchemeSounds? slot0, SchemeSounds? slot1)
+    private protected sealed class MenuMusicState(SchemePlayer player, SchemeSounds? slot0, SchemeSounds? slot1)
     {
         public SchemePlayer Player { get; } = player;
         public SchemeSounds? Slot0 { get; } = slot0;
@@ -26,7 +26,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The menu's song while a main menu stands (null otherwise).</summary>
-    private MenuMusicState? _menuMusic;
+    private protected MenuMusicState? _menuMusic;
 
     /// <summary>Starts the menu's music (once per menu): the pair of the game init's opening map and start sector, through the scheme player.</summary>
     private void StartMenuMusic()

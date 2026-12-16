@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 // its frames (ledger LT6, LT7). At three animation times one frame apart the lattice differs, and at the second and third a
 // terrain pixel inside the posed light, where the pose changes the colour, reads back as the posed lattice predicts. Skips a
 // map without an animated light that is on. Prints counts only.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private Task<object> RunLightAnimationSmokeAsync() => WithAreaSmokeCameraHeld(ObserveLightAnimationAsync);
 

@@ -25,33 +25,33 @@ namespace Arcanum.TerrainViewer;
 // the attack order's target, NPC ranged attacks, saved NPC positions.
 public partial class TerrainViewerApp
 {
-    private AreaAiHost? _aiHost;
+    private protected AreaAiHost? _aiHost;
     // ARC-DEV-119 (MIG9 S5c): the stamp carries no area for a map shown as windows (a window move keeps the host); _aiHostArea is the area its scene was built for.
-    private (GameSessionOwner Session, int Map, AreaLoadResult? Area, string Companions)? _aiHostStamp;
+    private protected (GameSessionOwner Session, int Map, AreaLoadResult? Area, string Companions)? _aiHostStamp;
     // ARC-COMBAT-4127: the hero's followers outside the group the host was last told of.
     private string _aiHostLedOut = "";
-    private AreaLoadResult? _aiHostArea;
+    private protected AreaLoadResult? _aiHostArea;
     // True while a window move publishes the next window of the same session: the unbinding it runs keeps the host (its casting runs end).
     private bool _aiKeepAcrossWindowMove;
     // ARC-DEV-119: how many hosts were built and how often a window move rebound the standing one (the stream smoke's AI observation reads them).
-    private int _aiHostBuilds, _aiHostRebinds;
+    private protected int _aiHostBuilds, _aiHostRebinds;
     // The AI smoke stage turns the AI on in an automated run.
-    private bool _aiForSmoke;
+    private protected bool _aiForSmoke;
     // ARC-WORLD-099: the fidgets the AI host reported (smoke stage ai).
-    private int _aiFidgets, _heroFidgets;
+    private protected int _aiFidgets, _heroFidgets;
     // ARC-DEV-3845: the AI host's goal steps the frames took (the soak-moves stage reads that the host runs across the window moves).
-    private long _aiStepsSeen;
+    private protected long _aiStepsSeen;
     // ARC-WORLD-109: the NPC skill attempts seen (the ai-skill smoke reads it).
-    private int _aiSkills;
+    private protected int _aiSkills;
     // ARC-WORLD-102: the NPC casts the AI host played and released (smoke stage ai-cast).
-    private int _aiCasts, _aiCastReleases, _aiMissiles, _aiMissileArrivals;
+    private protected int _aiCasts, _aiCastReleases, _aiMissiles, _aiMissileArrivals;
     // ARC-WORLD-108: the NPC item uses whose magic branch ran (smoke stage ai-cast).
-    private int _aiItemUses;
+    private protected int _aiItemUses;
     private string? _aiNotice;
     // The line of fire the AI reads, rebuilt once per frame.
-    private (ulong Frame, GameSessionOwner? Owner, AreaLineOfFire? Map)? _aiLineOfFire;
+    private protected (ulong Frame, GameSessionOwner? Owner, AreaLineOfFire? Map)? _aiLineOfFire;
     // ARC-DEV-118 (MIG9 S5b): the main map's host chart over the loaded sectors, built with the map's sector cache (a window move keeps it).
-    private AreaSectorChart? _sectorChart;
+    private protected AreaSectorChart? _sectorChart;
     private (GameSessionOwner Session, int Map)? _sectorChartKey;
 
     // ARC-DEV-116: the waiting requests of NPCs outlive a rebuilt host; they belong to one session and one shown map.
@@ -75,13 +75,13 @@ public partial class TerrainViewerApp
         return queue;
     }
 
-    private bool AiEnabled => !AutomatedVisualRun || _aiForSmoke;
+    private protected bool AiEnabled => !AutomatedVisualRun || _aiForSmoke;
 
     /// <summary>The shown map's AI host, built again when the session, the map or the party changes (its runs and movers are not saved, so a load or a
     /// map change stands every NPC on its map data's cell); null without a hero, combat values or a grid. ARC-DEV-119 (MIG9 S5c): a window move of the
     /// main map does not build it again: the host is the map's, and the scene the new window gave it replaces the old (<see cref="AreaAiHost.Rebind"/>);
     /// a map without a window (a whole map, the cave) is built again when its area is.</summary>
-    private AreaAiHost? AreaAiHostNow()
+    private protected AreaAiHost? AreaAiHostNow()
     {
         if (!AiEnabled || _areaSession is not { } session || session.QueryHero() is null || _combatHost is not { } combat || _readyArea is not { } area
             || _worldActor.Session is not AreaGridSession grid || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map)
@@ -156,7 +156,7 @@ public partial class TerrainViewerApp
     private void AiBarkSpeaks(string entity, Arcanum.Simulation.Party.LoyaltyLines lines, string? listener) => SayLine(entity, lines, listener, refusesFightOrFlee: false);
 
     // ARC-WORLD-1162: the beds of the shown map with the world cell each stands on (map mode only: the cave's transitions hold none).
-    private IReadOnlyList<(AreaObjectKey Key, CellCoord Cell)> PlacedBeds() =>
+    private protected IReadOnlyList<(AreaObjectKey Key, CellCoord Cell)> PlacedBeds() =>
         _mapTransfers is not { } transfers ? []
             : [.. transfers.Beds.Select(key => (Key: key, Row: transfers.Object(key))).Where(bed => bed.Row.WorldX is not null && bed.Row.WorldY is not null)
                 .Select(bed => (bed.Key, new CellCoord(checked((int)bed.Row.WorldX!.Value), checked((int)bed.Row.WorldY!.Value))))];
@@ -281,7 +281,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-126: the entity of the NPC the hero is talking or bartering with, or null. The port keeps the merchant of a merchant's barter as a partner (the original's barter holds none, ledger FG6, FG13); a follower's exchange window holds nobody (ARC-WORLD-4183).</summary>
-    private string? ConversationPartnerEntity()
+    private protected string? ConversationPartnerEntity()
     {
         // ARC-WORLD-4183 (FG6, FG9): a follower's exchange window holds nobody, so the follower wields what it is given while the window is open.
         var speaker = ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null;
@@ -338,13 +338,13 @@ public partial class TerrainViewerApp
     // ARC-WORLD-114: the heartbeats whose refusal was logged (one line per NPC, point and reason, as the tick repeats every few seconds).
     private readonly HashSet<string> _heartbeatRefusalsLogged = new(StringComparer.Ordinal);
     // ARC-WORLD-114: the NPCs a heartbeat script killed or switched off (the pre-made smoke counts them).
-    private int _heartbeatKills, _heartbeatOffs;
+    private protected int _heartbeatKills, _heartbeatOffs;
 
     /// <summary>
     /// ARC-TECHNOLOGY-1619 (VB2-2 gap d): the facts of an object that is no critter (a trap's shooter: a wall, a portal, a scenery or a trap object) as the AI host's attack event and target validity read them, from the shown map's cast map
     /// object flags; ARC-AI-1636: with the busted state (0x43F630, <see cref="AreaObjectTargets.IsBusted"/>), so an NPC drops a focus the object's break has made invalid. Null for the hero, a critter, an item or an id the cast map does not know.
     /// </summary>
-    private AreaAiObjectFacts? AiObjectFacts(string id) =>
+    private protected AreaAiObjectFacts? AiObjectFacts(string id) =>
         _spellCastMap?.Object(id) is { IsCritter: false, IsItem: false } found
             ? new AreaAiObjectFacts(found.Type, new CellCoord(checked((int)found.Location.X), checked((int)found.Location.Y)))
             {
@@ -445,7 +445,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-243 (S14g, GT194–GT195): a script's damage (60) or unresistable damage (138) to the PC (the scheduler id) or an NPC of the shown map, through the cast host's damage step (no attacker; resistance
     /// unless unresistable) and the session's life step; an NPC it kills falls with the death's pose, as a script's kill does. The text says what happened.</summary>
-    private string DamageByScript(string victim, int amount, int type, bool unresistable)
+    private protected string DamageByScript(string victim, int amount, int type, bool unresistable)
     {
         if (SpellCasterNow() is not { } caster || _areaSession is null) return "no cast host";
         var id = victim == Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? SessionSpellCaster.Hero : victim;
@@ -699,7 +699,7 @@ public partial class TerrainViewerApp
     private void RunDangerHook(SessionDangerHook hook) => ScriptHooks.DangerHook(hook);
 
     /// <summary>ARC-DEV-243 (S14g, GT196): a script's heal of hit points (75) of the PC or an NPC of the shown map by the session's heal (no resurrection: a dead critter does nothing); an amount of 0 or less does nothing.</summary>
-    private string HealHitPointsByScript(string victim, int amount)
+    private protected string HealHitPointsByScript(string victim, int amount)
     {
         if (_areaSession is not { } session) return "no session";
         if (amount <= 0) return "nothing to heal";
@@ -786,7 +786,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-WORLD-102: drops the AI host; one of the current session first ends its runs (<see cref="AreaAiHost.Retire"/>), so a
     /// casting goal's magic run does not outlive it.</summary>
-    private void RetireAiHost()
+    private protected void RetireAiHost()
     {
         if (_aiHost is { } host && ReferenceEquals(host.Session, _areaSession)) { host.Retire(); _areaSession!.KillNotice = null; }
         _aiHost = null; _aiHostArea = null;
@@ -812,27 +812,9 @@ public partial class TerrainViewerApp
         RequestSectorChart();
     }
 
-    private void RequestSectorChart()
+    private protected void RequestSectorChart()
     {
         if (_sectorChart is { } chart && _sectorChartKey == (_areaSession, CurrentAreaMap) && _areaSession?.QuerySectors(new SessionMapId(CurrentAreaMap)) is { } state) chart.Request(state.Slots);
-    }
-
-    // ARC-DEV-1692: what the chart over the loaded sectors holds now, for a smoke's line (idle, evidence present, sectors held, sectors the session's cache holds loaded).
-    private string SectorChartState() => _sectorChart is not { } chart ? "none"
-        : $"idle={chart.Idle} steps={(chart.Steps is null ? "none" : "held")} held={chart.Sectors.Count} cache={(_areaSession?.QuerySectors(new SessionMapId(CurrentAreaMap))?.Slots is { IsDefault: false } slots ? slots.Length.ToString() : "-")}";
-
-    // ARC-DEV-1692: a smoke's frames run in microseconds of wall time, while the chart reads the sectors the cache loaded on a background task (seconds for a sector outside the window), so a
-    // stage that expects the host to plan a route into such a sector must let the read finish first or its outcome depends on the machine's load. False: the read did not finish in the time.
-    private bool SettleSectorChartForSmoke(int timeoutMs = 60_000)
-    {
-        if (_sectorChart is not { } chart) return true;
-        var until = Time.GetTicksMsec() + (ulong)timeoutMs;
-        while (!chart.Idle)
-        {
-            if (Time.GetTicksMsec() > until) return false;
-            System.Threading.Thread.Sleep(1);
-        }
-        return true;
     }
 
     private void DropSectorChart() { _sectorChart?.Dispose(); _sectorChart = null; _sectorChartKey = null; }
@@ -881,7 +863,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per frame, after the hero's attack: what the goal runs did in this frame's step (the frame step pumped them, <see cref="AreaAiFrameParticipant"/>)
     /// reaches the status line, the bodies and the drawing.</summary>
-    private void ProcessAreaAi()
+    private protected void ProcessAreaAi()
     {
         if (AreaAiHostNow() is not { } host) return;
         // The view's sectors are touched in every frame the world runs, whether or not the frame step did (a smoke's frames call it only when they say so).
@@ -1033,12 +1015,12 @@ public partial class TerrainViewerApp
     // is not logged). A run that asked for a conversation opens it with the dialog's NPC; while one is open the notices wait (in order) and run when it closes. An NPC gone or dead by the time its
     // notice is read runs nothing. True when a run changed the world (a line printed, a dialog, an outcome other than "no teleport" that was not refused), so the bodies are drawn again.
     // The notices wait in the shared queue (ARC-SCRIPT-4322: NpcTileScripts); the oldest is dropped past 256. Held (ARC-SCRIPT-3613): the notice of a creation or a save's placement, which a save waits for.
-    private readonly NpcTileScripts _npcTilePending = new();
+    private protected readonly NpcTileScripts _npcTilePending = new();
 
     private void QueueNpcTileNotice(string npc, int? homeMap, Arcanum.Data.Traversal.AreaStepCell cell, bool held = false) => _npcTilePending.Queue(npc, homeMap, cell, held);
 
     // The tile scripts AI-host movers ran, for the npc-tile smoke (npc, cell, outcome, detail).
-    private readonly List<(string Npc, Arcanum.Data.Traversal.AreaStepCell Cell, AreaScriptedUseOutcome Outcome, string? Detail)> _npcTileRuns = [];
+    private protected readonly List<(string Npc, Arcanum.Data.Traversal.AreaStepCell Cell, AreaScriptedUseOutcome Outcome, string? Detail)> _npcTileRuns = [];
     private static readonly bool NpcTileLogAll = System.Environment.GetEnvironmentVariable("ARC_DEV_206_LOG_ALL") == "1";
 
     /// <summary>ARC-DEV-328: the home map of a companion carried here (null for an NPC of the shown map, or one the group does not hold).</summary>
@@ -1175,7 +1157,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The moved NPCs' bodies: a fallen body where it stands, else its T0 body with the frame of its step and facing
     /// (ARC-WORLD-111).</summary>
-    private IReadOnlyList<AreaDrawCommand> AiMoverCommands()
+    private protected IReadOnlyList<AreaDrawCommand> AiMoverCommands()
     {
         if (_aiHost is not { } host || _areaOverlay is not { } overlay || !ReferenceEquals(overlay.Area, _readyArea)) return [];
         // The movers' steps and attack plays run on the host's clock (the frame step's world milliseconds).

@@ -13,8 +13,7 @@ public partial class TerrainViewerApp
     private string? _textFontModule;
     private AreaTextFonts? _textFonts;
     // ARC-UI-2968: a self-test with no game folder gives the users of the fonts a synthetic face for the length of one check.
-    private AreaTextFonts? _textFontsForSelfTest;
-    internal AreaTextFonts? TextFontsForSelfTest { set => _textFontsForSelfTest = value; }
+    private protected AreaTextFonts? _textFontsForSelfTest;
 
     // ARC-UI-4332: the choice the font in AreaHdText.Source was made for (null: none made yet); a changed choice (the launcher's Play) makes the font again.
     private HdTextFontChoice? _hdTextFontMade;

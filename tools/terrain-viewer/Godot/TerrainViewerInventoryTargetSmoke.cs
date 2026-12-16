@@ -14,7 +14,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-MAGIC-1128: a spell whose target area has the inventory bit (spell 9, Divine Magick) opens the hero's inventory and stands its cursor over it
 // (interface modes 8 and 1 on the stack); a left press on an item of the window is the cast at it (0x573850, 0x575FA0, ledger IW44), the cursor stays
 // (SU9), and a cancel closes the cursor and the window (SA38). Run by the cast stage; prints its own marker.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task InventoryItemCastSmokeAsync(GameSessionOwner session, IReadOnlyList<SessionSpellRecord> records)
     {

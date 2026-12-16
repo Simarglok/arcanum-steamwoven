@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-COMBAT-012) with --hero, in map mode after the critical stage: the line of fire over the shown map. It
     // traces the line from the cells around each living NPC with combat values to it, and looks for a cell next to another such NPC,

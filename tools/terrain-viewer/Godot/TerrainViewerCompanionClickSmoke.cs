@@ -9,7 +9,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-263 (B33, smoke plan SM24) native observation (stage "companion-click", only when named, map mode with --hero, the start map): the buttons on a joined companion, judged by
     // the original's (the executable read of ARC-DEV-280, ledger OL34): the order menu opens on the RIGHT button's release over his portrait and on nothing else; the LEFT button's release

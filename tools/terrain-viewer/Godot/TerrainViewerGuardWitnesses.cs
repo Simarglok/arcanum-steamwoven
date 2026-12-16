@@ -54,8 +54,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The last guard-witness ask (ARC-DEV-4556, for the item-aim stage): its caller, the object, the actor, the mode, the loudness and the witnesses it found.</summary>
-    private (string Why, string Entity, string Actor, GuardWitnessMode Mode, Loudness Loudness, int Witnesses)? _lastGuardWitnessesForSelfTest;
-    internal (string Why, string Entity, string Actor, GuardWitnessMode Mode, Loudness Loudness, int Witnesses)? LastGuardWitnessesForSelfTest => _lastGuardWitnessesForSelfTest;
+    private protected (string Why, string Entity, string Actor, GuardWitnessMode Mode, Loudness Loudness, int Witnesses)? _lastGuardWitnessesForSelfTest;
 
     private void GuardWitnessesOf(string entity, AreaObjectRecord row, string actor, GuardWitnessMode mode, Loudness loudness, string why)
     {

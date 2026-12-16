@@ -6,10 +6,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    // ARC-RENDER-1544: smoke only, set while the stage draws as the viewer did before the change (the weapon letter of the map art), to capture the "before" image.
-    private bool _weaponArtOldDrawing;
 
     /// <summary>
     /// ARC-RENDER-1544 native observation (stage "weapon-art", only when named, with --hero, on a map window with the AI host): a companion (the first free speaker that joins) and an NPC the AI never moved (the

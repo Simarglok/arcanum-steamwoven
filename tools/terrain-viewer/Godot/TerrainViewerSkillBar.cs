@@ -17,10 +17,10 @@ namespace Arcanum.TerrainViewer;
 // (0x54DBF0). Without the bars or the pane's art the Skills button only toggles.
 public partial class TerrainViewerApp
 {
-    private AreaSkillBarView? _skillBarView;
+    private protected AreaSkillBarView? _skillBarView;
     private (GameSessionOwner Session, object? Art)? _skillBarShown;
-    private int _skillBarPressesForSelfTest;
-    private string? _skillBarOutcome;
+    private protected int _skillBarPressesForSelfTest;
+    private protected string? _skillBarOutcome;
 
     /// <summary>Per frame while the bars show (after the hotkey bar, whose art the pane shares): the view on the bottom strip, shown in bar
     /// mode 2, redrawn when the session or the art changed.</summary>
@@ -47,7 +47,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Whether the bottom strip can draw the skill pane: the bars show and the pane's background art read.</summary>
-    private bool SkillPaneInStrip => _gameBarPanel is { Visible: true } && Art(SkillPaneRules.BackgroundArt) is not null;
+    private protected bool SkillPaneInStrip => _gameBarPanel is { Visible: true } && Art(SkillPaneRules.BackgroundArt) is not null;
 
     /// <summary>The bars went away: no pane is drawn.</summary>
     private void HideSkillBar()
@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
 
     /// <summary>0x54BAF5: the release over a button activates its skill, the latest recent action first (0x57EFA0, then 0x579FA0 with the PC:
     /// nothing for a hero who is dead or unconscious).</summary>
-    private void SkillBarReleased(int button, bool over)
+    private protected void SkillBarReleased(int button, bool over)
     {
         // ARC-UI-2024 (DB2): the bar's buttons are consumed without effect while the dialog's hook is set (the bars stay under the dialog).
         // ARC-UI-2306: the world map window lies between the strips with the bars up; its owner of input takes no skill from the pane (the Skills button refuses likewise).
@@ -114,7 +114,7 @@ public partial class TerrainViewerApp
         _itemPaneItem = null; _weaponPaneCache = null;
     }
 
-    private void ToggleSkillsPane()
+    private protected void ToggleSkillsPane()
     {
         var on = !_gameBar.IsOn(AreaBarButton.Skills);
         _gameBarNotice = null;

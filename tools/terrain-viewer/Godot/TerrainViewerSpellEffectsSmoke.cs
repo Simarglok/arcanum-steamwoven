@@ -11,7 +11,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     internal const string SpellEffectsCode = "ARC-DEV-1148";
     private const int WillpowerEffectNumber = 399; // the last effect number the session admits; no spell of the stage uses it

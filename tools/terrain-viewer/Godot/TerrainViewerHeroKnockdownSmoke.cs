@@ -9,7 +9,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-COMBAT-021 native observation (with --hero, on the installed exterior and in map mode, after the audio stage, as it moves the
     // game clock on by the recovery's minutes, which the audio's night checks would see): a fatigue

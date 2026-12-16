@@ -32,7 +32,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The pick goal 67 asked for on a container: the session's answer on the HUD (the original plays no sound for a pick; its witnesses are ARC-AI-2084's).</summary>
-    private void PickContainer(AreaInventoryTarget target, string item)
+    private protected void PickContainer(AreaInventoryTarget target, string item)
     {
         var session = _areaSession!;
         var lockpick = _inventoryHost?.Lockpick(session, item, _areaKitLockpicks);
@@ -70,9 +70,8 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The last container pick's session answer, for the smoke.</summary>
-    private SessionPickLockResult? _lastContainerPick;
+    private protected SessionPickLockResult? _lastContainerPick;
     internal SessionPickLockResult? LastContainerPickForSelfTest => _lastContainerPick;
     /// <summary>The light the last container pick read at the container's cell (ARC-DEV-4556, for the item-aim stage).</summary>
-    private int? _lastContainerPickLight;
-    internal int? LastContainerPickLightForSelfTest => _lastContainerPickLight;
+    private protected int? _lastContainerPickLight;
 }

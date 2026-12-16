@@ -16,16 +16,16 @@ namespace Arcanum.TerrainViewer;
 // game). The texts come from the module's own data, loaded once per module in the background.
 public partial class TerrainViewerApp
 {
-    private AreaLogbookPanel? _logbookPanel;
-    private string? _logbookStatus;
-    private (GameSessionOwner Session, long Revision, AreaLogbookTab Tab, LogbookTexts? Texts)? _logbookStamp;
-    private AreaLogbookTab _logbookTab;
+    private protected AreaLogbookPanel? _logbookPanel;
+    private protected string? _logbookStatus;
+    private protected (GameSessionOwner Session, long Revision, AreaLogbookTab Tab, LogbookTexts? Texts)? _logbookStamp;
+    private protected AreaLogbookTab _logbookTab;
     private GameSessionOwner? _logbookTabSession;
-    private Task<AreaLogbookTextsLoad>? _logbookTextsTask;
+    private protected Task<AreaLogbookTextsLoad>? _logbookTextsTask;
     private string? _logbookTextsModule;
-    private AreaLogbookTextsLoad? _logbookTexts;
-    private bool LogbookOpen => WindowOpen(InterfaceMode.Logbook);
-    private bool LogbookActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
+    private protected AreaLogbookTextsLoad? _logbookTexts;
+    private protected bool LogbookOpen => WindowOpen(InterfaceMode.Logbook);
+    private protected bool LogbookActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
     /// <summary>Starts loading the logbook texts for this module once; a reload, the cave or a map transfer reuses them.</summary>
     private void BindAreaLogbook(TerrainViewerArguments arguments)
@@ -36,7 +36,7 @@ public partial class TerrainViewerApp
         _logbookTextsTask = Task.Run(() => AreaLogbook.LoadTexts(module));
     }
 
-    private void AdoptLogbookTexts()
+    private protected void AdoptLogbookTexts()
     {
         if (_logbookTexts is not null || _logbookTextsTask is not { IsCompleted: true } task) return;
         _logbookTexts = task.IsCompletedSuccessfully ? task.Result
@@ -50,7 +50,7 @@ public partial class TerrainViewerApp
     /// (<see cref="Arcanum.Data.Characters.BlessingRules.EffectOf"/>, BC2), then that effect's rule from the hero's effect tables; a number the effect tables do not hold has no changes, as in the source. Null while
     /// the logbook texts have not loaded or the session has no hero tables (the script's action is refused then).
     /// </summary>
-    private SessionEffectDefinition? BlessingEffectOf(SessionBlessingKind kind, int number)
+    private protected SessionEffectDefinition? BlessingEffectOf(SessionBlessingKind kind, int number)
     {
         if (_logbookTexts?.Texts is not { } texts || _areaEffectRules is not { } rules) return null;
         var table = kind == SessionBlessingKind.Blessing ? texts.Blessings : texts.Curses;
@@ -62,7 +62,7 @@ public partial class TerrainViewerApp
     private AreaLogbookBuild BuildLogbook() =>
         AreaLogbook.Build(_areaSession!, _logbookTexts?.Texts, _logbookTab, AreaHoverIndex.TextProfile);
 
-    private void OpenLogbook()
+    private protected void OpenLogbook()
     {
         if (!LogbookActive || !WindowCanOpen(InterfaceMode.Logbook)) return;
         AdoptLogbookTexts();
@@ -111,7 +111,7 @@ public partial class TerrainViewerApp
     private (GameSessionOwner, long, AreaLogbookTab, LogbookTexts?) Stamp() =>
         (_areaSession!, _areaSession!.Version.Revision, _logbookTab, _logbookTexts?.Texts);
 
-    private void SelectLogbookTab(AreaLogbookTab tab)
+    private protected void SelectLogbookTab(AreaLogbookTab tab)
     {
         if (!LogbookOpen) return;
         // SN37: a tab press plays the page sound (the original's tab handler has no same-tab test).
@@ -121,9 +121,9 @@ public partial class TerrainViewerApp
     }
 
     // The player closed it (L, Escape, Cancel, the button): the book's close sound plays; a teardown closes it silently.
-    private void CloseLogbookByPlayer() => EndLogbook(byPlayer: true);
+    private protected void CloseLogbookByPlayer() => EndLogbook(byPlayer: true);
 
-    private void EndLogbook() => EndLogbook(byPlayer: false);
+    private protected void EndLogbook() => EndLogbook(byPlayer: false);
 
     private void EndLogbook(bool byPlayer)
     {
@@ -136,7 +136,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per frame while open: a changed or replaced session, another tab or newly loaded texts rebuild the logbook;
     /// a session that can no longer show it (gone, or its hero died) closes it.</summary>
-    private void SyncAreaLogbook()
+    private protected void SyncAreaLogbook()
     {
         if (!LogbookOpen) { AdoptLogbookTexts(); return; }
         if (!LogbookActive) { EndLogbook(); return; }

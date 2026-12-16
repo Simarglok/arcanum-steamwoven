@@ -14,7 +14,7 @@ public partial class TerrainViewerApp
 {
     /// <summary>The last pointer position the world saw (viewport pixels), or null when no pointer event has come or the pointer left the
     /// window. The viewer gets the position from events only: a window that never saw the pointer has no border pixel.</summary>
-    private Vector2? _worldPointer;
+    private protected Vector2? _worldPointer;
 
     private void NoteWorldPointer(InputEvent input)
     {
@@ -23,8 +23,6 @@ public partial class TerrainViewerApp
         if (AutomatedVisualRun) return;
         if (input is InputEventMouse mouse) _worldPointer = mouse.Position;
     }
-    /// <summary>Places the test pointer on the window (a position) or removes it (null); a placed pointer is inside the window.</summary>
-    internal void WorldPointerForSelfTest(Vector2? position) { _worldPointer = position; if (position is not null) _pointerInWindow = true; }
 
     /// <summary>The scroll direction (x to the right, y downwards) of the pointer on a border pixel of the window, else (0, 0).</summary>
     internal Vec2 WorldEdgeScrollDirection()
@@ -82,6 +80,5 @@ public partial class TerrainViewerApp
         var stats = session.QueryHeroStats(session.HeroStatContext(state.PoisonLevel, state.Conditions.HasFlag(Arcanum.Simulation.Combat.LifeConditions.CrippledLegsBoth)));
         return stats?.Snapshot is { } snapshot ? OriginalScroll.LimitDistance(snapshot.GetEffective(Arcanum.Simulation.Character.CharacterStat.Perception)) : 0;
     }
-    private int? _scrollLimitForSelfTest;
-    internal void ScrollLimitForSelfTest(int? distance) => _scrollLimitForSelfTest = distance;
+    private protected int? _scrollLimitForSelfTest;
 }

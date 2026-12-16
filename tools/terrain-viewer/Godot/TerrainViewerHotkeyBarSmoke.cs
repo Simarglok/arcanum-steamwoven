@@ -12,7 +12,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-027 native observation, inside the cast stage (a hero who knows <spell>; an automated run, which draws the bars only because
     // this smoke asks): pointer events go through the window's GUI. The bar shows the game's slot art; a right press on the spell's button

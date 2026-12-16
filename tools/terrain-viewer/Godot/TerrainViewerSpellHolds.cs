@@ -25,7 +25,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-302: the hero's holds now (the hero has no data flags, so they are what the spells wrote).</summary>
-    private (bool Entangled, bool Stoned, bool Paralysed) HeroHolds()
+    private protected (bool Entangled, bool Stoned, bool Paralysed) HeroHolds()
     {
         if (_areaSession is not { } session) return default;
         var written = session.QueryObjectFlags(SessionSpellCaster.Hero);
@@ -35,7 +35,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-302 (GT148, D8): the hero's step start is refused: paralysed or stoned in both settings, entangled in Steamwoven.</summary>
-    private bool HeroStepsHeld()
+    private protected bool HeroStepsHeld()
     {
         var (entangled, stoned, paralysed) = HeroHolds();
         return stoned || paralysed || entangled && _areaSession?.Rules.Navigation.EntangledPcKeepsMoving != true;

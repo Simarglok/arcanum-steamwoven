@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // the colour visibly beyond the plain ambient. Additive and dark (shade) lights are both counted. Skips a map without object
 // lights, one whose object lights are all off or all meet a stationary light (a pixel there would not tell the two apart),
 // and fails when the map's object lights could not be read. Prints counts only.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private Task<object> RunMapObjectLightSmokeAsync() => WithAreaSmokeCameraHeld(ObserveMapObjectLightsAsync);
 

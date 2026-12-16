@@ -10,7 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-301 (the 2026-11-08 entangle report, triage T1) native observation (stage "spell-end", only when named, map mode with --hero, AI on, a map with an NPC whose fields store a magick college level: the Crash Site window):
     // the NPC casts a spell with a timed eye candy on the hero (the vines of the entangle, spell 51, first; any enabled timed spell whose BEGIN adds an eye candy otherwise). The original ends the runs of a critter when it dies

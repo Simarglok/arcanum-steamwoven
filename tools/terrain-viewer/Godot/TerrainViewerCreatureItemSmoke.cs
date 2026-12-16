@@ -10,7 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-MAGIC-042 (T-m1, ledger TI4–TI6) native observation (stage "creature-item", only when named, map mode with --hero): the two kinds of creature item of the installed data are thrown from the pack at a tile near a living
     // NPC. The pet item (the Mechanical degree-7 product, script 1022, creature 28460) becomes a critter that joins the hero; the aggressor item (the Mechanical degree-6 product, script 29017, creature 27391) becomes a critter that

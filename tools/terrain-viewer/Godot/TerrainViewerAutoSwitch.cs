@@ -18,7 +18,7 @@ public partial class TerrainViewerApp
     /// weapon the hero holds for that target (<see cref="GameSessionOwner.WieldBestWeapon"/>). The cell distance is the Chebyshev one the attack reads; without a
     /// hero cell the choice has no target. Returns the entity wielded, or null.
     /// </summary>
-    private string? HeroWeaponWornOut(SessionAttackWearResult? wear, AreaObjectRecord struck, bool magneticInversion)
+    private protected string? HeroWeaponWornOut(SessionAttackWearResult? wear, AreaObjectRecord struck, bool magneticInversion)
     {
         if (!_gameSettings.AutoSwitchWeapons || wear is null) return null;
         if (!wear.Steps.Any(step => step is { Kind: SessionWearStepKind.AttackerWeapon, Skip: SessionWearSkip.None, Item.Break: not Arcanum.Simulation.Items.ItemBreakStep.None })) return null;
@@ -29,14 +29,14 @@ public partial class TerrainViewerApp
     /// ARC-COMBAT-1738 (OH3 case a, the attack dispatcher's no-ammunition branch): the hero's attack the ammunition check refused (<see cref="AttackRefusal.OutOfAmmunition"/>, the ammunition test answers
     /// 0) wields the best weapon for the struck object when the setting is on. Returns the entity wielded, or null.
     /// </summary>
-    private string? HeroOutOfAmmunition(AttackRefusal? refusal, AreaObjectRecord? struck, bool magneticInversion) =>
+    private protected string? HeroOutOfAmmunition(AttackRefusal? refusal, AreaObjectRecord? struck, bool magneticInversion) =>
         _gameSettings.AutoSwitchWeapons && refusal == AttackRefusal.OutOfAmmunition ? HeroWieldBest("no-ammunition", struck, magneticInversion) : null;
 
     /// <summary>
     /// ARC-COMBAT-2698 (0x4B3170, 0x4B83E0): the hero's throw of a weapon the ammunition check refused (<see cref="SessionHeroThrowResult.AmmunitionShort"/>) runs the same auto switch as an attack the check refused,
     /// with the aimed critter (if any) as the hint; the thrown weapon already lies on the hero's tile, so the choice never counts it. Returns the entity wielded, or null.
     /// </summary>
-    private string? HeroThrowOutOfAmmunition(SessionHeroThrowResult result, AreaObjectRecord? aimed) =>
+    private protected string? HeroThrowOutOfAmmunition(SessionHeroThrowResult result, AreaObjectRecord? aimed) =>
         result.AmmunitionShort ? HeroOutOfAmmunition(AttackRefusal.OutOfAmmunition, aimed, false) : null;
 
     /// <summary>
@@ -44,7 +44,7 @@ public partial class TerrainViewerApp
     /// wielded weapon (the "drop weapon" critical, the "destroy weapon" and "explode weapon" criticals, the "damage weapon" critical that broke it) wields the best weapon
     /// the hero still holds, with the attacker as the hint for the choice. Returns the entity wielded, or null.
     /// </summary>
-    private string? HeroWeaponLostToStrike(SessionAttackResult result, AreaObjectRecord? attacker, bool magneticInversion) =>
+    private protected string? HeroWeaponLostToStrike(SessionAttackResult result, AreaObjectRecord? attacker, bool magneticInversion) =>
         _gameSettings.AutoSwitchWeapons && AreaHeroWeaponLoss.TookStruckWeapon(result.Recipient, result.Criticals, result.Wear) ? HeroWieldBest("struck", attacker, magneticInversion) : null;
 
     private string? HeroWieldBest(string why, AreaObjectRecord? hint, bool magneticInversion)

@@ -10,7 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // What one cast (an NPC's or the hero's) did, as the cast host's log and the run table show it (ARC-MAGIC-1835).
     private sealed record AiCastPassSide(bool Started, string? Why, int Frames, bool Stuck, SortedDictionary<string, int> Kinds, int Paid, bool Alive, bool Maintained);

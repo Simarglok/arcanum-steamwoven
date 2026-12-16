@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-050 windowed stub (map mode with --debug-mode, stage "debug-travel" only when named): the panel half. W opens the world map on this map with the area list and Teleport; a save location is marked;
 // Ctrl+Shift+F10 hides and shows the diagnostic panel; Teleport on the farthest placed area closes the panel and the start map loads around it with the session carried. ARC-DEV-4448: the game-state half (the
 // landing within 64 tiles, no area discovered, no game time, and ARC-WORLD-120's far save whose load moves the window back around the saved cell) is the headless QuestScenarioDebugTravelRealDataTests.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunAreaDebugTravelSmokeAsync()
     {

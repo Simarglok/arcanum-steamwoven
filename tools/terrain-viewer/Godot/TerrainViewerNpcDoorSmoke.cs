@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-209 (MIG14 S3, GT49, smoke plan SM10 part) native observation (stage "npc-door", only when named, map mode with --hero, AI on, a town: --sector 1409,1314): an NPC the AI host
     // walks across a closed door the NPC can open pushes the opener goals (11 → 12), the door gets its own opening run and is open when the NPC's step enters its cell. The stage finds a closed,

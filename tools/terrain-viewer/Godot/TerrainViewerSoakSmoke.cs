@@ -21,7 +21,7 @@ namespace Arcanum.TerrainViewer;
 // start cell, no map is unloaded between the readings (the cycle's window moves must carry the session and rebind the one host built for the map, and
 // the host's goal runs must step), the game clock runs with the walk, and the counters are judged on their floors, the least reading of a minute
 // (ViewerSoakLimits.ExceededFloors, MoveAllowances): the AI's sound voices and overlays make single readings jump.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunAreaSoakSmokeAsync(bool movesOnly = false)
     {

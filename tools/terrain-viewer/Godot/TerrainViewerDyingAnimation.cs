@@ -12,7 +12,7 @@ public partial class TerrainViewerApp
     // (the kill's dying animation or the fall, and the death they belong to); Load the pose drawn (the fall kept when the dying start refused to replay); StartMs the world time its
     // frames started (null: its last frame held, as for a body already lying when the map and session were first shown); EndsAtMs the
     // world time its dying goal ends and leaves its pool (null for a fall or a held body).
-    private sealed record LyingShow(int Wanted, bool Dead, long? DeathMs, AreaFallenLoad Load, long? StartMs, int DelayMs, long? EndsAtMs, bool FallKept = false)
+    private protected sealed record LyingShow(int Wanted, bool Dead, long? DeathMs, AreaFallenLoad Load, long? StartMs, int DelayMs, long? EndsAtMs, bool FallKept = false)
     {
         public int Frames => Load.Frames.Count;
         // A clock set back before the start (a self-test restoring its time) shows the last frame, not the animation again.
@@ -20,7 +20,7 @@ public partial class TerrainViewerApp
         public bool Playing(long now) => FrameAt(now) < Frames - 1;
     }
 
-    private readonly Dictionary<(int Map, string Entity), LyingShow> _lyingShows = [];
+    private protected readonly Dictionary<(int Map, string Entity), LyingShow> _lyingShows = [];
     private object? _lyingBaseline;
     private string? _lyingFramesDrawn;
 
@@ -77,7 +77,7 @@ public partial class TerrainViewerApp
     /// An NPC with no played dying (its pose does not read, or it is not drawn) ends at once; the hero's dying is its fall
     /// (ARC-COMBAT-021), so where the hero's knockdown runs its pool waits until the dead hero lies down (standing before the fall
     /// starts, or falling).</summary>
-    private bool DyingPending(int map, string critter, long now)
+    private protected bool DyingPending(int map, string critter, long now)
     {
         if (critter == Arcanum.Session.SessionEventKinds.PlayerEntity)
             return _readyMode == TerrainViewerMode.Area && _worldActor.Session is AreaGridSession
@@ -104,48 +104,5 @@ public partial class TerrainViewerApp
         var before = _fallenBodies;
         SyncAreaCombatBodies();
         if (!ReferenceEquals(before, _fallenBodies)) _canvas?.SetAreaMovingBodies(AreaMovingCommands());
-    }
-    /// <summary>ARC-RENDER-040 smoke: the NPC the stage just killed plays its dying animation (its frames on the world clock, its last
-    /// frame kept) and leaves no pool of blood before its dying goal ends; the world clock is stepped until it has.</summary>
-    private void RequireDyingAnimation(Arcanum.Session.GameSessionOwner session, int runtimeMap, string npc, Arcanum.Data.Area.AreaObjectKey key)
-    {
-        static void Require(bool value, string why)
-        {
-            if (value) return;
-            GD.Print("ARC-RENDER-040 dying smoke FAIL: " + why);
-            throw new InvalidOperationException("AREA_DYING_SMOKE_FAILED");
-        }
-        Require(_lyingShows.TryGetValue((runtimeMap, npc), out var show) && show.StartMs is not null && show.EndsAtMs is not null,
-            "the death started its dying animation: " + show);
-        // A death of an NPC the attacks had already knocked out (the staff's stun can do that before the killing blow) is not played (0x45D730):
-        // it keeps its fall and its dying goal ends at once (FallKept), so there are no dying frames to see; the rule is what is checked then
-        // (the goal ended, no pool before it, and the fall's last frame is kept once the fall has played, below).
-        var fallKept = show!.FallKept;
-        // ARC-DEV-296 (B38, SN26): a death whose animation plays barks once, where the animation starts; a death in the fall (FallKept) is silent.
-        Require(_dyingBarked.ContainsKey((runtimeMap, npc)) == !show.FallKept, $"the dying bark follows the animation's start (barked {_dyingBarked.ContainsKey((runtimeMap, npc))}, fall kept {show.FallKept})");
-        var frames = new SortedSet<int>();
-        var poolBeforeEnd = false;
-        var steps = 0;
-        for (; steps < 400 && (DyingPending(runtimeMap, npc, WorldMilliseconds()) || (fallKept && show.Playing(WorldMilliseconds()))); steps++)
-        {
-            frames.Add(_fallenBodies[key].Frame.Frame);
-            _areaSmokeTime++;
-            WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-            if (DyingPending(runtimeMap, npc, WorldMilliseconds()))
-            {
-                SyncAreaInventory();
-                poolBeforeEnd |= session.QueryBloodPools(new Arcanum.Session.SessionMapId(runtimeMap)).Any(p => p.Critter == npc);
-            }
-        }
-        SyncAreaInventory();
-        frames.Add(_fallenBodies[key].Frame.Frame);
-        show = _lyingShows[(runtimeMap, npc)];
-        GD.Print($"ARC-RENDER-040 smoke dying npc={npc} animation={show.Load.Pose!.Animation} frames={show.Frames} delay={show.DelayMs} drawn={string.Join(",", frames)} steps={steps}");
-        Require(!DyingPending(runtimeMap, npc, WorldMilliseconds()), $"the dying goal ended within {steps} world frames");
-        Require(!poolBeforeEnd, "no pool of blood before the dying animation has played");
-        if (fallKept) GD.Print($"ARC-RENDER-040 smoke dying npc={npc} fall-kept (the target lay knocked out when it was killed)");
-        // The killing attack's own last frames already moved the clock on: the frames drawn here are the rest of the animation.
-        Require(fallKept || show.Frames <= 4 || frames.Count > 1, $"the dying animation's frames were drawn: {string.Join(",", frames)}");
-        Require(frames.Max == show.Frames - 1 && _fallenBodies[key].Frame.Frame == show.Frames - 1, "the last frame is kept");
     }
 }

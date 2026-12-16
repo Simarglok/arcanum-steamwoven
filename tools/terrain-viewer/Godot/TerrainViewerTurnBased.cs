@@ -21,18 +21,18 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // The original's turn-based setting (default off); a user preference since ARC-UI-013, set on when a quick load brings a round.
-    private bool _turnBasedSetting;
-    private string _turnBasedNotice = "Space toggles turn-based";
+    private protected bool _turnBasedSetting;
+    private protected string _turnBasedNotice = "Space toggles turn-based";
     private readonly AreaSectorEntries _sectorEntries = new();
     private int? _sectorEntriesMap;
     // Round events the host has seen (the smoke reads them).
-    private readonly List<SessionCombatEvent> _roundLog = [];
+    private protected readonly List<SessionCombatEvent> _roundLog = [];
 
     private bool InTurnBasedRound => CombatModeActive && _areaSession?.QueryCombatRound() is not null;
 
     /// <summary>The combat-mode context of every toggle: the turn-based setting and the round's world. A round that runs is ended by
     /// leaving whatever the host can scan (leaving needs no world).</summary>
-    private SessionCombatModeContext CombatModeContext() => _turnBasedSetting && _combatHost is not null && _worldActor.Session is AreaGridSession
+    private protected SessionCombatModeContext CombatModeContext() => _turnBasedSetting && _combatHost is not null && _worldActor.Session is AreaGridSession
         ? new() { TurnBased = true, World = AreaCombatWorldNow() }
         : _areaSession?.QueryCombatRound() is not null ? new() { TurnBased = true } : SessionCombatModeContext.RealTime;
 
@@ -178,7 +178,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The hero runs no action: settled, no walk, attack, cast, turn (goal 53) or held stick.</summary>
-    private bool HeroIdleForRound() => _worldActor.Session is AreaGridSession grid && grid.State.Phase == MovementPhase.Settled
+    private protected bool HeroIdleForRound() => _worldActor.Session is AreaGridSession grid && grid.State.Phase == MovementPhase.Settled
         && _attack is null && _spellGoal is null && !_stickHeld && !HeroTurning && !HeroWalking;
 
     // ARC-WORLD-3899: the last step the hero's walk gave was refused by the round's action points (cleared when the next step is given).
@@ -212,7 +212,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>A hero's action other than a step (attack, pickup, loot, use): true when it goes ahead; a refusal is shown.</summary>
-    private bool ChargeHeroAction(int cost, string what)
+    private protected bool ChargeHeroAction(int cost, string what)
     {
         if (!InTurnBasedRound || _combatHost is null || _worldActor.Session is not AreaGridSession) return true;
         var session = _areaSession!;
@@ -229,9 +229,9 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The round's world for a session call (null outside the AREA view with a combat host and a hero actor).</summary>
-    private ISessionCombatWorld? CombatWorldOrNull() => InTurnBasedRound && _combatHost is not null && _worldActor.Session is AreaGridSession ? AreaCombatWorldNow() : null;
+    private protected ISessionCombatWorld? CombatWorldOrNull() => InTurnBasedRound && _combatHost is not null && _worldActor.Session is AreaGridSession ? AreaCombatWorldNow() : null;
 
-    private AreaCombatWorld AreaCombatWorldNow() => new(CurrentAreaMap, AreaScanCritters, AreaCombatantFacts);
+    private protected AreaCombatWorld AreaCombatWorldNow() => new(CurrentAreaMap, AreaScanCritters, AreaCombatantFacts);
 
     /// <summary>The shown map's critters in scan order: the hero, the map's NPCs at their stored cells (less what the session destroyed
     /// or switched off and the companions away), and the companions here at their live cells.</summary>

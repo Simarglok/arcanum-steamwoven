@@ -23,26 +23,26 @@ namespace Arcanum.TerrainViewer;
 // follower, with left Alt (ARC-COMBAT-1945). The status line names the outcome; a killed NPC can be looted (Alt in combat mode, a plain click out of it).
 public partial class TerrainViewerApp
 {
-    private AreaCombatHost? _combatHost;
+    private protected AreaCombatHost? _combatHost;
     // ARC-WORLD-036: the effect rules of the hero's start tables, for the followers' effects (null without --hero).
-    private Func<int, Arcanum.Data.Characters.EffectRule?>? _areaEffectRules;
-    private string? _attackNotice;
-    private AttackGoal? _attack;
+    private protected Func<int, Arcanum.Data.Characters.EffectRule?>? _areaEffectRules;
+    private protected string? _attackNotice;
+    private protected AttackGoal? _attack;
     // Left Alt as the key events report it (a follower is attacked only with left Alt, FA2).
     private bool _leftAltHeld;
     // Tests set the held aim key and Shift that a native click would read from the keyboard.
-    private HitLocation? _attackAimForSelfTest;
+    private protected HitLocation? _attackAimForSelfTest;
     // ARC-COMBAT-012: the line-of-fire smoke lends the hero a reach beyond 1 (no kit holds a reach weapon); the struck object is in
     // the hero's real reach.
-    private int? _attackReachForSelfTest;
+    private protected int? _attackReachForSelfTest;
     // ARC-COMBAT-012: the entity the last line of fire struck instead of the goal's target.
-    private string? _lineOfFireStruck;
+    private protected string? _lineOfFireStruck;
 
     private int HeroReach(SessionHeroAttack? hero) => _attackReachForSelfTest ?? hero?.Range ?? 1;
 
     /// <summary>One attack goal: its target, the aim, and either the walk to reach it or the attack animation playing (or the
     /// 5 ms pause before the auto-attack repeat).</summary>
-    private sealed class AttackGoal(AreaObjectRecord row, string entity, HitLocation? aim)
+    private protected sealed class AttackGoal(AreaObjectRecord row, string entity, HitLocation? aim)
     {
         public AttackGoal(AreaCombatTarget target, SessionCritterCombat combat, HitLocation? aim) : this(target.Row, target.Entity, aim)
         {
@@ -101,7 +101,7 @@ public partial class TerrainViewerApp
     }
 
     // ARC-WORLD-106: a made item's prototype fields for the NPC combat host, from the barter data (null while it loads).
-    private Arcanum.Data.Combat.CombatFields? CombatPrototype(int prototype)
+    private protected Arcanum.Data.Combat.CombatFields? CombatPrototype(int prototype)
     {
         AdoptBarterData();
         return _barterData?.Data?.Prototype(prototype);
@@ -119,7 +119,7 @@ public partial class TerrainViewerApp
 
     private static long Milliseconds(SimulationTime time) => (long)(time.Value.Numerator * 1000 / time.Value.Denominator);
     // ARC-DEV-125: the clock of the rules the hero's systems and the animations run on (the frame's world milliseconds in play).
-    private long WorldMilliseconds() => Milliseconds(WorldTime);
+    private protected long WorldMilliseconds() => Milliseconds(WorldTime);
 
     /// <summary>Tracks left Alt from the key events (the mouse event only says that some Alt is held).</summary>
     private void TrackAttackModifiers(InputEventKey key)
@@ -130,10 +130,10 @@ public partial class TerrainViewerApp
     // A key-up lost to a focus change cannot leave left Alt held: Alt must still be down.
     private bool LeftAltHeld => _leftAltForSelfTest || _leftAltHeld && Godot.Input.IsKeyPressed(Key.Alt);
     // Tests set the left Alt a native click would read from the keyboard.
-    private bool _leftAltForSelfTest;
+    private protected bool _leftAltForSelfTest;
 
     /// <summary>ARC-COMBAT-005: a companion of the shown map (it moves with its own actor); attacking one is not ready.</summary>
-    private bool IsAreaCompanion(AreaObjectKey key) => _areaCompanions?.Companions.Any(c => c.Speaker.Row.Key == key) == true;
+    private protected bool IsAreaCompanion(AreaObjectKey key) => _areaCompanions?.Companions.Any(c => c.Speaker.Row.Key == key) == true;
 
     private HitLocation? HeldAim()
     {
@@ -150,7 +150,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-076 (MIG3): the NPC drawn as <paramref name="key"/> by identity: a row of a held map, else a companion carried
     /// here whose home map is not held (asked by its entity, which reads that map once).</summary>
-    private AreaCombatTarget? AreaTargetOf(AreaObjectKey key) =>
+    private protected AreaCombatTarget? AreaTargetOf(AreaObjectKey key) =>
         _combatHost!.Target(_areaSession!, key)
         ?? (_areaCompanions?.Companions.FirstOrDefault(c => c.Key == key) is { } visitor ? _combatHost.Target(_areaSession!, visitor.Entity) : null);
 
@@ -160,7 +160,7 @@ public partial class TerrainViewerApp
     /// True when the hero entered combat mode (the caller's attack branch then takes the press).
     /// </summary>
     // (The original does it before the type switch of its click decision, 0x54ED30.)
-    private bool EnterCombatModeForAttacker(Vector2 screen, bool alt, bool shift)
+    private protected bool EnterCombatModeForAttacker(Vector2 screen, bool alt, bool shift)
     {
         if (HeroInCombatMode || !AttackMapActive || _areaSession is not { } session || _combatHost is null || session.QueryHero() is null) return false;
         if (AreaObjectAtScreen(screen) is not { } key || AreaTargetOf(key) is not { } target) return false;
@@ -173,7 +173,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-COMBAT-1943: the hero's Body of Air (spell flag 0x4) and polymorph (0x20000) flags the click rules read (what the spells wrote on the hero; false with no session).</summary>
-    private (bool BodyOfAir, bool Polymorphed) HeroClickSpells()
+    private protected (bool BodyOfAir, bool Polymorphed) HeroClickSpells()
     {
         if (_areaSession is not { } session) return default;
         var spell = session.QueryObjectFlags(SessionSpellCaster.Hero).Spell(0);
@@ -181,7 +181,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-COMBAT-1943 (the hero click decision): a click that would attack while the hero is in Body of Air builds no goal and shows line 25 of intgame.mes in the message bar (text kind 6). True when the hero is in that form.</summary>
-    private bool RefuseAttackInBodyOfAir()
+    private protected bool RefuseAttackInBodyOfAir()
     {
         if (!HeroClickSpells().BodyOfAir) return false;
         ShowBodyOfAirMessage();
@@ -189,7 +189,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The last line 25 shown for a refused attack (the smoke reads it: a hover-kind entry is not stored in the log).</summary>
-    private string? _bodyOfAirLine;
+    private protected string? _bodyOfAirLine;
 
     private void ShowBodyOfAirMessage()
     {
@@ -221,7 +221,7 @@ public partial class TerrainViewerApp
     /// The combat-mode click on the NPC <paramref name="target"/> (a press on its body, or ARC-COMBAT-1945 the release over a follower's portrait, 0x56A9D0 → 0x54EA80 → 0x54ED30): true when the click belongs to combat (an attack, a
     /// refused one). A follower, a companion that moves with its own actor included, is attacked only with left Alt held.
     /// </summary>
-    private bool AttackCritterClick(AreaCombatTarget target, bool alt, bool shift)
+    private protected bool AttackCritterClick(AreaCombatTarget target, bool alt, bool shift)
     {
         // FA6: a hero that cannot act (stoned, stunned, paralysed, unconscious, dead) does nothing with the click.
         if (_areaSession!.QueryHeroLife() is not { Status.IsActive: true })
@@ -302,7 +302,7 @@ public partial class TerrainViewerApp
     private AreaObjectTargets? _objectTargets;
     private object? _objectTargetsStamp;
 
-    private AreaObjectTargets? ObjectTargets()
+    private protected AreaObjectTargets? ObjectTargets()
     {
         // The exterior and the cave have no session portals (map mode binds them): their containers and scenery are targets all the same.
         if (!AttackMapActive || _readyArea is not { } area) return null;
@@ -325,7 +325,7 @@ public partial class TerrainViewerApp
         AttackMapActive && HeroInCombatMode && AreaObjectAtScreen(screen) is { } key && AreaObjectAttackClick(key, shift);
 
     /// <summary>The Alt attack click on the object <paramref name="key"/> once the press picked it (<see cref="TryAreaObjectAttack"/>): true when the click belongs to combat.</summary>
-    private bool AreaObjectAttackClick(AreaObjectKey key, bool shift)
+    private protected bool AreaObjectAttackClick(AreaObjectKey key, bool shift)
     {
         if (!AttackMapActive || !HeroInCombatMode) return false;
         AreaObjectAttackTarget? target = ObjectTargets()?.Target(_areaSession!, key, AreaTrapped);
@@ -435,7 +435,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-COMBAT-010: the shown map as a drop reads it now: the step evidence with the doors' runtime passage, the map's
     /// rows less what the session destroyed or switched off, the dead as the session and the map data know them, and the hero's and
     /// the companions' live cells. Null without the actor.</summary>
-    private AreaDropMap? AreaDropMapNow()
+    private protected AreaDropMap? AreaDropMapNow()
     {
         if (_worldActor.Session is not AreaGridSession session || _readyArea is not { } area || _areaSession is not { } owner) return null;
         var occupancy = AreaPcOccupancy() ?? AreaOccupancy.None;
@@ -453,15 +453,15 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-WORLD-065: the shown map's objects the session destroyed or switched off (the same set while nothing changed);
     /// the original's object lists skip them, so they block no step (ledger FC1–FC3).</summary>
-    private IReadOnlySet<AreaObjectKey> AreaRemovedObjects() => PcOverlay.Removed();
+    private protected IReadOnlySet<AreaObjectKey> AreaRemovedObjects() => PcOverlay.Removed();
 
     // ARC-RENDER-3126: one object's membership of AreaRemovedObjects, without walking every object of the map.
     private bool AreaIsRemoved(AreaObjectKey key) => PcOverlay.IsRemoved(key);
 
     /// <summary>ARC-WORLD-016/065/092/1436: the PC's live overlay, the one <see cref="AreaPcOverlay"/> of Arcanum.World the headless quest kit's hero uses too.</summary>
-    private AreaOccupancy? AreaPcOccupancy() => PcOverlay.Pc();
+    private protected AreaOccupancy? AreaPcOccupancy() => PcOverlay.Pc();
 
-    private AreaPcOverlay? _pcOverlay;
+    private protected AreaPcOverlay? _pcOverlay;
     private AreaPcOverlay PcOverlay => _pcOverlay ??= new(new ViewerPcOccupancyLive(this));
 
     /// <summary>ARC-SCRIPT-4325: the viewer's side of the PC's overlay: its hosts, read where they are now.</summary>
@@ -478,13 +478,13 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-COMBAT-011: whether a row's use script is a trap (OD6), through the shown map's use-script host; false without
     /// script content (the status line then cannot say that a trap goes off).</summary>
-    private bool AreaTrapped(AreaObjectRecord row) => _readyArea is { } area && UseScriptHost(area.Snapshot)?.IsTrap(row) == true;
+    private protected bool AreaTrapped(AreaObjectRecord row) => _readyArea is { } area && UseScriptHost(area.Snapshot)?.IsTrap(row) == true;
 
     /// <summary>
     /// ARC-DEV-187 (MIG13 S13a): the hero's stun is its goal 57 on the table (the session starts it with the life step, which interrupts the hero's other runs; the hero host's step ends it and clears the bit): nothing to do here
     /// when the run exists; without one (no hero host, or the start was refused) the bit ends at once as before.
     /// </summary>
-    private void HeroStunned(GameSessionOwner owner)
+    private protected void HeroStunned(GameSessionOwner owner)
     {
         if (HeroRunsHost()?.StunRun is not null) { GD.Print("ARC-DEV-187 hero stun is a run of the table"); return; }
         EndStun(owner, SessionLifeTarget.Hero, "hero");
@@ -502,7 +502,7 @@ public partial class TerrainViewerApp
 
     // ARC-COMBAT-009: the original keeps a critter stunned while its stun animation (goal 57) runs. ARC-COMBAT-1741: the viewer plays it where the body's art has it; this fallback ends the stun at once
     // for a stun with no run (no AI host or hero host, or the start refused), as the session's contract has it for an animation that could not start.
-    private static void EndStun(GameSessionOwner owner, SessionLifeTarget target, string who)
+    private protected static void EndStun(GameSessionOwner owner, SessionLifeTarget target, string who)
     {
         var cleared = owner.ClearStun(owner.Version, target);
         GD.Print($"ARC-COMBAT-009 stun-ended who={who} disposition={cleared.Disposition} (no stun run to play the animation)");
@@ -512,7 +512,7 @@ public partial class TerrainViewerApp
     /// ARC-DEV-181 (MIG13 S12a): the hero's attack is goal 18 of the goal table (goal 19 once the target is in reach), started by the object click as the talk, the use and the pickup are: <see cref="HeroRequests"/> decides the goal
     /// (GS26), the host starts it (GS27). The goal's nodes test the reach, walk the hero within it (the walk goal 3 to the planner's approach cell) and swing; the hit, the animation, the action points and the repeat are the ports below.
     /// </summary>
-    private void StartAttackGoal(AttackGoal goal)
+    private protected void StartAttackGoal(AttackGoal goal)
     {
         if (_worldActor.Session is not AreaGridSession || _areaSession is null || HeroRunsHost() is null) { CancelAreaAttack("no actor"); return; }
         _attackOwner = _areaSession;
@@ -525,7 +525,7 @@ public partial class TerrainViewerApp
     /// <summary>
     /// ARC-COMBAT-3609 (the PC victim's response 0x4A9AD0, ledger ATB3–ATB5): the attacked hero attacks <paramref name="attacker"/> back (<see cref="HeroStartsAttackBack"/>). A dead attacker is not attacked.
     /// </summary>
-    private void HeroAttacksBack(string attacker)
+    private protected void HeroAttacksBack(string attacker)
     {
         if (_areaSession is { } owner && _combatHost?.Target(owner, attacker) is { Dead: false, Build.Combat: { } combat } npc) HeroStartsAttackBack(new(npc, combat, null));
     }
@@ -573,7 +573,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The target string the attack goal holds: the target's session entity (the viewer's one attack names it).</summary>
-    private static string AttackTargetOf(AttackGoal goal) => "atk:" + goal.Entity;
+    private protected static string AttackTargetOf(AttackGoal goal) => "atk:" + goal.Entity;
 
     /// <summary>The attack the goal's string names (the one attack the hero has), or null. ARC-DEV-317: a restored attack run is adopted (<see cref="AdoptRestoredAttack"/>).</summary>
     private AttackGoal? AttackGoalOf(string target) => _attack is { } goal ? AttackTargetOf(goal) == target ? goal : null : AdoptRestoredAttack(target);
@@ -608,17 +608,7 @@ public partial class TerrainViewerApp
     internal bool AttackApproaching => HeroRunsHost()?.AttackWalking == true;
 
     // Self-test knobs (ARC-DEV-181): the line-of-fire smoke makes the goal's reach test pass although the line is blocked (as when the line changed after the test), so the hit meets the blocker.
-    private bool _attackAlwaysInReachForSelfTest;
-
-    /// <summary>ARC-DEV-181 (smokes): the click starts the goal, whose first step comes on the next table tick; the smoke ticks until the hero walks or swings, or the attack is over.</summary>
-    internal void AttackSettleForSelfTest(int limit = 60)
-    {
-        for (var i = 0; i < limit && _attack is { Player: null } && !AttackApproaching; i++)
-        {
-            _areaSmokeTime++; SmokeTickHeroRuns();
-            WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-        }
-    }
+    private protected bool _attackAlwaysInReachForSelfTest;
 
     // ---- the ports of the attack goals (IAreaHeroRunsViewer) ----
 
@@ -910,7 +900,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-COMBAT-012/015: the attack takes the original's ranged path (RA1: the throwing skill or a reach above 1).</summary>
-    private bool RangedPath(SessionHeroAttack? hero) => HeroReach(hero) > 1 || hero?.Skill == CombatSkill.Throwing;
+    private protected bool RangedPath(SessionHeroAttack? hero) => HeroReach(hero) > 1 || hero?.Skill == CombatSkill.Throwing;
 
     /// <summary>ARC-COMBAT-012: the line of fire from the tile <paramref name="from"/> (world cell) to the target's (0x4ADE00), from the
     /// tile's centre (the hero stands settled, so no pixel offset); null without the shown map's line-of-fire view or target cell.</summary>
@@ -943,7 +933,7 @@ public partial class TerrainViewerApp
     /// but the target stopping it), for every weapon, a melee one next to its target too. A map without a line-of-fire view tests the
     /// reach alone.
     /// </summary>
-    private bool InAttackReach(AreaObjectRecord target, CellCoord from, SessionHeroAttack hero)
+    private protected bool InAttackReach(AreaObjectRecord target, CellCoord from, SessionHeroAttack hero)
     {
         var reach = HeroReach(hero);
         var distance = Chebyshev(target, (from.X, from.Y));
@@ -956,14 +946,14 @@ public partial class TerrainViewerApp
     /// <summary>ARC-COMBAT-012: the shown map as the line of fire reads it now: the step evidence's tiles, the map's rows less what the
     /// session destroyed or switched off, the dead as the session and the map data know them, the doors' and windows' session state,
     /// and the companions on their live cells.</summary>
-    private AreaLineOfFire? AreaLineOfFireNow() =>
+    private protected AreaLineOfFire? AreaLineOfFireNow() =>
         Arcanum.World.AreaLineOfFireNow.Build(_worldActor.Session as AreaGridSession, _readyArea?.Snapshot.Objects, _areaSession, AreaPcOccupancy(), _areaCompanions, _aiHost, ObjectTargets(), _combatHost, CurrentAreaMap, _areaPortals);
 
     /// <summary>ARC-COMBAT-012: the shot strikes the object that stopped the line of fire: an NPC through the critter attack (its own
     /// rolls), a door, window, container, scenery or trap through the object attack, and since ARC-COMBAT-015 a wall, which takes the
     /// shot and nothing else (ledger RH5); striking an NPC without combat values is not ready, and the goal ends without
     /// a hit. A companion on the line is struck like any critter (ARC-COMBAT-2568, RH6). The goal's reach test (RH1) admits only a clear line, so a blocker shows up here only when the line changed after it.</summary>
-    private void StrikeBlocker(AttackGoal goal, AreaObjectRecord blocker, AreaGridSession session, bool inBed = false)
+    private protected void StrikeBlocker(AttackGoal goal, AreaObjectRecord blocker, AreaGridSession session, bool inBed = false)
     {
         var owner = _areaSession!;
         var cell = session.Chart.ToWorld(session.State.CommittedCell);
@@ -1078,7 +1068,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-TECHNOLOGY-3869: the seed the next hero strike on a critter starts its rolls from (null outside a smoke); the strike takes it.</summary>
-    private ulong? _heroAttackSeedForSelfTest;
+    private protected ulong? _heroAttackSeedForSelfTest;
 
     /// <summary>
     /// ARC-RENDER-2011 (ledger RH9): the weapon's own effect of <paramref name="kind"/> (<see cref="WeaponHitEffectRules.Begin"/> at the attack animation's start; <see cref="WeaponHitEffectRules.Swing"/> in the strike) on the hero, with
@@ -1098,7 +1088,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-COMBAT-005: the hero's attack on <paramref name="struck"/> as the session sees it now (its worn items, cell and the
     /// shown map for drops).</summary>
-    private SessionAttack CritterAttack(AttackGoal struck, int distance, SessionLineOfFire? line, bool inBed = false)
+    private protected SessionAttack CritterAttack(AttackGoal struck, int distance, SessionLineOfFire? line, bool inBed = false)
     {
         var owner = _areaSession!;
         // ARC-COMBAT-008: the two sides' worn items with their durability values, so the attack wears them (ARC-COMBAT-007).
@@ -1210,7 +1200,7 @@ public partial class TerrainViewerApp
         if (_readyMode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) TickScriptSounds();
     }
 
-    private void LevelAreaFollowers(SessionExperienceAward? award)
+    private protected void LevelAreaFollowers(SessionExperienceAward? award)
     {
         // ARC-UI-046: the hero's level-up messages come first, as the source posts them before passing the step on.
         ShowLevelUps(award);
@@ -1273,7 +1263,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Stops the attack goal (a new click, the stick, a dialog, the map or the hero's state); <paramref name="why"/>
     /// goes to the status line.</summary>
-    private void CancelAreaAttack(string? why)
+    private protected void CancelAreaAttack(string? why)
     {
         // The hero's attack run on the table ends with it (its walk's route stops).
         try { _heroRunsHost?.EndAttack("ROUTE_STOPPED_BY_ATTACK_END"); }
@@ -1297,14 +1287,14 @@ public partial class TerrainViewerApp
     // The fallen bodies of the shown map (an NPC the session killed or knocked out, drawn in its pose in place of its T0 body; the
     // frame its animation shows, ARC-RENDER-040), the poses read so far, the dying animation each kill chose, and the frame repository
     // with the poses added.
-    private Dictionary<AreaObjectKey, AreaDrawCommand> _fallenBodies = [];
+    private protected Dictionary<AreaObjectKey, AreaDrawCommand> _fallenBodies = [];
     private readonly Dictionary<(int Map, string Entity, int Animation), AreaFallenLoad> _fallenPoses = [];
-    private readonly Dictionary<(int Map, string Entity), int> _deathAnimations = [];
-    private (AreaLoadResult Area, AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals)? _areaOverlay;
+    private protected readonly Dictionary<(int Map, string Entity), int> _deathAnimations = [];
+    private protected (AreaLoadResult Area, AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals)? _areaOverlay;
     private object? _fallenStamp;
 
     /// <summary>The shown map's frames with the fallen poses read so far (one instance per published map).</summary>
-    private IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFrames()
+    private protected IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFrames()
     {
         var area = _readyArea ?? throw new InvalidOperationException("AREA_NOT_PUBLISHED");
         if (_areaOverlay is not { } overlay || !ReferenceEquals(overlay.Area, area))
@@ -1321,13 +1311,9 @@ public partial class TerrainViewerApp
         return overlay.Frames;
     }
 
-    /// <summary>The poses added to the shown map's repository: they may be resident besides its own frames.</summary>
-    private (int Frames, long Bytes) AreaOverlayExtra() => _areaOverlay is { } overlay && ReferenceEquals(overlay.Area, _readyArea)
-        ? (overlay.Frames.AddedCount, overlay.Frames.AddedBytes) : (0, 0);
-
     /// <summary>The bodies drawn away from their T0 command: companions where they stand, then the fallen bodies (a companion's
     /// own command wins), then the portals on another frame.</summary>
-    private IReadOnlyList<AreaDrawCommand>? AreaMovingCommands()
+    private protected IReadOnlyList<AreaDrawCommand>? AreaMovingCommands()
     {
         var companions = AreaCompanionCommands();
         // ARC-WORLD-092: the NPCs the AI walked, after the companions (a fallen body where it stands).
@@ -1366,7 +1352,7 @@ public partial class TerrainViewerApp
     /// fall after a reload), or the fall-down animation while unconscious, played from the moment the view sees it and then held on its
     /// last frame (ARC-RENDER-040, <see cref="ObserveLying"/>). Recomputed when the session or the map changes or a played frame does;
     /// a pose that cannot be read leaves the T0 body and says why once.</summary>
-    private void SyncAreaCombatBodies()
+    private protected void SyncAreaCombatBodies()
     {
         if (_readyArea is not { } area || _areaSession is not { } session || _combatHost is null || _inventoryHost is null
             || _inventoryHost.Maps.FirstOrDefault(m => m.RuntimeMap == area.Snapshot.RuntimeMap) is not { } map0)
@@ -1429,7 +1415,7 @@ public partial class TerrainViewerApp
         _aiHost is { } host && host.Scene.RuntimeMap == runtimeMap ? host.ArtOf(entity) : null;
 
     /// <summary>ARC-DEV-370: an NPC's row of the shown map with the one-row-or-whole map that holds it: a map NPC's from the inventory host's map, else a created critter's own.</summary>
-    private (AreaInventoryMap Map, AreaObjectRecord Row)? NpcRowOf(AreaLoadResult area, string entity)
+    private protected (AreaInventoryMap Map, AreaObjectRecord Row)? NpcRowOf(AreaLoadResult area, string entity)
     {
         if (_inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == area.Snapshot.RuntimeMap) is { } map && map.TryGetRow(entity, out var row)) return (map, row);
         foreach (var made in CreatedCritterMaps()) if (made.TryGetRow(entity, out var own)) return (made, own);
@@ -1438,7 +1424,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-137: the ART clip of an NPC's fall, get-up or dying animation (frames and rate) for the critter-state goals' timing; null for any other animation (the stun's 23 is read
     /// since ARC-COMBAT-1741) or when the pose does not read.</summary>
-    private Arcanum.Simulation.Ai.AiAnimationClip? NpcAnimationClip(string entity, int animation)
+    private protected Arcanum.Simulation.Ai.AiAnimationClip? NpcAnimationClip(string entity, int animation)
     {
         // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own; no ART, no clip: the stun ends at once).
         // ARC-COMBAT-3979: the timed random fidget plays the stand ART.

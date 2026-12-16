@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private const string KerghanTalkCode = "ARC-SCRIPT-2504";
     private const int KerghanScript = 1105;

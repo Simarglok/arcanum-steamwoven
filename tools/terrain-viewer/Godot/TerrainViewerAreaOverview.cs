@@ -7,9 +7,9 @@ namespace Arcanum.TerrainViewer;
 // ARC-RENDER-034: the terrain overview beyond a window's core, bound at each publication of a map loaded as a window.
 public partial class TerrainViewerApp
 {
-    private AreaOverviewLayer? _overviewLayer;
-    private AreaTerrainOverview? _mapOverview;
-    private string? _mapOverviewFailure;
+    private protected AreaOverviewLayer? _overviewLayer;
+    private protected AreaTerrainOverview? _mapOverview;
+    private protected string? _mapOverviewFailure;
 
     // A cleared scene (a load starting, a failure) shows no overview of the map it left.
     private void RetireAreaOverview()

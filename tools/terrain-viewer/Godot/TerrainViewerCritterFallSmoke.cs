@@ -10,7 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-248 (B13, smoke plan SM11) native observation (stage "critter-fall", only when named, map mode with --hero, AI on, the Crash Site): a running animal killed by a spell lies where
     // its body is drawn, the pool of blood and the session on one cell. The hero learns a damaging college spell, the weakest animal is told of the hero's attack and runs at him from

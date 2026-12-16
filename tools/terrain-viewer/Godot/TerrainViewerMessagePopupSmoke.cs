@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-UI-3740, a part of the bar toggle smoke (the bar hidden by F10): an encumbrance entry with the player's text goes
     /// through the production post and shows the compact popup (container, icon, text, sound 3004) without the bar's background art; it

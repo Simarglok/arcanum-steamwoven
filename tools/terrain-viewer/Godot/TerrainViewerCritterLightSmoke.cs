@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-353 (V7d second part, ledger LT10, LT12) native observation (stage "critter-light", only when named, on a lit map where an NPC carries
     // a saved light): the light of an NPC is not one of the sector's fixed lights; it is carried with the NPC, so

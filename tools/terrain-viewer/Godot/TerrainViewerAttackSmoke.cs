@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-COMBAT-2435: the random seed the held-throw smoke starts from (a throw of the smoke hero at its tile hits at it; the 4th draw of the seed, the hit roll, is 1; ARC_SMOKE_THROW_SEED overrides it).
     private const ulong ThrowSmokeSeed = 727;

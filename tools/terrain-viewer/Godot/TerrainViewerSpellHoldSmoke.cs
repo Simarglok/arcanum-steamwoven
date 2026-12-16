@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-304 (SM09, B11) native observation (stage "hold-hero", only when named, with --hero, on the Crash Site window): the spells that write the hold flags (ARC-DEV-302) hold the hero
     // as the executable's rules say (the S13b read, GT145–GT153). A spell cast by a script with no caster (so no casting goal replaces the walk) writes each flag through the cast host's ObjFlag

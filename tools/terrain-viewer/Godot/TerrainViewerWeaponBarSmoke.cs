@@ -9,12 +9,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    // ARC-UI-2304: forces the strip's weapon parts off (the diagnostic pane takes the weapon again), for the "before" capture only.
-    private bool _weaponStripOffForSelfTest;
-    // ARC-UI-2311: hides the strip's counters, for the "before" capture only.
-    private bool _barCountersOffForSelfTest;
 
     /// <summary>ARC-UI-2311: the label's rectangle is the slot's width and centred on the slot (a label is at least its line high and grows around the middle).</summary>
     private static bool InSlot(Rect2? shown, (int X, int Y, int Width, int Height) slot) =>

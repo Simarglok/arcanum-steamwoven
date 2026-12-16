@@ -31,7 +31,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private HdFrameSource? _hdSource;
-    private VisualProfileSettingsStore? _visualStore;
+    private protected VisualProfileSettingsStore? _visualStore;
     // What decided the startup profile, the active pack line and the last request's save outcome.
     private string _visualOrigin = "default";
     private string _visualPack = "not chosen at startup";
@@ -39,11 +39,11 @@ public partial class TerrainViewerApp
     private HdPackSourceChoice? _hdPackChoice;
     // ARC-DEV-350: the startup problem the box tells the player once the scene is up.
     private string? _hdPackProblem;
-    private HdPackProblemPanel? _hdPackProblemPanel;
-    private Action? _hdPackProblemQuitForSelfTest;
+    private protected HdPackProblemPanel? _hdPackProblemPanel;
+    private protected Action? _hdPackProblemQuitForSelfTest;
     // The last request's save outcome, and an ignored H (cleared by the next request or palette close).
     private string? _visualNotice;
-    private string? _visualKeyNotice;
+    private protected string? _visualKeyNotice;
 
     private bool AutomatedVisualRun => _automatedHost || _nativeSmoke || SelfTestBootstrap || ViewerAutomatedStorage.Automated;
 
@@ -122,7 +122,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-350: opens the box with the startup HD pack problem (once, above every window): Continue goes on with the Legacy graphics,
     /// Close game ends the program. A test run may take over the quit.</summary>
-    private void ShowHdPackProblem(string message)
+    private protected void ShowHdPackProblem(string message)
     {
         if (_hdPackProblemPanel is null)
         {
@@ -166,13 +166,13 @@ public partial class TerrainViewerApp
     /// reports it. The canvas commits it once the visible frames are ready, or after the bounded wait.
     /// ARC-UI-2221: the other value than the saved HD value (the one setting, written at every request, so a pending switch is covered); the
     /// canvas profile can differ from it (a pack-problem fallback, an ARC_VISUAL_PROFILE override), and toggling from that would write the saved value again.</summary>
-    private VisualRequestOutcome RequestVisualToggle(string via) => _canvas is null ? VisualRequestOutcome.NoOp : RequestVisualProfile(VisualToggleTarget(_gameSettings.HdInterface), via);
+    private protected VisualRequestOutcome RequestVisualToggle(string via) => _canvas is null ? VisualRequestOutcome.NoOp : RequestVisualProfile(VisualToggleTarget(_gameSettings.HdInterface), via);
 
     /// <summary>ARC-UI-2221: what a toggle asks for: the other value than the saved HD value.</summary>
     internal static VisualProfile VisualToggleTarget(bool savedHd) => savedHd ? VisualProfile.Legacy : VisualProfile.Hd;
 
     /// <summary>ARC-UI-089: requests <paramref name="target"/> (an HD request names its target; the toggle asks for the other one).</summary>
-    private VisualRequestOutcome RequestVisualProfile(VisualProfile target, string via)
+    private protected VisualRequestOutcome RequestVisualProfile(VisualProfile target, string via)
     {
         if (_canvas is null) return VisualRequestOutcome.NoOp;
         var outcome = _canvas.RequestVisualProfile(target);
@@ -213,7 +213,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-089: per frame, the interface art follows the active pack and the HD interface setting (ARC-UI-095: its own saved
     /// switch, not the visual profile).</summary>
-    private void SyncInterfaceHd()
+    private protected void SyncInterfaceHd()
     {
         // Windows that draw interface textures by hand repaint once when the switch or the pack changed.
         EnsureHdTextFont();
@@ -238,7 +238,7 @@ public partial class TerrainViewerApp
     internal int SteamwovenWorldZoomStep => SteamwovenWorldZoom.Resolve(_gameSettings.WorldZoomStep, SteamwovenWorldScale());
 
     /// <summary>ARC-UI-3059: per frame, the camera shows the step (a resize or a change of look moves the cap) and goes back to the diagnostic preference when the look ends. The Fit view of the palette is a session view and is left alone.</summary>
-    private void SyncSteamwovenWorldZoom()
+    private protected void SyncSteamwovenWorldZoom()
     {
         if (_camera is null || !IsWorld || _readyActorPlan is null) return;
         var active = SteamwovenWorldZoomActive;
@@ -267,7 +267,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-UI-2936: per frame, the window's content scale follows the look. In the composition the window is a virtual screen of 800 n × 600 n pixels (n = ceil(s), viewport mode, aspect keep): every interface part keeps
     /// its whole-factor layout at n, the world is drawn at the composition's scale, Godot centres the picture, reduces it smoothly to s and leaves the rest black, and the pointer is mapped back by the window. The
     /// camera's zoom follows the same factor (<see cref="OriginalComposition.ZoomScale"/>).</summary>
-    private void SyncOriginalComposition()
+    private protected void SyncOriginalComposition()
     {
         var window = GetWindow();
         var wanted = OriginalCompositionWanted;
@@ -314,11 +314,11 @@ public partial class TerrainViewerApp
     internal static bool RelitLookWanted(VisualProfile? profile) => profile == VisualProfile.Hd;
 
     // Set only by the HD identity smoke (HD equals Legacy pixel for pixel), which needs the look out of the way.
-    private bool _relitLookHeld;
+    private protected bool _relitLookHeld;
 
     /// <summary>Per frame, the relit look follows the active visual profile. A change refreshes the lights the shaders read; with the look off
     /// nothing about the draw differs from Legacy.</summary>
-    private void SyncRelitLook()
+    private protected void SyncRelitLook()
     {
         var want = !_relitLookHeld && RelitLookWanted(_canvas?.VisualProfile);
         if (want == AreaRelight.Look) return;

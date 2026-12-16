@@ -85,11 +85,11 @@ public partial class TerrainViewerApp
     private string? _renderingDriver;
 
     /// <summary>ARC-DEV-3333: the texture counter, unless the driver's one is broken.</summary>
-    private long TextureMemoryBytes()
+    private protected long TextureMemoryBytes()
         => ViewerResourceLine.TextureBytes(_renderingDriver ??= RenderingServer.GetCurrentRenderingDriverName(),
             () => (long)Performance.GetMonitor(Performance.Monitor.RenderTextureMemUsed));
 
-    private ViewerSoakSample ReadResourceSample(int elapsed)
+    private protected ViewerSoakSample ReadResourceSample(int elapsed)
     {
         long Monitor(Performance.Monitor monitor) => (long)Performance.GetMonitor(monitor);
         using var process = Process.GetCurrentProcess();

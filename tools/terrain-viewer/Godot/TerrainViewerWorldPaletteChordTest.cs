@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-INPUT-001 AC2/AC3: Ctrl+Shift+F9 and the WORLD keyboard route through
     /// the production callback, with independent literal expectations. SIMULATION:

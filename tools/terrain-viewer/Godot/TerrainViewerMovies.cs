@@ -20,19 +20,19 @@ namespace Arcanum.TerrainViewer;
 // under it; combat music keeps playing, and the pair the unlock requests starts afresh.
 public partial class TerrainViewerApp
 {
-    private AreaMoviePanel? _moviePanel;
-    private MoviePlayback? _moviePlayback;
-    private readonly Queue<MovieItem> _movieQueue = new();
-    private bool _startupMoviesDone;
+    private protected AreaMoviePanel? _moviePanel;
+    private protected MoviePlayback? _moviePlayback;
+    private protected readonly Queue<MovieItem> _movieQueue = new();
+    private protected bool _startupMoviesDone;
     // ARC-UI-3604: the running queue holds a movie (not the loading picture alone), and the session whose sound it locked.
     private bool _movieLocksSound;
     private GameSessionOwner? _movieLockedSession;
     // ARC-UI-3453: why the start-up movies are skipped (the command line or the launcher settings), null to play them.
-    private string? _startupMoviesSkip;
+    private protected string? _startupMoviesSkip;
 
     /// <summary>One entry of a movie queue: a number of the movie table (0x40DE70), a movie by its path (0x40DEE0, the two logos) or the
     /// start-up loading picture (ARC-UI-3501).</summary>
-    private readonly record struct MovieItem(int Number, string? VirtualPath, bool Picture = false)
+    private protected readonly record struct MovieItem(int Number, string? VirtualPath, bool Picture = false)
     {
         public override string ToString() => Picture ? "picture" : VirtualPath ?? Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
@@ -42,7 +42,7 @@ public partial class TerrainViewerApp
     /// first menu; its only condition is its table row).</summary>
     private static IReadOnlyList<MovieItem> StartupMovieItems() =>
         [.. AreaMovieTable.LogoPaths().Select(path => new MovieItem(0, path)), new MovieItem(0, null, Picture: true), new MovieItem(AreaMovieTable.StartupMovie, null)];
-    private bool _movieActive;
+    private protected bool _movieActive;
     // ARC-INPUT-2647: the key whose press skipped a movie; its release is taken by the movie cover too.
     private Key _movieSkipKey;
     private Action? _movieDone;
@@ -51,18 +51,18 @@ public partial class TerrainViewerApp
     private AreaMovieTable? _movieTable;
     private string? _movieTableModule;
     private string? _movieCache;
-    private IMovieSource? _movieSourceForSelfTest;
-    private AreaMovieTable? _movieTableForSelfTest;
-    private Func<int, string?, string?>? _moviePathForSelfTest;
-    private bool _moviesForSelfTest;
-    private string? _movieStatus;
-    private int _moviesPlayed, _moviesSkipped, _moviesFailed;
+    private protected IMovieSource? _movieSourceForSelfTest;
+    private protected AreaMovieTable? _movieTableForSelfTest;
+    private protected Func<int, string?, string?>? _moviePathForSelfTest;
+    private protected bool _moviesForSelfTest;
+    private protected string? _movieStatus;
+    private protected int _moviesPlayed, _moviesSkipped, _moviesFailed;
     // ARC-SCRIPT-1241: the movies the scripts' fades asked for and the viewer has not started yet, in order (a run with two movie fades plays them one after the other).
-    private readonly Queue<AreaScriptFade> _scriptFades = new();
-    private int _scriptFadesPlayed;
+    private protected readonly Queue<AreaScriptFade> _scriptFades = new();
+    private protected int _scriptFadesPlayed;
 
     /// <summary>A movie covers the game: it owns the input and the world stands still under it.</summary>
-    private bool MovieCovering => _movieActive;
+    private protected bool MovieCovering => _movieActive;
 
     private IMovieSource MovieSource() => _movieSourceForSelfTest ?? (_movieSource ??= FfmpegMovieSource.Locate());
 
@@ -80,7 +80,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Why movies cannot play (null: they can): not the game build, no decoder program, or no movie table in the shown module.</summary>
-    private string? MovieRefusal()
+    private protected string? MovieRefusal()
     {
         if (!MoviesEnabled) return NotGameBuildRefusal;
         if (MovieSource() is FfmpegMovieSource { HasDecoder: false }) return $"movies need ffmpeg (install it or set {FfmpegLocator.EnvironmentVariable})";
@@ -97,10 +97,10 @@ public partial class TerrainViewerApp
 
     /// <summary>Plays <paramref name="numbers"/> one after another on the movie screen, each ended by a key or by its last frame, then runs
     /// <paramref name="done"/>. False, and nothing started (the caller goes on at once), when movies cannot play or are off for this run.</summary>
-    private bool PlayMovies(IReadOnlyList<int> numbers, int track, Action? done, string reason)
+    private protected bool PlayMovies(IReadOnlyList<int> numbers, int track, Action? done, string reason)
         => PlayMovieItems([.. numbers.Select(number => new MovieItem(number, null))], track, done, reason);
 
-    private bool PlayMovieItems(IReadOnlyList<MovieItem> numbers, int track, Action? done, string reason)
+    private protected bool PlayMovieItems(IReadOnlyList<MovieItem> numbers, int track, Action? done, string reason)
     {
         // ARC-UI-3501: the loading picture needs no decoder and no movie table, so a queue of it alone is not refused for them.
         if (_movieActive || !MoviesEnabled || (numbers.Any(item => !item.Picture) && MovieRefusal() is not null))
@@ -122,12 +122,12 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-3453: the start-up movies are not to play in this run (the first caller's source is the one named); the loading
     /// picture still shows (ARC-UI-3501).</summary>
-    private void SkipStartupMovies(string source) => _startupMoviesSkip ??= source;
+    private protected void SkipStartupMovies(string source) => _startupMoviesSkip ??= source;
 
     /// <summary>The start-up sequence, once a run, before the first menu is used: the logos, the loading picture and movie 8 (the game build
     /// only); where the movies are skipped (ARC-UI-3453) or cannot play, the picture still shows. The menu opened under them is served at
     /// once when they end.</summary>
-    private void PlayStartupMovies()
+    private protected void PlayStartupMovies()
     {
         if (_startupMoviesDone) return;
         _startupMoviesDone = true;
@@ -176,7 +176,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame, on the frame's real time: starts the next queued movie when none plays and moves the playing one on.</summary>
-    private void TickMovies(double milliseconds)
+    private protected void TickMovies(double milliseconds)
     {
         if (!_movieActive) return;
         // A map opened under the movies (the scene loading behind the first menu) reset the lock or brought a new session.
@@ -256,7 +256,7 @@ public partial class TerrainViewerApp
     /// plays now (the original plays it inside the action and the run goes on after it; here the run has finished and the movie covers the game until it ends or a key skips it). A movie
     /// that cannot play (no decoder, no table, an automated run) is dropped at once, as the original's failed open returns to its caller.
     /// </summary>
-    private void SyncScriptFades()
+    private protected void SyncScriptFades()
     {
         if (_readyMode != TerrainViewerMode.Area) { _scriptFades.Clear(); _endGameAsked = false; return; }
         if (_conversationHost is { } talk) foreach (var fade in talk.Scripts.TakeFades()) _scriptFades.Enqueue(fade);
@@ -273,14 +273,14 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-RENDER-1879: what a use-script run (a placed, dying or use script of the shown map) asked of the viewer: its fades' movies go on the queue and its end game (132) is remembered
     /// until the movies of the run have played (<see cref="SyncScriptFades"/>).</summary>
-    private void AdoptScriptRun(AreaUseScriptHost host)
+    private protected void AdoptScriptRun(AreaUseScriptHost host)
     {
         foreach (var fade in host.TakeFades()) _scriptFades.Enqueue(fade);
         if (host.TakeEndGame()) _endGameAsked = true;
     }
 
     /// <summary>The scene ended or the app closes: a movie in progress stops without its continuation.</summary>
-    private void AbortMovies()
+    private protected void AbortMovies()
     {
         _scriptFades.Clear();
         _endGameAsked = false;
@@ -290,7 +290,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Any input while a movie plays; true when it took it (it takes all). A key press ends the movie (a press, not an auto-repeat).</summary>
-    private bool HandleMovieInput(InputEvent input)
+    private protected bool HandleMovieInput(InputEvent input)
     {
         // ARC-INPUT-2647: the menu under a movie (View Intro) acts on Escape's release, so the release of the key that skipped the
         // movie is taken here too, after the movie ended; one press never skips the movie and goes back in the menu.

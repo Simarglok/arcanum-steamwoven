@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-WORLD-063) with --hero, the last stage of map mode: the hero breaks the shown map's weakest container that
     // holds two items or more through the session's object attack; its items drop one by one on its cell, so from the second on they

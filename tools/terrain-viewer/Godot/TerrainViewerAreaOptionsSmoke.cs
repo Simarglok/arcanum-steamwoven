@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC_AREA_MAP_SMOKE_ONLY=options, map mode on the start map with --main-menu true; an automated run, so no
     // preference file is read or written): the main menu's Options opens the options window with the game's labels and values at

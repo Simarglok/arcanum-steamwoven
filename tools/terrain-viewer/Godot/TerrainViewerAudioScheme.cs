@@ -15,17 +15,17 @@ namespace Arcanum.TerrainViewer;
 // which this file plays through the backend. A quick load keeps the loaded state; only the player starts afresh.
 public partial class TerrainViewerApp
 {
-    private SchemePlayer? _schemePlayer;
-    private IAudioRandom _audioRandom = new SystemAudioRandom(new Random());
-    private readonly Dictionary<long, ViewerAudioHandle> _schemeVoices = [];
-    private ViewerAudioHandle? _combatStinger, _combatLoop;
+    private protected SchemePlayer? _schemePlayer;
+    private protected IAudioRandom _audioRandom = new SystemAudioRandom(new Random());
+    private protected readonly Dictionary<long, ViewerAudioHandle> _schemeVoices = [];
+    private protected ViewerAudioHandle? _combatStinger, _combatLoop;
     private (string Module, WorldCatalog? World, MapList? Maps)? _soundWorld;
     private readonly Dictionary<int, SchemeSounds?> _schemeCache = [];
     private readonly Dictionary<(int Map, long Sector), SectorSoundRecord?> _sectorSoundCache = [];
     private readonly Dictionary<string, SoundPayload> _ambientPayloads = new(StringComparer.Ordinal);
     private (int Map, long Sector)? _soundSector;
     private string? _schemeNotice;
-    private int _ambientStarts;
+    private protected int _ambientStarts;
 
     private sealed class CatalogSchemes(SoundCatalog catalog) : ISessionSoundSchemes
     {
@@ -33,10 +33,10 @@ public partial class TerrainViewerApp
         public bool StartsTransition(int schemeId) => catalog.Scheme(schemeId).Entries.Any(e => e.Kind == SoundSchemeEntryKind.TransitionSong);
     }
 
-    private SoundCatalog? AreaSoundCatalog() => _arguments?.ModulePath is { } module ? SoundCatalogFor(module) : null;
+    private protected SoundCatalog? AreaSoundCatalog() => _arguments?.ModulePath is { } module ? SoundCatalogFor(module) : null;
 
     // The universal map catalogue and map list of the module, opened once on the sound catalogue's stack.
-    private (WorldCatalog? World, MapList? Maps) SoundWorld()
+    private protected (WorldCatalog? World, MapList? Maps) SoundWorld()
     {
         if (_arguments?.ModulePath is not { } module || AreaSoundCatalog() is null || _soundContent?.Stack is not { } stack) return (null, null);
         if (_soundWorld is { } cached && cached.Module == module) return (cached.World, cached.Maps);
@@ -55,7 +55,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The map info's <c>SoundScheme</c> pair of a map, or null without one.</summary>
-    private SessionMapSound? MapSoundDefault(int catalogueMap) =>
+    private protected SessionMapSound? MapSoundDefault(int catalogueMap) =>
         SoundMap(catalogueMap)?.Info is { MusicScheme: { } music } info ? new SessionMapSound(music, info.AmbientScheme ?? 0) : null;
 
     /// <summary>For a quick load: the default pair of the saved actor's map (the original opens it before loading sound).</summary>
@@ -98,7 +98,7 @@ public partial class TerrainViewerApp
         StopPositionalSound();
     }
 
-    private void StopSceneSound()
+    private protected void StopSceneSound()
     {
         StopAllSounds();
         _schemeVoices.Clear(); _combatStinger = _combatLoop = null;
@@ -107,9 +107,9 @@ public partial class TerrainViewerApp
     }
 
     // Steamwoven runs a reversed hour window past midnight; the Original setting keeps the original's silence (SN14).
-    private bool WrapReversedWindows => _areaSession?.Rules.Sound.HourWindowsNeverWrap != true;
+    private protected bool WrapReversedWindows => _areaSession?.Rules.Sound.HourWindowsNeverWrap != true;
 
-    private (int Map, long Sector)? CurrentSoundSector()
+    private protected (int Map, long Sector)? CurrentSoundSector()
     {
         if (_readyArea is not { } area || _worldActor.Session is not AreaGridSession grid) return null;
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
@@ -127,7 +127,7 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-UI-041 sector-sound sector={current.Sector} pair={record.MusicScheme}/{record.AmbientScheme}");
     }
 
-    private SectorSoundRecord? SectorSound((int Map, long Sector) key)
+    private protected SectorSoundRecord? SectorSound((int Map, long Sector) key)
     {
         if (_sectorSoundCache.TryGetValue(key, out var cached)) return cached;
         SectorSoundRecord? record = null;
@@ -138,7 +138,7 @@ public partial class TerrainViewerApp
         return record;
     }
 
-    private SchemeSounds? SchemeContent(int id)
+    private protected SchemeSounds? SchemeContent(int id)
     {
         if (id == 0 || AreaSoundCatalog() is not { } catalog) return null;
         if (_schemeCache.TryGetValue(id, out var cached)) return cached;
@@ -157,7 +157,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>One frame of scheme sound: the PC's sector, then the player's commands.</summary>
-    private void TickSceneSound()
+    private protected void TickSceneSound()
     {
         if (_areaSession is not { } session || _audio is null || _schemePlayer is null || AreaSoundCatalog() is not { } catalog) return;
         FollowAreaSound();
@@ -171,13 +171,10 @@ public partial class TerrainViewerApp
         foreach (var command in commands) Execute(command, catalog, _schemeVoices, session.QueryClockSnapshot().Hour, session);
     }
 
-    private void Execute(SchemeCommand command, SoundCatalog catalog, GameSessionOwner session) =>
-        Execute(command, catalog, _schemeVoices, session.QueryClockSnapshot().Hour, session);
-
     /// <param name="voices">The song voices of the player whose command this is (the scene's, or the main menu's: ARC-UI-139).</param>
     /// <param name="hour">The hour the player ticked at (for the log).</param>
     /// <param name="session">The session that hears a finished transition song; null for the menu's player (no session, no restore).</param>
-    private void Execute(SchemeCommand command, SoundCatalog catalog, Dictionary<long, ViewerAudioHandle> voices, int hour, GameSessionOwner? session)
+    private protected void Execute(SchemeCommand command, SoundCatalog catalog, Dictionary<long, ViewerAudioHandle> voices, int hour, GameSessionOwner? session)
     {
         var music = AudioVolumeRules.ChannelVolume(_audioVolumes, AudioChannel.Music);
         switch (command.Kind)

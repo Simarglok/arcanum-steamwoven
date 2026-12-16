@@ -14,7 +14,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>The move the quantity window asks about: a take from a looted NPC (<see cref="Holder"/>) or a drop on the hero's tile.</summary>
-    private sealed record AreaQuantityMove(string Item, string Name, string? Holder, SessionItemKind Kind, int Units)
+    private protected sealed record AreaQuantityMove(string Item, string Name, string? Holder, SessionItemKind Kind, int Units)
     {
         /// <summary>ARC-UI-086: the question is the lift of an ammunition stack onto the game cursor (the map drop, QW1): the count accepted is the units to throw.</summary>
         public bool ToCursor { get; init; }
@@ -24,9 +24,8 @@ public partial class TerrainViewerApp
     private string QuantitySource(AreaQuantityMove move) => move.Holder is not { } holder ? "hero"
         : SessionJunkPile.Number(holder) is not null ? "junk-pile" : ReferenceEquals(_containerLootSession, _areaSession) ? "container" : "dead-npc";
 
-    private AreaQuantityMove? _quantityMove;
-    private InventoryMutationResult? _lastQuantityMove;
-    internal InventoryMutationResult? LastQuantityMoveForSelfTest => _lastQuantityMove;
+    private protected AreaQuantityMove? _quantityMove;
+    private protected InventoryMutationResult? _lastQuantityMove;
 
     /// <summary>A take button on a gold or ammunition line of a dead NPC: asks, or moves at once (QW1). False for any other line.</summary>
     private bool TakeStackFromBody(string holder, string item)
@@ -55,14 +54,14 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-091: the kind of a new gold pile (the gold prototype the game data names, else the prototype number alone).</summary>
-    private SessionItemKind GoldPileKind()
+    private protected SessionItemKind GoldPileKind()
     {
         AdoptBarterData();
         return _barterData?.Data?.GoldKind() ?? new(SessionItemType.Gold, AreaBarterData.GoldPrototype, 0, 0);
     }
 
     /// <summary>A drop of the hero's gold pile (the drop icon or a Drop button): asks how many coins, or drops its one coin (QW1).</summary>
-    private void DropGoldToGround(string name)
+    private protected void DropGoldToGround(string name)
     {
         var holder = _inventoryPanel!.Holder;
         var coins = _areaSession!.QueryGold();
@@ -96,7 +95,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The quantity window's Accept: the move with the count shown.</summary>
-    private void AcceptQuantity(int count)
+    private protected void AcceptQuantity(int count)
     {
         if (_quantityMove is not { } move) return;
         CloseTargetMode(InterfaceMode.QuantityPicker);

@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 // weapon leaves its slot (0x5570D0). Without the bars or the arts the diagnostic spell pane keeps its weapon button as before.
 public partial class TerrainViewerApp
 {
-    private AreaWeaponBarView? _weaponBarView;
+    private protected AreaWeaponBarView? _weaponBarView;
     private (GameSessionOwner Session, AreaWeaponSpellPane? Pane, bool Button, bool Open, object? Data)? _weaponBarShown;
     private int _weaponBarReleasesForSelfTest;
 

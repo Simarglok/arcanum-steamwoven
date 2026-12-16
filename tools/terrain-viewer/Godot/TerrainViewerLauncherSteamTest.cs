@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-DEV-3515: the launcher self-test's "Install from Steam…" section, over synthetic Steam folders; no Steam is asked for anything and
 // no dialog opens.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task LauncherSteamForSelfTest(string directory, string settingsPath, Action<bool, string> require, Func<bool, Task> start,
         Func<Task> play, Func<TerrainViewerArguments?> started)

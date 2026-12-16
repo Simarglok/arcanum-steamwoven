@@ -11,7 +11,7 @@ public partial class TerrainViewerApp
 {
     private Task<AreaSchematicArtContent>? _schematicArtTask;
     private AreaSchematicArtContent? _schematicArt;
-    private (Dictionary<int, Texture2D[]> Frames, AreaSchematicWindowFonts Fonts)? _schematicArtLook;
+    private protected (Dictionary<int, Texture2D[]> Frames, AreaSchematicWindowFonts Fonts)? _schematicArtLook;
     private AreaSchematicsPanel? _schematicArtPanel;
     private AreaSchematicData? _schematicTextsFor;
     private readonly Dictionary<int, Texture2D?> _schematicPictures = [];
@@ -25,7 +25,7 @@ public partial class TerrainViewerApp
             : Task.Run(() => AreaSchematicArtContent.Load(module));
     }
 
-    private AreaSchematicArtContent? AdoptSchematicArt()
+    private protected AreaSchematicArtContent? AdoptSchematicArt()
     {
         if (_schematicArt is null && _schematicArtTask is { IsCompleted: true } task)
         {

@@ -15,12 +15,12 @@ namespace Arcanum.TerrainViewer;
 // attack: the object of the next left press, its target cursor), and with the AI host each reached follower gets its AI pass.
 public partial class TerrainViewerApp
 {
-    private AreaFollowerPortraits? _followerPortraits;
+    private protected AreaFollowerPortraits? _followerPortraits;
     // A portrait walk order waiting for its tile, or (ARC-WORLD-117) an attack order waiting for its object (the original's target
     // cursor); any non-modifier key, a modal window, focus loss, another menu choice or a rebuilt group drops it.
-    private (string Entity, CompanionOrderType Type)? _pendingOrder;
+    private protected (string Entity, CompanionOrderType Type)? _pendingOrder;
     // The portraits' last state (session, revision, group, modal), so a frame with nothing new does not rebuild them.
-    private (Arcanum.Session.GameSessionOwner? Session, long Revision, AreaCompanionGroup? Group, bool Modal, bool Held, object? Names, object? Combat)? _portraitStamp;
+    private protected (Arcanum.Session.GameSessionOwner? Session, long Revision, AreaCompanionGroup? Group, bool Modal, bool Held, object? Names, object? Combat)? _portraitStamp;
     // ARC-DEV-337 (B52): the process frame from which a shown follower without life values is asked again (null: none is missing). The stamp holds no
     // value of the bars, so a portrait built before the follower's record resolved (a map change, a window of the main map read later) would stay empty
     // at full health; a follower the host never has values for is asked twice a second, not every frame.
@@ -28,7 +28,7 @@ public partial class TerrainViewerApp
     private const ulong PortraitLifeRetryFrames = 30;
 
     /// <summary>Orders are taken only while the world owns input: focused, no modal window or control focus, no transfer pending.</summary>
-    private bool OrderInputOpen => _worldFocused && !PanelOutsideStackOpen && _interfaceWindows.FollowerOrderKeys(AnotherHasTheTurn) && !WorldUiFocus && !AreaTransferPending;
+    private protected bool OrderInputOpen => _worldFocused && !PanelOutsideStackOpen && _interfaceWindows.FollowerOrderKeys(AnotherHasTheTurn) && !WorldUiFocus && !AreaTransferPending;
 
     // The F1–F6 key pressed while the world owned input; its release sends the preset (the original acts on key up).
     private WorldKey? _orderKeyArmed;
@@ -75,12 +75,12 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-WORLD-117: an object of the shown map as the attack order's target, or null.</summary>
-    private SessionCombatant? OrderTarget(Arcanum.Data.Area.AreaObjectKey? key) =>
+    private protected SessionCombatant? OrderTarget(Arcanum.Data.Area.AreaObjectKey? key) =>
         _combatHost is { } combat ? AreaCompanionOrders.Target(combat, CurrentAreaMap, key) : null;
 
     /// <summary>Sends an order (its followers' facts are gathered here) and shows its outcomes. ARC-WORLD-117: through the shown map's
     /// AI host when it runs (the followers' combat facts, the attack event's world, each follower's AI pass).</summary>
-    private SessionCompanionOrderResult? IssueAreaOrder(string source, CompanionOrderRequest request)
+    private protected SessionCompanionOrderResult? IssueAreaOrder(string source, CompanionOrderRequest request)
     {
         if (_areaSession is not { } session || _areaCompanions is not { } group || _conversationHost is not { } host
             || _worldActor.Session is not AreaGridSession pc)
@@ -138,14 +138,14 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The name the PC knows a companion by: its hover name on the shown map, else its dialog script.</summary>
-    private string CompanionName(AreaCompanion companion) =>
+    private protected string CompanionName(AreaCompanion companion) =>
         _hoverIndex is { } index && ReferenceEquals(_hoverIndexArea, _readyArea) && index.Contains(companion.Key) && index.Name(companion.Key) is { Length: > 0 } name
             ? name : companion.Template.Created ? companion.Entity : $"script {companion.Speaker.ScriptId}";
 
     /// <summary>Shows a portrait per follower in the array (in its order) while the session party is wired; none while a modal window
     /// is open (its menu closes and a pending walk order is dropped). Rebuilt only when the session, its revision, the group or the
     /// modal state changed.</summary>
-    private void RefreshFollowerPortraits()
+    private protected void RefreshFollowerPortraits()
     {
         RefreshHeroGauges();
         // ARC-UI-020: the combat host gives the portraits' bars their values.
@@ -202,7 +202,7 @@ public partial class TerrainViewerApp
     /// mode a talk (goal 21, 0x54ED30), in combat mode nothing without Alt. The click is taken under the world click's guards; the target modes aim
     /// (FP6); ARC-UI-1787: a pending walk or attack order (mode 18, which the dispatcher does not list) leaves it the ordinary click, a talk.
     /// </summary>
-    private void FollowerPortraitClick(string entity)
+    private protected void FollowerPortraitClick(string entity)
     {
         // The round guard first (0x4B6D70, 0x4B6D80), then the interface mode (0x551A00, FP6).
         if (!WorldClickInputOpen || AreaTransferPending || HeroLyingDown || _areaSession?.QueryCombatRound() is { } round && CombatModeActive && !round.Actor.IsHero)
@@ -253,7 +253,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The cast host's id of a follower (its row on the shown map), or null for a visiting follower, which has none here.</summary>
-    private string? FollowerObjectId(string entity) =>
+    private protected string? FollowerObjectId(string entity) =>
         _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion ? SpellPickId(companion.Key) : null;
 
     /// <summary>ARC-UI-1736 (FP6, 0x4F2680 then the spell handler 0x57C110): the open spell cursor takes the follower as the object target, with no tile.</summary>
@@ -295,7 +295,7 @@ public partial class TerrainViewerApp
         PickPocketOn(_areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity)?.Key);
     }
 
-    private void FollowerMenuChosen(string entity, FollowerMenuItem item)
+    private protected void FollowerMenuChosen(string entity, FollowerMenuItem item)
     {
         // A new choice replaces a walk or attack order still waiting for its target.
         CancelPendingOrder("another menu choice");
@@ -369,7 +369,7 @@ public partial class TerrainViewerApp
     private static string PendingOrderWord(CompanionOrderType type) => type == CompanionOrderType.Attack ? "attack" : "walk";
 
     /// <summary>Drops a pending walk or attack order with its reason in the HUD (nothing when none is pending).</summary>
-    private void CancelPendingOrder(string why)
+    private protected void CancelPendingOrder(string why)
     {
         if (_pendingOrder is not { } pending) return;
         CloseTargetMode(InterfaceMode.FollowerOrder);

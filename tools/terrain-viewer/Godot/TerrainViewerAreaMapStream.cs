@@ -28,18 +28,16 @@ namespace Arcanum.TerrainViewer;
 // it, and the far goal is kept, so each later move hands it on until a window holds it. A new goal (a click) replaces it.
 public partial class TerrainViewerApp
 {
-    private AreaSectorCoordinate? _mapWindowCentre;
-    private AreaSectorCoordinate? _mapStreamFailedAt;
-    private string? _mapStreamStatus;
-    private int _mapWindowMoves;
+    private protected AreaSectorCoordinate? _mapWindowCentre;
+    private protected AreaSectorCoordinate? _mapStreamFailedAt;
+    private protected string? _mapStreamStatus;
+    private protected int _mapWindowMoves;
     // A route goal beyond the shown window and the cell of it the walk heads for (ARC-WORLD-042).
     private (AreaStepCell Goal, AreaStepCell Toward)? _mapFarGoal;
     // Window moves given up (the actor walked off the new core) or loaded but not published; the walk smoke needs 0.
-    private int _mapStreamGivenUp;
-    /// <summary>Cells beyond the centre sector's edge (either axis) the actor stands before the window moves.</summary>
-    internal const int StreamMargin = AreaMapStreamPolicy.StreamMargin; // ARC-DEV-4445: the decisions live in Arcanum.World (AreaMapStreamPolicy)
+    private protected int _mapStreamGivenUp;
     // In a native smoke the window moves only in its own stage, so the other stages observe one fixed window.
-    private bool _mapStreamSmokeActive;
+    private protected bool _mapStreamSmokeActive;
 
     /// <summary>The window centre of the published map-mode load (null for a whole map).</summary>
     private void NoteMapWindow(TerrainLoadResult result)
@@ -53,10 +51,7 @@ public partial class TerrainViewerApp
     private static TerrainViewerArguments WithSessionDataRules(TerrainViewerArguments arguments, Arcanum.Session.GameSessionOwner? session) =>
         arguments with { DataRules = session?.Rules.Data };
 
-    private bool MapStreamInFlight => _mapHandoff is { Kind: MapHandoffKind.Stream };
-
-    /// <summary>How many cells the tile lies beyond the sector's square (the larger of the two axes; 0 inside it).</summary>
-    internal static long Beyond(AreaSectorCoordinate sector, AreaStepCell cell) => AreaMapStreamPolicy.Beyond(sector, cell);
+    private protected bool MapStreamInFlight => _mapHandoff is { Kind: MapHandoffKind.Stream };
 
     /// <summary>Per frame in map mode: starts the load of the window around the actor's sector when the actor has left the
     /// shown window's centre sector by the margin. A walk to use, talk or pick up, a pending transfer, combat mode or an open
@@ -74,10 +69,10 @@ public partial class TerrainViewerApp
 
     /// <summary>What keeps the shown window: an intent the scene holds that a new scene would drop (a pending transfer, a walk
     /// to use, talk or pick up), combat mode, or a modal panel.</summary>
-    private bool StreamHeld => _mapTransfers?.Pending is not null || _useOpenPending is not null || ShownHeroRunsHost?.UseRun is not null || _talkOpenPending is not null || ShownHeroRunsHost?.TalkRun is not null
+    private protected bool StreamHeld => _mapTransfers?.Pending is not null || _useOpenPending is not null || ShownHeroRunsHost?.UseRun is not null || _talkOpenPending is not null || ShownHeroRunsHost?.TalkRun is not null
         || ShownHeroRunsHost?.PickupRun is not null || HeroInCombatMode || WorldModal;
 
-    private void BeginMapStream(AreaGridSession session, AreaStepCell cell, AreaSectorCoordinate sector)
+    private protected void BeginMapStream(AreaGridSession session, AreaStepCell cell, AreaSectorCoordinate sector)
     {
         var origin = _arguments!;
         var handoff = new MapTransferHandoff(_areaSession, CurrentAreaMap, _readyMapName!, session.State.Facing, origin, cell, _readyMapName!,
@@ -208,7 +203,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-RENDER-3129: one window swap's record: its main-thread time, whether every scheme song voice still plays (the original's music goes on when sectors load) and whether the view kept its place.</summary>
-    private readonly List<(long SwapMs, bool SoundKept, bool ViewKept)> _streamSwaps = [];
+    private protected readonly List<(long SwapMs, bool SoundKept, bool ViewKept)> _streamSwaps = [];
 
     /// <summary>True only inside the swap callback: the sound and the view of the scene it replaces are kept (a scene cleared by a failure while a stream loads is torn down whole).</summary>
     private bool _streamSwapActive;
@@ -245,313 +240,8 @@ public partial class TerrainViewerApp
         var top = (exception.StackTrace ?? string.Empty).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Take(frames);
         return Frontier(exception) + " | " + exception.GetType().Name + ": " + exception.Message.ReplaceLineEndings(" ") + " | at " + string.Join(" <- ", top.Select(f => f.StartsWith("at ", StringComparison.Ordinal) ? f[3..] : f));
     }
-
-    private static AreaStepCell? EnvCell(string name)
-    {
-        var parts = (System.Environment.GetEnvironmentVariable(name) ?? string.Empty).Split(',', StringSplitOptions.TrimEntries);
-        return parts.Length == 2 && long.TryParse(parts[0], out var x) && long.TryParse(parts[1], out var y) ? new AreaStepCell(x, y) : null;
-    }
-
-    /// <summary>Every cell the actor can walk to within the shown window, in breadth-first order (nearest first), and each cell's predecessor
-    /// (the start is its own).</summary>
-    private static (Dictionary<CellCoord, CellCoord> Parents, List<CellCoord> Order) SmokeReachable(AreaGridSession session)
-    {
-        var routes = new AreaRouteSource(session.Snapshot, session.Chart);
-        var origin = session.State.CommittedCell;
-        var seen = new Dictionary<CellCoord, CellCoord> { [origin] = origin }; var order = new List<CellCoord> { origin };
-        for (var at = 0; at < order.Count; at++)
-            foreach (var direction in Enum.GetValues<NeighborDirection>())
-            {
-                var next = RoutePlanner.Neighbor(order[at], direction);
-                if (seen.ContainsKey(next) || !routes.Contains(next) || routes.Assess(order[at], direction) != RouteStepVerdict.Open) continue;
-                seen.Add(next, order[at]); order.Add(next);
-            }
-        return (seen, order);
-    }
-
-    /// <summary>The path to the goal from <see cref="SmokeReachable"/>'s predecessors, in world cells (it stays valid across window moves).</summary>
-    private static List<AreaStepCell> SmokePath(AreaChart chart, Dictionary<CellCoord, CellCoord> parents, CellCoord origin, CellCoord goal)
-    {
-        var path = new List<AreaStepCell>();
-        for (var cell = goal; ; cell = parents[cell]) { path.Add(chart.ToWorld(cell)); if (cell == origin) break; }
-        path.Reverse();
-        return path;
-    }
-
-    /// <summary>One smoke frame's steering along a path: the route follower reaches 32 cells per axis, so once it has stopped short of the
-    /// goal it is given the farthest path cell within that reach, on whichever window is shown.</summary>
-    private void SmokeSteer(List<AreaStepCell> path, AreaStepCell goal, ref int leg)
-    {
-        if (_worldActor.Session is not AreaGridSession walking || WorldRoute(walking) is not { } follower) return;
-        var here = walking.Chart.ToWorld(walking.State.CommittedCell);
-        if (here == goal || follower.Status == RouteFollowStatus.Following) return;
-        var index = path.IndexOf(here); if (index < 0) index = leg;
-        var next = index;
-        while (next + 1 < path.Count && Math.Abs(path[next + 1].X - here.X) <= 28 && Math.Abs(path[next + 1].Y - here.Y) <= 28) next++;
-        if (next == index) return;
-        leg = next;
-        follower.SetTarget(walking.Chart.ToChart(path[next]), WorldTime);
-    }
-
-    private const int StreamSmokeMoves = 3;
     // Every window publication of this run (smoke report): the centres, the actor's cell, the walk and the session.
-    private readonly List<(AreaSectorCoordinate From, AreaSectorCoordinate To, AreaStepCell Actor, bool Walking, GameSessionOwner? Session, long LoadMs)> _mapStreamLog = [];
-
-    // "walk" (ARC-WORLD-042) and "census" (ARC-RENDER-027) run only when named: they walk across the main map or open every
-    // map, for minutes.
-    private static readonly string[] MapSmokeStageNames = ["launcher", "map", "resources", "transfer", "roundtrip", "stream", "worldmap", "walk", "census", "cast", "turn-based", "knockdown", "ranged", "container", "junk", "barter", "menu", "scene", "options", "plants", "bar", "ai", "ai-turn-based", "ai-cast", "ai-follower", "premade", "opening", "life", "floaters", "death", "slides", "pickpocket", "loot-worn", "loot-room", "inv-arrange", "wreck", "altar", "debug-travel", "report", "hover", "door-close", "dead-window", "inv-ui", "follower-home", "follower-far", "teleport-follow", "talk-teleport", "npc-resident", "saved-runs", "npc-door", "npc-roof", "npc-tile", "npc-wander", "tile-ghost", "container-click", "fire-order", "indoor-fade", "route-barrel", "critter-fall", "save-resume", "cast-multi", "grenade", "companion-click", "npc-shot", "npc-object", "npc-throw", "ai-react", "fidget", "please-move", "placement-census", "inv-carry", "take-return", "spell-end", "ai-cast-pass", "hold-hero", "spell-effects", "movement", "spirit-talk", "healer-talk", "kerghan-talk", "hd-text", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "script-triggers", "script-kill-pc", "scenery-use", "weapon-hit", "encounters", "worn-light", "relight", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "creature-item", "trait-body", "weapon-art", "movies", "body-styles", "perf", "perf-menu", "soak", "soak-moves"];
-
-    /// <summary>The stages <c>ARC_AREA_MAP_SMOKE_ONLY</c> names (null: all); an unknown name is refused, so a typo cannot skip
-    /// every stage and still pass.</summary>
-    private static HashSet<string>? MapSmokeStages()
-    {
-        if (System.Environment.GetEnvironmentVariable("ARC_AREA_MAP_SMOKE_ONLY") is not { Length: > 0 } list) return null;
-        var stages = list.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
-        return stages.Count > 0 && stages.All(MapSmokeStageNames.Contains) ? stages : throw new InvalidOperationException("AREA_MAP_SMOKE_STAGES_UNKNOWN");
-    }
-
-    // Native observation (ARC-RENDER-024, a window map): walks, by the production route follower, to a cell deep in a core
-    // sector the actor has not stood in yet, until the window has moved at least three times. Each move loads in the
-    // background while the frames keep walking and replaces the shown window with the session carried, the actor on the
-    // cell it reached (inside the new window's core) and the walk's goal kept; at least one move happens mid-walk. Every
-    // walk reaches its goal, and every published window draws.
-    private async Task RunAreaMapStreamSmokeAsync()
-    {
-        static void Require(bool value, string code)
-        {
-            if (value) return;
-            // The frontier line takes a bare code; the detail after the first space goes to the log first.
-            var space = code.IndexOf(' ');
-            if (space > 0) GD.Print("ARC-RENDER-024 smoke detail " + code);
-            throw new InvalidOperationException("AREA_STREAM_SMOKE_" + (space > 0 ? code[..space] : code));
-        }
-        if (_mapWindowCentre is null) { GD.Print($"ARC-RENDER-024 native-smoke stream NONE (whole map {_readyMapName})"); return; }
-        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
-        _worldFocusSimulationForSelfTest = true;
-        var observeAi = false;
-        try
-        {
-            _worldFocused = true; SelectSimulatedPadForSelfTest(); _mapStreamSmokeActive = true;
-            var carried = _areaSession;
-            // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_JOIN=script): the speaker of that script joins the party as the opening's Virgil (1324) does, while a conversation with it is open.
-            if (int.TryParse(System.Environment.GetEnvironmentVariable("ARC_AREA_STREAM_JOIN"), out var joinScript) && carried is { } party)
-            {
-                var template = _companionTemplates.FirstOrDefault(t => t.Speaker.ScriptId == joinScript && t.Home.RuntimeMap == CurrentAreaMap);
-                Require(template is not null && _conversationHost is { PartyWired: true }, $"JOIN_NO_TEMPLATE script={joinScript} templates={_companionTemplates.Count}");
-                BeginConversation(template!.Speaker);
-                AreaSmokeFramesUntilConversation(); Require(ConversationOpen, "JOIN_NO_CONVERSATION " + _conversationNotice);
-                Require(party.ForceJoinParty(party.Version, template.Entity).Disposition != GameSessionDisposition.Rejected, "JOIN_REJECTED");
-                for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
-                Require(!ConversationOpen && _areaCompanions?.Companions.SingleOrDefault(c => c.Entity == template.Entity) is { Standing: CompanionStanding.Following }, "JOIN_NOT_FOLLOWING");
-            }
-            // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_LANDING=x,y): the walk starts from a world-map landing on that cell, as a report's did.
-            if (EnvCell("ARC_AREA_STREAM_LANDING") is { } landing)
-            {
-                var before = _readyArea;
-                // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_HOURS=n): the journey's game time, an hour per sector step, passes before the landing (a report's was 42 hours).
-                if (long.TryParse(System.Environment.GetEnvironmentVariable("ARC_AREA_STREAM_HOURS"), out var hours) && hours > 0)
-                    JumpWorldMapClock(hours * Arcanum.Simulation.Travel.WorldJourney.MsPerSector);
-                for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
-                Require(_worldMapData is { Status: AreaWorldMapDataStatus.Ready, Data: not null }, "LANDING_NO_WORLD_MAP_DATA");
-                LandWorldMap(new((int)landing.X, (int)landing.Y), "stream smoke landing");
-                // The frames are the engine's own while the scene is gone (no smoke frame observes a session that is not there).
-                for (long until = 0; (_readyArea is null || ReferenceEquals(_readyArea, before) || MapStreamInFlight || _worldActor.Session is not AreaGridSession) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(!ReferenceEquals(_readyArea, before) && _mapWindowCentre is not null, "LANDING_NOT_LOADED");
-            }
-            // ARC-DEV-119 (MIG9 S5c, opt-in: ARC_AREA_STREAM_AI=1): the AI runs through the window moves, and the one host built for the map must still be the shown map's
-            // after them, rebound once per move. The NPCs start calm (the main map's residency wakes those near the walk).
-            // ARC-RENDER-1355: ARC_AREA_STREAM_AI=live runs the AI as in play (the NPCs not calmed, so they walk and are drawn as AI movers across a window move).
-            var aiMode = System.Environment.GetEnvironmentVariable("ARC_AREA_STREAM_AI"); var aiLive = aiMode == "live";
-            observeAi = (aiMode == "1" || aiLive) && carried is not null && !_aiForSmoke;
-            AreaAiHost? aiHost = null; int aiBuilds = 0, aiRebinds = 0;
-            var visited = new HashSet<AreaSectorCoordinate> { _mapWindowCentre!.Value };
-            var walks = new List<object>();
-            {
-                var start = (AreaGridSession)_worldActor.Session!;
-                // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_START=x,y): the first walk starts on that world cell (a report's walk).
-                var begin = EnvCell("ARC_AREA_STREAM_START") is { } placed ? start.Chart.ToChart(placed) : start.State.CommittedCell;
-                Require(EnvCell("ARC_AREA_STREAM_START") is null || start.Chart.Contains(begin), "START_OUTSIDE_WINDOW");
-                AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, start.Snapshot, start.Chart), begin);
-            }
-            _mapStreamLog.Clear();
-            var swapsAtStart = _streamSwaps.Count;
-            var releasesAtStart = _cursorReleases; var reappliesAtStart = CursorReappliesForSelfTest;
-            if (observeAi)
-            {
-                if (!aiLive) CalmNpcsForSmoke(carried!, carried!.QueryMapInventory(new(CurrentAreaMap))?.Holders.Where(h => h.Kind == SessionHolderKind.Npc).Select(h => h.Entity) ?? []);
-                _aiForSmoke = true; _aiHostBuilds = _aiHostRebinds = 0;
-                AreaSmokeFrame();
-                aiHost = AreaAiHostNow();
-                Require(aiHost is not null && _aiHostBuilds == 1, $"AI_HOST_NOT_BUILT builds={_aiHostBuilds} hero={carried!.QueryHero() is not null} combat={_combatHost is not null} inventory={_inventoryHost is not null} grid={_worldActor.Session is AreaGridSession}");
-            }
-            // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_SETTLE=frames, with the live AI): the NPCs walk about before the first walk starts, as they do in play.
-            if (int.TryParse(System.Environment.GetEnvironmentVariable("ARC_AREA_STREAM_SETTLE"), out var settle))
-                for (var i = 0; i < settle; i++) { AreaSmokeFrame(); if (i % 4 == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-            // frames: counts walks
-            for (var walk = 0; walk < 6 && _mapStreamLog.Count < StreamSmokeMoves; walk++)
-            {
-                var session = (AreaGridSession)_worldActor.Session!; var chart = session.Chart; var centre = _mapWindowCentre!.Value;
-                // The nearest reachable cell deep in another core sector, preferably one the actor has not stood in (the
-                // ground around the Crash Site is enclosed), as deep as the window allows (40, else 24, else 8 cells past the
-                // margin), so the walk goes on while the window loads where it can.
-                var origin = session.State.CommittedCell;
-                var (seen, reached) = SmokeReachable(session);
-                var best = new Dictionary<(bool Visited, int Depth), CellCoord>();
-                foreach (var cell in reached)
-                {
-                    var world = chart.ToWorld(cell);
-                    var sector = new AreaSectorCoordinate(world.X >> 6, world.Y >> 6);
-                    if (sector == centre) continue;
-                    foreach (var depth in new[] { 40, 24, 8 })
-                        if (Beyond(centre, world) >= StreamMargin + depth) best.TryAdd((visited.Contains(sector), depth), cell);
-                }
-                // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_GOAL=x,y): the first walk goes to that world cell when the window reaches it.
-                CellCoord? goal = walk == 0 && EnvCell("ARC_AREA_STREAM_GOAL") is { } named && chart.Contains(chart.ToChart(named)) && seen.ContainsKey(chart.ToChart(named))
-                    ? chart.ToChart(named) : new[] { false, true }.SelectMany(v => new[] { 40, 24, 8 }.Select(d => (v, d)))
-                    .Where(best.ContainsKey).Select(k => (CellCoord?)best[k]).FirstOrDefault();
-                Require(goal is not null, $"NO_NEW_SECTOR from {chart.ToWorld(origin)} reached {seen.Count}");
-                var goalWorld = chart.ToWorld(goal!.Value);
-                var path = SmokePath(chart, seen, origin, goal.Value);
-                var leg = 0;
-                // Each frame: a new leg once the follower stopped short of the goal (on whichever window is shown).
-                void Steer() => SmokeSteer(path, goalWorld, ref leg);
-                var logged = _mapStreamLog.Count;
-                Steer();
-                Require(WorldRoute(session)?.Status == RouteFollowStatus.Following, "ROUTE_NOT_SET");
-                var frames = 0;
-                long firstMove = 0;
-                // frames: the synthetic smoke clock steps once per counted iteration (the first window load is not counted, SmokeWaiting bounds it; a later one takes 0.1 s of wall time per step)
-                while (frames < 8000)
-                {
-                    // During the first window move no frame advances, so the swap meets the actor walking with its goal ahead
-                    // (deterministically); during later moves one smoke frame (about 0.1 s of walk) per 0.1 s of wall time, so the
-                    // actor walks at its own speed while the window loads, as in play.
-                    if (MapStreamInFlight && _mapStreamLog.Count == 0)
-                    {
-                        // ARC-DEV-3781: a load that never ends fails the stage here with its own message (a hold that never ends keeps it unpublished too).
-                        Require(SmokeWaiting(ref firstMove, 180_000), $"FIRST_MOVE_STUCK held={StreamHeld} status={_mapStreamStatus}");
-                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); continue;
-                    }
-                    // The bound is one load's: a first move given up starts the next one's bound afresh.
-                    firstMove = 0;
-                    AreaSmokeFrame(); Steer(); frames++;
-                    if (MapStreamInFlight) await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
-                    else if (frames % 2 == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    Require(_readyMapName is not null && _mapStreamFailedAt is null, "WINDOW_NOT_LOADED " + _mapStreamStatus);
-                    var now = (AreaGridSession)_worldActor.Session!;
-                    if (!MapStreamInFlight && now.State.Phase == MovementPhase.Settled && now.Chart.ToWorld(now.State.CommittedCell) == goalWorld) break;
-                }
-                var at = ((AreaGridSession)_worldActor.Session!).Chart.ToWorld(((AreaGridSession)_worldActor.Session!).State.CommittedCell);
-                Require(at == goalWorld && !MapStreamInFlight, $"GOAL_NOT_REACHED frames={frames} at={at} goal={goalWorld} route={_worldRouteDiagnostic} status={_mapStreamStatus}");
-                Require(_mapStreamLog.Count > logged, $"NOT_MOVED goal={goalWorld} status={_mapStreamStatus}");
-                // ARC-RENDER-3129: the smoke's walk drives no camera (a window swap used to frame the hero again), so the view is put on the hero before the drawn check.
-                _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                Require(_canvas!.AreaVisibleCount > 0, "NOTHING_DRAWN");
-                visited.Add(new(goalWorld.X >> 6, goalWorld.Y >> 6)); visited.Add(_mapWindowCentre!.Value);
-                walks.Add(new { Goal = goalWorld, Frames = frames, Moves = _mapStreamLog.Count - logged, Visible = _canvas.AreaVisibleCount, Managed = GC.GetTotalMemory(true) });
-            }
-            // Every move: a new centre, the actor inside its core, the same session at the actor's cell.
-            foreach (var (from, to, actor, _, session, _) in _mapStreamLog)
-            {
-                Require(to != from, "CENTRE");
-                Require(Math.Abs(to.X - (actor.X >> 6)) <= 1 && Math.Abs(to.Y - (actor.Y >> 6)) <= 1, "ACTOR_OUTSIDE_CORE");
-                Require(carried is null || ReferenceEquals(session, carried), "SESSION_NOT_CARRIED");
-            }
-            Require(_mapStreamLog.Count >= StreamSmokeMoves, "MOVES");
-            GD.Print($"ARC-UI-056 stream cursor releases={_cursorReleases - releasesAtStart} reapplies={CursorReappliesForSelfTest - reappliesAtStart} shown={_cursorShown is not null}");
-            // ARC-UI-056 (#1357): the cursor art stays set across every window move (never released), and is handed over again after each swap.
-            if (CursorContent() is { Ready: true })
-            {
-                Require(_cursorReleases == releasesAtStart, $"CURSOR_RELEASED {_cursorReleases - releasesAtStart}");
-                Require(_cursorShown is not null && CursorReappliesForSelfTest - reappliesAtStart >= _mapStreamLog.Count, $"CURSOR_NOT_REAPPLIED {CursorReappliesForSelfTest - reappliesAtStart}/{_mapStreamLog.Count}");
-            }
-            Require(_mapStreamLog[0].Walking, "FIRST_MOVE_NOT_MID_WALK");
-            // ARC-RENDER-3129: a window move restarts no song and recentres no view; the main-thread time of the swaps is in the log.
-            {
-                var swaps = _streamSwaps.Skip(swapsAtStart).ToArray(); var times = swaps.Select(w => w.SwapMs).Order().ToArray();
-                GD.Print($"ARC-RENDER-3129 window swaps={swaps.Length} median={(times.Length > 0 ? times[times.Length / 2] : 0)} ms max={(times.Length > 0 ? times[^1] : 0)} ms voices={_schemeVoices.Count} soundKept={swaps.Count(w => w.SoundKept)} viewKept={swaps.Count(w => w.ViewKept)}");
-                Require(swaps.Length >= StreamSmokeMoves && swaps.All(w => w.SoundKept), "SOUND_RESTARTED");
-                Require(swaps.All(w => w.ViewKept), "VIEW_RECENTRED");
-            }
-            Require(carried is null || ReferenceEquals(_areaSession, carried), "SESSION_NOT_CARRIED");
-            if (observeAi)
-            {
-                aiBuilds = _aiHostBuilds; aiRebinds = _aiHostRebinds;
-                Require(ReferenceEquals(_aiHost, aiHost) && aiBuilds == 1 && aiRebinds == _mapStreamLog.Count,
-                    $"AI_HOST_NOT_KEPT same={ReferenceEquals(_aiHost, aiHost)} builds={aiBuilds} rebinds={aiRebinds} moves={_mapStreamLog.Count}");
-            }
-            GD.Print("ARC-RENDER-024 native-smoke stream PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName,
-                Moves = _mapStreamLog.Select(m => new { From = new { m.From.X, m.From.Y }, To = new { m.To.X, m.To.Y }, m.Actor, m.Walking, m.LoadMs }).ToArray(),
-                Walks = walks, Session = _areaSession?.Version.Revision, Carried = carried is not null, ManagedBytes = GC.GetTotalMemory(true),
-                Ai = observeAi ? new { Builds = aiBuilds, Rebinds = aiRebinds, Npcs = aiHost!.Scene.Npcs.Count } : null }));
-        }
-        finally
-        {
-            ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
-            _worldFocused = focused; RestoreWorldTestTime(testTime); _mapStreamSmokeActive = false;
-            if (observeAi) { _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; }
-        }
-    }
-
-    // Native observation (ARC-RENDER-024, a window map, after the transfer smoke): from the window, use an exit object to
-    // another map (walking next to it first), then on that map use an exit back to this one; the window opens around the
-    // authored arrival with the session carried and the actor on the arrival.
-    private async Task RunAreaMapRoundTripSmokeAsync()
-    {
-        static void Require(bool value, string code) { if (!value) { GD.Print("ARC-RENDER-024 smoke detail round trip " + code); throw new InvalidOperationException("AREA_ROUND_TRIP_" + code.Split(' ')[0]); } }
-        if (_mapWindowCentre is null) { GD.Print($"ARC-RENDER-024 native-smoke round-trip NONE (whole map {_readyMapName})"); return; }
-        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
-        _worldFocusSimulationForSelfTest = true;
-        try
-        {
-            _worldFocused = true; SelectSimulatedPadForSelfTest();
-            var home = _readyMapName!; var homeRuntime = CurrentAreaMap; var session = _areaSession;
-            // ARC-RENDER-036: a window without a usable exit to another map (the generated wilderness) has no round trip.
-            if (await UseMapExitAsync(site => site.DestinationRuntime != homeRuntime) is not { } there)
-            { GD.Print($"ARC-RENDER-024 native-smoke round-trip NONE map={home} objects={_mapTransfers?.Triggers.Count ?? -1} (no usable exit to another map in the window)"); return; }
-            Require(_mapWindowCentre is null && SameMapName(_readyMapName, there.To), $"NOT_ARRIVED {_readyMapName}");
-            var back = await UseMapExitAsync(site => site.DestinationRuntime == homeRuntime) ?? throw new InvalidOperationException("AREA_ROUND_TRIP_NO_EXIT_BACK");
-            Require(SameMapName(_readyMapName, home) && _mapWindowCentre is { } centre && (back.Arrival.X >> 6, back.Arrival.Y >> 6) == (centre.X, centre.Y), $"NOT_BACK {_readyMapName} {_mapWindowCentre}");
-            Require(session is null || ReferenceEquals(_areaSession, session), "SESSION_NOT_CARRIED");
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            Require(_canvas!.AreaVisibleCount > 0, $"NOTHING_DRAWN view={_camera!.KeepView(WorldAnchor)} state={_camera.State} anchor={WorldAnchor} swaps={string.Join(';', _streamSwaps.Select(w => $"{w.SwapMs}/{w.SoundKept}/{w.ViewKept}"))}");
-            GD.Print("ARC-RENDER-024 native-smoke round-trip PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Home = home, Out = there, Back = back, Window = new { _mapWindowCentre!.Value.X, _mapWindowCentre.Value.Y }, Session = _areaSession?.Version.Revision,
-                Carried = session is not null }));
-        }
-        finally
-        {
-            ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
-            _worldFocused = focused; RestoreWorldTestTime(testTime);
-        }
-    }
-
-    /// <summary>Stands the actor next to the first usable exit object whose site matches, clicks its sprite through the
-    /// production ground-click seam and waits for the destination to publish; null when the shown map has no such exit.</summary>
-    private async Task<RoundTripLeg?> UseMapExitAsync(Func<Arcanum.Data.Maps.MapTransitionSite, bool> wanted)
-    {
-        if (_mapTransfers is not { } transfers) return null;
-        var exit = transfers.Triggers.Where(k => transfers.Site(k) is { } site && wanted(site) && transfers.Refusal(site) is null)
-            .Select(k => (Key: k, Cell: UsableCell(transfers.Map, k))).FirstOrDefault(p => p.Cell is not null);
-        if (exit.Cell is not { } near) return null;
-        var site = transfers.Site(exit.Key)!;
-        AreaSmokePlace(transfers.Map, near);
-        var command = _readyArea!.Plan.Commands.Single(c => c.Identity == exit.Key);
-        AreaSmokeClick(await AreaSmokeTriggerPointAsync(command));
-        for (var wait = 0; wait < 40 && transfers.Pending is null; wait++) AreaSmokeFrame(); // ARC-DEV-174: the click starts the use goal; its last node asks for the use within a few table steps
-        if (transfers.Pending is not { } pending) throw new InvalidOperationException("AREA_ROUND_TRIP_USE_NOT_ACCEPTED");
-        AreaSmokeFrame();
-        await (_lastLoad ?? Task.CompletedTask);
-        var arrived = (AreaGridSession)_worldActor.Session!;
-        var at = arrived.Chart.ToWorld(arrived.State.CommittedCell);
-        if (!SameMapName(_readyMapName, pending.To.Name) || at != pending.Arrival) throw new InvalidOperationException($"AREA_ROUND_TRIP_ARRIVAL_{SameMapName(_readyMapName, pending.To.Name)}");
-        return new(pending.To.Name, site.Script, pending.Arrival);
-    }
-
-    private sealed record RoundTripLeg(string To, int Script, AreaStepCell Arrival);
+    private protected readonly List<(AreaSectorCoordinate From, AreaSectorCoordinate To, AreaStepCell Actor, bool Walking, GameSessionOwner? Session, long LoadMs)> _mapStreamLog = [];
 
     private string MapStreamStatus() => _mapWindowCentre is { } centre
         ? $" | window centre ({centre.X},{centre.Y}), moves {_mapWindowMoves}, zoom floor {FormatZoom(_camera?.ZoomFloor(WorldViewport) ?? CameraPolicy.MinimumZoom)}{(_mapStreamStatus is { } s ? ": " + s : string.Empty)}" : string.Empty;

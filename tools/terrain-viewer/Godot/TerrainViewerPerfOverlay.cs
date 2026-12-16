@@ -13,15 +13,15 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private readonly PerfOverlayChord _perfChord = new();
-    private PerfOverlayPanel? _perfPanel;
+    private protected PerfOverlayPanel? _perfPanel;
     /// <summary>Null while the overlay is hidden.</summary>
-    private PerfOverlayMeter? _perfMeter;
+    private protected PerfOverlayMeter? _perfMeter;
     private PerfRate _perfAllocated, _perfProcessor;
-    private PerfOverlayMode _perfMode;
+    private protected PerfOverlayMode _perfMode;
     /// <summary>The Metal HUD of this run, null where there is none to switch (headless, another OS, a macOS without the tool).</summary>
-    private MetalHudSwitch? _metalHud;
+    private protected MetalHudSwitch? _metalHud;
     /// <summary>Why the latest step to the HUD could not load it, null otherwise.</summary>
-    private string? _metalHudProblem;
+    private protected string? _metalHudProblem;
     /// <summary>The window size and top bar height the shown HUD was last placed for.</summary>
     private (Vector2I Window, float TopInset) _metalHudPlace;
 
@@ -66,7 +66,7 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    private void ShowPerf(PerfOverlayMode mode)
+    private protected void ShowPerf(PerfOverlayMode mode)
     {
         var previous = _perfMode;
         _perfMode = mode;

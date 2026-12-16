@@ -20,26 +20,22 @@ public partial class TerrainViewerApp
     /// ARC-DEV-164: the hero can act: it lives and is not lying down. A session without a hero (the viewer's diagnostic PC profile, without <c>--hero</c>, and the synthetic fixtures; the original
     /// never has one) has no life to read, so its actor acts as it did before the walk went through the table (ARC-DEV-146).
     /// </summary>
-    private bool HeroActing(GameSessionOwner session) => !HeroLyingDown && (session.QueryHeroLife() is not { } life || life.Status.IsActive);
+    private protected bool HeroActing(GameSessionOwner session) => !HeroLyingDown && (session.QueryHeroLife() is not { } life || life.Status.IsActive);
 
     /// <summary>ARC-DEV-302: the hero lives, is conscious, stands and is not stunned, and only a paralysis or stone keeps it from acting.</summary>
     private bool HeroOnlyHeld(GameSessionOwner session) => !HeroLyingDown && session.QueryHeroLife() is { } life && !life.Status.IsDead && !life.Status.IsUnconscious
         && !life.Record.State.Conditions.HasFlag(Arcanum.Simulation.Combat.LifeConditions.Stunned) && HeroHolds() is var holds && (holds.Stoned || holds.Paralysed);
 
-    private AreaHeroRunsHost? _heroRunsHost;
+    private protected AreaHeroRunsHost? _heroRunsHost;
 
     /// <summary>ARC-DEV-149: the hero walks: a run of its walk is on the table (the table plans and gives the route its steps), or the route follows a goal of its own (an approach).</summary>
     internal bool HeroWalking => _worldRoute is { Status: RouteFollowStatus.Following } || HeroRunsHost()?.WalkRun is not null;
 
-    /// <summary>ARC-DEV-149: the chart cell the hero's walk goes to: the destination of its run on the table, else the route's own goal (an approach).</summary>
-    internal CellCoord? HeroWalkGoal => HeroRunsHost()?.WalkDestination is { } destination && _worldActor.Session is AreaGridSession grid
-        ? grid.Chart.ToChart(new AreaStepCell(destination.X, destination.Y)) : _worldRoute?.Target;
-
     /// <summary>The hero host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed). The goal-step router and the smokes go through this; <see cref="HeroRunsHost"/> replaces the stale host.</summary>
-    private AreaHeroRunsHost? ShownHeroRunsHost => _heroRunsHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
+    private protected AreaHeroRunsHost? ShownHeroRunsHost => _heroRunsHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
 
     /// <summary>The hero host of the shown session (null without one: the synthetic fixtures have none). A new session (a reload, a carried session) gives up the old host's runs first.</summary>
-    private AreaHeroRunsHost? HeroRunsHost()
+    private protected AreaHeroRunsHost? HeroRunsHost()
     {
         if (_areaSession is not { } session)
         {
@@ -54,7 +50,7 @@ public partial class TerrainViewerApp
     // The end nodes of a hero walk run the session ended by itself (a round's start sweep, a map's close); the shown host answers for them.
     private void HeroRunEnded(GoalRunEnd end) => ShownHeroRunsHost?.EndNodes(end);
 
-    private static CellCoord WorldTile(AreaGridSession grid, CellCoord chartTile)
+    private protected static CellCoord WorldTile(AreaGridSession grid, CellCoord chartTile)
     {
         var world = grid.Chart.ToWorld(chartTile);
         return new(checked((int)world.X), checked((int)world.Y));

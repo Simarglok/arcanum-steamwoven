@@ -16,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 // in white (an NPC of nobody's party); then the NPC attacks the hero until one attack lands or is dodged: a hit floats the damage in
 // red over the hero, a dodge white. Stepped by the smoke's clock, every line rises by the speed + 1 and its drawn opacity is the
 // fade's; at level 1 a hit makes no number. The stage leaves the NPC hurt. ARC_AREA_FLOATERS_CAPTURE saves in-app readbacks.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunAreaFloatersSmokeAsync()
     {

@@ -7,18 +7,16 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // ARC-RENDER-008: session-only state, OFF at launch, kept across Reset scene/Reload.
-    private bool _passabilityOverlayOn;
-    private PassabilityOverlayLayer? _overlayLayer;
+    private protected bool _passabilityOverlayOn;
+    private protected PassabilityOverlayLayer? _overlayLayer;
     private IGridSession? _overlaySession;
     private IPassabilityAuthority? _overlayAuthority;
-    private (bool Available, bool On)? _overlayPanelState;
+    private protected (bool Available, bool On)? _overlayPanelState;
     private OverlayCounts _overlayCounts;
 
     internal bool PassabilityOverlayOnForSelfTest => _passabilityOverlayOn;
-    internal PassabilityOverlayLayer? PassabilityOverlayLayerForSelfTest => _overlayLayer;
-    internal IGridSession? WorldSessionForSelfTest => _worldActor.Session;
 
-    private void SetPassabilityOverlay(bool on)
+    private protected void SetPassabilityOverlay(bool on)
     {
         // Display only: no quarantine, camera, Follow, zoom, input or movement change.
         _passabilityOverlayOn = on;
@@ -28,7 +26,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Binds the overlay to the current movement authority and advances one bounded batch.
     /// The authority is the session's own production assessor; a new snapshot/epoch/context gets a new cache.</summary>
-    private void SyncPassabilityOverlay()
+    private protected void SyncPassabilityOverlay()
     {
         if (_exiting || !_worldInitialized || _canvas is null) return;
         if (_overlayLayer is null || !GodotObject.IsInstanceValid(_overlayLayer))

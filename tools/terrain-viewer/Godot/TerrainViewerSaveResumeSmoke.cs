@@ -10,7 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-325 (B10, smoke plan SM30) native observation (stage "save-resume", only when named, map mode with --hero, AI on, the Crash Site): the hero holds a maintained spell, the weakest
     // animal (a wolf of the wreck) is told of the hero's attack and runs at him from seven or more cells, and F7 saves in the middle of one of its steps; the run goes on live a few frames, F8 loads.

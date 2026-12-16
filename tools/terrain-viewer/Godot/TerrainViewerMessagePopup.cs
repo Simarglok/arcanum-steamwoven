@@ -7,8 +7,8 @@ namespace Arcanum.TerrainViewer;
 // (AreaMessagePopup holds when; AreaMessagePopupView draws it).
 public partial class TerrainViewerApp
 {
-    private readonly AreaMessagePopup _messagePopup = new();
-    private AreaMessagePopupView? _messagePopupView;
+    private protected readonly AreaMessagePopup _messagePopup = new();
+    private protected AreaMessagePopupView? _messagePopupView;
     private AreaGameBarContent? _messagePopupArt;
 
     /// <summary>The bar is hidden by F10 in an area session with no screen of its own over it (the main menu shows the bar, 0x541590).</summary>
@@ -16,7 +16,7 @@ public partial class TerrainViewerApp
         && !MainMenuOpen && !SaveListOpen && !PaletteOpen && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
 
     /// <summary>An entry the log has just drawn: over a hidden bar it goes to the popup.</summary>
-    private void DrawMessagePopup(AreaMessageEntry entry)
+    private protected void DrawMessagePopup(AreaMessageEntry entry)
     {
         _messagePopup.Draw(entry, MessageLogNow, MessagePopupBarHidden, ConversationOpen);
         RenderMessagePopup();
@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
         && _messagePopupView is { Visible: true } popup && popup.RectForSelfTest.HasPoint(screen);
 
     /// <summary>Per frame, and at F10: takes the popup away when its time is up, the bar is back or a dialog runs.</summary>
-    private void SyncMessagePopup()
+    private protected void SyncMessagePopup()
     {
         _messagePopup.Step(_messageLog.Shown, MessageLogNow, MessagePopupBarHidden, ConversationOpen, _messageLog.PaneName);
         if (!_messagePopup.Up && _messagePopupView is { Visible: true } view) view.Visible = false;

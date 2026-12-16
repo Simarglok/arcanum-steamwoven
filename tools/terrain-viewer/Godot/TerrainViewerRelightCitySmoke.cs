@@ -9,7 +9,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-RES-2007 (follow-up of ARC-RES-1978, FR-LIGHT-013): the relit look in a night city. Stage "relight" with ARC_RELIGHT_SCENE=city, on a main-map window of
     // Tarant (--sector 969,1026) or Ashbury (--sector 504,975), with --hero. At hour 22 with the city's own lights only (the hero has no torch):

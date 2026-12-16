@@ -24,32 +24,32 @@ namespace Arcanum.TerrainViewer;
 // controller cancel closes it. Virgil's negative IN goes to the same session inventory through the dialog port.
 public partial class TerrainViewerApp
 {
-    private AreaInventoryHost? _inventoryHost;
-    private string _inventoryStatus = "inventory: not loaded";
-    private AreaInventoryPanel? _inventoryPanel;
+    private protected AreaInventoryHost? _inventoryHost;
+    private protected string _inventoryStatus = "inventory: not loaded";
+    private protected AreaInventoryPanel? _inventoryPanel;
     // ARC-SKILLS-005: the hero's kit healing items from its load (null without --hero).
-    private IReadOnlyList<SessionHealingItem?>? _areaKitHealing;
-    private IReadOnlyList<SessionLockpick?>? _areaKitLockpicks;
+    private protected IReadOnlyList<SessionHealingItem?>? _areaKitHealing;
+    private protected IReadOnlyList<SessionLockpick?>? _areaKitLockpicks;
     // ARC-COMBAT-008: the kit's durability values for the attack's wear.
-    private IReadOnlyList<SessionWearItem?>? _areaKitDurability;
+    private protected IReadOnlyList<SessionWearItem?>? _areaKitDurability;
     // ARC-UI-016: the kit's item spell facts (the cast host's item lookup).
     private IReadOnlyList<SessionItemSpells?>? _areaKitItemSpells;
     // ARC-UI-015: the kit's wear facts (the best-items start's), for wearing a kit item from the window.
-    private IReadOnlyList<SessionWearableItem?>? _areaKitWear;
+    private protected IReadOnlyList<SessionWearableItem?>? _areaKitWear;
     // ARC-UI-019: the kit's facts for a move in the hero's grid.
-    private IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove;
+    private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove;
     // ARC-UI-025: the kit's use facts (the window's use paths).
-    private IReadOnlyList<AreaItemUseFacts?>? _areaKitUse;
-    private (GameSessionOwner Session, long Revision, int Map)? _inventoryHiddenStamp;
-    private IReadOnlySet<AreaObjectKey>? _inventoryHidden;
+    private protected IReadOnlyList<AreaItemUseFacts?>? _areaKitUse;
+    private protected (GameSessionOwner Session, long Revision, int Map)? _inventoryHiddenStamp;
+    private protected IReadOnlySet<AreaObjectKey>? _inventoryHidden;
     // ARC-DEV-109: the one inventory panel is three modes of the stack, as the original's inventory opener has them: the hero's own list
     // (8), the loot window of a body, container or junk pile (10) and the steal window of a pocket being picked (11).
-    private bool InventoryOpen => OpenInventoryMode is not null;
+    private protected bool InventoryOpen => OpenInventoryMode is not null;
     private InterfaceMode? OpenInventoryMode => WindowOpen(InterfaceMode.Inventory) ? InterfaceMode.Inventory
         : WindowOpen(InterfaceMode.Loot) ? InterfaceMode.Loot : WindowOpen(InterfaceMode.Steal) ? InterfaceMode.Steal : null;
     private InterfaceMode InventoryModeOf(string? holder) => holder is null ? InterfaceMode.Inventory
         : holder == _pickPocketVictim ? InterfaceMode.Steal : InterfaceMode.Loot;
-    private bool InventoryActive => _inventoryHost is not null && _areaSession is not null && _readyMode == TerrainViewerMode.Area;
+    private protected bool InventoryActive => _inventoryHost is not null && _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
     /// <summary>Builds the seeds of the exterior and (when loaded) the cave and attaches them to the new area session.
     /// A refused build leaves the inventory unavailable; the rest of the area runs as before. ARC-SCRIPT-013: the game's
@@ -98,7 +98,7 @@ public partial class TerrainViewerApp
 
     // The session has no detach: when a later map's seed is refused, an earlier one stays attached but unused (seeds are
     // never saved, and the dialog port and clicks need _inventoryHost).
-    private void AdoptAreaInventory(AreaInventoryHost host)
+    private protected void AdoptAreaInventory(AreaInventoryHost host)
     {
         var failure = host.Attach(_areaSession!);
         if (failure != GameSessionFailure.None)
@@ -135,7 +135,7 @@ public partial class TerrainViewerApp
     // ARC-DEV-075, ARC-DEV-314, ARC-DEV-1151: what the host a map change tore down hands to the next scene of the same run (a new run starts with none).
     private AreaInventoryCarry _inventoryLeft = AreaInventoryCarry.None;
 
-    private void UnbindAreaInventory()
+    private protected void UnbindAreaInventory()
     {
         if (_inventoryHost is { } leaving)
         {
@@ -168,7 +168,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame: the taken items of the current map are neither drawn nor picked.</summary>
-    private void SyncAreaInventory()
+    private protected void SyncAreaInventory()
     {
         if (_canvas is null) return;
         if (!InventoryActive || _readyArea is null) { SyncAreaHiddenWithoutInventory(); return; }
@@ -218,7 +218,7 @@ public partial class TerrainViewerApp
         if (!ReferenceEquals(_canvas.AreaHidden, _goneOnlyHidden)) _canvas.SetAreaHidden(_goneOnlyHidden);
     }
 
-    private bool AreaTakenByPc(AreaDrawCommand command) => command.Identity is { } key && _inventoryHidden?.Contains(key) == true;
+    private protected bool AreaTakenByPc(AreaDrawCommand command) => command.Identity is { } key && _inventoryHidden?.Contains(key) == true;
 
     /// <summary>The pickup or loot target that is the frontmost pickable object under the screen point, if any.</summary>
     private AreaInventoryTarget? InventoryTargetAt(Vector2 screen)
@@ -227,14 +227,14 @@ public partial class TerrainViewerApp
         return AreaInventoryTargetOf(key);
     }
 
-    private long Chebyshev(AreaObjectRecord row, (long X, long Y) cell)
+    private protected long Chebyshev(AreaObjectRecord row, (long X, long Y) cell)
     {
         var at = LiveWorldCell(row);
         return Math.Max(Math.Abs(at.X - cell.X), Math.Abs(at.Y - cell.Y));
     }
 
     /// <summary>ARC-WORLD-092: where a map row stands now: a companion on its own actor's committed cell (ARC-COMBAT-1945), an NPC the AI walked on its cell, anything else on its map data's.</summary>
-    private (long X, long Y) LiveWorldCell(AreaObjectRecord row) =>
+    private protected (long X, long Y) LiveWorldCell(AreaObjectRecord row) =>
         _areaCompanions?.Companions.FirstOrDefault(c => c.Speaker.Row.Key == row.Key) is { } companion ? _areaCompanions.WorldCell(companion.Speaker) :
         _aiHost?.Scene.Npcs.FirstOrDefault(n => n.Row.Key == row.Key) is { } npc && _aiHost.Movers.IsMoved(npc.Entity) && _aiHost.Movers.Of(npc.Entity) is { } mover
             ? (mover.Cell.X, mover.Cell.Y) : (row.WorldX!.Value, row.WorldY!.Value);
@@ -272,7 +272,7 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    private void ActOnInventoryTarget(AreaInventoryTarget target)
+    private protected void ActOnInventoryTarget(AreaInventoryTarget target)
     {
         // ARC-COMBAT-020: in a turn-based round a pickup costs 1 action point and a body's loot (an object's use) 2 (ledger CT3).
         var pickup = target.Kind == AreaInventoryTargetKind.GroundItem;
@@ -299,7 +299,7 @@ public partial class TerrainViewerApp
         (result.Scripts.Count == 0 ? string.Empty : " scripts=" + string.Join(",", result.Scripts.Select(s => $"{s.Point}:{s.Run.Script}:{s.Run.Stop}"))) +
         (result.DeclinedBy is { } point ? $" declined-by={point}" : string.Empty);
 
-    private void CancelInventoryApproach(string? why)
+    private protected void CancelInventoryApproach(string? why)
     {
         // ARC-SKILLS-010: what replaces a walk to pick up or loot replaces an armed or walking pick pocket too.
         if (why is not null) CancelPickPocket(why);
@@ -344,7 +344,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Opens the window on the PC's list, or (with <paramref name="holder"/>) on a dead NPC, junk pile or (ARC-WORLD-101, through
     /// <c>OpenContainer</c>) container to loot.</summary>
-    private void OpenInventory(string? holder = null)
+    private protected void OpenInventory(string? holder = null)
     {
         var mode = InventoryModeOf(holder);
         if (!InventoryActive || InventoryOpen || !WindowCanOpen(mode)) { _containerLootSession = null; _contentsHolder = null; return; }
@@ -392,7 +392,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-054: the PC's foot point in canvas units and the game view's zoom, for the window's round view (IW33).</summary>
-    private (Vector2 Foot, float Zoom)? InventoryHolderView()
+    private protected (Vector2 Foot, float Zoom)? InventoryHolderView()
     {
         if (_areaSession is null || _camera is null) return null;
         var canvas = GetViewport().GetCanvasTransform();
@@ -400,7 +400,7 @@ public partial class TerrainViewerApp
         return (canvas * new Vector2((float)anchor.X, (float)anchor.Y), canvas.Scale.X);
     }
 
-    private AreaInventoryView InventoryView(string? holder) => _inventoryHost!.View(_areaSession!, _hoverNames?.Catalog, CurrentAreaMap, holder, _areaKitHealing, _areaKitLockpicks, _areaKitDurability, _areaKitWear, _areaKitUse)
+    private protected AreaInventoryView InventoryView(string? holder) => _inventoryHost!.View(_areaSession!, _hoverNames?.Catalog, CurrentAreaMap, holder, _areaKitHealing, _areaKitLockpicks, _areaKitDurability, _areaKitWear, _areaKitUse)
         // ARC-SKILLS-010: the window on the NPC whose pocket the hero picks is in steal mode.
         // ARC-UI-1121 (B30, IW29): the body's doll view prints the damage and armour ratings the combat host reads for it and fills a too heavy weapon's slot.
         with { Steal = holder is not null && holder == _pickPocketVictim,
@@ -418,7 +418,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-SKILLS-006: lockpicks chosen in the window: it closes and the next left press on a door or window picks its
     /// lock (the original's use of lockpicks on an object, 0x571CB0); a press elsewhere cancels.</summary>
-    private void ArmLockpick(string item)
+    private protected void ArmLockpick(string item)
     {
         if (!InventoryOpen || !InventoryActive) return;
         if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null)
@@ -458,9 +458,9 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-SKILLS-007: the hero repairs one of its items with the Repair skill (the original's skill-bar repair, which
     /// charges no action points and makes the hero the repairer).</summary>
-    private SessionRepairResult? _lastRepair;
+    private protected SessionRepairResult? _lastRepair;
 
-    private void RepairItem(string item)
+    private protected void RepairItem(string item)
     {
         _lastRepair = null;
         if (!InventoryOpen || !InventoryActive) return;
@@ -490,7 +490,7 @@ public partial class TerrainViewerApp
     /// no action points, in a turn-based round too (IW8). The item's scripts run through the item script host; its item spells through
     /// the cast host's triggers when the map has one.
     /// </summary>
-    private void WearItem(string item, EquipmentSlot slot)
+    private protected void WearItem(string item, EquipmentSlot slot)
     {
         if (!InventoryOpen || !InventoryActive) return;
         var holder = _inventoryPanel!.Holder;
@@ -514,7 +514,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-015: takes a worn item off into the pack (the original's drop of a worn item on the grid, ledger IW4); the insert
     /// check (a Technophobia hero's technological item) and the item's no-drop flag refuse with a message.</summary>
-    private void TakeOffItem(EquipmentSlot slot)
+    private protected void TakeOffItem(EquipmentSlot slot)
     {
         if (!InventoryOpen || !InventoryActive) return;
         var holder = _inventoryPanel!.Holder;
@@ -618,10 +618,10 @@ public partial class TerrainViewerApp
     /// <summary>ARC-MAGIC-020: the item spell executors for a wear move, over the shown map's cast host (none without spell data); its item
     /// lookup is the hero's items (ARC-UI-016) and the shown map's NPCs' (ARC-UI-031). ARC-UI-025: the window's item use casts through
     /// it too. ARC-UI-031: the same executors the cast host fires its own life steps' item events through.</summary>
-    private ISessionItemTriggers? ItemTriggersNow() =>
+    private protected ISessionItemTriggers? ItemTriggersNow() =>
         _combatHost is not null && _worldActor.Session is AreaGridSession && SpellCasterNow() is { } caster ? caster.ItemTriggers : null;
 
-    private void EndInventory()
+    private protected void EndInventory()
     {
         if (_inventoryPanel is null || OpenInventoryMode is not { } mode) return;
         GD.Print($"ARC-UI-004 inventory closed pc={_areaSession?.QueryPcInventory().Count}");
@@ -659,7 +659,7 @@ public partial class TerrainViewerApp
         RefreshReadyStatus();
     }
 
-    private void TakeFromBody(string item)
+    private protected void TakeFromBody(string item)
     {
         if (!InventoryOpen || !InventoryActive || _inventoryPanel!.Holder is not { } holder) return;
         // ARC-SKILLS-010: in steal mode a take is a theft of the whole item (no quantity window: the drag runs the steal at once).
@@ -677,7 +677,7 @@ public partial class TerrainViewerApp
     }
 
     // ARC-DEV-339 (B54): the layout the arrange button's next press uses (the original's flag 0x6814F0: 0 row by row, 1 column by column).
-    private InventoryArrangeLayout _arrangeLayout;
+    private protected InventoryArrangeLayout _arrangeLayout;
 
     /// <summary>ARC-DEV-339 (B54): the arrange button's release (0x573AA5..0x573B2D, ledger IW37): the hero's items are laid out again in the
     /// current layout (<see cref="GameSessionOwner.ArrangeHeroGrid"/>: sorted by size, no insert check, no event, no action points), then the flag
@@ -711,7 +711,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Takes every item in list order; a refused item stays and is named in the message.</summary>
-    private void TakeAllFromBody()
+    private protected void TakeAllFromBody()
     {
         if (!InventoryOpen || !InventoryActive || _inventoryPanel!.Holder is not { } holder || holder == _pickPocketVictim) return;
         var taken = 0; var refused = new List<string>(); var printed = new System.Text.StringBuilder();

@@ -17,32 +17,27 @@ namespace Arcanum.TerrainViewer;
 // only while the original's cursor art (ARC-UI-056) is not read.
 public partial class TerrainViewerApp
 {
-    private Task<AreaNamesLoad>? _hoverNamesTask;
+    private protected Task<AreaNamesLoad>? _hoverNamesTask;
     private string? _hoverNamesModule;
-    private AreaNamesLoad? _hoverNames;
-    private AreaHoverIndex? _hoverIndex;
+    private protected AreaNamesLoad? _hoverNames;
+    private protected AreaHoverIndex? _hoverIndex;
     private AreaLoadResult? _hoverIndexArea;
     private AreaRouteSource? _hoverRoutes;
     private object? _hoverRoutesSession;
     private CanvasLayer? _hoverLayer;
-    private PanelContainer? _hoverPanel;
+    private protected PanelContainer? _hoverPanel;
     // ARC-DEV-156 (B27): the tooltip's text in the original's font art (text font 229) while the fonts read; the label otherwise.
     private AreaArtTextBlock? _hoverArt;
     // ARC-UI-020: the hovered critter's health and fatigue bars under its name.
-    private AreaHoverLifeBars? _hoverBars;
-    private object? _hoverStamp;
-    private AreaHoverAction _hoverAction;
-    private AreaObjectKey? _hoverKey;
-    private string? _hoverText;
-    private Godot.Input.CursorShape _hoverCursor = Godot.Input.CursorShape.Arrow;
-    private bool _pointerInWindow = true;
-    private Vector2? _hoverPointerForSelfTest;
-    private bool _hoverOverGuiForSelfTest;
-
-    internal AreaHoverAction HoverActionForSelfTest => _hoverAction;
-    internal string? HoverTextForSelfTest => _hoverPanel?.Visible == true ? _hoverText : null;
-    internal Godot.Input.CursorShape HoverCursorForSelfTest => _hoverCursor;
-    internal AreaObjectKey? HoverKeyForSelfTest => _hoverKey;
+    private protected AreaHoverLifeBars? _hoverBars;
+    private protected object? _hoverStamp;
+    private protected AreaHoverAction _hoverAction;
+    private protected AreaObjectKey? _hoverKey;
+    private protected string? _hoverText;
+    private protected Godot.Input.CursorShape _hoverCursor = Godot.Input.CursorShape.Arrow;
+    private protected bool _pointerInWindow = true;
+    private protected Vector2? _hoverPointerForSelfTest;
+    private protected bool _hoverOverGuiForSelfTest;
 
     /// <summary>Starts loading the description tables for this module once; a reload or the cave reuses them.</summary>
     private void BindAreaHover(TerrainViewerArguments arguments)
@@ -78,7 +73,7 @@ public partial class TerrainViewerApp
         _hoverStamp = null;
     }
 
-    private void AdoptHoverNames()
+    private protected void AdoptHoverNames()
     {
         if (_hoverNames is not null || _hoverNamesTask is not { IsCompleted: true } task) return;
         _hoverNames = task.IsCompletedSuccessfully ? task.Result
@@ -87,7 +82,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-005 names status={_hoverNames.Status} detail={_hoverNames.Detail}");
     }
 
-    private AreaHoverIndex? HoverIndex()
+    private protected AreaHoverIndex? HoverIndex()
     {
         if (_readyArea is not { } area) return null;
         if (_hoverIndex is null || !ReferenceEquals(_hoverIndexArea, area))
@@ -111,7 +106,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-INPUT-1937 (0x551F80, 0x4F28A0): what the mode-0 left-press pick sees through: in combat mode with no Alt key held the PC's followers and
     /// the dead critters (the click lands on the object or tile behind them), see <see cref="AreaHover.PickSeesThrough"/>; null when nothing is hidden. The hover pick
     /// (0x551910) takes the same mask, with the Alt state at that moment, so the tooltip and the cursor name what the press would reach.</summary>
-    private Func<AreaObjectKey, bool>? PressPickSpared(bool altHeld)
+    private protected Func<AreaObjectKey, bool>? PressPickSpared(bool altHeld)
     {
         // The armed cursors and skills are other interface modes (the open spell and item cursors, lockpicks, pick pocket, disarm): they keep their own mask.
         if (altHeld || !AttackMapActive || !HeroInCombatMode || _spellTargeting is not null || _itemAiming is not null || _lockpickArmed is not null || PickPocketArmed || DisarmArmed) return null;
@@ -143,7 +138,7 @@ public partial class TerrainViewerApp
     /// (ARC-RENDER-011) is see-through for the pick, as the original skips walls with OWAF_TRANS_LEFT/RIGHT.</summary>
     /// <param name="roofs">False only for the roof smoke, to find a body under a roof.</param>
     /// <param name="spared">Objects the pick sees through besides the click-through ones (the spell cursor's, ARC-MAGIC-021).</param>
-    private AreaObjectKey? AreaObjectAtScreen(Vector2 screen, bool roofs = true, Func<AreaObjectKey, bool>? spared = null)
+    private protected AreaObjectKey? AreaObjectAtScreen(Vector2 screen, bool roofs = true, Func<AreaObjectKey, bool>? spared = null)
     {
         if (_readyArea is not { } area || HoverIndex() is not { } index) return null;
         spared ??= _pressSpared;
@@ -161,7 +156,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per-frame entry from _Process: cheap unless something the decision reads has changed.</summary>
-    private void UpdateAreaHover()
+    private protected void UpdateAreaHover()
     {
         TrackHoverWindow();
         if (_exiting || _readyArea is null || _readyMode != TerrainViewerMode.Area || _canvas is null)
@@ -324,22 +319,4 @@ public partial class TerrainViewerApp
             ? index.Name(key) ?? "unnamed" : "-";
         return $" | hover {name} -> {AreaHover.Label(_hoverAction)}{names}";
     }
-
-    internal void HoverNamesForSelfTest(ObjectDescriptionCatalog catalog)
-    {
-        if (!SelfTestBootstrap && !_nativeSmoke) throw new InvalidOperationException("Explicit test launch required.");
-        _hoverNamesTask = null; _hoverNames = new(AreaNamesStatus.Ready, catalog, "synthetic");
-        _hoverIndex = null; _hoverStamp = null;
-    }
-
-    /// <summary>Places the test pointer over the world, or (null) outside the window; <paramref name="overGui"/> stands
-    /// for a native control (HUD, palette) under the pointer.</summary>
-    internal void HoverAtForSelfTest(Vector2? screen, bool overGui = false)
-    {
-        if (!SelfTestBootstrap && !_nativeSmoke) throw new InvalidOperationException("Explicit test launch required.");
-        _hoverPointerForSelfTest = screen; _pointerInWindow = screen is not null; _hoverOverGuiForSelfTest = overGui; _hoverStamp = null;
-        UpdateAreaHover();
-    }
-
-    internal void HoverReleaseForSelfTest() { _hoverPointerForSelfTest = null; _pointerInWindow = true; _hoverOverGuiForSelfTest = false; _hoverStamp = null; }
 }

@@ -14,11 +14,11 @@ namespace Arcanum.TerrainViewer;
 // drops, a slot it closes while showing a run is clicked, so its spell stops (0x57C4B0 → 0x553670).
 public partial class TerrainViewerApp
 {
-    private AreaMaintainBarView? _maintainBarView;
+    private protected AreaMaintainBarView? _maintainBarView;
     private (GameSessionOwner Session, GameSessionVersion Version, int Open, int GameArt, int HotkeyArt)? _maintainBarShown;
     // The open count the bar last showed (the original's 0x5CB3D0), per session.
     private (GameSessionOwner Session, int Open)? _maintainBarOpen;
-    private int _maintainStopsForSelfTest;
+    private protected int _maintainStopsForSelfTest;
     private string? _maintainNotice;
 
     /// <summary>Per frame while the bars show: the bar's view on the top strip, its look redrawn when the session, the open count or the

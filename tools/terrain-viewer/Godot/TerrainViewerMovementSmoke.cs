@@ -10,7 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-MAGIC-036 (MA-5, MV1–MV3) native observation (stage "movement", only when named, with --hero, on the Crash Site window): Spatial Distortion's Movement component (type 0, the run's target tile) relocates the hero
     // as the original's immediate path relocation does (0x455350): the one path request of the drop (flags 0x10), at most the eight tiles it returns walked, the hero's walk ended and the hero placed on the last tile

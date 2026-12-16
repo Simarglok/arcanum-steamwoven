@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-WORLD-1159 (E2-c) windowed stub (stage "encounters", only when named, with --hero, start map, a sector in no named area and with no town map: the wilderness 1384,239). ARC-DEV-4448: the game-state
     // half (the four forced rolls, the ring spots, the made critters in the session and the AI host, the re-arm, the rest window, the journey's roll at the marker and its landing) is the headless

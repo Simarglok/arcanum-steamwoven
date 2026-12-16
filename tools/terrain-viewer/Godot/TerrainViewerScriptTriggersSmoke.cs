@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private const string ScriptTriggersCode = "ARC-DEV-2816";
     private const int ScriptTriggersMaxScripts = 12, ScriptTriggersMaxNpcScripts = 4, ScriptTriggersWrittenItemType = 13;

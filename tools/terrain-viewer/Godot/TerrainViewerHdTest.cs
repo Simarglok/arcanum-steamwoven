@@ -69,7 +69,7 @@ public static partial class TerrainViewerSelfTest
             {
                 for (long until = 0; canvas.HdSource is { } source && (source.PendingCount > 0 || canvas.AreaHdStats[HdFallbackReason.Pending] > 0);)
                 {
-                    if (!TerrainViewerApp.SmokeWaiting(ref until)) throw new InvalidOperationException("HD_SELFTEST_PENDING:" + label);
+                    if (!ViewerToolsApp.SmokeWaiting(ref until)) throw new InvalidOperationException("HD_SELFTEST_PENDING:" + label);
                     await Settle();
                 }
                 await Settle();
@@ -243,7 +243,7 @@ public static partial class TerrainViewerSelfTest
             canvas.SetVisualProfile(VisualProfile.Hd, source, HdDeviceBudget.Ceiling(4));
             for (long until = 0; source.PendingCount > 0 || canvas.WorldHdStats.Hd != 6;)
             {
-                if (!TerrainViewerApp.SmokeWaiting(ref until)) throw new InvalidOperationException("HD_WORLD_PENDING:" + canvas.WorldHdStats.Format());
+                if (!ViewerToolsApp.SmokeWaiting(ref until)) throw new InvalidOperationException("HD_WORLD_PENDING:" + canvas.WorldHdStats.Format());
                 await Settle();
             }
             var hd = await Capture();
@@ -261,7 +261,7 @@ public static partial class TerrainViewerSelfTest
             canvas.SetVisualProfile(VisualProfile.Hd, tinted, HdDeviceBudget.Ceiling(4));
             for (long until = 0; tinted.PendingCount > 0 || canvas.WorldHdStats.Hd != 6;)
             {
-                if (!TerrainViewerApp.SmokeWaiting(ref until)) throw new InvalidOperationException("HD_WORLD_PENDING_TINT:" + canvas.WorldHdStats.Format());
+                if (!ViewerToolsApp.SmokeWaiting(ref until)) throw new InvalidOperationException("HD_WORLD_PENDING_TINT:" + canvas.WorldHdStats.Format());
                 await Settle();
             }
             var hdTinted = await Capture();

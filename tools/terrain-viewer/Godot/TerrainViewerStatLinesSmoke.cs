@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>
     /// ARC-UI-1924 (ledger IW46): the stat hot spots of an inventory window on the original art (the real-data smokes <c>inv-ui</c> for the own window, <c>loot-worn</c> for a loot window). A release over the

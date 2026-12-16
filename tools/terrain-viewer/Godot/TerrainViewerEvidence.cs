@@ -23,11 +23,11 @@ public partial class TerrainViewerApp
         ActiveDevice.Touch => Controllers.Settings.Touch == TouchScheme.TouchPad ? EvidenceScheme.TouchPad : EvidenceScheme.Original,
         _ => EvidenceScheme.Original,
     };
-    private int _evidenceTask;
+    private protected int _evidenceTask;
 
     private EvidenceRecorder Evidence => _evidence ??= new EvidenceRecorder(OpenEvidenceSink);
 
-    private bool EvidenceRecording => _evidence is { Recording: true };
+    private protected bool EvidenceRecording => _evidence is { Recording: true };
     private static double EvidenceClock => Time.GetTicksMsec() / 1000.0;
 
     /// <summary>One semantic command and how it ended; nothing when the log is off.</summary>

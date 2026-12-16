@@ -15,7 +15,7 @@ public partial class TerrainViewerApp
 {
     // The direction and the world time of the stick's last request (null while no stick is held).
     private (NeighborDirection Direction, SimulationTime At)? _stickAsked;
-    private int _stickRequests;
+    private protected int _stickRequests;
     private AreaHeroRunsHost? _stickHost;
 
     /// <summary>The stick walks the hero through the goal table: an AREA session with a hero host. The grid actor is the stick's mover only where there is none.</summary>

@@ -11,7 +11,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // The node of Virgil's DLG 1324 that offers the h: reply (the hub his follower dialog returns to); a script's dialog action can start the DLG at any node (ledger HLR1).
     private const int HealerTalkHubNode = 385, HealerTalkScript = 1324;

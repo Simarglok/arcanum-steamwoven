@@ -14,9 +14,9 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>A scenery that has another art than its map data gives: the art id (frame 0) and the new art's frames in frame order (their pixels are in the map's frame overlay).</summary>
-    private sealed record SceneryArt(uint Art, AreaObjectRecord Row, IReadOnlyList<AreaVisualRecord> Frames);
+    private protected sealed record SceneryArt(uint Art, AreaObjectRecord Row, IReadOnlyList<AreaVisualRecord> Frames);
 
-    private Dictionary<string, SceneryArt> _sceneryArt = [];
+    private protected Dictionary<string, SceneryArt> _sceneryArt = [];
     // ARC-DEV-1961: the stamp names the map and session the last scan read by weak references: a strong field held the retired map's AreaLoadResult
     // until the next scan of the new map (the resources smoke stage's RETIRED_GENERATION_ALIVE after a map stage), and a stamp must never keep a generation alive.
     private (WeakReference? Area, WeakReference? Session, long Revision) _sceneryArtStamp;
@@ -30,7 +30,7 @@ public partial class TerrainViewerApp
     private const long SceneryArtScanMs = 150;
     private long _sceneryArtScanAt;
     private bool _sceneryArtScanDue = true;
-    private void ScanSceneryArtNow() => _sceneryArtScanDue = true;
+    private protected void ScanSceneryArtNow() => _sceneryArtScanDue = true;
     /// <summary>The art frames a scenery's art field may hold at most (frame bits 14-18 of the id).</summary>
     private const int SceneryArtMaxFrames = 32;
 
