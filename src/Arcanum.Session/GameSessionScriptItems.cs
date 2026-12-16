@@ -190,12 +190,9 @@ public sealed partial class GameSessionOwner
     /// two holders neither of which is the hero moves only from an NPC (ARC-SCRIPT-4187, <c>PlanHolderPair</c>); also refused is an item the move would run a script for (without <paramref name="itemScripts"/> the session runs no item script here; with it the move runs them, ARC-MAGIC-1823, ARC-MAGIC-2252; a hero's item counts the points of the seed row it came from and of its slot, an item of another map's NPC the points of its row), a worn
     /// item leaving an NPC or container or carrying item spells, an item that is the source of a running spell, a new holder with a transfer script (point 32), a container off the actor's map or spilled, a holder no attached
     /// map lists, and for a move to the hero a gold pile or a key the key ring cannot take. The item's insert check and the room and weight tests are answered when the move applies.
-    /// ARC-MAGIC-2252: with <paramref name="itemScripts"/> the plan also makes a dry run of the move (the item scripts and the hero's transfer script it would run, read from the host and applied nowhere):
-    /// a run the session could not apply is the plan's refusal, so the calling script is not left half applied by a nested run found only when the move applies. ARC-MAGIC-2266: the dry run asks the caller's real
-    /// <paramref name="insertCheck"/> (the host's, as <see cref="TransferNamedItem"/> will; accepting everything when null), so a move that check would refuse, which runs no item script after it, is
-    /// not refused for a script it would never run. The dry run reads the session as it is before the calling script's earlier
-    /// effects apply, so a nested run that only fails after them is still found when the move applies; likewise a verdict the check gives before the earlier effects (room or weight they free) can differ when the move applies,
-    /// and a refusal then passes the plan without its nested runs being tried (recorded limits).
+    /// ARC-MAGIC-2252, ARC-SCRIPT-4094: with <paramref name="itemScripts"/> the plan also tries the move's own checks (applied nowhere), with the caller's real <paramref name="insertCheck"/> (accepting everything when null); an
+    /// insert refusal or a full list is the move's to answer, not the plan's. No item script is run by the plan (ledger IAT50): the move is made first and its scripts run at their lines, and a run the session cannot apply
+    /// keeps the move and names its failure (IAD4).
     /// </summary>
     public SessionNamedItemPlan QueryNamedItemTransfer(string? from, string? to, int name, ISessionItemScriptHost? itemScripts = null, SessionInsertCheck? insertCheck = null)
     {
@@ -212,7 +209,7 @@ public sealed partial class GameSessionOwner
         if (item.Worn && from is not null) return new(item, $"transfer item of {item.Entity}, worn by {from}, is not modelled", GameSessionFailure.WornItemUnsupported);
         // Without a script host the move runs none of the item's scripts: a hero's worn item with any, or any item with an insert-item, remove-item or wield-off point, is refused.
         // ARC-MAGIC-1823 (IE3, IE4, IE6): with itemScripts the hero's give (to an NPC or container) runs them through the caller's script host (GiveItemTo); ARC-MAGIC-2252: so does the take from an NPC or container (Take: the
-        // hero's transfer script, remove item 28 with the holder as the triggerer, insert item 21). The dry run below finds the runs the session cannot apply.
+        // hero's transfer script, remove item 28 with the holder as the triggerer, insert item 21).
         if (itemScripts is null && (item.ScriptPoints.Any(point => point is SessionScriptPoint.InsertItem or SessionScriptPoint.RemoveItem or SessionScriptPoint.WieldOff) || item.Worn && item.ScriptPoints.Count > 0))
             return new(item, $"transfer item of {item.Entity}, which has an insert-item, remove-item or wield-off script, is not modelled", GameSessionFailure.ItemScriptUnsupported);
         // ARC-MAGIC-1823: the script host answers for the shown map's rows, so an item whose row is another map's seed row is refused before anything applies, as GiveItemTo refuses it (a nested run the session cannot apply
@@ -227,7 +224,7 @@ public sealed partial class GameSessionOwner
         if (item.Worn && item.ItemSpells) return new(item, $"transfer item of {item.Entity}, worn with item spells, is not modelled", GameSessionFailure.ItemEffectUnsupported);
         if (to is not null)
         {
-            // 0x4617F0 starts with the new holder's transfer script (point 32); ARC-SCRIPT-2827: with itemScripts the give runs it (GiveItemTo) and the dry run below finds a run the session cannot apply, without them it is not run. The removal ends the item's spell runs.
+            // 0x4617F0 starts with the new holder's transfer script (point 32); ARC-SCRIPT-2827: with itemScripts the give runs it (GiveItemTo), without them it is not run. The removal ends the item's spell runs.
             if (itemScripts is null && HolderHasScript(to, kind, SessionScriptPoint.Transfer)) return new(item, $"transfer item into {to}, which has a transfer script, is not modelled", GameSessionFailure.HolderScriptUnsupported);
             if (HasItemRuns(item.Entity)) return new(item, $"transfer item: {item.Entity} is the source of a running spell", GameSessionFailure.ItemEffectUnsupported);
         }
@@ -245,12 +242,12 @@ public sealed partial class GameSessionOwner
             else if (type == SessionItemType.Ammo && QueryHolderItems(from!)?.FirstOrDefault(listed => listed.Entity == item.Entity) is { } listedAmmo && AmmoOf(item.Entity, listedAmmo.Facts) is null)
                 return new(item, $"transfer item: the ammunition {item.Entity} has no type or units", GameSessionFailure.InvalidItem);
         }
-        // ARC-MAGIC-2252: the dry run of the move through the host: the failures a script run can end the move with (the insert check's and the lists' budgets are no run's: the script command goes on after them).
+        // ARC-MAGIC-2252: the dry run of the move's own checks through the host (no script runs); the insert check's answer and the lists' budgets are not refusals of the plan: the script command goes on after them.
         if (itemScripts is not null)
         {
             var dry = DryRunTransfer(from, to, item.Entity, itemScripts, insertCheck);
             if (dry.Disposition == GameSessionDisposition.Rejected && dry.Failure is not (GameSessionFailure.BudgetExceeded or GameSessionFailure.InsertRefused))
-                return new(item, $"transfer item of {item.Entity}: its item scripts or the hero's transfer script cannot be applied ({dry.Failure})", dry.Failure);
+                return new(item, $"transfer item of {item.Entity}: its move cannot be applied ({dry.Failure})", dry.Failure);
         }
         return new(item, null);
     }
@@ -318,7 +315,7 @@ public sealed partial class GameSessionOwner
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, verdict, Version);
     }
 
-    // ARC-MAGIC-2252: set while a move is only tried (QueryNamedItemTransfer): the scripts are run and prepared as the move runs them and the move returns before anything applies.
+    // ARC-MAGIC-2252: set while a move is only tried (QueryNamedItemTransfer): the move makes its own checks, runs no item script and returns before anything applies.
     private bool _transferDryRun;
 
     private InventoryMutationResult DryRunTransfer(string? from, string? to, string item, ISessionItemScriptHost? scripts, SessionInsertCheck? insertCheck)

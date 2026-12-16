@@ -406,28 +406,23 @@ public sealed partial class GameSessionOwner
         // ARC-WORLD-083: a made item keeps its complexity in the NPC's list, so taking it back can refuse it (a taken item's seed answers).
         var complexity = held.Origin is { } takenFrom && _inventory.Seeds.TryGetValue(takenFrom, out var takenSeed) && takenSeed.Items.TryGetValue(item, out var seedRow)
             ? seedRow.Facts.Complexity : held.Complexity;
-        ItemScriptRuns? runs = null, wearRuns = null;
-        var (gateRevision, gateMap, gateFlags) = (_revision, _actor.Map, _flags.Version);
-        // ARC-SCRIPT-4396 (ledger IAT22): the gate runs at its line and the move is made before its scripts (below); a merchant's doll slot (the wearer's runs, #4411) and a dry run keep the planned order.
-        var atLine = !_transferDryRun && slotWearer is null && scripts is not null;
+        ItemScriptRuns? runs = null;
+        // ARC-SCRIPT-4396, ARC-SCRIPT-4094 (ledger IAT22, IAT50): the gate runs at its line and the move is made before its scripts (below); a dry run runs none of them.
+        var atLine = !_transferDryRun && scripts is not null;
         if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
-        if (holderTransfer)
+        // ARC-SCRIPT-4094 (IAT50): the plan runs no gate, so what the move checks after it is the move's to answer: a gate that declines the give reaches none of it.
+        if (holderTransfer && _transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
+        if (holderTransfer && atLine)
         {
+            var gateMap = _actor.Map;
             runs = new ItemScriptRuns(this, scripts!, gateMap.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { WearerOnly = slotWearer is not null, AtLine = atLine };
             var gate = runs.Run(SessionScriptPoint.Transfer, npc, SessionEventKinds.PlayerEntity, item);
             ThrowIfDisposed();
-            if (!atLine && (_revision != gateRevision || _actor.Map != gateMap || _flags.Version != gateFlags)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
-            if (atLine) gateAtLine = runs;
+            gateAtLine = runs;
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             // A gate that destroyed or handed the item away, or moved the hero to another map, ends the move.
-            if (atLine && gate?.Outcome != ScrOutcome.SkipDefault && (HeroListed(item) != held || _actor.Map != gateMap)) return RejectItem(GameSessionFailure.ItemNotAvailable) with { Scripts = runs.Runs };
-            if (gate?.Outcome == ScrOutcome.SkipDefault)
-            {
-                // A dry run (QueryNamedItemTransfer) applies nothing, not even a declined gate's flags (ARC-MAGIC-2252).
-                if (!_transferDryRun) return Declined(SessionScriptPoint.Transfer, runs);
-                runs.Prepare();
-                return runs.Failure != GameSessionFailure.None ? RejectItem(runs.Failure) with { Scripts = runs.Runs } : new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
-            }
+            if (gate?.Outcome != ScrOutcome.SkipDefault && (HeroListed(item) != held || _actor.Map != gateMap)) return RejectItem(GameSessionFailure.ItemNotAvailable) with { Scripts = runs.Runs };
+            if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Transfer, runs);
         }
         // ARC-WORLD-1283 (NT2, VP5, VPG2): the recipient's transfer script is the first gate of 0x461CA0, the item's remove check (0x466DA0) the second: the no-drop flag refuses
         // the hero's item (worn or not) with message 111 before any other check, so a barter sale, a plant or a hand-over of such an item changes nothing.
@@ -477,47 +472,9 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (_revision != revision || _inventory.SeedGeneration != seeds) return RejectItem(GameSessionFailure.StaleVersion, verdict);
         if (verdict != SessionInsertVerdict.Accepted) return RejectItem(GameSessionFailure.InsertRefused, verdict);
-        if (atLine && (runs is not null || wieldOff || removeOwn || insertOwn))
-            return GiveAtLine(npc, kind, item, held, complexity, into, identify, (wieldOff, removeOwn, insertOwn), verdict, runs, scripts!);
-        ScrRunResult? insertRun = null;
-        if (scripts is not null && (runs is not null || wieldOff || removeOwn || insertOwn || wieldOn))
-        {
-            // The original moves the item first and then runs these scripts, whose results it ignores (IE3, IE4, IF10); the admitted commands read nothing the move changes, so the runs are made
-            // before the commit and applied with it, or the whole move is refused.
-            // The gate's reads (its flags, the shown map) stay current until the move applies, the insert check included.
-            var (shown, flagVersion) = holderTransfer ? (gateMap, gateFlags) : (_actor.Map, _flags.Version);
-            runs ??= new ItemScriptRuns(this, scripts, shown.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }) { WearerOnly = slotWearer is not null };
-            if (wieldOff) runs.Run(SessionScriptPoint.WieldOff, item, SessionEventKinds.PlayerEntity, null);
-            if (runs.Failure == GameSessionFailure.None && removeOwn) runs.Run(SessionScriptPoint.RemoveItem, item, SessionEventKinds.PlayerEntity, null);
-            // The insertion's triggerer is the recipient: an NPC reads its own printed line variant; a container is no critter, so its run keeps the hero's reading.
-            runs.NpcTriggerer = kind == SessionHolderKind.Npc;
-            // ARC-SCRIPT-2593 (IV47, IV74): the item's insert-item script may destroy the item the NPC just got (installed: the statue, deed, journal and carcass flank given to their named NPC). A merge into a held stack (only the incoming
-            // object is flagged) and a merchant's slot wear are not reached by an installed script and stay refused by the host's check.
-            if (kind == SessionHolderKind.Npc && into is null && slotWearer is null) runs.Destroyable = item;
-            // ARC-UI-2159 (IE4): an item put on the merchant's slot is wielded by the merchant (wield on 24, then insert item 21): those runs are the merchant's (its effect list the runs change, its stats they read), planned after the hero's removal.
-            if (slotWearer is not null && runs.Failure == GameSessionFailure.None && (wieldOn || insertOwn))
-            {
-                wearRuns = new ItemScriptRuns(this, scripts, shown.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity }, slotWearer) { NpcTriggerer = true };
-                if (wieldOn) wearRuns.Run(SessionScriptPoint.WieldOn, item, npc, null);
-                if (wearRuns.Failure == GameSessionFailure.None && insertOwn) insertRun = wearRuns.Run(SessionScriptPoint.InsertItem, item, npc, null);
-            }
-            else if (runs.Failure == GameSessionFailure.None && insertOwn) insertRun = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
-            // ARC-SCRIPT-2593 (IV47): the destroy takes the item out of the NPC's list, whose remove-item script (28) runs with the NPC as the triggerer. The original nests it in the destroying run; it is made after that run.
-            if (runs.Failure == GameSessionFailure.None && runs.InsertedDestroyed)
-            {
-                if (DestroyRefusal(item, held.Kind, Has(SessionScriptPoint.Destroy), runs.HandsUpFor(item)) is { } refused)
-                    return RejectItem(refused.Failure == GameSessionFailure.ItemScriptUnsupported ? ItemScriptUnsupported(insertRun!, refused.Reason) : refused.Failure, verdict) with { InsertScript = insertRun, Scripts = runs.Runs };
-                if (removeOwn) runs.Run(SessionScriptPoint.RemoveItem, item, npc, null);
-            }
-            ThrowIfDisposed();
-            var made = wearRuns is null ? runs.Runs : [.. runs.Runs, .. wearRuns.Runs];
-            if (_revision != revision || _actor.Map != shown || _flags.Version != flagVersion) return RejectItem(GameSessionFailure.StaleVersion, verdict) with { InsertScript = insertRun, Scripts = made };
-            runs.Prepare();
-            wearRuns?.Prepare();
-            if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure, verdict) with { InsertScript = insertRun, Scripts = made };
-            if (wearRuns is not null && wearRuns.Failure != GameSessionFailure.None) return RejectItem(wearRuns.Failure, verdict) with { InsertScript = insertRun, Scripts = made };
-        }
-        // ARC-MAGIC-2252: a dry run (QueryNamedItemTransfer) ends where the move would apply: every run is made and prepared, nothing is applied.
+        if (atLine && (runs is not null || wieldOff || removeOwn || insertOwn || wieldOn))
+            return GiveAtLine(npc, kind, item, held, complexity, into, identify, (wieldOff, removeOwn, wieldOn, insertOwn), verdict, runs, scripts!, slotWearer);
+        // ARC-MAGIC-2252, ARC-SCRIPT-4094: a dry run (QueryNamedItemTransfer) ends where the move would apply, after the move's own checks: no script runs, nothing is applied.
         if (_transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, item, verdict, Version);
         if (into is { } target)
         {
@@ -544,23 +501,11 @@ public sealed partial class GameSessionOwner
             if (held.Source != SessionPlacedSource.Made) _inventory.Hero.SetGiven(new(item, held.Origin));
             if (identify) _inventory.Identified.Add(item);
         }
-        runs?.Commit();
-        wearRuns?.Commit();
-        if (into is not null || runs?.InsertedDestroyed == true) DestroyObject(item);
+        if (into is not null) DestroyObject(item);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, into?.Entity ?? item, verdict, Version)
-            { InsertScript = insertRun, Scripts = wearRuns is null ? runs?.Runs ?? [] : [.. runs!.Runs, .. wearRuns.Runs], Messages = wearRuns is null ? runs?.Messages ?? [] : [.. runs!.Messages, .. wearRuns.Messages] };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, into?.Entity ?? item, verdict, Version);
     }
 
-    // ARC-SCRIPT-2593: what the move cannot apply of a destroy of the item the NPC just got: a destroy-point script (no installed insert-item destroyer carries one), a key (the original's ring keeps its number, IV47), the item's own spell
-    // runs (the destroy ends them), a request on the item already handed to the host and a full durability budget (the deletion's record).
-    private (GameSessionFailure Failure, string Reason)? DestroyRefusal(string item, SessionItemKind kind, bool destroyScript, bool handedUp) =>
-        handedUp ? (GameSessionFailure.ItemScriptUnsupported, "an object-state change of the item its insert-item run destroyed")
-        : destroyScript ? (GameSessionFailure.ItemScriptUnsupported, "a destroy of the inserted item with a destroy script is not modelled")
-        : kind.Type == SessionItemType.Key ? (GameSessionFailure.ItemScriptUnsupported, "a destroy of an inserted key is not modelled")
-        : HasItemRuns(item) ? (GameSessionFailure.ItemScriptUnsupported, "a destroy of an inserted item with spell runs is not modelled")
-        : NewDurabilityRecord(item, destroyed: true) && _durability.Count >= _limits.MaxDurabilityRecords ? (GameSessionFailure.BudgetExceeded, "the durability budget is full")
-        : null;
 
     /// <summary>
     /// Moves an item of an NPC's current list in the seed of the actor's map, or (ARC-DEV-087, MIG6e) of the other attached map that lists the NPC (alive or not: life is the caller's concern) to the hero (0x4617F0 with the hero as the new parent, NT2, NT3), as

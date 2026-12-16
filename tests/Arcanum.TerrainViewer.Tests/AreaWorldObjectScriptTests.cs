@@ -629,7 +629,7 @@ public sealed partial class AreaWorldObjectScriptTests
         public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, "line", "test");
     }
 
-    // ARC-MAGIC-2356 (leftover of ARC-MAGIC-2266): the host passes its real insert check and its item script host to the session's transfer plan, whose dry run asks that check before any insert-item run.
+    // ARC-MAGIC-2356 (leftover of ARC-MAGIC-2266): the host passes its real insert check and its item script host to the session's transfer plan, whose dry run asks that check.
     [TestMethod]
     public void A_transfer_the_real_insert_check_declines_is_not_refused_for_an_insert_item_script_the_session_cannot_apply()
     {
@@ -645,13 +645,12 @@ public sealed partial class AreaWorldObjectScriptTests
             Assert.AreEqual(GameSessionFailure.InsertRefused, declining.LastNamedItem!.Value.Failure);
             Assert.AreEqual(2, session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Count, "nothing moved");
 
-            // An accepting check reaches the insert-item run the session cannot apply: the plan refuses and the run applies nothing.
-            var version = session.Version;
+            // ARC-SCRIPT-4094 (IAT50): the plan runs no item script, so an accepting check moves the item and the insert-item run the session cannot apply is met at its line: the move stays, its failure named, and the run goes on.
             var accepting = new AreaUseScriptHost(session, 1, [npc], [], content, World()) { InsertCheck = _ => SessionInsertVerdict.Accepted, ItemScripts = new RefusingInsertHost() };
-            var refused = accepting.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
-            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, refused.Outcome, refused.Detail);
-            StringAssert.Contains(refused.Detail, "item scripts", "the plan's dry run refused over the insert-item script");
-            Assert.AreEqual(version, session.Version, "nothing applied");
+            var moved = accepting.RunHeartbeat(npc, ScrPoint.Heartbeat, session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, moved.Outcome, moved.Detail);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (accepting.LastNamedItem!.Value.Disposition, accepting.LastNamedItem!.Value.Failure));
+            Assert.AreEqual(1, session.QueryMapInventory(new(1))!.Holders.Single(h => h.Entity == entity).Items.Count, "the item moved before its insert-item script");
         });
     }
 

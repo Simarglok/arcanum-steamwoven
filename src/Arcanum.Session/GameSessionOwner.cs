@@ -2479,11 +2479,14 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-MAGIC-1743 (IE3, IE5, IE6): the wearer of a looted worn item's wield-off run is its NPC when the host gives its context (its effect list the run changes, its stats the run reads); the NPC is then the
         // triggerer of the gate, wield-off and remove-item runs (the insert-item run keeps the hero as the triggerer). Without the context the run is the hero-wearer run of before.
         var wearer = worn && wieldOff && npcWearer is not null && holder is not null && KnownNpc(holder) ? new NpcWearer(holder, npcWearer.Target, NpcStatsOverSheet(holder, npcWearer.Stored)) : null;
-        // ARC-SCRIPT-4396, ARC-SCRIPT-4628 (ledger IAT22; 0x461CA0): the gate runs at its line and the move is made before its scripts, the looted NPC's wield-off run included; only a dry run plans them.
+        // ARC-SCRIPT-4396, ARC-SCRIPT-4628 (ledger IAT22; 0x461CA0): the gate runs at its line and the move is made before its scripts, the looted NPC's wield-off run included; a dry run runs none of them (ARC-SCRIPT-4094).
         var atLine = !_transferDryRun && scripts is not null;
         if (atLine && _revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted);
-        var runs = scripts is null ? null : new ItemScriptRuns(this, scripts, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = facts.Complexity }, wearer) { AtLine = atLine };
-        if (atLine) gateAtLine = runs;
+        // ARC-SCRIPT-4094 (IAT50): the plan runs no gate (the hero's transfer script, the item's get script), so what the move checks after it is the move's to answer.
+        if (_transferDryRun && scripts is not null && (parented ? scripts.Slot(new(map.RuntimeMap, SessionEventKinds.PlayerEntity), SessionScriptPoint.Transfer) is not null : facts.HasScript(SessionScriptPoint.Get)))
+            return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
+        var runs = !atLine ? null : new ItemScriptRuns(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item.Entity] = facts.Complexity }, wearer) { AtLine = true };
+        gateAtLine = runs;
         if (runs is not null && wearer is not null) runs.NpcTriggerer = true;
         if (runs is not null)
         {
@@ -2494,21 +2497,11 @@ public sealed partial class GameSessionOwner : IDisposable
                 ? runs.Run(SessionScriptPoint.Transfer, SessionEventKinds.PlayerEntity, holder!, item.Entity)
                 : facts.HasScript(SessionScriptPoint.Get) ? runs.Run(SessionScriptPoint.Get, item.Entity, SessionEventKinds.PlayerEntity, null) : null;
             ThrowIfDisposed();
-            if (!atLine && Stale()) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             // The gate's lines changed the session: what the later checks compare against starts from here. A gate that took the item away, changed the stack it merges into or moved the hero ends the move.
-            if (atLine)
-            {
-                (revision, flagVersion) = (_revision, _flags.Version);
-                if (Stale() || _durability.Destroyed.Contains(item.Entity) || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
-            }
-            // ARC-MAGIC-2252: a dry run (QueryNamedItemTransfer) applies nothing, not even a declined gate's flags.
-            if (gate?.Outcome == ScrOutcome.SkipDefault)
-            {
-                if (!_transferDryRun) return Declined(gatePoint, runs);
-                runs.Prepare();
-                return runs.Failure != GameSessionFailure.None ? RejectItem(runs.Failure) with { Scripts = runs.Runs } : new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
-            }
+            (revision, flagVersion) = (_revision, _flags.Version);
+            if (Stale() || _durability.Destroyed.Contains(item.Entity) || StackChanged(into)) return RejectItem(GameSessionFailure.StaleVersion) with { Scripts = runs.Runs };
+            if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(gatePoint, runs);
         }
         if (noDrop && !toFeet) return NoDropRefusal(runs?.Runs);
         // ARC-WORLD-069: the Technophobia refusal between the host's weight and room answers (0x466510).
@@ -2587,21 +2580,6 @@ public sealed partial class GameSessionOwner : IDisposable
             if ((folds || into is not null) && !_durability.Destroyed.Contains(item.Entity)) DestroyObject(item.Entity);
             var ended = AtLineEnded(runs, item.Entity, shown, lineInsert, moved);
             return noDrop ? ended with { PcMessage = NoDropMessage } : ended;
-        }
-        ScrRunResult? insertRun = null;
-        if (runs is not null)
-        {
-            // ARC-MAGIC-2252: only a dry run (QueryNamedItemTransfer) reaches here with runs: every run is made and prepared, in the move's order, and nothing is applied.
-            // ARC-DEV-202: a worn item's wield-off script (25) runs before its remove-item script (28), with the body as triggerer (PI2).
-            if (wieldOff) runs.Run(SessionScriptPoint.WieldOff, item.Entity, holder!, null);
-            if (runs.Failure == GameSessionFailure.None && parented && facts.HasScript(SessionScriptPoint.RemoveItem)) runs.Run(SessionScriptPoint.RemoveItem, item.Entity, holder!, null);
-            if (wearer is not null) runs.NpcTriggerer = false;
-            if (runs.Failure == GameSessionFailure.None && !refused && facts.HasScript(SessionScriptPoint.InsertItem))
-                insertRun = runs.Run(SessionScriptPoint.InsertItem, item.Entity, SessionEventKinds.PlayerEntity, null);
-            ThrowIfDisposed();
-            if (Stale()) return RejectItem(GameSessionFailure.StaleVersion, shown) with { InsertScript = insertRun, Scripts = runs.Runs };
-            runs.Prepare();
-            if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure, shown) with { InsertScript = insertRun, Scripts = runs.Runs };
         }
         if (_transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, item.Entity, shown, Version);
         Move(true);
