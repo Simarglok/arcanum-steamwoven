@@ -247,16 +247,16 @@ public static class SteamwovenKitTable
 
     /// <summary>
     /// ARC-UI-4632: the device pixel columns (from the window's left edge) that the divider's dark column (art 221's column 0, one unit from x 358) covers at <paramref name="scale"/> device pixels a unit, each with the share of the shade it takes:
-    /// its area of the pixel, so the outer columns are fainter as the original's are. At 1.5 to 2 (1920 x 1080) the original shows one full column and no faint one beside it, so there the pixels whose centre lies in 358.1 to 359.1 take the whole shade.
+    /// its area of the pixel, so the outer columns are fainter as the original's are. At 1.5 to 2 (1920 x 1080) the original shows one full column and no faint one beside it, so there the one pixel that holds x 358.6 takes the whole shade.
     /// </summary>
     public static IReadOnlyList<(int Pixel, float Cover)> DividerShadeColumns(float scale)
     {
-        var solid = scale is > 1.5f and < 2f;
-        float from = (solid ? 358.1f : 358f) * scale, to = from + scale;
+        if (scale is > 1.5f and < 2f) return [((int)MathF.Floor(358.6f * scale), 1f)];
+        float from = 358f * scale, to = from + scale;
         List<(int, float)> columns = [];
         for (var pixel = (int)MathF.Floor(from); pixel < to; pixel++)
         {
-            var cover = solid ? pixel + 0.5f >= from && pixel + 0.5f < to ? 1f : 0f : MathF.Min(to, pixel + 1) - MathF.Max(from, pixel);
+            var cover = MathF.Min(to, pixel + 1) - MathF.Max(from, pixel);
             if (cover > 0.001f) columns.Add((pixel, cover));
         }
         return columns;

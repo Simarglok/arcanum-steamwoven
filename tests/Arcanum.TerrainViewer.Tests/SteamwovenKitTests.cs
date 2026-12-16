@@ -1251,6 +1251,7 @@ public sealed class SteamwovenKitTests
         Check(2.4f, (859, 0.8f), (860, 1f), (861, 0.6f));
         Check(1.28f, (458, 0.76f), (459, 0.52f));
         Check(1.8f, (645, 1f));
+        Check(1.6f, (573, 1f));
     }
 
     [TestMethod]
