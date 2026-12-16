@@ -161,7 +161,7 @@ public sealed class ScrFollowerFocusTests
     }
 
     [TestMethod]
-    public void A_follower_the_run_disbanded_is_no_longer_listed()
+    public void A_follower_disbanded_at_its_line_is_no_longer_listed()
     {
         var inner = new FakeHost();
         inner.Attach(Npc, Use, 704, Program(Do(C(ScrCatalogue.Action.AssignObject, (LocalObject, 0), (EveryFollower, 0))),
@@ -169,7 +169,8 @@ public sealed class ScrFollowerFocusTests
         var host = new FollowerHost(inner);
         host.Followers[Pc] = [A, B];
         var set = new ScrAdmissionSet("disband-test", Set.Conditions, Set.Actions.Append(ScrCatalogue.Action.CritterDisband), Set.ValueKinds, Set.FocusKinds);
-        var run = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new ScrRunOptions { Admission = set });
+        var run = ScrDispatcher.RunObject(new(Use, Npc, Pc, null), host, new ScrRunOptions { Admission = set,
+            ApplyAtAction = request => { host.Followers[Pc] = [.. host.Followers[Pc].Where(follower => follower != request.Object)]; return true; } });
         CollectionAssert.AreEqual(new[] { new ScrSchemeRequest(B, 2) }, run.Effects.Schemes.ToArray(), run.FirstFailure()?.ToString());
     }
 
