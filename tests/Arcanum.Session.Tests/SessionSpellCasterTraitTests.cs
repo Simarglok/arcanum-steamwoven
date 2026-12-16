@@ -206,6 +206,30 @@ public sealed class SessionSpellCasterTraitTests
         Assert.AreEqual(("npc line", Guard), (caster.Log[1].Text, caster.Log[1].Object));
     }
 
+    // ARC-SCRIPT-4680: a restore the host cannot wield for (the NPC left in another window of the map) marks the NPC, and the wield its next AI gate makes dresses it.
+    [TestMethod]
+    public void A_restore_of_an_npc_the_host_cannot_read_leaves_the_wield_to_its_next_ai_gate()
+    {
+        const string Guard = "oid:guard";
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        var items = new SessionSeedItem[] { new("blade", InventoryStateTests.Facts(SessionItemType.Weapon, 3900, 0), null) };
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(SessionFixtures.Exterior,
+            new SessionMapInventorySeed([new(Guard, SessionHolderKind.Npc, false, false, [], ["blade"])], items)).Failure);
+        var world = new NpcWieldItemScriptTests.World { CannotReadNpc = true };
+        world.Weapon("blade", 3900, 2, 9);
+        var critter = new SpellCastCritter(SessionCritterCombat.From(Guard, AttackStateTests.Npc()).Combat!, 0, 0, 0, 0, 0);
+        var record = Spell(SessionSpellCaster.ArtNumberField, 20);
+        var caster = new SessionSpellCaster(owner, n => n == 49 ? record : null, new Map(owner, critter, Guard), world);
+
+        Assert.AreEqual(SpellComponentOutcome.None, Apply(caster, Guard, action: SpellRunAction.End));
+
+        Assert.IsNull(owner.QueryNpcWorn(Guard), Trail(caster));
+        Assert.IsTrue(owner.QueryDanger(Guard).Flags.HasFlag(Arcanum.Simulation.Ai.DangerFlags.CheckWield));
+        world.CannotReadNpc = false;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RewieldNpc(owner.Version, Guard, allSlots: true, world).Disposition);
+        Assert.AreEqual("blade", owner.QueryNpcWorn(Guard)!.Worn.Single().Item);
+    }
+
     // ARC-SCRIPT-4679 (TR3, 0x452B00 → 0x464C50 and 0x461A70): the apply takes an NPC's worn items off, slot by slot, their scripts at their lines; what the pack refuses drops on its tile, a no-drop item stays.
     [TestMethod]
     public void An_apply_takes_every_worn_item_off_an_npc_and_runs_their_scripts()
@@ -243,6 +267,47 @@ public sealed class SessionSpellCasterTraitTests
         CollectionAssert.AreEqual(new[] { "ring" }, held.Where(item => item.Facts.Worn).Select(item => item.Entity).ToArray(), "the no-drop ring stays on");
         CollectionAssert.AreEquivalent(new[] { "blade", "ring" }, held.Select(item => item.Entity).ToArray());
         Assert.AreEqual(cell, owner.QueryDroppedItem("helm")?.Cell, "too heavy for the pack: dropped on the tile, before the blade is taken off");
+    }
+
+    // ARC-SCRIPT-4683 (TR3): the hero's apply takes the worn items off in the session; what the take-off refuses drops on the hero's tile, a no-drop item stays.
+    [TestMethod]
+    public void An_apply_takes_every_worn_item_off_the_hero_and_drops_what_the_take_off_refuses()
+    {
+        // The no-drop ring can only be worn out of a save (the wear refuses the flag), so it is put on alone and restored with it.
+        using var first = HeroStateTests.CreateWith(HeroStateTests.HalfElf() with { Background = SessionBackgrounds.Technophobia });
+        var ring = new EquipmentItem { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Ring } };
+        Assert.AreEqual(GameSessionDisposition.Changed, first.Equip(first.Version, "kit:3", EquipmentSlot.Ring1, EquipmentStateTests.Wearable(3, ring), EquipmentStateTests.Drawn,
+            _ => SessionInsertVerdict.Accepted).Disposition);
+        using var owner = SessionFixtures.Restore(SessionFixtures.Decode(GameSessionSnapshotCodec.Encode(first.Capture()).Replace("\"noDrop\":false", "\"noDrop\":true", StringComparison.Ordinal)));
+        var log = new List<string>();
+        var host = new BreakTakeOffTests.Host(log) { Prints = true };
+        var printed = new List<string>();
+        owner.ItemRunOutput = (lines, _) => printed.AddRange(lines.Select(line => line.Text));
+        var gear = new EquipmentItem
+        {
+            Kind = EquipmentItemKind.Armor, MagickTechComplexity = -10, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium },
+        };
+        // A technophobe is refused a technological item by the wear (not by the best items of a start), and by the take-off.
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.EquipBest(owner.Version, entity => entity == "kit:2" ? EquipmentStateTests.Wearable(2, gear) : entity == "kit:3" ? EquipmentStateTests.Wearable(3, ring with { NoDrop = true }) : null, EquipmentStateTests.Drawn,
+            _ => SessionInsertVerdict.Accepted).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Equip(owner.Version, "kit:1", EquipmentSlot.Weapon,
+            EquipmentStateTests.Wearable(1, EquipmentStateTests.Blade, [SessionScriptPoint.WieldOff]), EquipmentStateTests.Drawn, _ => SessionInsertVerdict.Accepted, host).Disposition);
+        Assert.AreEqual("kit:1,kit:2,kit:3", string.Join(",", owner.QueryEquipment().Worn.Select(item => item.Entity).Order()));
+        log.Clear();
+        owner.HeroWearerScripts = () => host;
+        owner.StandingItemTriggers = () => host;
+        var critter = new SpellCastCritter(SessionCritterCombat.From(Npc, AttackStateTests.Npc()).Combat!, 0, 0, 0, 0, 0);
+        var record = Spell(SessionSpellCaster.ArtNumberField, 20);
+        var caster = new SessionSpellCaster(owner, n => n == 49 ? record : null, new Map(owner, critter), new Events());
+        var cell = owner.QueryActor().Cell;
+
+        Assert.AreEqual(SpellComponentOutcome.None, Apply(caster, Hero), Trail(caster));
+
+        CollectionAssert.AreEqual(new[] { "kit:3" }, owner.QueryEquipment().Worn.Select(item => item.Entity).ToArray(), "the no-drop ring stays on");
+        Assert.AreEqual(("kit:2", cell), owner.QueryPlacedItems().Select(item => (item.Entity, item.Cell)).Single(), "the technophobe's refused take-off drops it on the tile");
+        Assert.IsTrue(owner.QueryHeroKit().Any(item => item.Entity == "kit:1"), "in the hero's pack");
+        CollectionAssert.Contains(log, $"point {SessionScriptPoint.WieldOff}");
+        CollectionAssert.AreEqual(new[] { "line" }, printed, "the line the take-off's script printed");
     }
 
     [TestMethod]

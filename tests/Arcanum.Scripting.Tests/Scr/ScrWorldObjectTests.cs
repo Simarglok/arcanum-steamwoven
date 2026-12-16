@@ -54,6 +54,19 @@ public sealed class ScrWorldObjectTests
 
     private static ScrRunResult Beat(WorldHost host) => ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Pc, null), host, Options);
 
+    // A run whose open toggles and world toggles change the host's own state at their line.
+    private static ScrRunResult Live(WorldHost host, List<ScrWorldRequest>? asked = null) => ScrDispatcher.RunObject(new(ScrPoint.Heartbeat, Npc, Pc, null), host, Options with
+    {
+        ApplyAtAction = request => { if (!host.Open.Remove(request.Object)) host.Open.Add(request.Object); return true; },
+        ApplyWorldAtAction = change =>
+        {
+            asked?.Add(change);
+            if (change.Change == ScrWorldChange.SectorBlocked) { if (change.Blocked) host.Sectors.Add((change.A, change.B)); else host.Sectors.Remove((change.A, change.B)); }
+            else if (change.Blocked) host.Generators.Add(change.A); else host.Generators.Remove(change.A);
+            return true;
+        },
+    });
+
     private static ScrProgram Test(int condition, params (byte, int)[] operands) => Program(
         L(C(condition, operands), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault)));
 
@@ -148,52 +161,28 @@ public sealed class ScrWorldObjectTests
     }
 
     [TestMethod]
-    public void Toggle_open_or_closed_hands_the_object_and_the_run_reads_the_state_it_leaves()
+    public void Toggle_open_or_closed_at_its_line_is_read_by_the_run()
     {
-        // WO4: a closed object that can open is open after the toggle; an open one is closed; one that cannot open stays closed. The run's own later test reads it.
-        var program = Program(
-            Do(C(ScrCatalogue.Action.ToggleOpenClosed, (AttacheeKind, 0))),
-            L(C(ScrCatalogue.Condition.ObjIsOpen, (AttacheeKind, 0)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault)));
-        var opens = Host(program);
-        opens.Openable.Add(Npc);
-        var run = Beat(opens);
-        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, "closed, can open: open after the toggle");
-        CollectionAssert.AreEqual(new[] { new ScrObjectStateRequest(ScrObjectStateChange.ToggleOpenClosed, Npc) }, run.Effects.ObjectStates.ToArray());
-
-        var closes = Host(program);
-        closes.Open.Add(Npc); closes.Openable.Add(Npc);
-        Assert.AreEqual(ScrOutcome.RunDefault, Beat(closes).Outcome, "open: closed after the toggle");
-
-        var stays = Host(program);
-        Assert.AreEqual(ScrOutcome.RunDefault, Beat(stays).Outcome, "closed and cannot open (one frame): still closed");
-
-        var twice = Host(Program(
-            Do(C(ScrCatalogue.Action.ToggleOpenClosed, (AttacheeKind, 0))),
-            Do(C(ScrCatalogue.Action.ToggleOpenClosed, (AttacheeKind, 0))),
-            L(C(ScrCatalogue.Condition.ObjIsOpen, (AttacheeKind, 0)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault))));
-        twice.Openable.Add(Npc);
-        var back = Beat(twice);
-        Assert.AreEqual(ScrOutcome.RunDefault, back.Outcome, "open, then closed again");
-        Assert.AreEqual(2, back.Effects.ObjectStates.Count);
+        // WO4: the host toggles the object at the line, and the run's own later test reads the host.
+        var toggle = Do(C(ScrCatalogue.Action.ToggleOpenClosed, (AttacheeKind, 0)));
+        var test = L(C(ScrCatalogue.Condition.ObjIsOpen, (AttacheeKind, 0)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault));
+        Assert.AreEqual(ScrOutcome.SkipDefault, Live(Host(Program(toggle, test))).Outcome, "closed: open after the toggle");
+        Assert.AreEqual(ScrOutcome.RunDefault, Live(Host(Program(toggle, toggle, test))).Outcome, "open, then closed again");
+        var collected = Beat(Host(Program(toggle, test)));
+        Assert.AreEqual(ScrOutcome.RunDefault, collected.Outcome, "left collected, the run reads the closed object");
+        CollectionAssert.AreEqual(new[] { new ScrObjectStateRequest(ScrObjectStateChange.ToggleOpenClosed, Npc) }, collected.Effects.ObjectStates.ToArray());
     }
 
     [TestMethod]
-    public void Toggle_sector_blocked_puts_the_sector_on_the_list_and_takes_it_off_and_the_run_reads_it()
+    public void Toggle_sector_blocked_at_its_line_is_read_by_the_run()
     {
-        // WO5: the toggle's request carries the state it ends in; the run's own sector is blocked test reads it back; the second word is y ORed with x's sign word.
-        var program = Program(
-            Do(C(ScrCatalogue.Action.ToggleSectorBlocked, N(12), N(34))),
-            L(C(ScrCatalogue.Condition.SectorIsBlocked, N(12), N(34)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault)));
-        var free = Host(program);
-        var run = Beat(free);
-        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome);
-        CollectionAssert.AreEqual(new[] { new ScrWorldRequest(ScrWorldChange.SectorBlocked, 12, 34, true) }, run.Effects.WorldChanges.ToArray());
-
-        var blocked = Host(program);
-        blocked.Sectors.Add((12, 34));
-        run = Beat(blocked);
-        Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome);
-        CollectionAssert.AreEqual(new[] { new ScrWorldRequest(ScrWorldChange.SectorBlocked, 12, 34, false) }, run.Effects.WorldChanges.ToArray());
+        // WO5: the toggle's request carries the state it ends in; the run's own sector is blocked test reads the host; the second word is y ORed with x's sign word.
+        var toggle = Do(C(ScrCatalogue.Action.ToggleSectorBlocked, N(12), N(34)));
+        var test = L(C(ScrCatalogue.Condition.SectorIsBlocked, N(12), N(34)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault));
+        var asked = new List<ScrWorldRequest>();
+        Assert.AreEqual(ScrOutcome.SkipDefault, Live(Host(Program(toggle, test)), asked).Outcome);
+        Assert.AreEqual(ScrOutcome.RunDefault, Live(Host(Program(toggle, toggle, test)), asked).Outcome, "on, then off again");
+        CollectionAssert.AreEqual(new[] { true, true, false }, asked.Select(request => request.Blocked).ToArray());
 
         var negative = Host(Program(Do(C(ScrCatalogue.Action.ToggleSectorBlocked, N(-2), N(5))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
         CollectionAssert.AreEqual(new[] { new ScrWorldRequest(ScrWorldChange.SectorBlocked, -2, -1, true) }, Beat(negative).Effects.WorldChanges.ToArray());
@@ -209,28 +198,22 @@ public sealed class ScrWorldObjectTests
     }
 
     [TestMethod]
-    public void Toggle_monster_generator_sets_and_clears_the_slot_block_and_ignores_a_slot_outside_the_table()
+    public void Toggle_monster_generator_at_its_line_is_read_by_the_run_and_ignores_a_slot_outside_the_table()
     {
-        // WO9: the toggle's request carries the state it ends in; condition 46 reads the run's own toggle; a slot outside 0..255 does nothing and is never blocked.
-        var program = Program(
-            Do(C(ScrCatalogue.Action.ToggleMonsterGenerator, N(7))),
-            L(C(ScrCatalogue.Condition.MonsterGenDisabled, N(7)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault)));
-        var run = Beat(Host(program));
-        Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome);
-        CollectionAssert.AreEqual(new[] { new ScrWorldRequest(ScrWorldChange.GeneratorBlocked, 7, 0, true) }, run.Effects.WorldChanges.ToArray());
-
-        var blocked = Host(program);
-        blocked.Generators.Add(7);
-        run = Beat(blocked);
-        Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome);
-        CollectionAssert.AreEqual(new[] { new ScrWorldRequest(ScrWorldChange.GeneratorBlocked, 7, 0, false) }, run.Effects.WorldChanges.ToArray());
+        // WO9: condition 46 reads the host after the toggle; a slot outside 0..255 does nothing and is never blocked.
+        var toggle = Do(C(ScrCatalogue.Action.ToggleMonsterGenerator, N(7)));
+        var test = L(C(ScrCatalogue.Condition.MonsterGenDisabled, N(7)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault));
+        var asked = new List<ScrWorldRequest>();
+        Assert.AreEqual(ScrOutcome.SkipDefault, Live(Host(Program(toggle, test)), asked).Outcome);
+        Assert.AreEqual(ScrOutcome.RunDefault, Live(Host(Program(toggle, toggle, test)), asked).Outcome);
+        CollectionAssert.AreEqual(new[] { true, true, false }, asked.Select(request => request.Blocked).ToArray());
 
         var outside = Host(Program(
             Do(C(ScrCatalogue.Action.ToggleMonsterGenerator, N(256))),
             Do(C(ScrCatalogue.Action.ToggleMonsterGenerator, N(-1))),
             L(C(ScrCatalogue.Condition.MonsterGenDisabled, N(256)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.ReturnRunDefault))));
         outside.Generators.Add(256);
-        run = Beat(outside);
+        var run = Beat(outside);
         Assert.AreEqual(ScrOutcome.RunDefault, run.Outcome);
         Assert.AreEqual(0, run.Effects.WorldChanges.Count);
     }

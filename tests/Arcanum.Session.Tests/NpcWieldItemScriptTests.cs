@@ -108,8 +108,10 @@ public sealed class NpcWieldItemScriptTests
         public SessionRestockItem? RestockItem(int basicPrototype) => null;
         public SessionItemKind RestockPileKind => new(SessionItemType.Gold, 9056, 3200, 33200);
         public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => Insert;
+        /// <summary>Whether the host cannot read the NPC now (it was left in another window of the map).</summary>
+        public bool CannotReadNpc { get; set; }
         public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) =>
-            new(new EquipmentWearer(), Chooser with { DamageBonus = DamageBonus }, item => Wear.GetValueOrDefault(item.Entity), (_, _) => true);
+            CannotReadNpc ? null : new(new EquipmentWearer(), Chooser with { DamageBonus = DamageBonus }, item => Wear.GetValueOrDefault(item.Entity), (_, _) => true);
         public SessionNpcWieldScripts? NpcWieldScripts(SessionMapId map, string npc) => GivesScripts ? new(Scripts, Target, Stored) : null;
 
         // The armour's worth is its armour class here (the better one is chosen).
