@@ -1986,18 +1986,15 @@ public sealed partial class DialogConversation
             }
             target = null;
         }
-        if (block is null && insult is not null)
+        // ARC-SCRIPT-4647 (0x413130, ledger DR5 and HR2): FL, JO, UW and ET make the action string return 0, so the reply step ends before the reply's kind is
+        // acted on (0x414810 case 10 → 0x4191E0): the reply is offered and its pick is the transfer alone, with no reaction change and no race line.
+        if (transfer is not null)
         {
-            if (_ports.World is null)
-            {
-                block = new DialogOptionBlock(DialogOptionBlockKind.UnsupportedOperation, insult);
-            }
-            else if (transfer is not null)
-            {
-                // An action that moves the dialog itself skips the insult in the original (0x413130; read for FL); the
-                // transfer tails are kept out of this subset rather than modelled.
-                block = new DialogOptionBlock(DialogOptionBlockKind.UnsupportedInteraction, transfer.Source);
-            }
+            insult = null;
+        }
+        if (block is null && insult is not null && _ports.World is null)
+        {
+            block = new DialogOptionBlock(DialogOptionBlockKind.UnsupportedOperation, insult);
         }
         if (block is null && (trainer is not null || rumor is not null || story || healer || newspaper || directions is not null) && (transfer is not null || action?.Any(OpensWindow) == true))
         {
@@ -2056,7 +2053,7 @@ public sealed partial class DialogConversation
         {
             // SU (0x415BA0) sets the pending window code and every action of the field still runs; the reply's target node is never
             // entered. The last window action of the field decides the code (ARC-DEV-229: the NPC sheet's, ii and ri set 5, 8 and 9 the same way).
-            // A dialog transfer (JO/UW/FL/ET) or an insult in the same reply is outside this subset.
+            // A dialog transfer (JO/UW/FL/ET), or an insult without one, in the same reply is outside this subset.
             if (insult is not null || action.Any(operation => operation is ConversationJoin or ConversationUnwait or ConversationFinalLine or ConversationExpertTeacher))
             {
                 block = new DialogOptionBlock(DialogOptionBlockKind.UnsupportedInteraction, schematics.Source);
