@@ -1,22 +1,32 @@
-# Arcanum.Godot viewer
+# Arcanum.Godot: the game client and the HD review viewer
 
-`Arcanum.Godot` is the macOS ART frame and animation inspector introduced by ARC-RENDER-001 and extended by ARC-RENDER-002. It uses `Arcanum.Data` for decoding and `Arcanum.Presentation` for playback policy; both remain independent of Godot. It is a developer viewer, not an integrated game or gameplay animation runtime.
+`src/Arcanum.Godot` is the game's Godot project (ARC-DEV-4710, ADR option B): the client of the
+[terrain viewer](../../rendering/terrain-viewer.md), assembly `Arcanum.TerrainViewer`, built by the root solution and
+exported by [`./arcanum package`](../../workflow/packaging.md). `tools/terrain-viewer/Godot` is the developer's project over
+it (`Arcanum.TerrainViewer.Tools`): `ViewerToolsApp` with the smoke stages, probes and self-test, and the HD review viewer
+described on this page. A source run and every smoke start the tool project; the two projects' settings are kept equal by
+`tools/local_dev/test_viewer_projects.py`.
+
+## HD review viewer (a debug mode of the tool project)
+
+The HD review viewer (`tools/terrain-viewer/Godot/HdReview`) is the macOS ART frame and animation inspector introduced by ARC-RENDER-001 and extended by ARC-RENDER-002. It uses `Arcanum.Data` for decoding and `Arcanum.Presentation` for playback policy; both remain independent of Godot. It is a developer viewer, not an integrated game or gameplay animation runtime.
 
 ## Toolchain
 
-The checked-in project targets `net8.0`, uses `Godot.NET.Sdk` 4.7.2, and uses the Godot 4.7.2 .NET editor with matching 4.7.2 .NET export templates. The viewer project (`tools/terrain-viewer/Godot/project.godot`) keeps the Compatibility (`gl_compatibility`) renderer for Windows and every other platform, because this bounded 2D viewer does not require Forward+ or Mobile features and Compatibility provides the broadest desktop coverage. **On macOS it uses the Mobile renderer on the Metal driver** (`renderer/rendering_method.macos="mobile"`, `rendering_device/driver.macos="metal"`; ARC-DEV-3145), an experiment against the macOS hangs: the Compatibility renderer there is Apple's OpenGL-over-Metal layer, the game's only per-frame coupling to WindowServer (hypothesis under test, not a proven cause; [mac-crash-forensics](../../workflow/mac-crash-forensics.md#fifth-incident-and-the-renderer-change-2026-11-25-arc-dev-3145-3145)). The log's second line must read `Metal 4.0 - Forward Mobile`; Godot may fall back to OpenGL if the Metal device fails to start, so check that line for every build. On the owner's M4 Pro (one machine) four scenes drawn by both renderers differ by at most 1 level of 255 a channel. The labs under `experiments/` stay on Compatibility.
+Both Godot projects target `net8.0` with `Godot.NET.Sdk` 4.7.2 and the Godot 4.7.2 .NET editor. The HD review viewer runs under
+the tool project's renderer settings (Compatibility; on macOS the Mobile renderer on Metal, ARC-DEV-3145).
 
 Use the [shared toolchain](../../workflow/toolchain.md) for pinned SDK versions, canonical process-local paths and the `godot_canonical` function. The existing viewer-specific entry points are:
 
 ```sh
 "$DOTNET" restore Arcanum.Steamwoven.sln --locked-mode
 "$DOTNET" build Arcanum.Steamwoven.sln --no-restore
-godot_canonical --headless --path src/Arcanum.Godot --build-solutions --quit
-godot_canonical --headless --path src/Arcanum.Godot -- --self-test
-godot_canonical --verbose --headless --path src/Arcanum.Godot --editor --build-solutions --quit
+"$DOTNET" build tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln
+godot_canonical --headless --path tools/terrain-viewer/Godot res://HdReview/HdReview.tscn -- --self-test
+godot_canonical --path tools/terrain-viewer/Godot res://HdReview/HdReview.tscn
 ```
 
-Before export, verify the verbose editor bridge selected the canonical SDK/executable as described in the shared toolchain. Keep the following viewer-specific export and evidence requirements.
+The HD review viewer has no export preset of its own since ARC-DEV-4710: it is run from the source.
 
 The bounded Terrain diagnostic export is invoked through `tools/terrain-viewer/Godot/tools/validate-macos.sh`, not a bare editor export. After `ARCANUM_LOCAL_ROOT_ID` names the configured ignored artifact root, it holds the exact candidate export lease from export through source/exported self-tests, deep/strict codesign, immutable v2 evidence/inventory manifest validation, local `exported` registry registration, and the atomic v2 current pointer. This remains local-only and never accepts, publishes, or merges the candidate; a failed command leaves registry/current state unchanged.
 
@@ -47,7 +57,7 @@ The `--self-test` path creates a deterministic in-memory DAT containing duplicat
 Generate the same synthetic DAT outside the checkout for the file-picker smoke without committing it:
 
 ```sh
-godot_canonical --headless --path src/Arcanum.Godot -- --write-synthetic-dat /path/to/synthetic-viewer.dat
+godot_canonical --headless --path tools/terrain-viewer/Godot res://HdReview/HdReview.tscn -- --write-synthetic-dat /path/to/synthetic-viewer.dat
 ```
 
 For an opt-in local data check, keep the game data unchanged and supply `DAT_ROOT` only to the existing Data test command:
@@ -56,7 +66,7 @@ For an opt-in local data check, keep the game data unchanged and supply `DAT_ROO
 DAT_ROOT=/path/to/Arcanum "$DOTNET" test tests/Arcanum.Data.Tests/Arcanum.Data.Tests.csproj --no-build --filter "FullyQualifiedName~DatArchiveTests&TestCategory=RealData"
 ```
 
-Never put the path, game assets, extracted bytes or screenshots in Git. Interactive smoke remains required: launch the exported app outside the editor, open a synthetic DAT through the native picker, select duplicate ordinals, switch group/frame/palette including the slot-0-absent recovery, use 1:1/zoom/fit/pan, resize twice, enter/exit fullscreen, attempt malformed and over-cap input, then reopen a valid sample. A headless build is not a UI smoke.
+Never put the path, game assets, extracted bytes or screenshots in Git. Interactive smoke remains required: start the HD review viewer outside the editor, open a synthetic DAT through the native picker, select duplicate ordinals, switch group/frame/palette including the slot-0-absent recovery, use 1:1/zoom/fit/pan, resize twice, enter/exit fullscreen, attempt malformed and over-cap input, then reopen a valid sample. A headless build is not a UI smoke.
 
 ## HD before/after review (ARC-RENDER-015)
 
@@ -108,7 +118,7 @@ records approve/reject marks; nothing here draws the game (that is ARC-RENDER-01
 has HD, `…-pair.png` (Legacy replicated N× nearest, a gap of 4·N pixels, the HD frame;
 transparent background, HD resolution). File names carry no path. The folder is
 `--hd-capture-dir`, otherwise `local/hd-review/` of the checkout when run from source,
-otherwise `user://hd-review` in an exported viewer. Run from source, a capture folder inside
+otherwise `user://hd-review`. Run from source, a capture folder inside
 the checkout must be under its ignored `local/` (a capture is refused otherwise). Captures, clips and packs are
 original-derived pixels: they stay local and never go into git, a PR or an attachment.
 
@@ -120,10 +130,10 @@ approved frames, or every frame not rejected when none is approved, in presentat
 flip view, then quits; `--hd-demo-capture` also captures each frame once while HD is
 shown). An invalid or missing value, a pack or DAT that does not open in a demo, or a demo
 that could show no frame exits with code 1 instead of leaving a recording running. A clip with on-the-fly switching is recorded with
-Godot's Movie Maker, which works from source and in the exported viewer:
+Godot's Movie Maker, run from the source:
 
 ```sh
-godot_canonical --path src/Arcanum.Godot --write-movie "$PWD/local/hd-review/demo.avi" --fixed-fps 30 -- \
+godot_canonical --path tools/terrain-viewer/Godot res://HdReview/HdReview.tscn --write-movie "$PWD/local/hd-review/demo.avi" --fixed-fps 30 -- \
   --dat /path/to/arcanum1.dat --hd-pack "$PWD/local/hd-packs/<pack>" --hd-demo 4 --hd-flip-seconds 1 \
   --hd-demo-capture --hd-capture-dir "$PWD/local/hd-review"
 ```
@@ -140,13 +150,3 @@ previous HD frame, a failed publication restores it), how a lookup result ends l
 pack frame (only the target frame on screen concludes it), the pair image at 2× and 4×
 and its file name, the capture folder rule, and a manifest mark. The manifest writer, review binding and index have synthetic MSTest
 coverage in `tests/Arcanum.Data.Tests/Hd/HdReviewTests.cs`.
-
-## Local export
-
-`src/Arcanum.Godot/export_presets.cfg` holds the macOS debug preset. Export only into an ignored configured build root (for example `${ARCANUM_BUILD_ROOT:-artifacts/builds/ARC-RENDER-001/<candidate-id>}`), never into source control:
-
-```sh
-godot_canonical --headless --path src/Arcanum.Godot --export-debug "macOS debug" "$ARCANUM_BUILD_ROOT/ArcanumSteamwovenViewer.app"
-```
-
-Use only the matching templates. A local development export may be ad-hoc signed by Godot if the preset requires it; it is not notarized or publicly distributable. If Gatekeeper or macOS blocks launch, record the failure without weakening security.

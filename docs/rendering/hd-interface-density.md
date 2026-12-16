@@ -366,7 +366,7 @@ S2 draws the generated HUD chrome at the window's exact device scale and removes
 alpha tests and hit areas are still the Legacy ones; only the drawing changes.
 
 - **Exact scale.** The bars are laid out at a whole factor `F` (the largest whole number of 800 × 600 screens that fit the
-  window, [AreaGameBarPanel](../../tools/terrain-viewer/Godot/AreaGameBarPanel.cs)) in viewport pixels, and the viewport pixels are
+  window, [AreaGameBarPanel](../../src/Arcanum.Godot/AreaGameBarPanel.cs)) in viewport pixels, and the viewport pixels are
   device pixels (content scale mode Disabled, so a Retina window is already counted in physical pixels).
   `AreaGameBarPanel.Place` sets `InterfaceHd.GeneratedScale` = `F` × the viewport's own scale (`GetFinalTransform().Scale.X`, 1 in the
   viewer; rounded, clamped to 1..8). `InterfaceChromeRenderer.Render` takes that whole scale instead of S1's fixed 4: every

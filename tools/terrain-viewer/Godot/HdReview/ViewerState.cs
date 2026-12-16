@@ -1,7 +1,7 @@
 using Arcanum.Data;
 using Godot;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 public sealed record ViewerEntry(DatEntry Entry, string DisplayName);
 

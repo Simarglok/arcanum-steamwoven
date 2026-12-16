@@ -1,8 +1,9 @@
 using System.Globalization;
 using Arcanum.Data.Hd;
+using Arcanum.TerrainViewer;
 using Godot;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 /// <summary>ARC-RENDER-015 textures and local captures. Captures are original-derived
 /// pixels: they are written only to the local capture directory (by default
@@ -50,9 +51,7 @@ internal static class HdReviewCapture
     {
         if (!OS.HasFeature("template"))
         {
-            var project = ProjectSettings.GlobalizePath("res://");
-            var checkout = Path.GetFullPath(Path.Combine(project, "..", ".."));
-            if (File.Exists(Path.Combine(checkout, "Arcanum.Steamwoven.sln"))) return Path.Combine(checkout, "local", "hd-review");
+            if (ViewerCheckout.Above(ProjectSettings.GlobalizePath("res://")) is { } checkout) return Path.Combine(checkout, "local", "hd-review");
         }
         return ProjectSettings.GlobalizePath("user://hd-review");
     }
@@ -64,8 +63,7 @@ internal static class HdReviewCapture
     {
         if (!Path.IsPathRooted(directory)) return "The capture folder must be an absolute path.";
         if (OS.HasFeature("template")) return null;
-        var checkout = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", ".."));
-        return CheckDirectory(directory, File.Exists(Path.Combine(checkout, "Arcanum.Steamwoven.sln")) ? checkout : null);
+        return CheckDirectory(directory, ViewerCheckout.Above(ProjectSettings.GlobalizePath("res://")));
     }
 
     internal static string? CheckDirectory(string directory, string? checkout)

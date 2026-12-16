@@ -182,7 +182,7 @@ def unmarked_counted_waits(source: str):
 
 class SmokeWaitTests(unittest.TestCase):
     def test_no_viewer_wait_is_bounded_by_a_count_of_frames(self):
-        hits = [f"{path.name}:{number}: {line}" for path in sorted(GODOT.glob("*.cs"))
+        hits = [f"{path.name}:{number}: {line}" for path in sorted([*GODOT.glob("*.cs"), *(GODOT.parents[2] / "src" / "Arcanum.Godot").glob("*.cs")])
                 for number, line in unmarked_counted_waits(path.read_text(encoding="utf-8"))]
         self.assertEqual([], hits, "bound a wait on real time or a background read with SmokeWaiting; a loop that really counts says why in `// frames: <why>` above it")
 

@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using Arcanum.Data;
 using Arcanum.Data.Hd;
 
-namespace Arcanum.Godot;
+namespace Arcanum.HdReview;
 
 /// <summary>How the before/after review shows the current frame: one of the two, an
 /// automatic alternation (for the demo clip) or both side by side.</summary>

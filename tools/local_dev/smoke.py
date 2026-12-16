@@ -31,7 +31,7 @@ from . import config, focus_guard, launch, log_watchdog, red_flag, run_log, run_
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWER = Path("tools/terrain-viewer/Godot")
-SOLUTION = VIEWER / "Arcanum.TerrainViewer.sln"
+SOLUTION = VIEWER / "Arcanum.TerrainViewer.Tools.sln"
 STAGES_SOURCE = VIEWER / "TerrainViewerAreaMapStreamSmokeParts.cs"
 DEFAULT_GODOT = "/Applications/Godot_mono.app/Contents/MacOS/Godot"
 MAIN_MAP = "Arcanum1-024-fixed"

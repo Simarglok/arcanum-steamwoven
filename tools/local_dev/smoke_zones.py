@@ -90,7 +90,8 @@ def stages_of(zones: Sequence[str], known: Sequence[str]) -> tuple[str, ...]:
 # smoke covers the file; a file no rule matches selects `complete`.
 _NONE: tuple[str, ...] = ()
 _ALL = (COMPLETE,)
-_V = "tools/terrain-viewer/Godot/"
+_V = "tools/terrain-viewer/Godot/"  # the tool project: smoke, probes, self-test, HD review
+_C = "src/Arcanum.Godot/"  # the game client (ARC-DEV-4710)
 TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     # no smoke covers these
     ("docs/", _NONE, "documents"), ("*.md", _NONE, "documents"), ("tests/", _NONE, "unit tests"),
@@ -103,7 +104,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("tools/original-oracle/", _NONE, "oracle"), ("tools/terrain-inspect/", _NONE, "inspect tool"),
     ("tools/local_dev/*", _NONE, "launcher tooling"), ("tools/menubar/", _NONE, "queue menu-bar app (ARC-DEV-1344)"), ("*.uid", _NONE, "Godot ids"),
     (_V + "tools/", _NONE, "viewer export and validation scripts"),
-    ("src/Arcanum.Godot/", _NONE, "the HD review viewer (its own project, no smoke)"),
+    (_V + "HdReview/", _NONE, "the HD review viewer (a debug mode, no smoke)"),
     # the runner itself: one zone proves it still runs
     ("tools/local_dev/smoke*", (CORE,), "smoke runner"), ("tools/local_dev/launch.py", (CORE,), "viewer arguments"),
     ("tools/local_dev/run_queue.py", (CORE,), "queue"), ("tools/local_dev/start_check.py", (CORE,), "start check"),
@@ -114,35 +115,36 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     # the cheap stages: ordinary game and viewer code
     ("src/Arcanum.Simulation/", (CORE,), "simulation"), ("src/Arcanum.Session/", (CORE,), "session"),
     ("src/Arcanum.World/", (CORE,), "world"), ("src/Arcanum.Scripting/", (CORE,), "scripting"),
-    ("src/Arcanum.Input/", (CORE,), "input"), (_V + "*.cs", (CORE,), "viewer"), ("tools/terrain-viewer/Core/", (CORE,), "viewer core"),
+    ("src/Arcanum.Input/", (CORE,), "input"), (_V + "*.cs", (CORE,), "viewer tools"), (_C + "*.cs", (CORE,), "viewer"), ("tools/terrain-viewer/Core/", (CORE,), "viewer core"),
     # shared code every stage draws or loads through
     ("src/Arcanum.Data/", _ALL, "shared data readers"), ("src/Arcanum.Presentation/", _ALL, "shared presentation"),
     ("src/Arcanum.Session/GameSaveLibrary.cs", _ALL, "save schema"), ("src/Arcanum.Session/GameSessionSnapshot*", _ALL, "save schema"),
     ("src/Arcanum.Session/GameSessionSaveSlot.cs", _ALL, "save schema"),
-    (_V + "TerrainCanvas*", _ALL, "shared render"), (_V + "TerrainCameraController.cs", _ALL, "shared render"),
-    (_V + "TerrainTextureCache.cs", _ALL, "shared render"), (_V + "AreaChunkTextureCache.cs", _ALL, "shared render"),
-    (_V + "AreaDrawItem.cs", _ALL, "shared render"),     ("src/Arcanum.World/AreaFrameDriver.cs", _ALL, "shared render"), ("tools/terrain-viewer/Core/CameraPolicy.cs", _ALL, "shared render"),
+    (_C + "TerrainCanvas*", _ALL, "shared render"), (_C + "TerrainCameraController.cs", _ALL, "shared render"),
+    (_C + "TerrainTextureCache.cs", _ALL, "shared render"), (_C + "AreaChunkTextureCache.cs", _ALL, "shared render"),
+    (_C + "AreaDrawItem.cs", _ALL, "shared render"),     ("src/Arcanum.World/AreaFrameDriver.cs", _ALL, "shared render"), ("tools/terrain-viewer/Core/CameraPolicy.cs", _ALL, "shared render"),
     ("tools/terrain-viewer/Core/FramePacingPolicy.cs", _ALL, "shared render"),
     ("tools/terrain-viewer/Core/AreaVisibilityIndex.cs", _ALL, "shared render"),
     ("tools/terrain-viewer/Core/AreaSlotAssignment.cs", _ALL, "shared render"), ("tools/terrain-viewer/Core/AreaCarriedTexels.cs", _ALL, "shared render"),
     ("tools/terrain-viewer/Core/AreaPanelArt.cs", _ALL, "shared UI"), ("tools/terrain-viewer/Core/AreaTextFonts.cs", _ALL, "shared UI"),
-    (_V + "AreaTextFonts.cs", _ALL, "shared UI"), ("tools/terrain-viewer/Core/AreaInterfaceWindows.cs", _ALL, "shared UI"),
+    (_C + "AreaTextFonts.cs", _ALL, "shared UI"), ("tools/terrain-viewer/Core/AreaInterfaceWindows.cs", _ALL, "shared UI"),
     ("tools/terrain-viewer/Core/ViewerStoragePaths.cs", _ALL, "viewer settings paths"),
     ("*.csproj", _ALL, "project"), ("*.sln", _ALL, "project"), ("*.props", _ALL, "build settings"), ("*.targets", _ALL, "build settings"),
     ("*.rsp", _ALL, "build settings"), ("global.json", _ALL, "SDK pin"), ("*packages*.lock.json", _ALL, "packages"),
     ("*.tscn", _ALL, "scene"), (_V + "project.godot", _ALL, "Godot project"), (_V + "export_presets.cfg", _ALL, "export"),
+    (_C + "project.godot", _ALL, "Godot project"), (_C + "export_presets.cfg", _ALL, "export"),
     # walk: window moves, walk and path code, the loader
-    (_V + "TerrainViewerAreaMapWalkSmoke.cs", (WALK,), "walk stage"),     (_V + "TerrainViewerAreaMap.cs", (WALK,), "map window"), (_V + "TerrainViewerAreaMapVault.cs", (WALK,), "map window"),
-    (_V + "TerrainViewerHeroRequests.cs", (WALK,), "hero walk requests"), (_V + "TerrainViewerHeroRuns.cs", (WALK,), "hero walk runs"),
-    (_V + "TerrainViewerHeroLocation.cs", (WALK,), "hero location"), (_V + "TerrainViewerStickWalk.cs", (WALK,), "held walk"),
-    (_V + "TerrainViewerWorld.cs", (WALK,), "world loop"),
-    (_V + "TerrainViewerAreaMapStream.cs", (WALK,), "window moves"),
+    (_V + "TerrainViewerAreaMapWalkSmoke.cs", (WALK,), "walk stage"),     (_C + "TerrainViewerAreaMap.cs", (WALK,), "map window"), (_C + "TerrainViewerAreaMapVault.cs", (WALK,), "map window"),
+    (_C + "TerrainViewerHeroRequests.cs", (WALK,), "hero walk requests"), (_C + "TerrainViewerHeroRuns.cs", (WALK,), "hero walk runs"),
+    (_C + "TerrainViewerHeroLocation.cs", (WALK,), "hero location"), (_C + "TerrainViewerStickWalk.cs", (WALK,), "held walk"),
+    (_C + "TerrainViewerWorld.cs", (WALK,), "world loop"),
+    (_C + "TerrainViewerAreaMapStream.cs", (WALK,), "window moves"),
     ("src/Arcanum.Simulation/Navigation/", (WALK,), "paths"), ("src/Arcanum.Simulation/Movement/", (WALK,), "movement"),
     ("src/Arcanum.Simulation/Residency/", (WALK,), "sector residency"),
     ("src/Arcanum.Simulation/Ai/ExecutorHeroWalkGoals.cs", (WALK,), "hero walk goals"),
     ("src/Arcanum.Simulation/Party/CompanionFollow.cs", (WALK,), "follow routes"),
-    (_V + "TerrainViewerMovement.cs", (WALK,), "movement"), (_V + "TerrainViewerBodyMoves.cs", (WALK,), "body moves"),
-    (_V + "TerrainViewerAreaMapTransfer.cs", (WALK,), "window transfers"),
+    (_C + "TerrainViewerMovement.cs", (WALK,), "movement"), (_C + "TerrainViewerBodyMoves.cs", (WALK,), "body moves"),
+    (_C + "TerrainViewerAreaMapTransfer.cs", (WALK,), "window transfers"),
     ("src/Arcanum.World/AreaRealSteps.cs", (WALK,), "steps"), ("src/Arcanum.World/AreaBodyMoves.cs", (WALK,), "body moves"),
     ("src/Arcanum.World/AreaAiMovers.cs", (WALK,), "movers"), ("src/Arcanum.Simulation/Travel/", (WALK,), "travel routes"),
     ("src/Arcanum.Simulation/Ai/NpcRouteRules.cs", (WALK,), "NPC routes"),
@@ -158,10 +160,10 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("src/Arcanum.Session/GameSessionCells.cs", (WALK,), "cells"), ("src/Arcanum.Session/GameSessionRealSteps.cs", (WALK,), "steps"),
     # container-click: picking, clicks on containers, roofs, locks
     (_V + "TerrainViewerContainerClickSmoke.cs", (CONTAINER_CLICK,), "container-click stage"),
-    (_V + "TerrainViewerAreaContainerLoot.cs", (CONTAINER_CLICK,), "container loot"),
+    (_C + "TerrainViewerAreaContainerLoot.cs", (CONTAINER_CLICK,), "container loot"),
     (_V + "TerrainViewerContainerLootSmoke.cs", (CONTAINER_CLICK,), "container loot"),
-    (_V + "TerrainViewerAreaRoofs.cs", (CONTAINER_CLICK,), "roofs"), (_V + "TerrainViewerAreaHover.cs", (CONTAINER_CLICK,), "hover and picking"),
-    (_V + "TerrainViewerCursor.cs", (CONTAINER_CLICK,), "cursor"), (_V + "TerrainViewerHeroUse.cs", (CONTAINER_CLICK,), "use clicks"),
+    (_C + "TerrainViewerAreaRoofs.cs", (CONTAINER_CLICK,), "roofs"), (_C + "TerrainViewerAreaHover.cs", (CONTAINER_CLICK,), "hover and picking"),
+    (_C + "TerrainViewerCursor.cs", (CONTAINER_CLICK,), "cursor"), (_C + "TerrainViewerHeroUse.cs", (CONTAINER_CLICK,), "use clicks"),
     ("src/Arcanum.World/AreaCellPicking.cs", (CONTAINER_CLICK,), "cell picking"), ("src/Arcanum.World/AreaHover*", (CONTAINER_CLICK,), "hover"),
     ("src/Arcanum.World/AreaContainerLoot.cs", (CONTAINER_CLICK,), "container loot"),
     ("src/Arcanum.World/AreaLockpicks.cs", (CONTAINER_CLICK,), "locks"), ("src/Arcanum.Simulation/Locks/", (CONTAINER_CLICK,), "locks"),
@@ -171,13 +173,13 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("src/Arcanum.World/AreaTransition.cs", (CRASH_SITE,), "map transitions"), ("src/Arcanum.World/AreaPortals.cs", (CRASH_SITE,), "portals"),
     ("src/Arcanum.World/AreaStartMapAreas.cs", (CRASH_SITE,), "start areas"), ("src/Arcanum.World/AreaNewGameStart.cs", (CRASH_SITE,), "new game start"),
     ("src/Arcanum.World/Terrain*", (CRASH_SITE,), "terrain loader"), ("src/Arcanum.World/AreaMapLoad*", (CRASH_SITE,), "map load"),
-    (_V + "TerrainViewerArea.cs", (CRASH_SITE,), "area mode"), (_V + "TerrainViewerAreaTransition.cs", (CRASH_SITE,), "transitions"),
-    (_V + "TerrainViewerAreaPortals.cs", (CRASH_SITE,), "portals"), (_V + "TerrainViewerAreaPortalSmoke.cs", (CRASH_SITE,), "portals"),
-    (_V + "TerrainViewerTeleport.cs", (CRASH_SITE,), "teleport"), (_V + "TerrainViewerChangeOfPlace.cs", (CRASH_SITE,), "change of place"),
+    (_C + "TerrainViewerArea.cs", (CRASH_SITE,), "area mode"), (_C + "TerrainViewerAreaTransition.cs", (CRASH_SITE,), "transitions"),
+    (_C + "TerrainViewerAreaPortals.cs", (CRASH_SITE,), "portals"), (_V + "TerrainViewerAreaPortalSmoke.cs", (CRASH_SITE,), "portals"),
+    (_C + "TerrainViewerTeleport.cs", (CRASH_SITE,), "teleport"), (_C + "TerrainViewerChangeOfPlace.cs", (CRASH_SITE,), "change of place"),
     # census: the catalogue and the map readers
     # ARC-DEV-4425: members that moved out of files with their own rows keep what those selected
     (_V + "TerrainViewerAppSmokeParts.cs", _ALL, "the client's start smoke members"),
-    (_V + "TerrainViewerToolSeams.cs", (WALK, CENSUS), "walk and census seams"),
+    (_C + "TerrainViewerToolSeams.cs", (WALK, CENSUS), "walk and census seams"),
     (_V + "TerrainViewerAreaMapCensus.cs", (CENSUS,), "census stage"), ("src/Arcanum.World/AreaMapRecords.cs", (CENSUS,), "map records"),
     ("src/Arcanum.World/WholeMapMobileRows.cs", (CENSUS,), "whole-map rows"), ("src/Arcanum.World/MapResidentRows.cs", (CENSUS,), "map rows"),
     ("src/Arcanum.World/AreaStartMapAreas.cs", (CENSUS,), "map catalogue"),
@@ -189,7 +191,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
 # more than such a registration adds the zones here (always, when the diff's lines cannot be read).
 REGISTRATIONS: dict[str, tuple[re.Pattern[str], tuple[str, ...]]] = {
     # the client's start and load path: any code line selects the shared zones (its dispatch lines are in the tool app's file)
-    _V + "TerrainViewerApp.cs": (re.compile(r"^\s*$|^\s*//"), (COMPLETE,)),
+    _C + "TerrainViewerApp.cs": (re.compile(r"^\s*$|^\s*//"), (COMPLETE,)),
     _V + "TerrainViewerNativeSmoke.cs": (re.compile(r"^\s*$|^\s*//|^[\s}{]*(else )?if \((\w+ is not null && )?(Stage\(|only\??\.Contains\()\"[a-z0-9-]+\"\)( == true)?\) *[{]? *await \w+\([^;]*\);"),
                                  (COMPLETE,)),
     _V + "TerrainViewerAreaMapStreamSmokeParts.cs": (re.compile(r"^\s*$|MapSmokeStageNames\s*=\s*\["), (WALK,)),
@@ -230,9 +232,13 @@ def select_zones(paths: Iterable[str], lines: Callable[[str], Sequence[str]] | N
     because: dict[str, list[str]] = {}
     uncovered, unmapped = [], []
     for path in paths:
-        # ARC-DEV-4425: X.cs's smoke members are in XSmokeParts.cs, which therefore also selects what X.cs selects
-        origin = path[:-len("SmokeParts.cs")] + ".cs" if path.startswith(_V) and path.endswith("SmokeParts.cs") and path not in REGISTRATIONS else path
-        rows = [(pattern, zones) for pattern, zones, _ in TRIGGERS if pattern_matches(pattern, path) or pattern_matches(pattern, origin)]
+        # ARC-DEV-4425: X.cs's smoke members are in XSmokeParts.cs, which therefore also selects what X.cs selects; X.cs is a
+        # client file (ARC-DEV-4710) or a tool one
+        origins = [path]
+        if path.startswith(_V) and path.endswith("SmokeParts.cs") and path not in REGISTRATIONS:
+            name = path[len(_V):-len("SmokeParts.cs")] + ".cs"
+            origins += [_V + name, _C + name]
+        rows = [(pattern, zones) for pattern, zones, _ in TRIGGERS if any(pattern_matches(pattern, origin) for origin in origins)]
         vetoed = any(not zones for _, zones in rows)  # a `none` row beats the generic rows (`*.csproj`, ...)
         hit = [zones for pattern, zones in rows if not (vetoed and pattern.startswith("*"))]
         chosen = {zone for zones in hit for zone in zones} if rows else {COMPLETE}

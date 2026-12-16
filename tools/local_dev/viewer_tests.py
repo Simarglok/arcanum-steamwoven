@@ -22,7 +22,7 @@ STEP = "viewer-tests"
 PROJECT = "tests/Arcanum.TerrainViewer.Tests"
 FILTER = "TestCategory!=RealData"
 # What a diff must touch for the gate to apply: the code the viewer compiles against and the viewer with its tests.
-GATED = ("src/Arcanum.World/", "src/Arcanum.Session/", "tools/terrain-viewer/", PROJECT + "/")
+GATED = ("src/Arcanum.World/", "src/Arcanum.Session/", "src/Arcanum.Godot/", "tools/terrain-viewer/", PROJECT + "/")
 
 
 def gated_files(paths: Iterable[str]) -> tuple[str, ...]:

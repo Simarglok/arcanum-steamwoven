@@ -28,12 +28,13 @@ namespace Arcanum.TerrainViewer;
 // it, and the far goal is kept, so each later move hands it on until a window holds it. A new goal (a click) replaces it.
 public partial class TerrainViewerApp
 {
-    private protected AreaSectorCoordinate? _mapWindowCentre;
-    private protected AreaSectorCoordinate? _mapStreamFailedAt;
+    // ARC-DEV-4446: the shown window's centre, failed sector, far goal and move count are AreaMapWindow (Arcanum.World), the quest kit's walk too.
+    private readonly AreaMapWindow _mapWindow = new();
+    private protected AreaSectorCoordinate? _mapWindowCentre => _mapWindow.Centre;
+    private protected AreaSectorCoordinate? _mapStreamFailedAt => _mapWindow.FailedAt;
     private protected string? _mapStreamStatus;
-    private protected int _mapWindowMoves;
-    // A route goal beyond the shown window and the cell of it the walk heads for (ARC-WORLD-042).
-    private (AreaStepCell Goal, AreaStepCell Toward)? _mapFarGoal;
+    private protected int _mapWindowMoves => _mapWindow.Moves;
+    private (AreaStepCell Goal, AreaStepCell Toward)? _mapFarGoal { get => _mapWindow.FarGoal; set => _mapWindow.FarGoal = value; }
     // Window moves given up (the actor walked off the new core) or loaded but not published; the walk smoke needs 0.
     private protected int _mapStreamGivenUp;
     // In a native smoke the window moves only in its own stage, so the other stages observe one fixed window.
@@ -42,8 +43,8 @@ public partial class TerrainViewerApp
     /// <summary>The window centre of the published map-mode load (null for a whole map).</summary>
     private void NoteMapWindow(TerrainLoadResult result)
     {
-        _mapWindowCentre = result.AreaMapWindowCentre;
-        if (_mapWindowCentre is null) { _mapStreamStatus = null; _mapWindowMoves = 0; _mapStreamFailedAt = null; _mapFarGoal = null; }
+        _mapWindow.Show(result.AreaMapWindowCentre);
+        if (_mapWindowCentre is null) _mapStreamStatus = null;
     }
 
     /// <summary>ARC-DATA-037: the arguments with the data rules of the session a load carries (a transfer, a window move, a quick
@@ -58,13 +59,10 @@ public partial class TerrainViewerApp
     /// dialog, inventory, sheet, logbook or palette keep the window where it is until it ends.</summary>
     private void ProcessAreaMapStream(AreaGridSession session)
     {
-        if (_mapWindowCentre is not { } centre || _mapHandoff is not null || StreamHeld || _readyMapName is null || _arguments is null
+        if (_mapWindowCentre is null || _mapHandoff is not null || StreamHeld || _readyMapName is null || _arguments is null
             || (_nativeSmoke && !_mapStreamSmokeActive)) return;
         var cell = session.Chart.ToWorld(session.State.CommittedCell);
-        // A sector whose window failed is tried again once the actor has stood in the centre sector again.
-        var decision = AreaMapStreamPolicy.Decide(centre, _mapStreamFailedAt, cell);
-        if (decision.ClearFailed) _mapStreamFailedAt = null;
-        if (decision.Begin is { } sector) BeginMapStream(session, cell, sector);
+        if (_mapWindow.Due(cell) is { } sector) BeginMapStream(session, cell, sector);
     }
 
     /// <summary>What keeps the shown window: an intent the scene holds that a new scene would drop (a pending transfer, a walk
@@ -78,7 +76,7 @@ public partial class TerrainViewerApp
         var handoff = new MapTransferHandoff(_areaSession, CurrentAreaMap, _readyMapName!, session.State.Facing, origin, cell, _readyMapName!,
             Kind: MapHandoffKind.Stream);
         _mapHandoff = handoff;
-        var next = origin with { AreaMapSector = sector, AreaMapArrival = new(cell.X, cell.Y) };
+        var next = AreaMapWindow.Load(origin, sector, cell);
         _mapStreamStatus = $"loading the window around sector ({sector.X},{sector.Y})";
         GD.Print("ARC-RENDER-024 stream begin " + System.Text.Json.JsonSerializer.Serialize(new { From = _mapWindowCentre is { } c ? new { c.X, c.Y } : null,
             To = new { sector.X, sector.Y }, Cell = cell }));
@@ -180,7 +178,7 @@ public partial class TerrainViewerApp
             return;
         }
         if (!published) { EndMapStream(moved); _mapStreamGivenUp++; return; }
-        _mapWindowMoves++; _mapStreamFailedAt = null;
+        _mapWindow.Published();
         // ARC-DEV-119: the AI host takes the new window's scene now, so nothing reads the old one's chart, rows or providers before the next frame.
         _ = AreaAiHostNow();
         // The walk goes on to its goal when the new window holds it, else toward it through the cell of the window nearest it.
@@ -222,7 +220,7 @@ public partial class TerrainViewerApp
 
     private void StreamFailed(AreaSectorCoordinate sector, string frontier, string what)
     {
-        _mapStreamFailedAt = sector;
+        _mapWindow.Failed(sector);
         _mapStreamStatus = $"window around ({sector.X},{sector.Y}) {what} ({frontier}); the shown window stays";
         GD.Print("ARC-RENDER-024 stream failed " + frontier);
         RefreshAreaStatus();

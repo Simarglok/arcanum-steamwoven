@@ -136,6 +136,12 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   in the default model, where the box can be turned off; a start without the screen restarts into the separate thread again. Measured (2026-11-26, release package, M4 Pro, 2560x1440, HD):
   walk 87 to 143 fps, scroll 91 to 138, walk and scroll 64 to 105 ([#3420](https://github.com/Simarglok/arcanum-steamwoven/issues/3420)).
   Not measured: input latency and long sessions.
+  **macOS with the Metal driver (ARC-DEV-4696):** the setting is not applied, because the separate thread leaves Metal command buffers and
+  drawables in native memory every frame ([measurement](../research/memory-growth-4590.md),
+  [cost of the safe thread](../research/render-thread-cost-4700.md)). The game does not restart, the checkbox text says so, and the
+  stored value stays (not rewritten), so it applies again on another platform or driver. A macOS start on another driver (for example
+  `--rendering-driver opengl3`, which the engine consumes) restarts with that rendering method and driver named, so the restarted
+  process does not fall back to Metal.
 - **Install from GOG installer…** (ARC-DEV-074, [research](../workflow/packaging.md) option A) is for a player
   without Windows who has the GOG offline installer (`setup_arcanum_….exe`, Inno Setup 5.6.2, one file). It first looks for
   the free `innoextract` tool (zlib licence; `PATH`, then `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin`,
@@ -552,7 +558,7 @@ The production bridge/readback tests live in
 [original bridge](../../tests/Arcanum.TerrainViewer.Tests/OriginalGridBridgeTests.cs),
 [grid notifications](../../tools/terrain-viewer/Godot/TerrainViewerWorldGridTest.cs),
 [retirement/ownership](../../tools/terrain-viewer/Godot/TerrainViewerWorldRetirementTest.cs)
-and [original graphical readback](../../tools/terrain-viewer/Godot/TerrainViewerWorldOriginalGridValidation.cs).
+and [original graphical readback](../../src/Arcanum.Godot/TerrainViewerWorldOriginalGridValidation.cs).
 Native automated readback is software evidence, not a physical Xbox comfort
 measurement or ordinary-launch observation. A source pass is not an exported
 artifact, independent review, publication or merge claim.
@@ -3374,7 +3380,7 @@ A dialog reply `ii` or `ri` ends the talk (the original's interface-mode change,
 **item repair window** (`InventoryKind6`) over the area session once nothing else owns input and the barter data is loaded
 ([contract](../world/item-service-runtime.md), ledger IS1–IS7). The window is a PROJECT diagnostic list (`AreaItemServicePanel`: the hero's items, one button each with its quote, the hero's
 gold, the NPC's name and the last message); the first click on an item selects and quotes it, the next click on the same item pays and does the service through the model
-(`AreaItemService`, [`TerrainViewerAreaItemService.cs`](../../tools/terrain-viewer/Godot/TerrainViewerAreaItemService.cs)). Like the barter window it is modal (gate closed, clock paused, a walk stopped),
+(`AreaItemService`, [`TerrainViewerAreaItemService.cs`](../../src/Arcanum.Godot/TerrainViewerAreaItemService.cs)). Like the barter window it is modal (gate closed, clock paused, a walk stopped),
 is the inventory family at Escape (the limited in-play menu opens and closes it), and closes with a replaced session, a dead hero or a map change; the NPC is held as the talk partner while it is open. The viewer's
 self-test stage `AreaItemService` covers both windows over a synthetic hero and merchant (identify, two clicks, Escape, repair, a replaced session); `ARC_UI_ITEM_SERVICE_CAPTURE` (a folder) saves a PNG
 of each step for a graphics comparison. ARC-UI-1765: with the game's art the window draws the **original look** (ledger IS8–IS11): the inventory window's frame of modes 5 and 6 (`AreaInventoryGridArea` in its service look, `AreaServiceArtLayout`): background 223, the hero's
@@ -3730,8 +3736,8 @@ Initialize `DOTNET`, `GODOT` and `godot_canonical` from the shared toolchain, an
 caller-selected `MODULE`, terrain `RESOURCE`, actor `ACTOR_RESOURCE`, and safe `SOURCE_ID` only in the local
 shell. Do not place those paths in a manifest, commit, or issue.
 
-    "$DOTNET" restore tools/terrain-viewer/Godot/Arcanum.TerrainViewer.sln --locked-mode
-    "$DOTNET" build tools/terrain-viewer/Godot/Arcanum.TerrainViewer.sln --no-restore
+    "$DOTNET" restore tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --locked-mode
+    "$DOTNET" build tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --no-restore
     "$DOTNET" test tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj --no-build
     godot_canonical --headless --path tools/terrain-viewer/Godot -- --self-test
     godot_canonical --path tools/terrain-viewer/Godot -- --self-test

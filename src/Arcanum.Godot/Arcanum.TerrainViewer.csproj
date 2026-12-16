@@ -22,16 +22,15 @@
   <ItemGroup Condition="'$(GodotTargetPlatform)' == 'macos'">
     <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="4" />
   </ItemGroup>
+  <!-- ARC-DEV-4710: the game client. The tool project (tools/terrain-viewer/Godot) references this one and derives
+       ViewerToolsApp from TerrainViewerApp; the player's package is exported from here and holds none of the tool code. -->
   <ItemGroup>
-    <Compile Include="../../../src/Arcanum.Input.Godot/GodotInputAdapter.cs" Link="GodotInputAdapter.cs" />
-    <!-- ARC-RES-2000: the relight lab's CPU normal generator, for the smoke stage's Godot-native comparison (normal maps of the same frames); one source, no copy. -->
-    <Compile Include="../../../experiments/relight-lab/Core/NormalMapGenerator.cs" Link="RelightNormalMapGenerator.cs" />
-    <Compile Include="../../../tests/Arcanum.TerrainViewer.Tests/GridWireFixture.cs" Link="GridWireFixture.cs" />
-    <Compile Include="../../../tests/Arcanum.TerrainViewer.Tests/AreaCompositionFixture.cs" Link="AreaCompositionFixture.cs" />
-    <Compile Include="../../../tests/Arcanum.TerrainViewer.Tests/AreaOwnerFixture.cs" Link="AreaOwnerFixture.cs" />
-    <Compile Include="../../../tests/Arcanum.TerrainViewer.Tests/ConversationSessionFixture.cs" Link="ConversationSessionFixture.cs" />
-    <ProjectReference Include="../Core/Arcanum.TerrainViewer.Core.csproj" />
-    <ProjectReference Include="../../../src/Arcanum.Presentation/Arcanum.Presentation.csproj" />
+    <Compile Include="../Arcanum.Input.Godot/GodotInputAdapter.cs" Link="GodotInputAdapter.cs" />
+    <ProjectReference Include="../../tools/terrain-viewer/Core/Arcanum.TerrainViewer.Core.csproj" />
+    <ProjectReference Include="../Arcanum.Presentation/Arcanum.Presentation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Arcanum.TerrainViewer.Tools" />
   </ItemGroup>
   <!-- ARC-DEV-047: ./arcanum package sets these (as environment variables, which MSBuild reads as properties) to stamp the
        packaged commit and its date; a source run or a developer export has neither (ViewerBuildInfo). -->

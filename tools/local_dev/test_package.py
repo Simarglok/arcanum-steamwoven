@@ -123,7 +123,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn("smoke SKIPPED", build)
         self.assertIn(f"map-smoke {package.MAP_SMOKE_NOT_RUN}\n", build)
         self.assertEqual((self.root / "out" / "macos" / "README.md").read_text(), "instruction\n")
-        self.assertFalse(Path(export[export.index("--path") + 1]).parents[3].exists())  # the work folder is removed
+        self.assertFalse(Path(export[export.index("--path") + 1]).parents[len(package.PROJECT.parts)].exists())  # the work folder is removed
 
     def test_a_second_build_keeps_the_first_as_previous(self) -> None:
         self.run_package()
@@ -156,7 +156,7 @@ class PackageTests(unittest.TestCase):
         self.assertFalse((folder / "Arcanum Steamwoven.app" / "marker").exists())
 
     def test_the_exported_app_is_not_started_while_the_owner_plays_when_asked_to_hold(self) -> None:  # ARC-DEV-4053
-        passes = "ARC-UI-014 native-smoke launcher PASS\nARC-UI-011 native-smoke main menu PASS\n"
+        passes = "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n"
         self.smoke_text = (f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {self.commit[:10]} · 2026-10-28 "
                            f"user=/u/{package.USER_FOLDER}\n" + passes)
         flags = list(daily.package_step("mac", self.commit, "PASS").command[3:])  # what `./arcanum daily` asks of the builder
@@ -220,7 +220,7 @@ class PackageTests(unittest.TestCase):
 
     def test_the_smoke_needs_the_package_line_its_own_user_folder_and_both_passes(self) -> None:
         line = f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {self.commit[:10]} · 2026-10-28 user=/Users/p/Library/Application Support/"
-        passes = "ARC-UI-014 native-smoke launcher PASS\nARC-UI-011 native-smoke main menu PASS\n"
+        passes = "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n"
         self.smoke_text = line + "Arcanum Steamwoven Game\n" + passes
         with mock.patch.object(focus_guard, "supported", return_value=True), \
                 mock.patch.object(focus_guard, "build", return_value=(Path("/x") / focus_guard.LIBRARY, "")):
@@ -228,13 +228,13 @@ class PackageTests(unittest.TestCase):
         self.assertIn("smoke PASS", (self.root / "out" / "macos" / "BUILD.txt").read_text())
         smoke_command, smoke_environment = self.calls[-1]
         self.assertEqual(smoke_command[1:], ["--", "--native-smoke"])
-        self.assertEqual(smoke_environment["ARC_AREA_MAP_SMOKE_ONLY"], "menu")
+        self.assertNotIn("ARC_AREA_MAP_SMOKE_ONLY", smoke_environment)
         self.assertTrue(smoke_environment["LAUNCHER_SETTINGS_TEST_PATH"].endswith("launcher.cfg"))
         # ARC-DEV-4491: the exported app's window gets the focus guard on macOS, unless the run may take the focus
         self.assertIn(focus_guard.LIBRARY, smoke_environment.get(focus_guard.INSERT, ""))
         for text, error in ((line + "Godot/app_userdata/Arcanum Terrain Viewer\n" + passes, "user folder"),
                             (line.replace("alpha · main", "alpha · main x") + "Arcanum Steamwoven Game\n" + passes, "package of"),
-                            (line + "Arcanum Steamwoven Game\nARC-UI-014 native-smoke launcher PASS\n", "main menu PASS")):
+                            (line + "Arcanum Steamwoven Game\nARC-DEV-4710 start check launcher PASS\n", "main menu PASS")):
             self.smoke_text = text
             with self.assertRaisesRegex(package.PackageError, error):
                 self.run_package(smoke_folder=self.root)
@@ -398,7 +398,7 @@ class PackageTests(unittest.TestCase):
         self.commit_viewer_files()
         head = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
         line = f"ARC-DEV-047 build Arcanum Steamwoven alpha · main {head[:10]} · 2026-10-28 user=/Users/p/Library/Application Support/"
-        passes = "ARC-UI-014 native-smoke launcher PASS\nARC-UI-011 native-smoke main menu PASS\n"
+        passes = "ARC-DEV-4710 start check launcher PASS\nARC-DEV-4710 start check main menu PASS\n"
         self.smoke_text = line + "Arcanum Steamwoven Game\n" + passes
         with self.assertRaisesRegex(package.PackageError, "user folder"):
             self.run_profiling(smoke_folder=self.root)

@@ -116,8 +116,8 @@ area_probe() {
 # ARC-DEV-3648: the synthetic self-test of the whole viewer once grew past the validator's default of 60 s, so the four
 # synthetic gates get the validator's largest limit (graphical: under 30 s since ARC-DEV-3803).
 synthetic_seconds=180
-run_log locked-restore.log "$DOTNET" restore "$project_root/Arcanum.TerrainViewer.sln" --locked-mode
-run_log locked-build.log "$DOTNET" build "$project_root/Arcanum.TerrainViewer.sln" --no-restore
+run_log locked-restore.log "$DOTNET" restore "$project_root/Arcanum.TerrainViewer.Tools.sln" --locked-mode
+run_log locked-build.log "$DOTNET" build "$project_root/Arcanum.TerrainViewer.Tools.sln" --no-restore
 # ARC-DEV-3581: the opt-in real-data tests fail without DAT_ROOT and are no export gate (the pinned gates below read
 # the configured inputs themselves).
 run_log tests.log "$DOTNET" test "$candidate_root/tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj" --no-build \
