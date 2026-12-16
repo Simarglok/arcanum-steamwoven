@@ -47,7 +47,29 @@ public sealed partial class GameSessionOwner
     {
         // A companion carried from another map holds its items in that map's seed.
         var holder = _inventory.NpcOf(entity) ?? _inventory.Seeds.Values.Select(listing => listing.HolderOf.GetValueOrDefault(entity)).FirstOrDefault(of => of is not null);
-        if (holder is null || QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { } item || !item.Facts.Worn ||
+        if (holder is not null) TakeOffNpcWornItem(holder, entity, condition);
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-4679 (ledger TR3; 0x452B00 → 0x464C50 and 0x461A70 per slot): the Trait apply takes every worn item off an NPC, the slots 1000 to 1008 in order, before the new body is set.
+    /// Each item is taken off into its pack as a broken item is (<see cref="TakeOffNpcWornItem"/>: 25, 28 and 21 at their lines), twice as the original calls the take-off (a script that wears
+    /// an item again is answered by the second), and one the take-off refuses is dropped on the NPC's tile; what both refuse (a no-drop item) stays worn. Without the NPC's script context
+    /// (<see cref="NpcWearerScripts"/>) nothing moves.
+    /// </summary>
+    internal void TakeOffNpcWorn(string npc)
+    {
+        foreach (var slot in Enum.GetValues<EquipmentSlot>())
+            for (var pass = 0; pass < 2; pass++)
+            {
+                if (QueryHolderItems(npc)?.FirstOrDefault(listed => listed.Facts.Worn && listed.Facts.InventoryLocation == (int)slot) is not { } item) break;
+                TakeOffNpcWornItem(npc, item.Entity, _durability.Records.GetValueOrDefault(item.Entity));
+            }
+    }
+
+    // One worn item of an NPC (0x464C80 and, when it refuses, the drop 0x461AB0).
+    private void TakeOffNpcWornItem(string holder, string entity, ItemCondition condition)
+    {
+        if (QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is not { } item || !item.Facts.Worn ||
             Asked(() => NpcWearerScripts?.Invoke(holder)) is not { } wearer || !NpcHolderSeed(holder, out var map, out var seed, out _)) return;
         // The take-off needs the NPC's worn record: one that does not fit the saved budget moves nothing and runs nothing.
         if (!_inventory.NpcWorn.ContainsKey(holder) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return;
