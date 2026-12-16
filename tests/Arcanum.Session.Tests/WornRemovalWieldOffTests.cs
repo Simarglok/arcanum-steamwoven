@@ -317,7 +317,6 @@ public sealed class WornRemovalWieldOffTests
     {
         using var owner = Owner();
         var host = Hosted(owner);
-        host.AtLine = true;
         Wear(owner, host, "smith");
         var worn = new List<(int Point, bool Worn)>();
         host.OnSlot = (code, point) => { if (code == "helm") worn.Add((point, HelmWorn(owner))); };
@@ -333,7 +332,6 @@ public sealed class WornRemovalWieldOffTests
     {
         using var owner = Owner();
         var host = Hosted(owner);
-        host.AtLine = true;
         var worn = new List<(int Point, bool Worn)>();
         host.OnSlot = (code, point) => { if (code == "helm") worn.Add((point, HelmWorn(owner))); };
         var done = Restock(owner, new World(host, context: true));

@@ -57,7 +57,7 @@ public sealed class HeroDropBudgetAtLineTests
         public FillingHost(GameSessionOwner owner)
         {
             _owner = owner;
-            _inner = new(owner) { AtLine = true };
+            _inner = new(owner);
             _inner.Programs[701] = Program(C(ScrCatalogue.Action.PrintLine, (Number, 1), (Number, 6)), C(ScrCatalogue.Action.ReturnRunDefault));
         }
         public bool Filled { get; private set; }
@@ -71,7 +71,6 @@ public sealed class HeroDropBudgetAtLineTests
             return _inner.PrintedLine(script, line);
         }
         public SessionPrintedLine PrintedLineForNpc(int script, int line) => _inner.PrintedLineForNpc(script, line);
-        public bool AppliesAtLine(int map) => _inner.AppliesAtLine(map);
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => _inner.Slot(attachee, point);
         public ScrScriptLookup Script(int number) => _inner.Script(number);
         public bool GlobalFlag(int index) => _inner.GlobalFlag(index);

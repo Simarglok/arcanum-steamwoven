@@ -4,7 +4,7 @@ using Arcanum.Simulation.Combat;
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4451 (ledger IAT31): the item scripts of an NPC's throw over a host that applies at a line, in the original's order. Contract: docs/world/ai-host.md (Session throw), docs/research/ledger/scripts.md.
+/// ARC-SCRIPT-4451 (ledger IAT31): the item scripts of an NPC's throw, applied at their lines in the original's order. Contract: docs/world/ai-host.md (Session throw), docs/research/ledger/scripts.md.
 /// </summary>
 public sealed partial class GameSessionOwner
 {
@@ -20,11 +20,11 @@ public sealed partial class GameSessionOwner
     /// <see cref="PickUpItemByNpc"/>); a refusal of the get script leaves the item on the tile. Not run (the project's limit, ledger #2759): the destroy script. Limits: the lift places the item on the tile before the scripts (the original places it after the throw
     /// script), the source's remove-item run sees the item lying there, and the give-back's room check accepts.
     /// </summary>
-    private NpcThrowScripted NpcThrowScriptsAtLine(GameSessionVersion expected, SessionNpcThrow request, SessionItemFacts facts, bool worn, bool generic, bool struck, SessionNpcWieldScripts scripts)
+    private NpcThrowScripted RunNpcThrowScripts(GameSessionVersion expected, SessionNpcThrow request, SessionItemFacts facts, bool worn, bool generic, bool struck)
     {
         SessionNpcThrowResult Refused(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, null, null, Version);
         NpcThrowScripted Stop(SessionNpcThrowResult done) => new(done, null, false);
-        var npc = request.Thrower.Entity!;
+        if (request.Scripts is not { } scripts || request.Thrower.Entity is not { } npc) return Stop(Refused(GameSessionFailure.ItemScriptUnsupported));
         var resolved = Resolve(request.Thrower.Target, out var record, out var lifeFacts, out _);
         if (resolved != GameSessionFailure.None) return Stop(Refused(resolved));
         // An inactive thrower throws nothing, as the throw itself answers: no script runs for it.

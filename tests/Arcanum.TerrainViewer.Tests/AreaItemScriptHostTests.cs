@@ -203,7 +203,6 @@ public sealed class AreaItemScriptHostTests
         {
             using var session = ConversationSessionFixture.CreateWithHero();
             var host = new AreaItemScriptHost(session, [Map()], content);
-            Assert.IsTrue(host.AppliesAtLine(1), "whatever map is shown");
             var item = new ScrObjectRef(1, Entity(0));
             using var run = host.BeginImmediateRun(session.Rules.Scripts, SessionItemScripts.Admission, item, _ => { });
             Assert.IsNotNull(run);

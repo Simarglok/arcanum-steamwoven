@@ -97,7 +97,7 @@ public sealed class MadeItemMoveScriptTests
     }
 
     [TestMethod]
-    public void A_refused_insert_check_or_an_unappliable_insert_script_leaves_the_made_item_on_the_ground()
+    public void A_refused_insert_check_leaves_the_made_item_on_the_ground_and_a_failed_insert_script_keeps_the_pickup()
     {
         var (owner, host) = Made();
         using var session = owner;
@@ -107,8 +107,9 @@ public sealed class MadeItemMoveScriptTests
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, 0), (heavy.Disposition, heavy.Failure, heavy.Scripts.Count));
         host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var refused = owner.PickUpItem(owner.Version, "made:1", Accept, host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (refused.Disposition, refused.Failure, owner.Version.Revision));
-        Assert.AreEqual(SessionObjectPlace.Ground, owner.QueryObject("made:1")!.Place);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
+        Assert.IsTrue(owner.Version.Revision > revision, "the pickup stays (IAD4)");
+        Assert.AreNotEqual(SessionObjectPlace.Ground, owner.QueryObject("made:1")!.Place);
     }
 
     // 0x461CA0 (JP6, IE2, IE3): out of a junk pile the take is a transfer from a holder, not a ground pickup: no get script, the removal's remove-item script with the pile as the triggerer, then insert item.

@@ -98,38 +98,41 @@ public sealed partial class TechBookScriptTests
     }
 
     [TestMethod]
-    public void A_recipient_the_host_has_no_values_of_refuses_the_move_whole()
+    public void A_recipient_the_host_has_no_values_of_keeps_the_give_and_names_the_failure()
     {
         var host = new Host();
         var (made, book) = Made(host);
         using var owner = made;
         var (revision, books) = (owner.Version.Revision, Books(owner));
         var refused = owner.GiveItemToNpc(owner.Version, Student, book, Accept, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
-        Assert.AreEqual((revision, books), (owner.Version.Revision, Books(owner)));
+        // The give is made before the script runs (IAD4): a run the session cannot finish keeps it and names the failure.
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (refused.Disposition, refused.Failure));
+        Assert.IsTrue(owner.Version.Revision > revision);
+        Assert.AreEqual((books, 0), (Books(owner), NpcBooks(owner, Student)), "no effect of the failed run is applied");
     }
 
     [TestMethod]
-    public void A_recipient_s_full_list_and_a_read_after_a_change_of_its_stat_refuse_the_give_whole()
+    public void A_recipient_s_full_list_and_a_read_after_a_change_of_its_stat_fail_after_the_give()
     {
         var host = KnowingHost(Student);
         var (made, book) = Made(host);
         using var owner = made;
-        var (revision, books) = (owner.Version.Revision, Books(owner));
         // The list the NPC was loaded with leaves room for fewer entries than its intelligence.
         var full = Enumerable.Repeat(new SessionEffect(Strength, EffectCause.Spell), SessionNpcEffectLimits.MaxEntries - 1).ToArray();
         var known = Critter(Student);
         host.Critters[Student] = known with { Target = SessionLifeTarget.Critter(Student, new LifeFacts(), LifeState.Unharmed, full) };
-        Assert.AreEqual(GameSessionFailure.EffectCapacityExceeded, owner.GiveItemToNpc(owner.Version, Student, book, Accept, scripts: host).Failure);
-        Assert.AreEqual((revision, books), (owner.Version.Revision, Books(owner)));
+        var given = owner.GiveItemToNpc(owner.Version, Student, book, Accept, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.EffectCapacityExceeded, 0), (given.Disposition, given.Failure, NpcBooks(owner, Student)));
 
-        host.Critters[Student] = known;
-        host.Programs[Insert] = Program(
+        var reading = KnowingHost(Student);
+        var (again, second) = Made(reading);
+        using var other = again;
+        reading.Programs[Insert] = Program(
             Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Raise), N(5))),
             Do(C(ScrCatalogue.Action.GetStat, (Number, Intelligence), (Triggerer, 0), (Counter, 0))),
             Do(C(ScrCatalogue.Action.ReturnRunDefault)));
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.GiveItemToNpc(owner.Version, Student, book, Accept, scripts: host).Failure);
-        Assert.AreEqual((revision, books, 0), (owner.Version.Revision, Books(owner), NpcBooks(owner, Student)));
+        given = other.GiveItemToNpc(other.Version, Student, second, Accept, scripts: reading);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported, 0), (given.Disposition, given.Failure, NpcBooks(other, Student)));
     }
 
     [TestMethod]

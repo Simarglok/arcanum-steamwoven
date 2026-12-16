@@ -3,8 +3,8 @@ using Arcanum.Scripting.Scr;
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-SCRIPT-4396 (ledger IAT22; exe 0x461CA0, 0x466640, 0x467860, 0x467CB0): the hero's item transfers over a host that applies at a line
-/// (<see cref="ISessionItemScriptHost.AppliesAtLine"/>, the shown map's use host). The original makes the move and only then runs the item's
+/// ARC-SCRIPT-4396 (ledger IAT22; exe 0x461CA0, 0x466640, 0x467860, 0x467CB0): the hero's item transfers
+///. The original makes the move and only then runs the item's
 /// scripts (wield off 25, remove item 28, insert item 21), and a script never undoes a move; so the move is made first and every effect group of
 /// each script applies at its line, in action order. The recipient's transfer script (point 32) and the item's get script (point 4) run
 /// before the move and keep their effects when the move is refused (IE1).

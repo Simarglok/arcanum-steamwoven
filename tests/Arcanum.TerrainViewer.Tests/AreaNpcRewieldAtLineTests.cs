@@ -30,7 +30,6 @@ public sealed partial class AreaWorldObjectScriptTests
         {
             using var session = HeroAt(HeroAlignmentStart);
             var (items, _, wearer) = NpcWieldingDagger(session, content, [(SessionScriptPoint.WieldOff, 977), (SessionScriptPoint.WieldOn, 978)]);
-            Assert.IsTrue(items.AppliesAtLine(1));
             var (failure, runs) = session.RewieldNpcAtLine(new(1), wearer.Target, ThrowNpc, EightsStored(), items);
             Assert.AreEqual(GameSessionFailure.None, failure);
             Assert.AreEqual(2, runs!.Runs.Count, "wield off, then wield on");

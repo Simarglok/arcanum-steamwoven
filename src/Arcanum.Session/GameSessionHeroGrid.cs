@@ -395,7 +395,7 @@ public sealed partial class GameSessionOwner
         return GameSessionFailure.None;
     }
 
-    // ARC-SCRIPT-4396 (ledger IAT22; exe 0x5788C0 → 0x466DA0, 0x467860, 0x466510, 0x466640): the same-holder move over a host that applies at a line. The removal's remove item (28) runs at its line, then the insert check with the item out
+    // ARC-SCRIPT-4396 (ledger IAT22; exe 0x5788C0 → 0x466DA0, 0x467860, 0x466510, 0x466640): the same-holder move. The removal's remove item (28) runs at its line, then the insert check with the item out
     // (a hero's load, the host's answer); the item then goes to the target cell, or stays where it was when the check refused, and the insertion's insert item (21) runs at its line either way (IW10). A script never undoes the move and a
     // refused run keeps what applied before it (IAD4): the result is Changed with the failure named.
     private EquipmentMutationResult MoveHeroItemAtLine(string entity, int slot, int? currentSlot, (int Width, int Height) size, int complexity, int[] points, ItemScriptRuns runs, SessionInsertCheck insertCheck)

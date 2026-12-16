@@ -80,7 +80,7 @@ public sealed class HolderTransferScriptTests
         var host = Hosted(owner, "virgil", C(ScrCatalogue.Action.SetGlobalFlag, (Number, 3)), C(ScrCatalogue.Action.ReturnRunDefault));
         var asked = new List<string>();
         var given = owner.GiveItemToNpc(owner.Version, "virgil", "kit:1", item => { asked.Add(string.Join(",", host.Asked)); return SessionInsertVerdict.Accepted; }, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, "kit:1", (int?)null, 1L), (given.Disposition, given.Failure, given.Item, given.DeclinedBy, owner.Version.Revision));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, "kit:1", (int?)null, 2L), (given.Disposition, given.Failure, given.Item, given.DeclinedBy, owner.Version.Revision));
         CollectionAssert.AreEqual(new[] { $"slot virgil {SessionScriptPoint.Transfer}" }, asked, "the transfer script ran before the insert check");
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Transfer, "virgil") }, given.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
         Assert.AreEqual(true, ReadFlag(owner, 3), "the run's flag write applied with the give");

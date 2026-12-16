@@ -5,7 +5,7 @@ namespace Arcanum.Session;
 
 public sealed partial class GameSessionOwner
 {
-    /// <summary>What the walk of an NPC's best-wield over a host that applies at a line made (<see cref="WieldNpcBestAtLine"/>): <c>Stop</c> the failure that ended the walk (a refusal of the rules ends only its step), <c>ScriptFailure</c> the first run the
+    /// <summary>What the walk of an NPC's best-wield made (<see cref="WieldNpcBestAtLine"/>): <c>Stop</c> the failure that ended the walk (a refusal of the rules ends only its step), <c>ScriptFailure</c> the first run the
     /// session refused after lines applied (the walk goes on, IAD4), the steps in slot order, the item scripts that ran, the lines they printed and whether the session moved on.</summary>
     private sealed record NpcBestAtLineResult(GameSessionFailure Stop, GameSessionFailure ScriptFailure, IReadOnlyList<SessionEquipBestStep> Steps, IReadOnlyList<SessionItemScriptRun> Runs,
         IReadOnlyList<SessionScriptMessage> Messages, bool Moved)
@@ -14,12 +14,17 @@ public sealed partial class GameSessionOwner
         internal GameSessionFailure Failure => Stop != GameSessionFailure.None ? Stop : ScriptFailure;
     }
 
-    /// <summary>Whether the NPC's best-wield makes its moves and runs their scripts at their lines: the host gives the NPC's script context and answers <see cref="ISessionItemScriptHost.AppliesAtLine"/> for the shown map.</summary>
-    private static bool NpcBestAtLine(ISessionRestockWorld world, SessionMapId map, string npc) => world.NpcWieldScripts(map, npc)?.Host.AppliesAtLine(map.RuntimeMap) == true;
+    /// <summary>Whether the NPC's best-wield makes its moves and runs their scripts at their lines: the host gives the NPC's script context.</summary>
+    private bool HasNpcWieldScripts(ISessionRestockWorld world, SessionMapId map, string npc)
+    {
+        var given = world.NpcWieldScripts(map, npc);
+        ThrowIfDisposed();
+        return given is not null;
+    }
 
     /// <summary>
     /// ARC-SCRIPT-4485 (ledger IAT46; exe 0x4654F0 over the slots 1000 to 1008, each 0x465170 → 0x464C50 → 0x464C80 and 0x464AE0, as <see cref="BestAtLine"/> for the hero): an NPC's best-items wield (the regeneration's, the AI gate's CHECK_WIELD and
-    /// CHECK_WEAPON) over a host that applies at a line. Each slot is read as the session holds the NPC then (its list, what it wears, the values the earlier slots' scripts left), decided by the rules of <see cref="WieldBest"/> (WB1–WB8) without running any
+    /// CHECK_WEAPON). Each slot is read as the session holds the NPC then (its list, what it wears, the values the earlier slots' scripts left), decided by the rules of <see cref="WieldBest"/> (WB1–WB8) without running any
     /// script, its move is made (the NPC's worn record, one revision) and the scripts the original runs for it, in its order (the new item out of the pack 28; the occupant out 25 28; the insert check; the occupant into the pack 21; the new item into the slot
     /// 24 21, or both put back and their scripts again after a refusal; a failed occupant's take-off 25 28 21 first), run at their lines with the NPC as the triggerer, every effect group applied as its line runs. A run the session refuses after lines applied
     /// keeps them and never undoes the move (IAD4); the walk goes on and names the first such failure. Differences kept from the planned path: a choice with item spells stays unsupported (their executors need the item trigger host), an item taken off for
@@ -51,7 +56,7 @@ public sealed partial class GameSessionOwner
                 // The host's context is read again for every pass: the stored stats are those the earlier scripts left.
                 var given = world.NpcWieldScripts(map, npc);
                 ThrowIfDisposed();
-                if (given is null || !given.Host.AppliesAtLine(map.RuntimeMap)) return End(GameSessionFailure.ItemScriptUnsupported);
+                if (given is null) return End(GameSessionFailure.ItemScriptUnsupported);
                 BestPlan plan;
                 SortedDictionary<EquipmentSlot, string> before;
                 NpcWearer wearer;
@@ -102,7 +107,7 @@ public sealed partial class GameSessionOwner
                     var failure = runs.FinishAtLine();
                     ThrowIfDisposed();
                     if (anything && _revision != long.MaxValue) Revise();
-                    applied |= runs.AppliedAtLine;
+                    applied |= anything;
                     ran.AddRange(runs.Runs);
                     messages.AddRange(runs.Messages);
                     if (failure != GameSessionFailure.None && scriptFailure == GameSessionFailure.None) scriptFailure = failure;

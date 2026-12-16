@@ -41,9 +41,7 @@ public sealed class NpcThrowScriptTests
         public Dictionary<int, ScrProgram> Programs { get; } = new() { [WieldOffScript] = Runs, [RemoveScript] = Runs, [ThrowScript] = Runs };
         public List<string> Asked { get; } = [];
         // ARC-SCRIPT-4501: a host that applies at a line, and a probe called when a run asks for an item's script slot (the item's turn).
-        public bool AtLine { get; set; }
         public Action<string, int>? OnSlot { get; set; }
-        public bool AppliesAtLine(int map) => AtLine;
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point)
         {
@@ -100,7 +98,7 @@ public sealed class NpcThrowScriptTests
     [TestMethod]
     public void AnItemWithAScriptAtAnotherPointIsStillRefusedWithAHost()
     {
-        using var owner = Open(Dagger, SessionScriptPoint.Throw, SessionScriptPoint.InsertItem);
+        using var owner = Open(Dagger, SessionScriptPoint.Throw, SessionScriptPoint.Drop);
         var host = new Host(owner);
         var result = owner.ThrowByNpc(owner.Version, AtHero() with { Scripts = Wearer(host) });
         Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, 0L), (result.Failure, owner.Version.Revision));
@@ -119,6 +117,17 @@ public sealed class NpcThrowScriptTests
         Assert.IsNotNull(result.Attack, "the throw was decided");
         Assert.IsNotNull(result.Landed);
         CollectionAssert.DoesNotContain(Listed(owner), Dagger);
+    }
+
+    // ARC-SCRIPT-4628 (IAT31): the item leaves the thrower's list before its remove-item script is asked, whatever the host applies at a line itself.
+    [TestMethod]
+    public void TheRemoveItemScriptIsAskedAfterTheItemLeftTheThrower()
+    {
+        using var owner = Open(Dagger, SessionScriptPoint.RemoveItem, SessionScriptPoint.Throw);
+        var listed = new List<bool>();
+        var host = new Host(owner) { OnSlot = (item, point) => { if (point == SessionScriptPoint.RemoveItem) listed.Add(Listed(owner).Contains(item)); } };
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ThrowByNpc(owner.Version, AtHero() with { Scripts = Wearer(host) }).Disposition);
+        CollectionAssert.AreEqual(new[] { false }, listed);
     }
 
     [TestMethod]
@@ -148,7 +157,7 @@ public sealed class NpcThrowScriptTests
             Assert.AreEqual(0, result.Shots.Count, "no shot");
             Assert.AreEqual(draws, owner.QueryRandom().Draws, "no roll");
             Assert.AreEqual(heroLife, owner.QueryHeroLife()!.Record.State, "the hero is untouched");
-            Assert.AreEqual(1L, owner.Version.Revision);
+            Assert.AreEqual(2L, owner.Version.Revision);
             CollectionAssert.Contains(Listed(owner), Dagger);
             Assert.IsFalse(WornNow(owner, Dagger), "put back by an insert, not a re-wield (0x4617F0)");
             Assert.IsNull(Lying(owner, Dagger), "it does not lie on the map");
@@ -167,7 +176,7 @@ public sealed class NpcThrowScriptTests
         host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.SetGlobalFlag, (Number, 7)), C(ScrCatalogue.Action.ReturnSkipDefault));
         var result = owner.ThrowByNpc(owner.Version, AtHero() with { Scripts = Wearer(host) });
         Assert.AreEqual((GameSessionDisposition.Changed, true, true, true), (result.Disposition, result.ScriptDeclined, ReadFlag(owner, 3), ReadFlag(owner, 7)));
-        Assert.AreEqual(1L, owner.Version.Revision, "one revision for the removal, the throw script and the give-back");
+        Assert.AreEqual(3L, owner.Version.Revision, "the lift, the scripts' changes and the give-back");
     }
 
     [TestMethod]
@@ -183,7 +192,7 @@ public sealed class NpcThrowScriptTests
     }
 
     [TestMethod]
-    public void AScriptTheSessionCannotApplyRefusesTheThrowBeforeAnyEffect()
+    public void AScriptTheSessionCannotApplyEndsTheThrowWithTheItemLifted()
     {
         using var owner = Open(Dagger, SessionScriptPoint.RemoveItem, SessionScriptPoint.Throw);
         var host = new Host(owner);
@@ -192,10 +201,11 @@ public sealed class NpcThrowScriptTests
         host.Programs[ThrowScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var draws = owner.QueryRandom().Draws;
         var result = owner.ThrowByNpc(owner.Version, AtHero() with { Scripts = Wearer(host) });
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L), (result.Disposition, result.Failure, owner.Version.Revision));
-        Assert.AreEqual((false, draws), (ReadFlag(owner, 3) ?? false, owner.QueryRandom().Draws));
-        CollectionAssert.Contains(Listed(owner), Dagger);
-        Assert.IsTrue(WornNow(owner, Dagger));
+        // The item is lifted and each script runs at its line: the failed throw run keeps the lift and ends the throw with the failure named (IAD4).
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.ItemScriptUnsupported), (result.Disposition, result.Failure));
+        Assert.IsNull(result.Attack);
+        Assert.AreEqual((false, draws), (ReadFlag(owner, 3) ?? false, owner.QueryRandom().Draws), "this host applies nothing at a line: the collected writes go with the failed run");
+        CollectionAssert.DoesNotContain(Listed(owner), Dagger);
     }
 
     [TestMethod]
