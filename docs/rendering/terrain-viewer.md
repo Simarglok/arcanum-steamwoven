@@ -136,6 +136,10 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   in the default model, where the box can be turned off; a start without the screen restarts into the separate thread again. Measured (2026-11-26, release package, M4 Pro, 2560x1440, HD):
   walk 87 to 143 fps, scroll 91 to 138, walk and scroll 64 to 105 ([#3420](https://github.com/Simarglok/arcanum-steamwoven/issues/3420)).
   Not measured: input latency and long sessions.
+  **macOS with the Metal driver (ARC-DEV-4696):** the setting is not applied, because the separate thread leaves Metal command buffers and
+  drawables in native memory every frame ([measurement](../research/memory-growth-4590.md),
+  [cost of the safe thread](../research/render-thread-cost-4700.md)). The game does not restart, the checkbox text says so, and the
+  stored value stays (not rewritten), so it applies again on another platform or driver.
 - **Install from GOG installer…** (ARC-DEV-074, [research](../workflow/packaging.md) option A) is for a player
   without Windows who has the GOG offline installer (`setup_arcanum_….exe`, Inno Setup 5.6.2, one file). It first looks for
   the free `innoextract` tool (zlib licence; `PATH`, then `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin`,

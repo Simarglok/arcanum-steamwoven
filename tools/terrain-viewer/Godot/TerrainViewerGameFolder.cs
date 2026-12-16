@@ -289,12 +289,16 @@ public partial class TerrainViewerApp
         _ = PrepareAndStartAsync(launcher.Folder!, launcher, null);
     }
 
+    private static bool RenderThreadIgnored() => RenderThreadRestart.Ignored(OperatingSystem.IsMacOS(), RenderingServer.GetCurrentRenderingDriverName());
+
     /// <summary>ARC-RENDER-3420: when the start wants the separate rendering thread and this process was not restarted for it, quits and
     /// starts the game again with the engine's option; true when it does. The engine reads its thread model only at its start. A game that is
     /// closing, or asks the quit question (a close request while the start waited), goes on in this process.</summary>
     private bool RestartForRenderThread()
     {
-        if (!RenderThreadRestart.Needed(_renderThreadWanted, _renderThreadRestarted, ViewerAutomatedStorage.Automated) || _exiting || QuitAsking) return false;
+        var ignored = RenderThreadIgnored();
+        if (ignored && _renderThreadWanted) GD.Print("ARC-DEV-4696 separate rendering thread not applied: macOS Metal");
+        if (!RenderThreadRestart.Needed(_renderThreadWanted, _renderThreadRestarted, ViewerAutomatedStorage.Automated, ignored) || _exiting || QuitAsking) return false;
         // A start from sources runs on the editor binary, which needs its project folder again.
         var project = OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://") : null;
         var arguments = RenderThreadRestart.Arguments(OS.GetCmdlineArgs(), OS.GetCmdlineUserArgs(), project);

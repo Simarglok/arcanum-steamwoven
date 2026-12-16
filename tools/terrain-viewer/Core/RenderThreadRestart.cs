@@ -10,6 +10,16 @@ public static class RenderThreadRestart
     /// <summary>The user argument that marks the restarted process: it never restarts again and goes past a "show at every start" screen.</summary>
     public const string Flag = "--render-thread-restart";
 
+    /// <summary>ARC-DEV-4696: whether the setting is not applied here. On macOS with the Metal driver the engine's separate rendering thread
+    /// leaves Metal command buffers and drawables in native memory every frame (#4590), so the game keeps the default model; the stored
+    /// value is not rewritten. <paramref name="driver"/> is the engine's rendering driver name.</summary>
+    public static bool Ignored(bool macOS, string? driver) => macOS && driver == "metal";
+
+    /// <summary>The launcher checkbox's text; it says when the setting is not applied.</summary>
+    public static string Label(bool ignored) => ignored
+        ? "Separate rendering thread: not applied on macOS Metal (it leaks memory there); choice kept"
+        : "Separate rendering thread (experimental, may crash); restarts once";
+
     /// <summary>Removes <see cref="Flag"/> from <paramref name="args"/>; true when it was there.</summary>
     public static bool Take(List<string> args)
     {
@@ -17,8 +27,9 @@ public static class RenderThreadRestart
         return args.RemoveAll(argument => argument == Flag) > 0;
     }
 
-    /// <summary>Whether this start restarts into the separate rendering thread. An automated run never does.</summary>
-    public static bool Needed(bool wanted, bool restarted, bool automated) => wanted && !restarted && !automated;
+    /// <summary>Whether this start restarts into the separate rendering thread. An automated run never does, nor one whose setting is
+    /// <see cref="Ignored"/>.</summary>
+    public static bool Needed(bool wanted, bool restarted, bool automated, bool ignored) => wanted && !restarted && !automated && !ignored;
 
     /// <summary>The restarted process's command line: the engine option, the engine arguments the engine reports for this start (it leaves
     /// out those it consumed itself, such as <c>--audio-driver</c>), then the user arguments

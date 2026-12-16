@@ -10,10 +10,23 @@ public sealed class RenderThreadRestartTests
     [TestMethod]
     public void Only_a_first_interactive_start_with_the_setting_on_restarts()
     {
-        Assert.IsTrue(RenderThreadRestart.Needed(wanted: true, restarted: false, automated: false));
-        Assert.IsFalse(RenderThreadRestart.Needed(wanted: false, restarted: false, automated: false), "off by default: no restart");
-        Assert.IsFalse(RenderThreadRestart.Needed(wanted: true, restarted: true, automated: false), "the restarted process never restarts again");
-        Assert.IsFalse(RenderThreadRestart.Needed(wanted: true, restarted: false, automated: true), "an automated run keeps its process");
+        Assert.IsTrue(RenderThreadRestart.Needed(wanted: true, restarted: false, automated: false, ignored: false));
+        Assert.IsFalse(RenderThreadRestart.Needed(wanted: false, restarted: false, automated: false, ignored: false), "off by default: no restart");
+        Assert.IsFalse(RenderThreadRestart.Needed(wanted: true, restarted: true, automated: false, ignored: false), "the restarted process never restarts again");
+        Assert.IsFalse(RenderThreadRestart.Needed(wanted: true, restarted: false, automated: true, ignored: false), "an automated run keeps its process");
+        Assert.IsFalse(RenderThreadRestart.Needed(wanted: true, restarted: false, automated: false, ignored: true), "ARC-DEV-4696: an ignored setting never restarts");
+    }
+
+    [TestMethod]
+    public void The_setting_is_ignored_on_macOS_with_Metal_only()
+    {
+        Assert.IsTrue(RenderThreadRestart.Ignored(macOS: true, "metal"));
+        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: true, "vulkan"), "another driver keeps the setting");
+        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: false, "d3d12"));
+        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: false, "vulkan"));
+        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: true, null));
+        StringAssert.Contains(RenderThreadRestart.Label(ignored: true), "not applied on macOS Metal");
+        StringAssert.Contains(RenderThreadRestart.Label(ignored: false), "restarts once");
     }
 
     [TestMethod]
