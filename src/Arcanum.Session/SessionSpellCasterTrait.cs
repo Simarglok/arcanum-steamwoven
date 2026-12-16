@@ -94,10 +94,11 @@ public sealed partial class SessionSpellCaster
     }
 
     // TR6 (0x452CD0 → 0x4654F0 over the slots 1000 to 1008), the NPC's half (ARC-SCRIPT-4612): the best items are chosen again, the moves' item scripts run at their lines and what they printed and played is told as a
-    // run's. The hero's choice is the host's (it reads the line above). A refusal (a host with no restock world, a critter whose items the session does not hold, a rule of the wield) leaves the worn items as they are.
+    // run's. The hero's choice is the host's (it reads the line above). A refusal (a host with no restock world or one that cannot read the NPC now, such as one left in another window of the map; a critter whose items the session does not hold; a rule of the wield) leaves the worn items as they are and (ARC-SCRIPT-4680) marks the NPC for its next AI gate.
     private void RewieldRestoredNpc(SpellRun run, string id)
     {
         var rewield = _owner.RewieldNpc(_owner.Version, id, allSlots: true, _events as ISessionRestockWorld);
+        if (rewield.Disposition == GameSessionDisposition.Rejected) _owner.DeferNpcWield(id);
         foreach (var message in rewield.Messages) _log.Add(new(SpellCastEventKind.ItemScriptLine, run.Id, message.Kind, id, message.Script) { Text = message.Text });
         foreach (var candy in rewield.EyeCandies) _log.Add(new(SpellCastEventKind.ItemScriptEyeCandy, run.Id, candy.Number, id) { EyeCandy = candy });
     }
