@@ -10,11 +10,10 @@ their plugs, and three small selection frames (arts 198 222 231 232 233 367 670 
 
 The rules (TRD SWI-KIT, the owner's rules: the original's muted palette and lighting, no added ornament; the old art's wood in a corner is NOT part of a hardware part, SWI-LAY-12 / #3101):
 
-* **Lens ring** (`lens_whole`, `lens`): the SHAPE is analytic (owner 2026-11-25: even, exact): a band of 5 original px outside the lens art's transparent circle, anti-aliased, on a canvas 18 px larger on every side so the ring is whole (the old art clipped it
-  where the circle touches its edge). Its MATERIAL is polished, cast brass (owner 2026-11-25: narrow sharp highlights, alternating light and dark reflections round the circle, fine metal grain, warm copper reflections): the body tone and the grain are the kit's
-  approved brass, the rings of the HUD (#3259; its accepted master of before ARC-UI-4226, pinned, `BRASS_SOURCES`) and the menu sockets (#3260) unrolled along their circumference (the two details end to end, longer than the lens ring, so nothing repeats; their slow light is removed, only the grain is kept); the light is
-  analytic: a sharp highlight ridge at the top left, a broad sheen, whole-harmonic reflection bands with sharp edges, a copper reflection at the bottom right, a narrow dark chamfer with a thin bright edge along the inner side, a roll-off (no dark outline) at the
-  outer side. Parts: `hardware.lens_ring` (378 x 378: the ring on the art's square plus 30 px each side, with its shadow, the circle open), `hardware.lens_ring_filled` (with the dark fill of art 367) and the eight lens arts' rows, the same ring cut to the art's own 318 x 318 square (a drop-in for the old art; cut where the old art cut it).
+* **Lens ring** (`lens_whole`, `lens`): the SHAPE is analytic (owner 2026-11-25: even, exact): a dark line (`RING_LINE`) and a gold band (`RING_WIDTH`) outside the lens art's transparent circle, anti-aliased, on a canvas 18 px larger on every side so the ring is whole (the old art clipped it
+  where the circle touches its edge). Its MATERIAL (ARC-UI-4408) is the original's: the brightest colour of the band by angle measured on the original's ring (`RING_LIGHT`: cream at the top left, yellow at the bottom right, dim between), one cross-section (`RING_PROFILE`) for every angle, and the fine grain of the kit's
+  approved brass, the rings of the HUD (#3259; its accepted master of before ARC-UI-4226, pinned, `BRASS_SOURCES`) and the menu sockets (#3260) unrolled along their circumference (the two details end to end, longer than the lens ring, so nothing repeats; their slow light is removed, only the grain is kept). The grain keeps its absolute strength where the colour is brighter than the kit's brass tone.
+  Parts: `hardware.lens_ring` (378 x 378: the ring on the art's square plus 30 px each side, with its shadow, the circle open), `hardware.lens_ring_filled` (with the dark fill of art 367) and the eight lens arts' rows, the same ring cut to the art's own 318 x 318 square (a drop-in for the old art; cut where the old art cut it).
   **The ring's shadow** (ARC-UI-4388, owner 2026-12-10: one definition for every window that draws the part, none in a background): `hardware.lens_ring` and `_filled` are 378 x 378 and hold a black shadow under the brass (`with_shadow`, `RING_SHADOW_*`), measured
   on the original's four ring windows; the drop-in rows are the ring only.
 * **Slot inset** (`inset`): the ten hotkey slot arts are one inset (a dark shadow along the top and left, a light line along the bottom and right) over ten crops of the strip's wood. The inset is the mean of the ten, each normalised by its own wood, so the
@@ -49,15 +48,24 @@ except ImportError:  # run as a script
     import pngio  # type: ignore
     import prompt_library  # type: ignore
 
-TOOL_VERSION = 2
+TOOL_VERSION = 3
 BATCH = "B-HARDWARE"
 GRID = 6
 LABEL_FONT = "/System/Library/Fonts/Supplemental/Arial.ttf"   # the labels of a composite are English (project rule)
 MANIFEST = HERE / "kit.json"
 
 # the lens ring
-RING_WIDTH_MAX = 5.0          # the widest band the part's canvas holds (LENS_PAD master px round the circle); a trial build (`rule --ring-width`) goes from 1 up to it
-RING_WIDTH = 3.4              # the ring's brass band, original px: the owner's choice B of the thickness trial (ARC-UI-3296; the first build was 5.0; the original's brass is 2.8 at half height); the inner edge stays on the lens circle
+RING_WIDTH_MAX = 3.55         # the widest gold band the part's canvas holds beyond the dark line (LENS_PAD master px round the circle); a trial build (`rule --ring-width`) goes from 1 up to it
+RING_WIDTH = 3.55             # the ring's gold band, original px (3.5 units), outside the dark line (ARC-UI-4408); `--ring-width 2.8` builds the original's measured width
+RING_LINE = 1.2               # the dark line between the lens circle and the gold, original px; the inner edge of the line stays on the lens circle
+# ARC-UI-4408: the brass measured on the original's lens ring (art 198 over the character window's art), by angle in image coordinates (0 right, 90 bottom, 225 top left, the cream highlight): the brightest colour of the band.
+RING_LIGHT = ((0.0, (122, 82, 36)), (30.0, (145, 92, 34)), (60.0, (215, 180, 85)), (90.0, (130, 96, 46)), (120.0, (92, 68, 36)), (150.0, (140, 112, 56)), (180.0, (200, 160, 72)),
+              (210.0, (242, 228, 168)), (232.0, (252, 250, 238)), (260.0, (214, 196, 122)), (285.0, (134, 96, 44)), (315.0, (92, 56, 22)), (345.0, (146, 98, 38)))
+RING_PROFILE = ((0.0, 0.55), (0.18, 0.82), (0.38, 1.0), (0.55, 1.0), (0.74, 0.84), (1.0, 0.62))   # the band's cross-section: (share of the width from the dark line, share of the angle's brightest colour)
+RING_FLANK_HUE = (1.22, 0.91, 0.44)   # the colour the flanks turn to as they darken, in shares of the peak's luminance: the original's edges are gold, not paler cream
+RING_FLANK_WARMTH = 3.5       # how fast the flanks turn to that hue
+RING_LINE_DARK, RING_LINE_BOUNCE = (9, 7, 5), (46, 36, 22)
+LINE_SOFT = 0.14              # original px: half the width of the step from the dark line to the gold (about one master px)
 # the ring's shadow (ARC-UI-4388, owner 2026-12-10): ONE definition for every window that draws `hardware.lens_ring`, drawn with the ring (a black layer under the brass in the part's own picture), not baked into any background.
 # Measured on the original's four ring windows (inventory, character sheet, logbook, schematics; a joint fit of the wood's multiplier outside the ring, 2026-12-10): a hard crescent below and to the right,
 # the ring's outer disc shifted by (0.55, 2.35) original px, edge softness 0.3 px (sigma), the wood darkened by 0.78 at the full shadow (a multiplier of 0.22; spread of the four windows 0.66 to 0.86); none in the opening.
@@ -72,7 +80,7 @@ BRASS_ROWS = 18               # rows of the brass texture a band is made of (the
 # so the HUD ring is read from the image archive's accepted copy, never from `masters/`; both files are pinned, so a changed source is refused and can never change the ring silently.
 BRASS_SOURCES = (("masters/hardware.menu_ring.png", 104, "0beb5e9886963cdf9a0bec6233bbf181b70635e1232b1e84bae2cfb585c424f0"),
                  ("archive/ARC-UI-3165/final/hardware.hud_ring.png", 73, "9a20939f3ca51667ca1d2dbecdb18a35d16a32e3df9fa729fcbb3512128b7092"))
-GRAIN = 1.2                   # how strongly the grain (the brass's detail without its slow light) modulates the ring
+GRAIN = 2.75                  # how strongly the grain (the brass's detail without its slow light) is added to the ring: the lit quarter keeps the strength of the ring before ARC-UI-4408
 
 # the strip wood the maintain slots and plugs are cut from (board.inttop master px): the one plain stretch of wood left of the slot openings (the strip's other opaque stretches are filled-in erasures, smeared), 126 px square;
 # a smaller tile is cut at a corner or the middle of it, flipped, so the five tiles differ (a 126 px plug fills the area, so its four flips differ and the fifth plug repeats the first)
@@ -117,7 +125,7 @@ RING_PAD = 30                  # master px of the whole ring parts (`hardware.le
 RING_WHOLE = (LENS_BASE + 2 * RING_PAD, LENS_BASE + 2 * RING_PAD)
 INSET_ARTS = tuple(p for p in PARTS if p.family == "inset")
 FAMILY_NOTE = {
-    "lens_whole": "the whole lens ring: 3.4 px band of polished brass (kit tone and grain) with its own shadow under it (ARC-UI-4388); the art's square plus 30 px each side, centred; circle open or dark-filled",
+    "lens_whole": "the whole lens ring: dark line, then 3.55 px of gold in the original's colours by angle (kit grain) with its own shadow under it (ARC-UI-4388); the art's square plus 30 px each side, centred; circle open or dark-filled",
     "lens": "the lens art's square with the ring of hardware.lens_ring on it (drop-in for the old art, cut where the old art cut it); no wood corners, circle open",
     "inset": "the hotkey slot's inset by rule from the ten slot arts: shadow top and left, light line bottom and right, the middle open for the strip's wood",
     "wood": "the maintain slot's wood: a crop of the strip's wood shaded by the original's smooth light (the slot is an opening in the strip art)",
@@ -292,36 +300,35 @@ def smoothstep(lo: float, hi: float, x: float) -> float:
     return t * t * (3 - 2 * t)
 
 
-def light_of(th: float, rho: float) -> tuple[float, float]:
-    """The light on polished, cast brass at angle `th` (degrees, image coordinates: the top left is 225) and `rho` (0 inner edge, 1 outer edge of the band): the body's multiplier and the copper mix. Alternating light and dark
-    reflections round the circumference (sharp edges, whole harmonics so the circle closes), a broad sheen and a narrow sharp highlight ridge at the top left, a warm copper reflection at the bottom right, a narrow dark chamfer with its thin
-    bright edge along the inner side, and a roll-off at the outer edge (no dark outline)."""
-    seg = math.sin(math.radians(th * 3 + 30)) + 0.6 * math.sin(math.radians(th * 5 + 110)) + 0.4 * math.sin(math.radians(th * 8 + 10))
-    light = 0.95 + 0.34 * math.tanh(3.5 * seg)
-    light += 0.55 * math.exp(-(angle_gap(th, 225) / 55) ** 2) * (0.5 + 0.5 * math.sin(math.pi * clamp(rho * 1.2, 0.0, 1.0)))
-    light += 2.4 * math.exp(-(angle_gap(th, 222) / 16) ** 2) * math.exp(-((rho - 0.42) / 0.09) ** 2)
-    light += 0.7 * math.exp(-(angle_gap(th, 300) / 6) ** 2) * math.exp(-((rho - 0.40) / 0.09) ** 2)
-    light -= 0.30 * math.exp(-(angle_gap(th, 315) / 45) ** 2) + 0.25 * math.exp(-(angle_gap(th, 135) / 40) ** 2)
-    light *= 0.15 + 0.85 * smoothstep(0.0, 0.14, rho)
-    light += 0.45 * math.exp(-((rho - 0.17) / 0.035) ** 2) * (0.4 + 0.6 * math.exp(-(angle_gap(th, 225) / 80) ** 2))
-    light *= 1 - 0.45 * smoothstep(0.80, 1.0, rho)
-    copper = math.exp(-(angle_gap(th, 48) / 38) ** 2) * smoothstep(0.25, 0.8, rho)
-    return max(0.05, light), copper
+def ring_light(th: float) -> tuple[float, float, float]:
+    """The brass at angle `th` (degrees, image coordinates: the top left is 225) at its brightest, from RING_LIGHT: smooth between the keyframes and closed round the circle."""
+    th %= 360.0
+    for i, (angle, colour) in enumerate(RING_LIGHT):
+        following, next_colour = RING_LIGHT[(i + 1) % len(RING_LIGHT)]
+        span = (following - angle) % 360.0
+        if (th - angle) % 360.0 <= span:
+            t = smoothstep(0.0, 1.0, ((th - angle) % 360.0) / span)
+            return tuple(colour[k] + (next_colour[k] - colour[k]) * t for k in range(3))
+    raise KitError("RING_LIGHT does not close the circle")
 
 
-BRASS_DARK, BRASS_HIGH, COPPER = (24, 14, 6), (240, 194, 106), (214, 118, 44)   # the ramp's ends: shadow, warm highlight (no white), copper reflection
+def ring_colour(th: float, rho: float) -> list[float]:
+    """The band's colour at angle `th` and `rho` (0 next to the dark line, 1 the outer edge): the angle's brightest brass times the cross-section (RING_PROFILE); the flanks turn from the peak's colour to gold as they darken."""
+    level = RING_PROFILE[-1][1]
+    for (x0, y0), (x1, y1) in zip(RING_PROFILE, RING_PROFILE[1:]):
+        if rho <= x1:
+            level = y0 + (y1 - y0) * clamp((rho - x0) / (x1 - x0), 0.0, 1.0)
+            break
+    peak = ring_light(th)
+    gold = lum(*peak)
+    warm = clamp((1 - level) * RING_FLANK_WARMTH, 0.0, 1.0)
+    return [(peak[k] + (min(255.0, gold * RING_FLANK_HUE[k]) - peak[k]) * warm) * level for k in range(3)]
 
 
-def brass_colour(light: float, copper: float, tone: list[float]) -> list[float]:
-    if light < 1:
-        c = [BRASS_DARK[k] + (tone[k] - BRASS_DARK[k]) * light for k in range(3)]
-    else:
-        t = clamp((light - 1) / 1.2, 0.0, 1.0)
-        c = [tone[k] + (BRASS_HIGH[k] - tone[k]) * t for k in range(3)]
-    if copper > 0:
-        w = clamp(copper * 0.85, 0.0, 1.0) * clamp(0.5 + 0.5 * light, 0.0, 1.0)
-        c = [c[k] * (1 - w) + COPPER[k] * w * clamp(0.7 + 0.5 * light, 0.0, 1.15) for k in range(3)]
-    return c
+def line_colour(th: float) -> list[float]:
+    """The dark line between the opening and the band: black at the top left, a dim brown at the bottom (the original's bounce light)."""
+    w = math.exp(-(angle_gap(th, 90) / 55) ** 2)
+    return [RING_LINE_DARK[k] + (RING_LINE_BOUNCE[k] - RING_LINE_DARK[k]) * w for k in range(3)]
 
 
 EDGE_SAMPLES = 8   # sub-samples per side of an edge pixel's footprint (64 per pixel)
@@ -357,19 +364,20 @@ def edge_coverage(dx: float, dy: float, dist: float, inner: float, outer: float)
 
 def render_ring(radius: float, material: dict, size: tuple[int, int], fill: tuple[int, int, int] | None = None, pad: int = LENS_PAD) -> pngio.Image:
     """The ring at the master size: the lens art's square (`size` minus `pad` on every side) with `pad` master px added all round, so the ring is drawn whole (the old art clipped it where the circle touches its edge). The shape is
-    analytic: a band of RING_WIDTH original px outside the circle of `radius` original px, anti-aliased, centred on the canvas; its colour is polished brass (`light_of`, the body tone and the grain of the kit's approved brass).
+    analytic: a dark line of RING_LINE original px outside the circle of `radius` original px and a gold band of RING_WIDTH outside it, anti-aliased, centred on the canvas; the gold's colour is the original's by angle
+    (`ring_colour`) with the grain of the kit's approved brass.
     A fill colour makes the circle's inside opaque (art 367)."""
     w, h = size
     s = (w - 2 * pad) / (2 * radius)            # master px per original px (the art's square is the circle's diameter)
-    if len(material["grain"]) < 2 * math.pi * (radius + RING_WIDTH / 2) * s:
+    if len(material["grain"]) < 2 * math.pi * (radius + RING_LINE + RING_WIDTH / 2) * s:
         raise KitError("the brass grain is shorter than the lens ring's circumference: it would repeat with a seam")
     cx, cy = w / 2.0, h / 2.0
     grain, tone = material["grain"], material["tone"]
     rows, count = BRASS_ROWS, len(grain)
-    middle = (radius + RING_WIDTH / 2) * s
+    middle = (radius + RING_LINE + RING_WIDTH / 2) * s
     tone_light = lum(*tone)
     out = pngio.Image.blank(w, h)
-    inner, outer = radius * s, (radius + RING_WIDTH) * s     # the band's edges, master px from the centre
+    inner, outer = radius * s, (radius + RING_LINE + RING_WIDTH) * s     # the ring's edges, master px from the centre
     for my in range(h):
         for mx in range(w):
             dx, dy = mx + 0.5 - cx, my + 0.5 - cy
@@ -383,11 +391,13 @@ def render_ring(radius: float, material: dict, size: tuple[int, int], fill: tupl
             if a_ring > 0:
                 d = (dist - inner) / s                  # original px beyond the circle's edge (negative inside)
                 th = (math.degrees(math.atan2(dy, dx)) + 360.0) % 360.0
-                rho = clamp(d / RING_WIDTH, 0.0, 1.0)   # an edge pixel takes the colour of the band's edge row
-                light, copper = light_of(th, rho)
-                colour = brass_colour(light, copper, tone)
-                k = 1 + GRAIN * grain[int(math.radians(th) * middle) % count][min(rows - 1, int(rho * rows))] / tone_light
-                r, g, b = (clamp(v * k, 0.0, 255.0) for v in colour)
+                rho = clamp((d - RING_LINE) / RING_WIDTH, 0.0, 1.0)   # an edge pixel takes the colour of the band's edge row
+                colour = ring_colour(th, rho)
+                # the grain keeps the absolute strength it has on the kit's brass tone, so a brighter colour does not get a stronger grain
+                k = GRAIN * grain[int(math.radians(th) * middle) % count][min(rows - 1, int(rho * rows))] * min(1.0, lum(*colour) / tone_light)
+                gold = smoothstep(RING_LINE - LINE_SOFT, RING_LINE + LINE_SOFT, d)
+                dark = line_colour(th)
+                r, g, b = (clamp(dark[n] + (colour[n] + k - dark[n]) * gold, 0.0, 255.0) for n in range(3))
             alpha = a_ring
             if fill is not None and a_in > 0:           # the pixel's inside part is the fill: ring and fill share the pixel in straight (not premultiplied) colour
                 alpha = a_ring + a_in
@@ -420,7 +430,7 @@ def with_shadow(ring: pngio.Image, radius: float, size: tuple[int, int] = RING_W
         raise KitError(f"a ring of {ring.w}x{ring.h} does not centre on a canvas of {w}x{h}")
     ex, ey = (w - ring.w) // 2, (h - ring.h) // 2
     s = (ring.w - 2 * LENS_PAD) / (2 * radius)             # master px per original px
-    inner, outer = radius * s, (radius + RING_WIDTH) * s
+    inner, outer = radius * s, (radius + RING_LINE + RING_WIDTH) * s
     out = pngio.Image.blank(w, h)
     for my in range(h):
         for mx in range(w):
@@ -603,7 +613,7 @@ def build_part(part: Part, frames: Path, masters: Path, size: tuple[int, int], c
             image = with_shadow(render_ring(radius, cache["brass"], LENS_WHOLE, fill), radius)
         else:
             image = render_ring(radius, cache["brass"], LENS_WHOLE, fill).crop(LENS_PAD, LENS_PAD, LENS_BASE, LENS_BASE)
-        return image, {"circle_radius": round(radius, 2), "fill": list(fill) if fill else None, "pad": RING_PAD if part.family == "lens_whole" else LENS_PAD, "ring_width": RING_WIDTH,
+        return image, {"circle_radius": round(radius, 2), "fill": list(fill) if fill else None, "pad": RING_PAD if part.family == "lens_whole" else LENS_PAD, "ring_width": RING_WIDTH, "ring_line": RING_LINE,
                        "shadow": {"dx": RING_SHADOW_DX, "dy": RING_SHADOW_DY, "sigma": RING_SHADOW_SIGMA, "strength": RING_SHADOW_STRENGTH} if part.family == "lens_whole" else None, "brass_rows": BRASS_ROWS, "grain": GRAIN,
                        "brass_sources": [list(x[:2]) for x in BRASS_SOURCES], "brass_sha256": cache["brass"]["sha256"], "shape_from": f"{LENS_ARTS[0].art}-{LENS_ARTS[0].name}/f0 (the circle)"}
     if part.family == "inset":
@@ -740,7 +750,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
         strip = masters / "board.inttop.png"
         wood = work / "wood.png"
         run(["magick", str(strip), "-crop", "126x126+878+12", "+repage", str(wood)])
-        sets = (("Lens ring drop-in rows (the art's own square: no wood corners, the circle open, the ring brass band 3.4 px; the whole 378 px ring with its shadow is hardware.lens_ring)", ["hardware.pcwincvr", "hardware.lns_loot", "hardware.optionspclens", "hardware.schm_pc_lens"], 318),
+        sets = (("Lens ring drop-in rows (the art's own square: no wood corners, the circle open, the ring a dark line and a gold band of 3.55 px; the whole 378 px ring with its shadow is hardware.lens_ring)", ["hardware.pcwincvr", "hardware.lns_loot", "hardware.optionspclens", "hardware.schm_pc_lens"], 318),
                 ("Hotkey slot insets (the strip's wood shows through the middle)", ["hardware.hkslt0", "hardware.hkslt5"], 114),
                 ("Maintain slot wood and plugs (top strip)", ["hardware.splslt1", "hardware.splslt3", "hardware.sp_plugged1", "hardware.sp_plugged4"], 126),
                 ("Selection frames and roller", ["hardware.portrait_highlight", "hardware.portselect", "hardware.rollertemplate"], 240))

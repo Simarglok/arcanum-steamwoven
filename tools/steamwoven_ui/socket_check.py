@@ -47,7 +47,7 @@ STATES = ("idle", "hover", "pressed")
 
 
 RINGS = ("hardware.lens_ring", "hardware.lens_ring_filled")
-RING_MIDDLE = 165 / 378      # the middle of the lens ring's band (radii 159 to 171 px) in shares of the part's width
+RING_MIDDLE = 167 / 378      # the middle of the lens ring (the dark line and the gold, radii 159 to 176 px) in shares of the part's width
 
 
 def ring_face(image: pngio.Image) -> pngio.Image:

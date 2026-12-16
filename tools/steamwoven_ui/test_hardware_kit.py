@@ -102,33 +102,43 @@ class RingTests(unittest.TestCase):
         row = [ring.pixel(x, 177) for x in range(354)]
         solid = [i for i, p in enumerate(row) if p[3] > 250]
         right = [i for i in solid if i > 177]
-        self.assertAlmostEqual(max(right) - min(right) + 1, hk.RING_WIDTH * 318 / 89, delta=3)
+        self.assertAlmostEqual(max(right) - min(right) + 1, (hk.RING_LINE + hk.RING_WIDTH) * 318 / 89, delta=3)
         self.assertGreater(sum(row[max(right)][:3]), 90)   # the outermost solid pixel is brass, not a black rim
 
-    def test_the_kits_ring_is_the_owners_3_4_band_and_a_trial_width_thins_it_from_the_outside(self) -> None:
-        """ARC-UI-3296: the kit's band is 3.4 original px (the owner's choice B), its outer edge 171 master px from the centre (the surfaces' `ring_r`); `rule --ring-width W` builds another width for a trial: the inner edge stays on the lens circle, the whole stays centred."""
-        self.assertEqual(hk.RING_WIDTH, 3.4)
+    def test_the_kits_ring_is_a_dark_line_and_a_gold_band_and_a_trial_width_thins_it_from_the_outside(self) -> None:
+        """ARC-UI-4408: a dark line of 1.2 original px then a gold band of 3.55 px; the outer edge is 176 master px from the centre; `rule --ring-width W` builds another gold width for a trial: the inner edge stays on the lens circle, the whole stays centred."""
+        self.assertEqual((hk.RING_WIDTH, hk.RING_LINE), (3.55, 1.2))
         ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
         right = [i for i in range(178, 354) if ring.pixel(i, 177)[3] > 128]
         self.assertAlmostEqual(min(right), 177 + 159, delta=1)
-        self.assertAlmostEqual(max(right) + 1, 177 + 171, delta=1)
+        self.assertAlmostEqual(max(right) + 1, 177 + 176, delta=1)
         with mock.patch.object(hk, "RING_WIDTH", 2.8):
             thin = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
         right = [i for i in range(178, 354) if thin.pixel(i, 177)[3] > 128]
         self.assertAlmostEqual(min(right), 177 + 159, delta=1)
-        self.assertAlmostEqual(max(right) - min(right) + 1, 2.8 * 318 / 89, delta=2)
+        self.assertAlmostEqual(max(right) - min(right) + 1, (hk.RING_LINE + 2.8) * 318 / 89, delta=2)
         self.assertEqual(hk.main(["rule", "--ring-width", "6", "--dry-run", "--local-root", str(Path(tempfile.gettempdir()) / "no-such-root")]), 1)   # wider than the canvas holds
 
     def test_the_light_closes_the_circle(self) -> None:
         for rho in (0.1, 0.4, 0.9):
-            a, b = hk.light_of(0.001, rho), hk.light_of(359.999, rho)
-            self.assertAlmostEqual(a[0], b[0], delta=0.01)
-            self.assertAlmostEqual(a[1], b[1], delta=0.01)
+            for a, b in zip(hk.ring_colour(0.001, rho), hk.ring_colour(359.999, rho)):
+                self.assertAlmostEqual(a, b, delta=0.1)
 
-    def test_the_copper_is_at_the_bottom_right_and_the_chamfer_is_dark(self) -> None:
-        self.assertGreater(hk.light_of(48, 0.7)[1], 0.8)
-        self.assertLess(hk.light_of(200, 0.7)[1], 0.05)
-        self.assertLess(hk.light_of(100, 0.02)[0], 0.4 * hk.light_of(100, 0.5)[0])
+    def test_the_highlight_is_cream_at_the_top_left_and_the_top_right_is_dim(self) -> None:
+        cream = hk.ring_colour(232, 0.45)
+        self.assertGreater(min(cream), 230)
+        self.assertLess(hk.lum(*hk.ring_colour(315, 0.45)), 0.3 * hk.lum(*cream))
+        self.assertLess(hk.lum(*hk.ring_colour(232, 1.0)), 0.65 * hk.lum(*cream))   # one cross-section: the flanks fall off
+
+    def test_a_dark_line_lies_between_the_opening_and_the_gold(self) -> None:
+        ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
+        s = 318 / 89
+        # along the top left diagonal: the line's middle is near black and opaque, the gold's middle is cream
+        for units, check in ((44.5 + hk.RING_LINE / 2, lambda c: self.assertLess(hk.lum(*c[:3]), 20)), (44.5 + hk.RING_LINE + hk.RING_WIDTH * 0.45, lambda c: self.assertGreater(hk.lum(*c[:3]), 200))):
+            d = units * s / math.sqrt(2)
+            pixel = ring.pixel(int(ring.w / 2 - d), int(ring.h / 2 - d))
+            self.assertEqual(pixel[3], 255)
+            check(pixel)
 
     def test_the_brass_is_unrolled_and_only_its_grain_is_kept(self) -> None:
         strip = hk.unwrap(brass_ring_master(), 100)
@@ -161,7 +171,7 @@ class RingTests(unittest.TestCase):
     def test_the_edges_have_subpixel_coverage(self) -> None:
         ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
         s = (hk.LENS_WHOLE[0] - 2 * hk.LENS_PAD) / (2 * 44.5)
-        area = math.pi * (((44.5 + hk.RING_WIDTH) * s) ** 2 - (44.5 * s) ** 2)
+        area = math.pi * (((44.5 + hk.RING_LINE + hk.RING_WIDTH) * s) ** 2 - (44.5 * s) ** 2)
         covered = sum(ring.data[i + 3] for i in range(0, len(ring.data), 4)) / 255.0
         self.assertAlmostEqual(covered / area, 1.0, delta=0.003)   # the alpha is the exact area of the band
         self.assertGreater(len({ring.data[i + 3] for i in range(0, len(ring.data), 4)}), 20)   # soft edge values, not only 0 and 255
@@ -253,7 +263,7 @@ class ShadowTests(unittest.TestCase):
             self.assertEqual(self.alpha_at(angle, 172 + 6), 0, angle)                   # beyond the band, up and left
 
     def test_the_shadow_falls_down_and_right_by_the_measured_offset(self) -> None:
-        outer = (44.5 + hk.RING_WIDTH) * self.s
+        outer = (44.5 + hk.RING_LINE + hk.RING_WIDTH) * self.s
         reach = {}
         for angle in (0, 78, 180, 258):                                                 # right, the shadow's own direction (down), left, up
             r = outer
@@ -261,8 +271,9 @@ class ShadowTests(unittest.TestCase):
                 r += 0.25
             reach[angle] = r - outer
         d = math.hypot(hk.RING_SHADOW_DX, hk.RING_SHADOW_DY) * self.s
-        self.assertAlmostEqual(reach[78], d, delta=1.5)           # the crescent is as thick as the offset where the shadow points
-        self.assertLess(reach[258], 1.0)                          # none the other way
+        tail = 1.65 * hk.RING_SHADOW_SIGMA * self.s                        # the soft edge stays above alpha 12 of 255 this far past the shadow disc
+        self.assertAlmostEqual(reach[78], d + tail, delta=1.0)           # the crescent is as thick as the offset where the shadow points (and its soft tail)
+        self.assertLessEqual(reach[258], 1.0)                     # none the other way (at most the ring's own anti-aliased edge pixel)
         self.assertLess(reach[180], 1.5)
         self.assertGreater(reach[78], reach[0] + 3)
 
