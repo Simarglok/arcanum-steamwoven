@@ -500,6 +500,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (!SessionValidation.Map(map)) return Reject(GameSessionFailure.InvalidMap);
         if (!SessionValidation.Key(key)) return Reject(GameSessionFailure.InvalidChangeKey);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        map = CreatedCritterWriteMap(map, key); // ARC-SCRIPT-4634
         var current = _maps.Get(map, key);
         if (current == value) return NoChange();
         if (current is null)
@@ -636,9 +637,11 @@ public sealed partial class GameSessionOwner : IDisposable
         TransferPlan? transfer = null;
         if (moveList is not null && PlanTransfer(moveList, out transfer) is var planned && planned != GameSessionFailure.None) return Reject(planned);
         // ARC-DEV-116 (FM6, FM10): the NPCs the step moves get their teleport map, in the same revision.
-        var effective = EffectiveChanges(WithTeleportMaps(changes, transfer?.Travelling, departure?.Entity));
-        // ARC-SCRIPT-4634: a created critter the step carries to another map takes its records along (whole objects, FM1).
-        if (actorChanged && actor!.Value.Map != _actor.Map && transfer is not null) effective = CarryCreatedCritterRecords(effective, transfer.Travelling, actor.Value.Map);
+        // ARC-SCRIPT-4634: a created critter's writes land where it stands, and one the step carries to another map takes its records along (whole objects, FM1);
+        // both read the step's edits as given, before the ones that repeat a stored value are dropped.
+        var placed = PlaceCreatedCritterWrites(WithTeleportMaps(changes, transfer?.Travelling, departure?.Entity));
+        if (actorChanged && actor!.Value.Map != _actor.Map && transfer is not null) placed = CarryCreatedCritterRecords(placed, transfer.Travelling, actor.Value.Map);
+        var effective = EffectiveChanges(placed);
         var departing = departure is null ? null : PlanDeparture(departure);
         if (!actorChanged && effective.Length == 0 && transfer?.Changes != true && departing?.Changes != true) return NoChange();
         if (!ChangesFit(effective)) return Reject(GameSessionFailure.BudgetExceeded);

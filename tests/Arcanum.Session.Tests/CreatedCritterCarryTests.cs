@@ -151,17 +151,33 @@ public sealed class CreatedCritterCarryTests
     }
 
     [TestMethod]
-    public void Rows_of_one_key_on_two_maps_become_one_the_source_maps_and_count_once()
+    public void The_steps_last_edit_of_a_key_wins_even_when_it_repeats_the_stored_value()
+    {
+        var (owner, _, mark) = Marked();
+        using (owner)
+        {
+            // B = 7, then A = 5 (the stored value): the newest is 5.
+            MoveToCave(owner, new MapChangeEdit(Cave, mark, 7), new MapChangeEdit(Exterior, mark, 5));
+            CollectionAssert.AreEqual(new long?[] { null, 5, null }, Rows(owner, mark));
+        }
+    }
+
+    [TestMethod]
+    public void A_write_aimed_at_another_map_lands_where_the_critter_stands_and_the_carry_counts_it_once()
     {
         // Two slots a map: the cave takes the mark and the step's teleport map of the critter, each once.
         var (owner, pet, mark) = Marked(new GameSessionLimits(maxChangesPerMap: 2));
         using (owner)
         {
             Assert.AreEqual(GameSessionDisposition.Changed, owner.SetMapChange(owner.Version, Third, mark, 6).Disposition);
+            CollectionAssert.AreEqual(new long?[] { 6, null, null }, Rows(owner, mark), "one object, one place: the write lands on the map it stands on");
             MoveToCave(owner);
-            CollectionAssert.AreEqual(new long?[] { null, 5, null }, Rows(owner, mark), "the row of the map it stood on is the newest");
+            CollectionAssert.AreEqual(new long?[] { null, 6, null }, Rows(owner, mark));
             Assert.AreEqual(2, owner.QueryMapChanges(Cave).Count);
             Assert.AreEqual(Cave, owner.QueryObjectRecordMap(MapChangeKey.ForEntity(pet.Entity, "npc.teleport")));
+            // On the cave, a write that still names the map it left lands on the cave.
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.SetMapChange(owner.Version, Exterior, mark, 8).Disposition);
+            CollectionAssert.AreEqual(new long?[] { null, 8, null }, Rows(owner, mark));
         }
     }
 

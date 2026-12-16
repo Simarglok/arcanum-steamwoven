@@ -134,9 +134,12 @@ stayed counted, listed and saved under the old map, and the reads that name a ma
 any per-map key under the entity) did not find them on the new map. The original keeps these fields on the object and moves the object whole (OM9, OM10,
 SA1-SA7, FM1); the session now carries every record under a travelling created critter's entity to the destination in
 the same step as the move, inside the step's budget check (`GameSessionOwner.CarryCreatedCritterRecords`): one value
-per key on the destination, the step's own last edit of the key first, else the row of the map the critter stood on,
-else the destination's, else the lowest map's (the session never recorded the order of rows on several maps). No save
-schema step: the records keep their shape and only name another map.
+per key on the destination, the step's own last edit of the key first (read before repeated values are dropped), else
+the critter's row. A created critter is one object in one place: a value written under its entity lands on the map it
+stands on whatever map the caller names (`GameSessionOwner.CreatedCritterWriteMap`; redirected, not refused, since the
+original never asks for a map), so its rows are on one map; the destination's row, else the lowest map's, is only the
+fallback for rows kept on several maps before this rule. No save schema step: the records keep their shape and only name
+another map.
 
 ## #4589: Gladys (1006) and Archibald (1007)
 
