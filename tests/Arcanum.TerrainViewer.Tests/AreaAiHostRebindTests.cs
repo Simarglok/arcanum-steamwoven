@@ -112,7 +112,7 @@ public sealed class AreaAiHostRebindTests
 
     internal static Fixture Open((int X, int Y)? standpointA = null, Func<AreaObjectRecord, AreaObjectRecord>? changeB = null,
         Func<SessionHeroDefinition, SessionHeroDefinition>? heroEdit = null, int? perceptionA = null,
-        (SessionSeedHolder Holder, SessionSeedItem Item, AreaObjectRecord Row, AreaObjectRecord ItemRow)? extra = null)
+        (SessionSeedHolder Holder, SessionSeedItem Item, AreaObjectRecord Row, AreaObjectRecord ItemRow)? extra = null, GameSessionLimits? limits = null)
     {
         var rowA = Npc(0, CellA, standpointA ?? (1, 1));
         // ARC-AI-1518: the NPC's eight primary stats (field 38) all this value, 20 unless asked.
@@ -123,7 +123,7 @@ public sealed class AreaAiHostRebindTests
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
         var created = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, AreaStartingHero.NewGameFlags(identity, new OwnerEpoch(Guid.NewGuid()), null),
-            new(new(Map), HeroCell, NeighborDirection.XPlus), Hero: heroEdit?.Invoke(hero) ?? hero));
+            new(new(Map), HeroCell, NeighborDirection.XPlus), Hero: heroEdit?.Invoke(hero) ?? hero, Limits: limits));
         var session = created.Owner ?? throw new AssertFailedException($"session {created.Failure}");
         var map = new AreaInventoryMap(Map, new([new(Entity(0), SessionHolderKind.Npc, false, false, [], []), new(Entity(1), SessionHolderKind.Npc, false, false, [], []), .. extra is { } more ? new[] { more.Holder } : []], extra is { } stocked ? [stocked.Item] : []),
             extra is { } added
