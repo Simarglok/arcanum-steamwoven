@@ -77,6 +77,26 @@ public sealed class CreatedCritterCarryTests
     }
 
     [TestMethod]
+    public void The_carried_records_count_against_the_destinations_budget_and_a_refusal_changes_nothing()
+    {
+        // ARC-SCRIPT-4634: the critter's records go with it in the same step, so they are part of the step's budget check.
+        using var owner = Create(new GameSessionLimits(maxChangesPerMap: 2));
+        var pet = MadeCritter(owner, Exterior, new(101, 200));
+        var flags = MapChangeKey.ForEntity(pet.Entity, "dialog.lf");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetMapChange(owner.Version, Exterior, flags, 4).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetMapChange(owner.Version, Cave, MapChangeKey.ForSector(1, "test.mark"), 1).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, pet.Entity).Disposition);
+        var version = owner.Version;
+        // On the cave: its own record, the flags and the step's teleport map of the critter make three.
+        var moved = owner.ApplyChanges(owner.Version, new ActorPlacement(Cave, new(10, 20), NeighborDirection.XPlus), [], owner.QueryTransferMoveList(new()));
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded), (moved.Disposition, moved.Failure));
+        Assert.AreEqual(version, owner.Version);
+        Assert.AreEqual(pet, owner.QueryCreatedObject(pet.Entity));
+        Assert.AreEqual(Exterior, owner.QueryObjectRecordMap(flags));
+        Assert.AreEqual(4, owner.QueryMapChange(Exterior, flags));
+    }
+
+    [TestMethod]
     public void The_moved_critter_is_saved_on_its_new_map()
     {
         using var owner = Create();

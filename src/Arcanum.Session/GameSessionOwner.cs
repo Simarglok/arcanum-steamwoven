@@ -637,6 +637,8 @@ public sealed partial class GameSessionOwner : IDisposable
         if (moveList is not null && PlanTransfer(moveList, out transfer) is var planned && planned != GameSessionFailure.None) return Reject(planned);
         // ARC-DEV-116 (FM6, FM10): the NPCs the step moves get their teleport map, in the same revision.
         var effective = EffectiveChanges(WithTeleportMaps(changes, transfer?.Travelling, departure?.Entity));
+        // ARC-SCRIPT-4634: a created critter the step carries to another map takes its records along (whole objects, FM1).
+        if (actorChanged && actor!.Value.Map != _actor.Map && transfer is not null) effective = CarryCreatedCritterRecords(effective, transfer.Travelling, actor.Value.Map);
         var departing = departure is null ? null : PlanDeparture(departure);
         if (!actorChanged && effective.Length == 0 && transfer?.Changes != true && departing?.Changes != true) return NoChange();
         if (!ChangesFit(effective)) return Reject(GameSessionFailure.BudgetExceeded);

@@ -119,7 +119,20 @@ Fix (ARC-SCRIPT-4626): the conversation host lists a created critter that holds 
 (`AreaConversationHost.AdmitCreated`), so the click, the talk goal and can-speak treat it as any NPC; a critter the
 session destroyed is refused (answer 5). The opt-in assert `Herbalist_house_speakers_and_talk_dispatch` now expects
 the speaker and an open dialog 2816. Limit: the screen pick itself stays unreplayed headless (the owner's click check
-is #4581); a created critter that moves to another map with the party leaves its dialog state on the old map (#4634).
+is #4581).
+
+Carried created speakers (ARC-SCRIPT-4634): the reachability census `CreatedCritterDialogCensusRealDataTests` (opt-in, ids
+and counts only) finds 27 monster generators, 8 of them with a dialog script (7 dialogs, the herbalist's 2816 among
+them), one script-created prototype with a dialog and no summon with one; none of those dialogs joins (`jo`) or reaches
+make follow, and the one script of a created critter that does (2201, a generator copy without a dialog) makes it follow
+a named NPC, not the PC. A created speaker follows the party through the hero's mind control (spell flag 0x8000000: the
+forced join under the caster), and then changes map with it. Before the fix its local flags and counters were already
+read on the new map (they are identity-routed object fields of an `oid:` entity), but every record under its entity
+stayed counted, listed and saved under the old map, and the reads that name a map (the follow mark, the written art,
+any per-map key under the entity) did not find them on the new map. The original keeps these fields on the object and moves the object whole (OM9, OM10,
+SA1-SA7, FM1); the session now carries every record under a travelling created critter's entity to the destination in
+the same step as the move, inside the step's budget check (`GameSessionOwner.CarryCreatedCritterRecords`). No save
+schema step: the records keep their shape and only name another map.
 
 ## #4589: Gladys (1006) and Archibald (1007)
 

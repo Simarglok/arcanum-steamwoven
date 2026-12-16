@@ -290,6 +290,32 @@ public sealed partial class GameSessionOwner
         }
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4634: the step's edits with the records of the created critters among <paramref name="travelling"/> that leave their map for <paramref name="destination"/>
+    /// carried there. The original keeps an object's changed fields (its script attachments' local flags, counters and scripts among them) on the object itself and moves
+    /// the object whole (OM9, OM10, SA1–SA7, FM1), so every record the session keeps under such a critter's entity names the destination afterwards: an object field
+    /// moves by a write that names the destination, an entity-scoped per-map change is removed from its map and written on the destination. A record an edit of the step
+    /// already touches is not moved again; the step's own writes of the critter's object fields (its teleport map, <see cref="WithTeleportMaps"/>) name the destination.
+    /// The moves go through the step's budget check with its other edits, so a refusal changes nothing.
+    /// </summary>
+    private MapChangeEdit[] CarryCreatedCritterRecords(MapChangeEdit[] edits, IEnumerable<string> travelling, SessionMapId destination)
+    {
+        var carried = travelling.Where(entity => _inventory.Objects.CreatedObject(entity) is { Kind: SessionCreatedKind.Critter } held && held.Map != destination)
+            .ToHashSet(StringComparer.Ordinal);
+        if (carried.Count == 0) return edits;
+        var touched = edits.Select(edit => edit.Key).ToHashSet();
+        var moves = new List<MapChangeEdit>();
+        foreach (var entity in carried.Order(StringComparer.Ordinal))
+            foreach (var (map, key, value) in _maps.EntityRecords(entity))
+            {
+                if (map == destination || touched.Contains(key)) continue;
+                if (!ObjectStateVocabulary.Mobile(key)) moves.Add(new(map, key, null));
+                moves.Add(new(destination, key, value));
+            }
+        var retargeted = edits.Select(edit => edit.Value is not null && ObjectStateVocabulary.Mobile(edit.Key) && carried.Contains(edit.Key.Entity!) ? edit with { Map = destination } : edit);
+        return [.. moves, .. retargeted];
+    }
+
     /// <summary>ARC-DEV-347: the created scenery and eye-candy objects lying on <paramref name="map"/> now, in the order they were created.</summary>
     public IReadOnlyList<SessionCreatedObject> QueryCreatedObjects(SessionMapId map)
     {
