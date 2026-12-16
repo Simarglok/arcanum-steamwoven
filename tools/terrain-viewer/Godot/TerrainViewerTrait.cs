@@ -7,7 +7,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-MAGIC-046 (MA-8 second slice, the host's half of ARC-MAGIC-040; ledger TR3, TR6): what the original does around the Trait component's monster body for the hero's equipment.
 // The apply takes every worn item off (the nine slots 1000 to 1008, each unwielded to the inventory); the restore chooses the best items for every slot again (0x4654F0). The cast host tells it
 // by the TraitApplied and TraitRestored lines; the work is queued and done at the next frame, because the cast host's log is flushed from inside a cast and the item functions may rebuild that host.
-// A map NPC's worn items are the map data's and are not tracked by the session, so for an NPC only the body changes (ARC-MAGIC-046, TerrainViewerTraitBody).
+// An NPC's worn items are the session's: the cast takes them off and chooses them again itself (ARC-SCRIPT-4679, ARC-SCRIPT-4612); here only its body changes (TerrainViewerTraitBody).
 public partial class TerrainViewerApp
 {
     // The hero's pending equipment steps in order: true the strip of an apply, false the best items of a restore.
