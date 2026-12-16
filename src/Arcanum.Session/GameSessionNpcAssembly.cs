@@ -16,6 +16,10 @@ public sealed record SessionNpcCrafter(SessionNpcAdvancement Loaded, Advancement
     public string Npc => Loaded.Entity;
 }
 
+/// <summary>ARC-WORLD-4635: <see cref="GameSessionOwner.QueryNpcLifeStamp"/>. <paramref name="Effects"/> is compared by reference (a changed
+/// list is a new one).</summary>
+public readonly record struct SessionNpcLifeStamp(SessionLifeRecord? Life, object? Effects, long StatWrites);
+
 public sealed partial class GameSessionOwner
 {
     /// <summary>
@@ -219,6 +223,16 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
         return NpcDead(npc);
+    }
+
+    /// <summary>ARC-WORLD-4635: the session state an NPC's maximum hit points and damage can change through (its life record, its effect list,
+    /// the writes into its stored stats): while the stamp is equal, the dead test's answer (0x45D8D0) under the same host facts is too. A
+    /// lookup that allocates nothing. An invalid entity id throws.</summary>
+    public SessionNpcLifeStamp QueryNpcLifeStamp(string npc)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
+        return new(_life.Critters.TryGetValue(npc, out var life) ? life : null, _effects.Critters.GetValueOrDefault(npc), _maps.IndexedWriteCount);
     }
 
     /// <summary>Whether the session knows an NPC: an NPC holder of an attached seed, a party record, or an NPC holding added items
