@@ -161,7 +161,7 @@ DAT_ROOT=/Applications/Arcanum ARC_REPORT_ROOT=<main checkout>/artifacts/package
 ```
 
 Census of retail 1.0.7.4 (every prototype, every map's sector files and mobiles, the terrain templates, 2399
-scripts; nothing unread):
+scripts; the probe fails on any sector, mobile, prototype or script it cannot read):
 
 | Source | Result |
 | --- | --- |
@@ -174,11 +174,17 @@ Route, from the report save: reply 101 (node 110), reply 111 (node 120), then re
 `in -2801, gf1001 1`. The report's hero has persuasion level 0 (no point spent, no unspent points at level 8), so
 node 120 offers only 122 (`ps-3`) and 123, which end the talk, lower the reaction by 5 and set no quest flag: the
 talk can be repeated after the hero raises persuasion. In a copy of the save with one persuasion point (level 4) the replay
-offers 121, runs the five replies and the hero holds item 2801 (rows of the probe: `101>111` against
+offers 121, runs the six replies (101, 111, 121, 21, 33, 42) and the hero holds item 2801 (rows of the probe: `101>111` against
 `101>111>121>21>33>42`). Every other reply that gives it (51, 52, 171, and 102 behind the flag only reply 179 sets)
-lies behind node 40 or 170; the script opens this dialog at line 1 or 100, and from either the route to node 40
-goes through reply 121. The item is also in Archibald's
+lies behind node 40 or 170. The script opens this dialog at line 1 or 100: no reply path from line 1 reaches node
+40 in that conversation, and from line 100 the only one goes through reply 121. The item is also in Archibald's
 inventory, so the game's ordinary theft or looting applies to it; neither was replayed.
+
+Busy refusal and retry (AC2): in the report state Archibald is put on a priority-3 run (a perform-animation run),
+the can-speak test answers 3, the run ends by itself and the retry answers 0 and opens node 100 (offer 101, 109); the
+saved flags, story, reactions, script state, inventory, equipment, objects, hero and experience are equal before and
+after the refusal, and after the retry they equal those of a control that opens the dialog with no refusal before
+(opening writes the NPC's reaction record).
 
 Verdict: **original behaviour**, the reply set and the persuasion gate are the dialog's own; the port's offer and
 hand-over work. No defect to file. Level: F1 for the gate (export reading), data census and headless replay; no run of

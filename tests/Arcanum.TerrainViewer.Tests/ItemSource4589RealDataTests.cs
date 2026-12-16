@@ -2,6 +2,8 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Reaction;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.TerrainViewer.Core.Scenario;
@@ -35,6 +37,8 @@ public sealed class ItemSource4589RealDataTests
         using var content = ScriptContent.Over(stack);
         var catalog = WorldCatalog.Open(stack);
         var rows = new List<string>();
+        var unreadPrototypes = new List<int>();
+        var unreadScripts = new List<int>();
         var prototypes = new Dictionary<int, WorldObject?>();
         WorldObject? Prototype(int number)
         {
@@ -48,6 +52,8 @@ public sealed class ItemSource4589RealDataTests
         int DialogScript(WorldObject o) =>
             Field(o, ScriptsField)?.Elements.FirstOrDefault(e => e.Key == (int)ScrPoint.Dialog && e.Words.Count == 3 && e.Words[2] > 0) is { } slot ? (int)slot.Words[2] : 0;
 
+        // A prototype or script that does not read could be the missing source: it fails the census, it is not skipped.
+        unreadPrototypes.AddRange(catalog.PrototypeNumbers.Order().Where(n => Prototype(n) is null));
         var named = catalog.PrototypeNumbers.Order().Where(n => Prototype(n)?.Fields.GetValueOrDefault(NameField)?.Number == ItemName).ToArray();
         rows.Add($"prototypes named {ItemName}: {string.Join(',', named)}");
 
@@ -87,7 +93,7 @@ public sealed class ItemSource4589RealDataTests
         var scripts = 0;
         foreach (var entry in content.Names.Names)
         {
-            if (content.Script(entry.Number) is not { Status: ScriptContentStatus.Read, Program: { } program }) continue;
+            if (content.Script(entry.Number) is not { Status: ScriptContentStatus.Read, Program: { } program }) { unreadScripts.Add(entry.Number); continue; }
             scripts++;
             foreach (var line in program.Lines)
                 foreach (var action in new[] { line.OnTrue, line.OnFalse })
@@ -100,15 +106,69 @@ public sealed class ItemSource4589RealDataTests
                 }
         }
         rows.Add($"scripts read {scripts}; rename/transfer/destroy of the item: {(operandHits.Count == 0 ? "none" : string.Join("; ", operandHits))}; computed rename operands {computedRenames}");
-        rows.Add($"unread {unread}");
+        rows.Add($"unread sectors and mobiles {unread}; unread prototypes {unreadPrototypes.Count} of {catalog.PrototypeNumbers.Count()}: {string.Join(',', unreadPrototypes.Take(20))}; unread scripts {unreadScripts.Count} of {content.Names.Names.Count()}: {string.Join(',', unreadScripts.Take(20))}");
         Write(rows);
         Assert.AreEqual(0, unread);
+        Assert.AreEqual(0, unreadPrototypes.Count, string.Join('\n', rows));
+        Assert.AreEqual(0, unreadScripts.Count, string.Join('\n', rows));
         Assert.AreEqual(0, named.Length);
         Assert.AreEqual(1, placed.Count, string.Join('\n', rows));
         Assert.AreEqual(0, operandHits.Count);
         Assert.AreEqual(0, computedRenames);
         var only = placed[0].Object.Fields.GetValueOrDefault(ParentField)?.Fingerprint;
         Assert.IsTrue(only is not null && holders.TryGetValue(only, out var keeper) && DialogScript(keeper.Object) == Archibald, "the one placed item is held by the NPC with dialog script 1007");
+    }
+
+    /// <summary>AC2: the refusal the owner saw (can-speak 3 while a priority-3 run is on) and the retry after it change no quest state and no inventory. The run here is a perform-animation run.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_busy_refusal_of_Archibald_then_a_retry_changes_no_quest_state_and_no_inventory()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root || Environment.GetEnvironmentVariable("ARC_REPORT_ROOT") is not { Length: > 0 } reports)
+        {
+            Assert.Inconclusive("DAT_ROOT and ARC_REPORT_ROOT are required for the opt-in replay; this is not a synthetic pass."); return;
+        }
+        var world = DialogTriage4601RealDataTests.Load(root, reports, "2026-12-13_12-28-09", new CellCoord(79110, 105567));
+        try
+        {
+            var speaker = world.Speaker(Archibald);
+            var entity = world.EntityOf(Archibald);
+            // The sections of the save that hold the quest flags, the quests, the reactions, the script locals and everything carried.
+            static Dictionary<string, string> State(QuestWorld world)
+            {
+                var slot = GameSessionSaveSlot.QuickSave(Directory.CreateTempSubdirectory("item-4589-").FullName);
+                Assert.AreEqual(SaveSlotFailure.None, slot.Write(world.Session.Capture()).Failure);
+                var saved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(slot.Path))!.AsObject();
+                return new[] { "flags", "story", "reactions", "scripts", "inventory", "equipment", "objects", "hero", "experience" }.ToDictionary(key => key, key =>
+                {
+                    Assert.IsTrue(saved.ContainsKey(key), key);
+                    return saved[key]?.ToJsonString() ?? "null";
+                });
+            }
+            Assert.AreEqual("started", world.Ai.ScriptAnimate(entity, 0));
+            var before = State(world);
+            Assert.AreEqual(CanSpeakRules.Busy, world.CanSpeak.DialogStart(speaker), "the priority-3 run refuses the interrupt");
+            Assert.IsNull(world.Dialog.Open);
+            CollectionAssert.AreEqual(before.ToArray(), State(world).ToArray(), "the refusal changes nothing");
+            var frames = 0;
+            while (world.Ai.RunOf(entity) is not null && frames < 200) { world.Frames(1); frames++; }
+            Assert.IsNull(world.Ai.RunOf(entity), "the run ends by itself");
+            Assert.AreEqual(CanSpeakRules.Free, world.CanSpeak.DialogStart(speaker), "the retry");
+            world.Dialog.Request(speaker);
+            Assert.IsNotNull(world.Dialog.Open);
+            // Opening a dialog itself writes the NPC's reaction record, so the retry is compared with a control that opens it with no refusal before.
+            var retried = State(world);
+            var control = DialogTriage4601RealDataTests.Load(root, reports, "2026-12-13_12-28-09", new CellCoord(79110, 105567));
+            try
+            {
+                control.Dialog.Request(control.Speaker(Archibald));
+                CollectionAssert.AreEqual(State(control).ToArray(), retried.ToArray(), "a retry after a refusal leaves what a first open leaves");
+            }
+            finally { control.Dispose(); }
+            var offer = string.Join(',', world.Dialog.Open.Options.Select(o => o.ResponseId.Value));
+            Assert.AreEqual("101,109", offer);
+            Write([$"busy refusal then retry after {frames} frames: refusal changed nothing, the retry equals a first open, offer {offer}"]);
+        }
+        finally { world.Dispose(); }
     }
 
     [TestMethod, TestCategory("RealData")]
