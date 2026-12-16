@@ -101,29 +101,34 @@ public sealed class AreaRoutePlanAllocationTests
         Assert.IsTrue(open > 50, $"open steps {open}");
     }
 
-    // Review of ARC-AI-4687: a callback the source runs while it reads a step (the occupancy, the dead test) may ask the same source for another
-    // step; that step gets its own evidence and the interrupted read keeps its step's. A terrain-blocked step whose occupancy callback asks the
-    // extra cost of an open step stays Blocked, and a step onto a living NPC whose dead test asks another step still enters a critter.
+    // Review of ARC-AI-4687: supplied code the source calls while it reads a step (the occupancy provider, the passage view's lookup, the dead
+    // test) may ask the same source for another step; that step gets its own evidence and the interrupted read keeps its step's.
     [TestMethod]
     public void A_step_asked_of_the_same_source_inside_its_callbacks_leaves_the_read_it_interrupts_alone()
     {
-        var npc = new AreaStepCell(12, 20);
+        // Two NPCs on (12, 20), the first dead; a door on the east edge of (13, 20) whose passage is Open, with an NPC on (14, 20) beyond it.
         var objects = Things();
-        objects[npc] = [.. objects[npc], new(Thing(99_000), npc, AreaOccupancyRules.NpcType, CardinalTraversalCoverage.Supported, CardinalTraversalApplicability.Applicable,
-            CardinalTraversalDisposition.Blocked, "TEST_NPC")];
+        AreaStepObjectEvaluation Npc(int n, int x) => new(Thing(99_000 + n), new(x, 20), AreaOccupancyRules.NpcType, CardinalTraversalCoverage.Supported,
+            CardinalTraversalApplicability.Applicable, CardinalTraversalDisposition.Blocked, "TEST_NPC");
+        objects[new(12, 20)] = [.. objects[new(12, 20)], Npc(0, 12), Npc(1, 12)];
+        objects[new(14, 20)] = [Npc(2, 14)];
+        var door = Thing(98_000);
+        var walls = new Dictionary<AreaStepCell, AreaStepWallEdge[]> { [new(13, 20)] = [new(door, new(13, 20), 5, false, AreaStepEdgeRule.Block, "TEST_DOOR", RawRotation: 4)] };
         var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), rules: RuleMode.Original, size: 64,
-            wall: cell => !AreaAiRouteOverlayTests.Winding(cell), objects: objects);
+            wall: cell => !AreaAiRouteOverlayTests.Winding(cell), objects: objects, walls: walls);
         using var session = scene.Session;
         var chart = new AreaChart(0, 0, new(0, 0), "TEST");
         var plain = new AreaRouteSource(scene.Steps!, chart);
         var directions = Enum.GetValues<NeighborDirection>();
-        // A terrain-blocked step out of the corridor and an open step along it, as a fresh source answers them.
+        NeighborDirection Toward(CellCoord from, CellCoord to) => directions.Single(d => RoutePlanner.Neighbor(from, d) == to);
         var from = AreaAiRouteTests.NpcCell;
         var blocked = directions.First(d => plain.Assess(from, d) == RouteStepVerdict.Blocked);
-        var open = directions.First(d => plain.Assess(from, d) == RouteStepVerdict.Open);
-        var openFrom = RoutePlanner.Neighbor(from, open);
-        var openNext = directions.First(d => plain.Assess(openFrom, d) == RouteStepVerdict.Open);
+        // An open step with no blocker and no portal: (30, 20) to (31, 20).
+        CellCoord openFrom = new(30, 20), openTo = new(31, 20);
+        var openNext = Toward(openFrom, openTo);
+        Assert.AreEqual(RouteStepVerdict.Open, plain.Assess(openFrom, openNext));
 
+        // A terrain-blocked step whose occupancy provider asks the extra cost of the open step.
         AreaRouteSource? source = null;
         var reentered = 0;
         source = new AreaRouteSource(scene.Steps!, chart, () =>
@@ -132,24 +137,51 @@ public sealed class AreaRoutePlanAllocationTests
             return null;
         });
         Assert.AreEqual(RouteStepVerdict.Blocked, source.Assess(from, blocked));
-        Assert.IsTrue(reentered > 0, "the occupancy callback ran");
+        Assert.IsTrue(reentered > 0, "the occupancy provider ran");
         Assert.AreEqual(RouteStepVerdict.Blocked, source.Assess(from, blocked), "the cached step is still the blocked one");
         Assert.AreEqual(RouteStepVerdict.Open, source.Assess(openFrom, openNext));
 
-        // The step onto the NPC: the dead test asks an open step of the same source while the NPC's evidence is being read.
-        var toNpc = new CellCoord(11, 20);
-        var direction = directions.Single(d => RoutePlanner.Neighbor(toNpc, d) == new CellCoord(12, 20));
-        Assert.IsTrue(new AreaRouteSource(scene.Steps!, chart, dead: _ => false).StepEntersCritter(toNpc, direction));
+        // The step through the open door onto the NPC: the passage view's lookup asks the extra cost of the open step mid-assessment.
+        CellCoord doorFrom = new(13, 20), doorTo = new(14, 20);
+        var doorStep = Toward(doorFrom, doorTo);
+        var open = new Dictionary<AreaObjectKey, AreaPortalPassage> { [door] = AreaPortalPassage.Open };
+        Assert.AreEqual(RouteStepVerdict.Blocked, new AreaRouteSource(scene.Steps!, chart, portals: () => open).Assess(doorFrom, doorStep));
+        AreaRouteSource? through = null;
+        var lookups = 0;
+        var view = new LookupView(open, () => { if (lookups++ == 0) Assert.AreEqual(0, through!.ExtraCost(openFrom, openNext)); });
+        through = new AreaRouteSource(scene.Steps!, chart, portals: () => view);
+        Assert.AreEqual(RouteStepVerdict.Blocked, through.Assess(doorFrom, doorStep), "the NPC beyond the door still blocks");
+        Assert.IsTrue(lookups > 0, "the passage view was asked");
+        Assert.IsTrue(through.StepRefusedByObject(doorFrom, doorStep));
+
+        // The step onto the two NPCs: the dead test, asked of the first (dead), asks another step of the same source; the second still stands.
+        CellCoord npcFrom = new(11, 20), npcTo = new(12, 20);
+        var npcStep = Toward(npcFrom, npcTo);
+        var first = Thing(99_000);
+        Assert.IsTrue(new AreaRouteSource(scene.Steps!, chart, dead: key => key == first).StepEntersCritter(npcFrom, npcStep));
         AreaRouteSource? reading = null;
         var asked = 0;
-        reading = new AreaRouteSource(scene.Steps!, chart, dead: _ =>
+        reading = new AreaRouteSource(scene.Steps!, chart, dead: key =>
         {
             asked++;
-            Assert.AreEqual(RouteStepVerdict.Open, reading!.Assess(openFrom, openNext));
-            return false;
+            if (key == first) Assert.AreEqual(RouteStepVerdict.Open, reading!.Assess(openFrom, openNext));
+            return key == first;
         });
-        Assert.IsTrue(reading.StepEntersCritter(toNpc, direction), "the NPC still stands on the cell");
-        Assert.IsTrue(asked > 0, "the dead test ran");
-        Assert.IsTrue(reading.StepEntersCritter(toNpc, direction));
+        Assert.IsTrue(reading.StepEntersCritter(npcFrom, npcStep), "the second NPC still stands on the cell");
+        Assert.AreEqual(2, asked, "both NPCs were tested");
+        Assert.IsTrue(reading.StepEntersCritter(npcFrom, npcStep));
+    }
+
+    // A passage view that runs a callback at every lookup (supplied code the assessment calls).
+    private sealed class LookupView(IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage> inner, Action looked) : IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>
+    {
+        public bool TryGetValue(AreaObjectKey key, out AreaPortalPassage value) { looked(); return inner.TryGetValue(key, out value); }
+        public AreaPortalPassage this[AreaObjectKey key] => inner[key];
+        public IEnumerable<AreaObjectKey> Keys => inner.Keys;
+        public IEnumerable<AreaPortalPassage> Values => inner.Values;
+        public int Count => inner.Count;
+        public bool ContainsKey(AreaObjectKey key) => inner.ContainsKey(key);
+        public IEnumerator<KeyValuePair<AreaObjectKey, AreaPortalPassage>> GetEnumerator() => inner.GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }
