@@ -298,10 +298,9 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectEffect(GameSessionFailure.RevisionExhausted);
         if (dryRun) return new(GameSessionDisposition.Changed, GameSessionFailure.None, steps.Count, null, Version);
 
-        var record = held ? list! : new CritterEffectList();
-        record.Entries.Clear();
+        // ARC-WORLD-4635: a changed list is a new instance (the life stamp compares it by reference).
+        var record = new CritterEffectList();
         record.Entries.AddRange(entries);
-        record.Definitions.Clear();
         foreach (var pair in definitions) record.Definitions[pair.Key] = pair.Value;
         _effects.Critters[entity] = record;
         var next2 = new SessionLifeRecord(state, life.DeathTimeMs);
