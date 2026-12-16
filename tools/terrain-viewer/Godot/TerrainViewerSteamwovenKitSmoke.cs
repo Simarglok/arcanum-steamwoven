@@ -750,11 +750,15 @@ public partial class TerrainViewerApp
                 AreaKitFixtures.ResetForSelfTest();
                 area.QueueRedraw();
                 await frames(2);
-                string[] lootFields = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"];
+                string[] lootFields = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"];
                 var lootDrawn = AreaKitFixtures.DrawnForSelfTest;
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open-dolls-off", frames);
                 require(!area.BodyDoll && !area.HeroDoll && area.KitBackgroundShown && lootFields.All(lootDrawn.Contains),
                     $"[{tag}] over the kit background the real loot window, doll views off, draws the pits, grids, count pits and signs and the arrange legend (drew {string.Join(",", lootDrawn)})");
+                // ARC-UI-4632 (AC2): the divider's line and its dark column lie at the original's places: the line on units 356 to 358, the column on 358 to 359, both the window's full height.
+                var line = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider");
+                var shade = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider_shade");
+                require(line == new Rect2(356, 0, 2, 400) && shade == new Rect2(358, 0, 1, 400), $"[{tag}] the divider's line and dark column are at the original's places (line {line}, column {shade})");
                 // Both doll views on (a pile has no body doll, so these show only where the object allows them): the covers drawn are the kit's.
                 area.SetBodyDoll(true); area.SetHeroDoll(true);
                 area.QueueRedraw();

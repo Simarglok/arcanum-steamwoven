@@ -109,6 +109,8 @@ STUD_SHADOW = (6.56, 8.63, 4.4, 2.6, 0.63, 1.0)  # centre x, y, radii x, y, alph
 STUD_TAIL = (5.8, 4.9, 2.0, 1.66, 0.95, 0.9)  # the dim brass right of the nub: centre x, y, radii x, y, alpha, edge softness
 STUD_DIM = (145, 104, 44)
 RULE_SAMPLES = 4  # samples a master pixel per axis
+# ARC-UI-4632: the divider's dark column (art 221's column 0) is the wood beside it at 0.448 of its luma, the same down the whole height, so the part is black at alpha 0.552 over any wood.
+SHADE_ALPHA = 0.552
 
 
 def _smooth(t: float) -> float:
@@ -160,7 +162,12 @@ def draw_rule(part: "WindowPart") -> pngio.Image:
                 for i in range(RULE_SAMPLES):
                     u = (x + (i + 0.5) / RULE_SAMPLES) * part.width / width
                     v = (y + (j + 0.5) / RULE_SAMPLES) * part.height / height
-                    sample = _stud(u - STUD_MARGIN, v - STUD_MARGIN) if part.ident == "fixture.holder_dot_loot" else _frame(u, v, part.width, part.height)
+                    if part.ident == "fixture.panel_divider_shade":
+                        sample = (0.0, 0.0, 0.0, SHADE_ALPHA)
+                    elif part.ident == "fixture.holder_dot_loot":
+                        sample = _stud(u - STUD_MARGIN, v - STUD_MARGIN)
+                    else:
+                        sample = _frame(u, v, part.width, part.height)
                     total = [t + s for t, s in zip(total, sample)]
             alpha = total[3] / RULE_SAMPLES ** 2
             if alpha <= 0.0:
@@ -213,6 +220,7 @@ PARTS: tuple[WindowPart, ...] = (
     WindowPart("fixture.holder_frame_loot", 234, 181, 31, 68, 68, 0, "rule"),
     WindowPart("fixture.holder_dot_loot", 234, 163, 57, 20, 20, 0, "rule"),
     WindowPart("fixture.panel_divider", 234, 356, 0, 2, 400, 0, "rect", rect=(1425, 0, 1432, 1600)),
+    WindowPart("fixture.panel_divider_shade", 221, 0, 0, 1, 400, 358, "rule"),
     WindowPart("fixture.holder_pit_barter", 235, 3, 163, 353, 236, 0, "rect", rect=(24, 663, 1396, 1579), ground=True),
     WindowPart("fixture.quote_field", 235, 79, 122, 272, 43, 0, "rect", rect=(327, 499, 1391, 645), ground=True),
     WindowPart("fixture.schem_page", 365, 193, 6, 533, 381, 0, "paper", anchor=(230, 40)),
