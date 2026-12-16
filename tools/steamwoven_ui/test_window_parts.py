@@ -66,6 +66,9 @@ class WindowPartTests(unittest.TestCase):
                 self.assertIn("var (x, y) = SteamwovenKitTable.SchematicSheetAt;", view)
                 for layer in ("SchematicPaper", "SchematicGrid"):
                     self.assertIn(f"AreaKitFixtures.Layer(SteamwovenKitTable.{layer})", view)
+                self.assertIn("var rect = new Rect2(x, y, width, height);", view)  # both layers lie in one box, at the corner itself
+                self.assertIn("paper.Add(new(sheet.Part, sheet.Texture, rect));", view)
+                self.assertIn("ruling.Add(new(grid.Part, grid.Texture, rect));", view)
                 continue
             self.assertEqual(found, [(str(x), str(y))], part.ident)
 
