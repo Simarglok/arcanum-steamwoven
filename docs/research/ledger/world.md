@@ -571,3 +571,18 @@ Shrouded Hills townsmen at their night standpoints); the follower's walk kept th
 follower outside by day (the bank robbery, the shops) and opened none; the opener's push asked the map data's rules too; slot 16 was read by nothing.
 Since ARC-AI-4169 both rule modes follow DN1-DN3. Not modelled: a free NPC's own keys for an always locked portal, the leaving case in the hero's own
 door click, and a follower's own walk as a goal run (its door is used and opened as the step starts, no action points outside a round).
+
+## Light scheme of an old-version sector (ARC-RENDER-4653)
+
+Source: [FR-LIGHT-007](../../requirements/lighting-time.md#fr-light-007), [interior lighting check](../../rendering/area-lighting.md#interior-lighting-check-in-dernholm-arc-render-4585).
+Question: what light scheme does a sector file have when its version stores no scheme word? Read on 2026-12-16 from the
+exports of the executable; one reader (F1).
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| OLS1 | game sector load (0x4D1A30), editor load (0x4D1530), sector cache setup (0x4CEF70) | The setup picks one of two loaders: 0x4D1A30 also reads the saved differences and is the game's, 0x4D1530 reads the plain file only (the earlier source note on #4653 named it). Both read the townmap, aptitude, scheme and sound words only above version 0xAA0002; below it they keep what the slot holds. | In the original |
+| OLS2 | sector slot free (0x4D1400), cache setup (0x4CF810) | Both leave the scheme word 0 (the aptitude and townmap words too). | In the original |
+| OLS3 | sector changed notification (0x4F2330), light scheme set (0x4A7DD0) | Scheme 0 is taken as the map default; nothing turns the lighting off for such a sector. | In the original |
+
+Ours before ARC-RENDER-4653 (reconstruction slip): a window holding such a sector read no lighting at all. Since then the
+sector reads scheme 0.

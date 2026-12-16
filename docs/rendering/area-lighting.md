@@ -91,9 +91,9 @@ snapshot's module identity and each sector is bound by member identity and paylo
 stack's own. The map viewer ([map mode](area-map-mode.md)) builds both from one stack and uses these readers; the pinned Crash Site
 exterior and cave keep the module-archive and `arcanum2.dat` reads. On the installed
 original both give the same result on all 80 interiors (opt-in
-`LightingStackRealDataTests`): 76 lit with stationary lights, 2 not in the map list
-(`MapNotCatalogued`), 2 with sectors older than the metadata section
-(`SectorMetadataAbsent`). Since ARC-DATA-039 the two interiors that were unlit for an animated light ART and for
+`LightingStackRealDataTests`): 78 lit with stationary lights and 2 not in the map list
+(`MapNotCatalogued`). A sector older than the metadata section (version below 0xAA0003) reads scheme 0, the map default
+(ARC-RENDER-4653). Since ARC-DATA-039 the two interiors that were unlit for an animated light ART and for
 the no-shadow bit 0x40 are lit too (an animated ART draws its frame 0 until its animation is implemented, V7c of
 [lights on all maps](#open-reads-f0)). Largest values against the caps: 79/256 core sectors, 3/32 schemes,
 207/512 stationary lights, 9/32 light frames (ARC-DATA-029 raised the lights from 256 for 1.5 times
@@ -426,6 +426,40 @@ a smoke's synthetic extras. A light flagged OFF or DARK adds no relit term. Befo
 Legacy lattice moved it; the relit list now reads the posed rectangle (the frame's size and hot spot with the pose's offsets), pushed whenever the animation key changes (not while the lighting is toggled off or a rest holds the light). The radius cap and the culling stay as ARC-RES-2007 set them: of the lights whose disk
 meets the shown view the 32 nearest the view's centre are uploaded (`AreaRelight.SetView`); on the largest installed map (5,083 object lights in k'na tha, 109 nocturnal) only the ones reaching the view count; the cap stays a bound on the shader loop, and the two known edges of the rule (with more than 32 lights in view the hero's torch can be dropped, and lights cut in and out at the 32nd as the view pans, see the experiment's findings) are unchanged and not a new decision of this slice. Legacy is untouched (the Legacy lattice reads the same poses as before). Stage `relight` checks that the relit map lights equal the lit posed placements and, on a map with an animated light, that the list changes when the animation moves it;
 test `Posed_placements_follow_the_animation_pose_for_the_relit_light_list`.
+
+## Interior lighting check in Dernholm (ARC-RENDER-4585)
+
+Owner report of 2026-12-13 (map 1, cell (79113,105609), hour 08, scheme 1): a building interior lit like the street.
+**Verdict: reconstruction slip** ([#4653](https://github.com/Simarglok/arcanum-steamwoven/issues/4653), fixed by
+ARC-RENDER-4653), confidence high. It is not the hourly change.
+
+| Reading (window centred on the hero's sector, 1236,1650) | Outdoor | Indoor |
+| --- | --- | --- |
+| Hour 08 | (241,230,238) | (74,80,98) |
+| Hour 09 | (255,255,246) | (74,80,98) |
+| Hour 09, session restored | (255,255,246) | (74,80,98) |
+
+The building's floor cells (dx -3..5, dy -7..5 from the hero's cell) are indoor class and the street cells beside them
+outdoor class, at both hours. Local lights add to the class colour (the hero's cell reads (116,126,154) at 08).
+
+The defect was the window. It moves west once the hero stands 16 cells beyond the building's sector (x=79088 at
+y=105609), centred then on (1235,1650), and it stays there when the hero walks back into the building (x=79113 is only
+10 cells beyond that sector's edge). Its generated sector (1234,1651) has version 0xAA0000, which stores no light
+scheme word; before ARC-RENDER-4653 `AreaLightingReader` refused it, the map got no lighting and every surface was drawn
+with its source pixels. By day that is close to the outdoor colour, so only interiors looked wrong. A save loaded afresh
+centres the window on the hero's sector and was lit again; a same-map quick load kept the unlit window.
+
+In the original (source reading, [ledger OLS1–OLS3](../research/original-verification-ledger.md#light-scheme-of-an-old-version-sector-arc-render-4653)):
+the game's sector loader 0x4D1A30 reads the scheme word only above version 0xAA0002 (0x4D1530, named here before, is
+the editor's loader), the slot reset 0x4D1400 leaves it 0, sector entry 0x4F2330 takes 0 as the map default, and nothing
+in the loader turns lighting off. ARC-RENDER-4653 does the same: the old sector reads scheme 0. Indoor class is tile bit
+8 or facade bit 25 being 0 (0x5038C0), and an object's colour starts from the class of the tile under it (0x4DC210,
+0x4D89E0), as ours does.
+
+Reproduce: `DAT_ROOT=<game folder> ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.World.Tests --filter
+"FullyQualifiedName~InteriorLightRealData" --logger "console;verbosity=detailed"`. In the viewer: load the report's
+save, walk west to x=79088, wait for the window to load, walk back to x=79113; the building stays darker than the
+street (images in the local archive under `ARC-RENDER-4653`).
 
 ## Open reads (F0)
 

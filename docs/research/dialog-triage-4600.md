@@ -113,6 +113,9 @@ first and writes the record's own text afterwards, then the case sets the final-
 - Unread: the record lookup 0x416AB0 (whether record 246's text pointer survives the nested load, inferred yes)
   and the screen side of the final-line state (inferred: the dialog ends on the next click).
 
+Fixed by ARC-SCRIPT-2981 ([FLM4](ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)): the second reading confirms the outcome above and
+adds that the voice id left is the nested node's (not modelled).
+
 The Stringy Pete cases are kept as their own acceptance coverage: they need a nested `fl`, the Vollinger records
 a nested `jo`.
 

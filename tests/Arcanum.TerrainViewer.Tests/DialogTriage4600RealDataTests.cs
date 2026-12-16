@@ -142,18 +142,18 @@ public sealed class DialogTriage4600RealDataTests
         finally { world.Dispose(); }
     }
 
-    /// <summary>#2981: replies 234 (IQ 5) and 237 (IQ -4) of Vollinger's node 230 and 195 and 196 of Stringy Pete's node 190 reach a Player record with a dialog transfer and are refused before the pick.</summary>
+    /// <summary>#2981: replies 234 (IQ 5) and 237 (IQ -4) of Vollinger's node 230 and 195 of Stringy Pete's node 190 reach a Player record with a dialog transfer: offered, the record's line is shown and the talk ends.</summary>
     [TestMethod, TestCategory("RealData")]
-    public void Final_lines_with_a_transfer_in_the_record_are_blocked()
+    public void Final_lines_with_a_transfer_in_the_record_end_the_talk()
     {
         if (Setup() is not var (root, _)) { Assert.Inconclusive("DAT_ROOT and ARC_REPORT_ROOT are required for the opt-in triage probe."); return; }
-        AssertBlocked(root, Vollinger, Map, new(79107, 105624), node: 230, intelligence: 8, reply: 234, record: 246);
-        AssertBlocked(root, Vollinger, Map, new(79107, 105624), node: 230, intelligence: 4, reply: 237, record: 246);
+        AssertFinalLine(root, Vollinger, Map, new(79107, 105624), node: 230, intelligence: 8, reply: 234, record: 246);
+        AssertFinalLine(root, Vollinger, Map, new(79107, 105624), node: 230, intelligence: 4, reply: 237, record: 246);
         var (map, cell) = Placement(root, Pete);
-        AssertBlocked(root, Pete, map, cell, node: 190, intelligence: 4, reply: 195, record: 256);
+        AssertFinalLine(root, Pete, map, cell, node: 190, intelligence: 4, reply: 195, record: 256);
     }
 
-    private static void AssertBlocked(string root, int script, string map, CellCoord cell, int node, int intelligence, int reply, int record)
+    private static void AssertFinalLine(string root, int script, string map, CellCoord cell, int node, int intelligence, int reply, int record)
     {
         var world = QuestWorld.Open(root, map, cell, intelligence);
         try
@@ -164,9 +164,12 @@ public sealed class DialogTriage4600RealDataTests
             var npc = new ScrObjectRef(run, AreaConversationState.EntityId(speaker.Row));
             world.Dialog.RequestScripted(speaker, new ScrDialogStart(pc, npc, script, 0, node));
             var option = world.Dialog.Open!.Options.Single(o => o.ResponseId.Value == reply);
-            Assert.AreEqual(DialogOptionBlockKind.TargetUnsupported, option.Block?.Kind, $"reply {reply} of script {script}");
-            Assert.AreEqual(record, option.Block!.Source!.Value.RecordId.Value);
-            Assert.IsFalse(world.Dialog.Choose(reply));
+            Assert.IsNull(option.Block, $"reply {reply} of script {script}");
+            var conversation = world.Dialog.Open;
+            Assert.IsTrue(world.Dialog.Choose(reply), $"reply {reply} of script {script}");
+            Assert.AreEqual(DialogConversationPhase.Ended, conversation.Phase);
+            Assert.AreEqual(new DialogConversationEnd(DialogEndKind.NpcFinalLine, null), conversation.End);
+            Assert.AreEqual(record, conversation.NpcLine!.Node.Value);
         }
         finally { world.Dispose(); }
     }

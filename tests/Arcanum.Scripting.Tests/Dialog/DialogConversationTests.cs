@@ -526,19 +526,62 @@ public sealed class DialogConversationTests
             CollectionAssert.AreEqual(new[] { "LF:3:1:900", "LF:4:1:900" }, ports.Commands, gender.ToString());
         }
 
-        // The Player record's own action must be one an NPC line runs: a dialog transfer inside it (jo, fl) is outside the subset, so the reply stays refused (4 installed replies, #2981).
-        foreach (var inner in new[] { "fl 31", "jo 0 20" })
-        {
-            var refused = Read(Record("10", "?") + Record("11", "Bye.", iq: "1", response: "20", action: "fl 31") + Record("20", "unused")
-                + Record("30", "?") + Record("31", "Words.", iq: "2", response: "20", action: inner));
-            var blocked = Start(refused, new Ports(), Owner(), world: new World());
-            Assert.AreEqual(DialogOptionBlockKind.TargetUnsupported, blocked.Options[0].Block?.Kind, inner);
-        }
-
         // A join still needs an NPC node (only the final line takes any record).
         var join = Start(Read(Record("10", "?") + Record("11", "Go.", iq: "1", response: "20", action: "jo 0 31") + Record("20", "unused") + Record("30", "?") + Record("31", "Words.", iq: "2", response: "20")),
             new Ports(), Owner(), world: new World());
         Assert.AreEqual(DialogOptionBlockKind.TargetInvalid, join.Options[0].Block?.Kind);
+    }
+
+    [TestMethod]
+    public void A_transfer_in_the_record_of_a_final_line_runs_the_named_nodes_action_and_keeps_the_records_line()
+    {
+        // ARC-SCRIPT-2981 (ledger FLM4; 0x416840 runs the record's action before it writes the record's text): a nested fl or jo runs the named node's action,
+        // the named node's line is overwritten and the talk ends. A refused jo shows no refusal and the rest of the string runs.
+        static DlgDocument Document(string inner, string named = "lf 5 1") => Read(Record("10", "?") + Record("11", "Bye.", iq: "1", response: "20", action: "fl 31")
+            + Record("20", "unused") + Record("30", "?") + Record("31", "Words.", iq: "2", response: "20", action: inner) + Record("40", "Other words.", action: named));
+
+        foreach (var (inner, join, commands, attempted) in new[]
+        {
+            ("fl 40", DialogJoinResult.Accepted, new[] { "LF:5:1:900" }, false),
+            ("fl 98", DialogJoinResult.Accepted, Array.Empty<string>(), false),
+            ("jo 0 40 lf 6 1", DialogJoinResult.Accepted, new[] { "LF:5:1:900", "LF:6:1:900" }, true),
+            ("jo 0 40 lf 6 1", DialogJoinResult.Refused, new[] { "LF:6:1:900" }, true),
+        })
+        {
+            var ports = new Ports();
+            var world = new World { Join = join };
+            var conversation = Start(Document(inner), ports, Owner(), world: world);
+            var label = $"{inner} {join}";
+            Assert.IsNull(conversation.Options[0].Block, label);
+            Assert.AreEqual(DialogConversationSelectStatus.Ended, conversation.Select(conversation.Options[0].Token).Status, label);
+            Assert.AreEqual(new DialogConversationEnd(DialogEndKind.NpcFinalLine, null), conversation.End, label);
+            Assert.AreEqual(new DialogNpcLine(new DialogNodeId(31), "Words."), conversation.NpcLine, label);
+            CollectionAssert.AreEqual(commands, ports.Commands, label);
+            Assert.AreEqual(attempted, conversation.Effects.Any(effect => effect.Command is JoinCommand), label);
+        }
+
+        // The named node's effects are reserved with the rest before the pick: a budget too small for them runs nothing.
+        var small = new Ports();
+        var limited = Start(Document("jo 0 40", "lf 5 1 lf 6 1"), small, Owner(), world: new World(), options: new DialogConversationOptions { MaxEffects = 2 });
+        limited.Select(limited.Options[0].Token);
+        Assert.AreEqual(DialogFrontierKind.EffectLimit, limited.Frontier?.Kind);
+        Assert.AreEqual(0, small.Commands.Count);
+        Assert.AreEqual(0, limited.Effects.Count);
+
+        // An FL takes none of the budget, so the effects that do happen fit it exactly.
+        foreach (var (inner, named, budget) in new[] { ("jo 0 40", "lf 5 1 lf 6 1", 3), ("jo 0 40", "", 1), ("fl 40", "lf 5 1", 1) })
+        {
+            var fitted = Start(Document(inner, named), new Ports(), Owner(), world: new World(), options: new DialogConversationOptions { MaxEffects = budget });
+            Assert.AreEqual(DialogConversationSelectStatus.Ended, fitted.Select(fitted.Options[0].Token).Status, $"{inner} / {named}");
+            Assert.AreEqual(budget, fitted.Effects.Count, $"{inner} / {named}");
+        }
+
+        // One level only and no co in the named node; a join needs an NPC node; uw and et stay outside the subset.
+        foreach (var (inner, named) in new[] { ("fl 40", "fl 40"), ("fl 40", "co"), ("jo 0 31", ""), ("jo 0 98", ""), ("uw 0 40", ""), ("et 1 40", "") })
+        {
+            var blocked = Start(Document(inner, named), new Ports(), Owner(), world: new World());
+            Assert.AreEqual(DialogOptionBlockKind.TargetUnsupported, blocked.Options[0].Block?.Kind, $"{inner} / {named}");
+        }
     }
 
     [TestMethod]
