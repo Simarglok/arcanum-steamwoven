@@ -427,6 +427,37 @@ Legacy lattice moved it; the relit list now reads the posed rectangle (the frame
 meets the shown view the 32 nearest the view's centre are uploaded (`AreaRelight.SetView`); on the largest installed map (5,083 object lights in k'na tha, 109 nocturnal) only the ones reaching the view count; the cap stays a bound on the shader loop, and the two known edges of the rule (with more than 32 lights in view the hero's torch can be dropped, and lights cut in and out at the 32nd as the view pans, see the experiment's findings) are unchanged and not a new decision of this slice. Legacy is untouched (the Legacy lattice reads the same poses as before). Stage `relight` checks that the relit map lights equal the lit posed placements and, on a map with an animated light, that the list changes when the animation moves it;
 test `Posed_placements_follow_the_animation_pose_for_the_relit_light_list`.
 
+## Interior lighting check in Dernholm (ARC-RENDER-4585)
+
+Owner report of 2026-12-13 (map 1, cell (79113,105609), hour 08, scheme 1): a building interior lit like the street.
+**Verdict: reconstruction slip** ([#4653](https://github.com/Simarglok/arcanum-steamwoven/issues/4653)), confidence
+high. It is not the hourly change.
+
+| Reading (window centred on the hero's sector, 1236,1650) | Outdoor | Indoor |
+| --- | --- | --- |
+| Hour 08 | (241,230,238) | (74,80,98) |
+| Hour 09 | (255,255,246) | (74,80,98) |
+| Hour 09, session restored | (255,255,246) | (74,80,98) |
+
+The building's floor cells (dx -3..5, dy -7..5 from the hero's cell) are indoor class and the street cells beside them
+outdoor class, at both hours. Local lights add to the class colour (the hero's cell reads (116,126,154) at 08).
+
+The defect is the window. After the hero walks into sector (1235,1650) the window is centred there, and it stays so when
+the hero walks back into the building. Its generated sector (1234,1651) has version 0xAA0000, which stores no light
+scheme word; `AreaLightingReader` answers `SectorMetadataAbsent`, the map gets no lighting and every surface is drawn
+with its source pixels. By day that is close to the outdoor colour, so only interiors look wrong. A save loaded afresh
+centres the window on the hero's sector and is lit again; a same-map quick load keeps the unlit window.
+
+In the original (source reading, F0): the sector loader 0x4D1530 reads the scheme word only above version 0xAA0002, the
+slot reset 0x4D1400 leaves it 0, sector entry 0x4F2330 takes 0 as the map default, and nothing in the loader turns
+lighting off. Indoor class is tile bit 8 or facade bit 25 being 0 (0x5038C0), and an object's colour starts from the
+class of the tile under it (0x4DC210, 0x4D89E0), as ours does.
+
+Reproduce: `DAT_ROOT=<game folder> ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.World.Tests --filter
+"FullyQualifiedName~InteriorLightRealData" --logger "console;verbosity=detailed"`. In the viewer: load the report's
+save, move the window to sector (1235,1650) and read the load line `stage=lighting result=SectorMetadataAbsent`; the
+frame then matches the report's screenshot (images in the local archive under `ARC-RENDER-4585`).
+
 ## Open reads (F0)
 
 Not read in the executable yet (from the lights-on-all-maps research, ARC-RES-069, now ledger LT1-LT15): the lighter and darker buffers and their arithmetic (0x4DE900, which stay as the [time and lighting contract](../world/time-lighting-contract.md) reads them); what `OF_DONTLIGHT` (object flag 0x100000, carried by 3,152 sector objects) does in the object renderer; the shadow builder (0x4D9B20) and `art\light\shadowmap.bmp` (0x4DE5D0), read by the slice that draws shadows; whether a light listed twice (A2) is drawn twice; the light ART loading time.

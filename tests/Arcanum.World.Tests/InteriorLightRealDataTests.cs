@@ -1,0 +1,121 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Content;
+using Arcanum.Data.Lighting;
+using Arcanum.Data.Maps;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.World.Tests;
+
+/// <summary>
+/// ARC-RENDER-4585 opt-in check of the installed original (DAT_ROOT = the game folder): the indoor/outdoor class and the
+/// applied ambient of the cells around the Dernholm building of the owner's report, before and after one hourly change and
+/// after a restore at the second hour; and the reading of the neighbouring window the report's session stood on, which
+/// is refused today (#4653). Prints numbers only.
+/// </summary>
+[TestClass]
+public sealed class InteriorLightRealDataTests
+{
+    // The report's hero cell (map 1) and the cells read around it.
+    private const long HeroX = 79113, HeroY = 105609;
+    private const int Reach = 8;
+
+    [TestMethod, TestCategory("RealData")]
+    public void Dernholm_interior_and_street_keep_their_own_ambient_across_the_hour_and_a_restore()
+    {
+        using var stack = Stack();
+        var plan = Window(stack, (int)(HeroX / 64), (int)(HeroY / 64));
+
+        var first = Lighting(stack, plan);
+        var sector = AreaAmbientDriver.SectorOf(HeroX, HeroY);
+        var created = AreaTransitionCoordinator.CreateSession(AreaAmbientDriver.ClockProfile(first.Source),
+            Guid.Parse("11111111-1111-1111-1111-111111111111"), Guid.Parse("22222222-2222-2222-2222-222222222222"), new(100, 100), 1);
+        using var session = created.Owner!;
+        var driver = AreaAmbientDriver.Create(first.Source, session, sector);
+        // To 08:33 of the report's kind of morning, from the module's start hour.
+        var to0833 = ((8 - driver.Clock.Hour + 24) % 24) * AreaAmbientDriver.HourMilliseconds + 33 * 60_000;
+        driver.AdvanceMilliseconds(to0833, sector);
+        var before = Read(first, driver.Selection, "08");
+        driver.AdvanceHours(1, sector);
+        var after = Read(first, driver.Selection, "09");
+
+        var snapshot = session.Capture();
+        var restored = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new Arcanum.Scripting.GlobalFlags.OwnerEpoch(Guid.NewGuid())));
+        Assert.AreEqual(GameSessionFailure.None, restored.Failure);
+        using var loaded = restored.Owner!;
+        var again = Lighting(stack, plan);
+        var fresh = AreaAmbientDriver.Create(again.Source, loaded, sector);
+        var reloaded = Read(again, fresh.Selection, "09 restored");
+
+        Assert.AreEqual(driver.Selection, fresh.Selection);
+        CollectionAssert.AreEqual(after.ToArray(), reloaded.ToArray());
+        CollectionAssert.AreEqual(before.Select(c => (c.X, c.Y, c.Channel)).ToArray(), after.Select(c => (c.X, c.Y, c.Channel)).ToArray());
+        Assert.IsTrue(after.Any(c => c.Channel == AreaAmbientChannel.Indoor) && after.Any(c => c.Channel == AreaAmbientChannel.Outdoor));
+    }
+
+    // The window one sector west of the report's cell, still shown after the hero walked back east (the stream keeps it).
+    // Its generated sector (1234,1651) has a version without the light scheme word, so the whole window reads no ambient
+    // lighting and the viewer draws it unlit. #4653 turns this into LightingFailure.None.
+    [TestMethod, TestCategory("RealData")]
+    public void Dernholm_window_with_an_old_version_sector_reads_no_lighting_yet()
+    {
+        using var stack = Stack();
+        using var owner = Window(stack, (int)(HeroX / 64) - 1, (int)(HeroY / 64)).Open();
+        var snapshot = owner.LoadStrict();
+
+        var old = snapshot.Sectors.Where(s => s.Scope == AreaScope.Core && s.Placeholder < 0xAA0003)
+            .Select(s => (s.Coordinate.X, s.Coordinate.Y, s.Placeholder)).ToArray();
+        CollectionAssert.AreEqual(new[] { (1234L, 1651L, 0xAA0000) }, old.Select(s => ((long)s.X, (long)s.Y, s.Placeholder)).ToArray());
+        Assert.AreEqual(LightingFailure.SectorMetadataAbsent, AreaLightingReader.Read(stack, snapshot).Failure);
+    }
+
+    private static ContentStack Stack()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        var discovery = ContentMountPlan.Discover(root);
+        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
+        return ContentStack.Open(discovery.Plan!).Stack!;
+    }
+
+    private static AreaMapPlan Window(ContentStack stack, int x, int y)
+    {
+        var planned = AreaMapPlans.CreateWindow(stack, WorldCatalog.Open(stack), "Arcanum1-024-fixed", new(x, y));
+        Assert.AreEqual(AreaMapPlanStatus.Ready, planned.Status, planned.Detail);
+        return planned.Plan!;
+    }
+
+    private static (AreaLightingSource Source, AreaLocalLighting Local, AreaSnapshot Snapshot) Lighting(ContentStack stack, AreaMapPlan plan)
+    {
+        using var owner = plan.Open();
+        var snapshot = owner.LoadStrict();
+        var ambient = AreaLightingReader.Read(stack, snapshot);
+        var lights = StationaryLightReader.Read(stack, snapshot);
+        var objects = ObjectLightReader.Read(stack, snapshot);
+        Assert.AreEqual(LightingFailure.None, ambient.Failure);
+        Assert.AreEqual(LightingFailure.None, lights.Failure);
+        Assert.AreEqual(LightingFailure.None, objects.Failure);
+        var chart = AreaMapLoadOperation.Chart(snapshot);
+        return (ambient.Source!, AreaLocalLighting.Create(snapshot, chart, lights.Source!, objects.Source!), snapshot);
+    }
+
+    private static List<(long X, long Y, AreaAmbientChannel Channel, AmbientColor Ambient, AmbientColor Object)> Read(
+        (AreaLightingSource Source, AreaLocalLighting Local, AreaSnapshot Snapshot) map, AmbientSelection selection, string label)
+    {
+        var local = map.Local.AtHour(selection.Hour);
+        var pair = selection.Pair;
+        Console.WriteLine($"ARC-RENDER-4585 {label} scheme={selection.SchemeId} hour={selection.Hour} outdoor={pair.Outdoor} indoor={pair.Indoor}");
+        var cells = new List<(long, long, AreaAmbientChannel, AmbientColor, AmbientColor)>();
+        foreach (var tile in map.Snapshot.Terrain.Where(t => Math.Abs(t.WorldX - HeroX) <= Reach && Math.Abs(t.WorldY - HeroY) <= Reach)
+            .OrderBy(t => t.WorldY).ThenBy(t => t.WorldX))
+        {
+            var channel = local.TileChannel(tile.WorldX, tile.WorldY);
+            cells.Add((tile.WorldX, tile.WorldY, channel, AreaLocalLighting.Ambient(channel, pair), local.Point(tile.WorldX, tile.WorldY, 0, 0, pair)));
+        }
+        foreach (var cell in cells)
+            if (label == "08" || cell.Item1 == HeroX || cell.Item2 == HeroY)
+                Console.WriteLine($"ARC-RENDER-4585 {label} cell dx={cell.Item1 - HeroX} dy={cell.Item2 - HeroY} {cell.Item3} ambient={cell.Item4} object={cell.Item5}");
+        return cells;
+    }
+}
