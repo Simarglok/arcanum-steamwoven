@@ -851,7 +851,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner();
         var before = owner.Version.Revision;
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(ToggleGen)).Disposition);
-        Assert.AreEqual((true, before + 2), (Blocked(owner), owner.Version.Revision), "one revision for the pickup and the toggle");
+        Assert.AreEqual((true, before + 2), (Blocked(owner), owner.Version.Revision), "the move and the toggle, one revision each");
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(true, Blocked(restored), "the blocked bit survives a save");
 
@@ -1019,7 +1019,7 @@ public sealed class ItemWorldScriptTests
         using var owner = Owner(withExperience: true);
         var before = owner.Version.Revision;
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(SetQuest)).Disposition);
-        Assert.AreEqual((SessionQuestState.Accepted, before + 2), (owner.QueryQuest(1004)!.Value.Effective, owner.Version.Revision), "one revision for the pickup and the quest write");
+        Assert.AreEqual((SessionQuestState.Accepted, before + 2), (owner.QueryQuest(1004)!.Value.Effective, owner.Version.Revision), "the move and the quest write, one revision each");
         Assert.AreEqual(0, Points(owner));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())), RestoreOptions() with { Experience = ExperienceStateTests.Rules() });
         Assert.AreEqual(SessionQuestState.Accepted, restored.QueryQuest(1004)!.Value.Effective, "the quest survives a save");
@@ -1100,7 +1100,7 @@ public sealed class ItemWorldScriptTests
             using var owner = Owner(rules: rules);
             var before = owner.Version.Revision;
             Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(script)).Disposition, $"script {script}");
-            Assert.AreEqual((200, 1, before + 2), (Points(owner), owner.QueryHero()!.Level, owner.Version.Revision), $"script {script}: two awards of 100, one revision");
+            Assert.AreEqual((200, 1, before + 2), (Points(owner), owner.QueryHero()!.Level, owner.Version.Revision), $"script {script}: two awards of 100 in one script revision after the move's");
         }
         using var done = Owner(rules: rules);
         Assert.AreEqual(GameSessionDisposition.Changed, done.PickUpItem(done.Version, "oid:tome", Accept, new Host(SetThenGive)).Disposition);
@@ -1147,7 +1147,7 @@ public sealed class ItemWorldScriptTests
             using var owner = Owner(withExperience: true);
             var before = owner.Version.Revision;
             var moved = owner.PickUpItem(owner.Version, "oid:tome", Accept, new Host(script));
-            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, before + 2), (moved.Disposition, moved.Failure, owner.Version.Revision), $"script {script}: the pickup is the move's one revision");
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, before + 2), (moved.Disposition, moved.Failure, owner.Version.Revision), $"script {script}: the move's revision and the script's");
             var hero = owner.QueryHeroExperience()!;
             Assert.AreEqual((1300, 2), (hero.Experience, hero.Level), $"script {script}: the experience is added and the level written");
             var awards = owner.TakeItemScriptAwards();
@@ -1256,7 +1256,7 @@ public sealed class ItemWorldScriptTests
         var before = owner.Version;
         var picked = owner.PickUpItem(before, "oid:tome", Accept, new Host(ToggleSelf));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
         Assert.IsTrue(Off(owner));
         Assert.AreEqual(1, owner.QueryObjectChange(Exterior, SessionItemOff.Key("oid:tome")));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
@@ -1327,7 +1327,7 @@ public sealed class ItemWorldScriptTests
         var before = owner.Version;
         var picked = owner.PickUpItem(before, "oid:tome", Accept, new Host(StoryRaise));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
         Assert.AreEqual(19, owner.QueryStoryState());
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(19, restored.QueryStoryState());
@@ -1359,7 +1359,7 @@ public sealed class ItemWorldScriptTests
         var before = owner.Version;
         Assert.IsNull(owner.QueryRumor(RumorNumber));
         Assert.AreEqual(GameSessionFailure.None, owner.PickUpItem(before, "oid:tome", Accept, new Host(RumorOfHero)).Failure);
-        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
         var learned = owner.QueryRumor(RumorNumber);
         Assert.IsNotNull(learned);
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
@@ -1396,7 +1396,7 @@ public sealed class ItemWorldScriptTests
         var host = new Host(ChangeLooped) { KeptCritters = { ["other"] = new(0, 0, 0) } };
         var picked = owner.PickUpItem(before, "oid:tome", Accept, host);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
         foreach (var code in new[] { "case", "other" }) Assert.AreEqual((long)ChangedTo, DialogChange(owner, code, "script"), code);
         Assert.AreEqual((5L, 6L), (DialogChange(owner, "case", "lf"), DialogChange(owner, "case", "ctr")), "the held flags and counters stay");
         Assert.AreEqual(2, host.PlannedSlots.Count);
@@ -1437,7 +1437,7 @@ public sealed class ItemWorldScriptTests
         var picked = owner.PickUpItem(before, "oid:tome", Accept, new Host(CallDialogOfLooped) { GetScript = ChangeLooped, KeptCritters = { ["other"] = new(0, 0, 0) } });
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
         Assert.AreEqual(SessionQuestState.Accepted, owner.QueryQuest(1004)!.Value.Effective, "the insert-item run called the changed number, not the held one (script 1000 is not installed)");
-        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
 
         // The control: without the earlier change the held slot (script 1000) is not installed and the call does nothing.
         using var control = Owner(withExperience: true);
@@ -1476,7 +1476,7 @@ public sealed class ItemWorldScriptTests
         var before = owner.Version;
         var picked = owner.PickUpItem(before, "oid:tome", Accept, new Host(RenameSelf));
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
-        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "one revision for the whole move");
+        Assert.AreEqual(before.Revision + 2, owner.Version.Revision, "the move's revision and the script's");
         Assert.AreEqual(RenamedTo, (int?)Renamed(owner));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(RenamedTo, (int?)Renamed(restored), "the name number survives a save");

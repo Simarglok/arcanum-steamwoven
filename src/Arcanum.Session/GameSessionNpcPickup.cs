@@ -137,7 +137,7 @@ public sealed partial class GameSessionOwner
         {
             var gate = runs.Run(SessionScriptPoint.Get, item, npc, null);
             ThrowIfDisposed();
-                        if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
+            if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             if (gate?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Get, runs);
             // The gate's lines changed the session: what the later checks compare against starts from here.
             (revision, seeds, flagVersion) = (_revision, _inventory.SeedGeneration, _flags.Version);
