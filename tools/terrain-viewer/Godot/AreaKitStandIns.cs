@@ -151,10 +151,11 @@ internal static class AreaKitStandIns
         {
             Part(canvas, scale, "fixture.holder_pit_loot", 2, 130, () => Field(canvas, scale, 6, 134, 324, 260));
             Cells(canvas, scale, 8, 136, 10, 8);
-            // ARC-UI-4613: art 234 also held the brass frame with six dots round the holder's picture and the thin line where the loot piece meets the inventory piece; the kit's parts where the set has them (no stand-in: the picture and the join are the window's own).
+            // ARC-UI-4613: art 234 also held the brass frame with six dots round the holder's picture and the thin line where the loot piece meets the inventory piece (art 221 adds a dark column beside it); the kit's parts where the set has them (no stand-in: the picture and the join are the window's own).
             foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", dx, HolderDotY(dy, scale));
             AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 181f, 31f); // over the studs: their shadows end under the rim
             AreaKitFixtures.Draw(canvas, scale, "fixture.panel_divider", 356, 0);
+            AreaKitFixtures.Draw(canvas, scale, "fixture.panel_divider_shade", 358.1f, 0f); // ARC-UI-4632: the dark column that art 221 paints at its left edge (x 358), shading the kit's wood; the 0.1 unit makes the pixel snap take the original's columns at 1920x1080 (one, not two), and the same columns as 358 at 2560x1440 and 1024x768
         }
     }
 

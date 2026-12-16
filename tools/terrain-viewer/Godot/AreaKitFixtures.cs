@@ -40,7 +40,16 @@ internal static class AreaKitFixtures
 
     private static readonly HashSet<string> Drawn = [];
 
-    internal static void ResetForSelfTest() => Drawn.Clear();
+    private static readonly Dictionary<string, Rect2> DrawnAt = [];
+
+    /// <summary>Where <see cref="Draw"/> last laid the fixture <paramref name="id"/> since <see cref="ResetForSelfTest"/>, in units; null when it did not.</summary>
+    internal static Rect2? PlaceForSelfTest(string id) => DrawnAt.TryGetValue(id, out var place) ? place : null;
+
+    internal static void ResetForSelfTest()
+    {
+        Drawn.Clear();
+        DrawnAt.Clear();
+    }
 
     internal static bool Has(string id) => Held.ContainsKey(id) || HeldMenu.ContainsKey(id);
 
@@ -81,6 +90,7 @@ internal static class AreaKitFixtures
         canvas.DrawTextureRect(texture, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), false);
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), id);
         Drawn.Add(id);
+        DrawnAt[id] = new Rect2(x, y, units.Width, units.Height);
         return true;
     }
 

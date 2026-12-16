@@ -134,7 +134,8 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
     how = ("no original art, drawn by fixtures.py (ARC-UI-3098)" if tool == "fixtures" else
            f"cut from the player's own HD {'pack' if fixture.ident == sheet_parts.NEEDLE else 'frame'} by {tool}.py ({CUT_TASKS[tool]})")
     if tool == "window_parts" and window_parts.BY_ID[fixture.ident].find == "rule":
-        how = "drawn by rule from numbers measured on the original, by window_parts.py (ARC-UI-4613)"
+        task = "ARC-UI-4632" if fixture.ident == "fixture.panel_divider_shade" else "ARC-UI-4613"
+        how = f"drawn by rule from numbers measured on the original, by window_parts.py ({task})"
     part = new_part(fixture.ident, kind, "zone" if kind == "grid" else "window", list(fixture.windows), batch, batch, f"{fixture.note}; {how}",
                     master=True, provenance=f"rule:{tool}:{fixture.ident}")
     part["size"], part["size_basis"] = list(fixture.master), "placed"
