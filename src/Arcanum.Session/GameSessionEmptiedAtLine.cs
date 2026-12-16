@@ -7,18 +7,17 @@ namespace Arcanum.Session;
 public sealed partial class GameSessionOwner
 {
     /// <summary>
-    /// The host that runs the removal of an emptied pile or stack (<paramref name="entity"/> out of <paramref name="holder"/>, null: the hero) at its lines: the host the call was given, else the standing one, when it answers
-    /// <see cref="ISessionItemScriptHost.AppliesAtLine"/> for the shown map and the item has point 28 (<see cref="RemovalAtLine"/>). Null keeps the planned run (<see cref="PlanEmptiedRemoval"/>). <paramref name="standing"/> says the runs' lines go to the
-    /// standing sink (<see cref="DeliverStanding"/>), not to the call's result.
+    /// The host that runs the removal of an emptied pile or stack (<paramref name="entity"/> out of <paramref name="holder"/>, null: the hero) at its lines: the host the call was given, else the standing one, whatever map is shown (ARC-SCRIPT-4627). Both are
+    /// null and <c>Failure</c> is None when the item has no point 28; a failure refuses the operation whole before any effect (no host, or <see cref="RemovalAtLine"/>'s). <c>Standing</c> says the runs' lines go to the standing sink
+    /// (<see cref="DeliverStanding"/>), not to the call's result.
     /// </summary>
-    private ISessionItemScriptHost? EmptiedAtLineHost(string entity, string? holder, IReadOnlyList<int> points, ISessionItemScriptHost? given, out bool standing)
+    private (ISessionItemScriptHost? Host, bool Standing, GameSessionFailure Failure) EmptiedAtLineHost(string entity, string? holder, IReadOnlyList<int> points, ISessionItemScriptHost? given)
     {
-        standing = false;
-        if (!points.Contains(SessionScriptPoint.RemoveItem)) return null;
-        var host = ResolveItemScripts(given, out var isStanding);
-        if (host is null || !RemovalAtLine(entity, holder, points, host)) return null;
-        standing = isStanding;
-        return host;
+        if (!points.Contains(SessionScriptPoint.RemoveItem)) return default;
+        var host = ResolveItemScripts(given, out var standing);
+        if (host is null) return (null, false, GameSessionFailure.ItemScriptUnsupported);
+        var failure = RemovalAtLine(entity, holder, points, host).Failure;
+        return failure == GameSessionFailure.None ? (host, standing, failure) : (null, false, failure);
     }
 
     /// <summary>

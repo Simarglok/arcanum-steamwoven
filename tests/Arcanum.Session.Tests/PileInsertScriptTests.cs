@@ -90,8 +90,8 @@ public sealed class PileInsertScriptTests
         using var owner = Hero();
         var host = new Host(owner);
         var taken = owner.TakeGoldFromNpc(owner.Version, "merchant", 3, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, "coins", 1L), (taken.Disposition, taken.Failure, taken.Item, owner.Version.Revision));
-        Assert.AreEqual((2, 388, true), (owner.QueryNpcGold("merchant"), owner.QueryGold(), ReadFlag(owner, 3) == true), "the move and the run's flag apply in one revision");
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, "coins", 2L), (taken.Disposition, taken.Failure, taken.Item, owner.Version.Revision));
+        Assert.AreEqual((2, 388, true), (owner.QueryNpcGold("merchant"), owner.QueryGold(), ReadFlag(owner, 3) == true), "the move and the run's flag");
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.InsertItem, "coins") }, taken.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
         Assert.IsNotNull(taken.InsertScript);
         CollectionAssert.AreEqual(new[] { "hero reads it" }, taken.Messages.Select(message => message.Text).ToArray());
@@ -221,7 +221,7 @@ public sealed class PileInsertScriptTests
     }
 
     [TestMethod]
-    public void A_sale_reports_the_payments_script_lines_and_is_refused_whole_when_the_payment_run_cannot_be_applied()
+    public void A_sale_whose_payment_run_cannot_be_finished_moves_the_item_and_refuses_the_payment()
     {
         using var owner = Hero();
         var host = new Host(owner);
@@ -230,13 +230,13 @@ public sealed class PileInsertScriptTests
         CollectionAssert.AreEqual(new[] { "hero reads it" }, sold.Messages.Select(message => message.Text).ToArray(), "the payment's printed line reaches the sale's result");
         Assert.AreEqual(SessionScriptPoint.InsertItem, sold.Scripts.Single().Point);
 
-        // A run the session cannot apply is found before the item moves: the hero keeps it.
+        // ARC-SCRIPT-4627: the payment's run applies at its line, after the item moved: one the session cannot finish refuses the payment only (the shown map's behaviour; a limit, see the issue of this test).
         using var other = Hero();
         var bad = new Host(other);
         bad.Programs[InsertScript] = Program(C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var refused = other.BarterSell(other.Version, "merchant", "kit:1", 1, 4, Bullets, Accept, scripts: bad);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 0L), (refused.Disposition, refused.Failure, other.Version.Revision));
-        Assert.IsTrue(other.QueryHeroKit().Any(item => item.Entity == "kit:1"), "the item never moved");
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, 1L), (refused.Disposition, refused.Failure, other.Version.Revision));
+        Assert.IsFalse(other.QueryHeroKit().Any(item => item.Entity == "kit:1"), "the item is with the merchant");
     }
 
     [TestMethod]

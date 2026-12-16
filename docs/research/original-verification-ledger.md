@@ -328,6 +328,7 @@ Each section of the ledger lives in the file of its area; this index keeps one l
 | <a id="executable-triage-0x44-0x45-arc-res-108"></a>[Executable triage 0x44-0x45 (ARC-RES-108)](ledger/census-triage-0x44-0x45.md) | [Executable triage](ledger/census-triage-0x44-0x45.md) | 389 added: 95 implemented, 68 not implemented, 226 not relevant |
 | <a id="function-triage-of-0x420000-0x43ffff-arc-res-118"></a>[Function triage of 0x420000-0x43FFFF (ARC-RES-118)](ledger/census-triage-b.md#function-triage-of-0x420000-0x43ffff-arc-res-118) | [Function triage, slice B](ledger/census-triage-b.md) | 364 added: 39 implemented, 169 not implemented, 156 not relevant |
 | <a id="executable-triage-of-0x40-0x41-arc-res-117"></a>[Executable triage of 0x40-0x41 (ARC-RES-117)](ledger/census-triage-a.md#executable-triage-of-0x40-0x41-arc-res-117) | [Executable triage, slice A](ledger/census-triage-a.md) | 402 added: 37 implemented, 68 not implemented, 297 not relevant |
+| <a id="light-scheme-of-an-old-version-sector-arc-render-4653"></a>[Light scheme of an old-version sector (ARC-RENDER-4653)](ledger/world.md#light-scheme-of-an-old-version-sector-arc-render-4653) | [World, maps and movement](ledger/world.md) | OLS1–OLS3 |
 
 ## Decisions to revisit
 

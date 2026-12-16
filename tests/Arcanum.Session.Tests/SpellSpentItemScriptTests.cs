@@ -106,14 +106,14 @@ public sealed class SpellSpentItemScriptTests
     }
 
     [TestMethod]
-    public void A_remove_item_run_the_session_cannot_apply_leaves_the_spent_scroll_where_it_is()
+    public void A_remove_item_run_the_session_cannot_finish_still_spends_the_scroll()
     {
         using var owner = Hero();
         var bad = Hosted(owner, C(ScrCatalogue.Action.AddEffect, ((byte)0, 0), (Number, 50), (Number, 5)), C(ScrCatalogue.Action.ReturnRunDefault));
         var caster = CasterOf(owner, bad);
-        Assert.IsFalse(caster.SpendUsedItem("torn"));
-        Assert.IsFalse(owner.IsItemDestroyed("torn"));
-        Assert.AreEqual(0, caster.Log.Count);
+        // ARC-SCRIPT-4627: the run applies at its line, and a script never undoes the destroy (IAD4).
+        Assert.IsTrue(caster.SpendUsedItem("torn"));
+        Assert.IsTrue(owner.IsItemDestroyed("torn"));
     }
 
     [TestMethod]
