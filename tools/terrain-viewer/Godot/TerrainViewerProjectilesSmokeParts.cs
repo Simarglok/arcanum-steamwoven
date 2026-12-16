@@ -18,8 +18,6 @@ public partial class ViewerToolsApp
 
     private List<(SessionShot Shot, CellCoord From, CellCoord To)> _boomerangTurnsForSelfTest => Flights.BoomerangTurns;
 
-    private List<(long Shot, string Thrower, string? Target, bool Attacks)> _npcBoomerangBacksForSelfTest => Flights.NpcBoomerangBacks;
-
     private List<(SessionShot Shot, string Item, CellCoord Tile, IReadOnlyList<int> Spells, int Started)> _shotEndItemEventsForSelfTest => Flights.ShotEndItemEvents;
 
     private List<(SessionShot Shot, bool Destination, string Attacker, string Weapon, string? Target, bool Thrown, IReadOnlyList<int> Points)> _shotEndScriptsForSelfTest => Flights.ShotEndScripts;
