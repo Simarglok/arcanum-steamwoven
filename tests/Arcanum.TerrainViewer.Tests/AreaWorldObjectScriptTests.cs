@@ -123,8 +123,11 @@ public sealed partial class AreaWorldObjectScriptTests
                 If(new(ScrCatalogue.Condition.ObjIsOpen, (PortalInVicinity, -1)), setFlag, nothing), Do(RunDefault)));
             Write("scr/00904lockkill.scr", Program(Do(new(ScrCatalogue.Action.SetLockState, (PortalInVicinity, -1), N(1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
             Write("scr/00905createkill.scr", Program(Do(new(ScrCatalogue.Action.CreateObject, N(10041), (Attachee, -1))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
-            // A sound is collected (no group of this PR applies it at its line), so the transfer after it stays collected too.
-            Write("scr/00906flagtransfer.scr", Program(Do(new(ScrCatalogue.Action.PlaySound, N(5))), Do(new(ScrCatalogue.Action.TransferItem, N(7001), (Attachee, -1), (Player, -1))), Do(RunDefault)));
+            // ARC-SCRIPT-4675: a sound and an eye candy before a change leave it applying at its line (906 a transfer, 907 a set faction, both read back).
+            Write("scr/00906flagtransfer.scr", Program(Do(new(ScrCatalogue.Action.PlaySound, N(5))), Do(new(ScrCatalogue.Action.PlayScriptEyeCandy, N(30), (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.TransferItem, N(7001), (Attachee, -1), (Player, -1))), If(new(ScrCatalogue.Condition.HasItemNamed, (Player, -1), N(7001)), setFlag, nothing), Do(RunDefault)));
+            Write("scr/00907faction.scr", Program(Do(new(ScrCatalogue.Action.PlaySound, N(5))), Do(new(ScrCatalogue.Action.SetFaction, (Attachee, -1), N(3))),
+                Do(new(ScrCatalogue.Action.GetFaction, (Attachee, -1), ((byte)ScrValueKind.LocalVariable, 0))), If(new(ScrCatalogue.Condition.Equal, ((byte)ScrValueKind.LocalVariable, 0), N(3)), setFlag, nothing), Do(RunDefault)));
             // ARC-SCRIPT-4359 (IAT13): 910 to 918, the flag, variable, story, quest, rumor, gold and slot writes of a heartbeat run, each followed by the line that reads what it did (global flag 2350 is set when it reads the new state).
             const byte GlobalVar = (byte)ScrValueKind.GlobalVariable, Local = (byte)ScrValueKind.LocalVariable;
             Write("scr/00910flagkill.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(2351))), Do(new(ScrCatalogue.Action.Kill, (Attachee, -1))), Do(RunDefault)));
