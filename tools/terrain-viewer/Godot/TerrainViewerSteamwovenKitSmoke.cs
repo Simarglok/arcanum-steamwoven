@@ -1448,12 +1448,14 @@ public partial class ViewerToolsApp
                 for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
                 if (SteamwovenBarter() is { } barterModel)
                 {
+                    AreaKitFixtures.ResetForSelfTest();
                     OpenBarterWindow(barterModel); await frames(6);
                     await WaitFramesResampledAsync(frames);
                     var frame = _barterPanel?.GridAreaForSelfTest;
                     require(BarterOpen && _barterPanel is { KitState.InZone: true } && frame is { KitBackdrop: not null, BarterLook: true } && frame.KitDrawForSelfTest is { Background: false, Pack: false }, $"[{tag}] the open barter window takes the kit background and its frame draws no background art (frame {frame?.KitDrawForSelfTest}, kit {frame?.KitBackdrop is not null})");
                     require(panel.KitForSelfTest.Background.Count == 2 && panel.KitForSelfTest.Background[0].PartId is "backdrop.barter" or "backdrop.barter_follower", $"[{tag}] the barter window's kit background is the merchant piece and the inventory piece");
                     RequireOneLensRing(tag, "barter", true, require);
+                    RequireDividerPlaces(tag, "barter window", require);
                     await CaptureHudAsync("steamwoven-" + tag + "-barter-window", frames);
                     CloseBarterByPlayer(); await frames(3);
                     require(!BarterOpen && frame!.KitBackdrop is null, $"[{tag}] closing the barter window drops the kit background from its frame");
