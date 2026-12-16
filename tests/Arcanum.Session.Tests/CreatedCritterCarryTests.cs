@@ -96,6 +96,75 @@ public sealed class CreatedCritterCarryTests
         Assert.AreEqual(4, owner.QueryMapChange(Exterior, flags));
     }
 
+    // ARC-SCRIPT-4634: one value per key after the move, recorded on the destination; the step's own edit of the key is the newest.
+    private static readonly SessionMapId Third = new(81);
+
+    private static (GameSessionOwner Owner, SessionCreatedObject Pet, MapChangeKey Mark) Marked(GameSessionLimits? limits = null)
+    {
+        var owner = Create(limits);
+        var pet = MadeCritter(owner, Exterior, new(101, 200));
+        var mark = MapChangeKey.ForEntity(pet.Entity, "test.mark");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetMapChange(owner.Version, Exterior, mark, 5).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, pet.Entity).Disposition);
+        return (owner, pet, mark);
+    }
+
+    private static void MoveToCave(GameSessionOwner owner, params MapChangeEdit[] edits)
+    {
+        var moved = owner.ApplyChanges(owner.Version, new ActorPlacement(Cave, new(10, 20), NeighborDirection.XPlus), edits, owner.QueryTransferMoveList(new()));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (moved.Disposition, moved.Failure));
+    }
+
+    private static long?[] Rows(GameSessionOwner owner, MapChangeKey key) => [owner.QueryMapChange(Exterior, key), owner.QueryMapChange(Cave, key), owner.QueryMapChange(Third, key)];
+
+    [TestMethod]
+    public void A_steps_update_of_a_per_map_key_on_the_source_lands_on_the_destination()
+    {
+        var (owner, _, mark) = Marked();
+        using (owner)
+        {
+            MoveToCave(owner, new MapChangeEdit(Exterior, mark, 7));
+            CollectionAssert.AreEqual(new long?[] { null, 7, null }, Rows(owner, mark));
+        }
+    }
+
+    [TestMethod]
+    public void A_steps_write_on_the_destination_wins_and_the_old_source_row_goes()
+    {
+        var (owner, _, mark) = Marked();
+        using (owner)
+        {
+            MoveToCave(owner, new MapChangeEdit(Cave, mark, 7));
+            CollectionAssert.AreEqual(new long?[] { null, 7, null }, Rows(owner, mark));
+        }
+    }
+
+    [TestMethod]
+    public void A_steps_removal_returns_the_key_to_its_baseline_everywhere()
+    {
+        var (owner, _, mark) = Marked();
+        using (owner)
+        {
+            MoveToCave(owner, new MapChangeEdit(Exterior, mark, null));
+            CollectionAssert.AreEqual(new long?[] { null, null, null }, Rows(owner, mark));
+        }
+    }
+
+    [TestMethod]
+    public void Rows_of_one_key_on_two_maps_become_one_the_source_maps_and_count_once()
+    {
+        // Two slots a map: the cave takes the mark and the step's teleport map of the critter, each once.
+        var (owner, pet, mark) = Marked(new GameSessionLimits(maxChangesPerMap: 2));
+        using (owner)
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.SetMapChange(owner.Version, Third, mark, 6).Disposition);
+            MoveToCave(owner);
+            CollectionAssert.AreEqual(new long?[] { null, 5, null }, Rows(owner, mark), "the row of the map it stood on is the newest");
+            Assert.AreEqual(2, owner.QueryMapChanges(Cave).Count);
+            Assert.AreEqual(Cave, owner.QueryObjectRecordMap(MapChangeKey.ForEntity(pet.Entity, "npc.teleport")));
+        }
+    }
+
     [TestMethod]
     public void The_moved_critter_is_saved_on_its_new_map()
     {

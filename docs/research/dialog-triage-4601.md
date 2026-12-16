@@ -123,7 +123,9 @@ is #4581).
 
 Carried created speakers (ARC-SCRIPT-4634): the reachability census `CreatedCritterDialogCensusRealDataTests` (opt-in, ids
 and counts only) finds 27 monster generators, 8 of them with a dialog script (7 dialogs, the herbalist's 2816 among
-them), one script-created prototype with a dialog and no summon with one; none of those dialogs joins (`jo`) or reaches
+them), one script-created prototype with a dialog (seven create-object actions name their prototype by a variable and are
+not resolved) and no summon with a prototype number that has one (the four summons drawn from a list are not resolved);
+none of those dialogs joins (`jo`) or reaches
 make follow, and the one script of a created critter that does (2201, a generator copy without a dialog) makes it follow
 a named NPC, not the PC. A created speaker follows the party through the hero's mind control (spell flag 0x8000000: the
 forced join under the caster), and then changes map with it. Before the fix its local flags and counters were already
@@ -131,7 +133,9 @@ read on the new map (they are identity-routed object fields of an `oid:` entity)
 stayed counted, listed and saved under the old map, and the reads that name a map (the follow mark, the written art,
 any per-map key under the entity) did not find them on the new map. The original keeps these fields on the object and moves the object whole (OM9, OM10,
 SA1-SA7, FM1); the session now carries every record under a travelling created critter's entity to the destination in
-the same step as the move, inside the step's budget check (`GameSessionOwner.CarryCreatedCritterRecords`). No save
+the same step as the move, inside the step's budget check (`GameSessionOwner.CarryCreatedCritterRecords`): one value
+per key on the destination, the step's own last edit of the key first, else the row of the map the critter stood on,
+else the destination's, else the lowest map's (the session never recorded the order of rows on several maps). No save
 schema step: the records keep their shape and only name another map.
 
 ## #4589: Gladys (1006) and Archibald (1007)

@@ -12,7 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>Opt-in ARC-SCRIPT-4634 reachability census (DAT_ROOT = the game folder): the critters the game creates at run time (a monster generator's template NPCs, the prototypes a script's
-/// create object names as a number, the summon spells' prototypes) that carry a dialog script, and whether that dialog can make them follow the party (a DLG "jo" operation, or a
+/// create object names as a number, the summon spells' prototype numbers; create object with a variable prototype and the four list summons are not resolved) that carry a dialog script, and whether that dialog can make them follow the party (a DLG "jo" operation, or a
 /// make-follow action its dialog runs reach). Ids and counts only; no game text.</summary>
 [TestClass]
 public sealed class CreatedCritterDialogCensusRealDataTests
