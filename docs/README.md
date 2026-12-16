@@ -24,6 +24,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Smoke stability baseline](workflow/smoke-stability.md)
 - [Original executable check](research/original-executable-check.md): how original behaviour and bugs of the original game are classified, and the function oracle (emulating single functions of the executable)
 - [Original oracle and reconstruction removal (ARC-RES-051)](research/original-oracle-research.md): trial results, tools and plan for checking Steamwoven against the executable and removing the source reconstruction
+- [Cost of the safe rendering thread on macOS Metal (ARC-DEV-4700)](research/render-thread-cost-4700.md): frame times and memory growth of the safe and separate rendering threads in the packaged game
 - [Prototype extraction (ARC-RES-085)](research/prototype-extraction.md): how the original builds its prototype files at its first start, and how Steamwoven builds them from the player's own executable on an installation the original never ran
 - [Arcanum.Data](project/components/Arcanum.Data.md)
 - [Arcanum.Godot viewer](project/components/Arcanum.Godot.md)

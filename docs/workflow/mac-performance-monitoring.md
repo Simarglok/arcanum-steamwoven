@@ -262,7 +262,8 @@ TYPE BINARY`); subtract the rows of the two readings to name what grows. For the
 `MallocStackLogging=lite` and read `malloc_history <pid> -callTree -invert -collapseRecursion` (hundreds of MB of
 text). Compare a suspect setting by changing only that one argument of the same package. Found this way: the separate
 rendering thread leaves Metal command buffers in native memory every frame (#4696,
-[the memory study](../research/memory-growth-4590.md)).
+[the memory study](../research/memory-growth-4590.md)). What the safe thread costs in frame time:
+[the measurement](../research/render-thread-cost-4700.md).
 
 ## .NET counters (does not work)
 
