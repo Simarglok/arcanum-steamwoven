@@ -114,13 +114,7 @@ public partial class TerrainViewerApp
             {
                 // ARC-DEV-175: a thing to pick up or loot is an item, a container (a chest, a junk pile) or a dead creature for the click rules.
                 var inventory = IsInventoryTarget(target) && app.InventoryActive ? app.AreaInventoryTargetOf(key) : null;
-                var kind = inventory?.Kind switch
-                {
-                    AreaInventoryTargetKind.GroundItem => HeroClickTarget.Item,
-                    AreaInventoryTargetKind.DeadNpc => HeroClickTarget.Critter,
-                    AreaInventoryTargetKind.JunkPile or AreaInventoryTargetKind.Container => HeroClickTarget.Container,
-                    _ => HeroClickTarget.Scenery,
-                };
+                var kind = AreaInventoryApproach.ClickTarget(inventory?.Kind);
                 // ARC-DEV-304 (GT115): a body with the spoken-with-dead spell flag goes on to the talk, not the loot.
                 var dead = inventory?.Kind == AreaInventoryTargetKind.DeadNpc;
                 return new(session is not null && app.HeroActing(session), false, false, false, app.HeroInCombatMode, kind, TargetDead: dead,

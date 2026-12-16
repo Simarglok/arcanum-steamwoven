@@ -37,7 +37,7 @@ Every B-id not in the tables above is closed. A code in brackets was a part of t
   `companion-click`); B34 and B35 ARC-DEV-168.
 - **Hosts:** B36 ARC-DEV-305 (ARC-DEV-315); B37 ARC-UI-107; B38 ARC-DEV-296; B39 ARC-DEV-295; B40 ARC-DEV-161; B41 ARC-DEV-306
   (stage `inv-ui`); B42 ARC-DEV-296.
-- **Pathing, render:** B43 ARC-WORLD-121 (ARC-DEV-247, stage `route-barrel`); B44 not a bug, the original's behaviour (owner,
+- **Pathing, render:** B43 ARC-WORLD-121 (ARC-DEV-247; headless `QuestScenarioRouteBarrelRealDataTests` since ARC-DEV-4551); B44 not a bug, the original's behaviour (owner,
   2026-11-07; ARC-DEV-203): a flood fill from the cave spawn (2087,2018) reaches 506 cells, including a ring one cell outside the walls through the corridor's east end (2095,2018) round the end of the north wall; PB1 and PB2 equal the executable, the ring's tiles are open in the original's data, and the owner confirmed that the original lets the hero walk out there too; B45 ARC-DEV-203 (stage `indoor-fade`); B46 gone, no reproduction (ARC-DEV-203, stage `fire-order`).
 - **Second triage (B47-B54):** B47 (Fireflash, Wall of Fire) ARC-DEV-352 (stages `summon-flash`, `summon-wall`), (Summon Undead) ARC-MAGIC-053 (stage `summon-undead`); B48
   ARC-DEV-333 (stage `loot-room`); B49 ARC-DEV-334; B50 ARC-DEV-335 (hero), ARC-DEV-353 (companions and NPCs); B51
