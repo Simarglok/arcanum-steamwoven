@@ -37,7 +37,7 @@ DAT_ROOT=/Applications/Arcanum ARC_REPORT_ROOT=<main checkout>/artifacts/package
 | --- | --- | --- | --- | --- |
 | #4578 bank guard reply 1 | reply offer: look-ahead into node 11 stops at record 15 (`ru -4180`), the reply is shown blocked | independent cause, reconstruction slip | high (code, replay and executable agree) | #4578 itself, narrowed below (no duplicate found) |
 | #4581 herbalist click | click pick: the herbalist is a generator-made critter that is not a speaker, so the click is no talk | independent cause, reconstruction slip | high for the cause, medium that this is every click of the report (the screen pick is not replayable) | #4626 (new) |
-| #4589 Gladys and Archibald | none found: the refusal is the original's busy answer, and the offer follows the quest state | original behaviour for the refusal, unresolved for "options missing" | medium | none; next check below |
+| #4589 Gladys and Archibald | none: the refusal is the original's busy answer; the quest item is given by Archibald behind a persuasion gate the report's hero does not pass | original behaviour | high | none ([item 2801](#item-2801-arc-script-4589)) |
 
 The three share no cause. A shared symptom (a dialog that "does not work") is the only link; the timings
 (07:32, 07:49, 08:26 UTC) are one play session. #4369 (effects ordering of dialog runs) is not implicated: no
@@ -144,15 +144,45 @@ Missing options (replay, bounded reply trees, every path replayed over a fresh l
 | control: item 2801 given | 1006 root offers 165 and 169; 165 then 101, then 260 or 261, and both finish the line | the positive `in 2801` actions and the quest 1003 writes run |
 
 Every replied path in both dialogs is complete and no reply is blocked at the report state, so no branch is
-missing from our offer; the next quest step needs item 2801 in the hero's inventory. The installed dialogs only
-consume the item (Archibald's negative `in -2801` actions and Gladys's reply conditions); no dialog gives it. The
-census of the probe lists 17 fields mentioning 2801, all in these two dialogs. Where the hero obtains it is not
-settled here (a script or map object outside the dialogs), so "the owner cannot progress" is **unresolved**, not a
-defect: possible causes are the owner not having found the item, or a script or world object that is not built.
-Next discriminating check (no issue yet: it is not a confirmed defect): census every installed script and the map
-objects of the main map for item name 2801 (create item, give item, a placed item), then replay that route from the
-report save and compare the first missing step with the original's script. #4369 is not implicated (no effect
-ordering is in the trace).
+missing from our offer; the next quest step needs item 2801 in the hero's inventory. This triage first read that no
+installed dialog gives it. That was wrong: a negative `in` action is the hand-over **to** the PC (DAC5, INS4), so
+Archibald's `in -2801` replies give the item ([below](#item-2801-arc-script-4589)). #4369 is not implicated (no
+effect ordering is in the trace).
+
+### Item 2801 (ARC-SCRIPT-4589)
+
+Probe `tests/Arcanum.TerrainViewer.Tests/ItemSource4589RealDataTests.cs` (opt-in `RealData`: `DAT_ROOT`, the replay
+also `ARC_REPORT_ROOT`; `ARC_ITEM_SOURCE_OUT` names a file for the rows):
+
+```sh
+DAT_ROOT=/Applications/Arcanum ARC_REPORT_ROOT=<main checkout>/artifacts/packages/macos/reports \
+  ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.TerrainViewer.Tests \
+  --filter "FullyQualifiedName~ItemSource4589RealDataTests" -v q --nologo --logger "console;verbosity=minimal"
+```
+
+Census of retail 1.0.7.4 (every prototype, every map's sector files and mobiles, the terrain templates, 2399
+scripts; nothing unread):
+
+| Source | Result |
+| --- | --- |
+| Prototype named 2801 | none, so no create item, create object, transform, inventory source, shop or loot line can make it |
+| Placed object named 2801 | one: type 7, prototype 8074 with a name override, on `arcanum1-024-fixed`, held by the NPC with dialog script 1007 (Archibald) |
+| Script rename to 2801, transfer or destroy of item 2801 | none (no computed rename operand) |
+
+Route, from the report save: reply 101 (node 110), reply 111 (node 120), then reply 121 with condition `ps4`
+(persuasion, skill 11, level 4 or more; DS1-DS5 read at 0x4150D0), then 21, 33 and 42, whose action is
+`in -2801, gf1001 1`. The report's hero has persuasion level 0 (no point spent, no unspent points at level 8), so
+node 120 offers only 122 (`ps-3`) and 123, which end the talk, lower the reaction by 5 and set no quest flag: the
+talk can be repeated after the hero raises persuasion. In a copy of the save with one persuasion point (level 4) the replay
+offers 121, runs the five replies and the hero holds item 2801 (rows of the probe: `101>111` against
+`101>111>121>21>33>42`). Every other reply that gives it (51, 52, 171, and 102 behind the flag only reply 179 sets)
+lies behind node 40 or 170; the script opens this dialog at line 1 or 100, and from either the route to node 40
+goes through reply 121. The item is also in Archibald's
+inventory, so the game's ordinary theft or looting applies to it; neither was replayed.
+
+Verdict: **original behaviour**, the reply set and the persuasion gate are the dialog's own; the port's offer and
+hand-over work. No defect to file. Level: F1 for the gate (export reading), data census and headless replay; no run of
+the original executable.
 
 ## Handoffs
 
@@ -160,6 +190,6 @@ ordering is in the trace).
 | --- | --- | --- |
 | `ru` operand outside 1000..2999 blocks the reply (#4578) | #4578 (reused) | fixed by ARC-SCRIPT-4578 (`ru`/`rq` conditions outside 1000..2999 read never known/quelled) |
 | Created NPCs with a dialog script are not talk targets (#4581) | #4626 (new, filed with this PR) | `status:ready` |
-| Item 2801 source unproven (#4589) | none | next check above; the owner's save is the repro |
+| Item 2801 source (#4589) | none | found by ARC-SCRIPT-4589: original behaviour, no defect |
 
 No source issue is closed by this PR.
