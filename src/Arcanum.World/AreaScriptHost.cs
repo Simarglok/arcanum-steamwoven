@@ -449,7 +449,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         var options = use.TalkRun(_session.Rules.Scripts, admission, _state.AddAward, fade, out var scope);
         run = new(use, scope);
         var apply = options.ApplyAtAction!;
-        // What the use host answered to a script damage, heal or attack applied at its line is this host's last one too (the finish copies the same).
+        // What the use host answered to a script damage, heal, attack or cast applied at its line is this host's last one too (the finish copies the same).
         return options with
         {
             ApplyAtAction = request =>
@@ -458,6 +458,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
                 if (done && request.Change is ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable) LastDamage = use.LastDamage;
                 else if (done && request.Change == ScrObjectStateChange.HealHitPoints) LastHeal = use.LastHeal;
                 else if (done && request.Change == ScrObjectStateChange.Attack) LastAttack = use.LastAttack;
+                else if (done && request.Change == ScrObjectStateChange.CastSpell) LastCast = use.LastCast;
                 return done;
             },
         };

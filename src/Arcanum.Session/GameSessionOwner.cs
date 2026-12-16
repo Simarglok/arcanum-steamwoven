@@ -536,6 +536,16 @@ public sealed partial class GameSessionOwner : IDisposable
     // The changes that differ from the recorded values. A mobile object's field (MIG7a) has one record, so its edits are judged in order against the record
     // the earlier edits of the step leave (a write to another map moves it, a removal on a map it is not on is nothing), the way the apply loop and
     // ChangesFit walk them; any other key is judged against the state before the step (each is listed once).
+    // Writes planned map changes, without a revision.
+    private void SetChanges(IReadOnlyList<MapChangeEdit> changes)
+    {
+        foreach (var change in changes)
+        {
+            if (change.Value is { } value) _maps.Set(change.Map, change.Key, value);
+            else _maps.Remove(change.Map, change.Key);
+        }
+    }
+
     // ARC-SCRIPT-4634: every budget check and commit reads one placed batch (PlaceCreatedCritterEdits: a created critter's keys where it stands, the last edit of each).
     private MapChangeEdit[] EffectiveChanges(IReadOnlyList<MapChangeEdit> changes) => EffectiveChangesAsPlaced(PlaceCreatedCritterEdits(changes));
 

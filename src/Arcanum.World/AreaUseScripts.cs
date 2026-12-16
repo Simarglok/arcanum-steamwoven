@@ -3271,20 +3271,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         }
     }
 
-    // ARC-SCRIPT-4357, ARC-SCRIPT-4358 (ledger IAT11): a kill, a toggle state, a destroy, a create item, a transfer item, a destroy item named, a set lock state and a toggle open or closed of these runs also apply at their line,
-    // planned as one request by the same ObjectStateRefusal the finish uses and applied by the same ApplyObjectState, so the scripts they raise (dying, destroy, bust) run inside the action, before the next line (NSC1). A request the host
-    // cannot plan is collected, and the finish refuses the run as before.
+    // ARC-SCRIPT-4357, ARC-SCRIPT-4675 (ledger IAT11, IAT52): every object state of these runs applies at its line, planned as one request by the same ObjectStateRefusal the finish uses and applied
+    // by the same ApplyObjectState, so the scripts it raises (dying, destroy, bust) run inside the action, before the next line (NSC1). A request the host cannot plan is collected, and the finish
+    // refuses the run as before. A transform is never applied here: the finish makes the new object (ARC-SCRIPT-3915).
     // Once a request of the run failed at its line the run is refused at its finish: nothing later is offered an apply (it is collected and left unapplied with the rest of the refused run).
-    private bool ApplyAtActionOrFollow(ScrObjectStateRequest request, ImmediateScope scope) => scope.Failed is not null ? false : request.Change switch
-    {
-        ScrObjectStateChange.MakeFollow => MakeFollowRefusal(request) is null && AppliedAtLine(ApplyObjectState(request), scope),
-        ScrObjectStateChange.Kill or ScrObjectStateChange.ToggleOff or ScrObjectStateChange.Destroy or ScrObjectStateChange.CreateItem or ScrObjectStateChange.TransferItem
-            or ScrObjectStateChange.DestroyItemNamed or ScrObjectStateChange.SetLockState or ScrObjectStateChange.ToggleOpenClosed
-            // ARC-SCRIPT-4360 (IAT14): damage, unresistable damage, heal hit points, fatigue and poison, and attack.
-            or ScrObjectStateChange.Damage or ScrObjectStateChange.DamageUnresistable or ScrObjectStateChange.HealHitPoints or ScrObjectStateChange.HealFatigue or ScrObjectStateChange.HealPoison
-            or ScrObjectStateChange.Attack => ObjectStateRefusal([], [request]) is null && ApplyAtLine(request, scope),
-        _ => AppliedAtLine(ApplyAtAction(request), scope),
-    };
+    private bool ApplyAtActionOrFollow(ScrObjectStateRequest request, ImmediateScope scope) =>
+        scope.Failed is null && request.Change != ScrObjectStateChange.Transform && ObjectStateRefusal([], [request]) is null && ApplyAtLine(request, scope);
 
     private static bool AppliedAtLine(bool applied, ImmediateScope scope)
     {
@@ -3338,13 +3330,6 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     private bool SlotUnkept(ScrWriteback w) => IsThrownItemSlot(w) ? !CanKeepThrownItemSlot(w) : w.Source != ScrSource.Object || w.Attachee is not { } owner
         || Row(owner) is not { } held || !KeepsSlot(held, w.Point) || WriteBaseline(held, owner.Code, w.Point) is null;
-
-    private bool ApplyAtAction(ScrObjectStateRequest request)
-    {
-        if (request.Change != ScrObjectStateChange.AdjustReaction || !ReactsHere(request)) return false;
-        ApplyReaction(request);
-        return true;
-    }
 
     /// <summary>ARC-SCRIPT-3563 (slice 2d of epic #3523): one object-state request of a run, applied as the use host applies it in action order (<see cref="ObjectStateRefusal"/> planned it); the dialog host's talk run hands every request but a transform to it through <see cref="AreaScriptHost.Apply"/>, so the two hosts cannot drift apart. False when the session refuses (the later requests do not apply).</summary>
     internal bool ApplyObjectState(ScrObjectStateRequest request)
