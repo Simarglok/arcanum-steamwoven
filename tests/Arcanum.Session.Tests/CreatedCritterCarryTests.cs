@@ -182,6 +182,43 @@ public sealed class CreatedCritterCarryTests
     }
 
     [TestMethod]
+    public void A_removal_naming_another_map_removes_the_critters_one_row_during_a_move_and_alone()
+    {
+        var (owner, pet, mark) = Marked();
+        using (owner)
+        {
+            var flags = MapChangeKey.ForEntity(pet.Entity, "dialog.lf");
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.SetMapChange(owner.Version, Exterior, flags, 4).Disposition);
+            // In the step: a removal of the object field naming an empty third map removes its one record (it is not carried).
+            MoveToCave(owner, new MapChangeEdit(Third, flags, null));
+            Assert.IsNull(owner.QueryObjectRecordMap(flags));
+            CollectionAssert.AreEqual(new long?[] { null, 5, null }, Rows(owner, mark));
+            // Alone: a removal of the per-map key naming the map it left removes its row on the cave.
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.ClearMapChange(owner.Version, Exterior, mark).Disposition);
+            CollectionAssert.AreEqual(new long?[] { null, null, null }, Rows(owner, mark));
+        }
+    }
+
+    [TestMethod]
+    public void A_write_aimed_at_a_roomy_map_is_checked_against_the_full_map_the_critter_stands_on()
+    {
+        // One slot a map: the exterior is full with the mark; the third map is empty.
+        var (owner, pet, _) = Marked(new GameSessionLimits(maxChangesPerMap: 1));
+        using (owner)
+        {
+            var other = MapChangeKey.ForEntity(pet.Entity, "test.other");
+            var version = owner.Version;
+            var alone = owner.SetMapChange(owner.Version, Third, other, 1);
+            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded), (alone.Disposition, alone.Failure));
+            // The same in a batch (the item scripts' and traps' edits go through the same placed batch for their check and their commit).
+            var batch = owner.ApplyChanges(owner.Version, null, [new MapChangeEdit(Third, other, 1)]);
+            Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.BudgetExceeded), (batch.Disposition, batch.Failure));
+            Assert.AreEqual(version, owner.Version);
+            Assert.AreEqual(0, owner.QueryMapChanges(Third).Count);
+        }
+    }
+
+    [TestMethod]
     public void The_moved_critter_is_saved_on_its_new_map()
     {
         using var owner = Create();

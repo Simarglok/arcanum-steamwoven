@@ -380,7 +380,7 @@ public sealed partial class GameSessionOwner
         internal IReadOnlyList<ScrEyeCandy> EyeCandies => _runs.SelectMany(run => run.Run.Effects.EyeCandies).ToArray();
         /// <summary>Whether committing changes the session: a flag write, a script store cell that differs from the session's (ARC-DEV-152),
         /// a slot or an effect change, a deferred call to schedule or one to remove that is pending (ARC-MAGIC-041).</summary>
-        internal bool Changes => _writes.Count > 0 || _slots.Count > 0 || _steps.Count > 0 || _npcOps.Count > 0 || RecipientChanges || _owner.EffectiveChanges(_owner.PlaceCreatedCritterWrites(_artEdits)).Length > 0 || _owner.ScriptCallsChange(_calls) || _reads.StoreChanges || _questRecords.Count > 0 || _questShared.Count > 0 || _questGains.Count > 0 || GeneratorChanges
+        internal bool Changes => _writes.Count > 0 || _slots.Count > 0 || _steps.Count > 0 || _npcOps.Count > 0 || RecipientChanges || _owner.EffectiveChanges(_artEdits).Length > 0 || _owner.ScriptCallsChange(_calls) || _reads.StoreChanges || _questRecords.Count > 0 || _questShared.Count > 0 || _questGains.Count > 0 || GeneratorChanges
             || _storyRaised is { } raised && raised > _owner._story.StoryState || _rumors.Any(rumor => !_owner._story.Rumors.ContainsKey(rumor)) || RandomDrawn || FateChanges || _blessingsChanged || HandUps.Any();
 
         /// <summary>ARC-SCRIPT-2377 (IV44): whether the runs drew from the generator (the commit moves the session's stream on).</summary>
@@ -1218,7 +1218,7 @@ public sealed partial class GameSessionOwner
             CommitRecipients();
             if (_calls.Count > 0) _owner.ApplyScriptCalls(_calls);
             _owner.QueueItemScriptHandUps(_map, HandUps);
-            foreach (var change in _owner.EffectiveChanges(_owner.PlaceCreatedCritterWrites(_artEdits)))
+            foreach (var change in _owner.EffectiveChanges(_artEdits))
             {
                 if (change.Value is { } value) _owner._maps.Set(change.Map, change.Key, value);
                 else _owner._maps.Remove(change.Map, change.Key);

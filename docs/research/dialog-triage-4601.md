@@ -136,8 +136,9 @@ SA1-SA7, FM1); the session now carries every record under a travelling created c
 the same step as the move, inside the step's budget check (`GameSessionOwner.CarryCreatedCritterRecords`): one value
 per key on the destination, the step's own last edit of the key first (read before repeated values are dropped), else
 the critter's row. A created critter is one object in one place: a value written under its entity lands on the map it
-stands on whatever map the caller names (`GameSessionOwner.CreatedCritterWriteMap`; redirected, not refused, since the
-original never asks for a map), so its rows are on one map; the destination's row, else the lowest map's, is only the
+stands on and a removal removes its one row, whatever map the caller names (`GameSessionOwner.CreatedCritterEditMap`;
+redirected, not refused, since the original never asks for a map; every budget check and commit reads that one placed
+batch), so its rows are on one map; the destination's row, else the lowest map's, is only the
 fallback for rows kept on several maps before this rule. No save schema step: the records keep their shape and only name
 another map.
 
