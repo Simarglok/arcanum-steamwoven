@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>The spells of the summon stages (ARC-RES-101): Fireflash and Wall of Fire, and their pieces' prototype files (basic + 20).</summary>
     private const int SummonFlashSpell = 22, SummonWallSpell = 21, SummonFlashFile = 4070, SummonWallFile = 4051;

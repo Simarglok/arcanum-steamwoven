@@ -10,7 +10,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     internal const string ScriptEyeCandyCode = "ARC-SCRIPT-1592";
     // ARC-SCRIPT-3901: the number the installed scripts 1169, 2296, 2341 and 2962 play (spell 4, place 2).

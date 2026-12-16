@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-RENDER-033) with --hero, before the object attack: an NPC's item the session says lies on the ground
     // next to the hero (its drop's map change) is drawn there from its ground ART and picked as a ground item at that cell; a

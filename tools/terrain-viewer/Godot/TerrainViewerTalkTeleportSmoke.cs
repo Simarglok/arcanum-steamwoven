@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-WORLD-2261 (ledger TT20, tail of ARC-WORLD-2038) native observation (stage "talk-teleport", only when named, map mode with --hero, the town on the main map):
     // the hero's teleport a script run of the talk and deferred-call host asks for is queued as the map transfer and applies at the viewer's next safe point.

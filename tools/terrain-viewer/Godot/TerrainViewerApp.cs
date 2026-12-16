@@ -12,34 +12,34 @@ using Input = global::Godot.Input;
 public partial class TerrainViewerApp : Node
 {
     // ARC-DEV-4689: null in play; the resources smoke stage runs one step between a load's permit and its worker.
-    private static Action? s_afterLoadPermitForSmoke;
-    private readonly TerrainLoadCoordinator _coordinator = new(afterPermitAcquired: static () => s_afterLoadPermitForSmoke?.Invoke());
-    private TerrainTextureCache _cache = new();
-    private TerrainCanvas? _canvas;
-    private TerrainCameraController? _camera;
-    private TerrainDiagnosticHud? _hud;
-    private long _generation;
-    private bool _dragging;
-    private bool _nativeSmoke;
-    private string? _nativeSmokeScreenshot;
-    private TerrainViewerArguments? _arguments;
-    private Task? _lastLoad;
+    private protected static Action? s_afterLoadPermitForSmoke;
+    private protected readonly TerrainLoadCoordinator _coordinator = new(afterPermitAcquired: static () => s_afterLoadPermitForSmoke?.Invoke());
+    private protected TerrainTextureCache _cache = new();
+    private protected TerrainCanvas? _canvas;
+    private protected TerrainCameraController? _camera;
+    private protected TerrainDiagnosticHud? _hud;
+    private protected long _generation;
+    private protected bool _dragging;
+    private protected bool _nativeSmoke;
+    private protected string? _nativeSmokeScreenshot;
+    private protected TerrainViewerArguments? _arguments;
+    private protected Task? _lastLoad;
     private CancellationTokenSource? _loadCancellation;
-    private bool _exiting;
+    private protected bool _exiting;
     private string? _readySourceId;
-    private int _readyDecodedCount;
-    private int _readyStaticDecodedCount;
+    private protected int _readyDecodedCount;
+    private protected int _readyStaticDecodedCount;
     private int _readyStaticAdmittedCount;
     private int _readyStaticCensus;
     private int _readyStaticOutsideScope;
-    private ActorDiagnosticDrawCommand? _readyActor;
-    private ActorDiagnosticPlacementInput? _readyActorInput;
-    private ActorDiagnosticScenePlan? _readyActorPlan;
-    private DiagnosticScenePlan? _readyDiagnosticPlan;
-    private TerrainViewerMode? _readyMode;
-    private AreaLoadResult? _readyArea;
+    private protected ActorDiagnosticDrawCommand? _readyActor;
+    private protected ActorDiagnosticPlacementInput? _readyActorInput;
+    private protected ActorDiagnosticScenePlan? _readyActorPlan;
+    private protected DiagnosticScenePlan? _readyDiagnosticPlan;
+    private protected TerrainViewerMode? _readyMode;
+    private protected AreaLoadResult? _readyArea;
     /// <summary>ARC-RENDER-017: the interior shown by <c>--area-map</c>; null for the Crash Site exterior.</summary>
-    private string? _readyMapName;
+    private protected string? _readyMapName;
     private long _readyElapsedMilliseconds;
 
     /// <summary>Internal-only bootstrap used by the deterministic SubViewport self-test.</summary>
@@ -95,12 +95,7 @@ public partial class TerrainViewerApp : Node
         SyncFallbackLook();
         // ARC-DEV-2270: an interactive window asks the quit question on a close request (Cmd+Q, Alt+F4, the close button).
         InstallQuitRequest();
-        if (RunWorldSettingsTest(args)) return;
-        if (args.Contains("--self-test", StringComparer.Ordinal))
-        {
-            TerrainViewerSelfTest.Run(this);
-            return;
-        }
+        if (RunToolCommand(args)) return;
         try
         {
             (_nativeSmoke, _nativeSmokeScreenshot) = TakeNativeSmokeArguments(args);
@@ -167,7 +162,21 @@ public partial class TerrainViewerApp : Node
         OpenEarlyMainMenu();
     }
 
-    private async Task StartLoadAsync(TerrainViewerArguments arguments, bool orchestrateSmoke = true)
+    /// <summary>Marks <paramref name="name"/> once the next frame is drawn (the probe off: nothing); a headless run draws none.</summary>
+    private void PerfMarkAfterDraw(string name)
+    {
+        if (!PerfProbe.Enabled || DisplayServer.GetName() == "headless") return;
+        RenderingServer.Singleton.Connect(RenderingServer.SignalName.FramePostDraw, Callable.From(() => PerfProbe.Mark(name)), (uint)GodotObject.ConnectFlags.OneShot);
+    }
+
+    /// <summary>ARC-DEV-4425: what the tool app (its smoke, probes and self-test) adds to a start; the game does nothing.</summary>
+    private protected virtual Task? RunToolSmokeAsync(TerrainViewerArguments arguments, TerrainLoadResult result) => null;
+    private protected virtual Task? RunToolLauncherSmokeAsync() => null;
+    private protected virtual bool RunToolCommand(IReadOnlyList<string> arguments) => false;
+    /// <summary>True when a tool run takes a map load's failure as its own (the map census goes on to the next map).</summary>
+    private protected virtual bool CensusLoadFailed(string frontier) => false;
+
+    private protected async Task StartLoadAsync(TerrainViewerArguments arguments, bool orchestrateSmoke = true)
     {
         if (_exiting) return;
         _hud?.SetMode(arguments.Mode);
@@ -199,279 +208,11 @@ public partial class TerrainViewerApp : Node
             // ARC-DEV-367: the main-thread publication, and the first frame drawn after it.
             if (_exiting || !_coordinator.TryPublish(requestGeneration, () => { using (PerfProbe.Span("load.publish")) PublishReadyResult(arguments, result); })) return;
             PerfMarkAfterDraw("load.first-frame");
-            TerrainViewerSmokeStageSet? stageClock = null; // ARC-DEV-399: ends the running stage's clock when the smoke fails
-            if (!_exiting && _nativeSmoke && orchestrateSmoke)
-            {
-                try
-                {
-                    if (result.Area is not null)
-                    {
-                        // ARC-RENDER-024: ARC_AREA_MAP_SMOKE_ONLY (a comma list of map, stream, resources, transfer, roundtrip, worldmap, walk, census, cast, turn-based, knockdown, ranged, container, junk, barter, menu, scene, options, plants, bar, ai, ai-turn-based, ai-follower, premade, life, floaters, death, debug-travel, report, hover)
-                        // narrows a map-mode smoke to those stages, so one map can be observed at several places quickly; absent, all but
-                        // walk, census, barter, menu, scene, options, plants, bar, ai, ai-turn-based, life, floaters and death run.
-                        TerrainViewerSmokeStageSet only = new(MapSmokeStages(), SmokeStageBoundary);
-                        stageClock = only;
-                        await ApplySmokeLookAsync(); // ARC-UI-4283: a capture run's window size and HD switch from the environment
-                        bool Stage(string name) => only!.Stage(name); // "!": the ?. tests below make the compiler see a captured non-null `only` as maybe null
-                        if (_readyMapName is not null)
-                        {
-                            if (Stage("map")) { await RunAreaMapSmokeAsync(result); await RunAreaMapZoomFloorSmokeAsync(); await RunMapObjectLightSmokeAsync(); await RunLightAnimationSmokeAsync(); await RunSceneryAnimationSmokeAsync(); await RunAreaMapVaultSmokeAsync(result); await RunAreaHeroSmokeAsync(result); await RunAreaLevelMessageSmokeAsync(); await RunAreaLogbookSmokeAsync(); await RunAreaSchematicsSmokeAsync(); await RunAreaReadingSmokeAsync(); await RunAreaNpcCrafterSmokeAsync(); await RunReservedKeyHintSmokeAsync(); await RunAreaCombatModeSmokeAsync(result); await RunAreaAttackSmokeAsync(result); await RunAreaCastSmokeAsync(result); await RunAreaTurnBasedSmokeAsync(result); await RunAreaAudioSmokeAsync(); await RunAreaHeroKnockdownSmokeAsync(result); await RunAreaRoofSmokeAsync(); await RunAreaTalkSmokeAsync(); await RunAreaPortalSmokeAsync(); RunAreaDoorCloseSmoke(); await RunAreaGroundItemsSmokeAsync(); await RunAreaObjectAttackSmokeAsync(); await RunAreaFreedCellSmokeAsync(); await RunAreaFarClickSmokeAsync(); RunAreaFrameClockSmoke(); await RunAreaCriticalSmokeAsync(); await RunAreaLineOfFireSmokeAsync(); await RunAreaRangedSmokeAsync(); await RunAreaContainerLootSmokeAsync(); await RunAreaJunkPileSmokeAsync(); await RunAreaHoverWindowSmokeAsync(); await RunAreaBugReportSmokeAsync(); await RunAreaOwnerQaSmokeAsync(); await RunAreaPerfOverlaySmokeAsync(); await RunAreaQuitSmokeAsync(); }
-                            // ARC-MAGIC-015: the cast stage alone, for a quick first-cast observation (the map battery runs it too).
-                            else
-                            {
-                                if (Stage("cast")) await RunAreaCastSmokeAsync(result);
-                                // ARC-COMBAT-020: the turn-based round alone (the map battery runs it too).
-                                if (Stage("turn-based")) await RunAreaTurnBasedSmokeAsync(result);
-                                // ARC-COMBAT-021: the hero's fall and getting up alone (with --hero; the map battery runs it too).
-                                if (Stage("knockdown")) await RunAreaHeroKnockdownSmokeAsync(result);
-                                // ARC-COMBAT-015: the combat stages after the cast (object attack, critical, line of fire, ranged shot), as the
-                                // map battery runs them last.
-                                if (Stage("ranged")) { await RunAreaObjectAttackSmokeAsync(); await RunAreaCriticalSmokeAsync(); await RunAreaLineOfFireSmokeAsync(); await RunAreaRangedSmokeAsync(); }
-                                // ARC-WORLD-101: the container loot window alone (the map battery runs it before the junk pile).
-                                if (Stage("container")) await RunAreaContainerLootSmokeAsync();
-                                // ARC-WORLD-063: the junk pile stage alone (the map battery runs it last).
-                                if (Stage("junk")) await RunAreaJunkPileSmokeAsync();
-                                // ARC-UI-050: the barter window over a speaker of the map (with --hero); ARC-WORLD-103: then an NPC's redress after
-                                // its own regeneration (any map with such an NPC, a speaker or not).
-                                if (Stage("barter")) { await RunAreaBarterSmokeAsync(); RunAreaNpcRedressSmoke(); }
-                                // ARC-UI-011: the main menu over the start map (with --main-menu true, which blocks the other stages).
-                                if (Stage("menu")) await RunAreaMainMenuSmokeAsync();
-                                // ARC-UI-012: the scene flow from another map (with --main-menu true; the start map loads in it).
-                                if (Stage("scene")) await RunAreaSceneFlowSmokeAsync();
-                                // ARC-UI-013: the options window from the main menu and from play (start map, with --main-menu true).
-                                if (Stage("options")) await RunAreaOptionsSmokeAsync();
-                                // ARC-UI-018: the interface bars after a new game from the main menu (start map, with --main-menu true).
-                                if (Stage("bar")) await RunAreaGameBarSmokeAsync();
-                                // ARC-UI-020: the health and fatigue bars (with --hero, on a map with a speaker that can join).
-                                if (Stage("life")) await RunAreaLifeBarsSmokeAsync();
-                                // ARC-UI-021: the floating text (with --hero, on a map with a living NPC with combat values).
-                                if (Stage("floaters")) await RunAreaFloatersSmokeAsync();
-                                // ARC-UI-026: the hero's death to the reopened main menu (start map, with --main-menu true; wall clock).
-                                if (Stage("death")) await RunAreaHeroDeathSmokeAsync();
-                                // ARC-RENDER-1879: the ending path on the installed data: Kerghan's dying script, its two movies, the end-game show and the reset to the menu (start map, with --main-menu true; wall clock; ffmpeg).
-                                if (Stage("slides")) await RunAreaSlidesSmokeAsync();
-                                // ARC-WORLD-081: only when named, the plant generator of a generated sector on a main-map window.
-                                if (only?.Contains("plants") == true) await RunAreaTemplatePlantsSmokeAsync();
-                                // ARC-SCRIPT-047: only when named, Virgil's heartbeat opens his talk with the PC at the start (AI on, start map, --hero);
-                                // first of the AI stages: theirs run his heartbeat, which removes itself, and move the PC away.
-                                if (only?.Contains("opening") == true) await RunAreaOpeningTalkSmokeAsync(result);
-                                // ARC-WORLD-092: only when named, the first fight with the AI on (the other stages run with it off).
-                                if (only?.Contains("ai") == true) await RunAreaAiSmokeAsync(result);
-                                // ARC-WORLD-095: only when named, the fight in a turn-based round (the NPC acts in its own subturns).
-                                if (only?.Contains("ai-turn-based") == true) await RunAreaAiTurnBasedSmokeAsync(result);
-                                // ARC-WORLD-102: only when named, an NPC with a college level casts its spell at the hero (AI on).
-                                if (only?.Contains("ai-cast") == true) await RunAreaAiCastSmokeAsync(result);
-                                // ARC-DEV-248 (B13, SM11): only when named, a running animal killed by a spell lies on one cell: body, pool of blood and session (AI on, start map, --hero).
-                                if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
-                                // ARC-DEV-325 (B10, SM30): only when named, a wolf running at the hero and a maintained spell survive F7 and F8 (AI on, Crash Site, --hero).
-                                if (only?.Contains("save-resume") == true) await RunAreaSaveResumeSmokeAsync(result);
-                                // ARC-DEV-264 (B08, SM06): only when named, an aggressive spell cast at a calm animal from afar makes it fight the hero (AI on, Crash Site, --hero).
-                                if (only?.Contains("ai-react") == true) await RunAreaAiReactSmokeAsync(result);
-                                // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).
-                                if (only?.Contains("fidget") == true) await RunAreaTimedFidgetSmokeAsync();
-                                // ARC-AI-1315 (VA4, VAG4): only when named, two NPCs put on one tile are separated by the attack starter's tile-sharer test and by the step apart (goal 68) (AI on, --hero).
-                                if (only?.Contains("please-move") == true) await RunAreaPleaseMoveSmokeAsync();
-                                // ARC-DEV-308 (B07, SM07): only when named, the map's NPC rows against the AI host's NPCs before a tick and after F7 and F8, read-only (AI on, start map, --hero).
-                                if (only?.Contains("placement-census") == true) await RunAreaPlacementCensusSmokeAsync(result);
-                                // ARC-DEV-301 (triage T1): only when named, an NPC's death and its loss of consciousness end the spell runs it casts and take their eye candy off the hero (AI on, Crash Site window, --hero).
-                                if (only?.Contains("spell-end") == true) await RunAreaSpellEndSmokeAsync(result);
-                                // ARC-MAGIC-1835 (E1-f follow-up): only when named, one pass of the NPC cast over every spell with an AI list entry, each compared with the hero's cast of it (AI on, Crash Site window, --hero).
-                                if (only?.Contains("ai-cast-pass") == true) await RunAreaAiCastPassSmokeAsync(result);
-                                // ARC-DEV-304 (B11, SM09): only when named, the spell holds (stone, paralysis, entangle) written on the hero stop its steps, drop its clicks and let a walk resume after the END (--hero, Crash Site).
-                                if (only?.Contains("hold-hero") == true) await RunAreaHoldHeroSmokeAsync(result);
-                                // ARC-DEV-1148 (magic audit leftover): only when named, spells 30 and 77 on the hero and 46 and 76 on an NPC add their effects, move the stats and take them off at the END (--hero, Crash Site).
-                                if (only?.Contains("spell-effects") == true) await RunAreaSpellEffectsSmokeAsync(result);
-                                // ARC-MAGIC-036 (MA-5): only when named, Spatial Distortion's Movement component relocates the hero along the path request, at most eight tiles (--hero, Crash Site).
-                                if (only?.Contains("movement") == true) await RunAreaMovementSmokeAsync(result);
-                                // ARC-DEV-335 (V7d, B50): only when named, a light worn by the hero lights the area around it (with --hero, a lit map).
-                                if (only?.Contains("worn-light") == true) await RunAreaWornLightSmokeAsync(result);
-                                // ARC-RES-1978 (FR-LIGHT-013 experiment): only when named, the relit look against Legacy on a lit map (with --hero; PNGs only with ARC_RELIGHT_CAPTURE).
-                                if (only?.Contains("relight") == true) await RunAreaRelightSmokeAsync(result);
-                                // ARC-MAGIC-1229 (FR-LIGHT-011, IW6): only when named, Illuminate keeps a live light on the hero and on an NPC while the spell holds, the darkness sampler sees it and the END takes it off (--hero, a lit map with a living NPC).
-                                if (only?.Contains("eye-light") == true) await RunAreaEyeLightSmokeAsync(result);
-                                // ARC-SCRIPT-1592 (FR-SCRIPT-002): only when named, the installed void exit tile script 2549 plays script eye candy (action 120) on the hero: the use host keeps the request, the viewer starts the entry of the script list as an overlay run and draws it (--hero, the main map).
-                                if (only?.Contains("script-eye-candy") == true) await RunAreaScriptEyeCandyStageAsync(result);
-                                // ARC-DEV-2816 (epic #2814): only when named, the trigger guard: the opening heartbeat and talk, the admitted tile scripts (hero and NPC) and the written items' use scripts must run, none refused (AI on, start map, --hero).
-                                if (only?.Contains("script-triggers") == true) await RunAreaScriptTriggersStageAsync(result);
-                                // ARC-SCRIPT-3929: only when named, the installed altar tile script 2151 kills the hero and its scheduled call raises it again before the death event (--hero).
-                                if (only?.Contains("script-kill-pc") == true) await RunAreaScriptKillPcStageAsync(result);
-                                // ARC-SCRIPT-3930: only when named, a click on a scenery of the start map that has a use script and no transition walks the hero there, runs it and opens its conversation (--hero).
-                                if (only?.Contains("scenery-use") == true) await RunAreaSceneryUseSmokeAsync();
-                                // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).
-                                if (only?.Contains("weapon-hit") == true) await RunAreaWeaponHitStageAsync(result);
-                                // ARC-DEV-353 (V7d second part): only when named, an NPC's light is carried with the NPC (AI on, a lit map with an NPC that carries a light).
-                                if (only?.Contains("critter-light") == true) await RunAreaCritterLightSmokeAsync();
-                                // ARC-DEV-362 (technology audit T-a): only when named, degrees bought on the sheet, a Herbology heal and a Gun Smithy gun assembled, used and loaded again (--hero, best on the map "crash site cave").
-                                if (only?.Contains("tech-craft") == true) await RunAreaTechCraftSmokeAsync();
-                                // ARC-DEV-365 (technology audit T-g): only when named, the item cursor from the use icon, a press on a tile (goal 41) and on an NPC (goal 39) with a trap device (--hero, a map with a living NPC).
-                                if (only?.Contains("item-aim") == true) await RunAreaItemAimSmokeAsync();
-                                // ARC-MAGIC-051 (technology audit T-s): only when named, Therapeutics and Chemistry products assembled and used on the player's data (--hero, the Crash Site cave).
-                                if (only?.Contains("tech-products") == true) await RunAreaTechProductsSmokeAsync();
-                                // ARC-SKILLS-1156: only when named, the hotkey bar's Disarm traps entry arms the skill cursor and a press disarms a trapped container (--hero, a map with a container in its window).
-                                if (only?.Contains("disarm") == true) await RunAreaDisarmSmokeAsync();
-                                // ARC-DEV-367 (O10): only when named, the timing probe's tables: the startup marks, six opens of each window, a map change out and back (--hero, a sector with a map exit).
-                                if (only?.Contains("perf") == true) await RunAreaPerfSmokeAsync();
-                                // ARC-DEV-367 (O10): only when named, the startup marks to the main menu's first frame and a new game from it (--main-menu).
-                                if (only?.Contains("perf-menu") == true) await RunAreaPerfMenuSmokeAsync();
-                                // ARC-DEV-1398: only when named, the soak: windows, quick save and load and map exits in a loop for ARC_SOAK_STAGE_MINUTES, the resource counters watched for growth (--hero, a sector with a map exit).
-                                if (only?.Contains("soak") == true) await RunAreaSoakSmokeAsync();
-                                // ARC-DEV-3845: only when named, the soak's window moves alone with the AI host on, the counters read between them with no map unload (--hero, the main map).
-                                if (only?.Contains("soak-moves") == true) await RunAreaSoakSmokeAsync(movesOnly: true);
-                                // ARC-DEV-304 (B24, SM26): only when named, spell 56 sets the spoken-with-dead flag on a corpse: the click talks to it instead of looting it, and loots again when the flag is gone (--hero, Crash Site).
-                                if (only?.Contains("spirit-talk") == true) await RunAreaSpiritTalkSmokeAsync(result);
-                                // ARC-SCRIPT-1790 (HLR1-HLR11): only when named, an installed healer's talk (the h: reply) buys a spell: the quote is paid to the NPC, the cast starts through the AI host (free flag exactly when no PC leads it) and the hero's hit points rise with the talk open (--hero, the Crash Site).
-                                if (only?.Contains("healer-talk") == true) await RunAreaHealerTalkSmokeAsync(result);
-                                // ARC-SCRIPT-2504: only when named, a real conversation with Kerghan (dialog script 1105) on his castle map (--hero).
-                                if (only?.Contains("kerghan-talk") == true) await RunAreaKerghanTalkSmokeAsync(result);
-                                // ARC-UI-4283: only when named, the HD text font (Alegreya SemiBold): the five characters above ASCII of the game's texts draw, and every installed dialog, logbook, schematic and message text is laid out with its advances in its rectangle.
-                                if (only?.Contains("hd-text") == true) await RunHdTextSmokeAsync();
-                                // ARC-WORLD-1160 (E3-a): only when named, the sleep window on the hero (--hero): a rest of one hour, until healed and until morning jumps the clock and heals him, the window closes at the end, the screen fades and the key toggles it.
-                                if (only?.Contains("sleep") == true) await RunAreaSleepSmokeAsync();
-                                // ARC-WORLD-1162 (E3-d): only when named, the beds of the Crash Site cave (--hero, the cave): a bed with no script refuses the hero (message 8), an occupied one (10), the scripted bed seats him in a sleep window that heals twice the ground and empties on the close.
-                                if (only?.Contains("bed") == true) await RunAreaBedSmokeAsync();
-                                // ARC-COMBAT-2167: only when named, the hero's blow on an occupied bed (--hero, the Crash Site cave): the sleeper leaves the bed and is struck with the check modifier -30, the next blow strikes the empty bed.
-                                if (only?.Contains("bed-blow") == true) await RunAreaBedBlowSmokeAsync();
-                                // ARC-DEV-347 (E1-a): only when named, a scenery and an eye-candy object the session creates by prototype are drawn, picked or not, resident, saved and destroyed (--hero, a map window).
-                                if (only?.Contains("created-scenery") == true) await RunAreaCreatedSceneryStageAsync();
-                                // ARC-SCRIPT-1735 (E5-a tail): only when named, a scenery takes another art id the way change art number writes it: kept by the session, drawn from the new art, saved, cleared by the data's id (--hero).
-                                if (only?.Contains("object-art") == true) await RunAreaObjectArtStageAsync();
-                                // ARC-SCRIPT-1778: the same stage on a container and a door of the map (the new art closed and open, the new art's frames and open frame, the data's id returns the T0 body).
-                                if (only?.Contains("object-art") == true) await RunAreaOpenableArtStageAsync();
-                                // ARC-SCRIPT-1779 (AN10): with it, an item takes another ground art id: an NPC's item dropped next to the hero, and an item a T0 body draws where it lies.
-                                if (only?.Contains("object-art") == true) await RunAreaObjectArtItemsStageAsync();
-                                // ARC-DEV-370 (E1-c2): only when named, a critter the session creates by prototype is drawn, picked, moved by the AI's movers with a walk frame and gone once destroyed (--hero, a map window with the inventory).
-                                if (only?.Contains("created-critter") == true) await RunAreaCreatedCritterStageAsync();
-                                if (only?.Contains("trait-body") == true) await RunAreaTraitBodyStageAsync();
-                                // ARC-RENDER-1544: only when named, a companion and an NPC the AI never moved are drawn with the stand ART of the weapon they show after a re-wield, not the weapon letter of the map art (--hero, an AI host).
-                                if (only?.Contains("weapon-art") == true) await RunAreaWeaponArtStageAsync();
-                                // ARC-MAGIC-045 (E4-a2): only when named, the object flags a spell writes (translucent, shrunk, don't-draw, invisible) change how an NPC's body is drawn, and a hit on a shielded critter plays the run spell's hit eye candy (--hero, a map window with the inventory).
-                                if (only?.Contains("body-styles") == true) await RunAreaBodyStylesStageAsync();
-                                // ARC-DEV-371 (E1-c3): only when named, the installed tile script 1629 creates critters next to the hero (--hero, a map window with the inventory): flagged, hosted by the AI host, notified, destroyed.
-                                if (only?.Contains("script-critters") == true) await RunAreaScriptCrittersStageAsync();
-                                // ARC-WORLD-1159 (E2-c): only when named, the world journey's random encounters on the start map (--hero, the wilderness sector): a forced roll makes critters on the ring spots, closes an open rest window and an open world map (which then refuses to open for 4 s), and ends a journey in a landing where the marker stood.
-                                if (only?.Contains("encounters") == true) await RunAreaEncountersSmokeAsync();
-                                // ARC-DEV-352 (E1-b): only when named, Fireflash's flash on an empty tile and none on an occupied one; Wall of Fire's pieces, their burn and their END (--hero, a map window).
-                                if (only?.Contains("summon-flash") == true) await RunAreaSummonSmokeAsync(SummonFlashSpell);
-                                if (only?.Contains("summon-wall") == true) await RunAreaSummonSmokeAsync(SummonWallSpell);
-                                // ARC-MAGIC-053 (E1-e): only when named, Summon Undead makes a hidden, summoned, mind-controlled creature of list 5 that shows at the animation's callback, joins the party, has its creation notice queued and goes with its run (--hero, a map window).
-                                if (only?.Contains("summon-undead") == true) await RunAreaSummonUndeadSmokeAsync();
-                                // ARC-DEV-250 (B12, SM08): only when named, a damage spell with a radius cast at one of three animals that move before the hit (AI on, elven ruins, --hero elf-female).
-                                if (only?.Contains("cast-multi") == true) await RunAreaCastMultiSmokeAsync(result);
-                                // ARC-DEV-263 (B33, SM24): only when named, the buttons on a joined companion's portrait and body (start map, --hero).
-                                if (only?.Contains("companion-click") == true) await RunAreaCompanionClickSmokeAsync(result);
-                                // ARC-WORLD-115: only when named, a joined speaker fights beside the hero (AI on, start map, --hero).
-                                if (only?.Contains("ai-follower") == true) await RunAreaAiFollowerSmokeAsync(result);
-                                // ARC-DEV-170 (B06): only when named, the town's route NPCs walk their waypoints and standpoints (AI on, --hero, --sector 1409,1314) (SM05).
-                                if (only?.Contains("npc-resident") == true) await RunAreaNpcResidentSmokeAsync(result);
-                                // ARC-DEV-208 (MIG14 S2, SM08): only when named, the NPCs' goal runs survive F7 and F8 (AI on, --hero, --sector 1409,1314).
-                                if (only?.Contains("saved-runs") == true) await RunAreaSavedRunsSmokeAsync(result);
-                                // ARC-DEV-203 (B46, SM19): only when named, the fire of an animated scenery is drawn over its background.
-                                if (only?.Contains("fire-order") == true) await RunFireOrderSmokeAsync();
-                                // ARC-DEV-203 (B45, SM18): only when named, the hero's shade through a vault out of a window.
-                                if (only?.Contains("indoor-fade") == true) await RunIndoorFadeSmokeAsync(result);
-                                // ARC-DEV-206 (B25): only when named, an NPC walked onto the agent's exit tile runs the tile's script (AI on, --hero, --sector 1452,1291) (SM28).
-                                if (only?.Contains("npc-tile") == true) await RunAreaNpcTileSmokeAsync();
-                                // ARC-AI-1313 (VAG2): only when named, the standpoint step's wander goal 65/66 moves an NPC about its tether within four tiles (AI on, --hero, --sector 1452,1291).
-                                if (only?.Contains("npc-wander") == true) await RunAreaNpcWanderSmokeAsync();
-                                // ARC-DEV-298 (B20): only when named, the cave tiles of script 2768 (the ghost of Brego) run and cast (AI on, --hero, map crash site cave) (SM16).
-                                if (only?.Contains("tile-ghost") == true) await RunAreaGhostTileSmokeAsync();
-                                // ARC-DEV-299 (B23): only when named, every container of the window is clicked as the player does (--hero, best on --sector 1409,1314) (SM16).
-                                if (only?.Contains("container-click") == true) await RunAreaContainerClickSmokeAsync();
-                                // ARC-WORLD-114: only when named, the pre-made heroes' heartbeat scripts at the Crash Site (AI on, start map, --hero).
-                                if (only?.Contains("premade") == true) await RunAreaPremadeHeroesSmokeAsync(result);
-                                // ARC-SKILLS-010: only when named, the pick-pocket skill on a living NPC (AI on for the hero's sight).
-                                if (only?.Contains("pickpocket") == true) await RunAreaPickPocketSmokeAsync();
-                                // ARC-DEV-202 (B03): only when named, a dead NPC's worn items are looted like the others (SM03).
-                                if (only?.Contains("loot-worn") == true) await RunAreaLootWornSmokeAsync();
-                                // ARC-DEV-333 (B48): only when named, a take without room in the hero's grid is refused and the rest stays in the body.
-                                if (only?.Contains("loot-room") == true) await RunAreaLootRoomSmokeAsync();
-                                // ARC-DEV-111: only when named, the interface mode stack through the production keys (SM23).
-                                if (only?.Contains("inv-ui") == true) await RunAreaInterfaceModesSmokeAsync();
-                                // ARC-DEV-339 (B54): only when named, the inventory window's arrange button lays the hero's items out by rows, then by columns (--hero); it runs after inv-ui on purpose: run before it in one process, the edge-scroll check of inv-ui failed once (cause not found).
-                                if (only?.Contains("inv-arrange") == true) await RunAreaInvArrangeSmokeAsync();
-                                // ARC-SCRIPT-046: only when named, Virgil stepping onto the plane wreck tile opens his conversation (main map, Crash Site).
-                                if (only?.Contains("wreck") == true) await RunAreaWreckTileSmokeAsync();
-                                // ARC-SCRIPT-052: only when named, Virgil stepping onto the altar tile opens his altar talk (--sector 1452,1291).
-                                if (only?.Contains("altar") == true) await RunAreaAltarTileSmokeAsync();
-                                // ARC-DEV-138: a used door closes by itself after the original's interval and the Esc menu stops it (SM10; the map battery runs it after the portal stage).
-                                // ARC-RENDER-3063: the town-map render's capture (ARC_TOWNCAP names its job; the door-close stage selects the run).
-                                if (TownCaptureJob(only!) is { } towncap) await RunTownCaptureAsync(towncap);
-                                if (Stage("door-close") && !_townCaptured) RunAreaDoorCloseSmoke();
-                                // ARC-UI-057: the hovered object's highlight and message-window description alone (the map battery runs it too).
-                                if (Stage("hover")) await RunAreaHoverWindowSmokeAsync();
-                                // ARC-DEV-051: the bug report alone (the map battery runs it last).
-                                if (Stage("report")) { await RunAreaBugReportSmokeAsync(); await RunAreaOwnerQaSmokeAsync(); await RunAreaPerfOverlaySmokeAsync(); await RunAreaQuitSmokeAsync(); }
-                                // ARC-DEV-209 (MIG14 S3, GT49): only when named, an NPC the AI host walks across a closed door opens it first, and it runs last of the window stages because it leaves a door open (AI on, --hero, --sector 1409,1314).
-                                if (only?.Contains("npc-door") == true) await RunAreaNpcDoorSmokeAsync();
-                                // ARC-WORLD-2792: only when named, the roof covers an AI-walked NPC by the tile it stands on now (main map, --sector 1450,1323).
-                                if (only?.Contains("npc-roof") == true) await RunAreaNpcRoofSmokeAsync();
-                            }
-                        }
-                        else await RunAreaSmokeAsync(result);
-                        // S5 must observe the retired generation become
-                        // collectable; this frame may not keep it reachable.
-                        result = null;
-                        if (_readyMapName is null || Stage("resources")) await RunAreaResourcesAsync();
-                        // ARC-MAGIC-042 (T-m1): only when named (with --hero), a creature item thrown from the pack becomes a critter that follows the hero, or one that attacks everyone around it. ARC-DEV-1187: it runs before the stages that move the window (transfer, roundtrip, stream): with the AI on, the hero it throws from stands where the first window's wolves are, and after the stream's move it stood among other ones that killed it.
-                        if (_readyMapName is not null && only?.Contains("creature-item") == true) await RunAreaCreatureItemSmokeAsync();
-                        // ARC-WORLD-031: last, because a transfer to another map publishes a new scene.
-                        // ARC-DEV-116: the follower-home stage (only when named) is that same carry, with the former follower's homecoming after its jump smoke.
-                        if (_readyMapName is not null && (Stage("transfer") || only?.Contains("follower-home") == true)) { await RunAreaMapCompanionSmokeAsync(); await RunAreaMapTransferSmokeAsync(); }
-                        // ARC-RENDER-024: on a window map, into an interior and back by its exits.
-                        if (_readyMapName is not null && Stage("roundtrip")) await RunAreaMapRoundTripSmokeAsync();
-                        // ARC-RENDER-024: last on a window map, as the window it ends on holds no exit to use afterwards.
-                        if (_readyMapName is not null && Stage("stream")) await RunAreaMapStreamSmokeAsync();
-                        // ARC-COMBAT-024: only when named, a window published while the hero is dead (last: the hero stays dead).
-                        if (_readyMapName is not null && only?.Contains("dead-window") == true) await RunAreaDeadHeroWindowSmokeAsync();
-                        // ARC-WORLD-042: only when named, a long walk across the main map by its window route.
-                        if (_readyMapName is not null && only?.Contains("walk") == true) await RunAreaMapWalkSmokeAsync();
-                        // ARC-DEV-247 (B43, B44, SM17): only when named (with --hero), the hero's click on each barrel of the map walks only over Open steps, by a short route, and opens the search.
-                        if (_readyMapName is not null && only?.Contains("route-barrel") == true) await RunAreaRouteBarrelSmokeAsync();
-                        // ARC-DEV-249 (B14, SM12): only when named (with --hero), a real grenade thrown from the pack explodes where it lands, hurts the NPCs around and is gone.
-                        if (_readyMapName is not null && only?.Contains("grenade") == true) await RunAreaGrenadeSmokeAsync();
-                        // ARC-RENDER-1170: only when named (with --hero, and ffmpeg installed), the movie player on two generated test movies: the screen, the frozen clocks, the key skip, the failures that must not hang.
-                        if (_readyMapName is not null && only?.Contains("movies") == true) await RunAreaMoviesSmokeAsync();
-                        // ARC-DEV-282: only when named (with --hero), an NPC archer of the map shoots the hero: the arrow flies as a projectile and strikes through the AI host.
-                        if (_readyMapName is not null && only?.Contains("npc-shot") == true) await RunAreaNpcShotSmokeAsync();
-                        // ARC-AI-1757: only when named (with --hero), an NPC put into COMBAT_FOCUS on a scenery or container of the map by the object's attack event fights it, damages it and drops the focus when it is busted.
-                        if (_readyMapName is not null && only?.Contains("npc-object") == true) await RunAreaNpcObjectFocusSmokeAsync();
-                        // ARC-DEV-1762: only when named (with --hero), an NPC that wields a throwing dagger throws it at the hero: the flight launches, the check plays out, the dagger lands and nothing stays in flight.
-                        if (_readyMapName is not null && only?.Contains("npc-throw") == true) await RunAreaNpcThrowSmokeAsync();
-                        // ARC-UI-048: after the stream, as the landing loads the start map around another place.
-                        if (_readyMapName is not null && Stage("worldmap")) await RunAreaWorldMapSmokeAsync();
-                        // ARC-DEV-050: only when named (with --debug-mode), the debug teleport from this map to a far area.
-                        if (_readyMapName is not null && only?.Contains("debug-travel") == true) await RunAreaDebugTravelSmokeAsync();
-                        // ARC-DEV-170 (B05): only when named (with --debug-mode and --hero), a joined speaker, the window moved to a far area and a quick load there (SM01).
-                        if (_readyMapName is not null && only?.Contains("follower-far") == true) await RunAreaFollowerFarSmokeAsync();
-                        // ARC-MAGIC-1147 (MT16, TP6-TP9): only when named (with --hero), the same companion carried by a Teleportation cast's pick on the world map.
-                        if (_readyMapName is not null && only?.Contains("teleport-follow") == true) await RunAreaFollowerFarSmokeAsync(viaSpell: true);
-                        // ARC-WORLD-2261 (TT20): only when named (with --hero, the town), the hero's teleport from a deferred call, with a conversation open and without: queued as a script transfer, applied at the next frame.
-                        if (_readyMapName is not null && only?.Contains("talk-teleport") == true) await RunAreaTalkTeleportSmokeAsync();
-                        // ARC-SCRIPT-4144: only when named (with --hero, the town), the first talk with the doctor ends with his walk to the bank.
-                        // ARC-DEV-305 (B01, B36): only when named (with --debug-mode and --hero), what the hero took and made survives the window move and a quick load (SM02).
-                        if (_readyMapName is not null && only?.Contains("inv-carry") == true) await RunAreaInvCarrySmokeAsync();
-                        // ARC-WORLD-3122: only when named (with --hero, a main-map window with an exit), the items the hero took stay hidden and unpickable after a map exit and the exit back.
-                        if (_readyMapName is not null && only?.Contains("take-return") == true) await RunAreaTakeReturnSmokeAsync();
-                        // ARC-RENDER-027: only when named, every map of the catalogue in turn (last: it leaves the last map shown).
-                        if (only?.Contains("census") == true) await RunAreaMapCensusAsync();
-                        stageClock.Finish();
-                        GetTree().Quit(0);
-                    }
-                    else await RunWorldNativeSmokeAsync(result);
-                }
-                catch (TerrainViewerException exception)
-                {
-                    // All failures after ready publication while exercising a
-                    // native-smoke frame are readback failures.  Preserve the
-                    // load's reached aggregates rather than reverting to zero.
-                    throw new TerrainViewerException(exception.Error with
-                    {
-                        Stage = TerrainViewerFailureStage.Readback,
-                        Progress = result is null ? TerrainViewerProgress.Empty : ProgressFromResult(result)
-                    });
-                }
-                finally { stageClock?.Finish(); }
-            }
+            // ARC-DEV-4425: the smoke stages are the derived tool app's; this class has none.
+            var smoke = !_exiting && _nativeSmoke && orchestrateSmoke ? RunToolSmokeAsync(arguments, result) : null;
+            // A smoke must observe the retired generation become collectable: this frame may not keep it reachable.
+            result = null;
+            if (smoke is not null) await smoke;
             GD.Print($"ARC-RENDER-004 load stage=complete generation={requestGeneration}");
         }
         catch (OperationCanceledException)
@@ -538,7 +279,7 @@ public partial class TerrainViewerApp : Node
     /// synthetic harness. It uploads decoded bytes only into the texture cache
     /// and retains scalar/current-plan state after the local result is gone.
     /// </summary>
-    private void PublishReadyResult(TerrainViewerArguments arguments, TerrainLoadResult result)
+    private protected void PublishReadyResult(TerrainViewerArguments arguments, TerrainLoadResult result)
     {
         if (result.Area is not null) { PublishAreaReady(arguments, result); return; }
         _cache.Upload(result.Textures);
@@ -570,7 +311,7 @@ public partial class TerrainViewerApp : Node
         GD.Print($"ARC-WORLD-003 ready terrain={result.ResolvedCount}/{result.TileCount}/{result.FacadeCount} static={_readyStaticAdmittedCount} actor-textures={result.ActorTextures.Count} viewport={WorldViewport.X}x{WorldViewport.Y} display={DisplayServer.GetName()} test={SelfTestBootstrap || _nativeSmoke} cardinal-profile={result.TraversalSnapshot?.ProfileId} parity=NOT_VERIFIED");
     }
 
-    private void ClearPublishedScene()
+    private protected void ClearPublishedScene()
     {
         RetireWorldLifecycle();
         _worldActor.DisposeSession(); _worldGridInput = new();
@@ -587,7 +328,7 @@ public partial class TerrainViewerApp : Node
     }
 
     /// <summary>Sole failure publication route for normal loads and self-test injection.</summary>
-    private void PublishFailure(TerrainViewerMode mode, TerrainViewerError error)
+    private protected void PublishFailure(TerrainViewerMode mode, TerrainViewerError error)
     {
         _lastPublishedFailure = $"{error.Stage}/{error.Code}";
         EarlyMenuSceneFailed();
@@ -600,49 +341,6 @@ public partial class TerrainViewerApp : Node
         ShowFailureStatus(mode, error);
     }
 
-    internal void ConfigureSelfTestTextureCache(Func<Image, ImageTexture> createTexture, Action<ImageTexture> disposeTexture)
-    {
-        if (!SelfTestBootstrap || IsInsideTree())
-            throw new InvalidOperationException("Texture-cache injection is limited to an unready self-test bootstrap.");
-        ArgumentNullException.ThrowIfNull(createTexture);
-        ArgumentNullException.ThrowIfNull(disposeTexture);
-        _cache.Dispose();
-        _cache = new TerrainTextureCache(createTexture, disposeTexture);
-    }
-
-    internal void PublishSyntheticForSelfTest(TerrainViewerArguments arguments, TerrainLoadResult result)
-    {
-        if (!SelfTestBootstrap) throw new InvalidOperationException("Synthetic publication is limited to the internal self-test bootstrap.");
-        ClearPublishedScene();
-        try { PublishReadyResult(arguments, result); }
-        catch (TerrainViewerException exception) { PublishFailure(arguments.Mode, exception.Error); throw; }
-        catch
-        {
-            var error = new TerrainViewerError(TerrainViewerErrorCode.RenderFailure, Stage: TerrainViewerFailureStage.Upload,
-                Progress: ProgressFromResult(result));
-            PublishFailure(arguments.Mode, error);
-            throw;
-        }
-    }
-
-    /// <summary>Self-test calls the production clear route used by reload and failure.</summary>
-    internal void ClearSyntheticForSelfTest()
-    {
-        if (!SelfTestBootstrap) throw new InvalidOperationException("Synthetic clearing is limited to the internal self-test bootstrap.");
-        ClearPublishedScene();
-    }
-
-    internal void PublishSyntheticFailureForSelfTest(TerrainViewerMode mode, TerrainViewerError error)
-    {
-        if (!SelfTestBootstrap) throw new InvalidOperationException("Synthetic failure is limited to the internal self-test bootstrap.");
-        PublishFailure(mode, error);
-    }
-
-    internal TerrainViewerSelfTestSnapshot GetSelfTestSnapshot()
-        => new(_readyActor, _readyActorInput, _cache.Count, _cache.CreatedCount, _cache.DisposedCount, _hud?.Text ?? string.Empty,
-            _hud?.GlobalPosition ?? Vector2.Zero, _camera?.State.X ?? 0, _camera?.State.Y ?? 0, _camera?.State.Zoom ?? 0,
-            _canvas?.GetGlobalTransformWithCanvas() ?? Transform2D.Identity);
-
     private static (bool Enabled, string? ScreenshotPath) TakeNativeSmokeArguments(List<string> args)
     {
         var enabled = args.Remove("--native-smoke");
@@ -653,273 +351,6 @@ public partial class TerrainViewerApp : Node
         args.RemoveAt(screenshotIndex + 1);
         args.RemoveAt(screenshotIndex);
         return (enabled, screenshotPath);
-    }
-
-    private async Task AssertRepresentativeProductionCanvasAsync(TerrainLoadResult result)
-    {
-        var expected = new[]
-        {
-            (392, 4587, 0, new TerrainRect(-79, 280, 78, 40), new TerrainRect(0, 0, 78, 40), new TerrainRect(-79, 280, 78, 40), false),
-            (573, 4587, 0, new TerrainRect(-2119, 1380, 78, 40), new TerrainRect(0, 0, 78, 40), new TerrainRect(-2119, 1380, 78, 40), true),
-            (821, 4577, 0, new TerrainRect(-1639, 1300, 78, 40), new TerrainRect(0, 0, 78, 40), new TerrainRect(-1639, 1300, 78, 40), true),
-            (18, 4490, 0, new TerrainRect(-719, 360, 78, 40), new TerrainRect(0, 0, 78, 40), new TerrainRect(-719, 360, 78, 40), false),
-            (2075, 90, 0, new TerrainRect(201, 1180, 80, 40), new TerrainRect(0, 0, 78, 40), new TerrainRect(201, 1180, 78, 40), false),
-            (2011, 90, 1, new TerrainRect(161, 1160, 80, 40), new TerrainRect(0, 0, 78, 40), new TerrainRect(161, 1160, 78, 40), false),
-            (1947, 90, 2, new TerrainRect(121, 1140, 80, 40), new TerrainRect(0, 0, 78, 40), new TerrainRect(121, 1140, 78, 40), false),
-        };
-        foreach (var literal in expected)
-        {
-            var command = result.Plan.Commands.SingleOrDefault(candidate => candidate.Ordinal == literal.Item1);
-            if (command is null || command.TextureKey.DatOrdinal != literal.Item2 || command.TextureKey.FrameIndex != literal.Item3
-                || command.Footprint != literal.Item4 || command.Source != literal.Item5 || command.Destination != literal.Item6 || command.FlipX != literal.Item7
-                || !result.Textures.TryGetValue(command.TextureKey, out var decoded) || !TryFindOpaqueDecodedPixel(decoded, command.Source, out var sourcePixel))
-                throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.RenderFailure));
-            var viewport = new SubViewport { Size = new Vector2I(command.Destination.Width + 2, command.Destination.Height + 2), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-            var isolated = new TerrainCanvas { Position = new Vector2(1 - command.Destination.X, 1 - command.Destination.Y) };
-            viewport.AddChild(isolated);
-            AddChild(viewport);
-            isolated.Publish(result.Plan.Isolate(command.Ordinal), _cache);
-            await NextFrameAsync();
-            using var image = viewport.GetTexture().GetImage();
-            var offsetX = sourcePixel.X - command.Source.X;
-            if (command.FlipX) offsetX = command.Source.Width - 1 - offsetX;
-            var actual = image.GetPixel(1 + offsetX, 1 + sourcePixel.Y - command.Source.Y);
-            viewport.QueueFree();
-            if (Math.Round(actual.R * 255) != sourcePixel.R || Math.Round(actual.G * 255) != sourcePixel.G
-                || Math.Round(actual.B * 255) != sourcePixel.B || Math.Round(actual.A * 255) != sourcePixel.A
-                || Math.Round(image.GetPixel(0, 0).A * 255) != 0)
-                throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.RenderFailure));
-            GD.Print($"ARC-RENDER-004 representative ordinal={literal.Item1} status=PASS");
-        }
-    }
-
-    private async Task AssertSelectedStaticProductionCanvasAsync(TerrainLoadResult result)
-    {
-        var command = result.StaticPlan?.Commands.LastOrDefault();
-        if (command is null || !result.StaticTextures.TryGetValue(command.TextureKey, out var decoded)
-            || !TryFindOpaqueDecodedPixel(decoded, new TerrainRect(0, 0, decoded.Width, decoded.Height), out var sourcePixel))
-            throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.StaticDecode));
-        var viewport = new SubViewport { Size = new Vector2I(command.Destination.Width + 2, command.Destination.Height + 2), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var isolated = new TerrainCanvas { Position = new Vector2(1 - command.Destination.X, 1 - command.Destination.Y) };
-        viewport.AddChild(isolated);
-        AddChild(viewport);
-        isolated.Publish(DiagnosticScenePlan.Create(result.Plan.Isolate(result.Plan.Commands[0].Ordinal), result.StaticPlan!.Isolate(command.SourceIndex)), _cache);
-        await NextFrameAsync();
-        using var image = viewport.GetTexture().GetImage();
-        var offsetX = command.FlipX ? command.Destination.Width - 1 - sourcePixel.X : sourcePixel.X;
-        var actual = image.GetPixel(1 + offsetX, 1 + sourcePixel.Y);
-        viewport.QueueFree();
-        if (Math.Round(actual.R * 255) != sourcePixel.R || Math.Round(actual.G * 255) != sourcePixel.G
-            || Math.Round(actual.B * 255) != sourcePixel.B || Math.Round(actual.A * 255) != sourcePixel.A)
-            throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.StaticDecode));
-        GD.Print($"ARC-RENDER-004 static production-canvas source-index={command.SourceIndex} status=PASS");
-    }
-
-    /// <summary>Reads the published actor command back from the production canvas: an opaque decoded pixel and the guides.</summary>
-    private async Task AssertActorRasterAsync(TerrainLoadResult result, ActorDiagnosticDrawCommand actor)
-    {
-        if (!result.ActorTextures.TryGetValue(actor.TextureKey, out var decoded)
-            || !TryFindActorRasterPixel(decoded, actor, out var sourcePixel))
-            throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.ActorDecode));
-        var viewport = new SubViewport { Size = new Vector2I(actor.Destination.Width + 12, actor.Destination.Height + 12), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var canvas = new TerrainCanvas { Position = new Vector2(6 - actor.Destination.X, 6 - actor.Destination.Y), ShowActorGuides = true };
-        viewport.AddChild(canvas); AddChild(viewport);
-        canvas.Publish(DiagnosticScenePlan.Create(result.Plan.Isolate(result.Plan.Commands[0].Ordinal), null, _readyActorPlan!), _cache);
-        await NextFrameAsync();
-        await NextFrameAsync();
-        using var image = viewport.GetTexture().GetImage();
-        var sourceX = actor.FlipX ? actor.Destination.Width - 1 - sourcePixel.X : sourcePixel.X;
-        var rgba = image.GetPixel(6 + sourceX, 6 + sourcePixel.Y);
-        var anchor = new Vector2I(6 + (int)(actor.AnchorX - actor.Destination.X), 6 + (int)(actor.AnchorY - actor.Destination.Y));
-        viewport.QueueFree();
-        var spriteMatches = Math.Abs(Math.Round(rgba.R * 255) - sourcePixel.R) <= 1 && Math.Abs(Math.Round(rgba.G * 255) - sourcePixel.G) <= 1
-            && Math.Abs(Math.Round(rgba.B * 255) - sourcePixel.B) <= 1;
-        var yellowGuide = HasGuideColor(image, anchor, true);
-        var magentaOutline = HasGuideColor(image, new Vector2I(6, 6), false);
-        if (!spriteMatches || !yellowGuide || !magentaOutline)
-        {
-            GD.Print($"ARC-RENDER-005 actor native raster requested={actor.RequestedFacing} sprite={spriteMatches} guide={yellowGuide} outline={magentaOutline}");
-            throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.RenderFailure));
-        }
-    }
-
-    private static bool HasGuideColor(Image image, Vector2I center, bool yellow)
-    {
-        for (var y = center.Y - 5; y <= center.Y + 5; y++)
-        {
-            for (var x = center.X - 5; x <= center.X + 5; x++)
-            {
-                if (x < 0 || y < 0 || x >= image.GetWidth() || y >= image.GetHeight()) continue;
-                var pixel = image.GetPixel(x, y);
-                if (yellow ? pixel.R > .9f && pixel.G > .9f && pixel.B < .2f : pixel.R > .9f && pixel.G < .2f && pixel.B > .9f)
-                    return true;
-            }
-        }
-        return false;
-    }
-
-    private static bool TryFindOpaqueDecodedPixel(DecodedTerrainTexture texture, TerrainRect source, out TerrainTexturePixel pixel)
-        => TryFindOpaqueDecodedPixel(texture.Width, texture.Height, texture.Rgba, source, out pixel);
-
-    private static bool TryFindOpaqueDecodedPixel(DecodedStaticTexture texture, TerrainRect source, out TerrainTexturePixel pixel)
-        => TryFindOpaqueDecodedPixel(texture.Width, texture.Height, texture.Rgba, source, out pixel);
-
-    /// <summary>
-    /// Original-data native smoke derives one opaque actor texel only after
-    /// excluding the diagnostic rectangle and anchor-cross pixels that paint
-    /// later than the sprite. This preserves an actual sprite/reflection
-    /// readback for each path instead of accidentally sampling a guide.
-    /// </summary>
-    private static bool TryFindActorRasterPixel(DecodedActorTexture texture, ActorDiagnosticDrawCommand actor, out TerrainTexturePixel pixel)
-    {
-        for (var y = 0; y < texture.Height; y++)
-        {
-            for (var x = 0; x < texture.Width; x++)
-            {
-                var offset = ((y * texture.Width) + x) * 4;
-                if (texture.Rgba[offset + 3] == 0) continue;
-                var destinationX = actor.FlipX ? actor.Destination.Width - 1 - x : x;
-                var worldX = actor.Destination.X + destinationX;
-                var worldY = actor.Destination.Y + y;
-                var onOutline = worldX == actor.Destination.X || worldX == actor.Destination.X + actor.Destination.Width - 1
-                    || worldY == actor.Destination.Y || worldY == actor.Destination.Y + actor.Destination.Height - 1;
-                var onAnchorCross = (worldX == actor.AnchorX && Math.Abs(worldY - actor.AnchorY) <= 4)
-                    || (worldY == actor.AnchorY && Math.Abs(worldX - actor.AnchorX) <= 4);
-                if (onOutline || onAnchorCross) continue;
-                pixel = new TerrainTexturePixel(x, y, texture.Rgba[offset], texture.Rgba[offset + 1], texture.Rgba[offset + 2], texture.Rgba[offset + 3]);
-                return true;
-            }
-        }
-        pixel = default;
-        return false;
-    }
-
-    private static bool TryFindOpaqueDecodedPixel(int width, int height, byte[] rgba, TerrainRect source, out TerrainTexturePixel pixel)
-    {
-        pixel = default;
-        for (var y = source.Y; y < source.Y + source.Height; y++)
-        {
-            for (var x = source.X; x < source.X + source.Width; x++)
-            {
-                if (x < 0 || y < 0 || x >= width || y >= height) continue;
-                var offset = ((y * width) + x) * 4;
-                if (rgba[offset + 3] == 0) continue;
-                pixel = new TerrainTexturePixel(x, y, rgba[offset], rgba[offset + 1], rgba[offset + 2], rgba[offset + 3]);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private async Task NextFrameAsync()
-    {
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-    }
-
-    private async Task<bool> CaptureAndValidateSmokeFrameAsync(Vector2I expectedSize, int commandCount, int textureCount)
-    {
-        await NextFrameAsync();
-        using var screenshot = GetViewport().GetTexture().GetImage();
-        var actualSize = new Vector2I(screenshot.GetWidth(), screenshot.GetHeight());
-        if (_nativeSmokeScreenshot is not null)
-        {
-            var requested = Path.GetFullPath(_nativeSmokeScreenshot);
-            var directory = Path.GetDirectoryName(requested);
-            if (string.IsNullOrWhiteSpace(directory)) throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.RenderFailure));
-            Directory.CreateDirectory(directory);
-            var stem = Path.GetFileNameWithoutExtension(requested);
-            var extension = Path.GetExtension(requested);
-            var output = Path.Combine(directory, $"{stem}-requested-{expectedSize.X}x{expectedSize.Y}-actual-{actualSize.X}x{actualSize.Y}{extension}");
-            if (screenshot.SavePng(output) != Error.Ok) throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.RenderFailure));
-        }
-        if (actualSize != expectedSize)
-        {
-            GD.Print($"ARC-RENDER-004 native-smoke result status=NOT_VERIFIED requested={expectedSize.X}x{expectedSize.Y} actual={actualSize.X}x{actualSize.Y} reason=display-clamp");
-            return false;
-        }
-        var stableCounts = _canvas!.CommandCount == commandCount && _cache.Count == textureCount;
-        var hudReadable = !string.IsNullOrWhiteSpace(_hud?.Text) && _hud.GlobalPosition == new Vector2(16, 16) && HasReadyHudContent(textureCount);
-        // At fitted zoom a particular edge texel can be downsampled away.
-        // WORLD requires an opaque decoded texel surviving the actual window,
-        // just as the static oracle does; never infer pixels from dimensions.
-        var terrainLandmarkFound = _canvas.TryGetOpaqueLandmark(candidate => TryAssertLandmark(screenshot, candidate), out var terrainLandmark);
-        var terrainLandmarkMatches = terrainLandmarkFound && TryAssertLandmark(screenshot, terrainLandmark);
-        TerrainCanvasLandmark staticLandmark = default;
-        // Camera Fit can downsample an arbitrary source texel away. Choose an
-        // opaque pixel of the final static command that survives the actual
-        // exact-size production screenshot, then assert its decoded RGBA.
-        var staticLandmarkFound = _canvas.TryGetOpaqueStaticLandmark(candidate => TryAssertLandmark(screenshot, candidate), out staticLandmark);
-        // The exact-size production frame itself must carry both semantic
-        // landmarks. The pass-difference check below is only a supplementary
-        // control, not a substitute for the selected static pixel oracle.
-        var staticLandmarkMatches = staticLandmarkFound && TryAssertLandmark(screenshot, staticLandmark);
-        // Difference is an independent control only.  It is deliberately not
-        // used as a proxy for the selected RGBA landmark assertion above.
-        var staticPassDiffers = staticLandmarkMatches && await HasStaticDifferenceInFullSceneAsync(screenshot, staticLandmark);
-        GD.Print($"ARC-RENDER-004 native-smoke readback stable={stableCounts} hud={hudReadable} terrain={terrainLandmarkMatches} static={staticLandmarkMatches} static-landmark={staticLandmarkFound} static-index={staticLandmark.Ordinal} static-difference={staticPassDiffers}");
-        if (!stableCounts || !hudReadable || !terrainLandmarkMatches || !staticLandmarkMatches)
-            throw new TerrainViewerException(new TerrainViewerError(TerrainViewerErrorCode.RenderFailure));
-        return true;
-    }
-
-    private async Task<bool> HasStaticDifferenceInFullSceneAsync(Image combined, TerrainCanvasLandmark? selectedLandmark = null)
-    {
-        // Keep the exact-size production combined frame above as the terrain
-        // preservation evidence, then render the same canvas/camera/viewport
-        // without only its static pass. A differing pixel proves that an
-        // admitted static object is present in that full production viewport,
-        // without treating an isolated subviewport as the scene oracle.
-        _canvas!.SetStaticVisibilityForReadback(false);
-        try
-        {
-            await NextFrameAsync();
-            using var withoutStatics = GetViewport().GetTexture().GetImage();
-            if (withoutStatics.GetWidth() != combined.GetWidth() || withoutStatics.GetHeight() != combined.GetHeight()) return false;
-            var point = selectedLandmark is TerrainCanvasLandmark landmark
-                ? _canvas.GetGlobalTransformWithCanvas() * new Vector2(landmark.WorldX, landmark.WorldY)
-                : Vector2.Zero;
-            var left = selectedLandmark is null ? 0 : Math.Max(0, (int)Math.Round(point.X) - 2);
-            var top = selectedLandmark is null ? 0 : Math.Max(0, (int)Math.Round(point.Y) - 2);
-            var right = selectedLandmark is null ? combined.GetWidth() : Math.Min(combined.GetWidth(), (int)Math.Round(point.X) + 3);
-            var bottom = selectedLandmark is null ? combined.GetHeight() : Math.Min(combined.GetHeight(), (int)Math.Round(point.Y) + 3);
-            for (var y = top; y < bottom; y++)
-            {
-                for (var x = left; x < right; x++)
-                {
-                    if (combined.GetPixel(x, y) != withoutStatics.GetPixel(x, y)) return true;
-                }
-            }
-            return false;
-        }
-        finally
-        {
-            _canvas.SetStaticVisibilityForReadback(true);
-            await NextFrameAsync();
-        }
-    }
-
-    private bool TryAssertLandmark(Image screenshot, TerrainCanvasLandmark landmark)
-    {
-        // Read TerrainCanvas's actual canvas transform rather than duplicating
-        // Camera2D zoom/centering arithmetic in the smoke oracle.
-        var point = _canvas!.GetGlobalTransformWithCanvas() * new Vector2(landmark.WorldX, landmark.WorldY);
-        var x = (int)Math.Round(point.X);
-        var y = (int)Math.Round(point.Y);
-        for (var sampleY = y - 2; sampleY <= y + 2; sampleY++)
-        {
-            for (var sampleX = x - 2; sampleX <= x + 2; sampleX++)
-            {
-                if (sampleX < 0 || sampleY < 0 || sampleX >= screenshot.GetWidth() || sampleY >= screenshot.GetHeight()) continue;
-                var actual = screenshot.GetPixel(sampleX, sampleY);
-                // The full-window renderer can round sRGB upload/readback by
-                // one channel step; require the same opaque decoded landmark
-                // while allowing that documented transport quantization only.
-                if (Math.Abs(Math.Round(actual.R * 255) - landmark.R) <= 1 && Math.Abs(Math.Round(actual.G * 255) - landmark.G) <= 1
-                    && Math.Abs(Math.Round(actual.B * 255) - landmark.B) <= 1 && Math.Abs(Math.Round(actual.A * 255) - landmark.A) <= 1) return true;
-            }
-        }
-        return false;
     }
 
     public override void _Process(double delta)
@@ -985,7 +416,7 @@ public partial class TerrainViewerApp : Node
         RefreshReadyStatus();
     }
 
-    private void RefreshReadyStatus()
+    private protected void RefreshReadyStatus()
     {
         if (_readySourceId is null || _camera is null) return;
         if (PaletteOpen) BindVisualPalette(); // a switch commits between frames (ARC-UI-006)
@@ -1013,12 +444,8 @@ public partial class TerrainViewerApp : Node
         _readyElapsedMilliseconds = 0;
     }
 
-    private bool HasReadyHudContent(int textureCount)
-        => _hud?.Text.Contains($"zoom {FormatZoom(_camera!.State.Zoom)}", StringComparison.Ordinal) == true
-            && _hud.Text.Contains($"cache {textureCount}", StringComparison.Ordinal);
-
     private static string ModeName(TerrainViewerMode? mode) => mode switch { TerrainViewerMode.Area => "area", TerrainViewerMode.WorldDiagnostic => "world-diagnostic", _ => "unresolved" };
-    private static TerrainViewerProgress ProgressFromResult(TerrainLoadResult result)
+    private protected static TerrainViewerProgress ProgressFromResult(TerrainLoadResult result)
         => result.Area is not null ? TerrainViewerProgress.Empty : new(result.ResolvedCount, result.TileCount, result.FacadeCount,
             result.StaticCensusCount, result.StaticPlan?.Commands.Count ?? 0, result.StaticOutsideScopeCount);
     private static string FormatFailure(TerrainViewerMode mode, TerrainViewerError error)
@@ -1031,7 +458,7 @@ public partial class TerrainViewerApp : Node
         var progress = error.SafeProgress;
         ShowFailure($"Diagnostic mode {ModeName(mode)} | failure stage={error.Stage} code={error.Code} | terrain {progress.TerrainResolved}/{progress.TerrainTiles}/{progress.TerrainFacades} | static census {progress.StaticCensus}/admitted {progress.StaticAdmitted}/outside-scope {progress.StaticOutsideScope}");
     }
-    private static string FormatZoom(double zoom) => zoom.ToString("0.###", CultureInfo.InvariantCulture);
+    private protected static string FormatZoom(double zoom) => zoom.ToString("0.###", CultureInfo.InvariantCulture);
     private void ShowStatus(string text) => _hud?.SetDiagnosticText(text, _nativeSmoke || SelfTestBootstrap);
     // ARC-DEV-052: a failure stays on screen as a line of its own while the panel is hidden.
     // ARC-DEV-059: it is printed too, so `./arcanum run` sees a start that failed (the HUD alone is not in the log);

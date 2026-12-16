@@ -38,14 +38,14 @@ public partial class TerrainViewerApp
     private GameSaveLibrary? _saveLibrary;
     private GameSaveLibrary? _mapSaveLibrary;
     // The native smoke writes to its own temporary folder, never to the player's saves.
-    private GameSaveLibrary? _saveLibraryForSelfTest;
-    private readonly QuickKeyGate _quickKeys = new();
-    private string? _quickSaveStatus;
+    private protected GameSaveLibrary? _saveLibraryForSelfTest;
+    private protected readonly QuickKeyGate _quickKeys = new();
+    private protected string? _quickSaveStatus;
 
-    private enum QuickBusy { None, NoActor, Lifecycle, TransferPending, MapLoading, LoadPending }
+    private protected enum QuickBusy { None, NoActor, Lifecycle, TransferPending, MapLoading, LoadPending }
 
     // ARC-DEV-407: the folder follows the launch map, so the menu's Load Game before the start map has loaded reads the map saves.
-    private GameSaveLibrary SaveLibrary => _saveLibraryForSelfTest ?? (AreaSaveFolder.UsesMapFolder(_readyMapName, _launchArguments?.AreaMapName)
+    private protected GameSaveLibrary SaveLibrary => _saveLibraryForSelfTest ?? (AreaSaveFolder.UsesMapFolder(_readyMapName, _launchArguments?.AreaMapName)
         ? _mapSaveLibrary ??= new(SaveDirectory(MapQuickSaveDirectory))
         : _saveLibrary ??= new(SaveDirectory(QuickSaveDirectory)));
 
@@ -56,7 +56,7 @@ public partial class TerrainViewerApp
         ? System.IO.Path.Combine(ViewerAutomatedStorage.Folder(), ViewerStoragePaths.RelativeUserPath(user)) : ProjectSettings.GlobalizePath(user);
 
     // Map mode (ARC-RENDER-017) never touches the player's Crash Site quick save slot: it has its own (ARC-WORLD-038).
-    private bool QuickKeysActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
+    private protected bool QuickKeysActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
     /// <summary>Routes F7/F8 while quick save/load is available (<see cref="QuickKeyGate"/>). Returns true when the
     /// key belongs to it, so it is not reported as a reserved, unimplemented original key. An open dialog takes every
@@ -95,7 +95,7 @@ public partial class TerrainViewerApp
         QuickSave();
     }
 
-    private QuickBusy QuickBusyReason()
+    private protected QuickBusy QuickBusyReason()
     {
         if (_worldActor.Session is not AreaGridSession || _readyArea is null) return QuickBusy.NoActor;
         if (_worldLifecycleSession is not null || _worldResetPending || _worldReloadPending) return QuickBusy.Lifecycle;
@@ -105,7 +105,7 @@ public partial class TerrainViewerApp
         return QuickBusy.None;
     }
 
-    private static string Describe(QuickBusy busy) => busy switch
+    private protected static string Describe(QuickBusy busy) => busy switch
     {
         QuickBusy.NoActor => "no area actor",
         QuickBusy.Lifecycle => "reset/reload in progress",
@@ -115,10 +115,10 @@ public partial class TerrainViewerApp
         _ => "ready",
     };
 
-    private int CurrentAreaMap => _areaTransitions?.CurrentMap ?? _readyArea!.Snapshot.RuntimeMap;
+    private protected int CurrentAreaMap => _areaTransitions?.CurrentMap ?? _readyArea!.Snapshot.RuntimeMap;
 
     /// <summary>F7: the auto slot, described "Auto-Save" as the original's F7 save, with a preview of the screen as it is.</summary>
-    private void QuickSave()
+    private protected void QuickSave()
     {
         RecordEvidence(EvidenceCommand.QuickSave); // ARC-GPAD-1376
         SaveGame(GameSaveLibrary.AutoName, GameSaveLibrary.AutoDescription, CaptureSaveThumbnail(), "F7 ", AreaSaveMessageRoute.QuickKey);
@@ -128,7 +128,7 @@ public partial class TerrainViewerApp
     /// The HUD and the log say what happened; the written save's name, or null when nothing was saved.</summary>
     /// <param name="messages">ARC-DEV-168: the original's messages in the message window (F7's notes, the save window's result);
     /// none for a save that is not a player's (a smoke, a test). A refusal of the viewer's own posts none: the original has none.</param>
-    private string? SaveGame(string? name, string description, byte[]? thumbnail, string prefix, AreaSaveMessageRoute messages = AreaSaveMessageRoute.None)
+    private protected string? SaveGame(string? name, string description, byte[]? thumbnail, string prefix, AreaSaveMessageRoute messages = AreaSaveMessageRoute.None)
     {
         var busy = QuickBusyReason();
         if (busy != QuickBusy.None && !SaveGoesBeforeTeleport(busy, messages)) { SetQuickStatus(prefix + "save refused: " + Describe(busy)); return null; }
@@ -214,7 +214,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-168: the texts of the save and load messages, read from the game's <c>MainMenu.mes</c> once a run.</summary>
-    private AreaMainMenuTexts SaveMessageTexts() => MainMenuTexts(_arguments ?? _launchArguments!);
+    private protected AreaMainMenuTexts SaveMessageTexts() => MainMenuTexts(_arguments ?? _launchArguments!);
 
     /// <summary>ARC-DEV-168 (B35): a load's messages (<see cref="AreaSaveMessages"/>): its result, then for F8 the completion note.
     /// A load that read hands the message window to the loaded session first, so the replaced session's entries go and the result stays.</summary>
@@ -229,7 +229,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The location a save names: the map mode's map, else the Crash Site or its cave.</summary>
     // ARC-DEV-050: a save made in debug mode says so in its location.
-    private string SaveLocation() => ViewerDebugMode.MarkLocation(_readyMapName ?? (InCave ? "Crash Site cave" : "Crash Site"), DebugMode);
+    private protected string SaveLocation() => ViewerDebugMode.MarkLocation(_readyMapName ?? (InCave ? "Crash Site cave" : "Crash Site"), DebugMode);
 
     /// <summary>A PNG of the frame on screen fitted into the original's fixed 468×300 preview (SL8), or null when the frame cannot be
     /// read (a headless run).</summary>
@@ -253,7 +253,7 @@ public partial class TerrainViewerApp
 
     /// <summary>F8: the newest save of the list (the original's latest-save helper), the auto slot only when it is the newest.</summary>
     // ARC-DEV-168: with no save listed the original's quick load returns before the load function, so F8 posts its two notes and no result.
-    private void QuickLoad()
+    private protected void QuickLoad()
     {
         RecordEvidence(EvidenceCommand.QuickLoad); // ARC-GPAD-1376
         LoadGameShown(SaveLibrary.Latest() is { } latest ? SaveLibrary.Slot(latest.Name) : QuickSaveSlot, "F8 ", null,
@@ -263,7 +263,7 @@ public partial class TerrainViewerApp
     // ARC-UI-1504: the original shows the load screen for every successful load of a save, the map already open too (ledger LS4: every map open closes the map
     // and reloads its sectors through the clock-ticking loader). A same-map load is one synchronous step, so the screen is raised first and the load runs on
     // a later frame, after the screen was drawn at least once; the load then ends the screen (a save on another map keeps it until that map is there).
-    private sealed class PendingLoad(GameSessionSaveSlot slot, string prefix, AreaHeroLoad? heroTables, AreaLoadMessageRoute messages, Action<bool>? done)
+    private protected sealed class PendingLoad(GameSessionSaveSlot slot, string prefix, AreaHeroLoad? heroTables, AreaLoadMessageRoute messages, Action<bool>? done)
     {
         public GameSessionSaveSlot Slot { get; } = slot;
         public string Prefix { get; } = prefix;
@@ -274,12 +274,12 @@ public partial class TerrainViewerApp
         public int Ticks { get; set; }
     }
 
-    private PendingLoad? _pendingLoad;
+    private protected PendingLoad? _pendingLoad;
 
     // An automated run (self-test, smoke) loads at once, as every smoke that loads expects its result in the same step; the smoke of this change turns the screen on.
-    private bool _loadScreenDeferForSelfTest;
+    private protected bool _loadScreenDeferForSelfTest;
     /// <summary>ARC-UI-1574: the self-test makes the pending load throw, as a faulty load would.</summary>
-    private Action? _pendingLoadFaultForSelfTest;
+    private protected Action? _pendingLoadFaultForSelfTest;
     private bool LoadScreenDeferred => !ViewerAutomatedStorage.Automated || _loadScreenDeferForSelfTest;
 
     /// <summary>The player's load of a save (F8, the load window, the menu's Last Save): like <see cref="LoadGame"/> but behind the load screen. The result goes to
@@ -304,7 +304,7 @@ public partial class TerrainViewerApp
         WorldObservation(RunPendingLoad);
     }
 
-    private void RunPendingLoad()
+    private protected void RunPendingLoad()
     {
         if (_pendingLoad is not { } pending) return;
         _pendingLoad = null;
@@ -340,7 +340,7 @@ public partial class TerrainViewerApp
     /// tables a hero save takes (<see cref="AreaQuickSave.Load"/>), and the loaded hero's own tables are adopted with it.</param>
     /// <param name="messages">ARC-DEV-168: the original's messages in the message window (F8's notes around the result, or the result alone
     /// for the load window and the main menu's last save); none for a load that is not a player's (a smoke, the death reload).</param>
-    private bool LoadGame(GameSessionSaveSlot slot, string prefix, AreaHeroLoad? heroTables = null, AreaLoadMessageRoute messages = AreaLoadMessageRoute.None, bool supersedePending = true)
+    private protected bool LoadGame(GameSessionSaveSlot slot, string prefix, AreaHeroLoad? heroTables = null, AreaLoadMessageRoute messages = AreaLoadMessageRoute.None, bool supersedePending = true)
     {
         using var span = PerfProbe.Span("game.load");
         if (supersedePending) SupersedePendingLoad(prefix);
@@ -422,7 +422,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The maps this run has loaded, by runtime map.</summary>
-    private Dictionary<int, AreaMapRuntime> AreaRuntimes() => _areaTransitions is { } transitions
+    private protected Dictionary<int, AreaMapRuntime> AreaRuntimes() => _areaTransitions is { } transitions
         ? transitions.Maps.ToDictionary(map => map, transitions.Map)
         : new() { [_readyArea!.Snapshot.RuntimeMap] = new(_readyArea.Snapshot, ((AreaGridSession)_worldActor.Session!).Snapshot, ((AreaGridSession)_worldActor.Session!).Chart) };
 
@@ -469,7 +469,7 @@ public partial class TerrainViewerApp
     /// <summary>The one place a running area session is replaced by another (today: quick load). Everything that
     /// uses the session reads <c>_areaSession</c> when it needs it and must not keep the owner, its clock or its flags
     /// across calls: the previous owner is disposed here. A component that mirrors session state rebinds here.</summary>
-    private void ReplaceAreaSession(GameSessionOwner session, IReadOnlyDictionary<int, AreaMapRuntime> maps, int currentMap,
+    private protected void ReplaceAreaSession(GameSessionOwner session, IReadOnlyDictionary<int, AreaMapRuntime> maps, int currentMap,
         AreaConversationHost? talk)
     {
         // Every refusal comes first, then the day/night driver is built: if either refuses, nothing has been swapped.
@@ -513,154 +513,4 @@ public partial class TerrainViewerApp
     private string QuickSaveStatus() => !QuickKeysActive ? ""
         : " | F7 auto-save / F8 load the newest save (" + (AreaSaveFolder.UsesMapFolder(_readyMapName, _launchArguments?.AreaMapName) ? MapQuickSaveDirectory : QuickSaveDirectory) + "; save list in the palette)"
             + (_quickSaveStatus is null ? "" : ": " + _quickSaveStatus);
-
-    // Native observation (ARC-WORLD-011), run after the transition smoke with the exterior published: F7 through the
-    // production key route saves next to the entrance; the entrance takes the actor into the cave; F8 brings the actor
-    // back to the saved cell on the exterior under a new session. F7 under the palette writes nothing; a damaged slot
-    // makes F8 fail and keeps the running session and map. Uses a temporary slot, never the player's quick save.
-    private async Task RunAreaQuickSaveSmokeAsync()
-    {
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-world-011-").FullName;
-        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
-        var messageShift = _messageClockShiftForSelfTest;
-        _worldFocusSimulationForSelfTest = true;
-        _saveLibraryForSelfTest = new(directory);
-        try
-        {
-            static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-WORLD-011 quick save smoke: " + why); }
-            _worldFocused = true; SelectSimulatedPadForSelfTest();
-            var (_, trigger) = _areaTransitions!.Triggers().Single();
-            var exterior = _areaTransitions.Current;
-            Require(exterior.RuntimeMap == 1, "the exterior is published first");
-            var savedCell = UseCell(exterior, new(trigger.WorldX!.Value, trigger.WorldY!.Value));
-            AreaSmokePlace(exterior, savedCell);
-            // ARC-DEV-168 (B34): the message window starts empty and quiet, so F7's notes can be drawn.
-            var messages = SaveMessageTexts();
-            ClearLevelMessages(); _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
-            // ARC-UI-1542 (ledger GB13): the top strip's lit buttons and the Map button's face are part of the save. A quest accepted lights the Logbook
-            // button (the production route: the stamp of the session's logbook), the Map face is turned to the other one, then F7 saves.
-            var lightQuest = Enumerable.Range(1000, 40).First(number => _areaSession!.QueryQuest(number) is null);
-            var faceBefore = _gameBar.Lights.MapMode; var litBefore = _gameBar.Lights.LitMask;
-            var savedFace = faceBefore == AreaLightSlot.TownMap ? AreaLightSlot.WorldMap : AreaLightSlot.TownMap;
-            _gameBar.Lights.SetMapMode(savedFace);
-            var lightSession = _areaSession!; RecordBarLights(lightSession);
-            Require(lightSession.SetQuestState(lightSession.Version, lightQuest, SessionQuestState.Accepted).Disposition == GameSessionDisposition.Changed, "a quest was accepted");
-            for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            // Earlier steps of the smoke may have lit other buttons: the save holds whatever is lit, with the Logbook added.
-            var savedMask = _gameBar.Lights.LitMask;
-            Require(_gameBar.Lights.IsLit(AreaLightSlot.Logbook) && _gameBar.Lights.MapMode == savedFace && savedMask == (litBefore | 1 << (int)AreaLightSlot.Logbook),
-                $"the quest lit the Logbook button: before {litBefore}, now {savedMask}");
-            Require(_areaSession!.QueryBarLights() == new SessionBarLightsState(savedMask, (int)savedFace), "the session holds the lit state for the save: " + _areaSession.QueryBarLights());
-            QuickKey(Key.F7);
-            var slot = _saveLibraryForSelfTest.AutoSlot;
-            Require(slot.Exists && _quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved: " + _quickSaveStatus);
-            Require(_messageLog.Count == 0 && _messageLog.Shown is { Kind: AreaMessageKind.Hover } saved && saved.Title == messages.Text(AreaSaveMessages.SaveCompleted),
-                "F7 ends with the completion note, which is not stored: " + _messageLog.Shown?.Title);
-            // ARC-UI-010: the auto-save carries its details (the original's "Auto-Save" description, the place) for the save list.
-            Require(_saveLibraryForSelfTest.List().Entries is [{ IsAuto: true, Details: GameSaveDetails.Present, Summary.Location: "Crash Site" } auto]
-                && auto.DisplayDescription == GameSaveLibrary.AutoDescription, "the auto-save has its details");
-            var savedWorld = exterior.Chart.ToWorld(savedCell);
-            Require(_areaSession!.QueryActor() is { } placed && placed.Map.RuntimeMap == 1 && placed.Cell == new CellCoord((int)savedWorld.X, (int)savedWorld.Y), "the session holds the saved cell");
-            var savedBytes = System.IO.File.ReadAllBytes(slot.Path);
-            // ARC-UI-004: the items the PC took before the save come back with it (the seeds are attached again).
-            var savedItems = _areaSession.QueryPcInventory().ToArray();
-
-            // Under the palette F7 is ignored and the slot is unchanged.
-            ToggleWorldSettings();
-            Require(WorldModal, "palette opened");
-            QuickKey(Key.F7);
-            ToggleWorldSettings();
-            Require(!WorldModal && _quickSaveStatus?.Contains("ignored", StringComparison.Ordinal) == true, "F7 ignored under the palette: " + _quickSaveStatus);
-            Require(System.IO.File.ReadAllBytes(slot.Path).AsSpan().SequenceEqual(savedBytes), "the palette F7 wrote nothing");
-
-            await UseNextToTriggerAsync(79);
-            Require(_areaTransitions.CurrentMap == 79 && InCave, "the entrance took the actor into the cave");
-            var caveSession = _areaSession;
-            for (var i = 0; i < 3; i++) AreaSmokeFrame();
-            // ARC-UI-1504: the load of the shown map (a cave to its exterior is one map's load) shows the screen first and runs on a later frame.
-            DeferredQuickLoadForSelfTest(Require, "F8 from the cave");
-            Require(_quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
-            Require(!ReferenceEquals(caveSession, _areaSession) && _areaTransitions.CurrentMap == 1 && !InCave && ReferenceEquals(_readyArea, _exteriorArea),
-                "F8 restored the exterior under a new session");
-            // ARC-DEV-168 (B35): the load's result is the window's one stored entry (the replaced session's went with it); the completion note
-            // that follows it is held back by the 3 s rule.
-            Require(_messageLog.Count == 1 && _messageLog.Shown is { Kind: AreaMessageKind.Message } loaded && loaded.Title == messages.Text(AreaSaveMessages.LoadDone),
-                "F8 says the game loaded: " + _messageLog.Shown?.Title);
-            var grid = (AreaGridSession)_worldActor.Session!;
-            Require(grid.State.CommittedCell == savedCell && grid.State.Phase == MovementPhase.Settled, "the actor stands settled on the saved cell");
-            Require(_areaSession!.QueryPcInventory().SequenceEqual(savedItems) && (_inventoryHost is null || _areaSession.QueryMapInventory(new(1)) is not null),
-                "F8 restored the PC's items and re-attached the inventory seeds");
-            for (var frame = 0; frame < 3; frame++)
-            {
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            }
-
-            // ARC-UI-1542: the loaded session shows the Logbook button lit again and the saved Map face; the sector's answer holds no sway until it changes.
-            Require(!ReferenceEquals(caveSession, _areaSession) && _areaSession!.QueryBarLights() is { } restoredLights && restoredLights.LitMask == savedMask && restoredLights.MapMode == (int)savedFace,
-                "the loaded session holds the saved lights: " + _areaSession.QueryBarLights());
-            Require(_gameBar.Lights.LitMask == savedMask && _gameBar.Lights.ArtOf(AreaBarButton.Logbook) == 560 && _gameBar.Lights.MapMode == savedFace,
-                $"F8 brought back the lit buttons {savedMask} (the Logbook among them) and the Map face {savedFace}: lit {_gameBar.Lights.LitMask}, face {_gameBar.Lights.MapMode}");
-            _gameBar.Lights.Light(AreaLightSlot.Logbook, false, true); _gameBar.Lights.SetMapMode(faceBefore); RecordBarLights(_areaSession!); _gameBarPanel?.Render();
-
-            // A damaged slot: F8 fails, the running session and map stay.
-            System.IO.File.WriteAllText(slot.Path, "{\"format\":\"arcanum-steamwoven-session\",");
-            var running = _areaSession; var revision = _areaSession!.Version.Revision;
-            for (var i = 0; i < 3; i++) AreaSmokeFrame();
-            DeferredQuickLoadForSelfTest(Require, "F8 with a damaged slot"); // ARC-UI-1504: the refusal clears the screen and keeps the game
-            Require(_quickSaveStatus?.StartsWith("F8 quick load FAILED: the save file is damaged", StringComparison.Ordinal) == true, "damaged slot reported: " + _quickSaveStatus);
-            Require(_messageLog.Count == 2 && _messageLog.Shown is { Kind: AreaMessageKind.Message } failedLoad && failedLoad.Title == messages.Text(AreaSaveMessages.LoadFailed),
-                "F8 says the load failed: " + _messageLog.Shown?.Title);
-            Require(ReferenceEquals(running, _areaSession) && _areaSession.Version.Revision == revision && _areaTransitions.CurrentMap == 1
-                && ((AreaGridSession)_worldActor.Session!).State.CommittedCell == savedCell, "a failed load changed nothing");
-            // ARC-DEV-168: with no save listed F8 stores no result (the original returns before its load function; only the notes are posted).
-            System.IO.File.Delete(slot.Path);
-            var lastEntry = _messageLog.Shown;
-            for (var i = 0; i < 3; i++) AreaSmokeFrame();
-            QuickKey(Key.F8);
-            Require(_messageLog.Count == 2 && ReferenceEquals(_messageLog.Shown, lastEntry), "F8 with no save stored no result: " + _messageLog.Shown?.Title + " " + _messageLog.Count);
-            GD.Print("ARC-WORLD-011 native-smoke quicksave PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Saved = new { Map = 1, Cell = savedWorld }, SavedBytes = savedBytes.Length, PcItems = savedItems.Length, PaletteIgnored = true, LoadedFromCave = true,
-                DamagedRefused = true, Messages = new { Saved = true, Loaded = true, Failed = true }, Session = _areaSession.Version.Revision }));
-        }
-        finally
-        {
-            if (WorldModal) ToggleWorldSettings();
-            _saveLibraryForSelfTest = null; _quickKeys.Reset();
-            ClearLevelMessages(); _messageClockShiftForSelfTest = messageShift;
-            ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
-            _worldFocused = focused; RestoreWorldTestTime(testTime);
-            System.IO.Directory.Delete(directory, recursive: true);
-        }
-    }
-
-    // ARC-UI-1504: F8 with the load screen on (an automated run loads at once otherwise). The key raises the screen over the game that still runs, one frame
-    // draws it, the next runs the load and ends it; a refused load ends it too.
-    private void DeferredQuickLoadForSelfTest(Action<bool, string> require, string what)
-    {
-        var before = _areaSession; var screens = _transitionLoads;
-        _loadScreenDeferForSelfTest = true;
-        try
-        {
-            QuickKey(Key.F8);
-            require(_pendingLoad is not null && ReferenceEquals(before, _areaSession) && _transitionScreen.Loading && _transitionScreen.Alpha >= 1
-                && _transitionScreen.Picture == AreaLoadPicture.Black && _transitionLoads == screens + 1 && _transitionPanel is { Visible: true }, $"{what}: the load screen shows from the key, before the load runs: pending={_pendingLoad is not null} loads={_transitionLoads - screens}");
-            AreaSmokeFrame();
-            require(_pendingLoad is not null && ReferenceEquals(before, _areaSession) && _transitionScreen.Loading && _transitionPanel is { Visible: true },
-                $"{what}: a frame was drawn with the screen before the session was adopted");
-            AreaSmokeFrame();
-            require(_pendingLoad is null && !_transitionScreen.Covering && _transitionPanel is { Visible: false } && _mapHandoff is null,
-                $"{what}: the load ran and the screen went: shade={_transitionScreen.Shade} loading={_transitionScreen.Loading}");
-            GD.Print($"ARC-UI-1504 {what}: load screen shown for {_transitionLoads - screens} load, ended with the load, session replaced={!ReferenceEquals(before, _areaSession)}");
-        }
-        finally { _loadScreenDeferForSelfTest = false; }
-    }
-
-    // One key press and release through the production keyboard route. ARC-DEV-1913: each event is disposed here, so no
-    // garbage wrapper waits for the finalizer thread while the engine shuts down.
-    private void QuickKey(Key key, bool ctrl = false)
-    {
-        using (var press = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true, CtrlPressed = ctrl }) InputWorld(press);
-        using (var release = new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false, CtrlPressed = ctrl }) InputWorld(release);
-    }
 }

@@ -14,8 +14,8 @@ public partial class TerrainViewerApp
 {
     private AreaKnockbackHost? _knockbackHost;
     // The pushes that began and ended so far, for the smoke: the pushed entity, how it ended, the tiles it was pushed over and the tile it was left on (the NPC's own goals may move it on from there at once, ARC-DEV-294).
-    private readonly List<(string Target, KnockbackOutcome Outcome, IReadOnlyList<CellCoord> Path, CellCoord Tile)> _knockbackEndsForSelfTest = [];
-    private int _knockbackStartsForSelfTest, _knockbackEndCountForSelfTest;
+    private protected readonly List<(string Target, KnockbackOutcome Outcome, IReadOnlyList<CellCoord> Path, CellCoord Tile)> _knockbackEndsForSelfTest = [];
+    private protected int _knockbackStartsForSelfTest, _knockbackEndCountForSelfTest;
     // The log entries already taken (by reference): a cast host's log can be flushed twice (a replaced host's entries after a mark), and a push must not start twice from one entry.
     private readonly HashSet<SpellCastEvent> _knockbackTaken = new(ReferenceEqualityComparer.Instance);
 
@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     private AreaKnockbackHost? ShownKnockbackHost => _knockbackHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
 
     /// <summary>The knockback host of the shown session: a new session (a reload, a carried session) gives up the old host's pushes first.</summary>
-    private AreaKnockbackHost KnockbackHost()
+    private protected AreaKnockbackHost KnockbackHost()
     {
         if (_knockbackHost is { } host && ReferenceEquals(host.Session, _areaSession)) return host;
         _knockbackHost?.LoseAll("the session changed");

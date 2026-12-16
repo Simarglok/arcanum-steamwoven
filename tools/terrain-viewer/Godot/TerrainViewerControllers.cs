@@ -14,29 +14,25 @@ namespace Arcanum.TerrainViewer;
 // here: the strip says which device and scheme are live, never a button that does nothing. Nothing in this file touches a window or focus.
 public partial class TerrainViewerApp
 {
-    private ControllerFoundation? _controllers;
-    private CanvasLayer? _promptLayer;
-    private PanelContainer? _promptPanel;
+    private protected ControllerFoundation? _controllers;
+    private protected CanvasLayer? _promptLayer;
+    private protected PanelContainer? _promptPanel;
     // ARC-UI-2968: the strip's text is drawn in the original's text font (art 229) like the hover text; without the font (no game folder) it draws nothing.
-    private AreaArtTextBlock? _promptArt;
+    private protected AreaArtTextBlock? _promptArt;
     private static readonly (byte R, byte G, byte B) PromptColour = (232, 232, 232);
-    private string _promptShown = string.Empty;
-    private AreaTextFonts? _promptFonts;
+    private protected string _promptShown = string.Empty;
+    private protected AreaTextFonts? _promptFonts;
     /// <summary>A test's clock in seconds (the hysteresis and the pointer-from-pad windows need time to pass).</summary>
-    private Func<double>? _controllerClockForSelfTest;
-    private Func<int, PadIdentity>? _padIdentityForSelfTest;
+    private protected Func<double>? _controllerClockForSelfTest;
+    private protected Func<int, PadIdentity>? _padIdentityForSelfTest;
 
     /// <summary>The Deck runs the Windows package under Proton with its own Steam Input pad, so a host flag decides its glyphs (concept §0.3).</summary>
     private static bool HostIsSteamDeck => OS.GetEnvironment("SteamDeck") == "1";
 
     private double ControllerNow => _controllerClockForSelfTest?.Invoke() ?? Time.GetTicksMsec() / 1000.0;
 
-    internal string PromptStripForSelfTest => _promptShown;
-    internal bool PromptStripDrawnForSelfTest => _promptPanel is { Visible: true };
-    internal AreaArtTextBlock? PromptArtForSelfTest => _promptArt;
-
     /// <summary>The foundation, made at first use (a start, a launcher test or a self-test with no start all reach it) from the settings the host holds.</summary>
-    private ControllerFoundation Controllers
+    private protected ControllerFoundation Controllers
     {
         get
         {
@@ -50,16 +46,8 @@ public partial class TerrainViewerApp
     /// <summary>Applies the settings the host holds (a start, a read of the settings file, a run-time switch).</summary>
     private void ConfigureControllers() => Controllers.Apply(_gameSettings.Controls);
 
-    /// <summary>A test's end: the foundation (its tracker holds the test clock's times) is made again from the settings at its next use, and no stale strip stays.</summary>
-    private void ResetControllersForSelfTest()
-    {
-        _controllers = null; _controllerClockForSelfTest = null; _padIdentityForSelfTest = null;
-        _promptShown = string.Empty; _promptFonts = null; _textFontsForSelfTest = null;
-        if (_promptPanel is not null) _promptPanel.Visible = false;
-    }
-
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
-    private int[]? _hostPadsForSelfTest;
+    private protected int[]? _hostPadsForSelfTest;
 
     /// <summary>The pads connected to the machine.</summary>
     private IEnumerable<int> HostPads() => _hostPadsForSelfTest ?? global::Godot.Input.GetConnectedJoypads().Select(id => (int)id);
@@ -71,7 +59,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-3487: an event of a pad of the machine, in an automated run. ARC-DEV-3675: told by the id's range, not by the pads
     /// connected now, so a late event of an unplugged pad is dropped too; a test's events carry the simulated ids above the range.</summary>
-    private bool IgnoredHostPadEvent(InputEvent input)
+    private protected bool IgnoredHostPadEvent(InputEvent input)
         => AutomatedVisualRun && input is InputEventJoypadButton or InputEventJoypadMotion && input.Device < MachinePadIdCount;
 
     /// <summary>ARC-DEV-3675: the engine's notification that a pad of the machine came or went; an automated run reads none of them. A test
@@ -86,7 +74,7 @@ public partial class TerrainViewerApp
 
     /// <summary>One event of any device to the tracker. Only meaningful input counts: a pad button press, a pad axis (the tracker drops drift), a
     /// key press, a mouse click or motion, a touch.</summary>
-    private void ObserveControllerInput(InputEvent input)
+    private protected void ObserveControllerInput(InputEvent input)
     {
         var controllers = Controllers;
         var now = ControllerNow;
@@ -103,7 +91,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Once a frame: a device change that stood for the hysteresis shows, and the prompt line follows the device in hand.</summary>
-    private void SyncControllerPrompts()
+    private protected void SyncControllerPrompts()
     {
         var controllers = Controllers;
         controllers.Update(ControllerNow);
@@ -143,7 +131,7 @@ public partial class TerrainViewerApp
         _promptPanel.Modulate = inStrip && _inventoryPanel is { Quantity: not null } ? new Color(1, 1, 1, 0) : Colors.White;
     }
 
-    private void EnsurePromptStrip()
+    private protected void EnsurePromptStrip()
     {
         if (_promptLayer is not null) return;
         _promptLayer = new CanvasLayer { Name = "ControllerPrompts", Layer = 90 };

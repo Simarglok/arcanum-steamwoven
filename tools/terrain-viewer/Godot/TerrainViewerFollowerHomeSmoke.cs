@@ -7,10 +7,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
-    // ARC-DEV-351: the objects the opens of maps notified through their teleported marks (entity, map, cell), for the follower-home smoke.
-    private readonly List<(string Entity, int Map, AreaStepCell Cell)> _teleportedNoticesForSmoke = [];
 
     // ARC-DEV-4418: the stage "follower-home" is now the visitor's barter window alone (the homecoming below runs headless for the follower; here only for the led NPC of ARC-AI-1695).
     // ARC-DEV-116 (MIG11 S5, B09, smoke plan SM29) native observation (only when named, inside the transfer stage's carry, with --hero): the companion the

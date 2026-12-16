@@ -11,7 +11,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-249 (B14, smoke plan SM12) native observation (stage "grenade", only when named, map mode with --hero; the plan's map is "crash site cave", which lays grenades on the ground): a grenade of
     // the installed data thrown from the hero's pack explodes where its flight ends. The stage takes a map item whose spells carry the attacks-a-location trigger (0x800000), picks it up through

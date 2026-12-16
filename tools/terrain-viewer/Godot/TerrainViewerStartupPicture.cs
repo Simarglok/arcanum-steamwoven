@@ -10,16 +10,16 @@ namespace Arcanum.TerrainViewer;
 // its play view; with HD interface art on, the pack's 16:9 redraw of the same picture, centred on black (16:10 pads above and below).
 public partial class TerrainViewerApp
 {
-    private StartupPictureStore? _startupPictureStore;
+    private protected StartupPictureStore? _startupPictureStore;
     // The next splash number, saved when the app closes (as the original saves its configuration at exit); null when no picture was picked.
-    private int? _startupPictureNext;
+    private protected int? _startupPictureNext;
     // The time the shown picture still has; null while none shows.
-    private double? _pictureLeft;
-    private StartupPictureCheck? _startupPictureForSelfTest;
-    private string? _startupPictureShown;
+    private protected double? _pictureLeft;
+    private protected StartupPictureCheck? _startupPictureForSelfTest;
+    private protected string? _startupPictureShown;
 
     /// <summary>The pictures and the saved number a check supplies instead of the game's.</summary>
-    private sealed record StartupPictureCheck(IReadOnlyList<string> Paths, Func<string, byte[]?> Read, uint Counter);
+    private protected sealed record StartupPictureCheck(IReadOnlyList<string> Paths, Func<string, byte[]?> Read, uint Counter);
 
     private StartupPictureStore StartupPictures => _startupPictureStore ??= new(AutomatedVisualRun);
 
@@ -83,7 +83,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Writes the splash number of the picture this run picked, once, when the app closes.</summary>
-    private void SaveStartupPictureCounter()
+    private protected void SaveStartupPictureCounter()
     {
         if (_startupPictureNext is not { } next) return;
         _startupPictureNext = null;

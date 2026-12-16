@@ -19,20 +19,20 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private const string BugReportKeyName = "Ctrl+B";
-    private AreaBugReportPanel? _bugReportPanel;
+    private protected AreaBugReportPanel? _bugReportPanel;
     // The key's moment while the window is open (the PNG lives in a holder only then: ARC-RENDER-003's ready app keeps no byte arrays).
-    private sealed record BugReportMoment(BugReportFacts Facts, IReadOnlyList<BugReportLine> Log, long Dropped, DateTime TakenUtc, DateTime TakenLocal,
+    private protected sealed record BugReportMoment(BugReportFacts Facts, IReadOnlyList<BugReportLine> Log, long Dropped, DateTime TakenUtc, DateTime TakenLocal,
         SavePicture? Screenshot, string? ScreenshotMissing, BugReportSave? Save, string? SaveMissing, byte[]? Thumbnail = null, WatchdogSnapshot? Watchdog = null);
-    private BugReportMoment? _bugReport;
-    private BugReportResult? _bugReportResult;
+    private protected BugReportMoment? _bugReport;
+    private protected BugReportResult? _bugReportResult;
     private object? _bugReportEventStamp;
     // The key whose press closed the report: its release is the report's too, so it reaches no window or game key (Escape acts on release).
     private Key? _bugReportClosingKey;
     // The control that had the keyboard under the report (a window's field or button), given back when it closes.
     private Control? _bugReportFocus;
-    private bool BugReportOpen => _bugReportPanel?.IsOpen == true;
+    private protected bool BugReportOpen => _bugReportPanel?.IsOpen == true;
     /// <summary>A modal report window is open: the bug report or (ARC-DEV-2190) the owner-checks overlay; the world is paused under both.</summary>
-    private bool ReportModalOpen => BugReportOpen || OwnerQaOpen || QuitAsking;
+    private protected bool ReportModalOpen => BugReportOpen || OwnerQaOpen || QuitAsking;
 
     private static bool IsBugReportChord(InputEventKey key) =>
         key is { Pressed: true, Echo: false, CtrlPressed: true, AltPressed: false, MetaPressed: false, ShiftPressed: false }
@@ -113,7 +113,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The frame on screen as a PNG and the save list's 468×300 preview of it; a headless run draws no frame.</summary>
-    private (byte[]? Png, byte[]? Thumbnail, string? Missing) CaptureBugReportScreen()
+    private protected (byte[]? Png, byte[]? Thumbnail, string? Missing) CaptureBugReportScreen()
     {
         if (DisplayServer.GetName() == "headless") return (null, null, "a headless run draws no frame");
         using var hidden = HideSourceOverlayForCapture(); // ARC-UI-4215: Ctrl+B and the owner checks capture the game, not the debug overlay
@@ -179,7 +179,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The open windows under the report, in a fixed order.</summary>
-    private string BugReportWindows() => string.Join(", ", new (bool Open, string Name)[]
+    private protected string BugReportWindows() => string.Join(", ", new (bool Open, string Name)[]
     {
         (MainMenuOpen, "main menu"), (HeroDeathCovering, "death screen"), (PaletteOpen, "diagnostic palette"), (ConversationOpen, "dialog"),
         (InventoryOpen, "inventory"), (SheetOpen, "character sheet"), (LogbookOpen, "logbook"), (SchematicsOpen, "schematics"), (BarterOpen, "barter"), (ItemServiceOpen, "item service"),
@@ -225,7 +225,7 @@ public partial class TerrainViewerApp
         [BugReportLocation.LaunchFolder(OS.GetExecutablePath()), ProjectSettings.GlobalizePath("res://")],
         ViewerAutomatedStorage.Automated, System.Environment.GetEnvironmentVariable(BugReportCheck.FileVariable));
 
-    private static BugReportPlaces BugReportPlacesNow()
+    private protected static BugReportPlaces BugReportPlacesNow()
     {
         // An automated run never writes beside the game or into the player's folder.
         if (ViewerAutomatedStorage.Automated) return new(null, null, System.IO.Path.Combine(ViewerAutomatedStorage.Folder(), BugReportLocation.FolderName));
@@ -295,7 +295,7 @@ public partial class TerrainViewerApp
 
     private void CancelBugReport() => EndBugReport("cancelled");
 
-    private void EndBugReport(string how)
+    private protected void EndBugReport(string how)
     {
         if (_bugReportPanel is null || !_bugReportPanel.IsOpen) return;
         GD.Print("ARC-DEV-051 bug report " + how);
@@ -306,129 +306,4 @@ public partial class TerrainViewerApp
     }
 
     private void SyncBugReport() => RecordBugReportEvents();
-
-    // Native observation (ARC-DEV-051, map battery and ARC_AREA_MAP_SMOKE_ONLY=report): Ctrl+B opens the report over the game and over
-    // an open window, pauses the world (modal), keeps the key's moment, and Send writes the folder (the run's isolated reports folder)
-    // with report.md naming the build, map, hero, rules and combat, log.txt, a screenshot when a frame is drawn and a save the
-    // ordinary quick-load path loads; Escape closes it; a cancelled report writes nothing.
-    private async Task RunAreaBugReportSmokeAsync()
-    {
-        static void Require(bool value, string why) { if (value) return; GD.Print("ARC-DEV-051 bug report smoke FAIL: " + why); throw new InvalidOperationException("ARC-DEV-051 bug report smoke: " + why); }
-        if (_areaSession is null) { GD.Print("ARC-DEV-051 native-smoke bug report NONE (no game session)"); return; }
-        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
-        _worldFocusSimulationForSelfTest = true;
-        string? checkFile = null;
-        try
-        {
-            _worldFocused = true;
-            if (WorldModal && PaletteOpen) ToggleWorldSettings();
-            Require(!WorldModal, "no window is open before the report: " + BugReportWindows());
-            var reports = BugReportPlacesNow().Fallback;
-            var before = System.IO.Directory.Exists(reports) ? System.IO.Directory.GetDirectories(reports).Length : 0;
-            // ARC-DEV-2189: an active owner check (the QA page's file, here in the run's isolated folder) tags the report.
-            checkFile = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(reports.TrimEnd('/', '\\'))!, "qa-active-check-smoke.txt");
-            System.IO.File.WriteAllText(checkFile, "ARC-DEV-2189#3\n");
-            System.Environment.SetEnvironmentVariable(BugReportCheck.FileVariable, checkFile);
-            // Through the production keyboard route, as the other smokes press keys.
-            void Press(Key key, bool ctrl = false)
-            {
-                InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, CtrlPressed = ctrl, Pressed = true });
-                InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, CtrlPressed = ctrl, Pressed = false });
-            }
-            void Chord() => Press(Key.B, ctrl: true);
-            void Escape() => Press(Key.Escape);
-            async Task Frames(int count)
-            {
-                for (var i = 0; i < count; i++)
-                {
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    if (DisplayServer.GetName() != "headless") await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                }
-            }
-            // The published scene is drawn before the key (a stage run right after the load would keep the loading frame).
-            await Frames(3);
-            GD.Print("ARC-DEV-051 bug report smoke marker before-key");
-            Chord();
-            await Frames(2);
-            Require(BugReportOpen && WorldModal && !_worldGate.IsOpen, "Ctrl+B opened the modal report and closed the actor gate");
-            // ARC-DEV-064: the first open of the run fits the screen (it was as tall as one word per line of the hint).
-            Require(_bugReportPanel!.CheckRowVisibleForSelfTest && _bugReportPanel.CheckText == "ARC-DEV-2189#3", "the window shows the active owner check: " + _bugReportPanel.CheckText);
-            var screen = GetViewport().GetVisibleRect(); var panel = _bugReportPanel!.PanelRectForSelfTest;
-            Require(screen.Encloses(panel), $"the first report window fits the screen: {panel} in {screen}");
-            Require(_canvas!.ShowActorGuides == DebugMode, $"the actor frame and anchor cross only in the debug mode: guides={_canvas.ShowActorGuides} debug={DebugMode}");
-            Require(_bugReport is { Save: not null }, "the key's moment holds a save: " + _bugReport?.SaveMissing);
-            Require(_bugReport!.Log.Any(line => line.Text.Contains("bug report smoke marker before-key", StringComparison.Ordinal)), "the log holds the line before the key");
-            var headless = DisplayServer.GetName() == "headless";
-            Require(headless ? _bugReport.Screenshot is null : _bugReport.Screenshot is not null, "a screenshot when a frame is drawn: " + _bugReport.ScreenshotMissing);
-            _bugReportPanel!.SetTextForSelfTest("Smoke: the report window works");
-            _bugReportPanel.PressSendForSelfTest();
-            await Frames(1);
-            Require(BugReportOpen && _bugReportPanel.Finished && _bugReportResult is { Saved: true, Fallback: false }, "Send wrote the report: " + _bugReportResult?.Status);
-            var folder = _bugReportResult!.Folder!;
-            Require(folder.StartsWith(reports, StringComparison.Ordinal), "the automated run writes into its isolated reports folder: " + folder);
-            var report = System.IO.File.ReadAllText(System.IO.Path.Combine(folder, BugReportWriter.ReportFile));
-            Require(BugReportCheck.ReadReportLine(report) == "ARC-DEV-2189#3", "report.md carries the line Check: ARC-DEV-2189#3");
-            foreach (var expected in new[] { "> Smoke: the report window works", "| Build |", "| Rules | " + _areaSession!.Rules.Mode, "| Map | " + SaveLocation(),
-                "| Hero | map " + CurrentAreaMap, "| Combat | combat mode " })
-                Require(report.Contains(expected, StringComparison.Ordinal), "report.md names " + expected);
-            Require(System.IO.File.ReadAllText(System.IO.Path.Combine(folder, BugReportWriter.LogFile)).Contains("bug report smoke marker before-key", StringComparison.Ordinal), "log.txt holds the line");
-            Require(headless != System.IO.File.Exists(System.IO.Path.Combine(folder, BugReportWriter.ScreenshotFile)), "screenshot.png when a frame is drawn");
-            var library = new GameSaveLibrary(System.IO.Path.Combine(folder, BugReportWriter.SaveFolder));
-            var entry = library.List().Entries.SingleOrDefault();
-            Require(entry is { Details: GameSaveDetails.Present }, "the save is a listed save of the save list");
-            using (var loaded = AreaQuickSave.Load(library.Slot(entry!.Name), _areaSession, _ => null).Owner)
-                Require(loaded is not null && loaded.QueryActor().Map.RuntimeMap == CurrentAreaMap, "the ordinary quick-load path loads the report's save");
-            // ARC-DEV-2947: the same save is also a new slot of the list Load Game shows, named with the report's first words.
-            var menuSlot = _bugReportResult.LoadMenuSlot;
-            var listed = menuSlot is null ? null : SaveLibrary.List().Entries.SingleOrDefault(row => row.Name == menuSlot);
-            Require(listed is { IsAuto: false, Details: GameSaveDetails.Present }, "the report's copy is a listed slot of the Load Game list: " + _bugReportResult.Status);
-            Require(listed!.DisplayDescription.StartsWith("Bug report ", StringComparison.Ordinal) && listed.DisplayDescription.EndsWith(" - Smoke: the report window works", StringComparison.Ordinal),
-                "the copy's row is named with the report text: " + listed.DisplayDescription);
-            using (var menuLoaded = AreaQuickSave.Load(SaveLibrary.Slot(menuSlot!), _areaSession, _ => null).Owner)
-                Require(menuLoaded is not null && menuLoaded.QueryActor().Map.RuntimeMap == CurrentAreaMap, "the ordinary load path loads the Load Game copy");
-            // ARC_BUG_REPORT_CAPTURE: a folder to copy the written report into, for a look at it (the run's own folder is deleted at exit).
-            if (System.Environment.GetEnvironmentVariable("ARC_BUG_REPORT_CAPTURE") is { Length: > 0 } capture)
-                foreach (var file in System.IO.Directory.GetFiles(folder, "*", System.IO.SearchOption.AllDirectories))
-                {
-                    var target = System.IO.Path.Combine(capture, System.IO.Path.GetRelativePath(folder, file));
-                    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
-                    System.IO.File.Copy(file, target, overwrite: true);
-                }
-            Escape();
-            await Frames(1);
-            Require(!BugReportOpen && !WorldModal, "Escape closed the sent report");
-
-            // Over another window (the logbook): the report is above it, and Escape closes only the report.
-            Press(Key.L);
-            await Frames(1);
-            Require(LogbookOpen, "L opened the logbook: " + _logbookStatus);
-            Chord();
-            await Frames(1);
-            Require(BugReportOpen && LogbookOpen && _bugReport!.Facts.Other[0].Value == "logbook", "Ctrl+B opened the report over the logbook");
-            Escape();
-            await Frames(1);
-            Require(!BugReportOpen && LogbookOpen, "Escape cancelled the report and kept the logbook");
-            // ARC-DEV-111: with the report gone Escape is the main loop's key again: it opens the menu over the logbook (which stays).
-            Escape();
-            await Frames(1);
-            Require(LogbookOpen && (MainMenuOpen || !QuickKeysActive), "Escape then opened the menu over the logbook");
-            if (MainMenuOpen) { Escape(); await Frames(1); }
-            Press(Key.L);
-            await Frames(1);
-            Require(!LogbookOpen && !WorldModal, "L then closed the logbook");
-            var after = System.IO.Directory.GetDirectories(reports).Length;
-            Require(after == before + 1, $"one folder for the sent report, none for the cancelled one ({before} -> {after})");
-            GD.Print("ARC-DEV-051 native-smoke bug report PASS " + System.Text.Json.JsonSerializer.Serialize(new
-            {
-                Map = CurrentAreaMap, Written = _bugReportResult.Written, Lines = report.Length, Headless = headless,
-            }));
-        }
-        finally
-        {
-            if (BugReportOpen) EndBugReport("closed by the smoke");
-            System.Environment.SetEnvironmentVariable(BugReportCheck.FileVariable, null);
-            if (checkFile is not null) { try { System.IO.File.Delete(checkFile); } catch (System.IO.IOException) { } }
-            _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
-        }
-    }
 }

@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-1112 native observation (a step of the bar smoke, ARC_AREA_MAP_SMOKE_ONLY=bar): after a new game as the first pre-made hero the Fate Points
     // button opens the window at (0, 41) of the original's screen; a press on a button arms its kind (a point is spent, sound 3000), the next press undoes

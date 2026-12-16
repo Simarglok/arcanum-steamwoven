@@ -11,16 +11,13 @@ namespace Arcanum.TerrainViewer;
 // Without the pane's art the diagnostic row of the inventory panel stays the question, on the bottom strip's message window (ARC-UI-2615); without the bars it stays above the window's frame.
 public partial class TerrainViewerApp
 {
-    private AreaQuantityPaneView? _quantityPaneView;
+    private protected AreaQuantityPaneView? _quantityPaneView;
     private (object? Art, object? Font)? _quantityPaneShown;
     private (object? Move, object? Icons)? _quantityIconKey;
     private Texture2D? _quantityIcon;
-    private bool _quantityPaneHiddenForCapture;
-    private PanelContainer? _quantityRowHost;
-    private int _quantityPanePressesForSelfTest;
-
-    internal AreaQuantityPaneView? QuantityPaneForSelfTest => _quantityPaneView is { Visible: true } ? _quantityPaneView : null;
-    internal int QuantityPanePressesForSelfTest => _quantityPanePressesForSelfTest;
+    private protected bool _quantityPaneHiddenForCapture;
+    private protected PanelContainer? _quantityRowHost;
+    private protected int _quantityPanePressesForSelfTest;
 
     /// <summary>Per frame while the bars show (after the hotkey bar, whose art the pane shares): the pane over the bottom strip while the quantity window asks and its
     /// background art read; it follows the window's count.</summary>
@@ -51,17 +48,6 @@ public partial class TerrainViewerApp
         }
         _quantityPaneView.SetState(bar.Count, QuantityIcon());
     }
-
-    // ARC-UI-1818: the opt-in window-art part (see WindowArtSmokeAsync) for the pane while the question is up: the background (298) and the three buttons' idle frames (299, 33, 32; the 13 x 10 up and down buttons stay pictures) draw at the strip's own device scale.
-    private Task QuantityPaneArtSmokeAsync() => WindowArtSmokeAsync("quantity-pane", () =>
-        {
-            var view = _quantityPaneView;
-            var found = new List<HdInterfaceTexture>();
-            if (view?.BackgroundForSelfTest is HdInterfaceTexture background) found.Add(background);
-            foreach (var button in QuantityPaneRules.Buttons.Where(button => button.Art is not (805 or 804)))
-                if (view?.ButtonArtForSelfTest(button.Action) is HdInterfaceTexture texture) found.Add(texture);
-            return found;
-        }, [QuantityPaneRules.BackgroundArt, .. QuantityPaneRules.Buttons.Select(button => button.Art).Where(art => art is not (805 or 804))], BarDeviceScale, () => _quantityPaneView?.BackgroundForSelfTest is not null, new Vector2I(1600, 1200));
 
     /// <summary>ARC-UI-2615: while the quantity window asks, the diagnostic row stands on the bottom strip's message window (made with the pane, so over it), on a black ground; under the original's pane it is
     /// kept, unseen, for the keyboard and the pad.</summary>
@@ -124,7 +110,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>A release over a button (the bar's push buttons act on the release): the window's own step, the same as the diagnostic row's button.</summary>
-    private void QuantityPaneReleased(QuantityPaneAction action, bool over)
+    private protected void QuantityPaneReleased(QuantityPaneAction action, bool over)
     {
         if (!over || _inventoryPanel is not { Asking: true } panel) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "quantity pane button");

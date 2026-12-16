@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-RENDER-1781: the loop part of the "object-art" stage (ledger AAR1-AAR6). On the shown map a still scenery near the hero takes the art of an animated scenery of the map (several frames): it gets the loop, its run on the
 // table, and the canvas bodies show three distinct frames of the new art; an animated scenery takes the art of a still one (one frame): its run is killed, its loop gone and its body stays on that frame; the data's id returns both.
 // The frame clock is ticked by hand (50 ms per tick, as the door smokes do) so the run steps without a rendered frame. ARC_AREA_OBJECT_ART_CAPTURE=PREFIX also saves the new art's frames as PREFIX-loop-N.png (never committed).
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task<object> ObserveSceneryArtLoopAsync(GameSessionOwner session, SessionMapId map, AreaExtraArt art)
     {

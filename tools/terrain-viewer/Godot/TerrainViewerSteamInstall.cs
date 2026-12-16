@@ -9,13 +9,13 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>The self-test's platform (synthetic Steam folders) instead of this machine's.</summary>
-    private SteamPlatform? _launcherSteamPlatformForSelfTest;
+    private protected SteamPlatform? _launcherSteamPlatformForSelfTest;
     /// <summary>The self-test's stand-in for the importer (synthetic files are smaller than the depot and their archives do not open).</summary>
-    private Func<SteamDepotImporter>? _launcherImporterForSelfTest;
+    private protected Func<SteamDepotImporter>? _launcherImporterForSelfTest;
     /// <summary>The self-test's stand-ins for opening an address, the clipboard and the target folder dialog.</summary>
-    private Func<string, bool>? _launcherOpenUriForSelfTest;
-    private Action<string>? _launcherClipboardForSelfTest;
-    private Action<string>? _launcherSteamPickForSelfTest;
+    private protected Func<string, bool>? _launcherOpenUriForSelfTest;
+    private protected Action<string>? _launcherClipboardForSelfTest;
+    private protected Action<string>? _launcherSteamPickForSelfTest;
 
     private void WireSteamInstall(LauncherPanel panel)
     {

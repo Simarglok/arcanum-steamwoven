@@ -24,9 +24,9 @@ namespace Arcanum.TerrainViewer;
 // close sound, a door closes by itself unless its portal flag keeps it open, and the Esc pause stops it; each step writes the session's frame.
 public partial class TerrainViewerApp
 {
-    private AreaPortals? _areaPortals;
+    private protected AreaPortals? _areaPortals;
     private object? _areaPortalsStamp;
-    private AreaDoorHost? _areaDoors;
+    private protected AreaDoorHost? _areaDoors;
     // The door host of the map or window shown before: the session's own ends of a door's run (a map's close) are drained after the new portals are bound, and belong to it.
     private AreaDoorHost? _retiredDoors;
     private int _retiredDoorsAge;
@@ -34,15 +34,15 @@ public partial class TerrainViewerApp
     // The frame step's goal-step host: the doors' runs to the door host, every other run to the AI host's steps.
     // ARC-DEV-290 (MIG14 S9a): the hero's runs a load restored are stepped before anything asked for the loaded session's hero host, so the router builds it. ARC-MAGIC-1280: so is the overlay host.
     private AreaGoalStepRouter GoalStepRouter => _goalStepRouter ??= new(() => _areaDoors, AiGoalSteps, StepMissileHost, StepProjectileHost, () => ShownKnockbackHost, () => ShownSceneryHost, () => ShownEyeCandyHost ?? RestoredEyeCandyHost(), () => ShownHeroRunsHost ?? (_areaSession is not null ? HeroRunsHost() : null));
-    private Dictionary<AreaObjectKey, AreaDrawCommand> _portalBodies = [];
+    private protected Dictionary<AreaObjectKey, AreaDrawCommand> _portalBodies = [];
     // ARC-DEV-185 (MIG13 S12e): a lock pick is the hero's skill goal 33 → 67; the attempt it asked for waits here for the frame's next safe point.
     private (string Portal, string Item)? _lockpickPending;
     // ARC-DEV-185: a lock pick was started and not yet asked for or ended; its run ending without the ask says so on the HUD.
     private bool _lockpickTrying;
-    private string _portalNotice = "";
+    private protected string _portalNotice = "";
     // ARC-SKILLS-006: lockpicks chosen in the inventory, waiting for a press on a door or window; and the lockpicks of the press
     // whose walk or settle is pending, so the pending use picks the lock instead.
-    private string? _lockpickArmed;
+    private protected string? _lockpickArmed;
 
     /// <summary>Binds the shown map's portals to the session and the actor's steps (map mode with a session).</summary>
     private void BindAreaPortals()
@@ -228,7 +228,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Drops armed lockpicks with the reason on the HUD (nothing when none are armed).</summary>
-    private void CancelArmedLockpicks(string why)
+    private protected void CancelArmedLockpicks(string why)
     {
         if (_lockpickArmed is null && _itemAiming is null) return;
         // ARC-DEV-365: the item cursor shares interface mode 16 with armed lockpicks and leaves with them.
@@ -296,14 +296,6 @@ public partial class TerrainViewerApp
         RefreshAreaStatus();
     }
 
-    /// <summary>The use of a portal: the hero's use goal 38 starts (the same request as a click), which walks, opens or closes and charges as the goals decide.</summary>
-    private void UsePortal(AreaPortal portal)
-    {
-        var request = HeroRequests.Apply(new ObjectClickRequest(portal.Entity));
-        _portalNotice = request.Outcome == HeroRequestOutcome.Done ? $"{PortalName(portal)}: using, goal 38 started" : $"{PortalName(portal)}: the use was refused";
-        RefreshAreaStatus();
-    }
-
     /// <summary>The frame's safe point of the lock pick: the pick goal 67 asked for is made, or the HUD says the run ended without it. ARC-DEV-321: also run before a save,
     /// so an attempt asked for in the frame before the save is made, not lost (the run has popped and the pending attempt is not saved).</summary>
     private void ProcessLockpickPending()
@@ -366,7 +358,7 @@ public partial class TerrainViewerApp
         if (SoundCueRules.Portal(fields.Type, fields.SoundEffect, action) is { } cue) PlayCueAt(cue, x, y, PositionalSize.Large, "portal");
     }
 
-    private static string PortalName(AreaPortal portal) => portal.Art.Door ? "door" : "window";
+    private protected static string PortalName(AreaPortal portal) => portal.Art.Door ? "door" : "window";
 
     private string PortalStatus() => _areaPortals is null || _portalNotice.Length == 0 ? "" : " | " + _portalNotice;
 }

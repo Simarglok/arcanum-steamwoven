@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-1113 native observation, inside the hotkey-bar smoke of the cast stage (the bars show; the hero is on a cast map): the key K turns the
     // Skills toggle down, Spells goes up, and the strip draws the skill pane (background art 274, the four skill-bar buttons with their arts);
@@ -152,11 +152,6 @@ public partial class TerrainViewerApp
         Require(!_gameBar.IsOn(AreaBarButton.Skills) && !view.Visible && !_messageLog.PaneMode, "K a second time put the pane away");
         GD.Print($"ARC-UI-1113 native-smoke skill-pane PASS {string.Join("; ", outcomes)}");
     }
-
-    // ARC-UI-1113: with ARC_AREA_SKILLPANE_CAPTURE=PREFIX saves the bottom strip as PREFIX-before.png (Skills down, the pane not drawn: how the window
-    // looked before the pane), PREFIX-after.png (the pane drawn) and PREFIX-hover.png (the pointer on the pick pocket button, its name written);
-    // never committed (the report's images). Runs inside the smoke, so nothing else reads what it leaves.
-    private bool _skillBarHiddenForCapture;
 
     private async Task CaptureSkillPaneAsync(AreaSkillBarView view, Vector2 pickPocket, Func<int, Task> frames, Action<Vector2, Vector2?> hover)
     {

@@ -25,29 +25,29 @@ public partial class TerrainViewerApp
     internal const string DeathSlidesMusic = "sound/music/DwarvenMusic.mp3";
     /// <summary>A slide's picture larger than this is not read (the original's are 800 × 600 at 8 bits, about 470 KiB).</summary>
     private const int MaxSlidePictureBytes = 8 << 20;
-    private readonly AreaHeroDeath _heroDeath = new();
-    private AreaDeathPanel? _heroDeathPanel;
-    private DeathHost? _heroDeathHost;
+    private protected readonly AreaHeroDeath _heroDeath = new();
+    private protected AreaDeathPanel? _heroDeathPanel;
+    private protected DeathHost? _heroDeathHost;
     private object? _heroDeathSession;
     private (string Module, AreaSlideTable Table)? _deathSlides;
-    private ViewerAudioHandle? _deathVoice, _deathMusic;
-    private bool _heroDeathForSelfTest;
-    private Func<AreaSlidePair, Image?>? _deathPictureForSelfTest;
-    private Func<AreaSlidePair, bool>? _deathVoiceForSelfTest;
-    private Func<bool>? _deathVoicePlayingForSelfTest;
-    private AreaSlideTable? _deathSlidesForSelfTest;
+    private protected ViewerAudioHandle? _deathVoice, _deathMusic;
+    private protected bool _heroDeathForSelfTest;
+    private protected Func<AreaSlidePair, Image?>? _deathPictureForSelfTest;
+    private protected Func<AreaSlidePair, bool>? _deathVoiceForSelfTest;
+    private protected Func<bool>? _deathVoicePlayingForSelfTest;
+    private protected AreaSlideTable? _deathSlidesForSelfTest;
     // ARC-RENDER-1171: the script content the slide scripts (997–999) are read from, borrowed from the module's content stack, once a module; a check's synthetic queue stands in for it.
     private (string Module, Arcanum.Data.Content.ContentStack Stack, Arcanum.Data.Scripts.ScriptContent Content)? _slideScripts;
-    private Func<AreaSlideKind, IReadOnlyList<int>>? _slideQueueForSelfTest;
+    private protected Func<AreaSlideKind, IReadOnlyList<int>>? _slideQueueForSelfTest;
     // ARC-RENDER-1171: a script asked for the end of the game; it starts once nothing else covers the game.
-    private bool _endGameAsked;
-    private string? _heroDeathStatus;
-    private AreaDialogBoxContent? _dialogBoxContent;
+    private protected bool _endGameAsked;
+    private protected string? _heroDeathStatus;
+    private protected AreaDialogBoxContent? _dialogBoxContent;
     private AreaDialogBoxArt? _dialogBoxArt;
     private string? _dialogBoxModule;
 
     /// <summary>The death screen covers the game: it owns the input and the world stands still under it.</summary>
-    private bool HeroDeathCovering => _heroDeath.Covering;
+    private protected bool HeroDeathCovering => _heroDeath.Covering;
 
     /// <summary>Per frame: follows the session's hero and moves the death on by the frame's real time.</summary>
     private void SyncHeroDeath(double delta)
@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
         TickHeroDeath(delta * 1000);
     }
 
-    private void TickHeroDeath(double milliseconds)
+    private protected void TickHeroDeath(double milliseconds)
     {
         _heroDeathHost ??= new(this);
         // A new session sets what counts as a death: its hero dead already starts nothing (PD1).
@@ -110,7 +110,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The script content of the shown module for the slide scripts (null without a game folder or a content stack).</summary>
-    private Arcanum.Data.Scripts.ScriptContent? SlideScriptContent()
+    private protected Arcanum.Data.Scripts.ScriptContent? SlideScriptContent()
     {
         if (_arguments?.ModulePath is not { } module || SelfTestBootstrap) return null;
         if (AreaSoundCatalog() is null || _soundContent?.Stack is not { } stack) return null;
@@ -190,7 +190,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The slide table of the shown module, read once a module (none in the self-test or without a game folder).</summary>
-    private AreaSlideTable DeathSlides()
+    private protected AreaSlideTable DeathSlides()
     {
         if (_deathSlidesForSelfTest is { } synthetic) return synthetic;
         if (_arguments?.ModulePath is not { } module || SelfTestBootstrap) return AreaSlideTable.None("no game folder");
@@ -228,7 +228,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-WORLD-120: the original's dialog box art of the shown module, read once a module and shared by the death load
     /// question and the menu's quit question (ARC-DEV-334); null without a game folder (the self-test) or when it did not read.</summary>
-    private AreaDialogBoxArt? DialogBoxArt()
+    private protected AreaDialogBoxArt? DialogBoxArt()
     {
         var module = _arguments?.ModulePath;
         if (SelfTestBootstrap || module is null) return null;
@@ -249,7 +249,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-WORLD-120: the newest save of the session's hero (the details a save of it would record), null without a session or
     /// such a save.</summary>
-    private string? DeadHeroSave()
+    private protected string? DeadHeroSave()
     {
         if (_areaSession is not { } session) return null;
         var found = AreaSaveList.DeadHeroSave(session, SaveLibrary, out var listed, out var failure, out var hero);
@@ -257,23 +257,14 @@ public partial class TerrainViewerApp
         return found?.Name;
     }
 
-    /// <summary>A test's or smoke's cleanup: drops a death in any stage with its screen and sounds.</summary>
-    private void StopHeroDeath()
-    {
-        StopDeathSound(ref _deathVoice); StopDeathSound(ref _deathMusic);
-        _heroDeathPanel?.Close();
-        _endGameAsked = false;
-        _heroDeath.Stop(_heroDeathHost?.HeroDead ?? false);
-    }
-
-    private void StopDeathSound(ref ViewerAudioHandle? handle)
+    private protected void StopDeathSound(ref ViewerAudioHandle? handle)
     {
         if (handle is { } playing) _audio?.Stop(playing);
         handle = null;
     }
 
     /// <summary>The viewer as the death's host.</summary>
-    private sealed class DeathHost(TerrainViewerApp app) : IAreaDeathHost
+    private protected sealed class DeathHost(TerrainViewerApp app) : IAreaDeathHost
     {
         public bool HeroDead => app._areaSession?.QueryHeroLife()?.Status.IsDead == true;
         // ARC-COMBAT-1741: the hero's dying goal on the table (it waits for the fall animation to play out).

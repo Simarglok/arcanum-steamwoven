@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-2077: the two walks run under both rule modes, and each starts only once the followers have caught up with the placed hero. A
 // follower still on its way from the goal's side could stand on the goal as the hero got there, where the Original setting ends the walk
 // (ledger LR5, ROUTE_SEGMENT_END_CRITTER).
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private const int FrameClockSmokeFrames = 3000;
     // Short, so that the later stages of the battery start in the same game hour as before.

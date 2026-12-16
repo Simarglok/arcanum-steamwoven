@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-DEV-150: the longest idle time the gait smoke accepts between two steps of one walk, from a step's arrival at its centre to the next
     /// step's start: none (the table gives the next step before the step ends, so they chain), over a route longer than one 8-cell segment.</summary>

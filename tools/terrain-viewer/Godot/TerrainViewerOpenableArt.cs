@@ -18,7 +18,7 @@ public partial class TerrainViewerApp
     private readonly HashSet<AreaObjectKey> _portalsRetargeted = [];
     private (AreaPortals Portals, GameSessionOwner Session, long Revision)? _portalArtStamp;
 
-    private IReadOnlyList<(AreaObjectRecord Row, SessionOpenable Openable, SessionOpenableBaseline Baseline, uint Art)> ContainerFacts(AreaLoadResult area)
+    private protected IReadOnlyList<(AreaObjectRecord Row, SessionOpenable Openable, SessionOpenableBaseline Baseline, uint Art)> ContainerFacts(AreaLoadResult area)
     {
         if (_containerFacts is { } known && ReferenceEquals(known.Area, area)) return known.Containers;
         var map = new SessionMapId(area.Snapshot.RuntimeMap);
@@ -33,7 +33,7 @@ public partial class TerrainViewerApp
     // The door and window rows of the shown map by key, read once per map (a portal with a script's art is drawn at every frame).
     private (AreaLoadResult Area, Dictionary<AreaObjectKey, AreaObjectRecord> Rows)? _portalRows;
 
-    private Dictionary<AreaObjectKey, AreaObjectRecord> PortalRows(AreaLoadResult area)
+    private protected Dictionary<AreaObjectKey, AreaObjectRecord> PortalRows(AreaLoadResult area)
     {
         if (_portalRows is { } known && ReferenceEquals(known.Area, area)) return known.Rows;
         var rows = area.Snapshot.Objects.Where(row => row.Type == CombatFieldReader.PortalType).ToDictionary(row => row.Key);
@@ -61,7 +61,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The frame count of the art a container of the shown map has now (its written art's, else its body's): what the open step reads (ledger LW2, an ART of one frame keeps frame 0).</summary>
-    private int ContainerFrameCount(AreaObjectRecord row)
+    private protected int ContainerFrameCount(AreaObjectRecord row)
     {
         if (_readyArea is not { } area) return 0;
         var map = new SessionMapId(area.Snapshot.RuntimeMap);
@@ -105,7 +105,7 @@ public partial class TerrainViewerApp
     }
 
     // Every frame of a door or window art's group read from the module: the art's facts (door or window, rotation, frame count), its frame rate and the frames in frame order. False when any does not read.
-    private bool PortalArtFacts(uint art, out PortalArt facts, out List<AreaVisualRecord> frames, out int rate)
+    private protected bool PortalArtFacts(uint art, out PortalArt facts, out List<AreaVisualRecord> frames, out int rate)
     {
         facts = default; frames = []; rate = 0;
         if (ExtraArtFrame(art, "portal-art") is not { } first) return false;

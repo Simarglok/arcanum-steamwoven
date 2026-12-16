@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 // It is the stage that lets a scripted conversation open in a native smoke; the other stages hold them (ARC-WORLD-118).
 // ARC-SCRIPT-052: the "altar" stage (alone, `--sector 1452,1291`: a window with Virgil's home and the altar) does the same on the altar tiles of script 1328,
 // whose call-ex (81) runs Virgil's own dialog point from line 14, so his talk opens in the DLG of his dialog script 1324.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private const int WreckTileScript = 1695, WreckDialogScript = 1696, AltarTileScript = 1328, AltarDialogScript = 1324;
 

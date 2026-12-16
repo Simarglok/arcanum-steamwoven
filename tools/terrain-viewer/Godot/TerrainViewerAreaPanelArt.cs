@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // from the game folder once a run (a portrait when a follower first needs it); the self-test has none and draws the fallback.
 public partial class TerrainViewerApp
 {
-    private AreaPortraitContent? _portraitContent;
+    private protected AreaPortraitContent? _portraitContent;
     private string? _portraitModule;
     private readonly Dictionary<int, Texture2D?> _portraitTextures = [];
 
@@ -45,7 +45,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-024 portraits {string.Join(",", wanted)}: {string.Join("; ", wanted.Select(id => _portraitContent.Portraits.TryGetValue(id, out var file) ? file.Status + " " + file.Detail : "not read"))}");
     }
 
-    private IReadOnlyDictionary<int, AreaInterfaceArtLoad>? _panelArtBound;
+    private protected IReadOnlyDictionary<int, AreaInterfaceArtLoad>? _panelArtBound;
 
     /// <summary>ARC-UI-2284 (ARC-DEV-369 before it): gives the follower panel the frame and button art of the content read, once per content, whenever both exist (the content may be read
     /// first by a save window's portraits or a warm-up, before any follower made the panel; a panel that missed it drew the dark fallback plates with their words).</summary>
@@ -57,11 +57,11 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>A follower's portrait texture (its stored portrait's small image), or null when it has none or it did not read.</summary>
-    private Texture2D? FollowerPortrait(AreaCompanion companion) => ShownPortrait(companion.Speaker.Row) is { } id ? PortraitTexture(id) : null;
+    private protected Texture2D? FollowerPortrait(AreaCompanion companion) => ShownPortrait(companion.Speaker.Row) is { } id ? PortraitTexture(id) : null;
 
     /// <summary>ARC-UI-2444 (ledger PO10, 0x4CEB80): the portrait number a draw shows for a critter row: its stored one, but an NPC that stores the
     /// local PC's own portrait shows the catalogue's next or previous one. Reads the catalogue on first use.</summary>
-    private int? ShownPortrait(AreaObjectRecord row)
+    private protected int? ShownPortrait(AreaObjectRecord row)
     {
         var player = _areaSession?.QueryHero()?.Portrait;
         // The catalogue is read only when a clash is possible (an NPC storing the PC's own portrait).
@@ -84,7 +84,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-1908: a holder's stored portrait for the item windows (the small image at its own size, read on first use).</summary>
-    private Texture2D? HolderPortraitTexture(int id) => SavePortrait(id);
+    private protected Texture2D? HolderPortraitTexture(int id) => SavePortrait(id);
 
     /// <summary>A read portrait's texture, made once; null when it did not read or decode.</summary>
     private Texture2D? PortraitTexture(int id)
@@ -97,7 +97,7 @@ public partial class TerrainViewerApp
         return texture;
     }
 
-    private static IReadOnlyDictionary<int, Texture2D> InterfaceTextures(IReadOnlyDictionary<int, AreaInterfaceArtLoad> art) =>
+    private protected static IReadOnlyDictionary<int, Texture2D> InterfaceTextures(IReadOnlyDictionary<int, AreaInterfaceArtLoad> art) =>
         art.Values.Where(load => load.Status == AreaInterfaceArtStatus.Ready && load.Frames.Count > 0).ToDictionary(load => load.Number,
             load => InterfaceHd.Texture(load.Frames[0]));
 

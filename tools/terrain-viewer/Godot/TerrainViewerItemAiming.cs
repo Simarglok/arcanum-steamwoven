@@ -15,21 +15,20 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private AreaItemAimHost? _itemAimHost;
-    private AreaItemAimHost ItemAimHost => _itemAimHost ??= new(new ViewerItemAimLive(this));
+    private protected AreaItemAimHost ItemAimHost => _itemAimHost ??= new(new ViewerItemAimLive(this));
 
     /// <summary>The open item cursor, or null.</summary>
-    private AreaItemAim? _itemAiming => ItemAimHost.Current;
+    private protected AreaItemAim? _itemAiming => ItemAimHost.Current;
     // The last aim's refusal, press or apply, for the self-test and the status line.
-    private string? _itemAimLast => ItemAimHost.Last;
+    private protected string? _itemAimLast => ItemAimHost.Last;
     internal string? ItemAimLastForSelfTest => _itemAimLast;
-    internal (string Item, ulong Mask)? ItemAimingForSelfTest => _itemAiming is { } aim ? (aim.Item, aim.Mask) : null;
 
     /// <summary>The item cursor or armed lockpicks hold interface mode 16.</summary>
-    private bool ItemTargetOpen => _lockpickArmed is not null || _itemAiming is not null;
+    private protected bool ItemTargetOpen => _lockpickArmed is not null || _itemAiming is not null;
 
     private (SessionSpellCaster Caster, SessionItemTileUse Use)? _itemTileUse;
 
-    private SessionItemTileUse? ItemTileUseNow()
+    private protected SessionItemTileUse? ItemTileUseNow()
     {
         if (SpellCasterNow() is not { } caster || _readyArea is not { } area) return null;
         if (_itemTileUse is { } known && ReferenceEquals(known.Caster, caster)) return known.Use;
@@ -37,8 +36,6 @@ public partial class TerrainViewerApp
         _itemTileUse = (caster, use);
         return use;
     }
-
-    private void OpenItemAiming(string item, AreaItemUseFacts facts) => ItemAimHost.Open(item, facts);
 
     private void ItemAimNotice(string text) => ItemAimHost.Notice(text);
 
@@ -85,13 +82,13 @@ public partial class TerrainViewerApp
     private SpellPick? ItemAimPickAt(AreaItemAim aim, string? at, SpellLocation? tile) => ItemAimHost.PickAt(aim, at, tile);
 
     /// <summary>A left press while the item cursor is open (the mode-16 branch of 0x54DE50, IA6).</summary>
-    private void ItemAimClick(Vector2 screen, bool ctrl, bool shift)
+    private protected void ItemAimClick(Vector2 screen, bool ctrl, bool shift)
     {
         if (_itemAiming is not { } aim) return;
         ItemAimHost.Press(ItemAimPick(aim, screen), ctrl, shift);
     }
 
-    private void ApplyItemAim(AreaItemAim aim, string? target, SpellLocation tile, bool ctrl, bool shift) => ItemAimHost.Apply(aim, target, tile, ctrl, shift);
+    private protected void ApplyItemAim(AreaItemAim aim, string? target, SpellLocation tile, bool ctrl, bool shift) => ItemAimHost.Apply(aim, target, tile, ctrl, shift);
 
     // ---- the item use goals 39 and 41 (the hero's table ports) ----
 

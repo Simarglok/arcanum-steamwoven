@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC_AREA_MAP_SMOKE_ONLY=scene, map mode on a map that is not the start map, with --main-menu true), on a
     // temporary save folder: the menu over that map offers a new game; Start loads the start map (the map list's runtime map 1)

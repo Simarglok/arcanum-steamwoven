@@ -10,8 +10,8 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private Task<AreaReadingArtContent>? _readingArtTask;
-    private AreaReadingArtContent? _readingArt;
-    private (Dictionary<int, Texture2D[]> Frames, Dictionary<int, AreaArtFontFace> Faces)? _readingArtLook;
+    private protected AreaReadingArtContent? _readingArt;
+    private protected (Dictionary<int, Texture2D[]> Frames, Dictionary<int, AreaArtFontFace> Faces)? _readingArtLook;
     private AreaReadingPanel? _readingArtPanel;
     private string? _readingArtModule;
     private readonly Dictionary<int, Texture2D[]?> _readingPictures = [];
@@ -27,7 +27,7 @@ public partial class TerrainViewerApp
             : Task.Run(() => AreaReadingArtContent.Load(module));
     }
 
-    private AreaReadingArtContent? AdoptReadingArt()
+    private protected AreaReadingArtContent? AdoptReadingArt()
     {
         if (_readingArt is null && _readingArtTask is { IsCompleted: true } task)
         {

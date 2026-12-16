@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 // once a module; without a game folder (the synthetic self-tests) or when an art does not read the sheet keeps its diagnostic look.
 public partial class TerrainViewerApp
 {
-    private AreaCharacterSheetArtContent? _sheetArtContent;
+    private protected AreaCharacterSheetArtContent? _sheetArtContent;
     private string? _sheetArtModule;
     private readonly HashSet<AreaCharacterSheetPanel> _sheetArtPanels = [];
     private SheetArtLook? _sheetArtLook;

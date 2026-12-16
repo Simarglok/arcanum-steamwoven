@@ -18,30 +18,26 @@ namespace Arcanum.TerrainViewer;
 // (AreaBodyMoveArt.LoadArmed), once per body, animation, weapon and shield.
 public partial class TerrainViewerApp
 {
-    private readonly Dictionary<(AreaEntryIdentity Entry, int Palette), AreaBodyMoves> _bodyMoves = [];
+    private protected readonly Dictionary<(AreaEntryIdentity Entry, int Palette), AreaBodyMoves> _bodyMoves = [];
     private readonly Dictionary<AreaObjectKey, AreaBodyCycle> _bodyCycles = [];
     // Whether the last AI mover drawing showed a body stepping (its stand pose is drawn once more after the step), and the movers'
     // version it drew (a turn in place is drawn too).
     private bool _aiMoversStepping;
     private long _aiMoversDrawn = -1;
     /// <summary>Smoke observation: the moved bodies drawn with a walk or run frame, and the distinct frames drawn so.</summary>
-    private int _bodyWalkDraws;
+    private protected int _bodyWalkDraws;
     private readonly HashSet<AreaFrameKey> _bodyWalkFrames = [];
     // ARC-RENDER-038: the armed ARTs read so far, and (smoke observation) the NPC attack frames and armed stands drawn.
-    private readonly Dictionary<(AreaEntryIdentity Entry, int Palette, int Animation, int Weapon, int Shield), AreaBodyArmedLoad> _armedArts = [];
+    private protected readonly Dictionary<(AreaEntryIdentity Entry, int Palette, int Animation, int Weapon, int Shield), AreaBodyArmedLoad> _armedArts = [];
     // ARC-RENDER-3414: the art archives the move ARTs are read from, kept open across map windows.
     private readonly AreaArtArchives _bodyArchives = new();
-    private int _npcAttackDraws, _npcArmedStandDraws, _npcArmedWalkDraws;
-    private readonly HashSet<AreaFrameKey> _npcAttackFrames = [];
+    private protected int _npcAttackDraws, _npcArmedStandDraws, _npcArmedWalkDraws;
+    private protected readonly HashSet<AreaFrameKey> _npcAttackFrames = [];
     // ARC-COMBAT-2769: the attack frames drawn per entity (smoke observation), and the companions that stood turned to a target (one that never walked keeps that facing after the swing, not its map art's).
-    private readonly Dictionary<string, HashSet<AreaFrameKey>> _npcAttackFramesOf = [];
+    private protected readonly Dictionary<string, HashSet<AreaFrameKey>> _npcAttackFramesOf = [];
     private readonly HashSet<AreaObjectKey> _swungCompanions = [];
     // ARC-RENDER-038: what the last AI mover drawing showed armed (a weapon shown or put away is drawn once).
     private long _aiArmedDrawn;
-
-    /// <summary>A load's frames as drawn: the shown map's overlay (with the move and fallen poses) for the shown map.</summary>
-    private IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFramesOf(AreaLoadResult area) =>
-        ReferenceEquals(area, _readyArea) ? AreaFrames() : area.Frames;
 
     /// <summary>The companions' bodies where they stand, each with the frame of its gait and facing.</summary>
     private IReadOnlyList<AreaDrawCommand> AnimateCompanions(AreaCompanionGroup group, IReadOnlyList<AreaDrawCommand> commands)
@@ -225,7 +221,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-RENDER-038: the body's armed ART for an animation, weapon part and shield (read once; the load names the file the
     /// repair chose, which is kept under that key too).</summary>
-    private AreaBodyArmedLoad ArmedArt(AreaLoadResult area, AreaVisualRecord visual, string entity, int animation, int weapon, int shield)
+    private protected AreaBodyArmedLoad ArmedArt(AreaLoadResult area, AreaVisualRecord visual, string entity, int animation, int weapon, int shield)
     {
         var key = (visual.Entry, visual.RequestedPalette, animation, weapon, shield);
         if (_armedArts.TryGetValue(key, out var load)) return load;

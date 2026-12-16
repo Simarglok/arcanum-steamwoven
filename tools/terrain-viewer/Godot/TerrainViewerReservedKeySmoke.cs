@@ -5,7 +5,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-INPUT-003 native observation: a reserved original key pressed through the viewport's input path names itself in
 // the sticky HUD header, inside the panel and the window, with every header line shown (no scrolling needed); the
 // next key press removes the notice and the detail text keeps its "last reserved key" entry.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunReservedKeyHintSmokeAsync()
     {

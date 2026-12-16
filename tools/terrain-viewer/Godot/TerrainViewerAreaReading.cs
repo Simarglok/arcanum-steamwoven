@@ -22,18 +22,18 @@ namespace Arcanum.TerrainViewer;
 // 3009 (ledger WR rows). The texts load once per module in the background.
 public partial class TerrainViewerApp
 {
-    private AreaReadingPanel? _readingPanel;
-    private string? _readingStatus;
-    private Task<AreaReadingDataLoad>? _readingDataTask;
+    private protected AreaReadingPanel? _readingPanel;
+    private protected string? _readingStatus;
+    private protected Task<AreaReadingDataLoad>? _readingDataTask;
     private string? _readingDataModule;
-    private AreaReadingDataLoad? _readingData;
+    private protected AreaReadingDataLoad? _readingData;
     // The open document, its title, the shown spread and the session it opened in (a replaced session closes the window).
     private (WrittenDocument Document, string Title, int Spread, GameSessionOwner Session)? _reading;
     // A script's reading request waiting for input to be free, and the session that asked; a replaced session drops it.
-    private (GameSessionOwner Session, ScrReadingRequest Request)? _readingScriptOpen;
+    private protected (GameSessionOwner Session, ScrReadingRequest Request)? _readingScriptOpen;
     // The window's sound requests, newest last (the self-test and the smoke read them; the audio may be absent).
-    private readonly Queue<int> _readingSounds = new();
-    private bool ReadingOpen => WindowOpen(InterfaceMode.Book);
+    private protected readonly Queue<int> _readingSounds = new();
+    private protected bool ReadingOpen => WindowOpen(InterfaceMode.Book);
     private bool ReadingActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
     /// <summary>Starts loading the written texts for this module once; a reload, the cave or a map transfer reuses them.</summary>
@@ -46,7 +46,7 @@ public partial class TerrainViewerApp
         _readingDataTask = Task.Run(() => AreaReading.LoadData(module));
     }
 
-    private void AdoptReadingData()
+    private protected void AdoptReadingData()
     {
         if (_readingData is not null || _readingDataTask is not { IsCompleted: true } task) return;
         _readingData = task.IsCompletedSuccessfully ? task.Result
@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The inventory's Read button: the session uses the written item; a document opens the window in place of the inventory.
     /// ARC-UI-025: the item use (0x462CC0) reaches it after it ran the use script itself (<paramref name="scriptRan"/>).</summary>
-    private void ReadItem(string item) => ReadItem(item, scriptRan: false);
+    private protected void ReadItem(string item) => ReadItem(item, scriptRan: false);
 
     private void ReadItem(string item, bool scriptRan)
     {
@@ -123,7 +123,7 @@ public partial class TerrainViewerApp
     /// <param name="replaceWindows">ARC-UI-1125: a script's request (the opener pops whatever mode is on top, SA40): an open window other than the
     /// dialog leaves first, once the document has a view to show (the original's start refuses before the open pops, so a refused reading leaves the
     /// window as it is).</param>
-    private void OpenReading(WrittenDocument document, string title, bool replaceWindows = false)
+    private protected void OpenReading(WrittenDocument document, string title, bool replaceWindows = false)
     {
         if (!ReadingActive || _readingData?.Data is not { } data) return;
         // The original's open toggles: a second open closes the window (WR2). The hero's callers never reach it: the inventory closes first;
@@ -185,9 +185,9 @@ public partial class TerrainViewerApp
     }
 
     // The player closed it (Escape, Cancel, the button): the close sound plays; a teardown closes it silently.
-    private void CloseReadingByPlayer() => EndReading(byPlayer: true);
+    private protected void CloseReadingByPlayer() => EndReading(byPlayer: true);
 
-    private void EndReading() => EndReading(byPlayer: false);
+    private protected void EndReading() => EndReading(byPlayer: false);
 
     private void EndReading(bool byPlayer)
     {
@@ -208,7 +208,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The reading actions (64, 65, 114) of the dialog scripts and the use, tile and sector scripts the viewer ran, for a PC viewer.</summary>
-    private void TakeScriptReadings()
+    private protected void TakeScriptReadings()
     {
         if (_readyMode != TerrainViewerMode.Area) { _readingScriptOpen = null; return; }
         if (_conversationHost is { } talk) QueueScriptReadings(talk.Scripts.TakeReadings());
@@ -223,7 +223,7 @@ public partial class TerrainViewerApp
         OpenReading(document, $"script {pending.Request.Kind} {pending.Request.Number}", replaceWindows: true);
     }
 
-    private void QueueScriptReadings(IEnumerable<ScrReadingRequest> requests)
+    private protected void QueueScriptReadings(IEnumerable<ScrReadingRequest> requests)
     {
         foreach (var request in requests)
         {

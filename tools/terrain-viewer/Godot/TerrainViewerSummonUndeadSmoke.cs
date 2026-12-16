@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>The spell of the critter summon stage (ARC-RES-101): Summon Undead, whose Summon picks from list 5 by the caster's aptitude.</summary>
     private const int SummonUndeadSpell = 57;

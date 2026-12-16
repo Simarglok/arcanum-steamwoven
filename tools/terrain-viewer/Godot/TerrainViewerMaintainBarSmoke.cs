@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-MAGIC-026 native observation, inside the cast stage before the hotkey bar (an automated run, which draws the bars only because
     // this smoke asks): pointer events go through the window's GUI. The hero casts the first maintained college spell (from the data, no

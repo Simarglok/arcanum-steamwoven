@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-DEV-333, bug B48, triage F2; ARC_AREA_MAP_SMOKE_ONLY=loot-room, map mode with --hero): a take that has no free place in the hero's
     // grid is refused and the item stays where it was (the insert check's room, code 2, ledger WE4). A dead body of the map with at least two plain items (no

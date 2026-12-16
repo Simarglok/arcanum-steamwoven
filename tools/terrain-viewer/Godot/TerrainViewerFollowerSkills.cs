@@ -29,7 +29,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The last hand-over (the follower's entity), for the smoke and the log.</summary>
-    internal string? LastFollowerSkillHandOver { get; private set; }
+    internal string? LastFollowerSkillHandOver { get; private protected set; }
 
     /// <summary>Self-test seam: the score the chooser reads for a user instead of the session's (null: the session's).</summary>
     internal Func<Arcanum.Session.SessionNpcSkillUser?, int?>? FollowerSkillsScoreForSelfTest { get; set; }
@@ -46,7 +46,7 @@ public partial class TerrainViewerApp
     private bool FollowerSkillsRightCtrlHeld() => FollowerSkillsRightCtrlForSelfTest ?? _rightCtrlHeld && Godot.Input.IsKeyPressed(Key.Ctrl);
 
     // The chooser's gate: the option on, no Ctrl key it tests (the lockpick use tests the left one, the Disarm Traps press either, 0x571CB0, 0x57A620), a host that runs followers.
-    private bool FollowerSkillsAllowed(bool eitherCtrl = false) =>
+    private protected bool FollowerSkillsAllowed(bool eitherCtrl = false) =>
         _gameSettings.FollowerSkills && !FollowerSkillsLeftCtrlHeld() && !(eitherCtrl && FollowerSkillsRightCtrlHeld()) && AreaAiHostNow() is not null && _areaSession is not null;
 
     /// <summary>

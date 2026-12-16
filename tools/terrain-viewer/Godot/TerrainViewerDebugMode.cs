@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>The debug mode is on for this run.</summary>
-    internal bool DebugMode { get; private set; }
+    internal bool DebugMode { get; private protected set; }
 
     private void EnableDebugMode(string source)
     {
@@ -28,12 +28,5 @@ public partial class TerrainViewerApp
         AreaFallbackLook.Allowed = DebugMode || AutomatedVisualRun;
         AreaDebugBlock.KeyHint = AutomatedVisualRun;
         AreaFallbackLook.Fonts = () => IsInstanceValid(this) ? TextFonts() : null;
-    }
-
-    /// <summary>ARC-DEV-064: a self-test raster oracle that checks the actor's guides turns them on without the debug mode.</summary>
-    internal void ShowActorGuidesForSelfTest()
-    {
-        if (!SelfTestBootstrap) throw new InvalidOperationException("Actor guides without the debug mode are limited to the self-test bootstrap.");
-        _canvas!.ShowActorGuides = true;
     }
 }

@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 //  2. leaving it clears the hover key and the window;
 //  3. entering with the order menu open runs nothing;
 // (the dialog case is the companion-click stage's, where a dialog is open: a hover then runs nothing).
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>The facts of the portrait hover of <paramref name="follower"/> (its portrait is shown): (name, as the original, what was seen).</summary>
     private async Task<List<(string Name, bool Original, string Seen)>> ObservePortraitHoverAsync(string follower)

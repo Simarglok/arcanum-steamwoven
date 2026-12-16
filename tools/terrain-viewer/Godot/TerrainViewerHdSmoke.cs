@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 /// directory outside the repository and deleted afterwards. Under profile Hd the whole window
 /// must equal the Legacy readback pixel for pixel (ARC-RENDER-013 consequence 4) with no
 /// fallback, and the real HD usage is reported (counts and bytes only, never pixels or paths).</summary>
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunAreaHdSmokeAsync(AreaLoadResult area, TerrainLoadResult result)
     {

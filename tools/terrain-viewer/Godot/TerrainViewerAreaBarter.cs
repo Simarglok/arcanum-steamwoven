@@ -23,23 +23,23 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>The trade sound the original requests after every completed move (0x578EA0, SN31).</summary>
-    private const int BarterTradeSound = 8158;
-    private AreaBarterPanel? _barterPanel;
-    private AreaBarter? _barter;
-    private GameSessionOwner? _barterSession;
+    private protected const int BarterTradeSound = 8158;
+    private protected AreaBarterPanel? _barterPanel;
+    private protected AreaBarter? _barter;
+    private protected GameSessionOwner? _barterSession;
     private long _barterRevision = -1;
-    private string? _barterStatus;
-    private string? _barterMessage;
+    private protected string? _barterStatus;
+    private protected string? _barterMessage;
     private Task<(AreaBarterDataStatus Status, AreaBarterData? Data, string Detail)>? _barterDataTask;
     private string? _barterDataModule;
-    private (AreaBarterDataStatus Status, AreaBarterData? Data, string Detail)? _barterData;
+    private protected (AreaBarterDataStatus Status, AreaBarterData? Data, string Detail)? _barterData;
     // The session and talk host whose b: reply asked for the window, and the merchant (entity, speaker); a replaced session drops it.
     private (GameSessionOwner Session, AreaConversationHost Host, string Entity, int Speaker)? _barterPending;
     // The trade sounds requested, newest last (the self-test reads them; the audio may be absent).
-    private readonly Queue<int> _barterSounds = new();
+    private protected readonly Queue<int> _barterSounds = new();
     // ARC-UI-038: the window is the opening shop's (its session is the shop's, the menu owns the keys).
-    private bool _barterInShop;
-    private bool BarterOpen => WindowOpen(InterfaceMode.Barter);
+    private protected bool _barterInShop;
+    private protected bool BarterOpen => WindowOpen(InterfaceMode.Barter);
     private bool BarterActive => _barterInShop ? ShopBarterActive : _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
     /// <summary>Starts loading the barter data for this module once; a reload, the cave or a map transfer reuses them.</summary>
@@ -51,7 +51,7 @@ public partial class TerrainViewerApp
         _barterDataTask = Task.Run(() => AreaBarterData.Load(module));
     }
 
-    private void AdoptBarterData()
+    private protected void AdoptBarterData()
     {
         if (_barterData is not null || _barterDataTask is not { IsCompleted: true } task) return;
         _barterData = task.IsCompletedSuccessfully ? task.Result
@@ -62,13 +62,13 @@ public partial class TerrainViewerApp
 
     /// <summary>A `b:` reply ended the conversation (<see cref="Arcanum.Scripting.Dialog.DialogEndKind.BarterWindow"/>): the window opens
     /// with the speaker as merchant once nothing else owns input.</summary>
-    private void QueueDialogBarter(AreaConversationHost host, (string Entity, int Speaker) merchant)
+    private protected void QueueDialogBarter(AreaConversationHost host, (string Entity, int Speaker) merchant)
     {
         GD.Print($"ARC-UI-050 dialog barter merchant={merchant.Entity}");
         _barterPending = (_areaSession!, host, merchant.Entity, merchant.Speaker);
     }
 
-    private void TakeDialogBarter()
+    private protected void TakeDialogBarter()
     {
         if (_barterPending is not { } pending) return;
         if (!ReferenceEquals(pending.Session, _areaSession) || !BarterActive) { _barterPending = null; return; }
@@ -93,7 +93,7 @@ public partial class TerrainViewerApp
     /// <summary>The barter model of a speaker over the area session (the window's, and ARC-UI-1731 the item identify and repair windows' item
     /// facts); null with the reason when the open is refused. With <paramref name="substitute"/> the merchant's substitute container is found
     /// (ARC-WORLD-090, BT4), which only the barter window shows.</summary>
-    private (AreaBarter? Barter, string? Refusal) BarterModel(AreaConversationHost host, string entity, int speaker, bool substitute, string tag)
+    private protected (AreaBarter? Barter, string? Refusal) BarterModel(AreaConversationHost host, string entity, int speaker, bool substitute, string tag)
     {
         var session = _areaSession!;
         (AreaBarter?, string?) Refuse(string why) { GD.Print($"{tag} refused: {why}"); return (null, why); }
@@ -118,7 +118,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Shows the window over the area session for <paramref name="barter"/> (the dialog path above, or a self-test's model), after
     /// the open's session part (ARC-WORLD-090: the container's coins, the identification); a refused open shows no window.</summary>
-    private void OpenBarterWindow(AreaBarter barter)
+    private protected void OpenBarterWindow(AreaBarter barter)
     {
         // Before the session part of the open moves anything: another window on the stack refuses it.
         if (!WindowCanOpen(InterfaceMode.Barter)) return;
@@ -213,7 +213,7 @@ public partial class TerrainViewerApp
 
     private void SellToMerchant(string entity) => Trade(entity, sell: true);
 
-    private void BuyFromMerchant(string entity) => Trade(entity, sell: false);
+    private protected void BuyFromMerchant(string entity) => Trade(entity, sell: false);
 
     private bool Trade(string entity, bool sell)
     {
@@ -234,9 +234,9 @@ public partial class TerrainViewerApp
     }
 
     // The player closed it (Escape, Cancel, the button); a teardown closes it the same way, silently (the original plays nothing).
-    private void CloseBarterByPlayer() => EndBarter();
+    private protected void CloseBarterByPlayer() => EndBarter();
 
-    private void EndBarter()
+    private protected void EndBarter()
     {
         if (_barterPanel is null || !BarterOpen) return;
         GD.Print("ARC-UI-050 barter closed");
@@ -255,7 +255,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per frame: a pending dialog open; while open, a changed session rebuilds the window and a replaced or inactive one
     /// (a quick load, a map change) or a dead hero closes it.</summary>
-    private void SyncAreaBarter(bool force = false)
+    private protected void SyncAreaBarter(bool force = false)
     {
         TakeDialogBarter();
         if (!BarterOpen) { AdoptBarterData(); return; }

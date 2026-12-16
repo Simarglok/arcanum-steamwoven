@@ -8,7 +8,7 @@ using Arcanum.World;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-COMBAT-024 native observation (only when named, last: the hero stays dead; from a window map's opening window, with --hero), the owner's report
     // replayed: the hero takes an item behind the window's centre, the window moves on twice in the other direction, the second

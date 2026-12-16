@@ -17,20 +17,20 @@ public partial class TerrainViewerApp
     // once per module; the bodies drawn from it on the shown map; and the items the hero placed, which have no map row, by the key
     // they are drawn and picked under.
     private AreaExtraArt? _extraArt;
-    private string? _extraArtModule, _extraArtFailure;
-    private IReadOnlyList<uint?>? _areaKitArt;
-    private Dictionary<AreaObjectKey, AreaDrawCommand> _groundBodies = [];
+    private protected string? _extraArtModule, _extraArtFailure;
+    private protected IReadOnlyList<uint?>? _areaKitArt;
+    private protected Dictionary<AreaObjectKey, AreaDrawCommand> _groundBodies = [];
     private Dictionary<AreaVisualKey, AreaVisualRecord> _extraVisuals = [];
-    private Dictionary<AreaObjectKey, (string Entity, CellCoord Cell, AreaObjectRecord Row)> _groundOnly = [];
-    private object? _groundStamp;
+    private protected Dictionary<AreaObjectKey, (string Entity, CellCoord Cell, AreaObjectRecord Row)> _groundOnly = [];
+    private protected object? _groundStamp;
     private readonly HashSet<string> _groundReported = new(StringComparer.Ordinal);
-    private const int ItemType = 14, SceneryType = 3, TrapType = 17, DestroyedArtSlot = 24, FlagsSlot = 18, CurrentArtSlot = 0, ContainerType = 2;
+    private protected const int ItemType = 14, SceneryType = 3, TrapType = 17, DestroyedArtSlot = 24, FlagsSlot = 18, CurrentArtSlot = 0, ContainerType = 2;
     // ARC-WORLD-063: the junk pile prototype's current art (3043), read when the content stack opens; null when it does not read.
-    private uint? _junkPileArt;
+    private protected uint? _junkPileArt;
 
     /// <summary>The extra art of the module the area was read from, opened on first use; null when its content stack does not open
     /// (said once).</summary>
-    private AreaExtraArt? ExtraArt()
+    private protected AreaExtraArt? ExtraArt()
     {
         var module = _arguments?.ModulePath;
         if (module is null) return null;
@@ -62,7 +62,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-WORLD-081: the item prototypes of the module the area was read from, opened on first use; null when its content stack
     /// does not open (said once).</summary>
-    private AreaPrototypeItems? PrototypeItems()
+    private protected AreaPrototypeItems? PrototypeItems()
     {
         var module = _arguments?.ModulePath;
         if (module is null) return null;
@@ -113,7 +113,7 @@ public partial class TerrainViewerApp
         !ReferenceEquals(_areaSession, session) || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host || host.BreakMayDestroy(target);
 
     /// <summary>The frame of an art id no body drew at T0 (the extra art read from the module), added to the shown map's repository; null when it does not read (said once).</summary>
-    private AreaExtraFrame? ExtraArtFrame(uint aid, string what)
+    private protected AreaExtraFrame? ExtraArtFrame(uint aid, string what)
     {
         if (ExtraArt() is not { } art) return null;
         var load = art.Load(aid);
@@ -129,7 +129,7 @@ public partial class TerrainViewerApp
     /// still in flight (ARC-COMBAT-017). An art id that does not read leaves the body as it was (T0, or not drawn) and is said once.
     /// </summary>
     /// <returns>Whether the bodies were recomputed.</returns>
-    private bool SyncAreaGroundBodies()
+    private protected bool SyncAreaGroundBodies()
     {
         if (_readyArea is not { } area || _areaSession is not { } session || !AttackMapActive && !InventoryActive)
         {
@@ -255,10 +255,10 @@ public partial class TerrainViewerApp
             System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 && _areaKitArt is { } kit && number <= kit.Count ? kit[number - 1] : null;
 
     /// <summary>The key a placed item without a row of the shown map is drawn and picked under (the entity's digest on this map).</summary>
-    private static AreaObjectKey PlacedKey(int runtimeMap, string entity) =>
+    private protected static AreaObjectKey PlacedKey(int runtimeMap, string entity) =>
         new("placed", runtimeMap, AreaSourceKind.Mobile, null, 0, 0, Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(entity))).ToLowerInvariant(), 0);
 
-    private static uint? Number(AreaObjectRecord row, int slot) =>
+    private protected static uint? Number(AreaObjectRecord row, int slot) =>
         row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number is { } value ? unchecked((uint)value) : null;
 
     /// <summary>The light of a body drawn from extra art: at its cell with its art's channel (null for any other body).</summary>
@@ -273,7 +273,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The ground or loot target under a picked key: the inventory host's (an item lying away from its T0 cell is walked to
     /// at its ground cell), or a placed item without a map row.</summary>
-    private AreaInventoryTarget? AreaInventoryTargetOf(AreaObjectKey key)
+    private protected AreaInventoryTarget? AreaInventoryTargetOf(AreaObjectKey key)
     {
         if (_inventoryHost!.Target(_areaSession!, CurrentAreaMap, key) is { } target)
             return target.Kind == AreaInventoryTargetKind.GroundItem && _groundBodies.TryGetValue(key, out var drawn)

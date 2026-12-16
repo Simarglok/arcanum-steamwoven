@@ -277,7 +277,7 @@ class PlanTests(unittest.TestCase):
             self.assertLessEqual(set(group), known)
 
     def test_the_stages_that_run_only_without_map_come_from_the_viewer(self) -> None:
-        text = (REPO / smoke.VIEWER / "TerrainViewerApp.cs").read_text(encoding="utf-8")
+        text = (REPO / smoke.VIEWER / "TerrainViewerNativeSmoke.cs").read_text(encoding="utf-8")
         start, end = text.index('if (Stage("map"))'), text.index("else await RunAreaSmokeAsync(result);")
         battery, *branch = text[start:end].splitlines()
         battery_calls = set(re.findall(r"Run\w+", battery))

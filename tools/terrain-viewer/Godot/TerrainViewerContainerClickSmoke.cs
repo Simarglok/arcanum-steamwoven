@@ -9,7 +9,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-299 (B23, smoke plan SM16) native observation (stage "container-click", only when named, map mode with --hero, AI off or on, best on the town window `--sector 1409,1314` of the main map): every
     // standing container of the shown window is clicked through the production click path, as the player does (the report: "searching the trash cans in the town gives no reaction"). For each: the

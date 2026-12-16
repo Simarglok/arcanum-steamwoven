@@ -16,11 +16,11 @@ namespace Arcanum.TerrainViewer;
 // pane's art the diagnostic pane lists the spells as before; the weapon's pane is the strip's mode 8 since ARC-UI-2304 (TerrainViewerWeaponBar.cs).
 public partial class TerrainViewerApp
 {
-    private AreaSpellBarView? _spellBarView;
+    private protected AreaSpellBarView? _spellBarView;
     // The selected college (0x64C530): the original's interface init sets it to 0.
-    private int _spellCollege;
+    private protected int _spellCollege;
     private (GameSessionOwner Session, GameSessionVersion Version, int College, object? Data)? _spellBarShown;
-    private int _spellBarPressesForSelfTest;
+    private protected int _spellBarPressesForSelfTest;
 
     /// <summary>Per frame while the bars show (after the hotkey bar, whose art the pane shares): the view on the bottom strip, shown in bar
     /// mode 1, redrawn when the session, the selection or the spell data changed.</summary>
@@ -82,7 +82,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>0x54BAF5: the release over a spell's button activates it, the latest recent action first.</summary>
-    private void SpellBarSpellReleased(int spell, bool over)
+    private protected void SpellBarSpellReleased(int spell, bool over)
     {
         // ARC-UI-2024 (DB2): consumed without effect while the dialog's hook is set.
         if (!over || ConversationOpen) return;

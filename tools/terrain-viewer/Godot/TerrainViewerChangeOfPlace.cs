@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // A settled map-mode transfer: the session's request, then this frame's ping. True when the actor moved or a load started.
-    private bool RequestMapChange(GameSessionOwner owner, AreaMapTransfer transfer, AreaGridSession grid)
+    private protected bool RequestMapChange(GameSessionOwner owner, AreaMapTransfer transfer, AreaGridSession grid)
     {
         // ARC-DEV-204 (B16, CP1): a request with the fade-out flag starts the fade at once, and the original's fade blocks, so the change
         // itself (the request and its ping) waits for the black screen; nothing else of the hero's moves meanwhile (AreaTransferPending).
@@ -93,7 +93,7 @@ public partial class TerrainViewerApp
         if (!AreaTransferPending && AreaAiHostNow() is { } host) ProcessNpcChangeOfPlace(host);
     }
 
-    private void ProcessNpcChangeOfPlace(AreaAiHost host)
+    private protected void ProcessNpcChangeOfPlace(AreaAiHost host)
     {
         // ARC-DEV-4418: the decision is Arcanum.World's AreaMapChange.ProcessNpc (the quest kit pings the same); the viewer binds the group and refreshes after it.
         var change = AreaMapChange.ProcessNpc(MapLive(), host, MapListedNow, LogChangeOfPlace);

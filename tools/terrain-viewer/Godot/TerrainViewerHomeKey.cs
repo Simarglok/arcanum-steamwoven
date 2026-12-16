@@ -15,7 +15,7 @@ public partial class TerrainViewerApp
     private bool _homeKeyArmed;
 
     // The centring's last decision, for the smoke: what OriginalHomeKey chose for the last accepted release.
-    private HomeKeyTarget? _homeKeyLastTarget;
+    private protected HomeKeyTarget? _homeKeyLastTarget;
 
     /// <summary>Home (the original tests the scan code only, so any modifier) while the AREA view has a hero session: centres the view on the hero on the release of a press the world saw. The world
     /// map's own Home (its panel owns the keys) and the diagnostic worlds without a session are not this key.</summary>

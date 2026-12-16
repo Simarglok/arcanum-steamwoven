@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Actual adapter/callback/notification/frame closure, with literal independent
     // D8 expectations. The scripted receipt clock never derives from frame delta.

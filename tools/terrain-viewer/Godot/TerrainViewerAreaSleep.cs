@@ -21,30 +21,30 @@ namespace Arcanum.TerrainViewer;
 // Not modelled: the sleeper's sleeping flag and hidden drawing, the bed's occupied frame and the tile shift of a sleeper on the bed's tile (SWB15, SWB16), the random encounter that closes the window (the encounter event is the world journey's E2-c), the maintained-spell ending of the sleeper (UE6, ARC-MAGIC-... #1161) and the original's window art.
 public partial class TerrainViewerApp
 {
-    private AreaSleepPanel? _sleepPanel;
-    private string? _sleepStatus;
+    private protected AreaSleepPanel? _sleepPanel;
+    private protected string? _sleepStatus;
     private Task<AreaRestTexts>? _sleepTextsTask;
     private string? _sleepTextsModule;
     private AreaRestTexts? _sleepTexts;
     // ARC-UI-1363: the original's window art (565, 293 and the font 229), read once for a module in the background.
-    private Task<AreaSleepContent>? _sleepArtTask;
+    private protected Task<AreaSleepContent>? _sleepArtTask;
     private AreaSleepContent? _sleepArt;
     // The open window's chain, the session it opened in (a replaced session closes it) and the host time of the last frame (the steps run on it).
-    private AreaRestRun? _rest;
-    private GameSessionOwner? _restSession;
+    private protected AreaRestRun? _rest;
+    private protected GameSessionOwner? _restSession;
     // ARC-WORLD-1162: who lies in which bed of the shown map (the hero only, while his window is open) and the bed of the open window.
-    private readonly AreaBedOccupancy _bedOccupancy = new();
-    private AreaObjectKey? _restBed;
-    private readonly AreaRestFade _restFade = new();
+    private protected readonly AreaBedOccupancy _bedOccupancy = new();
+    private protected AreaObjectKey? _restBed;
+    private protected readonly AreaRestFade _restFade = new();
     // Once per rest (flag 0x6834E0, SWB11): the screen faded and the hourly light apply switched off.
-    private bool _restDark;
+    private protected bool _restDark;
     // How many presses ran the press's work (event 29 and the demaintain) in this window: a second press restarts the rest and runs them again (issue #1511).
-    private int _restPresses;
-    private long _clockHostMs;
+    private protected int _restPresses;
+    private protected long _clockHostMs;
     // Native observation: the steps that ran, the hours they jumped and what each healed, for the self-test and the smoke.
-    private readonly List<string> _restLog = [];
-    private bool SleepOpen => WindowOpen(InterfaceMode.Sleep);
-    private bool SleepActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
+    private protected readonly List<string> _restLog = [];
+    private protected bool SleepOpen => WindowOpen(InterfaceMode.Sleep);
+    private protected bool SleepActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
     /// <summary>Starts loading the window's texts for this module once; a reload, the cave or a map transfer reuses them.</summary>
     private void BindAreaSleep(TerrainViewerArguments arguments)
@@ -72,7 +72,7 @@ public partial class TerrainViewerApp
         _sleepPanel.SetArt(frames, new AreaArtFontFace(content.Art[AreaSleepLayout.FontArt].Frames));
     }
 
-    private AreaRestTexts SleepTexts()
+    private protected AreaRestTexts SleepTexts()
     {
         if (_sleepTexts is null && _sleepTextsTask is { IsCompleted: true } task)
         {
@@ -110,7 +110,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The S key, the bar's Sleep button and (ARC-WORLD-1162) a click on a bed: the open decision (SWB1 to SWB5). <paramref name="bed"/> is the used bed or none. Other windows stay open when it refuses, and are closed once it opens (SWB6).</summary>
-    private void OpenSleep(AreaObjectKey? bed = null)
+    private protected void OpenSleep(AreaObjectKey? bed = null)
     {
         if (!SleepActive) return;
         // The town-map files decide a town sector (SWB3, a call without a bed); while they are not read (or cannot be) the key answers that, not message 20.
@@ -196,7 +196,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-WORLD-1162: the use of a bed (the use goal's act, 0x428A10): the use rule's range and access test, then the rest hook with the bed (<see cref="OpenSleep"/>).</summary>
-    private void ApplyBedUse(AreaObjectKey bed, AreaStepCell actor)
+    private protected void ApplyBedUse(AreaObjectKey bed, AreaStepCell actor)
     {
         var transfers = _mapTransfers!;
         var row = transfers.Object(bed);
@@ -217,7 +217,7 @@ public partial class TerrainViewerApp
 
     /// <summary>A left click on a length (SWB8; the buttons stay, so a second click restarts the chain, issue #1511): the pending step is removed and the first is due 50 ms later; the screen fades out once per rest (<c>_restDark</c>, flag 0x6834E0); script event 29 runs on the direct followers; then the sleeper's maintained spells end
     /// (0x457450, ledger UE6, ARC-MAGIC-1161: the sleeper only, no interrupt of its actions, in the wait window too).</summary>
-    private void SleepPressed(int button)
+    private protected void SleepPressed(int button)
     {
         if (!SleepOpen || _rest is not { } rest || _areaSession is not { } session || !ReferenceEquals(_restSession, session)) return;
         if (!rest.Press(button, _clockHostMs)) return;
@@ -251,7 +251,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame on the host clock (<see cref="TickAreaClock(long)"/>): a due step jumps an hour, heals and tests the end; the cover follows the fade.</summary>
-    private void TickSleep(long hostMs)
+    private protected void TickSleep(long hostMs)
     {
         _restFade.Tick(hostMs);
         // The death cover freezes the frame (TL25): no hour is jumped under it; the pending step waits.
@@ -271,7 +271,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The stop (SWB11) and the close (SWB12): the pending step is removed, the light is applied at once, the screen fades back in and the window closes.</summary>
-    private void EndSleep()
+    private protected void EndSleep()
     {
         if (!SleepOpen && _rest is null) return;
         // The stack's leave step (<see cref="CloseSleepByStack"/>) hides the window and stops the rest; a leave that did not run still stops it here.
@@ -308,7 +308,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame: a replaced session or a session that cannot show it closes the window; the cover is cleared at once with it (a load closes the window and its events).</summary>
-    private void SyncAreaSleep()
+    private protected void SyncAreaSleep()
     {
         _sleepPanel?.PlaceView();
         if (_rest is not null && (!SleepActive || !ReferenceEquals(_restSession, _areaSession)))
@@ -344,20 +344,6 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    private string AreaSleepStatus() => !SleepActive ? "" : SleepOpen ? $" | {(_rest?.Wait == true ? "wait" : "sleep")} window open: S closes" + (_rest is { Pressed: true } ? $", {_rest.Code} left" : "")
+    private protected string AreaSleepStatus() => !SleepActive ? "" : SleepOpen ? $" | {(_rest?.Wait == true ? "wait" : "sleep")} window open: S closes" + (_rest is { Pressed: true } ? $", {_rest.Code} left" : "")
         : _sleepStatus is null ? "" : " | sleep: " + _sleepStatus;
-
-    // Native observation (self-test and smoke): the window and the chain as they stand.
-    internal bool SleepOpenForSelfTest => SleepOpen;
-    internal AreaRestRun? RestForSelfTest => _rest;
-    internal AreaSleepPanel? SleepPanelForSelfTest => _sleepPanel;
-    /// <summary>The window's art content has read and is ready (it reads in the background; false in the self-test).</summary>
-    internal bool SleepArtReadyForSelfTest => _sleepArtTask is { IsCompleted: true, IsCompletedSuccessfully: true } task && task.Result.Ready;
-    internal IReadOnlyList<string> RestLogForSelfTest => _restLog;
-    internal void OpenSleepForSelfTest(AreaObjectKey? bed = null) => OpenSleep(bed);
-    internal AreaBedOccupancy BedOccupancyForSelfTest => _bedOccupancy;
-    internal string? SleepStatusForSelfTest => _sleepStatus;
-    internal void SleepPressedForSelfTest(int button) => SleepPressed(button);
-    internal int RestPressesForSelfTest => _restPresses;
-    internal void TickSleepForSelfTest(long hostMs) { _clockHostMs = hostMs; TickSleep(hostMs); }
 }

@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-DEV-170 (B05, smoke plan SM01) native observation (stage "follower-far", only when named, with --hero and --debug-mode): the report's own path. A speaker of the start
     // map joins the hero (the follow smoke's join); the hero's window moves to a far area of the main map (the debug travel's Teleport carries the session; the companion stood in the

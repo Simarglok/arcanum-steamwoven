@@ -6,7 +6,7 @@ namespace Arcanum.TerrainViewer;
 // AreaArtTip, not by Godot's tooltip popup. With the fonts read, entering a control with a hint shows the hint after the half-second delay,
 // leaving hides it, and no Godot tooltip text is set (`TooltipText` stays empty). ARC_AREA_HOVER_WINDOW_CAPTURE saves a readback of the shown
 // hint beside the hover-window captures. Without the fonts (no game folder) the step reports "none": nothing is drawn.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task<string> ArtTipStageAsync(Action<bool, string> require)
     {

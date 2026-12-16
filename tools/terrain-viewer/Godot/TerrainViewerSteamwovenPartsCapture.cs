@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-2510: a local capture (ARC_AREA_BAR_CAPTURE, never in git) of the parts that hang from the screen of the Steamwoven column: two follower portraits, one text bubble over a marked point, and the outline of
     // the column the windows lie in (ARC-UI-3069: restored after the full-width layout was removed, ARC-UI-2926). Uses only the parts' public places, so the same capture runs on the build before the change.

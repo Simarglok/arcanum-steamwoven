@@ -11,7 +11,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     internal const string EyeLightCode = "ARC-MAGIC-1229";
 

@@ -11,10 +11,10 @@ namespace Arcanum.TerrainViewer;
 // its diagnostic look.
 public partial class TerrainViewerApp
 {
-    private AreaInventoryArtContent? _inventoryArtContent;
+    private protected AreaInventoryArtContent? _inventoryArtContent;
     private string? _inventoryArtModule;
     private AreaInventoryArtLook? _inventoryArtLook;
-    private AreaInventoryArtLook? _inventoryArtLookForSelfTest;
+    private protected AreaInventoryArtLook? _inventoryArtLookForSelfTest;
     private AreaItemIcons? _inventoryItemIcons;
     private readonly Dictionary<string, Texture2D?> _inventoryItemArtCache = new(StringComparer.Ordinal);
     private GameSessionOwner? _inventoryItemArtSession;
@@ -86,7 +86,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-055: the frame of an item's inventory art in pixels (its map row's fields when a map holds it, else its kind's
     /// prototype's), read once per item and session; null when its fields or art do not read.</summary>
-    private (uint Width, uint Height)? InventoryItemArtSize(GameSessionOwner session, string item, SessionItemKind kind)
+    private protected (uint Width, uint Height)? InventoryItemArtSize(GameSessionOwner session, string item, SessionItemKind kind)
     {
         if (InventoryItemIcons() is not { } icons) return null;
         if (!ReferenceEquals(_inventoryItemSizeSession, session)) { _inventoryItemSizeCache.Clear(); _inventoryItemSizeSession = session; }
@@ -131,7 +131,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-052: the kind of an item the hero holds or the open loot window's holder holds (ARC-UI-064: or the barter window's
     /// shown object, ARC-UI-1917: or its merchant's worn item); null otherwise.</summary>
-    private SessionItemKind? InventoryItemKind(GameSessionOwner session, string item) =>
+    private protected SessionItemKind? InventoryItemKind(GameSessionOwner session, string item) =>
         HeroItemKind(session, item) ?? (InventoryOpen ? _inventoryPanel?.CurrentView?.LootGrid.FirstOrDefault(entry => entry.Entity == item)?.Kind : null)
             ?? (InventoryOpen ? _inventoryPanel?.CurrentView?.BodyDoll.FirstOrDefault(entry => entry.Entity == item)?.Kind : null)
             ?? _barterPanel?.ArtView?.LootGrid.FirstOrDefault(entry => entry.Entity == item)?.Kind

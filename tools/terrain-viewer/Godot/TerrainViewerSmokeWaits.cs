@@ -2,7 +2,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>
     /// True while a smoke wait on real time or on a background read may go on: such a wait is bounded by the clock, never by a count of frames

@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-1194, ARC-UI-3143: opt-in part of the native barter, container and loot-room smokes (ARC_AREA_WINDOW_ART=legacy|hd, with ARC_HD_PACK for hd; the
     // run is otherwise unchanged). With the open window's frames (the arts of its look) it turns the HD interface on or off, checks that the frames are the pack's redraw (hd) or

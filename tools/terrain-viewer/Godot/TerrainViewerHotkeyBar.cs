@@ -17,20 +17,20 @@ namespace Arcanum.TerrainViewer;
 // in a window of their own (ledger IB19), with the same clicks, drags and hover.
 public partial class TerrainViewerApp
 {
-    private AreaHotkeyBarView? _hotkeyBarView;
-    private AreaHiddenHotkeyWindow? _hiddenHotkeys;
+    private protected AreaHotkeyBarView? _hotkeyBarView;
+    private protected AreaHiddenHotkeyWindow? _hiddenHotkeys;
     /// <summary>The slots the pointer can reach now: the hidden bar's window while it shows, else the bar's.</summary>
     private AreaHotkeyBarView? ActiveHotkeyView => _hiddenHotkeys is { Visible: true } window ? window.View : _hotkeyBarView;
-    private AreaHotkeyBarContent? _hotkeyBarContent;
+    private protected AreaHotkeyBarContent? _hotkeyBarContent;
     private string? _hotkeyBarModule;
     private IReadOnlyDictionary<int, Texture2D[]> _hotkeyBarArt = new Dictionary<int, Texture2D[]>();
     private AreaItemIcons? _hotkeyItemIcons;
     private readonly Dictionary<string, (Texture2D[]? Icon, string Detail)> _hotkeyItemIconCache = new(StringComparer.Ordinal);
     // The session the cache was filled for: kit:n and made:n name other items in another session (a load, a new game).
     private GameSessionOwner? _hotkeyItemIconSession;
-    private (HotkeyDragSourceKind Kind, int Entry, HotkeyEntry? Payload)? _hotkeyDrag;
+    private protected (HotkeyDragSourceKind Kind, int Entry, HotkeyEntry? Payload)? _hotkeyDrag;
     private (AreaHotkeyBarView View, GameSessionOwner Session, GameSessionVersion Version, bool Dragging, bool Names)? _hotkeyBarShown;
-    private int _hotkeyBarClicksForSelfTest;
+    private protected int _hotkeyBarClicksForSelfTest;
 
     /// <summary>Per frame while the bars show: the bar's view on the bottom strip.</summary>
     private void SyncHotkeyBar()
@@ -73,7 +73,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-3928: the shown hidden-bar window takes the pointer over its rectangle.</summary>
-    private bool HiddenHotkeysCover(Vector2 screen) => _hiddenHotkeys is { Visible: true } window && window.View.WindowRectForSelfTest.HasPoint(screen);
+    private protected bool HiddenHotkeysCover(Vector2 screen) => _hiddenHotkeys is { Visible: true } window && window.View.WindowRectForSelfTest.HasPoint(screen);
 
     /// <summary>ARC-UI-3928: a shown control that takes the pointer, on a canvas layer above <paramref name="layer"/>, holds the window
     /// point. Walked only on a release.</summary>
@@ -137,7 +137,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The bars were hidden: a drag going on ends with no change (no release can reach them).</summary>
-    private void HideHotkeyBar()
+    private protected void HideHotkeyBar()
     {
         if (_hotkeyDrag is null) return;
         _hotkeyDrag = null; _hotkeyBarView?.SetDrag(false, null); _hiddenHotkeys?.View.SetDrag(false, null); _hotkeyBarShown = null;
@@ -162,7 +162,7 @@ public partial class TerrainViewerApp
         return new(First(Art(HotkeyBarRules.SlotArt)), slots, [.. bar.Recent.Select(HotkeyIcon)], First(Art(HotkeyBarRules.LightArt)));
     }
 
-    private Texture2D[]? Art(int number) => _hotkeyBarArt.GetValueOrDefault(number);
+    private protected Texture2D[]? Art(int number) => _hotkeyBarArt.GetValueOrDefault(number);
 
     // ARC-UI-089: interface frames with an HD key draw their HD redraw when the HD profile is on (InterfaceHd).
     private static Texture2D HotkeyTexture(AreaInterfaceFrame frame) => InterfaceHd.Texture(frame);
@@ -184,7 +184,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-032: an item entry's icon (its inventory art up to 32 × 32, else its type icon, HK17, HK18), read once per item and
     /// redrawn when the session identifies it; null when the item's fields or art do not read.</summary>
-    private (Texture2D[]? Icon, string Detail) HotkeyItemIcon(string item)
+    private protected (Texture2D[]? Icon, string Detail) HotkeyItemIcon(string item)
     {
         if (_areaSession is not { } session || _hotkeyItemIcons is not { } icons || HeroItemKind(session, item) is not { } kind)
             return (null, "no item icons");
@@ -208,7 +208,7 @@ public partial class TerrainViewerApp
     }
 
     // The kind of an item the hero holds: a kit item, an item taken from a map or a made item.
-    private static SessionItemKind? HeroItemKind(GameSessionOwner session, string item) =>
+    private protected static SessionItemKind? HeroItemKind(GameSessionOwner session, string item) =>
         item == SessionHeroGrid.GoldEntity ? SessionHeroGrid.GoldKind :
         session.QueryHeroKit().FirstOrDefault(held => held.Entity == item) is { Entity: not null } kit ? kit.Kind
         : session.QueryPcInventory().FirstOrDefault(held => held.Entity == item) is { Entity: not null } taken ? taken.Kind

@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-WORLD-1160 (E3-a) native observation (stage "sleep", only when named, with --hero, on a map with no town map at the start): the sleep window on the real data. The hero is wounded first. The open decision
     // opens the ground window (eight buttons, texts from sleepUI.mes when it reads); a press keeps the buttons and fades the screen out (a second press restarts the chain, the fade goes on); the first step comes 50 ms of host time later and jumps the clock by exactly an hour; the

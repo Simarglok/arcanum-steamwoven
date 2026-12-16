@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private const int RouteBarrelStarts = 8, RouteBarrelMaxBarrels = 3, RouteBarrelSearchCells = 20000, RouteBarrelFrames = 4000, RouteBarrelSlack = 2, RouteBarrelSettleFrames = 100;
 

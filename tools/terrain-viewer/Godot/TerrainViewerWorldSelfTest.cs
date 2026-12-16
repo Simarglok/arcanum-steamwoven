@@ -12,7 +12,7 @@ public static partial class TerrainViewerSelfTest
     {
         var fixture = WorldFixture();
         var viewport = new SubViewport { Size = new(800,600), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var app = new TerrainViewerApp { SelfTestBootstrap = true }; app.SetProcess(false);
+        var app = new ViewerToolsApp { SelfTestBootstrap = true }; app.SetProcess(false);
         viewport.AddChild(app); host.AddChild(viewport);
         await host.ToSignal(host.GetTree(),SceneTree.SignalName.ProcessFrame);
         app.PublishSyntheticForSelfTest(fixture.Arguments,fixture.Result);
@@ -56,7 +56,7 @@ public static partial class TerrainViewerSelfTest
     {
         var fixture = WorldFixture();
         var viewport = new SubViewport { Size = new(800, 600), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
-        var app = new TerrainViewerApp { SelfTestBootstrap = true }; app.SetProcess(false);
+        var app = new ViewerToolsApp { SelfTestBootstrap = true }; app.SetProcess(false);
         viewport.AddChild(app); host.AddChild(viewport);
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         app.ShowActorGuidesForSelfTest(); // the sector/guide raster oracle below (ARC-DEV-064)
@@ -141,13 +141,13 @@ public static partial class TerrainViewerSelfTest
             (new GamepadLab.Core.Vec2(-1,-1),6d,0d), (new GamepadLab.Core.Vec2(-1,1),8d,1d),
             (new GamepadLab.Core.Vec2(1,-1),6d,1d), (new GamepadLab.Core.Vec2(1,1),6d,3d) })
         {
-            var pad = new[] { TerrainViewerApp.StickLevel(default) };
+            var pad = new[] { ViewerToolsApp.StickLevel(default) };
             app.SelectSimulatedPadForSelfTest(); app.WorldPaletteResetSceneForSelfTest();
             app.WorldSettleForSelfTest(pad);
             for (var i = 0; i < 3; i++) app.WorldFrameForSelfTest(none, pad, .1);
             var time = app.WorldTimeForSelfTest.Value;
             foreach (var offset in new[] { Arcanum.Simulation.Movement.ExactScalar.Create(1,10), Arcanum.Simulation.Movement.ExactScalar.Integer(2), Arcanum.Simulation.Movement.ExactScalar.Create(21,10) })
-                app.WorldFrameForSelfTest(none, new[] { TerrainViewerApp.StickLevel(direction) }, .1,
+                app.WorldFrameForSelfTest(none, new[] { ViewerToolsApp.StickLevel(direction) }, .1,
                     observationTime: new Arcanum.Simulation.Movement.SimulationTime(time + offset));
             var corner = app.GetSelfTestSnapshot();
             var bounds = fixture.Result.DiagnosticPlan!.WorldBounds;
@@ -198,7 +198,7 @@ public static partial class TerrainViewerSelfTest
         foreach (var failureAt in new[] { 1, 3, 8, 33, 61 })
         {
             var childViewport = new SubViewport { Size = new(800,600) };
-            var failing = new TerrainViewerApp { SelfTestBootstrap = true }; failing.SetProcess(false);
+            var failing = new ViewerToolsApp { SelfTestBootstrap = true }; failing.SetProcess(false);
             var attempt = 0;
             failing.ConfigureSelfTestTextureCache(image => ++attempt == failureAt ? throw new InvalidOperationException("owned test failure") : ImageTexture.CreateFromImage(image), texture => texture.Dispose());
             childViewport.AddChild(failing); host.AddChild(childViewport);
@@ -210,7 +210,7 @@ public static partial class TerrainViewerSelfTest
         }
         // Live _ExitTree ownership before any clear; a second call must not double-dispose.
         var exitViewport = new SubViewport { Size = new(800,600) };
-        var exiting = new TerrainViewerApp { SelfTestBootstrap = true }; exiting.SetProcess(false);
+        var exiting = new ViewerToolsApp { SelfTestBootstrap = true }; exiting.SetProcess(false);
         exitViewport.AddChild(exiting); host.AddChild(exitViewport);
         await host.ToSignal(host.GetTree(),SceneTree.SignalName.ProcessFrame);
         exiting.PublishSyntheticForSelfTest(fixture.Arguments, fixture.Result);
@@ -225,7 +225,7 @@ public static partial class TerrainViewerSelfTest
         GD.Print("ARC-WORLD-001 integrated synthetic app PASS five statics/55 human actor/control matrix/resize/domain rollback; pixels=" + (DisplayServer.GetName() == "headless" ? "NOT_VERIFIED" : "PASS"));
     }
     // The ratio 14 former WORLD wheel-up events reached from the current view.
-    private static double FormerWheelZoom(TerrainViewerApp app)
+    private static double FormerWheelZoom(ViewerToolsApp app)
     {
         var zoom = app.WorldCameraZoomForSelfTest;
         for (var i = 0; i < 14; i++) zoom = WorldZoomPolicy.Step(zoom, 1.25);

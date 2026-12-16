@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // The target strings the use goals hold, by object (the run holds plain strings; a key resolves while the scene it was made for is shown).
-    private readonly Dictionary<string, AreaObjectKey> _useTargets = new(StringComparer.Ordinal);
+    private protected readonly Dictionary<string, AreaObjectKey> _useTargets = new(StringComparer.Ordinal);
 
     // ARC-DEV-319: the string names the object by its map, source index, offset and the head of its object id, so two objects never share one (the placed items and piles all have index 0 and offset 0)
     // and a restored run's string finds its object again.
@@ -26,7 +26,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-175: the target string of a thing to pick up or loot (an item on the ground, a body, a container, a junk pile). It is kept apart from a trigger object's, so a trigger that is also an inventory object is never taken for one.</summary>
-    private string InventoryTargetOf(AreaObjectKey key)
+    private protected string InventoryTargetOf(AreaObjectKey key)
     {
         var id = $"inv:{key.RuntimeMap}:{key.SourceIndex}:{key.Offset}:{ObjectIdHead(key)}";
         _useTargets[id] = key;

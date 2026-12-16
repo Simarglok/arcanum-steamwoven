@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
     // The gait frame each moving body drew last (action and frame), so a footstep sounds once per frame change.
     private readonly Dictionary<AreaObjectKey, (ActorDiagnosticAction Action, int Frame)> _gaitFrames = [];
     // ARC-RENDER-1126 smoke observations: the begin nodes decided and the footsteps and barks of NPCs played.
-    private int _sceneryLoopStarts, _sceneryLoopStops, _npcFootsteps, _npcBarks, _breakSounds, _dropSounds;
+    private protected int _sceneryLoopStarts, _sceneryLoopStops, _npcFootsteps, _npcBarks, _breakSounds, _dropSounds;
 
     // ---- scenery loops (0x42DA50) ----
 
@@ -159,8 +159,8 @@ public partial class TerrainViewerApp
     private void PlayNpcFidgetBark(AreaAiHost host, string entity) => PlayNpcBark(host, entity, CritterSoundAction.Fidget, "fidget bark");
 
     // ARC-COMBAT-4060 smoke observations: the fidget sounds the hero's fidget asked for and the last id.
-    private int _heroFidgetSounds;
-    private int? _heroFidgetSoundId;
+    private protected int _heroFidgetSounds;
+    private protected int? _heroFidgetSoundId;
 
     /// <summary>ARC-COMBAT-4060 (sound kind 3 at the step leaving frame 1, ledger ATB31): the hero's fidget bark on its tile; an id with no file plays nothing.</summary>
     private void PlayHeroFidgetSound()

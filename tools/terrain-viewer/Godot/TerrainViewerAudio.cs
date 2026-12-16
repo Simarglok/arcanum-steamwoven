@@ -15,11 +15,11 @@ public partial class TerrainViewerApp
 {
     /// <summary>The original's fixed interface sound ids (docs/research/audio-evidence.md SN31), in the order the test plays.</summary>
     internal static IReadOnlyList<int> InterfaceSoundIds { get; } = Array.AsReadOnly(new[] { 3008, 3009, 3010, 3011, 3002, 3003, 3004, 3005, 3006, 3007, 3027, 3028 });
-    private ViewerAudioBackend? _audio;
+    private protected ViewerAudioBackend? _audio;
     private AudioVolumesStore? _audioStore;
-    private AudioVolumes _audioVolumes = AudioVolumes.Defaults;
+    private protected AudioVolumes _audioVolumes = AudioVolumes.Defaults;
     private string _audioOrigin = "default";
-    private (string Module, ContentStack? Stack, SoundCatalog? Catalog, string Detail)? _soundContent;
+    private protected (string Module, ContentStack? Stack, SoundCatalog? Catalog, string Detail)? _soundContent;
     private string? _audioNotice;
     private int _soundTestCursor = -1;
 
@@ -48,7 +48,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The sound catalogue of the module archive the area was read from, opened once and kept; null with a detail
     /// when the module is not in a game folder or the catalogue is refused.</summary>
-    private SoundCatalog? SoundCatalogFor(string module)
+    private protected SoundCatalog? SoundCatalogFor(string module)
     {
         if (_soundContent is { } cached && cached.Module == module) return cached.Catalog;
         ReleaseSoundContent();
@@ -85,7 +85,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The original's non-positional effect (SN6: the plain play call uses volume 127 and the centre pan), scaled by
     /// the effects channel at start.</summary>
-    private (SfxResolution? Sfx, SoundPayload? Payload, ViewerAudioResult? Result) PlaySfx(int id)
+    private protected (SfxResolution? Sfx, SoundPayload? Payload, ViewerAudioResult? Result) PlaySfx(int id)
     {
         if (_audio is null || _arguments?.ModulePath is not { } module || SoundCatalogFor(module) is not { } catalog) return (null, null, null);
         var sfx = catalog.ResolveSfx(id);

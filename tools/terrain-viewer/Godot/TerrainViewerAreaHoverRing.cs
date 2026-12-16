@@ -16,7 +16,7 @@ public partial class TerrainViewerApp
     private string? _ringModule;
     private AreaObjectKey? _ringTarget;
     private AreaLoadResult? _ringArea;
-    private (int Under, int Over) _ringArts;
+    private protected (int Under, int Over) _ringArts;
     private (byte R, byte G, byte B) _ringColour = AreaHoverRingRules.White;
     private readonly AreaHoverRingClock _ringClock = new();
     private AreaFrameOverlay? _ringOverlay;
@@ -24,10 +24,9 @@ public partial class TerrainViewerApp
     private readonly HashSet<string> _ringSaid = new(StringComparer.Ordinal);
 
     internal AreaHoverRingDraw? HoverRingForSelfTest => _canvas?.AreaRing;
-    internal (int Under, int Over) HoverRingArtsForSelfTest => _ringArts;
 
     /// <summary>The ring colour table and arts of the module the area was read from, read once (a failure is kept and said once).</summary>
-    private AreaHoverRingContent? HoverRingContent()
+    private protected AreaHoverRingContent? HoverRingContent()
     {
         var module = _arguments?.ModulePath;
         if (module is null) return null;

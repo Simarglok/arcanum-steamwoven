@@ -18,15 +18,13 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // The last use's branch and message (the self-test and the smoke read them).
-    private (string Item, AreaItemUseGate Gate, AiItemUseStep? Step, string Message)? _lastItemUse;
-    private InventoryMutationResult? _lastGroundDrop;
-    internal (string Item, AreaItemUseGate Gate, AiItemUseStep? Step, string Message)? LastItemUseForSelfTest => _lastItemUse;
-    internal InventoryMutationResult? LastGroundDropForSelfTest => _lastGroundDrop;
+    private protected (string Item, AreaItemUseGate Gate, AiItemUseStep? Step, string Message)? _lastItemUse;
+    private protected InventoryMutationResult? _lastGroundDrop;
 
     /// <summary>A right click (its release) on an item of the window, or its Use button (IW5).</summary>
     private void UseItemFromWindow(string item) => UseHeroItem(item, AreaItemUseSource.RightClick, shift: false);
 
-    private void UseHeroItem(string item, AreaItemUseSource source, bool shift)
+    private protected void UseHeroItem(string item, AreaItemUseSource source, bool shift)
     {
         _lastItemUse = null;
         if (!InventoryOpen || !InventoryActive) return;

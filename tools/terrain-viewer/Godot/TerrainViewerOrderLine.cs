@@ -15,20 +15,19 @@ namespace Arcanum.TerrainViewer;
 // the line is open (every key except Escape is the entry's).
 public partial class TerrainViewerApp
 {
-    private readonly OrderLine _orderLine = new();
-    private AreaOrderLineView? _orderLineView;
+    private protected readonly OrderLine _orderLine = new();
+    private protected AreaOrderLineView? _orderLineView;
     private (object? Art, object? Font)? _orderLineShown;
     private int _orderLineShownRevision = -1;
     // The strip's mode when the line opened: a different one later is a bar mode change (0x5506C0 runs the closer).
     private (int PaneMode, bool Quantity)? _orderLineBarMode;
     private (string Module, AreaBroadcastKeywordsStatus Status, BroadcastKeywords? Keywords, string Detail)? _broadcastKeywords;
     private (string Module, AreaSleepFilterStatus Status, SleepSpeechFilter? Filter, string Detail)? _sleepFilter;
-    private string? _orderLineLastSent;
+    private protected string? _orderLineLastSent;
     // The keys whose press the line took: their release is the line's too, so no release-acting hotkey (M, K, E, ...) sees the typing.
     private readonly HashSet<Key> _orderLineTaken = [];
 
     internal OrderLine OrderLineForSelfTest => _orderLine;
-    internal AreaOrderLineView? OrderLineViewForSelfTest => _orderLineView is { Visible: true } ? _orderLineView : null;
     internal string? OrderLineLastSentForSelfTest => _orderLineLastSent;
 
     private (int PaneMode, bool Quantity) OrderLineBarMode() => (_messagePaneShown ? _messagePaneMode : 0, _inventoryPanel is { Quantity: not null });

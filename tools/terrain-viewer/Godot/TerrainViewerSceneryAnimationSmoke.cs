@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-142: the run is goal 1 or 77 on the session's table, stepped by the frame step on the animation clock), and the canvas draws each frame it reaches.
 // The stage takes the shown map's loops, waits for the chosen loop to step four more times and reads the drawn command of the scenery after each; three distinct drawn
 // frames are required, and the loop must own a run of the table. Skips a map without an animated scenery drawn near the PC. Prints counts only.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private Task<object> RunSceneryAnimationSmokeAsync() => WithAreaSmokeCameraHeld(ObserveSceneryAnimationAsync);
 

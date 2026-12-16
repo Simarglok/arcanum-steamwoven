@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-UI-2891: opt-in part of the menu smoke (ARC_AREA_MENU_COLUMN=1): the full-screen menus (main, options) and the two-strip screens (pre-made, new character; the save list has its own pass inside
     // the save window's smoke, ARC_AREA_MENU_COLUMN with `--stages scene` or `menu`) in the Steamwoven layout (TRD "Column mode", owner decision 2026-11-19: the plate fills the window's height from edge

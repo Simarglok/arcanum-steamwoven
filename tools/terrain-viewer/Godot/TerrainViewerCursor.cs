@@ -16,25 +16,21 @@ public partial class TerrainViewerApp
     private AreaCursorContent? _cursorTexturesOf;
     private readonly Dictionary<int, ImageTexture[]> _cursorTextures = [];
     // The art and frame shown, or null while the system shapes are.
-    private (int Art, int Frame)? _cursorShown;
-    private int _cursorArt = AreaCursorArt.Gauntlet;
-    private ulong _cursorSince;
-    private ulong? _cursorClockForSelfTest;
+    private protected (int Art, int Frame)? _cursorShown;
+    private protected int _cursorArt = AreaCursorArt.Gauntlet;
+    private protected ulong _cursorSince;
+    private protected ulong? _cursorClockForSelfTest;
     // The system shape last given to Godot as the default (the display server's own answer is Arrow when headless).
-    private Godot.Input.CursorShape _cursorShapeSet = Godot.Input.CursorShape.Arrow;
-    private AreaCursorContent? _cursorContentForSelfTest;
+    private protected Godot.Input.CursorShape _cursorShapeSet = Godot.Input.CursorShape.Arrow;
+    private protected AreaCursorContent? _cursorContentForSelfTest;
     // ARC-UI-063: the held item shown on the cursor (null: none) and its composed image for the art and frame shown.
-    private string? _cursorHeldShown;
+    private protected string? _cursorHeldShown;
     private (string Item, int Art, int Frame, AreaCursorContent Content, ImageTexture? Texture, Vector2 Hot)? _heldCursorImage;
 
-    private int _cursorReleases;
+    private protected int _cursorReleases;
     private bool _cursorReapply;
     internal int CursorReappliesForSelfTest { get; private set; }
     internal int CursorReleasesForSelfTest => _cursorReleases;
-    internal int CursorArtForSelfTest => _cursorArt;
-    internal (int Art, int Frame)? CursorShownForSelfTest => _cursorShown;
-    internal Godot.Input.CursorShape CursorShapeSetForSelfTest => _cursorShapeSet;
-    internal string? CursorHeldShownForSelfTest => _cursorHeldShown;
 
     /// <summary>The default system cursor shape; every change goes through here so the self-test can read it.</summary>
     private void SetCursorShape(Godot.Input.CursorShape shape)
@@ -43,20 +39,13 @@ public partial class TerrainViewerApp
         Godot.Input.SetDefaultCursorShape(shape);
     }
 
-    /// <summary>Self-test: the cursor clock stands at <paramref name="at"/> ms and the shown art's animation starts there.</summary>
-    internal void SetCursorClockForSelfTest(ulong? at, bool restart = false)
-    {
-        _cursorClockForSelfTest = at;
-        if (restart && at is { } now) _cursorSince = now;
-    }
-
     private ulong CursorClock => _cursorClockForSelfTest ?? Time.GetTicksMsec();
 
     /// <summary>The interface mode that picks the cursor. ARC-DEV-109 (MIG16 S2) and ARC-DEV-110 (S3): the cursor family of the stack's top
     /// mode (SA41: the spell cursor in spell targeting 1 and in item use 16, the skill cursor in skill targeting 2, the game cursor in 0
     /// and the follower order 18, the gauntlet in a window mode and in the quantity picker); a panel outside the stack (palette, main
     /// menu, save list, bug report, hero-death cover) covers any mode with the gauntlet.</summary>
-    private AreaCursorMode CursorMode
+    private protected AreaCursorMode CursorMode
     {
         get
         {
@@ -67,7 +56,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Per frame after the hover: picks the art, steps an animated one and shows it (cheap unless one of them changed).</summary>
-    private void SyncCursorArt()
+    private protected void SyncCursorArt()
     {
         if (_exiting || _readyMode != TerrainViewerMode.Area || CursorContent() is not { Ready: true } content)
         {
@@ -143,14 +132,8 @@ public partial class TerrainViewerApp
         return (item, texture, hot);
     }
 
-    /// <summary>Synthetic cursor art for the self-test: a 2 × 2 frame for each art, the spell cursor three frames at 10 fps.</summary>
-    private static AreaCursorContent SyntheticCursorContent() => new(AreaCursorArt.ArtNumbers.ToDictionary(number => number,
-        number => new AreaInterfaceArtLoad(number, AreaInterfaceArtStatus.Ready, $"synthetic {number}",
-            Enumerable.Range(0, number == AreaCursorArt.Spell ? 3 : 1).Select(i => new AreaInterfaceFrame(2, 2, [.. Enumerable.Repeat((byte)(40 * i + 80), 16)], 1, 1)).ToArray(),
-            "synthetic", 10)), "synthetic");
-
     /// <summary>The cursor art of this module, read once a run (the self-test gets none unless it injects its own).</summary>
-    private AreaCursorContent? CursorContent()
+    private protected AreaCursorContent? CursorContent()
     {
         if (_cursorContentForSelfTest is { } injected) return injected;
         var module = _arguments?.ModulePath;

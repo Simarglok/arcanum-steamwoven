@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // The monster bodies of the shown map by NPC row, the session's records they were built from and the map and host they were built for.
-    private Dictionary<AreaObjectKey, AreaDrawCommand> _traitBodies = [];
+    private protected Dictionary<AreaObjectKey, AreaDrawCommand> _traitBodies = [];
     private IReadOnlyList<SessionTraitArtRecord> _traitBodiesFrom = [];
     // ARC-DEV-2150: the stamp names the map, host and scene the bodies were built for by weak references: strong fields held the retired map's AreaLoadResult (host -> scene -> area)
     // after a map stage (the resources smoke stage's RETIRED_GENERATION_ALIVE), and a stamp must never keep a generation alive.

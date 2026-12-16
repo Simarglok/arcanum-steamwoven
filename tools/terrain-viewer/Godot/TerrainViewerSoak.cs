@@ -82,7 +82,7 @@ public partial class TerrainViewerApp
         catch (Exception failure) { return "not readable: " + failure.Message; }
     }
 
-    private ViewerSoakSample ReadResourceSample(int elapsed)
+    private protected ViewerSoakSample ReadResourceSample(int elapsed)
     {
         long Monitor(Performance.Monitor monitor) => (long)Performance.GetMonitor(monitor);
         using var process = Process.GetCurrentProcess();

@@ -13,7 +13,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-MAGIC-015, the first cast) with --hero, after the attack stage: the hero learns the first damaging rank-1
     // college spell in its character editor (an experience award for the next level buys the point when it has none, with its
@@ -36,9 +36,6 @@ public partial class TerrainViewerApp
     // target that need not be damaged, marked identified (the session does not model identification yet): M shows the weapon button, it opens the weapon's pane,
     // the slot opens the cursor with the weapon as the source, a click casts at the NPC and the weapon pays a charge instead of the
     // hero's fatigue; unwielding the weapon returns the pane to the spell list. A hero without a weapon reports that and skips it.
-    // ARC-DEV-139 (MIG13 S8): a missile is a goal run on the session's animation clock, which a native smoke does not tick by itself: the missile loops drive the clock as the AI and portal smokes do (a frame is 50
-    // host milliseconds).
-    private long _spellSmokeHostMs;
 
     // A native smoke does not tick the animation clock; the runs on it (a spell missile, since ARC-DEV-140 a projectile) need it.
     private void SpellSmokeTick()
@@ -688,9 +685,6 @@ public partial class TerrainViewerApp
         InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = unicode, CtrlPressed = ctrl, ShiftPressed = shift, Pressed = true });
         InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = unicode, CtrlPressed = ctrl, ShiftPressed = shift, Pressed = false });
     }
-
-    // ARC-UI-016 smoke: spell facts lent to the hero's wielded weapon (see the cast smoke) and where they came from.
-    private SessionItemSpells? _lentItemSpellsForSelfTest;
     private string _lentItemSpellsDetail = "none";
 
     /// <summary>The spell facts of the first weapon prototype (in number order) with a positive complexity, charges and a slot

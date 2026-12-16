@@ -12,7 +12,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     internal const string TechProductsCode = "ARC-MAGIC-051";
     internal const int TechDisciplineChemistry = 1, TechDisciplineExplosives = 3, TechDisciplineTherapeutics = 7;

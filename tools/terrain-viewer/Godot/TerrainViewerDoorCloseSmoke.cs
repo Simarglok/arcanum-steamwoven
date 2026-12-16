@@ -19,7 +19,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-WORLD-1805 (ledger TT20) second extra part: on a map with one of the installed doors whose use script teleports the hero (2591 on K'na Tha: `./arcanum smoke map "k'na tha" --stages door-close --hero human-male`), the hero's use runs the
 // door's script on the use node, the teleport is queued as the map transfer (the pending transfer's arrival is the script's) and the door opens as the script's "run default" says; the pending transfer is then cleared (the move itself is the transfer
 // stage's). NONE for this part when the map has no such door.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private void RunAreaDoorCloseSmoke()
     {

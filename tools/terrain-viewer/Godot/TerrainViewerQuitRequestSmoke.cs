@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC-DEV-2270, ARC_AREA_MAP_SMOKE_ONLY=report): a close request asks the quit question (the original's dialog box, message
     // 5100) over the game and freezes it; Escape or N answers no and the game goes on; Y answers yes (the process end is the smoke's stand-in);

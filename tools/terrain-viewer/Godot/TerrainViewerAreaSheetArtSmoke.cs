@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 // original's fonts, the + and − art buttons), the pointer over a button writes its text to the message window, a press on + with no points
 // to spend is refused in the message window, the spells tab shows the spells page in the original's look (ARC-UI-077) and a release in the close rectangle closes the sheet.
 // ARC_AREA_SHEET_CAPTURE=PATH.png saves readbacks of the skills, tech and spells pages (PATH-skills.png, PATH-tech.png, PATH-spells.png). Prints counts only.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunAreaSheetArtSmokeAsync()
     {

@@ -66,7 +66,7 @@ public partial class TerrainViewerApp
         if (text is null && listener is not null) FaceListenerOf(entity, listener);
     }
 
-    private int _followerLinesSaid;
+    private protected int _followerLinesSaid;
 
     /// <summary>ARC-SCRIPT-4308: the can-speak test (0x4AD800), shared with the headless quest kit (<see cref="AreaCanSpeak"/>): the talk start, the follower lines and the barter cycle ask it here.</summary>
     private AreaCanSpeak CanSpeak => _canSpeak ??= new(() => _areaSession, () => _combatHost, AreaAiHostNow, SpeakerDead, key => _areaCompanions?.InterruptGoals(key));
@@ -76,7 +76,7 @@ public partial class TerrainViewerApp
 
     private CanSpeakFacts SpeakerCanSpeakFacts(GameSessionOwner session, AreaSpeaker speaker, string entity) => CanSpeak.Facts(session, speaker, entity);
 
-    private int DialogStartCanSpeak(AreaSpeaker speaker) => CanSpeak.DialogStart(speaker);
+    private protected int DialogStartCanSpeak(AreaSpeaker speaker) => CanSpeak.DialogStart(speaker);
 
     /// <summary>
     /// ARC-AI-1527 (0x4AEAB0): what a hit did to <paramref name="id"/> as the damage step's near-death test reads it: a follower of the PC that fell from 20 % or more of its hit points to below says its near-death line. Returns

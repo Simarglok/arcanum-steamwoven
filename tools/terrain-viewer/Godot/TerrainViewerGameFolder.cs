@@ -22,31 +22,31 @@ public partial class TerrainViewerApp
     /// <summary>ARC-UI-014: how long a start that would skip the launcher screen waits for Shift (an ordinary run only).</summary>
     private const ulong LauncherShiftWaitMsec = 750;
 
-    private bool _launcherPathResolved;
-    private string? _launcherPath;
-    private LauncherSettingsRead? _launcherRead;
-    private LauncherSettings _launcherSettings = LauncherSettings.Defaults;
-    private LauncherPanel? _launcherPanel;
-    private LauncherScreen? _launcher;
+    private protected bool _launcherPathResolved;
+    private protected string? _launcherPath;
+    private protected LauncherSettingsRead? _launcherRead;
+    private protected LauncherSettings _launcherSettings = LauncherSettings.Defaults;
+    private protected LauncherPanel? _launcherPanel;
+    private protected LauncherScreen? _launcher;
     /// <summary>ARC-DEV-074: stops the running unpack or (ARC-DEV-3515) Steam copy (Cancel, Quit).</summary>
     private CancellationTokenSource? _installCancel;
     /// <summary>The self-test's stand-in for the unpacker (null result: no tool) instead of this machine's innoextract.</summary>
-    private Func<GogInstallerUnpacker?>? _launcherUnpackerForSelfTest;
+    private protected Func<GogInstallerUnpacker?>? _launcherUnpackerForSelfTest;
     /// <summary>The self-test's stand-in for the start Play begins (a synthetic folder cannot load).</summary>
-    private Action<TerrainViewerArguments>? _launcherStartForSelfTest;
+    private protected Action<TerrainViewerArguments>? _launcherStartForSelfTest;
     /// <summary>ARC-RENDER-3420: this process was restarted for the separate rendering thread, so it never restarts again.</summary>
     private bool _renderThreadRestarted;
     /// <summary>ARC-RENDER-3420: the start being prepared reads the separate rendering thread as on from the saved settings.</summary>
     private bool _renderThreadWanted;
     /// <summary>ARC-DEV-069: the first-start preparation of the game data that Play (or a stored folder's start) is waiting for; the self-test awaits it.</summary>
-    private Task? _prepareTask;
+    private protected Task? _prepareTask;
     /// <summary>The self-test's stand-in for the preparation (a synthetic folder holds no real archives to build from).</summary>
-    private Func<GameFolderCheck, Action<PrototypeProvisionProgress>, CancellationToken, PrototypeProvisionResult>? _launcherProvisionForSelfTest;
+    private protected Func<GameFolderCheck, Action<PrototypeProvisionProgress>, CancellationToken, PrototypeProvisionResult>? _launcherProvisionForSelfTest;
     /// <summary>The self-test's platform (synthetic candidate folders) instead of this machine's.</summary>
-    private GameFolderPlatform? _launcherPlatformForSelfTest;
+    private protected GameFolderPlatform? _launcherPlatformForSelfTest;
 
     /// <summary>The launcher settings file of this run: the test path, none for an automated run without one, else the user's.</summary>
-    private string? LauncherSettingsPath()
+    private protected string? LauncherSettingsPath()
     {
         if (_launcherPathResolved) return _launcherPath;
         var test = OS.GetEnvironment(LauncherSettingsTestVariable);
@@ -67,7 +67,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>A start without inputs: the stored or detected folder, through the launcher screen when it shows.</summary>
-    private async Task StartFromGameFolderAsync(bool requested, bool restarted = false)
+    private protected async Task StartFromGameFolderAsync(bool requested, bool restarted = false)
     {
         // The start runs on after _Ready returns: a failure here would otherwise fault an unobserved task, leaving the window on its
         // loading line (or a smoke waiting for its timeout).
@@ -108,7 +108,7 @@ public partial class TerrainViewerApp
                 return;
             }
             OpenLauncher(new LauncherScreen(read, startup, reason));
-            if (_nativeSmoke) await RunLauncherSmokeAsync();
+            if (_nativeSmoke && RunToolLauncherSmokeAsync() is { } smoke) await smoke;
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
@@ -401,7 +401,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-014: the options window's Rules line, stored in the launcher settings (one owner per file: this store).
     /// The file is read again first and only its rule mode changes, so a folder another run stored since this one started is kept.</summary>
-    private void SaveLauncherRules()
+    private protected void SaveLauncherRules()
     {
         var path = LauncherSettingsPath();
         if (path is null)

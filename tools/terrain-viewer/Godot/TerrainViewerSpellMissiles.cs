@@ -25,16 +25,16 @@ public partial class TerrainViewerApp
     // ARC-DEV-139 (MIG13 S8): a missile is a created object of the session that owns its run (goal 28, 78 per leg), stepped by the frame step through the router; the host is per session. The seams below are
     // the smoke's: each missile's end (the run, how it ended, the legs it flew and the steps it took).
     private AreaMissileHost? _missileHost;
-    private Dictionary<AreaObjectKey, AreaDrawCommand> _spellMissileBodies = [];
-    private readonly List<(int Run, string End, int Legs, long Steps)> _spellMissileEndsForSelfTest = [];
+    private protected Dictionary<AreaObjectKey, AreaDrawCommand> _spellMissileBodies = [];
+    private protected readonly List<(int Run, string End, int Legs, long Steps)> _spellMissileEndsForSelfTest = [];
     // Smoke seam: the missile arts drawn (the faced art ids at frame 0).
-    private readonly HashSet<uint> _spellMissilesDrawnForSelfTest = [];
+    private protected readonly HashSet<uint> _spellMissilesDrawnForSelfTest = [];
     // The steps the host took when the bodies were last drawn: a frame draws again only when a tick ran.
     private int _missileDrawnSteps;
     private readonly Queue<Action> _missileAfterEnds = new();
 
     /// <summary>The missiles in flight now (the shown session's host, in the order they left); none without one (ARC-DEV-240: a host of a replaced session shows none).</summary>
-    private IReadOnlyList<SpellMissile> _spellMissiles => ShownMissileHost?.Missiles ?? [];
+    private protected IReadOnlyList<SpellMissile> _spellMissiles => ShownMissileHost?.Missiles ?? [];
 
     /// <summary>The missile host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed). The goal-step router goes through this; <see cref="MissileHost"/> replaces the stale host.</summary>
     private AreaMissileHost? ShownMissileHost => _missileHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
@@ -111,7 +111,7 @@ public partial class TerrainViewerApp
         _areaSession is null || !ReferenceEquals(missile.Caster.Owner, _areaSession) || missile.Map != CurrentAreaMap || !SpellMapActive || AreaLineOfFireNow() is not { } lines ? null : lines.Contains;
 
     /// <summary>The spell's missile art (the projectile entry's, 0x458B70), or null when it has none: the cast then releases.</summary>
-    private uint? SpellMissileArt(int spell) => EyeCandyTable?.Entry(spell, SpellEyeCandyTable.Projectile) is { Art: { } art } ? art : null;
+    private protected uint? SpellMissileArt(int spell) => EyeCandyTable?.Entry(spell, SpellEyeCandyTable.Projectile) is { Art: { } art } ? art : null;
 
     /// <summary>
     /// The release frame of a spell with a missile (0x429C40): the run is marked released without a BEGIN, the secondary cast eye
@@ -145,7 +145,7 @@ public partial class TerrainViewerApp
 
     // The launch after the session's (0x429C40): the secondary cast eye candy on the caster (0x456E00) and the missile from the caster's
     // tile to its target's (0x4248A0, goal 28): the missile host creates the object and starts its run.
-    private void FlySpellMissile(SessionSpellCaster caster, string casterObject, CellCoord start, int run, int spell, string? targetObject,
+    private protected void FlySpellMissile(SessionSpellCaster caster, string casterObject, CellCoord start, int run, int spell, string? targetObject,
         SpellLocation targetTile, uint art, long now)
     {
         var owner = caster.Owner;
@@ -215,7 +215,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Every missile is lost (a map change, a quick load, a replaced session).</summary>
-    private void ClearSpellMissiles(string why)
+    private protected void ClearSpellMissiles(string why)
     {
         _missileHost?.LoseAll(why);
         _spellMissileBodies = [];

@@ -19,21 +19,16 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private AreaObjectKey? _hoverWindowKey;
-    private AreaMessageEntry? _hoverWindowEntry;
+    private protected AreaMessageEntry? _hoverWindowEntry;
     // The bars of the window shown now: the bar strip's own (made once a panel) or the popup's.
-    private AreaWindowLifeBars? _hoverWindowBars;
+    private protected AreaWindowLifeBars? _hoverWindowBars;
     private AreaWindowLifeBars? _hoverStripBars;
     // The last hover decision had the pointer over the world (not over a native control, a modal surface or outside the window).
-    private bool _hoverOverWorld;
+    private protected bool _hoverOverWorld;
     // ARC-UI-109 (OH7): the shown critter window is a dead critter's, which has no bars (0x553F70 returns after its dead line).
     private bool _hoverWindowDead;
 
-    /// <summary>The object window the message window shows now for the hovered object (null none).</summary>
-    internal AreaMessageEntry? HoverWindowForSelfTest => HoverWindowShown ? _hoverWindowEntry : null;
-    internal (int Health, string HealthText, int Fatigue, string FatigueText, bool Poisoned)? HoverWindowBarsForSelfTest =>
-        _hoverWindowBars is { } bars && IsInstanceValid(bars) ? bars.ValuesForSelfTest : null;
-
-    private bool HoverWindowShown => _hoverWindowEntry is { } entry && ReferenceEquals(_messageLog.Shown, entry) && !_messageLog.PaneMode;
+    private protected bool HoverWindowShown => _hoverWindowEntry is { } entry && ReferenceEquals(_messageLog.Shown, entry) && !_messageLog.PaneMode;
 
     /// <summary>Describes <paramref name="key"/> (null: no object) in the message window when it is another object than the last one; for
     /// the same object still shown, a critter's bars follow its life (the session's revision is in the hover's stamp).</summary>
@@ -224,7 +219,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The identity of a hovered critter in the session (a follower's, else an NPC's through the combat host), or null.</summary>
-    private string? HoverEntity(AreaObjectKey key)
+    private protected string? HoverEntity(AreaObjectKey key)
     {
         if (_areaSession is not { } session || _combatHost is not { } host || _readyMode != TerrainViewerMode.Area) return null;
         if (_areaCompanions?.Companions.FirstOrDefault(c => c.Speaker.Row.Key == key) is { } companion) return companion.Entity;

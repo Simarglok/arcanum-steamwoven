@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer;
 // haunted castle: a tall wall two tiles south of a door); such a door is closed again by a use and the next door is tried (the first eight).
 // ARC-DEV-138 (MIG13 S7): a door's frames are the steps of its own goal run on the animation clock, so the smoke drives that clock itself with literal
 // host stamps (the automated runs do not tick it, PortalSmokeUntil) and waits for each frame the run writes.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private async Task RunAreaPortalSmokeAsync()
     {

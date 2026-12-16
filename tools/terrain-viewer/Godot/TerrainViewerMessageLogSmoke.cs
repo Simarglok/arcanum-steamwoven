@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-UI-023 native observation, a part of the bar smoke (the bars shown, the pointer through the window's GUI): message
     /// entries with the player's encumbrance texts go through the production post, each drawn in the bottom strip's message window with

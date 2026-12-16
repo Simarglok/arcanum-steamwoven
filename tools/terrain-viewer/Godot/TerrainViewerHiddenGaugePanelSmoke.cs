@@ -6,7 +6,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     /// <summary>ARC-UI-4032, a part of the bar toggle smoke (the bar hidden by F10): over a drawn pixel of the compact health and fatigue
     /// panel the world hover keeps its state and a left click starts no world action; over a colour-key pixel both reach the world. The

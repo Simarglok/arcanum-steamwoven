@@ -15,19 +15,19 @@ namespace Arcanum.TerrainViewer;
 // (TerrainViewerMaintainBar.cs).
 public partial class TerrainViewerApp
 {
-    private AreaGameBarPanel? _gameBarPanel;
-    private AreaGameBar _gameBar = new();
-    private AreaGameBarContent? _gameBarContent;
+    private protected AreaGameBarPanel? _gameBarPanel;
+    private protected AreaGameBar _gameBar = new();
+    private protected AreaGameBarContent? _gameBarContent;
     private string? _gameBarModule;
-    private string? _gameBarNotice;
-    private bool _gameBarForSelfTest;
-    private readonly List<(int Id, bool Started)> _gameBarSoundsForSelfTest = [];
+    private protected string? _gameBarNotice;
+    private protected bool _gameBarForSelfTest;
+    private protected readonly List<(int Id, bool Started)> _gameBarSoundsForSelfTest = [];
     // ARC-UI-023: whether a pane (spells, the weapon's spells, skills) held the message window at the last frame.
     private bool _messagePaneShown;
     // ARC-UI-1113: the bar mode the pane held at the last frame (1 spells, 2 skills, 8 the weapon's spells; 0 none): a change gives the window a clean text area.
     private int _messagePaneMode;
     // ARC-UI-1111: the clock window's refresh chain (GB10) follows the area session; the date order is the system's (GB11).
-    private AreaGameClock _gameClock = new();
+    private protected AreaGameClock _gameClock = new();
     private GameSessionOwner? _gameClockSession;
     private readonly AreaClockDateOrder _clockDateOrder = AreaClockText.OrderOf(System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern);
     internal AreaClockDateOrder? ClockDateOrderForSelfTest { get; set; }
@@ -35,16 +35,16 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-1120: the interface is on (the original's toggle 0x64C67C clear, 0x5578C0): the bars play with a session, whatever window is open over
     /// them. ARC-UI-3623: off while F10 has hidden the bar. The dialog start's description is made only then (0x567460); the viewer asks the same of the barter window's still pointer (PROJECT).</summary>
-    private bool InterfaceBarsOn => _areaSession is not null && _readyMode == TerrainViewerMode.Area && !_interfaceWindows.Bar.Hidden
+    private protected bool InterfaceBarsOn => _areaSession is not null && _readyMode == TerrainViewerMode.Area && !_interfaceWindows.Bar.Hidden
         && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
 
     // ARC-UI-2576: in the Steamwoven layout the barter, identify and repair and reading windows keep the bars (every menu window of the middle band has its family's backdrop between them, SWI-BDR-1; the original hides the
     // bars for these three); the screens with their own strips (the main menu, the save list) and the palette still hide them.
-    private bool GameBarActive => InterfaceBarsOn
+    private protected bool GameBarActive => InterfaceBarsOn
         && !MainMenuOpen && !SaveListOpen && !PaletteOpen && (AreaGameBarPanel.SteamwovenOn || !BarterOpen && !ItemServiceOpen && !ReadingOpen);
 
     /// <summary>Per frame: shows the bars while an area session plays (reading their art once a run) and follows the spell pane.</summary>
-    private void SyncGameBar()
+    private protected void SyncGameBar()
     {
         // ARC-MAGIC-026: a drop of the maintain bar's open count ends the closed slots' spells whether the bars show or not.
         SyncMaintainClosing();
@@ -157,7 +157,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-UI-1111 (GB11): the click on the clock writes its time and date as a hover entry of the message log: "Time: hh:mm:ss",
     /// three spaces, "Date: d/m/y" in the system's date order. The original runs this whatever the bar mode; the bars' own hiding
     /// under the other windows and the dialog's hook (ARC-UI-2024) are the only guards here.</summary>
-    private void ClockButton()
+    private protected void ClockButton()
     {
         // ARC-UI-2024 (DB2): the dialog's hook consumes the clock press too (the bars stay under the dialog).
         if (ConversationOpen) return;
@@ -255,7 +255,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-111 (SA40): the window that is open leaves through its own End routine (its sounds, its session closes), so a
     /// window opened in its place replaces it. The dialog is not closed here: it refuses every opener.</summary>
-    private void CloseOtherInterfaceWindows()
+    private protected void CloseOtherInterfaceWindows()
     {
         if (SheetOpen) EndSheet();
         if (LogbookOpen) CloseLogbookByPlayer();
@@ -271,7 +271,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The Spells toggle changed: on shows the spell pane, off hides it. False when an on press is refused.</summary>
-    private bool BarSpells()
+    private protected bool BarSpells()
     {
         var on = _gameBar.IsOn(AreaBarButton.Spells);
         // ARC-UI-2304: the spells mode's end leaves no weapon pane behind (the diagnostic pane opens it only inside the spell pane).

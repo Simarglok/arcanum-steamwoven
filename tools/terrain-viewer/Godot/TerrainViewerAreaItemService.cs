@@ -19,28 +19,28 @@ namespace Arcanum.TerrainViewer;
 // closes it, and the talk does not resume.
 public partial class TerrainViewerApp
 {
-    private AreaItemServicePanel? _servicePanel;
+    private protected AreaItemServicePanel? _servicePanel;
     private AreaItemService? _itemService;
     private GameSessionOwner? _serviceSession;
     private InterfaceMode? _serviceMode;
     private long _serviceRevision = -1;
-    private string? _serviceStatus;
+    private protected string? _serviceStatus;
     // The session and talk host whose ii or ri reply asked for the window, the window kind and the speaker (entity, index); a replaced session drops it.
     private (GameSessionOwner Session, AreaConversationHost Host, DialogWindowKind Window, string Entity, int Speaker)? _servicePending;
-    private bool ItemServiceOpen => WindowOpen(InterfaceMode.InventoryKind5) || WindowOpen(InterfaceMode.InventoryKind6);
+    private protected bool ItemServiceOpen => WindowOpen(InterfaceMode.InventoryKind5) || WindowOpen(InterfaceMode.InventoryKind6);
     private bool ItemServiceActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
     private static InterfaceMode ServiceMode(ItemServiceKind kind) => kind == ItemServiceKind.Identify ? InterfaceMode.InventoryKind5 : InterfaceMode.InventoryKind6;
 
     /// <summary>An `ii` or `ri` reply ended the conversation (<see cref="DialogEndKind.ItemIdentifyWindow"/>, <see cref="DialogEndKind.ItemRepairWindow"/>): the
     /// window opens with the speaker once nothing else owns input.</summary>
-    private void QueueDialogItemService(AreaConversationHost host, (DialogWindowKind Window, string Entity, int Speaker) request)
+    private protected void QueueDialogItemService(AreaConversationHost host, (DialogWindowKind Window, string Entity, int Speaker) request)
     {
         GD.Print($"ARC-UI-1731 dialog item service window={request.Window} speaker={request.Entity}");
         _servicePending = (_areaSession!, host, request.Window, request.Entity, request.Speaker);
     }
 
-    private void TakeDialogItemService()
+    private protected void TakeDialogItemService()
     {
         if (_servicePending is not { } pending) return;
         if (!ReferenceEquals(pending.Session, _areaSession) || !ItemServiceActive) { _servicePending = null; return; }
@@ -51,7 +51,7 @@ public partial class TerrainViewerApp
         OpenItemService(pending.Host, pending.Window == DialogWindowKind.ItemIdentify ? ItemServiceKind.Identify : ItemServiceKind.Repair, pending.Entity, pending.Speaker);
     }
 
-    private void OpenItemService(AreaConversationHost host, ItemServiceKind kind, string entity, int speaker)
+    private protected void OpenItemService(AreaConversationHost host, ItemServiceKind kind, string entity, int speaker)
     {
         var (barter, refusal) = BarterModel(host, entity, speaker, substitute: false, "ARC-UI-1731 item service");
         if (barter is null) { _serviceStatus = refusal; RefreshAreaStatus(); return; }
@@ -68,7 +68,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Shows the window over the area session for <paramref name="service"/> (the dialog path above, or a self-test's model); another window
     /// on the stack or a hero the mode refuses shows none.</summary>
-    private void OpenItemServiceWindow(AreaItemService service)
+    private protected void OpenItemServiceWindow(AreaItemService service)
     {
         var mode = ServiceMode(service.Kind);
         if (!WindowCanOpen(mode)) return;
@@ -135,7 +135,7 @@ public partial class TerrainViewerApp
         SyncAreaItemService(force: true);
     }
 
-    private void EndItemService()
+    private protected void EndItemService()
     {
         if (_servicePanel is null || !ItemServiceOpen || _serviceMode is not { } mode) return;
         GD.Print("ARC-UI-1731 item service closed");
@@ -145,7 +145,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Per frame: a pending dialog open; while open, a changed session rebuilds the window and a replaced or inactive one (a quick load, a map
     /// change) or a dead hero closes it.</summary>
-    private void SyncAreaItemService(bool force = false)
+    private protected void SyncAreaItemService(bool force = false)
     {
         TakeDialogItemService();
         if (!ItemServiceOpen) return;

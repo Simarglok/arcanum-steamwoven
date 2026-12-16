@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 // 474. Counter 4: only in bar mode 8, the item's spell charges (−1 unlimited, −2 unidentified).
 public partial class TerrainViewerApp
 {
-    private AreaBarCounterView? _barCountersView;
+    private protected AreaBarCounterView? _barCountersView;
     private ((GameSessionOwner, long, string?, bool, object?, object?, object?) Stamp, AreaBarCounterLook Look)? _barCountersShown;
 
     internal AreaBarCounterView? BarCountersForSelfTest => _barCountersView is { Visible: true } ? _barCountersView : null;
@@ -52,7 +52,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-MAGIC-2371 (BC7, BC10): the wielded weapon's mana store, field 92: the session's copy once a payment drained it or a recharge restored it, else the weapon prototype's value.</summary>
-    private int WieldedManaStore(GameSessionOwner session, SessionWornItem weapon) =>
+    private protected int WieldedManaStore(GameSessionOwner session, SessionWornItem weapon) =>
         session.QueryItemManaStore(weapon.Entity) ?? (HeroWeaponPrototype(session, null) is { } prototype ? CombatPrototype(prototype)?.Item?.ManaStore ?? 0 : 0);
 
     /// <summary>What the original's counter refresh would write now (ledger BC1–BC5): counter 3 from the hero's wielded weapon, gold and ammunition, counter 4 from

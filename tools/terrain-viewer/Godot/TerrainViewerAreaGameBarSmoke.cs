@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // Native observation (ARC_AREA_MAP_SMOKE_ONLY=bar, map mode on the start map with --main-menu true; an automated run, which
     // draws the bars only because this smoke asks): pointer events go through the window's GUI. In the main menu the pointer over
@@ -61,7 +61,7 @@ public partial class TerrainViewerApp
     // and off again still exits it. Every failure of such a step prints the button's state and the trail.
     private sealed class BarSmokePointer : IDisposable
     {
-        private readonly TerrainViewerApp _app;
+        private readonly ViewerToolsApp _app;
         private readonly AreaGameBarPanel _panel;
         private readonly AreaBarButton _button;
         private readonly Queue<string> _trail = new();
@@ -69,7 +69,7 @@ public partial class TerrainViewerApp
         private readonly Action _enter, _exit, _focus, _window;
         private readonly Control.GuiInputEventHandler _input;
 
-        public BarSmokePointer(TerrainViewerApp app, AreaGameBarPanel panel, AreaBarButton button)
+        public BarSmokePointer(ViewerToolsApp app, AreaGameBarPanel panel, AreaBarButton button)
         {
             _app = app; _panel = panel; _button = button;
             Control = panel.GetNode<TextureRect>($"{AreaGameBarLayout.Spec(button).Strip}Strip/{button}");

@@ -16,11 +16,11 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private AlwaysRunSettingsStore? _alwaysRunStore;
-    private bool _alwaysRunOption;
+    private protected bool _alwaysRunOption;
     // The original reads Num Lock as a lock state flipped by each press; the viewer starts it off.
-    private bool _numLockRun;
-    private MovementGait _worldGait = MovementGait.Walk;
-    private string _gaitOrigin = "no move yet";
+    private protected bool _numLockRun;
+    private protected MovementGait _worldGait = MovementGait.Walk;
+    private protected string _gaitOrigin = "no move yet";
 
     private void ConfigureGait()
     {
@@ -40,13 +40,13 @@ public partial class TerrainViewerApp
     // A ground click (L3) is a WalkRequest (ARC-DEV-145): the request host applies the always-run rule (0x4304C0) and sets the gait.
 
     /// <summary>A click on an object (L4): the approach always runs.</summary>
-    private void SetObjectApproachGait() => SetWorldGait(MovementGait.Run, "object approach");
+    private protected void SetObjectApproachGait() => SetWorldGait(MovementGait.Run, "object approach");
 
     /// <summary>The stick (a project input): the default gait, without Ctrl.</summary>
     private void SetStickGait() => SetWorldGait(EffectiveAlwaysRun(false) ? MovementGait.Run : MovementGait.Walk, "stick", newMove: !_stickHeld);
 
     // ARC-COMBAT-004: the stick is set every frame it is held; only its press starts a new move (the run counter's goal).
-    private bool _stickHeld;
+    private protected bool _stickHeld;
 
     private void SetWorldGait(MovementGait gait, string origin, bool newMove = true)
     {
@@ -66,7 +66,7 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    private void PaletteAlwaysRunToggle()
+    private protected void PaletteAlwaysRunToggle()
     {
         if (!GaitControlsActive) { BindGaitPalette(); return; }
         SetAlwaysRun(!_alwaysRunOption);
@@ -87,7 +87,7 @@ public partial class TerrainViewerApp
         _worldPanel.SetGaitStatus(GaitControlsActive ? $"Movement: {GaitSummary()}." : "Movement: Always Run unavailable (area mode only).");
     }
 
-    private string GaitSummary() => $"Always Run {(_alwaysRunOption ? "on" : "off")}, Num Lock run {(_numLockRun ? "on" : "off")}; "
+    private protected string GaitSummary() => $"Always Run {(_alwaysRunOption ? "on" : "off")}, Num Lock run {(_numLockRun ? "on" : "off")}; "
         + $"next ground click {(EffectiveAlwaysRun(false) ? "runs" : "walks")} (Ctrl {(EffectiveAlwaysRun(true) ? "runs" : "walks")}), object clicks run; "
         + $"current gait {_worldGait} ({_gaitOrigin}){StealthSummary()}{(_prowlNotice is null ? "" : " | " + _prowlNotice)}";
 

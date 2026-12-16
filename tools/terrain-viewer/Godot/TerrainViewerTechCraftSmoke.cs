@@ -11,7 +11,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-TECHNOLOGY-2587, ARC-TECHNOLOGY-3869: the random seed the gun shot's strike starts at, set at its action frame. Of the strike's draws the 4th is
     // the attack check and is 1; the technology failure, magick cancel (2nd, 3rd) and dodge (6th) draws are 96 or more, so neither the aptitudes nor a

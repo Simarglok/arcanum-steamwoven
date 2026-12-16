@@ -8,7 +8,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     // ARC-AI-1315 (VA4, VAG4) native observation (stage "please-move", only when named, map mode with --hero, AI on): two NPCs the AI host holds are placed on one tile. (1) The attack starter
     // (0x434B00) of one of them, asked to attack the hero, meets the tile-sharer finder (0x436720) before its interrupt: the NPC with the larger handle stand-in gets goal 68 (please move,

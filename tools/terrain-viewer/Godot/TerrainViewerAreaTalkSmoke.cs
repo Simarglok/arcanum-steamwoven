@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 // stops; Close resumes the dialog script and ends the modal panel.
 // The first speakers in object order are tried until one offers replies; a conversation that starts at a frontier
 // (a line the dialog runtime does not run yet) or a typed start status is recorded and the next speaker is tried.
-public partial class TerrainViewerApp
+public partial class ViewerToolsApp
 {
     private int _talkSmokeExaminesBefore;
     private bool _talkSmokeBarsOn;

@@ -145,19 +145,19 @@ class SelectionTests(unittest.TestCase):
     def test_a_stage_registration_alone_does_not_pull_in_the_shared_zones(self) -> None:
         viewer = "tools/terrain-viewer/Godot/"
         registered = lambda path: ['    if (only?.Contains("new-stage") == true) await RunNewStageAsync();', ""]
-        self.assertEqual(self.select(viewer + "TerrainViewerApp.cs", lines=registered).zones, (CORE,))
+        self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs", lines=registered).zones, (CORE,))
         commented = lambda path: ["// ARC-DEV-1 native observation (stage new, only when named):",
                                   'if (Stage("death")) await RunAreaDeathSmokeAsync(result);',
                                   'if (_readyMapName is not null && only?.Contains("walk") == true) await RunAreaMapWalkSmokeAsync();']
-        self.assertEqual(self.select(viewer + "TerrainViewerApp.cs", lines=commented).zones, (CORE,))
+        self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs", lines=commented).zones, (CORE,))
         rewritten = lambda path: ["return stages.All(MapSmokeStageNames.Contains) ? stages : throw new Exception();"]
-        self.assertEqual(self.select(viewer + "TerrainViewerAreaMapStream.cs", lines=rewritten).zones, (CORE, WALK))
+        self.assertEqual(self.select(viewer + "TerrainViewerAreaMapStreamSmokeParts.cs", lines=rewritten).zones, (CORE, WALK))
         stage_list = lambda path: ["    private static readonly string[] MapSmokeStageNames = [...];"]
-        self.assertEqual(self.select(viewer + "TerrainViewerAreaMapStream.cs", lines=stage_list).zones, (CORE,))
+        self.assertEqual(self.select(viewer + "TerrainViewerAreaMapStreamSmokeParts.cs", lines=stage_list).zones, (CORE,))
         other = lambda path: ["    int streamMargin = 9;"]
-        self.assertEqual(self.select(viewer + "TerrainViewerAreaMapStream.cs", lines=other).zones, (CORE, WALK))
-        self.assertEqual(self.select(viewer + "TerrainViewerApp.cs", lines=other).zones, (COMPLETE,))
-        self.assertEqual(self.select(viewer + "TerrainViewerApp.cs").zones, (COMPLETE,))  # unreadable lines: the safe side
+        self.assertEqual(self.select(viewer + "TerrainViewerAreaMapStreamSmokeParts.cs", lines=other).zones, (CORE, WALK))
+        self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs", lines=other).zones, (COMPLETE,))
+        self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs").zones, (COMPLETE,))  # unreadable lines: the safe side
 
     def test_the_explanation_names_each_zone_and_the_files_that_chose_it(self) -> None:
         selection = self.select(*(f"src/Arcanum.Session/GameSession{name}.cs" for name in "ABCDE"), "docs/a.md")
