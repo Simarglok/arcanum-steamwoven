@@ -4,12 +4,11 @@ using Arcanum.Data.Area;
 using Arcanum.Presentation.Hud;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
-using Arcanum.TerrainViewer.Tests;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
 using System.Reflection;
+using Arcanum.World.Tests;
 
 namespace Arcanum.TerrainViewer;
 

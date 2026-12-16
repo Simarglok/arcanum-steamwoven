@@ -1,6 +1,5 @@
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Godot;
 
 namespace Arcanum.TerrainViewer;

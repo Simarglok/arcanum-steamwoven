@@ -4,7 +4,6 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

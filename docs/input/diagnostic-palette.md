@@ -168,7 +168,7 @@ intent.
 
 Software only (synthetic Godot InputEvents and simulated controller levels):
 
-- Unit tests `tests/Arcanum.TerrainViewer.Tests/DiagnosticPaletteRoutingTests.cs`:
+- Unit tests `tests/Arcanum.World.Tests/DiagnosticPaletteRoutingTests.cs`:
   chord ownership, exact modifiers, text/unfocused gating, lost release, reserved
   table, palette keys, bounded trace, fixed-sign arrows vs stick inversion; ARC-INPUT-004: each character letter
   silenced by Ctrl, Alt, Command and Ctrl+Shift but not by Shift, and no other key silenced.

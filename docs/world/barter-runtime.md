@@ -79,7 +79,7 @@ the container flag of each added list. Tests: [`MerchantStockStateTests`](../../
 [`BarterStateTests`](../../tests/Arcanum.Session.Tests/BarterStateTests.cs), [`TradeRulesTests`](../../tests/Arcanum.Simulation.Tests/Items/TradeRulesTests.cs),
 [`TradeOriginalExeTests`](../../tests/Arcanum.Simulation.Tests/Items/TradeOriginalExeTests.cs) (oracle),
 [`InventorySourceBuyRulesTests`](../../tests/Arcanum.Data.Tests/Characters/InventorySourceBuyRulesTests.cs),
-[`DialogBarterTests`](../../tests/Arcanum.Scripting.Tests/Dialog/DialogBarterTests.cs), [`AreaBarterTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaBarterTests.cs).
+[`DialogBarterTests`](../../tests/Arcanum.Scripting.Tests/Dialog/DialogBarterTests.cs), [`AreaBarterTests`](../../tests/Arcanum.World.Tests/AreaBarterTests.cs).
 
 ## Restock rules (ARC-WORLD-093)
 
@@ -99,7 +99,7 @@ The eight installed merchants (none trades from its own source, `AreaBarterTests
 through their living merchant (census in the ledger). `InventorySourceRules` (the loot reader) now takes sets 1..count (BT9) and reads a
 set with a buy line unless the buy or loot line fails, which empties the set in the source (`Emptied`; BT8, BT9). Tests:
 [`RestockRulesTests`](../../tests/Arcanum.Simulation.Tests/Items/RestockRulesTests.cs),
-[`AreaRestockCensusTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaRestockCensusTests.cs) (opt-in census).
+[`AreaRestockCensusTests`](../../tests/Arcanum.World.Tests/AreaRestockCensusTests.cs) (opt-in census).
 
 ## Restock event (ARC-WORLD-094)
 
@@ -145,7 +145,7 @@ a restock event of a missing holder is dropped by the queue, which is the same "
 The AREA viewer (exterior, cave and `--area-map`) schedules the event and answers the session's restock questions. Code:
 [`AreaRestock.cs`](../../src/Arcanum.World/AreaRestock.cs) (`AreaRestockHost`, `AreaPixelRect`, `IAreaRestockScreen`),
 `AreaEventWorld` (the `ISessionRestockWorld` port), `TerrainViewerAreaRestock.cs`; tests:
-[`AreaRestockHostTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaRestockHostTests.cs). The executable was read again for the shown
+[`AreaRestockHostTests`](../../tests/Arcanum.World.Tests/AreaRestockHostTests.cs). The executable was read again for the shown
 object and the merchant search: ledger [RK9](../research/ledger/items.md#merchant-restock-arc-world-093) (one reading, F1).
 
 | Part | Original | Viewer |
@@ -219,7 +219,7 @@ The AREA viewer (exterior, cave and `--area-map`) opens a container's inventory 
 does (ledger [LW1–LW4](../research/ledger/items.md#container-loot-window-arc-world-101), one reading, F1). Code:
 [`AreaContainerLoot.cs`](../../src/Arcanum.World/AreaContainerLoot.cs) (`Open`, `Close`, `Lootable`), the container target of
 `AreaInventoryHost.Target`, `AreaRestockHost.GeneratedOnceFacts`, Godot `TerrainViewerAreaContainerLoot.cs`; session `LootItem` on a
-container; data `PremadeHero.PlayerName`. Tests: [`AreaContainerLootTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaContainerLootTests.cs),
+container; data `PremadeHero.PlayerName`. Tests: [`AreaContainerLootTests`](../../tests/Arcanum.World.Tests/AreaContainerLootTests.cs),
 [`GeneratedOnceStateTests`](../../tests/Arcanum.Session.Tests/GeneratedOnceStateTests.cs) (the loot of generated goods),
 [`PremadeHeroTests`](../../tests/Arcanum.Data.Tests/Characters/PremadeHeroTests.cs).
 

@@ -1,5 +1,5 @@
 {
- "_comment": "ARC-DEV-4315: synthetic sessions (no game text) that tools/local_dev/log_watchdog.py and the viewer's SessionWatchdog (tests/Arcanum.TerrainViewer.Tests) must judge the same: the set of (rule, severity, count).",
+ "_comment": "ARC-DEV-4315: synthetic sessions (no game text) that tools/local_dev/log_watchdog.py and the viewer's SessionWatchdog (tests/Arcanum.Presentation.Tests) must judge the same: the set of (rule, severity, count).",
  "sessions": [
   {
    "name": "clean session",

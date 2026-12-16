@@ -3,7 +3,6 @@ using Arcanum.Data.Combat;
 using Arcanum.Input;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

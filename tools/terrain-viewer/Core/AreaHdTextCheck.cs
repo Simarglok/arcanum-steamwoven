@@ -1,3 +1,5 @@
+using Arcanum.Presentation;
+
 namespace Arcanum.TerrainViewer.Core;
 
 /// <summary>ARC-UI-4283 (AC4): what the layout check found for one role's texts in one rectangle, the original font beside the HD text font. A text <em>leaves its rectangle</em> when its wrap is not complete (a word wider than the rectangle),

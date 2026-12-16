@@ -7,10 +7,9 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
-using Arcanum.TerrainViewer.Core;
-using Arcanum.TerrainViewer.Tests;
 using Arcanum.World;
 using Godot;
+using Arcanum.World.Tests;
 
 namespace Arcanum.TerrainViewer;
 

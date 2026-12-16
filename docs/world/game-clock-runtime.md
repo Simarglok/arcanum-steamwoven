@@ -96,7 +96,7 @@ and pass; the 17 session kinds stay game-domain, so their deadlines are unchange
 world milliseconds and the admission reference are run-local (a load credits nothing at its first frame). The step from schema 69 sets
 real to 1 and animation to the saved game stamp: the two moved together in every older save except in a turn-based round, where the
 animation clock was never advanced and the difference is not recoverable. Tests: `tests/Arcanum.Session.Tests/FrameClockStateTests.cs`,
-the round's jump in `CombatRoundTests`, the driver over the session in `tests/Arcanum.TerrainViewer.Tests/AreaAmbientTests.cs`.
+the round's jump in `CombatRoundTests`, the driver over the session in `tests/Arcanum.World.Tests/AreaAmbientTests.cs`.
 
 ## The frame step (ARC-DEV-123, MIG12 S4)
 
@@ -123,7 +123,7 @@ bound, pause, frozen, ping order, jump), `FrameClockStateTests` (the frame handl
 
 ## The viewer's world time (ARC-DEV-125, MIG12 S6)
 
-The viewer registers one participant on each ambient driver's frame step, `FrameClockTap` (`tools/terrain-viewer/Core/FrameWorldClock.cs`):
+The viewer registers one participant on each ambient driver's frame step, `FrameClockTap` (`src/Arcanum.World/FrameWorldClock.cs`):
 after the passes of every frame it keeps the frame's `FrameClocks` and `FrameFlags` and moves no clock. `WorldTimeline` turns the tap's world
 milliseconds (admitted animation time ÷ 8: it equals host time while the game runs, stops with the pause, is cut at 250 ms a frame, and is
 not moved by a jump) into the viewer's one world time in microseconds, monotone: every change of source (a new tap after a quick load or a
@@ -135,7 +135,7 @@ comes first, as before). The viewer's `WorldTime` (the hero's route and walk) an
 projectiles, spell missiles, eye candy, the dying and lying animations, body moves, the hero's knockdown, scenery, blood pools) read it, so
 they stop behind the Esc pause and are not fast-forwarded by a round's second, a world-map step or a script's time action; the light
 animation is the tap's world milliseconds since the map's lighting bound. The AI host keeps its own clock (`AiWorldMilliseconds()`) until S5
-(ARC-DEV-124). Tests: `tests/Arcanum.TerrainViewer.Tests/FrameWorldClockTests.cs`, `tools/local_dev/test_world_clock_sync.py` and the map
+(ARC-DEV-124). Tests: `tests/Arcanum.World.Tests/FrameWorldClockTests.cs`, `tools/local_dev/test_world_clock_sync.py` and the map
 stage's native check `frame clock` (`TerrainViewerFrameClockSmoke.cs`).
 
 ### Real-time steps (ARC-DEV-127, MIG12 S8)

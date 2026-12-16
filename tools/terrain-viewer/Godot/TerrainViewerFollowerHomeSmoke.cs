@@ -1,7 +1,6 @@
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

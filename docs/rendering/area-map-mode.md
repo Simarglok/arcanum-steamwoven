@@ -82,7 +82,7 @@ Since ARC-RENDER-024 the main world map opens here too, as a window that moves w
 
 ## Coverage on the installed original
 
-Opt-in `RealData` tests (`tests/Arcanum.TerrainViewer.Tests/AreaMapLoadOriginalTests.cs`,
+Opt-in `RealData` tests (`tests/Arcanum.World.Tests/AreaMapLoadOriginalTests.cs`,
 `DAT_ROOT` = the game folder): four interiors load with a drawable plan, step
 evidence and a session the walker can leave (the cave spawns on the pinned
 cave's arrival 2087,2018); all interiors whose strict snapshot is
@@ -300,7 +300,7 @@ and sector script the player enters runs since ARC-SCRIPT-017
   fade-and-teleport. Followers travel with the player since ARC-WORLD-037
   ([companions](#companions-arc-world-037)).
 
-Opt-in tests (`tests/Arcanum.TerrainViewer.Tests/AreaMapTransfersOriginalTests.cs`):
+Opt-in tests (`tests/Arcanum.World.Tests/AreaMapTransfersOriginalTests.cs`):
 `crematorium-lev 1` has its two exits; the way down is accepted and loads
 `crematorium-lev 2` at its arrival, which leads back up and further down; the
 way out to the start map is refused; the 17 jump-point tiles of `tulla

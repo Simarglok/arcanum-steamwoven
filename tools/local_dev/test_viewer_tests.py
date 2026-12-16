@@ -22,15 +22,17 @@ def viewer(seq: int = 2, exit: int = 0, tree: str | None = "T1", checkout: str =
 class GateTests(unittest.TestCase):
     def test_the_named_paths_gate_and_others_do_not(self) -> None:
         for path in ("src/Arcanum.World/A.cs", "src/Arcanum.Session/B.cs", "tools/terrain-viewer/C.cs",
-                     "tests/Arcanum.TerrainViewer.Tests/D.cs"):
+                     "tests/Arcanum.TerrainViewer.Tests/D.cs", "src/Arcanum.Presentation/E.cs", "tests/Arcanum.World.Tests/F.cs",
+                     "tests/Arcanum.Presentation.Tests/G.cs"):
             self.assertEqual(viewer_tests.gated_files([path]), (path,), path)
-        for path in ("NOTES-x.txt", "src/Arcanum.Data/A.cs", "src/Arcanum.WorldX/A.cs", "tests/Arcanum.World.Tests/A.cs"):
+        for path in ("NOTES-x.txt", "src/Arcanum.Data/A.cs", "src/Arcanum.WorldX/A.cs", "tests/Arcanum.Data.Tests/A.cs"):
             self.assertEqual(viewer_tests.gated_files([path]), (), path)
 
-    def test_the_command_runs_the_project_without_real_data(self) -> None:
+    def test_the_command_runs_the_projects_without_real_data(self) -> None:
         command = viewer_tests.command()
-        self.assertIn("tests/Arcanum.TerrainViewer.Tests", command)
-        self.assertEqual(command[command.index("--filter") + 1], "TestCategory!=RealData")
+        for project in viewer_tests.PROJECTS:
+            self.assertIn(project, command)
+        self.assertIn('--filter "TestCategory!=RealData"', command[2])
 
 
 class VerifyTests(unittest.TestCase):

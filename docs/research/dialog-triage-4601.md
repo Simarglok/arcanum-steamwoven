@@ -14,7 +14,7 @@ handoff below.
 | Build of the reports | Steamwoven alpha, main `a03c5fac95` (2026-12-12), Steamwoven rules, map `arcanum1-024-fixed` |
 | Triage checkout | main `d38495c6c` (every cause below is still present there) |
 | Data | retail 1.0.7.4 installed game (`DAT_ROOT`), read-only |
-| Probe | `tests/Arcanum.TerrainViewer.Tests/DialogTriage4601RealDataTests.cs` (opt-in `RealData`; needs `DAT_ROOT` and `ARC_REPORT_ROOT`) |
+| Probe | `tests/Arcanum.Presentation.Tests/DialogTriage4601RealDataTests.cs` (opt-in `RealData`; needs `DAT_ROOT` and `ARC_REPORT_ROOT`) |
 
 Replay method: the quest kit (`QuestWorld`, [headless quest scenarios](../workflow/quest-scenarios.md)) opens the
 map window at the report's hero cell and loads the report's `slot0000.json` through the real quick load (a
@@ -173,7 +173,7 @@ effect ordering is in the trace).
 
 ### Item 2801 (ARC-SCRIPT-4589)
 
-Probe `tests/Arcanum.TerrainViewer.Tests/ItemSource4589RealDataTests.cs` (opt-in `RealData`: `DAT_ROOT`, the replay
+Probe `tests/Arcanum.Presentation.Tests/ItemSource4589RealDataTests.cs` (opt-in `RealData`: `DAT_ROOT`, the replay
 also `ARC_REPORT_ROOT`; `ARC_ITEM_SOURCE_OUT` names a file for the rows):
 
 ```sh

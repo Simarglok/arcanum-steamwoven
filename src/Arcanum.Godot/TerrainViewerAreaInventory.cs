@@ -8,7 +8,6 @@ using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core;
 using GamepadLab.Core;
 using Godot;
 using Arcanum.World;

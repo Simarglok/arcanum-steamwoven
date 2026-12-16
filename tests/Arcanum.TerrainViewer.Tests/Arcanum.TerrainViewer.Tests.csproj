@@ -1,20 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>false</IsPackable>
-    <!-- ARC-DEV-2404: the opt-in real-data tests load whole interiors and keep the censuses' shared loads (about 2 GB); under the workstation
-         GC those tests ran 2-3 times longer. -->
-    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="ScriptTriggerRefusalBaseline.txt" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-  <ItemGroup>
-    <Compile Include="../Shared/PrototypeDirectoryFixture.cs" Link="Shared/PrototypeDirectoryFixture.cs" />
-    <Compile Include="../Shared/AreaInventoryFixture.cs" Link="Shared/AreaInventoryFixture.cs" />
-    <Compile Include="../Shared/RealDataPins.cs" Link="Shared/RealDataPins.cs" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="../../tools/terrain-viewer/Core/Arcanum.TerrainViewer.Core.csproj" />
+    <!-- ARC-DEV-4426: the tool code's tests only; the rest moved to the World and Presentation test projects, whose fixtures these use. -->
+    <ProjectReference Include="../Arcanum.Presentation.Tests/Arcanum.Presentation.Tests.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="MSTest.TestFramework" />
     <PackageReference Include="MSTest.TestAdapter" />
