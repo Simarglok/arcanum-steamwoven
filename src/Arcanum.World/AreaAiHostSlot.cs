@@ -54,10 +54,10 @@ public sealed class AreaAiHostSlot
         Area = area; Rebinds++;
     }
 
-    /// <summary>Forgets the host and the area (the stamp stays; <see cref="Stamp"/> null forces the next build whatever it says).</summary>
+    /// <summary>Forgets the host, the area and the stamp: the stamp holds its session (and a whole map its area), so a stamp left over a replaced session keeps that generation alive (ARC-DEV-4729).</summary>
     public void Drop()
     {
-        Host = null; Area = null;
+        Host = null; Area = null; Stamp = null;
     }
 
     /// <summary>Whether the unbinding of the shown scene keeps the host: only a window move's publication, and only for the session the host runs over (the publish
