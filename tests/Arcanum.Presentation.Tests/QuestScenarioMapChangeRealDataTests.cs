@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Traversal;
 using Arcanum.Presentation.Scenario;
@@ -49,6 +50,10 @@ public sealed class QuestScenarioMapChangeRealDataTests
         var back = UseExit(there, site => site.DestinationRuntime == home) ?? throw new AssertFailedException("the other map has an exit back");
         Assert.AreEqual(home, back.MapNumber);
         Assert.AreSame(session, back.Session, "the session is carried back");
+        // ARC-DEV-4446: the map with exits back to it is a whole map, and the arrival on the main map lies in the centre sector of the window it opens.
+        Assert.IsNull(there.WindowCentre, "the other map is shown whole");
+        Assert.IsNotNull(back.WindowCentre, "the main map is shown as a window");
+        Assert.AreEqual(back.WindowCentre!.Value, new AreaSectorCoordinate(back.HeroCell.X >> 6, back.HeroCell.Y >> 6), "the arrival is inside the window centre");
     }
 
     /// <summary>

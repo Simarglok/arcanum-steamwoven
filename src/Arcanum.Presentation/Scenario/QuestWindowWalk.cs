@@ -31,20 +31,19 @@ public sealed class QuestWindowWalk
     private readonly List<QuestWindowMove> _moves = [];
     private RouteFollower? _follower;
     private AreaGridSession? _followerSession;
-    private (AreaStepCell Goal, AreaStepCell Toward)? _farGoal;
-    private AreaSectorCoordinate? _failedAt;
+    private readonly AreaMapWindow _window = new();
     private TerrainViewerArguments _shown;
 
     private QuestWindowWalk(TerrainViewerArguments arguments, GameSessionOwner session, TerrainLoadResult load)
     {
-        _arguments = arguments; _shown = arguments; Session = session; Centre = load.AreaMapWindowCentre ?? throw new InvalidOperationException("QUEST_NOT_A_WINDOW_MAP");
+        _arguments = arguments; _shown = arguments; Session = session; _window.Show(load.AreaMapWindowCentre ?? throw new InvalidOperationException("QUEST_NOT_A_WINDOW_MAP"));
     }
 
     /// <summary>The game session carried across every window move.</summary>
     public GameSessionOwner Session { get; }
 
     /// <summary>The centre sector of the shown window.</summary>
-    public AreaSectorCoordinate Centre { get; private set; }
+    public AreaSectorCoordinate Centre => _window.Centre!.Value;
 
     /// <summary>The frames walked.</summary>
     public int Frames { get; private set; }
@@ -66,7 +65,7 @@ public sealed class QuestWindowWalk
 
     public RouteFollower? Follower => _follower;
 
-    public AreaStepCell? FarGoal => _farGoal?.Goal;
+    public AreaStepCell? FarGoal => _window.FarGoal?.Goal;
 
     /// <summary>Opens the main map's window around <paramref name="start"/> in the game folder <paramref name="root"/> with a fresh session and the actor standing there.</summary>
     public static QuestWindowWalk Open(string root, string mapName, AreaStepCell start)
@@ -91,7 +90,7 @@ public sealed class QuestWindowWalk
     {
         var area = load.Area!; var steps = load.AreaStepSnapshot!;
         _actor.Configure(steps, SimulationTime.At(Frames), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(at), facing: facing);
-        Centre = load.AreaMapWindowCentre ?? Centre;
+        _window.Show(load.AreaMapWindowCentre ?? Centre);
         WriteLocation();
     }
 
@@ -141,34 +140,33 @@ public sealed class QuestWindowWalk
 
     private void MoveWindowIfDue()
     {
-        var decision = AreaMapStreamPolicy.Decide(Centre, _failedAt, Cell);
-        if (decision.ClearFailed) _failedAt = null;
-        if (decision.Begin is not { } sector) return;
+        if (_window.Due(Cell) is not { } sector) return;
         var started = System.Diagnostics.Stopwatch.StartNew();
         var at = Cell;
-        var next = _shown with { AreaMapSector = sector, AreaMapArrival = new(at.X, at.Y), DataRules = Session.Rules.Data };
+        var next = AreaMapWindow.Load(_shown, sector, at) with { DataRules = Session.Rules.Data };
         var load = AreaLoadOperation.Execute(Frames + 1, next, default);
         var loadMs = started.ElapsedMilliseconds;
         // The actor walks on while the window loads: the smoke's frame a second of wall time.
         for (var i = 0; i < MeanwhileFrames; i++) Step();
         var now = Cell;
         var area = load.Area!;
-        if (!AreaMapStreamPolicy.Admits(area.Plan.Chart, load.AreaStepSnapshot!, now)) { GivenUp++; _failedAt = null; return; }
+        if (!AreaMapStreamPolicy.Admits(area.Plan.Chart, load.AreaStepSnapshot!, now)) { GivenUp++; return; }
         AreaStepCell? goal = null;
         var route = _follower;
         if (route is { Status: RouteFollowStatus.Following or RouteFollowStatus.Arrived, Target: { } target })
-            goal = AreaMapStreamPolicy.HandOnGoal(_farGoal, Grid.Chart.ToWorld(target), route.Status == RouteFollowStatus.Following);
+            goal = AreaMapStreamPolicy.HandOnGoal(_window.FarGoal, Grid.Chart.ToWorld(target), route.Status == RouteFollowStatus.Following);
         var facing = Grid.State.Facing; var from = Centre;
-        _shown = _shown with { AreaMapSector = sector, AreaMapArrival = new(now.X, now.Y), DataRules = Session.Rules.Data };
+        _shown = AreaMapWindow.Load(_shown, sector, now) with { DataRules = Session.Rules.Data };
         Stand(load, now, facing);
-        _farGoal = null;
+        _window.FarGoal = null;
         var placed = Grid; var resumed = false;
         if (goal is { } wanted && FollowerFor(placed) is { } follower
             && AreaMapGoalHandOff.Resume(Source(placed), placed.Chart, placed.State.CommittedCell, wanted) is { } resume)
         {
             follower.SetTarget(resume.Target, SimulationTime.At(Frames)); resumed = true;
-            if (resume.FarGoal is { } far) _farGoal = (far, placed.Chart.ToWorld(resume.Target));
+            if (resume.FarGoal is { } far) _window.FarGoal = (far, placed.Chart.ToWorld(resume.Target));
         }
+        _window.Published();
         _moves.Add(new(from, sector, now, resumed, loadMs));
     }
 

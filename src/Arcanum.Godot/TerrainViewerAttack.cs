@@ -112,7 +112,7 @@ public partial class TerrainViewerApp
     private void UnbindAreaCombat()
     {
         // The publish unbinds twice, the second time after the scene's teardown cleared _areaSession; a session that is not the host's shows in the stamp (AreaAiHostNow builds again).
-        if (_aiKeepAcrossWindowMove && _aiHost is { } kept && (_areaSession is null || ReferenceEquals(kept.Session, _areaSession))) kept.ReleaseCasts();
+        if (_aiSlot.SurvivesUnbind(_aiKeepAcrossWindowMove, _areaSession)) _aiHost!.ReleaseCasts();
         else { RetireAiHost(); _aiHostStamp = null; }
         CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = null; _attackNotice = null; _spellCasterStamp = null;
     }
