@@ -40,7 +40,7 @@ MARGIN = 5  # units of wood beside the pit read as the shadow's reference
 CORNER = 3  # units left out of a side's band at each end, where the bevel turns
 GAIN_LIMITS = (0.4, 3.0)
 INNER_LIP = 0.12  # share of the old rim, next to its ground, left out: the HD frame darkens the brass's last pixel there, the original's two pixels run to the black
-GRAIN = 0.5  # how much of the old rim's brass grain along a side stays; none of its swing across the band does (ARC-UI-4620: the original's two pixels are flat, and a highlight row drawn 2.56 px wide at 1024 x 768 read as a lighter rim)
+GRAIN = 0.5  # how much of the old rim's brass grain along a side stays; none of its swing across the band does (ARC-UI-4620: the original's two pixels are flat, and the HD highlight, one of the two rows of the 2.56 px rim at 1024 x 768, read as a lighter rim)
 GAIN_STEPS = 6  # depths the old rim's mean colour is read at for a side's gain
 
 SIDES = ("left", "top", "right", "bottom")
