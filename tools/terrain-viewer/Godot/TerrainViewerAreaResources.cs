@@ -21,6 +21,21 @@ public partial class TerrainViewerApp
             area.InitialUsage, area.FinalUsage, area.ElapsedMilliseconds, new WeakReference(area), new WeakReference(area.Frames));
     }
 
+    // ARC-DEV-4689: every counter of the reload that is not the first load's, as name=first>reload; empty when all are equal.
+    private static string DifferingCounters(AreaResourceBaseline first, Arcanum.World.AreaLoadResult reload)
+    {
+        var differing = new List<string>();
+        void Compare(string name, long before, long after) { if (before != after) differing.Add($"{name}={before}>{after}"); }
+        foreach (var counter in typeof(AreaBudgetUsage).GetProperties().Where(property => property.PropertyType == typeof(long)))
+        {
+            Compare("Initial." + counter.Name, (long)counter.GetValue(first.InitialUsage)!, (long)counter.GetValue(reload.InitialUsage)!);
+            Compare("Final." + counter.Name, (long)counter.GetValue(first.FinalUsage)!, (long)counter.GetValue(reload.FinalUsage)!);
+        }
+        Compare("Frames", first.CpuFrames, reload.Frames.Count);
+        Compare("CpuRgbaBytes", first.CpuBytes, reload.CpuRgbaBytes);
+        return string.Join(' ', differing);
+    }
+
     /// <summary>S5 native-smoke resource observation, after the coverage
     /// report: a whole-envelope camera sweep (GPU eviction/reupload from the
     /// retained CPU repository only), then an overlapped production reload whose
@@ -169,7 +184,11 @@ public partial class TerrainViewerApp
         // read everything again: the process-resident frame store and visual memo (which a map load fills and a later load is served from) start empty here.
         // ARC-COMBAT-027: the whole-file hash memo (ARC-DEV-374) is the same kind of process-resident store: a file hashed by the first load is not read again, so the
         // reload's read counters (ReadReserved/ReadActual: 969790599 at the first load, 16567076 after) would differ; the memo starts empty here as well.
-        AreaResidentFrames.Shared.Clear(); AreaResidentVisuals.Shared.Clear(); AreaResidentEditorRecords.Shared.Clear(); VerifiedFileMemo.Reset();
+        static void ForgetResidentStores()
+        {
+            AreaResidentFrames.Shared.Clear(); AreaResidentVisuals.Shared.Clear(); AreaResidentEditorRecords.Shared.Clear(); VerifiedFileMemo.Reset();
+        }
+        ForgetResidentStores();
         var baselineSamples = await ManagedSamples();
         var baseline = (Managed: baselineSamples.Min(), Resident: Resident(), Handles: Handles());
         // ARC-DEV-1426 (#1426): a full scene clear must retire the map's AI host, which holds the map's AreaLoadResult through its scene and its _aiHostArea (no world session
@@ -192,14 +211,25 @@ public partial class TerrainViewerApp
         // Overlapped production reloads: the second cancels the first, which
         // must never publish over its successor.
         var first = StartLoadAsync(arguments, false); var firstGeneration = _generation;
-        var second = StartLoadAsync(arguments, false); var secondGeneration = _generation;
-        await first; await second;
+        // ARC-DEV-4689: the first load hashes whole files until it sees the cancel, and the memo keeps every hash it finished, so the second
+        // would read less than a cold load (FRESH_OWNER_COUNTERS, whenever the main thread was slow to cancel). Loads are serialized: at the
+        // second's permit the first worker has ended, so the stores are emptied again there.
+        Task second; long secondGeneration;
+        try
+        {
+            s_afterLoadPermitForSmoke = ForgetResidentStores;
+            second = StartLoadAsync(arguments, false); secondGeneration = _generation;
+            await first; await second;
+        }
+        finally { s_afterLoadPermitForSmoke = null; }
         Require(_readyArea is not null && !ReferenceEquals(_readyArea, old.Result.Target) && secondGeneration > firstGeneration
             && firstGeneration > old.Generation && _readyArea.Generation == secondGeneration
             && _worldActor.Session?.EvidenceEpoch == secondGeneration, "STALE_PUBLICATION");
-        Require(_readyArea!.InitialUsage == old.InitialUsage && _readyArea.FinalUsage == old.FinalUsage
-            && _readyArea.Frames.Count == old.CpuFrames && _readyArea.CpuRgbaBytes == old.CpuBytes, "FRESH_OWNER_COUNTERS");
-        var reloadMilliseconds = _readyArea.ElapsedMilliseconds;
+        var differing = DifferingCounters(old, _readyArea!);
+        // The smoke log withholds a long exception message, so the counters have their own line.
+        if (differing.Length != 0) GD.Print($"ARC-DEV-4689 resources FAIL counters first>reload {differing}");
+        Require(differing.Length == 0, "FRESH_OWNER_COUNTERS");
+        var reloadMilliseconds = _readyArea!.ElapsedMilliseconds;
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var afterSamples = await ManagedSamples();
