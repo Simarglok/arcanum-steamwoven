@@ -55,6 +55,21 @@ class PitRimTests(unittest.TestCase):
             for c in range(3):
                 self.assertAlmostEqual(got["rim"][side][c], target[c], delta=8.0, msg=f"{side} {c}")
 
+    def test_a_highlight_across_the_old_rim_does_not_reach_the_new_one(self) -> None:
+        master = pit_rim._synthetic_master(640, 512, 26, PIT)
+        # a bright line along the outer half of the old bottom rim, as the HD frame's bevel has
+        bottom = int(pit_rim.locate_old(master).inner["bottom"])
+        for y in range(bottom + 13, bottom + 20):
+            for x in range(master.w):
+                if master.pixel(x, y)[:3] == (90, 65, 35):
+                    master.data[(y * master.w + x) * 4:(y * master.w + x) * 4 + 3] = bytes((180, 130, 70))
+        new = pit_rim.build_pit(master, PIT, ORIGINAL)
+        # the new rim's rows from just past the ground to just short of its outer edge: 8 px per unit, ground ends at unit 60
+        rows = [new.pixel(320, y)[:3] for y in range((60 - 4) * 8 + 1, (60 - 4) * 8 + 15)]
+        for c in range(3):
+            self.assertLess(max(row[c] for row in rows) - min(row[c] for row in rows), 4, msg=f"channel {c}: {rows}")
+            self.assertAlmostEqual(rows[len(rows) // 2][c], ORIGINAL["rim"]["bottom"][c], delta=4)
+
     def test_a_table_rectangle_that_is_no_pit_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             frame = pngio.Image.blank(100, 100, (74, 57, 49, 255))  # wood only
