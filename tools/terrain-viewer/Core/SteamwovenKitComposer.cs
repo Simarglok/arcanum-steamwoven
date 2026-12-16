@@ -170,7 +170,7 @@ public static class SteamwovenKitTable
     /// </summary>
     public static IReadOnlyDictionary<string, (int Width, int Height)> FixtureUnits { get; } = new Dictionary<string, (int, int)>
     {
-        ["grid.inventory_cells"] = (32, 32), ["fixture.pack_pit"] = (332, 396), ["fixture.doll_pit"] = (350, 299), ["fixture.holder_pit_loot"] = (354, 270), ["fixture.holder_pit_barter"] = (353, 236),
+        ["grid.inventory_cells"] = (32, 32), ["fixture.pack_pit"] = (332, 396), ["fixture.doll_pit"] = (350, 299), ["fixture.holder_pit_loot"] = (354, 270), ["fixture.holder_frame_loot"] = (68, 68), ["fixture.holder_dot_loot"] = (20, 20), ["fixture.panel_divider"] = (2, 400), ["fixture.holder_pit_barter"] = (353, 236),
         ["fixture.name_pit"] = (245, 66), ["fixture.quote_field"] = (272, 43), ["fixture.count_pit"] = (64, 20), ["fixture.count_icons"] = (38, 118), ["fixture.weapon_frame"] = (101, 89),
         ["fixture.shield_frame"] = (101, 89), ["fixture.arrange_legend"] = (68, 34), ["fixture.sheet_name_box"] = (390, 102), ["fixture.sheet_derived_box"] = (488, 128), ["fixture.align_needle"] = (245, 105), ["fixture.stat_oval"] = (80, 44),
         ["fixture.align_dial"] = (109, 111), ["fixture.health_disc"] = (87, 68), ["fixture.fatigue_disc"] = (87, 67), ["fixture.mt_ruler"] = (60, 332), ["fixture.sheet_stat_names_l"] = (50, 160), ["fixture.sheet_stat_names_r"] = (55, 160), ["fixture.sheet_dial_letters"] = (65, 25), ["fixture.schem_page"] = (533, 381),
@@ -249,7 +249,7 @@ public static class SteamwovenKitTable
     public static int MasterOf(int units) => 6 * ((6 * units + 5) / 10);
 
     private static readonly string[] InventoryFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.doll_pit", "fixture.name_pit", "fixture.count_pit", "fixture.count_icons", "fixture.weapon_frame", "fixture.shield_frame", "fixture.arrange_legend"],
-        LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"],
+        LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"],
         BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"],
         CharacterFixtures = ["fixture.sheet_name_box", "fixture.sheet_derived_box", "fixture.stat_oval", "fixture.align_dial", "fixture.align_needle", "fixture.health_disc", "fixture.fatigue_disc", "fixture.mt_ruler", "fixture.sheet_stat_names_l", "fixture.sheet_stat_names_r", "fixture.sheet_dial_letters"],
         SchematicFixtures = [SchematicPaper, SchematicGrid, "fixture.schem_channel", "fixture.gear_hat", "fixture.gear_scroll"];

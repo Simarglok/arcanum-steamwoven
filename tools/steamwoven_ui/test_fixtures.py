@@ -40,7 +40,10 @@ class FixtureTests(unittest.TestCase):
             row = manifest[fixture.ident]
             self.assertEqual((row["size"], row["size_basis"], row["source_arts"]), (list(fixture.master), "placed", []), fixture.ident)
             self.assertEqual(row["used_by"], list(fixture.windows), fixture.ident)
-        self.assertEqual(sorted(p["id"] for p in manifest.values() if p["size_basis"] == "placed"), sorted(f.ident for f in fixtures.FIXTURES))
+        layers = build_kit.schematic_page_parts()  # ARC-UI-2933: the two layers placed in `fixture.schem_page`'s box, made by schematic_surface.py, not by this table
+        self.assertEqual([manifest[part["id"]]["size"] for part in layers], [list(BY("fixture.schem_page").master)] * 2)
+        self.assertEqual(sorted(p["id"] for p in manifest.values() if p["size_basis"] == "placed"),
+                         sorted([f.ident for f in fixtures.FIXTURES] + [part["id"] for part in layers]))
         self.assertEqual(manifest["grid.inventory_cells"]["kind"], "grid")
         self.assertEqual(manifest["fixture.mt_ruler"]["kind"], "fixture")
 
