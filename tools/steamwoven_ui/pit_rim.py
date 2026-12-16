@@ -13,7 +13,7 @@ units, and the cut master is re-ruled to what they show:
   - **ground**: the pit's black ground is the original's rectangle (the first cell's top left to the last cell's far edge, read from the art: a dark region ringed by the rim); the HD master's own pixels
     inside it (the scroll chain) are kept, and its black fills the rest;
   - **rim**: 2 units thick outside that rectangle, as in the original, drawn from the old HD rim's profile squeezed to 2 units (its highlight and brass grain stay), then toned per side so that the mean colour
-    of each side's band equals the original's, its swing across the band halved (the top and left are dim, the bottom and right bright, as in the original's bevel);
+    of each side's band equals the original's and is flat across it (only the grain along the side stays; the top and left are dim, the bottom and right bright, as in the original's bevel);
   - **shadow**: only what the original shows: a uniform darkening, measured as the band below the bottom rim against the wood beside the pit, 6 units deep, none on the other sides.
 
 Standard library only, on `pngio`. Same input gives the same bytes. No original or derived pixel is in git: this file holds the rule and the places.
@@ -40,7 +40,8 @@ MARGIN = 5  # units of wood beside the pit read as the shadow's reference
 CORNER = 3  # units left out of a side's band at each end, where the bevel turns
 GAIN_LIMITS = (0.4, 3.0)
 INNER_LIP = 0.12  # share of the old rim, next to its ground, left out: the HD frame darkens the brass's last pixel there, the original's two pixels run to the black
-CONTRAST = 0.5  # how much of the old rim's bright-to-dark swing across the band stays: the original's two pixels are flat, the HD highlight alone would read as a bright outline
+GRAIN = 0.5  # how much of the old rim's brass grain along a side stays; none of its swing across the band does (ARC-UI-4620: the original's two pixels are flat, and a highlight row drawn 2.56 px wide at 1024 x 768 read as a lighter rim)
+GAIN_STEPS = 6  # depths the old rim's mean colour is read at for a side's gain
 
 SIDES = ("left", "top", "right", "bottom")
 
@@ -179,25 +180,33 @@ def build_pit(master: pngio.Image, pit: Pit, original: dict) -> pngio.Image:
         px, py = old_position(side, d, y if side in ("left", "right") else x)
         return sample(master, px, py)
 
-    # the gain of each side: the original's mean colour over the band, against the squeezed old profile's mean over the same stretch
-    gain: dict[str, tuple[float, float, float]] = {}
-    for side in SIDES:
-        total = [0.0, 0.0, 0.0]
-        n = 0
-        vertical = side in ("left", "right")
-        lo, hi = ((gy0 + CORNER * ky, gy1 - CORNER * ky) if vertical else (gx0 + CORNER * kx, gx1 - CORNER * kx))
-        steps = 6
-        t = lo
-        while t < hi:
-            for j in range(steps):
-                d = (j + 0.5) / steps * thick_new[side]
+    # the old rim's cross-section of each side (its mean colour at a depth over the whole side, measured at exactly the depths the new pixels read) and
+    # the gain: the original's mean colour over the band, against the squeezed old profile's mean over the same stretch
+    measured: dict[tuple[str, float], list[float]] = {}
+
+    def cross_section(side: str, d: float) -> list[float]:
+        """The side's mean colour at depth `d` (px from the ground), over the side without its corners."""
+        key = (side, round(d, 6))
+        if key not in measured:
+            vertical = side in ("left", "right")
+            lo, hi = ((gy0 + CORNER * ky, gy1 - CORNER * ky) if vertical else (gx0 + CORNER * kx, gx1 - CORNER * kx))
+            total = [0.0, 0.0, 0.0]
+            n = 0
+            t = lo
+            while t < hi:
                 value = raw_rim(side, d, t, t)
                 for c in range(3):
                     total[c] += value[c]
                 n += 1
-            t += 7.0
+                t += 1.0
+            measured[key] = [total[c] / n for c in range(3)]
+        return measured[key]
+
+    gain: dict[str, tuple[float, float, float]] = {}
+    for side in SIDES:
+        rows = [cross_section(side, (j + 0.5) / GAIN_STEPS * thick_new[side]) for j in range(GAIN_STEPS)]
         target = original["rim"][side]
-        gain[side] = tuple(min(max(target[c] / max(total[c] / n, 1.0), GAIN_LIMITS[0]), GAIN_LIMITS[1]) for c in range(3))  # type: ignore[assignment]
+        gain[side] = tuple(min(max(target[c] / max(sum(row[c] for row in rows) / len(rows), 1.0), GAIN_LIMITS[0]), GAIN_LIMITS[1]) for c in range(3))  # type: ignore[assignment]
 
     darkening = original["darkening"]
     shadow_h = SHADOW_ROWS * ky
@@ -233,8 +242,9 @@ def build_pit(master: pngio.Image, pit: Pit, original: dict) -> pngio.Image:
                     d_px = max(dist[side], 0.0) * (kx if side in ("left", "right") else ky)
                     d_px = min(d_px, thick_new[side] - 1e-3)
                     raw = raw_rim(side, d_px, xc, yc)
+                    mean = cross_section(side, d_px)
                     target = original["rim"][side]
-                    rim_rgb = [min(max(target[c] + CONTRAST * (raw[c] * gain[side][c] - target[c]), 0.0), 255.0) for c in range(3)]
+                    rim_rgb = [min(max(target[c] + GRAIN * (raw[c] - mean[c]) * gain[side][c], 0.0), 255.0) for c in range(3)]
                 colour = [(a_in * inner_rgb[c] + rim_a * rim_rgb[c]) / a_out for c in range(3)]
             alpha = a_out + shadow * (1.0 - a_out)
             straight = [colour[c] * a_out / alpha for c in range(3)] if alpha > 0 else [0.0, 0.0, 0.0]
