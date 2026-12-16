@@ -142,7 +142,7 @@ public sealed class AreaStepSnapshot
     /// ARC-AI-4687: the assessment of the step <paramref name="from"/> → <paramref name="to"/> in <paramref name="direction"/> under this
     /// snapshot's own identity, epoch and declared context, as <see cref="Assess(AreaStepRequest, IReadOnlyDictionary{AreaObjectKey, AreaPortalPassage}?)"/>
     /// gives it for <see cref="Request"/> of the same step (the same verdict, reason, evidence and order), made in <paramref name="scratch"/>: no
-    /// request is made unless asked for, the lists and the assessment are the scratch's own and the object evidence is shared. The result is
+    /// request is made unless asked for, the lists and the assessment are the scratch's own and the object evidence is shared (<see cref="AreaStepObjectEvidence.Shared"/>). The result is
     /// valid until the scratch's next step (<see cref="AreaStepScratch"/>).
     /// </summary>
     public AreaStepAssessment Assess(AreaStepCell from, AreaStepCell to, CardinalTraversalDirection direction,
@@ -177,7 +177,7 @@ public sealed class AreaStepSnapshot
             if (!_objects.TryGetValue(cell, out var evaluations)) return;
             foreach (var evaluation in evaluations)
             {
-                (objects ??= scratch?.Objects ?? []).Add(scratch is null ? new(evaluation, role) : scratch.Evidence(evaluation, role));
+                (objects ??= scratch?.Objects ?? []).Add(scratch is null ? new(evaluation, role) : AreaStepObjectEvidence.Shared(evaluation, role));
                 if (evaluation.Coverage != CardinalTraversalCoverage.Supported) Gaps().Add(new(evaluation.Reason, cell, evaluation.Key, role));
             }
         }

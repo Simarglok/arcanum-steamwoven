@@ -86,7 +86,7 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
         // The scratch is refilled below: a step that throws leaves no stale cache behind.
         _last = null;
         // ARC-WORLD-051: doors and windows by their runtime state, as the actor's steps admit them.
-        var assessment = Snapshot.Assess(Chart.ToWorld(from), Chart.ToWorld(to), GridReplay.MapDirection(direction), portals?.Invoke(), _scratch ??= new());
+        var assessment = Snapshot.Assess(Chart.ToWorld(from), Chart.ToWorld(to), GridReplay.MapDirection(direction), portals?.Invoke(), _scratch ??= AreaStepScratch.Create());
         _last = (from, direction, assessment);
         return assessment;
     }

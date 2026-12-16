@@ -75,7 +75,7 @@ public sealed class RoutePlannerTableTests
     {
         var expected = OnFreshThread(Open, From, Far);
         var throwing = Open();
-        throwing.Override = (_, _) => throwing.Asked.Count > 40 ? throw new InvalidOperationException("TEST_SOURCE_FAILED") : null;
+        throwing.Override = (_, _) => throwing.Asked.Count > 10 ? throw new InvalidOperationException("TEST_SOURCE_FAILED") : null;
         Assert.ThrowsExactly<InvalidOperationException>(() => RoutePlanner.Plan(throwing, From, Far));
         var next = Open();
         var plan = RoutePlanner.Plan(next, From, Far);

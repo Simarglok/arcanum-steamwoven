@@ -89,7 +89,7 @@ public sealed class AreaStepScratchTests
     public void A_step_assessed_in_a_scratch_is_the_step_the_request_assesses_over_every_directed_step()
     {
         var map = Map();
-        var scratch = new AreaStepScratch();
+        var scratch = AreaStepScratch.Create();
         var verdicts = new Dictionary<string, int>();
         var rich = 0;
         foreach (var passages in new[] { null, Passages() })
@@ -115,7 +115,7 @@ public sealed class AreaStepScratchTests
     public void A_scratch_refills_its_one_assessment_and_shares_the_object_evidence_between_steps()
     {
         var map = Map();
-        var scratch = new AreaStepScratch();
+        var scratch = AreaStepScratch.Create();
         var first = map.Assess(new(3, 4), new(4, 4), (CardinalTraversalDirection)5, null, scratch);
         var firstObjects = first.Objects.ToList();
         var second = map.Assess(new(3, 5), new(3, 6), (CardinalTraversalDirection)3, null, scratch);

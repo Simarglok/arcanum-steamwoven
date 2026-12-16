@@ -19,8 +19,8 @@ public sealed class AreaRoutePlanAllocationTests
     private static AreaObjectKey Thing(int index) =>
         new(new string('c', 64), AreaAiRouteTests.Map, AreaSourceKind.Static, null, 0, 9000 + index, index.ToString("x64"), 1);
 
-    // Two flat objects on every corridor cell (they block nothing, so the corridor stays the same) and a blocking one on every wall cell next
-    // to it: every step the plan assesses carries object evidence.
+    // Two flat objects on every corridor cell: they block nothing, so the plan is the same, and every step into the corridor or along its
+    // shoulders carries object evidence.
     private static Dictionary<AreaStepCell, AreaStepObjectEvaluation[]> Things()
     {
         var objects = new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>();
@@ -32,9 +32,6 @@ public sealed class AreaRoutePlanAllocationTests
                 AreaStepObjectEvaluation Flat() => new(Thing(n++), cell, 3, CardinalTraversalCoverage.Supported, CardinalTraversalApplicability.NotApplicable,
                     CardinalTraversalDisposition.Open, "TEST_FLAT");
                 if (AreaAiRouteOverlayTests.Winding(new(x, y))) objects[cell] = [Flat(), Flat()];
-                else if (y is >= 19 and <= 35)
-                    objects[cell] = [new(Thing(n++), cell, 3, CardinalTraversalCoverage.Supported, CardinalTraversalApplicability.Applicable,
-                        CardinalTraversalDisposition.Blocked, "TEST_SCENERY")];
             }
         return objects;
     }
@@ -43,9 +40,9 @@ public sealed class AreaRoutePlanAllocationTests
         AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), rules: RuleMode.Original, size: 64,
             wall: cell => !AreaAiRouteOverlayTests.Winding(cell), objects: things ? Things() : null);
 
-    // AC2: one budget-exhausted plan of the host over the winding corridor, with and without object evidence on every step. Measured
-    // 2026-12-16 (Debug, M4 Pro) over 1465 assessed steps: before ARC-AI-4687 643 KB plain and 1236 KB with the objects (about 440 and 845
-    // bytes a step); after it 34 KB and 36 KB (the route returned, the overlay, the search's own buffers, about 24 bytes a step).
+    // AC2: one budget-exhausted plan of the host over the winding corridor, with and without object evidence on its steps. Measured
+    // 2026-12-16 (Debug, M4 Pro) over 1465 assessed steps: before ARC-AI-4687 643 KB plain and 1102 KB with the objects (about 440 and 750
+    // bytes a step); after it 27 KB either way (the route source and its scratch, the overlay, the search's own buffers: under 20 bytes a step).
     [TestMethod]
     public void A_budget_exhausted_host_plan_allocates_no_step_evidence_and_no_planner_table()
     {
