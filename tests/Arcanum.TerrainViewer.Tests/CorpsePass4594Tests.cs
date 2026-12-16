@@ -170,6 +170,11 @@ public sealed class CorpsePass4594Tests
         Write(scene, CharacterStat.Strength, 1);
         Assert.IsTrue(scene.Host.MoverDead(scene.Npc));
         Assert.IsTrue(scene.Host.StepClear(AiSchedulerRules.Pc, Body));
+
+        var key = MapChangeKey.ForEntity(scene.Npc, SessionCritterIndexedWrites.StatProperty((int)CharacterStat.Strength));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ClearMapChange(session.Version, new SessionMapId(AreaAiRouteTests.Map), key).Disposition);
+        Assert.IsFalse(scene.Host.MoverDead(scene.Npc), "a cleared write gives the maximum back");
+        Assert.IsFalse(scene.Host.StepClear(AiSchedulerRules.Pc, Body));
     }
 
     // ARC-WORLD-4635: the same through a maximum hit points effect, which changes no life record when it leaves the NPC unharmed.
