@@ -69,7 +69,8 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-SCRIPT-4683 (TR3): the same apply over the hero's worn items. Each is taken off twice as the original calls the take-off (<see cref="Unequip"/> with the hero's script and spell hosts); one still
-    /// worn after that is dropped once on the hero's tile (<see cref="DropHeroItem"/>), which refuses a no-drop item. A refusal of the session's own (no script or spell host) drops nothing.
+    /// worn after that is dropped once on the hero's tile (<see cref="DropHeroItem"/>), which refuses a no-drop item. A refusal of the session's own (no script or spell host) drops nothing. The lines the item
+    /// scripts print go to <see cref="ItemRunOutput"/>.
     /// </summary>
     internal void TakeOffHeroWorn()
     {
@@ -80,10 +81,21 @@ public sealed partial class GameSessionOwner
             var triggers = Asked(StandingItemTriggers);
             var failure = GameSessionFailure.None;
             for (var pass = 0; pass < 2 && _equipment.Worn.ContainsKey(slot); pass++)
-                failure = Unequip(Version, slot, _ => SessionInsertVerdict.Accepted, scripts, triggers).Failure;
+            {
+                var off = Unequip(Version, slot, _ => SessionInsertVerdict.Accepted, scripts, triggers);
+                failure = off.Failure;
+                Tell(off.Messages);
+            }
             if (_equipment.Worn.TryGetValue(slot, out var stays) && failure is GameSessionFailure.None or GameSessionFailure.WearRefused or GameSessionFailure.InsertRefused &&
                 HeldKind(stays.Entity) is { } kind)
-                DropHeroItem(Version, stays.Entity, new SessionGridMoveItem(kind, stays.Item.NoDrop, stays.ScriptPoints), scripts, triggers);
+                Tell(DropHeroItem(Version, stays.Entity, new SessionGridMoveItem(kind, stays.Item.NoDrop, stays.ScriptPoints), scripts, triggers).Messages);
+        }
+
+        void Tell(IReadOnlyList<SessionScriptMessage> lines)
+        {
+            if (lines.Count == 0) return;
+            try { ItemRunOutput?.Invoke(lines, []); }
+            catch (Exception error) when (error is InvalidOperationException or ArgumentException or OverflowException) { }
         }
     }
 

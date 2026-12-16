@@ -256,7 +256,9 @@ public sealed class SessionSpellCasterTraitTests
             _ => SessionInsertVerdict.Accepted).Disposition);
         using var owner = SessionFixtures.Restore(SessionFixtures.Decode(GameSessionSnapshotCodec.Encode(first.Capture()).Replace("\"noDrop\":false", "\"noDrop\":true", StringComparison.Ordinal)));
         var log = new List<string>();
-        var host = new BreakTakeOffTests.Host(log);
+        var host = new BreakTakeOffTests.Host(log) { Prints = true };
+        var printed = new List<string>();
+        owner.ItemRunOutput = (lines, _) => printed.AddRange(lines.Select(line => line.Text));
         var gear = new EquipmentItem
         {
             Kind = EquipmentItemKind.Armor, MagickTechComplexity = -10, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium },
@@ -281,6 +283,7 @@ public sealed class SessionSpellCasterTraitTests
         Assert.AreEqual(("kit:2", cell), owner.QueryPlacedItems().Select(item => (item.Entity, item.Cell)).Single(), "the technophobe's refused take-off drops it on the tile");
         Assert.IsTrue(owner.QueryHeroKit().Any(item => item.Entity == "kit:1"), "in the hero's pack");
         CollectionAssert.Contains(log, $"point {SessionScriptPoint.WieldOff}");
+        CollectionAssert.AreEqual(new[] { "line" }, printed, "the line the take-off's script printed");
     }
 
     [TestMethod]

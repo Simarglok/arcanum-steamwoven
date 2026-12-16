@@ -30,7 +30,10 @@ public sealed class BreakTakeOffTests
     internal sealed class Host(List<string> log) : ISessionItemScriptHost, ISessionItemTriggers
     {
         public ScrSlot? Slot(ScrObjectRef attachee, int point) { log.Add($"point {point}"); return new ScrSlot(900, 0, 0); }
-        public ScrScriptLookup Script(int number) => ScrScriptLookup.Of(Program(C(ScrCatalogue.Action.ReturnRunDefault)));
+        public bool Prints { get; init; }
+        public ScrScriptLookup Script(int number) => ScrScriptLookup.Of(Prints
+            ? Program(C(ScrCatalogue.Action.PrintLine, (Number, 1), (Number, 6)), C(ScrCatalogue.Action.ReturnRunDefault))
+            : Program(C(ScrCatalogue.Action.ReturnRunDefault)));
         public bool GlobalFlag(int index) => throw new InvalidOperationException("the session reads flags itself");
         public int StoryState() => throw new InvalidOperationException("not admitted");
         public bool IsMonsterGenerator(ScrObjectRef attachee) => false;
