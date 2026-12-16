@@ -11,11 +11,10 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.TerrainViewer.Tests;
 
 /// <summary>
-/// Opt-in ARC-MAGIC-4598 triage probe (<c>DAT_ROOT</c> = the game folder, <c>ARC_REPORT_ROOT</c> = the folder that holds the owner's Ctrl+B report folders, which stay local): it loads the
+/// Opt-in ARC-MAGIC-4598 probe (<c>DAT_ROOT</c> = the game folder, <c>ARC_REPORT_ROOT</c> = the folder that holds the owner's Ctrl+B report folders, which stay local): it loads the
 /// reports' saves in the viewer's own hosts without a window (<see cref="QuestWorld"/>) and asks the shown map's cast host, built as the viewer builds it, about the player's spell 60 at Virgil
-/// (#4582) and the AI host about Virgil's own heal step (#4583). Virgil's map row lies in another window of the same runtime map (the Crash Site), so the viewer's cast map, whose visitors are
-/// only the companions of another runtime map, has no row for him. A second cast map with his row joined as a visitor is the counterfactual. No game text is read into the repository or written.
-/// The asserts record the state of main at triage (2026-12-16) as characterisations: the fix of the confirmed cause flips the window map's asserts (docs/research/spell-triage-4598.md).
+/// (#4582) and the AI host about Virgil's own heal step (#4583). Virgil's map row lies in another window of the same runtime map (the Crash Site); since ARC-MAGIC-4644 the cast map joins him
+/// there by his entity. The composition before the fix (visitors only of another home map) is the control. No game text is read into the repository or written.
 /// </summary>
 [TestClass]
 public sealed class SpellTriage4598RealDataTests
@@ -57,16 +56,16 @@ public sealed class SpellTriage4598RealDataTests
         return loaded;
     }
 
-    /// <summary>The shown map's cast host as the viewer composes it (TerrainViewerSpellCast.SpellCasterNow): the companions stand on their live cells (placed), and the visitors are the companions whose home
-    /// runtime map is another one (SpellVisitingCompanions). <paramref name="joinVirgil"/>: Virgil's own row joins as a visitor too (the counterfactual fix).</summary>
-    private static (SessionSpellCaster Caster, AreaSpellCastMap Map) CastHost(QuestWorld world, bool joinVirgil)
+    /// <summary>The shown map's cast host as the viewer composes it (TerrainViewerSpellCast.SpellCasterNow): the companions stand on their live cells and join as visitors (AreaCompanionGroup.CastVisitors,
+    /// ARC-MAGIC-4644). <paramref name="homeOnly"/>: the composition before the fix, which joined only companions of another home map (the control).</summary>
+    private static (SessionSpellCaster Caster, AreaSpellCastMap Map) CastHost(QuestWorld world, bool homeOnly = false)
     {
         var group = world.Group() ?? throw new AssertFailedException("no companion group");
         var runtimeMap = world.Area.Snapshot.RuntimeMap;
         var grid = (AreaGridSession)world.Hero.Session!;
         var map = new AreaSpellCastMap(world.Session, runtimeMap, grid.Snapshot, world.Area.Snapshot.Objects, world.Combat, () => world.HeroCell, () => null,
-            placed: () => group.Companions.ToDictionary(c => c.Key, c => (ValueTuple<long, long>?)group.WorldCell(c.Speaker)),
-            visitors: () => [.. group.Companions.Where(c => c.Template.Home.RuntimeMap != runtimeMap || joinVirgil && c.Entity == Virgil).Select(c => (c.Entity, c.Speaker.Row))]);
+            placed: () => { var placed = new Dictionary<AreaObjectKey, (long X, long Y)?>(); group.PlaceForCast(placed); return placed; },
+            visitors: () => homeOnly ? [.. group.Companions.Where(c => c.Template.Home.RuntimeMap != runtimeMap).Select(c => (c.Entity, c.Speaker.Row))] : group.CastVisitors());
         var records = world.AimLive.Records ?? throw new AssertFailedException("no spell records");
         return (new SessionSpellCaster(world.Session, n => n >= 0 && n < records.Length ? records[n] : null, map, world.Events, _ => null), map);
     }
@@ -82,10 +81,10 @@ public sealed class SpellTriage4598RealDataTests
         ("2026-12-13_11-54-34", 90228, 84192, 2),
     ];
 
-    /// <summary>AC1/AC2 (#4582): in every report Virgil is the companion the hero leads, wounded by the saved damage, with his row on another window of map 1; the viewer's cast map has no object for him, so the
-    /// area test fails with reason 0 (no "not damaged" message) and the pick finds nothing. The hero's self test passes. With his row joined the same test passes.</summary>
+    /// <summary>ARC-MAGIC-4644 (#4582): in every report Virgil is the companion the hero leads, wounded by the saved damage, with his row on another window of map 1; the viewer's cast map finds him by his entity,
+    /// so the area test and the pick pass. The control without the other-window join fails with reason 0 (a lost target). The hero's self test is as before.</summary>
     [TestMethod, TestCategory("RealData")]
-    public void The_players_spell_60_loses_Virgil_in_every_report()
+    public void The_players_spell_60_finds_Virgil_in_every_report()
     {
         if (Setup() is not var (root, reports)) { Assert.Inconclusive("DAT_ROOT and ARC_REPORT_ROOT are required for the opt-in triage probe."); return; }
         foreach (var (report, x, y, damage) in Reports)
@@ -98,28 +97,26 @@ public sealed class SpellTriage4598RealDataTests
                 Assert.AreEqual(2907, companion.Key.SourceIndex, "the log's pick 16:2907 is Virgil's mobile row");
                 Assert.IsFalse(world.Area.Snapshot.Objects.Any(r => r.Key == companion.Key), "his row is not among the shown window's rows");
                 Assert.AreEqual(world.Area.Snapshot.RuntimeMap, companion.Template.Home.RuntimeMap, "and his home is the same runtime map, so he is no visitor either");
-                var (caster, map) = CastHost(world, joinVirgil: false);
-                Assert.IsNull(map.Object(Virgil), report);
-                Assert.IsNull(map.IdOf(companion.Key), "the screen pick's key 16:2907 has no cast id");
-                Assert.AreEqual(new SpellTargetTest(false, 0), caster.TestTarget(SessionSpellCaster.Hero, HealLight, CursorMask, Virgil, SpellLocation.None), report);
-                Assert.AreEqual(new SpellTargetTest(false, 0), caster.PickTarget(SessionSpellCaster.Hero, HealLight, CursorMask, Virgil, null).Test, "the log's target-refused reason=0x0");
+                var (before, beforeMap) = CastHost(world, homeOnly: true);
+                Assert.IsNull(beforeMap.Object(Virgil), report);
+                Assert.AreEqual(new SpellTargetTest(false, 0), before.TestTarget(SessionSpellCaster.Hero, HealLight, CursorMask, Virgil, SpellLocation.None), "the log's target-refused reason=0x0");
+
+                var (caster, map) = CastHost(world);
+                var virgil = map.Object(Virgil)!;
+                Assert.AreEqual((damage, SessionSpellCaster.Hero), (virgil.HitPointDamage, virgil.PcLeader), $"{report}: the saved damage on the runtime actor");
+                Assert.AreEqual(Virgil, map.IdOf(companion.Key), "the screen pick's key 16:2907 has his cast id");
+                var pick = caster.PickTarget(SessionSpellCaster.Hero, HealLight, CursorMask, Virgil, null);
+                Assert.AreEqual((Virgil, true), (pick.Object?.Id, pick.Test.Passes), report);
                 // The hero is found by the same test: wounded he passes, whole he gets the expected "not damaged" refusal.
                 var self = caster.TestTarget(SessionSpellCaster.Hero, HealLight, CursorMask, SessionSpellCaster.Hero, SpellLocation.None);
                 var heroDamage = map.Object(SessionSpellCaster.Hero)!.HitPointDamage;
                 Assert.AreEqual(heroDamage > 0 ? new SpellTargetTest(true) : new SpellTargetTest(false, NotDamaged), self, $"{report}: hero damage {heroDamage}");
-
-                var (joined, joinedMap) = CastHost(world, joinVirgil: true);
-                var virgil = joinedMap.Object(Virgil)!;
-                Assert.AreEqual((damage, SessionSpellCaster.Hero), (virgil.HitPointDamage, virgil.PcLeader), $"{report}: the saved damage on the runtime actor");
-                var pick = joined.PickTarget(SessionSpellCaster.Hero, HealLight, CursorMask, Virgil, null);
-                Assert.AreEqual((Virgil, true), (pick.Object?.Id, pick.Test.Passes), report);
             }
             finally { world.Dispose(); }
         }
     }
 
-    /// <summary>AC1/AC3 healthy control (#4582): with Virgil's damage cleared the viewer's map refuses him the same way (reason 0, a lost target); with his row joined the refusal is the expected one,
-    /// "not damaged" (spell.mes 606).</summary>
+    /// <summary>Healthy control (#4582): with Virgil's damage cleared the viewer's map refuses him with the expected reason, "not damaged" (spell.mes 606); the control without the join still loses him.</summary>
     [TestMethod, TestCategory("RealData")]
     public void Healthy_control_tells_the_lost_target_from_the_expected_refusal()
     {
@@ -128,20 +125,19 @@ public sealed class SpellTriage4598RealDataTests
         var world = Load(root, reports, report, new(x, y), whole: true);
         try
         {
-            var (caster, _) = CastHost(world, joinVirgil: false);
-            Assert.AreEqual(new SpellTargetTest(false, 0), caster.TestTarget(SessionSpellCaster.Hero, HealLight, CursorMask, Virgil, SpellLocation.None));
-            var (joined, joinedMap) = CastHost(world, joinVirgil: true);
-            Assert.AreEqual(0, joinedMap.Object(Virgil)!.HitPointDamage);
-            Assert.AreEqual(new SpellTargetTest(false, NotDamaged), joined.TestTarget(SessionSpellCaster.Hero, HealLight, CursorMask, Virgil, SpellLocation.None));
+            var (before, _) = CastHost(world, homeOnly: true);
+            Assert.AreEqual(new SpellTargetTest(false, 0), before.TestTarget(SessionSpellCaster.Hero, HealLight, CursorMask, Virgil, SpellLocation.None));
+            var (caster, map) = CastHost(world);
+            Assert.AreEqual(0, map.Object(Virgil)!.HitPointDamage);
+            Assert.AreEqual(new SpellTargetTest(false, NotDamaged), caster.TestTarget(SessionSpellCaster.Hero, HealLight, CursorMask, Virgil, SpellLocation.None));
         }
         finally { world.Dispose(); }
     }
 
-    /// <summary>AC2/AC3 (#4583): one AI heal decision of Virgil (0x4A8940, ledger SP1/SP2), out of combat, not waiting, fatigue full. With the viewer's cast map his spell book is not found, so his light-heal
-    /// list is empty and the heal step does nothing; the NPC's own BEGIN test (#2655) of spell 60 at himself fails with reason 0. With his row joined the book (white necromancy rank 2) lists spell 60 and the
-    /// heal step chooses it at Virgil; the BEGIN test passes.</summary>
+    /// <summary>ARC-MAGIC-4644 (#4583): one AI heal decision of Virgil (0x4A8940, ledger SP1/SP2), out of combat, not waiting, fatigue full. With the viewer's cast map his spell book (white necromancy rank 2) is
+    /// found, the light-heal list holds spell 60, the heal step chooses it at Virgil and the NPC's own BEGIN test (#2655) passes. The control without the join has no book and an empty list.</summary>
     [TestMethod, TestCategory("RealData")]
-    public void Virgils_own_heal_step_misses_his_spell_book()
+    public void Virgils_own_heal_step_chooses_spell_60()
     {
         if (Setup() is not var (root, reports)) { Assert.Inconclusive("DAT_ROOT and ARC_REPORT_ROOT are required for the opt-in triage probe."); return; }
         var (report, x, y, _) = Reports[0];
@@ -149,9 +145,9 @@ public sealed class SpellTriage4598RealDataTests
         try
         {
             Assert.IsFalse(world.Session.QueryParty().Followers.Single().WaitFlag, "not set to wait");
-            var (caster, _) = CastHost(world, joinVirgil: false);
-            var (joined, _) = CastHost(world, joinVirgil: true);
-            var windowAi = AiWith(world, caster);
+            var (before, _) = CastHost(world, homeOnly: true);
+            var (joined, _) = CastHost(world);
+            var windowAi = AiWith(world, before);
             var joinedAi = AiWith(world, joined);
             var support = joinedAi.Support(Virgil);
             Assert.AreEqual((100, 30, 0, false), (support.FatiguePercent, support.CurrentFatigue, support.PoisonLevel, support.Mechanical), "fatigue full, not poisoned, not mechanical");
@@ -159,15 +155,12 @@ public sealed class SpellTriage4598RealDataTests
             Assert.AreEqual(20, joinedAi.SupportParameters(Virgil).HealOthersChance, "parameter 14 (read only in combat mode)");
             Assert.IsNull(joinedAi.HealingItem(Virgil), "no heal skill tool in this save");
 
-            Assert.IsNull(caster.Book(Virgil), "the viewer's cast map finds no book for Virgil");
-            Assert.IsFalse(caster.AiKnows(Virgil, HealLight));
+            Assert.IsNull(before.Book(Virgil), "without the join the cast map finds no book");
             Assert.AreEqual(0, windowAi.List(Virgil, AiActionList.HealingLight).Length);
             var windowHeal = AiSupportRules.Heal(windowAi, Virgil, world.Session.AiRolls, world.Session.Rules.Combat);
-            Assert.IsFalse(windowHeal.Chose);
             Assert.AreEqual((Virgil, AiHealStep.Nothing), (windowHeal.Attempts[0].Target, windowHeal.Attempts[0].Step), "Virgil (61 % HP) reaches the light rung with an empty list");
             var begin = world.AimLive.Records![HealLight].Areas[0].Targets;
             Assert.AreEqual(CursorMask, begin);
-            Assert.AreEqual(new SpellTargetTest(false, 0), caster.TestTarget(Virgil, HealLight, begin, Virgil, SpellLocation.None), "the NPC's BEGIN test (#2655) has no caster object either");
 
             Assert.AreEqual(2, joined.Book(Virgil)!.Ranks[12], "white necromancy rank 2");
             Assert.IsTrue(joined.AiKnows(Virgil, HealLight));
