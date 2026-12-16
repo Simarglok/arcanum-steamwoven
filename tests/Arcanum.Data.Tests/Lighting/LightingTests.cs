@@ -237,6 +237,27 @@ public sealed class LightingTests
     }
 
     [TestMethod]
+    [DataRow(0xAA0000)]
+    [DataRow(0xAA0001)]
+    [DataRow(0xAA0002)]
+    public void A_sector_without_a_scheme_word_takes_the_map_default(int version)
+    {
+        var result = Read(Build(placeholderB: version));
+        Assert.AreEqual(LightingFailure.None, result.Failure);
+        Assert.AreEqual(0, result.Source!.SectorSchemes[CoreB]);
+        CollectionAssert.AreEqual(new[] { 2 }, result.Source.Schemes.Keys.ToArray());
+    }
+
+    [TestMethod]
+    public void A_newer_sector_cut_inside_its_metadata_is_malformed()
+    {
+        // The word count and the metadata section do not fit: the file ends inside the 24 bytes.
+        var cut = SectorBytes(5, 0xAA0003)[..^12];
+        var fixture = Build(new Dictionary<string, byte[]> { [$"maps/Test-Map/{CoreB}.sec"] = cut });
+        Assert.AreEqual(LightingFailure.SectorMalformed, Read(fixture).Failure);
+    }
+
+    [TestMethod]
     public void Reader_fails_closed_on_missing_ambiguous_or_unbound_inputs()
     {
         static Dictionary<string, byte[]> With(string name, string text) => new() { [name] = Encoding.ASCII.GetBytes(text) };
@@ -254,7 +275,6 @@ public sealed class LightingTests
         Assert.AreEqual(LightingFailure.StartupMalformed, Read(Build(With("rules/gameinit.mes", "{4}{1885}"))).Failure);
         Assert.AreEqual(LightingFailure.EdgeHourEmpty, Read(Build(With("rules/lighting five.mes", Rows(h => h == 0 ? "" : "1,1,1,1,1,1")))).Failure);
         Assert.AreEqual(LightingFailure.SectorSchemeNegative, Read(Build(schemeB: -1)).Failure);
-        Assert.AreEqual(LightingFailure.SectorMetadataAbsent, Read(Build(placeholderB: 0xAA0002)).Failure);
         Assert.AreEqual(LightingFailure.SectorIdentityMismatch, Read(Build(edit: r => r.Scope == AreaScope.Core ? r with { PayloadSha256 = Sha } : r)).Failure);
         Assert.AreEqual(LightingFailure.SectorIdentityMismatch, Read(Build(edit: r => r.Entry is { } e && r.Scope == AreaScope.Core ? r with { Entry = e with { Offset = e.Offset + 1 } } : r)).Failure);
         Assert.AreEqual(LightingFailure.SectorIdentityMismatch, Read(Build(edit: r => r.Entry is { } e && r.Scope == AreaScope.Core ? r with { Entry = e with { Ordinal = 999 } } : r)).Failure);
@@ -308,9 +328,9 @@ public sealed class LightingTests
         Assert.AreEqual(LightingFailure.None, startup.Failure);
         Assert.AreEqual(ReadStack(fixture).Source!.Startup, startup.Startup);
         var malformed = WithStack(Build(new Dictionary<string, byte[]> { ["rules/gameinit.mes"] = Encoding.ASCII.GetBytes("{4}{1885}") }), AreaLightingReader.ReadStartup);
-        // A map whose sectors lack the metadata section is drawn unlit, yet its start clock reads.
-        var unlit = Build(placeholderB: 0xAA0002);
-        Assert.AreEqual(LightingFailure.SectorMetadataAbsent, ReadStack(unlit).Failure);
+        // A map whose lighting is refused is drawn unlit, yet its start clock reads.
+        var unlit = Build(schemeB: -1);
+        Assert.AreEqual(LightingFailure.SectorSchemeNegative, ReadStack(unlit).Failure);
         Assert.AreEqual(startup.Startup, WithStack(unlit, AreaLightingReader.ReadStartup).Startup);
         Assert.AreEqual((LightingFailure.StartupMalformed, (StartupClockDeclaration?)null), (malformed.Failure, malformed.Startup));
     }
@@ -387,7 +407,7 @@ public sealed class LightingTests
         writer.Write(0);
         for (var i = 0; i < 4096; i++) writer.Write(0x100u);
         writer.Write(1); writer.Write(placeholder);
-        writer.Write(0);
+        if (placeholder != 0xAA0000) writer.Write(0);
         if (placeholder >= 0xAA0002) writer.Write(new byte[12]);
         if (placeholder >= 0xAA0003) { writer.Write(2); writer.Write(0); writer.Write(scheme); writer.Write(new byte[12]); }
         writer.Write(0);

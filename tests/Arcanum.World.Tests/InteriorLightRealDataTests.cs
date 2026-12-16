@@ -12,7 +12,7 @@ namespace Arcanum.World.Tests;
 /// ARC-RENDER-4585 opt-in check of the installed original (DAT_ROOT = the game folder): the indoor/outdoor class and the
 /// applied ambient of the cells around the Dernholm building of the owner's report, before and after one hourly change and
 /// after a restore at the second hour; and the reading of the neighbouring window the report's session stood on, which
-/// is refused today (#4653). Prints numbers only.
+/// holds an old-version sector (ARC-RENDER-4653). Prints numbers only.
 /// </summary>
 [TestClass]
 public sealed class InteriorLightRealDataTests
@@ -71,10 +71,10 @@ public sealed class InteriorLightRealDataTests
     }
 
     // The window one sector west of the report's cell, still shown after the hero walked back east (the stream keeps it).
-    // Its generated sector (1234,1651) has a version without the light scheme word, so the whole window reads no ambient
-    // lighting and the viewer draws it unlit. #4653 turns this into LightingFailure.None.
+    // Its generated sector (1234,1651) has a version without the light scheme word; it reads 0, the map default
+    // (ARC-RENDER-4653; before it the whole window was drawn unlit).
     [TestMethod, TestCategory("RealData")]
-    public void Dernholm_window_with_an_old_version_sector_reads_no_lighting_yet()
+    public void Dernholm_window_with_an_old_version_sector_is_lit_with_the_map_default()
     {
         using var stack = Stack();
         using var owner = Window(stack, (int)(HeroX / 64) - 1, (int)(HeroY / 64)).Open();
@@ -83,7 +83,9 @@ public sealed class InteriorLightRealDataTests
         var old = snapshot.Sectors.Where(s => s.Scope == AreaScope.Core && s.Placeholder < 0xAA0003)
             .Select(s => (s.Coordinate.X, s.Coordinate.Y, s.Placeholder)).ToArray();
         CollectionAssert.AreEqual(new[] { (1234L, 1651L, 0xAA0000) }, old.Select(s => ((long)s.X, (long)s.Y, s.Placeholder)).ToArray());
-        Assert.AreEqual(LightingFailure.SectorMetadataAbsent, AreaLightingReader.Read(stack, snapshot).Failure);
+        var read = AreaLightingReader.Read(stack, snapshot);
+        Assert.AreEqual(LightingFailure.None, read.Failure);
+        Assert.AreEqual(0, read.Source!.SectorSchemes[new AreaSectorCoordinate(1234, 1651).Packed]);
     }
 
     private static ContentStack Stack()
