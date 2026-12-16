@@ -78,8 +78,6 @@ public partial class TerrainViewerApp
             // Named by its home map even when that is this map (the shared TakeTeleportedMarks): a former follower whose home cell lies outside the loaded window is no row of the host, but the original loads every mobile object at the open, RL27.
             _arrivalTilePending.Add((marked.Entity, marked.Home, new AreaStepCell(marked.Cell.X, marked.Cell.Y)));
             GD.Print($"ARC-DEV-351 teleported {marked.Entity} on map {here.RuntimeMap} at {marked.Cell.X},{marked.Cell.Y}");
-            _teleportedNoticesForSmoke.Add((marked.Entity, here.RuntimeMap, new AreaStepCell(marked.Cell.X, marked.Cell.Y)));
-            if (_teleportedNoticesForSmoke.Count > 64) _teleportedNoticesForSmoke.RemoveAt(0);
         }
     }
 

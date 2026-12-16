@@ -302,8 +302,8 @@ class PlanTests(unittest.TestCase):
         # ARC-DEV-404: the hover stage's item window draws the lines after the name, which the original draws only for a valid local PC.
         hover = self.plan("pr", "--stages", "hover", "--no-build")[0]
         self.assertEqual(hover.command[hover.command.index("--hero") + 1], smoke.AUTO_HERO)
-        # ARC-DEV-1547: transfer runs the visitor-fight sub-check, which prints NONE (no hero) while the stage's own PASS line
-        # still comes, so the stage gets a hero (and is refused with --main-menu) instead of passing without the check.
+        # ARC-DEV-1547: transfer's follow smoke runs the attack click and line of fire with the hero, so the stage gets a hero (and is
+        # refused with --main-menu) instead of passing without them.
         run = self.plan("pr", "--stages", "transfer", "--no-build")[0]
         self.assertEqual(run.command[run.command.index("--hero") + 1], smoke.AUTO_HERO)
         with self.assertRaisesRegex(ValueError, "stage transfer needs a hero, and --main-menu starts without one"):
@@ -823,15 +823,14 @@ class ExecuteTests(unittest.TestCase):
         self.assertEqual(verdict(lines[-1]), "SMOKE FAIL 1 of 3 steps passed")
 
 
-    def test_transfer_needs_the_visitor_fight_pass_line_too(self) -> None:
-        # ARC-DEV-1556: the stage's own PASS line comes before the visitor-fight sub-check, which can print NONE or NO-TARGET.
+    def test_transfer_needs_the_carry_pass_line_too(self) -> None:
+        # ARC-DEV-1556: the stage's own PASS line comes before the carry's report, which prints nothing without a joined companion.
         steps = [smoke.Step("stages", "window", ("g",), requires=("transfer",))]
         own = smoke.STAGE_PASS["transfer"]
         every = "".join(f"{marker} {{}}\n" for marker in smoke.STAGE_ALSO_PASS["transfer"])
         code, _, lines = self.run_steps(steps, {}, {"stages": f"{own} {{}}\n{every}"})
         self.assertEqual((code, lines[-1]), (0, "SMOKE PASS 1 of 1 steps passed"))
-        for reason in ("ARC-DEV-065 native-smoke visitor-fight NO-TARGET map=79",
-                       "ARC-DEV-065 native-smoke visitor-fight NONE (no hero)", ""):
+        for reason in ("ARC-WORLD-037 native-smoke follow NONE map=x (none can walk 6 cells)", ""):
             code, _, lines = self.run_steps(steps, {}, {"stages": f"{own} {{}}\n{reason}\n"})
             self.assertEqual(code, 1, reason)
             self.assertTrue(any(line.startswith(f"  FAIL exit={smoke.STAGE_NOT_RUN} stages not run: transfer ") for line in lines), lines)

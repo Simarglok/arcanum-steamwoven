@@ -71,9 +71,7 @@ public sealed partial class QuestWorld
         var resumed = AreaMapChange.ResumeMapChange(next.Live, Session, carry, here, cell, run => next.Note(new("change-of-place-arrived", here.RuntimeMap.ToString(), run.Status.ToString())));
         if (resumed is not { Disposition: not GameSessionDisposition.Rejected }) throw new InvalidOperationException("QUEST_ARRIVAL_REFUSED " + resumed?.Failure);
         // The viewer's open of the map (TakeTeleportedMarks, RL27): the marks of the carried followers come off and each is notified.
-        var (notices, refused) = AreaMapChange.TakeTeleportedMarks(Session, here);
-        if (refused is { } failure) next.Note(new("teleported-marks-refused", here.RuntimeMap.ToString(), failure.ToString()));
-        foreach (var notice in notices) { next.TeleportedNotices.Add(notice); next.Note(new("teleported", notice.Entity, $"{notice.Cell.X},{notice.Cell.Y}")); }
+        next.TakeMarks(here);
         next.BindCompanions();
         return next;
     }
