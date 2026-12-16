@@ -97,6 +97,42 @@ public sealed partial class QuestWorld
     /// <summary>ARC-DEV-4448: the same, around a sector with no arrival tile (the debug teleport's landing): the load stands the hero on the walkable tile nearest the sector's middle.</summary>
     public QuestWorld MoveWindowToSector(string mapName, AreaSectorCoordinate sector) => MoveWindow(mapName, default, sector);
 
+    /// <summary>The centre sector of the window the world shows; null for a map shown whole (the viewer's <c>_mapWindowCentre</c>).</summary>
+    public AreaSectorCoordinate? WindowCentre { get; private set; }
+
+    /// <summary>The standing AI host's builds and window rebinds (the counts of <see cref="AreaAiHostSlot"/>).</summary>
+    public (int Builds, int Rebinds) AiHostCounts => (_aiSlot.Builds, _aiSlot.Rebinds);
+
+    /// <summary>
+    /// ARC-DEV-4446: the stream window move of the main map as the viewer publishes it (<c>StreamMapWindowAsync</c>), around <paramref name="sector"/>: the companions' places are recorded, the session is carried, the map's AI host
+    /// survives the unbinding (its casting runs end) and is rebound to the new window's scene, and the new world's frames drive it. The hero stands on the walkable tile nearest the sector's middle (the viewer's hero stands where
+    /// it walked to; <see cref="QuestWindowWalk"/> is the walk). This world is spent.
+    /// </summary>
+    public QuestWorld StreamWindow(string mapName, AreaSectorCoordinate sector)
+    {
+        _bodies.Group?.Record(Session);
+        var slot = _aiSlot;
+        if (slot.SurvivesUnbind(windowMove: true, Session)) _ai!.ReleaseCasts();
+        var next = Open(_root, mapName, default, 8, Session, AreaInventoryCarry.Of(Inventory, Session), sector, _current);
+        foreach (var (frame, @event) in Log.Events) next.Log.Add(frame, @event);
+        next.FrameCount = FrameCount;
+        var cell = next.HeroCell;
+        var placement = new ActorPlacement(new(next.MapNumber), cell, ((AreaGridSession)next.Hero.Session!).State.Facing);
+        if (next.Session.QueryActor() != placement) next.Session.PlaceActor(next.Session.Version, placement);
+        next.Note(new("window-moved", mapName, $"{cell.X},{cell.Y}"));
+        if (slot.Host is null) return next;
+        next._aiSlot = slot;
+        next.BindCompanions();
+        var step = slot.Decide(next.AiStamp(), next.Area);
+        if (step != AreaAiHostStep.Rebind) throw new InvalidOperationException("QUEST_AI_NOT_KEPT " + step);
+        slot.Rebound(next.AiScene(), next.Area);
+        next.WireAi(slot.Host);
+        next.RegisterAiFrame();
+        slot.Host.ScheduleTicks();
+        next.SyncCreatedCritters();
+        return next;
+    }
+
     private QuestWorld MoveWindow(string mapName, CellCoord arrival, AreaSectorCoordinate? sector)
     {
         var next = Open(_root, mapName, arrival, loaded: Session, carry: AreaInventoryCarry.Of(Inventory, Session), sector: sector);
@@ -124,7 +160,7 @@ public sealed partial class QuestWorld
     // the heartbeat talks asked and the hits seen. The names, the watched heartbeats, the log and the frames are the world's and stay.
     private void ForgetSessionState()
     {
-        _ai = null; _aiStale = false; _projectileHost = null; _lineOfFire = null; _flights = null;
+        _aiSlot.Drop(); _aiStale = false; _projectileHost = null; _lineOfFire = null; _flights = null;
         _residencyWanted = _residencyOpened = false; _viewAt = null;
         _pcOverlay = null; _objectTargets = null; _scriptHooks = null; _tileScripts = null; _canSpeak = null;
         _heroEntries = new(); _npcTiles = new();
