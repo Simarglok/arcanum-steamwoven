@@ -11,7 +11,9 @@ using Input = global::Godot.Input;
 
 public partial class TerrainViewerApp : Node
 {
-    private readonly TerrainLoadCoordinator _coordinator = new();
+    // ARC-DEV-4689: null in play; the resources smoke stage runs one step between a load's permit and its worker.
+    private static Action? s_afterLoadPermitForSmoke;
+    private readonly TerrainLoadCoordinator _coordinator = new(afterPermitAcquired: static () => s_afterLoadPermitForSmoke?.Invoke());
     private TerrainTextureCache _cache = new();
     private TerrainCanvas? _canvas;
     private TerrainCameraController? _camera;

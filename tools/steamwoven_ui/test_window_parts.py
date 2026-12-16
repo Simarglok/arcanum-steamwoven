@@ -46,7 +46,7 @@ class WindowPartTests(unittest.TestCase):
             if part.ident == "fixture.count_pit":  # five of them, 23 units apart: the viewer's y is 71 + 23 k
                 self.assertIn(f'"fixture.count_pit", {x}, y - {71 - y},', source)
                 continue
-            if part.ident == "fixture.holder_frame_loot":  # ARC-UI-4613: drawn within a unit of its cut, moved by the offsets measured on the original
+            if part.ident in ("fixture.holder_frame_loot", "fixture.panel_divider_shade"):  # ARC-UI-4613, ARC-UI-4632: drawn within a unit of its cut, moved by the offsets measured on the original
                 (drawn,) = re.findall(rf'"{part.ident}", ([\d.]+)f, ([\d.]+)f', source)
                 self.assertTrue(abs(float(drawn[0]) - x) < 1 and abs(float(drawn[1]) - y) < 1, drawn)
                 continue
@@ -71,6 +71,11 @@ class WindowPartTests(unittest.TestCase):
                 self.assertIn("ruling.Add(new(grid.Part, grid.Texture, rect));", view)
                 continue
             self.assertEqual(found, [(str(x), str(y))], part.ident)
+
+    def test_the_divider_shade_is_an_even_black_of_the_measured_darkening(self) -> None:  # ARC-UI-4632
+        master = window_parts.draw_rule(window_parts.BY_ID["fixture.panel_divider_shade"])
+        self.assertEqual((master.w, master.h), (6, 1440))
+        self.assertEqual({bytes(master.data[i:i + 4]) for i in range(0, len(master.data), 4)}, {bytes((0, 0, 0, round(255 * window_parts.SHADE_ALPHA)))})
 
     def test_a_frame_of_another_size_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

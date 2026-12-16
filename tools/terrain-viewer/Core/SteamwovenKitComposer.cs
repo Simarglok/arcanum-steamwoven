@@ -170,7 +170,7 @@ public static class SteamwovenKitTable
     /// </summary>
     public static IReadOnlyDictionary<string, (int Width, int Height)> FixtureUnits { get; } = new Dictionary<string, (int, int)>
     {
-        ["grid.inventory_cells"] = (32, 32), ["fixture.pack_pit"] = (332, 396), ["fixture.doll_pit"] = (350, 299), ["fixture.holder_pit_loot"] = (354, 270), ["fixture.holder_frame_loot"] = (68, 68), ["fixture.holder_dot_loot"] = (20, 20), ["fixture.panel_divider"] = (2, 400), ["fixture.holder_pit_barter"] = (353, 236),
+        ["grid.inventory_cells"] = (32, 32), ["fixture.pack_pit"] = (332, 396), ["fixture.doll_pit"] = (350, 299), ["fixture.holder_pit_loot"] = (354, 270), ["fixture.holder_frame_loot"] = (68, 68), ["fixture.holder_dot_loot"] = (20, 20), ["fixture.panel_divider"] = (2, 400), ["fixture.panel_divider_shade"] = (1, 400), ["fixture.holder_pit_barter"] = (353, 236),
         ["fixture.name_pit"] = (245, 66), ["fixture.quote_field"] = (272, 43), ["fixture.count_pit"] = (64, 20), ["fixture.count_icons"] = (38, 118), ["fixture.weapon_frame"] = (101, 89),
         ["fixture.shield_frame"] = (101, 89), ["fixture.arrange_legend"] = (68, 34), ["fixture.sheet_name_box"] = (390, 102), ["fixture.sheet_derived_box"] = (488, 128), ["fixture.align_needle"] = (245, 105), ["fixture.stat_oval"] = (80, 44),
         ["fixture.align_dial"] = (109, 111), ["fixture.health_disc"] = (87, 68), ["fixture.fatigue_disc"] = (87, 67), ["fixture.mt_ruler"] = (60, 332), ["fixture.sheet_stat_names_l"] = (50, 160), ["fixture.sheet_stat_names_r"] = (55, 160), ["fixture.sheet_dial_letters"] = (65, 25), ["fixture.schem_page"] = (533, 381),
@@ -245,11 +245,28 @@ public static class SteamwovenKitTable
         [807] = "picture.iron_clan_key_schematic", [821] = "picture.molitov_schematic",
     };
 
+    /// <summary>
+    /// ARC-UI-4632: the device pixel columns (from the window's left edge) that the divider's dark column (art 221's column 0, one unit from x 358) covers at <paramref name="scale"/> device pixels a unit, each with the share of the shade it takes:
+    /// its area of the pixel, so the outer columns are fainter as the original's are. At 1.5 to 2 (1920 x 1080) the original shows one full column and no faint one beside it, so there the one pixel that holds x 358.6 takes the whole shade.
+    /// </summary>
+    public static IReadOnlyList<(int Pixel, float Cover)> DividerShadeColumns(float scale)
+    {
+        if (scale is > 1.5f and < 2f) return [((int)MathF.Floor(358.6f * scale), 1f)];
+        float from = 358f * scale, to = from + scale;
+        List<(int, float)> columns = [];
+        for (var pixel = (int)MathF.Floor(from); pixel < to; pixel++)
+        {
+            var cover = MathF.Min(to, pixel + 1) - MathF.Max(from, pixel);
+            if (cover > 0.001f) columns.Add((pixel, cover));
+        }
+        return columns;
+    }
+
     /// <summary>The master pixels of a length in original units: units x 3.6 on the 6 px grid, halves up (the census' rule, <c>kit_check.snap</c>).</summary>
     public static int MasterOf(int units) => 6 * ((6 * units + 5) / 10);
 
     private static readonly string[] InventoryFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.doll_pit", "fixture.name_pit", "fixture.count_pit", "fixture.count_icons", "fixture.weapon_frame", "fixture.shield_frame", "fixture.arrange_legend"],
-        LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"],
+        LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"],
         BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"],
         CharacterFixtures = ["fixture.sheet_name_box", "fixture.sheet_derived_box", "fixture.stat_oval", "fixture.align_dial", "fixture.align_needle", "fixture.health_disc", "fixture.fatigue_disc", "fixture.mt_ruler", "fixture.sheet_stat_names_l", "fixture.sheet_stat_names_r", "fixture.sheet_dial_letters"],
         SchematicFixtures = [SchematicPaper, SchematicGrid, "fixture.schem_channel", "fixture.gear_hat", "fixture.gear_scroll"];

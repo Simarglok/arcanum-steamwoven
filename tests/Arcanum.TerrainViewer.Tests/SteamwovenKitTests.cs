@@ -1225,7 +1225,7 @@ public sealed class SteamwovenKitTests
         CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Barter).ToArray(), SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.BarterFollower).ToArray());
         Assert.AreEqual(0, SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Logbook).Count);
         // ARC-UI-3358: the loot, steal and See Contents windows draw the pack and holder pits, the cell wells, the count pits and signs and the arrange legend over their kit background.
-        CollectionAssert.IsSubsetOf(new[] { "grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend" }, SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Loot).ToArray());
+        CollectionAssert.IsSubsetOf(new[] { "grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend" }, SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Loot).ToArray());
         Assert.IsTrue(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Character).Contains("fixture.mt_ruler") && SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Schematic).Contains("fixture.gear_hat"));
         // ARC-UI-3299: the sheet's label parts (stat names, the dial's E&G) are fixtures of the character window, each on the 5-unit grid (3.6 px a unit, 6 px grid cells) at the corner the viewer draws it at.
         foreach (var id in new[] { "fixture.sheet_stat_names_l", "fixture.sheet_stat_names_r", "fixture.sheet_dial_letters" })
@@ -1235,6 +1235,23 @@ public sealed class SteamwovenKitTests
             Assert.IsTrue(width % 5 == 0 && height % 5 == 0, id + " is not on the 5-unit grid");
             Assert.AreEqual(width * 36 / 10, SteamwovenKitTable.MasterOf(width), id + " width is the exact 3.6 px a unit");
         }
+    }
+
+    [TestMethod]
+    public void The_divider_s_dark_column_takes_each_pixel_s_share_and_one_full_column_at_1920()
+    {
+        // ARC-UI-4632: 2560 x 1440 (2.4 px a unit), 1024 x 768 (1.28) and 1920 x 1080 (1.8).
+        static void Check(float scale, params (int Pixel, float Cover)[] expected)
+        {
+            var columns = SteamwovenKitTable.DividerShadeColumns(scale);
+            CollectionAssert.AreEqual(expected.Select(c => c.Pixel).ToArray(), columns.Select(c => c.Pixel).ToArray(), $"pixels at {scale}");
+            for (var i = 0; i < expected.Length; i++) Assert.AreEqual(expected[i].Cover, columns[i].Cover, 0.005f, $"share of pixel {expected[i].Pixel} at {scale}");
+        }
+
+        Check(2.4f, (859, 0.8f), (860, 1f), (861, 0.6f));
+        Check(1.28f, (458, 0.76f), (459, 0.52f));
+        Check(1.8f, (645, 1f));
+        Check(1.6f, (573, 1f));
     }
 
     [TestMethod]
