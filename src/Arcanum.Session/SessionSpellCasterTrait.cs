@@ -14,7 +14,7 @@ namespace Arcanum.Session;
 /// is not ready) and sets it as the current art; for the species 26 to 28 (fire, water and air) it then **assigns** the critter flags 2 and the blit flags a single bit each (MG10). The session keeps the choice
 /// (<see cref="GameSessionOwner.WriteTraitArt"/>, schema 89); the body, the unwield and the elemental flags are the host's, told by the <see cref="SpellCastEventKind.TraitApplied"/> line;</item>
 /// <item>the **restore** takes the elemental bits off when the current body is an elemental one, builds the art again from the stored art (field 24) with the current rotation and animation at frame 0
-/// and chooses the best items for every slot again (0x4654F0). The session removes its record; the rest is the host's, told by <see cref="SpellCastEventKind.TraitRestored"/>.</item>
+/// and chooses the best items for every slot again (0x4654F0). The session removes its record and chooses an NPC's best items itself; the rest is the host's, told by <see cref="SpellCastEventKind.TraitRestored"/>.</item>
 /// </list>
 /// There is no reference count: a second apply puts its body over the first, and the first END's restore takes the body off while a second run still holds it. ARC-MAGIC-047: the critter flags 2 and the blit
 /// flags of the elemental bodies are the session's (<see cref="GameSessionOwner.AssignObjectFlag"/>, schema 90; MG10's switch is <see cref="MagicAnomalyProfile.ElementalFlagsAssigned"/>). Not modelled: the other
@@ -85,6 +85,16 @@ public sealed partial class SessionSpellCaster
         if (old is { IsElemental: true }) ElementalFlags(run, id, on: false);
         _log.Add(new(SpellCastEventKind.TraitRestored, run.Id, old?.Species ?? TraitRestoreValue, id,
             (old is { IsElemental: true } ? TraitElemental : 0) | (restored.Disposition == GameSessionDisposition.Changed ? TraitStateChanged : 0)));
+        if (id != Hero) RewieldRestoredNpc(run, id);
         return SpellComponentOutcome.None;
+    }
+
+    // TR6 (0x452CD0 → 0x4654F0 over the slots 1000 to 1008), the NPC's half (ARC-SCRIPT-4612): the best items are chosen again, the moves' item scripts run at their lines and what they printed and played is told as a
+    // run's. The hero's choice is the host's (it reads the line above). A refusal (a host with no restock world, a critter whose items the session does not hold, a rule of the wield) leaves the worn items as they are.
+    private void RewieldRestoredNpc(SpellRun run, string id)
+    {
+        var rewield = _owner.RewieldNpc(_owner.Version, id, allSlots: true, _events as ISessionRestockWorld);
+        foreach (var message in rewield.Messages) _log.Add(new(SpellCastEventKind.ItemScriptLine, run.Id, message.Kind, id, message.Script) { Text = message.Text });
+        foreach (var candy in rewield.EyeCandies) _log.Add(new(SpellCastEventKind.ItemScriptEyeCandy, run.Id, candy.Number, id) { EyeCandy = candy });
     }
 }

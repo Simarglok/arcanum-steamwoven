@@ -1,6 +1,7 @@
 using Arcanum.Data.Combat;
 using Arcanum.Data.Magic;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Magic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.SessionSpellRecordsTests;
@@ -16,12 +17,12 @@ public sealed class SessionSpellCasterTraitTests
     private const string Hero = SessionSpellCaster.Hero;
     private static readonly SpellLocation HeroTile = new(5, 5), NpcTile = new(6, 5);
 
-    private sealed class Map(GameSessionOwner owner, SpellCastCritter critter) : ISpellCastMap
+    private sealed class Map(GameSessionOwner owner, SpellCastCritter critter, string npc = Npc) : ISpellCastMap
     {
         public SpellTargetObject? Object(string id) => id switch
         {
             Hero => new(id, SpellTargetObject.Pc, HeroTile, HitPoints: owner.QueryHeroLife()!.Status.HitPoints),
-            Npc => new(id, SpellTargetObject.Npc, NpcTile, HitPoints: 5),
+            _ when id == npc => new(id, SpellTargetObject.Npc, NpcTile, HitPoints: 5),
             Stranger => new(id, SpellTargetObject.Scenery, NpcTile, HitPoints: 5),
             _ => null,
         };
@@ -33,7 +34,7 @@ public sealed class SessionSpellCasterTraitTests
         public int Direction(SpellLocation from, SpellLocation to) => 0;
         public IReadOnlyList<SpellTargetObject> Party(SpellTargetObject source) => [];
         public SpellLineOfFire LineOfFire(SpellObjectFacts parent, SpellLocation tile) => new(0, null);
-        public SpellCastCritter? Critter(string entity) => entity == Npc ? critter : null;
+        public SpellCastCritter? Critter(string entity) => entity == npc ? critter : null;
         public CombatWeapon WieldedWeapon(string entity) => CombatWeapon.Unarmed();
         public IReadOnlyList<SpellAcidItem> WornItems(string entity) => [];
         public (Combatant Combatant, AttackTargetKind Kind)? ObjectCombat(string id) => null;
@@ -167,6 +168,31 @@ public sealed class SessionSpellCasterTraitTests
         using var _ = owner;
         Apply(caster, Hero, action: SpellRunAction.End);
         Assert.AreEqual(new SpellCastEvent(SpellCastEventKind.TraitRestored, 0, -1, Hero, 0), caster.Log.Single(), Trail(caster));
+    }
+
+    // ARC-SCRIPT-4612 (TR6, 0x452CD0 → 0x4654F0): the restore of an NPC chooses its best items again; a map NPC with no body record of the session's too.
+    [TestMethod]
+    public void A_restore_of_an_npc_wields_its_best_items_of_every_slot_and_runs_their_scripts()
+    {
+        const string Guard = "oid:guard";
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        var items = new SessionSeedItem[] { new("helm", InventoryStateTests.Facts(SessionItemType.Armor, 3800, 0), null), new("blade", InventoryStateTests.Facts(SessionItemType.Weapon, 3900, 0), null) };
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(SessionFixtures.Exterior,
+            new SessionMapInventorySeed([new(Guard, SessionHolderKind.Npc, false, false, [], ["helm", "blade"])], items)).Failure);
+        var world = new NpcWieldItemScriptTests.World();
+        world.Wearable("helm", 3800, ArmorCoverage.Helmet, 5, SessionScriptPoint.WieldOn);
+        world.Weapon("blade", 3900, 2, 9);
+        world.Scripts.Slots[("helm", SessionScriptPoint.WieldOn)] = NpcWieldItemScriptTests.Say;
+        var critter = new SpellCastCritter(SessionCritterCombat.From(Guard, AttackStateTests.Npc()).Combat!, 0, 0, 0, 0, 0);
+        var record = Spell(SessionSpellCaster.ArtNumberField, 20);
+        var caster = new SessionSpellCaster(owner, n => n == 49 ? record : null, new Map(owner, critter, Guard), world);
+
+        Assert.AreEqual(SpellComponentOutcome.None, Apply(caster, Guard, action: SpellRunAction.End));
+
+        CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helm"), (EquipmentSlot.Weapon, "blade") },
+            owner.QueryNpcWorn(Guard)!.Worn.Select(worn => (worn.Slot, worn.Item)).ToArray());
+        CollectionAssert.AreEqual(new[] { SpellCastEventKind.TraitRestored, SpellCastEventKind.ItemScriptLine }, caster.Log.Select(e => e.Kind).ToArray(), Trail(caster));
+        Assert.AreEqual(("npc line", Guard), (caster.Log[1].Text, caster.Log[1].Object));
     }
 
     [TestMethod]
