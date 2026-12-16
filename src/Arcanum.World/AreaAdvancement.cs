@@ -148,7 +148,9 @@ public static class AreaAdvancement
         foreach (var entity in party.Others.Where(o => o.Standing == CompanionStanding.Waiting).Select(o => o.Entity))
         {
             var where = place(entity);
-            if (!ExperienceRules.WaitingFollowerGetsStep(where.Offset, where.Dead, rules)) continue;
+            // ARC-WORLD-4665: the waiting pass of 0x4A69C0 skips a follower the dead test 0x45D8D0 calls dead, a maximum fallen under the damage
+            // included; the array loop above has no dead test in the original, and the missed steps are Steamwoven's own (left on the death mark).
+            if (!ExperienceRules.WaitingFollowerGetsStep(where.Offset, where.Dead || session.QueryNpcDeadByLife(entity), rules)) continue;
             if (npc(entity) is { } input && Missed(input)) Step(input);
             else if (!rules.WaitingFollowersStepOnlyNearPc
                 && session.DeferFollowerLevel(session.Version, entity, step).Disposition == GameSessionDisposition.Changed) deferred.Add(entity);

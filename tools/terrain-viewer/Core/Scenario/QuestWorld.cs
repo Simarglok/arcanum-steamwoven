@@ -190,6 +190,7 @@ public sealed partial class QuestWorld : IDisposable
         Talk.Scripts.RequestHeroTeleport = teleport => AreaMapChange.RequestHeroTeleport(_transfers, teleport);
         WorldAssembly.LinkInventoryScripts(Inventory, () => Use);
         session.DyingScript = request => DyingGoesOn(request);
+        WorldAssembly.LinkNpcLives(session, () => Combat); // ARC-WORLD-4665
         session.DangerHookScript = hook => RunDangerHook(hook);
         Driver = AreaFrameDriver.Create(session, Events);
         // ARC-SCRIPT-017: every tile and sector script the hero enters runs on the session the same way.

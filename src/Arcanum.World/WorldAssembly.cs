@@ -23,6 +23,15 @@ public static class WorldAssembly
         return new AreaCombatHost(inventory, prototypes, session);
     }
 
+    /// <summary>ARC-WORLD-4665: the session's dead test of an NPC (<see cref="GameSessionOwner.QueryNpcDeadByLife"/>, 0x45D8D0) reads the NPC's life target from the combat host
+    /// as of each evaluation (null while none is built: the mark alone answers).</summary>
+    public static void LinkNpcLives(GameSessionOwner session, Func<AreaCombatHost?> combat)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(combat);
+        session.NpcLifeTarget = npc => combat()?.Build(session, npc).Combat?.Target;
+    }
+
     /// <summary>The talk's guard conditions, random draws, float lines and get area are answered by the shown map's use host (null while none is shown: the viewer's cave swap).</summary>
     public static void LinkTalkScripts(AreaConversationHost talk, Func<AreaUseScriptHost?> use)
     {
@@ -144,7 +153,7 @@ public static class WorldAssembly
     public static void ReleaseReplaced(GameSessionOwner? previous)
     {
         if (previous is null) return;
-        previous.KillNotice = null; previous.DyingScript = null; previous.DangerHookScript = null;
+        previous.KillNotice = null; previous.DyingScript = null; previous.DangerHookScript = null; previous.NpcLifeTarget = null;
         previous.Dispose();
     }
 
