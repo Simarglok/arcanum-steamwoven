@@ -34,7 +34,7 @@ public sealed class DialogTriage4601RealDataTests
     }
 
     /// <summary>Opens a world at the report's hero cell and loads the report's save into it, as the Load Game list does; the saved file is copied first, the owner's report is never touched.</summary>
-    private static QuestWorld Load(string root, string reports, string report, CellCoord hero)
+    internal static QuestWorld Load(string root, string reports, string report, CellCoord hero, Action<System.Text.Json.Nodes.JsonObject>? edit = null)
     {
         var directory = Directory.CreateTempSubdirectory("triage-4601-").FullName;
         var first = QuestWorld.Open(root, Map, hero);
@@ -46,6 +46,7 @@ public sealed class DialogTriage4601RealDataTests
         var profile = first.Session.Capture().Clock.Profile;
         foreach (var (name, value) in new[] { ("sourceRevision", profile.SourceRevision), ("sourceDataSha256", profile.SourceDataSha256), ("startupResourceSha256", profile.StartupResourceSha256) })
             text = text.Replace(saved["clock"]![name]!.GetValue<string>(), value);
+        if (edit is not null) { var changed = System.Text.Json.Nodes.JsonNode.Parse(text)!.AsObject(); edit(changed); text = changed.ToJsonString(); }
         File.WriteAllText(Path.Combine(directory, GameSessionSaveSlot.QuickSaveFileName), text);
         var loaded = first.LoadInto(Map, hero, GameSessionSaveSlot.QuickSave(directory));
         loaded.StartAi();
