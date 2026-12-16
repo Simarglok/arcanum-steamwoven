@@ -51,6 +51,11 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     /// <summary>The speakers whose talk was asked for at a frame's safe point (the goal's dialog node, <see cref="OpenDialog"/>): the scenario opens them as the viewer's ProcessTalkAfterRoute does.</summary>
     public List<string> TalkAsked { get; } = [];
 
+    /// <summary>ARC-DEV-4516: the hero's knockdown once a scenario asked for it (<see cref="QuestWorld.StartKnockdown"/>); without it the hero never lies.</summary>
+    internal AreaHeroKnockdownHost? Knockdown { get; set; }
+    /// <summary>The AI host's nodes that play the hero's stun (null without an AI host).</summary>
+    internal Func<GoalRun, SessionGoalStepAnswer?>? HeroStun { get; set; }
+
     private AreaGridSession Grid => (AreaGridSession)_actor.Session!;
     private SimulationTime NowTime => SimulationTime.At(_frame, 20);
 
@@ -71,6 +76,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void Frame(int frame)
     {
         _frame = frame;
+        Knockdown?.Tick(); // as the viewer's ProcessHeroKnockdown, before the hero's input
         var grid = Grid;
         Adapter.ProcessTurn();
         _input.Observe(grid, NowTime, ActorIntent.Neutral);
@@ -130,9 +136,9 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void StopRoute(string reason) { if (Route().Status == RouteFollowStatus.Following) Route().Stop(NowTime, reason); }
     public void StopRouteOnly(string reason) => StopRoute(reason);
     public (AreaStepCell Goal, AreaStepCell Toward)? FarGoal { get; set; }
-    public bool Acting => true;
+    public bool Acting => Knockdown is null || (!Knockdown.LyingDown && _session.QueryHeroLife() is not { Status.IsActive: false });
     public bool OnlyHeld => false;
-    public bool Lying => false;
+    public bool Lying => Knockdown?.LyingDown == true;
     public bool AreaMode => true;
     public bool Entangled => false;
     public bool StepsHeld => false;
@@ -146,6 +152,15 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void CancelOrdinary(string why) { }
     public HeroClickFacts ClickFacts(string target, bool alt, bool shift) => new(true, false, false, false, false, _cellOf(target) is null ? HeroClickTarget.Other : HeroClickTarget.Critter, Alt: alt, Shift: shift);
     public IHeroPorts Ports => this;
+
+    // ---- IHeroPorts: the knockdown and the stun (ARC-DEV-4516), as the viewer's ViewerHeroPorts ----
+
+    public void HeroStunEnds() => Knockdown?.StunEnds();
+    public SessionGoalStepAnswer? StepHeroStun(GoalRun run) => HeroStun?.Invoke(run);
+    public void HeroFalls(bool on) => Knockdown?.ForceDown(on);
+    public bool HeroFellDown => Knockdown?.FellDown == true;
+    public bool HeroStandsUp => Knockdown?.StandsUp != false;
+    public bool HeroStateMayWait(bool getUp) => Knockdown?.MayWait(getUp) == true;
 
     // ---- IHeroPorts: the speakers ----
 

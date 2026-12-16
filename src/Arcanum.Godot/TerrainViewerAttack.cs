@@ -490,15 +490,8 @@ public partial class TerrainViewerApp
         EndStun(owner, SessionLifeTarget.Hero, "hero");
     }
 
-    /// <summary>ARC-DEV-187: the stun goal's end node for the hero: the stunned bit is cleared (idempotent).</summary>
-    internal void HeroStunEnded()
-    {
-        if (_areaSession is not { } owner) return;
-        var cleared = owner.ClearStun(owner.Version, SessionLifeTarget.Hero);
-        // ARC-COMBAT-1741: the hero shows its standing art again (the stun nodes wrote the stunned art).
-        _aiHost?.ClearHeroArt();
-        if (cleared.Disposition == GameSessionDisposition.Changed) GD.Print("ARC-DEV-187 hero stun ended by its goal");
-    }
+    /// <summary>ARC-DEV-187: the stun goal's end node for the hero (<see cref="AreaHeroKnockdownHost.StunEnds"/>).</summary>
+    internal void HeroStunEnded() => _heroKnockdown.StunEnds();
 
     // ARC-COMBAT-009: the original keeps a critter stunned while its stun animation (goal 57) runs. ARC-COMBAT-1741: the viewer plays it where the body's art has it; this fallback ends the stun at once
     // for a stun with no run (no AI host or hero host, or the start refused), as the session's contract has it for an animation that could not start.

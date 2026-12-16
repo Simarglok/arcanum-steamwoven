@@ -211,7 +211,6 @@ The windowed stage `item-aim` stays as a stub (24.4 s to 0.6 s): the use icon op
 The stage `doc-bank` (ARC-SCRIPT-4144) is retired: its observation (Doc leaves the house with the hero on the only way out of it and reaches the bank by the first talk alone) is the Shrouded Hills scenario's steps
 "#4144 Doc leaves the house at once" and "Doc reaches the bank front". `creature-item` stays windowed: the flight of the thrown item is the viewer's projectile host (#4515).
 
-
 ## NPC throw (`QuestScenarioNpcThrowRealDataTests`, ARC-DEV-4515, viewer rules slice S3b)
 
 The projectile rules left the viewer: `AreaProjectileFlights` (`src/Arcanum.World/AreaProjectileFlights.cs`, over the narrow `IProjectileLive`) holds the launches of an NPC's arrow, bullet and thrown item (`AiLaunchShot`, `AiLaunchShotAtObject`, `AiLaunchThrown`), the tile left (`CrossTile`: 0x4B2870), the strike of an NPC's shot (`Strike`, `NpcShotOnObject`), the ends of a flight with the thrown item's landing and the weapon's scripts (`EndProjectile`, `EndOnTile`, `RunShotEndScripts`, `FireShotEnd`), the boomerang's turn and return (`TurnBack`, `StruckEnd`, `BoomerangReturned`) and the line-of-fire map's assembly (`AreaLineOfFireNow`). The viewer (`TerrainViewerProjectiles.cs`, `ProjectileLive`) and the kit (`QuestWorldProjectiles.cs`, `KitProjectileLive`) are its two host programs; the hero's own strike (`HeroStrike`), its response to a returned boomerang and a trap's shot stay the viewer's.
@@ -248,6 +247,21 @@ The game-state halves of `transfer`, `follower-far` and `teleport-follow`, over 
 
 The windowed stages keep: the join through a conversation, the follower order's interface mode, the attack click and the line of fire on a companion, the drawn body and portrait bars (after the landing and after F8), the click transfer, the load screens, the fade frames, the jump point and the teleport window's missing Travel button.
 
+## Hero knockdown (`QuestScenarioHeroKnockdownRealDataTests`, ARC-DEV-4516, viewer rules slice S3 remainder)
+
+The twin of the game-state half of `knockdown`, over the same `AreaHeroKnockdownHost` (the viewer's `ViewerKnockdownLive`, the kit's `QuestKnockdownLive`). `QuestWorld.StartKnockdown` gives the hero its knockdown with the
+installed ARTs of its body (a monster body's on a second call); the AI host, started with `StartAi`, plays the stun.
+
+| Test | Twin of (game-state half) | Observation |
+| --- | --- | --- |
+| `A_knocked_out_hero_falls_takes_no_walk_and_gets_up_when_the_recovery_comes` | `knockdown` (ARC-COMBAT-021) | the fatigue packet drops the hero over several frames to the fall's last frame, a walk request starts nothing, the recovery event brings it round, it gets up and walks again |
+| `A_stun_interrupts_the_walk_a_played_stun_lasts_its_animation_and_a_knock_down_drops_a_conscious_hero` | ARC-DEV-187, ARC-COMBAT-1741, ARC-DEV-189 | the stun goal interrupts a walk; a played stun of the hero and of a near NPC lasts at least the original's schedule; goal 62 lives while the fall plays and the hero gets up |
+| `A_killed_hero_plays_the_dying_animation_its_blow_names_and_a_lying_one_keeps_its_fall` | ARC-COMBAT-1793 | head, torso, leg and plain kills play the dying animation goal 31 names; a knocked-out hero keeps its fall |
+| `A_hero_in_a_monster_body_plays_its_stun_and_deaths_with_that_bodys_arts` | ARC-COMBAT-1865 | the same stun and deaths with a monster body's own ARTs |
+
+The windowed stage `knockdown` stays as a stub: the fall and get-up drawn, the status line, and the viewer's own press and stick gates for a lying hero. The viewer's swap of the drawn body to a monster body is not
+observed by this stage any more.
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the viewer's Core)
@@ -264,7 +278,7 @@ The hero's feet, requests and turn are shared (`HeroAdapter`); what a live side 
 - **Facts and click facts.** `Facts()` is the shared adapter's; the kit's live side answers for a hero that is always active, out of combat mode (rounds still gate it as in the viewer: the area mode is on), with no spell goal, no stick and no attack; the viewer reads doors, attack, spells and the settings. `ClickFacts()` is the live side's (the kit knows speakers only). `Options()` has always-run off.
 - **Targets.** `ObjectTarget` knows speakers only in the kit (the viewer also doors, inventory targets, pick pocket victims and item aims); the approach cell is picked by the shared `HeroAdapter.ApproachCell`, as the viewer picks it for any object.
 - **World wiring.** `AreaScriptWorld` has the delegates a scenario needs (hero cell, critter cell, script walk, map area, companions); the viewer wires about fifty. The AI scene is the shared core (`AreaAiAssembly.Scene`) without the viewer's own providers (windows, casting, projectiles, light, beds, NPC pickups and thief scripts). A follower added by `AddCompanion` gets one point of damage so that it has a life record (as the #4142 test did).
-- **Companion bodies (drift left after ARC-SCRIPT-4328).** The kit has no led map NPCs (Dominate Will, `LedMapNpcTemplates`) and no created critters (their templates are the viewer's), no frame adoption or portraits, no record of the group
+- **Companion bodies (drift left after ARC-SCRIPT-4328).** The kit builds the led map NPCs as the viewer does (`AreaLedMapNpcBodies`, ARC-DEV-4527) but has no created critters (their templates are the viewer's), no frame adoption or portraits, no record of the group
   at a map change, no missed-level steps; its live side answers no trap spotting for a follower (the destroyed objects, the dead critters and the AI movers come from the shared overlay, ARC-SCRIPT-4325). `QuestHeroLive` times every step as a walk (the viewer asks `StepGait()`), and the step of #4142 covers a companion with a life record only (the one
   point of damage `AddCompanion` gives it), not an undamaged one. `AddCompanion` records the follower's placement beside the hero, as `RecordAreaCompanions` would. The #4144 step still places the hero on the way out, not a companion.
 - **Item aiming (ARC-DEV-4455).** The kit's cast host has no line of fire, no AI movers (the NPCs stand on their stored cells unless the AI host is up and walks them; the group's companions stand on their live cells and join by identity as in the viewer, ARC-MAGIC-4644), no violence filter, summon, teleport or social hosts, and a combat world of the hero alone; the kit runs no item use script (`QuestItemAimLive.ItemUseScript` stops a use whose facts name one), no turn-based action points (`ChargeAction` always allows), no trap spotting, and posts no message of a refused pick (`PostNoTarget` answers the message number). The viewer's `ViewerItemAimLive` reads the real ones.

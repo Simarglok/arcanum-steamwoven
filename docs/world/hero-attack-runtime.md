@@ -431,6 +431,8 @@ fatigue −3 kept standing and acting.
   entry, does not read in its palette or would pass the key cap loads without both. A human or elf woman, until now drawn with the
   fixed human (which has neither ART), is read as her own body when the session has a hero; without a hero, or when the body
   does not read, the fixed human stays and the hero lies down without a drawn fall.
+- **Drive** (ARC-DEV-4516): `AreaHeroKnockdownHost` (`Arcanum.World`, Godot-free, over the narrow `IHeroKnockdownLive`) drives the machine from the session, the hero's body and the goal runs; the viewer
+  (`ViewerKnockdownLive`) and the quest kit (`QuestKnockdownLive`) are its live sides.
 - **Stages** (`AreaHeroKnockdown`, Godot-free): standing → falling (the fall played once from frame 0 at the ART rate on the
   world clock, starting once the hero stands on its cell) → down (the fall's last frame held while unconscious or dead) →
   getting up (once conscious, UC2–UC3) → standing. A hero that goes down again while getting up falls from the start. A new
@@ -456,11 +458,10 @@ fatigue −3 kept standing and acting.
   the bloody last frame); a new session (a load) reads the saved goal if there is one, else the hero lies on the plain fall. A monster body (hero in a monster body, ARC-MAGIC-052) loads the species' own optional 17, 18 and 19 ARTs the same way (ARC-COMBAT-1865: the file is named by N1 with weapon part 0, a file over the archive entry limit counts as missing) and falls plain for the animation the species lacks; the same bodies read the stunned ART (23, weapon part 1).
 - Log lines `ARC-COMBAT-021 hero knockdown stage=… fatigue=…`; the status line adds ` | hero: falling`, `unconscious`, `dead` or
   `getting up`.
-- Native smoke `ARC-COMBAT-021 native-smoke knockdown PASS` (with `--hero`, after the audio stage on the Crash Site exterior and in
-  the map battery, as its recovery moves the game clock on; alone as `ARC_AREA_MAP_SMOKE_ONLY=knockdown`): a fatigue packet leaves the hero at fatigue −3; it falls
-  over drawn frames to the fall's last frame (uploaded), the status line names it, a ground press and the stick do nothing;
-  game-time jumps of 10 s fire the recovery, the hero gets up over drawn frames, stands idle and takes a press again; the fatigue
-  is healed back.
+- Native smoke `ARC-COMBAT-021 native-smoke knockdown PASS` (with `--hero`; in the map battery, or alone as
+  `ARC_AREA_MAP_SMOKE_ONLY=knockdown`) is a windowed stub (ARC-DEV-4516): a fatigue packet leaves the hero at fatigue −3, it falls to the
+  fall's last frame (uploaded), the status line names it, a ground press and the stick do nothing; healed, it gets up over drawn
+  frames, stands idle and takes a press again. The game state is headless (below).
 - Not ready: a stunned or paralysed hero (inactive in the original too, UC4) still takes presses; the knockdown goal's test
   0x424070; a recovered NPC stands at once without its get-up animation; HD frames of the fall and get-up (Legacy per frame).
 
@@ -615,4 +616,5 @@ missing item data, a refused step, refusals, and the wear of the hero's attack o
 `tests/Arcanum.TerrainViewer.Tests/AreaHeroKnockdownTests.cs` (ARC-COMBAT-021: the stages, the refused get-up, a fall while
 getting up, the rebase, a body without the ARTs, the profile's fall and get-up, a synthetic body read with both, one or an unreadable
 one, and the down pose; the opt-in real-data
-`HeroBodyArtTests` count every body's fall and get-up frames) and the native smokes above; synthetic only in git.
+`HeroBodyArtTests` count every body's fall and get-up frames; the opt-in `QuestScenarioHeroKnockdownRealDataTests` runs the recovery,
+the stun, the knock-down goal, the dying animations and the monster body over the installed ARTs) and the native smokes above; synthetic only in git.
