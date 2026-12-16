@@ -48,10 +48,26 @@ public sealed class InteriorLightRealDataTests
         var fresh = AreaAmbientDriver.Create(again.Source, loaded, sector);
         var reloaded = Read(again, fresh.Selection, "09 restored");
 
+        // The expected contributions: the scheme's indoor colour under the building, its outdoor colour in the street.
+        var indoor = new AmbientColor(74, 80, 98);
+        Expect(before, new(241, 230, 238), indoor, new(116, 126, 154));
+        Expect(after, new(255, 255, 246), indoor, new(116, 126, 154));
         Assert.AreEqual(driver.Selection, fresh.Selection);
         CollectionAssert.AreEqual(after.ToArray(), reloaded.ToArray());
         CollectionAssert.AreEqual(before.Select(c => (c.X, c.Y, c.Channel)).ToArray(), after.Select(c => (c.X, c.Y, c.Channel)).ToArray());
         Assert.IsTrue(after.Any(c => c.Channel == AreaAmbientChannel.Indoor) && after.Any(c => c.Channel == AreaAmbientChannel.Outdoor));
+    }
+
+    // The floor spans dx -3..5 at dy 0 (the hero's row) with the street at dx -4 and 6; the hero's cell also has a local light.
+    private static void Expect(List<(long X, long Y, AreaAmbientChannel Channel, AmbientColor Ambient, AmbientColor Object)> cells,
+        AmbientColor outdoor, AmbientColor indoor, AmbientColor heroObject)
+    {
+        var row = cells.Where(c => c.Y == HeroY).ToDictionary(c => c.X - HeroX);
+        for (var dx = -3; dx <= 5; dx++)
+            Assert.AreEqual((AreaAmbientChannel.Indoor, indoor), (row[dx].Channel, row[dx].Ambient), $"floor dx={dx}");
+        foreach (var dx in new[] { -4L, 6L })
+            Assert.AreEqual((AreaAmbientChannel.Outdoor, outdoor), (row[dx].Channel, row[dx].Ambient), $"street dx={dx}");
+        Assert.AreEqual(heroObject, row[0].Object, "the hero's cell: indoor ambient plus the local light");
     }
 
     // The window one sector west of the report's cell, still shown after the hero walked back east (the stream keeps it).
