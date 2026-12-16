@@ -170,7 +170,7 @@ public static class SteamwovenKitTable
     /// </summary>
     public static IReadOnlyDictionary<string, (int Width, int Height)> FixtureUnits { get; } = new Dictionary<string, (int, int)>
     {
-        ["grid.inventory_cells"] = (32, 32), ["fixture.pack_pit"] = (332, 396), ["fixture.doll_pit"] = (350, 299), ["fixture.holder_pit_loot"] = (354, 270), ["fixture.holder_frame_loot"] = (74, 76), ["fixture.holder_dot_loot"] = (15, 15), ["fixture.panel_divider"] = (2, 400), ["fixture.holder_pit_barter"] = (353, 236),
+        ["grid.inventory_cells"] = (32, 32), ["fixture.pack_pit"] = (332, 396), ["fixture.doll_pit"] = (350, 299), ["fixture.holder_pit_loot"] = (354, 270), ["fixture.holder_frame_loot"] = (68, 68), ["fixture.holder_dot_loot"] = (20, 20), ["fixture.panel_divider"] = (2, 400), ["fixture.holder_pit_barter"] = (353, 236),
         ["fixture.name_pit"] = (245, 66), ["fixture.quote_field"] = (272, 43), ["fixture.count_pit"] = (64, 20), ["fixture.count_icons"] = (38, 118), ["fixture.weapon_frame"] = (101, 89),
         ["fixture.shield_frame"] = (101, 89), ["fixture.arrange_legend"] = (68, 34), ["fixture.sheet_name_box"] = (390, 102), ["fixture.sheet_derived_box"] = (488, 128), ["fixture.align_needle"] = (245, 105), ["fixture.stat_oval"] = (80, 44),
         ["fixture.align_dial"] = (109, 111), ["fixture.health_disc"] = (87, 68), ["fixture.fatigue_disc"] = (87, 67), ["fixture.mt_ruler"] = (60, 332), ["fixture.sheet_stat_names_l"] = (50, 160), ["fixture.sheet_stat_names_r"] = (55, 160), ["fixture.sheet_dial_letters"] = (65, 25), ["fixture.schem_page"] = (533, 381),
