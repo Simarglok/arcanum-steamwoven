@@ -237,6 +237,9 @@ changes in the same files.
 - *Estimates.* Rule-line figures and the stage mapping are from signatures and short reads; a slice may find less (or a stage that checks
   pixels) and says so in its PR.
 
+**S7 status, slice S7a (ARC-DEV-4423).** Medians of the last 15 passing runs are far under the plan's figures (`bar` 6.0 s, `saved-runs` 7.3, `menu` 3.9, `options` 1.0, `opening` 1.0, `save-resume` 0.4, `premade` 0.3: about 20 s, not 60).
+`saved-runs`, `save-resume` and `opening` are headless now ([quest scenarios](../workflow/quest-scenarios.md); the `opening` observation stays inside `script-triggers`), and the save-flow decisions (busy, held host work) are `AreaQuickSave.Busy` and `HostWaiting` in `Arcanum.World`. About 8.7 s freed per run of all three. `premade` stays windowed: it also proves the switched-off NPC is not drawn and the killed ones are drawn fallen, and takes 0.3 s. The bar, menu, options, new-game and interface-mode decisions are the next slice.
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move
