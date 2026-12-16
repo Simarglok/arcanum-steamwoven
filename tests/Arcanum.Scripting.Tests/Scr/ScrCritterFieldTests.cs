@@ -89,6 +89,10 @@ public sealed class ScrCritterFieldTests
 
     private static ScrRunResult Hit(IScrHost host, ScrObjectRef? extra = null) => ScrDispatcher.RunObject(new(7, Sword, Pc, extra ?? Victim), host, new() { Admission = Set });
 
+    // A run whose object states apply to the host's own values at their line.
+    private static ScrRunResult Live(Host host, Action<ScrObjectStateRequest> apply) =>
+        ScrDispatcher.RunObject(new(7, Sword, Pc, Victim), host, new() { Admission = Set, ApplyAtAction = request => { apply(request); return true; } });
+
     private static ScrProgram Store(int type, byte obj) => Program(Do(C(type, (obj, 0), (Counter, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
 
     // If condition(operands) set global flag 7, else nothing.
@@ -129,23 +133,23 @@ public sealed class ScrCritterFieldTests
     }
 
     [TestMethod]
-    public void Toggle_invulnerability_queues_one_request_per_toggle_and_a_later_test_of_the_run_reads_the_flipped_state()
+    public void A_later_invulnerable_test_reads_the_host_as_each_toggle_left_it()
     {
         var toggle = C(ScrCatalogue.Action.ToggleInvulnerability, (Extra, 0));
         foreach (var (before, flipped) in new[] { (false, 1), (true, 0) })
         {
             var host = With(Flag(toggle, ScrCatalogue.Condition.IsInvulnerable, (Extra, 0)));
             host.Invulnerable[Victim] = before;
-            var run = Hit(host);
-            CollectionAssert.AreEqual(new[] { new ScrObjectStateRequest(ScrObjectStateChange.ToggleInvulnerability, Victim) }, run.Effects.ObjectStates.ToArray());
+            var run = Live(host, request => host.Invulnerable[request.Object] = !host.Invulnerable[request.Object]);
+            Assert.AreEqual(0, run.Effects.ObjectStates.Count);
             Assert.AreEqual(flipped, run.Effects.GlobalFlags.Count, $"the flag was {before}, the toggle flips it, the test reads it");
         }
-        // Two toggles of the same object end where they began; the two requests apply in order.
-        var twice = With(Program(Do(toggle), Do(toggle), L(C(ScrCatalogue.Condition.IsInvulnerable, (Extra, 0)), C(ScrCatalogue.Action.SetGlobalFlag, N(7)), C(0)), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
-        twice.Invulnerable[Victim] = true;
-        var again = Hit(twice);
-        Assert.AreEqual(2, again.Effects.ObjectStates.Count);
-        Assert.AreEqual(1, again.Effects.GlobalFlags.Count, "flipped twice, still invulnerable");
+        // Left collected, the toggle changes nothing the run reads.
+        var collected = With(Flag(toggle, ScrCatalogue.Condition.IsInvulnerable, (Extra, 0)));
+        collected.Invulnerable[Victim] = false;
+        var left = Hit(collected);
+        Assert.AreEqual(1, left.Effects.ObjectStates.Count);
+        Assert.AreEqual(0, left.Effects.GlobalFlags.Count);
     }
 
     [TestMethod]
@@ -158,20 +162,21 @@ public sealed class ScrCritterFieldTests
     }
 
     [TestMethod]
-    public void Rename_queues_the_name_number_of_the_first_object_and_a_later_is_named_of_the_run_reads_it()
+    public void A_later_is_named_reads_the_host_after_the_rename_at_its_line()
     {
         var rename = C(ScrCatalogue.Action.Rename, (Extra, 0), N(6409));
-        var host = With(Flag(rename, ScrCatalogue.Condition.IsNamed, (Extra, 0), N(6409)));
-        host.Names[Victim] = 1;
-        var run = Hit(host);
-        CollectionAssert.AreEqual(new[] { new ScrObjectStateRequest(ScrObjectStateChange.Rename, Victim, 6409) }, run.Effects.ObjectStates.ToArray());
-        Assert.AreEqual(1, run.Effects.GlobalFlags.Count, "the object now answers its new name number");
-        var other = With(Flag(rename, ScrCatalogue.Condition.IsNamed, (Extra, 0), N(1)));
-        other.Names[Victim] = 1;
-        Assert.AreEqual(0, Hit(other).Effects.GlobalFlags.Count, "and no longer the old one");
-        var unchanged = With(Flag(C(0), ScrCatalogue.Condition.IsNamed, (Extra, 0), N(1)));
-        unchanged.Names[Victim] = 1;
-        Assert.AreEqual(1, Hit(unchanged).Effects.GlobalFlags.Count, "without a rename the host's number stands");
+        foreach (var (asked, held) in new[] { (6409, 1), (1, 0) })
+        {
+            var host = With(Flag(rename, ScrCatalogue.Condition.IsNamed, (Extra, 0), N(asked)));
+            host.Names[Victim] = 1;
+            var run = Live(host, request => host.Names[request.Object] = request.Value);
+            Assert.AreEqual(held, run.Effects.GlobalFlags.Count, $"is named {asked} after the rename");
+        }
+        var collected = With(Flag(rename, ScrCatalogue.Condition.IsNamed, (Extra, 0), N(1)));
+        collected.Names[Victim] = 1;
+        var left = Hit(collected);
+        CollectionAssert.AreEqual(new[] { new ScrObjectStateRequest(ScrObjectStateChange.Rename, Victim, 6409) }, left.Effects.ObjectStates.ToArray());
+        Assert.AreEqual(1, left.Effects.GlobalFlags.Count, "left collected, the host's number stands");
     }
 
     [TestMethod]
@@ -185,16 +190,17 @@ public sealed class ScrCritterFieldTests
     }
 
     [TestMethod]
-    public void A_faction_the_run_itself_set_is_not_read_back_and_that_line_fails()
+    public void A_get_faction_after_a_set_faction_reads_the_host()
     {
-        var host = With(Program(Do(C(ScrCatalogue.Action.SetFaction, (Extra, 0), N(4))), Do(C(ScrCatalogue.Action.GetFaction, (Extra, 0), (Counter, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
-        host.Fields[(ScrCatalogue.Action.GetFaction, Victim)] = 9;
-        var run = Hit(host);
-        Assert.IsTrue(run.Unanswered(), "the host applies the set after the run, so the getter cannot know it");
-        Assert.AreEqual((ScrOutcome.RunDefault, 1), (run.Outcome, run.Effects.ObjectStates.Count), "the set faction stays and the return runs");
-        var origin = With(Program(Do(C(ScrCatalogue.Action.SetFaction, (Extra, 0), N(4))), Do(C(ScrCatalogue.Action.GetOrigin, (Extra, 0), (Counter, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault))));
-        origin.Fields[(ScrCatalogue.Action.GetOrigin, Victim)] = 9;
-        Assert.AreEqual(ScrOutcome.RunDefault, Hit(origin).Outcome, "an origin is not changed by a faction");
+        var program = Program(Do(C(ScrCatalogue.Action.SetFaction, (Extra, 0), N(4))), Do(C(ScrCatalogue.Action.GetFaction, (Extra, 0), (Counter, 0))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        foreach (var applies in new[] { true, false })
+        {
+            var host = With(program);
+            host.Fields[(ScrCatalogue.Action.GetFaction, Victim)] = 9;
+            var run = applies ? Live(host, request => host.Fields[(ScrCatalogue.Action.GetFaction, request.Object)] = request.Value) : Hit(host);
+            Assert.IsFalse(run.Unanswered());
+            Assert.AreEqual(applies ? 4u : 9u, (run.Effects.Writeback?.Slot.Counters ?? 0) & 0xFF);
+        }
     }
 
     [TestMethod]
