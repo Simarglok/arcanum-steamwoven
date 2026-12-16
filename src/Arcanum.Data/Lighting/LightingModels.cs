@@ -19,7 +19,7 @@ public enum LightingFailure
     None, MissingResource, AmbiguousResource, ReadFailed, MesGrammar, LimitExceeded,
     MissingHour, ChannelCount, ChannelRange, EdgeHourEmpty,
     MapNotCatalogued, MapDefaultMissing, MapDefaultMalformed, UnsafeResourceName,
-    SectorIdentityMismatch, SectorMalformed, SectorMetadataAbsent, SectorSchemeNegative,
+    SectorIdentityMismatch, SectorMalformed, SectorSchemeNegative,
     SchemeNotCatalogued, StartupMalformed, InvalidHour, SectorNotAdmitted, SnapshotNotStrict, MapDirectoryMismatch,
     // ARC-RENDER-012 stationary sector lights.
     LightRecordMalformed, LightNotStationary, LightOutsideSector, LightFlagsUnsupported, LightArtUnsupported, LightArtNotCatalogued,
