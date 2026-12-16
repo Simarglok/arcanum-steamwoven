@@ -111,8 +111,53 @@ public sealed class DialogFinalLineCensusRealDataTests
         CollectionAssert.AreEqual(new[] { "01718theo_brightstart.dlg|reply 66|response 73 not an NPC record|et" }, rows, "the only installed transfer reply with a bad response record (an expert teacher reply; no fl reply has one)");
     }
 
+    [TestMethod, TestCategory("RealData"), TestCategory("DlgRealData")]
+    public void Every_installed_insult_reply_with_a_transfer_is_offered_as_its_final_line()
+    {
+        // ARC-SCRIPT-4647 (ledger DR5): the transfer ends the pick before the insult, so the reply is planned unblocked.
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in insult-transfer check; this is not a synthetic pass.");
+        var discovery = ContentMountPlan.Discover(root);
+        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
+        using var stack = ContentStack.Open(discovery.Plan!).Stack!;
+        var rows = new List<string>();
+        foreach (var key in stack.Keys().Where(k => k.EndsWith(".dlg", StringComparison.Ordinal)))
+        {
+            var document = DlgReader.Read(stack.Read(stack.Resolve(key).Winner!).Bytes!, new DlgReaderOptions { Mode = DlgReadMode.Original });
+            foreach (var reply in document.Records.Where(r => r.Role == DlgRecordRole.Player))
+            {
+                var text = Encoding.Latin1.GetString(reply.Text.Bytes.ToArray());
+                if (!text.Equals("i:", StringComparison.OrdinalIgnoreCase)) continue;
+                var action = Encoding.Latin1.GetString(reply.Action.Bytes.ToArray());
+                if (!Regex.IsMatch(action, @"(?<![a-z])(fl|jo|uw|et)\s*-?\d", RegexOptions.IgnoreCase)) continue;
+                var node = document.Records.Where(r => r.Role == DlgRecordRole.Npc && r.Id < reply.Id).MaxBy(r => r.Id)!;
+                var (plan, refusal) = Plan(document, node, finalLine: false);
+                Assert.IsNotNull(plan, $"{key} {node.Id}: {refusal}");
+                var replies = (System.Collections.IEnumerable)plan.GetType().GetProperty("Replies")!.GetValue(plan)!;
+                var planned = replies.Cast<object>().SingleOrDefault(r => ((DlgRecord)Value(r, "Record")!).Id == reply.Id);
+                Assert.IsNotNull(planned, $"{key} {reply.Id}: node {node.Id} plans {string.Join(',', replies.Cast<object>().Select(r => ((DlgRecord)Value(r, "Record")!).Id))}");
+                rows.Add($"{Path.GetFileNameWithoutExtension(key)} {reply.Id} {Value(planned, "Transition")} {Value(planned, "Block") is null}");
+            }
+        }
+
+        foreach (var row in rows) Console.WriteLine($"INSULT-FL|{row}");
+        CollectionAssert.AreEqual(new[]
+        {
+            "01066thorvalddialogue 561", "01086tarantlibrariandialogue 51", "01727garret_almstead 17", "01821factoryworker 108", "01821factoryworker 112",
+            "01821factoryworker 177", "01821factoryworker 195", "01821factoryworker 213", "01922ln_renford 7",
+        }.Select(row => row + " FinalLine True").ToArray(), rows.Order(StringComparer.Ordinal).ToArray());
+
+        static object? Value(object target, string property) => target.GetType().GetProperty(property)!.GetValue(target);
+    }
+
     // What the conversation's own final-line planning says of the record, with every port present (planning calls none): null when it is admitted.
     private static string? PlanRefusal(DlgDocument document, DlgRecord record)
+    {
+        var (plan, refusal) = Plan(document, record, finalLine: true);
+        return plan is null ? refusal : null;
+    }
+
+    private static (object? Plan, string Refusal) Plan(DlgDocument document, DlgRecord record, bool finalLine)
     {
         const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
         var constructor = typeof(DialogConversationPorts).GetConstructors().Single(c => c.GetParameters().Length > 1);
@@ -123,8 +168,9 @@ public sealed class DialogFinalLineCensusRealDataTests
             new DialogParticipants(new DialogId(700), new DialogParticipantId(800), new DialogParticipantId(900)), new DialogScriptLine(0),
             new DialogPcFacts(DialogPcGender.Male, 8, false, 0), new DialogSpeakerNames("Ada", "Bram")), ports);
         var plan = typeof(DialogConversation).GetMethod("PlanStep", Hidden)!;
-        var arguments = new object?[] { record, null, null, false, false, true };
-        return plan.Invoke(conversation, arguments) is null ? $"{arguments[1]} {arguments[2]}" : null;
+        var arguments = new object?[] { record, null, null, !finalLine, false, finalLine };
+        var step = plan.Invoke(conversation, arguments);
+        return (step, $"{arguments[1]} {arguments[2]}");
     }
 
     public class UncalledPort : DispatchProxy

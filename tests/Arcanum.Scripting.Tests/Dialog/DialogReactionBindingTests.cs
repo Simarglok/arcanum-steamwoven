@@ -137,16 +137,41 @@ public sealed class DialogReactionBindingTests
         var worldless = DialogConversation.Start(document, Request(), new DialogConversationPorts(new Ports(), new Ports(), Owner()));
         Assert.AreEqual(DialogOptionBlockKind.UnsupportedOperation, worldless.Options[0].Block!.Kind, "the insult needs the reaction port");
 
-        foreach (var action in new[] { "FL 30", "JO 0 30" })
-        {
-            var transfer = StartWith(Read(Record("10", "?") + Record("11", "i:", iq: "1", response: "0", action: action) + Record("30", "!")), new Ports(), new World(), null);
-            Assert.AreEqual(DialogOptionBlockKind.UnsupportedInteraction, transfer.Options[0].Block!.Kind, action);
-        }
-        var expert = DialogConversation.Start(Read(Record("10", "?") + Record("11", "i:", iq: "1", response: "0", action: "ET 2 30") + Record("30", "!")),
-            Request(), new DialogConversationPorts(new Ports(), new Ports(), Owner(), new World(), Skills: new DialogSkillTests.Skills()));
-        Assert.AreEqual(DialogOptionBlockKind.UnsupportedInteraction, expert.Options[0].Block!.Kind, "ET");
         var prefixed = StartWith(Read(Record("10", "?") + Record("11", "i: more", iq: "1", response: "0")), new Ports(), new World(), null);
         Assert.AreEqual(DialogOptionTextKind.Record, prefixed.Options[0].TextKind, "only an exact marker is an insult");
+    }
+
+    // ARC-SCRIPT-4647 (0x413130): a transfer returns 0 from the action string, so the insult of the same reply never runs, with or without a world port.
+    [TestMethod]
+    public void An_insult_reply_with_a_final_line_says_it_without_the_insult()
+    {
+        var document = Read(Record("10", "?") + Record("11", "i:", iq: "1", response: "20", action: "FL 30") + Record("20", "Not said.")
+            + Record("30", "Good day."));
+        var world = new World();
+        foreach (var conversation in new[]
+        {
+            StartWith(document, new Ports(), world, null),
+            DialogConversation.Start(document, Request(), new DialogConversationPorts(new Ports(), new Ports(), Owner())),
+        })
+        {
+            var offer = conversation.Options.Single();
+            Assert.IsNull(offer.Block);
+            Assert.AreEqual(DialogOptionTransition.FinalLine, offer.Transition);
+            Assert.AreEqual(DialogConversationSelectStatus.Ended, conversation.Select(offer.Token).Status);
+            Assert.AreEqual(DialogEndKind.NpcFinalLine, conversation.End!.Kind);
+            Assert.AreEqual("Good day.", conversation.NpcLine!.Text);
+            Assert.AreEqual(0, conversation.Effects.Count);
+        }
+        Assert.AreEqual(0, world.Commands.Count);
+    }
+
+    [TestMethod]
+    public void An_insult_reply_with_an_expert_teacher_is_offered_as_the_teacher_reply()
+    {
+        var expert = DialogConversation.Start(Read(Record("10", "?") + Record("11", "i:", iq: "1", response: "0", action: "ET 2 30") + Record("30", "!")),
+            Request(), new DialogConversationPorts(new Ports(), new Ports(), Owner(), new World(), Skills: new DialogSkillTests.Skills()));
+        Assert.IsNull(expert.Options[0].Block);
+        Assert.AreEqual(DialogOptionTransition.ExpertTeacher, expert.Options[0].Transition);
     }
 
     [TestMethod]
