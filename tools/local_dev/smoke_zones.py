@@ -175,6 +175,9 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     (_V + "TerrainViewerAreaPortals.cs", (CRASH_SITE,), "portals"), (_V + "TerrainViewerAreaPortalSmoke.cs", (CRASH_SITE,), "portals"),
     (_V + "TerrainViewerTeleport.cs", (CRASH_SITE,), "teleport"), (_V + "TerrainViewerChangeOfPlace.cs", (CRASH_SITE,), "change of place"),
     # census: the catalogue and the map readers
+    # ARC-DEV-4425: members that moved out of files with their own rows keep what those selected
+    (_V + "TerrainViewerAppSmokeParts.cs", _ALL, "the client's start smoke members"),
+    (_V + "TerrainViewerToolSeams.cs", (WALK, CENSUS), "walk and census seams"),
     (_V + "TerrainViewerAreaMapCensus.cs", (CENSUS,), "census stage"), ("src/Arcanum.World/AreaMapRecords.cs", (CENSUS,), "map records"),
     ("src/Arcanum.World/WholeMapMobileRows.cs", (CENSUS,), "whole-map rows"), ("src/Arcanum.World/MapResidentRows.cs", (CENSUS,), "map rows"),
     ("src/Arcanum.World/AreaStartMapAreas.cs", (CENSUS,), "map catalogue"),
@@ -185,6 +188,8 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
 # logic: the viewer's start and stage dispatch, and the window moves. They select `core`; only a change to a line that is
 # more than such a registration adds the zones here (always, when the diff's lines cannot be read).
 REGISTRATIONS: dict[str, tuple[re.Pattern[str], tuple[str, ...]]] = {
+    # the client's start and load path: any code line selects the shared zones (its dispatch lines are in the tool app's file)
+    _V + "TerrainViewerApp.cs": (re.compile(r"^\s*$|^\s*//"), (COMPLETE,)),
     _V + "TerrainViewerNativeSmoke.cs": (re.compile(r"^\s*$|^\s*//|^[\s}{]*(else )?if \((\w+ is not null && )?(Stage\(|only\??\.Contains\()\"[a-z0-9-]+\"\)( == true)?\) *[{]? *await \w+\([^;]*\);"),
                                  (COMPLETE,)),
     _V + "TerrainViewerAreaMapStreamSmokeParts.cs": (re.compile(r"^\s*$|MapSmokeStageNames\s*=\s*\["), (WALK,)),

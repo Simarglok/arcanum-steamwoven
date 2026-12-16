@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 
 using Input = global::Godot.Input;
 
-// ARC-DEV-4425: the smoke and probe members that were in ViewerToolsApp.cs; the game names none of them.
+// ARC-DEV-4425: the smoke and probe members that were in TerrainViewerApp.cs; the game names none of them.
 public partial class ViewerToolsApp
 {
     internal void ConfigureSelfTestTextureCache(Func<Image, ImageTexture> createTexture, Action<ImageTexture> disposeTexture)

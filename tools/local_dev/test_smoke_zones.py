@@ -159,6 +159,15 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs", lines=other).zones, (COMPLETE,))
         self.assertEqual(self.select(viewer + "TerrainViewerNativeSmoke.cs").zones, (COMPLETE,))  # unreadable lines: the safe side
 
+    def test_the_client_start_file_and_what_left_it_keep_their_zones(self) -> None:
+        viewer = "tools/terrain-viewer/Godot/"
+        code = lambda path: ["    int streamMargin = 9;"]
+        comment = lambda path: ["    // a note", ""]
+        self.assertEqual(self.select(viewer + "TerrainViewerApp.cs", lines=code).zones, (COMPLETE,))
+        self.assertEqual(self.select(viewer + "TerrainViewerApp.cs", lines=comment).zones, (CORE,))
+        self.assertEqual(self.select(viewer + "TerrainViewerAppSmokeParts.cs").zones, (COMPLETE,))
+        self.assertEqual(self.select(viewer + "TerrainViewerToolSeams.cs").zones, (CORE, WALK, CENSUS))
+
     def test_the_explanation_names_each_zone_and_the_files_that_chose_it(self) -> None:
         selection = self.select(*(f"src/Arcanum.Session/GameSession{name}.cs" for name in "ABCDE"), "docs/a.md")
         lines = smoke_zones.describe(selection, "0123456789abcdef", "origin/main")

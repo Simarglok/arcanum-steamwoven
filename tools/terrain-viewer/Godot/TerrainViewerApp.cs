@@ -197,6 +197,7 @@ public partial class TerrainViewerApp : Node
         ClearPublishedScene();
         ShowStatus($"Diagnostic mode {ModeName(arguments.Mode)} | loading stage=Arguments | terrain 0/0/0 | static census 0/admitted 0/outside-scope 0 | source-id {arguments.SourceId}");
         TerrainLoadResult? result = null;
+        TerrainViewerProgress? reached = null;
         try
         {
             // ARC-DATA-037: a map opens under the data rules of the session the load carries; a load that carries none ends the
@@ -210,7 +211,9 @@ public partial class TerrainViewerApp : Node
             PerfMarkAfterDraw("load.first-frame");
             // ARC-DEV-4425: the smoke stages are the derived tool app's; this class has none.
             var smoke = !_exiting && _nativeSmoke && orchestrateSmoke ? RunToolSmokeAsync(arguments, result) : null;
-            // A smoke must observe the retired generation become collectable: this frame may not keep it reachable.
+            // A smoke must observe the retired generation become collectable: this frame may not keep it reachable. Its
+            // aggregates stay for the failure line of a smoke that throws.
+            if (smoke is not null) reached = ProgressFromResult(result);
             result = null;
             if (smoke is not null) await smoke;
             GD.Print($"ARC-RENDER-004 load stage=complete generation={requestGeneration}");
@@ -267,7 +270,7 @@ public partial class TerrainViewerApp : Node
             }
             var error = new TerrainViewerError(TerrainViewerErrorCode.RenderFailure,
                 Stage: TerrainViewerFailureStage.Upload,
-                Progress: result is null ? TerrainViewerProgress.Empty : ProgressFromResult(result));
+                Progress: result is null ? reached ?? TerrainViewerProgress.Empty : ProgressFromResult(result));
             if (CensusLoadFailed(SmokeFrontier.Of(exception.Message, exception.GetType().Name))) return;
             if (_nativeSmoke) { GD.Print(FormatFailure(arguments.Mode, error)); GetTree().Quit(1); return; }
             if (!_coordinator.TryPublish(requestGeneration, () => PublishFailure(arguments.Mode, error))) return;
