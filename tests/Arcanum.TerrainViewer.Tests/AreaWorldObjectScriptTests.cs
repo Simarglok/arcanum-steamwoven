@@ -214,6 +214,8 @@ public sealed partial class AreaWorldObjectScriptTests
             Write("scr/00985lacks7022.scr", Program(If(new(ScrCatalogue.Condition.HasItemNamed, (Triggerer, -1), N(7022)), nothing, setFlag), Do(RunDefault)));
             Write("scr/00986notfollowing.scr", Program(If(new(ScrCatalogue.Condition.FollowingPc, (Triggerer, -1), (Player, -1)), nothing, setFlag), Do(RunDefault)));
             // ARC-SCRIPT-4485 (IAT46): 992 sets the flag when the triggerer holds the item named 7022 (a question about the wearer's items, which a planned run cannot answer mid-move).
+            // ARC-SCRIPT-4643: the wield-on of installed script 30155 in short (ledger TZ32): three add effects on the wearer, causes item, race (0), item.
+            Write("scr/00998racecause.scr", Program(Do(new(ScrCatalogue.Action.AddEffect, (Triggerer, -1), N(240), N(5))), Do(new(ScrCatalogue.Action.AddEffect, (Triggerer, -1), N(245), N(0))), Do(new(ScrCatalogue.Action.AddEffect, (Triggerer, -1), N(237), N(5))), Do(RunDefault)));
             Write("scr/00992holds7022.scr", Program(If(new(ScrCatalogue.Condition.HasItemNamed, (Triggerer, -1), N(7022)), setFlag, nothing), Do(RunDefault)));
             Write("scr/00966alignplus10.scr", Program(Do(new(ScrCatalogue.Action.AdjustStat, N(19), (Player, -1), N(10))), Do(RunDefault)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
