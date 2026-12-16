@@ -1284,11 +1284,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         : CarriedItemRow(obj) is not null || _session.QueryPlacedItems().Any(p => p.Entity == obj.Code && (p.Map.RuntimeMap == obj.Map || p.Origin?.RuntimeMap == obj.Map)) || _session.QueryItemLastDrop(obj.Code) is not null;
 
     /// <summary>ARC-SCRIPT-049 (HW1): the PC's and an NPC's death as the session holds it (an NPC: its map data or a kill); null for any
-    /// other object (an object's hit points are not read here) and for an object of no loaded row.</summary>
+    /// other object (an object's hit points are not read here) and for an object of no loaded row. ARC-WORLD-4665: the condition (0x4451B0, case 22)
+    /// asks the dead test 0x45D8D0, so an NPC whose maximum fell under its damage with no death is dead (<see cref="GameSessionOwner.QueryNpcDeadByLife"/>).</summary>
     public bool? IsDead(ScrObjectRef obj)
     {
         if (IsPc(obj)) return _session.QueryHeroLife()?.Status.IsDead ?? false;
-        return Row(obj) is { Type: NpcType } ? _session.QueryNpcDead(obj.Code) : null;
+        return Row(obj) is { Type: NpcType } ? _session.QueryNpcDeadByLife(obj.Code) : null;
     }
 
     /// <summary>ARC-SCRIPT-049 (HW2): the "off" object flag of the row's map data, or for an NPC (of the shown map or a carried follower's home map, ARC-WORLD-1436) what <see cref="NpcOff"/> says:
@@ -1611,7 +1612,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     {
         if (!StandsHere(attachee) || Row(attachee) is not { } row) return ScrDialogState.Normal;
         var state = ScrDialogState.Normal;
-        if (_session.QueryNpcDead(attachee.Code)) state |= ScrDialogState.Dead;
+        // ARC-WORLD-4665: the dispatcher's gate (0x4449B0, point 9) asks the dead test 0x45D8D0, a maximum fallen under the damage included.
+        if (_session.QueryNpcDeadByLife(attachee.Code)) state |= ScrDialogState.Dead;
         if (IsSurrendered(attachee) == true) state |= ScrDialogState.Surrendered;
         if (IsMindControlled(row)) state |= ScrDialogState.MindControlled;
         return state;

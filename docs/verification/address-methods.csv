@@ -177,6 +177,7 @@ src/Arcanum.Session/GameSessionMorale.cs,ApplyKillNotification,pending,
 src/Arcanum.Session/GameSessionNewspaper.cs,WithDefault,exempt,reference
 src/Arcanum.Session/GameSessionNewspaperEvent.cs,ArmNewspaper,exempt,reference
 src/Arcanum.Session/GameSessionNpcAssembly.cs,AssembleSchematicForNpc,pending,
+src/Arcanum.Session/GameSessionNpcAssembly.cs,QueryNpcDeadByLife,exempt,host
 src/Arcanum.Session/GameSessionNpcAssembly.cs,QueryNpcLifeStamp,exempt,reference
 src/Arcanum.Session/GameSessionNpcAssembly.cs,QueryNpcTechnology,pending,
 src/Arcanum.Session/GameSessionNpcAttack.cs,WithNpcEffects,pending,
@@ -803,6 +804,7 @@ src/Arcanum.World/AreaUseScripts.cs,GiveNpcPrototypeItem,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,HasBadAssociates,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IdentifiedRow,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsAnimal,exempt,host
+src/Arcanum.World/AreaUseScripts.cs,IsDead,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsIdentified,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsInDialog,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,IsMonsterOfType,exempt,host
@@ -868,6 +870,7 @@ src/Arcanum.World/ScrEffectApplier.cs,ApplyEffectChanges,exempt,host
 src/Arcanum.World/ScrEffectApplier.cs,ApplySchemes,exempt,host
 src/Arcanum.World/ScrEffectApplier.cs,ApplyTrapDestroy,exempt,host
 src/Arcanum.World/ScrEffectApplier.cs,KillHero,exempt,host
+src/Arcanum.World/WorldAssembly.cs,LinkNpcLives,exempt,reference
 tools/research/Arcanum.CrashSiteProbe/CombatCensusProbe.cs,CcEffectTokens,pending,
 tools/terrain-viewer/Core/AreaArtText.cs,Blend,pending,
 tools/terrain-viewer/Core/AreaBarterArt.cs,Background,pending,

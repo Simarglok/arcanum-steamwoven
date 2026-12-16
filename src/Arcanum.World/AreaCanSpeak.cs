@@ -24,13 +24,20 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
         var critter = unchecked((uint)written.Critter(unchecked((int)(fields?.Critter?.Flags ?? 0))));
         var spell = unchecked((uint)written.Spell(unchecked((int)(fields?.Object.SpellFlags ?? 0))));
         var objectFlags = unchecked((uint)written.Object(unchecked((int)(fields?.Object.Flags ?? 0))));
-        var unconscious = host?.Build(owner, entity).Combat is { } built && owner.QueryLife(built.Target).View is { } view && view.Status.IsUnconscious;
+        // ARC-WORLD-4665: one life evaluation per call serves the unconscious and the dead test (0x4AD800 asks 0x45D800 and 0x45D8D0).
+        LifeEvaluations++;
+        var life = host?.Build(owner, entity).Combat is { } built ? owner.QueryLife(built.Target).View?.Status : null;
+        var unconscious = life?.IsUnconscious == true;
         // ARC-SCRIPT-4626: a created critter the session destroyed is no longer held, so no flag can say it.
         var gone = SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && owner.QueryCreatedObject(entity) is null;
         return new CanSpeakFacts(Destroyed: gone || (objectFlags & 0x3) != 0, StunnedParalysedOrMute: (critter & 0x2060) != 0, Asleep: (critter & 0x1000) != 0,
             Spell58: ai()?.UnderInfluence(entity, CanSpeakRules.MuteSpell) == true, Stoned: (spell & 0x10000) != 0,
-            Dead: dead(speaker), SpokenWithDead: (spell & unchecked((uint)SessionSpellCaster.SpokenWithDeadSpellFlag)) != 0, Unconscious: unconscious);
+            // ARC-WORLD-4665: 0x4AD800 asks the dead test 0x45D8D0 (maximum minus damage), so a maximum fallen under the damage with no death is dead too.
+            Dead: dead(speaker) || life?.IsDead == true, SpokenWithDead: (spell & unchecked((uint)SessionSpellCaster.SpokenWithDeadSpellFlag)) != 0, Unconscious: unconscious);
     }
+
+    /// <summary>ARC-WORLD-4665: how many life evaluations <see cref="Facts"/> made (one per call; tests).</summary>
+    internal int LifeEvaluations { get; private set; }
 
     /// <summary>The test as a follower's line asks it (flag 1, the activity tests skipped): the head and the spent fatigue only.</summary>
     public bool FollowerFree(GameSessionOwner owner, AreaSpeaker speaker, string entity) =>
