@@ -1225,7 +1225,7 @@ public sealed class SteamwovenKitTests
         CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Barter).ToArray(), SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.BarterFollower).ToArray());
         Assert.AreEqual(0, SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Logbook).Count);
         // ARC-UI-3358: the loot, steal and See Contents windows draw the pack and holder pits, the cell wells, the count pits and signs and the arrange legend over their kit background.
-        CollectionAssert.IsSubsetOf(new[] { "grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend" }, SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Loot).ToArray());
+        CollectionAssert.IsSubsetOf(new[] { "grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend" }, SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Loot).ToArray());
         Assert.IsTrue(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Character).Contains("fixture.mt_ruler") && SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Schematic).Contains("fixture.gear_hat"));
         // ARC-UI-3299: the sheet's label parts (stat names, the dial's E&G) are fixtures of the character window, each on the 5-unit grid (3.6 px a unit, 6 px grid cells) at the corner the viewer draws it at.
         foreach (var id in new[] { "fixture.sheet_stat_names_l", "fixture.sheet_stat_names_r", "fixture.sheet_dial_letters" })
