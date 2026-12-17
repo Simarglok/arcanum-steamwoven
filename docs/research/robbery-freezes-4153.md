@@ -6,19 +6,23 @@ logs stay local.
 
 ## Result in short
 
-- **Cause (AC1):** the frames of 0.5-1 s near the robbery are the same defect as
+- **AC1:** the stalls **no longer reproduce** on the robbery case. In the release package, on two saves taken after the
+  robbery, a build of the current `origin/main` has 0 frames of 200 ms or more in the 10 minutes after the load had
+  settled (the build before [#4630](https://github.com/Simarglok/arcanum-steamwoven/pull/4630): 6 and 15), and the
+  driven robbery fight has none in either state.
+- **What the stalls match:** the reproduced stalls (0.4-0.84 s) are the same defect as
   [#4579](https://github.com/Simarglok/arcanum-steamwoven/issues/4579), found by
   [the correlation study](perf-correlation-4597.md): a rabbit's failed goal-7 wander route plans (to cells next to
-  (90229,84148)) rebuilt the occupancy overlay at every assessed step, 0.2-0.4 s and 640-930 MiB per plan, two plans
-  in a frame. It is **not** the robbery's own scripts, fight or dialogs: the driven fight itself has no frame of
-  200 ms or more on either code state.
-- **After [#4617](https://github.com/Simarglok/arcanum-steamwoven/issues/4617) (PR #4630) the freezes no longer
-  reproduce**: in the release package, on saves taken after the robbery, 0 frames of 200 ms or more in 10 minutes
-  of play (before the fix: 6 and 15 per run); slow plans 0 and 2 per run (before: 13 and 36), median 24 ms / 3 MiB
-  (before: 320-370 ms / 650-930 MiB).
-- **Fix (AC2):** the cause was fixed by #4630 before this measure; nothing is left to fix or file for the freezes.
-  [#4625](https://github.com/Simarglok/arcanum-steamwoven/issues/4625) (the step evidence still allocating, 30-55 ms
-  per failed plan) is closed. No new defect found.
+  (90229,84148)) rebuilt the occupancy overlay at every assessed step, 0.2-0.47 s and 640-930 MiB per plan. In the
+  before runs every plan of 20 ms or more but one (a 22 ms plan of another NPC) is that rabbit's; the robbery's own
+  scripts, dialogs and fight produce no frame of 200 ms or more.
+- **What is not shown:** the build after the fix contains #4617 (PR #4630) **and** #4664 (the step evidence of route
+  plans, #4625) and the other work between the two builds (0c7bbb53e..f03069ba0), so the gain is not attributed to
+  #4617 alone. The owner's own frame of 1036.8 ms (report 2026-12-05 21:12, package 2ce077cca) was **not identified**:
+  its resource line gives only a 30 s maximum, so the match to the rabbit's plans is by shape (frames of 0.4-0.84 s
+  in pairs of plans, no collection pause of consequence), not frame by frame.
+- **AC2:** the matching cause was fixed before this measure (#4630, #4664); nothing is left to fix or file for the
+  freezes. No new defect found.
 
 ## How the robbery was driven
 
@@ -45,8 +49,9 @@ The robbery talk from `slot0032` was not driven in the viewer: `slot0032` is the
 ## Method and builds
 
 - Release exports (`tools/local_dev/package.py mac --no-smoke --output <scratch>`), run through
-  `./arcanum run --kind solo` (own queue slot, screen unlocked, window focused: `focused=True` in every sample), own
-  user folder `Arcanum Steamwoven Perf4153` (an APFS clone of the player's folder, launcher hidden; deleted after the
+  `./arcanum run --kind solo` (own queue slot, screen unlocked; the window was focused in every sample but two: at 91 s of the slot0090 before run
+  (idle phase) and one at 32 s of the slot0090 after run (menu phase)), own
+  user folder `Arcanum Steamwoven Perf4153` (an APFS clone of the player's folder, launcher hidden; removed after the
   work), `--render-thread separate --audio-driver Dummy`, window 1280 x 800 (the owner's reports were 2560 x 1440; the
   freezes are game-update time, not drawing), .NET server GC as exported, Apple M4 Pro, 24 GB.
 - **After:** `origin/main` f03069ba0 plus the local scaffold (BUILD.txt commit `507a885`, local branch
@@ -61,27 +66,28 @@ The robbery talk from `slot0032` was not driven in the viewer: `slot0032` is the
 
 ## Package, saves of the end of the robbery
 
-Frames of 200 ms or more after the load had settled (phases idle, walks, idle; the engine start and the first frames
-after a load hold 2 startup frames of 2-9 s and 2 load frames of 1.3-2.7 s in every run, before and after, and are
-the game's own load, not the subject here):
+Each run has the engine start (2 frames of 438-9 498 ms), the load (2 frames of 246-2 703 ms) and 30 s of settling
+after it; those frames are the game's own start and load, equal before and after, and are not counted below. The
+rabbit's plans start during the settling, so plans and extra stalls are split by phase.
 
-| Run | Save | Frames >= 200 ms (idle / walk / idle) | Max frame (ms) | Slow plans (>= 20 ms) | Plan median (ms / MiB) |
+| Run | Save | Frames >= 200 ms after the load: settling (extra) / gameplay | Gameplay max (ms) | Slow plans (>= 20 ms): settling / gameplay | Gameplay plan median (ms / MiB) |
 | --- | --- | --- | --- | --- | --- |
-| before the fix | slot0090 (2026-12-05 report) | 0 / 6 / 0 | 673.5 | 13 | 321 / up to 771 |
-| after the fix | slot0090 | 0 / 0 / 0 | 46.2 | 0 | - |
-| before the fix | slot0033 (2026-12-13) | 15 / 0 / 0 | 842.3 | 36 | 370 / up to 933 |
-| after the fix | slot0033 | 0 / 0 / 0 | 47.8 (one 148.8 ms, below) | 2 | 24 / 3 |
+| before the fix | slot0090 (2026-12-05 report) | 0 / 6 (all in the walks) | 673.5 | 1 (22 ms, 14 MiB, another NPC) / 12 | 322 / up to 771 |
+| after the fix | slot0090 | 0 / 0 | 46.2 | 0 / 0 | - |
+| before the fix | slot0033 (2026-12-13) | 3 (945, 770, 809 ms) / 15 (all in the idle) | 842.3 | 6 / 30 | 367 / up to 933 |
+| after the fix | slot0033 | 0 / 0 | 148.8 (next 61.1) | 2 (34.5 and 23.6 ms, 3 and 1 MiB) / 0 | - |
 
-Every slow plan of the before runs is one NPC (`oid:e215f4a2...`, the rabbit of the study: goal 7, kind `ToTile`,
-`found=False`, targets (90229..90230,84146..84149)), and in the phase table of `perf_correlate.py corr` 18 of 22 spikes
-(slot0033) and 6 of 10 (slot0090) follow two of its plans within 1.5 s; the heaviest update section inside the spikes
-is `TickAreaClock` (13.7 s summed over the spikes of slot0033, 3.9 s of slot0090). The collection pauses of those frames
-are small (`gc-pause-dominated=0` in every phase); the stall is the plan, not a collection, as in the study.
+Every slow plan of the before runs but that one is one NPC (`oid:e215f4a2...`, the rabbit of the study: goal 7, kind
+`ToTile`, `found=False`, targets (90229..90230,84146..84149)). In the phase table of `perf_correlate.py corr` 18 of 22
+spikes (slot0033) and 6 of 10 (slot0090) follow two of its plans within 1.5 s; the heaviest update section inside the
+spikes is `TickAreaClock` (13.7 s summed over the spikes of slot0033, 3.9 s of slot0090). In the before runs the pause
+total inside a stall frame reaches 38.8 ms (slot0090) and 44.6 ms (slot0033) of frames of 0.4-0.84 s
+(`gc-pause-dominated=0` in every phase): the stall is the plan, not a collection, as in the study.
 
-The after runs also show: no frame of 100 ms or more in the idle and walking phases except one of 148.8 ms at the
-walk (t = 316 s) with the viewer's update at 1.3 ms and 145 MB allocated outside it. The before run of the same save
-has the same frame (159.9 ms, 147 MB) at the same moment, so it is not the robbery's cause (a map-window move, class
-of the closed #3414), and it is 150 ms, not a second.
+Frames of 100 ms or more after the load in the after runs: one, 148.8 ms at the walk (t = 316 s) of slot0033, with
+the viewer's update at 1.3 ms; the before run of the same save has a similar frame (159.9 ms) at the same moment. The
+whole-frame allocation counted for both (145-147 MB) cannot say where it was made, so no cause is named; it is 150 ms,
+not a second, and it does not change the result.
 
 ## Headless robbery chain (the fight itself)
 
@@ -92,17 +98,18 @@ of the closed #3414), and it is 150 ms, not a second.
 
 Before the fix the two long frames are frame 113 (561-605 ms, 1.3 GB allocated, 6 collections of gen 0) and frame 639
 (411-418 ms, 1.3 GB); both come from two plans of the rabbit (645-680 MiB each, 200-410 ms) and fall into the entry and
-the walk of Doc to the bank front, before the robbery talk (frame 1 210) and the tile script 1303 (frame 1 304). In the
-robbery fight (frames 1 304 on) no frame is 200 ms or more in either state; after the fix the only long frames are the
-world's first frame (157-179 ms, its load) and frame 149 (107-121 ms, 107 MB, no plan of the rabbit).
+the walk of Doc to the bank front, before the robbery talk (reply 153 at frame 1 210 before the fix, 1 184 after) and the tile script 1303 (frame 1 304
+before, 1 278 after). In the robbery fight (those frames on) no frame is 200 ms or more in either state; after the
+fix the long frames are the world's first frame (frame 2, 157-179 ms, the load, also the peak of the run) and frame 149
+(107-121 ms, 107 MB, no plan of the rabbit).
 
 ## The owner's original report
 
 The report of 2026-12-05 21:12 (package `2ce077cca`, before the fix) has the 30 s resource lines `frameMs=6.2/9.8/613.3`,
 `6.5/10.7/1036.8` and fps 46 in the window of the second: a few frames of 0.6-1 s inside a window whose p95 is 10 ms,
 while its gen1 counts are 0-3. The same shape was found in the headless and package runs of the before state
-(frames of 0.4-0.84 s, pairs of 320-410 ms plans, no collection pause above 29 ms); the 1.04 s is the same two plans
-on the owner's 2560 x 1440 build of that day. `perf_correlate.py resources` marks 17 of the 25 windows of the
+(frames of 0.4-0.84 s, pairs of 320-410 ms plans, pause totals of at most 44.6 ms in those frames). Whether the
+1.04 s frame is the same two plans on the owner's 2560 x 1440 build of that day is likely but not shown. `perf_correlate.py resources` marks 17 of the 25 windows of the
 reports of 2026-12-05 and 2026-12-13 as at or over 200 ms.
 
 ## What this does not cover
