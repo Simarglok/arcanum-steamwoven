@@ -7,6 +7,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Skills;
+using Arcanum.Simulation.Traps;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ScrPoint = Arcanum.Scripting.Scr.ScrPoint;
@@ -15,9 +16,10 @@ namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in ARC-DEV-4762 scenarios (<c>DAT_ROOT</c>, the game folder; viewer rules slice S3): the ranged shot, approach, projectile, saved-flight and expert-bow parts of the windowed smoke stage <c>ranged</c>
-/// (ARC-COMBAT-015, ARC-COMBAT-016, ARC-COMBAT-018, ARC-DEV-270, ARC-DEV-288, ARC-COMBAT-1766), headless in the quest kit's world on the town sector. The goal's steps, the hit and the flight are the viewer's
+/// (ARC-COMBAT-015, ARC-COMBAT-016, ARC-COMBAT-018, ARC-DEV-270, ARC-DEV-288, ARC-COMBAT-1766) and (ARC-DEV-4774) its trap-shot and boomerang parts (ARC-TECHNOLOGY-1635, ARC-COMBAT-019), headless in the quest kit's world on the town sector. The goal's steps, the hit and the flight are the viewer's
 /// own (<see cref="AreaHeroAttackSteps"/>, <see cref="AreaHeroBlows"/>, <see cref="AreaProjectileFlights"/>). As in the smoke the wielded kit weapon is lent a bow's values and a projectile art.
-/// What stays out: the drawn arrow (the windowed stage), the attack's animation.
+/// What stays out: the drawn arrow and the attack's animation, a returning weapon's throw included (the windowed stage). A trap's missile is drawn from the same art (0x40000000) by the same body sync as the lent arrow, so its
+/// drawing is that stage's drawn-arrow check.
 /// </summary>
 [TestClass]
 public sealed class QuestScenarioHeroShotRealDataTests
@@ -60,10 +62,11 @@ public sealed class QuestScenarioHeroShotRealDataTests
     }
 
     // The world with the hero's kit weapon lent a bow's values, standing 3..6 cells from a living NPC with a clear shot.
-    private static Scene? Open()
+    private static Scene? Open(bool spells = false)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return null; }
         var world = QuestWorld.Open(root, Map, default, sector: Town, premade: Hero);
+        if (spells) world.UseSpells();
         world.StartAi();
         // As in the smoke, no NPC acts: a wandering target would leave the tile the arrow flies to.
         world.NpcsAct = false;
@@ -83,8 +86,8 @@ public sealed class QuestScenarioHeroShotRealDataTests
         return null;
     }
 
-    // As in the smoke, the wielded kit weapon is lent a bow's values.
-    private static void LendBow(QuestWorld world)
+    // As in the smoke, the wielded kit weapon is lent a bow's values (or another skill's, for a returning weapon).
+    private static void LendBow(QuestWorld world, CombatSkill skill = CombatSkill.Bow)
     {
         var session = world.Session;
         var wielded = session.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == EquipmentSlot.Weapon && w.Item.Weapon is not null);
@@ -92,13 +95,13 @@ public sealed class QuestScenarioHeroShotRealDataTests
         var kit = session.QueryHeroKit().Single(k => k.Entity == wielded!.Entity);
         var bow = wielded!.Item with
         {
-            Weapon = wielded.Item.Weapon! with { Skill = CombatSkill.Bow, Range = BowRange, MagicRange = 0, AmmoType = null, AmmoConsumption = 0, CriticalMissChart = CriticalMissChart.Bows },
+            Weapon = wielded.Item.Weapon! with { Skill = skill, Range = BowRange, MagicRange = 0, AmmoType = null, AmmoConsumption = 0, CriticalMissChart = CriticalMissChart.Bows },
         };
         Assert.AreNotEqual(GameSessionDisposition.Rejected, session.Unequip(session.Version, EquipmentSlot.Weapon, _ => SessionInsertVerdict.Accepted).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, wielded.Entity!, EquipmentSlot.Weapon, new(kit.Kind, [], false, bow), (_, _) => true,
             _ => SessionInsertVerdict.Accepted).Disposition);
         var hero = session.QueryHeroAttack()!;
-        Assert.IsTrue(hero is { Skill: CombatSkill.Bow, Range: BowRange, Supported: true, RangedSkill: true }, $"the hero shoots a bow ({hero.Skill} {hero.Range})");
+        Assert.IsTrue(hero.Skill == skill && hero is { Range: BowRange, Supported: true } && (skill != CombatSkill.Bow || hero.RangedSkill), $"the hero holds the lent weapon ({hero.Skill} {hero.Range})");
     }
 
     private static void Heal(Scene scene)
@@ -332,5 +335,164 @@ public sealed class QuestScenarioHeroShotRealDataTests
             shots++;
         }
         if (shots == 0) Assert.Inconclusive("a critical miss took the bow before an expert shot flew");
+    }
+
+    // ARC-COMBAT-019, ARC-COMBAT-3666, ARC-COMBAT-1766, ARC-COMBAT-1971: the lent weapon becomes a boomerang (the throwing skill) and stays wielded. Each throw marks the hero (a second attack is refused while it flies),
+    // turns once at its first end toward the hero's tile, flies back and ends there, which clears the mark; then the hero's response starts a new attack goal on the target.
+    [TestMethod, TestCategory("RealData")]
+    public void A_boomerang_flies_back_and_the_hero_attacks_again()
+    {
+        if (Open() is not { } scene) return;
+        var (world, target, hero) = scene;
+        var session = world.Session;
+        LendBow(world, CombatSkill.Throwing);
+        world.LentMissileArt = MissileArt;
+        var wielded = session.QueryEquipment().Worn.Single(w => w.Slot == EquipmentSlot.Weapon).Entity!;
+        var distance = Chebyshev(At(target.Row), hero);
+        var throws = 0; var reattacks = 0; var hit = false;
+        for (; throws < MaxShots && !hit; throws++)
+        {
+            // A critical miss may drop or break the lent boomerang: the check ends there.
+            if (session.QueryHeroAttack() is not { Skill: CombatSkill.Throwing }) break;
+            Heal(scene);
+            Stand(scene, hero);
+            world.Flights.Ends.Clear(); world.Flights.BoomerangTurns.Clear(); world.Flights.ShotEndScripts.Clear();
+            var unlaunched = world.Flights.Unlaunched;
+            var result = ShootOnce(scene)!;
+            if (session.QueryHeroAttack() is not { Skill: CombatSkill.Throwing }) break;
+            // The flight may have turned already: it steps while the swing ends.
+            Assert.IsTrue(result.Shot is { } shot && (session.QueryShotReturns(shot) || world.Flights.BoomerangTurns.Count == 1) && session.QueryThrownShot(shot) is null, $"the shot returns ({result.Failure} {result.Resolution?.Outcome})");
+            Assert.IsTrue(session.QueryBoomerangInFlight() && world.ProjectilesInFlight == 1 && world.ProjectileHostNow().Projectiles[0].Returns, "the boomerang flies and marks the hero");
+            Assert.AreEqual(wielded, session.QueryEquipment().Worn.Single(w => w.Slot == EquipmentSlot.Weapon).Entity, "it stays in the hand");
+            if (throws == 0)
+            {
+                var again = session.AttackCritter(session.Version, AreaHeroAttackRequests.Critter(world.HeroPorts, session, target, null, distance, null) with { Flight = true });
+                Assert.AreEqual(GameSessionFailure.WeaponInFlight, again.Failure, "no attack starts while it is away");
+            }
+            Fly(world, 1500);
+            Assert.IsTrue(world.ProjectilesInFlight == 0 && session.QueryShotsInFlight().Count == 0 && !session.QueryBoomerangInFlight(), "the boomerang came back");
+            var turn = world.Flights.BoomerangTurns.Single();
+            Assert.AreEqual(hero, turn.To, "it turned once toward the hero's tile");
+            Assert.AreEqual(2, world.Flights.Ends.Count, "its first end and its return");
+            var first = world.Flights.Ends[0];
+            Assert.AreEqual(ProjectileStrikeKind.DestinationEnd, world.Flights.Ends[1].Strike);
+            // 0x4B2870, 0x4B2690: a first end without a strike turns the boomerang back and then runs the end points; its return runs them once more. A flight that never took a step ends through the goal's own end, which asks none.
+            var returns = unlaunched == world.Flights.Unlaunched;
+            var firsts = first.Strike is ProjectileStrikeKind.RangeEnd or ProjectileStrikeKind.DestinationEnd ? 1 : 0;
+            if (!returns) firsts = Math.Min(firsts, world.Flights.ShotEndScripts.Count);
+            Assert.AreEqual(firsts + (returns ? 1 : 0), world.Flights.ShotEndScripts.Count, $"the end points of first {first.Strike}");
+            Assert.IsTrue(world.Flights.ShotEndScripts.All(e => e.Attacker == SessionEventKinds.PlayerEntity && e.Weapon == wielded && !e.Thrown && e.Points[0] is ScrPoint.Hit or ScrPoint.Miss));
+            if (returns) Assert.IsTrue(world.Flights.ShotEndScripts[^1] is { Destination: true } last && last.Points[0] == ScrPoint.Hit, "the return runs the hit script");
+            hit = Hit(result);
+            if (hit) Assert.IsTrue(first.Strike == ProjectileStrikeKind.Target && first.Struck == target.Entity, $"a hit turns at its target ({first.Strike} {first.Struck})");
+            else Assert.AreNotEqual(ProjectileStrikeKind.Target, first.Strike, "a miss never strikes its target");
+            // 0x4A9AD0: back in the hand, the response starts a new attack goal on the target (it may have fallen to the hit).
+            if (world.HeroAttack is { } goal && goal.Entity == target.Entity) reattacks++;
+            world.CancelAttack();
+            world.Actions.Runs.LoseAll("TEST_RESPONSE_CUT");
+        }
+        if (throws == 0) Assert.Inconclusive("a critical miss took the boomerang before its first flight");
+        Assert.IsTrue(reattacks > 0 || world.Combat.Target(session, world.MapNumber, target.Row.Key) is { Dead: true }, $"the response attacked again after a return ({reattacks} of {throws})");
+    }
+
+    // ARC-TECHNOLOGY-1635 (TT15): a trap's shot (script 30002) from a scenery, portal or trap object 3..8 cells from the hero, fired through the cast host as a trap would: it flies as a projectile and hurts the hero by
+    // the drawn amount only where it meets them; a hero that left the line is not struck; a shot in flight survives a save and a load and strikes as the live one did.
+    [TestMethod, TestCategory("RealData")]
+    public void A_traps_shot_flies_strikes_and_survives_a_save()
+    {
+        if (Open(spells: true) is not { } scene) return;
+        var (world, target, hero) = scene;
+        var lines = world.LineOfFireNow()!;
+        var shooter = world.Area.Snapshot.Objects.Where(r => r.Scope == AreaScope.Core && r.Type is 1 or 3 or 17 && r.WorldX is not null && r.WorldY is not null && world.SpellCastMap.IdOf(r.Key) is not null)
+            .Select(r => (Row: r, Cell: At(r)))
+            .Where(c => ProjectileRules.Distance(c.Cell, hero) is >= 3 and <= 8 && lines.Contains(c.Cell))
+            .OrderByDescending(c => ProjectileRules.Distance(c.Cell, hero)).ThenBy(c => world.SpellCastMap.IdOf(c.Row.Key), StringComparer.Ordinal)
+            .Select(c => ((AreaObjectRecord Row, CellCoord Cell)?)c).FirstOrDefault();
+        Assert.IsNotNull(shooter, "a scenery, portal or trap object stands 3..8 cells from the hero");
+        var (row, shooterCell) = shooter.Value;
+        var id = world.SpellCastMap.IdOf(row.Key)!;
+        var aside = Shootings(world, target, 3, 6).Take(40).ToArray().Where(c =>
+        {
+            double ax = hero.X - shooterCell.X, ay = hero.Y - shooterCell.Y, length = Math.Sqrt(ax * ax + ay * ay);
+            return Math.Abs((c.X - shooterCell.X) * ay - (c.Y - shooterCell.Y) * ax) / length >= 2.0;
+        }).Select(c => (CellCoord?)c).FirstOrDefault();
+        // The trap's counters: no spell, the shooter's tag 5, amounts 1..2 (the hero is healed between the parts).
+        var firing = new SessionTrapFiring(id, SessionSpellCaster.Hero, TrapRules.NativeRun(30002, TrapRules.NonmagicalFlag)!.Value, unchecked((int)(5u << 16 | 2u << 8 | 1u)), 0)
+        {
+            Shooters = [new(id, TrapEffectRules.ShooterScript, unchecked((int)(5u << 16)))],
+        };
+        int HeroHp() => world.Session.QueryHeroLife()!.Status.HitPoints;
+        SessionTrapVictim Fire()
+        {
+            world.Flights.TrapShotLaunches.Clear(); world.Flights.TrapShotEnds.Clear();
+            var fired = world.FireTrapShot(firing);
+            Assert.IsTrue(fired.Hit == SessionTrapHit.InFlight && world.Flights.TrapShotLaunches.Count == 1 && world.ProjectilesInFlight == 1 && world.Session.QueryShotsInFlight().Count == 1,
+                $"the shot flies as a projectile ({fired.Hit}, {world.ProjectilesInFlight} in flight)");
+            return fired;
+        }
+        void Flown()
+        {
+            Fly(world, 1200);
+            Assert.IsTrue(world.ProjectilesInFlight == 0 && world.Session.QueryShotsInFlight().Count == 0, "the missile ended");
+        }
+
+        Heal(scene);
+        Stand(scene, hero);
+        var hp = HeroHp();
+        var struck = Fire();
+        Assert.IsTrue(HeroHp() == hp && world.Flights.TrapShotEnds.Count == 0, "no damage and no strike while it flies");
+        Flown();
+        var end = world.Flights.TrapShotEnds.Single();
+        Assert.IsTrue(end is { Strike: ProjectileStrikeKind.Target, Struck: SessionSpellCaster.Hero, Hit: SessionTrapHit.Damaged }, $"the missile struck the hero where it met it ({end.Strike}:{end.Struck} {end.Hit})");
+        Assert.AreEqual(struck.Amount, hp - HeroHp(), "for the drawn amount");
+
+        // A hero that left the line is not struck.
+        Assert.IsNotNull(aside, "a standable cell lies two cells off the line");
+        Heal(scene);
+        hp = HeroHp();
+        Fire();
+        Stand(scene, aside.Value);
+        Flown();
+        var passed = world.Flights.TrapShotEnds.Single();
+        Assert.IsTrue(passed.Struck != SessionSpellCaster.Hero && HeroHp() == hp, $"the hero that left the line was not struck ({passed.Strike}:{passed.Struck ?? "none"})");
+
+        // A shot in flight is saved, and after the load strikes as the live one did.
+        for (var tries = 0; ; tries++)
+        {
+            Heal(scene);
+            Stand(scene, hero);
+            hp = HeroHp();
+            Fire();
+            world.Frames(2);
+            if (world.ProjectilesInFlight == 1 || tries >= 4) break;
+        }
+        Assert.AreEqual(1, world.ProjectilesInFlight, "the shot to save still flies");
+        var entity = world.ProjectileHostNow().Projectiles[0].Entity;
+        var shot = new SessionShot(world.Flights.TrapShotLaunches[0].Shot);
+        var directory = Directory.CreateTempSubdirectory("quest-trap-shot-").FullName;
+        try
+        {
+            var slot = world.QuickSave(directory);
+            var atSave = world.Session.QueryProjectile(entity);
+            var facts = world.Session.QueryTrapShot(shot);
+            Assert.IsTrue(atSave?.Flight is not null && facts is not null && world.Session.Capture().Flights.TrapShots.Count == 1, "the snapshot holds the shot, its projectile and its flight");
+            Flown();
+            var live = world.Flights.TrapShotEnds.Single();
+            var liveHp = HeroHp();
+            var running = world.Session;
+            world.Load(slot);
+            world.StartAi();
+            Assert.AreNotSame(running, world.Session);
+            Assert.AreEqual(facts, world.Session.QueryTrapShot(shot), "after the load the shot is the saved one");
+            Assert.AreEqual(atSave, world.Session.QueryProjectile(entity), "and so is its projectile");
+            world.Flights.TrapShotEnds.Clear();
+            for (var frames = 0; frames < 800 && (world.Flights.TrapShotEnds.Count == 0 || world.ProjectilesInFlight > 0); frames++) world.Frames(1);
+            var restored = world.Flights.TrapShotEnds.Single();
+            Assert.AreEqual((live.Strike, live.Struck, live.Hit), (restored.Strike, restored.Struck, restored.Hit), "the restored shot ends as the live one");
+            Assert.AreEqual(liveHp, HeroHp());
+            Assert.AreEqual(0, world.Session.QueryShotsInFlight().Count);
+            Assert.AreEqual(0, world.Session.QueryProjectiles().Count);
+        }
+        finally { Directory.Delete(directory, true); }
     }
 }

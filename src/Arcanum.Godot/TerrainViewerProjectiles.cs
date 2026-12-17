@@ -121,12 +121,8 @@ public partial class TerrainViewerApp
 
 
 
-    // ARC-COMBAT-3666 (the ranged smoke): the AI host is built for a returned boomerang's response and retired after it.
-    private protected bool _aiLentForReturnSelfTest;
-
-    // The attacker as the rules compare it (the hero has no map row; nothing on a tile is this object) and the stand-in shooter of a trap's shot (ARC-DEV-4515: both moved to the projectile rules).
+    // The attacker as the rules compare it (the hero has no map row; nothing on a tile is this object; ARC-DEV-4515: moved to the projectile rules).
     private static AreaObjectRecord HeroRow => AreaProjectileFlights.HeroRow;
-    private static AreaObjectRecord TrapShooterStandIn => AreaProjectileFlights.TrapShooterStandIn;
 
     /// <summary>
     /// ARC-COMBAT-1140: what follows an NPC's shot that struck an object or a wall (the AI host's <see cref="AreaAiScene.ObjectStruck"/>, or the arrow's landing): the floaters over the object, the status line, the trap and BUST script
@@ -293,7 +289,7 @@ public partial class TerrainViewerApp
         }
 
         public void Log(string line) => GD.Print(line);
-        public AreaObjectRecord? TrapShotRow(string entity) => app._spellCastMap?.Row(entity);
+        public AreaSpellCastMap? CastMap => app._spellCastMap;
         public void FlightPace(int stepsPerTick) => RecordForSelfTest(app.ProjectileStepsForSelfTest, stepsPerTick);
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) => app.RunThrownItemScript(projectile, item, tile, point, target);
         public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result) => app.NpcObjectHit(shooter, row, target, result);
@@ -321,7 +317,6 @@ public partial class TerrainViewerApp
         public void InterruptForRound() => app.InterruptForRound();
         public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) =>
             app.HeroStartsAttackBack(critter is { Build.Combat: { } combat } ? new(critter, combat, null) : new(thing!, null));
-        public ProjectileCrossResult TrapShotEnd(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord? struck) => app.TrapShotEnd(projectile, kind, struck);
 
         // ---- IHeroStrikeLive: the hero's melee and wall blows (ARC-DEV-4761) ----
         public AreaProjectileFlights Flights => app.Flights;
@@ -350,13 +345,5 @@ public partial class TerrainViewerApp
         }
         public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt) => app.FinishCritterHit(struck, result, selfHitReachesTaunt: selfHitReachesTaunt);
         public void LineStruck(string entity) => app._lineOfFireStruck = entity;
-
-        public void WhileAiLent(Action respond)
-        {
-            var lent = app._aiLentForReturnSelfTest && !app._aiForSmoke;
-            if (lent) app._aiForSmoke = true;
-            try { respond(); }
-            finally { if (lent) { app._aiForSmoke = false; app.RetireAiHost(); app._aiHostStamp = null; } }
-        }
     }
 }
