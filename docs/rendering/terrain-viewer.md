@@ -3793,6 +3793,11 @@ Not done: the original drops a close request during a movie or a slide show unas
 over a movie or a death show too (PROJECT). The owner's QA overlay key is Ctrl+Q ([issue #2270](https://github.com/Simarglok/arcanum-steamwoven/issues/2270):
 the first play-test "crash" was a Cmd+Q closing the game). The `report` smoke stage drives the question (ask, no, yes, held key, setting off).
 
+**SIGTERM** (ARC-DEV-3429, not on Windows): `TerminationSignal` takes the signal from the .NET runtime, whose default calls `exit()` on its own
+thread while the engine runs and hung the macOS package, and quits from the main loop with exit code 143. No close request is sent, so no
+question is asked and nothing is saved on the player's behalf; the exit writes only what every quit writes. A restarted process (separate
+rendering thread, profiling) registers its own.
+
 ## Follower Skills (ARC-COMBAT-1777)
 
 Follower Skills slice 2 (ledger PL5, SP3, OH4; the chooser 0x4C9050, its setting getter 0x4C8FA0). The Game page's seventh row (`AreaOption.FollowerSkills`, settings-file line `follower skills`, default on, `AreaGameSettings.FollowerSkills`) switches it. With it on and no Ctrl key held
