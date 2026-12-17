@@ -572,20 +572,28 @@ public sealed class AreaAiRouteTests
     }
 
     // ARC-WORLD-1837 (ledger TT20, VA18, FM1): a script's teleport of an NPC alone is a request in the session's one slot; the object moves at the ping, where the host stands it on the cell.
-    // ARC-WORLD-4812 (exe 0x4D3380, 0x4D3460, 0x4D39A0, 0x43E770): the original tests no off flag on the way, so a switched-off NPC is moved and stays off on its new cell.
+    // ARC-WORLD-4812 (exe 0x4D3380, 0x4D3460, 0x4D39A0, 0x43E770): the original tests no off flag on the way (the move tests only the destroyed bit 0x1), so a switched-off NPC is moved and stays off on its new cell; a destroyed one is not.
+    // The removal state is the real one (AreaObjectTargets over the row's flags), not a hardcoded set.
     [TestMethod]
-    public void A_scripts_teleport_of_a_switched_off_npc_places_it_on_the_cell()
+    [DataRow(2u, true)]
+    [DataRow(3u, false)]
+    public void A_scripts_teleport_of_an_npc_the_map_data_stores_off_places_it_unless_it_is_also_destroyed(uint flags, bool placed)
     {
-        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), removed: () => new HashSet<AreaObjectKey> { Key(0) });
+        var row = Npc(0, [], 0, (1, 1), (1, 1)) with { EffectiveFields = [.. Npc(0, [], 0, (1, 1), (1, 1)).EffectiveFields.Select(f => f.Slot == 18 ? Field(18, flags) : f)] };
+        var scene = Open(row, adjust: (session, s) =>
+        {
+            var targets = new AreaObjectTargets(Map, [row], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null);
+            return s with { IsRemoved = key => targets.IsGone(session, key) };
+        });
         var target = new CellCoord(20, 20);
-        Assert.IsTrue(scene.Host.Gone(scene.Npc), "the NPC is switched off");
+        Assert.IsTrue(scene.Host.Gone(scene.Npc), "off in its map data");
         Assert.IsNull(scene.Host.ScriptTeleportRefusal(scene.Npc, target));
         Assert.AreEqual("queued", scene.Host.RequestScriptTeleport(scene.Npc, target, ChangeOfPlaceFlags.None, 0));
         Assert.IsTrue(scene.Host.FlushHomecomings());
         Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, scene.Session.ProcessChangeOfPlace(new SameMapPing()).Status);
-        StringAssert.Contains(scene.Host.PlaceTeleported(scene.Npc, target), "->");
-        Assert.AreEqual(target, Cell(scene));
-        Assert.IsTrue(scene.Host.Gone(scene.Npc), "it stays off");
+        var result = scene.Host.PlaceTeleported(scene.Npc, target);
+        if (placed) { StringAssert.Contains(result, "->"); Assert.AreEqual(target, Cell(scene)); }
+        else { StringAssert.Contains(result, "gone or dead"); Assert.AreEqual(NpcCell, Cell(scene)); }
     }
 
     [TestMethod]

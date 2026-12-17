@@ -438,7 +438,9 @@ public sealed partial class AreaAiHost
     private bool GoneForTeleport(string npc)
     {
         if (!Gone(npc)) return false;
-        if (!TryNpc(npc, out _)) return true;
+        if (!TryNpc(npc, out var row)) return true;
+        // The destroyed bit (0x1) of the row's map data, as the script host's own test (AlreadyDestroyed) reads it: the session's removal alone does not see it.
+        if (row.Row.EffectiveFields.FirstOrDefault(f => f.Slot == 18) is { Presence: AreaPresence.Value, Number: { } flags } && (flags & 1) != 0) return true;
         var map = new SessionMapId(_scene.RuntimeMap);
         return AreaUseScriptHost.Destroyed(_session, _scene.RuntimeMap, npc)
             || _session.QueryMapChange(map, AreaCompanionPlacement.MapKey(npc)) is { } away and >= 1 && away != _scene.RuntimeMap;
