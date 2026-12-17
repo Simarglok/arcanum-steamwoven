@@ -61,7 +61,7 @@ public partial class AreaBarterPanel : CanvasLayer
     private AreaRoundView _roundView = null!;
     private StyleBoxFlat _diagnosticStyle = null!;
     private readonly StyleBoxEmpty _originalStyle = new();
-    private (AreaInventoryView Inventory, AreaBarterFrame Frame)? _art;
+    internal (AreaInventoryView Inventory, AreaBarterFrame Frame)? _art;
     /// <summary>ARC-UI-1925: puts an item on the cursor (the occupant of a slot a wear move took out, as the own window's swap does).</summary>
     public void Hold(AreaInventoryHeld? held) => _area.Hold(held);
     public bool IsOpen => Visible;

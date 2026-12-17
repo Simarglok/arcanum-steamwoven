@@ -21,9 +21,13 @@ internal static class AreaKitFixturesProbes
     /// <summary>Where <see cref="Draw"/> last laid the fixture <paramref name="id"/> since <see cref="ResetForSelfTest"/>, in units; null when it did not.</summary>
     internal static Rect2? PlaceForSelfTest(string id) => AreaKitFixtures.DrawnAt.TryGetValue(id, out var place) ? place : null;
 
+    /// <summary>ARC-UI-4716: every place the fixture <paramref name="id"/> was laid since <see cref="ResetForSelfTest"/>, for a part drawn more than once.</summary>
+    internal static IReadOnlyCollection<Rect2> PlacesForSelfTest(string id) => AreaKitFixtures.DrawnPlaces.TryGetValue(id, out var places) ? places : [];
+
     internal static void ResetForSelfTest()
     {
         AreaKitFixtures.Drawn.Clear();
         AreaKitFixtures.DrawnAt.Clear();
+        AreaKitFixtures.DrawnPlaces.Clear();
     }
 }

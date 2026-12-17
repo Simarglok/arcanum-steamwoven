@@ -10,7 +10,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from tools.steamwoven_ui import centring_check, pngio, socket_check
+from tools.steamwoven_ui import centring_check, pngio, ring_kit, socket_check
 
 # A part whose socket is the middle of its frame, with overlay states (the bar's round button, 39 units).
 PART = next(p for p in socket_check.socketed() if p.name == "plate.combat_button")
@@ -446,6 +446,41 @@ class MenuRingTest(unittest.TestCase):
         source = (Path(centring_check.__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text()
         found = {name: (float(x), float(y)) for name, x, y in re.findall(r"(MenuBackDisc|MenuNextDisc) = \((-?[\d.]+), (-?[\d.]+)\)", source)}
         self.assertEqual({"MenuBackDisc": centring_check.BUTTON_DOMES[323], "MenuNextDisc": centring_check.BUTTON_DOMES[321]}, found)
+
+
+class CycleRingTest(unittest.TestCase):
+    """ARC-UI-4716: the follower barter's cycle buttons have a ring each, measured to the dome of the art."""
+
+    def test_the_cycle_ring_is_listed_with_its_two_buttons_and_their_domes(self):
+        self.assertEqual((757, 758), centring_check.RINGS["hardware.cycle_ring"])
+        self.assertNotIn("hardware.cycle_ring", centring_check.STRICT_RINGS)
+        for art in (757, 758):
+            dome = ring_kit.ORIGINAL_DOME[art]
+            self.assertEqual(23, centring_check.BUTTON_UNITS[art])
+            self.assertAlmostEqual(dome[0] - 11.5, centring_check.BUTTON_DOMES[art][0], places=6)
+            self.assertAlmostEqual(dome[1] - 11.5, centring_check.BUTTON_DOMES[art][1], places=6)
+
+    def test_a_cycle_ring_on_the_dome_passes_and_one_off_it_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "captures").mkdir()
+            (root / "baked" / "x1").mkdir(parents=True)
+            side = 120
+            ring = pngio.Image(side, side, bytearray(side * side * 4))
+            for y in range(side):
+                for x in range(side):
+                    if 40 <= math.hypot(x + 0.5 - 60, y + 0.5 - 60) <= 56:
+                        ring.data[(y * side + x) * 4:(y * side + x) * 4 + 4] = bytes((180, 130, 50, 255))
+            pngio.write(root / "baked" / "x1" / "hardware.cycle_ring.png", ring)
+            unit = 2.4
+            for art in (757, 758):
+                for off, passed in ((0.0, True), (2.0, False)):
+                    button = {"label": f"art {art}", "x": 100.0, "y": 50.0, "w": 23 * unit, "h": 23 * unit}
+                    dx, dy = ring_kit.ORIGINAL_DOME[art]
+                    layer = {"label": "hardware.cycle_ring", "x": 100.0 + dx * unit - 15 * unit + off, "y": 50.0 + dy * unit - 15 * unit, "w": 30 * unit, "h": 30 * unit}
+                    (root / "captures" / "barter.json").write_text(json.dumps({"schema": 1, "window": "barter", "size": [2560, 1440], "step": "x1", "kit": [layer], "art": [button]}))
+                    rows = centring_check.check_rings(root / "captures", root / "baked", {})[0]
+                    self.assertEqual([passed], [r.passed for r in rows], (art, off, rows))
 
 
 class SheetTabRingTest(unittest.TestCase):
