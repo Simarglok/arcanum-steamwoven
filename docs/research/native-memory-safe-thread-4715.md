@@ -22,7 +22,7 @@ than 23 minutes, a growth below the noise given below, managed (.NET) memory.
   added about 190 MiB over the same 14 minutes.
 - **What filled during the walk run** (60 s to 521 s, +53.0 MiB): +50.0 MiB are blocks the heap tool lists as
   `non-object from Arcanum Steamwoven`, the engine binary's own allocations (it has no symbols); +1.9 MiB Metal
-  textures; +1.1 MiB .NET code-compilation structures. From 521 s to 1346 s the total changed by +1.1 MiB.
+  textures; all other classes together +1.1 MiB net. From 521 s to 1346 s the total changed by +1.1 MiB.
 - **Process footprint** (`footprint`) did not rise: idle 2 260 MB at 60 s and 2 018 MB at the end, walk 2 479 and
   2 144 MB.
 - **The #4696 leak is absent:** the last samples hold 1-2 `AGXG16XFamilyCommandBuffer` and 2-3 `CAMetalDrawable`.
@@ -38,8 +38,9 @@ measurement scaffold, without the .NET allocation event listener and the per-vie
   2026-12-17), built by `tools/local_dev/package.py mac --ref <sha> --no-fetch --no-smoke --output <scratch>` through
   `./arcanum run --kind export`. The scaffold is the [4700 load scenario](render-thread-cost-4700.md#inputs) (load a
   save, walk, scroll, open the inventory) without its allocation listener, draw hooks and render-time queries.
-- Machine: M4 Pro, 24 GB, macOS 27.2.1, exclusive fullscreen at 2560 x 1440, vsync off and no frame cap (131-175
-  frames a second per phase, the heap samples' own stalls included).
+- Machine: M4 Pro, 24 GB, macOS 27.2.1, exclusive fullscreen at 2560 x 1440, vsync off and no frame cap (60.9-179.9
+  frames a second per phase, the sampler's own stalls included: about 3 s a heap sample and 17 s a `malloc_history`
+  call).
 - Own user folder `Arcanum Steamwoven Perf4715`, a clone of the player's folder with the launcher hidden and
   fullscreen, its settings restored from one copy before each run; HD look.
 - Game: `MallocStackLogging=lite`, `--render-thread safe --audio-driver Dummy -- --skip-startup-movies --render-thread-restart`.
@@ -48,7 +49,8 @@ measurement scaffold, without the .NET allocation event listener and the per-vie
   requests were accepted and none refused.
 - One `./arcanum run --kind solo` ticket for both runs (2 843 s), with `caffeinate`.
 - Sampling: `heap -s <pid>` and `footprint <pid>` about every 63 s from the load; "All zones" MiB and blocks are the
-  sums of the class rows of `heap -s`. Fitted slopes are least squares over the samples named.
+  sums of the class rows of `heap -s`. Also one `malloc_history -callTree` of the live blocks at about 250 s and one
+  in the last phase of each run, not analysed. Fitted slopes are least squares over the samples named.
 
 ## Repeating it
 
