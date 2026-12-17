@@ -114,9 +114,9 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-COMBAT-017: the throw of the wielded weapon when it "default throws" (weapon flag 0x200, ledger RH2), with its stored
     /// weight: the smoke's lent one, else the wielded kit item's; null for a weapon that stays in the hand.</summary>
-    private SessionThrow? HeroThrow(AttackGoal goal) =>
+    private SessionThrow? HeroThrow(AreaHeroAttackGoal goal) =>
         // ARC-COMBAT-018: the throw's target location is the goal target's tile, from which a missed throw scatters (TW1, RH2).
-        HeroDefaultThrowWeight() is { } w ? new(w) { Target = GoalTile(goal) } : null;
+        HeroDefaultThrowWeight() is { } w ? new(w) { Target = goal.Tile } : null;
 
     /// <summary>ARC-COMBAT-2524: the stored weight of the wielded weapon when it "default throws" (the smoke's lent one, else the wielded kit item's); null for a weapon that stays in the hand.</summary>
     private int? HeroDefaultThrowWeight() =>
@@ -131,9 +131,6 @@ public partial class TerrainViewerApp
     private Arcanum.Simulation.Ai.Loudness KitItemNoise(string entity) =>
         _areaSession is { } owner && _inventoryHost?.WeaponNoise(owner, entity, _areaKitDurability) is { } noise ? noise : Arcanum.Simulation.Ai.Loudness.Normal;
 
-    // The goal target's tile (its map data's cell; NPCs do not move here).
-    private static CellCoord GoalTile(AttackGoal goal) => new(checked((int)goal.Row.WorldX!.Value), checked((int)goal.Row.WorldY!.Value));
-
     // The wielded kit item's number (1-based), or null when the hero wields nothing from its kit.
     private int? WieldedKitNumber() =>
         _areaSession?.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon) is { } wielded
@@ -146,17 +143,6 @@ public partial class TerrainViewerApp
     /// on the action frame.</summary>
     private (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) =>
         RangedPath(hero) && HeroMissileArt() is { } art ? (art, HeroReach(hero)) : null;
-
-    /// <summary>
-    /// ARC-COMBAT-016: the session's shot leaves the hero's tile for the goal target's tile (the destination stays the target's tile
-    /// after a line-of-fire redirect, ledger PF2); <see cref="AreaProjectileFlights.FlyHeroShot"/> flies it. ARC-COMBAT-017: a thrown item flies to its thrown range (PF9) and lands where the
-    /// projectile ends. ARC-COMBAT-018: a missed throw flies to its <paramref name="scatter"/> tile without a target, free from the
-    /// start, and lands where it ends.
-    /// </summary>
-    private void LaunchProjectile(AttackGoal goal, SessionShot shot, (int Art, int Range) weapon, AttackResolution resolution, AreaObjectRecord target,
-        AttackGoal? critter, AreaObjectAttackTarget? obj, CellCoord? scatter, int? weaponPrototype) =>
-        Flights.FlyHeroShot(shot, scatter ?? GoalTile(goal), unchecked((uint)weapon.Art), false, weapon.Range,
-            resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit, target, critter is null ? null : new HeroShotCritter(critter.Target!, critter.Aim), obj, scatter is not null, weaponPrototype: weaponPrototype);
 
     /// <summary>
     /// ARC-COMBAT-016, per frame: the projectiles' runs step in the frame step (the router hands them to the host: a tick of steps every 35 ms of the
@@ -193,7 +179,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result)
     {
-        if (target is not null) FinishObjectHit(null, target, result, ranged: true, byHero: false, attacker: shooter);
+        if (target is not null) FinishObjectHit(target, result, ranged: true, byHero: false, attacker: shooter);
         else
         {
             _attackNotice = "an NPC's shot struck a wall: " + AreaObjectTargets.Describe(result);
@@ -297,7 +283,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-4515: the viewer as the host program of the projectile rules (<see cref="AreaProjectileFlights"/>): the shown session and map, its hosts and the effects a flight has on the screen.</summary>
-    private sealed class ProjectileLive(TerrainViewerApp app) : IProjectileLive
+    private sealed class ProjectileLive(TerrainViewerApp app) : IHeroStrikeLive
     {
         public GameSessionOwner? Session => app._areaSession;
         public int Map => app.CurrentAreaMap;
@@ -369,7 +355,7 @@ public partial class TerrainViewerApp
         public AreaCombatTarget? TargetOf(AreaObjectKey key) => app.AreaTargetOf(key);
         public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, string? thrownItem) =>
             app.FinishCritterHit(new(target, target.Build.Combat!, null), result, aimed, selfHitReachesTaunt, thrownItem);
-        public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result) => app.FinishObjectHit(null, target, result, true);
+        public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result) => app.FinishObjectHit(target, result, true);
         public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result)
         {
             app._attackNotice = "the shot struck a wall: " + AreaObjectTargets.Describe(result);
@@ -380,6 +366,34 @@ public partial class TerrainViewerApp
         public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) =>
             app.HeroStartsAttackBack(critter is { Build.Combat: { } combat } ? new(critter, combat, null) : new(thing!, null));
         public ProjectileCrossResult TrapShotEnd(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord? struck) => app.TrapShotEnd(projectile, kind, struck);
+
+        // ---- IHeroStrikeLive: the hero's melee and wall blows (ARC-DEV-4761) ----
+        public AreaProjectileFlights Flights => app.Flights;
+        public (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) => app.ShotFlight(hero);
+        public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => app.HeroThrow(goal);
+        public Arcanum.Simulation.Ai.Loudness WeaponNoise(GameSessionOwner owner) => app.HeroWeaponNoise(owner);
+        public int? WeaponPrototype(GameSessionOwner owner, string? thrownItem) => app.HeroWeaponPrototype(owner, thrownItem);
+        public void BeforeCritterStrike(GameSessionOwner owner)
+        {
+            // ARC-TECHNOLOGY-3869 smoke seam: a smoke whose shot must hit sets the session's random stream at the action frame, as the held throw's (the stream's draws before it are not the smoke's to count).
+            if (app._heroAttackSeedForSelfTest is { } seed) { owner.RestoreRandom(new SessionRandomState(seed, 0)); app._heroAttackSeedForSelfTest = null; }
+        }
+        public void Swung(AreaHeroAttackGoal goal, int? weaponPrototype) => app.HeroWeaponEffect(WeaponHitEffectRules.Swing, goal.Octant, weaponPrototype);
+        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged) => app.FinishObjectHit(target, result, ranged);
+        public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result)
+        {
+            app.HeroWeaponWornOut(result.Wear, wall, false);
+            app.HeroOutOfAmmunition(result.Resolution?.Refusal, wall, false);
+        }
+        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine) => app.FinishWallHit(wall, result, byLine);
+        public void ShotPending(SessionAttackResult? critter)
+        {
+            if (critter is not null) app._lastCritterAttackForSelfTest = critter;
+            app.SyncAreaInventory();
+            app.RefreshAreaStatus();
+        }
+        public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt) => app.FinishCritterHit(struck, result, selfHitReachesTaunt: selfHitReachesTaunt);
+        public void LineStruck(string entity) => app._lineOfFireStruck = entity;
 
         public void WhileAiLent(Action respond)
         {

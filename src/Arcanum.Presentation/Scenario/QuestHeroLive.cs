@@ -156,6 +156,8 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void CancelApproaches(string why) { }
     public void CancelOrdinary(string why) { }
     public HeroClickFacts ClickFacts(string target, bool alt, bool shift) =>
+        // ARC-DEV-4761: the hero's attack goal names its target "atk:".
+        target.StartsWith("atk:", StringComparison.Ordinal) && AttackGoal?.Invoke() is { } attack ? AreaHeroClickFacts.Attack(true, attack, alt, shift) :
         _inventoryTarget?.Invoke(target) is { } found ? AreaHeroClickFacts.Inventory(true, false, found, SpokenWithDead, alt, shift)
         : _cellOf(target) is null ? new(true, false, false, false, false, HeroClickTarget.Other, Alt: alt, Shift: shift)
         : AreaHeroClickFacts.Speaker(true, false, !SilentDead(target), _session.QueryNpcDead(target), alt, shift);
@@ -178,6 +180,19 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     internal Func<string, CellCoord, bool>? ThrowAction { get; set; }
     Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginThrow(string item, CellCoord tile) => ThrowSwing;
     bool IHeroPorts.HeroThrowItem(string item, CellCoord tile) => ThrowAction?.Invoke(item, tile) ?? false;
+
+    // ---- IHeroPorts: the attack goals 18 and 19 (ARC-DEV-4761); null until the world asks for an attack ----
+    internal Func<AreaHeroAttackGoal?>? AttackGoal { get; set; }
+    internal IHeroPorts? AttackPorts { get; set; }
+    AiHeroAttackTarget? IHeroPorts.AttackTarget(string target) => AttackPorts?.AttackTarget(target);
+    bool IHeroPorts.AttackPossible(string target) => AttackPorts?.AttackPossible(target) ?? false;
+    bool IHeroPorts.InAttackReach(string target) => AttackPorts?.InAttackReach(target) ?? false;
+    CellCoord? IHeroPorts.AttackApproachTile(string target) => AttackPorts?.AttackApproachTile(target);
+    bool IHeroPorts.AttackWalkInReach(string target) => AttackPorts?.AttackWalkInReach(target) ?? false;
+    Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginAttack(string target) => AttackPorts?.HeroBeginAttack(target);
+    void IHeroPorts.HeroAttackHit(string target) => AttackPorts?.HeroAttackHit(target);
+    bool IHeroPorts.HeroAttackRepeats(string target) => AttackPorts?.HeroAttackRepeats(target) ?? false;
+    void IHeroPorts.AttackEnds(string target, AiExecutorReason reason) => AttackPorts?.AttackEnds(target, reason);
 
     // ---- IHeroPorts: the speakers ----
 
