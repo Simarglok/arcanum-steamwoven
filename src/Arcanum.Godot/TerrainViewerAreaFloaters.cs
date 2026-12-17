@@ -4,7 +4,6 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
-using Arcanum.Simulation.Ai;
 using Arcanum.World;
 using Godot;
 
@@ -17,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 // NPC where it stands now, an object on its cell. The lines belong to the shown map: a new scene drops them.
 public partial class TerrainViewerApp
 {
-    private protected const string HeroFloater = AiSchedulerRules.Pc;
+    private protected const string HeroFloater = AreaFloaterDecisions.Hero;
     private protected AreaFloaterLayer? _floaters;
     private protected object? _floaterScene;
     // An owner's cell when the line was made, for an object no live lookup finds.
@@ -50,17 +49,13 @@ public partial class TerrainViewerApp
         return _combatTexts;
     }
 
-    /// <summary>A critter's side for its floater colour: the PC, a companion the PC leads, anyone else.</summary>
     private FloaterSide FloaterSideOf(string entity) =>
-        entity == HeroFloater ? FloaterSide.Pc : _areaSession?.QueryCompanion(entity).LedByPc == true ? FloaterSide.PcFollower : FloaterSide.Other;
+        AreaFloaterDecisions.SideOf(entity, other => _areaSession?.QueryCompanion(other).LedByPc == true);
 
     /// <summary>The floaters of an attack on a critter by <paramref name="attacker"/> on <paramref name="target"/> (entities, or the
     /// hero's <see cref="HeroFloater"/>).</summary>
-    private protected void FloatCritterAttack(SessionAttackResult result, string attacker, string target)
-    {
-        var hit = AreaCombatFloaters.Of(result, FloaterSideOf(attacker), FloaterSideOf(target));
-        Float(hit, attacker, result.Recipient == Arcanum.Simulation.Combat.DamageRecipient.Attacker ? attacker : target);
-    }
+    private protected void FloatCritterAttack(SessionAttackResult result, string attacker, string target) =>
+        Float(AreaFloaterDecisions.Critter(result, attacker, target, FloaterSideOf));
 
     /// <summary>The floaters of the hero's attack on an object (a door, window, container, scenery, trap or item; a wall without a
     /// row), its lines over the object's cell.</summary>
@@ -68,9 +63,7 @@ public partial class TerrainViewerApp
     {
         // A portal's or scenery's entity names no inventory row: its cell comes from its map row.
         if (row is { WorldX: not null, WorldY: not null }) _floaterCells[target] = LiveWorldCell(row);
-        // ARC-COMBAT-1140: an NPC's arrow on an object is that NPC's attack (its side colours the lines); the hero's otherwise.
-        var hit = AreaCombatFloaters.Of(result, attacker is null ? FloaterSide.Pc : FloaterSideOf(attacker));
-        Float(hit, attacker ?? HeroFloater, result.Life is null ? target : attacker ?? HeroFloater);
+        Float(AreaFloaterDecisions.Object(result, target, attacker, FloaterSideOf));
     }
 
     /// <summary>ARC-COMBAT-1138: the damage line of an object (or a ground item) that damage without an attacker reached (a spell, a trap, a burn, a
@@ -78,23 +71,22 @@ public partial class TerrainViewerApp
     private void FloatObjectDamage(string target, AreaObjectRecord? row, CombatFloaterHit hit)
     {
         if (row is { WorldX: not null, WorldY: not null }) _floaterCells[target] = LiveWorldCell(row);
-        Float(hit, HeroFloater, target);
+        Float(AreaFloaterDecisions.ObjectDamage(target, hit));
     }
 
-    private void Float(CombatFloaterHit? hit, string attacker, string struck)
+    private void Float(AreaFloat line)
     {
-        if (hit is null || _readyMode != TerrainViewerMode.Area || _readyArea is null) return;
-        var floaters = CombatFloaters.Of(hit, _gameSettings.Floats, CombatTexts().Text);
+        if (line.Hit is null || _readyMode != TerrainViewerMode.Area || _readyArea is null) return;
+        var floaters = AreaFloaterDecisions.Lines(line, _gameSettings.Floats, CombatTexts().Text);
         if (floaters.Count == 0) return;
         var layer = FloaterLayer();
         DropFloatersOfOldScene(layer);
-        foreach (var floater in floaters)
+        foreach (var (owner, floater) in floaters)
         {
-            var owner = floater.Over == FloaterOver.Attacker ? attacker : struck;
             if (FloaterCell(owner) is { } cell) _floaterCells[owner] = cell;
             if (!layer.Field.Add(owner, floater.Text, floater.Color)) GD.Print($"ARC-UI-021 floater refused owner={owner} (field full)");
         }
-        GD.Print($"ARC-UI-021 floaters attacker={attacker} struck={struck} level={_gameSettings.Floats} lines={string.Join("|", floaters.Select(f => $"{f.Over}:{f.Color}:{f.Text}"))}");
+        GD.Print($"ARC-UI-021 floaters attacker={line.Attacker} struck={line.Struck} level={_gameSettings.Floats} lines={string.Join("|", floaters.Select(f => $"{f.Floater.Over}:{f.Floater.Color}:{f.Floater.Text}"))}");
         layer.Redraw();
     }
 
@@ -120,7 +112,7 @@ public partial class TerrainViewerApp
         DropFloatersOfOldScene(layer);
         if (FloaterCell(owner) is { } cell) _floaterCells[owner] = cell;
         layer.Bubbles.SetTextDuration(_gameSettings.TextDuration);
-        layer.AddBubble(owner, text, owner == HeroFloater ? BubbleColor.Green : BubbleColor.White, BubbleNowMs());
+        layer.AddBubble(owner, text, AreaFloaterDecisions.ColourOf(owner), BubbleNowMs());
         _bubbleGone.Note(owner, BubbleOwnerGone(owner));
         if (persistent) layer.Bubbles.SetLife(owner, TextBubbleRules.Persistent, BubbleNowMs());
         if (!dialogLine) _scriptFloats++;
@@ -147,9 +139,6 @@ public partial class TerrainViewerApp
 
     // ARC-UI-4173: the answer of the last turn of the speaking hero toward its listener; read by the floaters smoke.
     private protected HeroRequestResult? _heroFaceListenerForSelfTest;
-
-    /// <summary>The bubble owner a float line's listener names: the hero's, or the object's entity code; null when the line has no listener.</summary>
-    private static string? ListenerOwner(ScrObjectRef? listener) => listener is not { } object_ ? null : object_.Code == AreaScriptHost.PcCode ? HeroFloater : object_.Code;
 
     /// <summary>The open dialog's speaker as a bubble owner (its entity id), or null.</summary>
     private string? DialogBubbleOwner() => _conversationSpeaker is { } speaker ? AreaConversationState.EntityId(speaker.Row) : null;
@@ -193,14 +182,10 @@ public partial class TerrainViewerApp
     // ARC-UI-2034 (ledger TB16): the last destroyed-or-off state read for each bubble owner.
     private readonly TextBubbleGoneWatch<string> _bubbleGone = new();
 
-    /// <summary>ARC-UI-2034 (TB16): whether the object a bubble floats over has been destroyed or switched off: a map object the session removed (the same set the view and the
-    /// step rules use), or a created critter the session no longer holds. The hero never is; an owner that is no object of the scene is not.</summary>
-    private protected bool BubbleOwnerGone(string owner)
-    {
-        if (owner == HeroFloater || _areaSession is not { } session) return false;
-        if (owner.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal)) return session.QueryCreatedObject(owner) is null;
-        return _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is { } map && map.TryGetRow(owner, out var row) && AreaIsRemoved(row.Key);
-    }
+    /// <summary>ARC-UI-2034 (TB16): <see cref="AreaFloaterDecisions.OwnerGone"/> over the session and the shown map's removed set (the one the view and the step rules use).</summary>
+    private protected bool BubbleOwnerGone(string owner) => _areaSession is { } session && AreaFloaterDecisions.OwnerGone(owner,
+        created => session.QueryCreatedObject(created) is not null,
+        entity => _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is { } map && map.TryGetRow(entity, out var row) && AreaIsRemoved(row.Key));
 
     /// <summary>ARC-UI-2034 (TB16): an object destroyed or switched off takes its bubble with it (the original's object teardown and off-flag setter call the bubble remove, ledger TB16); death removes nothing.</summary>
     private void RemoveBubblesOfGoneObjects(AreaFloaterLayer layer)
@@ -216,29 +201,39 @@ public partial class TerrainViewerApp
         if (removed) layer.Redraw();
     }
 
-    /// <summary>ARC-UI-2034 (TB16): a script's fade (action 103; the original's case clears all first, before its operands are read, in single player, ledger TB16) empties the bubble table; the run's own float lines show after it.</summary>
-    private void ClearBubblesOfScriptFades()
-    {
-        var runs = (_conversationHost?.Scripts.TakeFadeClears() ?? 0) + (_useScriptHost?.Host.TakeFadeClears() ?? 0);
-        if (runs == 0 || _floaters is not { } layer) return;
-        layer.Bubbles.Clear();
-        layer.Redraw();
-        GD.Print($"ARC-UI-2034 fade clear-all runs={runs}");
-    }
+    private protected void TickScriptFloats() => AreaFloaterDecisions.ScriptFloats(new ScriptFloatLive(this));
 
-    private protected void TickScriptFloats()
+    private sealed class ScriptFloatLive(TerrainViewerApp app) : IAreaScriptFloatLive
     {
-        ClearBubblesOfScriptFades();
-        while (_tileScriptFloats.Count > 0)
+        public int TakeFadeClears() => (app._conversationHost?.Scripts.TakeFadeClears() ?? 0) + (app._useScriptHost?.Host.TakeFadeClears() ?? 0);
+
+        /// <summary>ARC-UI-2034 (TB16): a script's fade (action 103; in single player) empties the bubble table.</summary>
+        public void ClearBubbles(int fades)
         {
-            var (tileOwner, tileText, tileListener, tileVoice) = _tileScriptFloats.Dequeue();
-            if (Bubble(tileOwner, tileText, listener: tileListener)) { PlayScriptFloatVoice(tileVoice); GD.Print($"ARC-DEV-298 float owner={tileOwner} floated={_scriptFloats} voice={tileVoice} text={tileText}"); }
+            if (app._floaters is not { } layer) return;
+            layer.Bubbles.Clear();
+            layer.Redraw();
+            GD.Print($"ARC-UI-2034 fade clear-all runs={fades}");
         }
-        if (_conversationHost?.Scripts is not { } scripts) return;
-        foreach (var line in scripts.TakeFloats())
+
+        public bool TryTakeTileLine(out AreaBubbleLine line)
         {
-            var owner = line.Speaker == scripts.Pc ? HeroFloater : line.Speaker.Code;
-            if (Bubble(owner, line.Text, listener: ListenerOwner(line.Listener))) { PlayScriptFloatVoice(line.Voice); GD.Print($"ARC-SCRIPT-050 float owner={owner} floated={_scriptFloats} voice={line.Voice} text={line.Text}"); }
+            line = default;
+            if (!app._tileScriptFloats.TryDequeue(out var tile)) return false;
+            line = new(tile.Owner, tile.Text, tile.Listener, tile.Voice, FromTile: true);
+            return true;
+        }
+
+        public IReadOnlyList<AreaBubbleLine> TakeDialogLines() => app._conversationHost?.Scripts is not { } scripts ? []
+            : [.. scripts.TakeFloats().Select(line => new AreaBubbleLine(line.Speaker == scripts.Pc ? HeroFloater : line.Speaker.Code, line.Text,
+                AreaFloaterDecisions.OwnerOf(line.Listener), line.Voice, FromTile: false))];
+
+        public bool Bubble(AreaBubbleLine line) => app.Bubble(line.Owner, line.Text, listener: line.Listener);
+
+        public void PlayVoice(AreaBubbleLine line)
+        {
+            app.PlayScriptFloatVoice(line.Voice);
+            GD.Print($"{(line.FromTile ? "ARC-DEV-298" : "ARC-SCRIPT-050")} float owner={line.Owner} floated={app._scriptFloats} voice={line.Voice} text={line.Text}");
         }
     }
 
@@ -273,17 +268,18 @@ public partial class TerrainViewerApp
     /// burn's, a script's) floats its lines over the victim as the original's damage function does (CH12), and the experience awards a
     /// spell or a PC-placed trap earned (ARC-DEV-295) show their level-up messages and level the followers like a weapon's.
     /// </summary>
-    private protected void TickCasterDamage()
+    private protected void TickCasterDamage() => AreaFloaterDecisions.DrainCasterDamage(new CasterDamageLive(this));
+
+    private bool CasterCurrent => _spellCaster is { } caster && ReferenceEquals(caster.Owner, _areaSession);
+
+    private sealed class CasterDamageLive(TerrainViewerApp app) : IAreaCasterDamageLive
     {
-        // A caster left over from another session (a quick load) is not drained against the new one.
-        if (_spellCaster is not { } caster || !ReferenceEquals(caster.Owner, _areaSession)) return;
-        foreach (var step in caster.TakeDamageSteps())
-        {
-            var victim = step.Victim == SessionSpellCaster.Hero ? HeroFloater : step.Victim;
-            var attacker = step.Attacker is null ? victim : step.Attacker == SessionSpellCaster.Hero ? HeroFloater : step.Attacker;
-            Float(AreaCombatFloaters.Of(step, FloaterSideOf(victim)), attacker, victim);
-        }
-        foreach (var award in caster.TakeExperienceAwards()) LevelAreaFollowers(award);
+        public bool CasterCurrent => app.CasterCurrent;
+        public IReadOnlyList<SessionSpellDamageStep> TakeDamageSteps() => app._spellCaster!.TakeDamageSteps();
+        public IReadOnlyList<SessionExperienceAward> TakeExperienceAwards() => app._spellCaster!.TakeExperienceAwards();
+        public FloaterSide SideOf(string entity) => app.FloaterSideOf(entity);
+        public void Float(AreaFloat line) => app.Float(line);
+        public void LevelFollowers(SessionExperienceAward award) => app.LevelAreaFollowers(award);
     }
 
     // ARC-AI-1638, ARC-AI-1680 (0x4B4390 asks 0x4AEAB0 inside the damage step, at the moment of each hit):
@@ -294,7 +290,7 @@ public partial class TerrainViewerApp
     private void AskNearDeathOfCastStep(SessionSpellDamageStep step)
     {
         // A caster left over from another session (a quick load) asks nothing against the new one.
-        if (step.FromScript || step.Victim == SessionSpellCaster.Hero || _spellCaster is not { } caster || !ReferenceEquals(caster.Owner, _areaSession)) return;
+        if (!AreaFloaterDecisions.AsksNearDeath(step, CasterCurrent)) return;
         if (FollowerHurt(step.Victim, step.Life) is { } near)
             GD.Print($"ARC-AI-1638 near-death follower={near.Speaker} lines={near.Lines.First}-{near.Lines.Last} at-cast-step attacker={step.Attacker ?? "-"}");
     }
