@@ -187,7 +187,7 @@ which gets the evidence as a comment. Source issues are not closed by this PR.
 4. **#4590 (unresolved):** next check: the same cycles across distinct maps (an encounter, an interior, Dernholm's
    inside) for more than three cycles, with a heap snapshot per cycle compared type by type, and the question whether
    the main menu should release the first game's caches.
-5. **#4153 (unresolved):** next check: the robbery with the plan log on: the player's earlier robbery save, or Doc
+5. **#4153 (resolved by [ARC-DEV-4153](robbery-freezes-4153.md)):** the reproduced stalls match #4579's plans and no longer reproduce on a build holding #4617 and #4664 (not attributed to one fix; the owner's 1036.8 ms frame itself was not identified). Next check was: the robbery with the plan log on: the player's earlier robbery save, or Doc
    Roberts' robbery talk driven first (the Shrouded Hills quest scenario steps), then the same phase table.
 6. **#3421:** nothing to do here; the owner decision is unchanged.
 
