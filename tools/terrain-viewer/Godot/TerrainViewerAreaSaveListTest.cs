@@ -229,8 +229,13 @@ public partial class ViewerToolsApp
                     System.IO.File.WriteAllText(library.Slot("slot0000").Path, "{\"format\":\"arcanum-steamwoven-session\",");
                     OpenSaveList(AreaSaveListMode.Load);
                     var kept = _areaSession;
+                    // ARC-UI-3512: a Delete held across the pending load and released inside it is spent: a later release asks nothing.
+                    InputWorld(new InputEventKey { Keycode = Key.Delete, PhysicalKeycode = Key.Delete, Pressed = true });
                     InventoryKey(Key.Down); InventoryKey(Key.Enter);
+                    InputWorld(new InputEventKey { Keycode = Key.Delete, PhysicalKeycode = Key.Delete, Pressed = false });
                     TickTransitionScreen(100); TickTransitionScreen(100);
+                    InputWorld(new InputEventKey { Keycode = Key.Delete, PhysicalKeycode = Key.Delete, Pressed = false });
+                    Require(_saveList!.Prompt == AreaSavePrompt.None, "a key released under a pending load is disarmed (ARC-UI-3512)");
                     Require(SaveListOpen && _pendingLoad is null && !_transitionScreen.Covering && ReferenceEquals(kept, _areaSession) && _quickSaveStatus?.Contains("FAILED", StringComparison.Ordinal) == true,
                         "a refused load cleared the screen, kept the window and the game: " + _quickSaveStatus);
                     InventoryKey(Key.Escape);
