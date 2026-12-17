@@ -926,7 +926,7 @@ public partial class TerrainViewerApp
         }
         // ARC-COMBAT-020: in a turn-based round the world takes the hero's commands only on its own subturn (the original's world
         // handler ignores them during another's).
-        if (_areaSession?.QueryCombatRound() is { } round && CombatModeActive && !round.Actor.IsHero)
+        if (HeroCombat.AnotherHasTheTurn)
         {
             DropWorldClick("ignored (another participant's turn)", repeat); _turnBasedNotice = "the press waits for the hero's turn";
             RefreshReadyStatus(); return;
@@ -1001,7 +1001,7 @@ public partial class TerrainViewerApp
         }
         // ARC-COMBAT-1944 (0x54ED30): out of combat mode, a press on an NPC about to attack the hero or a follower enters combat mode first, so the press below is an attack.
         // A round the entry started (turn-based) may open on another participant's subturn: the press waits as the guard above makes it wait.
-        if (EnterCombatModeForAttacker(screen, alt, shift) && _areaSession?.QueryCombatRound() is { } entered && !entered.Actor.IsHero)
+        if (EnterCombatModeForAttacker(screen, alt, shift) && HeroCombat.AnotherHasTheTurn)
         {
             DropWorldClick("ignored (another participant's turn)", repeat); _turnBasedNotice = "the press waits for the hero's turn";
             RefreshReadyStatus(); return;

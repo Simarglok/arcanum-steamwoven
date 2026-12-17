@@ -42,7 +42,6 @@ public partial class TerrainViewerApp
     private protected bool _weaponArtOldDrawing;
 
     // Charges the host made (step, attack, pickup, loot, use) with their cost and outcome, for the smoke.
-    private protected readonly List<(string What, int Cost, AreaHeroCharge Charge)> _chargeLog = [];
 
     // ARC-WORLD-081: the PC's place the script world reports while the plants smoke runs (null: the walking actor's cell).
     private protected CellCoord? _plantSmokePcCell;

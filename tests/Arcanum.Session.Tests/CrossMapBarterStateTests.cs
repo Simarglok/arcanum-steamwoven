@@ -1,3 +1,5 @@
+using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Scr;
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.InventoryStateTests;
@@ -65,5 +67,51 @@ public sealed class CrossMapBarterStateTests
         Assert.AreEqual(gold - 7, owner.QueryGold());
         Assert.AreEqual(7, owner.QueryNpcGold("pal"));
         CollectionAssert.AreEqual(new[] { "bow", "locket-2" }, owner.QueryNpcHolder("pal")!.Value.Holder.Items.Where(item => !item.Facts.Kind.Equals(GoldPile)).Select(item => item.Entity).ToArray());
+    }
+
+    // ARC-WORLD-3215: the transfer script (point 32) of a companion carried here, listed with the point by its home map's seed only.
+    private const int TransferScript = 701;
+
+    private static GameSessionOwner Scripted()
+    {
+        var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
+        var home = HomeSeed();
+        home = home with { Holders = [.. home.Holders.Select(h => h with { ScriptPoints = [SessionScriptPoint.Transfer] })] };
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, home).Failure);
+        return owner;
+    }
+
+    private static HolderTransferScriptTests.Host Carried(GameSessionOwner owner, params (int Type, (byte Kind, int Value)[] Operands)[] actions)
+    {
+        var host = new HolderTransferScriptTests.Host(owner) { ShownMap = Exterior.RuntimeMap };
+        host.Slots[("pal", SessionScriptPoint.Transfer)] = TransferScript;
+        host.Programs[TransferScript] = InsertItemScriptTests.Program(actions);
+        return host;
+    }
+
+    private static string[] PalList(GameSessionOwner owner) => owner.QueryNpcHolder("pal")!.Value.Holder.Items.Select(item => item.Entity).ToArray();
+
+    [TestMethod]
+    public void AGiveToACarriedCompanionRunsItsTransferScript()
+    {
+        using var owner = Scripted();
+        var declined = owner.GiveItemToNpc(owner.Version, "pal", "kit:1", Accept, scripts: Carried(owner, InsertItemScriptTests.C(ScrCatalogue.Action.ReturnSkipDefault)));
+        Assert.AreEqual((GameSessionDisposition.NoChange, (int?)SessionScriptPoint.Transfer), (declined.Disposition, declined.DeclinedBy));
+        CollectionAssert.DoesNotContain(PalList(owner), "kit:1");
+
+        var given = owner.GiveItemToNpc(owner.Version, "pal", "kit:1", Accept, scripts: Carried(owner, InsertItemScriptTests.C(ScrCatalogue.Action.ReturnRunDefault)));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (given.Disposition, given.Failure));
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.Transfer, "pal") }, given.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
+        CollectionAssert.Contains(PalList(owner), "kit:1");
+    }
+
+    [TestMethod]
+    public void AGiveWithoutAHostOrWithOneThatDoesNotAnswerForTheCompanionIsRefused()
+    {
+        using var owner = Scripted();
+        Assert.AreEqual(GameSessionFailure.HolderScriptUnsupported, owner.GiveItemToNpc(owner.Version, "pal", "kit:1", Accept).Failure);
+        var silent = owner.GiveItemToNpc(owner.Version, "pal", "kit:1", Accept, scripts: new HolderTransferScriptTests.Host(owner));
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.HolderScriptUnsupported, 0L), (silent.Disposition, silent.Failure, owner.Version.Revision));
     }
 }
