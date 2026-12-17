@@ -46,6 +46,29 @@ public sealed class NpcBoomerangStateTests
         Assert.IsFalse(owner.QueryNpcBoomerangInFlight(Archer));
     }
 
+    // ARC-COMBAT-2979 (RA1): a throwing skill takes the ranged path at any range, so a range-one boomerang flies too and its critical miss hurts nobody.
+    [TestMethod]
+    public void A_range_one_boomerangs_critical_miss_flies_and_hurts_nobody()
+    {
+        using var owner = Owner();
+        var fields = BoomerangFields();
+        var thrower = Combat(Archer, fields with { Weapon = fields.Weapon! with { Range = 1 } });
+        for (var attempt = 0; attempt < 2000; attempt++)
+        {
+            var result = owner.AttackByNpc(owner.Version, Shoot(thrower) with { Distance = 1 });
+            Assert.AreEqual(GameSessionFailure.None, result.Failure);
+            Assert.IsNotNull(result.Shot, "it flies");
+            if (result.Resolution!.Outcome == AttackOutcome.CriticalMiss)
+            {
+                Assert.IsNull(result.Resolution.Damage);
+                Assert.IsTrue(owner.QueryShotTurnedBack(result.Shot.Value));
+                return;
+            }
+            Assert.IsTrue(owner.EndShot(result.Shot.Value));
+        }
+        Assert.Fail("no critical miss within the bounded run");
+    }
+
     [TestMethod]
     public void A_missed_boomerang_turns_back_at_the_end_of_its_flight()
     {

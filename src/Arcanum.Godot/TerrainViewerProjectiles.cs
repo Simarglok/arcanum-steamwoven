@@ -251,7 +251,6 @@ public partial class TerrainViewerApp
             app._attackNotice = "the shot struck a wall: " + AreaObjectTargets.Describe(result);
             app.FloatObjectAttack(result, $"wall:{wall.Key.SourceIndex}", null);
         }
-        public void LocationThrowTurned(SessionAttackResult result) => app.FinishLocationThrow(app._areaSession!, result);
         public void InterruptForRound() => app.InterruptForRound();
         public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) =>
             app.HeroStartsAttackBack(critter is { Build.Combat: { } combat } ? new(critter, combat, null) : new(thing!, null));
