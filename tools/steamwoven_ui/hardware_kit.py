@@ -12,7 +12,7 @@ The rules (TRD SWI-KIT, the owner's rules: the original's muted palette and ligh
 
 * **Lens ring** (`lens_whole`, `lens`): the SHAPE is analytic (owner 2026-11-25: even, exact): a dark line (`RING_LINE`) and a gold band (`RING_WIDTH`) outside the lens art's transparent circle, anti-aliased, on a canvas 18 px larger on every side so the ring is whole (the old art clipped it
   where the circle touches its edge). Its MATERIAL (ARC-UI-4408) is the original's: the brightest colour of the band by angle measured on the original's ring (`RING_LIGHT`: cream at the top left, yellow at the bottom right, dim between), one cross-section (`RING_PROFILE`) for every angle, and the fine grain of the kit's
-  approved brass, the rings of the HUD (#3259; its accepted master of before ARC-UI-4226, pinned, `BRASS_SOURCES`) and the menu sockets (#3260) unrolled along their circumference (the two details end to end, longer than the lens ring, so nothing repeats; their slow light is removed, only the grain is kept). The grain keeps its absolute strength where the colour is brighter than the kit's brass tone.
+  approved brass, the rings of the HUD (#3259; its accepted master of before ARC-UI-4226, pinned, `BRASS_SOURCES`) and the menu sockets (#3260) unrolled along their circumference (the two details end to end, longer than the lens ring, so nothing repeats; their slow light is removed, only the grain is kept). The grain is added in luminance steps and fitted per quarter (`GRAIN_QUADRANTS`, `GRAIN_STRIDE`) to the noise of the ring before.
   Parts: `hardware.lens_ring` (378 x 378: the ring on the art's square plus 30 px each side, with its shadow, the circle open), `hardware.lens_ring_filled` (with the dark fill of art 367) and the eight lens arts' rows, the same ring cut to the art's own 318 x 318 square (a drop-in for the old art; cut where the old art cut it).
   **The ring's shadow** (ARC-UI-4388, owner 2026-12-10: one definition for every window that draws the part, none in a background): `hardware.lens_ring` and `_filled` are 378 x 378 and hold a black shadow under the brass (`with_shadow`, `RING_SHADOW_*`), measured
   on the original's four ring windows; the drop-in rows are the ring only.
@@ -80,11 +80,17 @@ BRASS_ROWS = 18               # rows of the brass texture a band is made of (the
 # so the HUD ring is read from the image archive's accepted copy, never from `masters/`; both files are pinned, so a changed source is refused and can never change the ring silently.
 BRASS_SOURCES = (("masters/hardware.menu_ring.png", 104, "0beb5e9886963cdf9a0bec6233bbf181b70635e1232b1e84bae2cfb585c424f0"),
                  ("archive/ARC-UI-3165/final/hardware.hud_ring.png", 73, "9a20939f3ca51667ca1d2dbecdb18a35d16a32e3df9fa729fcbb3512128b7092"))
-GRAIN = 1.5                   # how strongly the grain (the brass's detail without its slow light) is added to the ring, per luminance step of the strip
-GRAIN_CLIP = 16.0             # the strip's grain is soft-clipped to this (luminance steps), so no single texel reads as a black pit or a white spark
-GRAIN_ROWS = (8.0, 16.0)      # the rows of the brass strip the band takes its grain from: the quiet middle of the kit's rings (the first rows hold their bright inner edge, which drew dots along the dark line)
-GRAIN_FADE = 0.22             # the share of the band's width over which the grain fades out towards both edges
-GRAIN_DAMP = ((135.0, 45.0, 0.25), (45.0, 35.0, 0.6))   # (angle, half spread, share taken off) where the smallest baked step read noisier than the ring before ARC-UI-4408 (lower left, lower right)
+# ARC-UI-4408: the grain is fitted so that each quarter of the ring at each baked step reads as noisy as the ring before (RMS of brightness against the along-ring median) with no texel more than 30 off it.
+GRAIN_QUADRANTS = (1.54, 1.44, 3.977, 1.668)  # how strongly the grain (the brass's detail without its slow light) is added, per luminance step of the strip, at the middle of the quarters bottom right, bottom left, top left, top right (45, 135, 225, 315 degrees); smooth between
+GRAIN_CLIP = 44.4             # the strip's grain is soft-clipped to this (luminance steps), so no single texel reads as a black pit or a white spark
+GRAIN_ROWS = (7.246, 16.13)   # the rows of the brass strip the band takes its grain from (the first rows hold the bright inner edge of the kit's rings, which drew dots along the dark line)
+GRAIN_FADE = 0.04             # the share of the band's width over which the grain fades out towards both edges
+GRAIN_STRIDE = (0.7268, 1.0452, 1.0452, 1.1188)  # strip texels per master pixel along the ring at the same quarters' middles: how fine the grain is
+GRAIN_SHIFT = 0               # where on the strip the ring starts, texels
+GRAIN_LIMIT = 23.41           # the added grain is soft-limited to this after its strength (luminance steps)
+ORIGINAL_WIDTH = 3.05         # `--ring-width` of the other width offered (2.8 units of opaque gold, the original's): the grain is fitted to it separately
+GRAIN_AT_ORIGINAL_WIDTH = {"GRAIN_QUADRANTS": (1.5586, 1.75, 4.6427, 2.1959), "GRAIN_CLIP": 50.5101, "GRAIN_ROWS": (7.246, 16.1295), "GRAIN_FADE": 0.04,
+                           "GRAIN_STRIDE": (0.8294, 0.9941, 1.0452, 1.1188), "GRAIN_SHIFT": 1, "GRAIN_LIMIT": 19.2067}
 # ARC-UI-4408: the yellow glint of the original at the lower right (angle, its half spread in degrees, share of the band, spread, colour)
 RING_GLINT = (55.0, 13.0, 0.42, 0.24, (252, 249, 117))
 
@@ -334,6 +340,14 @@ def ring_colour(th: float, rho: float) -> list[float]:
     return [colour[k] + (glint[k] - colour[k]) * w for k in range(3)]
 
 
+def by_quadrant(th: float, values: tuple[float, ...]) -> float:
+    """The value at angle `th`: `values` at the middles of the quarters (45, 135, 225, 315 degrees), smooth between them."""
+    at = ((th - 45.0) % 360.0) / 90.0
+    i = int(at) % 4
+    t = smoothstep(0.0, 1.0, at - int(at))
+    return values[i] + (values[(i + 1) % 4] - values[i]) * t
+
+
 def line_colour(th: float) -> list[float]:
     """The dark line between the opening and the band: black at the top left, a dim brown at the bottom (the original's bounce light)."""
     w = math.exp(-(angle_gap(th, 90) / 55) ** 2)
@@ -403,9 +417,8 @@ def render_ring(radius: float, material: dict, size: tuple[int, int], fill: tupl
                 rho = clamp((d - RING_LINE) / RING_WIDTH, 0.0, 1.0)   # an edge pixel takes the colour of the band's edge row
                 colour = ring_colour(th, rho)
                 row = int(GRAIN_ROWS[0] + (GRAIN_ROWS[1] - GRAIN_ROWS[0]) * rho + 0.5)
-                g = GRAIN_CLIP * math.tanh(grain[int(math.radians(th) * middle) % count][min(rows - 1, row)] / GRAIN_CLIP)
-                damp = 1.0 - sum(share * math.exp(-(angle_gap(th, angle) / spread) ** 2) for angle, spread, share in GRAIN_DAMP)
-                k = GRAIN * damp * g * smoothstep(0.0, GRAIN_FADE, rho) * smoothstep(0.0, GRAIN_FADE, 1.0 - rho)
+                g = GRAIN_CLIP * math.tanh(grain[(int(math.radians(th) * middle * by_quadrant(th, GRAIN_STRIDE)) + GRAIN_SHIFT) % count][min(rows - 1, row)] / GRAIN_CLIP)
+                k = GRAIN_LIMIT * math.tanh(by_quadrant(th, GRAIN_QUADRANTS) * g / GRAIN_LIMIT) * smoothstep(0.0, GRAIN_FADE, rho) * smoothstep(0.0, GRAIN_FADE, 1.0 - rho)
                 gold = smoothstep(RING_LINE - LINE_SOFT, RING_LINE + LINE_SOFT, d)
                 dark = line_colour(th)
                 r, g, b = (clamp(dark[n] + (colour[n] + k - dark[n]) * gold, 0.0, 255.0) for n in range(3))
@@ -625,7 +638,8 @@ def build_part(part: Part, frames: Path, masters: Path, size: tuple[int, int], c
         else:
             image = render_ring(radius, cache["brass"], LENS_WHOLE, fill).crop(LENS_PAD, LENS_PAD, LENS_BASE, LENS_BASE)
         return image, {"circle_radius": round(radius, 2), "fill": list(fill) if fill else None, "pad": RING_PAD if part.family == "lens_whole" else LENS_PAD, "ring_width": RING_WIDTH, "ring_line": RING_LINE,
-                       "shadow": {"dx": RING_SHADOW_DX, "dy": RING_SHADOW_DY, "sigma": RING_SHADOW_SIGMA, "strength": RING_SHADOW_STRENGTH} if part.family == "lens_whole" else None, "brass_rows": BRASS_ROWS, "grain": GRAIN,
+                       "shadow": {"dx": RING_SHADOW_DX, "dy": RING_SHADOW_DY, "sigma": RING_SHADOW_SIGMA, "strength": RING_SHADOW_STRENGTH} if part.family == "lens_whole" else None, "brass_rows": BRASS_ROWS,
+                       "grain": {"quadrants": GRAIN_QUADRANTS, "clip": GRAIN_CLIP, "rows": GRAIN_ROWS, "fade": GRAIN_FADE, "stride": GRAIN_STRIDE, "shift": GRAIN_SHIFT, "limit": GRAIN_LIMIT},
                        "brass_sources": [list(x[:2]) for x in BRASS_SOURCES], "brass_sha256": cache["brass"]["sha256"], "shape_from": f"{LENS_ARTS[0].art}-{LENS_ARTS[0].name}/f0 (the circle)"}
     if part.family == "inset":
         if "inset" not in cache:
@@ -709,6 +723,8 @@ def cmd_rule(args: argparse.Namespace) -> int:
         if not 1.0 <= args.ring_width <= RING_WIDTH_MAX:
             raise KitError(f"--ring-width {args.ring_width}: from 1 up to {RING_WIDTH_MAX} original px (the part's canvas holds a band of that width at most)")
         RING_WIDTH = args.ring_width
+        if RING_WIDTH == ORIGINAL_WIDTH:
+            globals().update(GRAIN_AT_ORIGINAL_WIDTH)
     local = args.local_root
     frames = args.frames or local / "census" / "frames"
     masters = local / "masters"
