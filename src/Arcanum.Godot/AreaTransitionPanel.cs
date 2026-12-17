@@ -25,9 +25,6 @@ public partial class AreaTransitionPanel : CanvasLayer
     /// <summary>The clock frame drawn, or -1 when the clock is not shown.</summary>
     public int ClockFrame { get; private set; } = -1;
 
-    /// <summary>Where the clock stands in the window (for the self-test).</summary>
-    public Rect2 ClockRect => _clock.GetRect();
-
     /// <summary>True when the clock art was read (its frames are drawn).</summary>
     public bool HasClockArt => _frames.Length > 0;
 
