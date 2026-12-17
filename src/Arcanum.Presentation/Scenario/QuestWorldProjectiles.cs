@@ -11,7 +11,7 @@ namespace Arcanum.Presentation.Scenario;
 /// ARC-DEV-4515 (viewer rules slice S3b): the kit's projectiles. The rules are <see cref="AreaProjectileFlights"/> (Arcanum.World), the viewer's own; this world is their host program: the NPCs' arrows and thrown items launch
 /// through them, the projectile host steps the flights in the frame step, and what a flight leaves for the screen (status line, drawn bodies, floaters) is not shown here. The hero's throws (<see cref="ThrowItem"/>) fly and strike
 /// through them too (ARC-DEV-4552) and ask the shared hit, armour and taking-damage hooks and the guard witnesses (ARC-DEV-4751); the light (always full), a trap's shot, the item event of a shot's end (no cast host) and a weapon's flight pace (no weapon
-/// eye-candy list) are not hosted, and the kit starts no attack goal of the hero.
+/// eye-candy list) are not hosted; the hero's attack goal is <c>QuestWorldHeroAttack.cs</c>.
 /// </summary>
 public sealed partial class QuestWorld
 {
@@ -71,7 +71,7 @@ public sealed partial class QuestWorld
     private bool IsCompanionRow(AreaObjectKey key) => _bodies?.Group?.Companions.Any(c => c.Speaker.Row.Key == key) == true;
 
     /// <summary>The kit's side of the projectile rules: the world's session, map and hosts; the effects on a screen are not shown.</summary>
-    private sealed class KitProjectileLive(QuestWorld world) : IProjectileLive
+    private sealed class KitProjectileLive(QuestWorld world) : IHeroStrikeLive
     {
         public GameSessionOwner? Session => world.Session;
         public int Map => world.MapNumber;
@@ -176,5 +176,20 @@ public sealed partial class QuestWorld
         public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) => world.Note(new("hero-attacks-back", critter?.Entity ?? thing?.Entity ?? "-", "not hosted"));
         public void WhileAiLent(Action respond) => respond();
         public ProjectileCrossResult TrapShotEnd(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord? struck) => throw new InvalidOperationException("QUEST_TRAP_SHOT_NOT_HOSTED");
+
+        // ---- IHeroStrikeLive (ARC-DEV-4761): the kit has no missile art, no "default throws" weight, no weapon effect list and no break steps of a struck object ----
+        public AreaProjectileFlights Flights => world.Flights;
+        public (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) => null;
+        public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => null;
+        public Arcanum.Simulation.Ai.Loudness WeaponNoise(GameSessionOwner owner) => Arcanum.Simulation.Ai.Loudness.Normal;
+        public int? WeaponPrototype(GameSessionOwner owner, string? thrownItem) => null;
+        public void BeforeCritterStrike(GameSessionOwner owner) { }
+        public void Swung(AreaHeroAttackGoal goal, int? weaponPrototype) { }
+        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged) => ObjectHit(target, result);
+        public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result) { }
+        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine) => WallHit(wall, result);
+        public void ShotPending(SessionAttackResult? critter) { }
+        public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt) => CritterHit(struck.Target!, result, true, selfHitReachesTaunt, null);
+        public void LineStruck(string entity) => world.Note(new("hero-line-struck", entity));
     }
 }

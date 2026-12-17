@@ -227,9 +227,9 @@ request's flag 0x1 (the goal's gate skipped, the step onto the goal taken untest
 short of it; the cell it ends on is `RoutePlan.Target` (`ROUTE_APPROACH`). No route, or a route of no step (the target next
 to the walker), is `NoRoute` (`ROUTE_APPROACH_ADJACENT` for the latter): the attack ends, as the original's after about a
 second outside a round. There is no straight-line retry, and living critters block the route in and out of combat mode (the
-approach never sets the request's flag 0x10). The viewer's attack (`AttackApproachCell`) walks the click route to that cell,
+approach never sets the request's flag 0x10). The hero's attack (`AreaHeroAttackSteps.ApproachCell`) walks the click route to that cell,
 which a route reaches by construction (the COMBAT-014 limit of a reach cell with no route is gone); the weapon's reach is
-tested when the walk ends, and a ranged attacker walks to the same cell (AP7). The object-attack smoke picks its start where
+tested when the walk ends, and a ranged attacker walks to the same cell (AP7). The headless object attack picks its start where
 this approach finds a route. Use, pick-up and talk approaches keep `ApproachCell` (the original's goal 8, AP6, is
 ARC-WORLD-068's).
 

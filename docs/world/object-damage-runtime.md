@@ -160,9 +160,9 @@ damage apply (0x4B4390) with no attacker (GT194/GT195, ledger OD3, OD4, OD7–OD
   (its steps and click routes) and for each companion (`AreaCompanionGroup.Removed`), as the original's object lists skip
   destroyed and switched-off objects in the step test (ledger FC1–FC3); a respawning scenery blocks again once it is back.
   The same holds for destroyed doors, windows and traps: their T0 records leave no gap on a step either.
-  The tile's own blocking (sector mask, facade, tile name) does not depend on objects and stays. The object-attack smoke
-  reports the steps onto the struck object's tile that its T0 record alone blocked and how many are open afterwards
-  (`BlockedSteps`, `FreedSteps`; all of them when the object was removed, none while it stands). The next stage,
+  The tile's own blocking (sector mask, facade, tile name) does not depend on objects and stays. The headless object attack
+  (`QuestScenarioHeroAttackRealDataTests`) checks the steps onto the struck object's tile that its T0 record alone blocked
+  (all open when the object was removed, none while it stands). The stage
   `ARC-WORLD-065 native-smoke freed-cell`, takes the map's first container or scenery that blocks steps by itself, marks it
   destroyed in the session, checks those steps are open for the PC's overlay and its click routes, returns its condition to
   what it was and checks they block again. The use reach of a trigger, the hover cursor's route and the main-map corridor still
@@ -179,29 +179,17 @@ damage apply (0x4B4390) with no attacker (GT194/GT195, ledger OD3, OD4, OD7–OD
   again on every further hit (ODA3).
   This is the original's click (ledger OD14). Without Alt, the object is used as out of combat. An item on the ground is
   picked up and a trap walked to, as the original does, so neither is attacked by a click. The status line names the hit and
-  the break (and a trap that goes off, ARC-COMBAT-011), and the log prints `ARC-COMBAT-008 object-attack-hit`. The object-attack smoke
-  stage first logs `ARC-COMBAT-011 native-smoke trap-flags`, a census (it checks nothing): the count of the shown map's attackable
-  objects whose use script is a trap (NONE without script content; the Crash Site cave has 17 objects and no trap).
+  the break (and a trap that goes off, ARC-COMBAT-011), and the log prints `ARC-COMBAT-008 object-attack-hit`.
 - **Wear in play.** The hero's attack on an NPC (`AttackCritter`) now passes both sides' worn items with their durability
   values, so armour and weapon wear happen in play:
   - the hero's kit, from `AreaHeroLoad.KitDurability`;
   - the NPC's items in wear slots, from `AreaCombatHost.WornItems`. An item the session broke counts as taken off, as the
     original takes it off at its first break.
-- **Native smoke.** With `--hero`, as a late stage of map mode (the map keeps what the hits did), the hero Alt-clicks the
-  drawn door, window, container or scenery with the fewest hit points it can damage. It attacks until the object breaks or
-  40 attacks have run. Each hit goes through the session, and a destroyed or switched-off object is no longer drawn. The
-  stage prints `ARC-COMBAT-008 native-smoke object-attack PASS`, or `NONE` without such an object. Since ARC-COMBAT-014 the
-  candidates are only the objects the player's click can pick: a click-through scenery (OF_CLICK_THROUGH) is never picked, as in
-  the original, and a roof-covered body is not drawn, so neither can be Alt-clicked. A candidate is skipped for the next (at
-  most eight tried, `Skipped` in the PASS line) when it has no cell within the hero's reach to stand on, when no start a few
-  cells away has a planner route to the cell the attack will walk to with a clear shot from that cell (ARC-BUG-1536: a wall on the target's own
-  tile blocks the line from a diagonal approach, the original's rule, so a start whose approach cell has none is not used; a ranged
-  weapon's approach cell is not tested, its walk stops at the first clear cell), or when the pointer finds no point of it; with every
-  candidate skipped the stage is `NONE` with the reasons. On the main map the earlier stage chose a click-through scenery
-  ("target not visible") and then a start with no route to the approach cell. Known limit: the attack walks to the standable
-  cell nearest the object and then nearest the actor (`ApproachCell`), which does not ask whether a route leads there (since ARC-WORLD-073 the attack takes the original's approach instead, a cell a route reaches by construction, [click route](click-route-runtime.md#attack-approach-arc-world-073)); the
-  smoke starts where it does, so another reachable cell beside the object is not tried by the attack (the original's move-near
-  is not read).
+- **Headless scenario (ARC-DEV-4761).** `QuestScenarioHeroAttackRealDataTests` (`DAT_ROOT`): in the town sector the hero
+  Shift+Alt-clicks an attackable door, window, container or scenery from out of reach and stays, then Alt-clicks it, walks to
+  it and attacks until it breaks or 40 attacks ran; each hit goes through the session and a removed object blocks no step. A
+  second scenario Alt-clicks a wall. That a destroyed object is no longer drawn is asserted by the windowed
+  `ARC-WORLD-065 native-smoke freed-cell` leg.
 
 ## Differences from the original
 
