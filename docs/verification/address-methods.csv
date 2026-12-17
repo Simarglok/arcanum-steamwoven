@@ -53,7 +53,6 @@ src/Arcanum.Godot/TerrainViewerAreaFate.cs,FateToggled,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaFate.cs,HandleFateKey,exempt,reference
 src/Arcanum.Godot/TerrainViewerAreaFate.cs,RouteFateKey,exempt,reference
 src/Arcanum.Godot/TerrainViewerAreaFate.cs,ToggleFate,exempt,host
-src/Arcanum.Godot/TerrainViewerAreaHover.cs,PressPickSpared,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaHoverWindow.cs,DescribeObject,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaHoverWindow.cs,HoverCombatPanel,pending,
 src/Arcanum.Godot/TerrainViewerAreaInventory.cs,ArmLockpick,pending,
@@ -1023,6 +1022,7 @@ src/Arcanum.World/AreaHeroRunsHost.cs,Use,pending,
 src/Arcanum.World/AreaHeroRunsHost.cs,UseItem,pending,
 src/Arcanum.World/AreaHeroRunsHost.cs,UseItemOnTile,pending,
 src/Arcanum.World/AreaHeroRunsHost.cs,UseObject,pending,
+src/Arcanum.World/AreaHoverDecision.cs,Spared,exempt,host
 src/Arcanum.World/AreaInventoryArtLayout.cs,Place,pending,
 src/Arcanum.World/AreaInventoryHost.cs,FirstLockpicks,exempt,reference
 src/Arcanum.World/AreaInventoryHost.cs,HolderPortrait,exempt,host
