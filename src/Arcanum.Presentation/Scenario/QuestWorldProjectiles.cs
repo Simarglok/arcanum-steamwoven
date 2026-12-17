@@ -10,7 +10,7 @@ namespace Arcanum.Presentation.Scenario;
 /// <summary>
 /// ARC-DEV-4515 (viewer rules slice S3b): the kit's projectiles. The rules are <see cref="AreaProjectileFlights"/> (Arcanum.World), the viewer's own; this world is their host program: the NPCs' arrows and thrown items launch
 /// through them, the projectile host steps the flights in the frame step, and what a flight leaves for the screen (status line, drawn bodies, floaters) is not shown here. The hero's throws (<see cref="ThrowItem"/>) fly and strike
-/// through them too (ARC-DEV-4552) and ask the shared hit, armour and taking-damage hooks and the guard witnesses (ARC-DEV-4751); the light (always full), a trap's shot, the item event of a shot's end (no cast host) and a weapon's flight pace (no weapon
+/// through them too (ARC-DEV-4552) and ask the shared hit, armour and taking-damage hooks and the guard witnesses (ARC-DEV-4751); the light (always full), and a weapon's flight pace (no weapon
 /// eye-candy list) are not hosted; the hero's attack goal is <c>QuestWorldHeroAttack.cs</c>.
 /// </summary>
 public sealed partial class QuestWorld
@@ -48,6 +48,17 @@ public sealed partial class QuestWorld
 
     public AreaObjectTargets? ObjectTargetsNow() => _portals is null ? null : _objectTargets ??= AreaObjectTargets.From(Area.Snapshot, _portals, Map);
 
+    /// <summary>
+    /// ARC-DEV-4774: a native trap's shot (script 30002) fired through the cast host as a trap would (the scenario asks <see cref="UseSpells"/> first): its missile is the viewer's own
+    /// (<see cref="AreaProjectileFlights.LaunchTrapShot"/>), stepped by <see cref="Frames"/>.
+    /// </summary>
+    public SessionTrapVictim FireTrapShot(SessionTrapFiring firing)
+    {
+        var caster = SpellCaster;
+        caster.LaunchTrapShot = Flights.LaunchTrapShot;
+        return caster.ApplyTrapEffect(firing).Victims.Single();
+    }
+
     /// <summary>The viewer's line-of-fire ask (<c>AiLineOfFire</c>): the map as the line reads it now, built once a frame.</summary>
     public AreaLineOfFire? LineOfFireNow()
     {
@@ -60,6 +71,8 @@ public sealed partial class QuestWorld
     /// <summary>The AI scene with the viewer's projectile ports: an NPC's arrow or thrown item flies as a projectile, and a blocker of its line of fire takes the shot.</summary>
     private AreaAiScene WithProjectiles(AreaAiScene scene) => scene with
     {
+        // As the viewer's settings: the auto attack of a returned boomerang's thrower (ARC-DEV-4774).
+        HeroAutoAttack = () => AutoAttack,
         LineOfFire = LineOfFireNow,
         LaunchThrown = Flights.AiLaunchThrown,
         LaunchShot = Flights.AiLaunchShot,
@@ -132,8 +145,9 @@ public sealed partial class QuestWorld
             return row.WorldX is { } wx && row.WorldY is { } wy ? new(checked((int)wx), checked((int)wy)) : null;
         }
 
-        // The kit has no cast host for a shot's end item event: an item with a spell at a flight's end fires nothing here.
-        public SessionSpellCaster? Caster => null;
+        // Without the spells of a scenario there is no cast host: a shot's end item event fires nothing and a trap fires no shot.
+        public SessionSpellCaster? Caster => world._spellsAsked ? world.SpellCaster : null;
+        public AreaSpellCastMap? CastMap => world._spellsAsked ? world.SpellCastMap : null;
         public AreaUseScriptHost? UseScripts => world.Use;
         public AreaScriptedUse EventRun(AreaUseScriptHost host, AreaScriptedUse ran) => ran; // no awards, printed lines or creations in the kit
         public string ScriptCodeOfCast(string castId) => castId;
@@ -146,7 +160,6 @@ public sealed partial class QuestWorld
         public void GroundChanged() { }
         public void AfterItemEvents() { }
         public void Log(string line) => world.Note(new("projectile", "-", line));
-        public AreaObjectRecord? TrapShotRow(string entity) => null;
         public void FlightPace(int stepsPerTick) { }
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) => world.RunThrownScript(projectile, item, tile, point, target);
         public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result)
@@ -183,9 +196,7 @@ public sealed partial class QuestWorld
         public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result) => world.Note(new("hero-object-hit", $"wall:{wall.Key.SourceIndex}", $"{result.Disposition}"));
         public void LocationThrowTurned(SessionAttackResult result) => world.Note(new("hero-hit", SessionSpellCaster.Hero, $"{result.Disposition} {result.Life?.HitPointDamage}"));
         public void InterruptForRound() { }
-        public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) => world.Note(new("hero-attacks-back", critter?.Entity ?? thing?.Entity ?? "-", "not hosted"));
-        public void WhileAiLent(Action respond) => respond();
-        public ProjectileCrossResult TrapShotEnd(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord? struck) => throw new InvalidOperationException("QUEST_TRAP_SHOT_NOT_HOSTED");
+        public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) => world.AttackBack(critter, thing);
 
         // ---- IHeroStrikeLive (ARC-DEV-4761): the kit has missile art only where a test lends it, no "default throws" weight, no weapon effect list and no break steps of a struck object ----
         public AreaProjectileFlights Flights => world.Flights;
