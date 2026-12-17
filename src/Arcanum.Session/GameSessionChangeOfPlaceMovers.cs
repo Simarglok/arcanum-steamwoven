@@ -154,8 +154,10 @@ public sealed partial class GameSessionOwner
     {
         var request = flight.Request;
         if (host.Arrive(request, destination, flight.MoveList ?? SessionMoveList.Empty) is not { Changes: not null } arrival) return GameSessionFailure.ChangeOfPlaceStopped;
-        var departure = new NpcDeparture(request.Entity, destination != _actor.Map, destination.RuntimeMap);
-        var placed = ApplyChangesCore(Version, null, arrival.Changes, null, departure);
+        // ARC-SCRIPT-4281: the mover and the followers its script's teleport takes (the move list's travellers) each depart.
+        var travellers = (flight.MoveList ?? SessionMoveList.Empty).Travelling is { Count: > 0 } list ? list : [request.Entity];
+        var departures = travellers.Select(entity => new NpcDeparture(entity, destination != _actor.Map, destination.RuntimeMap)).ToArray();
+        var placed = ApplyChangesCore(Version, null, arrival.Changes, null, departures);
         return placed.Disposition == GameSessionDisposition.Rejected ? placed.Failure : GameSessionFailure.None;
     }
 }

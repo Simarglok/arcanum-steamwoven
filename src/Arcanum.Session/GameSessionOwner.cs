@@ -636,7 +636,7 @@ public sealed partial class GameSessionOwner : IDisposable
     // ApplyChanges, and with a departure (ARC-DEV-114) the same one step for a non-player mover's change of place: the mover's danger links are
     // cleared (FM6, both cases) and, on another map, it leaves combat mode, loses its AI tick and its own timers follow it or die (NpcDeparture).
     private GameSessionMutationResult ApplyChangesCore(GameSessionVersion expected, ActorPlacement? actor, IReadOnlyList<MapChangeEdit> changes,
-        SessionMoveList? moveList, NpcDeparture? departure)
+        SessionMoveList? moveList, IReadOnlyList<NpcDeparture>? departures)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(changes);
@@ -654,19 +654,22 @@ public sealed partial class GameSessionOwner : IDisposable
         // ARC-DEV-116 (FM6, FM10): the NPCs the step moves get their teleport map, in the same revision.
         // ARC-SCRIPT-4634: a created critter's writes land where it stands, and one the step carries to another map takes its records along (whole objects, FM1);
         // both read the step's edits as given, before the ones that repeat a stored value are dropped.
-        var placed = PlaceCreatedCritterEdits(WithTeleportMaps(changes, transfer?.Travelling, departure?.Entity));
+        var placed = PlaceCreatedCritterEdits(WithTeleportMaps(changes, transfer?.Travelling, departures?.Select(d => d.Entity)));
         if (actorChanged && actor!.Value.Map != _actor.Map && transfer is not null) placed = CarryCreatedCritterRecords(placed, transfer.Travelling, actor.Value.Map);
         var effective = EffectiveChangesAsPlaced(placed);
-        var departing = departure is null ? null : PlanDeparture(departure);
-        if (!actorChanged && effective.Length == 0 && transfer?.Changes != true && departing?.Changes != true) return NoChange();
+        var departing = departures is null ? null : departures.Select(PlanDeparture).ToArray();
+        if (!actorChanged && effective.Length == 0 && transfer?.Changes != true && departing?.Any(d => d.Changes) != true) return NoChange();
         if (!ChangesFit(effective)) return Reject(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // The last refusal: an atomic move that changes nothing when it fails.
         if (actorChanged && MoveFollowerEvents(actor!.Value.Map, transfer?.Travelling) is var moved && moved != GameSessionFailure.None) return Reject(moved);
-        if (departing is not null && DepartEvents(departing) is var departed && departed != GameSessionFailure.None) return Reject(departed);
+        // ARC-SCRIPT-4281: one plan per traveller; the first refusal ends the step (a pass in progress refuses the first, an event conflict is the queue's own refusal).
+        if (departing is not null)
+            foreach (var plan in departing)
+                if (DepartEvents(plan) is var departed && departed != GameSessionFailure.None) return Reject(departed);
 
         // All refusals precede the commit.
-        if (departing is not null) CommitDeparture(departing);
+        if (departing is not null) foreach (var plan in departing) CommitDeparture(plan);
         if (transfer is not null)
         {
             CommitTransfer(transfer);
