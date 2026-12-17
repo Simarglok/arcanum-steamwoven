@@ -171,6 +171,7 @@ public sealed partial class QuestWorld
         _transfers?.Clear(); // the viewer's load drops the queued transfer (ARC-WORLD-038)
         ScrRefusalRecord.Shared.Clear(); // the record dedups by reason: an entry from before the load would hide the same refusal after it, as a new world's open cleared it
         _bodies = new AreaCompanionBodies(new CompanionLive(this)); _bodiesStamp = "";
+        _ledBodies.Forget(); // ARC-DEV-4738: the led NPCs' set holds the session it was built over
         _scriptOf.Clear();
         foreach (var script in _watchedHeartbeats.Keys) Name(HeartbeatNpc(script), script.ToString());
     }
