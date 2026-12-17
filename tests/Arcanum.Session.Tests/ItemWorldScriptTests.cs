@@ -329,6 +329,8 @@ public sealed class ItemWorldScriptTests
         public int? TypeOfContainers { get; set; } = ContainerType;
         public List<(ScrObjectRef Object, int Quest)> QuestReads { get; } = [];
         public bool Plans { get; set; } = true;
+        // ARC-WORLD-3215: the map the plan names when it is not the object's (a carried companion's home map).
+        public SessionMapId? PlanMap { get; set; }
         public bool PlanBaseline { get; set; }
         public bool? DataOff { get; set; } = false;
         public int? NameInData { get; set; } = DataName;
@@ -412,7 +414,7 @@ public sealed class ItemWorldScriptTests
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point) =>
             point == ScrPoint.Dialog && Applies?.QueryObjectChange(new SessionMapId(attachee.Map), DialogKey(attachee.Code, "script")) is { } changed ? new ScrSlot((int)changed, 0, 0)
-            : attachee.Code == "oid:tome" && point == SessionScriptPoint.InsertItem ? new ScrSlot(script, 0, 0)
+            : attachee.Code is "oid:tome" && point == SessionScriptPoint.InsertItem || attachee.Code == "pal" && point == SessionScriptPoint.Transfer ? new ScrSlot(script, 0, 0)
             : attachee.Code == "oid:tome" && point == SessionScriptPoint.Get && GetScript is { } get ? new ScrSlot(get, 0, 0)
             : point == ScrPoint.Dialog && KeptCritters.TryGetValue(attachee.Code, out var kept) ? kept : null;
         public ScrScriptLookup Script(int number) => Programs.TryGetValue(number, out var program) ? ScrScriptLookup.Of(program) : ScrScriptLookup.Missing;
@@ -496,7 +498,7 @@ public sealed class ItemWorldScriptTests
         public int? ItemNameInData(ScrObjectRef item) => NameInData;
 
         public SessionObjectArtPlan? ArtPlan(ScrObjectRef obj, int number) => !Plans ? null
-            : new(new SessionMapId(obj.Map), obj.Code, PlanBaseline ? BaselineArt : (uint)number, BaselineArt, Openable is null ? null : new SessionOpenable(new SessionMapId(obj.Map), obj.Code), Openable);
+            : new(PlanMap ?? new SessionMapId(obj.Map), obj.Code, PlanBaseline ? BaselineArt : (uint)number, BaselineArt, Openable is null ? null : new SessionOpenable(new SessionMapId(obj.Map), obj.Code), Openable);
     }
 
     // withExperience: the session holds experience tables (ExperienceStateTests.Rules: level 2 at 1010 points, quest experience level 1 gives 700 and level 5 1300, quest 1003 is level 5, every other quest level 1).
@@ -512,6 +514,23 @@ public sealed class ItemWorldScriptTests
     }
 
     private static uint? Art(GameSessionOwner owner, string entity) => owner.QueryObjectArt(Exterior, entity);
+
+    // ARC-WORLD-3215: the art change of a carried companion's transfer script is planned on its home map (Cave), which lists it.
+    [TestMethod]
+    public void A_carried_companions_art_change_is_kept_on_its_home_map_and_a_third_map_is_refused()
+    {
+        using var owner = Owner();
+        SessionMapInventorySeed home = new([new("pal", SessionHolderKind.Npc, false, false, [SessionScriptPoint.Transfer], [])], []);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Cave, home).Failure);
+        var host = new Host(Every) { PlanMap = new SessionMapId(Cave.RuntimeMap + 100) };
+        host.Programs[Every] = Program(Do(C(ScrCatalogue.Action.ChangeArtNumber, (Attachee, 0), N(NewArt))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var item = owner.QueryHeroKit().First().Entity;
+        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.GiveItemToNpc(owner.Version, "pal", item, _ => SessionInsertVerdict.Accepted, scripts: host).Failure);
+        host.PlanMap = Cave;
+        var given = owner.GiveItemToNpc(owner.Version, "pal", item, _ => SessionInsertVerdict.Accepted, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (given.Disposition, given.Failure));
+        Assert.AreEqual((uint?)NewArt, owner.QueryObjectArt(Cave, "pal"));
+    }
 
     [TestMethod]
     public void The_pickup_changes_the_art_of_the_named_container_around_the_item_and_leaves_the_others()

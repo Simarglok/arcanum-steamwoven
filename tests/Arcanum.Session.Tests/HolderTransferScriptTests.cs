@@ -22,10 +22,13 @@ public sealed class HolderTransferScriptTests
         public Dictionary<(string, int), int> Slots { get; } = [];
         public Dictionary<int, ScrProgram> Programs { get; } = [];
         public List<string> Asked { get; } = [];
+        // ARC-WORLD-3215: the map number the host answers for (null: any).
+        public int? ShownMap { get; init; }
 
         public ScrSlot? Slot(ScrObjectRef attachee, int point)
         {
             Asked.Add($"slot {attachee.Code} {point}");
+            if (ShownMap is { } shown && attachee.Map != shown) return null;
             return Slots.TryGetValue((attachee.Code, point), out var script) ? new ScrSlot(script, 0, 0) : null;
         }
 

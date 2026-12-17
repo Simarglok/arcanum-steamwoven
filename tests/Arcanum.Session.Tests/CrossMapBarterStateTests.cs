@@ -84,7 +84,7 @@ public sealed class CrossMapBarterStateTests
 
     private static HolderTransferScriptTests.Host Carried(GameSessionOwner owner, params (int Type, (byte Kind, int Value)[] Operands)[] actions)
     {
-        var host = new HolderTransferScriptTests.Host(owner);
+        var host = new HolderTransferScriptTests.Host(owner) { ShownMap = Exterior.RuntimeMap };
         host.Slots[("pal", SessionScriptPoint.Transfer)] = TransferScript;
         host.Programs[TransferScript] = InsertItemScriptTests.Program(actions);
         return host;
