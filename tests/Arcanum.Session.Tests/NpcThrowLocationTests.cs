@@ -126,16 +126,17 @@ public sealed class NpcThrowLocationTests
     }
 
     [TestMethod]
-    public void ACriticalMissTurnsTheThrowOnTheThrowerAfterTheItemLeftItsHand()
+    public void ACriticalMissOfAThrowHurtsNobodyAndTheItemLandsOnTheThrowersTile()
     {
-        var (owner, result) = Thrown(() => Dagger_(), attack => attack.Resolution!.Outcome == AttackOutcome.CriticalMiss && attack.Resolution.Damage is not null);
+        var (owner, result) = Thrown(() => Dagger_(), attack => attack.Resolution!.Outcome == AttackOutcome.CriticalMiss);
         using var _ = owner;
         var attack = result.Attack!;
-        Assert.AreEqual(DamageRecipient.Attacker, attack.Recipient, "the thrower is the victim");
-        Assert.IsNotNull(attack.Life, "its damage step ran");
-        Assert.IsTrue(owner.QueryLife(Combat().Target).View!.Record.State.HitPointDamage > 0 || attack.Life!.HitPointDamage == 0, "the thrower took the hit");
-        Assert.IsNotNull(result.Landed, "the item left the hand and lies on its landing tile");
-        Assert.AreEqual(result.Landed, Lying(owner, Dagger));
+        // ARC-COMBAT-2979: the projectile ends on the thrower's own tile with no hit step.
+        Assert.IsNull(attack.Resolution!.Damage);
+        Assert.AreEqual(((DamageRecipient?)null, (LifeOutcome?)null, (CellCoord?)null), (attack.Recipient, attack.Life, attack.Scatter));
+        Assert.AreEqual(0, owner.QueryLife(Combat().Target).View!.Record.State.HitPointDamage);
+        Assert.AreEqual(ThrowerCell, result.Landed, "the item left the hand and lies on the thrower's tile");
+        Assert.AreEqual(ThrowerCell, Lying(owner, Dagger));
         Assert.AreEqual(GameSessionFailure.None, attack.StepFailure);
     }
 

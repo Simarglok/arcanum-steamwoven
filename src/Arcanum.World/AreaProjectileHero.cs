@@ -144,16 +144,14 @@ public sealed partial class AreaProjectileFlights
                 sizeArc: thrown.Facts!.Kind.Type != SessionItemType.Weapon, weaponPrototype: weaponPrototype);
     }
 
-    /// <summary>The blows a throw resolves at once, after the host has said what it threw: a critical miss turned on the hero (the self-hit on a struck critter's attack, or a location throw's).</summary>
+    /// <summary>What a throw resolves at once, after the host has said what it threw: the aimed critter's attack with no flight, or a critical miss on it.</summary>
     public void ResolveHeroThrow(AreaHeroThrow ask, AreaHeroThrowOutcome thrown)
     {
         ArgumentNullException.ThrowIfNull(ask);
         ArgumentNullException.ThrowIfNull(thrown);
         var result = thrown.Result!;
-        // A critical miss turned on the hero at once (its result is the attack's); a strike waits for the flight. ARC-AI-1639: a held throw has weapon kind none for the self-hit taunt.
+        // A critical miss's result is the attack's at once (ARC-COMBAT-2979: it hurts nobody); a strike waits for the flight. ARC-AI-1639: a held throw has weapon kind none for the self-hit taunt.
         if (thrown.Aimed is { } aimed && result.Attack is { } attack && (result.Shots.Count == 0 || attack.Life is not null)) live.CritterHit(aimed, attack, aimed: true, selfHitReachesTaunt: false, ask.Item);
-        // ARC-COMBAT-2435: a critical miss of a throw at a location turns on the hero (its damage was applied by the session): the hero's lines, its worn-out weapon and its stun.
-        if (thrown.Aimed is null && result.Attack is { Recipient: DamageRecipient.Attacker } turned) live.LocationThrowTurned(turned);
     }
 
     /// <summary>The entity a save keeps for a projectile's row: the hero's <c>pc</c>, an NPC's or item's of the shown map, an attackable object's; null for a row the session names by no entity (a wall).</summary>
@@ -175,6 +173,8 @@ public sealed partial class AreaProjectileFlights
     {
         if (live.Session is not { } owner || live.HeroCell is not { } start) return;
         var thrown = owner.QueryThrownShot(shot);
+        // ARC-COMBAT-2979: a critical miss's shot has the hero's own tile as its destination and passes nothing.
+        if (owner.QueryShotTurnedBack(shot)) (destination, targetless) = (start, true);
         var direction = ProjectileRules.Direction(start, destination);
         var faced = art is { } raw ? ProjectileRules.FacedArt(raw, direction) ?? (unfacedArt ? raw : null) : null;
         var projectile = new AreaProjectile
@@ -190,7 +190,7 @@ public sealed partial class AreaProjectileFlights
             return;
         }
         HeroShotLaunches.Add((shot, start, destination, hit));
-        live.Notice = $"the shot flies ({(hit ? "it will hit" : !targetless ? "it missed" : "it missed and scatters")})";
+        live.Notice = $"the shot flies ({(hit ? "it will hit" : owner.QueryShotTurnedBack(shot) ? "a critical miss" : !targetless ? "it missed" : "it missed and scatters")})";
         live.Log($"ARC-COMBAT-016 projectile-launch shot={shot.Id} entity={projectile.Entity} target={target.Key.Kind}:{target.Key.SourceIndex} hit={hit} from={start.X},{start.Y}"
             + $" to={destination.X},{destination.Y} direction={direction} art={(faced is { } a ? $"0x{a:X8}" : "none")}"
             + (thrown is { } t ? $" thrown={t.Item} range={t.Range}" : "") + (targetless ? " scattered" : "")

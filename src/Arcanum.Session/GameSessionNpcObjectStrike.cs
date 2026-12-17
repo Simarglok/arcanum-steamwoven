@@ -135,6 +135,8 @@ public sealed partial class GameSessionOwner
             Distance = arrow is null ? attack.Distance : 1,
             Difficulty = _difficulty,
             DeferHit = flies,
+            Projectile = arrow is null && values.Range > 1 && weapon.Kind == WeaponKind.Weapon && attack.Flight
+                && attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt is not null,
             AmmunitionShort = unsupplied,
         };
         var rolls = new TrialCombatRolls(new SeededRandom(_random.Seed, _random.Draws));

@@ -126,6 +126,17 @@ public sealed partial class GameSessionOwner
             : _npcArrows.TryGetValue(shot, out var arrow) && arrow.Boomerang && !arrow.Returning;
     }
 
+    /// <summary>
+    /// ARC-COMBAT-2979 (ledger TW11, combat ledger): whether <paramref name="shot"/> is a critical miss's: the attack turned on the attacker, so the host flies it to the tile it
+    /// leaves from, where it ends at its first step with no strike (a boomerang gets its second end there). The hero's or an NPC's.
+    /// </summary>
+    public bool QueryShotTurnedBack(SessionShot shot)
+    {
+        ThrowIfDisposed();
+        return _shots.TryGetValue(shot, out var pending) ? !pending.Returning && pending.Check.Outcome == AttackOutcome.CriticalMiss
+            : _npcArrows.TryGetValue(shot, out var arrow) && !arrow.Returning && arrow.Check.Outcome == AttackOutcome.CriticalMiss;
+    }
+
     /// <summary>ARC-COMBAT-3848: whether <paramref name="shot"/> is a boomerang's in flight, out or back, the hero's or an NPC's.</summary>
     public bool QueryBoomerangShot(SessionShot shot)
     {

@@ -141,9 +141,11 @@ public sealed class HeroItemThrowStateTests
             Assert.IsTrue(owner.QueryRandom().Draws > draws, "the roll draws from the stream");
             Assert.IsFalse(resolution.Damage is { Recipient: DamageRecipient.Target }, "no defender takes damage");
             var hit = resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
-            Assert.AreEqual(hit ? target : thrown.Attack.Scatter, thrown.Destination, "a hit flies to the tile, a miss to its scattered tile");
-            Assert.AreEqual(hit, thrown.Attack.Scatter is null, "only a miss scatters");
-            Assert.AreEqual(resolution.Outcome == AttackOutcome.CriticalMiss, thrown.Attack.Life is not null, "only a critical miss turns on the hero");
+            var missed = resolution.Outcome == AttackOutcome.Miss;
+            Assert.AreEqual(missed ? thrown.Attack.Scatter : target, thrown.Destination, "a hit flies to the tile, a miss to its scattered tile");
+            Assert.AreEqual(missed, thrown.Attack.Scatter is not null, "only a plain miss scatters");
+            Assert.IsNull(thrown.Attack.Life, "ARC-COMBAT-2979: a critical miss of a throw hurts nobody");
+            Assert.AreEqual(resolution.Outcome == AttackOutcome.CriticalMiss, owner.QueryShotTurnedBack(thrown.Shots[0]), "the host flies a critical miss to the hero's own tile");
             Assert.AreEqual(1, thrown.Shots.Count);
             Assert.AreEqual(ThrowRules.Range(owner.QueryHeroAttack()!.Combatant.Strength, SkillTraining.None, 0), owner.QueryThrownShot(thrown.Shots[0])!.Value.Range, "the thrown range");
             seen.Add(resolution.Outcome == AttackOutcome.CriticalHit ? AttackOutcome.Hit : resolution.Outcome);
