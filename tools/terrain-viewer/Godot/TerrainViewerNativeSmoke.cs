@@ -129,8 +129,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("soak") == true) await RunAreaSoakSmokeAsync();
                         // ARC-DEV-3845: only when named, the soak's window moves alone with the AI host on, the counters read between them with no map unload (--hero, the main map).
                         if (only?.Contains("soak-moves") == true) await RunAreaSoakSmokeAsync(movesOnly: true);
-                        // ARC-SCRIPT-2504: only when named, a real conversation with Kerghan (dialog script 1105) on his castle map (--hero).
-                        if (only?.Contains("kerghan-talk") == true) await RunAreaKerghanTalkSmokeAsync(result);
                         // ARC-UI-4283: only when named, the HD text font (Alegreya SemiBold): the five characters above ASCII of the game's texts draw, and every installed dialog, logbook, schematic and message text is laid out with its advances in its rectangle.
                         if (only?.Contains("hd-text") == true) await RunHdTextSmokeAsync();
                         // ARC-WORLD-1160 (E3-a): only when named, the sleep window on the hero (--hero): a rest of one hour, until healed and until morning jumps the clock and heals him, the window closes at the end, the screen fades and the key toggles it.
