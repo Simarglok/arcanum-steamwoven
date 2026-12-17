@@ -483,6 +483,7 @@ class CommandTests(unittest.TestCase):
                     mock.patch.object(hd_font.venv_guard, "ensure_venv", side_effect=lambda env, data, *a, **k: seen.append(env) or env / "bin" / "python3"), \
                     mock.patch.object(hd_font.os, "execve"):
                 os.environ.pop("ARCANUM_HD_FONT_VENV", None)
+                os.environ.pop(hd_font.IN_VENV, None)  # the self-test itself runs inside the venv
                 for text in ("lock A\n", "lock B\n"):
                     lock.write_text(text)
                     hd_font.ensure_venv([])
