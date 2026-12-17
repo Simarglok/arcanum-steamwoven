@@ -189,13 +189,20 @@ Viewer (AREA; since ARC-DEV-181 the hero's attack is goals 18 and 19 of the [goa
 view), walks when it fails (`walking to attack: no clear shot` when within range), and under Steamwoven stops the walk at a clear
 shot (`ARC-COMBAT-015 clear-shot stop`). The hit passes the line to the struck NPC as `LineOfFire`; a wall blocker is struck
 (`ARC-COMBAT-015 line-of-fire strikes wall=…`, `wall-hit`). The hero is drawn with the attack ART of its wielded weapon at that weapon slot's
-rate (since [ARC-RENDER-037](#weapon-art-arc-render-037)). Native smoke `ARC-COMBAT-015 native-smoke ranged PASS` (map mode after the
-object attack, or alone with `ARC_AREA_MAP_SMOKE_ONLY=ranged`): no kit holds a bow, so the stage lends the wielded kit weapon a
+rate (since [ARC-RENDER-037](#weapon-art-arc-render-037)).
+
+Since ARC-DEV-4761 the goal's decisions are `Arcanum.World`'s, called by the viewer and the quest kit alike (`AreaHeroBlows.cs`): the
+goal's state (`AreaHeroAttackGoal`), the object or wall click (`AreaHeroObjectClick.Decide`), the reach, target, approach and repeat
+tests (`AreaHeroAttackSteps`) and the blow on a critter, object, wall or the line's blocker (`AreaHeroBlows`); the viewer keeps the
+animation, the status lines, the floaters and the break steps (`IHeroStrikeLive`).
+
+Native smoke `ARC-COMBAT-015 native-smoke ranged PASS` (map mode, or alone
+with `ARC_AREA_MAP_SMOKE_ONLY=ranged`): no kit holds a bow, so the stage lends the wielded kit weapon a
 bow's values (range 10, no ammunition) and restores it; from a cell 3..6 tiles from an NPC with a clear shot the attack starts
 without a walk and the check carries the range penalty and the line's cost as cover; from a cell 12..16 tiles away under
-Steamwoven the walk stops at a clear shot (`clear-shot stop`) and the hit runs from 2..10 tiles. The stage `ranged` also runs the
-object-attack stage before it, as the map battery does after the cast stage (the critical hit and the line of fire are headless,
-`QuestScenarioHeroStrikeRealDataTests`). A wall struck on the line has no
+Steamwoven the walk stops at a clear shot (`clear-shot stop`) and the hit runs from 2..10 tiles. The critical hit and the line of fire
+are headless (`QuestScenarioHeroStrikeRealDataTests`), and so are the object, Shift+Alt and wall attacks
+(`QuestScenarioHeroAttackRealDataTests`). A wall struck on the line has no
 native observation: the goal's reach test admits only a clear line, so the viewer meets a wall blocker only when the line changed
 after it; the session tests cover the wall's shot.
 

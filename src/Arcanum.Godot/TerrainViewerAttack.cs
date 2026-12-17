@@ -35,55 +35,21 @@ public partial class TerrainViewerApp
     // ARC-COMBAT-012: the entity the last line of fire struck instead of the goal's target.
     private protected string? _lineOfFireStruck;
 
-    private int HeroReach(SessionHeroAttack? hero) => hero?.Range ?? 1;
+    private static int HeroReach(SessionHeroAttack? hero) => AreaHeroBlows.Reach(hero);
 
-    /// <summary>One attack goal: its target, the aim, and either the walk to reach it or the attack animation playing (or the
-    /// 5 ms pause before the auto-attack repeat).</summary>
-    private protected sealed class AttackGoal(AreaObjectRecord row, string entity, HitLocation? aim)
+    /// <summary>The viewer's attack goal: the shared goal (<see cref="AreaHeroAttackGoal"/>) with what the viewer draws of it, the attack animation playing (or the 5 ms pause before the auto-attack repeat).</summary>
+    private protected sealed class AttackGoal : AreaHeroAttackGoal
     {
-        public AttackGoal(AreaCombatTarget target, SessionCritterCombat combat, HitLocation? aim) : this(target.Row, target.Entity, aim)
-        {
-            Target = target; Combat = combat;
-        }
+        public AttackGoal(AreaObjectRecord row, string entity, HitLocation? aim) : base(row, entity, aim) { }
+        public AttackGoal(AreaCombatTarget target, SessionCritterCombat combat, HitLocation? aim) : base(target, combat, aim) { }
+        public AttackGoal(AreaObjectAttackTarget target, HitLocation? aim) : base(target, aim) { }
+        public AttackGoal(AreaObjectRecord wall, HitLocation? aim) : base(wall, aim) { }
 
-        public AttackGoal(AreaObjectAttackTarget target, HitLocation? aim) : this(target.Row, target.Entity, aim) => Object = target;
-
-        // ARC-COMBAT-1941 (0x54ED30, the combat-mode table): a wall (type 0) is a target of the Alt click; its hit takes nothing (OD1), so it has no baseline (no <see cref="Object"/>).
-        public AttackGoal(AreaObjectRecord wall, HitLocation? aim) : this(wall, WallEntity(wall), aim) => Wall = true;
-
-        // The goal's identity: the source index alone is only unique inside one sector, so the sector is part of it. The floater and the line-of-fire log keep their own short id (<see cref="WallFloaterId"/>).
-        public static string WallEntity(AreaObjectRecord wall) => $"wall:{wall.Key.Sector}:{wall.Key.SourceIndex}";
-
-        public static string WallFloaterId(AreaObjectRecord wall) => $"wall:{wall.Key.SourceIndex}";
-
-        /// <summary>The target is a wall.</summary>
-        public bool Wall { get; }
-
-        public AreaObjectRecord Row { get; } = row;
-        public string Entity { get; } = entity;
-        // ARC-COMBAT-005: an NPC target with its combat values; ARC-COMBAT-008: an object target instead.
-        public AreaCombatTarget? Target { get; }
-        public SessionCritterCombat? Combat { get; }
-        public AreaObjectAttackTarget? Object { get; }
-        public HitLocation? Aim { get; } = aim;
         public AreaAttackPlayer? Player { get; set; }
-        public int Octant { get; set; }
         /// <summary>ARC-RENDER-039: the playing animation (20 attack, 21 low attack, 14 throw) and the action that draws it (the attack
         /// for a repaired low attack).</summary>
         public int Animation { get; set; } = Arcanum.Simulation.Equipment.WeaponArtRules.AttackAnimation;
         public ActorDiagnosticAction Action { get; set; } = ActorDiagnosticAction.Attack;
-        public int Attacks { get; set; }
-        // The walks to the target this click made (Steamwoven's cap of three: a walk that arrived and still left the target out of reach is not tried again and again).
-        public int Approaches { get; set; }
-        // The last hit ended the goal (refused, or the resolver refused the attack): no repeat follows.
-        public bool Stop { get; set; }
-        // ARC-COMBAT-008: the last hit broke the object: no repeat follows.
-        public bool Broke { get; set; }
-        // ARC-COMBAT-015: the walk stopped at a clear shot (Steamwoven, EX9), and the cell last tested on the walk (ARC-DEV-181: the attack goal's walk asks the viewer at each cell it commits to).
-        public bool ClearShotStop { get; set; }
-        public CellCoord? TestedCell { get; set; }
-        // ARC-DEV-270 (GS26, GS27): the click had Shift, so the hero attacks from where it stands (goal 19 with run flag 0x100) and walks no approach.
-        public bool NoWalk { get; set; }
     }
 
     /// <summary>An attack animation is playing (the exit gate's attempt-attack test).</summary>
@@ -325,82 +291,38 @@ public partial class TerrainViewerApp
     private protected bool AreaObjectAttackClick(AreaObjectKey key, bool shift)
     {
         if (!AttackMapActive || !HeroInCombatMode) return false;
-        AreaObjectAttackTarget? target = ObjectTargets()?.Target(_areaSession!, key, AreaTrapped);
-        // ARC-COMBAT-1941 (VC62): a wall is no object target (it has no damage baseline) but takes the attack goal all the same.
-        var wall = target is null && _readyArea?.Snapshot.Objects.FirstOrDefault(o => o.Key == key) is { Type: 0, WorldX: not null, WorldY: not null } row ? row : null;
-        if (target is null && wall is null || target?.Kind is Arcanum.Simulation.Combat.DamageableObjectKind.Item or Arcanum.Simulation.Combat.DamageableObjectKind.Trap)
-            return false;
-        if (_areaSession!.QueryHeroLife() is not { Status.IsActive: true })
+        var (bodyOfAir, polymorphed) = HeroClickSpells();
+        var click = AreaHeroObjectClick.Decide(HeroAttackPorts, _areaSession!, key, bodyOfAir, polymorphed, HeroTakesDefaultThrow());
+        switch (click.Kind)
         {
-            _attackNotice = "the hero cannot act";
-            RefreshAreaStatus();
-            return true;
-        }
-        // ARC-COMBAT-1943 (0x54ED30): a polymorphed hero's click on a container is refused silently before the Alt attack; Body of Air then refuses every attack goal with line 25.
-        if (target?.Kind == Arcanum.Simulation.Combat.DamageableObjectKind.Container && HeroClickSpells().Polymorphed) return true;
-        if (RefuseAttackInBodyOfAir()) return true;
-        // ARC-COMBAT-2735 (RH2, TW1): a "default throws" weapon throws at the object's location, never at the object (the attack start builds the throw goal for any attacker target).
-        if (HeroTakesDefaultThrow())
-        {
-            var struck = target?.Entity ?? AttackGoal.WallEntity(wall!);
-            ClickDefaultThrow(TryDefaultThrowObjectClick(target?.Row ?? wall!, struck), struck);
-            return true;
-        }
-        if (target?.Refusal is not null)
-        {
-            _attackNotice = $"cannot attack: {target.Refusal}";
-            GD.Print($"ARC-COMBAT-008 object-attack refused entity={target.Entity} detail={target.Refusal}");
-            RefreshAreaStatus();
-            return true;
+            case AreaHeroObjectClickKind.NotAttack: return false;
+            case AreaHeroObjectClickKind.HeroCannotAct:
+                _attackNotice = "the hero cannot act";
+                RefreshAreaStatus();
+                return true;
+            case AreaHeroObjectClickKind.Silent: return true;
+            case AreaHeroObjectClickKind.BodyOfAir: ShowBodyOfAirMessage(); return true;
+            case AreaHeroObjectClickKind.DefaultThrow:
+                ClickDefaultThrow(TryDefaultThrowObjectClick(click.Target?.Row ?? click.Wall!, click.Entity), click.Entity);
+                return true;
+            case AreaHeroObjectClickKind.Refused:
+                _attackNotice = $"cannot attack: {click.Target!.Refusal}";
+                GD.Print($"ARC-COMBAT-008 object-attack refused entity={click.Target.Entity} detail={click.Target.Refusal}");
+                RefreshAreaStatus();
+                return true;
         }
         CancelTalkApproach("an attack replaced it"); CancelAreaUseApproach("an attack replaced it"); CancelInventoryApproach("an attack replaced it");
-        var entity = target?.Entity ?? AttackGoal.WallEntity(wall!);
         // ARC-COMBAT-1949 (VC62): the same target clicked again goes through the start branch of 0x54ED30, as for a creature.
-        if (_attack is { } running && running.Entity == entity && !running.Stop) { RepeatAttackClick(running, shift); return true; }
+        if (_attack is { } running && running.Entity == click.Entity && !running.Stop) { RepeatAttackClick(running, shift); return true; }
         CancelAreaAttack(null);
-        _attack = target is not null ? new(target, HeldAim()) { NoWalk = shift } : new(wall!, HeldAim()) { NoWalk = shift };
+        _attack = click.Target is { } thing ? new(thing, HeldAim()) { NoWalk = shift } : new(click.Wall!, HeldAim()) { NoWalk = shift };
         StartAttackGoal(_attack);
         return true;
     }
 
-    /// <summary>ARC-COMBAT-008: the hit on an object at the action frame, through the session; the view then redraws what the hit
-    /// destroyed, busted or switched off.</summary>
-    private void RunObjectAttackHit(AttackGoal goal, AreaObjectAttackTarget target, int distance)
-    {
-        var owner = _areaSession!;
-        // ARC-COMBAT-011: the object as it is now, its use script's trap included (a use may have changed the script).
-        if (ObjectTargets()?.Target(owner, target.Row.Key, AreaTrapped) is { Refusal: null } now) target = now;
-        // ARC-COMBAT-016: with a projectile art the shot flies and strikes on arrival (ledger PF1).
-        var flight = ShotFlight(owner.QueryHeroAttack());
-        var struckEntity = target.Entity;
-        var weaponBefore = HeroWeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
-        var result = owner.AttackObject(owner.Version, target.Attack(distance, goal.Aim, AreaCombatHost.HeroWorn(owner, _areaKitDurability)) with
-        {
-            // ARC-DEV-261 (GT198): the struck object's taking-damage script, with the hero as the attacker.
-            TakingDamage = () => TakingDamageGoesOn(struckEntity, SessionSpellCaster.Hero),
-            HitScripts = HeroHitScripts(struckEntity), ArmourScripts = HeroArmourScripts(struckEntity),
-            DropMap = AreaDropMapNow(), Flight = flight is not null,
-            // ARC-COMBAT-017: a weapon that "default throws" leaves the hand and flies (ledger RH2).
-            Throw = flight is null ? null : HeroThrow(goal),
-        });
-        goal.Attacks++;
-        goal.Stop = result.Disposition == GameSessionDisposition.Rejected || result.Resolution?.Refusal is { } refusal && refusal != AttackRefusal.None;
-        HeroSwingEffect(goal, result.Disposition, result.Resolution?.Refusal, weaponBefore);
-        if (result.Shot is { } shot)
-        {
-            // ARC-COMBAT-018: a bow at expert shoots two projectiles on the same line.
-            foreach (var projectile in result.Shots) LaunchProjectile(goal, projectile, flight!.Value, result.Resolution!, target.Row, null, target, null, weaponBefore);
-            // ARC-COMBAT-017: a throw is the throw goal, not the attack goal: nothing repeats it (ledger TW1).
-            if (owner.QueryThrownShot(shot) is not null) goal.Stop = true;
-            if (result.Life is null) { SyncAreaInventory(); RefreshAreaStatus(); return; }
-        }
-        // ARC-DEV-260: a ranged weapon with no missile art resolves at once but is still a ranged attack (its trap has no triggerer, OD4).
-        FinishObjectHit(goal, target, result, RangedPath(owner.QueryHeroAttack()));
-    }
-
     /// <summary>What follows an attack on a non-critter object (at once, or when a projectile struck it): the goal's break, the status
     /// line, a stun's end and the inventory.</summary>
-    private void FinishObjectHit(AttackGoal? goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged = false, bool byHero = true, string? attacker = null)
+    private void FinishObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged = false, bool byHero = true, string? attacker = null)
     {
         var owner = _areaSession!;
         // ARC-SCRIPT-4548: the lines a broken container's scripts printed, before the wear's re-wield and the trap and BUST steps, which follow the break (a hero's blow and an NPC's alike).
@@ -409,9 +331,6 @@ public partial class TerrainViewerApp
         if (byHero) HeroWeaponWornOut(result.Wear, target.Row, false);
         // ARC-COMBAT-1738 (0x4B3170 → 0x4B83E0): the ammunition check refused the attack, so the best weapon for the target is wielded.
         if (byHero) HeroOutOfAmmunition(result.Resolution?.Refusal, target.Row, false);
-        // A blocker the line of fire struck instead (ARC-COMBAT-012) does not end the goal on the clicked target when it breaks.
-        if (goal is not null && target.Row.Key == goal.Row.Key)
-            goal.Broke = result.Object?.Broken == true || result.Item?.Break is Arcanum.Simulation.Items.ItemBreakStep.Broken or Arcanum.Simulation.Items.ItemBreakStep.Deleted;
         _attackNotice = AreaObjectTargets.Describe(result);
         FloatObjectAttack(result, target.Entity, target.Row, attacker);
         GD.Print($"ARC-COMBAT-008 object-attack-hit target={target.Entity} disposition={result.Disposition} failure={result.Failure}"
@@ -563,7 +482,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The target string the attack goal holds: the target's session entity (the viewer's one attack names it).</summary>
-    private protected static string AttackTargetOf(AttackGoal goal) => "atk:" + goal.Entity;
+    private protected static string AttackTargetOf(AttackGoal goal) => goal.Name;
 
     /// <summary>The attack the goal's string names (the one attack the hero has), or null. ARC-DEV-317: a restored attack run is adopted (<see cref="AdoptRestoredAttack"/>).</summary>
     private AttackGoal? AttackGoalOf(string target) => _attack is { } goal ? AttackTargetOf(goal) == target ? goal : null : AdoptRestoredAttack(target);
@@ -602,24 +521,13 @@ public partial class TerrainViewerApp
     internal AiHeroAttackTarget? HeroAttackTarget(string target)
     {
         if (AttackGoalOf(target) is not { } goal || _areaSession is not { } owner || !AttackMapActive) return null;
-        var (x, y) = LiveWorldCell(goal.Row);
-        var tile = new CellCoord(checked((int)x), checked((int)y));
-        // An object stays a target while the session draws it and the last hit did not break it (ARC-COMBAT-008).
-        var now = goal.Combat is null ? null : AreaTargetOf(goal.Row.Key);
-        var dead = goal.Wall ? false : goal.Combat is null ? goal.Broke || _objectTargets?.Target(owner, goal.Row.Key) is null
-            : now?.Dead != false || owner.QueryLife(goal.Combat.Target).View?.Status.IsDead != false;
-        return new(tile, dead);
+        return AreaHeroAttackSteps.Target(HeroAttackPorts, owner, goal);
     }
 
     internal bool HeroAttackPossible(string target)
     {
         if (AttackGoalOf(target) is null || _areaSession is not { } owner) return false;
-        var hero = owner.QueryHeroAttack();
-        if (hero is null) return AttackStopped("needs a hero (start with --hero)");
-        if (!hero.Supported) return AttackStopped($"a {hero.Skill} weapon cannot attack yet");
-        // ARC-COMBAT-019: no attack starts while the hero's boomerang is away (0x434B00).
-        if (owner.QueryBoomerangInFlight()) return AttackStopped("the boomerang is still in flight");
-        return true;
+        return AreaHeroAttackSteps.Refusal(owner) is { } why ? AttackStopped(why) : true;
     }
 
     private bool AttackStopped(string why)
@@ -646,24 +554,19 @@ public partial class TerrainViewerApp
     internal CellCoord? HeroAttackApproachTile(string target)
     {
         if (AttackGoalOf(target) is not { } goal || _worldActor.Session is not AreaGridSession session || _areaSession?.QueryHeroAttack() is not { } hero) return null;
-        var cell = session.Chart.ToWorld(session.State.CommittedCell);
-        var distance = Chebyshev(goal.Row, (cell.X, cell.Y));
-        var (x, y) = LiveWorldCell(goal.Row);
-        // ARC-DEV-270: a Shift click walks no approach (run flag 0x100): the swing is from where the hero stands, or the attack ends.
-        if (goal.NoWalk) { _attackBlockedNotice = $"Shift: the target is not in reach from here ({distance} cells)"; GD.Print("ARC-DEV-270 shift-attack no approach (run flag 0x100)"); return null; }
-        if (goal.Approaches >= AttackApproaches) { _attackBlockedNotice = distance <= HeroReach(hero) ? "no clear shot at the target" : $"the target stays {distance} cells away"; return null; }
-        // A new walk tests the clear shot afresh (the memo of the last walk's cell is stale after a repeat or a target that moved).
-        goal.ClearShotStop = false; goal.TestedCell = null;
-        if (AttackApproachCell(session, x, y) is not { } approach) { _attackBlockedNotice = distance <= HeroReach(hero) ? "no clear shot at the target and no approach" : $"the target is {distance} cells away and no route reaches it"; return null; }
-        goal.Approaches++;
+        var plan = AreaHeroAttackSteps.Plan(HeroAttackPorts, session, goal, hero);
+        if (plan.Cell is not { } approach)
+        {
+            _attackBlockedNotice = plan.Blocked;
+            if (plan.Shift) GD.Print("ARC-DEV-270 shift-attack no approach (run flag 0x100)");
+            return null;
+        }
         SetObjectApproachGait();
-        _attackNotice = distance <= HeroReach(hero) ? "walking to attack: no clear shot" : $"walking to attack: {distance} cells away";
-        GD.Print($"ARC-COMBAT-005 attack-approach distance={distance} goal={approach}");
+        _attackNotice = plan.Distance <= HeroReach(hero) ? "walking to attack: no clear shot" : $"walking to attack: {plan.Distance} cells away";
+        GD.Print($"ARC-COMBAT-005 attack-approach distance={plan.Distance} goal={approach}");
         RefreshAreaStatus();
         return WorldTile(session, approach);
     }
-
-    private const int AttackApproaches = 3;
 
     // Why the attack could not begin (no ART for the body); null: it was not paid (the turn-based notice says).
     private string? _attackBeginNotice;
@@ -671,23 +574,18 @@ public partial class TerrainViewerApp
     // Why the last approach found no way (the attack's end says it).
     private string? _attackBlockedNotice;
 
-    /// <summary>
-    /// ARC-COMBAT-015 (EX9): on the ranged path, Steamwoven stops the walk to the target at the first cell the hero commits to from which the reach test passes (the started step still ends at its cell centre); the Original setting
-    /// (<see cref="CombatAnomalyProfile.RangedApproachSkipsClearShot"/>) walks on to the approach's tile, as the original's callback does while the attack is possible. Asked by the attack's walk at each cell.
-    /// </summary>
+    /// <summary>ARC-COMBAT-015 (EX9): the walk's stop at the first clear shot (<see cref="AreaHeroAttackSteps.WalkInReach"/>), asked by the attack's walk at each cell.</summary>
     internal bool HeroAttackWalkInReach(string target)
     {
-        if (AttackGoalOf(target) is not { } goal || _areaSession is not { } owner || owner.Rules.Combat.RangedApproachSkipsClearShot
-            || owner.QueryHeroAttack() is not { } hero || !RangedPath(hero) || _worldActor.Session is not AreaGridSession session) return false;
-        var cell = session.State.CommittedCell;
-        if (goal.TestedCell == cell) return goal.ClearShotStop;
-        goal.TestedCell = cell;
-        var world = session.Chart.ToWorld(cell);
-        if (!InAttackReach(goal.Row, new(checked((int)world.X), checked((int)world.Y)), hero)) return false;
-        goal.ClearShotStop = true;
-        _clearShotStops++;
-        GD.Print($"ARC-COMBAT-015 clear-shot stop at={world.X},{world.Y} target={goal.Entity}");
-        return true;
+        if (AttackGoalOf(target) is not { } goal || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession session) return false;
+        var stops = AreaHeroAttackSteps.WalkInReach(HeroAttackPorts, owner, session, goal, out var first);
+        if (first)
+        {
+            var world = session.Chart.ToWorld(session.State.CommittedCell);
+            _clearShotStops++;
+            GD.Print($"ARC-COMBAT-015 clear-shot stop at={world.X},{world.Y} target={goal.Entity}");
+        }
+        return stops;
     }
 
     internal Arcanum.Simulation.Ai.AiAttackSwing? HeroBeginAttack(string target)
@@ -707,9 +605,7 @@ public partial class TerrainViewerApp
         if (AttackGoalOf(target) is not { } goal || _areaSession is not { } owner) return false;
         _worldActor.AttackPose = null;
         goal.Player = null;
-        var known = HeroAttackTarget(target);
-        var repeats = !goal.Stop && RealTimeCombatRules.Repeats(new(HeroInCombatMode, true, _gameSettings.AutoAttack,
-            owner.QueryCombatRound() is not null, known is null, known is { Dead: true }, false, false, false, owner.QueryBoomerangInFlight()));
+        var repeats = AttackMapActive && AreaHeroAttackSteps.Repeats(HeroAttackPorts, owner, goal, HeroInCombatMode, _gameSettings.AutoAttack);
         GD.Print($"ARC-COMBAT-005 attack-end target={goal.Entity} attacks={goal.Attacks} repeat={repeats}");
         // ARC-COMBAT-1949: a repeated click queued another attack beneath this one (the option off): the goal stays for the run's next frame, which swings at the same target.
         if (!repeats && HeroRunsHost()?.AttackQueuedBeneath != true) _attack = null;
@@ -758,19 +654,6 @@ public partial class TerrainViewerApp
         _worldActor.AttackPose = null;
         if (why is not null) { _attackNotice = "attack stopped: " + why; GD.Print("ARC-COMBAT-005 attack-cancel " + why); }
         if (_worldActor.Session is not null && _readyActorPlan is not null) PublishWorldSelection();
-    }
-
-    /// <summary>
-    /// ARC-WORLD-073: the cell the attack's approach walks to, as the original's (ledger AP1–AP4, 0x4280D0): the shared request's route to
-    /// the target's own tile with flag 0x1 and the walk's first budget, one step short of it, over the PC's steps with living critters
-    /// blocking in and out of combat mode (the approach never sets the request's flag 0x10); null when it has no route (the attack ends).
-    /// The cell is reachable by construction; the weapon's reach is tested when the walk ends (the ranged walk goes to the same cell).
-    /// </summary>
-    internal static CellCoord? AttackApproachCell(AreaGridSession session, long worldX, long worldY)
-    {
-        var routes = new AreaRouteSource(session.Snapshot, session.Chart, session.Occupancy, () => session.Portals?.Invoke());
-        var target = session.Chart.ToChart(new(worldX, worldY));
-        return RoutePlanner.PlanApproach(routes, session.State.CommittedCell, target) is { Outcome: RouteOutcome.Found } plan ? plan.Target : null;
     }
 
     /// <summary>Starts one attack animation: the clip from the attack ART (since ARC-RENDER-039 the low attack or the throw, as the
@@ -842,52 +725,18 @@ public partial class TerrainViewerApp
         if (_attack == goal && player.Playing && changed) { _worldActor.AttackPose = (goal.Action, goal.Octant, player.Playback.Frame); PublishWorldSelection(); }
     }
 
-    /// <summary>The update that shows the action frame: the target still within reach is hit through the session, else the
+    /// <summary>The update that shows the action frame: the target still within reach is hit through the session (<see cref="AreaHeroBlows.Hit"/>), else the
     /// animation ends without a hit.</summary>
     private void RunAttackHit(AttackGoal goal, AreaGridSession session)
     {
-        var owner = _areaSession!;
         var cell = session.Chart.ToWorld(session.State.CommittedCell);
-        var distance = Chebyshev(goal.Row, (cell.X, cell.Y));
-        if (distance > HeroReach(owner.QueryHeroAttack()))
-        {
-            goal.Player!.Abort();
-            _attackNotice = "the target is out of reach";
-            return;
-        }
-        // ARC-COMBAT-012: a reach above 1 takes the original's ranged path, whose line of fire may strike something else first.
-        // ARC-COMBAT-2168 (0x4B3170, SC16): the record's first step turns an occupied bed into its occupant, and only then does the ranged path trace the line (RA4), so the sleeper is out of the bed before
-        // a blocker is looked for. The trace still ends at the bed's tile (0x4B2210 set the record's location from the click), where the last step skips every object but walls and portals: the bed never blocks
-        // or covers. A blocker strikes in place of the occupant, who keeps the -30 of being pulled out.
-        var (pulledOut, occupantGoal) = BedOccupantGoal(goal);
-        var trace = RangedPath(owner.QueryHeroAttack()) ? LoggedLineOfFire(session, goal.Row) : null;
-        if (AreaHeroStrikes.Interceptor(trace, goal.Row) is { } blocker) { StrikeBlocker(goal, blocker, session, pulledOut); return; }
-        if (occupantGoal is not null) { HitCritter(goal, occupantGoal, (int)distance, AreaHeroStrikes.ShotLine(trace, goal.Row), inBed: true); return; }
-        if (goal.Object is { } struck) { RunObjectAttackHit(goal, struck, (int)distance); return; }
-        if (goal.Wall) { StrikeWall(goal, goal.Row, (int)distance, false); return; }
-        HitCritter(goal, goal, (int)distance, AreaHeroStrikes.ShotLine(trace, goal.Row));
-    }
-
-    /// <summary>
-    /// ARC-COMBAT-1942 (0x4B3170, SC16): the hero's blow on the scenery <paramref name="goal"/> targets, when it is a bed with an occupant: the occupant leaves the bed through the unseat 0x45F3A0 and is returned as the target of the
-    /// blow, whose check carries -30 (TargetWasInBed). The goal keeps the bed, so the next blow strikes the empty bed. ARC-COMBAT-2171: PulledOut says an occupant left the bed, whether or not the combat host has values for it
-    /// (0x4B3170 keeps the -30 of a blow that struck something else on the line whenever the occupant was pulled out); Goal is the occupant's goal, null for any other target, and for an occupant the combat host has no values for, who stays pulled out
-    /// while the bed takes the blow.
-    /// </summary>
-    private (bool PulledOut, AttackGoal? Goal) BedOccupantGoal(AttackGoal goal)
-    {
-        if (goal.Object is not { Row.Type: 3 } bed || _aiHost?.HeroBlowOccupant(bed.Entity) is not { } occupant) return (false, null);
-        if (_combatHost!.Target(_areaSession!, occupant) is { Dead: false, Build.Combat: { } combat } npc)
-        {
-            GD.Print($"ARC-COMBAT-1942 bed-blow bed={bed.Entity} occupant={occupant}");
-            return (true, new AttackGoal(npc, combat, goal.Aim));
-        }
-        GD.Print($"ARC-COMBAT-1942 bed-blow bed={bed.Entity} occupant={occupant} has no combat values: the bed takes the blow");
-        return (true, null);
+        if (AreaHeroBlows.Hit(HeroAttackPorts, _areaSession!, goal, new(checked((int)cell.X), checked((int)cell.Y))) != AreaHeroHitStep.OutOfReach) return;
+        goal.Player!.Abort();
+        _attackNotice = "the target is out of reach";
     }
 
     /// <summary>ARC-COMBAT-012/015: the attack takes the original's ranged path (RA1: the throwing skill or a reach above 1).</summary>
-    private protected bool RangedPath(SessionHeroAttack? hero) => HeroReach(hero) > 1 || hero?.Skill == CombatSkill.Throwing;
+    private protected bool RangedPath(SessionHeroAttack? hero) => AreaHeroBlows.RangedPath(hero);
 
     /// <summary>ARC-COMBAT-012: the line of fire from the tile <paramref name="from"/> (world cell) to the target's (0x4ADE00), from the
     /// tile's centre (the hero stands settled, so no pixel offset); null without the shown map's line-of-fire view or target cell.</summary>
@@ -896,32 +745,16 @@ public partial class TerrainViewerApp
     private LineOfFireTrace<AreaObjectRecord>? TraceLineOfFire(CellCoord from, AreaObjectRecord target) =>
         _areaSession is { } owner ? AreaHeroStrikes.Trace(HeroAttackPorts, owner, from, target) : null;
 
-    /// <summary>ARC-COMBAT-012: the line of fire from the hero's committed cell to <paramref name="target"/>, logged; the original strikes
-    /// its blocker instead of the target (ledger RA4).</summary>
+    /// <summary>ARC-COMBAT-012: the line of fire from the hero's committed cell to <paramref name="target"/>, logged.</summary>
     private LineOfFireTrace<AreaObjectRecord>? LoggedLineOfFire(AreaGridSession session, AreaObjectRecord target)
     {
         var hero = session.Chart.ToWorld(session.State.CommittedCell);
-        if (TraceLineOfFire(new(checked((int)hero.X), checked((int)hero.Y)), target) is not { } trace) return null;
-        GD.Print($"ARC-COMBAT-012 line-of-fire target={target.Key.Kind}:{target.Key.SourceIndex} cost={trace.Cost} failed={trace.LineFailed}"
-            + $" tiles={trace.Tiles.Count} blocker={(trace.Blocker is { } b ? $"{b.Key.Kind}:{b.Key.SourceIndex} type={b.Type}" : "none")}");
-        return trace;
+        return _areaSession is { } owner ? AreaHeroBlows.LoggedLine(HeroAttackPorts, owner, new(checked((int)hero.X), checked((int)hero.Y)), target) : null;
     }
 
-    /// <summary>
-    /// ARC-COMBAT-015: the attack goal's reach test (0x429960, ledger EX8, RH1) from the world cell <paramref name="from"/>: the target
-    /// within the weapon's reach and a clear shot (<see cref="LineOfFireRules.InReach{TObject}"/>: the line's cost below 26 and nothing
-    /// but the target stopping it), for every weapon, a melee one next to its target too. A map without a line-of-fire view tests the
-    /// reach alone.
-    /// </summary>
-    private protected bool InAttackReach(AreaObjectRecord target, CellCoord from, SessionHeroAttack hero)
-    {
-        var reach = HeroReach(hero);
-        var distance = Chebyshev(target, (from.X, from.Y));
-        if (distance > reach) return false;
-        if (TraceLineOfFire(from, target) is not { } trace) return true;
-        // The original compares object handles: the blocker is the target when it is the same row.
-        return LineOfFireRules.InReach((int)distance, reach, trace, trace.Blocker is { } blocker && blocker.Key == target.Key ? blocker : target);
-    }
+    /// <summary>ARC-COMBAT-015: the attack goal's reach test (<see cref="AreaHeroAttackSteps.InReach"/>) from the world cell <paramref name="from"/>.</summary>
+    private protected bool InAttackReach(AreaObjectRecord target, CellCoord from, SessionHeroAttack hero) =>
+        _areaSession is { } owner ? AreaHeroAttackSteps.InReach(HeroAttackPorts, owner, target, from, hero) : Chebyshev(target, (from.X, from.Y)) <= HeroReach(hero);
 
     /// <summary>ARC-COMBAT-012: the shown map as the line of fire reads it now: the step evidence's tiles, the map's rows less what the
     /// session destroyed or switched off, the dead as the session and the map data know them, the doors' and windows' session state,
@@ -929,121 +762,11 @@ public partial class TerrainViewerApp
     private protected AreaLineOfFire? AreaLineOfFireNow() =>
         Arcanum.World.AreaLineOfFireNow.Build(_worldActor.Session as AreaGridSession, _readyArea?.Snapshot.Objects, _areaSession, AreaPcOccupancy(), _areaCompanions, _aiHost, ObjectTargets(), _combatHost, CurrentAreaMap, _areaPortals);
 
-    /// <summary>ARC-COMBAT-012: the shot strikes the object that stopped the line of fire: an NPC through the critter attack (its own
-    /// rolls), a door, window, container, scenery or trap through the object attack, and since ARC-COMBAT-015 a wall, which takes the
-    /// shot and nothing else (ledger RH5); striking an NPC without combat values is not ready, and the goal ends without
-    /// a hit. A companion on the line is struck like any critter (ARC-COMBAT-2568, RH6). The goal's reach test (RH1) admits only a clear line, so a blocker shows up here only when the line changed after it.</summary>
+    /// <summary>ARC-COMBAT-012: the shot strikes the object that stopped the line of fire (<see cref="AreaHeroBlows.StrikeBlocker"/>).</summary>
     private protected void StrikeBlocker(AttackGoal goal, AreaObjectRecord blocker, AreaGridSession session, bool inBed = false)
     {
-        var owner = _areaSession!;
         var cell = session.Chart.ToWorld(session.State.CommittedCell);
-        var distance = (int)Chebyshev(blocker, (cell.X, cell.Y));
-        var hit = AreaHeroStrikes.Blocker(HeroAttackPorts, owner, blocker);
-        if (hit.Critter is { } npc)
-        {
-            GD.Print($"ARC-COMBAT-012 line-of-fire strikes npc={npc.Entity} instead of {goal.Entity}");
-            _lineOfFireStruck = npc.Entity;
-            // ARC-COMBAT-015: the shared check traces its own line, to the struck NPC (SC8).
-            HitCritter(goal, new AttackGoal(npc, npc.Build.Combat!, goal.Aim), distance, AreaHeroStrikes.ShotLine(LoggedLineOfFire(session, blocker), blocker), inBed);
-            return;
-        }
-        if (hit.Object is { } struck)
-        {
-            GD.Print($"ARC-COMBAT-012 line-of-fire strikes object={struck.Entity} instead of {goal.Entity}");
-            _lineOfFireStruck = struck.Entity;
-            RunObjectAttackHit(goal, struck, distance);
-            return;
-        }
-        if (hit.Kind == AreaHeroBlockerKind.Wall) { StrikeWall(goal, blocker, distance, true); return; }
-        goal.Stop = true;
-        _attackNotice = $"the line of fire stops at {(IsAreaCompanion(blocker.Key) ? "a companion without combat values" : $"an object of type {blocker.Type}")}: striking it is not ready";
-        GD.Print($"ARC-COMBAT-012 line-of-fire stopped type={blocker.Type} (not ready)");
-        RefreshAreaStatus();
-    }
-
-    /// <summary>
-    /// ARC-COMBAT-015, ARC-COMBAT-1941: the hit on a wall, the one the line of fire struck instead of the target (<paramref name="byLine"/>) or the one the click's goal targets: the session's wall attack, which takes nothing from the wall (OD1)
-    /// and spends the weapon's ammunition, the throw and the wear as any attack does. The weapon's hit scripts and the wall's taking-damage script run as for any struck object (ARC-COMBAT-1973, RH5).
-    /// </summary>
-    private void StrikeWall(AttackGoal goal, AreaObjectRecord wall, int distance, bool byLine)
-    {
-        var owner = _areaSession!;
-        GD.Print(byLine ? $"ARC-COMBAT-015 line-of-fire strikes wall={wall.Key.Kind}:{wall.Key.SourceIndex} instead of {goal.Entity}" : $"ARC-COMBAT-1941 wall-attack target={goal.Entity}");
-        if (byLine) _lineOfFireStruck = AttackGoal.WallFloaterId(wall);
-        var flight = ShotFlight(owner.QueryHeroAttack());
-        var weaponBefore = HeroWeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
-        var result = owner.AttackObject(owner.Version, new SessionObjectAttack
-        {
-            Wall = true, Aim = goal.Aim, Distance = distance, HeroWorn = AreaCombatHost.HeroWorn(owner, _areaKitDurability), DropMap = AreaDropMapNow(),
-            // ARC-COMBAT-016: the projectile flies to the wall and strikes it on arrival.
-            Flight = flight is not null, Throw = flight is null ? null : HeroThrow(goal),
-            // ARC-COMBAT-1973 (RH5): the weapon's hit scripts (7, 34) with the wall as the extra object and the wall's taking-damage script (23), as for any struck object.
-            TakingDamage = () => TakingDamageGoesOn(AreaUseScriptHost.EntityId(wall), SessionSpellCaster.Hero),
-            HitScripts = HeroHitScripts(AreaUseScriptHost.EntityId(wall)), ArmourScripts = HeroArmourScripts(AreaUseScriptHost.EntityId(wall)),
-        });
-        goal.Attacks++;
-        goal.Stop = result.Disposition == GameSessionDisposition.Rejected || result.Resolution?.Refusal is { } refusal && refusal != AttackRefusal.None;
-        HeroSwingEffect(goal, result.Disposition, result.Resolution?.Refusal, weaponBefore);
-        // ARC-COMBAT-1738: a wall takes the same re-wields (a worn-out weapon, no ammunition) as any struck object.
-        HeroWeaponWornOut(result.Wear, wall, false);
-        HeroOutOfAmmunition(result.Resolution?.Refusal, wall, false);
-        if (result.Shot is { } shot)
-        {
-            foreach (var projectile in result.Shots) LaunchProjectile(goal, projectile, flight!.Value, result.Resolution!, wall, null, null, null, weaponBefore);
-            // ARC-COMBAT-017: a throw is the throw goal, not the attack goal: nothing repeats it (ledger TW1).
-            if (owner.QueryThrownShot(shot) is not null) goal.Stop = true;
-            if (result.Life is null) { SyncAreaInventory(); RefreshAreaStatus(); return; }
-        }
-        _attackNotice = (byLine ? "the line of fire struck a wall: " : "the wall: ") + AreaObjectTargets.Describe(result);
-        FloatObjectAttack(result, AttackGoal.WallFloaterId(wall), null);
-        GD.Print($"ARC-COMBAT-015 wall-hit disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome}"
-            + $" prevented={result.Resolution?.Damage?.Prevented} ammo={result.Ammunition?.UnitsAfter.ToString() ?? "none"} step={result.StepFailure}");
-        if (result.Life is { } self && self.Events.HasFlag(LifeEvents.Stunned)) HeroStunned(owner);
-        SyncAreaInventory();
-        RefreshAreaStatus();
-    }
-
-    /// <summary>The hit on an NPC through the session: <paramref name="struck"/> is the NPC hit (the goal's own target, or the one the
-    /// line of fire struck instead), <paramref name="goal"/> the goal whose count and end it sets.</summary>
-    private void HitCritter(AttackGoal goal, AttackGoal struck, int distance, SessionLineOfFire? line, bool inBed = false)
-    {
-        var owner = _areaSession!;
-        // ARC-COMBAT-016: with a projectile art the shot flies and strikes on arrival (ledger PF1).
-        var flight = ShotFlight(owner.QueryHeroAttack());
-        var noise = HeroWeaponNoise(owner);
-        // ARC-COMBAT-017: a weapon that "default throws" leaves the hand and flies (ledger RH2).
-        var weaponBefore = HeroWeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
-        // ARC-TECHNOLOGY-3869 smoke seam: a smoke whose shot must hit sets the session's random stream at the action frame, as the held throw's (the stream's draws before it are not the smoke's to count).
-        if (_heroAttackSeedForSelfTest is { } seed) { owner.RestoreRandom(new SessionRandomState(seed, 0)); _heroAttackSeedForSelfTest = null; }
-        var result = owner.AttackCritter(owner.Version, CritterAttack(struck, distance, line, inBed) with
-        {
-            Flight = flight is not null, Throw = flight is null ? null : HeroThrow(goal), TargetWasInBed = inBed,
-        });
-        goal.Attacks++;
-        // ARC-WORLD-092: the attack event of a resolved attack: the victim (and the witnesses of the noise) react.
-        // ARC-COMBAT-1930 (0x4B3170, PF1, PF5, VCG9): a shot that flies sends no event at the shot; the projectile's end alerts only what it strikes. A shot decided a hit raises it here for the aimed critter (the arrival's time is the
-        // accepted deviation A), one decided a miss never strikes its aimed target and raises none (a stray it meets is alerted at the strike). An attack that does not fly raises it, hit or miss. The weapon's loudness rides on it (0x4B2810).
-        if (result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Refusal == AttackRefusal.None
-            && (result.Shot is null || result.Resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit))
-        {
-            // ARC-COMBAT-2164 (EX15, 0x4B3170): an attack that does not fly and struck a line-of-fire blocker notifies the aimed critter in the Original setting, the blocker (accidental) in Steamwoven.
-            if (result.Shot is null && !ReferenceEquals(struck, goal)) _aiHost?.HeroBlockerAttacked(goal.Combat is null ? null : goal.Entity, struck.Entity, noise);
-            else _aiHost?.HeroAttacked(struck.Entity, noise);
-        }
-        // A refused attack, or one the resolver refused, ends the goal: repeating it would refuse again.
-        goal.Stop = result.Disposition == GameSessionDisposition.Rejected || result.Resolution?.Refusal is { } refusal && refusal != AttackRefusal.None;
-        HeroSwingEffect(goal, result.Disposition, result.Resolution?.Refusal, weaponBefore);
-        if (result.Shot is { } shot)
-        {
-            // ARC-COMBAT-018: a bow at expert shoots two projectiles on the same line; a missed throw flies to its scattered tile.
-            foreach (var projectile in result.Shots) LaunchProjectile(goal, projectile, flight!.Value, result.Resolution!, struck.Row, struck, null, result.Scatter, weaponBefore);
-            // ARC-COMBAT-017: a throw is the throw goal, not the attack goal: nothing repeats it (ledger TW1).
-            if (owner.QueryThrownShot(shot) is not null) goal.Stop = true;
-            // A critical miss turned on the hero at the shot; anything else waits for the strike.
-            if (result.Life is null) { _lastCritterAttackForSelfTest = result; SyncAreaInventory(); RefreshAreaStatus(); return; }
-        }
-        // ARC-AI-1639: the attack's end calls the taunt (0x4B6B90) only for an attack without a flight: a shot or a throw has record bit 0x200 and 0x4B3170 skips the call (a default-throw weapon has weapon type 3).
-        FinishCritterHit(struck, result, selfHitReachesTaunt: result.Shot is null);
+        AreaHeroBlows.StrikeBlocker(HeroAttackPorts, _areaSession!, goal, blocker, new(checked((int)cell.X), checked((int)cell.Y)), inBed);
     }
 
     /// <summary>ARC-TECHNOLOGY-3869: the seed the next hero strike on a critter starts its rolls from (null outside a smoke); the strike takes it.</summary>
@@ -1059,15 +782,9 @@ public partial class TerrainViewerApp
         caster.WeaponAttackEffect(SessionSpellCaster.Hero, kind, weapon, octant);
     }
 
-    /// <summary>ARC-RENDER-2011 (the strike): the swing effect of an attack the session took (not rejected, no refusal such as out of ammunition), on a creature, an object or a wall alike, hit or miss.</summary>
-    private void HeroSwingEffect(AttackGoal goal, GameSessionDisposition disposition, AttackRefusal? refusal, int? weapon)
-    {
-        if (disposition != GameSessionDisposition.Rejected && refusal is null or AttackRefusal.None) HeroWeaponEffect(WeaponHitEffectRules.Swing, goal.Octant, weapon);
-    }
-
     /// <summary>ARC-COMBAT-005: the hero's attack on <paramref name="struck"/> as the session sees it now (its worn items, cell and the
     /// shown map for drops).</summary>
-    private protected SessionAttack CritterAttack(AttackGoal struck, int distance, SessionLineOfFire? line, bool inBed = false) =>
+    private protected SessionAttack CritterAttack(AreaHeroAttackGoal struck, int distance, SessionLineOfFire? line, bool inBed = false) =>
         AreaHeroAttackRequests.Critter(HeroAttackPorts, _areaSession!, struck.Target!, struck.Aim, distance, line, inBed);
 
     /// <summary>ARC-RENDER-1990: the prototype number of the weapon of the hero's attack (the context's weapon, 0x4B2210): the thrown item of a throw, else the weapon the hero wields; null for none, or an item whose kind the session cannot name.</summary>
@@ -1077,9 +794,21 @@ public partial class TerrainViewerApp
         return item is null ? null : (HeroItemKind(owner, item) ?? PlacedItemKind(owner, item) ?? RowlessItemKind(owner, item))?.Prototype;
     }
 
+    /// <summary>What follows a blow on a wall that is not still flying.</summary>
+    private void FinishWallHit(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine)
+    {
+        _attackNotice = (byLine ? "the line of fire struck a wall: " : "the wall: ") + AreaObjectTargets.Describe(result);
+        FloatObjectAttack(result, AttackGoal.WallFloaterId(wall), null);
+        GD.Print($"ARC-COMBAT-015 wall-hit disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome}"
+            + $" prevented={result.Resolution?.Damage?.Prevented} ammo={result.Ammunition?.UnitsAfter.ToString() ?? "none"} step={result.StepFailure}");
+        if (result.Life is { } self && self.Events.HasFlag(LifeEvents.Stunned)) HeroStunned(_areaSession!);
+        SyncAreaInventory();
+        RefreshAreaStatus();
+    }
+
     /// <summary>What follows an attack on an NPC (at once, or when a projectile struck it): the sounds, the status line, a stun's
     /// end, the followers' levels, the death pose and the drawn bodies and inventory.</summary>
-    private void FinishCritterHit(AttackGoal struck, SessionAttackResult result, bool aimed = true, bool selfHitReachesTaunt = false, string? thrownItem = null)
+    private void FinishCritterHit(AreaHeroAttackGoal struck, SessionAttackResult result, bool aimed = true, bool selfHitReachesTaunt = false, string? thrownItem = null)
     {
         var owner = _areaSession!;
         _lastCritterAttackForSelfTest = result;
