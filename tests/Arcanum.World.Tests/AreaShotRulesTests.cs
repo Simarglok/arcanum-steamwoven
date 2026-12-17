@@ -1,7 +1,11 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -22,12 +26,76 @@ public sealed class AreaShotRulesTests
         Assert.IsNull(AreaHeroBlows.ShotFlight(thrown with { Skill = CombatSkill.Melee }, 7), "a blow within reach does not fly");
     }
 
+    private static readonly SessionItemKind BowKind = new(SessionItemType.Weapon, 6049, 4021, 101);
+
+    private static readonly SessionWearableItem Bow = new(BowKind, [], false, new EquipmentItem { Kind = EquipmentItemKind.Weapon, HitPoints = 10, MaxHitPoints = 10, Weapon = new EquipmentWeapon() });
+
+    // The host program of the rules with nothing flying: every ask answers nothing.
+    public class QuietLive : System.Reflection.DispatchProxy
+    {
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args) => null;
+    }
+
+    // A hero whose one kit item is a weapon, not yet wielded.
+    private static GameSessionOwner ArmedHero()
+    {
+        var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 385, [new SessionHeroKitItem(BowKind)]);
+        var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, hero, 2352, 0, null, "synthetic");
+        var created = AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(), AreaGridSession.Cell(AreaGridSession.Spawn), 1, load);
+        return created.Owner ?? throw new InvalidOperationException("SESSION_" + created.Failure);
+    }
+
+    private static void Wield(GameSessionOwner session)
+    {
+        var worn = session.Equip(session.Version, "kit:1", EquipmentSlot.Weapon, Bow, (_, _) => true, AreaInventoryHost.DiagnosticInsertCheck);
+        Assert.AreEqual(GameSessionDisposition.Changed, worn.Disposition, $"{worn}");
+    }
+
     [TestMethod]
     public void TheWieldedKitWeaponGivesItsArtUnlessLentOrNone()
     {
-        using var session = ConversationSessionFixture.Create();
-        Assert.AreEqual(9, AreaDefaultThrow.MissileArt(session, 9, null), "a lent art wins");
-        Assert.IsNull(AreaDefaultThrow.MissileArt(session, null, [CombatWeaponFields.NoMissileArt]), "nothing wielded");
+        using var session = ArmedHero();
+        Assert.IsNull(AreaDefaultThrow.MissileArt(session, null, [5]), "nothing wielded");
+        Wield(session);
+        Assert.AreEqual(5, AreaDefaultThrow.MissileArt(session, null, [5]));
+        Assert.AreEqual(9, AreaDefaultThrow.MissileArt(session, 9, [5]), "a lent art wins");
+        Assert.IsNull(AreaDefaultThrow.MissileArt(session, null, [CombatWeaponFields.NoMissileArt]), "a weapon with no projectile art");
+    }
+
+    [TestMethod]
+    public void TheHeroAttacksWithTheLoudnessOfTheWieldedWeaponAndBareHandsAreNormal()
+    {
+        using var session = ArmedHero();
+        var host = new AreaInventoryHost([]);
+        SessionWearItem?[] loud = [new SessionWearItem("kit:1", new ItemCondition(10, 0, 0, false)) { Noise = Loudness.Loud }];
+        Assert.AreEqual(Loudness.Normal, host.HeroWeaponNoise(session, loud), "bare hands");
+        Wield(session);
+        Assert.AreEqual(Loudness.Loud, host.HeroWeaponNoise(session, loud));
+        Assert.AreEqual(Loudness.Normal, host.HeroWeaponNoise(session, null), "an item it cannot read");
+    }
+
+    [TestMethod]
+    public void TheShotOfADefaultThrowCarriesTheWeightAndTheGoalsTile()
+    {
+        var goal = new AreaHeroAttackGoal(Body(0) with { Type = 0, WorldX = 10, WorldY = 20 }, null);
+        Assert.IsNull(AreaDefaultThrow.OfGoal(null, goal), "the weapon stays in the hand");
+        var thrown = AreaDefaultThrow.OfGoal(40, goal)!;
+        Assert.AreEqual(40, thrown.Weight);
+        Assert.AreEqual(new CellCoord(10, 20), thrown.Target);
+    }
+
+    [TestMethod]
+    public void ASessionKeepsItsProjectileHostAndAnotherSessionGetsANewOne()
+    {
+        using var first = ConversationSessionFixture.Create();
+        using var second = ConversationSessionFixture.Create();
+        var flights = new AreaProjectileFlights(System.Reflection.DispatchProxy.Create<IProjectileLive, QuietLive>());
+        var host = flights.HostFor(null, first);
+        Assert.AreSame(host, flights.HostFor(host, first));
+        var next = flights.HostFor(host, second);
+        Assert.AreNotSame(host, next);
+        Assert.AreSame(second, next.Session);
+        Assert.IsFalse(AreaProjectileFlights.HoldsRestoredFlights(second, second.QueryActor().Map.RuntimeMap), "nothing flies");
     }
 
     [TestMethod]
