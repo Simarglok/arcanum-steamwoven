@@ -300,7 +300,7 @@ hero with the technology points for the degrees named, or the items from a map o
 Known differences (documented, not bugs):
 
 - The census checks the host's component dispatch, not a cast: area, save, run order and the item side are outside it (the Begin Destroy of a pack item, record 184).
-- The Destroy of a grenade is left out of the census and covered by its own tests and the `grenade`, `summon-flash` and `summon-wall` stages.
+- The Destroy of a grenade is left out of the census and covered by its own tests, `QuestScenarioGrenadeRealDataTests` and the `summon-flash` and `summon-wall` stages.
 - Records with an unbuilt ObjFlag bit (blind, flee, fatigue limit, drunk, magnetic inversion, enshroud, shield, don't-draw, permanent polymorph), the cell branches, Use, Cast, Movement, Trait, AIRedirect and the creature list of record 183 are listed in the audit as open.
 
 ## ARC-MAGIC-031 — The hero's sector aptitude and mage backgrounds are wired (2026-11-11)
