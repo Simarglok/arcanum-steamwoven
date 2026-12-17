@@ -19,7 +19,7 @@ public sealed partial class QuestWorld
     private readonly Dictionary<(AreaEntryIdentity Entry, int Palette), AreaBodyMoves> _fidgetStands = [];
 
     /// <summary>
-    /// Arms the fidgets. Call before <see cref="StartAi"/>, and again after a load (the loaded world's AI host is built by StartAi). The hero gets its knockdown's ARTs, whose stand and stunned
+    /// Arms the fidgets. Call before <see cref="StartAi"/>; a load keeps them (only the AI host is built again, by StartAi). The hero gets its knockdown's ARTs, whose stand and stunned
     /// poses time its plays.
     /// </summary>
     public AreaTimedFidget StartFidget()

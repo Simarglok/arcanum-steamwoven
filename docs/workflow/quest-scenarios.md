@@ -373,7 +373,7 @@ The objects an NPC can fight are read by the shared `AreaAiObjects` (object fact
 
 The fidgets of the kit (`QuestWorld.StartFidget`, ARC-DEV-4743): the chain arms in every frame, the stand ARTs time the plays (`AreaBodyMoveArt.FidgetStand`, the viewer's choice), the hero's fidget nodes and idle restarts run over the AI
 host and the right release is `AreaRightRelease`. Differences from the viewer: the fidget cells are centred on the hero's tile (the viewer's on the view's middle, where the camera holds the hero); the kit's hero draws no wielded weapon, so
-its combat stand is the bare hands'; the kit plays no eye candy, so a Wine run is over at its first frame and the scenario picks the hero at once; drawing the stand frames and the stunned pose stays in the windowed `fidget` stub.
+its combat stand is the bare hands'; an NPC only re-wielded (not walked, not in combat mode) times its play with its own stand; the kit plays no eye candy, so a Wine run is over at its first frame and the scenario picks the hero at once; drawing the stand frames and the stunned pose stays in the windowed `fidget` stub.
 
 ## Script stages and NPC doors (ARC-DEV-4734, viewer rules slice S4)
 
