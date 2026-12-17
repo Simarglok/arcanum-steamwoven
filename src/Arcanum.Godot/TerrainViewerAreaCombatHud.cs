@@ -3,6 +3,7 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
 
@@ -108,34 +109,18 @@ public partial class TerrainViewerApp
         return AiName(entity);
     }
 
-    /// <summary>
-    /// The pending cost the action under the pointer previews (<see cref="AreaActionPointPreview"/>, the original's hover check):
-    /// stored while it is the hero's subturn of a round; an action that runs no check leaves the pending cost as it was.
-    /// </summary>
+    /// <summary>What the pointer is over, for the round's action-point preview (<see cref="AreaHeroCombatHost.PreviewHover"/>).</summary>
     private void PreviewHoverCost(AreaHoverAction action, AreaObjectKey? key, Vector2? screen)
     {
-        if (!InTurnBasedRound || _areaSession is not { } session || session.QueryCombatRound() is not { Actor.IsHero: true } round
-            || _worldActor.Session is not AreaGridSession grid) return;
-        HeroCombat.NoteSubturn(round);
-        var distance = 0;
-        // A walk goes to the picked cell, even when the pointer is over an object that offers no action of its own.
-        if (action != AreaHoverAction.Walk && key is { } hit && _hoverIndex is { } index && index.Contains(hit) && index.Row(hit) is { WorldX: not null, WorldY: not null } row)
-        {
-            var actor = grid.Chart.ToWorld(grid.State.CommittedCell);
-            distance = (int)Math.Min(Chebyshev(row, (actor.X, actor.Y)), TurnBasedRules.MaxPathSteps);
-        }
-        else if (action == AreaHoverAction.Walk && screen is { } at && _canvas is not null)
+        if (!InTurnBasedRound) return;
+        var row = action != AreaHoverAction.Walk && key is { } hit && _hoverIndex is { } index && index.Contains(hit) ? index.Row(hit) : null;
+        CellCoord? pointed = null;
+        if (action == AreaHoverAction.Walk && screen is { } at && _canvas is not null)
         {
             var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * at;
-            if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is { } cell)
-            {
-                var from = grid.State.CommittedCell;
-                distance = (int)Math.Min(Math.Max(Math.Abs((long)cell.X - from.X), Math.Abs((long)cell.Y - from.Y)), TurnBasedRules.MaxPathSteps);
-            }
+            pointed = AreaCellPicking.Pick(new(chart.X, chart.Y));
         }
-        var hero = session.QueryHeroAttack() is { Supported: true } attack ? attack : null;
-        var cost = AreaActionPointPreview.Cost(action, distance, hero is null ? 0 : TurnBasedRules.AttackCost(hero.WeaponSpeed), hero?.Range ?? 0, _alwaysRunOption);
-        if (cost is { } value) HeroCombat.StorePendingCost(round, value);
+        HeroCombat.PreviewHover(action, row, pointed, _alwaysRunOption);
     }
 
     internal AreaCombatHud? CombatHudForSelfTest => _combatHud;

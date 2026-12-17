@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
@@ -136,6 +137,33 @@ public sealed class AreaHeroCombatHost
     {
         PendingCost = 0;
         _seenSubturns = -1;
+    }
+
+    /// <summary>
+    /// ARC-UI-1114 (CH4, 0x557370): on the hero's subturn of a round the action under the pointer runs its action-point check, whose cost is
+    /// stored as the pending one; an action that runs no check leaves it. <paramref name="row"/> is the object under the pointer (none for a walk),
+    /// <paramref name="pointed"/> the chart cell a walk goes to.
+    /// </summary>
+    public void PreviewHover(AreaHoverAction action, AreaObjectRecord? row, CellCoord? pointed, bool alwaysRun)
+    {
+        if (!InRound || _live.Session is not { } session || session.QueryCombatRound() is not { Actor.IsHero: true } round || _live.Grid is not { } grid) return;
+        NoteSubturn(round);
+        var distance = 0L;
+        // A walk goes to the picked cell, even when the pointer is over an object that offers no action of its own.
+        if (action != AreaHoverAction.Walk && row is { WorldX: { } x, WorldY: { } y })
+        {
+            var actor = grid.Chart.ToWorld(grid.State.CommittedCell);
+            distance = Math.Max(Math.Abs(x - actor.X), Math.Abs(y - actor.Y));
+        }
+        else if (action == AreaHoverAction.Walk && pointed is { } cell)
+        {
+            var from = grid.State.CommittedCell;
+            distance = Math.Max(Math.Abs((long)cell.X - from.X), Math.Abs((long)cell.Y - from.Y));
+        }
+        var hero = session.QueryHeroAttack() is { Supported: true } attack ? attack : null;
+        var cost = AreaActionPointPreview.Cost(action, (int)Math.Min(distance, TurnBasedRules.MaxPathSteps),
+            hero is null ? 0 : TurnBasedRules.AttackCost(hero.WeaponSpeed), hero?.Range ?? 0, alwaysRun);
+        if (cost is { } value) StorePendingCost(round, value);
     }
 
     // ---- the turn-based round ----

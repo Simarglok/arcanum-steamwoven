@@ -191,6 +191,15 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         world.Frames(2);
         var npc = world.Combat.Target(scene.Session, scene.Npc)!;
         var cost = TurnBasedRules.AttackCost(scene.Session.QueryHeroAttack()!.WeaponSpeed);
+        // ARC-UI-1114: the attack hover next to the NPC previews the attack alone; from further off the steps to it are added (the viewer's own preview).
+        var ap = scene.Round.ActionPoints;
+        combat.PreviewHover(AreaHoverAction.Attack, npc.Row, null, alwaysRun: false);
+        Assert.IsTrue(combat.PendingCost == cost && scene.Round.ActionPoints == ap, $"the attack hover stored the attack's cost {cost} and charged nothing: {combat.PendingCost}, ap {ap} -> {scene.Round.ActionPoints}");
+        Assert.IsTrue(world.Actions.Place(new(scene.NpcCell.X + 3 * (scene.Beside.X - scene.NpcCell.X), scene.NpcCell.Y + 3 * (scene.Beside.Y - scene.NpcCell.Y))), "three cells from the NPC");
+        combat.PreviewHover(AreaHoverAction.WalkToAttack, npc.Row, null, alwaysRun: false);
+        Assert.AreEqual(cost + 2 * TurnBasedRules.WalkStepCost, combat.PendingCost, "the attack and two steps to a cell next to the NPC");
+        Assert.IsTrue(world.Actions.Place(scene.Beside), "back next to the NPC");
+        world.Frames(2);
         Assert.IsNotNull(world.AttackCritter(npc, shift: true), "the click started the attack goal");
         scene.Until(() => world.Charges.Any(c => c.What == "attack"), 200, "the attack started");
         var attack = world.Charges.Last(c => c.What == "attack");
