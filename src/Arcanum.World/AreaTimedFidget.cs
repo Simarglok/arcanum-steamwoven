@@ -10,6 +10,12 @@ public readonly record struct AreaFidgetCells(int MinX, int MinY, int MaxX, int 
 {
     public bool Contains(CellCoord cell) => cell.X >= MinX && cell.X <= MaxX && cell.Y >= MinY && cell.Y <= MaxY;
 
+    /// <summary><see cref="Of"/> around <paramref name="middle"/>, the view's middle in chart pixels; <paramref name="playViewCentreY"/> is where the original screen holds it.</summary>
+    public static AreaFidgetCells? AroundViewMiddle(Vec2 middle, double playViewCentreY, long originX, long originY) =>
+        // SZ8: the rectangle of the original screen whose play view's middle is the view's middle. The cut to the map's last tile never drops a critter, which all stand on the map,
+        // so only the first tile cuts.
+        Of(new Vec2(middle.X - TimedFidgetRules.ScreenWidth / 2.0, middle.Y - playViewCentreY), originX, originY, int.MaxValue, int.MaxValue);
+
     /// <summary>
     /// ARC-COMBAT-3979 (ledger SZ8, ATB30): the world cells of the constant 800 x 400 screen rectangle whose top left corner stands at <paramref name="topLeft"/> in the pixels of a chart whose
     /// cell 0, 0 is the world cell <paramref name="originX"/>, <paramref name="originY"/>: the one location rectangle that holds the tiles under its four corners, cut to the map (0 to
