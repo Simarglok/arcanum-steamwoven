@@ -34,6 +34,15 @@ public interface IScriptHooksLive
     /// <summary>The id a script's object handle holds for a cast's object id (a killer of a dying request is a cast id).</summary>
     string CastCode(string castId);
 
+    /// <summary>The record of an object of the shown map itself (no created critter, no companion), null when there is none.</summary>
+    Arcanum.Data.Area.AreaObjectRecord? MapRowOf(string entity);
+
+    /// <summary>A missed swing or instant shot's weapon scripts, run through the path of the shot ends; <paramref name="label"/> starts its trace lines.</summary>
+    void WeaponMissScripts(IReadOnlyList<int> points, ScrObjectRef weapon, ScrObjectRef attacker, ScrObjectRef victim, string label);
+
+    /// <summary>A use script's run may have asked for a dialog (the live side queues it).</summary>
+    void QueueTalk(AreaScriptedUse ran);
+
     /// <summary>A trace line. <paramref name="once"/> is a key a live side that dedups its log records (null: always).</summary>
     void Trace(string? once, string line);
 
@@ -81,7 +90,7 @@ public interface IScriptHooksLive
 /// ARC-SCRIPT-4323: the script hooks of the shown map's NPCs the AI host and the session ask: the first-heartbeat and heartbeat script, the start- and end-combat scripts, the dying script and the enter- and
 /// exit-combat (danger) scripts. Each is a call of the use-script host (it decides everything); the viewer and the quest kit reach the same code through <see cref="IScriptHooksLive"/>.
 /// </summary>
-public sealed class AreaScriptHooks(IScriptHooksLive live)
+public sealed partial class AreaScriptHooks(IScriptHooksLive live)
 {
     /// <summary>An NPC's first-heartbeat or heartbeat script; true lets the tick go on. A run that is refused or not applied goes on as without a script.</summary>
     public bool Heartbeat(AiScriptPoint point, string npc)

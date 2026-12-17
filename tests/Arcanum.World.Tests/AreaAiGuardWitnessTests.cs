@@ -180,4 +180,30 @@ public sealed class AreaAiGuardWitnessTests
 
         CollectionAssert.Contains(reports.Select(r => r.Witness).ToArray(), made.Object.Entity, "the created critter is listed by the witness search like any NPC of the map: " + host.TraceOf(made.Object.Entity)?.Setter);
     }
+
+    // ARC-DEV-4746: the acts that call the witnesses (AreaGuardWitnesses, the viewer's and a headless caller's): the mode and loudness of each and the object row's cell.
+    [TestMethod]
+    public void An_act_on_a_portal_asks_the_witnesses_with_its_own_mode_and_loudness()
+    {
+        var (f, host) = Open(GuardClass);
+        using var _ = f;
+        var door = f.RowB with { Type = Portal, WorldX = Door.X, WorldY = Door.Y, EffectiveFields = [new(39, AreaPresence.Value, AreaValueOrigin.Instance, 6402, [], null)] };
+
+        Assert.AreEqual(0, AreaGuardWitnesses.LockSpell(host, Door1, door with { EffectiveFields = [] }, AiSchedulerRules.Pc)!.Reports.Count, "a portal with no notify NPC calls none");
+        var broke = AreaGuardWitnesses.ObjectHit(host, Door1, door, SessionObjectHostSteps.WitnessesHearBreak, AiSchedulerRules.Pc)!;
+        Assert.AreEqual((GuardWitnessMode.Done, Loudness.Loud, 1), (broke.Mode, broke.Loudness, broke.Reports.Count));
+        StringAssert.Contains(broke.Line, $"guard-witnesses damage object={Door1}");
+        Assert.AreEqual(GuardWitnessMode.Attempt, AreaGuardWitnesses.ObjectHit(host, Door1, door, SessionObjectHostSteps.WitnessesHearAttack, AiSchedulerRules.Pc)!.Mode);
+        Assert.IsNull(AreaGuardWitnesses.ObjectHit(host, Door1, door, SessionObjectHostSteps.None, AiSchedulerRules.Pc));
+
+        var picked = AreaGuardWitnesses.LockPick(host, Door1, door, AiSchedulerRules.Pc, new(default, WitnessesCalled: true, WitnessFailure: true))!;
+        Assert.AreEqual((GuardWitnessMode.Attempt, Loudness.Silent), (picked.Mode, picked.Loudness));
+        Assert.AreEqual(GuardWitnessMode.Done, AreaGuardWitnesses.LockPick(host, Door1, door, AiSchedulerRules.Pc, new(default, WitnessesCalled: true, WitnessFailure: false))!.Mode);
+        Assert.IsNull(AreaGuardWitnesses.LockPick(host, Door1, door, AiSchedulerRules.Pc, new(default, WitnessesCalled: false, WitnessFailure: false)));
+
+        var spell = AreaGuardWitnesses.LockSpell(host, Door1, door, AiSchedulerRules.Pc)!;
+        Assert.AreEqual((GuardWitnessMode.Done, Loudness.Loud, "lock spell"), (spell.Mode, spell.Loudness, spell.Why));
+        Assert.IsNull(AreaGuardWitnesses.LockSpell(null, Door1, door, AiSchedulerRules.Pc), "no AI host");
+        Assert.IsNull(AreaGuardWitnesses.LockSpell(host, Door1, door with { WorldX = null }, AiSchedulerRules.Pc), "a row without a position");
+    }
 }
