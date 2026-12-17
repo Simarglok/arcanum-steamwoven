@@ -8,9 +8,12 @@ import io
 import json
 from pathlib import Path
 import struct
+import sys
 import tempfile
 import unittest
 import zlib
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import audio_resource_probe as p
 import dat_probe as d
