@@ -87,7 +87,7 @@ run's settings away from the owner's files, as a smoke does). The `./arcanum are
 ARC-DEV-015 export of the same commit.
 
 ```sh
-./arcanum run --kind dotnet -- sh -c 'dotnet restore tools/terrain-viewer/Godot/Arcanum.TerrainViewer.sln --locked-mode -v q && dotnet build tools/terrain-viewer/Godot/Arcanum.TerrainViewer.sln --no-restore -v q --nologo'
+./arcanum run --kind dotnet -- sh -c 'dotnet restore tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --locked-mode -v q && dotnet build tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --no-restore -v q --nologo'
 ```
 
 ```sh

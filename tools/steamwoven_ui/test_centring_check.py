@@ -443,7 +443,7 @@ class MenuRingTest(unittest.TestCase):
     def test_the_domes_are_the_composers_discs(self):
         """The numbers of the check and of `SteamwovenKitTable` (the composer puts the ring on them) are one."""
         import re
-        source = (Path(centring_check.__file__).resolve().parents[2] / "tools" / "terrain-viewer" / "Core" / "SteamwovenKitComposer.cs").read_text()
+        source = (Path(centring_check.__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text()
         found = {name: (float(x), float(y)) for name, x, y in re.findall(r"(MenuBackDisc|MenuNextDisc) = \((-?[\d.]+), (-?[\d.]+)\)", source)}
         self.assertEqual({"MenuBackDisc": centring_check.BUTTON_DOMES[323], "MenuNextDisc": centring_check.BUTTON_DOMES[321]}, found)
 

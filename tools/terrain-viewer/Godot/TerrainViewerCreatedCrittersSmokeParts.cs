@@ -2,7 +2,6 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Data.Objects;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Session;
 using Arcanum.World;
 using Godot;
@@ -129,6 +128,24 @@ public partial class ViewerToolsApp
             Require(!_groundBodies.ContainsKey(key2) && !_groundOnly.ContainsKey(key2) && AreaMovingCommands()?.Any(c => c.Identity == key2) != true, "its body is neither drawn nor picked");
             Require(host.Scene.Npcs.All(n => n.Entity != second.Entity), "the AI host dropped the body");
             GD.Print($"ARC-WORLD-1158 body-decay entity={second.Entity} dropped={removed!.Dropped} destroyed={removed.Destroyed}");
+            // ARC-DEV-4552 (from the retired creature-item stage; the throw, the script and the follow are QuestScenarioCreatureItemRealDataTests'): a created critter in the party is a companion drawn by one command.
+            // Its own critter, at the end of the stage: the party's join changes what the AI host holds.
+            made = session.CreateObject(session.Version, SessionCreatedKind.Critter, found.Number, map, cell).Object;
+            Require(made is not null, "the session created a critter for the party");
+            await Settle(6);
+            Require(session.ForceJoinParty(session.Version, made!.Entity).Disposition != GameSessionDisposition.Rejected, "the critter joins the party");
+            await Settle();
+            SyncCreatedCompanions(session);
+            var pet = _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == made.Entity);
+            Require(pet is { Template.Created: true } && AreaMovingCommands()?.Count(c => c.Identity == pet.Key) == 1, "one moving command draws the critter as a companion");
+            Require(session.LeaveParty(session.Version, made.Entity, new PartyLeave(true)).Disposition != GameSessionDisposition.Rejected, "the critter leaves the party");
+            // ARC-DEV-4755: each party change builds the AI host anew, so "host" above is retired: only the standing one is asked, and it must hold the released critter before the destroy.
+            SyncCreatedCompanions(session);
+            await Settle(6);
+            Require(AreaAiHostNow() is { } released && released.Scene.Npcs.Any(n => n.Entity == made.Entity), "the released critter is an NPC of the standing AI host");
+            Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "the released critter is destroyed");
+            await Settle(6);
+            Require(AreaAiHostNow() is { } standing && !standing.Knows(made.Entity) && !standing.RunCompanions.Contains(made.Entity) && standing.Scene.Npcs.All(n => n.Entity != made.Entity), "the standing AI host dropped it");
             GD.Print("ARC-DEV-370 native-smoke created-critter PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Prototype = found.Number, Art = $"0x{found.Art:X8}" }));
         }
         finally

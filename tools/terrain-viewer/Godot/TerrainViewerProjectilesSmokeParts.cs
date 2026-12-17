@@ -4,7 +4,6 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -18,8 +17,6 @@ public partial class ViewerToolsApp
     private List<(string Item, CellCoord Tile, GameSessionDisposition Disposition)> _thrownLandingsForSelfTest => Flights.ThrownLandings;
 
     private List<(SessionShot Shot, CellCoord From, CellCoord To)> _boomerangTurnsForSelfTest => Flights.BoomerangTurns;
-
-    private List<(long Shot, string Thrower, string? Target, bool Attacks)> _npcBoomerangBacksForSelfTest => Flights.NpcBoomerangBacks;
 
     private List<(SessionShot Shot, string Item, CellCoord Tile, IReadOnlyList<int> Spells, int Started)> _shotEndItemEventsForSelfTest => Flights.ShotEndItemEvents;
 

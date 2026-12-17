@@ -5,7 +5,6 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Traps;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

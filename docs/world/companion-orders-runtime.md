@@ -159,7 +159,7 @@ follower module; its Godot-free rules are `AreaFollowerPanelRules` (tools/terrai
 - `tests/Arcanum.Session.Tests/CompanionOrderStateTests.cs`: addressing (array order, reach, waiting and unknown followers excluded),
   leave (forced, farewells, mind control), wait with the ARC-WORLD-045 timer, follow as a no-op versus D1, spread out and stay close,
   walk, move, an attack without a target and no-order outcomes, portrait addressing under both settings, whole-order refusals.
-- `tests/Arcanum.TerrainViewer.Tests/AreaCompanionOrderTests.cs`: the viewer's facts, the walk and spread goals, wait.
+- `tests/Arcanum.World.Tests/AreaCompanionOrderTests.cs`: the viewer's facts, the walk and spread goals, wait.
 - Native smoke (`--native-smoke --mode area` with the original roles): `ARC-WORLD-046 native-smoke orders PASS` inside the
   follow stage: F4 through the keyboard path (press and release) spreads Virgil out and steps him away, F3 calls him close again; a
   mouse right click on his portrait button (ARC-DEV-280; a left click is a talk) opens the order menu without a focus change of the world window (no focus-exit signal; the

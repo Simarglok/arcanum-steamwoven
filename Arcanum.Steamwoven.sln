@@ -14,7 +14,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.Data.Tests", "tests
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.Presentation.Tests", "tests\Arcanum.Presentation.Tests\Arcanum.Presentation.Tests.csproj", "{F12DBB25-0F12-4ACB-B48C-3D8E9EFD0357}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.Godot", "src\Arcanum.Godot\Arcanum.Godot.csproj", "{C0A3454D-29E2-428D-852C-C57505EF674E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.TerrainViewer", "src\Arcanum.Godot\Arcanum.TerrainViewer.csproj", "{C0A3454D-29E2-428D-852C-C57505EF674E}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.Scripting", "src\Arcanum.Scripting\Arcanum.Scripting.csproj", "{CD5EBD1F-1C75-40E6-8952-31812A6A6763}"
 EndProject
@@ -39,6 +39,12 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.World", "src\Arcanum.World\Arcanum.World.csproj", "{11C0C8F4-CDBB-447D-BE5D-E431859A633F}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.World.Tests", "tests\Arcanum.World.Tests\Arcanum.World.Tests.csproj", "{B9D1D1EC-C841-4662-BA8B-CD95C0E28724}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "terrain-viewer", "terrain-viewer", "{276BBD03-AED8-45BA-B7EB-F48EA9FB3C0D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.TerrainViewer.Core", "tools\terrain-viewer\Core\Arcanum.TerrainViewer.Core.csproj", "{4CA64949-DEB8-4E95-9311-6DEA0B2BF57C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Arcanum.Input", "src\Arcanum.Input\Arcanum.Input.csproj", "{6CFDD44D-3607-4E20-8D1A-D7EBE7ED78AB}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -113,6 +119,14 @@ Global
 		{B9D1D1EC-C841-4662-BA8B-CD95C0E28724}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B9D1D1EC-C841-4662-BA8B-CD95C0E28724}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B9D1D1EC-C841-4662-BA8B-CD95C0E28724}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4CA64949-DEB8-4E95-9311-6DEA0B2BF57C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4CA64949-DEB8-4E95-9311-6DEA0B2BF57C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4CA64949-DEB8-4E95-9311-6DEA0B2BF57C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4CA64949-DEB8-4E95-9311-6DEA0B2BF57C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6CFDD44D-3607-4E20-8D1A-D7EBE7ED78AB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6CFDD44D-3607-4E20-8D1A-D7EBE7ED78AB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6CFDD44D-3607-4E20-8D1A-D7EBE7ED78AB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6CFDD44D-3607-4E20-8D1A-D7EBE7ED78AB}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{486B8319-B92C-46DD-A61B-C3C0764B1AA7} = {A2E58854-7483-4641-9C84-BA3AAE908136}
@@ -131,5 +145,8 @@ Global
 		{6D91A202-0455-4930-A8FB-D4C18D7290BC} = {66D6C45A-6764-42D8-8C7C-C10EEF849403}
 		{11C0C8F4-CDBB-447D-BE5D-E431859A633F} = {A2E58854-7483-4641-9C84-BA3AAE908136}
 		{B9D1D1EC-C841-4662-BA8B-CD95C0E28724} = {66D6C45A-6764-42D8-8C7C-C10EEF849403}
+		{276BBD03-AED8-45BA-B7EB-F48EA9FB3C0D} = {F5B97B7B-B092-47CF-8936-5C39BFED68B6}
+		{4CA64949-DEB8-4E95-9311-6DEA0B2BF57C} = {276BBD03-AED8-45BA-B7EB-F48EA9FB3C0D}
+		{6CFDD44D-3607-4E20-8D1A-D7EBE7ED78AB} = {A2E58854-7483-4641-9C84-BA3AAE908136}
 	EndGlobalSection
 EndGlobal

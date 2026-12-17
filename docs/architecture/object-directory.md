@@ -95,9 +95,8 @@ home map (attached to the session by the host: the given maps with the host, a m
   index). Only the dialog port attaches: the steal (`TakeItemFromNpc`) has no such hook in the viewer, so it moves from a read-on-demand home map only after something
   else (the combat host's holder index) attached its seed. The other direction, the hero giving an item to a companion of another map (`GiveItemToNpc`), already knew every attached seed and keeps the item's
   origin (`Given`); a companion's item the hero gave back is in its list again.
-- **Smoke.** The `transfer` stage's visitor talk is followed by `visitor-give` (`ARC-DEV-087 native-smoke visitor-give`): on the cave (map 79) the dialog port takes an item
-  from Virgil, whose home is the main map's window (map 1), the hero's list holds it with origin 1, and the hero gives it back. It needs a hero (`--hero human-male`);
-  without one it prints `NONE`. Observed on the original data: PASS (candidates 2, item name 2000).
+- **Scenario.** The visitor talk of `QuestScenarioCompanionCarryRealDataTests` (ARC-DEV-4527) is followed by the gift: on the cave (map 79) the dialog port takes an item
+  from Virgil, whose home is the main map's window (map 1), the hero's list holds it with origin 1, and the hero gives it back.
 
 ## MIG6d-1: what is built
 
@@ -269,7 +268,7 @@ in the store MIG7a and MIG7b built; the inheritance rule, the global variables a
   restore to refuse), merges the rows into the state in canonical order and drops a map left empty. It does not repair damage: a state row that is unreadable, out of order or already an attachment part (schema 65 could
   not carry one) is a typed failure whether or not anything moves.
 - **Tests.** [ScriptAttachmentStateTests](../../tests/Arcanum.Session.Tests/ScriptAttachmentStateTests.cs) (vocabulary, identity reads, the move of a mobile record, statics per map, budgets, save and load, the
-  hand-written schema 65 text and its damaged variants); [AreaVisitorTalkTests](../../tests/Arcanum.TerrainViewer.Tests/AreaVisitorTalkTests.cs) (a carried companion's dialog slot is the object's wherever a
+  hand-written schema 65 text and its damaged variants); [AreaVisitorTalkTests](../../tests/Arcanum.World.Tests/AreaVisitorTalkTests.cs) (a carried companion's dialog slot is the object's wherever a
   script wrote it).
 - **Not done here (the next slices of MIG8).** The inheritance of a created object (SA4, GR7), the writeback semantics of SA8–SA11 (GR28), the scripts that start goals (GR27) and **GR29** (slices 3 and 4, below): the 2000 global variables, the
   PC's flags and variables (fields 272 and 273 of the hero) that the admission refused. The tile and sector script slots (`tile.N.*`) stay per sector (TM5, SA18, SA19). GR5 stays open for what the entry does not carry yet
@@ -319,7 +318,7 @@ GR29, the other half: a run reads and writes the stores slice 3 added. Read in t
 - **Interpreter.** A global variable is an unmasked 32-bit word (index 0..1999); a PC variable or flag is read and written for the first object of the operand's focus kind when it is a PC, else reads 0 and ignores the write (SA14); a flag write spills into its 32-flag word under the Original setting as the global flag's does (`GlobalFlagWriteSpills`). The run keeps one overlay (shared with called scripts), reads its own writes first and hands the changed values back as `ScrEffects.GlobalVariables`, `PcVariables`, `PcFlags`.
 - **Host.** `IScrStoreQueries` (`GlobalVariable`, `PcVariable`, `PcFlag`), checked with the set; `GameSessionOwner.ApplyScriptStores(effects)` applies a run's changes as versioned writes (a session without a hero ignores the PC's). The viewer's dialog host (`AreaScriptHost`) and use host (`AreaUseScriptHost`: use, tile, sector, heartbeat sets) answer from the session and apply with the other effects; Dernholm's heartbeat 1015 is admitted.
 - **Not done here.** The item events and the DLG conditions and actions over PC flags and variables (both ARC-DEV-152, below), a second PC (the interface takes an index alone), and moving the PC arrays onto the hero's directory entry.
-- [Tests](../../tests/Arcanum.Scripting.Tests/Scr/ScrStoreTests.cs), [session](../../tests/Arcanum.Session.Tests/ScriptStoreApplyTests.cs), [viewer](../../tests/Arcanum.TerrainViewer.Tests/AreaScriptStoreTests.cs).
+- [Tests](../../tests/Arcanum.Scripting.Tests/Scr/ScrStoreTests.cs), [session](../../tests/Arcanum.Session.Tests/ScriptStoreApplyTests.cs), [viewer](../../tests/Arcanum.Presentation.Tests/AreaScriptStoreTests.cs).
 
 ## MIG8 leftover: item events and DLG stores (ARC-DEV-152)
 

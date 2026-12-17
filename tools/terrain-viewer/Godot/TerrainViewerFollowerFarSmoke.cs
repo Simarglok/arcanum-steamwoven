@@ -2,7 +2,6 @@ using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -10,13 +9,10 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-DEV-170 (B05, smoke plan SM01) native observation (stage "follower-far", only when named, with --hero and --debug-mode): the report's own path. A speaker of the start
-    // map joins the hero (the follow smoke's join); the hero's window moves to a far area of the main map (the debug travel's Teleport carries the session; the companion stood in the
-    // window the hero leaves); the companion is in the party, drawn and next to the hero there; F7, a step away and F8 (the report's quick load in the town) bring the same hero and
-    // the same companion back, drawn, within the follow distance, after ten seconds of frames. (Not with `debug-travel` in one list: that stage leaves the hero away from the speakers' map; name it alone.)
-    // ARC-MAGIC-1147 (MT16, FM6, ledger TP6-TP9) native observation (stage "teleport-follow", only when named, with --hero, no debug mode): the same companion, the window moved by the
-    // spell's own path: a Teleportation cast opens the world map in its teleport mode, the pick of a known far area lands the hero (the landing 0x561860 with flag 0x20, so the followers go
-    // too and are ordered to wait), the companion is in the party and within the follow distance of the hero there, and the window of that landing has no Travel button.
+    // ARC-DEV-170 (B05, smoke plan SM01) native observation (stage "follower-far", only when named, with --hero and --debug-mode) and ARC-MAGIC-1147 (MT16, FM6, ledger TP6-TP9) stage "teleport-follow" (with --hero, no
+    // debug mode), both the drawing half of ARC-DEV-4527: a speaker of the start map joins the hero, the hero's window moves to a far area of the main map (the debug travel's Teleport, or a Teleportation cast's pick on the
+    // world map, whose window has no Travel button), and the companion's body and portrait bars are drawn there. The game state (the party, the follow distance, the life, the quick load, the NPC without a dialog)
+    // is QuestScenarioCompanionCarryRealDataTests. (Not with `debug-travel` in one list: that stage leaves the hero away from the speakers' map; name it alone.)
     private async Task RunAreaFollowerFarSmokeAsync(bool viaSpell = false)
     {
         var tag = viaSpell ? "ARC-MAGIC-1147 teleport-follow" : "ARC-DEV-170 follower-far";
@@ -28,7 +24,7 @@ public partial class ViewerToolsApp
         }
         if (!viaSpell && !DebugMode) { GD.Print("ARC-DEV-170 native-smoke follower-far NONE (the stage needs --debug-mode)"); return; }
         if (_areaSession is null) { GD.Print(tag.Replace(" ", " native-smoke ") + " NONE (no area session)"); return; }
-        if (_smokeCompanion is null) await RunAreaMapCompanionSmokeAsync();
+        if (_smokeCompanion is null) await RunAreaMapCompanionSmokeAsync(quick: true);
         if (_smokeCompanion is not { } entity || _areaCompanions?.Companions.Any(c => c.Entity == entity) != true)
         { GD.Print(tag.Replace(" ", " native-smoke ") + " NONE (no companion joined on this map)"); return; }
         for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
@@ -37,8 +33,6 @@ public partial class ViewerToolsApp
         var session = _areaSession;
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-170-").FullName;
-        _saveLibraryForSelfTest = new(saves);
         try
         {
             var fromMap = _readyArea!.Snapshot.RuntimeMap;
@@ -104,60 +98,30 @@ public partial class ViewerToolsApp
                 Require(_worldMapPanel is { ArtMode: true }, "the original-look window is up for the Travel check");
                 Require(!(_worldMapPanel?.TravelShownForSelfTest ?? true), "the teleport mode's window has no Travel button (WM62, TP6)");
                 if (capture is { Length: > 0 }) await Shot("after");
-                var fatigue = caster.CurrentFatigue(hero);
                 Require(TeleportPick(data.TravelAreas[target].Location) && !WorldMapOpen && _mapHandoff is not null, "the pick started the landing: " + _worldMapStatus);
                 Require(_teleportsForSelfTest.Any(e => e.StartsWith($"area {target} landing", StringComparison.Ordinal)), "the pick landed on the target area: " + string.Join(";", _teleportsForSelfTest));
-                Require(caster.CurrentFatigue(hero) <= fatigue, "the spell's fatigue is taken at the pick, never given back");
             }
             for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && ReferenceEquals(_areaSession, session), "the far area loaded with the session carried");
             Require(session.QueryActor().Map.RuntimeMap == data.StartRuntime, "the hero is on the main map");
             var there = await FollowerNearHeroAsync(entity, "after the window moved");
-            // ARC-AI-1695: the NPC without a dialog that the follow smoke force-joined with it (its map row now lies outside the shown window of the main map) is carried the same way: its body is read from the main map's data.
-            var ledThere = _smokeLedNpc is { } ledEntity ? await FollowerNearHeroAsync(ledEntity, "after the window moved (the NPC without a dialog)", place: false) : null;
-            // The runner requires this line from both window-moving stages (STAGE_ALSO_PASS): without it the NPC without a dialog was not covered there.
-            if (ledThere is null) GD.Print("ARC-AI-1695 native-smoke led-far NONE (the follow smoke joined no NPC without a dialog)");
-            else GD.Print("ARC-AI-1695 native-smoke led-far PASS " + System.Text.Json.JsonSerializer.Serialize(new { Stage = tag, Entity = _smokeLedNpc, AfterMove = ledThere }));
-            if (viaSpell)
-            {
-                // The companion was carried by the landing: led by the hero, in the shown map's group, within the follow distance, drawn (FollowerNearHeroAsync).
-                GD.Print("ARC-MAGIC-1147 native-smoke teleport-follow PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = fromMap, Target = target, Entity = entity, AfterMove = there, LedAfterMove = ledThere }));
-            }
-            else
-            {
-                // F7, a step away, F8: the report's quick load.
-                var savedCell = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
-                QuickKey(Key.F7);
-                Require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved: " + _quickSaveStatus);
-                for (var i = 0; i < 3; i++) AreaSmokeFrame();
-                var running = _areaSession;
-                QuickKey(Key.F8);
-                Require(_mapHandoff is not null || _quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
-                if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-                for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(_mapHandoff is null && !ReferenceEquals(running, _areaSession) && _areaSession is not null, "the load published a new session: " + _quickSaveStatus);
-                Require(((AreaGridSession)_worldActor.Session!).State.CommittedCell == savedCell && _areaSession!.QueryActor().Map.RuntimeMap == data.StartRuntime, "the hero stands on the saved cell");
-                var back = await FollowerNearHeroAsync(entity, "after the quick load");
-                var ledBack = _smokeLedNpc is { } ledSaved ? await FollowerNearHeroAsync(ledSaved, "after the quick load (the NPC without a dialog)", place: false) : null;
-                GD.Print("ARC-DEV-170 native-smoke follower-far PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = fromMap, Target = target, Entity = entity, AfterMove = there, AfterLoad = back, LedAfterMove = ledThere, LedAfterLoad = ledBack }));
-            }
+            // ARC-DEV-4527: the led NPC, the follow distance, the life values, the fatigue of the cast and the quick load at the far area are headless (QuestScenarioCompanionCarryRealDataTests); here the body and the bars are drawn.
+            GD.Print((viaSpell ? "ARC-MAGIC-1147 native-smoke teleport-follow PASS " : "ARC-DEV-170 native-smoke follower-far PASS ")
+                + System.Text.Json.JsonSerializer.Serialize(new { From = fromMap, Target = target, Entity = entity, AfterMove = there }));
         }
         finally
         {
-            _saveLibraryForSelfTest = null; _quickKeys.Reset();
-            try { System.IO.Directory.Delete(saves, recursive: true); } catch (System.IO.IOException) { }
             if (WorldMapOpen) EndWorldMap();
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
         }
 
-        // The companion is led by the hero, bound to the shown map, drawn and within the follow distance after ten seconds of frames (a hundred frames of a tenth of a second).
-        async Task<object> FollowerNearHeroAsync(string who, string when, bool place = true)
+        // The companion is bound to the shown map and drawn after ten seconds of frames (a hundred frames of a tenth of a second), with its portrait's bars.
+        async Task<object> FollowerNearHeroAsync(string who, string when)
         {
-            Require(_areaSession!.QueryCompanion(who).LedByPc, $"the companion is in the party {when}");
             Require(_areaCompanions?.Companions.Any(c => c.Entity == who) == true, $"the shown map's group holds the companion before any placement {when}: {_areaCompanions?.Status()}");
             // The new grid starts its clock at 0: the hero is placed on its own cell again (the smoke clock restarts) before the frames.
             var grid = (AreaGridSession)_worldActor.Session!;
-            if (place) AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, grid.Snapshot, grid.Chart), grid.State.CommittedCell);
+            AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, grid.Snapshot, grid.Chart), grid.State.CommittedCell);
             var frames = 0;
             for (; frames < 100 || (_areaCompanions?.Companions.SingleOrDefault(c => c.Entity == who) is not { } c0 || FollowDistanceRules.Distance(c0.Grid.State.CommittedCell, ((AreaGridSession)_worldActor.Session!).State.CommittedCell) > FollowDistanceRules.Range) && frames < 600; frames++) AreaSmokeFrame();
             _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
@@ -171,7 +135,6 @@ public partial class ViewerToolsApp
             Require(companion is not null, $"the shown map's group holds the companion {when}: {_areaCompanions?.Status()}");
             var hero = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
             var distance = FollowDistanceRules.Distance(companion!.Grid.State.CommittedCell, hero);
-            Require(distance <= FollowDistanceRules.Range, $"it stands within {FollowDistanceRules.Range} of the hero {when}: {distance} cells after {frames} frames");
             var world = ((AreaGridSession)_worldActor.Session!).Chart.ToWorld(companion.Grid.State.CommittedCell);
             var drawn = _canvas!.AreaVisibleCommands.Any(c => c.Identity == companion.Key && c.MapX == world.X && c.MapY == world.Y) || _canvas.AreaRoofCovers(companion.Key);
             Require(drawn, $"its body is drawn on {world} {when}");

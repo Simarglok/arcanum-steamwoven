@@ -665,7 +665,7 @@ and set faction (134); the interpreter runs at most S18 (ledger [HW1–HW4](../r
   The dialog host applies a run's float lines first: a missing or unreadable DLG floats nothing (the original's load fails), a line
   with generated text leaves the whole run unapplied; the shown texts go to the viewer (`TakeFloats`), which floats
   them over the speaker in the floater field. A line with an action string runs it (ARC-SCRIPT-2965, below). Over the installed interiors the opt-in walk of `AreaMapConversationOriginalTests` pins its counts in
-  [`AreaMapConversationOriginalTests.pins.txt`](../../tests/Arcanum.TerrainViewer.Tests/AreaMapConversationOriginalTests.pins.txt),
+  [`AreaMapConversationOriginalTests.pins.txt`](../../tests/Arcanum.World.Tests/AreaMapConversationOriginalTests.pins.txt),
   which the test writes (ARC-DEV-3209; the runs it leaves unapplied come from its world having no critter, vitals, reaction or
   attack port, which map mode wires). The census admits 115 of the 180 dialog rows from line 0 (52 before).
 
@@ -981,7 +981,7 @@ Slice 4 of epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3
 - `tests/Arcanum.Session.Tests/RuleModeTests.cs`: `GameRules.Scripts` per mode.
 - `tests/Arcanum.Scripting.Tests/Scr/ScrObjectStateTests.cs` (ARC-WORLD-114): toggle state and kill on the pre-made heroes' script
   shape (chosen: off, script removed, skip default; else kill, run default), each object of the operand in action order and none for an
-  absent one, S16 admits both and S15 neither; `tests/Arcanum.TerrainViewer.Tests/AreaHeartbeatScriptTests.cs`: the viewer's heartbeat
+  absent one, S16 admits both and S15 neither; `tests/Arcanum.World.Tests/AreaHeartbeatScriptTests.cs`: the viewer's heartbeat
   host (kill through the world, the off map change and the gone set, the removed slot, a second toggle back on, the refusals); opt-in,
   `DAT_ROOT`: the installed Crash Site's twelve scripts kill eleven and switch the chosen hero's NPC off.
 - `tests/Arcanum.Scripting.Tests/Scr/ScrTeleportTests.cs` (ARC-SCRIPT-014): both teleport actions and their operand order,
@@ -1044,7 +1044,7 @@ Slice 4 of epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3
   (`DAT_ROOT`): the one installed action and its admission. `tests/Arcanum.Session.Tests/AdvancementStateTests.cs`: the hero's and
   an NPC's scheme set without a purchase, run at the next level step, a scheme without a rule buying nothing, the refusals and the
   snapshot. `AreaScriptHostTests`: requests to an NPC record, a refused number and an unreadable object ignored.
-- `tests/Arcanum.TerrainViewer.Tests/AreaScriptHostTests.cs`: the viewer host's
+- `tests/Arcanum.World.Tests/AreaScriptHostTests.cs`: the viewer host's
   slot over the session keys, writeback and baseline clearing, refusals in
   `Apply`, invalid stored keys, scripts and dialogs found by number once, the
   NPC-node check. `AreaConversationTests` (opt-in original): Virgil's talk runs
@@ -1052,7 +1052,7 @@ Slice 4 of epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3
   refused, following picks line 6 → node 385. ARC-SCRIPT-040: a scheme request reaches the session, effect sounds are
   taken once, a speaker is found by its object; the opt-in map conversation census finds no first talk (line 0, no
   follower, no resumption) that reaches a sound action yet.
-- `tests/Arcanum.TerrainViewer.Tests/AreaUseScriptHostTests.cs` (ARC-SCRIPT-015): the use-script host over invented
+- `tests/Arcanum.World.Tests/AreaUseScriptHostTests.cs` (ARC-SCRIPT-015): the use-script host over invented
   content: a held item and a quest guarding a teleport, names, holds and wielded items from rows and holders, a
   mind-controlled object, the use slot written back and a self-removing script, refusals that change nothing.
   `AreaMapTransfersTests`: which guarded use sites are scripted, the script's outcomes and teleport as the transfer.

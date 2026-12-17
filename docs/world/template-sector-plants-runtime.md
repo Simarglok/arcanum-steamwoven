@@ -17,8 +17,8 @@ Code: [`ScrAdmissionSet.S15`](../../src/Arcanum.Scripting/Scr/ScrAdmission.cs), 
 [`GameSessionCreatedItems`](../../src/Arcanum.Session/GameSessionCreatedItems.cs), [`MapTransitions.TemplateSectorScripts`](../../src/Arcanum.Data/Maps/MapTransitions.cs),
 [`AreaUseScriptHost`](../../src/Arcanum.World/AreaUseScripts.cs), [`AreaPrototypeItems`](../../src/Arcanum.World/AreaPrototypeItems.cs).
 Tests: [`ScrWorldTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrWorldTests.cs), [`DropPlacementRulesTests`](../../tests/Arcanum.Simulation.Tests/Items/DropPlacementRulesTests.cs),
-[`CreatedItemsStateTests`](../../tests/Arcanum.Session.Tests/CreatedItemsStateTests.cs), [`AreaUseScriptHostTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaUseScriptHostTests.cs),
-opt-in [`TemplateSectorPlantsOriginalTests`](../../tests/Arcanum.TerrainViewer.Tests/TemplateSectorPlantsOriginalTests.cs).
+[`CreatedItemsStateTests`](../../tests/Arcanum.Session.Tests/CreatedItemsStateTests.cs), [`AreaUseScriptHostTests`](../../tests/Arcanum.World.Tests/AreaUseScriptHostTests.cs),
+opt-in [`TemplateSectorPlantsOriginalTests`](../../tests/Arcanum.World.Tests/TemplateSectorPlantsOriginalTests.cs).
 
 ## Which sectors run a script
 

@@ -110,12 +110,14 @@ def shared(root: Path, dotnet: str) -> int:
         result.check_returncode()
         if engine_error(result.stdout.encode()) or marker is not None and marker not in result.stdout:
             raise ValueError('shared production scene regression observation missing or failed')
-    projects = ('tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj',)
+    projects = ('tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj',
+                'tests/Arcanum.World.Tests/Arcanum.World.Tests.csproj',
+                'tests/Arcanum.Presentation.Tests/Arcanum.Presentation.Tests.csproj')
     for project in projects:
         subprocess.run([dotnet, 'restore', project, '--locked-mode'], check=True)
         subprocess.run([dotnet, 'test', project, '-c', 'Release', '--no-restore', '--filter', 'TestCategory!=RealData'], check=True)
     viewer = root / 'tools/terrain-viewer/Godot'
-    project = viewer / 'Arcanum.TerrainViewer.csproj'
+    project = viewer / 'Arcanum.TerrainViewer.Tools.csproj'
     subprocess.run([dotnet, 'restore', str(project), '--locked-mode'], check=True)
     subprocess.run([dotnet, 'build', str(project), '-c', 'Debug', '--no-restore'], check=True)
     godot = '/Applications/Godot_mono.app/Contents/MacOS/Godot'

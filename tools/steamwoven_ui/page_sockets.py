@@ -20,7 +20,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 K = 3.6
-SRC = Path(__file__).resolve().parents[1] / "terrain-viewer" / "Core" / "AreaKitRoundParts.cs"
+SRC = Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "AreaKitRoundParts.cs"
 # art -> (master, the button's top left in page units, the table's dome centre in the art's units, the art size)
 SKILL_TABS = [(21, 17), (75, 17), (129, 17), (185, 17)]
 DISCIPLINE_TABS = [(8, 7), (34, 29), (61, 7), (88, 28), (116, 7), (142, 29), (171, 7), (198, 29)]
@@ -114,7 +114,7 @@ def main() -> int:
     bad = [art for art in found if art not in table or abs(table[art][0] - found[art][0]) > .02 or abs(table[art][1] - found[art][1]) > .02]
     for art in bad:
         print(f"MISMATCH art {art}: source {table.get(art)} master ({found[art][0]:.2f}, {found[art][1]:.2f})")
-    view = (SRC.parent.parent / "Godot" / "AreaCharacterSheetArtView.cs").read_text(encoding="utf-8")
+    view = (Path(__file__).resolve().parents[2] / "src" / "Arcanum.Godot" / "AreaCharacterSheetArtView.cs").read_text(encoding="utf-8")
     m = re.search(r"SchemesTabFaceShift = new\((-?[\d.]+)f, (-?[\d.]+)f\)", view)
     shift_ok = bool(m) and abs(float(m.group(1)) - tab[0]) <= .02 and abs(float(m.group(2)) - tab[1]) <= .02
     if not shift_ok:

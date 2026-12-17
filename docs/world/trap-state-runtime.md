@@ -295,7 +295,7 @@ The hero's disarm traps press (E6-a second half; ledger [SP3](../research/ledger
 - ARC-SKILLS-1156: `TrapRulesTests` (`DisarmCase`), `TrapStateTests` (the press: unknown or gone trap, one revision, the master's third roll, the trap object's difficulty, the device, a refused removal taking the rolls back, the round's charge; the created device) and `AreaTrapsTests` (the host's press, the difficulty field, the known targets).
 - `tests/Arcanum.Simulation.Tests/Traps/TrapEffectRulesTests.cs`: the decoding, the shooter
   search, the damage source and the amount draw.
-- `tests/Arcanum.TerrainViewer.Tests/AreaTrapsTests.cs`: a row's baseline, a native trap on a
+- `tests/Arcanum.World.Tests/AreaTrapsTests.cs`: a row's baseline, a native trap on a
   use (cancelled script, effect, repeat), a removal emptying the use slot, no cast host, the
   detect flag's spot on a use, an ordinary trap script, the shot and 30007, the walk check
   (roll not ready, detect flag, known traps skipped, destroyed trap objects) and the step
@@ -307,4 +307,4 @@ The hero's disarm traps press (E6-a second half; ledger [SP3](../research/ledger
 - `tests/Arcanum.Session.Tests/TrapEffectTests.cs`: victims (square and triggerer), one draw
   per victim, each damage type's slot, the damage source, an object victim, the spell with no
   caster, a damage's spell, the shot with and without a shooter (ARC-TECHNOLOGY-1619: its draws, the spell before the event, the event before the damage, the veto, the lost credit), and 30007.
-- ARC-TECHNOLOGY-1619: `tests/Arcanum.TerrainViewer.Tests/AreaTrapShootersTests.cs` (the candidates), `AreaTrapsTests` (a shot met with a host that lists shooters) and `AreaAiObjectAttackerTests` (the attack event of a shooter object).
+- ARC-TECHNOLOGY-1619: `tests/Arcanum.World.Tests/AreaTrapShootersTests.cs` (the candidates), `AreaTrapsTests` (a shot met with a host that lists shooters) and `AreaAiObjectAttackerTests` (the attack event of a shooter object).

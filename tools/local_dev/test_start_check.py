@@ -70,7 +70,7 @@ class PatternTests(unittest.TestCase):
 
     def test_the_programs_still_print_the_default_start_lines(self) -> None:
         # The patterns follow the programs' own prints; a renamed line would fail every run of that program.
-        sources = {"tools/terrain-viewer/Godot/TerrainViewerApp.cs": ('"ARC-DEV-059 viewer start mode=', "ARC-DEV-059 viewer failure "),
+        sources = {"src/Arcanum.Godot/TerrainViewerApp.cs": ('"ARC-DEV-059 viewer start mode=', "ARC-DEV-059 viewer failure "),
                    "tools/terrain-viewer/Godot/TerrainViewerSelfTest.cs": ("ARC-DEV-043 self-test stage ",),
                    "tools/local_dev/export_endpoint.py": ("export-endpoint: ",),
                    "tools/terrain-viewer/Godot/tools/validate-macos.sh": ("validate-macos: step ",),

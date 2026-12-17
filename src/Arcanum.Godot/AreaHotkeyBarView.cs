@@ -1,0 +1,301 @@
+using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+/// <summary>What one hotkey slot shows: its icon (null none), a text in its place when the icon is not ready (an item's name), the
+/// count printed on it, and whether its icon is hidden (the entry being dragged).</summary>
+public sealed record AreaHotkeySlotLook(Texture2D? Icon, string? StandIn, string? Count, bool Hidden);
+
+/// <summary>What the hotkey bar shows: the slot art, the ten slots, the two recent-action buttons' frames (null: an empty action) and
+/// the light button's art.</summary>
+public sealed record AreaHotkeyBarLook(Texture2D? Slot, IReadOnlyList<AreaHotkeySlotLook> Slots, IReadOnlyList<Texture2D[]?> Recent, Texture2D? Light);
+
+/// <summary>
+/// ARC-UI-027: the original's hotkey bar drawn on the bottom strip of <see cref="AreaGameBarPanel"/> (in the strip's frame, so it is
+/// scaled with it): the ten slots of the top row with their art, icons and counts (0x57E140), the two recent-action buttons and the light
+/// button. It raises what the pointer does on them; the app decides with <see cref="HotkeyBarRules"/>. A left press and release over the
+/// same slot or button is its click (the button library's release, GB3); a right press on a slot starts a drag; while the app drags, every
+/// release anywhere is reported with its point on the original's screen, and the dragged icon follows the pointer. ARC-UI-035: the pointer
+/// entering or leaving a slot or a recent-action button is reported (the buttons' enter and leave messages, which show and take away
+/// its description, 0x550150 and 0x550720). ARC-UI-3928: with <see cref="Compact"/> it is the window that keeps the slots while F10
+/// has hidden the bar (ledger IB19): the same slots 563 rows down on an opaque piece of the strip's art, each over black, without the
+/// recent-action and light buttons; the window takes the pointer over its whole rectangle.
+/// </summary>
+public partial class AreaHotkeyBarView : Control
+{
+    private readonly TextureRect[] _slots = new TextureRect[HotkeyBarRules.Entries];
+    private readonly TextureRect[] _icons = new TextureRect[HotkeyBarRules.Entries];
+    private readonly AreaArtLabel[] _standIns = new AreaArtLabel[HotkeyBarRules.Entries];
+    private readonly AreaArtLabel[] _counts = new AreaArtLabel[HotkeyBarRules.Entries];
+    private readonly TextureRect[] _recent = new TextureRect[2];
+    private TextureRect? _light;
+    private TextureRect _ghost = null!;
+    private AreaHotkeyBarLook? _look;
+    private int? _leftOnSlot;
+    private int? _recentHeld;
+    private bool _dragging;
+
+    /// <summary>A left press and release over slot <c>entry</c>.</summary>
+    public event Action<int>? SlotClicked;
+    /// <summary>A right press over slot <c>entry</c>.</summary>
+    public event Action<int>? SlotRightPressed;
+    /// <summary>A recent-action button went down (its index, the latest 0) or came up (and whether over it).</summary>
+    public event Action<int>? RecentPressed;
+    public event Action<int, bool>? RecentReleased;
+    /// <summary>The light button went down or came up (and whether over it).</summary>
+    public event Action? LightPressed;
+    public event Action<bool>? LightReleased;
+    /// <summary>ARC-UI-035: the pointer entered or left slot <c>entry</c> or recent-action button <c>index</c>.</summary>
+    public event Action<int>? SlotEntered, SlotLeft, RecentEntered, RecentLeft;
+    /// <summary>While dragging: a mouse button was released at a point of the original's 800 × 600 screen.</summary>
+    public event Action<MouseButton, Vector2I>? DragReleased;
+    /// <summary>ARC-DEV-306 (B31): whether the inventory window holds an item on its cursor (the app sets it).</summary>
+    public Func<bool>? ItemHeld { get; set; }
+    /// <summary>ARC-DEV-306 (B31): a left release at a point of the original's screen while an item is held and no slot took the press: the
+    /// drag that picked the item up in the inventory window ends over the bar (the window's own area keeps the mouse, so the slot never sees it).</summary>
+    public event Action<Vector2I>? ItemReleased;
+
+    internal Vector2 SlotCentreForSelfTest(int entry) => _slots[entry].GetGlobalRect().GetCenter();
+    internal Vector2 RecentCentreForSelfTest(int index) => _recent[index].GetGlobalRect().GetCenter();
+    internal Texture2D? IconForSelfTest(int entry) => _icons[entry].Visible ? _icons[entry].Texture : null;
+    internal string CountForSelfTest(int entry) => _counts[entry].Visible ? _counts[entry].Text : "";
+    internal string StandInForSelfTest(int entry) => _standIns[entry].Visible ? _standIns[entry].Text : "";
+    internal Texture2D? SlotArtForSelfTest(int entry) => _slots[entry].Texture;
+    internal Texture2D? RecentArtForSelfTest(int index) => _recent[index].Texture;
+    internal bool GhostShownForSelfTest => _ghost.Visible;
+
+    private AreaArtFontFace? _countFont;
+
+    /// <summary>ARC-UI-2795: the font of the item entries' counts (art 27, <c>morph15font</c>, white: the font 0x739F88 of HK12); null draws no count.</summary>
+    public AreaArtFontFace? CountFont
+    {
+        get => _countFont;
+        set { _countFont = value; foreach (var count in _counts) if (count is not null) count.Face = value; }
+    }
+
+    private AreaArtFontFace? _standInFont;
+
+    /// <summary>ARC-UI-2940: the font of the name an item entry shows when its icon art did not read (art 229); null draws no name.</summary>
+    public AreaArtFontFace? StandInFont
+    {
+        get => _standInFont;
+        set { _standInFont = value; foreach (var name in _standIns) if (name is not null) name.Face = value; }
+    }
+
+    /// <summary>ARC-UI-3928: the hidden bar's window (set before the view is added). Its coordinates are the screen's x and the rows from
+    /// <see cref="HotkeyBarRules.HiddenY"/>.</summary>
+    public bool Compact { get; init; }
+
+    private int OriginTop => Compact ? HotkeyBarRules.HiddenY : HotkeyBarRules.StripTop;
+    private Control? _window;
+    private Texture2D? _background;
+
+    /// <summary>ARC-UI-3928: whether a window above the compact view lies over a window point (the app sets it): a release there is not on
+    /// a slot. The shown bar is above the windows and needs none.</summary>
+    public Func<Vector2, bool>? Covered { get; set; }
+
+    /// <summary>The compact window's picture: the strip's bottom art (null: the fill only).</summary>
+    public Texture2D? Background
+    {
+        get => _background;
+        set { if (ReferenceEquals(_background, value)) return; _background = value; _window?.QueueRedraw(); }
+    }
+
+    internal Rect2 WindowRectForSelfTest => _window!.GetGlobalRect();
+    internal int RecentButtonsForSelfTest => _recent.Count(button => button is not null) + (_light is null ? 0 : 1);
+
+    public override void _Ready()
+    {
+        Name = Compact ? "HiddenHotkeys" : "HotkeyBar";
+        MouseFilter = MouseFilterEnum.Ignore;
+        Size = new Vector2(AreaGameBarLayout.ScreenWidth, Compact ? HotkeyBarRules.HiddenHeight : AreaGameBarLayout.BottomHeight);
+        if (Compact)
+        {
+            _window = new Control
+            {
+                Name = "Window", Position = new(HotkeyBarRules.HiddenX, 0), Size = new(HotkeyBarRules.HiddenWidth, HotkeyBarRules.HiddenHeight), MouseFilter = MouseFilterEnum.Stop,
+            };
+            _window.Draw += () =>
+            {
+                var size = new Vector2(HotkeyBarRules.HiddenWidth, HotkeyBarRules.HiddenHeight);
+                _window.DrawRect(new Rect2(Vector2.Zero, size), Color.Color8(HotkeyBarRules.HiddenFill, HotkeyBarRules.HiddenFill, HotkeyBarRules.HiddenFill));
+                if (_background is { } art) _window.DrawTextureRectRegion(art, new Rect2(Vector2.Zero, size), new Rect2(HotkeyBarRules.HiddenArtX, HotkeyBarRules.HiddenArtY, size.X, size.Y));
+            };
+            AddChild(_window);
+        }
+        for (var i = 0; i < HotkeyBarRules.Entries; i++)
+        {
+            var entry = i;
+            var slot = new TextureRect
+            {
+                Name = "Slot" + i, Position = new Vector2(HotkeyBarRules.SlotX[i], HotkeyBarRules.SlotTop), Size = new Vector2(HotkeyBarRules.HitWidth, HotkeyBarRules.IconSize),
+                MouseFilter = MouseFilterEnum.Stop,
+            };
+            slot.GuiInput += input => SlotInput(entry, slot, input);
+            slot.MouseEntered += () => SlotEntered?.Invoke(entry);
+            slot.MouseExited += () => SlotLeft?.Invoke(entry);
+            // A right press takes the whole hit band (0x57E460, from screen y 440, 563 while hidden), which reaches above the slot.
+            var bandTop = Compact ? HotkeyBarRules.HiddenY : HotkeyBarRules.BandTop;
+            var band = new Control
+            {
+                Name = "Band" + i, Position = new Vector2(HotkeyBarRules.SlotX[i], bandTop - OriginTop),
+                Size = new Vector2(HotkeyBarRules.HitWidth, OriginTop + HotkeyBarRules.SlotTop - bandTop), MouseFilter = MouseFilterEnum.Stop,
+            };
+            band.GuiInput += input =>
+            {
+                if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) return;
+                band.AcceptEvent(); SlotRightPressed?.Invoke(entry);
+            };
+            AddChild(band);
+            _slots[i] = slot;
+            // The hidden window's slot is cleared black under its frame (0x57E140).
+            if (Compact) AddChild(new ColorRect { Name = "Black" + i, Position = slot.Position, Size = slot.Size, Color = Colors.Black, MouseFilter = MouseFilterEnum.Ignore });
+            AddChild(slot);
+            _icons[i] = new TextureRect
+            {
+                // IgnoreSize before the size is set (ARC-UI-024's lesson), so a larger icon is clipped to its place instead of growing it.
+                Name = "Icon" + i, MouseFilter = MouseFilterEnum.Ignore, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.Keep, ClipContents = true,
+            };
+            AddChild(_icons[i]);
+            // ARC-UI-2940: the name of an item entry whose icon art did not read, in the original's text font (art 229; the HD redraw with the HD interface
+            // on) and nothing without the font: never Godot's default font.
+            _standIns[i] = new AreaArtLabel
+            {
+                Name = "Name" + i, Position = slot.Position, Size = slot.Size, Align = AreaArtLabel.Alignment.Centre, Middle = true, ClipContents = true, Face = _standInFont,
+            };
+            AddChild(_standIns[i]);
+            // The count is printed at the slot's left + 2 and the strip's top (HK12) in the title font (art 27, white; ARC-UI-2795, exe 0x57E140).
+            _counts[i] = new AreaArtLabel { Name = "Count" + i, Position = new Vector2(HotkeyBarRules.SlotX[i] + 2, 0), Size = new Vector2(HotkeyBarRules.HitWidth, 20), Face = _countFont };
+            AddChild(_counts[i]);
+        }
+        for (var i = 0; i < _recent.Length && !Compact; i++)
+        {
+            var index = i;
+            var (x, y) = HotkeyBarRules.RecentButtons[i];
+            var rect = new TextureRect { Name = "Recent" + i, Position = new Vector2(x, y - HotkeyBarRules.StripTop), Size = new Vector2(32, 32), MouseFilter = MouseFilterEnum.Stop };
+            rect.GuiInput += input => ButtonInput(rect, input, () => { _recentHeld = index; RecentPressed?.Invoke(index); }, over => { _recentHeld = null; RecentReleased?.Invoke(index, over); });
+            rect.MouseEntered += () => RecentEntered?.Invoke(index);
+            rect.MouseExited += () => RecentLeft?.Invoke(index);
+            _recent[i] = rect;
+            AddChild(rect);
+        }
+        if (!Compact) AddLight();
+        _ghost = new TextureRect { Name = "Dragged", MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 1 };
+        AddChild(_ghost);
+        Render();
+    }
+
+    private void AddLight()
+    {
+        _light = new TextureRect { Name = "Light", Position = new Vector2(HotkeyBarRules.LightX, HotkeyBarRules.LightY - HotkeyBarRules.StripTop), Size = new Vector2(14, 14), MouseFilter = MouseFilterEnum.Stop };
+        _light.GuiInput += input => ButtonInput(_light, input, () => LightPressed?.Invoke(), over => LightReleased?.Invoke(over));
+        AddChild(_light);
+    }
+
+    /// <summary>Draws <paramref name="look"/>.</summary>
+    public void Bind(AreaHotkeyBarLook look)
+    {
+        _look = look ?? throw new ArgumentNullException(nameof(look));
+        if (IsNodeReady()) Render();
+    }
+
+    /// <summary>The app started (<paramref name="icon"/> follows the pointer; null none) or ended (<paramref name="dragging"/> false) a drag.</summary>
+    public void SetDrag(bool dragging, Texture2D? icon)
+    {
+        _dragging = dragging;
+        _ghost.Texture = icon;
+        _ghost.Visible = dragging && icon is not null;
+        if (_ghost.Visible) FollowPointer();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_ghost.Visible) FollowPointer();
+    }
+
+    // The dragged icon is centred on the pointer.
+    private void FollowPointer()
+    {
+        var size = _ghost.Texture?.GetSize() ?? Vector2.Zero;
+        _ghost.Size = size;
+        _ghost.Position = GetLocalMousePosition() - size / 2;
+    }
+
+    public override void _Input(InputEvent input)
+    {
+        // ARC-DEV-306: a left press anywhere clears a slot press that never got its release (the slot's own input, which runs later, sets it again).
+        if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _leftOnSlot = null;
+        if (input is not InputEventMouseButton { Pressed: false } release || !IsVisibleInTree()) return;
+        if (release.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return;
+        // The release's point in the strip's frame, then on the original's screen.
+        var local = GetGlobalTransformWithCanvas().AffineInverse() * release.Position;
+        var screen = new Vector2I((int)MathF.Floor(local.X), (int)MathF.Floor(local.Y) + OriginTop);
+        // ARC-UI-3928: under a window the release is the window's: a held item is not the slot's, and a drag ends off the bar.
+        var covered = Covered?.Invoke(release.Position) == true;
+        if (covered) screen = new(-1, -1);
+        if (!_dragging)
+        {
+            // ARC-DEV-306 (B31): this runs before the window's own area takes the release (input callbacks come before the GUI's), which then
+            // finds the cursor empty. A press that began on a slot is the slot's click (a held occupant dropped there), not this.
+            if (release.ButtonIndex == MouseButton.Left && _leftOnSlot is null && ItemHeld?.Invoke() == true) ItemReleased?.Invoke(screen);
+            return;
+        }
+        if (release.ButtonIndex == MouseButton.Right) GetViewport().SetInputAsHandled();
+        DragReleased?.Invoke(release.ButtonIndex, screen);
+    }
+
+    private void SlotInput(int entry, Control slot, InputEvent input)
+    {
+        if (input is not InputEventMouseButton click) return;
+        if (click.ButtonIndex == MouseButton.Right && click.Pressed) { slot.AcceptEvent(); SlotRightPressed?.Invoke(entry); return; }
+        if (click.ButtonIndex != MouseButton.Left) return;
+        slot.AcceptEvent();
+        if (click.Pressed) { _leftOnSlot = entry; return; }
+        // Godot sends the release to the control that took the press; it is over the slot when it lands inside it.
+        var over = _leftOnSlot == entry && new Rect2(Vector2.Zero, slot.Size).HasPoint(click.Position);
+        _leftOnSlot = null;
+        if (over) SlotClicked?.Invoke(entry);
+    }
+
+    private void ButtonInput(Control button, InputEvent input, Action press, Action<bool> release)
+    {
+        if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } click) return;
+        button.AcceptEvent();
+        if (click.Pressed) press();
+        else release(new Rect2(Vector2.Zero, button.Size).HasPoint(click.Position));
+        Render();
+    }
+
+    private void Render()
+    {
+        var look = _look;
+        for (var i = 0; i < HotkeyBarRules.Entries; i++)
+        {
+            var slot = look?.Slots.ElementAtOrDefault(i);
+            _slots[i].Texture = look?.Slot;
+            var icon = slot is { Hidden: false } ? slot.Icon : null;
+            _icons[i].Visible = icon is not null;
+            if (icon is not null)
+            {
+                var place = HotkeyBarRules.IconPlace(i, icon.GetWidth(), icon.GetHeight());
+                _icons[i].Texture = icon;
+                _icons[i].Position = new Vector2(place.X, place.Y);
+                _icons[i].Size = new Vector2(place.Width, place.Height);
+            }
+            _standIns[i].Visible = slot is { Hidden: false, StandIn: not null } && icon is null;
+            _standIns[i].Text = slot?.StandIn ?? "";
+            _counts[i].Visible = slot is { Hidden: false, Count: not null };
+            _counts[i].Text = slot?.Count ?? "";
+        }
+        for (var i = 0; i < _recent.Length && !Compact; i++)
+        {
+            var frames = look?.Recent.ElementAtOrDefault(i);
+            // A button's frames (GB4): idle 0, down one step; the icons' two frames show frame 0 under the pointer.
+            _recent[i].Texture = frames is { Length: > 0 } ? frames[AreaGameBarLayout.Frame(_recentHeld == i ? AreaBarButtonLook.Down : AreaBarButtonLook.Idle, frames.Length)] : null;
+        }
+        if (_light is not null) _light.Texture = look?.Light;
+    }
+}

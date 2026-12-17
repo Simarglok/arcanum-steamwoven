@@ -1,7 +1,6 @@
 using Arcanum.Data.Lighting;
 using Arcanum.Data.Terrain;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

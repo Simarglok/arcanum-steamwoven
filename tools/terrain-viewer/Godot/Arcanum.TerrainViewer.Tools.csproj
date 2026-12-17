@@ -1,0 +1,22 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <!-- ARC-DEV-4710: the developer's project over the game client (src/Arcanum.Godot): ViewerToolsApp with the smoke stages,
+       probes and self-test, and the HD review viewer (HdReview/). Nothing here goes into the player's package. -->
+  <PropertyGroup>
+    <AssemblyName>Arcanum.TerrainViewer.Tools</AssemblyName>
+    <RootNamespace>Arcanum.TerrainViewer</RootNamespace>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- The game's InternalsVisibleTo also shows its generated GodotPlugins.Game.Main; this project's own one is used. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- ARC-RES-2000: the relight lab's CPU normal generator, for the smoke stage's Godot-native comparison (normal maps of the same frames); one source, no copy. -->
+    <Compile Include="../../../experiments/relight-lab/Core/NormalMapGenerator.cs" Link="RelightNormalMapGenerator.cs" />
+    <Compile Include="../../../tests/Arcanum.World.Tests/GridWireFixture.cs" Link="GridWireFixture.cs" />
+    <Compile Include="../../../tests/Arcanum.World.Tests/AreaCompositionFixture.cs" Link="AreaCompositionFixture.cs" />
+    <Compile Include="../../../tests/Arcanum.World.Tests/AreaOwnerFixture.cs" Link="AreaOwnerFixture.cs" />
+    <Compile Include="../../../tests/Arcanum.World.Tests/ConversationSessionFixture.cs" Link="ConversationSessionFixture.cs" />
+    <ProjectReference Include="../Core/Arcanum.TerrainViewer.Core.csproj" />
+    <ProjectReference Include="../../../src/Arcanum.Godot/Arcanum.TerrainViewer.csproj" />
+  </ItemGroup>
+</Project>

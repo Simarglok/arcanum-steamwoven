@@ -270,7 +270,7 @@ both actions report "unavailable". No launch argument or key binding was added.
   edge, malformed, map-default, sentinel/override resolution, discrete hourly
   selection and reader fail-closed cases over a synthetic module; opt-in
   `RealData` test with the identities above (`ARC_AREA_*` inputs).
-- `tests/Arcanum.TerrainViewer.Tests/AreaAmbientTests.cs`: ART-type channels,
+- `tests/Arcanum.World.Tests/AreaAmbientTests.cs`: ART-type channels,
   plan coverage, session-clock bootstrap/wait/day roll-over and sector change, 8×
   flow to the hour boundary with the scheme switch, Menu pause without catch-up and
   wait during it, a foreign clock profile refused, and capture → restore of time and
@@ -371,7 +371,7 @@ and send no per-camera uniform.
 
 Verification: `tests/Arcanum.Data.Tests/Lighting/StationaryLightTests.cs`
 (literal wires, refusal cases, field arithmetic, reader over a synthetic DAT/ART,
-opt-in `RealData` cave test); `tests/Arcanum.TerrainViewer.Tests/AreaLocalLightingTests.cs`
+opt-in `RealData` cave test); `tests/Arcanum.World.Tests/AreaLocalLightingTests.cs`
 (body/wall/actor rules, view, driver rebind); Godot self-test
 `AssertAreaLocalLightingAsync` (literal lattice and gradient pixels through the
 production compositor); `--native-smoke` in `area` with

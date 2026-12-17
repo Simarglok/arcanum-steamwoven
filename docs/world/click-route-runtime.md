@@ -118,7 +118,7 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
 - ARC-WORLD-074: the PC's own steps pass living critters outside combat mode (`AreaGridSession.CrittersPass`, set by the viewer
   as "not in combat mode", read once per advance): T0 PC and NPC records count as moved and the live actors (companions) hold no
   cell for the PC, through the same `AreaOccupancyRules.ApplyPassingCritters` the click route plans with; objects, walls and doors
-  keep blocking. Tests: `tests/Arcanum.TerrainViewer.Tests/AreaCritterPassTests.cs` (through an NPC and a companion outside combat,
+  keep blocking. Tests: `tests/Arcanum.World.Tests/AreaCritterPassTests.cs` (through an NPC and a companion outside combat,
   blocked in combat, the goal holding an NPC refused, the Original segment-end stop and Steamwoven walking through).
 - ARC-WORLD-073, living critters (owner decision 2026-10-21 12:09, "outside combat NPCs do not block the way"): the viewer's click
   route plans through them outside combat mode in both rule modes, refuses a goal that holds one, and with `segmentEndCritterEndsWalk`
@@ -324,7 +324,7 @@ runtime receives therefore share one Data verdict.
   rule, segment cap versus goal, detour with diagonal shoulders, refusals, enclosed
   and Unknown goals, window and expansion bounds, one-click far walk in three
   segments, retarget mid-step without cancel, denial, stop, step-boundary
-  sub-advances) and `tests/Arcanum.TerrainViewer.Tests/AreaRouteSourceTests.cs`
+  sub-advances) and `tests/Arcanum.World.Tests/AreaRouteSourceTests.cs`
   (detour around the fixture blocker through `AreaGridSession`, verdict mapping).
 - Original data, opt-in: `AreaRouteOriginalTests` in the Terrain Viewer tests with
   `ARC_AREA_ORIGINAL=1` and the
@@ -334,7 +334,7 @@ runtime receives therefore share one Data verdict.
   without a search; of eight goals 20 cells from spawn four were found and walked to
   arrival through the session (plans 0.1–3.4 ms); the other four are cells no step
   can enter at T0 and end `ROUTE_NOT_FOUND` from their eight entries.
-- Picking: `tests/Arcanum.TerrainViewer.Tests/AreaCellPickingTests.cs` (diamond
+- Picking: `tests/Arcanum.World.Tests/AreaCellPickingTests.cs` (diamond
   centre against `TerrainGeometry`, inside/outside each edge, the actor foot anchor
   on the left vertex, non-finite and far points).
 - Native synthetic AREA probe (`ARC_AREA_GRID_PROBE=1`, see the

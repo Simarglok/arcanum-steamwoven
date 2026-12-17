@@ -305,7 +305,7 @@ world destination in both profiles.
 
 ## Verification
 
-This PR: `tests/Arcanum.TerrainViewer.Tests/HdScaledCropTests.cs` checks, with an
+This PR: `tests/Arcanum.Presentation.Tests/HdScaledCropTests.cs` checks, with an
 independent exact rational oracle and the production `AreaNearestAxis`:
 consequences 1 and 2 for `N = 2, 3, 4` on random transforms including fractional
 binary origins, non-unit zooms, nonzero crops, destinations smaller or larger than the

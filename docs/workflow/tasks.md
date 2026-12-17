@@ -606,8 +606,8 @@ committed files. Do not copy the game or the full vault into each worktree.
   named smoke, never a narrower one, and run the check again. A docs-only PR is
   exempt.
 - A diff that touches `src/Arcanum.World`, `src/Arcanum.Session`,
-  `tools/terrain-viewer` or `tests/Arcanum.TerrainViewer.Tests` (a project outside
-  the root solution) also needs `./arcanum smoke viewer-tests` (about 40 s) passed
+  `src/Arcanum.Presentation`, `src/Arcanum.Godot`, `tools/terrain-viewer` or the World, Presentation or
+  TerrainViewer test project also needs `./arcanum smoke viewer-tests` (about 2 min) passed
   on the current files: `smoke verify-pr` fails without it
   ([viewer tests gate](toolchain.md#viewer-tests-gate-arc-dev-4303), ARC-DEV-4303).
 - An agent merge uses a merge commit for the exact reviewed head, for example
@@ -666,8 +666,8 @@ committed files. Do not copy the game or the full vault into each worktree.
   cannot run is a failed check, never a silent skip: for example an oracle
   self-test that cannot install Unicorn. A failure that also happens on a clean
   `origin/main` is named in the PR and has its issue (file one if none).
-- The terrain viewer tests are a delivery check for a diff that touches
-  `src/Arcanum.World`, `src/Arcanum.Session` or `tools/terrain-viewer`: `smoke
+- The viewer tests (World, Presentation and tool test projects) are a delivery check for a diff that touches
+  `src/Arcanum.World`, `src/Arcanum.Session`, `src/Arcanum.Presentation`, `src/Arcanum.Godot` or `tools/terrain-viewer`: `smoke
   verify-pr` requires their run ([viewer tests gate](toolchain.md#viewer-tests-gate-arc-dev-4303)).
 - Stage files by name; never `git add -A`. A new Godot script is staged with its
   [`.cs.uid`](toolchain.md#godot-script-ids-arc-dev-3837). Never force-push; after the first push take new

@@ -1,0 +1,142 @@
+using Arcanum.Data.Traversal;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+// ARC-SCRIPT-4321: the request port is the shared HeroAdapter (Arcanum.World); this file keeps the viewer's live reads of it (ViewerHeroLive).
+// ARC-DEV-145 (MIG13 S10a): the hero's request boundary in the viewer. A ground click is a WalkRequest, the right button's release a
+// StopRequest (RR5: the level-3 interrupt and the turn toward the pointer), and both are applied by the world runtime's
+// HeroRequestHost through this port over the viewer's own hosts (route, approach intents, attack, body). ARC-DEV-146 (S10b): the walk, the
+// interrupt and the turn are runs of the goal table behind the same port (AreaHeroRunsHost); the route and the grid actor still take the steps.
+public partial class TerrainViewerApp
+{
+    private HeroRequestHost? _heroRequestHost;
+    private HeroAdapter? _heroAdapter;
+    private ViewerHeroLive? _heroLive;
+
+    /// <summary>ARC-SCRIPT-4321: the hero adapter the viewer shares with the scenario kit (the feet, the starts of the hero's goals, the turn) over the viewer's live reads.</summary>
+    internal HeroAdapter HeroAdapter => _heroAdapter ??= new(_heroLive ??= new ViewerHeroLive(this));
+
+    private protected HeroRequestHost HeroRequests => _heroRequestHost ??= new(HeroAdapter);
+
+    /// <summary>The hero's goal 53 (the turn toward a tile) is a run of the table or waits for the hero to stand.</summary>
+    internal bool HeroTurning => HeroAdapter.Turning; // through the shown session's host: a replaced session's is given up first
+
+    /// <summary>A turn asked for while the hero finishes a step begins when it stands (see <see cref="HeroAdapter.ProcessTurn"/>).</summary>
+    private void ProcessHeroTurn() => HeroAdapter.ProcessTurn();
+
+    /// <summary>
+    /// ARC-SCRIPT-4321: what the shared hero adapter reads of the viewer: the shown session, the route and the grid actor, the settings, the hero's state and the cancels of the viewer's own approaches. The
+    /// classes of object (doors, attack, use keys, inventory targets, speakers) are the viewer's and stay here.
+    /// </summary>
+    private sealed class ViewerHeroLive(TerrainViewerApp app) : IHeroLive
+    {
+        private ViewerHeroPorts? _ports;
+
+        public GameSessionOwner? Session => app._areaSession;
+        public AreaHeroRunsHost? Runs => app.HeroRunsHost();
+        public AreaGridSession? Grid => app._worldActor.Session as AreaGridSession;
+        public int ActorFacing => app._worldActor.State.Facing;
+        public GaitTiming? GaitTiming => app._worldActor.AreaGaitTiming;
+        public void SetTurnedFacing(int octant, NeighborDirection from) { app._worldActor.TurnedFacing = (octant, from); app.PublishWorldSelection(); }
+        public SimulationTime Now => app.WorldTime;
+        public MovementGait StepGait => app.StepGait();
+        public void NoteGait(bool run, bool held) => app.SetWorldGait(run ? MovementGait.Run : MovementGait.Walk, held ? "stick" : "ground click", newMove: !held || !app._stickHeld);
+
+        public RouteFollower? RouteOf(AreaGridSession grid) => app.WorldRoute(grid);
+        public RouteFollower? FollowedRoute => app._worldRoute is { } route && ReferenceEquals(app._worldRouteSession, app._worldActor.Session) ? route : null;
+        public bool RouteFollowing => app._worldRoute is { Status: Arcanum.Simulation.Navigation.RouteFollowStatus.Following };
+        public AreaRouteSource RouteSource(AreaGridSession grid) => app.RouteSourceFor(grid);
+        public void StopRoute(string reason) => app.StopWorldRoute(reason);
+        public void StopRouteOnly(string reason) => app.StopWorldRouteOnly(reason);
+        public (AreaStepCell Goal, AreaStepCell Toward)? FarGoal { get => app._mapFarGoal; set => app._mapFarGoal = value; }
+
+        public bool Acting => app._areaSession is { } session && app.HeroActing(session);
+        public bool OnlyHeld => app._areaSession is { } session && app.HeroOnlyHeld(session);
+        public bool Lying => app.HeroLyingDown;
+        public bool AreaMode => app.CombatModeActive;
+        public bool Entangled => app.HeroHolds().Entangled;
+        public bool StepsHeld => app.HeroStepsHeld();
+        public bool StickHeld => app._stickHeld;
+        public bool Attacking => app._attack is not null;
+        public bool SpellGoal => app._spellGoal is not null;
+        public bool StepUnpaid { get => app._heroStepUnpaid; set => app._heroStepUnpaid = value; }
+        public HeroInputOptions Options() => new(app._alwaysRunOption, app._numLockRun, app._gameSettings.AutoAttack);
+        public void Log(string line) => GD.Print(line);
+
+        public void CancelApproaches(string why) { app.CancelAreaUseApproach(why); app.CancelTalkApproach(why); app.CancelInventoryApproach(why); }
+
+        public void CancelOrdinary(string why)
+        {
+            app.CancelTalkApproach(why); app.CancelAreaUseApproach(why); app.CancelInventoryApproach(why); app.CancelPortalApproach(why, keepArmed: true);
+            app._mapFarGoal = null;
+            app.CancelAreaAttack(why);
+        }
+
+        public bool IdleRestart() => app._aiHost?.RestartHeroIdle() ?? false;
+
+        // ARC-DEV-317: the press is the session's first throw the viewer has seen (a cursor emptied before the first node is not a restored throw), and the lifted count rides in the frame.
+        public int? ThrowStarts(string item)
+        {
+            app._throwOwner = app._areaSession;
+            return app._gameCursorItem is { } held && held.Item == item ? held.Count : null;
+        }
+
+        public string PickPocketTarget(string victim) => app.PickPocketTargetOf(victim);
+
+        public IHeroPorts Ports => _ports ??= new ViewerHeroPorts(app);
+
+        // ARC-DEV-169: the click decision's facts for a press on a dialog NPC (the viewer's other object clicks are not requests yet).
+        public HeroClickFacts ClickFacts(string target, bool alt, bool shift)
+        {
+            // ARC-COMBAT-1943: the hero's Body of Air and polymorph spell flags go with every click's facts.
+            var (air, polymorphed) = app.HeroClickSpells();
+            return ClickFactsOf(target, alt, shift) with { HeroBodyOfAir = air, HeroPolymorphed = polymorphed };
+        }
+
+        private HeroClickFacts ClickFactsOf(string target, bool alt, bool shift)
+        {
+            var session = app._areaSession;
+            // ARC-DEV-176: a door or window is a portal for the click rules (a use out of combat mode and in it).
+            if (app._areaDoors?.PortalOf(target) is not null)
+                return new(session is not null && app.HeroActing(session), false, false, false, app.HeroInCombatMode, HeroClickTarget.Portal, Alt: alt, Shift: shift);
+            // ARC-DEV-181: the attack the viewer decided on (a creature, or with Alt an object or, ARC-COMBAT-1941, a wall) is an attack for the click rules, in combat mode.
+            if (target.StartsWith("atk:", StringComparison.Ordinal))
+                return new(session is not null && app.HeroActing(session), false, false, false, true, app._attack is { Wall: true } ? HeroClickTarget.Wall : app._attack is { Object: not null } ? HeroClickTarget.Scenery : HeroClickTarget.Critter, Alt: alt, Shift: shift);
+            // A trigger object (an exit, a scripted object) is scenery for the click rules; anything else is a speaker.
+            if (app.UseKeyOf(target) is { } key)
+            {
+                // ARC-DEV-175: a thing to pick up or loot is an item, a container (a chest, a junk pile) or a dead creature for the click rules.
+                var inventory = IsInventoryTarget(target) && app.InventoryActive ? app.AreaInventoryTargetOf(key) : null;
+                return AreaHeroClickFacts.Inventory(session is not null && app.HeroActing(session), app.HeroInCombatMode, inventory, app.SpokenWithDead, alt, shift);
+            }
+            var speaker = app.SpeakerOfTarget(target);
+            var present = speaker is not null && app.SpeakerPresent(speaker);
+            // (Stoned or stunned heroes are not active, which refuses the click first; the dead without the spoken-with-dead spell flag and the player characters are no speakers.)
+            return AreaHeroClickFacts.Speaker(session is not null && app.HeroActing(session), app.HeroInCombatMode, present, speaker is not null && app.SpeakerDead(speaker), alt, shift);
+        }
+
+        // ARC-INPUT-1946 (0x4445A0): the Alt click out of combat mode moves a loose item or a dead NPC's body within one tile onto the hero's tile (no goal, no action points).
+        public HeroImmediateResult ImmediateAction(string target)
+        {
+            if (app._areaSession is not { } session || !IsInventoryTarget(target) || !app.InventoryActive || app.UseKeyOf(target) is not { } key
+                || app.AreaInventoryTargetOf(key) is not { } found || app.ActorCell() is not { } hero) return HeroImmediateResult.None;
+            var heroCell = new CellCoord((int)hero.X, (int)hero.Y);
+            switch (found.Kind)
+            {
+                case AreaInventoryTargetKind.GroundItem:
+                    return AreaHeroPull.PullItem(session, found.Entity, heroCell);
+                case AreaInventoryTargetKind.DeadNpc:
+                    return AreaHeroPull.PullBody(app._aiHost, found.Entity, heroCell);
+                default:
+                    return HeroImmediateResult.None;
+            }
+        }
+    }
+}

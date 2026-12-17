@@ -1,0 +1,40 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <AssemblyName>Arcanum.TerrainViewer</AssemblyName>
+    <RootNamespace>Arcanum.TerrainViewer</RootNamespace>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <!-- ARC-UI-3419: the release export ships the game's assemblies precompiled (ReadyToRun), so the first use of a window or a rule
+       does not stall on the JIT compiler; hot methods are still recompiled by tiered compilation. The profiling package's debug
+       export (ARC-DEV-3379) is compiled the same way. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease' or ('$(Configuration)' == 'ExportDebug' and '$(ArcanumProfiling)' == 'true')">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+  <!-- ARC-RENDER-3414: the Mac game's garbage collector. .NET 8 on macOS counts only the free pages as available memory, so a Mac
+       with an ordinary file cache reads as 97-99 % loaded and the workstation collector ran blocking full collections of
+       50-115 ms while a map window loaded. The server collector marks in parallel and cuts those pauses; 4 heaps keep its memory
+       bounded. This reaches the exported game: a source run through the Godot editor binary starts .NET with GodotSharp's own
+       runtimeconfig and keeps the defaults. The Windows game keeps the defaults (not measured there). -->
+  <PropertyGroup Condition="'$(GodotTargetPlatform)' == 'macos'">
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(GodotTargetPlatform)' == 'macos'">
+    <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="4" />
+  </ItemGroup>
+  <!-- ARC-DEV-4710: the game client. The tool project (tools/terrain-viewer/Godot) references this one and derives
+       ViewerToolsApp from TerrainViewerApp; the player's package is exported from here and holds none of the tool code. -->
+  <ItemGroup>
+    <Compile Include="../Arcanum.Input.Godot/GodotInputAdapter.cs" Link="GodotInputAdapter.cs" />
+    <ProjectReference Include="../Arcanum.Presentation/Arcanum.Presentation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Arcanum.TerrainViewer.Tools" />
+  </ItemGroup>
+  <!-- ARC-DEV-047: ./arcanum package sets these (as environment variables, which MSBuild reads as properties) to stamp the
+       packaged commit and its date; a source run or a developer export has neither (ViewerBuildInfo). -->
+  <ItemGroup Condition="'$(ArcanumPackageCommit)' != ''">
+    <AssemblyMetadata Include="ArcanumPackageCommit" Value="$(ArcanumPackageCommit)" />
+    <AssemblyMetadata Include="ArcanumPackageDate" Value="$(ArcanumPackageDate)" />
+  </ItemGroup>
+</Project>

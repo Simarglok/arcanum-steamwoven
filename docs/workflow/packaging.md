@@ -1,6 +1,6 @@
 # Packaged builds (ARC-DEV-047, Windows ARC-DEV-048, daily ARC-DEV-062)
 
-A packaged build is the game for a player: the terrain viewer project exported with its own player name and user
+A packaged build is the game for a player: the game project `src/Arcanum.Godot` exported with its own player name and user
 folder, started without inputs, so it opens the launcher ([ARC-UI-014](../rendering/terrain-viewer.md#launcher-screen-arc-ui-014))
 and the original main menu. It is separate from the developer builds of the export endpoints (`artifacts/world-builds`,
 the build registry, `./arcanum area`/`map`), which it neither reads nor changes. The owner's build instruction
@@ -36,7 +36,7 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
 1. `git fetch origin main` in the main checkout, then the commit of `--ref` and its commit date.
 2. `git archive` of that commit into a fresh temporary folder: only the commit's tracked files, never the working
    tree, so uncommitted or untracked files cannot enter a package and the checkout is not touched. The commit's
-   [app icon](../../assets/app-icon/README.md) is then copied into the extracted viewer project (the
+   [app icon](../../assets/app-icon/README.md) is then copied into the extracted game project (the
    [icon](#what-makes-the-package-different-from-a-developer-build) below). Then the
    [Steamwoven kit step](#steamwoven-kit-step-arc-dev-3475) (its log `kit.log`).
 3. `restore` (the viewer solution, `--locked-mode`), `build`, `import` (Godot `--headless --import`), `export`
@@ -50,9 +50,13 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
    `hostfxr.dll`).
 5. Smoke (macOS only: a Windows build cannot start on the Mac, so `BUILD.txt` says `smoke NOT RUN`), when the game is in `/Applications/Arcanum`, `~/Applications/Arcanum` or a CrossOver bottle (the launcher's
    own macOS candidates): the exported app is started with
-   `-- --native-smoke`, `ARC_AREA_MAP_SMOKE_ONLY=menu` and a fresh `LAUNCHER_SETTINGS_TEST_PATH` (a player's first
-   start): it must print `ARC-DEV-047 build Arcanum Steamwoven alpha · main <commit>` with its user folder
-   `Arcanum Steamwoven Game`, then `ARC-UI-014 native-smoke launcher PASS` and `ARC-UI-011 native-smoke main menu PASS`.
+   `-- --native-smoke` and a fresh `LAUNCHER_SETTINGS_TEST_PATH` (a player's first start). The game's answer to
+   that flag is the start check only (`TerrainViewerStartCheck.cs`, ARC-DEV-4710): the launcher finds the game folder,
+   Play starts it and the main menu opens with the game's texts over the loaded start map. The app must print
+   `ARC-DEV-047 build Arcanum Steamwoven alpha · main <commit>` with its user folder `Arcanum Steamwoven Game`, then
+   `ARC-DEV-4710 start check launcher PASS` and `ARC-DEV-4710 start check main menu PASS`. The smoke stages, probes and
+   self-test are not in the package: they are the tool project's (`tools/terrain-viewer/Godot`), which references the
+   game project and derives `ViewerToolsApp` from `TerrainViewerApp`.
    With `--hold-while-playing` ([`daily`](#daily-package-build-arc-dev-062)) the app is not started while the owner plays.
    Without the game the smoke is skipped and the run says so; `--no-smoke` skips it on purpose. `BUILD.txt` and the
    final `PASS` line record whether the smoke passed or was skipped.
@@ -290,7 +294,7 @@ replaced while they played: `RESULT SKIP`);
   the `.exe` (not embedded), no console wrapper, `codesign/enable` off, product name `Arcanum Steamwoven` written into the
   executable's version resource, ANGLE exported on Godot's default (auto) and no D3D12 Agility SDK (the project renders
   with the Compatibility renderer).
-- **Preset** `macOS package` in `tools/terrain-viewer/Godot/export_presets.cfg`: bundle id `org.arcanumsteamwoven.game`,
+- **Preset** `macOS package` in `src/Arcanum.Godot/export_presets.cfg`: bundle id `org.arcanumsteamwoven.game`,
   custom feature `steamwoven_package`, Godot's default universal binary and built-in ad-hoc signature.
 - **Feature overrides** in `project.godot`, active only in a build with that feature: `config/name` "Arcanum Steamwoven"
   (the app and its window), and a custom user folder "Arcanum Steamwoven Game", so `user://` is

@@ -47,18 +47,20 @@ yet. Current state: the component catalogue
 - Root checks: the block in
   [AGENTS.md, Implementation and evidence](AGENTS.md#implementation-and-evidence)
   ([root check set](docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225)).
-  The root solution leaves out the terrain viewer and its tests,
-  `Arcanum.Input`, research probes and labs (own commands in the toolchain
-  doc). Real-data tests are opt-in by env vars (`DAT_ROOT`, `ARCANUM_*`,
+  The root solution builds the game client, `Arcanum.Input` and the tool code library, and
+  leaves out the viewer's tool project and tests, research probes and labs (own
+  commands in the toolchain doc). Real-data tests are opt-in by env vars (`DAT_ROOT`, `ARCANUM_*`,
   `ARC_AREA_*`, `ARC_CAVE_*`) and categories (`RealData`,
   `DlgRealData`)
   ([opt-in original data](docs/workflow/toolchain.md#opt-in-original-data)).
 - Code: `src/` holds `Arcanum.Data`, `Arcanum.Simulation`,
-  `Arcanum.Scripting`, `Arcanum.Presentation`, `Arcanum.Input`,
+  `Arcanum.Scripting`, `Arcanum.Presentation` (the client's Godot-free window
+  models, art and layout data and the headless quest kit, above World), `Arcanum.Input`,
   `Arcanum.Session` (the one game-session owner), `Arcanum.World` (the Godot-free world runtime, GQ6; the record resolver first), `Arcanum.Executable` (the
-  x86 interpreter of the player's `Arcanum.exe`) and `Arcanum.Godot`;
+  x86 interpreter of the player's `Arcanum.exe`) and `Arcanum.Godot` (the game
+  client, assembly `Arcanum.TerrainViewer`);
   Data/Simulation/Scripting/Session/World/Executable stay Godot-independent. `tools/` holds the
-  terrain viewer (AREA and WORLD modes), `terrain-inspect`, research probes and
+  terrain viewer's tool project (smoke, probes, self-test, HD review) and tool code, `terrain-inspect`, research probes and
   the local export/lease/retention authority (`arcanum-local`, `local_dev`);
   labs live in `experiments/`.
 - Launcher: `./arcanum` wraps `tools/arcanum-local`; `./arcanum package mac|win` builds the player's

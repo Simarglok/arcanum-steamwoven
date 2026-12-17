@@ -2,7 +2,6 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Godot;
 using Arcanum.World;
 

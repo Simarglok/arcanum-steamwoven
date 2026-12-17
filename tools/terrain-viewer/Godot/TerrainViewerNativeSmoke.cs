@@ -1,6 +1,5 @@
 using Godot;
 using Arcanum.Data.Terrain;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Presentation.Animation;
 using Arcanum.World;
 using System.Globalization;
@@ -80,9 +79,6 @@ public partial class ViewerToolsApp
                         if (Stage("slides")) await RunAreaSlidesSmokeAsync();
                         // ARC-WORLD-081: only when named, the plant generator of a generated sector on a main-map window.
                         if (only?.Contains("plants") == true) await RunAreaTemplatePlantsSmokeAsync();
-                        // ARC-SCRIPT-047: only when named, Virgil's heartbeat opens his talk with the PC at the start (AI on, start map, --hero);
-                        // first of the AI stages: theirs run his heartbeat, which removes itself, and move the PC away.
-                        if (only?.Contains("opening") == true) await RunAreaOpeningTalkSmokeAsync(result);
                         // ARC-WORLD-092: only when named, the first fight with the AI on (the other stages run with it off).
                         if (only?.Contains("ai") == true) await RunAreaAiSmokeAsync(result);
                         // ARC-WORLD-095: only when named, the fight in a turn-based round (the NPC acts in its own subturns).
@@ -91,10 +87,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("ai-cast") == true) await RunAreaAiCastSmokeAsync(result);
                         // ARC-DEV-248 (B13, SM11): only when named, a running animal killed by a spell lies on one cell: body, pool of blood and session (AI on, start map, --hero).
                         if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
-                        // ARC-DEV-325 (B10, SM30): only when named, a wolf running at the hero and a maintained spell survive F7 and F8 (AI on, Crash Site, --hero).
-                        if (only?.Contains("save-resume") == true) await RunAreaSaveResumeSmokeAsync(result);
-                        // ARC-DEV-264 (B08, SM06): only when named, an aggressive spell cast at a calm animal from afar makes it fight the hero (AI on, Crash Site, --hero).
-                        if (only?.Contains("ai-react") == true) await RunAreaAiReactSmokeAsync(result);
                         // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).
                         if (only?.Contains("fidget") == true) await RunAreaTimedFidgetSmokeAsync();
                         // ARC-AI-1315 (VA4, VAG4): only when named, two NPCs put on one tile are separated by the attack starter's tile-sharer test and by the step apart (goal 68) (AI on, --hero).
@@ -103,8 +95,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("placement-census") == true) await RunAreaPlacementCensusSmokeAsync(result);
                         // ARC-DEV-301 (triage T1): only when named, an NPC's death and its loss of consciousness end the spell runs it casts and take their eye candy off the hero (AI on, Crash Site window, --hero).
                         if (only?.Contains("spell-end") == true) await RunAreaSpellEndSmokeAsync(result);
-                        // ARC-MAGIC-1835 (E1-f follow-up): only when named, one pass of the NPC cast over every spell with an AI list entry, each compared with the hero's cast of it (AI on, Crash Site window, --hero).
-                        if (only?.Contains("ai-cast-pass") == true) await RunAreaAiCastPassSmokeAsync(result);
                         // ARC-DEV-304 (B11, SM09): only when named, the spell holds (stone, paralysis, entangle) written on the hero stop its steps, drop its clicks and let a walk resume after the END (--hero, Crash Site).
                         if (only?.Contains("hold-hero") == true) await RunAreaHoldHeroSmokeAsync(result);
                         // ARC-DEV-1148 (magic audit leftover): only when named, spells 30 and 77 on the hero and 46 and 76 on an NPC add their effects, move the stats and take them off at the END (--hero, Crash Site).
@@ -119,10 +109,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("eye-light") == true) await RunAreaEyeLightSmokeAsync(result);
                         // ARC-SCRIPT-1592 (FR-SCRIPT-002): only when named, the installed void exit tile script 2549 plays script eye candy (action 120) on the hero: the use host keeps the request, the viewer starts the entry of the script list as an overlay run and draws it (--hero, the main map).
                         if (only?.Contains("script-eye-candy") == true) await RunAreaScriptEyeCandyStageAsync(result);
-                        // ARC-DEV-2816 (epic #2814): only when named, the trigger guard: the opening heartbeat and talk, the admitted tile scripts (hero and NPC) and the written items' use scripts must run, none refused (AI on, start map, --hero).
-                        if (only?.Contains("script-triggers") == true) await RunAreaScriptTriggersStageAsync(result);
-                        // ARC-SCRIPT-3929: only when named, the installed altar tile script 2151 kills the hero and its scheduled call raises it again before the death event (--hero).
-                        if (only?.Contains("script-kill-pc") == true) await RunAreaScriptKillPcStageAsync(result);
                         // ARC-SCRIPT-3930: only when named, a click on a scenery of the start map that has a use script and no transition walks the hero there, runs it and opens its conversation (--hero).
                         if (only?.Contains("scenery-use") == true) await RunAreaSceneryUseSmokeAsync();
                         // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).
@@ -145,10 +131,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("soak") == true) await RunAreaSoakSmokeAsync();
                         // ARC-DEV-3845: only when named, the soak's window moves alone with the AI host on, the counters read between them with no map unload (--hero, the main map).
                         if (only?.Contains("soak-moves") == true) await RunAreaSoakSmokeAsync(movesOnly: true);
-                        // ARC-DEV-304 (B24, SM26): only when named, spell 56 sets the spoken-with-dead flag on a corpse: the click talks to it instead of looting it, and loots again when the flag is gone (--hero, Crash Site).
-                        if (only?.Contains("spirit-talk") == true) await RunAreaSpiritTalkSmokeAsync(result);
-                        // ARC-SCRIPT-1790 (HLR1-HLR11): only when named, an installed healer's talk (the h: reply) buys a spell: the quote is paid to the NPC, the cast starts through the AI host (free flag exactly when no PC leads it) and the hero's hit points rise with the talk open (--hero, the Crash Site).
-                        if (only?.Contains("healer-talk") == true) await RunAreaHealerTalkSmokeAsync(result);
                         // ARC-SCRIPT-2504: only when named, a real conversation with Kerghan (dialog script 1105) on his castle map (--hero).
                         if (only?.Contains("kerghan-talk") == true) await RunAreaKerghanTalkSmokeAsync(result);
                         // ARC-UI-4283: only when named, the HD text font (Alegreya SemiBold): the five characters above ASCII of the game's texts draw, and every installed dialog, logbook, schematic and message text is laid out with its advances in its rectangle.
@@ -189,10 +171,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("companion-click") == true) await RunAreaCompanionClickSmokeAsync(result);
                         // ARC-WORLD-115: only when named, a joined speaker fights beside the hero (AI on, start map, --hero).
                         if (only?.Contains("ai-follower") == true) await RunAreaAiFollowerSmokeAsync(result);
-                        // ARC-DEV-170 (B06): only when named, the town's route NPCs walk their waypoints and standpoints (AI on, --hero, --sector 1409,1314) (SM05).
-                        if (only?.Contains("npc-resident") == true) await RunAreaNpcResidentSmokeAsync(result);
-                        // ARC-DEV-208 (MIG14 S2, SM08): only when named, the NPCs' goal runs survive F7 and F8 (AI on, --hero, --sector 1409,1314).
-                        if (only?.Contains("saved-runs") == true) await RunAreaSavedRunsSmokeAsync(result);
                         // ARC-DEV-203 (B46, SM19): only when named, the fire of an animated scenery is drawn over its background.
                         if (only?.Contains("fire-order") == true) await RunFireOrderSmokeAsync();
                         // ARC-DEV-203 (B45, SM18): only when named, the hero's shade through a vault out of a window.
@@ -229,8 +207,6 @@ public partial class ViewerToolsApp
                         if (Stage("hover")) await RunAreaHoverWindowSmokeAsync();
                         // ARC-DEV-051: the bug report alone (the map battery runs it last).
                         if (Stage("report")) { await RunAreaBugReportSmokeAsync(); await RunAreaOwnerQaSmokeAsync(); await RunAreaPerfOverlaySmokeAsync(); await RunAreaQuitSmokeAsync(); }
-                        // ARC-DEV-209 (MIG14 S3, GT49): only when named, an NPC the AI host walks across a closed door opens it first, and it runs last of the window stages because it leaves a door open (AI on, --hero, --sector 1409,1314).
-                        if (only?.Contains("npc-door") == true) await RunAreaNpcDoorSmokeAsync();
                         // ARC-WORLD-2792: only when named, the roof covers an AI-walked NPC by the tile it stands on now (main map, --sector 1450,1323).
                         if (only?.Contains("npc-roof") == true) await RunAreaNpcRoofSmokeAsync();
                     }
@@ -241,7 +217,6 @@ public partial class ViewerToolsApp
                 result = null;
                 if (_readyMapName is null || Stage("resources")) await RunAreaResourcesAsync();
                 // ARC-MAGIC-042 (T-m1): only when named (with --hero), a creature item thrown from the pack becomes a critter that follows the hero, or one that attacks everyone around it. ARC-DEV-1187: it runs before the stages that move the window (transfer, roundtrip, stream): with the AI on, the hero it throws from stands where the first window's wolves are, and after the stream's move it stood among other ones that killed it.
-                if (_readyMapName is not null && only?.Contains("creature-item") == true) await RunAreaCreatureItemSmokeAsync();
                 // ARC-WORLD-031: last, because a transfer to another map publishes a new scene.
                 // ARC-DEV-116: the follower-home stage (only when named) is that same carry, with the former follower's homecoming after its jump smoke.
                 if (_readyMapName is not null && (Stage("transfer") || only?.Contains("follower-home") == true)) { await RunAreaMapCompanionSmokeAsync(); await RunAreaMapTransferSmokeAsync(); }
@@ -253,16 +228,12 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("dead-window") == true) await RunAreaDeadHeroWindowSmokeAsync();
                 // ARC-WORLD-042: only when named, a long walk across the main map by its window route.
                 if (_readyMapName is not null && only?.Contains("walk") == true) await RunAreaMapWalkSmokeAsync();
-                // ARC-DEV-247 (B43, B44, SM17): only when named (with --hero), the hero's click on each barrel of the map walks only over Open steps, by a short route, and opens the search.
-                if (_readyMapName is not null && only?.Contains("route-barrel") == true) await RunAreaRouteBarrelSmokeAsync();
                 // ARC-DEV-249 (B14, SM12): only when named (with --hero), a real grenade thrown from the pack explodes where it lands, hurts the NPCs around and is gone.
                 if (_readyMapName is not null && only?.Contains("grenade") == true) await RunAreaGrenadeSmokeAsync();
                 // ARC-RENDER-1170: only when named (with --hero, and ffmpeg installed), the movie player on two generated test movies: the screen, the frozen clocks, the key skip, the failures that must not hang.
                 if (_readyMapName is not null && only?.Contains("movies") == true) await RunAreaMoviesSmokeAsync();
                 // ARC-DEV-282: only when named (with --hero), an NPC archer of the map shoots the hero: the arrow flies as a projectile and strikes through the AI host.
                 if (_readyMapName is not null && only?.Contains("npc-shot") == true) await RunAreaNpcShotSmokeAsync();
-                // ARC-AI-1757: only when named (with --hero), an NPC put into COMBAT_FOCUS on a scenery or container of the map by the object's attack event fights it, damages it and drops the focus when it is busted.
-                if (_readyMapName is not null && only?.Contains("npc-object") == true) await RunAreaNpcObjectFocusSmokeAsync();
                 // ARC-DEV-1762: only when named (with --hero), an NPC that wields a throwing dagger throws it at the hero: the flight launches, the check plays out, the dagger lands and nothing stays in flight.
                 if (_readyMapName is not null && only?.Contains("npc-throw") == true) await RunAreaNpcThrowSmokeAsync();
                 // ARC-UI-048: after the stream, as the landing loads the start map around another place.

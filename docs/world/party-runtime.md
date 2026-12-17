@@ -333,9 +333,9 @@ companion line names the side: `PC side: hero (charisma …, level …, alignmen
   `tests/Arcanum.Session.Tests/CompanionLoyaltyStateTests.cs` (ARC-WORLD-045): every duration and the Persuasion step, no timer at
   charisma 20, mind control or index 6+, expiry effects and order, every cancel path, a timer parked across maps, arming by reaction
   and alignment, the step's refusal and jilt, a refused leave, the warning, the goal gate, the snapshot round trip and the decode and
-  restore refusals; `tests/Arcanum.TerrainViewer.Tests/AreaCompanionLoyaltyTests.cs` the viewer's AI tick, follow-goal gate, wait
+  restore refusals; `tests/Arcanum.World.Tests/AreaCompanionLoyaltyTests.cs` the viewer's AI tick, follow-goal gate, wait
   expiry through the event pump and `AL` arming.
-- `tests/Arcanum.TerrainViewer.Tests/VirgilPartyTests.cs` (opt-in `RealData`,
+- `tests/Arcanum.World.Tests/VirgilPartyTests.cs` (opt-in `RealData`,
   `ARC_AREA_CONVERSATION_GAME_ROOT`): Virgil's original DLG with the session party port. The
   first talk walks the same 13 nodes and joins him through the session; an `AL` +5 after the
   join arms his check-leader and "too good" loyalty marks (OL17), which stay through waiting
@@ -345,7 +345,7 @@ companion line names the side: `PC side: hero (charisma …, level …, alignmen
   `Original_virgil_joins_the_session_hero_as_the_pc_side` (ARC-WORLD-067): with the installed pre-made `human-male` hero the
   party side is the hero's (effective charisma, level, alignment), the conversation reads its alignment, the original first talk
   joins Virgil and its `AL` raises the hero's alignment.
-- `tests/Arcanum.Session.Tests/HeroPartySideTests.cs` and `tests/Arcanum.TerrainViewer.Tests/AreaHeroPartySideTests.cs`
+- `tests/Arcanum.Session.Tests/HeroPartySideTests.cs` and `tests/Arcanum.World.Tests/AreaHeroPartySideTests.cs`
   (ARC-WORLD-067): the hero's party side, the follow limit from charisma and expert Persuasion, the hero's level and alignment in
   the check, the leave guard at charisma 20, the wait timer's Persuasion step and charisma cut, the alignment change, the viewer's
   facts and label with and without a hero.

@@ -29,8 +29,48 @@
           "SharpZipLib": "[1.4.2, )"
         }
       },
-      "arcanum.presentation": {
+      "arcanum.executable": {
         "type": "Project"
+      },
+      "arcanum.input": {
+        "type": "Project"
+      },
+      "arcanum.presentation": {
+        "type": "Project",
+        "dependencies": {
+          "Arcanum.Data": "[1.0.0, )",
+          "Arcanum.Input": "[1.0.0, )",
+          "Arcanum.Scripting": "[1.0.0, )",
+          "Arcanum.Session": "[1.0.0, )",
+          "Arcanum.Simulation": "[1.0.0, )",
+          "Arcanum.World": "[1.0.0, )"
+        }
+      },
+      "arcanum.scripting": {
+        "type": "Project",
+        "dependencies": {
+          "Arcanum.Data": "[1.0.0, )"
+        }
+      },
+      "arcanum.session": {
+        "type": "Project",
+        "dependencies": {
+          "Arcanum.Executable": "[1.0.0, )",
+          "Arcanum.Scripting": "[1.0.0, )",
+          "Arcanum.Simulation": "[1.0.0, )"
+        }
+      },
+      "arcanum.simulation": {
+        "type": "Project"
+      },
+      "arcanum.world": {
+        "type": "Project",
+        "dependencies": {
+          "Arcanum.Data": "[1.0.0, )",
+          "Arcanum.Input": "[1.0.0, )",
+          "Arcanum.Session": "[1.0.0, )",
+          "Arcanum.Simulation": "[1.0.0, )"
+        }
       },
       "SharpZipLib": {
         "type": "CentralTransitive",

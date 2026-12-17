@@ -46,3 +46,48 @@ public static class AreaMapStreamPolicy
         return following ? heading : null;
     }
 }
+
+/// <summary>
+/// ARC-DEV-4446 (viewer rules S2c): the streamed main map's window state, kept out of the viewer so the viewer and the quest kit's walk keep it alike: the centre sector of the shown window (null for a map
+/// shown whole), the sector whose window failed, the far route goal and the moves published. A load of another whole map drops the state; a window move keeps the far goal until the arrival resumes it.
+/// </summary>
+public sealed class AreaMapWindow
+{
+    public AreaSectorCoordinate? Centre { get; private set; }
+
+    /// <summary>The sector whose window failed to load last; forgotten once the actor stands in the centre sector again, or a move is published.</summary>
+    public AreaSectorCoordinate? FailedAt { get; private set; }
+
+    /// <summary>A route goal beyond the shown window and the cell of it the walk heads for (ARC-WORLD-042).</summary>
+    public (AreaStepCell Goal, AreaStepCell Toward)? FarGoal { get; set; }
+
+    public int Moves { get; private set; }
+
+    /// <summary>A load is published: its window centre, or null for a whole map, which drops the failed sector, the far goal and the moves.</summary>
+    public void Show(AreaSectorCoordinate? centre)
+    {
+        Centre = centre;
+        if (centre is null) { FailedAt = null; FarGoal = null; Moves = 0; }
+    }
+
+    /// <summary>The sector whose window is to be loaded now for the actor at <paramref name="cell"/> (<see cref="AreaMapStreamPolicy.Decide"/>), or null; standing in the centre forgets a failed sector.</summary>
+    public AreaSectorCoordinate? Due(AreaStepCell cell)
+    {
+        if (Centre is not { } centre) return null;
+        var decision = AreaMapStreamPolicy.Decide(centre, FailedAt, cell);
+        if (decision.ClearFailed) FailedAt = null;
+        return decision.Begin;
+    }
+
+    public void Failed(AreaSectorCoordinate sector) => FailedAt = sector;
+
+    /// <summary>A window move is published.</summary>
+    public void Published()
+    {
+        Moves++; FailedAt = null;
+    }
+
+    /// <summary>The arguments of the load of the window around <paramref name="sector"/>: the shown ones, with the sector and the actor's cell as the arrival.</summary>
+    public static TerrainViewerArguments Load(TerrainViewerArguments shown, AreaSectorCoordinate sector, AreaStepCell actor) =>
+        shown with { AreaMapSector = sector, AreaMapArrival = new(actor.X, actor.Y) };
+}

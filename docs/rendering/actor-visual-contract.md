@@ -160,7 +160,7 @@ image's dimensions. This task adds documentation only, no HD assets or system.
 ## Hero body (ARC-UI-039)
 
 The AREA hero is no longer always the fixed human woman. `HeroBody.For(race, gender, armor = 0, palette = 0)`
-(`tools/terrain-viewer/Core/HeroBodyArt.cs`) gives the body and gender bits of the PC's art id from the race table (ledger
+(`src/Arcanum.Presentation/HeroBodyArt.cs`) gives the body and gender bits of the PC's art id from the race table (ledger
 [HB1](../research/ledger/character.md#hero-body-arc-ui-039)): `EFM` elf man, `GHM` halfling and gnome men, `DFM` dwarf man,
 `HGM` half-ogre man, `HMM` human, half-elf and half-orc men, `HMF` every woman (an elf woman takes the human body, rule N1).
 The `armor` part (art id bits 20..23, 0 underwear) names the armour code of the file and `palette` (bits 4..5) the ART palette
