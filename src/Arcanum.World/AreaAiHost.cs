@@ -1534,7 +1534,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     // ---- the pipeline's stages (ISessionAiWorld, IAiHost) ----
 
-    public long DistanceToPc(string npc) => Tile(npc) is { } at && Tile(Pc) is { } pc ? AiExecutorRules.Distance(at, pc) : -1;
+    public long DistanceToPc(string npc) => Location(npc) is { } at && Tile(Pc) is { } pc ? AiExecutorRules.Distance(at, pc) : -1;
+
+    // ARC-AI-2818: the location field the AI tick reads (0x4AD420 and the far path's loaded test) exists for every live NPC, held by the host or not: a forgotten NPC
+    // (Rebind) or one a sector fold woke outside the window stands where the residency has it. Without it the distance was -1, which counts as near.
+    private CellCoord? Location(string npc) => Tile(npc) ?? _session.QueryResidentNpcCell(new(_scene.RuntimeMap), npc);
 
     /// <summary>ARC-AI-2793: whether the host holds the NPC's row (<see cref="Find"/>); <see cref="Rebind"/> forgets a standing NPC the new window does not hold, while its tick chain goes on.</summary>
     // ARC-RENDER-3126: true exactly when Find answers (its guards), without reading the critter's whole record: every AI tick asks. ARC-SCRIPT-3941: but false for a removed created critter, whose cached row Find answers until the next sync.
@@ -1589,7 +1593,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>ARC-DEV-104 (MIG9 S4, RL16's loaded test): the session answers for the open map's sector cache (a whole map whose residency the
     /// viewer opened); a map without one (a window of the main map) counts every sector loaded, as before.</summary>
     public bool SectorLoaded(string npc) =>
-        Tile(npc) is not { } at || _session.QuerySectorLoaded(new(_scene.RuntimeMap), ResidentSector.Of(at)) != false;
+        Location(npc) is not { } at || _session.QuerySectorLoaded(new(_scene.RuntimeMap), ResidentSector.Of(at)) != false;
     /// <summary>ARC-DEV-105 (MIG9 S5, 0x4AD4D0): the follower catch-up's tests as the original reads them: a PC leader, its distance, the NPC flag
     /// WAITING_HERE (field 0x118, 0x8; ours also a waiting standing), the critter flag paralysed (field 0xDA, 0x40) and active (0x45D790).
     /// ARC-WORLD-1840, ARC-WORLD-2116: the original reads the chain's player character (0x45DDA0), so a follower of a companion (or of any NPC the hero's chain reaches) catches up too, and its distance is the one to that PC.

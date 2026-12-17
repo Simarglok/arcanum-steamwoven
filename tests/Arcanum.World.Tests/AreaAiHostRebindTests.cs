@@ -366,6 +366,34 @@ public sealed class AreaAiHostRebindTests
         CollectionAssert.AreEqual(new[] { f.A }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
     }
 
+    [TestMethod]
+    public void The_tick_of_a_forgotten_npc_measures_from_where_it_stands_and_runs_no_heartbeat_far_away()
+    {
+        using var f = WithCache();
+        var heartbeats = 0;
+        bool Heartbeat(AiScriptPoint point, string npc) { if (point == AiScriptPoint.Heartbeat && npc == f.A) heartbeats++; return true; }
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f)], withChart: true) with { Heartbeat = Heartbeat });
+        host.Rebind(f.Scene(64, AreaStepSnapshot.Union([Sector(1, 0), Sector(2, 0)]), [NpcB(f)], withChart: true) with { HeroCell = () => new(140, 10), Heartbeat = Heartbeat });
+        Assert.IsNull(host.Tile(f.A), "the host holds no row of A");
+        Assert.AreEqual(78, host.DistanceToPc(f.A), "A stands on its data cell");
+
+        // The fold of A's sector (the open) queued its first tick.
+        Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, f.Session.JumpClocks(f.Session.QueryClockSnapshot().Token, 60_000).Disposition);
+        var tick = f.Session.ProcessEvents(host).AiTicks.Single(t => t.Entity == f.A).Tick!;
+        Assert.IsFalse(tick.Steps.HasFlag(AiTickSteps.Heartbeat), $"{tick.Steps}");
+        Assert.AreEqual(0, heartbeats);
+        Assert.AreEqual(AiTickNext.Delay, tick.Next);
+        Assert.IsTrue(tick.DelayMs >= AiSchedulerRules.TickDelayMs(78), $"{tick.DelayMs}");
+
+        // RL16: the far path of an NPC whose sector is no longer loaded schedules nothing; the next fold wakes it.
+        EvictSectorZero(f);
+        Assert.IsFalse(host.SectorLoaded(f.A));
+        Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, f.Session.JumpClocks(f.Session.QueryClockSnapshot().Token, 60_000).Disposition);
+        var last = f.Session.ProcessEvents(host).AiTicks.Single(t => t.Entity == f.A).Tick!;
+        Assert.AreEqual(AiTickNext.None, last.Next);
+        Assert.IsNull(f.Session.QueryAiTick(f.A));
+    }
+
     // Loads 16 other sectors, so the least recent one (the NPC's, touched at the open) leaves the 16 slots.
     private static void EvictSectorZero(Fixture f) =>
         Assert.AreEqual(GameSessionFailure.None, f.Session.TouchSectors(f.Session.Version, new(Map),

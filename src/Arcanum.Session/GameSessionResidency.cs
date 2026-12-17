@@ -192,6 +192,18 @@ public sealed partial class GameSessionOwner
         static ResidencyOpenResult Invalid(int index, string why) => new(ResidencyStatus.InvalidRows, 0, $"row {index}: {why}");
     }
 
+    /// <summary>
+    /// ARC-AI-2818: where a map-data NPC of the open map's residency stands (its companion cell, else its walked place, else its data cell), in constant time; null without a
+    /// residency of <paramref name="map"/> or for an object that is no NPC row of it. For a reader that needs the original's location field (0x4AD420 measures from it) of an NPC no host row holds.
+    /// </summary>
+    public CellCoord? QueryResidentNpcCell(SessionMapId map, string entity)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(entity);
+        if (Residency(map) is not { } residency || !residency.Rows.TryGetValue(entity, out var row) || row.Kind != SessionResidentKind.Npc) return null;
+        return Placed(map, entity, CompanionCellProperty) ?? Placed(map, entity, SessionNpcPlacement.Property) ?? row.Cell;
+    }
+
     /// <summary>ARC-DEV-103: closes the open residency (the map closes). False when none was open.
     /// Test seam: no caller in <c>src</c> or <c>tools</c> (ARC-DEV-3588).</summary>
     internal bool CloseResidency()
