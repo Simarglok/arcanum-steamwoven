@@ -48,15 +48,17 @@ public sealed partial class QuestWorld
     public void SaveAndLoad()
     {
         var directory = Directory.CreateTempSubdirectory("quest-save-").FullName;
-        try
-        {
-            var slot = QuickSave(directory);
-            var loaded = AreaQuickSave.Load(slot, Session, _ => null);
-            var owner = loaded.Owner ?? throw new InvalidOperationException("QUEST_LOAD " + loaded.Status);
-            AdoptLoaded(owner, HeroCell);
-            Note(new("loaded", "session", $"map {owner.QueryActor().Map.RuntimeMap}"));
-        }
+        try { Load(QuickSave(directory)); }
         finally { Directory.Delete(directory, true); }
+    }
+
+    /// <summary>ARC-DEV-4423: the quick load alone (F8) of a slot <see cref="QuickSave"/> wrote: the world is kept and moves to the restored session as in <see cref="SaveAndLoad"/>, so a scenario can play on between the two.</summary>
+    public void Load(GameSessionSaveSlot slot)
+    {
+        var loaded = AreaQuickSave.Load(slot, Session, _ => null);
+        var owner = loaded.Owner ?? throw new InvalidOperationException("QUEST_LOAD " + loaded.Status);
+        AdoptLoaded(owner, new CellCoord(owner.QueryActor().Cell.X, owner.QueryActor().Cell.Y));
+        Note(new("loaded", "session", $"map {owner.QueryActor().Map.RuntimeMap}"));
     }
 
     /// <summary>
@@ -66,7 +68,7 @@ public sealed partial class QuestWorld
     public GameSessionSaveSlot QuickSave(string directory)
     {
         _bodies.Group?.Record(Session);
-        var waiting = AreaQuickSave.SettleHeldWork(Session, () => Frames(1), () => _ai is { NpcChangeOfPlaceWaits: true } ? AreaQuickSave.NpcTeleportWaiting : _ai is { HasEnteredNotices: true } ? AreaQuickSave.TileScriptWaiting : null);
+        var waiting = AreaQuickSave.SettleHeldWork(Session, () => Frames(1), () => AreaQuickSave.HostWaiting(createdInventory: false, npcTeleport: _ai is { NpcChangeOfPlaceWaits: true }, tileScript: _ai is { HasEnteredNotices: true }));
         if (waiting is not null) throw new InvalidOperationException("QUEST_SAVE_WAITING " + waiting);
         var cell = HeroCell;
         var placement = new ActorPlacement(new(MapNumber), new(cell.X, cell.Y), ((AreaGridSession)Hero.Session!).State.Facing);

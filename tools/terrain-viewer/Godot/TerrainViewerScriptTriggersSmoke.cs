@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
 
     // ARC-DEV-2816 (epic #2814, docs/research/script-trigger-conditions.md; FR-SCRIPT-001, FR-SCRIPT-002) native observation (stage "script-triggers", only when named, start map with --hero, AI on): the guard that
     // fails when an installed script a host is meant to run is refused or does not run at a trigger Steamwoven hosts. It plays the triggers one after the other and reads the outcome of each:
-    //  - TQ13/TQ27: Virgil's opening heartbeat runs and opens his dialog, whose script line runs (the `opening` stage's observation, reused whole: it fails when the heartbeat or the talk is refused or stops);
+    //  - TQ13/TQ27: Virgil's opening heartbeat runs and opens his dialog, whose script line runs (the observation of the retired `opening` stage, ARC-DEV-4423, whose method stays for this stage: it fails when the heartbeat or the talk is refused or stops);
     //  - TQ5: every tile script of the window the placed set admits from line 0 (up to a dozen scripts) runs for the hero as the tile entry does, and for an NPC of the shown map as the AI's step does (up to four);
     //  - TQ18: every written item (object type 13) of the window whose use script the item-use set admits from line 0 runs its use script as the item use does.
     // A script a host admits statically must not come back Refused, EffectsRejected or ContentUnavailable: that is the bug class of #2788 (a tile script refused for a carried follower) and #2789 (a note's use script refused).

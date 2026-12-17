@@ -10,7 +10,8 @@ public partial class ViewerToolsApp
 {
     private const int OpeningHeartbeatScript = 1100, OpeningDialogScript = 1324;
 
-    // Native observation (ARC-SCRIPT-047, ARC_AREA_MAP_SMOKE_ONLY=opening, map mode on the start map with --hero): the AI turns on with the
+    // Native observation (ARC-SCRIPT-047, the script-triggers stage runs it, map mode on the start map with --hero; the headless twin
+    // of the retired stage `opening` is QuestScenarioOpeningTalkRealDataTests, ARC-DEV-4423): the AI turns on with the
     // hero where the new game puts it. Virgil's heartbeat 1100 runs from his AI tick; once the PC is within his vicinity (10 tiles on both
     // axes) it calls his dialog point 1324 at line 4, whose dialog action opens his talk with the PC at node 1 of DLG 1324, and removes
     // itself. The smoke waits for the conversation without any input, checks it is a talk at the dialog point (its "return to script" resumes
