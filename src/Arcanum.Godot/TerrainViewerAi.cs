@@ -339,83 +339,11 @@ public partial class TerrainViewerApp
     // ARC-SCRIPT-4250 (FM1): a companion body held here that a script names by its home map.
     private bool ScriptCarriedHere(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaCompanions?.Companions.Any(c => c.Entity == obj.Code && c.Template.Home.RuntimeMap == obj.Map) == true;
 
-    /// <summary>ARC-WORLD-114: whether a script's kill can be applied: an NPC of the shown map whose combat values read.</summary>
-    private bool CanKillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => _areaSession is { } session && _combatHost is not null
-        && WorldAssembly.CanKillByScript(CurrentAreaMap, obj, ScriptKillBuild(_combatHost, session));
-
-    private Func<string, SessionCritterCombat?> ScriptKillBuild(AreaCombatHost combat, GameSessionOwner session) => npc => ScriptNpcBuild(combat, session, npc).Combat;
-
-    /// <summary>ARC-WORLD-114: a script's kill (58) of an NPC of the shown map: a death with no killer through the session's life domain
-    /// (no experience, no killer's notification), drawn with the plain fall; false when it has no combat values or the session refuses.</summary>
-    private bool KillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj)
-    {
-        if (_areaSession is not { } session || _combatHost is null || WorldAssembly.KillByScript(session, CurrentAreaMap, obj, ScriptKillBuild(_combatHost, session)) is not { } killed) return false;
-        GD.Print($"ARC-WORLD-114 script-kill npc={obj.Code} disposition={killed.Disposition} failure={killed.Failure} events={killed.Outcome?.Events}");
-        if (killed.Outcome is { } outcome && outcome.Events.HasFlag(LifeEvents.Died)) _deathAnimations[(obj.Map, obj.Code)] = DeathAnimationOf(outcome.Death);
-        return killed.Disposition != GameSessionDisposition.Rejected;
-    }
-
-    /// <summary>ARC-DEV-233 (S14b, GT162): a script's heal fatigue of an NPC of the shown map: the fatigue damage falls by <paramref name="amount"/> through the session's life step, which starts the
-    /// get-up of a critter that comes round; false when it has no combat values or the session refuses.</summary>
-    private bool HealFatigueByScript(Arcanum.Scripting.Scr.ScrObjectRef obj, int amount)
-    {
-        if (_areaSession is not { } session || _combatHost is null || obj.Map != CurrentAreaMap
-            || ScriptNpcBuild(_combatHost, session, obj.Code).Combat is not { } combat) return false;
-        var healed = session.Heal(session.Version, combat.Target, new LifeHeal { Fatigue = amount });
-        GD.Print($"ARC-DEV-233 script-heal-fatigue npc={obj.Code} amount={amount} disposition={healed.Disposition} failure={healed.Failure} events={healed.Outcome?.Events}");
-        return healed.Disposition != GameSessionDisposition.Rejected;
-    }
-
-    /// <summary>ARC-DEV-243 (S14g, GT194–GT195): a script's damage (60) or unresistable damage (138) to the PC (the scheduler id) or an NPC of the shown map, through the cast host's damage step (no attacker; resistance
-    /// unless unresistable) and the session's life step; an NPC it kills falls with the death's pose, as a script's kill does. The text says what happened.</summary>
-    private protected string DamageByScript(string victim, int amount, int type, bool unresistable)
-    {
-        if (SpellCasterNow() is not { } caster || _areaSession is null) return "no cast host";
-        var id = victim == Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? SessionSpellCaster.Hero : victim;
-        // ARC-DEV-255: a door, window, container, scenery or trap is named by its session entity; the cast map knows it by its row.
-        if (id != SessionSpellCaster.Hero && _spellCastMap is { } castMap && ObjectTargets()?.KeyOfEntity(victim) is { } objectKey && castMap.IdOf(objectKey) is { } objectId) id = objectId;
-        var hit = caster.ApplyScriptDamage(id, amount, type, unresistable);
-        GD.Print($"ARC-DEV-243 script-damage victim={victim} amount={amount} type={type} unresistable={unresistable} applied={hit.Applied} hp={hit.HitPointDamage} events={hit.Outcome?.Events}");
-        LogObjectHits();
-        LogItemHits();
-        if (hit.Outcome is { } outcome && outcome.Events.HasFlag(LifeEvents.Died) && id != SessionSpellCaster.Hero)
-            _deathAnimations[(CurrentAreaMap, id)] = DeathAnimationOf(outcome.Death);
-        // A hero knocked down or out stops its walk and attack, as an NPC's hit does (its fall is not drawn yet).
-        if (id == SessionSpellCaster.Hero && _areaSession.QueryHeroLife() is { Status.IsActive: false }) { if (!HeroOnlyHeld(_areaSession)) StopWorldRoute("HERO_DOWN"); CancelAreaAttack("the hero is down"); }
-        var aftermath = hit.Applied && hit.Outcome is not null ? ScriptDamageAftermath(_areaSession, id, hit) : "";
-        SyncAreaCombatBodies();
-        RefreshAreaStatus();
-        return hit.Applied ? $"damaged {hit.HitPointDamage}{aftermath}" : hit.Vetoed ? "cancelled by the victim's taking-damage script" : "nothing applied";
-    }
-
-    /// <summary>
-    /// ARC-DEV-245 (MIG13 S14i, GT195): what a script's damage does to a critter beyond its hit points: fire damage above 0 after resistance (<see cref="AttackDamage.DamagesArmor"/>) wears the torso armour by 10 (the session's armour wear
-    /// with the critter's worn items; an NPC's broken item is no longer worn), and a follower of the PC that falls from 20 % or more to below it floats its near-death line toward its leader (<see cref="FollowerRules.NearDeathOfHit"/>:
-    /// lines 5500–5599, floated over the follower through the AI host's follower speech, ARC-AI-1527; the answer's text names the range as well). The text says what happened ("" for nothing).
-    /// </summary>
-    private string ScriptDamageAftermath(GameSessionOwner session, string id, SessionScriptHit hit)
-    {
-        var hero = id == SessionSpellCaster.Hero;
-        var text = "";
-        if (hit.Step is { DamagesArmor: true })
-        {
-            var worn = hero ? AreaCombatHost.HeroWorn(session, _areaKitDurability) : (CompanionRow(id) is null ? _combatHost?.WornItems(session, CurrentAreaMap, id) : _combatHost?.WornItems(session, id));
-            SessionLifeTarget? target = hero ? SessionLifeTarget.Hero : (_combatHost is null ? null : ScriptNpcBuild(_combatHost, session, id).Combat)?.Target;
-            if (worn is not null && target is { } life)
-            {
-                var wear = session.ApplyArmorWear(session.Version, new SessionWearSide { Life = life, Worn = worn });
-                var step = wear.Steps.FirstOrDefault();
-                GD.Print($"ARC-DEV-245 script-armour-wear victim={id} disposition={wear.Disposition} failure={wear.Failure} item={step?.Entity} skip={step?.Skip} break={step?.Item?.Break}");
-                if (step?.Item is { } done) text += done.Break is Arcanum.Simulation.Items.ItemBreakStep.Broken or Arcanum.Simulation.Items.ItemBreakStep.Deleted ? ", the armour breaks" : ", the armour wears";
-            }
-        }
-        if (!hero && FollowerHurt(id, hit.Outcome) is { } comment)
-        {
-            GD.Print($"ARC-DEV-245 script-near-death follower={comment.Speaker} lines={comment.Lines.First}-{comment.Lines.Last}");
-            text += $", near-death lines {comment.Lines.First}-{comment.Lines.Last}";
-        }
-        return text;
-    }
+    // ARC-DEV-4751: a script's kill, damage, heals, vitals and transform percentages are the shared AreaScriptCritterWrites (Arcanum.World); the viewer's side is TerrainViewerScriptWritesLive.cs.
+    private bool CanKillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => ScriptWrites.CanKill(obj);
+    private bool KillByScript(Arcanum.Scripting.Scr.ScrObjectRef obj) => ScriptWrites.Kill(obj);
+    private bool HealFatigueByScript(Arcanum.Scripting.Scr.ScrObjectRef obj, int amount) => ScriptWrites.HealFatigue(obj, amount);
+    private protected string DamageByScript(string victim, int amount, int type, bool unresistable) => ScriptWrites.Damage(victim, amount, type, unresistable);
 
     // ARC-DEV-261: the id a script's object handle holds for a cast's object id: an NPC's is the same entity, a door, container, scenery or trap is known to the cast by its row and to the script by its session entity.
     private string ScriptCodeOfCast(string castId) =>
@@ -487,40 +415,9 @@ public partial class TerrainViewerApp
     /// </summary>
     private void RunDangerHook(SessionDangerHook hook) => ScriptHooks.DangerHook(hook);
 
-    /// <summary>ARC-DEV-243 (S14g, GT196): a script's heal of hit points (75) of the PC or an NPC of the shown map by the session's heal (no resurrection: a dead critter does nothing); an amount of 0 or less does nothing.</summary>
-    private protected string HealHitPointsByScript(string victim, int amount)
-    {
-        if (_areaSession is not { } session) return "no session";
-        if (amount <= 0) return "nothing to heal";
-        SessionLifeTarget? target = victim == Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? SessionLifeTarget.Hero
-            : (_combatHost is null ? null : ScriptNpcBuild(_combatHost, session, victim).Combat)?.Target;
-        if (target is not { } who) return "no combat values";
-        var healed = session.Heal(session.Version, who, new LifeHeal { HitPoints = amount });
-        GD.Print($"ARC-DEV-243 script-heal-hp victim={victim} amount={amount} disposition={healed.Disposition} failure={healed.Failure} events={healed.Outcome?.Events}");
-        RefreshAreaStatus();
-        return healed.Disposition == GameSessionDisposition.Rejected ? $"not healed: {healed.Failure}"
-            : healed.Outcome is { } done && done.Events.HasFlag(LifeEvents.AlreadyDead) ? "nothing healed: dead" : "healed";
-    }
-
-    /// <summary>ARC-SCRIPT-1481 (VT1, VT2, VT5): the vitals of an NPC of the shown map (current and maximum hit points and fatigue, the poison level) from the session's life of its combat values; null without them.</summary>
-    private AreaScriptVitals? ScriptVitals(string npc)
-    {
-        if (_areaSession is not { } session || (_combatHost is null ? null : ScriptNpcBuild(_combatHost, session, npc).Combat)?.Target is not { } target) return null;
-        return session.QueryLife(target).View is { } life
-            ? new(life.Status.HitPoints, life.Status.MaxHitPoints, life.Status.Fatigue, life.Status.MaxFatigue, life.Record.State.PoisonLevel) : null;
-    }
-
-    /// <summary>ARC-SCRIPT-2506 (TI5, F3, 0x43D530): sets the critter a script's transform made to the old NPC's hit-point and fatigue percentages: the new critter is synced into the hosts first, its maxima come from its own life facts and the
-    /// damage (<see cref="AreaUseScriptHost.TransformDamage"/>) goes through the session's life step as a plain packet (no resistance, no script, no floater). False when the critter has no combat values or the session refuses.</summary>
-    private bool CarryTransformVitals(GameSessionOwner session, string entity, int hitPointPercent, int fatiguePercent)
-    {
-        if (AreaAiHostNow() is { } ai) SyncCreatedCritters(session, ai);
-        if ((_combatHost is null ? null : ScriptNpcBuild(_combatHost, session, entity).Combat)?.Target is not { } target || session.QueryLife(target).View is not { } life) return false;
-        var (hitPoints, fatigue) = AreaUseScriptHost.TransformDamage(hitPointPercent, life.Status.MaxHitPoints, fatiguePercent, life.Status.MaxFatigue);
-        var hit = session.ApplyDamage(session.Version, target, new LifeDamage { HitPoints = hitPoints, Fatigue = fatigue });
-        GD.Print($"ARC-SCRIPT-2506 transform-vitals entity={entity} hp%={hitPointPercent} fatigue%={fatiguePercent} damage={hitPoints}/{fatigue} disposition={hit.Disposition} failure={hit.Failure}");
-        return hit.Disposition != GameSessionDisposition.Rejected;
-    }
+    private protected string HealHitPointsByScript(string victim, int amount) => ScriptWrites.HealHitPoints(victim, amount);
+    private AreaScriptVitals? ScriptVitals(string npc) => ScriptWrites.Vitals(npc);
+    private bool CarryTransformVitals(GameSessionOwner session, string entity, int hitPointPercent, int fatiguePercent) => ScriptWrites.CarryTransformVitals(session, entity, hitPointPercent, fatiguePercent);
 
     /// <summary>ARC-SCRIPT-2519 (TI5c): the facing an NPC of the shown map stands in now: its mover's (the AI walked or turned it), else the rotation of its map art (its T0 body's nominal facing); null when the host does not hold it or its body is unknown.</summary>
     private Arcanum.Simulation.Movement.NeighborDirection? ScriptNpcFacing(string entity)
@@ -557,21 +454,7 @@ public partial class TerrainViewerApp
     private int ScriptSectorAptitude(CellCoord cell) =>
         _readyArea is { } area && _areaSession is { } session && area.Snapshot.RuntimeMap == session.QueryActor().Map.RuntimeMap ? AreaHeroGround.SectorAptitude(area.Snapshot, cell) : 0;
 
-    /// <summary>ARC-SCRIPT-1481 (VT2, VT3): a script's heal of fatigue (the hero's; an NPC's goes through <see cref="HealFatigueByScript"/>) and of poison of the PC (the scheduler id) or an NPC of the shown map by the session's heal: the fatigue damage and the
-    /// poison level fall by the amounts to 0 at most (the heal applier's poison write, 0x4B5DF4, is the stat setter's, as heal poison's 0x44A77E: the poison timer event follows the level).</summary>
-    private string HealLifeByScript(string victim, int fatigue, int poison)
-    {
-        if (_areaSession is not { } session) return "no session";
-        SessionLifeTarget? target = victim == Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? SessionLifeTarget.Hero
-            : (_combatHost is null ? null : ScriptNpcBuild(_combatHost, session, victim).Combat)?.Target;
-        if (target is not { } who) return "no combat values";
-        // ARC-SCRIPT-1593 (VT3): a negative heal poison amount raises the level by its size (the setter takes the level minus the amount).
-        var healed = poison < 0 ? session.RaisePoisonLevel(session.Version, who, -(long)poison) : session.Heal(session.Version, who, new LifeHeal { Fatigue = fatigue, Poison = poison });
-        GD.Print($"ARC-SCRIPT-1481 script-heal-life victim={victim} fatigue={fatigue} poison={poison} disposition={healed.Disposition} failure={healed.Failure} events={healed.Outcome?.Events}");
-        RefreshAreaStatus();
-        return healed.Disposition == GameSessionDisposition.Rejected ? $"not healed: {healed.Failure}"
-            : healed.Outcome is { } done && done.Events.HasFlag(LifeEvents.AlreadyDead) ? "nothing healed: dead" : "healed";
-    }
+    private string HealLifeByScript(string victim, int fatigue, int poison) => ScriptWrites.HealLife(victim, fatigue, poison);
 
     /// <summary>ARC-WORLD-102: drops the AI host; one of the current session first ends its runs (<see cref="AreaAiHost.Retire"/>), so a
     /// casting goal's magic run does not outlive it.</summary>

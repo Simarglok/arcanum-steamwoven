@@ -78,18 +78,9 @@ public partial class TerrainViewerApp
 
     private protected int DialogStartCanSpeak(AreaSpeaker speaker) => CanSpeak.DialogStart(speaker);
 
-    /// <summary>
-    /// ARC-AI-1527 (0x4AEAB0): what a hit did to <paramref name="id"/> as the damage step's near-death test reads it: a follower of the PC that fell from 20 % or more of its hit points to below says its near-death line. Returns
-    /// the comment, or null.
-    /// </summary>
-    private FollowerComment? FollowerHurt(string id, LifeOutcome? life)
-    {
-        if (life is null || id == Arcanum.Simulation.Ai.AiSchedulerRules.Pc || _areaSession is not { } session || _aiHost is not { } host || !session.QueryCompanion(id).LedByPc
-            || _combatHost?.Build(session, id).Combat is not { } combat || session.QueryLife(combat.Target).View is not { } view) return null;
-        // ARC-AI-1638: the hit points before and after are the outcome's own (maximum minus the state's damage), so a second step queued in the same frame does not skew the first one's ratios.
-        var max = view.Status.MaxHitPoints;
-        return host.Hurt(id, max - life.Before.HitPointDamage, max - life.After.HitPointDamage, max, life.Events.HasFlag(LifeEvents.Died));
-    }
+    /// <summary>ARC-AI-1527 (0x4AEAB0): the shared near-death test (<see cref="AreaScriptCritterWrites.FollowerHurt"/>) over the viewer's hosts.</summary>
+    private FollowerComment? FollowerHurt(string id, LifeOutcome? life) => _areaSession is { } session
+        ? AreaScriptCritterWrites.FollowerHurt(session, _aiHost, () => _combatHost?.Build(session, id).Combat, id, life) : null;
 
     /// <summary>
     /// ARC-AI-1527: the followers' comments on one resolved attack on a critter: the near-death line of whoever took the damage (the attack damage path of 0x4B4390) and, for the hero's own hit, the combat taunt of the end of the attack
