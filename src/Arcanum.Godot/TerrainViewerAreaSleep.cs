@@ -207,7 +207,6 @@ public partial class TerrainViewerApp
         public bool TownMapUnread => app.PcTownMapNumber() > 0 && app.AdoptTownMapSource() is null;
         public long NowMs => app._clockHostMs;
         public bool FrozenFrame => app.WorldFrozenFrame;
-        public int Hour => app._areaSession!.QueryClockSnapshot().Hour;
 
         public SessionCombatExit CombatExit() => app.CombatExitFacts();
         public AreaRestFacts Facts(SessionCombatExit exit, bool bed) => app.RestFacts(exit, bed);
@@ -233,7 +232,7 @@ public partial class TerrainViewerApp
             app.RefreshAreaStatus();
         }
 
-        public bool OpenWindow(AreaRestRun run)
+        public void PrepareWindow()
         {
             if (app._sleepPanel is null)
             {
@@ -245,6 +244,10 @@ public partial class TerrainViewerApp
             app.CloseOtherInterfaceWindows();
             // A quick key held across the window must not act on its release afterwards (its press predates the window).
             app.QuarantineWorld(); app._quickKeys.Reset();
+        }
+
+        public bool OpenWindow(AreaRestRun run)
+        {
             var texts = app.SleepTexts();
             var labels = Enumerable.Range(0, AreaRestRules.ButtonCount(run.Wait)).Select(i => texts.Label(i, run.Wait)).ToArray();
             return app.OpenWindowMode(InterfaceMode.Sleep, () => app._sleepPanel!.Open(labels, run.Wait), app.CloseSleepByStack);
@@ -274,8 +277,10 @@ public partial class TerrainViewerApp
         }
 
         public void Jump(long gameMs) => app.RestJump(gameMs);
-        public AreaRestHealed Heal(int kind, bool heal) =>
-            AreaRestParty.Step(app._areaSession!, app._aiHost is { } ai && ReferenceEquals(ai.Session, app._areaSession) ? ai : null, kind, heal);
+        public AreaRestHealed Heal(object session, int kind, bool heal) =>
+            AreaRestParty.Step((GameSessionOwner)session, app._aiHost is { } ai && ReferenceEquals(ai.Session, session) ? ai : null, kind, heal);
+
+        public int Hour(object session) => ((GameSessionOwner)session).QueryClockSnapshot().Hour;
 
         public void Stepped(int code, int hour, AreaRestHealed healed, AreaRestEnd end) =>
             GD.Print($"ARC-WORLD-1160 sleep step code={code} hour={hour:00} healed={healed.Healed} hp-damage={healed.SleeperHasHitPointDamage} dead={healed.SleeperDead} end={end}");

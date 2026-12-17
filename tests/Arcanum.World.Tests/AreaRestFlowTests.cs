@@ -19,7 +19,8 @@ public sealed class AreaRestFlowTests
         public bool TownMapUnread { get; set; }
         public long NowMs { get; set; }
         public bool FrozenFrame { get; set; }
-        public int Hour { get; set; } = 12;
+        public int Clock = 12;
+        public void PrepareWindow() => Calls.Add("prepare");
         public bool InCombat, LeaveRefused, ModeRefused, JumpThrows;
         public AreaBedRefusal? Refusal;
         public double Fade;
@@ -38,8 +39,9 @@ public sealed class AreaRestFlowTests
         public void LeaderSleeping() => Calls.Add("leader-sleeping");
         public bool EndMaintainedSpells() { Calls.Add("end-spells"); return true; }
         public void PressedButton(int button, AreaRestRun run, bool spellsEnded) => Calls.Add($"pressed {run.Code}");
-        public void Jump(long gameMs) { Calls.Add($"jump {gameMs}"); if (JumpThrows) throw new InvalidOperationException(); Hour = (Hour + 1) % 24; }
-        public AreaRestHealed Heal(int kind, bool heal) { Calls.Add($"heal {kind} {heal}"); return new(1, false, false); }
+        public void Jump(long gameMs) { Calls.Add($"jump {gameMs}"); if (JumpThrows) throw new InvalidOperationException(); Clock = (Clock + 1) % 24; }
+        public int Hour(object session) => Clock;
+        public AreaRestHealed Heal(object session, int kind, bool heal) { Calls.Add($"heal {kind} {heal}"); return new(1, false, false); }
         public void Stepped(int code, int hour, AreaRestHealed healed, AreaRestEnd end) => Calls.Add($"step {code} {end}");
         public void ApplyLight() => Calls.Add("light");
         public void SetFade(double alpha) => Fade = alpha;
@@ -80,7 +82,7 @@ public sealed class AreaRestFlowTests
         Assert.IsTrue(beds.Unseat(BedKey, "npc:other"));
 
         flow.Open(BedKey);
-        Assert.AreEqual("bed-script, open-window, opened", live.Take());
+        Assert.AreEqual("bed-script, prepare, open-window, opened", live.Take());
         Assert.AreEqual(AreaScriptHost.PcCode, beds.Occupant(BedKey));
 
         // The second open (the key S) closes the window and empties the bed.
@@ -95,7 +97,7 @@ public sealed class AreaRestFlowTests
         var (live, beds, flow) = Make();
         live.ModeRefused = true;
         flow.Open(BedKey);
-        Assert.AreEqual("bed-script, open-window", live.Take());
+        Assert.AreEqual("bed-script, prepare, open-window", live.Take());
         Assert.IsNull(flow.Run);
         Assert.IsNull(flow.Bed);
         Assert.IsNull(beds.Occupant(BedKey));
@@ -126,7 +128,10 @@ public sealed class AreaRestFlowTests
 
         // A second press restarts the chain and runs the press's work again; the screen stays dark.
         live.NowMs = 1_010;
+        var covered = flow.Fade.Alpha(1_500);
         flow.Press(1);
+        // The fade goes on from the first press.
+        Assert.AreEqual(covered, flow.Fade.Alpha(1_500));
         Assert.AreEqual("leader-sleeping, end-spells, pressed 2", live.Take());
         Assert.AreEqual(2, flow.Presses);
 
@@ -188,13 +193,13 @@ public sealed class AreaRestFlowTests
         public object? Ambient { get; set; } = new();
         public bool MenuPaused { get; set; }
         public bool RestDark { get; set; }
-        public bool HourChanged, Lands;
+        public bool HourChanged, Lands, PauseChanges;
 
         public void TickRest(long hostMs) => Calls.Add("rest");
         public void HandleEncounters(long hostMs) => Calls.Add("encounters");
         public void TickUnlit(long hostMs) => Calls.Add("unlit");
         public void DropUnlit() => Calls.Add("drop-unlit");
-        public bool TickAmbient(long hostMs) { Calls.Add("ambient"); return HourChanged; }
+        public bool TickAmbient(long hostMs) { Calls.Add("ambient"); MenuPaused ^= PauseChanges; return HourChanged; }
         public void LogEvents() { Calls.Add("log"); if (Lands) Ambient = null; }
         public void PushLight() => Calls.Add("light");
         public void BindPalette() => Calls.Add("palette");
@@ -211,6 +216,9 @@ public sealed class AreaRestFlowTests
         Assert.AreEqual("rest, encounters, drop-unlit, ambient, log, encounters, palette", clock.Run());
         clock.HourChanged = false;
         Assert.AreEqual("rest, encounters, drop-unlit, ambient, log, encounters", clock.Run());
+        clock.PauseChanges = true;
+        Assert.AreEqual("rest, encounters, drop-unlit, ambient, log, encounters, palette", clock.Run());
+        clock.PauseChanges = false;
         clock.Lands = true;
         clock.HourChanged = true;
         Assert.AreEqual("rest, encounters, drop-unlit, ambient, log, encounters", clock.Run());

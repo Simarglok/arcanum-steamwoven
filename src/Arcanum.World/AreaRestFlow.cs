@@ -15,7 +15,6 @@ public interface IAreaRestLive
     long NowMs { get; }
     /// <summary>The death cover freezes the frame.</summary>
     bool FrozenFrame { get; }
-    int Hour { get; }
 
     SessionCombatExit CombatExit();
     AreaRestFacts Facts(SessionCombatExit exit, bool bed);
@@ -28,7 +27,9 @@ public interface IAreaRestLive
     void Notice(int message);
     void Status(string detail);
     void TownMapNotReadYet();
-    /// <summary>Closes the other windows and opens the sleep mode; false when the mode change is refused.</summary>
+    /// <summary>Builds the panel and closes the other windows, before the rest exists.</summary>
+    void PrepareWindow();
+    /// <summary>Opens the sleep mode; false when the mode change is refused.</summary>
     bool OpenWindow(AreaRestRun run);
     void Opened(AreaRestRun run, AreaObjectKey? bed);
     void CloseWindow();
@@ -40,7 +41,9 @@ public interface IAreaRestLive
     void PressedButton(int button, AreaRestRun run, bool spellsEnded);
 
     void Jump(long gameMs);
-    AreaRestHealed Heal(int kind, bool heal);
+    /// <summary>Heals in the session the step jumped, and reads its hour.</summary>
+    AreaRestHealed Heal(object session, int kind, bool heal);
+    int Hour(object session);
     void Stepped(int code, int hour, AreaRestHealed healed, AreaRestEnd end);
 
     /// <summary>The hourly light is applied again after a rest that darkened the screen.</summary>
@@ -102,6 +105,7 @@ public sealed class AreaRestFlow(IAreaRestLive live, AreaBedOccupancy occupancy)
             }
             if (!occupancy.Seat(usedBed, AreaScriptHost.PcCode)) { live.Notice(AreaRestMessages.BedOccupied); return; }
         }
+        live.PrepareWindow();
         var run = new AreaRestRun(opening.Wait);
         Run = run; Session = session; _log.Clear(); Presses = 0; Bed = bed;
         if (!live.OpenWindow(run))
@@ -136,8 +140,8 @@ public sealed class AreaRestFlow(IAreaRestLive live, AreaBedOccupancy occupancy)
         {
             try { live.Jump(AreaRestRules.StepGameMs); }
             catch { End(); throw; } // a rejected jump must not leave the window dark and stuck
-            var healed = live.Heal(AreaRestRules.HealKind(Bed is not null), !run.Wait);
-            var hour = live.Hour;
+            var healed = live.Heal(session, AreaRestRules.HealKind(Bed is not null), !run.Wait);
+            var hour = live.Hour(session);
             var code = run.Code;
             var end = run.Finish(now, hour, healed.SleeperDead, healed.SleeperHasHitPointDamage);
             if (_log.Count < LogLimit) _log.Add($"code={code} hour={hour} healed={healed.Healed} damage={healed.SleeperHasHitPointDamage} end={end}");

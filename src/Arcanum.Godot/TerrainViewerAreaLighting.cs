@@ -218,6 +218,8 @@ public partial class TerrainViewerApp
 
     private sealed class ClockLive(TerrainViewerApp app) : IAreaClockLive
     {
+        // The driver the frame ticked: the events are its own, whatever the tick did to the shown map's.
+        private AreaFrameDriver? _ticked;
         public object? Ambient => app._areaAmbient;
         public bool MenuPaused => app._areaAmbient!.MenuPaused;
         public bool RestDark => app._restDark;
@@ -225,8 +227,8 @@ public partial class TerrainViewerApp
         public void HandleEncounters(long hostMs) => app.HandleEncounterNotices(hostMs);
         public void TickUnlit(long hostMs) => app.TickUnlitFrame(hostMs);
         public void DropUnlit() => app.DropUnlitFrame();
-        public bool TickAmbient(long hostMs) => app._areaAmbient!.Tick(hostMs, app.WorldMenuPause, app.AmbientSector(), app.WorldFrozenFrame);
-        public void LogEvents() => app.LogAreaEvents(app._areaAmbient!);
+        public bool TickAmbient(long hostMs) => (_ticked = app._areaAmbient!).Tick(hostMs, app.WorldMenuPause, app.AmbientSector(), app.WorldFrozenFrame);
+        public void LogEvents() => app.LogAreaEvents(_ticked!);
         public void PushLight() => app.PushAreaAmbient();
 
         public void BindPalette()
