@@ -110,6 +110,24 @@ public sealed class AreaNewSectorScriptTests
         });
     }
 
+    // ARC-WORLD-3215: the session asks the item-script host for a carried companion's transfer slot (point 32) under the shown map's number.
+    [TestMethod]
+    public void The_item_script_host_gives_a_carried_companions_transfer_slot_and_none_for_one_not_carried()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var body = Row(2, 911, SessionScriptPoint.Transfer, map: 3);
+            var entity = AreaUseScriptHost.EntityId(body);
+            IReadOnlyList<AreaScriptCompanion> party = [new(entity, body, 3)];
+            var host = Host(session, content, () => party);
+            var items = new AreaItemScriptHost(session, [], content, null, () => host);
+            Assert.AreEqual(911, items.Slot(new ScrObjectRef(1, entity), SessionScriptPoint.Transfer)?.Script);
+            party = [];
+            Assert.IsNull(items.Slot(new ScrObjectRef(1, entity), SessionScriptPoint.Transfer), "an NPC of another map that is not carried here");
+        });
+    }
+
     [TestMethod]
     public void A_follower_carried_from_another_map_runs_it_through_its_carried_body_row()
     {

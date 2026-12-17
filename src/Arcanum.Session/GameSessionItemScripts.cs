@@ -645,8 +645,9 @@ public sealed partial class GameSessionOwner
                     continue;
                 }
                 if (_host is not ISessionItemWorldHost world || world.ArtPlan(state.Object, state.Value) is not { } plan) return GameSessionFailure.ItemScriptUnsupported;
-                // The plan is the request's own object, whatever the host plans (the commit writes unchecked keys otherwise).
-                if (plan.Map != new SessionMapId(state.Object.Map) || plan.Entity != state.Object.Code) return GameSessionFailure.ItemScriptUnsupported;
+                // The plan is the request's own object, whatever the host plans (the commit writes unchecked keys otherwise). ARC-WORLD-3215: a carried companion's state is kept on its home map, the one that lists it.
+                if (plan.Entity != state.Object.Code || plan.Map != new SessionMapId(state.Object.Map)
+                    && !(_owner.NpcHolderSeed(plan.Entity, out var home, out _, out _) && plan.Map == home)) return GameSessionFailure.ItemScriptUnsupported;
                 if (_owner.ArtEdits(plan) is not { } edits) return GameSessionFailure.ItemScriptUnsupported;
                 if (edits.Count > 0 && !_artEntities.Add(plan.Entity)) return GameSessionFailure.ItemScriptUnsupported;
                 _artEdits.AddRange(edits);
