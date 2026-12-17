@@ -72,9 +72,9 @@ def resolve(name: str) -> str:
 
 
 def font_pilot_venv() -> str:
-    """The interpreter of font_pilot's private venv (numpy, Pillow, fontTools from requirements.lock), made once per lock (the caller holds `own_venv_lock`)."""
+    """The interpreter of font_pilot's private venv (numpy, Pillow, fontTools from requirements.lock), made once per lock (the caller holds `venv_lock`)."""
     lock_file = ROOT / "tools" / "font_pilot" / "requirements.lock"
-    environment = Path(os.environ.get("ARCANUM_FONT_PILOT_VENV") or ROOT / "local" / "font-pilot" / "runner-venv")
+    environment = venv_path(FONT_PILOT_MODULE)
     python = environment / "bin" / "python3"
     stamp = environment / "lock.sha256"
     lock_sha = hashlib.sha256(lock_file.read_bytes()).hexdigest()
@@ -97,12 +97,20 @@ def font_pilot_venv() -> str:
     return str(python)
 
 
+def venv_path(name: str) -> Path:
+    """Where an own-venv module's venv lives (the same override variables as the tools themselves)."""
+    if name == HD_FONT_MODULE:
+        return Path(os.environ.get("ARCANUM_HD_FONT_VENV") or ROOT / "local" / "hd-font" / "venv")
+    return Path(os.environ.get("ARCANUM_FONT_PILOT_VENV") or ROOT / "local" / "font-pilot" / "runner-venv")
+
+
 @contextlib.contextmanager
-def own_venv_lock(name: str):
-    """One process at a time makes and uses an own-venv module's venv (appended to, never truncated, held through the tests)."""
-    folder = ROOT / "local" / "run-tests-locks"
-    folder.mkdir(parents=True, exist_ok=True)
-    with open(folder / f"{name.rsplit('.', 1)[1]}.lock", "a") as guard:
+def venv_lock(environment: Path):
+    """One process at a time makes and uses a venv: a lock file `<venv>.lock` beside it (outside the folder a tool may replace, keyed by the
+    resolved path, so two worktrees sharing one override path share the lock), appended to never truncated, held through the tests."""
+    guard_path = environment.resolve().with_name(environment.resolve().name + ".lock")
+    guard_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(guard_path, "a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX)
         yield
 
@@ -118,7 +126,7 @@ def command_for(name: str, python: str) -> tuple[list[str], Path]:
 
 def run_module(name: str, python: str) -> tuple[str, int, float, str]:
     started = time.monotonic()
-    with own_venv_lock(name) if name in OWN_VENV_MODULES else contextlib.nullcontext():
+    with venv_lock(venv_path(name)) if name in OWN_VENV_MODULES else contextlib.nullcontext():
         if name == FONT_PILOT_MODULE:
             python = font_pilot_venv()
         command, cwd = command_for(name, python)

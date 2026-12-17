@@ -1449,8 +1449,8 @@ run in the private venv of `tools/steamwoven_ui/schematic.py`, made from its loc
 install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot` and
 `tools/terrain-viewer/Godot/tools/test_hostfxr_validate.py`: the numpy/Pillow ones in the schematic venv, `test_hd_font` through
 `hd_font.py self-test` (its locked venv `local/hd-font/venv`) and `test_font_pilot` in its own locked venv `local/font-pilot/runner-venv`
-(`ARCANUM_FONT_PILOT_VENV`). Each of the two modules holds a lock file in `local/run-tests-locks/` through its whole run, so concurrent
-runs in one worktree never remove each other's installing venv (about 15 s the first time, in parallel with the other modules).
+(`ARCANUM_FONT_PILOT_VENV`). Each of the two modules holds a lock file `<venv>.lock` beside its venv (keyed by the resolved venv path, so worktrees
+sharing an override path share it) through its whole run, so concurrent runs never remove each other's installing venv (about 15 s the first time, in parallel with the other modules).
 `tools/hd_pack/test_world_map_upscale.py` is manual (`MANUAL_TESTS`: every test needs opencv-python-headless, held by no locked venv);
 a few single tests of other modules that need packages no lock holds (`skimage` in `test_fit_guard`) skip themselves; `test_run_tests` fails for a `tools/**/test_*.py` that has neither a runner nor a
 reasoned row in `MANUAL_TESTS`. It is quiet: one line per module, the whole output of a failing one, the last line
