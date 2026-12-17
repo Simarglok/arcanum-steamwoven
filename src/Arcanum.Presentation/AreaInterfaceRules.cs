@@ -72,7 +72,8 @@ public static class AreaInterfaceRules
             || aimingItem && windows.IsOpen(InterfaceMode.ItemTarget) && windows.IsOpen(InterfaceMode.Inventory);
     }
 
-    /// <summary>ARC-DEV-111 (SA51, 0x541180): what drops an open target mode. The in-play menu does not (it is no mode).</summary>
+    /// <summary>ARC-DEV-111 (SA51): what drops an open target mode. The in-play menu does not (it is no mode).</summary>
+    /// <remarks>SA51 reads the menu's start at 0x541180.</remarks>
     public static bool DropsTargets(bool palette, bool anyWindowOpen, bool targetOverInventory, bool deathCover, bool movie, bool report) =>
         palette || anyWindowOpen && !targetOverInventory || deathCover || movie || report;
 

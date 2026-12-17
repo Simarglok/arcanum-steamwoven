@@ -64,7 +64,8 @@ public static class AreaGameBarRules
     public static string? SpellsRefusal(bool onSpellMapWithHero, AreaBarSurfaces surfaces) => !onSpellMapWithHero ? "spells: needs a hero on a map"
         : surfaces.WorldModal ? "spells: ignored while a window is open" : null;
 
-    /// <summary>ARC-UI-1112: the button and the key F call one function (0x56FBF0); an open Fate Point window always takes the press (it closes).</summary>
+    /// <summary>ARC-UI-1112: the button and the key F share this gate; an open Fate Point window always takes the press (it closes).</summary>
+    /// <remarks>Both call one function of the original (0x56FBF0).</remarks>
     public static string? FateRefusal(bool active, bool open, AreaBarSurfaces surfaces) => !active ? "fate points: not available here"
         : !open && (surfaces.WorldModal || surfaces.Conversation || surfaces.Barter || surfaces.ItemService || surfaces.Reading || surfaces.WorldMap)
             ? "fate points: ignored while another window owns input" : null;
