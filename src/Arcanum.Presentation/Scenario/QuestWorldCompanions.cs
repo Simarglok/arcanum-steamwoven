@@ -19,7 +19,7 @@ public sealed partial class QuestWorld
         var map = Area.Snapshot.RuntimeMap; var grid = (AreaGridSession)Hero.Session!;
         var led = LedTemplates();
         var visitors = AreaCompanionBodies.VisitorsHere(Session, new(map), _ownTemplates, led, cell => grid.Chart.Contains(grid.Chart.ToChart(new(cell.X, cell.Y))), _homes);
-        var templates = AreaCompanionBodies.Included(Session, [.. _ownTemplates, .. visitors.Bodies, .. led], speaker => Inventory.IsDeadNpc(Session, map, speaker.Row.Key));
+        var templates = AreaCompanionBodies.Included(Session, [.. _ownTemplates, .. visitors.Bodies, .. CreatedPartyTemplates(grid), .. led], speaker => Inventory.IsDeadNpc(Session, map, speaker.Row.Key));
         var stamp = string.Join(",", templates.Select(t => t.Entity));
         if (_bodies.Group is not null && stamp == _bodiesStamp) return false;
         _bodiesStamp = stamp;

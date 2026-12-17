@@ -10,9 +10,9 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-DEV-4515 (viewer rules slice S3b): what the projectile rules ask of the host program (the viewer or the quest kit): the shown session and map, the map's rows, the combat, AI, object-target and spell
 /// hosts, the hero's cell, and the effects of a flight the host shows (the status line, the drawn bodies, the ground, the log). It decides nothing: every decision is <see cref="AreaProjectileFlights"/>'s;
-/// the hero's own strike and the hero's response to a returned boomerang stay the host program's (<see cref="HeroStrike"/>, <see cref="HeroReturned"/>).
+/// the hero's own attacks ask through <see cref="IHeroAttackLive"/> too (ARC-DEV-4552).
 /// </summary>
-public interface IProjectileLive
+public interface IProjectileLive : IHeroAttackLive
 {
     /// <summary>The shown session; null when there is none.</summary>
     GameSessionOwner? Session { get; }
@@ -72,11 +72,6 @@ public interface IProjectileLive
     void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target);
     /// <summary>What follows an NPC's shot that struck an object or a wall (floaters, status line, the object's trap and BUST script, redraws).</summary>
     void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result);
-    /// <summary>The hero's strike of a shot: the critter, object or wall the hero's shot met takes it through the session (the hero's hit handling is the host program's); the shot's end is
-    /// <see cref="AreaProjectileFlights.StruckEnd"/>'s.</summary>
-    ProjectileCrossResult HeroStrike(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck);
-    /// <summary>The hero's response to a boomerang back in the hand (its attack again).</summary>
-    void HeroReturned(AreaProjectile projectile, bool goalEnd);
     /// <summary>Runs <paramref name="respond"/> with the AI host available (the ranged smoke lends one for a returned boomerang).</summary>
     void WhileAiLent(Action respond);
     ProjectileCrossResult TrapShotEnd(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord? struck);
@@ -85,9 +80,9 @@ public interface IProjectileLive
 /// <summary>
 /// ARC-DEV-4515 (viewer rules slice S3b, from the viewer's projectile host): the rules of a projectile in flight on the shown map: the launches of an NPC's arrow, bullet or thrown item, the tile left (0x4B2870),
 /// the strike of an NPC's shot, the ends of a flight with the thrown item's landing and the weapon's scripts, the boomerang's turn and its return, and the item event of a shot's end. The viewer and the quest
-/// kit call the same decisions through <see cref="IProjectileLive"/>; the hero's strike and response stay the host program's.
+/// kit call the same decisions through <see cref="IProjectileLive"/>.
 /// </summary>
-public sealed class AreaProjectileFlights(IProjectileLive live) : IAreaProjectileViewer
+public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaProjectileViewer
 {
     /// <summary>The attacker as the rules compare it (the hero has no map row; nothing on a tile is this object).</summary>
     public static readonly AreaObjectRecord HeroRow = new(new("hero", 0, AreaSourceKind.Mobile, null, 0, 0, "hero", 0), 0, 15, 0, "", "", "", "",
@@ -348,7 +343,7 @@ public sealed class AreaProjectileFlights(IProjectileLive live) : IAreaProjectil
     /// <summary>
     /// ARC-COMBAT-019, ARC-COMBAT-3666 (the second end of 0x4B2690 → 0x4A9AD0 with the hero and the goal's target object): back in the hand, the hero responds to what the shot was fired at (the goal's target
     /// slot: the clicked target, or the line of fire's blocker, not a critter a stray strike hit on the way) through the AI host (<see cref="AreaAiHost.HeroBoomerangBack"/>: the dialog end, combat mode and
-    /// the turn, the gates of <see cref="Arcanum.Simulation.Ai.HeroAttackBackRules"/>) and the attack starter (<see cref="HeroStartsAttackBack"/>). <paramref name="goalEnd"/>: the flight goal's own end, which
+    /// the turn, the gates of <see cref="Arcanum.Simulation.Ai.HeroAttackBackRules"/>) and the attack starter (<see cref="IHeroAttackLive.HeroAttacksBack"/>). <paramref name="goalEnd"/>: the flight goal's own end, which
     /// passes no target. A dead or broken target and a wall are not attacked again.
     /// </summary>
     public void BoomerangReturned(AreaProjectile projectile, bool goalEnd = false)
@@ -566,7 +561,7 @@ public sealed class AreaProjectileFlights(IProjectileLive live) : IAreaProjectil
     private void RespondToReturn(AreaProjectile projectile, bool goalEnd)
     {
         if (projectile.Shooter is { } shooter) { RespondToNpcReturn(projectile, shooter, goalEnd); return; }
-        live.HeroReturned(projectile, goalEnd);
+        RespondToHeroReturn(projectile, goalEnd);
     }
 
     /// <summary>The shot's strike (0x4B2F60): the item event of the end is asked while the shot is in flight; an NPC's thrown item or arrow strikes through the AI host, the hero's through <see cref="IProjectileLive.HeroStrike"/>.</summary>
@@ -618,7 +613,7 @@ public sealed class AreaProjectileFlights(IProjectileLive live) : IAreaProjectil
             Ended(projectile, kind, struckId, $"an NPC's shot: disposition={landed?.Disposition} failure={landed?.Failure} outcome={landed?.Resolution?.Outcome} damage={landed?.Life?.HitPointDamage}");
             return AfterStrike(ProjectileCrossResult.Ended);
         }
-        var end = live.HeroStrike(projectile, kind, struck);
+        var end = HeroStrike(projectile, kind, struck);
         FireShotEnd(projectile, events);
         RunThrownItemScriptAfterStrike();
         return end;
