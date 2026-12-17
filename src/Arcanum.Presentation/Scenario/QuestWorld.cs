@@ -104,11 +104,12 @@ public sealed partial class QuestWorld : IDisposable
     }
 
     /// <summary>Opens the shown map <paramref name="mapName"/> of the installed game in <paramref name="root"/> around the world cell <paramref name="arrival"/> and puts the hero there.</summary>
+    /// <param name="premade">ARC-DEV-4762: the pre-made hero the game starts (its stats, experience rules and starting kit) in place of the invented one.</param>
     /// <param name="loaded">ARC-SCRIPT-4294: a session the real load restored (<see cref="SaveAndLoad"/>) that the world is built over, as the viewer builds its hosts over a loaded session; null starts the invented hero's.</param>
-    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null, AreaSectorCoordinate? sector = null) =>
-        Open(root, mapName, arrival, intelligence, loaded, carry, sector, new StrongBox<QuestWorld?>());
+    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null, AreaSectorCoordinate? sector = null, string? premade = null) =>
+        Open(root, mapName, arrival, intelligence, loaded, carry, sector, new StrongBox<QuestWorld?>(), premade);
 
-    private static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence, GameSessionOwner? loaded, AreaInventoryCarry? carry, AreaSectorCoordinate? sector, StrongBox<QuestWorld?> current)
+    private static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence, GameSessionOwner? loaded, AreaInventoryCarry? carry, AreaSectorCoordinate? sector, StrongBox<QuestWorld?> current, string? premade = null)
     {
         var module = Path.Combine(root, "modules", "Arcanum.dat");
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
@@ -123,7 +124,8 @@ public sealed partial class QuestWorld : IDisposable
         var content = ScriptContent.Over(stack);
         var records = new AreaMapRecords(launch, near: _ => arrival).Load(area.Snapshot.RuntimeMap, CancellationToken.None).Map
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
-        var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence);
+        var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence,
+            premade is null ? null : AreaStartingHero.Load(Path.Combine(root, "modules", "Arcanum.dat"), AreaStartingHero.Find(premade) ?? throw new InvalidOperationException("QUEST_NO_HERO")));
         var near = new EntityNear(arrival);
         // ARC-DEV-4456: the facts of an item the session made come from its prototype in the same content stack, as the viewer's host reads them (ARC-DEV-305, B36), and the session reads the prototypes' scripts and weights (ARC-DEV-099).
         var prototypes = new AreaPrototypeItems(stack);
@@ -300,9 +302,12 @@ public sealed partial class QuestWorld : IDisposable
         RegisterAiFrame();
     }
 
+    /// <summary>ARC-DEV-4762: false holds the NPCs' AI steps, as a windowed smoke stage without the AI host does; the hero's own goals go on.</summary>
+    public bool NpcsAct { get; set; } = true;
+
     private void RegisterAiFrame()
     {
-        Driver.Frame.Register(new AreaAiFrameParticipant(() => _ai));
+        Driver.Frame.Register(new AreaAiFrameParticipant(() => NpcsAct ? _ai : null));
         Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), missiles: () => _missiles, projectiles: ProjectileHostNow, hero: () => Actions.Runs);
     }
 

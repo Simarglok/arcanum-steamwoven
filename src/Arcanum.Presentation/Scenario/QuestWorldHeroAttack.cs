@@ -25,9 +25,7 @@ public sealed partial class QuestWorld
     /// <summary>The viewer's Alt click on the object or wall <paramref name="key"/> in combat mode (Shift: no walk): the attack goal starts, and <see cref="Frames"/> plays it. The click's decision is returned.</summary>
     public AreaHeroObjectClick AttackClick(AreaObjectKey key, bool shift = false)
     {
-        if (!Session.QueryCombatMode(SessionCombatant.Hero)) Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
-        Actions.AttackPorts ??= new KitAttackPorts(this);
-        Actions.AttackGoal ??= () => _heroAttack;
+        PrepareAttack();
         var click = AreaHeroObjectClick.Decide(HeroPorts, Session, key, bodyOfAir: false, polymorphed: false, takesDefaultThrow: false);
         if (click.Kind != AreaHeroObjectClickKind.Attack) return click;
         _heroAttack = click.Goal(null);
@@ -35,6 +33,33 @@ public sealed partial class QuestWorld
         var request = Actions.Requests.Apply(new ObjectClickRequest(_heroAttack.Name, Alt: true, Shift: shift));
         if (request.Outcome != HeroRequestOutcome.Done) _heroAttack = null;
         return click;
+    }
+
+    /// <summary>
+    /// ARC-DEV-4762: the attack goal on the living NPC <paramref name="target"/> with its combat values, in combat mode (Shift: the attempt attack without a walk), as the viewer starts it (<c>StartAttackGoal</c>);
+    /// <see cref="Frames"/> plays it. Null when the goal table refused the click.
+    /// </summary>
+    public AreaHeroAttackGoal? AttackCritter(AreaCombatTarget target, bool shift = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        PrepareAttack();
+        _heroAttack = new(target, target.Build.Combat!, null) { NoWalk = shift };
+        if (Actions.Requests.Apply(new ObjectClickRequest(_heroAttack.Name, Alt: false, Shift: shift)).Outcome != HeroRequestOutcome.Done) _heroAttack = null;
+        return _heroAttack;
+    }
+
+    /// <summary>The viewer's <c>CancelAreaAttack</c>: the attack's run on the table ends with the goal.</summary>
+    public void CancelAttack()
+    {
+        Actions.Runs.EndAttack("ROUTE_STOPPED_BY_ATTACK_END");
+        _heroAttack = null;
+    }
+
+    private void PrepareAttack()
+    {
+        if (!Session.QueryCombatMode(SessionCombatant.Hero)) Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
+        Actions.AttackPorts ??= new KitAttackPorts(this);
+        Actions.AttackGoal ??= () => _heroAttack;
     }
 
     /// <summary>The reach test of the attack goal from the world cell <paramref name="from"/>.</summary>
