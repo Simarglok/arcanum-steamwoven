@@ -55,11 +55,5 @@ public partial class TerrainViewerApp
         public void Notice(string text) => app._spellNotice = text;
         public void Refresh() => app.RefreshAreaStatus();
         public void Trace(string line) => GD.Print(line);
-
-        public void Popped(HeroCastGoal goal)
-        {
-            app._castTimingsForSelfTest.Add((SpellEyeCandyRules.EntryIndex(goal.Spell, SpellEyeCandyRules.Cast), goal.PlannedReleaseMs, goal.PlannedEndMs, goal.Animation!.Immediate));
-            if (app._castTimingsForSelfTest.Count > 16) app._castTimingsForSelfTest.RemoveAt(0);
-        }
     }
 }

@@ -314,6 +314,9 @@ over: the status line's `AI:` text (the `ai` stage asserts it) and the NPC missi
 `Arcanum.World`; the kit uses them (and the viewer's effect definitions) too. `spell-effects` is headless (`QuestScenarioSpellEffectsRealDataTests`), and so is the rule part of `trait-body` (`QuestScenarioTraitRulesRealDataTests`), whose drawn bodies and line 25
 stay windowed. `summon-flash`, `summon-wall`, `summon-undead` and `created-scenery` stay windowed whole: they prove drawn objects, the eye candy and scenery animation that time them and the hover pick, and cost 0.1 to 0.2 s each.
 
+**S5 status, fourth slice (ARC-DEV-4773).** The game state of `cast` is headless (`QuestScenarioCastRealDataTests`, [quest scenarios](../workflow/quest-scenarios.md)) over the casting goal and missiles already shared, so no rule moved.
+`cast` stays as a drawing and input stub (pane, cursor, click, drawn eye candy and missile, weapon pane, keys, inventory-item cast, maintain and hotkey bars). Timed alone, 3.8 s before and 2.9, 3.0 and 3.5 s after (median 3.0): about 0.8 s freed.
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move

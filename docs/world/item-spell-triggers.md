@@ -300,6 +300,6 @@ it, as in the original (a MAINTAIN with an empty target list would count as appl
   companion visiting from another map (its items stay on its home map's list), a kit item the hero gave or sold to an NPC (no row),
   a container's items (no executor reaches them). A ground row the hero took and then gave to an NPC still answers as a map object at
   its old cell (the row's cell is not moved, an older gap). A carried NPC item the session destroyed or a critical hit dropped is no
-  object at all (as the hero's are), so a run aimed at it does not see it gone. The cast smoke checks it before its first
-  cast (every item the map's NPCs hold is known as its NPC's and stands at it) and records the first cast's executor calls (every NPC
-  item walked known as its holder's): marker `ARC-UI-031 native-smoke item-triggers PASS`.
+  object at all (as the hero's are), so a run aimed at it does not see it gone. The headless `QuestScenarioCastRealDataTests` (ARC-DEV-4773) checks it before its first
+  cast (every item the map's NPCs hold is known as its NPC's and stands at it) and records that cast's executor calls (every NPC
+  item walked known as its holder's).
