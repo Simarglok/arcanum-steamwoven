@@ -260,6 +260,8 @@ and route NPCs needed no move (the AI host already decides). Medians 3.7 s and 2
 
 **S4 status, third slice (ARC-DEV-4734, script stages and NPC doors).** `script-kill-pc`, `script-triggers` and `npc-door` are headless now ([quest scenarios](../workflow/quest-scenarios.md)); the door and use-script rules were already in `Arcanum.World`, and only the script-cast routing (`WorldAssembly.ScriptCast`) and the blessing effect (`AreaLogbook.BlessingEffect`) moved. The script hooks and damage, guard witnesses, scenery run ends and projectiles of 2.3 and 2.4 are still in the viewer (#4746, #4747).
 
+**S4 status, fourth slice (ARC-DEV-4746, fight and item script hooks, guard witnesses).** The thief, will-KOS, item use and drop, taking-damage, armour, hit, raise, use and leader-killing script hooks are the shared `AreaScriptHooks` (`AreaScriptHooksCombat.cs`), and which act on a portal, container or scenery calls the guard witnesses (with what mode and loudness) is `AreaGuardWitnesses`, both in `Arcanum.World` with headless tests; no windowed stage was retired (these hooks have none of their own). Script damage, heals, kill and vitals are still in the viewer (#4751).
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move

@@ -30,6 +30,16 @@ public partial class TerrainViewerApp
             app._inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == app.CurrentAreaMap) is not { } map ? null
                 : map.TryGetRow(npc, out var held) ? held : app.CreatedCrittersRow(npc) ?? app.CompanionRow(npc);
 
+        public AreaObjectRecord? MapRowOf(string entity) =>
+            app._inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == app.CurrentAreaMap) is { } map && map.TryGetRow(entity, out var row) ? row : null;
+
+        public void WeaponMissScripts(IReadOnlyList<int> points, ScrObjectRef weapon, ScrObjectRef attacker, ScrObjectRef victim, string label)
+        {
+            if (app.RunWeaponPoints(points, weapon, attacker, victim, label)) app.RefreshAreaStatus();
+        }
+
+        public void QueueTalk(AreaScriptedUse ran) => app.QueueScriptTalk(ran);
+
         public AreaScriptedUse Taken(AreaUseScriptHost host, AreaScriptedUse ran) => app.EventRun(host, ran);
 
         public void Trace(string? once, string line)

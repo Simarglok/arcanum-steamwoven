@@ -36,6 +36,12 @@ public sealed partial class QuestWorld
         public int Map => world.MapNumber;
         public AreaUseScriptHost? Use => world.Use;
         public Arcanum.Data.Area.AreaObjectRecord? RowOf(string npc) => world.RowOf(npc);
+        public Arcanum.Data.Area.AreaObjectRecord? MapRowOf(string entity) => world.Map.TryGetRow(entity, out var row) ? row : null;
+        public void QueueTalk(AreaScriptedUse ran) { } // the kit holds no use-script conversation
+
+        public void WeaponMissScripts(IReadOnlyList<int> points, ScrObjectRef weapon, ScrObjectRef attacker, ScrObjectRef victim, string label) =>
+            world.Flights.RunWeaponPoints(points, weapon, attacker, victim, label);
+
         public AreaScriptedUse Taken(AreaUseScriptHost host, AreaScriptedUse ran) => ran; // no awards, printed lines or creations in the kit
         public AreaDialogFlow Flow => world.Dialog.Flow;
         public bool ConversationOpen => world.Dialog.ConversationOpen;
