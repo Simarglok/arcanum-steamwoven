@@ -25,10 +25,10 @@ public partial class ViewerToolsApp
             var played = _interfaceSoundsPlayed;
             PostMessage(AreaLevelMessages.Encumbrance(1, texts), "smoke message");
             await frames(3);
-            var view = _messagePopupView?.MessageForSelfTest;
-            Require(Up() && view!.ShownTextForSelfTest == texts.Text(AreaLevelTexts.CritterPath, AreaLevelMessages.EncumbranceMessage + 1)
-                && view.IconForSelfTest == AreaMessageLayout.Icon(AreaMessageKind.Message) && !view.BackgroundShownForSelfTest && view.ArtFontsForSelfTest,
-                $"the popup with the entry's text and icon in the original's font (up {Up()}, icon {view?.IconForSelfTest})");
+            var view = _messagePopupView?._message;
+            Require(Up() && view!.ShownTextForSelfTest() == texts.Text(AreaLevelTexts.CritterPath, AreaLevelMessages.EncumbranceMessage + 1)
+                && view!.IconForSelfTest() == AreaMessageLayout.Icon(AreaMessageKind.Message) && !view!.BackgroundShownForSelfTest() && view!.ArtFontsForSelfTest(),
+                $"the popup with the entry's text and icon in the original's font (up {Up()}, icon {view?.IconForSelfTest()})");
             Require(_audio is null || _interfaceSoundsPlayed == played + 1, "the entry played its sound: " + _cueNotice);
             var size = GetViewport().GetVisibleRect().Size;
             var factor = AreaGameBarPanel.ScreenFactor(size);

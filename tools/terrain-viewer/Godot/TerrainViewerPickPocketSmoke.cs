@@ -104,7 +104,7 @@ public partial class ViewerToolsApp
                 Require(session.ArmHeroFate(session.Version, FateKind.PickPocket).Disposition == GameSessionDisposition.Changed, "the pick-pocket fate armed");
             }
             var panel = _inventoryPanel;
-            var grid = panel.GridAreaForSelfTest;
+            var grid = panel._area;
             var art = panel.ArtMode && grid.LootLook;
             Vector2? VictimPoint(string entity) =>
                 panel.ViewForSelfTest!.LootGrid.FirstOrDefault(i => i.Entity == entity) is { } shown && AreaLootArtLayout.ItemRect(shown, grid.LootScroll) is { } r
@@ -113,7 +113,7 @@ public partial class ViewerToolsApp
             {
                 Require(grid.Mode == AreaInventoryMode.Steal && grid.LookMode == AreaInventoryMode.Steal, "the frame draws the steal window (mode 3)");
                 Require(!AreaLootArtLayout.HitTest(AreaLootArtLayout.TakeAll.X + 1, AreaLootArtLayout.TakeAll.Y + 1, 0, (0, 0)).TakeAll &&
-                    !panel.TakeAllForSelfTest.Visible, "no Take all in the steal window");
+                    !panel._takeAll.Visible, "no Take all in the steal window");
                 Require(view.HolderImage is { } image && grid.Look!.Art.ContainsKey(image), $"the victim's image {view.HolderImage?.ToString() ?? "none"} reads");
                 Require(panel.RoundViewShown, "the steal window's round view shows the game view");
                 if (System.Environment.GetEnvironmentVariable("ARC_AREA_STEAL_CAPTURE") is { Length: > 0 } capture)

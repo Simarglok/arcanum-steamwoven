@@ -9,14 +9,14 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaBugReportPanel : CanvasLayer
 {
-    private PanelContainer _panel = null!;
+    internal PanelContainer _panel = null!;
     private Label _header = null!;
     private Label _hint = null!;
-    private TextEdit _text = null!;
-    private HBoxContainer _checkRow = null!;
+    internal TextEdit _text = null!;
+    internal HBoxContainer _checkRow = null!;
     private LineEdit _check = null!;
     private Label _notice = null!;
-    private Button _send = null!;
+    internal Button _send = null!;
     private Button _cancel = null!;
     private Button _close = null!;
     public event Action? SendRequested;
@@ -28,12 +28,6 @@ public partial class AreaBugReportPanel : CanvasLayer
     public string Text => _text.Text;
     /// <summary>ARC-DEV-2189: the owner check the report is tagged with, as typed (trimmed; empty when none, or when the row is hidden).</summary>
     public string CheckText => _checkRow.Visible ? _check.Text.Trim() : "";
-    internal bool CheckRowVisibleForSelfTest => _checkRow.Visible;
-    internal void SetCheckForSelfTest(string text) => _check.Text = text;
-    internal string NoticeForSelfTest => _notice.Text;
-    internal void SetTextForSelfTest(string text) => _text.Text = text;
-    internal void PressSendForSelfTest() => _send.EmitSignal(BaseButton.SignalName.Pressed);
-    internal Rect2 PanelRectForSelfTest => _panel.GetRect();
 
     public override void _Ready()
     {

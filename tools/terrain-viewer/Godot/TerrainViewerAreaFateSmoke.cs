@@ -43,7 +43,7 @@ public partial class ViewerToolsApp
         await frames(2);
         Require(FateOpen && FateViewForSelfTest is { ArtSet: true }, "the Fate Points button opened the window: " + _gameBarNotice);
         var view = FateViewForSelfTest!;
-        var rect = view.WindowRectForSelfTest;
+        var rect = view.WindowRectForSelfTest();
         Require(Math.Abs(rect.Position.X - AreaGameBarPanel.ScreenLeft(GetViewport().GetVisibleRect().Size, panel.Factor)) < 1
             && Math.Abs(rect.Position.Y - AreaFateLayout.ScreenY * panel.Factor) < 1 && rect.Size.X > 0 && rect.Size.Y > 0, "the window stands at (0, 41) of the screen: " + rect);
         Require(Enumerable.Range(0, AreaFateLayout.Kinds).All(kind => view.FrameForSelfTest(kind) == 0 && !view.DownForSelfTest(kind)), "every button starts idle");
@@ -66,7 +66,7 @@ public partial class ViewerToolsApp
 
         var hover = view.ButtonCentreForSelfTest((int)FateKind.CriticalHit);
         move(hover);
-        Require(view.HoveredForSelfTest == (int)FateKind.CriticalHit, "the pointer over a button lights it");
+        Require(view.HoveredForSelfTest() == (int)FateKind.CriticalHit, "the pointer over a button lights it");
         var logBefore = FateLogForSelfTest.Count;
         var pressBefore = sounds();
 

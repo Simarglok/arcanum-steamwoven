@@ -13,17 +13,9 @@ namespace Arcanum.TerrainViewer;
 internal static class AreaKitStandIns
 {
     private static readonly Color Black = new(0f, 0f, 0f), Edge = new(.2f, .24f, .32f), Paper = new(.93f, .88f, .72f), Rule = new(.78f, .7f, .5f);
-    private static readonly HashSet<SteamwovenKitWindow> Drawn = [];
+    internal static readonly HashSet<SteamwovenKitWindow> Drawn = [];
 
-    /// <summary>The windows whose stand-ins were drawn since <see cref="ResetForSelfTest"/>, for the smoke (a window that draws none of its own art over the kit has passed here).</summary>
-    internal static IReadOnlyCollection<SteamwovenKitWindow> DrawnForSelfTest => [.. Drawn];
-
-    internal static void ResetForSelfTest() { Drawn.Clear(); DrawnScreens.Clear(); }
-
-    private static readonly HashSet<SteamwovenKitScreen> DrawnScreens = [];
-
-    /// <summary>ARC-UI-3038: the two-strip screens whose stand-ins were drawn since <see cref="ResetForSelfTest"/>.</summary>
-    internal static IReadOnlyCollection<SteamwovenKitScreen> DrawnScreensForSelfTest => [.. DrawnScreens];
+    internal static readonly HashSet<SteamwovenKitScreen> DrawnScreens = [];
 
     private static void Field(CanvasItem canvas, float scale, float x, float y, float w, float h, Color? fill = null, bool edge = true)
     {

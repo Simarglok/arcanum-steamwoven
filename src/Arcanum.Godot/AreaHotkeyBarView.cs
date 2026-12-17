@@ -25,13 +25,13 @@ public sealed record AreaHotkeyBarLook(Texture2D? Slot, IReadOnlyList<AreaHotkey
 /// </summary>
 public partial class AreaHotkeyBarView : Control
 {
-    private readonly TextureRect[] _slots = new TextureRect[HotkeyBarRules.Entries];
-    private readonly TextureRect[] _icons = new TextureRect[HotkeyBarRules.Entries];
-    private readonly AreaArtLabel[] _standIns = new AreaArtLabel[HotkeyBarRules.Entries];
-    private readonly AreaArtLabel[] _counts = new AreaArtLabel[HotkeyBarRules.Entries];
-    private readonly TextureRect[] _recent = new TextureRect[2];
-    private TextureRect? _light;
-    private TextureRect _ghost = null!;
+    internal readonly TextureRect[] _slots = new TextureRect[HotkeyBarRules.Entries];
+    internal readonly TextureRect[] _icons = new TextureRect[HotkeyBarRules.Entries];
+    internal readonly AreaArtLabel[] _standIns = new AreaArtLabel[HotkeyBarRules.Entries];
+    internal readonly AreaArtLabel[] _counts = new AreaArtLabel[HotkeyBarRules.Entries];
+    internal readonly TextureRect[] _recent = new TextureRect[2];
+    internal TextureRect? _light;
+    internal TextureRect _ghost = null!;
     private AreaHotkeyBarLook? _look;
     private int? _leftOnSlot;
     private int? _recentHeld;
@@ -56,15 +56,6 @@ public partial class AreaHotkeyBarView : Control
     /// <summary>ARC-DEV-306 (B31): a left release at a point of the original's screen while an item is held and no slot took the press: the
     /// drag that picked the item up in the inventory window ends over the bar (the window's own area keeps the mouse, so the slot never sees it).</summary>
     public event Action<Vector2I>? ItemReleased;
-
-    internal Vector2 SlotCentreForSelfTest(int entry) => _slots[entry].GetGlobalRect().GetCenter();
-    internal Vector2 RecentCentreForSelfTest(int index) => _recent[index].GetGlobalRect().GetCenter();
-    internal Texture2D? IconForSelfTest(int entry) => _icons[entry].Visible ? _icons[entry].Texture : null;
-    internal string CountForSelfTest(int entry) => _counts[entry].Visible ? _counts[entry].Text : "";
-    internal string StandInForSelfTest(int entry) => _standIns[entry].Visible ? _standIns[entry].Text : "";
-    internal Texture2D? SlotArtForSelfTest(int entry) => _slots[entry].Texture;
-    internal Texture2D? RecentArtForSelfTest(int index) => _recent[index].Texture;
-    internal bool GhostShownForSelfTest => _ghost.Visible;
 
     private AreaArtFontFace? _countFont;
 
@@ -104,7 +95,6 @@ public partial class AreaHotkeyBarView : Control
     }
 
     internal Rect2 WindowRectForSelfTest => _window!.GetGlobalRect();
-    internal int RecentButtonsForSelfTest => _recent.Count(button => button is not null) + (_light is null ? 0 : 1);
 
     public override void _Ready()
     {

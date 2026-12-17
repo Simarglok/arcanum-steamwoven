@@ -15,7 +15,7 @@ internal sealed partial class AreaSourceOverlayLayer : CanvasLayer
     private const string BackdropLayerName = "MenuBackdrop", Hud = "HUD";
     private readonly Func<AreaGameBarPanel?> _bar;
     private readonly Action _hdOff;
-    private readonly Painter _painter = new();
+    internal readonly Painter _painter = new();
     private int _frame;
 
     internal AreaSourceOverlayLayer(Func<AreaGameBarPanel?> bar, Action hdOff)
@@ -34,14 +34,7 @@ internal sealed partial class AreaSourceOverlayLayer : CanvasLayer
         UiElementSource.Pack => new Color(0f, .8f, 1f),
         _ => new Color(1f, .5f, 0f),
     };
-
-    /// <summary>The elements and the summary of the last reading, for the self-test.</summary>
-    internal IReadOnlyList<UiSourceElement> ElementsForSelfTest => _painter.Elements;
-    internal IReadOnlyList<string> SummaryForSelfTest => _painter.Lines;
-
-    /// <summary>ARC-DEV-4216: every noted element of the last reading with its rectangle unrounded (viewport pixels) and its socket's shift in original units, for the centring capture.</summary>
-    internal IReadOnlyList<(UiElementSource Source, string Label, Rect2 Rect, Vector2 Shift)> UnroundedForSelfTest => _unrounded;
-    private readonly List<(UiElementSource, string, Rect2, Vector2)> _unrounded = [];
+    internal readonly List<(UiElementSource, string, Rect2, Vector2)> _unrounded = [];
 
     /// <summary>How many readings have been taken, so a test can wait for one made after a change.</summary>
     internal int ReadingsForSelfTest { get; private set; }
@@ -149,7 +142,7 @@ internal sealed partial class AreaSourceOverlayLayer : CanvasLayer
         return name;
     }
 
-    private sealed partial class Painter : Control
+    internal sealed partial class Painter : Control
     {
         private Vector2 _area;
 

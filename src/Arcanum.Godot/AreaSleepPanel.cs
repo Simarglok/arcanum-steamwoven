@@ -12,13 +12,13 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaSleepPanel : CanvasLayer
 {
     private CanvasLayer _fadeLayer = null!;
-    private ColorRect _fade = null!;
+    internal ColorRect _fade = null!;
     private PanelContainer _panel = null!;
     private Label _title = null!;
     private VBoxContainer _buttons = null!;
     private readonly List<Button> _buttonList = [];
-    private AreaSleepView _view = null!;
-    private IReadOnlyList<string> _labels = [];
+    internal AreaSleepView _view = null!;
+    internal IReadOnlyList<string> _labels = [];
 
     /// <summary>A button was pressed (0-based).</summary>
     public event Action<int>? ButtonPressed;
@@ -29,10 +29,6 @@ public partial class AreaSleepPanel : CanvasLayer
     public bool ArtSet => _view.ArtSet;
     /// <summary>The open window is drawn in the original's look (art 565), not as the plain stand-in panel.</summary>
     public bool OriginalLook => IsOpen && _view.Visible;
-    internal AreaSleepView ViewForSelfTest => _view;
-    internal int ButtonCountForSelfTest => _labels.Count;
-    internal string ButtonTextForSelfTest(int button) => _labels[button];
-    internal double FadeForSelfTest => _fade.Color.A;
 
     public override void _Ready()
     {

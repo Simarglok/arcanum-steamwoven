@@ -138,7 +138,6 @@ public partial class TerrainViewerApp
         if (_readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host) return true;
         var ran = Awarded(host, host.RunExamine(row, session.Rules.Scripts));
         if (ran.Run is null && ran.Outcome == AreaScriptedUseOutcome.NoTeleport) return true;
-        _examineRunsForSelfTest++;
         GD.Print($"ARC-DEV-326 examine entity={AreaUseScriptHost.EntityId(row)} outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} detail={ran.Detail}");
         foreach (var entry in ScriptLineEntries(ran.Printed)) PostMessage(entry, "script line");
         if (!AreaUseScriptHost.ExamineSkips(ran)) return true;
@@ -158,13 +157,11 @@ public partial class TerrainViewerApp
         if (RowlessItemKind(session, item) is null || _inventoryHost?.ItemScripts(session) is not { } host) return true;
         var ran = session.RunItemExamine(session.Version, item, host);
         if (ran.Scripts.Count == 0) return true;
-        _examineRunsForSelfTest++;
         GD.Print($"ARC-SCRIPT-1119 examine entity={item} disposition={ran.Disposition} failure={ran.Failure} declined={ran.DeclinedBy?.ToString() ?? "-"}");
         foreach (var entry in AreaScriptMessages.Entries(ran.Messages.Select(message => new AreaPrintedLine(message.Kind, message.Text)))) PostMessage(entry, "script line");
         return ran.DeclinedBy is null;
     }
 
-    private int _examineRunsForSelfTest;
     private protected int _examineSkipsForSelfTest;
 
     /// <summary>ARC-UI-108: what the item window reads of the local PC and of the item's own state (null without a hero or the bars' texts).</summary>

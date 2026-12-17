@@ -21,12 +21,12 @@ public partial class AreaReadingPanel : CanvasLayer
 
     private PanelContainer _panel = null!;
     private Label _header = null!;
-    private VBoxContainer _masthead = null!;
-    private RichTextLabel _left = null!, _right = null!;
+    internal VBoxContainer _masthead = null!;
+    internal RichTextLabel _left = null!, _right = null!;
     private Label _note = null!;
     private Button _previous = null!, _next = null!, _close = null!;
-    private AreaReadingView? _view;
-    private AreaReadingArtView _artView = null!;
+    internal AreaReadingView? _view;
+    internal AreaReadingArtView _artView = null!;
     private AreaRoundView _roundView = null!;
 
     public event Action? CloseRequested;
@@ -38,14 +38,9 @@ public partial class AreaReadingPanel : CanvasLayer
     /// <summary>PROJECT: shows the diagnostic layout although the art has read (the smoke's before-and-after capture); set before the next render.</summary>
     public bool DiagnosticLook { get; set; }
     public AreaReadingArtView ArtView => _artView;
-    internal AreaReadingArtView ArtViewForSelfTest => _artView;
     internal bool RoundViewShown => _roundView.Visible;
     public bool IsOpen => Visible;
     public AreaReadingView? View => _view;
-    internal AreaReadingView? ViewForSelfTest => _view;
-    internal string TextForSelfTest => _left.GetParsedText() + "\n" + _right.GetParsedText();
-    internal string HeaderForSelfTest => string.Join("  ·  ", _masthead.GetChildren().OfType<Label>().Select(label => label.Text));
-    internal IReadOnlyList<int> HeaderSizesForSelfTest => _masthead.GetChildren().OfType<Label>().Select(label => label.GetThemeFontSize("font_size")).ToArray();
 
     public override void _Ready()
     {

@@ -12,17 +12,11 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 internal sealed class AreaKitTwoStripLayer(SteamwovenKitScreen screen, string owner)
 {
-    private List<(Texture2D Texture, SteamwovenKitDraw Draw)>? _parts;
+    internal List<(Texture2D Texture, SteamwovenKitDraw Draw)>? _parts;
     private SteamwovenKitSet? _held;
     private AreaKitBackdrop? _backdrop;
     private string? _missing; // ARC-UI-4215: why the last composition gave no kit screen
-    private readonly Dictionary<(Texture2D Texture, bool Exact), CanvasTexture> _sampled = [];
-
-    /// <summary>The kit's draws of the screen as of the last <see cref="Compose"/> (top strip, body, bottom strip, then the hardware layers over the strips, ARC-UI-3260); null while the screen draws its own art.</summary>
-    internal IReadOnlyList<SteamwovenKitDraw>? DrawsForSelfTest => _parts?.Select(item => item.Draw).ToList();
-
-    /// <summary>True when the part drawn for <paramref name="index"/> (0 top, 1 body, 2 bottom) is sampled nearest (its draw is exact).</summary>
-    internal bool SampledNearestForSelfTest(int index) => _parts is { } parts && index < parts.Count && _sampled.TryGetValue((parts[index].Texture, parts[index].Draw.Exact), out var sampled) && sampled.TextureFilter == CanvasItem.TextureFilterEnum.Nearest;
+    internal readonly Dictionary<(Texture2D Texture, bool Exact), CanvasTexture> _sampled = [];
 
     /// <summary>True while the kit's parts are the screen's backdrop.</summary>
     internal bool Active => _parts is not null;

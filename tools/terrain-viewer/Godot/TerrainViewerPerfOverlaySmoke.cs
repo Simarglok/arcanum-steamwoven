@@ -55,7 +55,7 @@ public partial class ViewerToolsApp
                     // By the clock, not by frames: the HUD of a running process comes up a moment after the request.
                     var settled = Time.GetTicksMsec() + 3000;
                     while (Time.GetTicksMsec() < settled) await Frames(1);
-                    var number = MetalHudSwitch.WindowNumberForSelfTest(DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle));
+                    var number = MetalHudSwitchProbes.WindowNumberForSelfTest(DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle));
                     System.IO.Directory.CreateDirectory(capture);
                     using var shot = System.Diagnostics.Process.Start("/usr/sbin/screencapture",
                         ["-x", "-o", $"-l{number}", System.IO.Path.Combine(capture, name + ".png")]);
@@ -87,12 +87,12 @@ public partial class ViewerToolsApp
             var until = Time.GetTicksMsec() + 1600;
             while (Time.GetTicksMsec() < until) await Frames(1);
             var panel = _perfPanel!;
-            var text = panel.TextForSelfTest;
+            var text = panel.TextForSelfTest();
             Require(text.StartsWith("FPS ", StringComparison.Ordinal) && !text.StartsWith("FPS ...", StringComparison.Ordinal)
                 && !text.Contains("frame ms   avg n/a", StringComparison.Ordinal) && !text.Contains("alloc n/a", StringComparison.Ordinal)
                 && !text.Contains("resident n/a", StringComparison.Ordinal), "the overlay reports numbers: " + text.Replace('\n', '|'));
-            Require(panel.TakesNoPointerForSelfTest, "the overlay takes no click");
-            var rect = panel.RectForSelfTest; var visible = GetViewport().GetVisibleRect();
+            Require(panel.TakesNoPointerForSelfTest(), "the overlay takes no click");
+            var rect = panel.RectForSelfTest(); var visible = GetViewport().GetVisibleRect();
             Require(visible.Encloses(rect), $"the overlay lies inside the window: {rect} in {visible}");
             Require(rect.Position.Y >= AreaGameBarPanel.TopInset, $"the overlay stays below the top bar: {rect} inset {AreaGameBarPanel.TopInset}");
             await Shot("shown");

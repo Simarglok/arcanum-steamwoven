@@ -47,32 +47,32 @@ public partial class ViewerToolsApp
         var played = _interfaceSoundsPlayed;
         foreach (var level in new[] { 1, 2, 3 }) PostMessage(AreaLevelMessages.Encumbrance(level, texts), "smoke message");
         await Frames(1);
-        Require(_messageLog.Count == 3 && view.ShownTextForSelfTest == Line(3) && view.IconShownForSelfTest && view.BackgroundShownForSelfTest && !view.WideForSelfTest,
-            $"three entries, the newest drawn with its icon (count {_messageLog.Count}, icon {view.IconShownForSelfTest}, background {view.BackgroundShownForSelfTest})");
+        Require(_messageLog.Count == 3 && view.ShownTextForSelfTest() == Line(3) && view.IconShownForSelfTest() && view.BackgroundShownForSelfTest() && !view._wide,
+            $"three entries, the newest drawn with its icon (count {_messageLog.Count}, icon {view.IconShownForSelfTest()}, background {view.BackgroundShownForSelfTest()})");
         Require(_audio is null || _interfaceSoundsPlayed == played + 3, "each entry played 3004: " + _cueNotice);
         // ARC-UI-1200: the opt-in window-art part (ARC_AREA_WINDOW_ART): the message mode's background draws as the mode under test says.
-        if (WindowArtSmokeRequested) await PaneArtSmokeAsync("message-window", () => view.BackgroundForSelfTest, AreaMessageLayout.BackgroundArt);
+        if (WindowArtSmokeRequested) await PaneArtSmokeAsync("message-window", () => view.BackgroundForSelfTest(), AreaMessageLayout.BackgroundArt);
         PostMessage(AreaLevelMessages.Encumbrance(3, texts), "smoke message");
         Require(_messageLog.Count == 3 && (_audio is null || _interfaceSoundsPlayed == played + 4), "a repeat is not stored and plays again");
 
-        await Click(view.OlderCentreForSelfTest);
-        Require(view.ShownTextForSelfTest == Line(2), "the upper half showed the older entry");
-        await Click(view.OlderCentreForSelfTest); await Click(view.OlderCentreForSelfTest);
-        Require(view.ShownTextForSelfTest == Line(1), "no further back than the oldest");
-        await Click(view.NewerCentreForSelfTest);
-        Require(view.ShownTextForSelfTest == Line(2) && (_audio is null || _interfaceSoundsPlayed == played + 4), "the lower half showed the newer entry, silently");
+        await Click(view.OlderCentreForSelfTest());
+        Require(view.ShownTextForSelfTest() == Line(2), "the upper half showed the older entry");
+        await Click(view.OlderCentreForSelfTest()); await Click(view.OlderCentreForSelfTest());
+        Require(view.ShownTextForSelfTest() == Line(1), "no further back than the oldest");
+        await Click(view.NewerCentreForSelfTest());
+        Require(view.ShownTextForSelfTest() == Line(2) && (_audio is null || _interfaceSoundsPlayed == played + 4), "the lower half showed the newer entry, silently");
 
         // A bar button's name: not within 3 s of the last entry, then shown with the hover icon; leaving shows the entry again.
         var character = panel.ButtonCentreForSelfTest(AreaBarButton.Character);
         Move(character);
-        Require(_gameBar.HoverMessage is not null && panel.HoverTextForSelfTest == "" && view.ShownTextForSelfTest == Line(2), "the name waits for the quiet time");
+        Require(_gameBar.HoverMessage is not null && panel.HoverTextForSelfTest() == "" && view.ShownTextForSelfTest() == Line(2), "the name waits for the quiet time");
         _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
         Move(character + Vector2.One);
-        Require(panel.HoverTextForSelfTest == "Character Editor" && view.IconShownForSelfTest, $"the name after the quiet time: '{panel.HoverTextForSelfTest}'");
+        Require(panel.HoverTextForSelfTest() == "Character Editor" && view.IconShownForSelfTest(), $"the name after the quiet time: '{panel.HoverTextForSelfTest()}'");
         var strip = panel.StripRectForSelfTest(AreaBarStrip.Bottom);
         var empty = strip.Position + new Vector2(400, 20) * panel.Factor;
         Move(empty);
-        Require(panel.HoverTextForSelfTest == "" && view.ShownTextForSelfTest == Line(2), "leaving the button showed the entry again");
+        Require(panel.HoverTextForSelfTest() == "" && view.ShownTextForSelfTest() == Line(2), "leaving the button showed the entry again");
 
         // A pane takes the window; an entry takes it back until the pointer moves over the strip.
         var paned = false;
@@ -80,18 +80,18 @@ public partial class ViewerToolsApp
         {
             await Click(panel.ButtonCentreForSelfTest(AreaBarButton.Spells));
             await Frames(1);
-            Require(_spellPane?.Shown == true && _messageLog.PaneMode && view.ShownTextForSelfTest == "" && !view.BackgroundShownForSelfTest, "Spells took the window");
+            Require(_spellPane?.Shown == true && _messageLog.PaneMode && view.ShownTextForSelfTest() == "" && !view.BackgroundShownForSelfTest(), "Spells took the window");
             PostMessage(AreaLevelMessages.Encumbrance(4, texts), "smoke message");
-            Require(!_messageLog.PaneMode && view.ShownTextForSelfTest == Line(4), "an entry took the window back");
+            Require(!_messageLog.PaneMode && view.ShownTextForSelfTest() == Line(4), "an entry took the window back");
             Move(empty + new Vector2(0, 30) * panel.Factor);
-            Require(_messageLog.PaneMode && view.ShownTextForSelfTest == "", "a move over the strip gave it to the pane again");
+            Require(_messageLog.PaneMode && view.ShownTextForSelfTest() == "", "a move over the strip gave it to the pane again");
             Move(strip.Position + new Vector2(400, -20) * panel.Factor);
-            Require(!_messageLog.PaneMode && view.ShownTextForSelfTest == Line(4), "a move above the strip gave the window to the log");
+            Require(!_messageLog.PaneMode && view.ShownTextForSelfTest() == Line(4), "a move above the strip gave the window to the log");
             Move(empty + new Vector2(0, 30) * panel.Factor);
             Require(_messageLog.PaneMode, "and back over the strip to the pane");
             await Click(panel.ButtonCentreForSelfTest(AreaBarButton.Spells));
             await Frames(1);
-            Require(!_messageLog.PaneMode && view.ShownTextForSelfTest == Line(4), "Spells up: the entry shows again");
+            Require(!_messageLog.PaneMode && view.ShownTextForSelfTest() == Line(4), "Spells up: the entry shows again");
             paned = true;
         }
 
@@ -100,14 +100,14 @@ public partial class ViewerToolsApp
         var words = string.Join(" ", Enumerable.Repeat("WMWMWMWMWM", 18));
         PostMessage(AreaMessageEntry.Text(AreaMessageKind.Plain, words), "smoke message");
         await Frames(1);
-        Require(view.WideForSelfTest && !view.IconShownForSelfTest && view.ShownTextForSelfTest.Length > 0 && view.ShownTextForSelfTest.Length < words.Length,
-            $"the long text is drawn wide and cut ({view.ShownTextForSelfTest.Length} of {words.Length})");
+        Require(view._wide && !view.IconShownForSelfTest() && view.ShownTextForSelfTest().Length > 0 && view.ShownTextForSelfTest().Length < words.Length,
+            $"the long text is drawn wide and cut ({view.ShownTextForSelfTest().Length} of {words.Length})");
         // A level-up entry with the player's texts: every one of its texts with a line on screen.
         var levelEntry = AreaLevelMessages.Compose(new Arcanum.Session.SessionLevelUp(5, 3, null), texts);
         PostMessage(levelEntry, "smoke level");
         await Frames(1);
         var texted = new[] { levelEntry.Title, levelEntry.Line, levelEntry.Detail }.Count(text => text.Length > 0);
-        Require(texted >= 2 && view.DrawnTextsForSelfTest == texted && view.IconShownForSelfTest, $"the level-up entry drew {view.DrawnTextsForSelfTest} of {texted} texts");
+        Require(texted >= 2 && view.DrawnTextsForSelfTest() == texted && view.IconShownForSelfTest(), $"the level-up entry drew {view.DrawnTextsForSelfTest()} of {texted} texts");
         // ARC-SCRIPT-1118 (PW2, PY1-PY4): the print line types 1, 2, 3 and 12 through the production script-line path: each stored one with its icon, its
         // drawn texts (the poison notice two, a curse and a blessing the title only) and its sound; the type 12 text not stored and drawn after the quiet time.
         // ARC_UI_MSGLOG_CAPTURE saves each drawing to the caller's ignored path.
@@ -125,8 +125,8 @@ public partial class ViewerToolsApp
             var scripted = AreaScriptMessages.Entries([new(type, "Scripted " + type)], texts).Single();
             PostMessage(scripted, "smoke script line");
             await Frames(2);
-            Require(view.IconShownForSelfTest && view.DrawnTextsForSelfTest == drawn && !view.WideForSelfTest && _messageLog.Shown == scripted,
-                $"script print line type {type} drew {view.DrawnTextsForSelfTest} of {drawn} texts with its icon");
+            Require(view.IconShownForSelfTest() && view.DrawnTextsForSelfTest() == drawn && !view._wide && _messageLog.Shown == scripted,
+                $"script print line type {type} drew {view.DrawnTextsForSelfTest()} of {drawn} texts with its icon");
             ScriptShot(name);
         }
         Require(_messageLog.Count == Math.Min(AreaMessageLog.Capacity, scriptCount + 3) && (_audio is null || _interfaceSoundsPlayed == scriptPlayed + 3),
@@ -136,12 +136,12 @@ public partial class ViewerToolsApp
         var storedBefore = _messageLog.Count;
         PostMessage(scriptHover, "smoke script line");
         await Frames(2);
-        Require(_messageLog.Count == storedBefore && _messageLog.Shown == scriptHover && view.IconShownForSelfTest && view.DrawnTextsForSelfTest == 1,
+        Require(_messageLog.Count == storedBefore && _messageLog.Shown == scriptHover && view.IconShownForSelfTest() && view.DrawnTextsForSelfTest() == 1,
             "a type 12 text is drawn after the quiet time and not stored");
         ScriptShot("type12");
         var stored = _messageLog.Count;
         ClearLevelMessages();
-        Require(view.ShownTextForSelfTest == "", "the smoke's entries are cleared");
+        Require(view.ShownTextForSelfTest() == "", "the smoke's entries are cleared");
         var received = await ReceivedBlessingSmokeAsync(view, Require, Frames, ScriptShot);
         var refused = await RefusedItemSmokeAsync(view, Require, Frames, ScriptShot);
         GD.Print("ARC-UI-023 native-smoke message-log PASS " + System.Text.Json.JsonSerializer.Serialize(new {
@@ -167,8 +167,8 @@ public partial class ViewerToolsApp
             await frames(2);
             var expected = AreaBlessingMessages.Entry(new(kind, number), texts);
             require(_blessingMessagesPosted == messages + 1 && _messageLog.Count == count + 1 && _messageLog.Shown == expected && expected.Detail.Length > 0
-                && view.IconShownForSelfTest && view.DrawnTextsForSelfTest == 2 && !view.WideForSelfTest && (_audio is null || _interfaceSoundsPlayed == sounds + 1),
-                $"the received {name} entry (posted {_blessingMessagesPosted - messages}, drawn {view.DrawnTextsForSelfTest}, sounds {_interfaceSoundsPlayed - sounds})");
+                && view.IconShownForSelfTest() && view.DrawnTextsForSelfTest() == 2 && !view._wide && (_audio is null || _interfaceSoundsPlayed == sounds + 1),
+                $"the received {name} entry (posted {_blessingMessagesPosted - messages}, drawn {view.DrawnTextsForSelfTest()}, sounds {_interfaceSoundsPlayed - sounds})");
             shot(name);
             session.AddHeroBlessing(session.Version, kind, number, rule);
             require(session.RemoveHeroBlessing(session.Version, kind, number).Disposition == GameSessionDisposition.Changed, "remove the " + name);
@@ -201,8 +201,8 @@ public partial class ViewerToolsApp
             await frames(2);
             var expected = AreaLevelMessages.ItemRefused(new(message), texts);
             require(texts.Text(AreaLevelTexts.ItemPath, message) is not null && _itemRefusalMessagesPosted == messages + 1 && _messageLog.Count == count + 1 && _messageLog.Shown == expected
-                && view.DrawnTextsForSelfTest >= 1 && (_audio is null || _interfaceSoundsPlayed == sounds + 1),
-                $"the {name} refusal message (posted {_itemRefusalMessagesPosted - messages}, drawn {view.DrawnTextsForSelfTest}, sounds {_interfaceSoundsPlayed - sounds})");
+                && view.DrawnTextsForSelfTest() >= 1 && (_audio is null || _interfaceSoundsPlayed == sounds + 1),
+                $"the {name} refusal message (posted {_itemRefusalMessagesPosted - messages}, drawn {view.DrawnTextsForSelfTest()}, sounds {_interfaceSoundsPlayed - sounds})");
             shot(name);
             posted++;
         }

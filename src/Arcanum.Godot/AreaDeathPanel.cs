@@ -17,12 +17,12 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaDeathPanel : CanvasLayer
 {
     private ColorRect _back = null!;
-    private TextureRect _picture = null!;
+    internal TextureRect _picture = null!;
     private ColorRect _veil = null!;
-    private PanelContainer _box = null!;
-    private Label _question = null!, _save = null!, _notice = null!, _hint = null!;
+    internal PanelContainer _box = null!;
+    internal Label _question = null!, _save = null!, _notice = null!, _hint = null!;
     private Control _screen = null!;
-    private AreaDialogBoxView _dialog = null!;
+    internal AreaDialogBoxView _dialog = null!;
     private float _from, _to;
     private double _fade, _elapsed;
 
@@ -35,16 +35,6 @@ public partial class AreaDeathPanel : CanvasLayer
     public bool Asking => Visible && (_box.Visible || _dialog.Visible);
     /// <summary>ARC-WORLD-120: true while the box is the original's dialog box.</summary>
     public bool AsksInArt => Visible && _dialog.Visible;
-    internal AreaDialogBoxView DialogForSelfTest => _dialog;
-    internal string QuestionForSelfTest => _box.Visible ? _question.Text : "";
-    internal string SaveForSelfTest => _box.Visible ? _save.Text : "";
-    internal string NoticeForSelfTest => _box.Visible ? _notice.Text : "";
-    internal IReadOnlyList<string> ButtonsForSelfTest => _box.Visible ? _box.FindChildren("*", nameof(Button), owned: false).OfType<Button>().Select(button => button.Text).ToArray() : [];
-    /// <summary>Emits the real button's pressed signal (the wiring a click goes through).</summary>
-    internal void PressForSelfTest(bool yes) => ((Button)_box.FindChild(yes ? "Yes" : "No", owned: false)!).EmitSignal(BaseButton.SignalName.Pressed);
-    internal Vector2? ButtonCentreForSelfTest(bool yes) => _dialog.Visible ? _dialog.ButtonCentreForSelfTest(yes)
-        : _box.Visible && _box.FindChild(yes ? "Yes" : "No", owned: false) is Button button ? button.GetGlobalRect().GetCenter() : null;
-    internal Vector2I? PictureSizeForSelfTest => _picture.Texture is { } texture ? new(texture.GetWidth(), texture.GetHeight()) : null;
 
     public override void _Ready()
     {

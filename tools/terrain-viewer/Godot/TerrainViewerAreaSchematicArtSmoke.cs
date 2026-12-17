@@ -38,9 +38,9 @@ public partial class ViewerToolsApp
         var pages = 0;
         try {
         OpenSchematics();
-        Require(SchematicsOpen && _schematicsPanel is { ArtMode: true, ArtViewForSelfTest.Visible: true }, "the window opens in the original's look: " + _schematicsStatus);
+        Require(SchematicsOpen && _schematicsPanel is { ArtMode: true, _artView.Visible: true }, "the window opens in the original's look: " + _schematicsStatus);
         var panel = _schematicsPanel!;
-        var art = panel.ArtViewForSelfTest;
+        var art = panel._artView;
         await Frame();
         // ARC-UI-3902: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame runs between a motion
         // and what it lights or writes, nor between a press and its release.
@@ -69,7 +69,7 @@ public partial class ViewerToolsApp
         // The previous button is hidden on page 0: a click on its place does nothing.
         var (px, py) = AreaSchematicWindowLayout.Previous;
         Move(px + 2, py + 2);
-        Require(art.HoveredForSelfTest is null, "the previous button is hidden on the first page and takes no pointer");
+        Require(art.HoveredForSelfTest() is null, "the previous button is hidden on the first page and takes no pointer");
         var soundsBefore = _schematicSounds.Count;
         await Click(px + 2, py + 2);
         Require(panel.View is { Page: 0 } && _schematicSounds.Count == soundsBefore, "a click on the hidden previous button does nothing");
@@ -103,7 +103,7 @@ public partial class ViewerToolsApp
         // The pointer over the assemble button writes its text (schematic_text.mes 3) to the text bar.
         var (ax, ay) = AreaSchematicWindowLayout.Assemble;
         Move(ax + 4, ay + 4);
-        Require(_messageLog.Shown is { Kind: AreaMessageKind.Hover } && art.HoveredForSelfTest is not null, "the pointer over assemble writes a hover text");
+        Require(_messageLog.Shown is { Kind: AreaMessageKind.Hover } && art.HoveredForSelfTest() is not null, "the pointer over assemble writes a hover text");
         Move(5, 395);
         // The shown record's components are put in the pack: both slots turn to found and the button to can-assemble; a click on the button assembles.
         var data = _schematicData!.Data!;
@@ -121,7 +121,7 @@ public partial class ViewerToolsApp
         panel.DiagnosticLook = true;
         Render();
         await Frame();
-        Require(!panel.ArtMode && panel.ArtViewForSelfTest.Visible == false, "the diagnostic layout shows when asked");
+        Require(!panel.ArtMode && panel._artView.Visible == false, "the diagnostic layout shows when asked");
         await Capture(verifyHd ? "-hd-diagnostic" : "-diagnostic");
         panel.DiagnosticLook = false;
         Render();
@@ -154,6 +154,6 @@ public partial class ViewerToolsApp
             ? Math.Min(1, look.Frames[art].Length - 1) : 0;
         return WindowArtSmokeAsync("schematics", () => arts.Select(art => look.Frames[art][FrameOf(art)] as HdInterfaceTexture
             ?? throw new InvalidOperationException($"ARC-UI-1199 schematic window art smoke: art {art} is no interface texture")).ToArray(),
-            arts, panel.ArtView.DeviceScale, () => panel.ArtMode && panel.ArtViewForSelfTest.Visible, new Vector2I(1600, 1200)); // the window's whole factor steps to 2 only from 1200 high
+            arts, panel.ArtView.DeviceScale, () => panel.ArtMode && panel._artView.Visible, new Vector2I(1600, 1200)); // the window's whole factor steps to 2 only from 1200 high
     }
 }

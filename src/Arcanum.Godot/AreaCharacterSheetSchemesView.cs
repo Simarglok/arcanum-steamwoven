@@ -15,9 +15,9 @@ public partial class AreaCharacterSheetSchemesView : Control
 {
     private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     private AreaCharacterSheetFonts? _fonts;
-    private AreaSchemesPageView? _view;
-    private AreaSheetScrollBar? _bar;
-    private int _scroll, _hoverRow = -1, _pressedRow = -1, _dragOffset;
+    internal AreaSchemesPageView? _view;
+    internal AreaSheetScrollBar? _bar;
+    internal int _scroll, _hoverRow = -1, _pressedRow = -1, _dragOffset;
     private AreaSheetScrollBar.Part _hoverPart, _pressedPart;
 
     /// <summary>A row released over itself: the scheme number it shows.</summary>
@@ -27,15 +27,8 @@ public partial class AreaCharacterSheetSchemesView : Control
     /// <summary>ARC-UI-088: the NPC sheet of a dialog (mode 2) hides the row buttons (0x5597C0 hides the fifteen of 0x64C7E8): no hover, no press.</summary>
     public bool ReadOnly { get; set; }
 
-    internal Vector2 PointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
-    internal AreaSchemesPageView? ViewForSelfTest => _view;
-    internal AreaSheetScrollBar? BarForSelfTest => _bar;
-    internal int ScrollForSelfTest => _scroll;
-    internal int HoverRowForSelfTest => _hoverRow;
-
     // ARC-UI-3035: the kit's sheet behind this page (the page draws its own panel art only while the kit has none).
-    private readonly AreaKitSheetView _kitSheet = new();
-    internal bool KitSheetShownForSelfTest => _kitSheet.Shown;
+    internal readonly AreaKitSheetView _kitSheet = new();
 
     public override void _EnterTree() => AreaKitSheets.Changed += QueueRedraw;
 

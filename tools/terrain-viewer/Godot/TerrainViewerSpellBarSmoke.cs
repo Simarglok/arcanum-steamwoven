@@ -27,33 +27,33 @@ public partial class ViewerToolsApp
         await frames(3);
         var view = _spellBarView;
         Require(view is { Visible: true } && _messageLog.PaneMode && _spellPane is { Shown: true, ListInStrip: true }, "M shows the pane in the bottom strip");
-        Require(view!.BackgroundForSelfTest == Art(SpellPaneRules.BackgroundArt)?[0], "the pane draws the background art 8");
+        Require(view!.BackgroundForSelfTest() == Art(SpellPaneRules.BackgroundArt)?[0], "the pane draws the background art 8");
         // ARC-UI-1200: the opt-in window-art part (ARC_AREA_WINDOW_ART): the pane's background draws as the mode under test says.
-        if (WindowArtSmokeRequested) { await PaneArtSmokeAsync("spell-pane", () => view.BackgroundForSelfTest, SpellPaneRules.BackgroundArt); await frames(3); }
-        Require(!_spellPane!.DrawnForSelfTest || WeaponPaneNow() is { ButtonShown: true }, "the diagnostic pane lists no spell");
+        if (WindowArtSmokeRequested) { await PaneArtSmokeAsync("spell-pane", () => view!.BackgroundForSelfTest(), SpellPaneRules.BackgroundArt); await frames(3); }
+        Require(!_spellPane!.DrawnForSelfTest() || WeaponPaneNow() is { ButtonShown: true }, "the diagnostic pane lists no spell");
         var ranks = session.QueryHeroSpellBook()!.Ranks.ToArray();
         var colleges = SpellPaneRules.ShownColleges(ranks);
-        Require(colleges.Contains(college) && view.ShownCollegesForSelfTest.SequenceEqual(colleges), $"the colleges with a rank show: {string.Join(",", view.ShownCollegesForSelfTest)}");
-        Require(colleges.All(c => view.CollegeArtForSelfTest(c) is { } art && Art(SpellPaneRules.CollegeButtonArt(c)!.Value) is { } frames3 && frames3.Contains(art)),
+        Require(colleges.Contains(college) && view!.ShownCollegesForSelfTest().SequenceEqual(colleges), $"the colleges with a rank show: {string.Join(",", view!.ShownCollegesForSelfTest())}");
+        Require(colleges.All(c => view!.CollegeArtForSelfTest(c) is { } art && Art(SpellPaneRules.CollegeButtonArt(c)!.Value) is { } frames3 && frames3.Contains(art)),
             "every college button draws its art");
-        Require(view.ShownSpellsForSelfTest.SequenceEqual(SpellPaneRules.ShownSpells(ranks, _spellCollege)), "the other college's known spells show");
+        Require(view!.ShownSpellsForSelfTest().SequenceEqual(SpellPaneRules.ShownSpells(ranks, _spellCollege)), "the other college's known spells show");
 
         _gameBarSoundsForSelfTest.Clear();
-        await click(view.CollegeCentreForSelfTest(college)!.Value);
+        await click(view!.CollegeCentreForSelfTest(college)!.Value);
         await frames(1);
         var spells = SpellPaneRules.ShownSpells(ranks, college);
-        Require(_spellCollege == college && view.ShownSpellsForSelfTest.SequenceEqual(spells), $"the click selected college {college}: {string.Join(",", view.ShownSpellsForSelfTest)}");
-        Require(Art(SpellPaneRules.CollegeButtonArt(college)!.Value) is { Length: 3 } collegeFrames && view.CollegeArtForSelfTest(college) == collegeFrames[1], "the selected college is drawn down");
+        Require(_spellCollege == college && view!.ShownSpellsForSelfTest().SequenceEqual(spells), $"the click selected college {college}: {string.Join(",", view!.ShownSpellsForSelfTest())}");
+        Require(Art(SpellPaneRules.CollegeButtonArt(college)!.Value) is { Length: 3 } collegeFrames && view!.CollegeArtForSelfTest(college) == collegeFrames[1], "the selected college is drawn down");
         Require(_gameBarSoundsForSelfTest.Select(s => s.Id).SequenceEqual([AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound]),
             "the college button played 3000 then 3001: " + string.Join(",", _gameBarSoundsForSelfTest.Select(s => s.Id)));
-        Require(spells.Select((s, rank) => view.SpellArtForSelfTest(rank) is { } art && Art(HotkeyBarRules.SpellIcon(s)!.Value) is { } icon && icon.Contains(art)).All(drawn => drawn),
+        Require(spells.Select((s, rank) => view!.SpellArtForSelfTest(rank) is { } art && Art(HotkeyBarRules.SpellIcon(s)!.Value) is { } icon && icon.Contains(art)).All(drawn => drawn),
             "every known spell shows its icon");
 
         // From the strip's empty part below the buttons (inside the strip, so the pane keeps the window), onto the spell's icon.
-        var icon = view.SpellCentreForSelfTest(spell)!.Value;
+        var icon = view!.SpellCentreForSelfTest(spell)!.Value;
         hover(icon, icon + new Vector2(0, 40));
-        Require(_messageLog.PaneMode && _gameBarPanel!.MessageLog.PaneNameForSelfTest == AreaSpellsPage.SpellName(_spellData?.Data, spell),
-            $"entering the icon names the spell: '{_gameBarPanel!.MessageLog.PaneNameForSelfTest}'");
+        Require(_messageLog.PaneMode && _gameBarPanel!.MessageLog.PaneNameForSelfTest() == AreaSpellsPage.SpellName(_spellData?.Data, spell),
+            $"entering the icon names the spell: '{_gameBarPanel!.MessageLog.PaneNameForSelfTest()}'");
 
         _gameBarSoundsForSelfTest.Clear();
         var casts = _spellCasts;
@@ -66,8 +66,8 @@ public partial class ViewerToolsApp
 
         hover(new Vector2(40, 120), null);
         await frames(1); // the strip's parts follow the log's mode at the next frame; no GUI hover is read here
-        Require(!_messageLog.PaneMode && !view.Visible && _spellPane.Shown, "the pointer above the strip gives the window back to the log; the pane stays open");
-        _spellPane.HidePane();
+        Require(!_messageLog.PaneMode && !view!.Visible && _spellPane!.Shown, "the pointer above the strip gives the window back to the log; the pane stays open");
+        _spellPane!.HidePane();
         await frames(2);
         GD.Print($"ARC-UI-053 native-smoke spell-pane PASS spell={spell} colleges={string.Join(",", colleges)} college={college} spells={string.Join(",", spells)}");
     }

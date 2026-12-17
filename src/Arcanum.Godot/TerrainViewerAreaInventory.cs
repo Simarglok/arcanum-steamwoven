@@ -410,9 +410,6 @@ public partial class TerrainViewerApp
                // the hero's doll toggle is set.
                HeroRatings = _combatHost?.HeroDollRatings(_areaSession!) };
 
-    /// <summary>The last heal's target and the session's answer, for the smoke.</summary>
-    internal (string Target, SessionHealResult Result)? LastHealForSelfTest => ItemAimHost.LastHeal;
-
     private void HealCritter(string item, string target, bool charged = false) => ItemAimHost.HealCritter(item, target, charged);
 
     /// <summary>ARC-SKILLS-006: lockpicks chosen in the window: it closes and the next left press on a door or window picks its

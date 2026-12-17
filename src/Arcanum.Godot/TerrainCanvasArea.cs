@@ -47,7 +47,7 @@ public partial class TerrainCanvas
     private AreaHoverRingDraw? _areaRing;
     private AreaScenePlan? _area;
     private IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame>? _areaFrames;
-    private ActorDiagnosticPlacementInput? _areaActorPlacement;
+    internal ActorDiagnosticPlacementInput? _areaActorPlacement;
     private readonly List<AreaDrawItem> _areaItems = new();
     // Upper bound of items that may be shown: [_areaActive, Count) are hidden and
     // released. The pool is bounded by AreaPoolFloor / twice the visible count.
@@ -113,9 +113,7 @@ public partial class TerrainCanvas
     }
     /// <summary>The colour the highlight's source pixels are multiplied by before they are added.</summary>
     internal static readonly Color AreaHighlightColour = Color.Color8(AreaHoverWindow.HighlightLevel, AreaHoverWindow.HighlightLevel, AreaHoverWindow.HighlightLevel);
-    /// <summary>The highlight command drawn by the current submission (smoke seam), or null.</summary>
-    internal AreaDrawCommand? AreaHighlightDrawnForSelfTest => Current(ref _areaHighlightDrawn);
-    private AreaDrawCommand? _areaHighlightDrawn;
+    internal AreaDrawCommand? _areaHighlightDrawn;
 
     /// <summary>ARC-UI-1117 (ledger OH2, OH4): the rings of the hovered critter or trap, drawn under every body (after the terrain) and over every
     /// body (before the roofs), additive and tinted by the ring colour; null none. The frames must be in the frame repository the area was published with.</summary>
@@ -129,9 +127,7 @@ public partial class TerrainCanvas
             RequestAreaView();
         }
     }
-    /// <summary>The ring commands drawn by the current submission (smoke seam), or null for a ring not drawn.</summary>
-    internal (AreaDrawCommand? Under, AreaDrawCommand? Over) AreaRingDrawnForSelfTest => Current(ref _areaRingDrawn);
-    private (AreaDrawCommand? Under, AreaDrawCommand? Over) _areaRingDrawn;
+    internal (AreaDrawCommand? Under, AreaDrawCommand? Over) _areaRingDrawn;
 
     public void PublishArea(AreaLoadResult area, ActorDiagnosticScenePlan actor, ActorDiagnosticPlacementInput placement, TerrainTextureCache textures)
         => PublishArea(area.Plan, area.Frames, actor, placement, textures);
@@ -327,24 +323,12 @@ public partial class TerrainCanvas
     }
     // ARC-DEV-335: the critters' carried lights as the view of the current submission (null: none), made from the hero's placement by the host.
     private Func<ActorDiagnosticPlacementInput, TerrainRect, AreaLocalLighting?>? _areaCarried;
-    private AreaLocalLighting? _areaCarriedNow;
+    internal AreaLocalLighting? _areaCarriedNow;
     // The carried lights' lattice of the current submission, made once for all its terrain items.
-    private AreaCarriedBinding? _areaCarriedBinding;
-    /// <summary>ARC-DEV-335 smoke seams: the lighting with the hero's carried light of the last submission (null: none) and the hero's placement.</summary>
-    internal AreaLocalLighting? AreaCarriedForSelfTest => Current(ref _areaCarriedNow);
-    /// <summary>ARC-RENDER-3427 smoke seam: the carried lattice's lighter texture of the last submission and its size (null: none).</summary>
-    internal (ImageTexture Lighter, Vector2I Size)? AreaCarriedTextureForSelfTest
-    {
-        get
-        {
-            EnsureAreaView();
-            return _areaCarriedBinding is { } shown && _areaCarriedLattice is { } held ? (shown.Lighter, held.Size) : null;
-        }
-    }
-    internal ActorDiagnosticPlacementInput? AreaActorPlacementForSelfTest => _areaActorPlacement;
+    internal AreaCarriedBinding? _areaCarriedBinding;
     /// <summary>ARC-WORLD-1149: where the hero is drawn now, for the light a check reads at a cell (null: no area is shown).</summary>
     internal ActorDiagnosticPlacementInput? AreaActorPlacementNow => _areaActorPlacement;
-    private (StationaryLightLattice Lattice, byte[] Lighter, byte[] Darker, Vector2I Size, AreaCarriedBinding Binding)? _areaCarriedLattice;
+    internal (StationaryLightLattice Lattice, byte[] Lighter, byte[] Darker, Vector2I Size, AreaCarriedBinding Binding)? _areaCarriedLattice;
     /// <summary>ARC-DEV-335 (V7d, ledger LT12): the lighting with the critters' carried lights, made from the hero's placement at each
     /// submission (the hero's light moves with it); null draws no carried light. The terrain, the bodies and the actor take it from the next
     /// submission.</summary>
@@ -467,13 +451,13 @@ public partial class TerrainCanvas
         _areaViewQueued = false;
         if (IsInstanceValid(this)) RebuildAreaView();
     }
-    private void EnsureAreaView() { if (_areaViewStale) RebuildAreaView(); }
+    internal void EnsureAreaView() { if (_areaViewStale) RebuildAreaView(); }
     private void RebuildAreaView()
     {
         try { UpdateAreaVisible(); }
         catch (Exception error) { AreaFailure?.Invoke(error); }
     }
-    private T Current<T>(ref T submitted) { EnsureAreaView(); return submitted; }
+    internal T Current<T>(ref T submitted) { EnsureAreaView(); return submitted; }
     // ARC-DEV-380: set by a publication of a new plan; the first full view after it is timed (canvas.view.NAME).
     private bool _areaPerfView;
     /// <summary>ARC-RENDER-3063: the town-map render draws no critter body (NPCs and monsters, fallen ones included); scenery, doors and items stay.</summary>

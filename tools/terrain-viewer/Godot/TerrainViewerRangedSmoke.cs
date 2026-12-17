@@ -189,7 +189,7 @@ public partial class ViewerToolsApp
                 OpenInventory();
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(InventoryOpen, "the inventory window opened");
-                var area = _inventoryPanel!.GridAreaForSelfTest;
+                var area = _inventoryPanel!._area;
                 if (area.Look is not null && _inventoryPanel.ArtMode)
                 {
                     area.PressAt(AreaInventoryGridArea.SlotCentre(EquipmentSlot.Weapon));

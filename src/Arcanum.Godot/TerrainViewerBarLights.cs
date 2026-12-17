@@ -29,9 +29,6 @@ public partial class TerrainViewerApp
     private bool? _barLightsTownMap;
     private bool _barLightsRestored;
 
-    /// <summary>The lights lit since the app started (for the logs and the smoke).</summary>
-    internal int BarLightsLitForSelfTest => _barLightsLit;
-
     /// <summary>Whether the slot's own window is open (the light callback's test, GB15). The sheet counts only for the hero's own (an NPC's or companion's sheet is another window of the same mode).</summary>
     private bool BarLightWindowOpen(AreaLightSlot slot) => slot switch
     {

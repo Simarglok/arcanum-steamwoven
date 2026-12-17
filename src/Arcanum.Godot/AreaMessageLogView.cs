@@ -18,56 +18,32 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaMessageLogView : Control
 {
     private const int TitleFontSize = 13, TextFontSize = 12;
-    private AreaMessageLog _log = new();
+    internal AreaMessageLog _log = new();
     private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
-    private TextureRect _background = null!, _icon = null!;
-    private ColorRect _clear = null!, _paneClear = null!;
+    internal TextureRect _background = null!, _icon = null!;
+    internal ColorRect _clear = null!, _paneClear = null!;
     private Label _paneName = null!;
-    private readonly List<Label> _labels = [];
+    internal readonly List<Label> _labels = [];
     // ARC-UI-124: the combat panel's arts (the bullseye and up to six icons), at the places of the entry's drawing.
     private readonly List<TextureRect> _panelArts = [];
-    private readonly List<int> _panelArtNumbers = [];
-    private Control _older = null!, _newer = null!;
+    internal readonly List<int> _panelArtNumbers = [];
+    internal Control _older = null!, _newer = null!;
     private Control? _pressed;
-    private bool _wide;
+    internal bool _wide;
     // ARC-DEV-156: the original's text fonts and the control that draws the placed texts with them (null fonts: the labels draw).
-    private AreaTextFonts? _fonts;
+    internal AreaTextFonts? _fonts;
     private AreaArtTextBlock _text = null!;
-    private readonly List<(string Text, AreaMessageColour Colour, bool Drawn)> _artTexts = [];
-    private bool _paneShown;
-    private string _paneText = "";
+    internal readonly List<(string Text, AreaMessageColour Colour, bool Drawn)> _artTexts = [];
+    internal bool _paneShown;
+    internal string _paneText = "";
 
     /// <summary>ARC-UI-3740: the window drawn into the compact interface's popup: no background art, no black text area and no scroll
     /// areas (ledger IB9); the popup's own fill lies under the icon and the texts. Set before the view enters the tree.</summary>
     internal bool InPopup { get; init; }
-
-    /// <summary>The texts drawn now (a text with at least one line on screen), joined by line breaks ("" when nothing is drawn).</summary>
-    internal string ShownTextForSelfTest => Visible && _clear.Visible ? string.Join("\n", DrawnTexts().Select(text => text.Text)) : "";
-    /// <summary>How many of the drawing's texts have at least one line on screen.</summary>
-    internal int DrawnTextsForSelfTest => Visible && _clear.Visible ? DrawnTexts().Count() : 0;
-    /// <summary>Whether the original's font art draws the texts (false: the viewer's font).</summary>
-    internal bool ArtFontsForSelfTest => _fonts is not null;
-    private IEnumerable<(string Text, AreaMessageColour Colour, bool Drawn)> DrawnTexts() => _fonts is not null ? _artTexts.Where(text => text.Drawn)
+    internal IEnumerable<(string Text, AreaMessageColour Colour, bool Drawn)> DrawnTexts() => _fonts is not null ? _artTexts.Where(text => text.Drawn)
         : _labels.Where(Drawn).Select(label => (label.Text, AreaMessageColour.White, true));
     private static bool Drawn(Label label) => label.Visible && label.Text.Length > 0 && label.GetVisibleLineCount() > 0;
-    /// <summary>The hover text drawn now ("" when the window shows no hover text).</summary>
-    internal string HoverTextForSelfTest => _log.Shown is { Kind: AreaMessageKind.Hover } && Visible && _clear.Visible ? ShownTextForSelfTest : "";
-    /// <summary>ARC-UI-035: the kind of the drawing shown now (null when nothing is drawn), the colour of its first text, the icon drawn
-    /// and the name a hover wrote into a pane's text area ("" none).</summary>
-    internal AreaMessageKind? ShownKindForSelfTest => Visible && _clear.Visible ? _log.Shown?.Kind : null;
-    internal Color FirstTextColourForSelfTest => _fonts is not null ? (_artTexts.Count > 0 ? Colour(_artTexts[0].Colour) : Colors.White) : _labels[0].Modulate;
-    /// <summary>ARC-UI-124: the numbers of the combat panel's arts drawn now (the bullseye first), empty without a panel.</summary>
-    internal IReadOnlyList<int> PanelArtsForSelfTest => Visible && _clear.Visible ? [.. _panelArtNumbers] : [];
-    internal int? IconForSelfTest => _icon.Visible && _icon.Texture is not null ? _iconNumber : null;
-    private int? _iconNumber;
-    internal string PaneNameForSelfTest => Visible && _paneShown ? _paneText : "";
-    internal bool IconShownForSelfTest => _icon.Visible && _icon.Texture is not null;
-    internal bool BackgroundShownForSelfTest => _background.Visible && _background.Texture is not null;
-    /// <summary>ARC-UI-1200: the message mode's background texture while it shows (the native window-art smoke).</summary>
-    internal Texture2D? BackgroundForSelfTest => _background.Visible ? _background.Texture : null;
-    internal bool WideForSelfTest => _wide;
-    internal Vector2 OlderCentreForSelfTest => _older.GetGlobalRect().GetCenter();
-    internal Vector2 NewerCentreForSelfTest => _newer.GetGlobalRect().GetCenter();
+    internal int? _iconNumber;
 
     public override void _Ready()
     {
@@ -287,7 +263,7 @@ public partial class AreaMessageLogView : Control
     };
 
     // The fonts' colours (ML6, HK22): white, red (255, 0, 0), a magickal item's blue (100, 100, 255), a hexed item's orange (255, 114, 0).
-    private static Color Colour(AreaMessageColour colour) => colour switch
+    internal static Color Colour(AreaMessageColour colour) => colour switch
     {
         AreaMessageColour.Red => new Color(1, 0, 0),
         AreaMessageColour.Magick => Color.Color8(100, 100, 255),

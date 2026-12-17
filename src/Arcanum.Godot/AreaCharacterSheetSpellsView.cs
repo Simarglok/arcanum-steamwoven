@@ -17,7 +17,7 @@ public partial class AreaCharacterSheetSpellsView : Control
     private readonly Dictionary<int, Texture2D> _grey = [];
     private AreaCharacterSheetFonts? _fonts;
     private AreaCharacterSheetTexts _texts = AreaCharacterSheetTexts.Project("not set");
-    private AreaSpellsPageView? _spells;
+    internal AreaSpellsPageView? _spells;
     private AreaCharacterSheetSpellsLayout.Hit? _hovered, _pressed;
 
     /// <summary>A college tab released over itself (0..15).</summary>
@@ -32,16 +32,10 @@ public partial class AreaCharacterSheetSpellsView : Control
     /// <summary>ARC-UI-088: the NPC sheet of a dialog (mode 2) shows no + or −, and the next spell grey.</summary>
     public bool ReadOnly { get; set; }
 
-    internal Vector2 PointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
-    internal AreaCharacterSheetSpellsLayout.Hit? HoveredForSelfTest => _hovered;
-    internal AreaSpellsPageView? ViewForSelfTest => _spells;
-
     // ARC-UI-3035: the kit's sheet behind this page (the page draws its own panel art only while the kit has none).
-    private readonly AreaKitSheetView _kitSheet = new();
-    internal bool KitSheetShownForSelfTest => _kitSheet.Shown;
+    internal readonly AreaKitSheetView _kitSheet = new();
     // ARC-UI-3101: over the kit's sheet the college rings are cut to their gold circle and cast the generated shadow (they are separate arts with the old stone in their edge pixels).
-    private readonly AreaKitRoundPartsLayer _round = new();
-    internal AreaKitRoundPartsLayer RoundPartsForSelfTest => _round;
+    internal readonly AreaKitRoundPartsLayer _round = new();
 
     public override void _EnterTree() => AreaKitSheets.Changed += QueueRedraw;
 

@@ -101,7 +101,7 @@ public partial class ViewerToolsApp
             // The same map: the window stays open and its held item goes back.
             Open(window, require);
             var stack = StackText();
-            var grid0 = _inventoryPanel!.GridAreaForSelfTest;
+            var grid0 = _inventoryPanel!._area;
             grid0.Hold(new(plain, null, 0));
             require(grid0.Held is not null, $"{window}: an item is held on the window's cursor");
             var map = _mapTransfers!.Map;

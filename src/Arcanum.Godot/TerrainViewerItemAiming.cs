@@ -20,7 +20,6 @@ public partial class TerrainViewerApp
     private protected AreaItemAim? _itemAiming => ItemAimHost.Current;
     // The last aim's refusal, press or apply, for the self-test and the status line.
     private protected string? _itemAimLast => ItemAimHost.Last;
-    internal string? ItemAimLastForSelfTest => _itemAimLast;
 
     /// <summary>The item cursor or armed lockpicks hold interface mode 16.</summary>
     private protected bool ItemTargetOpen => _lockpickArmed is not null || _itemAiming is not null;

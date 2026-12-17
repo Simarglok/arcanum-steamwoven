@@ -39,15 +39,15 @@ public partial class ViewerToolsApp
             Require(_hud.PanelShown == shown, "Ctrl+Shift+F10 toggled it back");
             InventoryKey(Key.W);
             Require(WorldMapOpen && WindowPanelsMatchStack && _worldMap is not null, "W opened the world map: " + _worldMapStatus);
-            Require(_worldMapPanel!.DebugControlsShownForSelfTest, "the area list and Teleport are shown");
+            Require(_worldMapPanel!.DebugControlsShownForSelfTest(), "the area list and Teleport are shown");
             var map = _worldMap!;
             Require(map.OnStartMap == (fromMap == data.StartRuntime), $"the view knows the start map: {map.OnStartMap} on map {fromMap}");
             // The farthest placed area from the actor's sector on the start map, or from the map's first area elsewhere.
             var here = map.OnStartMap ? WorldTravelGeometry.Location(map.Position, data.Width) : data.TravelAreas[1].Location;
             var target = Enumerable.Range(1, data.TravelAreas.Count - 1).Where(a => data.TravelAreas[a].Location != default)
                 .OrderBy(a => WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)).Last();
-            _worldMapPanel.TeleportForSelfTest(target);
-            Require(!WorldMapOpen && _mapHandoff is not null, "Teleport closed the panel and started the load: " + _worldMapPanel.MessageForSelfTest);
+            _worldMapPanel!.TeleportForSelfTest(target);
+            Require(!WorldMapOpen && _mapHandoff is not null, "Teleport closed the panel and started the load: " + _worldMapPanel!.MessageForSelfTest());
             for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)) && SmokeWaiting(ref until, 180_000);)
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && ReferenceEquals(_areaSession, session), "the start map loaded with the session carried");

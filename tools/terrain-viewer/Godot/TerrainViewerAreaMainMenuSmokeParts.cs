@@ -83,10 +83,10 @@ public partial class ViewerToolsApp
             await PremadeBrowserArtForSmoke(Require);
             var first = MainMenuHero(0);
             var definition = first.Definition ?? throw new InvalidOperationException("ARC-UI-011 main menu smoke: the first hero did not read: " + first.Detail);
-            Require(first.Status == AreaHeroStatus.Ready && _mainMenuPanel!.HeroForSelfTest.StartsWith("1/12 halfling-male\n", StringComparison.Ordinal),
+            Require(first.Status == AreaHeroStatus.Ready && _mainMenuPanel!.HeroForSelfTest().StartsWith("1/12 halfling-male\n", StringComparison.Ordinal),
                 "the first real hero reads: " + first.Status + " " + first.Detail);
             MainMenuCommand(() => { _mainMenu!.Browse(1); return AreaMenuCommand.Nothing; });
-            Require(MainMenuHero(1).Status == AreaHeroStatus.Ready && _mainMenuPanel!.HeroForSelfTest.StartsWith("2/12 gnome-male\n", StringComparison.Ordinal), "Next read the second hero");
+            Require(MainMenuHero(1).Status == AreaHeroStatus.Ready && _mainMenuPanel!.HeroForSelfTest().StartsWith("2/12 gnome-male\n", StringComparison.Ordinal), "Next read the second hero");
             MainMenuCommand(() => { _mainMenu!.Browse(-1); return AreaMenuCommand.Nothing; });
             // ARC-UI-066: Start pressed and released over itself in the browser's art.
             await ClickPremadeForSmoke(AreaPremadeBrowserButton.Start);
@@ -131,7 +131,7 @@ public partial class ViewerToolsApp
             Choose(10); Choose(51);
             Require(SaveListOpen && _saveList!.Mode == AreaSaveListMode.Load && _saveList.Entries.Count == 1, "Load Game opened the load window with the auto-save");
             await SaveListArtForSmoke(Require);
-            var saveArt = _saveListPanel!.ArtForSelfTest;
+            var saveArt = _saveListPanel!._art;
             // ARC-UI-3888: no press is left held across a frame, where the engine's hover drop can take it away.
             async Task Click(Vector2 at)
             {
@@ -187,7 +187,7 @@ public partial class ViewerToolsApp
             Press(AreaNewCharacterButton.BackgroundNext);
             var chosen = creation.Chosen ?? throw new InvalidOperationException("ARC-UI-030 new character smoke: no background landed");
             // ARC-UI-068: the art shows her background's name, and its story when its number is above 1000 (MW19).
-            var elfArt = _mainMenuPanel!.NewCharacterArtForSelfTest.ViewForSelfTest;
+            var elfArt = _mainMenuPanel!._newCharacterArt.ViewForSelfTest();
             Require(elfArt is not null && elfArt.Character.BackgroundName.Length > 0
                 && (chosen.Description > AreaPremadeBrowserArtLayout.DefaultDescription ? elfArt.Character.DescriptionTitle is null : elfArt.Character.DescriptionTitle is not null),
                 $"the art shows her background {chosen.Background} ({chosen.Description}): {elfArt?.Character.BackgroundName}");
@@ -211,8 +211,8 @@ public partial class ViewerToolsApp
                 HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.A, Unicode = typed });
             HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Backspace });
             HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter });
-            Require(!creation.TypingName && creation.NameText() == "Vela" && _mainMenuPanel.NewCharacterArtForSelfTest.ViewForSelfTest?.Character.Name == "Vela",
-                "the typed name: " + _mainMenuPanel.NewCharacterArtForSelfTest.ViewForSelfTest?.Character.Name);
+            Require(!creation.TypingName && creation.NameText() == "Vela" && _mainMenuPanel._newCharacterArt.ViewForSelfTest()?.Character.Name == "Vela",
+                "the typed name: " + _mainMenuPanel._newCharacterArt.ViewForSelfTest()?.Character.Name);
             var beforeAccept = _areaSession;
             // ARC-UI-034: Accept opens the character editor on her draft; the real stats, skills and spells pages spend her points: willpower
             // (the original's sheet order, row 7), a hit point, the first skill and a college 1 spell (willpower 9 lets rank 1 be learned); a
@@ -221,9 +221,9 @@ public partial class ViewerToolsApp
             // with the presses replayed, the kit's gold and items and its best weapon and body armour worn.
             _mainMenuPanel!.AcceptForSelfTest();
             Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.CharacterEditor && CharacterEditorShown && ReferenceEquals(beforeAccept, _areaSession)
-                && _editorPanel!.StatsForSelfTest is { UnspentPoints: 5, EditorOpen: true } && _editorPanel.SkillsForSelfTest is not null,
+                && _editorPanel!._statsView is { UnspentPoints: 5, EditorOpen: true } && _editorPanel._skillsView is not null,
                 "Accept opened the character editor: " + _mainMenu?.Notice);
-            var willpower = _editorPanel!.StatsForSelfTest!.Rows[7];
+            var willpower = _editorPanel!._statsView!.Rows[7];
             Require(willpower.Stat == Arcanum.Simulation.Character.CharacterStat.Willpower && willpower.Value == 8, "row 7 is willpower 8: " + AreaStatsPage.Line(willpower));
             // ARC-UI-147: with the game's art the editor is the sheet's original look and the willpower's + is pressed by the pointer on it.
             if (_editorPanel.ArtMode) await CharacterEditorArtForSmoke(Require);
@@ -231,22 +231,22 @@ public partial class ViewerToolsApp
             _editorPanel!.StatPlusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
             _editorPanel!.SkillPlusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
             _editorPanel!.CollegeTabForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            _editorPanel!.SpellPlusForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
-            var learned = _editorPanel!.SkillMessageForSelfTest;
+            _editorPanel!._spellPlus.EmitSignal(BaseButton.SignalName.Pressed);
+            var learned = _editorPanel!.SkillMessageForSelfTest();
             _editorPanel!.StatMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
             _editorPanel!.StatMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
             var editorPresses = _mainMenu!.Creation!.Presses.Count;
-            Require(_editorPanel!.StatsForSelfTest is { UnspentPoints: 2 } && editorPresses == 5 && learned.StartsWith("learned ", StringComparison.Ordinal)
-                && _editorPanel!.SkillMessageForSelfTest == "refused: nothing bought since the sheet opened to refund",
-                $"the editor's presses: {editorPresses} learned='{learned}' last='{_editorPanel!.SkillMessageForSelfTest}'");
+            Require(_editorPanel!._statsView is { UnspentPoints: 2 } && editorPresses == 5 && learned.StartsWith("learned ", StringComparison.Ordinal)
+                && _editorPanel!.SkillMessageForSelfTest() == "refused: nothing bought since the sheet opened to refund",
+                $"the editor's presses: {editorPresses} learned='{learned}' last='{_editorPanel!.SkillMessageForSelfTest()}'");
             HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter });
             var shopKit = _mainMenu!.Creation!.Kit ?? throw new InvalidOperationException("ARC-UI-036 opening shop smoke: no kit (" + _mainMenu.Notice + ")");
             Require(MainMenuOpen && _mainMenu.Window == AreaMenuWindow.Shop && !CharacterEditorShown && shopKit is { Background: var kitBackground, Clothes: not null }
                 && kitBackground == chosen.Background && shopKit.Gold == creation.Generic.Backgrounds!.Block(chosen.Background).Block!.Money
                 && shopKit.Items.Contains(shopKit.Clothes!.Value) && ReferenceEquals(beforeAccept, _areaSession)
-                && (_mainMenuPanel!.ShopForSelfTest.StartsWith($"gold {shopKit.Gold}", StringComparison.Ordinal) || _mainMenuPanel.ShopForSelfTest.StartsWith("trading with ", StringComparison.Ordinal)
+                && (_mainMenuPanel!.ShopForSelfTest().StartsWith($"gold {shopKit.Gold}", StringComparison.Ordinal) || _mainMenuPanel.ShopForSelfTest().StartsWith("trading with ", StringComparison.Ordinal)
                     || _mainMenuPanel.ShopArtMode),
-                $"Return opened the opening shop with her kit: {_mainMenu.Notice} '{_mainMenuPanel!.ShopForSelfTest}'");
+                $"Return opened the opening shop with her kit: {_mainMenu.Notice} '{_mainMenuPanel!.ShopForSelfTest()}'");
             // ARC-UI-038: the shop map's merchant (loaded behind the menu since the new-character window) opens its barter above the shop:
             // the chest's regenerated coins are the merchant's; the cheapest ware she can pay is bought.
             async Task<AreaShopSession> ShopBarterAsync()
@@ -256,8 +256,8 @@ public partial class ViewerToolsApp
                 var opened = _mainMenu?.Creation?.Shop ?? throw new InvalidOperationException("ARC-UI-038 shop barter smoke: no shop session (" + _mainMenu?.ShopNote + ")");
                 Require(BarterOpen && _barterInShop && ReferenceEquals(_barterSession, opened.Owner) && opened.Owner!.QueryActor().Map.RuntimeMap == opened.Map.RuntimeMap
                     && _barter!.View() is { MerchantGold: > 0, Wares.Count: > 0 }
-                    && (_mainMenuPanel!.ShopForSelfTest.StartsWith("trading with ", StringComparison.Ordinal) || _mainMenuPanel.ShopArtMode),
-                    $"the shop's barter opened on the shop map: {_mainMenu?.ShopNote} '{_mainMenuPanel!.ShopForSelfTest}'");
+                    && (_mainMenuPanel!.ShopForSelfTest().StartsWith("trading with ", StringComparison.Ordinal) || _mainMenuPanel.ShopArtMode),
+                    $"the shop's barter opened on the shop map: {_mainMenu?.ShopNote} '{_mainMenuPanel!.ShopForSelfTest()}'");
                 return opened;
             }
             (string Entity, int Price) BuyCheapest()
@@ -280,10 +280,10 @@ public partial class ViewerToolsApp
             Require(_mainMenu!.Window == AreaMenuWindow.CharacterEditor && CharacterEditorShown && _mainMenu.Creation!.Kit is null, "the shop's Back returned to the editor");
             Require(!BarterOpen && firstShop.Owner is null && _mainMenu.Creation.Shop is null, "the shop's Back closed the barter and dropped the shop's session");
             _editorPanel!.StatMinusForSelfTest(7).EmitSignal(BaseButton.SignalName.Pressed);
-            var refundedAfterShop = _editorPanel!.StatsForSelfTest is { UnspentPoints: 3 } && _editorPanel.StatsForSelfTest.Rows[7].Value == 8;
+            var refundedAfterShop = _editorPanel!._statsView is { UnspentPoints: 3 } && _editorPanel._statsView.Rows[7].Value == 8;
             _editorPanel!.StatPlusForSelfTest(7).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(refundedAfterShop && _editorPanel!.StatsForSelfTest is { UnspentPoints: 2 } && _mainMenu!.Creation!.Presses.Count == editorPresses + 2,
-                "the willpower bought before the shop was taken back and bought again: " + _editorPanel!.SkillMessageForSelfTest);
+            Require(refundedAfterShop && _editorPanel!._statsView is { UnspentPoints: 2 } && _mainMenu!.Creation!.Presses.Count == editorPresses + 2,
+                "the willpower bought before the shop was taken back and bought again: " + _editorPanel!.SkillMessageForSelfTest());
             HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter });
             Require(_mainMenu!.Window == AreaMenuWindow.Shop && _mainMenu.Creation!.Kit is { } again && again.Items.SequenceEqual(shopKit.Items), "Return opened the shop again");
             var shop = await ShopBarterAsync();

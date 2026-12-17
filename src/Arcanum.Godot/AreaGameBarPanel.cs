@@ -15,36 +15,36 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaGameBarPanel : CanvasLayer
 {
-    private readonly Dictionary<AreaBarButton, TextureRect> _buttons = [];
-    private readonly Dictionary<AreaBarStrip, Control> _strips = [];
+    internal readonly Dictionary<AreaBarButton, TextureRect> _buttons = [];
+    internal readonly Dictionary<AreaBarStrip, Control> _strips = [];
     private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     private AreaGameBar _bar = new();
-    private AreaMessageLogView _messageLog = null!;
+    internal AreaMessageLogView _messageLog = null!;
     // ARC-UI-024: the hovered critter's portrait and name in the message window (PA6).
-    private TextureRect _hoverImage = null!;
+    internal TextureRect _hoverImage = null!;
     private float _sideLeft, _sideRight;
     // ARC-UI-1111: the clock window of the top strip (GB8) and the face the host last gave it.
-    private AreaClockView _clock = null!;
+    internal AreaClockView _clock = null!;
     private AreaClockFace? _clockFace;
     // ARC-UI-1365: the experience progress strip of the bottom strip (GB13) and the progress the host last gave it.
-    private AreaExperienceStripView _experience = null!;
+    internal AreaExperienceStripView _experience = null!;
     private int? _experienceProgress;
     // ARC-UI-2452: the Steamwoven layout (the HD option on): the plan in use (null: the whole-factor layout), the black bars around the frame in a window that is not the frame's shape and the kit background an open menu gets over the middle band.
-    private SteamwovenHudPlan? _plan;
-    private Control _bars = null!;
+    internal SteamwovenHudPlan? _plan;
+    internal Control _bars = null!;
     // ARC-UI-2576: the kit background of the open menu window: one view per baked piece (two for a two-part window, SWI-BDR-5). ARC-UI-3143: no generated wood stands where the kit has no background: the window's pack art draws.
-    private readonly SteamwovenKitPieceView[] _backdrops = new SteamwovenKitPieceView[4];
+    internal readonly SteamwovenKitPieceView[] _backdrops = new SteamwovenKitPieceView[4];
     // ARC-UI-2890: the dimming of the world at the sides while a menu window is open.
-    private readonly ColorRect[] _dim = [new() { Name = "DimLeft" }, new() { Name = "DimRight" }];
+    internal readonly ColorRect[] _dim = [new() { Name = "DimLeft" }, new() { Name = "DimRight" }];
     private ShaderMaterial? _dimMaterial;
-    private CanvasLayer _backdropLayer = null!;
-    private readonly ColorRect[] _barRects = [new() { Name = "BarLeft" }, new() { Name = "BarRight" }, new() { Name = "BarTop" }, new() { Name = "BarBottom" }];
-    private SteamwovenBackdropFamily? _backdropFamily;
+    internal CanvasLayer _backdropLayer = null!;
+    internal readonly ColorRect[] _barRects = [new() { Name = "BarLeft" }, new() { Name = "BarRight" }, new() { Name = "BarTop" }, new() { Name = "BarBottom" }];
+    internal SteamwovenBackdropFamily? _backdropFamily;
     // ARC-UI-2461: the kit's strip art and caps (null of a kit-less strip: the pack's strip art stands, SWI-RUN-3), the window whose kit background the open menu takes, and what was composed last (for the self-test).
-    private SteamwovenKitView _kitBoards = null!, _kitCaps = null!;
-    private readonly Dictionary<AreaBarStrip, SteamwovenKitStripPlan?> _kitStrips = new() { [AreaBarStrip.Top] = null, [AreaBarStrip.Bottom] = null };
+    internal SteamwovenKitView _kitBoards = null!, _kitCaps = null!;
+    internal readonly Dictionary<AreaBarStrip, SteamwovenKitStripPlan?> _kitStrips = new() { [AreaBarStrip.Top] = null, [AreaBarStrip.Bottom] = null };
     private SteamwovenKitWindow? _kitWindow;
-    private IReadOnlyList<SteamwovenKitDraw> _kitBackground = [];
+    internal IReadOnlyList<SteamwovenKitDraw> _kitBackground = [];
     private readonly Dictionary<string, AreaKitOverlay> _kitOverlays = [];
     private AreaKitBackdrop? _kitWindowBackdrop;
 
@@ -92,14 +92,6 @@ public partial class AreaGameBarPanel : CanvasLayer
     /// <summary>The pointer moved while the bars are shown: its place on the original's 800×600 screen (ARC-UI-023: the hover name is
     /// written again on each move, and a move over the bottom strip gives the message window back to a pane, ML2/ML8).</summary>
     public event Action<Vector2>? PointerMoved;
-
-    /// <summary>ARC-UI-1111: the clock window's last draw: its slices, whether the needle was drawn and the moon art in use.</summary>
-    internal (IReadOnlyList<AreaClockSlice> Slices, bool Needle, int? MoonArt) ClockForSelfTest => (_clock.SlicesForSelfTest, _clock.NeedleForSelfTest, _clock.MoonArtForSelfTest);
-    /// <summary>The clock window's centre on the screen (its hit area), for the self-test.</summary>
-    internal Vector2 ClockCentreForSelfTest => _clock.GetGlobalRect().GetCenter();
-    internal Rect2 ClockRectForSelfTest => _clock.GetGlobalRect();
-    /// <summary>Hides the clock window to see the strip's art under it (the graphics report's "before"); a hidden window takes no pointer.</summary>
-    internal bool ClockShownForSelfTest { get => _clock.Visible; set => _clock.Visible = value; }
 
     /// <summary>The message window of the bottom strip (ARC-UI-023).</summary>
     public AreaMessageLogView MessageLog => _messageLog;
@@ -178,9 +170,6 @@ public partial class AreaGameBarPanel : CanvasLayer
 
     /// <summary>ARC-UI-2510: the scale the original's screen pixels (floating lines, text bubbles, the follower portraits) are drawn at: the strips' scale in the Steamwoven layout, else the whole factor.</summary>
     public static float ScreenScale(Vector2 size) => TopScreen?.Scale ?? ScreenFactor(size);
-    internal string HoverTextForSelfTest => _messageLog.HoverTextForSelfTest;
-    /// <summary>The message window's hovered portrait (its texture, null none).</summary>
-    internal (Texture2D? Image, Rect2 Rect) HoverPortraitForSelfTest => (_hoverImage.Visible ? _hoverImage.Texture : null, _hoverImage.GetGlobalRect());
 
     /// <summary>The whole factor at which the original's 800 × 600 screen fits a window of <paramref name="size"/> (at least 1).</summary>
     public static int ScreenFactor(Vector2 size) => AreaUiScale.ScreenFactor(size.X, size.Y);
@@ -258,13 +247,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     public Texture2D? ArtFrame(int number, int frame = 0) => _art.TryGetValue(number, out var frames) && frame >= 0 && frame < frames.Length ? frames[frame] : null;
     /// <summary>ARC-MAGIC-026: every frame of an interface art the bars read (the maintain bar's slot and plugged arts), or null.</summary>
     public Texture2D[]? ArtFrames(int number) => _art.GetValueOrDefault(number);
-    /// <summary>ARC-UI-1364: the art number a button was last drawn with (its lit or map-face art included), -1 when it drew none.</summary>
-    internal int ArtForSelfTest(AreaBarButton button) => _buttons.TryGetValue(button, out var rect) && rect.HasMeta(ArtMeta) ? (int)rect.GetMeta(ArtMeta) : -1;
-    private const string ArtMeta = "bar_art";
-    internal int FrameForSelfTest(AreaBarButton button) => _buttons.TryGetValue(button, out var rect) && rect.HasMeta(FrameMeta) ? (int)rect.GetMeta(FrameMeta) : -1;
-    internal Vector2 ButtonCentreForSelfTest(AreaBarButton button) => _buttons[button].GetGlobalRect().GetCenter();
-    /// <summary>ARC-UI-2767: the centre of the button's box in window pixels through the strip's transform (the half size is scaled with the strip, unlike <see cref="ButtonCentreForSelfTest"/>'s global rect).</summary>
-    internal Vector2 BallCentreForSelfTest(AreaBarButton button) => _buttons[button].GetGlobalTransform() * (_buttons[button].Size * 0.5f);
+    internal const string ArtMeta = "bar_art";
     /// <summary>
     /// ARC-UI-2767, ARC-UI-3143: puts each button at the original's place (and hit area). The ring fit of the generated strip, which shifted the Fate Points and Sleep balls a Legacy pixel to the centre of the ring it drew round their hole, is
     /// retired with the generated chrome: the strip is the kit's or the pack's art and the ball stands where its own art puts it.
@@ -277,9 +260,8 @@ public partial class AreaGameBarPanel : CanvasLayer
             _buttons[spec.Button].Position = new Vector2(spec.X - left, spec.Y - top);
         }
     }
-    internal Rect2 StripRectForSelfTest(AreaBarStrip strip) => _strips[strip].GetGlobalRect();
-    private const string FrameMeta = "bar_frame";
-    private const string LookMeta = "bar_look", UnitSizeMeta = "bar_unit_size", KitMeta = "bar_kit";
+    internal const string FrameMeta = "bar_frame";
+    internal const string LookMeta = "bar_look", UnitSizeMeta = "bar_unit_size", KitMeta = "bar_kit";
 
     /// <summary>
     /// ARC-UI-2461 (SWI-KIT-5, SWI-RUN-2): a bar button drawn as kit layers: the face part of the art the bar shows (the plate, or the lit face), over it the button's glyph (ARC-UI-3096) and the overlay of its look, each the
@@ -332,19 +314,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         layer.Texture = texture; layer.Size = size; layer.Visible = true;
         return layer;
     }
-
-    /// <summary>ARC-UI-2461: the kit layers a button draws now (the face, the glyph and the look's overlay), for the self-test; empty for a button the pack draws.</summary>
-    internal IReadOnlyList<Texture2D> KitButtonForSelfTest(AreaBarButton button) =>
-        _buttons.TryGetValue(button, out var rect) && rect.HasMeta(KitMeta)
-            ? [.. new[] { rect.Texture, KitLayerTexture(rect, "KitGlyph"), KitLayerTexture(rect, "KitOverlay") }.Where(texture => texture is not null).Select(texture => texture!)]
-            : [];
-    /// <summary>ARC-UI-3096: two points of a button in window pixels through its transform, for the kit smoke's pixel readback: its middle (where a glyph stands) and one near its top-left corner (the plate only).</summary>
-    internal (Vector2 Middle, Vector2 Corner) KitButtonProbesForSelfTest(AreaBarButton button)
-    {
-        var rect = _buttons[button];
-        return (rect.GetGlobalTransform() * (rect.Size * 0.5f), rect.GetGlobalTransform() * (rect.Size * 0.12f));
-    }
-    private static Texture2D? KitLayerTexture(TextureRect rect, string name) => rect.GetNodeOrNull<TextureRect>(name) is { Visible: true } layer ? layer.Texture : null;
+    internal static Texture2D? KitLayerTexture(TextureRect rect, string name) => rect.GetNodeOrNull<TextureRect>(name) is { Visible: true } layer ? layer.Texture : null;
     private const ulong DownMinimumMs = 80;
     private readonly Dictionary<AreaBarButton, DownFeedback> _downFeedback = new()
     {
@@ -497,11 +467,6 @@ public partial class AreaGameBarPanel : CanvasLayer
         _experience.Set(progress, _art);
     }
 
-    internal IReadOnlyList<(AreaExperiencePiece Piece, int Width)> ExperienceForSelfTest => _experience.DrawnForSelfTest;
-    /// <summary>ARC-UI-3060: the rectangles the last experience draw made by code for the remainder piece (under the HD option).</summary>
-    internal int ExperienceCodeRectsForSelfTest => _experience.CodeRectsForSelfTest;
-    internal bool ExperienceShownForSelfTest { get => _experience.Visible; set => _experience.Visible = value; }
-
     private void RenderClock() =>
         _clock.Set(_clockFace, ArtFrame(AreaClockLayout.StripArt), _clockFace is { } face ? ArtFrame(face.MoonArt) : null, ArtFrame(AreaClockLayout.NeedleArt));
 
@@ -625,20 +590,8 @@ public partial class AreaGameBarPanel : CanvasLayer
     internal (SteamwovenHudPlan? Plan, bool Top, bool Bottom, SteamwovenKitWindow? Window, bool WindowShown) SourceState =>
         (Visible ? _plan : null, _kitStrips.GetValueOrDefault(AreaBarStrip.Top) is not null, _kitStrips.GetValueOrDefault(AreaBarStrip.Bottom) is not null,
             _backdropFamily is null ? null : _kitWindow, _backdropLayer.Visible && _kitBackground.Count > 0);
-
-    /// <summary>ARC-UI-2452: the plan the panel is laid out by now (null: the original's whole-factor layout).</summary>
-    internal SteamwovenHudPlan? PlanForSelfTest => _plan;
     /// <summary>The scale the strips are drawn at, the same in both strips (the whole <see cref="Factor"/> unless the Steamwoven layout is on).</summary>
     public float StripScale => _strips[AreaBarStrip.Top].Scale.X;
-    /// <summary>ARC-UI-2576: the family the backdrop is for (null: none asked) and the views of its kit pieces that show now, with the pixel size of each one's texture.</summary>
-    internal (SteamwovenBackdropFamily? Family, IReadOnlyList<(Vector2 Position, Vector2I Pixels)> Shown) BackdropForSelfTest =>
-        (_backdropFamily, [.. _backdrops.Where(backdrop => backdrop.Visible).Select(backdrop => (backdrop.Position, backdrop.PixelSizeForSelfTest))]);
-    /// <summary>ARC-UI-3143: the bar rectangles of the Steamwoven layout (the self-test reads their places).</summary>
-    internal IReadOnlyList<ColorRect> BarsForSelfTest => _barRects;
-    /// <summary>ARC-UI-3143: true while the bars that leave the world out of the frame are shown (the Steamwoven layout draws them).</summary>
-    internal bool BarsShownForSelfTest => _bars.Visible;
-    /// <summary>ARC-UI-3143: true while the open menu window's layer (the dim of the world and the kit background) is shown.</summary>
-    internal bool BackdropShownForSelfTest => _backdropLayer.Visible;
 
     /// <summary>ARC-UI-2452, ARC-UI-2576: an open menu window of a family gets the dim of the world beside it and, where the kit has its background, that background over the middle band (layer 3, under the windows); null for no menu window. The host says it every frame.</summary>
     public void SetMenuBackdrop(SteamwovenBackdropFamily? family, SteamwovenKitWindow? kitWindow = null)
@@ -858,16 +811,8 @@ public partial class AreaGameBarPanel : CanvasLayer
         ApplyKitButtons();
     }
 
-    /// <summary>ARC-UI-2461: the backdrop nodes now shown: visible, position, size and the pixel size of the texture (a kit piece is its baked size), for the self-test.</summary>
-    internal IReadOnlyList<(bool Visible, Vector2 Position, Vector2 Size, Vector2I Pixels, CanvasItem.TextureFilterEnum Filter)> BackdropsForSelfTest =>
-        [.. _backdrops.Select(backdrop => (backdrop.Visible, backdrop.Position, backdrop.Size, backdrop.PixelSizeForSelfTest, backdrop.TextureFilter))];
-
     /// <summary>ARC-UI-3033: the kit background of the open window while it shows under it (the window's frame draws no background art of its own then), with the overlays the kit has for the frame's content; null: no kit background shows.</summary>
     internal AreaKitBackdrop? KitWindowBackdrop => _kitWindowBackdrop;
-
-    /// <summary>ARC-UI-2461: the kit parts drawn for the strips, the caps and the open window's background now, for the self-test (empty: the pack's art).</summary>
-    internal (SteamwovenKitStripPlan? Top, SteamwovenKitStripPlan? Bottom, IReadOnlyList<SteamwovenKitDraw> Background, SteamwovenKitView Boards, SteamwovenKitView Caps) KitForSelfTest =>
-        (_kitStrips[AreaBarStrip.Top], _kitStrips[AreaBarStrip.Bottom], _kitBackground, _kitBoards, _kitCaps);
 
     /// <summary>ARC-UI-2890: the dimmed world at the sides while a menu window is open. ARC-UI-3143: the generated end caps (brass edge and shadow) are retired; a kit strip carries its own caps.</summary>
     private void UpdateColumnParts(SteamwovenHudPlan plan)
@@ -886,9 +831,6 @@ public partial class AreaGameBarPanel : CanvasLayer
             _dim[i].Position = new Vector2(worlds[i].X, worlds[i].Y); _dim[i].Size = new Vector2(worlds[i].Width, worlds[i].Height);
         }
     }
-
-    /// <summary>ARC-UI-2890: the rectangles of the world dimmed now (empty with no menu open), for the self-test.</summary>
-    internal IReadOnlyList<Rect2> DimmedWorldForSelfTest => [.. _dim.Where(dim => dim.Visible).Select(dim => new Rect2(dim.Position, dim.Size))];
 
     private static void SetBar(ColorRect bar, int x, int y, int width, int height)
     {

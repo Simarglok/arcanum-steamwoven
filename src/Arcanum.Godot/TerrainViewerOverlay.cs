@@ -14,8 +14,6 @@ public partial class TerrainViewerApp
     private protected (bool Available, bool On)? _overlayPanelState;
     private OverlayCounts _overlayCounts;
 
-    internal bool PassabilityOverlayOnForSelfTest => _passabilityOverlayOn;
-
     private protected void SetPassabilityOverlay(bool on)
     {
         // Display only: no quarantine, camera, Follow, zoom, input or movement change.

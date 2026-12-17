@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 internal static class AreaKitSheets
 {
     /// <summary>ARC-UI-3182: one publisher's parts: the sheets, the round buttons' faces and the flat controls' faces. The bar panel (the in-game windows) and the menu screens (the creation editor) each keep their own, so neither clobbers the other.</summary>
-    private sealed class Source
+    internal sealed class Source
     {
         internal readonly Dictionary<int, Texture2D> Sheets = [];
         internal readonly Dictionary<int, Texture2D[]> Rounds = [], Faces = [];
@@ -31,19 +31,10 @@ internal static class AreaKitSheets
         }
     }
 
-    private static readonly Source Bar = new(), Menu = new();
+    internal static readonly Source Bar = new(), Menu = new();
 
     /// <summary>The kit sheet that replaces the page art <paramref name="art"/>, or null (the page draws its own art).</summary>
     internal static Texture2D? For(int art) => Bar.Sheets.GetValueOrDefault(art) ?? Menu.Sheets.GetValueOrDefault(art);
-
-    /// <summary>The arts whose page draws its sheet from the kit now, for the self-test.</summary>
-    internal static IReadOnlyCollection<int> ShownForSelfTest => [.. Bar.Sheets.Keys.Union(Menu.Sheets.Keys).Order()];
-
-    /// <summary>ARC-UI-3182: the arts, round buttons and flat controls the bar panel publishes now (none while a menu screen is up), for the self-test.</summary>
-    internal static (IReadOnlyCollection<int> Sheets, IReadOnlyCollection<int> Rounds, IReadOnlyCollection<int> Faces) BarShownForSelfTest => ([.. Bar.Sheets.Keys], [.. Bar.Rounds.Keys], [.. Bar.Faces.Keys]);
-
-    /// <summary>ARC-UI-3182: the arts whose page draws its sheet from the menu screen's kit now (the creation editor), for the self-test.</summary>
-    internal static IReadOnlyCollection<int> MenuShownForSelfTest => [.. Menu.Sheets.Keys.Order()];
 
     /// <summary>The sheets shown by the kit changed; the pages redraw.</summary>
     internal static event Action? Changed;
@@ -55,23 +46,11 @@ internal static class AreaKitSheets
     internal static Texture2D? RoundFace(int art, int frame) =>
         (Bar.Rounds.TryGetValue(art, out var faces) || Menu.Rounds.TryGetValue(art, out faces)) ? faces[Math.Clamp(frame, 0, faces.Length - 1)] : null;
 
-    /// <summary>The arts whose round button draws from the kit now, for the self-test.</summary>
-    internal static IReadOnlyCollection<int> RoundShownForSelfTest => [.. Bar.Rounds.Keys.Union(Menu.Rounds.Keys).Order()];
-
     /// <summary>
     /// ARC-UI-3341: the kit face of the flat control the window shows with <paramref name="art"/> (<see cref="SteamwovenKitTable.WindowFaces"/>) in the look of <paramref name="frame"/> (as <see cref="RoundFace"/>), or null (the window draws the art's own
     /// frame). The faces are straight-alpha textures of the master's size, drawn through an <see cref="AreaKitFaceLayer"/> over the art's rectangle.
     /// </summary>
     internal static Texture2D? Face(int art, int frame) => (Bar.Faces.TryGetValue(art, out var faces) || Menu.Faces.TryGetValue(art, out faces)) ? faces[Math.Clamp(frame, 0, faces.Length - 1)] : null;
-
-    /// <summary>The arts whose flat control draws from the kit now, for the self-test.</summary>
-    internal static IReadOnlyCollection<int> FacesShownForSelfTest => [.. Bar.Faces.Keys.Union(Menu.Faces.Keys).Order()];
-
-    /// <summary>ARC-UI-3182: the arts whose flat control draws from the menu screen's kit now, for the self-test.</summary>
-    internal static IReadOnlyCollection<int> MenuFacesShownForSelfTest => [.. Menu.Faces.Keys.Order()];
-
-    /// <summary>ARC-UI-3182: the arts whose round button draws from the menu screen's kit now, for the self-test.</summary>
-    internal static IReadOnlyCollection<int> MenuRoundShownForSelfTest => [.. Menu.Rounds.Keys.Order()];
 
     /// <summary>Publishes the sheets and, with them, the round buttons' and the flat controls' faces (three textures each, idle, pressed, hover); null clears them. The bar panel's own: the menu screens publish through <see cref="PublishMenu"/>.</summary>
     internal static void Publish(IReadOnlyDictionary<int, Texture2D>? sheets, IReadOnlyDictionary<int, Texture2D[]>? rounds = null, IReadOnlyDictionary<int, Texture2D[]>? faces = null) => Replace(Bar, sheets, rounds, faces);

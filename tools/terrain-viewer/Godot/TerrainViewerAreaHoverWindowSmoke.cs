@@ -59,7 +59,7 @@ public partial class ViewerToolsApp
                 _camera!.ResetWorld(new Vec2(body.Destination.X + body.Destination.Width / 2d, body.Destination.Y + body.Destination.Height / 2d), WorldViewport, 1);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 var hud = _hud!.Rect;
-                var top = _gameBarPanel!.StripRectForSelfTest(AreaBarStrip.Top); var bottom = _gameBarPanel.StripRectForSelfTest(AreaBarStrip.Bottom);
+                var top = _gameBarPanel!.StripRectForSelfTest(AreaBarStrip.Top); var bottom = _gameBarPanel!.StripRectForSelfTest(AreaBarStrip.Bottom);
                 var found = new List<Vector2>();
                 if (canvas.AreaBodyRect(body.Identity!.Value) is not { } rect) return found;
                 // The body's rectangle on the screen, inside the viewport.
@@ -125,7 +125,7 @@ public partial class ViewerToolsApp
                     var key = body.Identity!.Value; var row = index.Row(key);
                     // Under the pointer without the highlight first (the pointer off the window), then hovered.
                     HoverAtForSelfTest(null);
-                    Require(canvas.AreaHighlight is null && canvas.AreaHighlightDrawnForSelfTest is null, $"{kind}: no highlight without a hover");
+                    Require(canvas.AreaHighlight is null && canvas.AreaHighlightDrawnForSelfTest() is null, $"{kind}: no highlight without a hover");
                     using var before = await Frame();
                     var probed = Probe(key);
                     var skipsBefore = _examineSkipsForSelfTest;
@@ -138,9 +138,9 @@ public partial class ViewerToolsApp
                     Require(!skipped || _areaSession.Version == versionBefore, $"{kind}: a skipping examine run left the session as it was: version {versionBefore} -> {_areaSession.Version}, probe {probed}");
                     using var after = await Frame();
                     // The body's frame: the index's, or for an animated scenery (ARC-RENDER-035) the frame its animation shows now.
-                    Require(canvas.AreaHighlightDrawnForSelfTest is { Additive: true, Unlit: true, Alpha: 255, Multiply: false, WadeRows: 0 } drawn
+                    Require(canvas.AreaHighlightDrawnForSelfTest() is { Additive: true, Unlit: true, Alpha: 255, Multiply: false, WadeRows: 0 } drawn
                         && drawn.Identity == key && drawn.Frame == (_sceneryBodies.TryGetValue(key, out var animated) ? animated.Frame : body.Frame),
-                        $"{kind}: the highlight is the body's frame drawn additive: {canvas.AreaHighlightDrawnForSelfTest} (body frame {body.Frame.Frame}, animated frame {(_sceneryBodies.TryGetValue(key, out var animatedShown) ? animatedShown.Frame.Frame : null)})");
+                        $"{kind}: the highlight is the body's frame drawn additive: {canvas.AreaHighlightDrawnForSelfTest()} (body frame {body.Frame.Frame}, animated frame {(_sceneryBodies.TryGetValue(key, out var animatedShown) ? animatedShown.Frame.Frame : null)})");
                     // Additive: no pixel of the body gets darker and some get brighter (an opaque black source pixel adds nothing).
                     const float Step = 1.5f / 255;
                     var pairs = points.Select(p => (Before: before.GetPixel((int)p.X, (int)p.Y), After: after.GetPixel((int)p.X, (int)p.Y))).ToArray();
@@ -151,8 +151,8 @@ public partial class ViewerToolsApp
                     var log = _gameBarPanel!.MessageLog;
                     if (skipped)
                     {
-                        Require(window is null && log.ShownKindForSelfTest is not (AreaMessageKind.Item or AreaMessageKind.Object),
-                            $"{kind}: an examine that skips default leaves no description: {window} drawn {log.ShownKindForSelfTest}");
+                        Require(window is null && log.ShownKindForSelfTest() is not (AreaMessageKind.Item or AreaMessageKind.Object),
+                            $"{kind}: an examine that skips default leaves no description: {window} drawn {log.ShownKindForSelfTest()}");
                         HoverAtForSelfTest(null);
                         Require(canvas.AreaHighlight is null, $"{kind}: leaving the undescribed body takes the highlight away");
                         keptMessages(); _gameBarPanel.MessageLog.Render();
@@ -163,9 +163,9 @@ public partial class ViewerToolsApp
                     if (kind == AreaHoverWindowKind.Item)
                     {
                         // ARC-UI-108 (OH12–OH18): with the local PC known the window also draws the lines after the name; the weight line is always there.
-                        Require(window is { Kind: AreaMessageKind.Item } && log.ShownKindForSelfTest == AreaMessageKind.Item && log.DrawnTextsForSelfTest == ItemWindowTextsForSelfTest
+                        Require(window is { Kind: AreaMessageKind.Item } && log.ShownKindForSelfTest() == AreaMessageKind.Item && log.DrawnTextsForSelfTest() == ItemWindowTextsForSelfTest
                             && ItemWindowLinesForSelfTest is { Weight.Length: > 0 },
-                            $"{kind}: the item window: {window} drawn {log.ShownKindForSelfTest}/{log.DrawnTextsForSelfTest} expected {ItemWindowTextsForSelfTest}");
+                            $"{kind}: the item window: {window} drawn {log.ShownKindForSelfTest()}/{log.DrawnTextsForSelfTest()} expected {ItemWindowTextsForSelfTest}");
                         GD.Print($"ARC-UI-108 native-smoke hover-window item-lines name='{window?.Title}' {ItemWindowLinesForSelfTest}");
                     }
                     else
@@ -183,15 +183,15 @@ public partial class ViewerToolsApp
                         }
                         var lines = 1 + (expectedHitPoints.Length > 0 ? 1 : 0) + (lockLine ? 1 : 0);
                         Require(window is { Kind: AreaMessageKind.Object } && window.Title == index.Name(key) && window.Icon == AreaHoverWindow.Image(row)
-                            && log.ShownKindForSelfTest == AreaMessageKind.Object && log.IconForSelfTest == window.Icon && log.DrawnTextsForSelfTest == lines
+                            && log.ShownKindForSelfTest() == AreaMessageKind.Object && log.IconForSelfTest() == window.Icon && log.DrawnTextsForSelfTest() == lines
                             && window.NameBlock == (kind == AreaHoverWindowKind.Scenery) && window.Value == expectedHitPoints && (window.Line.Length > 0) == lockLine,
-                            $"{kind}: the object window: {window} icon {log.IconForSelfTest} texts {log.DrawnTextsForSelfTest} (expected {lines}, hit points '{expectedHitPoints}', lock line {lockLine})");
+                            $"{kind}: the object window: {window} icon {log.IconForSelfTest()} texts {log.DrawnTextsForSelfTest()} (expected {lines}, hit points '{expectedHitPoints}', lock line {lockLine})");
                         GD.Print($"ARC-UI-107 native-smoke hover-window fourth-line kind={kind} name='{window?.Title}' lock='{window?.Line}' hit-points='{window?.Value}'");
                     }
                     Require(HoverTextForSelfTest is null, $"{kind}: no floating tooltip with the bars");
                     if (!string.IsNullOrWhiteSpace(capture)) Require(after.SavePng($"{capture}-{kind}.png") == Error.Ok, "capture saved");
                     HoverAtForSelfTest(null);
-                    Require(canvas.AreaHighlight is null && HoverWindowForSelfTest is null && log.ShownKindForSelfTest is not (AreaMessageKind.Item or AreaMessageKind.Object),
+                    Require(canvas.AreaHighlight is null && HoverWindowForSelfTest is null && log.ShownKindForSelfTest() is not (AreaMessageKind.Item or AreaMessageKind.Object),
                         $"{kind}: leaving takes the highlight and the window away");
                     seen.Add($"{kind}{Counts()}={row.PrototypeNumber}:{brighter}/{pairs.Length}");
                     anyKindHovered = true;
@@ -227,7 +227,7 @@ public partial class ViewerToolsApp
                     var at = points[points.Count / 2]; var key = body.Identity!.Value;
                     HoverAtForSelfTest(null);
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    Require(canvas.AreaRing is null && canvas.AreaRingDrawnForSelfTest is (null, null), "ring: none without a hover");
+                    Require(canvas.AreaRing is null && canvas.AreaRingDrawnForSelfTest() is (null, null), "ring: none without a hover");
                     using var before = await Frame();
                     HoverAtForSelfTest(at);
                     Require(HoverKeyForSelfTest == key, "ring: the NPC is the pick");
@@ -246,13 +246,13 @@ public partial class ViewerToolsApp
                         var entity = HoverEntity(key);
                         var colour = AreaHoverRingRules.Colour(AreaHoverRingRules.NpcType, entity is null ? null : _aiHost?.StandardReaction(entity), content.Colours);
                         Require(canvas.AreaRing is { } ring && ring.Target == key && ring.Colour == colour, $"ring: the colour is the reaction category's: {canvas.AreaRing?.Colour} expected {colour}");
-                        var drawn = canvas.AreaRingDrawnForSelfTest;
+                        var drawn = canvas.AreaRingDrawnForSelfTest();
                         Require(drawn.Under is not null && drawn.Over is not null, "ring: both rings are drawn for the hovered NPC (its body has a hotspot)");
                         var under = drawn.Under!; var over = drawn.Over!;
                         Require(under.Additive && under.Unlit && over.Additive && over.Unlit && under.Identity is null && over.Identity is null, "ring: additive, unlit, no object identity");
                         Require(under.Visual.SourceIndex / 64 == arts.Under && over.Visual.SourceIndex / 64 == arts.Over, "ring: the frames are of the arts chosen");
                         // Additive: no pixel of a ring's rectangle gets darker and some get brighter (not for a black tint, which adds nothing).
-                        var hud = _hud!.Rect; var top = _gameBarPanel!.StripRectForSelfTest(AreaBarStrip.Top); var bottom = _gameBarPanel.StripRectForSelfTest(AreaBarStrip.Bottom);
+                        var hud = _hud!.Rect; var top = _gameBarPanel!.StripRectForSelfTest(AreaBarStrip.Top); var bottom = _gameBarPanel!.StripRectForSelfTest(AreaBarStrip.Bottom);
                         var screenRect = (AreaDrawItem.RasterTransform(GetViewport()) * new Rect2(under.Destination.X, under.Destination.Y, under.Destination.Width, under.Destination.Height))
                             .Intersection(GetViewport().GetVisibleRect());
                         const float Step = 1.5f / 255;
@@ -280,7 +280,7 @@ public partial class ViewerToolsApp
                     }
                     HoverAtForSelfTest(null);
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    Require(canvas.AreaRing is null && canvas.AreaRingDrawnForSelfTest is (null, null), "ring: leaving the NPC takes both rings away");
+                    Require(canvas.AreaRing is null && canvas.AreaRingDrawnForSelfTest() is (null, null), "ring: leaving the NPC takes both rings away");
                 }
             }
             finally

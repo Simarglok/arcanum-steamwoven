@@ -13,7 +13,7 @@ public partial class ViewerToolsApp
     private async Task LauncherSteamForSelfTest(string directory, string settingsPath, Action<bool, string> require, Func<bool, Task> start,
         Func<Task> play, Func<TerrainViewerArguments?> started)
     {
-        string[] Lines() => [.. _launcherPanel!.LinesForSelfTest];
+        string[] Lines() => [.. _launcherPanel!.LinesForSelfTest()];
         var home = System.IO.Path.Combine(directory, "steam-home");
         var platform = new SteamPlatform(GameFolderPlatformKind.MacOS, home, null, () => null);
         string? opened = null, copied = null, picked = null;
@@ -47,7 +47,7 @@ public partial class ViewerToolsApp
             require(picked == depot, "the downloaded depot is found: " + picked);
             var target = System.IO.Path.Combine(directory, "from-steam");
             _launcherPanel.SteamImportForSelfTest(depot, target);
-            require(_launcher is { Busy: true, CanPlay: false } && !_launcherPanel.PlayEnabledForSelfTest && _launcherPanel.CancelTextForSelfTest == "Cancel copying",
+            require(_launcher is { Busy: true, CanPlay: false } && !_launcherPanel.PlayEnabledForSelfTest && _launcherPanel.CancelTextForSelfTest() == "Cancel copying",
                 "while copying Play is off and Cancel shows: " + string.Join(" | ", Lines()));
             for (var frames = 0; _launcher!.Busy; frames++)
             {
@@ -74,7 +74,7 @@ public partial class ViewerToolsApp
         var was = window.Size;
         window.Size = new(1280, 800);
         for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        var (_, content, view) = _launcherPanel!.LayoutForSelfTest;
+        var (_, content, view) = _launcherPanel!.LayoutForSelfTest();
         require(content.X <= view.X + 1 && content.Y <= view.Y + 1, $"the screen with the Steam steps ({state}) fits 1280x800: lines {content}, shown {view}");
         window.Size = was;
     }

@@ -21,18 +21,18 @@ public sealed record AreaPremadeBrowserFonts(AreaArtFontFace Text, AreaArtFontFa
 public partial class AreaPremadeBrowserArtView : Control
 {
     private static readonly AreaPremadeBrowserButton[] AllButtons = Enum.GetValues<AreaPremadeBrowserButton>();
-    private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
+    internal IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     // ARC-UI-2575: the pack's frames are area-resampled at this view's own device scale (the unit scale of the Steamwoven layout).
     private AreaDeviceScale? _claim;
     private AreaDeviceScale Claim => _claim ??= new(this);
     private bool _zoned;
     private AreaPremadeBrowserFonts? _fonts;
-    private AreaPremadeBrowserView? _view;
-    private Texture2D? _portrait;
-    private AreaPremadeBrowserButton? _hovered, _pressed;
+    internal AreaPremadeBrowserView? _view;
+    internal Texture2D? _portrait;
+    internal AreaPremadeBrowserButton? _hovered, _pressed;
     // ARC-UI-3039: the kit's three parts of the screen and the original arts the last draw painted as its backdrop.
-    private readonly AreaKitTwoStripLayer _kit = new(SteamwovenKitScreen.PremadeBrowser, "twostrip-premade");
-    private IReadOnlyList<int> _ownBackdropDrawn = [];
+    internal readonly AreaKitTwoStripLayer _kit = new(SteamwovenKitScreen.PremadeBrowser, "twostrip-premade");
+    internal IReadOnlyList<int> _ownBackdropDrawn = [];
 
     /// <summary>A button released over itself after its press.</summary>
     public event Action<AreaPremadeBrowserButton>? ButtonPressed;
@@ -40,23 +40,6 @@ public partial class AreaPremadeBrowserArtView : Control
     public event Action<int>? SoundRequested;
 
     public bool ArtSet => _fonts is not null;
-    internal AreaPremadeBrowserView? ViewForSelfTest => Visible ? _view : null;
-    internal bool PortraitForSelfTest => Visible && _portrait is not null;
-    /// <summary>ARC-DEV-2293: the large portrait's texture, or null.</summary>
-    internal Texture2D? PortraitTextureForSelfTest => _portrait;
-    /// <summary>ARC-UI-3039: the kit's three draws of the screen as of the last draw (top strip, body, bottom strip), null while the screen draws its own art.</summary>
-    internal IReadOnlyList<SteamwovenKitDraw>? KitScreenForSelfTest => _kit.DrawsForSelfTest;
-    /// <summary>ARC-UI-3039: the original arts drawn as the backdrop in the last draw (336, 335, 766 as far as the pack has them; none over the kit).</summary>
-    internal IReadOnlyList<int> OwnBackdropDrawnForSelfTest => _ownBackdropDrawn;
-    /// <summary>ARC-UI-3039: true when the kit part drawn for <paramref name="index"/> (0 top, 1 body, 2 bottom) is sampled nearest (its draw is exact).</summary>
-    internal bool KitSampledNearestForSelfTest(int index) => _kit.SampledNearestForSelfTest(index);
-    /// <summary>The art frames the view holds, by number.</summary>
-    internal IReadOnlyDictionary<int, Texture2D[]> TexturesForSelfTest => _art;
-    internal int FrameForSelfTest(AreaPremadeBrowserButton button) => Frame(button);
-    /// <summary>ARC-UI-2924: the button the pointer lights now, or null.</summary>
-    internal AreaPremadeBrowserButton? HoveredForSelfTest => _hovered;
-    /// <summary>The window position of a screen point of the 800 × 600 screen.</summary>
-    internal Vector2 ScreenPointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
 
     public override void _Ready()
     {
@@ -118,7 +101,7 @@ public partial class AreaPremadeBrowserArtView : Control
 
     private Texture2D? Art(int number, int frame = 0) => AreaCharacterArtDraw.Art(_art, number, frame);
 
-    private int Frame(AreaPremadeBrowserButton button)
+    internal int Frame(AreaPremadeBrowserButton button)
     {
         var frames = _art.TryGetValue(AreaPremadeBrowserArtLayout.Button(button).Art, out var art) ? art.Length : 1;
         return AreaCharacterArtDraw.Frame(frames, _pressed is not null, _pressed == button, _hovered == button);

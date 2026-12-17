@@ -13,21 +13,21 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaLogbookPanel : CanvasLayer
 {
-    private PanelContainer _panel = null!;
+    internal PanelContainer _panel = null!;
     private Label _header = null!;
-    private RichTextLabel _body = null!;
+    internal RichTextLabel _body = null!;
     private Label _hint = null!;
     private Button _rumors = null!;
     private Button _quests = null!;
     private Button _close = null!;
-    private AreaLogbookArtView _artView = null!;
+    internal AreaLogbookArtView _artView = null!;
     // ARC-UI-098: the lens's round view of the game, on a layer under the window (the component the inventory and barter windows share).
     private AreaRoundView _roundView = null!;
-    private Button _toDiagnostic = null!, _toOriginal = null!;
+    internal Button _toDiagnostic = null!, _toOriginal = null!;
     private bool _diagnosticChosen;
     private bool _diagnosticSwitch;
     private readonly ButtonGroup _tabs = new() { AllowUnpress = false };
-    private AreaLogbookView? _view;
+    internal AreaLogbookView? _view;
     public event Action? CloseRequested;
     public event Action<AreaLogbookTab>? TabRequested;
     /// <summary>ARC-UI-098: a tab's hover hint, or null when the pointer left the tab (the app writes it to the message window, LB23).</summary>
@@ -37,19 +37,11 @@ public partial class AreaLogbookPanel : CanvasLayer
     /// <summary>An interface sound of the book (a turned page).</summary>
     public event Action<int>? SoundRequested;
     public bool IsOpen => Visible;
-    internal AreaLogbookView? ViewForSelfTest => _view;
-    internal string TextForSelfTest => _body.GetParsedText();
-    /// <summary>The window as laid out: the book (the game windows' 800 × 400 at the screen's (0, 41), scaled) in the original look, else the list panel.</summary>
-    internal Rect2 PanelRectForSelfTest => ArtMode
-        ? new Rect2(_artView.GlobalPosition, new Vector2(AreaLogbookArtLayout.Window.Width, AreaLogbookArtLayout.Window.Height) * _artView.Scale)
-        : _panel.GetGlobalRect();
     /// <summary>True when the original's book is the shown look (its art is set and the diagnostic list was not chosen).</summary>
     public bool ArtMode => _artView.ArtSet && !_diagnosticChosen;
     public bool ArtSet => _artView.ArtSet;
-    internal AreaLogbookArtView ArtViewForSelfTest => _artView;
     /// <summary>ARC-UI-098: the lens's round view is shown under the window.</summary>
     internal bool RoundViewShown => _roundView.Visible;
-    internal Button LookToggleForSelfTest => ArtMode ? _toDiagnostic : _toOriginal;
 
     /// <summary>ARC-UI-2764: the "Diagnostic view" and "Original look" switches are a debug and self-test path; false (the default) draws neither in play.</summary>
     public bool DiagnosticSwitch
@@ -125,8 +117,6 @@ public partial class AreaLogbookPanel : CanvasLayer
 
     /// <summary>Takes the book's art back: the list is shown.</summary>
     public void ClearArt() { _artView.ClearArt(); if (_view is { } view) Render(view); }
-
-    internal bool ListShownForSelfTest => _panel.Visible;
 
     private void ChooseLook(bool diagnostic)
     {

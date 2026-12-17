@@ -49,7 +49,7 @@ public partial class ViewerToolsApp
         }
         Require(scattered, "an item of the grid moves to a far cell");
         OpenInventory();
-        if (!InventoryOpen || _inventoryPanel is not { ArtMode: true } panel || panel.GridAreaForSelfTest is not { LootLook: false, Look: not null } grid)
+        if (!InventoryOpen || _inventoryPanel is not { ArtMode: true } panel || panel._area is not { LootLook: false, Look: not null } grid)
         { GD.Print($"ARC-DEV-339 native-smoke inv-arrange NONE map={_readyMapName} (the window's art did not read)"); if (InventoryOpen) EndInventory(); return; }
         Require(grid.ArrangeShown, "the arrange button's art (340) is drawn");
         var art = grid.Look!.Art[AreaInventoryArtLayout.ArrangeArt];
@@ -114,8 +114,8 @@ public partial class ViewerToolsApp
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(area.ButtonFrame(button) == frame && area.ButtonsDrawnForSelfTest.TryGetValue(button, out var drawn) && drawn == frame,
-                $"{button} {state}: frame {area.ButtonFrame(button)}, drawn {(area.ButtonsDrawnForSelfTest.TryGetValue(button, out var got) ? got : -1)}, expected {frame}");
+            Require(area.ButtonFrame(button) == frame && area.ButtonsDrawnForSelfTest().TryGetValue(button, out var drawn) && drawn == frame,
+                $"{button} {state}: frame {area.ButtonFrame(button)}, drawn {(area.ButtonsDrawnForSelfTest().TryGetValue(button, out var got) ? got : -1)}, expected {frame}");
         }
         foreach (var button in buttons)
         {

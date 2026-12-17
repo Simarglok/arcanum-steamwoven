@@ -24,8 +24,8 @@ public sealed record AreaCharacterSheetFonts(AreaArtFontFace Label, AreaArtFontF
 /// </summary>
 public partial class AreaCharacterSheetArtView : Control
 {
-    private enum Kind { Plus, Minus, Tab }
-    private readonly record struct Hit(Kind Kind, int Index);
+    internal enum Kind { Plus, Minus, Tab }
+    internal readonly record struct Hit(Kind Kind, int Index);
 
     /// <summary>The close rectangle in the modes 1 and 2 (struct 0x5C8930: art 198 PCWinCvr; a mouse-up inside it closes the sheet).</summary>
     public static (int X, int Y, int Width, int Height) CloseRectangle => (AreaLensPlace.Corner((12, 10)).X, AreaLensPlace.Corner((12, 10)).Y, AreaLensPlace.Side, AreaLensPlace.Side); // ARC-UI-2714: the common place of the kit background
@@ -45,26 +45,17 @@ public partial class AreaCharacterSheetArtView : Control
     /// close rectangle is the interface modes 1 and 2's, struct 0x5C8930).</summary>
     public bool MenuScreen { get; set; }
 
-    private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
-    private readonly AreaKitFaceLayer _kitFaces = new();
+    internal IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
+    internal readonly AreaKitFaceLayer _kitFaces = new();
 
-    /// <summary>ARC-UI-3341: the kit faces the sheet's own buttons show now (the native smoke).</summary>
-    internal IReadOnlyList<AreaKitFaceLayer.Item> KitFacesForSelfTest => _kitFaces.ShownForSelfTest;
-
-    private readonly List<int> _ownFaceArts = [], _kitTabArts = [];
-
-    /// <summary>ARC-UI-4488: the arts of the tabs (34, 35, 36) the last draw painted from the kit's dome and ring parts, not the pack's frames (the native smoke).</summary>
-    internal IReadOnlyList<int> KitTabsForSelfTest => _kitTabArts;
-
-    /// <summary>ARC-UI-3341: the arts the kit could draw a face for (<see cref="SteamwovenKitTable.WindowFaces"/>) that the last draw painted from their own frames (the native smoke).</summary>
-    internal IReadOnlyList<int> OwnFaceArtsForSelfTest => _ownFaceArts;
-    private AreaCharacterSheetFonts? _fonts;
-    private AreaCharacterSheetTexts _texts = AreaCharacterSheetTexts.Project("not set");
+    internal readonly List<int> _ownFaceArts = [], _kitTabArts = [];
+    internal AreaCharacterSheetFonts? _fonts;
+    internal AreaCharacterSheetTexts _texts = AreaCharacterSheetTexts.Project("not set");
     private (int X, int Y)[] _alignmentHot = [];
-    private AreaCharacterSheetView? _view;
-    private Texture2D? _portrait;
+    internal AreaCharacterSheetView? _view;
+    internal Texture2D? _portrait;
     private AreaSheetTab _tab = AreaSheetTab.Skills;
-    private Hit? _hovered, _pressed;
+    internal Hit? _hovered, _pressed;
     private int? _region;
 
     /// <summary>A + (true) or − (false) of a row (0 hit points, 1 fatigue, 2..9 the stats) released over itself.</summary>
@@ -85,21 +76,7 @@ public partial class AreaCharacterSheetArtView : Control
 
     public bool ArtSet => _fonts is not null;
     public AreaSheetTab Tab => _tab;
-    internal AreaCharacterSheetView? ViewForSelfTest => Visible ? _view : null;
     internal int? RegionForSelfTest => _region;
-    internal bool PortraitForSelfTest => Visible && _portrait is not null;
-    /// <summary>ARC-UI-2865: the portrait texture the sheet draws (the HD smoke reads whether it is the pack's redraw).</summary>
-    internal Texture2D? PortraitTextureForSelfTest => _portrait;
-    /// <summary>ARC-UI-1791: whether the icon art of the view is held (the slot then shows it).</summary>
-    internal bool IconForSelfTest => Visible && _portrait is null && _view?.IconArt is { } icon && Art(icon) is not null;
-    internal IReadOnlyList<AreaSheetText> TextsForSelfTest => _view is { } view && _fonts is { } fonts
-        ? AreaCharacterSheetArtLayout.Texts(view, _texts, (font, text) => fonts.For(font).Font.Measure(text).Width) : [];
-    /// <summary>The window position of a window-relative point of the sheet.</summary>
-    internal Vector2 PointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
-    /// <summary>ARC-UI-2924: the button the pointer lights now (its kind and index), or null.</summary>
-    internal (string Kind, int Index)? HoveredForSelfTest => _hovered is { } hit ? (hit.Kind.ToString(), hit.Index) : null;
-    /// <summary>ARC-DEV-3749: the arts of the buttons the pointer lights and holds now (the native smoke).</summary>
-    internal (int? Hovered, int? Held) PointerArtsForSelfTest => (_hovered is { } hit ? Place(hit).Art : null, _pressed is { } held ? Place(held).Art : null);
 
     public override void _Ready()
     {
@@ -221,9 +198,9 @@ public partial class AreaCharacterSheetArtView : Control
         QueueRedraw(); Pages.QueueRedraw(); Spells.QueueRedraw(); Schemes.QueueRedraw();
     }
 
-    private Texture2D? Art(int number, int frame = 0) => AreaCharacterArtDraw.Art(_art, number, frame);
+    internal Texture2D? Art(int number, int frame = 0) => AreaCharacterArtDraw.Art(_art, number, frame);
 
-    private (int Art, int X, int Y) Place(Hit hit) => hit.Kind switch
+    internal (int Art, int X, int Y) Place(Hit hit) => hit.Kind switch
     {
         Kind.Plus => (AreaCharacterSheetArtLayout.PlusArt, AreaCharacterSheetArtLayout.Plus(hit.Index).X, AreaCharacterSheetArtLayout.Plus(hit.Index).Y),
         Kind.Minus => (AreaCharacterSheetArtLayout.MinusArt, AreaCharacterSheetArtLayout.Minus(hit.Index).X, AreaCharacterSheetArtLayout.Minus(hit.Index).Y),
@@ -288,16 +265,8 @@ public partial class AreaCharacterSheetArtView : Control
         _watched.Clear();
     }
 
-    /// <summary>ARC-UI-1195: the textures of the given art numbers that the sheet holds, every frame, with the art number of each (the native smoke).</summary>
-    internal IReadOnlyList<(int Art, HdInterfaceTexture Texture)> TexturesForSelfTest(IEnumerable<int> arts) =>
-        [.. arts.Where(_art.ContainsKey).SelectMany(number => _art[number].OfType<HdInterfaceTexture>().Select(texture => (number, texture)))];
-
     /// <summary>ARC-UI-3037: the kit's character background shows under this window. ARC-UI-3041: the creation editor's sheet (<see cref="MenuScreen"/>) follows the editor screen's own kit body (<see cref="KitBody"/>), not the bars' window (the menu has none).</summary>
     private bool KitBackgroundShown => MenuScreen ? _kitBody : AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Character;
-
-    /// <summary>ARC-UI-3041 (census M09): the creation editor's kit body (the character window's kit background, drawn by the screen's strips view under this window) shows now: the sheet draws no art 22 of its own and its stand-ins and stat names instead.
-    /// Meaningful only on the editor's sheet.</summary>
-    internal bool KitBackgroundShownForSelfTest => KitBackgroundShown;
     /// <summary>ARC-UI-3041: the last draw painted the original's art 22 (false over the kit's background).</summary>
     internal bool OwnBackgroundDrawnForSelfTest { get; private set; }
     /// <summary>ARC-UI-3165: the words and numbers the last draw wrote itself over the kit's background in place of the ones art 22 had baked in (<see cref="AreaKitStandIns.SheetLabels"/>: the eight stat names, the dial's E and G, the ruler's seven divisions unless the kit's ruler part carries them, ARC-UI-3321); empty when the art's own background was drawn.</summary>

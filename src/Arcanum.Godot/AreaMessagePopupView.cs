@@ -14,17 +14,13 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaMessagePopupView : CanvasLayer
 {
     private Control _root = null!, _box = null!;
-    private AreaMessageLogView _message = null!;
+    internal AreaMessageLogView _message = null!;
     // ARC-UI-3912: a hovered critter's portrait and bars, and the outline drawn again over a combat panel's arts (0x554B00 → 0x568E70).
-    private TextureRect _portrait = null!;
+    internal TextureRect _portrait = null!;
     private AreaWindowLifeBars _bars = null!;
     private Control _outline = null!;
 
     internal AreaWindowLifeBars Bars => _bars;
-    internal (Texture2D? Image, Rect2 Rect) HoverPortraitForSelfTest => (_portrait.Visible ? _portrait.Texture : null, _portrait.GetGlobalRect());
-    internal bool OutlineOverForSelfTest => _outline.Visible;
-
-    internal AreaMessageLogView MessageForSelfTest => _message;
     /// <summary>The container's window rectangle.</summary>
     internal Rect2 RectForSelfTest => _box.GetGlobalRect();
     internal AreaMessageLogView Message => _message;

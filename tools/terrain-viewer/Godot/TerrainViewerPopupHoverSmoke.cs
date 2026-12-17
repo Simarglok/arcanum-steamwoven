@@ -86,13 +86,13 @@ public partial class ViewerToolsApp
                 HoverAtForSelfTest(at);
                 await frames(2);
                 var window = _messagePopup.Entry;
-                var drawn = _messagePopupView?.MessageForSelfTest;
+                var drawn = _messagePopupView?._message;
                 Require(HoverKeyForSelfTest == key && Up() && window is { Kind: AreaMessageKind.Item or AreaMessageKind.Object } && ReferenceEquals(window, HoverWindowForSelfTest)
-                    && drawn!.ShownKindForSelfTest == window.Kind && drawn.ShownTextForSelfTest.Length > 0 && !drawn.BackgroundShownForSelfTest,
-                    $"{label}: the window in the popup: up {Up()} {window?.Kind} drawn {drawn?.ShownKindForSelfTest}");
+                    && drawn!.ShownKindForSelfTest() == window.Kind && drawn!.ShownTextForSelfTest().Length > 0 && !drawn!.BackgroundShownForSelfTest(),
+                    $"{label}: the window in the popup: up {Up()} {window?.Kind} drawn {drawn?.ShownKindForSelfTest()}");
                 Require(HoverTextForSelfTest is null, $"{label}: no floating tooltip over the hidden bar");
-                var portrait = _messagePopupView!.HoverPortraitForSelfTest;
-                var bars = _messagePopupView.Bars.ValuesForSelfTest;
+                var portrait = _messagePopupView!.HoverPortraitForSelfTest();
+                var bars = _messagePopupView!.Bars.ValuesForSelfTest();
                 if (label == "critter")
                 {
                     Require(window!.CombatPanel is not null || portrait.Image is not null || window.Icon is not null, "critter: an image or portrait");

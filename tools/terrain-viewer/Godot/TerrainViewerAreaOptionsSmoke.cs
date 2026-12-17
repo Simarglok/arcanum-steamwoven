@@ -119,7 +119,7 @@ public partial class ViewerToolsApp
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 }
             }
-            string[] Controls() => [.. _mainMenuPanel!.ControlsForSelfTest];
+            string[] Controls() => [.. _mainMenuPanel!.ControlsForSelfTest()];
 
             Require(_arguments?.MainMenu == true && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Main && CurrentAreaMap == 1,
                 "the menu is open over the start map (run with --main-menu true)");
@@ -130,24 +130,24 @@ public partial class ViewerToolsApp
                 "an automated run starts at the original's defaults, with no file or only the isolated test file, nothing saved");
             Choose(12);
             var texts = _mainMenu!.OptionsTexts;
-            Require(_mainMenu.Window == AreaMenuWindow.Options && texts.FromGame && _mainMenuPanel!.HeaderForSelfTest == "Options: Game",
-                $"Options opened the options window with the game's texts: {texts.Detail} {_mainMenuPanel?.HeaderForSelfTest}");
+            Require(_mainMenu.Window == AreaMenuWindow.Options && texts.FromGame && _mainMenuPanel!.HeaderForSelfTest() == "Options: Game",
+                $"Options opened the options window with the game's texts: {texts.Detail} {_mainMenuPanel?.HeaderForSelfTest()}");
             var panel = _mainMenuPanel!;
             // ARC-UI-059: the page buttons are the art's labels (no letters, as the original's) at the window's own points; 33 is the
             // installed Morph30 font's height (MW4).
-            var art = panel.ArtForSelfTest;
-            var places = art.ButtonsForSelfTest;
-            Require(panel.ArtMode && _menuArtContent is { ArtReady: true } && panel.ButtonsForSelfTest.SequenceEqual(["Game", "Video", "Sound", "Done"]),
-                "the options window shows the game's art and page labels: " + _menuArtContent?.Detail + " " + string.Join("|", panel.ButtonsForSelfTest));
+            var art = panel._art;
+            var places = art.ButtonsForSelfTest();
+            Require(panel.ArtMode && _menuArtContent is { ArtReady: true } && panel.ButtonsForSelfTest().SequenceEqual(["Game", "Video", "Sound", "Done"]),
+                "the options window shows the game's art and page labels: " + _menuArtContent?.Detail + " " + string.Join("|", panel.ButtonsForSelfTest()));
             Require(places.Count == 4 && places.Select((place, slot) => place.Y == AreaMenuArtLayout.OptionsFirstButtonY + AreaMenuArtLayout.OptionsButtonStep * slot
                 && place.X + place.Width / 2 == AreaMenuArtLayout.OptionsButtonX && place.Width > 0 && place.Height == 33).All(ok => ok),
                 "the page labels stand centred at (130, 221 + 40 i): " + string.Join(" ", places));
-            Require(art.HoveredForSelfTest == -1, "no page label is lit while the focus is on the first control: " + art.HoveredForSelfTest);
+            Require(art._hovered == -1, "no page label is lit while the focus is on the first control: " + art._hovered);
             Require(Controls().SequenceEqual(["Difficulty: Moderate", "Violence Filter: Off", "Default Combat Mode: Real Time", "Auto Attack: On", "Auto Switch Weapons: Off", "Always Run: Off", "Follower Skills: On", "Rules: Steamwoven"]), "Game page: " + string.Join("|", Controls()));
             // ARC-UI-061: the shown controls take the first slots: four in the first column, the fifth to the eighth in the second (as drawn).
             await Frames(1);
-            Require(art.ControlPlacesForSelfTest.SequenceEqual(Enumerable.Range(0, 8).Select(AreaMenuArtLayout.OptionsSlot)),
-                "the Game page's controls stand in their art at the first slots: " + string.Join(" ", art.ControlPlacesForSelfTest));
+            Require(art.ControlPlacesForSelfTest().SequenceEqual(Enumerable.Range(0, 8).Select(AreaMenuArtLayout.OptionsSlot)),
+                "the Game page's controls stand in their art at the first slots: " + string.Join(" ", art.ControlPlacesForSelfTest()));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } gameCapture)
             {
                 using var image = GetViewport().GetTexture().GetImage();
@@ -248,9 +248,9 @@ public partial class ViewerToolsApp
             var quits = 0;
             _hdPackProblemQuitForSelfTest = () => quits++;
             ShowHdPackProblem("smoke problem text");
-            Require(_hdPackProblemPanel is { IsOpen: true } box && box.MessageForSelfTest == "smoke problem text", "the HD pack problem box opened with its reason");
+            Require(_hdPackProblemPanel is { IsOpen: true } box && box.MessageForSelfTest() == "smoke problem text", "the HD pack problem box opened with its reason");
             _hdPackProblemPanel!.PressContinueForSelfTest();
-            Require(!_hdPackProblemPanel.IsOpen && quits == 0, "Continue closed the box and went on");
+            Require(!_hdPackProblemPanel!.IsOpen && quits == 0, "Continue closed the box and went on");
             ShowHdPackProblem("again");
             _hdPackProblemPanel.PressCloseGameForSelfTest();
             Require(!_hdPackProblemPanel.IsOpen && quits == 1, "Close game asked to quit once");
@@ -265,7 +265,7 @@ public partial class ViewerToolsApp
             // ARC-UI-3902: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame runs between a motion
             // and what it lights, nor between a press and its release.
             GetViewport().PushInput(new InputEventMouseMotion { Position = sound, GlobalPosition = sound });
-            Require(art.HoveredForSelfTest == 2, "the pointer over Sound lights it: " + art.HoveredForSelfTest);
+            Require(art._hovered == 2, "the pointer over Sound lights it: " + art._hovered);
             foreach (var pressed in new[] { true, false })
                 GetViewport().PushInput(new InputEventMouseButton
                 {
@@ -275,8 +275,8 @@ public partial class ViewerToolsApp
             Require(_mainMenu!.Window == AreaMenuWindow.Options && _mainMenu.Page == AreaOptionsPage.Sound && panel.ArtMode
                 && Controls().SequenceEqual(["Effects: 5/10", "Voice: 5/10", "Music: 5/10"]), "a click on Sound showed the Sound page: " + string.Join("|", Controls()));
             await Frames(1);
-            Require(art.ControlPlacesForSelfTest.SequenceEqual([(261, 122), (261, 197), (261, 272)]), "the Sound page's sliders at slots 0..2: "
-                + string.Join(" ", art.ControlPlacesForSelfTest));
+            Require(art.ControlPlacesForSelfTest().SequenceEqual([(261, 122), (261, 197), (261, 272)]), "the Sound page's sliders at slots 0..2: "
+                + string.Join(" ", art.ControlPlacesForSelfTest()));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } soundCapture)
             {
                 await Frames(2);

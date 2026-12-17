@@ -66,16 +66,16 @@ public partial class ViewerToolsApp
 
             // Nothing worn that lights: the canvas holds no carried light of the hero (the critters' lights near it, if any, are the baseline).
             Require(session.QueryHeroLight() == LightEmission.None, "the hero's own kit gives no light before the test");
-            var baseline = _canvas.AreaCarriedForSelfTest?.CarriedLightCount ?? 0;
+            var baseline = _canvas.AreaCarriedForSelfTest()?.CarriedLightCount ?? 0;
 
             // Worn: a large light.
             Require(Wear(wielded.Item with { Light = EquipmentLight.Large }), "the wielded item is worn again with a large light");
             worn = true;
             Require(session.QueryHeroLight() == LightEmission.Large, "the session's hero light is large");
             await Frames();
-            var carried = _canvas.AreaCarriedForSelfTest;
+            var carried = _canvas.AreaCarriedForSelfTest();
             Require(carried is not null && carried.CarriedLightCount == baseline + 1, "the canvas holds the hero's carried light after the item is worn");
-            var placement = _canvas.AreaActorPlacementForSelfTest ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_PLACEMENT");
+            var placement = _canvas._areaActorPlacement ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_PLACEMENT");
             var basis = LightsNow(all, driver) ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_LIGHTING");
             var withoutLight = basis.Actor(placement, pair);
             var withLight = carried!.Actor(placement, pair);
@@ -88,7 +88,7 @@ public partial class ViewerToolsApp
             var chart = all.Chart;
             async Task<int> LitPixelNearHero(StationaryLightLattice shownLattice, string when)
             {
-                var at = _canvas.AreaActorPlacementForSelfTest ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_PLACEMENT");
+                var at = _canvas._areaActorPlacement ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_PLACEMENT");
                 var hero = TerrainGeometry.Project(checked((int)at.MapX!.Value), checked((int)at.MapY!.Value));
                 var centre = (X: hero.X + (at.InstanceOffsetX ?? 0) + 40d, Y: hero.Y + (at.InstanceOffsetY ?? 0) + 20d);
                 var tried = 0;
@@ -116,13 +116,13 @@ public partial class ViewerToolsApp
                 catch (InvalidOperationException) { }
             }
             Require(far is not null, "a cell the hero can stand on about 14 cells from its start");
-            var texture = _canvas.AreaCarriedTextureForSelfTest ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_TEXTURE");
+            var texture = _canvas.AreaCarriedTextureForSelfTest() ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_TEXTURE");
             AreaSmokePlace(map, far!.Value);
             await Frames();
-            var moved = _canvas.AreaCarriedForSelfTest?.CarriedLattice(pair) ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_LATTICE_MOVED");
+            var moved = _canvas.AreaCarriedForSelfTest()?.CarriedLattice(pair) ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_LATTICE_MOVED");
             Require((moved.FirstColumn, moved.FirstRow) != (lattice.FirstColumn, lattice.FirstRow), "the carried lattice stands elsewhere after the hero stands elsewhere");
             // ARC-RENDER-3427: the moved lattice is written into the shown textures while their size holds it, and the terrain still reads it.
-            var movedTexture = _canvas.AreaCarriedTextureForSelfTest ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_TEXTURE_MOVED");
+            var movedTexture = _canvas.AreaCarriedTextureForSelfTest() ?? throw new InvalidOperationException("AREA_WORN_LIGHT_NO_TEXTURE_MOVED");
             var (width, height) = AreaCarriedTexels.Size(texture.Size.X, texture.Size.Y, moved.Columns, moved.Rows);
             Require(movedTexture.Size == new Vector2I(width, height) && width % AreaCarriedTexels.Step == 0 && height % AreaCarriedTexels.Step == 0,
                 $"the carried textures have the size the moved lattice asks for ({texture.Size} -> {movedTexture.Size}, lattice {moved.Columns}x{moved.Rows})");
@@ -135,14 +135,14 @@ public partial class ViewerToolsApp
 
             // The lighting off draws none; on again, it is back; taken off, it is gone.
             driver.Enabled = false; PushAreaAmbient(); await Frames();
-            Require(_canvas.AreaCarriedForSelfTest is null, "the carried light is not drawn with the lighting off");
+            Require(_canvas.AreaCarriedForSelfTest() is null, "the carried light is not drawn with the lighting off");
             driver.Enabled = true; PushAreaAmbient(); await Frames();
-            Require((_canvas.AreaCarriedForSelfTest?.CarriedLightCount ?? 0) == baseline + 1, "the carried light is back with the lighting on");
+            Require((_canvas.AreaCarriedForSelfTest()?.CarriedLightCount ?? 0) == baseline + 1, "the carried light is back with the lighting on");
             Require(Wear(wielded.Item), "the original item is worn again");
             worn = false;
             Require(session.QueryHeroLight() == LightEmission.None, "the hero's light is gone");
             await Frames();
-            Require((_canvas.AreaCarriedForSelfTest?.CarriedLightCount ?? 0) == baseline, "no carried light of the hero is drawn once the item is off");
+            Require((_canvas.AreaCarriedForSelfTest()?.CarriedLightCount ?? 0) == baseline, "no carried light of the hero is drawn once the item is off");
             report = new { Map = _readyMapName, Tried = tried, TexturesKept = kept, Lattice = new { lattice.FirstColumn, lattice.FirstRow, lattice.Columns, lattice.Rows }, Hour = driver.Clock.Hour };
             GD.Print("ARC-DEV-335 native-smoke worn-light PASS " + System.Text.Json.JsonSerializer.Serialize(report));
         }

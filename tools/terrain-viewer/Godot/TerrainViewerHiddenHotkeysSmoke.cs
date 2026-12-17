@@ -39,7 +39,7 @@ public partial class ViewerToolsApp
             Require(rect.Position.IsEqualApprox(At(HotkeyBarRules.HiddenX, HotkeyBarRules.HiddenY)), $"the window at (196, 563): {rect}");
             var slot4 = view.SlotCentreForSelfTest(4);
             Require(slot4.IsEqualApprox(At(HotkeyBarRules.SlotX[4] + 16, HotkeyBarRules.HiddenY + HotkeyBarRules.SlotTop + 16)), $"slot 4 at its place: {slot4}");
-            Require(view.RecentButtonsForSelfTest == 0, "no recent-action or light button");
+            Require(view.RecentButtonsForSelfTest() == 0, "no recent-action or light button");
             var artReady = _hotkeyBarContent is { ReadyCount: > 0 };
             Require(!artReady || view.SlotArtForSelfTest(4) is not null && view.IconForSelfTest(4) is not null && view.Background is not null, "the frame, the skill's icon and the strip's art draw");
             await CaptureHudAsync("f10-hidden-hotkeys", frames);

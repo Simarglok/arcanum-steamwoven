@@ -18,13 +18,13 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaSpellPane : CanvasLayer
 {
-    private PanelContainer _panel = null!;
+    internal PanelContainer _panel = null!;
     private Label _title = null!;
     private Button _weapon = null!;
-    private HFlowContainer _buttons = null!;
-    private IReadOnlyList<AreaSpellChoice> _shown = [];
-    private AreaWeaponSpellPane? _weaponShown;
-    private bool _open, _listInStrip, _concealed;
+    internal HFlowContainer _buttons = null!;
+    internal IReadOnlyList<AreaSpellChoice> _shown = [];
+    internal AreaWeaponSpellPane? _weaponShown;
+    internal bool _open, _listInStrip, _concealed;
 
     /// <summary>A spell button was pressed (the spell's number).</summary>
     public event Action<int>? Activated;
@@ -66,15 +66,6 @@ public partial class AreaSpellPane : CanvasLayer
             if (_open) Rebuild();
         }
     }
-
-    internal bool DrawnForSelfTest => _panel.Visible;
-
-    internal IReadOnlyList<AreaSpellChoice> ShownForSelfTest => _shown;
-
-    /// <summary>ARC-UI-2604 smoke: the pane's rectangle in window pixels.</summary>
-    internal Rect2 PanelRectForSelfTest => _panel.GetGlobalRect();
-
-    internal AreaWeaponSpellPane? WeaponShownForSelfTest => _weaponShown;
 
     public override void _Ready()
     {
@@ -165,13 +156,6 @@ public partial class AreaSpellPane : CanvasLayer
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) return;
         button.AcceptEvent();
         started();
-    }
-
-    /// <summary>ARC-UI-027 smoke: the centre of the shown button of <paramref name="spell"/> (null when none shows).</summary>
-    internal Vector2? SpellButtonCentreForSelfTest(int spell)
-    {
-        var index = _shown.Select((choice, i) => (choice, i)).FirstOrDefault(pair => pair.choice.Spell == spell, (null!, -1)).Item2;
-        return _weaponShown is { Open: true } || _listInStrip || index < 0 || index >= _buttons.GetChildCount() ? null : ((Control)_buttons.GetChild(index)).GetGlobalRect().GetCenter();
     }
 
     internal void PressForSelfTest(int spell) => Activated?.Invoke(spell);

@@ -1,0 +1,39 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Hd;
+using Arcanum.Data.Lighting;
+using Arcanum.Data.Terrain;
+using Arcanum.Presentation;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+/// <summary>ARC-DEV-4720: what the smoke stages and the self-test read from <see cref="TerrainCanvas"/>; kept out of the player's game.</summary>
+internal static class TerrainCanvasProbes
+{
+    /// <summary>The highlight command drawn by the current submission (smoke seam), or null.</summary>
+    internal static AreaDrawCommand? AreaHighlightDrawnForSelfTest(this TerrainCanvas self) => self.Current(ref self._areaHighlightDrawn);
+
+    /// <summary>The ring commands drawn by the current submission (smoke seam), or null for a ring not drawn.</summary>
+    internal static (AreaDrawCommand? Under, AreaDrawCommand? Over) AreaRingDrawnForSelfTest(this TerrainCanvas self) => self.Current(ref self._areaRingDrawn);
+
+    /// <summary>ARC-DEV-335 smoke seams: the lighting with the hero's carried light of the last submission (null: none) and the hero's placement.</summary>
+    internal static AreaLocalLighting? AreaCarriedForSelfTest(this TerrainCanvas self) => self.Current(ref self._areaCarriedNow);
+
+    /// <summary>ARC-RENDER-3427 smoke seam: the carried lattice's lighter texture of the last submission and its size (null: none).</summary>
+    internal static (ImageTexture Lighter, Vector2I Size)? AreaCarriedTextureForSelfTest(this TerrainCanvas self)
+    {
+            self.EnsureAreaView();
+            return self._areaCarriedBinding is { } shown && self._areaCarriedLattice is { } held ? (shown.Lighter, held.Size) : null;
+        }
+
+    /// <summary>The world destinations of the drawn character and object items, in draw order, as
+    /// a count and a SHA-256 prefix (ARC-UI-006 invariance: equal under Legacy and HD).</summary>
+    internal static string DrawnDestinationsForSelfTest(this TerrainCanvas self)
+    {
+        self.EnsureAreaView();
+        var items = self.GetChildren().OfType<AreaDrawItem>().Where(item => item.Visible && item.Command?.Identity is not null).ToArray();
+        var text = string.Join(";", items.Select(item => $"{item.Command!.Identity}@{item.Command.Destination.X},{item.Command.Destination.Y},{item.Command.Destination.Width},{item.Command.Destination.Height}"));
+        return $"{items.Length} items {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16]}";
+    }
+}

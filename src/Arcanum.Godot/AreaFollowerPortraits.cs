@@ -94,7 +94,7 @@ public partial class AreaArtBar : Control
 /// </summary>
 public partial class AreaFollowerPortraits : CanvasLayer
 {
-    private sealed record Entry(int Slot, Button Button, ColorRect Back, TextureRect Frame, TextureRect Portrait, AreaArtLabel Initials, ColorRect Tint,
+    internal sealed record Entry(int Slot, Button Button, ColorRect Back, TextureRect Frame, TextureRect Portrait, AreaArtLabel Initials, ColorRect Tint,
         AreaArtBar Health, AreaArtBar Fatigue);
 
     // ARC-UI-2795 (exe 0x56B970, fonts built at 0x56A4BD): the rows are art 229 (Flare12Font) in white, mid grey when greyed and (255, 210, 0) under the pointer (the font 0x67BB5C).
@@ -118,18 +118,18 @@ public partial class AreaFollowerPortraits : CanvasLayer
     private AreaArtFontFace? _menuFont;
     private readonly List<AreaArtLabel> _chromeWords = [];
 
-    private Control _root = null!;
-    private Control _menu = null!;
+    internal Control _root = null!;
+    internal Control _menu = null!;
     private string? _menuEntity;
     private string _signature = "";
-    private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
-    private readonly List<(FollowerMenuItem Item, Control Row, bool Greyed)> _menuRows = [];
-    private IReadOnlyList<(string Entity, string Label, AreaLife? Life, Texture2D? Portrait)> _followers = [];
-    private IReadOnlyDictionary<int, Texture2D> _art = new Dictionary<int, Texture2D>();
-    private bool _panelShown = true;
-    private int _offset;
-    private Button? _toggle, _up, _down;
-    private TextureRect? _toggleArt, _upArt, _downArt;
+    internal readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+    internal readonly List<(FollowerMenuItem Item, Control Row, bool Greyed)> _menuRows = [];
+    internal IReadOnlyList<(string Entity, string Label, AreaLife? Life, Texture2D? Portrait)> _followers = [];
+    internal IReadOnlyDictionary<int, Texture2D> _art = new Dictionary<int, Texture2D>();
+    internal bool _panelShown = true;
+    internal int _offset;
+    internal Button? _toggle, _up, _down;
+    internal TextureRect? _toggleArt, _upArt, _downArt;
     private Vector2 _menuOrigin;
     private int _menuSlot;
     /// <summary>The width of a frame's bars, in the original's pixels (the bar art's).</summary>
@@ -158,71 +158,14 @@ public partial class AreaFollowerPortraits : CanvasLayer
     /// <summary>ARC-UI-1786 (FP8): the rows' words from <c>mes\follower_ui.mes</c>; a row whose message is missing is not drawn. Null (nothing read yet) draws the project's English words.</summary>
     public AreaFollowerMenuTexts? MenuTexts { get; set; }
 
-    private string? _hovered;
+    internal string? _hovered;
 
     internal IReadOnlyList<string> EntitiesForSelfTest { get; private set; } = [];
     private const string EntityMeta = "follower_entity";
 
-    /// <summary>The screen centre of a follower's frame, or of an item of the open menu, for the native smoke's mouse presses.</summary>
-    internal Vector2? PortraitCentreForSelfTest(string entity) =>
-        _entries.TryGetValue(entity, out var entry) ? CentreOf(entry.Button) : null;
-    /// <summary>A follower frame's bar fills (in the original's pixels), whether its health bar is the poisoned one, and its red tint.</summary>
-    internal (int Health, int Fatigue, bool Poisoned, bool Tinted)? BarsForSelfTest(string entity) =>
-        _entries.TryGetValue(entity, out var entry)
-            ? (entry.Health.Filled, entry.Fatigue.Filled, entry.Health.FillColor == AreaLifeBar.PoisonedHealthColor, entry.Tint.Visible)
-            : null;
-    /// <summary>ARC-UI-3060: how many rectangles each of a follower frame's two bars made by code in its last draw (<see cref="AreaThinBarCode"/>, under the HD option); 0 when it drew its art or nothing.</summary>
-    internal (int Health, int Fatigue)? BarCodeRectsForSelfTest(string entity) =>
-        _entries.TryGetValue(entity, out var entry) ? (entry.Health.CodeRectsForSelfTest, entry.Fatigue.CodeRectsForSelfTest) : null;
-    /// <summary>A follower frame's art: the frame art drawn, the portrait texture (null none), the bars' art numbers, and its and
-    /// the portrait's window rectangles.</summary>
-    internal (bool Frame, Texture2D? Portrait, int? HealthArt, int? FatigueArt, Rect2 Rect, Rect2 PortraitRect)? FrameForSelfTest(string entity) =>
-        _entries.TryGetValue(entity, out var entry)
-            ? (entry.Frame.Texture is not null, entry.Portrait.Visible ? entry.Portrait.Texture : null, entry.Health.Art, entry.Fatigue.Art,
-                entry.Button.GetGlobalRect(), entry.Portrait.GetGlobalRect())
-            : null;
-    /// <summary>The follower whose portrait the pointer rests on now (null none), as the strip's hover tracks it.</summary>
-    internal string? HoveredForSelfTest => _hovered;
-    internal Vector2? MenuItemCentreForSelfTest(FollowerMenuItem item) =>
-        _menuRows.Where(row => row.Item == item).Select(row => (Vector2?)CentreOf(row.Row)).FirstOrDefault();
-    /// <summary>ARC-UI-1736: a row of the open menu is greyed (FP8), null when no menu is open.</summary>
-    internal FollowerMenuRowState? MenuRowStateForSelfTest(FollowerMenuItem item) =>
-        _menuRows.Where(row => row.Item == item).Select(row => (FollowerMenuRowState?)(row.Greyed ? FollowerMenuRowState.Greyed : FollowerMenuRowState.Normal)).FirstOrDefault();
-    /// <summary>ARC-UI-1786: the word an open menu's row draws, null when the row is not drawn (its message is missing).</summary>
-    internal string? MenuRowTextForSelfTest(FollowerMenuItem item) =>
-        _menuRows.Where(row => row.Item == item).Select(row => row.Row.GetChildren().OfType<AreaArtLabel>().FirstOrDefault()?.Text).FirstOrDefault();
-    /// <summary>ARC-UI-1736: a menu row's size in the menu's own pixels (FP8: 118 × 15).</summary>
-    internal Vector2? MenuRowSizeForSelfTest(FollowerMenuItem item) => _menuRows.Where(row => row.Item == item).Select(row => (Vector2?)row.Row.Size).FirstOrDefault();
-    /// <summary>ARC-UI-1736: the open menu's rectangle on the screen and its rows' count (FP7, FP8).</summary>
-    internal (Rect2 Rect, int Rows, bool Art)? MenuForSelfTest => _menu.Visible ? (RectOf(_menu), _menuRows.Count, _art.ContainsKey(AreaFollowerPanelRules.MenuArt)) : null;
-    /// <summary>ARC-UI-1736: whether the panel is shown (the show/hide flag, FP5), the scroll offset, the followers' count and the show/hide button's and the arrows' art.</summary>
-    internal (bool Shown, int Offset, int Count, int? ToggleArt, int? UpArt, int? DownArt) PanelForSelfTest =>
-        (_panelShown, _offset, _followers.Count, _toggle is null ? null : AreaFollowerPanelRules.ToggleArt(_panelShown),
-            _up is null ? null : AreaFollowerPanelRules.UpArtAt(_offset), _down is null ? null : AreaFollowerPanelRules.DownArtAt(_offset, _followers.Count));
-    /// <summary>ARC-UI-1736: the screen centre of the show/hide button, the up arrow or the down arrow (null when it is not there).</summary>
-    internal Vector2? ButtonCentreForSelfTest(string which) =>
-        (which switch { "toggle" => _toggle, "up" => _up, "down" => _down, _ => null }) is { } button ? CentreOf(button) : null;
-    /// <summary>ARC-UI-1785: the window rectangle (the original's pixels) of the show/hide button, the up arrow or the down arrow (null when it is not there).</summary>
-    internal Rect2? ButtonRectForSelfTest(string which) =>
-        (which switch { "toggle" => _toggle, "up" => _up, "down" => _down, _ => null }) is { } button ? new Rect2(button.Position, button.Size) : null;
-    /// <summary>ARC-UI-2284: the window rectangle (device pixels, under the panel's scale) of the show/hide button, the up arrow or the down arrow (null when it is not there).</summary>
-    internal Rect2? ButtonScreenRectForSelfTest(string which) =>
-        (which switch { "toggle" => _toggle, "up" => _up, "down" => _down, _ => null }) is { } button ? RectOf(button) : null;
-    /// <summary>ARC-UI-2284: gives the panel no art, as a panel that was made after the art was read and missed it (for the smoke).</summary>
-    internal void UnbindArtForSelfTest() => Bind(new Dictionary<int, Texture2D>());
-    /// <summary>ARC-UI-1736: whether a button's art was drawn (the art read), by "toggle", "up", "down".</summary>
-    internal bool? ButtonArtForSelfTest(string which) =>
-        which switch { "toggle" => _toggle is null ? null : _toggleArt?.Texture is not null, "up" => _up is null ? null : _upArt?.Texture is not null,
-            "down" => _down is null ? null : _downArt?.Texture is not null, _ => null };
-
-    /// <summary>The whole factor the panel is drawn at (the interface bars').</summary>
-    internal float ScaleForSelfTest => _root.Scale.X;
-    /// <summary>ARC-UI-2510: the window position of the screen's top left the panel is drawn from (the self-test).</summary>
-    internal Vector2 OriginForSelfTest => _root.Position;
-
     // The screen rectangle and centre of a control under the panel's scale (Control.GetGlobalRect ignores the scale).
-    private static Rect2 RectOf(Control control) { var transform = control.GetGlobalTransform(); return new(transform.Origin, transform.BasisXform(control.Size)); }
-    private static Vector2 CentreOf(Control control) => RectOf(control).GetCenter();
+    internal static Rect2 RectOf(Control control) { var transform = control.GetGlobalTransform(); return new(transform.Origin, transform.BasisXform(control.Size)); }
+    internal static Vector2 CentreOf(Control control) => RectOf(control).GetCenter();
 
     /// <summary>The window x of the frames' right edge while any is shown, else 0: the diagnostic HUD starts right of it.</summary>
     public float RightEdge => Visible && _entries.Count > 0
@@ -280,9 +223,6 @@ public partial class AreaFollowerPortraits : CanvasLayer
     internal float DeviceScale() =>
         _root is null || !GodotObject.IsInstanceValid(_root) ? 1f
             : _root.IsInsideTree() ? _root.GetGlobalTransformWithCanvas().Scale.X * GetViewport().GetStretchTransform().Scale.X : _root.Scale.X;
-
-    /// <summary>ARC-UI-1817: the interface texture of an art number the panel was bound with (null without it), for the native smoke.</summary>
-    internal HdInterfaceTexture? TextureForSelfTest(int art) => _art.GetValueOrDefault(art) as HdInterfaceTexture;
 
     // The frames are painted again when the device scale changes (the textures ask for it at every draw, but a parent's scale change draws nothing by itself).
     private float _drawnScale;

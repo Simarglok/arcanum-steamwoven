@@ -68,7 +68,7 @@ public partial class ViewerToolsApp
             AreaSmokeFramesUntilConversation(); Require(ConversationOpen, "a conversation with the NPC opened: " + _conversationNotice);
             var joined = session.ForceJoinParty(session.Version, template.Entity);
             Require(joined.Disposition != GameSessionDisposition.Rejected, "joined: " + joined.Failure);
-            for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!._leave.EmitSignal(BaseButton.SignalName.Pressed);
             Require(!ConversationOpen, "the conversation closed");
             Require(_areaCompanions?.Companions.SingleOrDefault(c => c.Entity == template.Entity) is { Standing: CompanionStanding.Following },
                 "the NPC is a following companion: " + _areaCompanions?.Status());

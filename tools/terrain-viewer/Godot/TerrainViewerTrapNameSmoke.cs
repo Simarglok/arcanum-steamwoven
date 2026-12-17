@@ -20,8 +20,8 @@ public partial class ViewerToolsApp
         {
             PostMessage(AreaMessageEntry.Text(AreaMessageKind.Message, "A message just before the hover"), "trap name smoke");
             var entry = AreaMessageEntry.TrapName(name)!;
-            void Drawn(AreaMessageLogView view, string where) => Require(view.ShownKindForSelfTest == AreaMessageKind.Name && view.ShownTextForSelfTest == name
-                && view.DrawnTextsForSelfTest == 1 && view.IconForSelfTest is null, $"{where}: {view.ShownKindForSelfTest} '{view.ShownTextForSelfTest}' icon {view.IconForSelfTest}");
+            void Drawn(AreaMessageLogView view, string where) => Require(view.ShownKindForSelfTest() == AreaMessageKind.Name && view.ShownTextForSelfTest() == name
+                && view.DrawnTextsForSelfTest() == 1 && view.IconForSelfTest() is null, $"{where}: {view.ShownKindForSelfTest()} '{view.ShownTextForSelfTest()}' icon {view.IconForSelfTest()}");
             Require(_messageLog.ShowItem(entry), "the log takes the name at once");
             _gameBarPanel!.MessageLog.Render();
             Drawn(_gameBarPanel.MessageLog, "the shown bar");
@@ -31,7 +31,7 @@ public partial class ViewerToolsApp
             DrawMessagePopup(entry);
             await frames(2);
             Require(_messagePopup.Up && _messagePopupView is { Visible: true }, "the popup is up");
-            Drawn(_messagePopupView!.MessageForSelfTest, "the popup");
+            Drawn(_messagePopupView!._message, "the popup");
             await CaptureHudAsync($"{capture}-popup", frames);
         }
         finally

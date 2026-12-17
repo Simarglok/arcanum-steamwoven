@@ -168,10 +168,10 @@ public partial class ViewerToolsApp
                     lastIndex = _heroDeath.Index;
                     var slide = _heroDeath.Slide!;
                     Require(_heroDeathPanel is { PictureShown: true } && _deathMusic is not null, $"{label}: slide {slide.Id}: its picture is on the screen and the slides' music plays");
-                    var size = _heroDeathPanel!.PictureSizeForSelfTest ?? Vector2I.Zero;
+                    var size = _heroDeathPanel!.PictureSizeForSelfTest() ?? Vector2I.Zero;
                     Require(size.X > 0 && size.Y > 0, $"{label}: slide {slide.Id}: the installed picture {slide.Image} was read ({size})");
                     var inMs = await Until(() => _heroDeath.Stage == AreaDeathStage.Slide, 6, $"{label}: slide {slide.Id} faded in");
-                    Require(_heroDeathPanel.Veil == 0, $"{label}: slide {slide.Id}: clear after the fade in");
+                    Require(_heroDeathPanel!.Veil == 0, $"{label}: slide {slide.Id}: clear after the fade in");
                     var voice = _deathVoice is { } handle && _audio?.Volume(handle) is not null;
                     if (capture is not null) await Shoot($"{label}-slide-{shown.Count + 1:00}-{slide.Id}");
                     Require(!_heroDeathPanel.AsksInArt, $"{label}: slide {slide.Id}: an end game asks nothing");

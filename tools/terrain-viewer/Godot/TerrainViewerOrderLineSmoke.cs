@@ -44,10 +44,10 @@ public partial class ViewerToolsApp
 
         await Press(Key.Enter);
         await Frames();
-        var art = OrderLineViewForSelfTest?.BackgroundForSelfTest;
+        var art = OrderLineViewForSelfTest?.BackgroundForSelfTest();
         fact("Enter opens bar mode 7: the line over the strip with art 291 and an empty text (one space), caret at 0",
-            _orderLine.IsOpen && OrderLineViewForSelfTest is { } && OrderLineViewForSelfTest.TextForSelfTest == " " && _orderLine.Caret == 0 && (art is not null || _gameBarContent?.Art.ContainsKey(OrderLine.BackgroundArt) != true),
-            $"open {_orderLine.IsOpen} view {OrderLineViewForSelfTest is not null} text '{OrderLineViewForSelfTest?.TextForSelfTest}' art {art is not null} (input open {OrderInputOpen}, bars {_gameBarPanel?.Visible}, fonts {TextFonts() is not null}, focused {_worldFocused}, ui focus {WorldUiFocus}, panel {PanelOutsideStackOpen})");
+            _orderLine.IsOpen && OrderLineViewForSelfTest is { } && OrderLineViewForSelfTest.TextForSelfTest() == " " && _orderLine.Caret == 0 && (art is not null || _gameBarContent?.Art.ContainsKey(OrderLine.BackgroundArt) != true),
+            $"open {_orderLine.IsOpen} view {OrderLineViewForSelfTest is not null} text '{OrderLineViewForSelfTest?.TextForSelfTest()}' art {art is not null} (input open {OrderInputOpen}, bars {_gameBarPanel?.Visible}, fonts {TextFonts() is not null}, focused {_worldFocused}, ui focus {WorldUiFocus}, panel {PanelOutsideStackOpen})");
 
         await Type(name + " waitx");
         await Press(Key.Backspace);
@@ -56,8 +56,8 @@ public partial class ViewerToolsApp
         for (var back = 0; back < 3; back++) await Press(Key.Backspace);
         await Frames();
         var expected = name + " wait";
-        fact("typed characters and Backspace edit the text the strip draws", _orderLine.Text == expected && OrderLineViewForSelfTest?.TextForSelfTest == expected,
-            $"text '{_orderLine.Text}' drawn '{OrderLineViewForSelfTest?.TextForSelfTest}'");
+        fact("typed characters and Backspace edit the text the strip draws", _orderLine.Text == expected && OrderLineViewForSelfTest?.TextForSelfTest() == expected,
+            $"text '{_orderLine.Text}' drawn '{OrderLineViewForSelfTest?.TextForSelfTest()}'");
 
         await Shot("after");
         var before = _areaSession!.QueryCompanion(follower).Standing;

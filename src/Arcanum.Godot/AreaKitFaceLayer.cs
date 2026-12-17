@@ -12,7 +12,7 @@ internal sealed partial class AreaKitFaceLayer : Control
     /// <summary>One face to draw: the art it stands for, its texture and its rectangle in the view's units.</summary>
     internal readonly record struct Item(int Art, Texture2D Texture, Rect2 Rect);
 
-    private Item[] _items = [];
+    internal Item[] _items = [];
 
     internal AreaKitFaceLayer()
     {
@@ -20,9 +20,6 @@ internal sealed partial class AreaKitFaceLayer : Control
         MouseFilter = MouseFilterEnum.Ignore;
         TextureFilter = TextureFilterEnum.Linear;
     }
-
-    /// <summary>The faces the layer shows now, in the order given, for the self-test.</summary>
-    internal IReadOnlyList<Item> ShownForSelfTest => _items;
 
     /// <summary>Shows exactly <paramref name="items"/> (none: the layer draws nothing).</summary>
     internal void Show(IReadOnlyList<Item> items)

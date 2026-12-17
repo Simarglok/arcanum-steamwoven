@@ -67,7 +67,7 @@ public partial class ViewerToolsApp
             Tap(Key.Space);
             // ARC-UI-1114: the combat HUD (action-point lamps, turn-order list) is drawn while a round runs; this stage reads it.
             _combatHudForSelfTest = true;
-            _combatHudFontForSelfTest = TextFonts()?.Text ?? AreaArtFontFace.SyntheticForSelfTest(); // the game's own font when it read
+            _combatHudFontForSelfTest = TextFonts()?.Text ?? AreaArtFontFaceProbes.SyntheticForSelfTest(); // the game's own font when it read
             // ARC-UI-1888: ARC_AREA_HUD_BARS=1 draws the interface bars of the game's art (the lamp panel then draws the game's own art over them; the readbacks make the graphics composite).
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_HUD_BARS") == "1") _gameBarForSelfTest = true;
             // ARC_AREA_HUD_CAPTURE=<ignored path prefix> saves readbacks of the HUD for the graphics composite (never committed).
@@ -80,7 +80,7 @@ public partial class ViewerToolsApp
                 using var image = GetViewport().GetTexture().GetImage();
                 Require(image.SavePng($"{hudCapture}-{name}.png") == Error.Ok, "capture saved");
             }
-            ActionPointLamp[] HudLamps() { RefreshCombatHud(); return _combatHud?.LampsForSelfTest ?? throw new InvalidOperationException("ARC-UI-1114 smoke: the combat HUD is not drawn"); }
+            ActionPointLamp[] HudLamps() { RefreshCombatHud(); return _combatHud?.LampsForSelfTest() ?? throw new InvalidOperationException("ARC-UI-1114 smoke: the combat HUD is not drawn"); }
             Tap(Key.R);
             FramesUntil(HeroTurn, 20);
             Require(HeroInCombatMode && HeroTurn(), "R began a round that reached the hero: " + _combatModeNotice);
@@ -89,8 +89,8 @@ public partial class ViewerToolsApp
             var lit = Math.Min(grant, ActionPointRules.LampCount);
             var points = HudLamps();
             Require(points.Count(l => l == ActionPointLamp.Left) == lit && points.Count(l => l != ActionPointLamp.Off) == lit, $"ARC-UI-1114: {lit} lamps for {grant} points: " + string.Join(",", points));
-            var rowTexts = _combatHud!.RowTextsForSelfTest;
-            Require(!session.Rules.Interface.TurnOrderListHidden && _combatHud.ListShownForSelfTest && rowTexts.Count(t => t.StartsWith("> ", StringComparison.Ordinal)) == 1 && rowTexts.Contains("> Hero")
+            var rowTexts = _combatHud!.RowTextsForSelfTest();
+            Require(!session.Rules.Interface.TurnOrderListHidden && _combatHud!.ListShownForSelfTest() && rowTexts.Count(t => t.StartsWith("> ", StringComparison.Ordinal)) == 1 && rowTexts.Contains("> Hero")
                 && rowTexts[0] == $"Round {Round().Turn}", "ARC-UI-1114: the list marks the hero: " + string.Join("|", rowTexts));
             // The hover preview of a walk one cell away: the check stores 2 as the pending cost, so the lamps show the points left and the cost.
             HoverIndex();
@@ -106,10 +106,10 @@ public partial class ViewerToolsApp
             Require(preview.Take(greenLamps).All(l => l == ActionPointLamp.Left) && preview.Skip(greenLamps).Take(orangeLamps).All(l => l == ActionPointLamp.Cost)
                 && preview.Skip(greenLamps + orangeLamps).All(l => l == ActionPointLamp.Off), "ARC-UI-1114: lamps preview the walk's cost: " + string.Join(",", preview));
             // The drawn lamps, not only the computed ones: green first, then orange, inside the window.
-            Require(_combatHud!.LampColorForSelfTest(0) == new Color(0f, 1f, 0f) && (orangeLamps == 0 || _combatHud.LampColorForSelfTest(greenLamps) == new Color(1f, .5f, 0f)),
+            Require(_combatHud!.LampColorForSelfTest(0) == new Color(0f, 1f, 0f) && (orangeLamps == 0 || _combatHud!.LampColorForSelfTest(greenLamps) == new Color(1f, .5f, 0f)),
                 "ARC-UI-1114: the drawn lamps' colours");
-            var panelRect = _combatHud.PlacementForSelfTest.Panel;
-            Require(new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size).Encloses(panelRect) && _combatHud.FirstLampRectForSelfTest.Size.X > 0, $"ARC-UI-1114: the lamp panel is inside the window: {panelRect}");
+            var panelRect = _combatHud!.PlacementForSelfTest().Panel;
+            Require(new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size).Encloses(panelRect) && _combatHud!.FirstLampRectForSelfTest().Size.X > 0, $"ARC-UI-1114: the lamp panel is inside the window: {panelRect}");
             await HudShot("hero-preview");
             // ARC-UI-1888: the original's art panel (synthetic art here: an automated run does not read the game's): the panel, the lamps as the arts of their shares at the
             // table's places (a lit lamp only), the end-turn button, all in one scale; the plain controls hide.
@@ -126,25 +126,25 @@ public partial class ViewerToolsApp
             };
             _combatHudStamp = null; RefreshCombatHud();
             GD.Print($"ARC-UI-1888 lamp panel art {(plain ? "plain controls" : realArt ? "from the game" : "synthetic")}");
-            if (plain) { Require(!_combatHud.ArtShownForSelfTest && !_combatHud.EndTurnShownForSelfTest, "ARC-UI-1888: no art, no art panel"); await HudShot("hero-preview-plain"); }
+            if (plain) { Require(!_combatHud!.ArtShownForSelfTest() && !_combatHud!.EndTurnShownForSelfTest(), "ARC-UI-1888: no art, no art panel"); await HudShot("hero-preview-plain"); }
             else {
-            Require(_combatHud.ArtShownForSelfTest && _combatHud.EndTurnShownForSelfTest, "ARC-UI-1888: the art panel is drawn");
+            Require(_combatHud!.ArtShownForSelfTest() && _combatHud!.EndTurnShownForSelfTest(), "ARC-UI-1888: the art panel is drawn");
             // A control's global rectangle holds its own (unscaled) size and its position in window pixels: the bars' whole factor scales the positions, not the sizes.
             var factor = AreaGameBarPanel.ScreenFactor(GetViewport().GetVisibleRect().Size);
-            var origin = _combatHud.PanelArtRectForSelfTest.Position;
-            Require(_combatHud.PanelArtRectForSelfTest.Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.PanelWidth, AreaCombatLampLayout.PanelHeight)), $"ARC-UI-1888: the panel keeps the original's size: {_combatHud.PanelArtRectForSelfTest}");
-            var shareArt = _combatHud.LampsForSelfTest!.Select(l => AreaCombatLampLayout.LampArt(l) ?? -1).ToArray();
+            var origin = _combatHud!.PanelArtRectForSelfTest().Position;
+            Require(_combatHud!.PanelArtRectForSelfTest().Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.PanelWidth, AreaCombatLampLayout.PanelHeight)), $"ARC-UI-1888: the panel keeps the original's size: {_combatHud!.PanelArtRectForSelfTest()}");
+            var shareArt = _combatHud!.LampsForSelfTest()!.Select(l => AreaCombatLampLayout.LampArt(l) ?? -1).ToArray();
             for (var i = 0; i < ActionPointRules.LampCount; i++)
             {
-                Require(_combatHud.LampArtNumberForSelfTest(i) == shareArt[i], $"ARC-UI-1888: lamp {i} draws art {shareArt[i]}, drew {_combatHud.LampArtNumberForSelfTest(i)}");
+                Require(_combatHud!.LampArtNumberForSelfTest(i) == shareArt[i], $"ARC-UI-1888: lamp {i} draws art {shareArt[i]}, drew {_combatHud!.LampArtNumberForSelfTest(i)}");
                 if (shareArt[i] < 0) continue;
-                var rect = _combatHud.LampArtRectForSelfTest(i);
+                var rect = _combatHud!.LampArtRectForSelfTest(i);
                 Require(rect.Position.IsEqualApprox(origin + new Vector2(AreaCombatLampLayout.LampX[i], AreaCombatLampLayout.LampY) * factor)
                     && rect.Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.LampWidth, AreaCombatLampLayout.LampHeight)), $"ARC-UI-1888: lamp {i} at the table's place: {rect}");
             }
-            var button = _combatHud.EndTurnRectForSelfTest;
+            var button = _combatHud!.EndTurnRectForSelfTest();
             Require(button.Position.IsEqualApprox(origin + new Vector2(AreaCombatLampLayout.EndTurnX, AreaCombatLampLayout.EndTurnY) * factor)
-                && button.Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.EndTurnWidth, AreaCombatLampLayout.EndTurnHeight)) && _combatHud.EndTurnFrameForSelfTest == 0, $"ARC-UI-1888: the end-turn button at its place: {button}");
+                && button.Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.EndTurnWidth, AreaCombatLampLayout.EndTurnHeight)) && _combatHud!.EndTurnFrameForSelfTest() == 0, $"ARC-UI-1888: the end-turn button at its place: {button}");
             await HudShot("hero-preview-art");
             // ARC-UI-1888, ARC-UI-1821: with ARC_AREA_WINDOW_ART=legacy|hd (and ARC_HD_PACK for hd; the `generated` mode is retired, ARC-UI-3143) the panel's arts are checked in that interface mode: in legacy and hd all five are
             // plain frames; the generated mode is retired (ARC-UI-3143), so all five stay the pack's or the Legacy frames (again in a 1600 x 1200 window).
@@ -152,7 +152,7 @@ public partial class ViewerToolsApp
             {
                 IReadOnlyList<int> checkedArts = AreaCombatLampLayout.ArtNumbers;
                 await WindowArtSmokeAsync("combat-lamps", () => checkedArts.Select(number => _gameBarPanel!.ArtFrame(number)).OfType<HdInterfaceTexture>().ToArray(),
-                    checkedArts, BarDeviceScale, () => _combatHud.ArtShownForSelfTest, new Vector2I(1600, 1200));
+                    checkedArts, BarDeviceScale, () => _combatHud!.ArtShownForSelfTest(), new Vector2I(1600, 1200));
             }
             }
             HoverReleaseForSelfTest(); // the pointer leaves: the pending cost stays (an action that runs no check leaves it, CH4)
@@ -167,8 +167,8 @@ public partial class ViewerToolsApp
                 // The bars are made first (an automated run draws them only when asked): the hidden bar's slots stand on their art.
                 var bars = _gameBarForSelfTest; _gameBarForSelfTest = true; SyncGameBar();
                 _interfaceWindows.Bar.Toggle(); SyncGameBar(); RefreshCombatHud();
-                Require(_combatHud!.GaugeForSelfTest is { } gauge && !_combatHud.LampPanelShownForSelfTest && !_combatHud.EndTurnShownForSelfTest, "ARC-UI-3928: the gauge replaces the lamp panel");
-                var drawn = _combatHud.GaugeForSelfTest!.PixelsForSelfTest!;
+                Require(_combatHud!.GaugeForSelfTest() is { } gauge && !_combatHud!.LampPanelShownForSelfTest() && !_combatHud!.EndTurnShownForSelfTest(), "ARC-UI-3928: the gauge replaces the lamp panel");
+                var drawn = _combatHud!.GaugeForSelfTest()!._pixels!;
                 var shares = ActionPointGaugeRules.Shares(Round().ActionPoints, ActionPointPending);
                 int Count(ActionPointGaugePixel kind) => Enumerable.Range(0, ActionPointGaugeRules.Width).Count(x => drawn[5 * ActionPointGaugeRules.Width + x] == kind);
                 // Worked by hand: a band of w pixels from an even column colours w / 2 of them.
@@ -177,12 +177,12 @@ public partial class ViewerToolsApp
                 var size = GetViewport().GetVisibleRect().Size;
                 var scale = AreaGameBarPanel.ScreenFactor(size);
                 Vector2 At(float x, float y) => new Vector2(AreaGameBarPanel.ScreenLeft(size, scale), size.Y - AreaGameBarLayout.ScreenHeight * scale) + new Vector2(x, y) * scale;
-                Require(_combatHud.GaugeCovers(At(ActionPointGaugeRules.X + 3.5f, ActionPointGaugeRules.Y + 5.5f)) && !_combatHud.GaugeCovers(At(ActionPointGaugeRules.X + 1.5f, ActionPointGaugeRules.Y + 5.5f)),
+                Require(_combatHud!.GaugeCovers(At(ActionPointGaugeRules.X + 3.5f, ActionPointGaugeRules.Y + 5.5f)) && !_combatHud.GaugeCovers(At(ActionPointGaugeRules.X + 1.5f, ActionPointGaugeRules.Y + 5.5f)),
                     "ARC-UI-3928: the drawn pixels take the pointer, the ring does not");
                 Require(_hiddenHotkeys is { Visible: true }, "ARC-UI-3928: the hidden bar's slots show in the round");
                 await HudShot("hidden-gauge");
                 _interfaceWindows.Bar.Toggle(); SyncGameBar(); RefreshCombatHud();
-                Require(_combatHud.GaugeForSelfTest is null && _combatHud.LampPanelShownForSelfTest && _hiddenHotkeys is { Visible: false }, "ARC-UI-3928: the lamp panel returns with the bar");
+                Require(_combatHud.GaugeForSelfTest() is null && _combatHud.LampPanelShownForSelfTest() && _hiddenHotkeys is { Visible: false }, "ARC-UI-3928: the lamp panel returns with the bar");
                 _gameBarForSelfTest = bars; SyncGameBar(); RefreshCombatHud();
             }
 
@@ -203,7 +203,7 @@ public partial class ViewerToolsApp
             Require(swing is not null && paid == TurnBasedRules.AttackCost(session.QueryHeroAttack()!.WeaponSpeed), $"the attack's start charged its action points: {paid} of {unpaid}");
             Tap(Key.Space);
             RefreshCombatHud();
-            Require(_combatHud is { ShownForSelfTest: false } && ActionPointPending == 0, "ARC-UI-1114: the HUD is hidden and the pending cost cleared once the round ends");
+            Require(_combatHud is { } hiddenHud && !hiddenHud.ShownForSelfTest() && ActionPointPending == 0, "ARC-UI-1114: the HUD is hidden and the pending cost cleared once the round ends");
             GD.Print("ARC-COMBAT-020 native-smoke turn-based PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Grant = grant, Hud = "lamps+list+gauge" }));
         }
         finally
