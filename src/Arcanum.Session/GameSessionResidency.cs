@@ -193,15 +193,18 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-AI-2818: where a map-data NPC of the open map's residency stands (its companion cell, else its walked place, else its data cell), in constant time; null without a
-    /// residency of <paramref name="map"/> or for an object that is no NPC row of it. For a reader that needs the original's location field (0x4AD420 measures from it) of an NPC no host row holds.
+    /// ARC-AI-2818: where a map-data NPC of the open map's residency stands, by <c>Resolve</c>'s rule for an NPC row (its companion cell, else for one outside the party its
+    /// walked place, else its data cell), in constant time; null without a residency of <paramref name="map"/>, for an object that is no NPC row of it, and for an NPC
+    /// that is <paramref name="away"/> (its recorded map is another one). For a reader that needs the original's location field (0x4AD420 measures from it) of an NPC no host row holds.
     /// </summary>
-    public CellCoord? QueryResidentNpcCell(SessionMapId map, string entity)
+    public CellCoord? QueryResidentNpcCell(SessionMapId map, string entity, out bool away)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
+        away = false;
         if (Residency(map) is not { } residency || !residency.Rows.TryGetValue(entity, out var row) || row.Kind != SessionResidentKind.Npc) return null;
-        return Placed(map, entity, CompanionCellProperty) ?? Placed(map, entity, SessionNpcPlacement.Property) ?? row.Cell;
+        if (Record(map, entity, AwayMapProperty) is { } gone && gone.Value != map.RuntimeMap && gone.Value is >= 1 and <= int.MaxValue) { away = true; return null; }
+        return Placed(map, entity, CompanionCellProperty) ?? (_party.Order.Contains(entity) ? null : Placed(map, entity, SessionNpcPlacement.Property)) ?? row.Cell;
     }
 
     /// <summary>ARC-DEV-103: closes the open residency (the map closes). False when none was open.
