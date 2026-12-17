@@ -270,7 +270,7 @@ history held about 500 runs of such copies of one template).
   private save folder (the production save path) and takes the roll sequence's position (`GameSessionOwner.QueryRandom`); every later call
   loads that baseline back through the production quick-load path and prints `ARC-DEV-408 stage-reset PREVIOUS -> NEXT: session(loaded from
   the baseline), random(...)`. The load puts back everything the session holds: the hero (cell, combat mode, life), every NPC and its life
-  (a killed or wounded NPC), the party (the barter merchant joins in `life` and `opening`; `companion-click` and `ai-follower` need a free
+  (a killed or wounded NPC), the party (the barter merchant joins in `life` and in the opening talk; `companion-click` and `ai-follower` need a free
   speaker, `pickpocket` a living one), doors, containers, clocks. The roll sequence is restored after the load (`RestoreRandom`), because a
   load does not give the baseline's position back. Limits: (1) what the viewer holds outside the session (its windows, caches, the world
   map's open state) is not reset; (2) the load runs only while the shown window still holds the baseline's hero cell (a map change or a
@@ -310,7 +310,7 @@ history held about 500 runs of such copies of one template).
   lines (the missing stages' own first). A stage whose own `PASS` line is not the whole check also needs the lines of `STAGE_ALSO_PASS` (ARC-DEV-1556): `transfer` needs the carried companion's `PASS` after its own, so a run where no companion joined fails it. The battery's other stages may report `NONE` where the map lacks what they
   need (a whole map has no window to stream), so it vouches only for those two. Before
   anything runs: a stage that needs a hero (`map` and the whole battery, `cast`, `turn-based`, `knockdown`, `ranged`,
-  `container`, `junk`, `hover`, `barter`, `life`, `floaters`, `ai`, `ai-turn-based`, `ai-cast`, `ai-follower`, `premade`, `opening`, `pickpocket`, `loot-worn`, `inv-arrange`, `loot-room`, `transfer`, `follower-home` and the rest of `HERO_STAGES` in `tools/local_dev/smoke.py`) gets
+  `container`, `junk`, `hover`, `barter`, `life`, `floaters`, `ai`, `ai-turn-based`, `ai-cast`, `ai-follower`, `premade`, `pickpocket`, `loot-worn`, `inv-arrange`, `loot-room`, `transfer`, `follower-home` and the rest of `HERO_STAGES` in `tools/local_dev/smoke.py`) gets
   the full chain's hero of that map (`elf-female` on `elven ruins`), else `--hero human-male`, when no `--hero` is
   given, and says so (`SMOKE hero human-male (auto): ...`); with
   `--main-menu` (no hero) it is refused. A menu stage (`menu`, `scene`, `options`, `bar`, `death`, `perf-menu`) needs no
