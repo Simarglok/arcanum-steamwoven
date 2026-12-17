@@ -3,7 +3,7 @@
 The modules are every `tools/local_dev/test_*.py`, every `tools/steamwoven_ui/test_*.py`, the audio probe test (ARC-DEV-3388) and the
 tests of hd_pack (with res095), hd_font, font_pilot and the hostfxr validator (ARC-DEV-4806).
 Those that need numpy, scipy and Pillow run in the private venv of `tools/steamwoven_ui/schematic.py`, made on first use; hd_font runs
-through its own `hd_font.py self-test` (its locked venv) and font_pilot in its own locked venv (`local/font-pilot/runner-venv`), each made once.
+through its own `hd_font.py self-test` (its locked venv) and font_pilot in its own locked venv (the main checkout's `local/font-pilot/venvs/<lock hash>`), each made once.
 
 The root check "all launcher tests" (docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225): one serial
 `unittest discover` took about 250 s, the modules are independent (each builds its own temp folders), so a small pool runs them in
@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
-import fcntl
 import hashlib
 import os
 from pathlib import Path
@@ -31,7 +30,8 @@ DEFAULT_JOBS = 4
 sys.path.insert(0, str(ROOT))
 
 import tools.local_dev  # noqa: E402,F401  ARC-DEV-3829: drops a caller's GIT_DIR before the test processes inherit it
-from tools.steamwoven_ui import schematic  # noqa: E402
+from tools.steamwoven_ui import prompt_library, schematic  # noqa: E402
+from tools.steamwoven_ui import venv_guard  # noqa: E402
 
 TEST_FOLDERS = ("tools/local_dev", "tools/steamwoven_ui", "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
 EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
@@ -72,47 +72,22 @@ def resolve(name: str) -> str:
 
 
 def font_pilot_venv() -> str:
-    """The interpreter of font_pilot's private venv (numpy, Pillow, fontTools from requirements.lock), made once per lock (the caller holds `venv_lock`)."""
-    lock_file = ROOT / "tools" / "font_pilot" / "requirements.lock"
-    environment = venv_path(FONT_PILOT_MODULE)
-    python = environment / "bin" / "python3"
-    stamp = environment / "lock.sha256"
-    lock_sha = hashlib.sha256(lock_file.read_bytes()).hexdigest()
-    environment.parent.mkdir(parents=True, exist_ok=True)
-    if not python.exists() or not stamp.exists() or stamp.read_text().strip() != lock_sha:
-        marker = environment / ".font-pilot-venv"
-        if environment.exists() and not marker.is_file():
-            raise SystemExit(f"run_tests: {environment} exists and was not made by this runner (no {marker.name}); refusing to replace it")
-        print(f"run_tests: installing font_pilot's locked dependencies into {environment}", flush=True)
-        if environment.exists():
-            shutil.rmtree(environment)
-        environment.mkdir(parents=True)
-        marker.write_text("made by tools/local_dev/run_tests.py\n")
-        venv.EnvBuilder(clear=False, with_pip=True).create(environment)
-        install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input",
-                   "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(lock_file)]
-        if subprocess.call(install) != 0:
-            raise SystemExit("run_tests: installing font_pilot's locked dependencies failed (network or an unsupported platform)")
-        stamp.write_text(lock_sha + "\n")
-    return str(python)
+    """The interpreter of font_pilot's private venv (numpy, Pillow, fontTools from requirements.lock), made once per lock hash, atomically."""
+    data = (ROOT / "tools" / "font_pilot" / "requirements.lock").read_bytes()
+    return str(venv_guard.ensure_venv(venv_path(FONT_PILOT_MODULE, data), data, "run_tests", override=bool(os.environ.get("ARCANUM_FONT_PILOT_VENV"))))
 
 
-def venv_path(name: str) -> Path:
-    """Where an own-venv module's venv lives (the same override variables as the tools themselves)."""
-    variable, default = (("ARCANUM_HD_FONT_VENV", "local/hd-font/venv") if name == HD_FONT_MODULE
-                         else ("ARCANUM_FONT_PILOT_VENV", "local/font-pilot/runner-venv"))
-    return ROOT / (os.environ.get(variable) or default)  # a relative override is anchored to the repository, not to the caller's folder
-
-
-@contextlib.contextmanager
-def venv_lock(environment: Path):
-    """One process at a time makes and uses a venv: a lock file `<venv>.lock` beside it (outside the folder a tool may replace, keyed by the
-    resolved path, so two worktrees sharing one override path share the lock), appended to never truncated, held through the tests."""
-    guard_path = environment.resolve().with_name(environment.resolve().name + ".lock")
-    guard_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(guard_path, "a") as guard:
-        fcntl.flock(guard, fcntl.LOCK_EX)
-        yield
+def venv_path(name: str, data: bytes | None = None) -> Path:
+    """Where an own-venv module's venv lives: the same override variables as the tools themselves (a relative one anchored to the repository),
+    else the main checkout's `local/`, one folder per lock hash, so no worktree keeps a venv of its own (ARC-DEV-4808)."""
+    if name == HD_FONT_MODULE:
+        variable, folder, lock = "ARCANUM_HD_FONT_VENV", "hd-font/venvs", ROOT / "tools" / "hd_font" / "requirements.lock"
+    else:
+        variable, folder, lock = "ARCANUM_FONT_PILOT_VENV", "font-pilot/venvs", ROOT / "tools" / "font_pilot" / "requirements.lock"
+    data = lock.read_bytes() if data is None else data
+    if os.environ.get(variable):
+        return ROOT / os.environ[variable]
+    return venv_guard.hashed_venv(prompt_library.main_checkout(ROOT) / "local" / folder, data)
 
 
 def command_for(name: str, python: str) -> tuple[list[str], Path]:
@@ -126,12 +101,11 @@ def command_for(name: str, python: str) -> tuple[list[str], Path]:
 
 def run_module(name: str, python: str) -> tuple[str, int, float, str]:
     started = time.monotonic()
-    with venv_lock(venv_path(name)) if name in OWN_VENV_MODULES else contextlib.nullcontext():
-        if name == FONT_PILOT_MODULE:
-            python = font_pilot_venv()
-        command, cwd = command_for(name, python)
-        extra = {"ARCANUM_HD_FONT_VENV": str(venv_path(name))} if name == HD_FONT_MODULE else {}  # the child gets the same absolute path
-        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **extra})
+    # a hashed venv is immutable once made and made under its own lock by ensure_venv, so no lock is held through the tests
+    if name == FONT_PILOT_MODULE:
+        python = font_pilot_venv()
+    command, cwd = command_for(name, python)
+    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})  # hd_font picks its venv from its own lock read and the inherited override
     return name, done.returncode, time.monotonic() - started, done.stdout + done.stderr
 
 

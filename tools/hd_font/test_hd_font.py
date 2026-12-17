@@ -471,15 +471,33 @@ class CommandTests(unittest.TestCase):
                 self.run_trace(game, out)
             self.assertEqual(victim.read_bytes(), b"keep")
 
+    def test_a_lock_change_between_callers_picks_another_folder(self) -> None:
+        """ARC-DEV-4808: hd_font hashes the lock it reads itself, so a lock that changed after the runner looked gets its own folder."""
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            lock = root / "requirements.lock"
+            seen: list[str] = []
+            with mock.patch.dict(os.environ, {}), mock.patch.object(hd_font, "LOCK", lock), \
+                    mock.patch.object(hd_font.prompt_library, "default_local_root", return_value=root / "steamwoven-ui"), \
+                    mock.patch.object(hd_font.venv_guard, "ensure_venv", side_effect=lambda env, data, *a, **k: seen.append(env) or env / "bin" / "python3"), \
+                    mock.patch.object(hd_font.os, "execve"):
+                os.environ.pop("ARCANUM_HD_FONT_VENV", None)
+                os.environ.pop(hd_font.IN_VENV, None)  # the self-test itself runs inside the venv
+                for text in ("lock A\n", "lock B\n"):
+                    lock.write_text(text)
+                    hd_font.ensure_venv([])
+            self.assertEqual(len(set(seen)), 2)
+            self.assertTrue(all(p.parent == root / "hd-font" / "venvs" for p in seen))
+
     def test_a_foreign_venv_is_not_replaced(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             foreign = Path(temp) / "venv"
             foreign.mkdir()
             (foreign / "pyvenv.cfg").write_text("home = x\n")
-            self.assertFalse(hd_font.replaceable_venv(foreign))
-            (foreign / hd_font.VENV_MARKER).write_text("ours\n")
-            self.assertTrue(hd_font.replaceable_venv(foreign))
-            self.assertTrue(hd_font.replaceable_venv(Path(temp) / "absent"))
+            with self.assertRaises(SystemExit):  # ARC-DEV-4808: an existing folder that is no complete venv for the lock is refused, never removed
+                hd_font.venv_guard.ensure_venv(foreign, hd_font.LOCK.read_bytes(), "hd_font", override=True)
+            self.assertTrue((foreign / "pyvenv.cfg").is_file())
 
     def test_a_foreign_non_empty_folder_is_not_overwritten(self) -> None:
         art, _ = synthetic_font()
