@@ -54,16 +54,16 @@ UNWIRED: dict[int, str] = {}   # none now: the three skill-group tabs (34, 35, 3
 
 # Ring layers over buttons (#4295): {the kit part: the original arts of the buttons it is laid over}. The bottom strip's four round buttons (470-473), the top strip's round button (137), the menu strips' two (321, 323).
 STRICT_RINGS = frozenset({"hardware.hud_top_ring", "hardware.menu_ring"})   # rings over a dark dome: no fallback to the pocket's centre when the brass edge cannot be read (#4390, #4391)
-RINGS = {"hardware.hud_ring": (470, 471, 472, 473), "hardware.hud_top_ring": (137,), "hardware.menu_ring": (321, 323), "hardware.sheet_tab_ring": (34, 35, 36)}
+RINGS = {"hardware.hud_ring": (470, 471, 472, 473), "hardware.hud_top_ring": (137,), "hardware.menu_ring": (321, 323), "hardware.sheet_tab_ring": (34, 35, 36), "hardware.cycle_ring": (757, 758)}
 # ARC-UI-4488: the ring of the character sheet's tabs is lit from the upper left like the original's, so its lower right brass is dark (red 60 to 80 where the other rings' lowest is above 80): its inner edge is read by the half-rise of each ray's own
 # brightness, not by a fixed brass colour, and it has no fallback to the pocket's centre.
 RELATIVE_RINGS = frozenset({"hardware.sheet_tab_ring"})
 # The size in original units of each of those buttons' arts (470-473 and 137 are socketed parts' arts; the menu strips' round buttons are 61 x 61: 146.4 px at 2.4 px a unit).
-BUTTON_UNITS = {470: 39, 471: 39, 472: 39, 473: 39, 137: 23, 321: 61, 323: 61, 34: 39, 35: 39, 36: 39}
+BUTTON_UNITS = {470: 39, 471: 39, 472: 39, 473: 39, 137: 23, 321: 61, 323: 61, 34: 39, 35: 39, 36: 39, 757: 23, 758: 23}
 # Buttons with no plate in the kit (#4391): the menu strips' two round buttons are the pack's frames, whose visible dome (the olive face and its lit rim, up to the black gap) stands up and left of the art's middle. {art: (the dome's centre minus the art's
-# middle, original units)}: the circle fitted to the dome of the pack's 244 px frames over thresholds 10 to 24, idle and pressed (the hover frame is within 0.2 unit); the same numbers as `SteamwovenKitTable.MenuBackDisc` and `MenuNextDisc`
+# middle, original units)}. The follower barter's cycle buttons (757, 758, ARC-UI-4716) have no plate either: their dome is `ring_kit.ORIGINAL_DOME` less the middle of the 23 x 23 art. The menu ones: the circle fitted to the dome of the pack's 244 px frames over thresholds 10 to 24, idle and pressed (the hover frame is within 0.2 unit); the same numbers as `SteamwovenKitTable.MenuBackDisc` and `MenuNextDisc`
 # (a unit test compares them). The art is drawn at its unsnapped place. A ring over such a button is measured against that dome, not the art's rectangle; once a kit plate is drawn there, its own dome is measured instead.
-BUTTON_DOMES = {323: (-1.98, -2.49), 321: (-2.24, -2.86)}
+BUTTON_DOMES = {323: (-1.98, -2.49), 321: (-2.24, -2.86), 757: (-0.08, -0.33), 758: (-0.08, -0.33)}
 # Rings of the lens windows: the lens is in the window's surface, not in the capture, so they are counted and not measured.
 LENS_RINGS = ("hardware.lens_ring", "hardware.lens_ring_filled")
 GRID_PX = 0.5          # the layer is whole device pixels: the opening can stand up to half a pixel from the exact centre on each axis

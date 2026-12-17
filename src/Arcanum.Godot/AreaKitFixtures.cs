@@ -45,10 +45,25 @@ internal static class AreaKitFixtures
     /// <summary>Where <see cref="Draw"/> last laid the fixture <paramref name="id"/> since <see cref="ResetForSelfTest"/>, in units; null when it did not.</summary>
     internal static Rect2? PlaceForSelfTest(string id) => DrawnAt.TryGetValue(id, out var place) ? place : null;
 
+    // Distinct places only, so it stays small in play.
+    private static readonly Dictionary<string, HashSet<Rect2>> DrawnPlaces = [];
+
+    /// <summary>ARC-UI-4716: every place <see cref="Draw"/> laid the fixture <paramref name="id"/> since <see cref="ResetForSelfTest"/>, for a part drawn more than once.</summary>
+    internal static IReadOnlyCollection<Rect2> PlacesForSelfTest(string id) => DrawnPlaces.TryGetValue(id, out var places) ? places : [];
+
+    private static void Keep(string id, Rect2 place)
+    {
+        Drawn.Add(id);
+        DrawnAt[id] = place;
+        if (!DrawnPlaces.TryGetValue(id, out var places)) DrawnPlaces[id] = places = [];
+        places.Add(place);
+    }
+
     internal static void ResetForSelfTest()
     {
         Drawn.Clear();
         DrawnAt.Clear();
+        DrawnPlaces.Clear();
     }
 
     internal static bool Has(string id) => Held.ContainsKey(id) || HeldMenu.ContainsKey(id);
@@ -89,8 +104,7 @@ internal static class AreaKitFixtures
         if (canvas.Material is CanvasItemMaterial { BlendMode: CanvasItemMaterial.BlendModeEnum.PremultAlpha }) texture = Premultiplied(id, texture);
         canvas.DrawTextureRect(texture, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), false);
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), id);
-        Drawn.Add(id);
-        DrawnAt[id] = new Rect2(x, y, units.Width, units.Height);
+        Keep(id, new Rect2(x, y, units.Width, units.Height));
         return true;
     }
 
@@ -102,8 +116,7 @@ internal static class AreaKitFixtures
             canvas.DrawTextureRect(texture, new Rect2(pixel, y * scale, 1, units.Height * scale), false, new Color(1, 1, 1, cover));
         var place = new Rect2(x, y, units.Width, units.Height);
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), id);
-        Drawn.Add(id);
-        DrawnAt[id] = place;
+        Keep(id, place);
         return true;
     }
 

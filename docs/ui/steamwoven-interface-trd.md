@@ -533,7 +533,7 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
   and the note (`--note`) of the task's pipeline row, named by its path under `local/steamwoven-ui` (`masters/a.png`), and copies or moves no file;
   a pipeline row is never `unknown`, neither new nor marked. Without `--status` a master with a fit record is `final`, a raw Codex output in an
   outbox folder of a set-aside attempt (`-attemptN`, `-vN`, `-prewood`) that no fit record uses is `rejected`, and every other file is `intermediate` (SWI-PRV-6).
-  `fixtures.py build`, `label_parts.py build`, `sheet_parts.py build` and `window_parts.py build` write to the main checkout's `masters/`, and the tools with `--out`/`--work` print a warning
+  `fixtures.py build`, `label_parts.py build`, `sheet_parts.py build` and `window_parts.py build` write to the main checkout's `masters/`, and the tools with `--out`/`--work` (`follower_plate.py build`, run with `--pack`, `--original` and `--out`, among them) print a warning
   for a folder inside a worktree or a temp folder. Not committed, not packaged (SWI-PRV-1); the HD pack resources are never touched.
   **What counts** (ARC-DEV-3437): every image file a task makes or uses as evidence, throwaway probes, working crops and comparison cells included,
   wherever it was written (session scratchpad, `$TMPDIR`, `/tmp`, the Codex output folder, `composites/`, the input and working files of `inbox/`, `refs/`, `codex-work/`

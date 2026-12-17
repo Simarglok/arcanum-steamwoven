@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ARC-UI-4716: the follower barter's brass plate round the merchant's picture and the ring of its two cycle-button sockets, cut from the player's own HD frame of art 825.
 
-    python3 -B tools/steamwoven_ui/follower_plate.py build --pack HD_PACK_DIR --original FRAME825.png [--out DIR]
+    python3 -B tools/steamwoven_ui/follower_plate.py build --pack HD_PACK_DIR --original FRAME825.png --out DIR
     python3 -B tools/steamwoven_ui/follower_plate.py self-test
 
 Rule P (pack first): the HD frame of art 825 gives the plate's grain and the ring. Two parts, in original units:
@@ -392,13 +392,11 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("build")
     b.add_argument("--pack", type=Path, required=True)
     b.add_argument("--original", type=Path, required=True)
-    b.add_argument("--out", type=Path)
+    b.add_argument("--out", type=Path, required=True)
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
     if args.command == "self-test":
         return self_test()
-    if args.out is None:
-        parser.error("--out is required")
     try:
         written = build(args.pack, args.original, args.out)
     except (PlateError, OSError) as error:

@@ -965,19 +965,18 @@ public partial class ViewerToolsApp
     private static void RequireBarterHolderPlaces(string tag, string window, bool follower, Action<bool, string> require)
     {
         var frame = AreaKitFixtures.PlaceForSelfTest("fixture.holder_frame_loot");
-        // The place kept is the last stud drawn: the right one.
-        var dot = AreaKitFixtures.PlaceForSelfTest("fixture.holder_dot_loot");
+        var dots = AreaKitFixtures.PlacesForSelfTest("fixture.holder_dot_loot");
         // A place within a unit of the original's: the rest is the pixel snap correction of the resolution (AreaKitStandIns.BarterSnap).
         static bool At(Rect2? place, float x, float y, float side) => place is { } at && Math.Abs(at.Position.X - x) < 1 && Math.Abs(at.Position.Y - y) < 1 && at.Size == new Vector2(side, side);
-        require(At(dot, AreaKitStandIns.NameDotX[1], AreaKitStandIns.NameDotY, 20) && (follower ? frame is null : At(frame, 181, 31, 68)),
-            $"[{tag}] the {window}'s name studs and picture frame are at the original's places (stud {dot}, frame {frame})");
-        // ARC-UI-4716: the follower's window draws its plate and one ring a socket (the last one kept: the right one), the plain window neither.
+        require(AreaKitStandIns.NameDotX.All(x => dots.Any(dot => At(dot, x, AreaKitStandIns.NameDotY, 20))) && (follower ? frame is null : At(frame, 181, 31, 68)),
+            $"[{tag}] the {window}'s two name studs and picture frame are at the original's places (studs {string.Join(" ", dots)}, frame {frame})");
+        // ARC-UI-4716: the follower's window draws its plate and one ring a socket, the plain window neither.
         var plate = AreaKitFixtures.PlaceForSelfTest(SteamwovenKitTable.FollowerPlate);
-        var ring = AreaKitFixtures.PlaceForSelfTest(SteamwovenKitTable.CycleRing);
-        var right = AreaKitStandIns.CycleRingCorners().Last();
+        var rings = AreaKitFixtures.PlacesForSelfTest(SteamwovenKitTable.CycleRing);
         var side = SteamwovenKitTable.CycleRingUnits;
-        require(follower ? plate == new Rect2(SteamwovenKitTable.FollowerPlateX, SteamwovenKitTable.FollowerPlateY, 140, 80) && ring == new Rect2(right.X, right.Y, side, side) : plate is null && ring is null,
-            $"[{tag}] the {window}'s plate and socket rings ({(follower ? "drawn" : "not drawn")}: plate {plate}, ring {ring})");
+        var sockets = AreaKitStandIns.CycleRingCorners().Select(corner => new Rect2(corner.X, corner.Y, side, side)).ToList();
+        require(follower ? plate == new Rect2(SteamwovenKitTable.FollowerPlateX, SteamwovenKitTable.FollowerPlateY, 140, 80) && sockets.Count == 2 && sockets.All(rings.Contains) : plate is null && rings.Count == 0,
+            $"[{tag}] the {window}'s plate and socket rings ({(follower ? "drawn" : "not drawn")}: plate {plate}, rings {string.Join(" ", rings)})");
     }
 
     private static void RequireDividerPlaces(string tag, string window, Action<bool, string> require)
