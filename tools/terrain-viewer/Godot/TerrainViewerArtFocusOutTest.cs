@@ -33,6 +33,16 @@ public static partial class TerrainViewerSelfTest
             bar._button.EmitSignal(Control.SignalName.GuiInput, Click(false));
             Require(overs.All(over => !over), "nothing is held after the focus-out: a later release is never over the button");
 
+            var (slotPresses, slotReleases, slotOvers) = (0, 0, new List<bool>());
+            bar.SlotPressed += _ => slotPresses++;
+            bar.SlotReleased += (_, over) => { slotReleases++; slotOvers.Add(over); };
+            bar._slots[0].EmitSignal(Control.SignalName.GuiInput, Click(true));
+            Require(slotPresses == 1 && slotReleases == 0, "the slot press arrives");
+            bar._Notification(FocusOut);
+            Require(slotReleases == 1 && slotOvers[0] == false, "the focus-out lets the slot go over nothing");
+            bar._Notification(FocusOut);
+            Require(slotReleases == 1, "a second focus-out holds nothing (slot)");
+
             // The quantity pane.
             var pane = new AreaQuantityPaneView();
             layer.AddChild(pane);
@@ -58,18 +68,29 @@ public static partial class TerrainViewerSelfTest
                 var type = Nullable.GetUnderlyingType(info.FieldType) ?? info.FieldType;
                 info.SetValue(view, Activator.CreateInstance(type));
             }
-            foreach (var (view, field, none) in new (Control, string, object?)[]
-            {
-                (new AreaSaveListArtView(), "_pressed", null), (new AreaMenuArtView(), "_pressed", -1),
-                (new AreaCharacterSheetPageView(), "_pressed", null), (new AreaWorldMapArtView(), "_pressed", null),
-            })
+            var activity = 0;
+            var save = new AreaSaveListArtView(); save.RowPressed += _ => activity++; save.ButtonPressed += _ => activity++; save.SoundRequested += _ => activity++;
+            var menuView = new AreaMenuArtView(); menuView.ButtonPressed += _ => activity++; menuView.ArrowPressed += (_, _) => activity++; menuView.SoundRequested += _ => activity++;
+            var page = new AreaCharacterSheetPageView(); page.SkillPressed += (_, _) => activity++; page.TechPressed += (_, _) => activity++; page.SoundRequested += _ => activity++;
+            var map = new AreaWorldMapArtView(); map.TravelRequested += () => activity++; map.TownTravelRequested += () => activity++; map.CloseRequested += () => activity++; map.SoundRequested += _ => activity++;
+            foreach (var (view, field, none) in new (Control, string, object?)[] { (save, "_pressed", null), (menuView, "_pressed", -1), (page, "_pressed", null), (map, "_pressed", null) })
             {
                 layer.AddChild(view);
                 Hold(view, field);
                 Require(!Equals(Held(view, field), none), $"{view.GetType().Name} holds the press before the focus-out");
                 view._Notification(FocusOut);
                 Require(Equals(Held(view, field), none), $"{view.GetType().Name} holds nothing after the focus-out");
+                Require(activity == 0, $"{view.GetType().Name} activated nothing on the focus-out");
             }
+            // The town map: a waypoint press disarms the town flag, and the focus-out that eats the release gives it back, as the release does (WM86).
+            map._townArmed = false;
+            map._Notification(FocusOut);
+            Require(!map._townArmed, "no town map is open: the flag is left alone");
+            map._town = (AreaTownMapShow)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(AreaTownMapShow));
+            map._townArmed = false;
+            map._Notification(FocusOut);
+            Require(map._townArmed, "the focus-out re-arms the town flag as the release does");
+            map._town = null;
             var menu = new AreaMenuArtView();
             layer.AddChild(menu);
             menu.GetType().GetField("_arrowHeld", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(menu, 1);
