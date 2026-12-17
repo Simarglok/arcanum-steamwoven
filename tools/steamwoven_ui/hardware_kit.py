@@ -93,7 +93,8 @@ GRAIN_SHIFT = 1143  # where on the strip the ring starts, texels
 GRAIN_LIMIT = 16.4748  # the added grain is soft-limited to this after its strength (luminance steps)
 # ARC-UI-4405: the bake's area average flattens the grain below 1:1, so the whole ring brings its own picture of each reduced step (`bake.STEP_PICTURES`): the area average with the grain's part of it (the average minus the average of
 # the same ring without grain) multiplied up, so that each quarter reads as noisy as the master. Per step, at the middles of the quarters bottom right, bottom left, top left, top right; smooth between.
-STEP_GRAIN = {"x2-3": (1.61, 1.41, 1.49, 1.28), "x1-2": (1.79, 1.66, 1.65, 1.42), "x1-3": (2.85, 2.41, 2.52, 1.95)}
+# Step x1-3 (720p and lower) is the exception: the gains that reach the master there (up to 2.85) read as dots and blotches, not fine grain, so it takes x1-2's and stops at about 70 % of the master's RMS.
+STEP_GRAIN = {"x2-3": (1.61, 1.41, 1.49, 1.28), "x1-2": (1.79, 1.66, 1.65, 1.42), "x1-3": (1.79, 1.66, 1.65, 1.42)}
 # ARC-UI-4408: the yellow glint of the original at the lower right (angle, its half spread in degrees, share of the band, spread, colour)
 RING_GLINT = (55.0, 13.0, 0.42, 0.24, (252, 249, 117))
 
