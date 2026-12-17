@@ -28,11 +28,13 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     private readonly Func<AreaItemAimHost?>? _itemAim;
     private readonly IReadOnlyDictionary<string, CellCoord>? _targetCells;
     private readonly Action<string, string>? _lockpickAsked;
+    private readonly Func<string, AreaInventoryTarget?>? _inventoryTarget;
 
     internal QuestHeroLive(GameSessionOwner session, DiagnosticGridActor actor, Func<string, CellCoord?> cellOf, Func<AreaObjectKey, bool> critterDead, Action<GridAdvance> advanced,
-        Func<AreaItemAimHost?>? itemAim = null, IReadOnlyDictionary<string, CellCoord>? targetCells = null, Action<string, string>? lockpickAsked = null)
+        Func<AreaItemAimHost?>? itemAim = null, IReadOnlyDictionary<string, CellCoord>? targetCells = null, Action<string, string>? lockpickAsked = null,
+        Func<string, AreaInventoryTarget?>? inventoryTarget = null)
     {
-        _itemAim = itemAim; _targetCells = targetCells; _lockpickAsked = lockpickAsked;
+        _inventoryTarget = inventoryTarget; _itemAim = itemAim; _targetCells = targetCells; _lockpickAsked = lockpickAsked;
         _session = session; _actor = actor; _cellOf = cellOf; _critterDead = critterDead; _advanced = advanced;
         Adapter = new HeroAdapter(this);
         Requests = new HeroRequestHost(Adapter);
@@ -55,6 +57,9 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     internal AreaHeroKnockdownHost? Knockdown { get; set; }
     /// <summary>The AI host's nodes that play the hero's stun (null without an AI host).</summary>
     internal Func<GoalRun, SessionGoalStepAnswer?>? HeroStun { get; set; }
+
+    /// <summary>ARC-DEV-4551: the things the use goal asked for at a frame's safe point (<see cref="UseObject"/>), which the scenario opens as the viewer's ProcessUsePending does.</summary>
+    public List<string> UseAsked { get; } = [];
 
     private AreaGridSession Grid => (AreaGridSession)_actor.Session!;
     private SimulationTime NowTime => SimulationTime.At(_frame, 20);
@@ -150,7 +155,8 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void Log(string line) { }
     public void CancelApproaches(string why) { }
     public void CancelOrdinary(string why) { }
-    public HeroClickFacts ClickFacts(string target, bool alt, bool shift) => new(true, false, false, false, false, _cellOf(target) is null ? HeroClickTarget.Other : HeroClickTarget.Critter, Alt: alt, Shift: shift);
+    public HeroClickFacts ClickFacts(string target, bool alt, bool shift) => new(true, false, false, false, false,
+        _inventoryTarget?.Invoke(target) is { } found ? AreaInventoryApproach.ClickTarget(found.Kind) : _cellOf(target) is null ? HeroClickTarget.Other : HeroClickTarget.Critter, Alt: alt, Shift: shift);
     public IHeroPorts Ports => this;
 
     // ---- IHeroPorts: the knockdown and the stun (ARC-DEV-4516), as the viewer's ViewerHeroPorts ----
@@ -166,12 +172,14 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     // ARC-DEV-4455: a container the lock pick goal names (its "inv:" string, registered by the scenario) is a target with the container's use range; an object the item cursor picked is the item host's.
     public AiHeroTarget? ObjectTarget(string target) =>
-        _cellOf(target) is { } cell ? new(cell)
+        _inventoryTarget?.Invoke(target) is { Row: { WorldX: { } x, WorldY: { } y } } found ? AreaInventoryApproach.Target(Adapter, Grid, found.Kind, x, y)
+        : _cellOf(target) is { } cell ? new(cell)
         : _targetCells is { } cells && cells.TryGetValue(target, out var container) ? new(container, UseRange: AiExecutorRules.HeroContainerUseRange)
         : _itemAim?.Invoke()?.ObjectCell(target) is { } aimed ? new(aimed) : null;
 
     public CellCoord? ApproachTile(string target, int range)
     {
+        if (_inventoryTarget?.Invoke(target) is { Row: { WorldX: { } x, WorldY: { } y } } found) return AreaInventoryApproach.ApproachTile(Adapter, Grid, found.Kind, x, y, range);
         if (_targetCells is { } cells && cells.TryGetValue(target, out var container))
             return Adapter.ApproachCell(Grid, container.X, container.Y, range) is { } near ? HeroAdapter.WorldTile(Grid, near) : null;
         if (_cellOf(target) is { } at)
@@ -180,6 +188,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     }
 
     public void OpenDialog(string target) => TalkAsked.Add(target);
+    public void UseObject(string target) => UseAsked.Add(target);
 
     // ---- IHeroPorts: the item use goals 39 and 41 and the lock pick goal 67 ----
 
