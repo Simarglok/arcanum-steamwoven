@@ -1,3 +1,4 @@
+using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
@@ -18,7 +19,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class DestroyPointApplyRealDataTests
 {
-    private const int LocationField = 1, ScriptsField = 31;
+    private const int LocationField = 1, ScriptsField = 31, Flag2095 = 2126;
 
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Every_installed_scenery_and_container_destroy_point_applies_whole()
@@ -56,10 +57,13 @@ public sealed class DestroyPointApplyRealDataTests
                 var carriers = snapshot.Objects.Where(r => r.WorldX == at.X && r.WorldY == at.Y && r.Type is CombatFieldReader.SceneryType or CombatFieldReader.ContainerType
                     && AreaUseScriptHost.LoadedSlot(r, ScrPoint.Destroy) is { Script: > 0 }).ToArray();
                 Assert.IsTrue(carriers.Length > 0, $"{name}: no carrier row at {at.X},{at.Y}");
-                foreach (var row in carriers)
+                // 2095 (a container) sets its lock state only while this global flag is set, so every carrier runs both without and with it.
+                foreach (var (row, flag) in carriers.SelectMany(r => new[] { (r, false), (r, true) }))
                 {
                     var runtime = snapshot.RuntimeMap;
                     using var session = ConversationSessionFixture.CreateWithHero(runtime);
+                    if (flag)
+                        Assert.AreEqual(GlobalFlagWriteDisposition.Applied, session.Flags.Write(new GlobalFlagWriteRequest(new GlobalFlagRequestId(Guid.NewGuid()), session.Flags.Version, new FlagId(Flag2095), true)).Disposition);
                     Assert.AreEqual(GameSessionFailure.None, new AreaInventoryHost([build.Map!], scripts: content).Attach(session));
                     var uses = new AreaUseScriptHost(session, runtime, snapshot.Objects, [build.Map!], content, new AreaScriptWorld(() => at, _ => false, _ => null, () => null, ArtExists: _ => true,
                         // Every portal and container of the map has its lock identity, as the viewer offers it to the open toggle.
@@ -71,7 +75,7 @@ public sealed class DestroyPointApplyRealDataTests
         }
         foreach (var line in ran.GroupBy(r => (r.Script, r.Type, r.Outcome, r.Detail))) Console.WriteLine($"ARC-SCRIPT-3918 script={line.Key.Script} type={line.Key.Type} outcome={line.Key.Outcome} rows={line.Count()} detail={line.Key.Detail}");
         Assert.AreEqual(0, ran.Count(r => r.Outcome != AreaScriptedUseOutcome.NoTeleport), string.Join("; ", ran.Where(r => r.Outcome != AreaScriptedUseOutcome.NoTeleport).Select(r => $"{r.Script}: {r.Outcome} {r.Detail}")));
-        // DPP1: the scenery and container carriers of the whole install, with their row counts.
-        CollectionAssert.AreEqual(new[] { (1194, 1), (1734, 1), (2092, 1), (2095, 1), (2403, 1), (2560, 16) }, ran.GroupBy(r => r.Script).OrderBy(g => g.Key).Select(g => (g.Key, g.Count())).ToArray());
+        // DPP1: the scenery and container carriers of the whole install, with two runs a row.
+        CollectionAssert.AreEqual(new[] { (1194, 2), (1734, 2), (2092, 2), (2095, 2), (2403, 2), (2560, 32) }, ran.GroupBy(r => r.Script).OrderBy(g => g.Key).Select(g => (g.Key, g.Count())).ToArray());
     }
 }
