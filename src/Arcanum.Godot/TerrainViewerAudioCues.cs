@@ -71,10 +71,8 @@ public partial class TerrainViewerApp
     /// no armour, so its footsteps still follow the ground.</summary>
     private ObjectSoundFields HeroSounds()
     {
-        var none = new ObjectSoundFields(SoundCueRules.PcType, -1, 0, 4, 0, 0);
-        return _areaSession?.QueryHero() is { } hero
-            ? (PrototypeSounds(hero.Prototype) ?? none) with { SoundEffect = SoundCueRules.PcSoundBase(hero.Race, hero.Gender) }
-            : none;
+        var hero = _areaSession?.QueryHero();
+        return SessionSoundCues.Hero(hero, hero is null ? null : PrototypeSounds(hero.Prototype));
     }
 
     /// <summary>The sound fields of an item or NPC by entity: a kit item from its prototype, anything else from its map row. ARC-DEV-315: an item the

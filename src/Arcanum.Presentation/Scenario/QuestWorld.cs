@@ -278,6 +278,7 @@ public sealed partial class QuestWorld : IDisposable
                 _heroEntries.Note(_transfers, advance, tileScriptOnly: true);
             });
         BindClickFacts();
+        WireHeroBody(); // ARC-DEV-4743: a load keeps the hero's knockdown and fidgets, as the viewer's host does
     }
 
     // The viewer's ScriptNpcBuild: a companion of the group is read by identity through the record resolver, any other NPC as the shown map's.
@@ -405,6 +406,7 @@ public sealed partial class QuestWorld : IDisposable
     {
         for (var frame = 0; frame < count; frame++)
         {
+            _fidgets?.Sync(Session); // the viewer's ProcessAreaAi arms the timed fidget's chain in every frame a game is played
             var report = Driver.Tick(_hostMs += 50, menuOpen: false);
             GoalStepsRun += report.GoalSteps.Count; GoalStepsRefused += report.GoalStepsRefused; GoalStepsUnhandled += report.GoalStepsUnhandled;
             Actions.Frame(++FrameCount);
@@ -441,7 +443,7 @@ public sealed partial class QuestWorld : IDisposable
 
     private readonly HashSet<(string Attacker, string Target)> _hitPairs = [];
 
-    /// <summary>ARC-DEV-4742: every fidget and skill attempt the AI host told of since the world opened.</summary>
+    /// <summary>ARC-DEV-4742: every fidget, fidget sound and skill attempt the AI host told of since the world opened.</summary>
     public List<AreaAiNotice> AiActs { get; } = [];
 
     // What the AI host tells the viewer, as events: the first hit of each attacker on each target (named as the events name them), which a fight scenario compares (every blow would be hundreds of events).
@@ -452,7 +454,7 @@ public sealed partial class QuestWorld : IDisposable
         foreach (var notice in ai.DrainNotices())
         {
             RecordCast(notice);
-            if (notice.Kind is AreaAiNoticeKind.Fidget or AreaAiNoticeKind.Skill) AiActs.Add(notice);
+            if (notice.Kind is AreaAiNoticeKind.Fidget or AreaAiNoticeKind.FidgetSound or AreaAiNoticeKind.Skill) AiActs.Add(notice);
             else if (notice.Kind == AreaAiNoticeKind.Missile) LaunchNpcMissile(notice);
             else if (notice.Kind == AreaAiNoticeKind.Hit && !Dialog.ConversationOpen && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
         }
