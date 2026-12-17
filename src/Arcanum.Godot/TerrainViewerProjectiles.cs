@@ -42,55 +42,26 @@ public partial class TerrainViewerApp
     /// <summary>The projectile host of the shown session: a new session (a reload, a carried session) gives up the old host's projectiles first.</summary>
     private AreaProjectileHost ProjectileHost()
     {
-        if (_projectileHost is { } host && ReferenceEquals(host.Session, _areaSession)) return host;
-        _projectileHost?.LoseAll("the session changed");
-        _projectileDrawnSteps = 0;
-        _projectileHost = new(_areaSession!, Flights);
-        // ARC-DEV-288: a restored session's projectiles in flight join the new host before their runs step.
-        Flights.Adopt(_projectileHost);
-        return _projectileHost;
+        var host = Flights.HostFor(_projectileHost, _areaSession!);
+        if (!ReferenceEquals(host, _projectileHost)) _projectileDrawnSteps = 0;
+        return _projectileHost = host;
     }
 
     /// <summary>ARC-DEV-288: the projectile host the goal-step router hands a projectile's run to: the shown one, or for a restored session that holds projectiles in flight the new host
     /// that adopts them (<see cref="ProjectileHost"/>), once the shown map is the session's (after the load's other rebinds, so the launch's rows resolve against them); null when there is no
     /// session, its map is not shown yet or nothing flies.</summary>
     private AreaProjectileHost? StepProjectileHost() =>
-        ShownProjectileHost ?? (_areaSession is { } owner && owner.QueryActor().Map.RuntimeMap == CurrentAreaMap && owner.QueryProjectiles().Count > 0 ? ProjectileHost() : null);
+        ShownProjectileHost ?? (_areaSession is { } owner && AreaProjectileFlights.HoldsRestoredFlights(owner, CurrentAreaMap) ? ProjectileHost() : null);
 
-    /// <summary>The wielded weapon's projectile art (field 127; null for none, -1): the smoke's lent art, else the wielded kit item's.</summary>
-    private int? HeroMissileArt()
-    {
-        if (_lentMissileArtForSelfTest is { } lent) return lent;
-        if (WieldedKitNumber() is not { } number || _areaKitMissileArt is not { } kit || number > kit.Count) return null;
-        return kit[number - 1] is { } art && art != CombatWeaponFields.NoMissileArt ? art : null;
-    }
-
-    /// <summary>ARC-COMBAT-017: the throw of the wielded weapon when it "default throws" (weapon flag 0x200, ledger RH2), with its stored
-    /// weight (the wielded kit item's); null for a weapon that stays in the hand.</summary>
-    private SessionThrow? HeroThrow(AreaHeroAttackGoal goal) =>
-        // ARC-COMBAT-018: the throw's target location is the goal target's tile, from which a missed throw scatters (TW1, RH2).
-        HeroDefaultThrowWeight() is { } w ? new(w) { Target = goal.Tile } : null;
+    /// <summary>ARC-COMBAT-017: the throw of the wielded weapon when it "default throws" (<see cref="AreaDefaultThrow.OfGoal"/>).</summary>
+    private SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => AreaDefaultThrow.OfGoal(HeroDefaultThrowWeight(), goal);
 
     /// <summary>ARC-COMBAT-2524: the stored weight of the wielded weapon when it "default throws" (the wielded kit item's); null for a weapon that stays in the hand.</summary>
     private int? HeroDefaultThrowWeight() => AreaDefaultThrow.KitWeight(_areaSession, _areaKitThrowWeight);
 
-    /// <summary>ARC-COMBAT-1930 (VCG9): the loudness of an attack event of the hero's wielded weapon (loud for weapon flag 0x1, silent for 0x2, else normal; bare hands and a non-weapon are normal). Asked before the attack,
-    /// as a thrown weapon leaves the hand at it.</summary>
-    private Arcanum.Simulation.Ai.Loudness HeroWeaponNoise(GameSessionOwner owner) =>
-        owner.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon) is { Entity: { } wielded } ? KitItemNoise(wielded) : Arcanum.Simulation.Ai.Loudness.Normal;
-
-    /// <summary>ARC-COMBAT-1930: the loudness of the hero's item <paramref name="entity"/> (a kit item, one the hero took or one the session made) as the weapon of an attack event (<see cref="HeroWeaponNoise"/>); normal when it cannot be read.</summary>
-    private Arcanum.Simulation.Ai.Loudness KitItemNoise(string entity) =>
-        _areaSession is { } owner && _inventoryHost?.WeaponNoise(owner, entity, _areaKitDurability) is { } noise ? noise : Arcanum.Simulation.Ai.Loudness.Normal;
-
-    // The wielded kit item's number (1-based), or null when the hero wields nothing from its kit.
-    private int? WieldedKitNumber() => AreaDefaultThrow.WieldedKitNumber(_areaSession);
-
-    /// <summary>ARC-COMBAT-016 (ledger PF1, RH3): a shot on the ranged path flies as a projectile when the weapon has a projectile art:
-    /// that art and the weapon's range, read before the shot (a critical miss may drop or break the weapon); null when it hits at once
-    /// on the action frame.</summary>
+    /// <summary>ARC-COMBAT-016: the flight of the hero's shot (<see cref="AreaHeroBlows.ShotFlight"/> over the wielded weapon's projectile art).</summary>
     private (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) =>
-        RangedPath(hero) && HeroMissileArt() is { } art ? (art, HeroReach(hero)) : null;
+        AreaHeroBlows.ShotFlight(hero, AreaDefaultThrow.MissileArt(_areaSession, _lentMissileArtForSelfTest, _areaKitMissileArt));
 
     /// <summary>
     /// ARC-COMBAT-016, per frame: the projectiles' runs step in the frame step (the router hands them to the host: a tick of steps every 35 ms of the
@@ -107,12 +78,6 @@ public partial class TerrainViewerApp
     // The end nodes of a projectile's run the session ended by itself (a map's close): the shown projectile host's (ARC-DEV-240).
     // ARC-DEV-288: a restored session's projectile whose run the session ended before its first step (a refused step at the restore, a map's close) is adopted here, so its shot ends too.
     private void ProjectileRunEnded(GoalRunEnd end) => StepProjectileHost()?.EndNodes(end);
-
-
-
-
-
-
 
     // The attacker as the rules compare it (the hero has no map row; nothing on a tile is this object; ARC-DEV-4515: moved to the projectile rules).
     private static AreaObjectRecord HeroRow => AreaProjectileFlights.HeroRow;
@@ -139,16 +104,6 @@ public partial class TerrainViewerApp
         }
         RefreshAreaStatus();
     }
-
-
-
-
-
-
-
-
-
-
 
     /// <summary>Every projectile ends (a map change, a reload): the shots are given up.</summary>
     private protected void ClearAreaProjectiles(string why)
@@ -211,20 +166,10 @@ public partial class TerrainViewerApp
         return new(checked((int)cell.X), checked((int)cell.Y));
     }
 
-    /// <summary>Where a row stands now: a companion at its live cell, anything else at its map cell (NPCs do not move here); null when
-    /// it is gone (destroyed, switched off, a dead NPC still lies where it fell).</summary>
-    private protected CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row)
-    {
-        if (_areaCompanions is { } group && group.Companions.FirstOrDefault(c => c.Speaker.Row.Key == row.Key) is { } companion)
-        {
-            var (x, y) = group.WorldCell(companion.Speaker);
-            return new(checked((int)x), checked((int)y));
-        }
-        if (row.Key == HeroRow.Key && _worldActor.Session is AreaGridSession heroSession) return HeroCellNow(heroSession);
-        if (ObjectTargets()?.IsGone(owner, row.Key) == true) return null;
-        if (row.Type is 15 or 16 && row.WorldX is not null && row.WorldY is not null) return NpcCell(row);
-        return row.WorldX is { } wx && row.WorldY is { } wy ? new(checked((int)wx), checked((int)wy)) : null;
-    }
+    /// <summary>Where a row stands now (<see cref="AreaProjectileFlights.LiveCellOf"/>); null when it is gone.</summary>
+    private protected CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row) =>
+        AreaProjectileFlights.LiveCellOf(row, _areaCompanions, () => _worldActor.Session is AreaGridSession hero ? HeroCellNow(hero) : null,
+            () => ObjectTargets()?.IsGone(owner, row.Key) == true, NpcCell);
 
     /// <summary>ARC-DEV-4515: the viewer as the host program of the projectile rules (<see cref="AreaProjectileFlights"/>): the shown session and map, its hosts and the effects a flight has on the screen.</summary>
     private sealed class ProjectileLive(TerrainViewerApp app) : IHeroStrikeLive
@@ -315,7 +260,7 @@ public partial class TerrainViewerApp
         public AreaProjectileFlights Flights => app.Flights;
         public (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) => app.ShotFlight(hero);
         public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => app.HeroThrow(goal);
-        public Arcanum.Simulation.Ai.Loudness WeaponNoise(GameSessionOwner owner) => app.HeroWeaponNoise(owner);
+        public Arcanum.Simulation.Ai.Loudness WeaponNoise(GameSessionOwner owner) => app._inventoryHost?.HeroWeaponNoise(owner, app._areaKitDurability) ?? Arcanum.Simulation.Ai.Loudness.Normal;
         public int? WeaponPrototype(GameSessionOwner owner, string? thrownItem) => app.HeroWeaponPrototype(owner, thrownItem);
         public void BeforeCritterStrike(GameSessionOwner owner)
         {

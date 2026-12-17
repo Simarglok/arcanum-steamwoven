@@ -23,10 +23,9 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // ARC-DEV-139 (MIG13 S8): a missile is a created object of the session that owns its run (goal 28, 78 per leg), stepped by the frame step through the router. Its lifecycle (the host per session, the launch, the
-    // restore, the ends) is the shared AreaSpellMissiles (ARC-DEV-4766); here are the viewer's side of it and the drawing. The seams below are the smoke's: each missile's end (the run, how it ended, the legs it flew and the steps it took).
+    // restore, the ends) is the shared AreaSpellMissiles (ARC-DEV-4766); here are the viewer's side of it and the drawing. The seam below is the smoke's.
     private AreaSpellMissiles? _missiles;
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _spellMissileBodies = [];
-    private protected readonly List<(int Run, string End, int Legs, long Steps)> _spellMissileEndsForSelfTest = [];
     // Smoke seam: the missile arts drawn (the faced art ids at frame 0).
     private protected readonly HashSet<uint> _spellMissilesDrawnForSelfTest = [];
 
@@ -55,8 +54,6 @@ public partial class TerrainViewerApp
         public void Finished(MissileFinished end)
         {
             var missile = end.Missile;
-            app._spellMissileEndsForSelfTest.Add((missile.Run, end.Why, missile.Legs, missile.Steps));
-            if (app._spellMissileEndsForSelfTest.Count > 16) app._spellMissileEndsForSelfTest.RemoveAt(0);
             GD.Print($"ARC-MAGIC-018 missile-end run={missile.Run} spell={missile.Spell} why={end.Why} at={missile.Flight.Tile.X},{missile.Flight.Tile.Y}"
                 + $" legs={missile.Legs} steps={missile.Steps} {end.Detail}");
             app.SyncSpellMissileBodies();

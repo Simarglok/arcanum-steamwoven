@@ -41,9 +41,8 @@ public partial class TerrainViewerApp
     private protected readonly List<ShownEyeCandy> _eyeCandies = [];
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _eyeCandyBodies = [];
     private int _eyeCandySequence;
-    // Smoke seams: the entries drawn, and the cast animations' release and end times after their start.
+    // Smoke seam: the entries drawn.
     private protected readonly HashSet<int> _eyeCandyDrawnForSelfTest = [];
-    private protected readonly List<(int Index, long ReleaseMs, long EndMs, bool Immediate)> _castTimingsForSelfTest = [];
 
     private protected SpellEyeCandyTable? EyeCandyTable => _spellData?.EyeCandy;
 
