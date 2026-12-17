@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Combat;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Equipment;
@@ -26,6 +27,18 @@ public sealed class AreaDefaultThrow
     /// <summary>The stored weight of the wielded kit weapon when it "default throws" (<see cref="AreaStartingHero.KitThrowWeight"/>); null for a weapon that stays in the hand.</summary>
     public static int? KitWeight(GameSessionOwner? owner, IReadOnlyList<int?>? kit) =>
         WieldedKitNumber(owner) is { } number && kit is not null && number <= kit.Count ? kit[number - 1] : null;
+
+    /// <summary>ARC-DEV-4747: the wielded weapon's projectile art (field 127): a smoke's or test's <paramref name="lent"/> art, else the wielded kit item's (<see cref="AreaStartingHero.KitMissileArt"/>); null for none (-1).</summary>
+    public static int? MissileArt(GameSessionOwner? owner, int? lent, IReadOnlyList<int?>? kit) =>
+        lent ?? (WieldedKitNumber(owner) is { } number && kit is not null && number <= kit.Count && kit[number - 1] is { } art && art != CombatWeaponFields.NoMissileArt ? art : null);
+
+    /// <summary>ARC-COMBAT-017, ARC-COMBAT-018 (ledger TW1, RH2): the throw of a shot of a weapon that "default throws", with its stored weight (<paramref name="weight"/>) and the goal target's tile, from which a
+    /// missed throw scatters; null for a weapon that stays in the hand.</summary>
+    public static SessionThrow? OfGoal(int? weight, AreaHeroAttackGoal goal)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+        return weight is { } w ? new(w) { Target = goal.Tile } : null;
+    }
 
     /// <summary>ARC-COMBAT-3862, ARC-COMBAT-3981 (ledger ATB5, TA2): whether an attack of the hero takes the default-throw branch (<see cref="HeroAttackBackRules.TakesDefaultThrow"/> over the wielded weapon).
     /// <paramref name="weight"/> is the default-throw weight of the wielded weapon, null without the flag. Once taken, no attack goal starts, whether or not the throw does.</summary>
