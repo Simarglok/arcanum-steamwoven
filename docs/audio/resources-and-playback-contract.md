@@ -302,7 +302,8 @@ a guarantee across process restarts.
 ## Independent synthetic scenario oracles
 
 The executable helpers are [audio_resource_probe.py](../../tools/research/audio_resource_probe.py)
-and [audio_resource_probe_tests.py](../../tools/research/audio_resource_probe_tests.py).
+and [audio_resource_probe_tests.py](../../tools/research/audio_resource_probe_tests.py)
+(also run by the root check `tools/local_dev/run_tests.py`).
 Literal expected values are separately written in the tests, not generated from
 source constants or fed back from the implementation. They exercise the actual
 selected DAT/loose helpers and CLI as well as identity/header seams. Lifecycle

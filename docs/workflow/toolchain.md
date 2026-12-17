@@ -1435,13 +1435,15 @@ wrapper runs).
 
 ## All launcher tests in one command (ARC-DEV-1565, ARC-DEV-2225)
 
-`python3 -B tools/local_dev/run_tests.py` from the repository root runs every `tools/local_dev/test_*.py` module, one process per
-module, four at a time (`--jobs N`; module names after the options run only those, `test_run_queue` or
-`tools.local_dev.test_run_queue`). It is quiet: one line per module, the whole output of a failing one, the last line
+`python3 -B tools/local_dev/run_tests.py` from the repository root runs every `tools/local_dev/test_*.py` and
+`tools/steamwoven_ui/test_*.py` module and `tools/research/audio_resource_probe_tests.py` (ARC-DEV-3388; a new test file in those
+two folders needs no shim or list), one process per module, four at a time (`--jobs N`; module names after the options run only
+those, `test_run_queue` or `tools.local_dev.test_run_queue`). The numpy, scipy and Pillow tests (`VENV_MODULES` in the runner)
+run in the private venv of `tools/steamwoven_ui/schematic.py`, made from its lock on first use (needs the network then; a failed
+install fails the run). Tests of other `tools/` folders are not in this batch. It is quiet: one line per module, the whole output of a failing one, the last line
 `LOCAL_DEV TESTS PASS|FAIL`, exit 1 when any module failed. The modules are independent (each makes its own temp folders and
-queue home), which is why the pool is safe; one serial `python3 -B -m unittest discover -s tools/local_dev -t . -p 'test_*.py'`
-(`-t .` names the modules `tools.local_dev.test_*`, which their imports need) runs the same tests in about 250 s, the pool in
-about 90 s (the slowest module, `test_run_queue`, is the limit). The per-module commands above stay the quick way to run one.
+queue home), which is why the pool is safe; the pool takes about 170 s
+(measured with 99 modules; the slowest module, `test_run_queue`, is the limit, and the slow modules start first). The per-module commands above stay the quick way to run one.
 The `test_run_queue` tests that need a run to hold its place while others queue (ARC-DEV-2254, issue #2254: under load the
 fixed-length runs ended before the waiters registered) holds that run with `held()` until `release()` instead of timing it, so a
 loaded Mac cannot fail them; a new test of that kind does the same.
@@ -1455,7 +1457,7 @@ smoke runner, the queue tests and the self-test reached `main` while no PR ran t
 `./arcanum run --kind dotnet -- sh -c '... && python3 -B tools/local_dev/run_tests.py'` step and passes inside it (a test that
 calls `smoke.run` clears the queue ticket variable, the guard itself stays). The smoke self-test cannot be nested in
 `./arcanum run` (`smoke` refuses a ticket variable; each smoke takes its own `quick` place and checks its own start), so it is a
-second command beside the batch. Added time per PR: about 90 s for the tests and about 15 s for the self-test (plus the viewer
+second command beside the batch. Added time per PR: about 3 min for the tests and about 15 s for the self-test (plus the viewer
 build when the checkout has none). A new `tools/local_dev` test that waits for fixed seconds must be made fast (hold and release
 instead of sleeping) or the PR says why it is slow. The daily build runs its own copy of the root checks
 ([packaging, step 3](packaging.md#daily-package-build-arc-dev-062)), these two included (ARC-DEV-2237; `run_tests.py` as an

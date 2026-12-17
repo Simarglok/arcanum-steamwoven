@@ -1,4 +1,7 @@
-"""ARC-DEV-2225: run every tools/local_dev unit test, one module per process, a few modules at a time.
+"""ARC-DEV-2225: run the tooling unit tests, one module per process, a few modules at a time.
+
+The modules are every `tools/local_dev/test_*.py`, every `tools/steamwoven_ui/test_*.py` and the audio probe test (ARC-DEV-3388).
+Those that need numpy, scipy and Pillow run in the private venv of `tools/steamwoven_ui/schematic.py`, made on first use.
 
 The root check "all launcher tests" (docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225): one serial
 `unittest discover` took about 250 s, the modules are independent (each builds its own temp folders), so a small pool runs them in
@@ -17,17 +20,38 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-HERE = Path(__file__).resolve().parent
 DEFAULT_JOBS = 4
+sys.path.insert(0, str(ROOT))
+
+import tools.local_dev  # noqa: E402,F401  ARC-DEV-3829: drops a caller's GIT_DIR before the test processes inherit it
+from tools.steamwoven_ui import schematic  # noqa: E402
+
+TEST_FOLDERS = ("tools/local_dev", "tools/steamwoven_ui")
+EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
+# Modules that need the locked numpy/scipy/Pillow venv. A new one left out fails on its import; a test that skips without numpy must be here.
+VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
+    "family_backdrop", "schematic", "schematic_surface", "sheet_backdrop", "tab_render_check"))
+# The slowest modules start first, so none of them is left to run alone at the end.
+SLOW_FIRST = ("tools.local_dev.test_run_queue", "tools.steamwoven_ui.test_sheet_parts", "tools.steamwoven_ui.test_tone_check",
+              "tools.steamwoven_ui.test_ring_button_kit")
 
 
 def modules() -> list[str]:
-    return sorted(f"tools.local_dev.{path.stem}" for path in HERE.glob("test_*.py"))
+    found = [f"{folder.replace('/', '.')}.{path.stem}" for folder in TEST_FOLDERS for path in (ROOT / folder).glob("test_*.py")]
+    return sorted([*found, *EXTRA_MODULES])
 
 
-def run_module(name: str) -> tuple[str, int, float, str]:
+def resolve(name: str) -> str:
+    """A full module name from what the caller typed: a stem, a file path or the name itself."""
+    name = Path(name).stem if name.endswith(".py") else name
+    if name.startswith("tools."):
+        return name
+    return next((full for full in modules() if full.rsplit(".", 1)[1] == name), f"tools.local_dev.{name}")
+
+
+def run_module(name: str, python: str) -> tuple[str, int, float, str]:
     started = time.monotonic()
-    done = subprocess.run([sys.executable, "-B", "-m", "unittest", name], cwd=ROOT, capture_output=True, text=True,
+    done = subprocess.run([python, "-B", "-m", "unittest", name], cwd=ROOT, capture_output=True, text=True,
                           env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     return name, done.returncode, time.monotonic() - started, done.stdout + done.stderr
 
@@ -35,15 +59,15 @@ def run_module(name: str) -> tuple[str, int, float, str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--jobs", type=int, default=min(DEFAULT_JOBS, os.cpu_count() or 1))
-    parser.add_argument("names", nargs="*", help="test modules (default: every tools/local_dev/test_*.py)")
+    parser.add_argument("names", nargs="*", help="test modules (default: all of them)")
     args = parser.parse_args(argv)
-    names = [Path(n).stem if n.endswith(".py") else n for n in args.names]
-    names = [n if n.startswith("tools.") else f"tools.local_dev.{n}" for n in names] or modules()
+    names = [resolve(n) for n in args.names] or modules()
     started = time.monotonic()
     failed: list[str] = []
-    # Longest first would need history; the pool keeps all workers busy anyway, and the slowest modules start with the first jobs.
+    venv_python = str(schematic.venv_python()) if VENV_MODULES.intersection(names) else ""  # once, before the pool
+    names.sort(key=lambda n: SLOW_FIRST.index(n) if n in SLOW_FIRST else len(SLOW_FIRST))
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        for name, code, seconds, output in pool.map(run_module, names):
+        for name, code, seconds, output in pool.map(lambda n: run_module(n, venv_python if n in VENV_MODULES else sys.executable), names):
             tail = output.strip().splitlines()[-1] if output.strip() else ""
             print(f"{'ok  ' if code == 0 else 'FAIL'} {name} {seconds:.1f}s {tail if code == 0 else ''}".rstrip(), flush=True)
             if code != 0:
