@@ -173,6 +173,12 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public bool HeroStandsUp => Knockdown?.StandsUp != false;
     public bool HeroStateMayWait(bool getUp) => Knockdown?.MayWait(getUp) == true;
 
+    // ---- IHeroPorts: the throw goal 37 (ARC-DEV-4552); null until the world asks for a throw ----
+    internal Arcanum.Simulation.Ai.AiAttackSwing? ThrowSwing { get; set; }
+    internal Func<string, CellCoord, bool>? ThrowAction { get; set; }
+    Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginThrow(string item, CellCoord tile) => ThrowSwing;
+    bool IHeroPorts.HeroThrowItem(string item, CellCoord tile) => ThrowAction?.Invoke(item, tile) ?? false;
+
     // ---- IHeroPorts: the speakers ----
 
     // ARC-DEV-4455: a container the lock pick goal names (its "inv:" string, registered by the scenario) is a target with the container's use range; an object the item cursor picked is the item host's.
