@@ -95,6 +95,14 @@ public sealed partial class QuestWorld : IDisposable
     /// <summary>The hero's cell in world cells (the committed cell of the actor, as the viewer's AI scene reads it).</summary>
     public CellCoord HeroCell => Chart.ToWorld(((AreaGridSession)Hero.Session!).State.CommittedCell) is var cell ? new(checked((int)cell.X), checked((int)cell.Y)) : default;
 
+    /// <summary>ARC-DEV-4421: the map list's start cell of <paramref name="mapName"/> in the installed game, where a scenario with no cell of its own opens it.</summary>
+    public static CellCoord MapStart(string root, string mapName)
+    {
+        var stack = ContentStack.OpenShared(ContentMountPlan.Discover(root).Plan ?? throw new InvalidOperationException("QUEST_NO_MOUNT")).Stack ?? throw new InvalidOperationException("QUEST_NO_STACK");
+        var start = MapList.Read(stack).Find(mapName)?.Start ?? throw new InvalidOperationException("QUEST_NO_MAP_START");
+        return new(checked((int)start.X), checked((int)start.Y));
+    }
+
     /// <summary>Opens the shown map <paramref name="mapName"/> of the installed game in <paramref name="root"/> around the world cell <paramref name="arrival"/> and puts the hero there.</summary>
     /// <param name="loaded">ARC-SCRIPT-4294: a session the real load restored (<see cref="SaveAndLoad"/>) that the world is built over, as the viewer builds its hosts over a loaded session; null starts the invented hero's.</param>
     public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null, AreaSectorCoordinate? sector = null) =>

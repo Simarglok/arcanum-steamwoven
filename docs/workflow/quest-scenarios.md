@@ -331,13 +331,20 @@ The hero's feet, requests and turn are shared (`HeroAdapter`); what a live side 
 
 ## AI casts and reactions (ARC-DEV-4420, viewer rules slice S4)
 
-`UseSpells()` before `StartAi()` gives the world a cast host wired as the viewer's (`AreaSpellCasterHost`), its missiles (`AreaSpellLaunch`) and the NPCs' cast eye candy timing (`AreaCastEyeCandy`); `HeroCast` is the hero's cast through
-the host's entry points, without the casting goal. Not wired: taking-damage, raise and use scripts, effect rules, trap shots, the combat world's critter scan and facts, drawing.
+`UseSpells()` before `StartAi()` gives the world a cast host wired as the viewer's (`AreaSpellCasterHost`), its missiles (`AreaSpellLaunch`) and the NPCs' cast eye candy timing (`AreaCastEyeCandy`); `HeroCast` starts the hero's run and
+gives it the casting goal shared with the viewer (`AreaHeroCastGoals`, ARC-DEV-4421), which plays on the goal table as frames are spent (`HeroCasting`, `HeroCastGoalEnds`; the cast log is not posted, so a hero's spell damage runs no object break steps or guard witnesses). Not wired: taking-damage, raise and use scripts, effect rules, trap shots, the combat world's critter scan and facts, drawing.
 
 | Scenario | Retired windowed stage | Asserts |
 | --- | --- | --- |
 | `QuestScenarioAiReactRealDataTests` (town) | `ai-react` | an aggressive missile spell from range: COMBAT_FOCUS on the hero at the hit, the immediate AI pass, the reaction within 10 s of game time, the witnesses' FLEE |
-| `QuestScenarioAiCastPassRealDataTests` (Crash Site) | `ai-cast-pass` | every AI-list spell cast by an NPC settles, and the hero's cast through the host's entry points (not its casting goal: #4736); no run or missile left; BEGIN refusals explained; maintained spells keep run and slot |
+| `QuestScenarioAiCastPassRealDataTests` (Crash Site) | `ai-cast-pass` | every AI-list spell cast by an NPC settles, and the hero's cast through its casting goal, which ends for every spell, the release within two frames of the action frame (ARC-DEV-4421); no run or missile left; BEGIN refusals explained; maintained spells keep run and slot |
+
+## Spell ends and a radius spell (ARC-DEV-4421, viewer rules slice S5)
+
+| Scenario | Retired windowed stage | Asserts |
+| --- | --- | --- |
+| `QuestScenarioSpellEndRealDataTests` (Crash Site) | `spell-end` | an NPC's death, and its knock-out after it is raised and casts again, end its run within ten frames and take its eye candy off the hero |
+| `QuestScenarioCastMultiRealDataTests` (elven ruins) | `cast-multi` | a radius spell with a missile cast from a lent item at one of three animals hits each animal it reaches once, with one effect each, at least two of them; the hero's casting goal ends. The pane, cursor and click stay in the windowed `cast` stage |
 
 ## AI objects and route NPCs (ARC-DEV-4733, viewer rules slice S4)
 

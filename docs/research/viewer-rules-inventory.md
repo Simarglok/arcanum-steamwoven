@@ -282,6 +282,11 @@ message window and its sound.
 
 **S6 status (ARC-DEV-4422).** Stage reading: `healer-talk` and `spirit-talk` check game state only and are now the headless `QuestScenarioTalkRealDataTests`; their click facts for a body or a dead speaker moved to `Arcanum.World/AreaHeroClickFacts` and the dialog's combat-mode leave to `AreaDialogCombatLeave`. `companion-click` stays windowed whole: it proves GUI input (button releases over a portrait and a body, typed keys of the order line, pointer hover). `created-critter` stays: most of it proves drawing and picking (body command, frames, pick over pixels, walk frame). `script-critters` stays: it asserts the viewer's save settle of the queued inventories, tile notices and teleport. `kerghan-talk` needs the script vitals of the kit (#4751) and stays windowed; found (open): #4758.
 
+**S5 status, first slice (ARC-DEV-4421).** Stage reading: the hero's casting goal and its queue were viewer code (`TerrainViewerSpellCast.cs`), so the kit cast past them; they are now `AreaHeroCastGoals` (`Arcanum.World`, over the narrow `IHeroCastLive`;
+the viewer's `ViewerHeroCastLive`, the kit's `QuestHeroCastLive`), and the AI cast pass casts every spell of the AI lists through it. `spell-end` checks only session and cast-log state, and `cast-multi` a multi-target hit whose pane and click the `cast` stage also drives, so both are
+now headless with no windowed stub (medians 2.6 s and 1.0 s freed). `ai-cast` (also asserts the script damage moved by #4751) and `cast` (pane, keys, cursor, queue, saves) are #4765; the missile, hold and trait rules, `spell-effects`, `trait-body`, `summon-*` and
+`created-scenery` are #4766.
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move
