@@ -448,32 +448,30 @@ public partial class TerrainViewerApp
         if (_spellGoal is not null || _stickHeld || HeroTurning || _worldRoute is { Status: Arcanum.Simulation.Navigation.RouteFollowStatus.Following }) return;
         var bodyOfAir = HeroClickSpells().BodyOfAir;
         void CancelApproaches() { CancelTalkApproach("an attack replaced it"); CancelAreaUseApproach("an attack replaced it"); CancelInventoryApproach("an attack replaced it"); }
-        // The starter's default-throw branch comes before its gate (ATB5), and once taken the starter never goes on to the attack (ARC-COMBAT-3862): whatever stops the viewer's throw, nothing else starts.
-        // A "default throws" weapon throws through the game cursor here: while the cursor holds another item nothing is started (NOT READY: the original takes the weapon from its slot whatever the cursor
-        // holds); nothing in Body of Air either. A weapon the remove check refuses does not take the branch.
-        if (HeroTakesDefaultThrow())
-        {
-            if (bodyOfAir || (_gameCursorItem is { } held && held.Item != _defaultThrowCursorItem)) return;
-            CancelApproaches();
-            // A started or refused throw says so on its own line; a throw with no item to query says it here.
-            if (!TryDefaultThrowStart(goal))
-                GD.Print($"ARC-COMBAT-3862 attack-back target={goal.Entity} default-throw not started, no attack");
-            return;
-        }
+        // ARC-DEV-4774: the starter's branches are Arcanum.World's (AreaHeroAttackBack). A "default throws" weapon throws through the game cursor here: while the cursor holds another item nothing is started (NOT READY: the
+        // original takes the weapon from its slot whatever the cursor holds). A weapon the remove check refuses does not take the branch.
         var run = Arcanum.Simulation.Goals.HeroInputRules.AlwaysRun(_alwaysRunOption, Godot.Input.IsKeyPressed(Key.Ctrl), _numLockRun);
-        var equal = runs.StartContext(Arcanum.Simulation.Goals.HeroClickGoal.Attack, AttackTargetOf(goal)).EqualGoalQueued;
-        var outcome = ai.HeroStartsAttack(runs.MayTalk, bodyOfAir, equal, () =>
-        {
-            CancelApproaches();
-            CancelAreaAttack(null);
-            _attack = goal;
-            _attackOwner = owner;
-            _mapFarGoal = null;
-            var started = runs.Attack(AttackTargetOf(goal), run);
-            if (!started) CancelAreaAttack(null);
-            return started;
-        });
-        GD.Print($"ARC-COMBAT-3609 attack-back target={goal.Entity} run={run} started={outcome == Arcanum.Simulation.Ai.HeroAttackStart.Started} outcome={outcome}");
+        var response = AreaHeroAttackBack.Respond(ai, runs, AttackTargetOf(goal), bodyOfAir, HeroTakesDefaultThrow(), _gameCursorItem is { } held && held.Item != _defaultThrowCursorItem,
+            () =>
+            {
+                CancelApproaches();
+                return TryDefaultThrowStart(goal);
+            },
+            () =>
+            {
+                CancelApproaches();
+                CancelAreaAttack(null);
+                _attack = goal;
+                _attackOwner = owner;
+                _mapFarGoal = null;
+                var started = runs.Attack(AttackTargetOf(goal), run);
+                if (!started) CancelAreaAttack(null);
+                return started;
+            });
+        // A started or refused throw says so on its own line; a throw with no item to query says it here.
+        if (response.Kind == AreaHeroAttackBackKind.ThrowNotStarted) GD.Print($"ARC-COMBAT-3862 attack-back target={goal.Entity} default-throw not started, no attack");
+        if (response.Start is { } outcome)
+            GD.Print($"ARC-COMBAT-3609 attack-back target={goal.Entity} run={run} started={outcome == Arcanum.Simulation.Ai.HeroAttackStart.Started} outcome={outcome}");
     }
 
     /// <summary>The target string the attack goal holds: the target's session entity (the viewer's one attack names it).</summary>

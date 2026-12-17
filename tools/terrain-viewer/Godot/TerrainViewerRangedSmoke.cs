@@ -34,8 +34,8 @@ public partial class ViewerToolsApp
 
     // Native observation with --hero, in map mode (or alone with ARC_AREA_MAP_SMOKE_ONLY=ranged): what of the hero's ranged attack is still windowed. No kit holds a bow, so the stage lends the wielded kit weapon
     // a bow's values (range 10, no ammunition) and restores the weapon afterwards; the hero stands 3..6 cells from a living NPC with combat values on a cell with a clear shot. The arrow is checked to be drawn
-    // while it flies; then the trap's shot, the throws, the boomerang and the throws from the cursor. The shot, the approach, the projectile rules, the saved flight and the expert bow are headless
-    // (ARC-DEV-4762, QuestScenarioHeroShotRealDataTests). NONE on a map without such cells.
+    // while it flies; then the throws, the boomerang's drawn attack and the throws from the cursor. The shot, the approach, the projectile rules, the saved flight, the expert bow, the trap's shot and the boomerang's flight are headless
+    // (ARC-DEV-4762, ARC-DEV-4774, QuestScenarioHeroShotRealDataTests). NONE on a map without such cells.
     private async Task RunAreaRangedSmokeAsync()
     {
         // ARC-WORLD-1149: this stage judges strikes and wear; at night a shot would meet the darkness penalty (FR-LIGHT-011) and miss, so its checks read full light.
@@ -122,25 +122,15 @@ public partial class ViewerToolsApp
             Require(HeroInCombatMode, "the hero is in combat mode");
 
             var flights = await DrawnArrow();
-            // ARC-DEV-1803: the trap leg's shooting cells are traced on the lines of the session this leg started with (their closures read it),
-            // so they are read out here, before the saved-flight load disposes that session.
-            var trapCells = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? Shootings(pick.Target, 3, 6).Take(40).ToArray() : [];
-            // ARC-TECHNOLOGY-1635: a trap's shot of the default projectile art (the lent bow's), the leg saves and loads, so the session is read again after it.
-            var trapShots = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await TrapShotSmokeLegAsync(map, pick.Hero, trapCells) : "NONE (a critical miss took the bow)";
-            session = _areaSession!;
             var throws = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await Throws() : "NONE (a critical miss took the bow)";
-            // ARC-COMBAT-3666: the response to a returned boomerang is the AI host's, which a smoke runs only when asked: it is lent for the response alone (a running host's NPC heartbeats would remake this
-            // stage's targets).
-            _aiLentForReturnSelfTest = true;
-            var boomerangs = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await Boomerangs()
+            var boomerangs = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await DrawnBoomerang()
                 : "NONE (a critical miss took the lent weapon)";
-            _aiLentForReturnSelfTest = false;
             var cursorThrows = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await CursorThrows()
                 : "NONE (a critical miss took the lent weapon)";
             ToggleCombatMode();
             GD.Print("ARC-COMBAT-015 native-smoke ranged PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Map = _readyMapName, Target = pick.Target.Entity, Hero = new[] { pick.Hero.X, pick.Hero.Y }, Npcs = npcs.Length,
-                Arrow = flights, TrapShots = trapShots, Throws = throws, Boomerangs = boomerangs, CursorThrows = cursorThrows,
+                Arrow = flights, Throws = throws, Boomerangs = boomerangs, CursorThrows = cursorThrows,
                 Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
         finally
@@ -364,93 +354,23 @@ public partial class ViewerToolsApp
             finally { if (lentAi) { _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; } }
         }
 
-        // ARC-COMBAT-019: the lent weapon becomes a boomerang (the throwing skill, range 10, the bow's projectile art) and stays wielded.
-        // Each throw marks the hero (a second attack is refused while it flies), turns once at its first end (its strike, or the end of
-        // its range) toward the hero's tile, flies back and ends there, which clears the mark; then the auto attack starts a new attack
-        // goal on the target. Throws until one has hit (at most 6; a hit is reported, not required).
-        async Task<object> Boomerangs()
+        // ARC-COMBAT-019 (drawing only; the flight, the return and the hero's response are headless): the lent boomerang attacks with the body's throw ART (ARC-RENDER-039, a returning weapon, WA4).
+        async Task<object> DrawnBoomerang()
         {
-            var boomerang = wielded.Item with
-            {
-                Weapon = wielded.Item.Weapon! with
-                {
-                    Skill = CombatSkill.Throwing, Range = LentBowRange, MagicRange = 0, AmmoType = null, AmmoConsumption = 0,
-                },
-            };
-            Require(Wear(boomerang), "the kit weapon takes the lent boomerang's values");
+            Require(Wear(wielded.Item with { Weapon = wielded.Item.Weapon! with { Skill = CombatSkill.Throwing, Range = LentBowRange, MagicRange = 0, AmmoType = null, AmmoConsumption = 0 } }),
+                "the kit weapon takes the lent boomerang's values");
             _lentMissileArtForSelfTest = LentMissileArt;
-            Require(session.QueryHeroAttack() is { Skill: CombatSkill.Throwing, Supported: true }, "the hero throws a boomerang");
-            var at = World(pick.Target.Row);
-            var distance = Math.Max(Math.Abs(at.X - pick.Hero.X), Math.Abs(at.Y - pick.Hero.Y));
-            var flights = new List<string>();
-            var hit = false; var refused = false; var reattacks = 0;
-            // frames: counts throws
-            for (var throws = 0; throws < 6 && !hit; throws++)
-            {
-                Heal();
-                AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
-                _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
-                PublishWorldSelection();
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                _projectileEndsForSelfTest.Clear(); _boomerangTurnsForSelfTest.Clear(); _shotEndScriptsForSelfTest.Clear();
-                var unlaunchedBoomerang = _projectilesUnlaunchedForSelfTest;
-                var result = await ShootOnce(pick.Target);
-                // ARC-RENDER-039: a returning weapon attacks with the throw (WA4), drawn with the body's throw ART.
-                Require(lastStart == (Arcanum.Simulation.Equipment.WeaponArtRules.ThrowAnimation, ActorDiagnosticAction.Throw),
-                    $"the boomerang plays the throw ({lastStart.Animation} {lastStart.Action}, throw ART {_worldActor.Profile.Throw is not null})");
-                // A critical miss may drop or break the lent boomerang: the check ends there.
-                if (session.QueryHeroAttack() is not { Skill: CombatSkill.Throwing }) { ClearAreaProjectiles("the boomerang was lost"); break; }
-                Require(result?.Shot is { } shot && session.QueryShotReturns(shot) && session.QueryBoomerangInFlight() && _projectiles.Count == 1
-                    && _projectiles[0].Returns && session.QueryThrownShot(shot) is null,
-                    $"the boomerang flies and marks the hero ({result?.Failure} {result?.Resolution?.Outcome}, {_projectiles.Count} in flight)");
-                Require(session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity), "it stays in the hand");
-                if (!refused)
-                {
-                    var again = session.AttackCritter(session.Version, CritterAttack(new AttackGoal(pick.Target, pick.Target.Build.Combat!, null), distance, null) with { Flight = true });
-                    Require(again.Failure == GameSessionFailure.WeaponInFlight, $"no attack starts while it is away ({again.Failure})");
-                    refused = true;
-                }
-                for (var frames = 0; frames < 1500 && _projectiles.Count > 0; frames++)
-                {
-                    _areaSmokeTime++;
-                    SpellSmokeTick();
-                    WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-                }
-                Require(_projectiles.Count == 0 && session.QueryShotsInFlight().Count == 0 && !session.QueryBoomerangInFlight(),
-                    $"the boomerang came back ({_projectiles.Count} in flight, away {session.QueryBoomerangInFlight()})");
-                Require(_boomerangTurnsForSelfTest.Count == 1 && _boomerangTurnsForSelfTest[0].To == pick.Hero,
-                    $"it turned once toward the hero's tile ({string.Join(",", _boomerangTurnsForSelfTest.Select(t => $"{t.From}->{t.To}"))})");
-                Require(_projectileEndsForSelfTest.Count == 2 && _projectileEndsForSelfTest[1].Strike == ProjectileStrikeKind.DestinationEnd,
-                    $"its first end and its return ({string.Join(",", _projectileEndsForSelfTest.Select(e => $"{e.Strike}:{e.Struck}"))})");
-                var first = _projectileEndsForSelfTest[0];
-                // ARC-COMBAT-1766 (0x4B2870, 0x4B2690): the first end without a strike turns the boomerang back and then runs the end points; its return runs them once more, also when it turned on the hero's own tile (ARC-COMBAT-1971: the original returns through the tile it entered, then ends with the hit script).
-                var turn = _boomerangTurnsForSelfTest[0];
-                var firstScripts = first.Strike is ProjectileStrikeKind.RangeEnd or ProjectileStrikeKind.DestinationEnd ? 1 : 0;
-                var returnScripts = 1;
-                // A flight that never took a step ends through the goal's own end, which asks no scripts (ARC-DEV-140, GT53): the exact count holds only for crossing ends.
-                if (unlaunchedBoomerang != _projectilesUnlaunchedForSelfTest) { returnScripts = 0; firstScripts = Math.Min(firstScripts, _shotEndScriptsForSelfTest.Count); }
-                Require(_shotEndScriptsForSelfTest.Count == firstScripts + returnScripts
-                    && _shotEndScriptsForSelfTest.All(e => e.Attacker == SessionEventKinds.PlayerEntity && e.Weapon == wielded.Entity && !e.Thrown && e.Points.Count > 0 && e.Points[0] is ScrPoint.Hit or ScrPoint.Miss)
-                    && (returnScripts == 0 || _shotEndScriptsForSelfTest[^1].Destination && _shotEndScriptsForSelfTest[^1].Points[0] == ScrPoint.Hit),
-                    $"the boomerang's ends ran the weapon's end points ({string.Join(",", _shotEndScriptsForSelfTest.Select(e => $"{(e.Destination ? "dest" : "range")}:{string.Join("/", e.Points)}"))} for first {first.Strike}, turn {turn.From}->{turn.To})");
-                hit = result!.Resolution!.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
-                if (hit) Require(first.Strike == ProjectileStrikeKind.Target && first.Struck == pick.Target.Entity, $"a hit turns at its target ({first.Strike} {first.Struck})");
-                else Require(first.Strike != ProjectileStrikeKind.Target, "a miss never strikes its target");
-                // 0x4A9AD0: back in the hand, the auto attack starts a new attack goal on the target (it may have fallen to the hit).
-                if (_attack is { } again2 && again2.Entity == pick.Target.Entity) reattacks++;
-                CancelAreaAttack(null);
-                flights.Add($"{first.Strike}:{first.Struck ?? "none"}:{_boomerangTurnsForSelfTest[0].From.X},{_boomerangTurnsForSelfTest[0].From.Y}");
-            }
-            if (flights.Count == 0)
-            {
-                GD.Print("ARC-COMBAT-019 native-smoke boomerang NONE (a critical miss took the boomerang before its first flight)");
-                return "NONE (a critical miss took the boomerang first)";
-            }
-            Require(reattacks > 0 || !_gameSettings.AutoAttack || _combatHost!.Target(session, runtime, pick.Target.Row.Key) is { Dead: true },
-                $"the auto attack started again after a return ({reattacks} of {flights.Count})");
-            GD.Print($"ARC-COMBAT-019 native-smoke boomerang PASS map={_readyMapName} target={pick.Target.Entity} hit={hit} reattacks={reattacks}"
-                + $" flights={string.Join(",", flights)}");
-            return new { Throws = flights.Count, Hit = hit, Reattacks = reattacks, Flights = flights };
+            Heal();
+            AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
+            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            PublishWorldSelection();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ShootOnce(pick.Target);
+            Require(lastStart == (Arcanum.Simulation.Equipment.WeaponArtRules.ThrowAnimation, ActorDiagnosticAction.Throw),
+                $"the boomerang plays the throw ({lastStart.Animation} {lastStart.Action}, throw ART {_worldActor.Profile.Throw is not null})");
+            ClearAreaProjectiles("the drawn boomerang was seen");
+            GD.Print($"ARC-COMBAT-019 native-smoke boomerang-art PASS map={_readyMapName} target={pick.Target.Entity}");
+            return "throw ART";
         }
 
         // ARC-UI-063: the kit weapon, with its own values back, is lifted onto the game cursor: from the inventory window's round view in

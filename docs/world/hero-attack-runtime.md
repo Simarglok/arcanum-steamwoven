@@ -198,9 +198,10 @@ animation, the status lines, the floaters and the break steps (`IHeroStrikeLive`
 
 Native smoke `ARC-COMBAT-015 native-smoke ranged PASS` (map mode, or alone
 with `ARC_AREA_MAP_SMOKE_ONLY=ranged`): no kit holds a bow, so the stage lends the wielded kit weapon a
-bow's values (range 10, no ammunition) and restores it; it keeps the drawn arrow (`ARC-COMBAT-016 native-smoke drawn-arrow`), the trap's
-shot, the throws, the boomerang and the throws from the cursor. The shot, the approach and the Shift click, the arrow's flight and arrival, the
-saved flight and the expert bow are headless (`QuestScenarioHeroShotRealDataTests`, ARC-DEV-4762), as are the critical hit and the line of fire
+bow's values (range 10, no ammunition) and restores it; it keeps the drawn arrow (`ARC-COMBAT-016 native-smoke drawn-arrow`), the throws,
+the boomerang's throw ART and the throws from the cursor. The shot, the approach and the Shift click, the arrow's flight and arrival, the
+saved flight, the expert bow, the trap's shot and the boomerang's flight are headless (`QuestScenarioHeroShotRealDataTests`, ARC-DEV-4762,
+ARC-DEV-4774), as are the critical hit and the line of fire
 (`QuestScenarioHeroStrikeRealDataTests`) and the object, Shift+Alt and wall attacks
 (`QuestScenarioHeroAttackRealDataTests`). A wall struck on the line has no
 native observation: the goal's reach test admits only a clear line, so the viewer meets a wall blocker only when the line changed
@@ -334,14 +335,15 @@ to its attacker (`AreaAiHost.HeroBoomerangBack`): an open dialog ends, it takes 
 entry started, the turn goes to a living critter target, not to an own follower in Steamwoven) and, under `HeroAttackBackRules`
 (real time, the auto-attack setting, no main run or an idle one; never an own follower in Steamwoven), the attack starter makes a
 new attack on it (goal 18, not aimed). A flight goal's own end passes no target: no turn and no attack. A
-click while the boomerang is away says "the boomerang is still in flight". Native smoke in the ranged stage: `ARC-COMBAT-019
-native-smoke boomerang PASS` (the lent kit weapon with a boomerang's values and the bow's projectile art: it stays wielded, a second
-attack is refused while it flies, it turns at its first end, flies back to the hero's tile and ends there, the mark clears and the
-auto re-attack starts).
+click while the boomerang is away says "the boomerang is still in flight". The response's branches are `AreaHeroAttackBack`
+(`Arcanum.World`). Headless: the opt-in `QuestScenarioHeroShotRealDataTests` (ARC-DEV-4774: the lent kit weapon with a
+boomerang's values and the bow's projectile art stays wielded, a second attack is refused while it flies, it turns at its first
+end, flies back to the hero's tile and ends there, the mark clears and the response attacks again). The ranged stage keeps the
+drawing check `ARC-COMBAT-019 native-smoke boomerang-art PASS` (the boomerang attacks with the body's throw ART).
 
-Not ready: the return's hit script and item event (BR5, as PS5), the response in an automated run without the AI host (the
-ranged smoke lends it one for the response), a dead or broken target or a wall (not attacked again), the struck object's alert, and a boomerang across a save (the
-session keeps neither the shot nor the mark: a restored hero has it in the hand).
+Not ready: the return's hit script and item event (BR5, as PS5), a dead or broken target or a wall (not attacked again), the
+struck object's alert, and a boomerang across a save (the session keeps neither the shot nor the mark: a restored hero has it in
+the hand).
 
 ## NPC boomerangs (ARC-COMBAT-3848)
 

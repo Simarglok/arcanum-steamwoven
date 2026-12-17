@@ -48,6 +48,23 @@ public sealed partial class QuestWorld
         return _heroAttack;
     }
 
+    // The viewer's HeroStartsAttackBack (ARC-DEV-4774: the response of a hero whose boomerang is back): the starter's decision is AreaHeroAttackBack's. The kit has no "default throws" weight and no Body of Air here.
+    private void AttackBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing)
+    {
+        if (_ai is not { } ai || !ReferenceEquals(ai.Session, Session) || !Session.QueryCombatMode(SessionCombatant.Hero) || !ai.HeroMayAttackBack()) return;
+        AreaHeroAttackGoal goal = critter is { Build.Combat: { } combat } ? new(critter, combat, null) : new(thing!, null);
+        PrepareAttack();
+        var response = AreaHeroAttackBack.Respond(ai, Actions.Runs, goal.Name, bodyOfAir: false, takesDefaultThrow: false, cursorBusy: false, () => false, () =>
+        {
+            CancelAttack();
+            _heroAttack = goal;
+            var started = Actions.Runs.Attack(goal.Name, false);
+            if (!started) CancelAttack();
+            return started;
+        });
+        Note(new("hero-attacks-back", goal.Entity ?? "-", $"{response.Kind} {response.Start}"));
+    }
+
     /// <summary>The viewer's <c>CancelAreaAttack</c>: the attack's run on the table ends with the goal.</summary>
     public void CancelAttack()
     {

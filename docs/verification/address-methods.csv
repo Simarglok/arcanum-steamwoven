@@ -985,6 +985,7 @@ src/Arcanum.World/AreaEyeCandyHost.cs,Play,pending,
 src/Arcanum.World/AreaEyeCandyHost.cs,StartHover,pending,
 src/Arcanum.World/AreaGreeting.cs,FactsFor,pending,
 src/Arcanum.World/AreaHeldThrow.cs,Lift,pending,
+src/Arcanum.World/AreaHeroAttackBack.cs,Respond,exempt,host
 src/Arcanum.World/AreaHeroBlows.cs,ApproachCell,pending,
 src/Arcanum.World/AreaHeroBlows.cs,BedOccupant,exempt,host
 src/Arcanum.World/AreaHeroBlows.cs,Decide,exempt,host
