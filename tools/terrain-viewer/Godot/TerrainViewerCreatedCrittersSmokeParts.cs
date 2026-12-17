@@ -92,16 +92,6 @@ public partial class ViewerToolsApp
             host.Movers.Remove(made.Entity);
             Require(AreaMovingCommands()!.First(c => c.Identity == key).Frame == body.Frame, "the stand frame is drawn again once the mover is gone");
 
-            // ARC-DEV-4552 (from the retired creature-item stage; the throw, the script and the follow are QuestScenarioCreatureItemRealDataTests'): a created critter in the party is a companion drawn by one command.
-            Require(session.ForceJoinParty(session.Version, made.Entity).Disposition != GameSessionDisposition.Rejected, "the critter joins the party");
-            await Settle();
-            SyncCreatedCompanions(session);
-            var pet = _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == made.Entity);
-            Require(pet is { Template.Created: true } && AreaMovingCommands()?.Count(c => c.Identity == pet.Key) == 1, "one moving command draws the critter as a companion");
-            Require(session.LeaveParty(session.Version, made.Entity, new PartyLeave(true)).Disposition != GameSessionDisposition.Rejected, "the critter leaves the party");
-            await Settle();
-            SyncCreatedCompanions(session);
-
             Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "the critter is destroyed");
             await Settle(6);
             Require(!_groundBodies.ContainsKey(key) && !_groundOnly.ContainsKey(key) && AreaMovingCommands()?.Any(c => c.Identity == key) != true, "it is neither drawn nor picked once destroyed");
@@ -138,6 +128,17 @@ public partial class ViewerToolsApp
             Require(!_groundBodies.ContainsKey(key2) && !_groundOnly.ContainsKey(key2) && AreaMovingCommands()?.Any(c => c.Identity == key2) != true, "its body is neither drawn nor picked");
             Require(host.Scene.Npcs.All(n => n.Entity != second.Entity), "the AI host dropped the body");
             GD.Print($"ARC-WORLD-1158 body-decay entity={second.Entity} dropped={removed!.Dropped} destroyed={removed.Destroyed}");
+            // ARC-DEV-4552 (from the retired creature-item stage; the throw, the script and the follow are QuestScenarioCreatureItemRealDataTests'): a created critter in the party is a companion drawn by one command.
+            // Its own critter, at the end of the stage: the party's join changes what the AI host holds.
+            made = session.CreateObject(session.Version, SessionCreatedKind.Critter, found.Number, map, cell).Object;
+            Require(made is not null, "the session created a critter for the party");
+            await Settle(6);
+            Require(session.ForceJoinParty(session.Version, made!.Entity).Disposition != GameSessionDisposition.Rejected, "the critter joins the party");
+            await Settle();
+            SyncCreatedCompanions(session);
+            var pet = _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == made.Entity);
+            Require(pet is { Template.Created: true } && AreaMovingCommands()?.Count(c => c.Identity == pet.Key) == 1, "one moving command draws the critter as a companion");
+            Require(session.LeaveParty(session.Version, made.Entity, new PartyLeave(true)).Disposition != GameSessionDisposition.Rejected, "the critter leaves the party");
             GD.Print("ARC-DEV-370 native-smoke created-critter PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Prototype = found.Number, Art = $"0x{found.Art:X8}" }));
         }
         finally
