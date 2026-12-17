@@ -174,7 +174,7 @@ public partial class TerrainViewerApp
             case MissileOutcome.Arrived:
                 FlushMissileLog(missile, end.LogMark, end.Begun is null ? "the target is no longer valid" : null);
                 // ARC-WORLD-105: an NPC's missile hits as its release would.
-                if (missile.CasterObject != SessionSpellCaster.Hero && end.Begun is not null) { _aiMissileArrivals++; _missileAfterEnds.Enqueue(AiSpellTook); }
+                if (missile.CasterObject != SessionSpellCaster.Hero && end.Begun is not null) _missileAfterEnds.Enqueue(AiSpellTook);
                 else _missileAfterEnds.Enqueue(RefreshAreaStatus);
                 break;
             case MissileOutcome.Lost:

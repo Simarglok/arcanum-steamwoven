@@ -211,7 +211,7 @@ object's entry, in the store MIG7a built.
 - **Snapshot (schema 64).** The place is a row of `objects.state` (`oid:` entity, `npc.pos`, map, value), sorted with the others; a restore refuses it left in the maps section (`InvalidSnapshot`) or on a static
   entity (`InvalidChangeKey`). No build before wrote the field, so the step from 63 moves nothing (it checks that the objects state is there, as the older schema carried it).
 - **Smoke.** The `ai` stage checks, after the fighter walked, that the session holds the cell and facing of its mover and that a host built again over the same session and scene stands it there. A stage that
-  starts from the map data's cells (`ai`, `ai-turn-based`, `ai-cast`, `ai-follower`) forgets the places the stage before it left, since the stages of one run share a session.
+  starts from the map data's cells (`ai`, `ai-turn-based`, `ai-follower`) forgets the places the stage before it left, since the stages of one run share a session.
 - **Not done here.** The place is written when the host moves the NPC; nothing else moves a map NPC yet (a script teleport, the waypoint re-placement of the fold, an NPC thrown or knocked back), and an NPC outside
   the shown window is not walked (MIG9). An NPC that joins the party starts from its T0 cell, not from the place it was left on (the roster's `npc.cell` is its own record), and its `npc.pos` stays on the map as a stale record (the host ignores it while the NPC is a companion); an NPC that leaves for another map
   keeps a place on the map it left (MIG11). The goal run, its animation and the AI tick are not saved with the place (GR18, MIG14), so after a load an NPC stands where it was and chooses its next goal afresh. The

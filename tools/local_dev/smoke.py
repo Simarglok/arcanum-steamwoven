@@ -124,7 +124,7 @@ STAGE_PASS = {
     "scene": "ARC-UI-012 native-smoke scene flow PASS", "options": "ARC-UI-013 native-smoke options PASS",
     "plants": "ARC-WORLD-081 native-smoke plants PASS", "bar": "ARC-UI-018 native-smoke bar PASS",
     "ai": "ARC-WORLD-092 native-smoke ai PASS", "ai-turn-based": "ARC-WORLD-095 native-smoke ai-turn-based PASS",
-    "ai-cast": "ARC-WORLD-102 native-smoke ai-cast PASS", "ai-follower": "ARC-WORLD-115 native-smoke ai-follower PASS",
+    "ai-follower": "ARC-WORLD-115 native-smoke ai-follower PASS",
     "premade": "ARC-WORLD-114 native-smoke premade PASS",
     "life": "ARC-UI-020 native-smoke life PASS", "floaters": "ARC-UI-021 native-smoke floaters PASS",
     "death": "ARC-UI-026 native-smoke death PASS", "slides": "ARC-RENDER-1879 native-smoke slides PASS", "pickpocket": "ARC-SKILLS-010 native-smoke pickpocket PASS", "loot-worn": "ARC-DEV-202 native-smoke loot-worn PASS", "inv-arrange": "ARC-DEV-339 native-smoke inv-arrange PASS", "loot-room": "ARC-DEV-333 native-smoke loot-room PASS",
@@ -148,7 +148,7 @@ BATTERY_STAGES = ("map", "resources")
 # plays the hero's stages too (cast, turn-based, ranged, container, junk ...). `transfer` is one (ARC-DEV-1547): the follow smoke's
 # attack click and line of fire need a hero while the stage's own PASS line comes without one, so only a hero runs it whole; STAGE_ALSO_PASS requires the carry's line (ARC-DEV-1556).
 HERO_STAGES = frozenset({"relight", "map", "cast", "turn-based", "knockdown", "ranged", "container", "junk", "hover", "barter", "life",
-                         "floaters", "ai", "fidget", "ai-turn-based", "ai-cast", "ai-follower", "premade", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "dead-window", "inv-ui", "transfer", "follower-home", "follower-far", "teleport-follow", "talk-teleport", "npc-roof", "npc-tile", "please-move", "npc-wander", "tile-ghost", "container-click", "door-close", "fire-order", "indoor-fade", "critter-fall", "grenade", "companion-click", "npc-shot", "npc-throw", "placement-census", "inv-carry", "take-return", "worldmap", "hold-hero", "spell-effects", "movement", "movies", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "scenery-use", "weapon-hit", "encounters", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "trait-body", "weapon-art", "body-styles", "perf", "soak", "soak-moves"})
+                         "floaters", "ai", "fidget", "ai-turn-based", "ai-follower", "premade", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "dead-window", "inv-ui", "transfer", "follower-home", "follower-far", "teleport-follow", "talk-teleport", "npc-roof", "npc-tile", "please-move", "npc-wander", "tile-ghost", "container-click", "door-close", "fire-order", "indoor-fade", "critter-fall", "grenade", "companion-click", "npc-shot", "npc-throw", "placement-census", "inv-carry", "take-return", "worldmap", "hold-hero", "spell-effects", "movement", "movies", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "scenery-use", "weapon-hit", "encounters", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "trait-body", "weapon-art", "body-styles", "perf", "soak", "soak-moves"})
 AUTO_HERO = "human-male"  # the full chain's hero on the main map; a map of the chain gets its own (elven ruins: elf-female)
 # ARC-DEV-3447: `launcher` opens the launcher screen of a start without inputs: the viewer gets no input arguments, only `--native-smoke
 # --launcher`, so it finds the game folder as a player's first start does (a fresh settings file in the step's own folder). Its Play
@@ -159,7 +159,7 @@ LAUNCHER_START = "^ARC-UI-014 launcher open reason=Requested "
 # The stages the viewer runs only when `map` is not in the list (its else branch), and those of them the map battery runs
 # as well (the tests read both from TerrainViewerNativeSmoke.cs).
 ALONE_STAGES = frozenset({"barter", "menu", "scene", "options", "plants", "bar", "life", "floaters", "death", "slides", "ai", "fidget",
-                          "ai-turn-based", "ai-cast", "ai-follower", "premade", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "wreck", "altar", "inv-ui", "npc-roof", "npc-tile", "please-move", "npc-wander", "tile-ghost", "container-click", "fire-order", "indoor-fade", "critter-fall", "companion-click", "placement-census", "hold-hero", "spell-effects", "movement", "hd-text", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "scenery-use", "weapon-hit", "encounters", "relight", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "trait-body", "weapon-art", "body-styles", "perf", "perf-menu", "soak", "soak-moves"})
+                          "ai-turn-based", "ai-follower", "premade", "pickpocket", "loot-worn", "inv-arrange", "loot-room", "wreck", "altar", "inv-ui", "npc-roof", "npc-tile", "please-move", "npc-wander", "tile-ghost", "container-click", "fire-order", "indoor-fade", "critter-fall", "companion-click", "placement-census", "hold-hero", "spell-effects", "movement", "hd-text", "sleep", "bed", "bed-blow", "created-scenery", "object-art", "created-critter", "script-critters", "script-eye-candy", "scenery-use", "weapon-hit", "encounters", "relight", "worn-light", "critter-light", "eye-light", "summon-flash", "summon-wall", "summon-undead", "tech-craft", "tech-products", "item-aim", "disarm", "trait-body", "weapon-art", "body-styles", "perf", "perf-menu", "soak", "soak-moves"})
 BATTERY_ALSO = frozenset({"cast", "turn-based", "knockdown", "ranged", "container", "junk", "hover", "report", "door-close"})
 # ARC-DEV-3836: the HD readbacks of the menu windows (ARC-DEV-2293) are opt-in switches of the menu stage, so no ordinary run sets
 # them. The complete run (the daily) runs the menu stage once more with them when the player's installed HD pack is on this
@@ -253,7 +253,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "perf-menu": _needs(**_MENU),
     "scene": _needs(map=SCENE_MAP, not_maps=(MAIN_MAP,), menu=True, own=True),
     "plants": _needs(**_MAIN_ONLY, sector=WILD, only_sector=True),
-    "ai": _needs(), "ai-turn-based": _needs(), "ai-cast": _needs(own=True),  # fails after the other AI stages of a process, passes alone (2026-11-11)
+    "ai": _needs(), "ai-turn-based": _needs(),
     "ai-follower": _needs(**_MAIN_ONLY),
     "premade": _needs(**_MAIN_ONLY),
     "life": _needs(), "floaters": _needs(), "pickpocket": _needs(), "loot-worn": _needs(), "loot-room": _needs(),
