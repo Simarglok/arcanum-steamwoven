@@ -1769,7 +1769,7 @@ The build needs the approved HUD ring, clock frame and menu window masters (`loc
 ```sh
 python3 -B tools/steamwoven_ui/hardware_kit.py plan                                  # the parts and their manifest sizes
 python3 -B tools/steamwoven_ui/hardware_kit.py rule [--only PART,...] [--dry-run]     # masters/hardware.*.png and provenance/rule/*.json (the gates run first)
-python3 -B tools/steamwoven_ui/hardware_kit.py rule --local-root DIR --ring-width W --only hardware.lens_ring,hardware.lens_ring_filled   # ARC-UI-3296 trial: the lens ring with a gold band of W original px (1 to 3.8), dark line and inner edge fixed; DIR holds the two pinned brass files, `masters/hardware.menu_ring.png` and `archive/ARC-UI-3165/final/hardware.hud_ring.png`; the kit's own width is RING_WIDTH, 3.8
+python3 -B tools/steamwoven_ui/hardware_kit.py rule --local-root DIR --ring-width W --only hardware.lens_ring,hardware.lens_ring_filled   # ARC-UI-3296 trial: the lens ring with a gold band of W original px (1 to 3.8; the grain is fitted to the kit's own width only), dark line and inner edge fixed; DIR holds the two pinned brass files, `masters/hardware.menu_ring.png` and `archive/ARC-UI-3165/final/hardware.hud_ring.png`; the kit's own width is RING_WIDTH, 3.05
 python3 -B tools/steamwoven_ui/hardware_kit.py sheet --out FILE [--zoom N]            # before / after composite, English labels
 python3 -B tools/steamwoven_ui/hardware_kit.py self-test
 ```

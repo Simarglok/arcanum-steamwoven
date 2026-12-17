@@ -56,7 +56,7 @@ MANIFEST = HERE / "kit.json"
 
 # the lens ring
 RING_WIDTH_MAX = 3.8          # the widest gold band the part's canvas holds beyond the dark line (LENS_PAD master px round the circle); a trial build (`rule --ring-width`) goes from 1 up to it
-RING_WIDTH = 3.8              # the ring's gold band, original px, outside the dark line (ARC-UI-4408): 3.5 units of opaque gold in the master (alpha over 250); `--ring-width 3.05` gives 2.8, the original's width
+RING_WIDTH = 3.05             # the ring's gold band, original px, outside the dark line (ARC-UI-4408, owner 2026-12-17: the original's width): 2.8 units of opaque gold in the master (alpha over 250)
 RING_LINE = 1.2               # the dark line between the lens circle and the gold, original px; the inner edge of the line stays on the lens circle
 # ARC-UI-4408: the brass measured on the original's lens ring (art 198 over the character window's art), by angle in image coordinates (0 right, 90 bottom, 225 top left, the cream highlight): the brightest colour of the band.
 RING_LIGHT = ((0.0, (122, 82, 36)), (30.0, (145, 92, 34)), (60.0, (215, 180, 85)), (90.0, (130, 96, 46)), (120.0, (92, 68, 36)), (150.0, (140, 112, 56)), (180.0, (200, 160, 72)),
@@ -80,18 +80,15 @@ BRASS_ROWS = 18               # rows of the brass texture a band is made of (the
 # so the HUD ring is read from the image archive's accepted copy, never from `masters/`; both files are pinned, so a changed source is refused and can never change the ring silently.
 BRASS_SOURCES = (("masters/hardware.menu_ring.png", 104, "0beb5e9886963cdf9a0bec6233bbf181b70635e1232b1e84bae2cfb585c424f0"),
                  ("archive/ARC-UI-3165/final/hardware.hud_ring.png", 73, "9a20939f3ca51667ca1d2dbecdb18a35d16a32e3df9fa729fcbb3512128b7092"))
-# ARC-UI-4408: the grain is fitted so that each quarter of the ring at each baked step reads as noisy as the ring before (RMS of brightness against the along-ring median) with no texel more than 30 off it.
-GRAIN_QUADRANTS = (2.0323, 5.0, 4.959, 3.1122)  # how strongly the grain (the brass's detail without its slow light) is added, per luminance step of the strip, at the middle of the quarters bottom right, bottom left, top left, top right (45, 135, 225, 315 degrees); smooth between
-GRAIN_CLIP = 28.4465             # the strip's grain is soft-clipped to this (luminance steps), so no single texel reads as a black pit or a white spark
-GRAIN_ROWS = (2.5652, 14.2995)   # the rows of the brass strip the band takes its grain from (the first rows hold the bright inner edge of the kit's rings, which drew dots along the dark line)
-GRAIN_FADE = 0.0484             # the share of the band's width over which the grain fades out towards both edges
-GRAIN_STRIDE = (0.9815, 0.9048, 0.7357, 0.7052)  # strip texels per master pixel along the ring at the same quarters' middles: how fine the grain is
+# ARC-UI-4408: the grain is fitted so that each quarter of the ring at each baked step reads as noisy as the ring before (RMS of brightness against the along-ring median) with no texel more than 30 off it. Fitted to RING_WIDTH: at the bottom right of step x1-3 it stays at 1.16 of that ring, as the owner accepted it; another `--ring-width` takes the same values unfitted.
+GRAIN_QUADRANTS = (1.6191, 5.0, 3.5363, 4.3657)  # how strongly the grain (the brass's detail without its slow light) is added, per luminance step of the strip, at the middle of the quarters bottom right, bottom left, top left, top right (45, 135, 225, 315 degrees); smooth between
+GRAIN_CLIP = 47.1763  # the strip's grain is soft-clipped to this (luminance steps), so no single texel reads as a black pit or a white spark
+GRAIN_ROWS = (4.7617, 17.0)  # the rows of the brass strip the band takes its grain from (the first rows hold the bright inner edge of the kit's rings, which drew dots along the dark line)
+GRAIN_FADE = 0.04  # the share of the band's width over which the grain fades out towards both edges
+GRAIN_STRIDE = (1.0, 1.0, 0.7626, 0.688)  # strip texels per master pixel along the ring at the same quarters' middles: how fine the grain is
 GRAIN_STEPS = 10                # entries per degree of the table that integrates the stride round the ring
-GRAIN_SHIFT = 1164               # where on the strip the ring starts, texels
-GRAIN_LIMIT = 15.9921           # the added grain is soft-limited to this after its strength (luminance steps)
-ORIGINAL_WIDTH = 3.05         # `--ring-width` of the other width offered (2.8 units of opaque gold, the original's): the grain is fitted to it separately
-GRAIN_AT_ORIGINAL_WIDTH = {"GRAIN_QUADRANTS": (1.6191, 5.0, 3.5363, 4.3657), "GRAIN_CLIP": 47.1763, "GRAIN_ROWS": (4.7617, 17.0), "GRAIN_FADE": 0.04,
-                           "GRAIN_STRIDE": (1.0, 1.0, 0.7626, 0.688), "GRAIN_SHIFT": 1143, "GRAIN_LIMIT": 16.4748}
+GRAIN_SHIFT = 1143  # where on the strip the ring starts, texels
+GRAIN_LIMIT = 16.4748  # the added grain is soft-limited to this after its strength (luminance steps)
 # ARC-UI-4408: the yellow glint of the original at the lower right (angle, its half spread in degrees, share of the band, spread, colour)
 RING_GLINT = (55.0, 13.0, 0.42, 0.24, (252, 249, 117))
 
@@ -138,7 +135,7 @@ RING_PAD = 30                  # master px of the whole ring parts (`hardware.le
 RING_WHOLE = (LENS_BASE + 2 * RING_PAD, LENS_BASE + 2 * RING_PAD)
 INSET_ARTS = tuple(p for p in PARTS if p.family == "inset")
 FAMILY_NOTE = {
-    "lens_whole": "the whole lens ring: dark line, then 3.8 px of gold in the original's colours by angle (kit grain) with its own shadow under it (ARC-UI-4388); the art's square plus 30 px each side, centred; circle open or dark-filled",
+    "lens_whole": "the whole lens ring: dark line, then 3.05 px of gold in the original's colours by angle (kit grain) with its own shadow under it (ARC-UI-4388); the art's square plus 30 px each side, centred; circle open or dark-filled",
     "lens": "the lens art's square with the ring of hardware.lens_ring on it (drop-in for the old art, cut where the old art cut it); no wood corners, circle open",
     "inset": "the hotkey slot's inset by rule from the ten slot arts: shadow top and left, light line bottom and right, the middle open for the strip's wood",
     "wood": "the maintain slot's wood: a crop of the strip's wood shaded by the original's smooth light (the slot is an opening in the strip art)",
@@ -742,8 +739,6 @@ def cmd_rule(args: argparse.Namespace) -> int:
         if not 1.0 <= args.ring_width <= RING_WIDTH_MAX:
             raise KitError(f"--ring-width {args.ring_width}: from 1 up to {RING_WIDTH_MAX} original px (the part's canvas holds a band of that width at most)")
         RING_WIDTH = args.ring_width
-        if RING_WIDTH == ORIGINAL_WIDTH:
-            globals().update(GRAIN_AT_ORIGINAL_WIDTH)
     local = args.local_root
     frames = args.frames or local / "census" / "frames"
     masters = local / "masters"
@@ -796,7 +791,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
         strip = masters / "board.inttop.png"
         wood = work / "wood.png"
         run(["magick", str(strip), "-crop", "126x126+878+12", "+repage", str(wood)])
-        sets = (("Lens ring drop-in rows (the art's own square: no wood corners, the circle open, the ring a dark line and a gold band of 3.8 px; the whole 378 px ring with its shadow is hardware.lens_ring)", ["hardware.pcwincvr", "hardware.lns_loot", "hardware.optionspclens", "hardware.schm_pc_lens"], 318),
+        sets = (("Lens ring drop-in rows (the art's own square: no wood corners, the circle open, the ring a dark line and a gold band of 3.05 px; the whole 378 px ring with its shadow is hardware.lens_ring)", ["hardware.pcwincvr", "hardware.lns_loot", "hardware.optionspclens", "hardware.schm_pc_lens"], 318),
                 ("Hotkey slot insets (the strip's wood shows through the middle)", ["hardware.hkslt0", "hardware.hkslt5"], 114),
                 ("Maintain slot wood and plugs (top strip)", ["hardware.splslt1", "hardware.splslt3", "hardware.sp_plugged1", "hardware.sp_plugged4"], 126),
                 ("Selection frames and roller", ["hardware.portrait_highlight", "hardware.portselect", "hardware.rollertemplate"], 240))

@@ -106,17 +106,17 @@ class RingTests(unittest.TestCase):
         self.assertGreater(sum(row[max(right)][:3]), 90)   # the outermost solid pixel is brass, not a black rim
 
     def test_the_kits_ring_is_a_dark_line_and_a_gold_band_and_a_trial_width_thins_it_from_the_outside(self) -> None:
-        """ARC-UI-4408: a dark line of 1.2 original px then a gold band of 3.8 px; the outer edge is 177 master px from the centre; `rule --ring-width W` builds another gold width for a trial: the inner edge stays on the lens circle, the whole stays centred."""
-        self.assertEqual((hk.RING_WIDTH, hk.RING_LINE), (3.8, 1.2))
+        """ARC-UI-4408: a dark line of 1.2 original px then a gold band of 3.05 px (the original's width); the outer edge is 174 master px from the centre; `rule --ring-width W` builds another gold width for a trial: the inner edge stays on the lens circle, the whole stays centred."""
+        self.assertEqual((hk.RING_WIDTH, hk.RING_LINE), (3.05, 1.2))
         ring = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
         right = [i for i in range(178, 354) if ring.pixel(i, 177)[3] > 128]
         self.assertAlmostEqual(min(right), 177 + 159, delta=1)
-        self.assertAlmostEqual(max(right) + 1, 177 + 177, delta=1)
-        with mock.patch.object(hk, "RING_WIDTH", 2.8):
+        self.assertAlmostEqual(max(right) + 1, 177 + 174, delta=1)
+        with mock.patch.object(hk, "RING_WIDTH", 2.3):
             thin = hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE)
         right = [i for i in range(178, 354) if thin.pixel(i, 177)[3] > 128]
         self.assertAlmostEqual(min(right), 177 + 159, delta=1)
-        self.assertAlmostEqual(max(right) - min(right) + 1, (hk.RING_LINE + 2.8) * 318 / 89, delta=2)
+        self.assertAlmostEqual(max(right) - min(right) + 1, (hk.RING_LINE + 2.3) * 318 / 89, delta=2)
         self.assertEqual(hk.main(["rule", "--ring-width", "6", "--dry-run", "--local-root", str(Path(tempfile.gettempdir()) / "no-such-root")]), 1)   # wider than the canvas holds
 
     def test_the_light_closes_the_circle(self) -> None:
@@ -142,7 +142,7 @@ class RingTests(unittest.TestCase):
 
     def test_the_grain_runs_one_way_round_the_ring(self) -> None:
         # a falling stride times the angle ran backwards and replayed the grain mirrored (ARC-UI-4408 review)
-        for width, stride in ((hk.RING_WIDTH, hk.GRAIN_STRIDE), (hk.ORIGINAL_WIDTH, hk.GRAIN_AT_ORIGINAL_WIDTH["GRAIN_STRIDE"])):
+        for width, stride in ((hk.RING_WIDTH, hk.GRAIN_STRIDE), (hk.RING_WIDTH_MAX, (0.5, 1.5, 0.5, 1.5))):
             table = hk.grain_table((44.5 + hk.RING_LINE + width / 2) * 3.6, stride)
             index = [hk.grain_index(k / 20, table) for k in range(360 * 20 + 1)]
             self.assertTrue(all(b > a for a, b in zip(index, index[1:])), (width, stride))
