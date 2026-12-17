@@ -196,10 +196,11 @@ public partial class AreaInventoryGridArea : Control
     /// ARC-UI-3033, ARC-UI-3098: what the original's window arts paint into their background: the two item grids with their pits, the five count fields with their signs and the quote line's field (barter). The kit's parts
     /// (<see cref="AreaKitFixtures"/>) where the set has them, else the plain stand-ins (<see cref="AreaKitStandIns"/>); drawn under the content while the kit's background shows.
     /// </summary>
-    private void KitFields(bool barter)
+    private void KitFields(AreaBarterFrame? frame)
     {
+        var barter = frame is not null;
         AreaKitStandIns.Pack(this, _scale);
-        AreaKitStandIns.Holder(this, _scale, barter);
+        AreaKitStandIns.Holder(this, _scale, barter, frame is { } shown && AreaBarterArtLayout.CycleShown(shown.Background));
         // ARC-UI-3358: the loot, steal and See Contents windows' art 221 held the arrange legend too (the barter's holder draws its own).
         if (!barter) AreaKitStandIns.ArrangeLegend(this, _scale);
     }
@@ -1150,7 +1151,7 @@ public partial class AreaInventoryGridArea : Control
         IReadOnlyList<int>? backgrounds = barterKit is not null ? [] : barter is not null ? null : SteamwovenKitComposer.LootBackgroundArts(kit);
         LootDrawForSelfTest = (backgrounds ?? [barter!.Background, AreaInventoryArtLayout.PackArt], coversFromKit);
         // ARC-UI-3358: the fields (pits, grids, count pits and signs, the legend) are drawn over either kit background: the barter backdrop (_kit) or the loot window's (kit), whose arts 234 and 221 are not drawn.
-        if (barterKit is not null || kit) KitFields(barter is not null);
+        if (barterKit is not null || kit) KitFields(barter);
         else if (backgrounds is null || backgrounds.Contains(AreaLootArtLayout.LootArt)) Background(look, barter?.Background ?? AreaLootArtLayout.LootArt, LookMode);
         var (holeX, holeY) = AreaInventoryHole.Corner(LookMode);
         if (!_menuUp) LensRing(AreaInventoryHole.Art(LookMode), holeX, holeY, Art);
