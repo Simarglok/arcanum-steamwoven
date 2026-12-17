@@ -37,7 +37,6 @@ src/Arcanum.Godot/AreaWorldMapArtView.cs,CancelNoteEdit,exempt,host
 src/Arcanum.Godot/AreaWorldMapArtView.cs,SetNoteText,exempt,host
 src/Arcanum.Godot/TerrainCanvasArea.cs,AreaBodyRect,pending,
 src/Arcanum.Godot/TerrainViewerAi.cs,AiCombatScript,exempt,host
-src/Arcanum.Godot/TerrainViewerAi.cs,CarryTransformVitals,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaBarter.cs,BarterArrange,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaBarter.cs,BarterArt,pending,
 src/Arcanum.Godot/TerrainViewerAreaBarter.cs,BarterCycle,exempt,reference
@@ -1097,6 +1096,8 @@ src/Arcanum.World/AreaSceneryHost.cs,Reframe,exempt,host
 src/Arcanum.World/AreaSceneryHost.cs,Restart,pending,
 src/Arcanum.World/AreaSceneryHost.cs,RestartBroken,exempt,host
 src/Arcanum.World/AreaSceneryHost.cs,TakeSoundBegins,exempt,host
+src/Arcanum.World/AreaScriptCritterWrites.cs,CarryTransformVitals,exempt,host
+src/Arcanum.World/AreaScriptCritterWrites.cs,FollowerHurt,exempt,host
 src/Arcanum.World/AreaScriptHooksCombat.cs,ArmourScripts,exempt,host
 src/Arcanum.World/AreaScriptHooksCombat.cs,CaughtThief,exempt,host
 src/Arcanum.World/AreaScriptHooksCombat.cs,HitScripts,exempt,host
