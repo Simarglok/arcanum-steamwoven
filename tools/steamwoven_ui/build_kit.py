@@ -27,7 +27,7 @@ if str(ROOT) not in sys.path:
 
 from tools.steamwoven_ui import button_kit  # noqa: E402
 from tools.steamwoven_ui import census as census_mod  # noqa: E402
-from tools.steamwoven_ui import fixtures, label_parts, sheet_parts, window_parts  # noqa: E402
+from tools.steamwoven_ui import fixtures, follower_plate, label_parts, sheet_parts, window_parts  # noqa: E402
 from tools.steamwoven_ui import gauge_kit  # noqa: E402
 from tools.steamwoven_ui import hardware_build  # noqa: E402
 from tools.steamwoven_ui import hardware_kit  # noqa: E402
@@ -113,14 +113,14 @@ STRIP_HEIGHT = {"top": 150, "bottom": 570}
 FIXTURE_BATCH = {"G05": "BD-B", "G15": "BD-F"}  # the window family of a fixture's first window; every other fixture is the inventory family's (BD-A)
 
 
-CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474"}  # the tools that cut a fixture, and their tasks
+CUT_TASKS = {"label_parts": "ARC-UI-3299", "sheet_parts": "ARC-UI-3321", "window_parts": "ARC-UI-3474", "follower_plate": "ARC-UI-4716"}  # the tools that cut a fixture, and their tasks
 
 
 def fixture_tool(fixture: fixtures.Fixture) -> str:
     """ARC-DEV-4095: the module whose table makes this fixture's master; the provenance record names it, so a fixture no tool makes is an error."""
     if not fixture.cut:
         return "fixtures"
-    for module in (label_parts, sheet_parts, window_parts):
+    for module in (label_parts, sheet_parts, window_parts, follower_plate):
         if fixture.ident in module.BY_ID or module is sheet_parts and fixture.ident == sheet_parts.NEEDLE:
             return module.__name__.rsplit(".", 1)[-1]
     raise ValueError(f"fixture {fixture.ident}: marked cut, but no cutting tool makes it")
@@ -189,6 +189,7 @@ def new_parts() -> list[dict]:
     parts.extend(hud_hardware_parts())
     parts.extend(lens_ring_parts())
     parts.extend(sheet_tab_ring_parts())
+    parts.extend(cycle_ring_parts())
     parts.append(wide_button_part())
     parts.extend(tab_pressed_parts())
     return parts
@@ -241,6 +242,14 @@ def sheet_tab_ring_parts() -> list[dict]:
                      "the brass ring of a character sheet tab (arts 34 to 36), over the tab's dome: the strips' ring re-toned to the original socket ring's profile, "
                      "own shadow; sheet_tab_kit.py, ARC-UI-4488; 198 x 192 px",
                      master=True, provenance="rule:sheet_tab_kit:hardware.sheet_tab_ring")]
+
+
+def cycle_ring_parts() -> list[dict]:
+    """ARC-UI-4716: the one brass ring of each of the two sockets of the follower barter's cycle buttons (arts 757, 758), a hardware part of its own like the other socket rings (owner rule 2026-12-11): the plate carries none."""
+    return [new_part("hardware.cycle_ring", "hardware", "window", ["G03"], "BD-A", "B-HARDWARE",
+                     "the brass ring of a follower barter cycle button socket (arts 757, 758), laid twice, centred on the button: the pack's ring of art 825 re-toned to the original; "
+                     "follower_plate.py, ARC-UI-4716; 108 x 108 px",
+                     master=True, provenance="rule:follower_plate:hardware.cycle_ring")]
 
 
 def square_hud_parts() -> list[dict]:
