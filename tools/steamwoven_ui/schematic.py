@@ -1,7 +1,7 @@
 """ARC-UI-4229: the schematic record constructor (TRD "Schematic record constructor (ARC-UI-3152)").
 
     python3 -B tools/steamwoven_ui/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--note ART=TEXT ...]
-    python3 -B tools/steamwoven_ui/schematic.py tab-shadow --masters DIR --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematic.py tab-shadow --masters DIR --out DIR
     python3 -B tools/steamwoven_ui/schematic.py surface --wood WOOD.png --paper PAPER.png [--tone original|accepted] [--out DIR] [--local-root DIR]
     python3 -B tools/steamwoven_ui/schematic.py self-test
 
@@ -127,11 +127,8 @@ def surface_command(args: argparse.Namespace) -> int:
 def tab_shadow_command(args: argparse.Namespace) -> int:
     import schematic_surface
     try:
-        local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
         out = checked_out_dir(Path(args.out))
-        record_path = local_root / "provenance" / "rule" / "schematic_tab_shadow.json"
-        known = tuple(json.loads(record_path.read_text())["outputs"].values()) if record_path.is_file() else ()
-        record = schematic_surface.shade_masters(Path(args.masters), out, known)
+        record = schematic_surface.shade_masters(Path(args.masters), out)
     except (ValueError, OSError, KeyError, schematic_surface.SurfaceError) as error:
         print(f"schematic: {error}", file=sys.stderr)
         return 2
@@ -162,7 +159,6 @@ def main(argv: list[str] | None = None) -> int:
     shadow = sub.add_parser("tab-shadow", help="the discipline tabs' cast shadow into accepted background and page masters (ARC-UI-4352)")
     shadow.add_argument("--masters", required=True, help="the folder with the accepted backdrop.schematic_base.png and fixture.schem_paper.png, not yet shaded")
     shadow.add_argument("--out", required=True, help="an ignored local folder")
-    shadow.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui (the record of an installed result)")
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
     ensure_venv(argv)

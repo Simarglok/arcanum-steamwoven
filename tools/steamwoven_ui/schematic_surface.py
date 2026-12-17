@@ -100,36 +100,41 @@ def sample(field: np.ndarray, shape: tuple[int, int], at: tuple[int, int] = (0, 
     return ndi.map_coordinates(field, [rows, columns], order=1, mode="constant")
 
 
-def tab_shadow(surface: np.ndarray, sheet: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(the background with the tabs' cast shadow, the page sheet without its own shadow beyond the rail). The background darkens so that, under the tab parts' own shadow,
-    the two together take `tab_field` of the light; the sheet's pure shadow (dark, see-through pixels) right of the rail goes, else it lies over this as a second, stronger one."""
-    target, parts = tab_field(), part_field()
-    share = sample(np.clip(1 - (1 - target) / np.maximum(1 - parts, 1e-3), 0, 1), surface.shape[:2])
-    shaded = surface.copy()
-    shaded[..., :3] = np.rint(surface[..., :3] * (1 - share[..., None]))
+def sheet_shadow(sheet: np.ndarray) -> np.ndarray:
+    """How much of each sheet pixel `tab_shadow` clears, 0..1: the dark pixels right of the rail, over the rows of `PAGE_FADE`."""
     height, width = sheet.shape[:2]
     x = PAGE_AT[0] + (np.arange(width) + 0.5) / K
     y = PAGE_AT[1] + (np.arange(height) + 0.5) / K
     wx = np.clip((x - (RAIL_END - 0.5)) / 0.5, 0, 1)
     wy = np.clip(np.minimum((y - PAGE_FADE[0]) / (PAGE_FADE[1] - PAGE_FADE[0]), (PAGE_FADE[3] - y) / (PAGE_FADE[3] - PAGE_FADE[2])), 0, 1)
-    pure = sheet[..., :3] @ LUMA < 60
+    return (sheet[..., :3] @ LUMA < 60) * wx[None, :] * wy[:, None]
+
+
+def tab_shadow(surface: np.ndarray, sheet: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(the background with the tabs' cast shadow, the page sheet without its own shadow beyond the rail). The background darkens so that, under the tab parts' own shadow,
+    the two together take `tab_field` of the light; the sheet's dark pixels right of the rail (its own cast shadow and the dark rim at its edge, of any alpha) go, else they lie over this as a second, stronger one."""
+    target, parts = tab_field(), part_field()
+    share = sample(np.clip(1 - (1 - target) / np.maximum(1 - parts, 1e-3), 0, 1), surface.shape[:2])
+    shaded = surface.copy()
+    shaded[..., :3] = np.rint(surface[..., :3] * (1 - share[..., None]))
     page = sheet.copy()
-    page[..., 3] = np.rint(sheet[..., 3] * (1 - pure * wx[None, :] * wy[:, None]))
+    page[..., 3] = np.rint(sheet[..., 3] * (1 - sheet_shadow(sheet)))
     return shaded, page
 
 
-def shade_masters(masters: Path, out: Path, known: tuple[str, ...] = ()) -> dict:
-    """`tab_shadow` on an accepted background and sheet; `known` holds hashes of results this tool already wrote, which are refused (a second pass would darken twice)."""
+def shade_masters(masters: Path, out: Path) -> dict:
+    """`tab_shadow` on an accepted background and sheet. Masters that carry it already are refused, read from the sheet's pixels: a shaded one has no dark pixel left where the
+    shadow is cleared in full, and a second pass would darken the background twice."""
     names = ("backdrop.schematic_base.png", "fixture.schem_paper.png")
     paths = [masters / name for name in names]
     for path in paths:
         if not path.is_file():
             raise SurfaceError(f"{path} not found")
-        if sha256(path) in known:
-            raise SurfaceError(f"{path} already carries the tabs' shadow")
     if out.resolve() == masters.resolve():
         raise SurfaceError("the output folder must not be the masters folder")
     arrays = [np.asarray(Image.open(path).convert("RGBA"), float) for path in paths]
+    if not np.any((sheet_shadow(arrays[1]) >= 1) & (arrays[1][..., 3] > 0)):
+        raise SurfaceError(f"{paths[1]} already carries the tabs' shadow")
     results = tab_shadow(*arrays)
     out.mkdir(parents=True, exist_ok=True)
     for name, array in zip(names, results):
