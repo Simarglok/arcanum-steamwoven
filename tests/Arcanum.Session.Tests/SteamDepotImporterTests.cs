@@ -322,6 +322,24 @@ public sealed class SteamDepotImporterTests
         StringAssert.Contains(partial.Detail, "tig.dat; looked in " + game);
     }
 
+    [TestMethod]
+    public async Task ADepotThatIsALinkTakesNoTargetEitherWay()
+    {
+        if (OperatingSystem.IsWindows()) return; // creating a link needs a privilege there
+        var real = Path.Combine(_root, "download"); // not named like a depot
+        WriteSteamLayout(real);
+        var depot = SteamDepot.Candidates(Mac())[0];
+        Directory.CreateDirectory(Path.GetDirectoryName(depot)!);
+        Directory.CreateSymbolicLink(depot, real);
+        foreach (var source in new[] { SteamDepot.Find(Mac())!, depot, Path.Combine(depot, "Arcanum") })
+            foreach (var target in new[] { Path.Combine(depot, "copy"), Path.Combine(real, "copy") })
+            {
+                var result = await SteamImport(source, target);
+                Assert.AreEqual(SteamImportStatus.InvalidPath, result.Status, $"{source} -> {target}: {result.Detail}");
+            }
+        Assert.IsFalse(Directory.Exists(Path.Combine(real, "copy")));
+    }
+
     private Task<SteamImportResult> SteamImport(string source, string target)
         => new SteamDepotImporter(Options()).ImportAsync(source, target);
 

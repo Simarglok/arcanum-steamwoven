@@ -143,7 +143,9 @@ public sealed class SteamDepotImporter
         try
         {
             // Compared with links resolved: a link to the download must not become a way to write into it.
-            if (Within(Resolve(target, 0), DownloadRoot(Resolve(picked, 0))))
+            // Both depots: the one the picked folder is in (the depot itself may be a link) and the one a linked game folder leads to.
+            var to = Resolve(target, 0);
+            if (Within(to, Resolve(DownloadRoot(picked), 0)) || Within(to, DownloadRoot(Resolve(picked, 0))))
                 return new(SteamImportStatus.InvalidPath, "the target is the downloaded folder or inside it");
             if (CheckTarget(target) is { } refused) return refused;
 
