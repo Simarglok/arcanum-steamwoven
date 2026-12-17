@@ -15,7 +15,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.Presentation.Tests;
 
 /// <summary>
-/// ARC-DEV-4422 (viewer rules S6): the game state of the former viewer smoke stages <c>healer-talk</c> (ledger HLR1-HLR11, DEV-2074) and <c>spirit-talk</c> (GT216-GT218)
+/// ARC-DEV-4422 (viewer rules S6): the game state of the former viewer smoke stages <c>healer-talk</c> (ledger HLR1-HLR11, DEV-2074), <c>spirit-talk</c> (GT216-GT218) and, ARC-DEV-4758, <c>kerghan-talk</c> (TI5b)
 /// on the installed data through the shared hosts, without a window. Opt-in: <c>DAT_ROOT</c>; without it inconclusive.
 /// </summary>
 [TestClass]
@@ -330,5 +330,81 @@ public sealed class QuestScenarioTalkRealDataTests
         world.Frames(5);
         Assert.AreNotEqual(HeroClickGoal.Talk, Click().Click, "the talk click does not talk again");
         Assert.AreEqual(HeroClickGoal.UseContainer, world.ClickBody(speaker).Click, "the click on the corpse loots it again");
+    }
+
+    /// <summary>Kerghan's installed dialog script 1105 (ledger TI5b, the former smoke stage <c>kerghan-talk</c>, ARC-SCRIPT-2504): the story talk moves the clock and asks for movie 6; the talk after the
+    /// task changes Kerghan into a created critter whose deferred call of line 86 asks for movie 3 and the end of the game.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Kerghans_talk_moves_the_clock_changes_his_shape_and_ends_the_game()
+    {
+        if (Root() is not { } root) return;
+        const int script = 1105, truthFlag = 2674, prototype = 27368;
+        // His cell on Kerghan's castle map (sector 1,10).
+        using var world = QuestWorld.Open(root, "void-kerghans castle", new CellCoord(93, 667));
+        world.UseSpells();
+        world.StartAi();
+        world.Frames(10);
+        var session = world.Session;
+        var map = world.Area.Snapshot.RuntimeMap;
+        var speaker = world.Speaker(script);
+        var entity = world.EntityOf(script);
+        var at = At(speaker);
+        PlaceNear(world, at, 1, 3);
+
+        // The replies by response id (the file's numbers); the dialog that ends on a script line goes on by the script's resume.
+        DialogConversation Say(string talk, params int[][] replies)
+        {
+            var last = world.Dialog.Open;
+            foreach (var ids in replies)
+            {
+                last = world.Dialog.Open;
+                Assert.AreEqual(DialogConversationPhase.AwaitingSelection, last?.Phase, $"[{talk}] the dialog awaits reply {ids[0]} ({world.Dialog.LastNotice})");
+                Assert.IsTrue(ids.Any(world.Dialog.Choose), $"[{talk}] reply {ids[0]} is offered ({string.Join(",", last!.Options.Select(o => o.ResponseId.Value))})");
+                world.Frames(1);
+            }
+            return last!;
+        }
+        static void EndsOn(DialogConversation talk, int line) => Assert.IsTrue(
+            talk.Phase == DialogConversationPhase.Ended && talk.End is { Kind: DialogEndKind.ReturnToScript, ScriptLine.Value: var on } && on == line,
+            $"the dialog ends on script line {line}: {talk.Phase} {talk.End?.Kind} {talk.End?.ScriptLine}");
+
+        var clockBefore = session.QueryClockSnapshot().GameTimestampMs;
+        world.Dialog.Request(speaker);
+        Assert.IsFalse(string.IsNullOrEmpty(world.Dialog.Open?.NpcLine?.Text), $"the story dialog opened with his greeting ({world.Dialog.LastNotice})");
+        EndsOn(Say("story", [12], [31], [80], [85], [89], [93], [98]), 100);
+        var jumped = session.QueryClockSnapshot().GameTimestampMs - clockBefore;
+        Assert.IsTrue(jumped is >= 10_800_000 and < 10_860_000, $"line 100 moves the game clock by three hours: {jumped} ms");
+        CollectionAssert.AreEqual(new[] { 6 }, world.Talk.Scripts.TakeFades().Select(f => f.Movie).Where(m => m > 0).ToArray(), "movie 6 is asked for");
+        Assert.AreEqual(DialogConversationPhase.AwaitingSelection, world.Dialog.Open?.Phase, "the dialog goes on with the node after line 100");
+        world.Dialog.Flow.EndConversation(world.Dialog.Open!, resume: false);
+        Assert.IsNull(world.Dialog.Open);
+
+        var madeBefore = session.QueryCreatedObjects(new SessionMapId(map)).Select(o => o.Entity).ToHashSet(StringComparer.Ordinal);
+        Assert.IsFalse(AreaUseScriptHost.Destroyed(session, map, entity), "Kerghan stands before the change of shape");
+        session.Flags.Write(new(new(Guid.NewGuid()), session.Flags.Version, new(truthFlag), true));
+        world.Dialog.RequestScripted(speaker, new ScrDialogStart(new ScrObjectRef(map, AreaScriptHost.PcCode), new ScrObjectRef(map, entity), script, 0, 618));
+        EndsOn(Say("return", [619], [625], [631], [637]), 80);
+        Assert.IsNull(world.Dialog.Open, "the change of shape's dialog closed");
+        world.Frames(5);
+        var made = session.QueryCreatedObjects(new SessionMapId(map)).Where(o => o.Kind == SessionCreatedKind.Critter && !madeBefore.Contains(o.Entity)).ToArray();
+        Assert.AreEqual(1, made.Length, "one critter is made");
+        Assert.AreEqual(prototype, made[0].Prototype - AreaPrototypeItems.PrototypeOffset);
+        Assert.AreEqual(at, new CellCoord(made[0].Cell.X, made[0].Cell.Y), $"it is made on his tile (now {world.CellOf(made[0].Entity)})");
+        Assert.IsTrue(AreaUseScriptHost.Destroyed(session, map, entity), "the old Kerghan is destroyed");
+        Assert.IsTrue(world.Ai.Scene.Npcs.Any(n => n.Entity == made[0].Entity), "the AI host holds the made critter");
+        Assert.AreEqual(RecordStatus.Found, world.Inventory.Resolver.Resolve(made[0].Entity, map).Status, "the made critter has its row");
+        var call = session.QueryScriptCalls().Single(c => c.Call.Script == script);
+        Assert.AreEqual(86, call.Call.Line);
+        Assert.AreEqual(made[0].Entity, call.Call.Attachee?.Entity, "the deferred call names the made critter");
+        Assert.IsFalse(world.Talk.Scripts.TakeEndGame() || world.Use.TakeEndGame(), "no end of the game before the call");
+
+        var now = session.QueryClockSnapshot();
+        var refusals = world.Events.CallRefusals;
+        Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, session.JumpClocks(now.Token, Math.Max(1000, call.DeadlineMs - now.GameTimestampMs + 1000)).Disposition);
+        Assert.IsTrue(world.WaitUntil(() => session.QueryScriptCalls().All(c => c.Call.Script != script), 200), "the deferred call ran at its due time");
+        Assert.AreEqual(refusals, world.Events.CallRefusals, world.Events.LastCallRefusal?.ToString());
+        var fades = world.Talk.Scripts.TakeFades().Concat(world.Use.TakeFades()).Select(f => f.Movie).Where(m => m > 0).ToArray();
+        CollectionAssert.AreEqual(new[] { 3 }, fades, "the call asks for movie 3");
+        Assert.IsTrue(world.Talk.Scripts.TakeEndGame() || world.Use.TakeEndGame(), "the call asks for the end of the game");
     }
 }

@@ -204,6 +204,10 @@ public sealed partial class QuestWorld : IDisposable
             MapArea: () => _mapArea, StartMapAreaAt: cell => _worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(_worldMap.Data, Area.Snapshot.Sectors, cell),
             Companions: () => _bodies?.ScriptRows() ?? [],
             CreatedRow: entity => _created?.Row(new SessionMapId(MapNumber), entity), // ARC-SCRIPT-4626: the viewer's CreatedCrittersRow
+            // ARC-DEV-4758: a script's create and transform of a critter, as the viewer's: the prototype's row, the new critter's queued inventory and the transformed one handed to the AI host.
+            Critter: number => ScriptCritterRow(number) is not null,
+            CritterMade: entity => QueuedInventories.Add(entity),
+            TransformMade: _ => SyncCreatedCritters(),
             CritterCell: critter => CellOf(critter.Code),
             ScriptWalk: (npc, cell, run) =>
             {
@@ -220,7 +224,12 @@ public sealed partial class QuestWorld : IDisposable
                 var cast = HeroCast(spell, target, SpellLocation.None, byScript: true, free: free, unresistable: unresistable);
                 return cast.Started ? "cast" : $"not cast: {cast.Why}";
             }),
-            ScriptAttack: (attacker, victim) => _ai is { } ai ? $"{ai.ScriptAttack(attacker, victim)}" : "no AI host",
+            ScriptAttack: (attacker, victim) =>
+            {
+                if (_ai is not { } ai) return "no AI host";
+                SyncCreatedCritters(); // the viewer's: a critter this run created is synced first (the host holds the attacker only then)
+                return $"{ai.ScriptAttack(attacker, victim)}";
+            },
             ScriptReaction: aiHooks.Reaction,
             CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction);
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)

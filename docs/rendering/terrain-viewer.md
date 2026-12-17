@@ -111,7 +111,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   do not play before the first menu (the loading picture still shows, ARC-UI-3501); View Intro, the new game's movies and the scripts' movies play as before. The user
   argument `--skip-startup-movies` (after `--`, with or without other arguments) does the same for one run without storing
   anything, for tool runs and measurements of the packaged build. Either way the log says
-  `ARC-UI-3453 start-up movies skipped`. Source and automated runs never play the installed start-up movies; the smoke stages `movies`, `slides` and `kerghan-talk` turn movies on for their own checks (`movies` checks the start-up queue with generated stand-in files)
+  `ARC-UI-3453 start-up movies skipped`. Source and automated runs never play the installed start-up movies; the smoke stages `movies` and `slides` turn movies on for their own checks (`movies` checks the start-up queue with generated stand-in files)
   ([where movies play](../workflow/toolchain.md#movie-decoder-arc-render-1170)). Checked by the launcher self-test and the
   `movies` smoke stage.
 - **HD text font (ARC-UI-4332, owner 2026-12-09).** A drop-down at the end of the HD pack line, shown only while HD is On, stored by Play as `hdTextFont` of the `launcher` line
