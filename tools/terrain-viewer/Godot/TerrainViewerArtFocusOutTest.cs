@@ -91,11 +91,10 @@ public static partial class TerrainViewerSelfTest
             map._Notification(FocusOut);
             Require(map._townArmed, "the focus-out re-arms the town flag as the release does");
             map._town = null;
-            var menu = new AreaMenuArtView();
-            layer.AddChild(menu);
-            menu.GetType().GetField("_arrowHeld", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(menu, 1);
-            menu._Notification(FocusOut);
-            Require((int)Held(menu, "_arrowHeld")! == -1, "the menu holds no arrow after the focus-out");
+            menuView.GetType().GetField("_arrowHeld", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(menuView, 1);
+            menuView._Notification(FocusOut);
+            Require((int)Held(menuView, "_arrowHeld")! == -1, "the menu holds no arrow after the focus-out");
+            Require(activity == 0, "the menu activated nothing on the arrow's focus-out");
         }
         finally { layer.QueueFree(); }
     }
