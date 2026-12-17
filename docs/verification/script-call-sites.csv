@@ -68,7 +68,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x00578446,object,0x00578330,17,unreachable,,,barter quote: no installed attachment
 0x0057A558,object,0x0057A320,1,built,src/Arcanum.Godot/TerrainViewerAreaPickPocket.cs#PickPocketCursorUseScript>RunPickPocketCursorUse(,,pick-pocket cursor on a dead target
 0x0057B31F,object,0x0057B180,1,built,src/Arcanum.Godot/TerrainViewerAreaSleep.cs#BedScriptAnswer>RunBed,,bed
-0x0057BB03,object,0x0057BAC0,29,built,src/Arcanum.Godot/TerrainViewerAreaSleep.cs#SleepPressed>RunLeaderSleeping;src/Arcanum.Godot/TerrainViewerAreaSleep.cs#RunLeaderSleeping>RunLeaderSleeping,,no installed attachment
+0x0057BB03,object,0x0057BAC0,29,built,src/Arcanum.Godot/TerrainViewerAreaSleep.cs#LeaderSleeping>RunLeaderSleeping;src/Arcanum.Godot/TerrainViewerAreaSleep.cs#RunLeaderSleeping>RunLeaderSleeping,,no installed attachment
 0x0057CC90,object,0x0057CC70,9,built,src/Arcanum.World/AreaConversation.cs#RunCore>ScrDispatcher.RunObject,,talk request
 0x0057CD93,object,0x0057CD60,0,built,src/Arcanum.Godot/TerrainViewerHotkeyHover.cs#ExamineAllows>RunExamine;src/Arcanum.Godot/TerrainViewerHotkeyHover.cs#ExamineAllowsMade>RunItemExamine;src/Arcanum.Session/GameSessionItemExamine.cs#RunItemExamine>Run(SessionScriptPoint.Examine,,
 0x00441A58,runner,0x00441980,slot,built,src/Arcanum.Scripting/Scr/ScrDispatcher.cs#RunObject,,the object entry point itself

@@ -262,6 +262,13 @@ and route NPCs needed no move (the AI host already decides). Medians 3.7 s and 2
 
 **S4 status, fourth slice (ARC-DEV-4746, fight and item script hooks, guard witnesses).** The thief, will-KOS, item use and drop, taking-damage, armour, hit, raise, use and leader-killing script hooks are the shared `AreaScriptHooks` (`AreaScriptHooksCombat.cs`), and which act on a portal, container or scenery calls the guard witnesses (with what mode and loudness) is `AreaGuardWitnesses`, both in `Arcanum.World` with headless tests; no windowed stage was retired (these hooks have none of their own). Script damage, heals, kill and vitals are still in the viewer (#4751).
 
+**S8 status, slice S8a (ARC-DEV-4424, sleep and clock order).** The stage mapping: `sleep`, `bed` and `bed-blow` read the rest and the bed, `hover`, `floaters`,
+`life` and the level-up messages (inside `map`) the messages and hover decisions, which are #4749. The sleep and rest order (open decision, bed script and seat, press, hour
+steps, stop) is `AreaRestFlow` over `IAreaRestLive`, and the order of a frame's clock work is `AreaClockOrder` over `IAreaClockLive`, both in `Arcanum.World`, called by the
+viewer and by `AreaRestFlowTests`. The three stages stay windowed whole: `sleep` (0.7 s) proves the window's art, buttons, sounds, fade cover and the keys of other windows
+over it; `bed` (0.2 s) the installed cave's bed scripts, the hover and click targets and the occupied bed's drawn frame; `bed-blow` (0.8 s) the Alt-click, the pick and the
+frames of the blow. No windowed time freed.
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move
