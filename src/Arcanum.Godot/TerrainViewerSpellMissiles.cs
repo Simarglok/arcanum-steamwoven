@@ -132,15 +132,10 @@ public partial class TerrainViewerApp
     /// </summary>
     private void LaunchNpcSpellMissile(AreaAiNotice notice, long now)
     {
-        if (notice.Caster is not { } caster || !caster.MissileFlies(notice.Run)) return;
-        if (ReferenceEquals(caster.Owner, _areaSession) && _areaSession is { } owner && EyeCandyCell(owner, notice.Npc) is { } start
-            && SpellMissileArt(notice.Spell) is { } art && owner.QuerySpellRuns()[notice.Run] is { } run)
-        {
-            FlySpellMissile(caster, notice.Npc, start, notice.Run, notice.Spell, run.Target?.Id, run.TargetTile, art, now);
-            return;
-        }
-        var freed = caster.LoseMissile(notice.Run);
-        GD.Print($"ARC-WORLD-105 missile-not-flown npc={notice.Npc} run={notice.Run} spell={notice.Spell} freed={freed?.Disposition.ToString() ?? "nothing"}");
+        // ARC-DEV-4420: the decision (fly or lose, MG44) is the shared AreaSpellLaunch, the headless quest kit's too.
+        if (!AreaSpellLaunch.Npc(_areaSession, notice, id => EyeCandyCell(_areaSession!, id), SpellMissileArt,
+                (caster, start, run, art) => FlySpellMissile(caster, notice.Npc, start, notice.Run, notice.Spell, run.Target?.Id, run.TargetTile, art, now), out var freed))
+            GD.Print($"ARC-WORLD-105 missile-not-flown npc={notice.Npc} run={notice.Run} spell={notice.Spell} freed={freed?.Disposition.ToString() ?? "nothing"}");
     }
 
     // The launch after the session's (0x429C40): the secondary cast eye candy on the caster (0x456E00) and the missile from the caster's
@@ -150,16 +145,11 @@ public partial class TerrainViewerApp
     {
         var owner = caster.Owner;
         PlayEyeCandy(casterObject, SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.SecondaryCast), run);
-        var destination = targetObject is { } target ? EyeCandyCell(owner, target) ?? start : new CellCoord(unchecked((int)targetTile.X), unchecked((int)targetTile.Y));
-        var direction = ProjectileRules.Direction(start, destination);
-        var faced = ProjectileRules.FacedArt(art, direction) ?? art;
         var entry = EyeCandyTable!.Entry(spell, SpellEyeCandyTable.Projectile);
-        var fps = ExtraArt()?.Load(faced).Frame?.FramesPerSecond;
-        var leg = SpellMissileRules.Leg(start, destination);
-        GD.Print($"ARC-MAGIC-018 missile-launch run={run} spell={spell} caster={casterObject} from={start.X},{start.Y} to={destination.X},{destination.Y}"
-            + $" target={targetObject ?? "tile"} direction={direction} art=0x{faced:X8} speed={entry.ProjectileSpeed} leg={leg.Kind}");
-        var launched = MissileHost().Launch(caster, casterObject, CurrentAreaMap, start, destination, run, spell, targetObject, faced,
-            SpellMissileRules.StepsPerTick(entry.ProjectileSpeed), SpellMissileRules.PaceMs(fps));
+        var flight = AreaSpellLaunch.Plan(start, targetObject, targetTile, id => EyeCandyCell(owner, id), art, entry, faced => ExtraArt()?.Load(faced).Frame?.FramesPerSecond);
+        GD.Print($"ARC-MAGIC-018 missile-launch run={run} spell={spell} caster={casterObject} from={start.X},{start.Y} to={flight.Destination.X},{flight.Destination.Y}"
+            + $" target={targetObject ?? "tile"} direction={flight.Direction} art=0x{flight.Art:X8} speed={entry.ProjectileSpeed} leg={flight.Leg.Kind}");
+        var launched = MissileHost().Launch(caster, casterObject, CurrentAreaMap, start, flight.Destination, run, spell, targetObject, flight.Art, flight.StepsPerTick, flight.PaceMs);
         if (launched) SyncSpellMissileBodies();
     }
 

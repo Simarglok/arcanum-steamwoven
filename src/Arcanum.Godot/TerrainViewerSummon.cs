@@ -95,17 +95,8 @@ public partial class TerrainViewerApp
         }
         // A run that can only be waiting for a callback no overlay run will give (its runs were given up with a map or window, or cut from a save) is called back after two frames without one.
         var host = ShownEyeCandyHost;
-        foreach (var run in session.QuerySpellRuns().Runs.Select(r => r.Id).ToArray())
-        {
-            if (caster.AwaitedCallback(run) is not { } phase || host?.AwaitsCallback(run) == true) { _orphanCallbacks.Remove(run); continue; }
-            var frames = _orphanCallbacks[run] = _orphanCallbacks.GetValueOrDefault(run) + 1;
-            if (frames < 2) continue;
-            _orphanCallbacks.Remove(run);
-            var result = caster.EyeCandyCallback(run, phase);
-            acted |= result is not null;
-            GD.Print($"ARC-DEV-352 eye-candy-orphan run={run} phase={phase} acted={result?.Disposition.ToString() ?? "no"}");
-        }
-        foreach (var gone in _orphanCallbacks.Keys.Where(run => session.QuerySpellRuns()[run] is null).ToArray()) _orphanCallbacks.Remove(gone);
+        acted |= AreaSpellCasterHost.CallOrphans(caster, session, run => host?.AwaitsCallback(run) == true, _orphanCallbacks,
+            (run, phase, result) => GD.Print($"ARC-DEV-352 eye-candy-orphan run={run} phase={phase} acted={result?.Disposition.ToString() ?? "no"}"));
         if (acted) FlushSpellLog(null);
     }
 

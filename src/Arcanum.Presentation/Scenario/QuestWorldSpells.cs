@@ -1,0 +1,175 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Audio;
+using Arcanum.Data.Content;
+using Arcanum.Data.Magic;
+using Arcanum.Data.Objects;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Magic;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+
+namespace Arcanum.Presentation.Scenario;
+
+/// <summary>What one hero cast of the kit did: whether a run started (else why not).</summary>
+public sealed record QuestCast(bool Started, int? Run, string? Why);
+
+/// <summary>
+/// ARC-DEV-4420: the shown map's cast host for a scenario, asked with <see cref="UseSpells"/> before <see cref="StartAi"/> (other scenarios have none). The host is wired by the viewer's own
+/// <see cref="AreaSpellCasterHost"/> and the NPCs' casting goals, missiles and reactions run on the AI host and the goal table as in the viewer. Not wired here: the taking-damage, raise and use scripts,
+/// the violence filter, a follower's near-death line, the combat world's critter scan and facts (empty: turn-based rounds see no NPC), trap shots, effect rules and every drawing (an NPC's casting goal is timed by its cast eye candy's art, no overlay is added). The hero's cast (<see cref="HeroCast"/>)
+/// calls the cast host's own entry points without the casting goal's timing.
+/// </summary>
+public sealed partial class QuestWorld
+{
+    private bool _spellsAsked;
+    private SessionSpellRecord[]? _spellRecords;
+    private AreaSpellDataLoad? _spellData;
+    private (GameSessionOwner Owner, SessionSpellCaster Caster, AreaSpellCastMap Map)? _spells;
+    private AreaMissileHost? _missiles;
+    private int _spellLogSeen;
+
+    /// <summary>The items lent to the hero with the spells given (a scenario's set-up, as the viewer's cast smokes lend the wielded kit weapon).</summary>
+    public Dictionary<string, SessionItemSpells> LentItemSpells { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Every NPC and hero missile launched since the world opened (the run numbers).</summary>
+    public List<int> MissileLaunches { get; } = [];
+
+    /// <summary>The missiles in flight.</summary>
+    public int MissilesInFlight => _missiles?.Missiles.Count ?? 0;
+
+    public void UseSpells()
+    {
+        _spellData = AreaSpellsPage.LoadData(Module);
+        _spellRecords = AreaSpellCasting.Records(_spellData.Data ?? throw new InvalidOperationException("QUEST_NO_SPELL_DATA"));
+        _spellsAsked = true;
+    }
+
+    public SessionSpellRecord[] SpellRecords => _spellRecords ?? throw new InvalidOperationException("QUEST_NO_SPELLS");
+
+    /// <summary>The spell's missile art (0x458B70), null when it has none: the cast then releases.</summary>
+    public uint? MissileArt(int spell) => _spellData?.EyeCandy?.Entry(spell, SpellEyeCandyTable.Projectile) is { Art: { } art } ? art : null;
+
+    /// <summary>The cast host of the shown map and session.</summary>
+    public SessionSpellCaster SpellCaster
+    {
+        get
+        {
+            if (!_spellsAsked) throw new InvalidOperationException("QUEST_NO_SPELLS");
+            if (_spells is { } known && ReferenceEquals(known.Owner, Session)) return known.Caster;
+            var owner = Session;
+            var records = SpellRecords;
+            var grid = (AreaGridSession)Hero.Session!;
+            var runtimeMap = Area.Snapshot.RuntimeMap;
+            var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, Area.Snapshot.Objects, Combat, () => HeroCell, LineOfFireNow, key => PcOverlay.IsRemoved(key),
+                placed: () => AreaSpellCasterHost.Placed(_ai, runtimeMap, CreatedCrittersForCast(), _bodies.Group),
+                visitors: () => [.. _bodies.Group?.CastVisitors() ?? [], .. CreatedCrittersForCast().Select(made => (made.Made.Entity, made.Row))], held: id => Held().Contains(id),
+                objects: row => ObjectTargetsNow()?.Target(owner, row.Key, trapped => Use.IsTrap(trapped) == true), dropMap: () => DropMap());
+            map.ParentOffset = id => _ai?.ShooterOffset(id) ?? (0, 0);
+            var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, Events,
+                id => LentItemSpells.GetValueOrDefault(id) ?? Inventory.ItemSpells(owner, id, null, true) ?? Combat.NpcItemSpells(owner, id) ?? Combat.ContainerItemSpells(owner, id));
+            AreaSpellCasterHost.Wire(caster, new()
+            {
+                Combat = SpellCombatWorld(),
+                Ai = () => _ai,
+                TakingDamage = null, RaiseScript = null, UseObject = null, ViolenceFilter = null, DamageStepApplied = null, LaunchTrapShot = null, EffectDefinitions = null,
+                Teleport = new AreaSpellTeleport(() => _worldMap.Data, () => MapNumber, id => id == SessionSpellCaster.Hero ? HeroCell : _ai?.Tile(id), owner.Rules.Travel),
+                ItemScripts = () => Inventory.ItemScripts(owner),
+                Summon = made =>
+                {
+                    made.SummonPrototypes = SummonPrototype;
+                    made.SummonMap = new SessionMapId(runtimeMap);
+                    made.EyeCandyPlays = _ => false; // nothing plays: a waiting run calls back at once (EC11)
+                    made.CritterSummoned = _ => SyncCreatedCritters();
+                },
+            });
+            _spells = (owner, caster, map);
+            _spellLogSeen = 0;
+            return caster;
+        }
+    }
+
+    private AreaCombatWorld SpellCombatWorld() => new(Area.Snapshot.RuntimeMap, () => [], _ => null);
+
+    private IEnumerable<(SessionCreatedObject Made, AreaObjectRecord Row)> CreatedCrittersForCast()
+    {
+        var map = new SessionMapId(MapNumber);
+        foreach (var made in Session.QueryCreatedObjects(map))
+            if (made.Kind == SessionCreatedKind.Critter && _created?.Row(map, made.Entity) is { } row) yield return (made, row);
+    }
+
+    private SessionSummonPrototype? SummonPrototype(int file)
+    {
+        _createdPrototypes ??= ContentPrototypes.Open(_stack);
+        var fields = ObjectSoundReader.ReadPrototype(_createdPrototypes.Read, file).Fields;
+        return fields is null ? null : new(fields.Type, unchecked((int)fields.Flags), unchecked((int)fields.SceneryFlags));
+    }
+
+    private AreaAiScene WithSpells(AreaAiScene scene) => !_spellsAsked ? scene : scene with { Spells = () => SpellCaster, MissileArt = spell => MissileArt(spell) is not null, CastEyeCandy = NpcCastEyeCandy };
+
+    private AreaExtraArt? _extraArt;
+
+    // The viewer's NpcCastEyeCandy: the cast entry's eye candy that times an NPC's casting goal (every slot is free here: nothing else is drawn on the NPC).
+    private CastEyeCandyAnimation? NpcCastEyeCandy(string npc, int spell)
+    {
+        var entry = _spellData!.EyeCandy?.Entry(spell, SpellEyeCandyTable.Cast) ?? SpellEyeCandyEntry.Empty;
+        var parts = AreaCastEyeCandy.Parts(entry.Flags);
+        if (entry.Art is not { } art || !parts.Any) return null;
+        var (timing, background, pace) = AreaCastEyeCandy.Clips(art, parts, (shown, variant) =>
+            (_extraArt ??= new(_stack)).Load(EyeCandyArt.WithVariant(shown, variant)).Frame is { } frame ? new(frame.FramesPerGroup, frame.ActionFrame, frame.FramesPerSecond) : null);
+        return new CastEyeCandyAnimation(timing, background, parts.TimesRelease, 0, pace);
+    }
+
+    private AreaMissileHost Missiles()
+    {
+        if (_missiles is { } host && ReferenceEquals(host.Session, Session)) return host;
+        return _missiles = new(Session, _ => LineOfFireNow() is { } lines ? lines.Contains : null, id => id == SessionSpellCaster.Hero ? HeroCell : CellOf(id), _ => { });
+    }
+
+    private void Fly(SessionSpellCaster caster, string casterObject, CellCoord start, int run, int spell, string? target, SpellLocation tile, uint art)
+    {
+        var entry = _spellData!.EyeCandy!.Entry(spell, SpellEyeCandyTable.Projectile);
+        var flight = AreaSpellLaunch.Plan(start, target, tile, id => id == SessionSpellCaster.Hero ? HeroCell : CellOf(id), art, entry, faced => (_extraArt ??= new(_stack)).Load(faced).Frame?.FramesPerSecond);
+        if (Missiles().Launch(caster, casterObject, MapNumber, start, flight.Destination, run, spell, target, flight.Art, flight.StepsPerTick, flight.PaceMs)) MissileLaunches.Add(run);
+    }
+
+    private void LaunchNpcMissile(AreaAiNotice notice) =>
+        AreaSpellLaunch.Npc(Session, notice, id => _ai?.Tile(id), MissileArt, (caster, start, run, art) => Fly(caster, notice.Npc, start, notice.Run, notice.Spell, run.Target?.Id, run.TargetTile, art), out _);
+
+    private readonly Dictionary<int, int> _orphanCallbacks = [];
+
+    // The viewer's TakeSummonEvent over the cast host's new log entries: a destroyed summon's goals end.
+    private void TakeSpellLog()
+    {
+        if (_spells is not { } built || !ReferenceEquals(built.Owner, Session)) return;
+        AreaSpellCasterHost.CallOrphans(built.Caster, Session, _ => false, _orphanCallbacks);
+        var from = _spellLogSeen;
+        _spellLogSeen = built.Caster.Log.Count;
+        foreach (var entry in built.Caster.Log.Skip(from).ToArray())
+            if (entry.Kind == SpellCastEventKind.SummonDestroyed && entry.Object is { } entity) Session.KillGoals(entity);
+    }
+
+    /// <summary>
+    /// The hero's cast at a target through the cast host (the viewer's <c>CastSpell</c>): a script's cast (<paramref name="byScript"/>, free and resistable) or the hero's own with the cost tests. A started run's goal
+    /// starts, then the run is released, or its missile leaves the hero's tile when the spell has one, and the goal ends.
+    /// </summary>
+    public QuestCast HeroCast(int spell, string? target, SpellLocation tile, string? item = null, bool byScript = false)
+    {
+        var caster = SpellCaster;
+        var attempt = byScript ? caster.CastByScript(SessionSpellCaster.Hero, spell, target!, true, false) : caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item);
+        if (attempt.Outcome != SpellCastAttemptOutcome.Started || attempt.RunId is not { } run)
+            return new(false, null, $"{attempt.Outcome} {attempt.Message} {attempt.Run?.Creation?.Check} {attempt.Run?.Failure}");
+        var start = caster.StartGoal(run, SpellCombatWorld());
+        if (start.Outcome != SpellCastGoalOutcome.Started)
+        {
+            caster.EndGoal(run, refused: true);
+            return new(false, run, "goal " + start.Outcome);
+        }
+        var freed = false;
+        if (MissileArt(spell) is { } art && Session.QuerySpellRuns()[run] is { } awaiting && caster.TargetStillValid(awaiting) && caster.LaunchMissile(run))
+            Fly(caster, SessionSpellCaster.Hero, HeroCell, run, spell, target, tile, art);
+        else freed = caster.Release(run) is null && Session.QuerySpellRuns()[run] is null; // MG41: a refused re-check freed the run
+        if (!freed) caster.EndGoal(run, refused: false);
+        return new(true, run, null);
+    }
+}

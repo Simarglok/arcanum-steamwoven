@@ -76,8 +76,7 @@ public partial class TerrainViewerApp
             && (!parts.Underlay || Count(p => p.Underlay) < UnderlaySlots);
     }
 
-    private protected static EyeCandyParts PartsOf(SpellEyeCandyFlags flags) =>
-        new((flags & SpellEyeCandyFlags.Foreground) != 0, (flags & SpellEyeCandyFlags.Background) != 0, (flags & SpellEyeCandyFlags.Underlay) != 0);
+    private protected static EyeCandyParts PartsOf(SpellEyeCandyFlags flags) => AreaCastEyeCandy.Parts(flags);
 
     /// <summary>The clip of an eye-candy part (its ART's frames, action frame and rate); null when the ART does not read.</summary>
     private EyeCandyClip? EyeCandyClipOf(uint art, EyeCandyVariant variant)
@@ -93,17 +92,8 @@ public partial class TerrainViewerApp
         return new(frame.FramesPerGroup, frame.ActionFrame, frame.FramesPerSecond);
     }
 
-    // The timing part (0x431340): the underlay, else the foreground, else the background; the background animates beside a foreground.
-    // The pace is the rate of the part the play built last (0x4315B0): the underlay, else the background, else the foreground.
-    private protected (EyeCandyClip? Timing, EyeCandyClip? Background, EyeCandyClip? Pace) EyeCandyClips(uint art, EyeCandyParts parts)
-    {
-        var timing = parts.Underlay ? EyeCandyClipOf(art, EyeCandyVariant.Underlay)
-            : parts.Foreground ? EyeCandyClipOf(art, EyeCandyVariant.Foreground)
-            : parts.Background ? EyeCandyClipOf(art, EyeCandyVariant.Background) : null;
-        var back = parts.Background ? EyeCandyClipOf(art, EyeCandyVariant.Background) : null;
-        var background = parts.AnimatesBackground && parts.AnimatesForeground ? back : null;
-        return (timing, background, parts.Underlay ? timing : back ?? timing);
-    }
+    // ARC-DEV-4420: the choice of the clips is the shared AreaCastEyeCandy, the headless quest kit's too.
+    private protected (EyeCandyClip? Timing, EyeCandyClip? Background, EyeCandyClip? Pace) EyeCandyClips(uint art, EyeCandyParts parts) => AreaCastEyeCandy.Clips(art, parts, EyeCandyClipOf);
 
     /// <summary>The casting goal's eye candy (goal 27, 0x429F00): the cast entry on the hero, which times the release and the end. A
     /// spell without one (no art, no part, an ART that does not read, no table) releases at once.</summary>
