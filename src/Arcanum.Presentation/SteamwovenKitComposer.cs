@@ -265,9 +265,9 @@ public static class SteamwovenKitTable
     /// <summary>The master pixels of a length in original units: units x 3.6 on the 6 px grid, halves up (the census' rule, <c>kit_check.snap</c>).</summary>
     public static int MasterOf(int units) => 6 * ((6 * units + 5) / 10);
 
-    private static readonly string[] InventoryFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.doll_pit", "fixture.name_pit", "fixture.count_pit", "fixture.count_icons", "fixture.weapon_frame", "fixture.shield_frame", "fixture.arrange_legend"],
+    private static readonly string[] InventoryFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.doll_pit", "fixture.name_pit", "fixture.count_pit", "fixture.count_icons", "fixture.weapon_frame", "fixture.shield_frame", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade"],
         LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"],
-        BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"],
+        BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade"],
         CharacterFixtures = ["fixture.sheet_name_box", "fixture.sheet_derived_box", "fixture.stat_oval", "fixture.align_dial", "fixture.align_needle", "fixture.health_disc", "fixture.fatigue_disc", "fixture.mt_ruler", "fixture.sheet_stat_names_l", "fixture.sheet_stat_names_r", "fixture.sheet_dial_letters"],
         SchematicFixtures = [SchematicPaper, SchematicGrid, "fixture.schem_channel", "fixture.gear_hat", "fixture.gear_scroll"];
 

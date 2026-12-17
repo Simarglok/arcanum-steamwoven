@@ -16,9 +16,9 @@ public sealed record QuestCast(bool Started, int? Run, string? Why);
 
 /// <summary>
 /// ARC-DEV-4420: the shown map's cast host for a scenario, asked with <see cref="UseSpells"/> before <see cref="StartAi"/> (other scenarios have none). The host is wired by the viewer's own
-/// <see cref="AreaSpellCasterHost"/> and the NPCs' casting goals, missiles and reactions run on the AI host and the goal table as in the viewer. Not wired here: the taking-damage, raise and use scripts,
+/// <see cref="AreaSpellCasterHost"/> and the NPCs' casting goals, missiles and reactions run on the AI host and the goal table as in the viewer. The taking-damage, raise and use scripts are the shared AreaScriptHooks, as the viewer's (ARC-DEV-4751). Not wired here:
 /// the violence filter, a follower's near-death line, the combat world's critter scan and facts (empty: turn-based rounds see no NPC), trap shots, effect rules and every drawing (an NPC's casting goal is timed by its cast eye candy's art, no overlay is added). The hero's cast (<see cref="HeroCast"/>)
-/// calls the cast host's own entry points without the casting goal's timing.
+/// takes the shared casting goal (<see cref="AreaHeroCastGoals"/>).
 /// </summary>
 public sealed partial class QuestWorld
 {
@@ -40,9 +40,15 @@ public sealed partial class QuestWorld
 
     public void UseSpells()
     {
+        LoadSpells();
+        _spellsAsked = true;
+    }
+
+    private void LoadSpells()
+    {
+        if (_spellRecords is not null) return;
         _spellData = AreaSpellsPage.LoadData(Module);
         _spellRecords = AreaSpellCasting.Records(_spellData.Data ?? throw new InvalidOperationException("QUEST_NO_SPELL_DATA"));
-        _spellsAsked = true;
     }
 
     public SessionSpellRecord[] SpellRecords => _spellRecords ?? throw new InvalidOperationException("QUEST_NO_SPELLS");
@@ -51,42 +57,43 @@ public sealed partial class QuestWorld
     public uint? MissileArt(int spell) => _spellData?.EyeCandy?.Entry(spell, SpellEyeCandyTable.Projectile) is { Art: { } art } ? art : null;
 
     /// <summary>The cast host of the shown map and session.</summary>
-    public SessionSpellCaster SpellCaster
+    public SessionSpellCaster SpellCaster => _spellsAsked ? CasterNow() : throw new InvalidOperationException("QUEST_NO_SPELLS");
+
+    // ARC-DEV-4751: a script's damage goes through the cast host's damage step, which the viewer always has: built here without asking for the spells of a scenario (which would change its AI scene). Once built it is the session's cast host like any (it takes CritterRunEnd; TakeSpellLog reads its empty runs).
+    private SessionSpellCaster CasterNow()
     {
-        get
+        LoadSpells();
+        if (_spells is { } known && ReferenceEquals(known.Owner, Session)) return known.Caster;
+        var owner = Session;
+        var records = SpellRecords;
+        var grid = (AreaGridSession)Hero.Session!;
+        var runtimeMap = Area.Snapshot.RuntimeMap;
+        var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, Area.Snapshot.Objects, Combat, () => HeroCell, LineOfFireNow, key => PcOverlay.IsRemoved(key),
+            placed: () => AreaSpellCasterHost.Placed(_ai, runtimeMap, CreatedCrittersForCast(), _bodies.Group),
+            visitors: () => [.. _bodies.Group?.CastVisitors() ?? [], .. CreatedCrittersForCast().Select(made => (made.Made.Entity, made.Row))], held: id => Held().Contains(id),
+            objects: row => ObjectTargetsNow()?.Target(owner, row.Key, trapped => Use.IsTrap(trapped) == true), dropMap: () => DropMap());
+        map.ParentOffset = id => _ai?.ShooterOffset(id) ?? (0, 0);
+        var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, Events,
+            id => LentItemSpells.GetValueOrDefault(id) ?? Inventory.ItemSpells(owner, id, null, true) ?? Combat.NpcItemSpells(owner, id) ?? Combat.ContainerItemSpells(owner, id));
+        AreaSpellCasterHost.Wire(caster, new()
         {
-            if (!_spellsAsked) throw new InvalidOperationException("QUEST_NO_SPELLS");
-            if (_spells is { } known && ReferenceEquals(known.Owner, Session)) return known.Caster;
-            var owner = Session;
-            var records = SpellRecords;
-            var grid = (AreaGridSession)Hero.Session!;
-            var runtimeMap = Area.Snapshot.RuntimeMap;
-            var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, Area.Snapshot.Objects, Combat, () => HeroCell, LineOfFireNow, key => PcOverlay.IsRemoved(key),
-                placed: () => AreaSpellCasterHost.Placed(_ai, runtimeMap, CreatedCrittersForCast(), _bodies.Group),
-                visitors: () => [.. _bodies.Group?.CastVisitors() ?? [], .. CreatedCrittersForCast().Select(made => (made.Made.Entity, made.Row))], held: id => Held().Contains(id),
-                objects: row => ObjectTargetsNow()?.Target(owner, row.Key, trapped => Use.IsTrap(trapped) == true), dropMap: () => DropMap());
-            map.ParentOffset = id => _ai?.ShooterOffset(id) ?? (0, 0);
-            var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, Events,
-                id => LentItemSpells.GetValueOrDefault(id) ?? Inventory.ItemSpells(owner, id, null, true) ?? Combat.NpcItemSpells(owner, id) ?? Combat.ContainerItemSpells(owner, id));
-            AreaSpellCasterHost.Wire(caster, new()
+            Combat = SpellCombatWorld(),
+            Ai = () => _ai,
+            TakingDamage = (victim, attacker) => ScriptHooks.TakingDamageGoesOn(victim, attacker), RaiseScript = (target, healer) => ScriptHooks.RaiseGoesOn(target, healer),
+            UseObject = target => ScriptHooks.UseScriptOfCast(target), ViolenceFilter = null, DamageStepApplied = null, LaunchTrapShot = null, EffectDefinitions = null,
+            Teleport = new AreaSpellTeleport(() => _worldMap.Data, () => MapNumber, id => id == SessionSpellCaster.Hero ? HeroCell : _ai?.Tile(id), owner.Rules.Travel),
+            ItemScripts = () => Inventory.ItemScripts(owner),
+            Summon = made =>
             {
-                Combat = SpellCombatWorld(),
-                Ai = () => _ai,
-                TakingDamage = null, RaiseScript = null, UseObject = null, ViolenceFilter = null, DamageStepApplied = null, LaunchTrapShot = null, EffectDefinitions = null,
-                Teleport = new AreaSpellTeleport(() => _worldMap.Data, () => MapNumber, id => id == SessionSpellCaster.Hero ? HeroCell : _ai?.Tile(id), owner.Rules.Travel),
-                ItemScripts = () => Inventory.ItemScripts(owner),
-                Summon = made =>
-                {
-                    made.SummonPrototypes = SummonPrototype;
-                    made.SummonMap = new SessionMapId(runtimeMap);
-                    made.EyeCandyPlays = _ => false; // nothing plays: a waiting run calls back at once (EC11)
-                    made.CritterSummoned = _ => SyncCreatedCritters();
-                },
-            });
-            _spells = (owner, caster, map);
-            _spellLogSeen = 0;
-            return caster;
-        }
+                made.SummonPrototypes = SummonPrototype;
+                made.SummonMap = new SessionMapId(runtimeMap);
+                made.EyeCandyPlays = _ => false; // nothing plays: a waiting run calls back at once (EC11)
+                made.CritterSummoned = _ => SyncCreatedCritters();
+            },
+        });
+        _spells = (owner, caster, map);
+        _spellLogSeen = 0;
+        return caster;
     }
 
     private AreaCombatWorld SpellCombatWorld() => new(Area.Snapshot.RuntimeMap, () => [], _ => null);
@@ -123,12 +130,19 @@ public sealed partial class QuestWorld
     // The viewer's NpcCastEyeCandy: the cast entry's eye candy that times an NPC's casting goal (every slot is free here: nothing else is drawn on the NPC).
     private CastEyeCandyAnimation? NpcCastEyeCandy(string npc, int spell)
     {
+        var (timing, background, release, pace) = CastClips(spell);
+        return timing is null && background is null ? null : new CastEyeCandyAnimation(timing, background, release, 0, pace);
+    }
+
+    // The cast entry's clips (0x431340), none without art or a part.
+    private (EyeCandyClip? Timing, EyeCandyClip? Background, bool TimesRelease, EyeCandyClip? Pace) CastClips(int spell)
+    {
         var entry = _spellData!.EyeCandy?.Entry(spell, SpellEyeCandyTable.Cast) ?? SpellEyeCandyEntry.Empty;
         var parts = AreaCastEyeCandy.Parts(entry.Flags);
-        if (entry.Art is not { } art || !parts.Any) return null;
+        if (entry.Art is not { } art || !parts.Any) return (null, null, parts.TimesRelease, null);
         var (timing, background, pace) = AreaCastEyeCandy.Clips(art, parts, (shown, variant) =>
             (_extraArt ??= new(_stack)).Load(EyeCandyArt.WithVariant(shown, variant)).Frame is { } frame ? new(frame.FramesPerGroup, frame.ActionFrame, frame.FramesPerSecond) : null);
-        return new CastEyeCandyAnimation(timing, background, parts.TimesRelease, 0, pace);
+        return (timing, background, parts.TimesRelease, pace);
     }
 
     private AreaMissileHost Missiles()
@@ -152,6 +166,7 @@ public sealed partial class QuestWorld
     // The viewer's TakeSummonEvent over the cast host's new log entries: a destroyed summon's goals end.
     private void TakeSpellLog()
     {
+        TickHeroCast();
         if (_spells is not { } built || !ReferenceEquals(built.Owner, Session)) return;
         AreaSpellCasterHost.CallOrphans(built.Caster, Session, _ => false, _orphanCallbacks);
         var from = _spellLogSeen;
@@ -161,26 +176,19 @@ public sealed partial class QuestWorld
     }
 
     /// <summary>
-    /// The hero's cast at a target through the cast host (the viewer's <c>CastSpell</c>): a script's cast (<paramref name="byScript"/>, free and resistable) or the hero's own with the cost tests. A started run's goal
-    /// starts, then the run is released, or its missile leaves the hero's tile when the spell has one, and the goal ends.
+    /// The hero's cast at a target through the cast host (the viewer's <c>CastSpell</c>): a script's cast (<paramref name="byScript"/>, free and resistable) or the hero's own with the cost tests. A started run takes the
+    /// shared casting goal (<see cref="AreaHeroCastGoals"/>), which plays on the goal table as the frames are spent (<see cref="HeroCasting"/>).
     /// </summary>
     public QuestCast HeroCast(int spell, string? target, SpellLocation tile, string? item = null, bool byScript = false, bool free = true, bool unresistable = false)
     {
         var caster = SpellCaster;
+        Actions.Casts = HeroCasts;
+        HeroCasts.SeeSession();
         var attempt = byScript ? caster.CastByScript(SessionSpellCaster.Hero, spell, target!, free, unresistable) : caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item);
         if (attempt.Outcome != SpellCastAttemptOutcome.Started || attempt.RunId is not { } run)
             return new(false, null, $"{attempt.Outcome} {attempt.Message} {attempt.Run?.Creation?.Check} {attempt.Run?.Failure}");
-        var start = caster.StartGoal(run, SpellCombatWorld());
-        if (start.Outcome != SpellCastGoalOutcome.Started)
-        {
-            caster.EndGoal(run, refused: true);
-            return new(false, run, "goal " + start.Outcome);
-        }
-        var freed = false;
-        if (MissileArt(spell) is { } art && Session.QuerySpellRuns()[run] is { } awaiting && caster.TargetStillValid(awaiting) && caster.LaunchMissile(run))
-            Fly(caster, SessionSpellCaster.Hero, HeroCell, run, spell, target, tile, art);
-        else freed = caster.Release(run) is null && Session.QuerySpellRuns()[run] is null; // MG41: a refused re-check freed the run
-        if (!freed) caster.EndGoal(run, refused: false);
-        return new(true, run, null);
+        HeroCasts.Cast(caster, run, spell, target, tile);
+        var taken = HeroCasts.Playing?.Run == run || HeroCasts.Queue.Any(q => q.Run == run);
+        return taken ? new(true, run, null) : new(false, run, "no casting goal took the run");
     }
 }

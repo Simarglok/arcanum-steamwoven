@@ -17,7 +17,7 @@ namespace Arcanum.Presentation.Tests;
 /// Site. One pass of the NPC cast over every spell with an AI list entry, at the target the chooser would give it: the NPC performs the cast as a pass choice (<c>PerformChoice</c>, 0x4AC250) and the run is
 /// watched to its end; then the hero casts the same spell at the same kind of target through the cast host's script entry and the two casts' events are compared (a difference is printed as a DIFF row,
 /// which is a ledger row or an issue). It fails on a stuck cast, a run left behind, an unexplained refusal of the BEGIN-area test or a maintained spell that lost its run or slot, not on a difference.
-/// The hero's cast runs the host's entry points without the casting goal's timing (<see cref="QuestWorld.HeroCast"/>).
+/// The hero's cast takes the casting goal shared with the viewer (ARC-DEV-4421), which must end.
 /// </summary>
 [TestClass]
 public sealed class QuestScenarioAiCastPassRealDataTests
@@ -227,7 +227,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             if (kind == "self") { Reset(); Hurt(SessionLifeTarget.Hero); npcAtHero = NpcCast(AiSchedulerRules.Pc); }
             Reset(); Kill(); if (kind == "self") Hurt(SessionLifeTarget.Hero);
             var heroCast = Observe(SessionSpellCaster.Hero, spell, () => heroCastWhy = world.HeroCast(spell, HeroTarget(), SpellLocation.None, byScript: true).Why,
-                () => false, () => heroCastWhy + " | hero " + session.QueryHeroLife()?.Status);
+                () => world.HeroCasting, () => heroCastWhy + " | hero " + session.QueryHeroLife()?.Status);
             Reset();
 
             // ARC-AI-2678 (ledger AP3, exe 0x4ABF10 / 0x4AAF50 / 0x4ABC70): the chooser's target for a spell whose area the stage's first target fails. Offensive is cast at the pass target, a foe that is never the NPC itself (a PC or another NPC);
@@ -299,6 +299,8 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             Require(!npcAtHero.Stuck, $"the NPC's cast of spell {spell} at the hero never settled: {Show(npcAtHero)}");
             Require(!npc.Stuck, $"the NPC's cast of spell {spell} never settled: {Show(npc)}");
             Require(!heroCast.Stuck, $"the hero's cast of spell {spell} never settled: {Show(heroCast)}");
+            // ARC-DEV-4421 (#4736): the hero's casting goal ends, whatever the spell does.
+            Require(!world.HeroCasting, $"the hero's casting goal of spell {spell} never ended: {Show(heroCast)}");
             // ARC-MAGIC-2654 (ledger AP4): a maintained Defensive spell an NPC casts at itself keeps its run and its maintenance slot while the NPC fights; only leaving combat ends it (the AI gate's demaintain, UE5).
             if (maintainedSelf.Contains(spell) && kind == "self") Require(npc.Started && npc.Alive && npc.Maintained, $"the NPC's maintained spell {spell} cast at itself keeps its run and slot: {Show(npc)}");
         }
@@ -306,6 +308,11 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         Require(leftOver.Length == 0, $"no run is left after the pass: {string.Join(",", leftOver)}");
         Require(ran > 0, "at least one pair ran");
         Require(unexplained.Count == 0, $"every NPC refusal by the BEGIN-area test is explained by an area bit the original tests too (ARC-MAGIC-2655); not explained: {string.Join(",", unexplained)}");
+        // ARC-DEV-4421 (#4736): the casting goals that played their cast eye candy popped after it, the release within two 50 ms frames of its action frame.
+        Require(world.HeroCastGoalEnds.Count > 0, "a hero casting goal played its cast eye candy to the end");
+        foreach (var end in world.HeroCastGoalEnds)
+            Require(end.PlannedReleaseMs > 0 && end.PlannedEndMs >= end.PlannedReleaseMs && end.ReleasedAfterMs is { } after && Math.Abs(after - end.PlannedReleaseMs) <= 100,
+                $"spell {end.Spell}: released {end.ReleasedAfterMs} ms after the start, planned release {end.PlannedReleaseMs} and end {end.PlannedEndMs} ms");
         // ARC-WORLD-105: the NPC's and the hero's missiles left the casters' tiles and none is left in flight.
         Assert.IsTrue(world.MissileLaunches.Count > 0, "a missile flew");
         Assert.AreEqual(0, world.MissilesInFlight, "no missile is left in flight");

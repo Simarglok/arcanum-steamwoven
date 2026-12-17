@@ -1291,6 +1291,8 @@ public partial class AreaInventoryGridArea : Control
                 Line(fonts?.Text, ratings.Armour.ToString(System.Globalization.CultureInfo.InvariantCulture), AreaLootArtLayout.ArmourRatingBox, AreaArtLabel.Alignment.Left);
             }
         }
+        // ARC-UI-4701: the line and dark column between the halves, over either kit background (barter, the opening shop, loot, steal, See Contents) and the doll covers.
+        if (barterKit is not null || kit) AreaKitStandIns.Divider(this, _scale);
         foreach (var item in doll ? [] : view.LootGrid)
         {
             // The held item stays in its place but is not drawn there (item flag 0x10, as in the hero's grid).

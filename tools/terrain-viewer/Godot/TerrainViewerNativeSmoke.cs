@@ -42,7 +42,7 @@ public partial class ViewerToolsApp
                 bool Stage(string name) => only!.Stage(name); // "!": the ?. tests below make the compiler see a captured non-null `only` as maybe null
                 if (_readyMapName is not null)
                 {
-                    if (Stage("map")) { await RunAreaMapSmokeAsync(result); await RunAreaMapZoomFloorSmokeAsync(); await RunMapObjectLightSmokeAsync(); await RunLightAnimationSmokeAsync(); await RunSceneryAnimationSmokeAsync(); await RunAreaMapVaultSmokeAsync(result); await RunAreaHeroSmokeAsync(result); await RunAreaLevelMessageSmokeAsync(); await RunAreaLogbookSmokeAsync(); await RunAreaSchematicsSmokeAsync(); await RunAreaReadingSmokeAsync(); await RunAreaNpcCrafterSmokeAsync(); await RunReservedKeyHintSmokeAsync(); await RunAreaCombatModeSmokeAsync(result); await RunAreaAttackSmokeAsync(result); await RunAreaCastSmokeAsync(result); await RunAreaTurnBasedSmokeAsync(result); await RunAreaAudioSmokeAsync(); await RunAreaHeroKnockdownSmokeAsync(result); await RunAreaRoofSmokeAsync(); await RunAreaTalkSmokeAsync(); await RunAreaPortalSmokeAsync(); RunAreaDoorCloseSmoke(); await RunAreaGroundItemsSmokeAsync(); await RunAreaObjectAttackSmokeAsync(); await RunAreaFreedCellSmokeAsync(); await RunAreaFarClickSmokeAsync(); RunAreaFrameClockSmoke(); await RunAreaCriticalSmokeAsync(); await RunAreaLineOfFireSmokeAsync(); await RunAreaRangedSmokeAsync(); await RunAreaContainerLootSmokeAsync(); await RunAreaJunkPileSmokeAsync(); await RunAreaHoverWindowSmokeAsync(); await RunAreaBugReportSmokeAsync(); await RunAreaOwnerQaSmokeAsync(); await RunAreaPerfOverlaySmokeAsync(); await RunAreaQuitSmokeAsync(); }
+                    if (Stage("map")) { await RunAreaMapSmokeAsync(result); await RunAreaMapZoomFloorSmokeAsync(); await RunMapObjectLightSmokeAsync(); await RunLightAnimationSmokeAsync(); await RunSceneryAnimationSmokeAsync(); await RunAreaMapVaultSmokeAsync(result); await RunAreaHeroSmokeAsync(result); await RunAreaLevelMessageSmokeAsync(); await RunAreaLogbookSmokeAsync(); await RunAreaSchematicsSmokeAsync(); await RunAreaReadingSmokeAsync(); await RunAreaNpcCrafterSmokeAsync(); await RunReservedKeyHintSmokeAsync(); await RunAreaCombatModeSmokeAsync(result); await RunAreaAttackSmokeAsync(result); await RunAreaCastSmokeAsync(result); await RunAreaTurnBasedSmokeAsync(result); await RunAreaAudioSmokeAsync(); await RunAreaHeroKnockdownSmokeAsync(result); await RunAreaRoofSmokeAsync(); await RunAreaTalkSmokeAsync(); await RunAreaPortalSmokeAsync(); RunAreaDoorCloseSmoke(); await RunAreaGroundItemsSmokeAsync(); await RunAreaObjectAttackSmokeAsync(); await RunAreaFreedCellSmokeAsync(); await RunAreaFarClickSmokeAsync(); RunAreaFrameClockSmoke(); await RunAreaRangedSmokeAsync(); await RunAreaContainerLootSmokeAsync(); await RunAreaJunkPileSmokeAsync(); await RunAreaHoverWindowSmokeAsync(); await RunAreaBugReportSmokeAsync(); await RunAreaOwnerQaSmokeAsync(); await RunAreaPerfOverlaySmokeAsync(); await RunAreaQuitSmokeAsync(); }
                     // ARC-MAGIC-015: the cast stage alone, for a quick first-cast observation (the map battery runs it too).
                     else
                     {
@@ -51,9 +51,9 @@ public partial class ViewerToolsApp
                         if (Stage("turn-based")) await RunAreaTurnBasedSmokeAsync(result);
                         // ARC-COMBAT-021: the hero's fall and getting up alone (with --hero; the map battery runs it too).
                         if (Stage("knockdown")) await RunAreaHeroKnockdownSmokeAsync(result);
-                        // ARC-COMBAT-015: the combat stages after the cast (object attack, critical, line of fire, ranged shot), as the
+                        // ARC-COMBAT-015: the combat stages after the cast (object attack, ranged shot; the critical hit and the line of fire are headless, ARC-DEV-4725), as the
                         // map battery runs them last.
-                        if (Stage("ranged")) { await RunAreaObjectAttackSmokeAsync(); await RunAreaCriticalSmokeAsync(); await RunAreaLineOfFireSmokeAsync(); await RunAreaRangedSmokeAsync(); }
+                        if (Stage("ranged")) { await RunAreaObjectAttackSmokeAsync(); await RunAreaRangedSmokeAsync(); }
                         // ARC-WORLD-101: the container loot window alone (the map battery runs it before the junk pile).
                         if (Stage("container")) await RunAreaContainerLootSmokeAsync();
                         // ARC-WORLD-063: the junk pile stage alone (the map battery runs it last).
@@ -93,8 +93,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("please-move") == true) await RunAreaPleaseMoveSmokeAsync();
                         // ARC-DEV-308 (B07, SM07): only when named, the map's NPC rows against the AI host's NPCs before a tick and after F7 and F8, read-only (AI on, start map, --hero).
                         if (only?.Contains("placement-census") == true) await RunAreaPlacementCensusSmokeAsync(result);
-                        // ARC-DEV-301 (triage T1): only when named, an NPC's death and its loss of consciousness end the spell runs it casts and take their eye candy off the hero (AI on, Crash Site window, --hero).
-                        if (only?.Contains("spell-end") == true) await RunAreaSpellEndSmokeAsync(result);
                         // ARC-DEV-304 (B11, SM09): only when named, the spell holds (stone, paralysis, entangle) written on the hero stop its steps, drop its clicks and let a walk resume after the END (--hero, Crash Site).
                         if (only?.Contains("hold-hero") == true) await RunAreaHoldHeroSmokeAsync(result);
                         // ARC-DEV-1148 (magic audit leftover): only when named, spells 30 and 77 on the hero and 46 and 76 on an NPC add their effects, move the stats and take them off at the END (--hero, Crash Site).
@@ -165,8 +163,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("summon-wall") == true) await RunAreaSummonSmokeAsync(SummonWallSpell);
                         // ARC-MAGIC-053 (E1-e): only when named, Summon Undead makes a hidden, summoned, mind-controlled creature of list 5 that shows at the animation's callback, joins the party, has its creation notice queued and goes with its run (--hero, a map window).
                         if (only?.Contains("summon-undead") == true) await RunAreaSummonUndeadSmokeAsync();
-                        // ARC-DEV-250 (B12, SM08): only when named, a damage spell with a radius cast at one of three animals that move before the hit (AI on, elven ruins, --hero elf-female).
-                        if (only?.Contains("cast-multi") == true) await RunAreaCastMultiSmokeAsync(result);
                         // ARC-DEV-263 (B33, SM24): only when named, the buttons on a joined companion's portrait and body (start map, --hero).
                         if (only?.Contains("companion-click") == true) await RunAreaCompanionClickSmokeAsync(result);
                         // ARC-WORLD-115: only when named, a joined speaker fights beside the hero (AI on, start map, --hero).

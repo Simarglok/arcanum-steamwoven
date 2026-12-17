@@ -509,9 +509,9 @@ class PlanTests(unittest.TestCase):
         steps = self.plan("pr", "--stages", "map,resources,tile-ghost", "--no-build")
         self.assertEqual([(step.name, step.requires, self.arg(step, "--area-map")) for step in steps],
                          [("stages-crash-site-cave", ("tile-ghost",), smoke.CAVE), ("stages-main", ("map", "resources"), smoke.MAIN_MAP)])
-        steps = self.plan("pr", "--stages", "cast-multi,map", "--no-build")
+        steps = self.plan("pr", "--stages", "grenade,map", "--no-build")
         self.assertEqual([(step.requires, self.arg(step, "--area-map")) for step in steps],
-                         [(("cast-multi",), smoke.RUINS), (("map",), smoke.MAIN_MAP)])
+                         [(("grenade",), smoke.CAVE), (("map",), smoke.MAIN_MAP)])
         # the spelling of a map and of a sector does not matter
         self.assertEqual(len(self.plan("map", "Crash Site Cave", "--stages", "tile-ghost", "--no-build")), 1)
         self.assertEqual(self.arg(self.plan("pr", "--stages", "indoor-fade", "--sector", "01409,01314", "--no-build")[0],
