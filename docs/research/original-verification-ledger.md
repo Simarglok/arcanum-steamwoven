@@ -152,7 +152,7 @@ Each section of the ledger lives in the file of its area; this index keeps one l
 | <a id="skill-check-arc-skills-003"></a>[Skill check (ARC-SKILLS-003)](ledger/skills.md#skill-check-arc-skills-003) | [Skills](ledger/skills.md) | SC1–SC17 |
 | <a id="fate-points-arc-world-054"></a>[Fate points (ARC-WORLD-054)](ledger/skills.md#fate-points-arc-world-054) | [Skills](ledger/skills.md) | FT1–FT8 |
 | <a id="stealth-arc-skills-008"></a>[Stealth (ARC-SKILLS-008)](ledger/skills.md#stealth-arc-skills-008) | [Skills](ledger/skills.md) | ST1–ST6 |
-| <a id="script-skill-commands-arc-skills-009"></a>[Script skill commands (ARC-SKILLS-009)](ledger/skills.md#script-skill-commands-arc-skills-009) | [Skills](ledger/skills.md) | SX1–SX6 |
+| <a id="script-skill-commands-arc-skills-009"></a>[Script skill commands (ARC-SKILLS-009)](ledger/skills.md#script-skill-commands-arc-skills-009) | [Skills](ledger/skills.md) | SX1–SX8 |
 | <a id="repair-arc-skills-007"></a>[Repair (ARC-SKILLS-007)](ledger/skills.md#repair-arc-skills-007) | [Skills](ledger/skills.md) | RP1–RP5 |
 | <a id="pick-locks-arc-skills-006"></a>[Pick locks (ARC-SKILLS-006)](ledger/skills.md#pick-locks-arc-skills-006) | [Skills](ledger/skills.md) | PL1–PL7 |
 | <a id="heal-arc-skills-005"></a>[Heal (ARC-SKILLS-005)](ledger/skills.md#heal-arc-skills-005) | [Skills](ledger/skills.md) | HL1–HL5 |
@@ -304,6 +304,7 @@ Each section of the ledger lives in the file of its area; this index keeps one l
 | <a id="dialog-newspaper-queue-and-npc-origin-arc-dev-230"></a>[Dialog newspaper queue and NPC origin (ARC-DEV-230)](ledger/scripts.md#dialog-newspaper-queue-and-npc-origin-arc-dev-230) | [Scripts and events](ledger/scripts.md) | NQ1–NQ8 |
 | <a id="event-run-dialog-actions-arc-script-3916"></a>[Event-run dialog actions (ARC-SCRIPT-3916)](ledger/scripts.md#event-run-dialog-actions-no-installed-run-reaches-a-talk-arc-script-3916) | [Scripts and events](ledger/scripts.md) | TZ70–TZ75 |
 | <a id="combat-point-destroy-arc-script-3963"></a>[Combat-point destroy of an NPC attachee (ARC-SCRIPT-3963)](ledger/scripts.md#combat-point-destroy-of-an-npc-attachee-no-installed-script-reaches-it-arc-script-3963) | [Scripts and events](ledger/scripts.md) | TZ84–TZ85 |
+| <a id="scenery-use-slot-emptied-arc-script-3990"></a>[Scenery use slot emptied during the walk (ARC-SCRIPT-3990)](ledger/scripts.md#scenery-use-slot-emptied-during-the-walk-no-installed-script-reaches-it-arc-script-3990) | [Scripts and events](ledger/scripts.md) | TZ88–TZ89 |
 | <a id="unanswered-script-questions-arc-script-4058"></a>[Unanswered script questions (ARC-SCRIPT-4058)](ledger/scripts.md#a-question-the-host-cannot-answer-fails-its-line-arc-script-4058) | [Scripts and events](ledger/scripts.md) | UQ1–UQ5 |
 | <a id="line-loop-tails-arc-script-4063"></a>[Line-loop tails (ARC-SCRIPT-4063, ARC-SCRIPT-4083)](ledger/scripts.md#the-tails-of-the-per-line-failure-loop-for-as-a-false-action-the-budget-end-arc-script-4063-arc-script-4083) | [Scripts and events](ledger/scripts.md) | LLT1–LLT5 |
 | <a id="animated-scenery-arc-render-035"></a>[Animated scenery (ARC-RENDER-035)](ledger/world.md#animated-scenery-arc-render-035) | [World, maps and movement](ledger/world.md) | AS1–AS7 |

@@ -94,7 +94,8 @@ stall is in the unmeasured `warm` and `end` phases, except for the menu's first 
 
 The safe model's growth in the slot0032 and load runs (0.09-0.24 MiB a second) is not the #4696 leak (the separate
 thread adds about 0.8-1 MiB a second on top); what it is was not examined, and two runs of 3 minutes cannot tell a
-cache from growth.
+cache from growth. Longer runs later showed it levelling off
+([ARC-DEV-4715](native-memory-safe-thread-4715.md)).
 
 ## Repeating it
 
