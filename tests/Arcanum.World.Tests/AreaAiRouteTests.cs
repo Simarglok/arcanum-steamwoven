@@ -575,6 +575,7 @@ public sealed class AreaAiRouteTests
     // ARC-WORLD-4812 (exe 0x4D3380, 0x4D3460, 0x4D39A0, 0x43E770): the original tests no off flag on the way (the move tests only the destroyed bit 0x1), so a switched-off NPC is moved and stays off on its new cell; a destroyed one is not.
     // The removal state is the real one (AreaObjectTargets over the row's flags), not a hardcoded set.
     [TestMethod]
+    [DataRow(1u, false)]
     [DataRow(2u, true)]
     [DataRow(3u, false)]
     public void A_scripts_teleport_of_an_npc_the_map_data_stores_off_places_it_unless_it_is_also_destroyed(uint flags, bool placed)
@@ -586,7 +587,7 @@ public sealed class AreaAiRouteTests
             return s with { IsRemoved = key => targets.IsGone(session, key) };
         });
         var target = new CellCoord(20, 20);
-        Assert.IsTrue(scene.Host.Gone(scene.Npc), "off in its map data");
+        if (flags != 1) Assert.IsTrue(scene.Host.Gone(scene.Npc), "off in its map data");
         Assert.IsNull(scene.Host.ScriptTeleportRefusal(scene.Npc, target));
         Assert.AreEqual("queued", scene.Host.RequestScriptTeleport(scene.Npc, target, ChangeOfPlaceFlags.None, 0));
         Assert.IsTrue(scene.Host.FlushHomecomings());
