@@ -59,7 +59,7 @@ public sealed partial class QuestWorld
     /// <summary>The cast host of the shown map and session.</summary>
     public SessionSpellCaster SpellCaster => _spellsAsked ? CasterNow() : throw new InvalidOperationException("QUEST_NO_SPELLS");
 
-    // ARC-DEV-4751: a script's damage goes through the cast host's damage step, which the viewer always has: built here without asking for the spells of a scenario (which would change its AI scene).
+    // ARC-DEV-4751: a script's damage goes through the cast host's damage step, which the viewer always has: built here without asking for the spells of a scenario (which would change its AI scene). Once built it is the session's cast host like any (it takes CritterRunEnd; TakeSpellLog reads its empty runs).
     private SessionSpellCaster CasterNow()
     {
         LoadSpells();
