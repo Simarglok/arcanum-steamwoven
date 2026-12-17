@@ -348,6 +348,17 @@ gives it the casting goal shared with the viewer (`AreaHeroCastGoals`, ARC-DEV-4
 | `QuestScenarioSpellEndRealDataTests` (Crash Site) | `spell-end` | an NPC's death, and its knock-out after it is raised and casts again, end its run within ten frames and take its eye candy off the hero |
 | `QuestScenarioCastMultiRealDataTests` (elven ruins) | `cast-multi` | a radius spell with a missile cast from a lent item at one of three animals hits each animal it reaches once, with one effect each, at least two of them; the hero's casting goal ends. The pane, cursor and click stay in the windowed `cast` stage |
 
+## Spell stat effects and body spells (ARC-DEV-4766, viewer rules slice S5)
+
+The missiles' lifecycle (launch, restore, ends), the holds a spell writes and the hero's equipment around a monster body are the shared `AreaSpellMissiles`, `AreaSpellHolds` and `AreaTraitEquipment` (`Arcanum.World`), used by the viewer and the kit.
+
+| Scenario | Retired windowed stage | Asserts |
+| --- | --- | --- |
+| `QuestScenarioSpellEffectsRealDataTests` (Crash Site) | `spell-effects` | spells 30 and 77 on the hero and 46 and 76 on an NPC add their effects, move the watched stat and a forced END brings every value back |
+| `QuestScenarioTraitRulesRealDataTests` (Crash Site) | none (the rule part of `trait-body`, whose drawn bodies stay windowed) | the polymorph flag on the click facts and the throw refusal, Body of Air refusing an attack with line 25, the four elemental bodies taking the worn items off and choosing them again in both END orders |
+
+The stages `summon-flash`, `summon-wall`, `summon-undead` and `created-scenery` stay windowed: they prove the drawn pieces and bodies, the eye candy and scenery animation that time them and the hover pick, none of which the kit runs (0.1 to 0.2 s each).
+
 ## AI objects and route NPCs (ARC-DEV-4733, viewer rules slice S4)
 
 The objects an NPC can fight are read by the shared `AreaAiObjects` (object facts with the busted state, and the object its attack strikes), over the cast host's map (`UseSpells`); `NpcObjectStrikes` lists every NPC strike on an object or a wall.

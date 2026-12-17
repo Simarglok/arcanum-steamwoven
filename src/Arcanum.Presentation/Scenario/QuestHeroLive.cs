@@ -151,11 +151,11 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void StopRouteOnly(string reason) => StopRoute(reason);
     public (AreaStepCell Goal, AreaStepCell Toward)? FarGoal { get; set; }
     public bool Acting => Knockdown is null || (!Knockdown.LyingDown && _session.QueryHeroLife() is not { Status.IsActive: false });
-    public bool OnlyHeld => false;
+    public bool OnlyHeld => AreaSpellHolds.HeroOnlyHeld(_session, Knockdown?.LyingDown == true);
     public bool Lying => Knockdown?.LyingDown == true;
     public bool AreaMode => true;
-    public bool Entangled => false;
-    public bool StepsHeld => false;
+    public bool Entangled => AreaSpellHolds.Hero(_session).Entangled;
+    public bool StepsHeld => AreaSpellHolds.HeroStepsHeld(_session);
     public bool StickHeld => false;
     public bool Attacking => false;
     public bool SpellGoal => false;
@@ -164,7 +164,14 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void Log(string line) { }
     public void CancelApproaches(string why) { }
     public void CancelOrdinary(string why) { }
-    public HeroClickFacts ClickFacts(string target, bool alt, bool shift) =>
+    public HeroClickFacts ClickFacts(string target, bool alt, bool shift)
+    {
+        // ARC-COMBAT-1943: the hero's Body of Air and polymorph spell flags go with every click's facts.
+        var (air, polymorphed) = AreaSpellHolds.HeroForms(_session);
+        return SpellFreeClickFacts(target, alt, shift) with { HeroBodyOfAir = air, HeroPolymorphed = polymorphed };
+    }
+
+    private HeroClickFacts SpellFreeClickFacts(string target, bool alt, bool shift) =>
         // ARC-DEV-4761: the hero's attack goal names its target "atk:".
         target.StartsWith("atk:", StringComparison.Ordinal) && AttackGoal?.Invoke() is { } attack ? AreaHeroClickFacts.Attack(true, attack, alt, shift) :
         _inventoryTarget?.Invoke(target) is { } found ? AreaHeroClickFacts.Inventory(true, false, found, SpokenWithDead, alt, shift)

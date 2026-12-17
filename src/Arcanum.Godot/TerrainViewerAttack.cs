@@ -136,12 +136,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-COMBAT-1943: the hero's Body of Air (spell flag 0x4) and polymorph (0x20000) flags the click rules read (what the spells wrote on the hero; false with no session).</summary>
-    private protected (bool BodyOfAir, bool Polymorphed) HeroClickSpells()
-    {
-        if (_areaSession is not { } session) return default;
-        var spell = session.QueryObjectFlags(SessionSpellCaster.Hero).Spell(0);
-        return ((spell & SessionSpellCaster.BodyOfAirSpellFlag) != 0, (spell & SessionSpellCaster.PolymorphedSpellFlag) != 0);
-    }
+    private protected (bool BodyOfAir, bool Polymorphed) HeroClickSpells() => AreaSpellHolds.HeroForms(_areaSession);
 
     /// <summary>ARC-COMBAT-1943 (the hero click decision): a click that would attack while the hero is in Body of Air builds no goal and shows line 25 of intgame.mes in the message bar (text kind 6). True when the hero is in that form.</summary>
     private protected bool RefuseAttackInBodyOfAir()

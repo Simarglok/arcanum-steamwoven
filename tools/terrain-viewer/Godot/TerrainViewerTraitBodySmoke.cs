@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Arcanum.Data.Objects;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
@@ -14,19 +13,9 @@ public partial class ViewerToolsApp
     /// <summary>
     /// ARC-MAGIC-046 (MA-8 second slice) native observation (stage "trait-body", only when named, with --hero, on a map window with the inventory active): Polymorph (spell 49) cast by a script with no caster
     /// on the first NPC the AI host holds with a human body draws the NPC as a monster body of the species the spell's Trait component chose (class 12, the record's species and palette, its
-    /// own cell and facing), through the moving bodies the canvas draws; the END's restore draws its own body again. Body of Air (spell 13) cast on the hero takes every worn item off, and its END chooses the
-    /// best items again. ARC_AREA_TRAIT_CAPTURE=PREFIX saves the window before, polymorphed and restored as PREFIX-before.png, -after.png and -restored.png (a local, ignored path).
+    /// own cell and facing), through the moving bodies the canvas draws; the END's restore draws its own body again. The hero is drawn with a monster body and, under the four body spells, with the elemental's (the rules
+    /// around them are headless, QuestScenarioTraitRulesRealDataTests, ARC-DEV-4766). ARC_AREA_TRAIT_CAPTURE=PREFIX saves the window before, polymorphed and restored as PREFIX-before.png, -after.png and -restored.png (a local, ignored path).
     /// </summary>
-    // ARC-MAGIC-1219: a spell record whose END runs the Trait restore first and the other components after it in their own order: GrandFix's body spells restore the art before they clear the body-of flag,
-    // where the original's data clears the flag first (read from the installed SpellList.mes: the record's own END has the flag before the Trait).
-    private static ImmutableArray<SessionSpellComponent> TraitFirstEndOrder(ImmutableArray<SessionSpellComponent> components)
-    {
-        var end = components.Where(c => c.Action == SpellRunAction.End).OrderBy(c => c.Index).ToArray();
-        var order = end.Where(c => c.Trait is not null).Concat(end.Where(c => c.Trait is null)).Select((c, index) => (c.Index, New: index)).ToDictionary(x => x.Index, x => x.New);
-        // Only the END components are renumbered, in place: the array's own order (which the other actions' lists read) is kept.
-        return components.Select(c => c.Action == SpellRunAction.End ? c with { Index = order[c.Index] } : c).ToImmutableArray();
-    }
-
     private async Task RunAreaTraitBodyStageAsync()
     {
         for (long until = 0; _areaSession?.QueryHero() is not null && (ExtraArt() is null || _createdPrototypeRead is null || !InventoryActive) && SmokeWaiting(ref until);)
@@ -165,67 +154,34 @@ public partial class ViewerToolsApp
             Require((monsterProfile.Idle.Selector >> 23 & 31) == heroArt.Species && ReferenceEquals(_readyActorPlan?.Profile, monsterProfile), "the plan draws the monster profile of the record's species");
             Require(_readyActor is { } drawnHero && drawnHero.TextureKey.Selector >> 28 == 12 && _cache.TryGet(drawnHero.TextureKey, out _), "the drawn hero frame is a monster frame and uploaded: " + _readyActor?.TextureKey);
             await Shot("hero-after");
-            // ARC-COMBAT-1943 (0x54ED30): the polymorph spell flag reaches the click facts and refuses the cursor item's throw; an attack click (a creature in combat mode) is not refused by it.
-            Require(HeroClickSpells() is { Polymorphed: true, BodyOfAir: false } && HeroRequests.ClickFactsOf("atk:smoke", false, false).HeroPolymorphed, "the Polymorph spell flag 0x20000 is on the hero's click facts");
-            Require(HeroClickRules.ThrowRefused(HeroClickSpells().Polymorphed), "a polymorphed hero's cursor throw press is refused");
-            Require(HeroRequests.ClickGoalOf("atk:smoke", false, false) == HeroClickGoal.Attack, "a polymorphed hero's attack click is not refused");
-            GD.Print("ARC-COMBAT-1943 trait-body hero-polymorph click-facts ok");
             SpellCasterNow()!.Act(new(SessionSpellRunActionKind.ForceEnd, heroPoly));
             FlushSpellLog(null);
             await Until(() => session.QueryTraitArt(SessionSpellCaster.Hero) is null && !WantedHeroBody().IsMonster && _worldActor.Profile.Idle.Selector >> 28 != 12, "the END of Polymorph gave the hero its own body back");
             await Shot("hero-restored");
 
-            // ARC-COMBAT-1943 (0x54ED30): Body of Air (spell flag 0x4) on the hero builds no attack goal: the click decision is refused with line 25 for the message bar, and the flag ends with the spell.
+            // ARC-COMBAT-1943: the refused attack of a hero in Body of Air shows line 25 in the message bar (the decision is QuestScenarioTraitRulesRealDataTests').
             {
                 var bodyAir = Cast(13, SessionSpellCaster.Hero);
                 await Until(() => HeroClickSpells().BodyOfAir, "the BEGIN of Body of Air wrote spell flag 0x4 on the hero");
-                Require(HeroRequests.ClickGoalOf("atk:smoke", false, false) == HeroClickGoal.None, "a hero in Body of Air builds no attack goal");
-                var refused = HeroClickRules.Decide(HeroRequests.ClickFactsOf("atk:smoke", false, false));
-                Require(refused.BodyOfAirMessage, "the refused attack asks for line 25");
                 Require(RefuseAttackInBodyOfAir() && !string.IsNullOrEmpty(_bodyOfAirLine), "the message bar was given line 25 (text kind 6)");
                 GD.Print($"ARC-COMBAT-1943 trait-body hero-air refused line=\"{_bodyOfAirLine}\"");
                 SpellCasterNow()!.Act(new(SessionSpellRunActionKind.ForceEnd, bodyAir));
                 FlushSpellLog(null);
                 await Until(() => !HeroClickSpells().BodyOfAir && session.QueryTraitArt(SessionSpellCaster.Hero) is null, "the END of Body of Air cleared spell flag 0x4");
-                Require(HeroRequests.ClickGoalOf("atk:smoke", false, false) == HeroClickGoal.Attack, "the attack click is built again after the END");
-            }
-
-            // The hero: Body of Air takes every worn item off, its END chooses the best items again.
-            var worn = session.QueryEquipment().Worn.Count;
-            if (worn == 0) GD.Print("ARC-MAGIC-046 trait-body hero SKIP (the hero wears nothing)");
-            else
-            {
-                var air = Cast(13, SessionSpellCaster.Hero);
-                await Until(() => session.QueryTraitArt(SessionSpellCaster.Hero) is not null, "the BEGIN of Body of Air put a body on the hero");
-                await Until(() => session.QueryEquipment().Worn.Count == 0, $"every worn item was taken off ({session.QueryEquipment().Worn.Count} left; {_traitEquipmentResult})");
-                SpellCasterNow()!.Act(new(SessionSpellRunActionKind.ForceEnd, air));
-                FlushSpellLog(null);
-                await Until(() => session.QueryTraitArt(SessionSpellCaster.Hero) is null, "the END of Body of Air took the body off");
-                await Until(() => session.QueryEquipment().Worn.Count > 0, $"the best items were chosen again ({_traitEquipmentResult})");
-                GD.Print($"ARC-MAGIC-046 trait-body hero worn-before={worn} worn-after={session.QueryEquipment().Worn.Count} {_traitEquipmentResult}");
             }
 
             // ARC-MAGIC-1219 (owner D1, D3): the four body spells (air, fire, water, earth) put their elemental body on the hero: its weapon part follows combat mode, an attack plays an ART of its own (not the stand
-            // pose), the elementals' palette 1 is read as palette 0 (their ARTs hold no other), and the END takes the body off with the items chosen again, in the data's own order (the original clears the body-of flag, then
-            // restores the art) and with the Trait restore first (GrandFix restores the art first); the viewer queues the equipment step after the whole END, so both end alike.
-            var records = SpellRecordsNow()!;
+            // pose), the elementals' palette 1 is read as palette 0 (their ARTs hold no other), and the END takes the body off (the worn items and the END orders are QuestScenarioTraitRulesRealDataTests').
             var seen = new HashSet<int>();
             foreach (var spell in new[] { 13, 18, 23, 28 })
-            foreach (var traitFirst in new[] { false, true })
             {
-                var original = records[spell];
-                if (traitFirst) records[spell] = original with { Components = TraitFirstEndOrder(original.Components) };
                 try
                 {
-                    var wornBefore = session.QueryEquipment().Worn.Count;
-                    var endOrder = string.Join(",", records[spell].Components.Where(c => c.Action == SpellRunAction.End).OrderBy(c => c.Index).Select(c => c.Type));
-                    Require(records[spell].Components.Where(c => c.Action == SpellRunAction.End).OrderBy(c => c.Index).First().Trait is not null == traitFirst, $"spell {spell}: the END order under test is {(traitFirst ? "the Trait first" : "the data's, the flag before the Trait")}: {endOrder}");
                     var run = Cast(spell, SessionSpellCaster.Hero);
                     await Until(() => session.QueryTraitArt(SessionSpellCaster.Hero) is not null, $"the BEGIN of spell {spell} put a body on the hero");
                     var body = session.QueryTraitArt(SessionSpellCaster.Hero)!.Value;
                     Require(body.Species is 3 or 26 or 27 or 28, $"spell {spell} is an elemental body (species {body.Species})");
                     seen.Add(body.Species);
-                    if (wornBefore > 0) await Until(() => session.QueryEquipment().Worn.Count == 0, $"spell {spell}: every worn item was taken off ({_traitEquipmentResult})");
                     await Until(() => WantedHeroBody() is { IsMonster: true, MonsterSpecies: var species } && species == body.Species && _worldActor.Profile.Idle.Selector >> 28 == 12
                         && (_worldActor.Profile.Idle.Selector >> 23 & 31) == body.Species, $"spell {spell}: the hero is drawn as species {body.Species} ({_heroBodyStatus})");
                     Require(!_heroBodyFailures.Keys.Any(f => f.IsMonster), $"spell {spell}: the elemental body read (palette {body.Palette} asked): {string.Join("; ", _heroBodyFailures.Select(f => f.Key.Label + " " + f.Value))}");
@@ -248,19 +204,18 @@ public partial class ViewerToolsApp
                     var stand = load.Textures[load.Plan(placement with { Action = ActorDiagnosticAction.Idle, Frame = 0 }).Current.TextureKey];
                     var strike = load.Textures[load.Plan(placement with { Action = ActorDiagnosticAction.Attack, Frame = armed.Attack.ActionFrame }).Current.TextureKey];
                     Require(!stand.Rgba.AsSpan().SequenceEqual(strike.Rgba), $"spell {spell}: the attack frame differs from the stand pose");
-                    GD.Print($"ARC-MAGIC-1219 trait-body spell={spell} species={body.Species} palette-asked={body.Palette} palette-read={expectedPalette} end-order={(traitFirst ? "trait-first: " : "data: ")}{endOrder} "
+                    GD.Print($"ARC-MAGIC-1219 trait-body spell={spell} species={body.Species} palette-asked={body.Palette} palette-read={expectedPalette} "
                         + $"calm idle=0x{calm.Idle.Selector:X8} walk=0x{calm.Walk.Selector:X8} armed idle=0x{armed.Idle.Selector:X8} attack=0x{armed.Attack.Selector:X8} low={(armed.LowAttack is null ? "none" : "own")} keys={load.Textures.Count}");
                     if (HeroInCombatMode) ToggleCombatMode();
                     await Until(() => !HeroInCombatMode && WantedHeroBody() is { Weapon: 0 } calmBody && _heroBodies.TryGetValue(calmBody, out var calmLoad) && ReferenceEquals(calmLoad.Profile, _worldActor.Profile), $"spell {spell}: leaving combat mode draws the weapon part 0 body");
 
-                    // The END (the data's order, or traitFirst): the hero's own body, no trait record, the items chosen again.
+                    // The END: the hero's own body and no trait record.
                     SpellCasterNow()!.Act(new(SessionSpellRunActionKind.ForceEnd, run));
                     FlushSpellLog(null);
                     await Until(() => session.QueryTraitArt(SessionSpellCaster.Hero) is null && !WantedHeroBody().IsMonster && _worldActor.Profile.Idle.Selector >> 28 != 12,
-                        $"spell {spell}: the END gave the hero its own body back ({(traitFirst ? "trait-first" : "data")} order)");
-                    if (wornBefore > 0) await Until(() => session.QueryEquipment().Worn.Count > 0, $"spell {spell}: the best items were chosen again ({(traitFirst ? "trait-first" : "data")} order; {_traitEquipmentResult})");
+                        $"spell {spell}: the END gave the hero its own body back");
                 }
-                finally { records[spell] = original; if (HeroInCombatMode) ToggleCombatMode(); }
+                finally { if (HeroInCombatMode) ToggleCombatMode(); }
             }
             Require(seen.SetEquals([3, 26, 27, 28]), $"the four body spells made the four elementals (saw {string.Join(",", seen.Order())})");
             GD.Print("ARC-MAGIC-046 native-smoke trait-body PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Species = art.Species }));

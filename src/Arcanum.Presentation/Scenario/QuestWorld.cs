@@ -308,7 +308,7 @@ public sealed partial class QuestWorld : IDisposable
     private void RegisterAiFrame()
     {
         Driver.Frame.Register(new AreaAiFrameParticipant(() => NpcsAct ? _ai : null));
-        Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), missiles: () => _missiles, projectiles: ProjectileHostNow, hero: () => Actions.Runs);
+        Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), missiles: () => _missiles?.StepHost(), projectiles: ProjectileHostNow, hero: () => Actions.Runs);
     }
 
     internal AreaAiHost? AiOrNull => _ai;
