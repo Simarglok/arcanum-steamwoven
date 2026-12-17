@@ -366,6 +366,55 @@ public sealed class AreaAiHostRebindTests
         CollectionAssert.AreEqual(new[] { f.A }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
     }
 
+    [TestMethod]
+    public void The_tick_of_a_forgotten_npc_measures_from_where_it_stands_and_runs_no_heartbeat_far_away()
+    {
+        using var f = WithCache();
+        var heartbeats = 0;
+        bool Heartbeat(AiScriptPoint point, string npc) { if (point == AiScriptPoint.Heartbeat && npc == f.A) heartbeats++; return true; }
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f)], withChart: true) with { Heartbeat = Heartbeat });
+        host.Rebind(f.Scene(64, AreaStepSnapshot.Union([Sector(1, 0), Sector(2, 0)]), [NpcB(f)], withChart: true) with { HeroCell = () => new(140, 10), Heartbeat = Heartbeat });
+        Assert.IsNull(host.Tile(f.A), "the host holds no row of A");
+        Assert.AreEqual(78, host.DistanceToPc(f.A), "A stands on its data cell");
+
+        // The fold of A's sector (the open) queued its first tick.
+        Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, f.Session.JumpClocks(f.Session.QueryClockSnapshot().Token, 60_000).Disposition);
+        var tick = f.Session.ProcessEvents(host).AiTicks.Single(t => t.Entity == f.A).Tick!;
+        Assert.IsFalse(tick.Steps.HasFlag(AiTickSteps.Heartbeat), $"{tick.Steps}");
+        Assert.AreEqual(0, heartbeats);
+        Assert.AreEqual(AiTickNext.Delay, tick.Next);
+        Assert.IsTrue(tick.DelayMs >= AiSchedulerRules.TickDelayMs(78), $"{tick.DelayMs}");
+
+        // RL16: the far path of an NPC whose sector is no longer loaded schedules nothing; the next fold wakes it.
+        EvictSectorZero(f);
+        Assert.IsFalse(host.SectorLoaded(f.A));
+        Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, f.Session.JumpClocks(f.Session.QueryClockSnapshot().Token, 60_000).Disposition);
+        var last = f.Session.ProcessEvents(host).AiTicks.Single(t => t.Entity == f.A).Tick!;
+        Assert.AreEqual(AiTickNext.None, last.Next);
+        Assert.IsNull(f.Session.QueryAiTick(f.A));
+    }
+
+    [TestMethod]
+    public void A_forgotten_npc_away_on_another_map_is_far_and_unloaded_and_a_party_member_is_not_measured_from_its_walked_place()
+    {
+        using var f = WithCache();
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f)], withChart: true));
+        host.Rebind(f.Scene(64, AreaStepSnapshot.Union([Sector(1, 0), Sector(2, 0)]), [NpcB(f)], withChart: true));
+        Assert.AreEqual(4, host.DistanceToPc(f.A));
+
+        Assert.AreEqual(GameSessionFailure.None, f.Session.RecordNpcPlace(f.Session.Version, new(Map), f.A, new(100, 12), NeighborDirection.XPlus).Failure);
+        Assert.AreEqual(42, host.DistanceToPc(f.A), "its walked place");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        Assert.AreEqual(new CellCoord(62, 10), f.Session.QueryResidentNpcCell(new(Map), f.A, out var away), "a member's walked place is not its place");
+        Assert.IsFalse(away);
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.SetMapChange(f.Session.Version, new(Map), MapChangeKey.ForEntity(f.A, EntityHomes.AwayProperty), Map + 1).Disposition);
+        Assert.IsNull(f.Session.QueryResidentNpcCell(new(Map), f.A, out away));
+        Assert.IsTrue(away);
+        Assert.AreEqual(long.MaxValue, host.DistanceToPc(f.A));
+        Assert.IsFalse(host.SectorLoaded(f.A));
+    }
+
     // Loads 16 other sectors, so the least recent one (the NPC's, touched at the open) leaves the 16 slots.
     private static void EvictSectorZero(Fixture f) =>
         Assert.AreEqual(GameSessionFailure.None, f.Session.TouchSectors(f.Session.Version, new(Map),

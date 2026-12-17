@@ -128,7 +128,7 @@ a `masked` or `legacy` frame (and a record that does not say) also gets a grey `
 
 - Tests: `python3 -B -m unittest tools.steamwoven_ui.test_assemble` (synthetic pictures only: PNG round trip, exact unit-to-pixel maps,
   a detail placed five times is pixel-identical (equal scales and 3.6 to 4), PNG filters, palette and colour keys decoded from hand-built files, a synthetic three-frame button with states, size and alpha gates for all three modes,
-  refusals, the dry run); they also run in the batched `tools/local_dev/run_tests.py` through `test_steamwoven_assemble.py`.
+  refusals, the dry run); they also run in the batched `tools/local_dev/run_tests.py`.
 - **The kit manifest** (`tools/steamwoven_ui/kit.json`, [#2454](https://github.com/Simarglok/arcanum-steamwoven/issues/2454)) is the vocabulary:
   a layout that names parts (`target.part`, `base.part`, `details.*.part`) is checked against it (`--manifest PATH`, default the committed
   file): part ids exist, the target's frame count, states and original art match its row, a named detail has its part's master size, and the

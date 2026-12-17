@@ -469,6 +469,13 @@ public partial class AreaGameBarPanel : CanvasLayer
         strip.MoveChild(part, _messageLog.GetIndex());
     }
 
+    /// <summary>ARC-UI-3690: a window that loses the focus during a press gets no release through <c>gui_input</c> (Godot drops the GUI's mouse focus with an internal event),
+    /// so the held button is let go here, over nothing: nothing is activated and no release sound plays. Hiding the bars resets the pointer instead.</summary>
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMWindowFocusOut && _bar.Held is not null) Raise(_bar.Release(null));
+    }
+
     public override void _Input(InputEvent input)
     {
         if (input is not InputEventMouseMotion motion || !Visible) return;
