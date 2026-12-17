@@ -133,9 +133,16 @@ public sealed partial class GameSessionOwner
     public bool QueryShotTurnedBack(SessionShot shot)
     {
         ThrowIfDisposed();
-        return _shots.TryGetValue(shot, out var pending) ? !pending.Returning && pending.Check.Outcome == AttackOutcome.CriticalMiss
-            : _npcArrows.TryGetValue(shot, out var arrow) && !arrow.Returning && arrow.Check.Outcome == AttackOutcome.CriticalMiss;
+        return _shots.TryGetValue(shot, out var pending) ? !pending.Returning && TurnedBack(pending.Check)
+            : _npcArrows.TryGetValue(shot, out var arrow) && !arrow.Returning && TurnedBack(arrow.Check);
     }
+
+    // ARC-COMBAT-2979: a critical miss's shot strikes nothing, neither its target nor a critter or wall by a forced hit.
+    private static bool TurnedBack(AttackResolution check) => check.Outcome == AttackOutcome.CriticalMiss;
+
+    // ARC-COMBAT-2979: a shot is a projectile by its weapon's art, whether or not the host can fly it.
+    private static bool HasProjectileArt(IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? worn, CombatWeapon weapon, int range) =>
+        range > 1 && weapon.Kind == WeaponKind.Weapon && worn?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt is not null;
 
     /// <summary>ARC-COMBAT-3848: whether <paramref name="shot"/> is a boomerang's in flight, out or back, the hero's or an NPC's.</summary>
     public bool QueryBoomerangShot(SessionShot shot)

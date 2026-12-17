@@ -410,7 +410,7 @@ public sealed partial class GameSessionOwner
         // ARC-DEV-282: the strike of an NPC's shot in flight: the shot is the NPC's, its target is not the shooter itself and a missed shot does not strike its own target.
         NpcArrow? arrow = null;
         var targetKey = target?.Entity ?? HeroArrowTarget;
-        if (strike is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || !arrow.Hit && arrow.Target == targetKey || arrow.Returning))
+        if (strike is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || TurnedBack(arrow.Check) || !arrow.Hit && arrow.Target == targetKey || arrow.Returning))
             return RejectAttack(GameSessionFailure.InvalidAttack);
         SessionNpcAttackValues values;
         // ARC-COMBAT-2693: a grenade's stray strike is the grenade's, not the wielded weapon's: the NPC's weapon takes no wear from it.
@@ -488,9 +488,8 @@ public sealed partial class GameSessionOwner
             LineOfFireBlocked = arrow is null && (throwing?.Line?.Blocked ?? (values.Range > 1 && (attack.LineOfFire?.Blocked ?? false))),
             Difficulty = _difficulty,
             DeferHit = flies,
-            // ARC-COMBAT-2979: a throw, or a shot with a projectile art, that a full shot budget resolves at once is still a projectile.
-            Projectile = arrow is null && (throwing is not null || values.Range > 1 && weapon.Kind == WeaponKind.Weapon && attack.Flight
-                && attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt is not null),
+            // ARC-COMBAT-2979: a throw, or a shot with a projectile art, is a projectile also when it is resolved at once (a full shot budget, a host that cannot fly it).
+            Projectile = arrow is null && (throwing is not null || HasProjectileArt(attack.AttackerWorn, weapon, values.Range)),
             AmmunitionShort = unsupplied,
             // ARC-COMBAT-1929: a melee strike (not a shot's landing or a throw) may be a backstab.
             Backstab = arrow is null && throwing is null ? BackstabOf(values.Combatant, values.Skill, weapon, attack.Backstab) : BackstabKind.None,

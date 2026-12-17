@@ -71,7 +71,7 @@ public sealed partial class GameSessionOwner
         var struckKey = attack.Wall ? NpcShotWallTarget : attack.Target!.Entity;
         NpcArrow? arrow = null;
         // The strike of a shot in flight: the shot is the NPC's; a missed shot does not strike the object it was decided for (a wall is no target of its own: walls share one key and take nothing).
-        if (landing is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || !arrow.Hit && arrow.Target == struckKey && !attack.Wall || arrow.Returning))
+        if (landing is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || TurnedBack(arrow.Check) || !arrow.Hit && arrow.Target == struckKey && !attack.Wall || arrow.Returning))
             return RejectObject(GameSessionFailure.InvalidAttack);
         AttackTargetKind kind;
         Combatant defender;
@@ -135,8 +135,7 @@ public sealed partial class GameSessionOwner
             Distance = arrow is null ? attack.Distance : 1,
             Difficulty = _difficulty,
             DeferHit = flies,
-            Projectile = arrow is null && values.Range > 1 && weapon.Kind == WeaponKind.Weapon && attack.Flight
-                && attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt is not null,
+            Projectile = arrow is null && HasProjectileArt(attack.AttackerWorn, weapon, values.Range),
             AmmunitionShort = unsupplied,
         };
         var rolls = new TrialCombatRolls(new SeededRandom(_random.Seed, _random.Draws));

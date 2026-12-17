@@ -385,7 +385,7 @@ public sealed partial class GameSessionOwner
         var struckKey = ShotObjectKey(attack);
         PendingShot? pending = null;
         // Walls share one key and take nothing: a missed shot may strike any wall past its destination.
-        if (landing is { } id && (!_shots.TryGetValue(id, out pending) || pending.Struck || pending.Returning || !pending.Hit && pending.Object == struckKey && !attack.Wall))
+        if (landing is { } id && (!_shots.TryGetValue(id, out pending) || pending.Struck || pending.Returning || TurnedBack(pending.Check) || !pending.Hit && pending.Object == struckKey && !attack.Wall))
             return RejectObject(GameSessionFailure.InvalidAttack);
         AttackTargetKind kind;
         Combatant defender;
@@ -450,7 +450,7 @@ public sealed partial class GameSessionOwner
             Difficulty = _difficulty,
             AmmunitionShort = pending is null && ShotAmmunition() is { Short: true },
             DeferHit = pending is null && attack.Flight,
-            Projectile = pending is null && (attack.Flight || thrown is not null),
+            Projectile = pending is null && (attack.Flight || thrown is not null || HasProjectileArt(attack.HeroWorn, hero.Weapon, hero.Range)),
         };
         var rolls = new TrialCombatRolls(new SeededRandom(_random.Seed, _random.Draws));
         AttackResolution resolution;
