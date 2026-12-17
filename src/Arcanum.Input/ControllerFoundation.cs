@@ -21,7 +21,8 @@ public sealed class ControllerFoundation
         _padIdentity = padIdentity ?? throw new ArgumentNullException(nameof(padIdentity));
         _hostIsSteamDeck = hostIsSteamDeck;
         Settings = (settings ?? ControlSchemeSettings.Default).Validated();
-        Tracker = new ActiveDeviceTracker(options);
+        // Only the Deck under Proton sends its touch screen as mouse clicks; elsewhere the click that focuses a window must stay the mouse.
+        Tracker = new ActiveDeviceTracker(options ?? new ActiveDeviceOptions(EmulatedTouchClicks: hostIsSteamDeck));
         _pad = PromptBindings.ForPad(Settings.Pad);
         _touch = PromptBindings.ForTouch(Settings.Touch);
     }

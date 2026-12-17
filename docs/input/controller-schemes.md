@@ -227,7 +227,8 @@ The Godot-free parts of §0 live in `src/Arcanum.Input` and are tested in `tests
 - `ActiveDeviceTracker` (§0.2): "last meaningful input wins" over `DeviceSignal`s with the host's own time. Pad:
   a button, or an axis beyond the deadzone (0.3 by default; drift is ignored). Mouse: a click, a key, or motion over 12 px
   within 100 ms. Touch: a touch event. Pointer-from-pad: mouse motion alone within 2 s of pad use keeps the pad
-  prompts and only reports `CursorVisible` (for 3 s). A click or key still switches. With emulated touch on, a click that
+  prompts and only reports `CursorVisible` (for 3 s). A click or key still switches. With emulated touch on (only on a Steam Deck host, the
+  `SteamDeck` environment variable; a real touch event counts everywhere), a click that
   jumps more than 24 px from the last mouse position with no motion before it counts as touch (the Deck touch
   screen under Proton). A click or motion within 0.5 s of a touch is the engine's mouse echo of that touch and is ignored. A change shows after 250 ms and is dropped if the active device is used again within that time.
   The tracker holds no window or focus state, so its consumer must not reset open windows on `Changed` (checked in
