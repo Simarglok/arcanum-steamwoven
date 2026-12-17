@@ -203,7 +203,8 @@ public sealed partial class QuestWorld : IDisposable
         session.DyingScript = request => DyingGoesOn(request);
         WorldAssembly.LinkNpcLives(session, () => Combat); // ARC-WORLD-4665
         session.DangerHookScript = hook => RunDangerHook(hook);
-        Driver = AreaFrameDriver.Create(session, Events);
+        // The viewer's SpellCasterForEvents: a timed spell event runs through the cast host, built for it when the session holds runs (a scenario that asked for spells).
+        Driver = AreaFrameDriver.Create(session, Events, () => _spellsAsked && (Session.QuerySpellRuns().Count > 0 || _spells is not null) ? SpellCaster : null);
         // ARC-SCRIPT-017: every tile and sector script the hero enters runs on the session the same way.
         if (_transfers is { } transfers)
         {
@@ -257,7 +258,7 @@ public sealed partial class QuestWorld : IDisposable
     private void RegisterAiFrame()
     {
         Driver.Frame.Register(new AreaAiFrameParticipant(() => _ai));
-        Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), projectiles: ProjectileHostNow, hero: () => Actions.Runs);
+        Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), missiles: () => _missiles, projectiles: ProjectileHostNow, hero: () => Actions.Runs);
     }
 
     internal AreaAiHost? AiOrNull => _ai;
@@ -313,7 +314,7 @@ public sealed partial class QuestWorld : IDisposable
         var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
-        var scene = WithKnockdown(WithProjectiles(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat)));
+        var scene = WithSpells(WithKnockdown(WithProjectiles(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
         return scene with { MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
@@ -325,6 +326,7 @@ public sealed partial class QuestWorld : IDisposable
         host.DoorEnds = end => _doors.EndNodes(end);
         host.ProjectileEnds = end => ProjectileHostNow().EndNodes(end);
         host.HeroEnds = end => Actions.Runs.EndNodes(end);
+        host.MissileEnds = end => _missiles?.EndNodes(end);
     }
 
     private sealed class KitAiSceneLive(QuestWorld world) : IAiSceneLive
@@ -374,6 +376,7 @@ public sealed partial class QuestWorld : IDisposable
         RunHeroTileScripts();
         RunNpcTileScripts();
         DrainNotices();
+        TakeSpellLog();
         DrainFloats();
     }
 
@@ -387,9 +390,11 @@ public sealed partial class QuestWorld : IDisposable
     // What the AI host tells the viewer, as events: the first hit of each attacker on each target (named as the events name them), which a fight scenario compares (every blow would be hundreds of events).
     private void DrainNotices()
     {
-        if (_ai is not { } ai || Dialog.ConversationOpen) return;
+        // With spells asked the notices are taken during a conversation too (an NPC's missile must fly, as in the viewer).
+        if (_ai is not { } ai || Dialog.ConversationOpen && !_spellsAsked) return;
         foreach (var notice in ai.DrainNotices())
-            if (notice.Kind == AreaAiNoticeKind.Hit && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
+            if (notice.Kind == AreaAiNoticeKind.Missile) LaunchNpcMissile(notice);
+            else if (notice.Kind == AreaAiNoticeKind.Hit && !Dialog.ConversationOpen && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
     }
 
     // The entered-cell notices of the AI host wait in the shared queue and run as the viewer's do (a carried companion named by its home map); they wait while a conversation is open.
@@ -520,5 +525,5 @@ public sealed partial class QuestWorld : IDisposable
         return outcome;
     }
 
-    public void Dispose() { ScrRefusalRecord.Shared.Added -= _refused; _stack.Dispose(); }
+    public void Dispose() { ScrRefusalRecord.Shared.Added -= _refused; _extraArt?.Dispose(); _stack.Dispose(); }
 }
