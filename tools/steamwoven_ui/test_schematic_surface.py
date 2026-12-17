@@ -1,5 +1,6 @@
 """ARC-UI-2933: tests of schematic_surface.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/schematic.py self-test` (private venv)."""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -48,6 +49,42 @@ class SchematicSurfaceTests(unittest.TestCase):
         self.assertAlmostEqual(s.seam_ratio(flat, 20), 1.0, places=3)
         flat[20:] += 50
         self.assertGreater(s.seam_ratio(flat, 20), 10)
+
+    def test_tab_shadow_darkens_beside_the_tabs_and_not_far_from_them(self):
+        field = s.sample(s.tab_field(), (1440, 2880))
+        at = lambda x, y: field[int(y * s.K), int(x * s.K)]
+        self.assertAlmostEqual(at(737, 40), s.TAB_SHADOW[3], delta=0.01)          # right of the first tab
+        self.assertAlmostEqual(at(715, 59), s.TAB_SHADOW[3], delta=0.02)          # the gap beside the rail
+        self.assertLess(at(744, 40), 0.02)                                        # gone 10 units out
+        self.assertLess(at(737, 18), 0.02)                                        # offset downwards: none beside the tab's top
+        self.assertLess(at(760, 40), 0.001)
+
+    def test_tab_shadow_removes_the_page_shadow_right_of_the_rail_only(self):
+        surface = np.full((1440, 2880, 3), 100.0)
+        sheet = np.zeros((1374, 1920, 4))
+        sheet[..., 3] = 128                                                       # a pure (black) half-strength shadow everywhere
+        shaded, page = s.tab_shadow(surface, sheet)
+        px = lambda x, y: (int((y - s.PAGE_AT[1]) * s.K), int((x - s.PAGE_AT[0]) * s.K))
+        self.assertEqual(page[px(712, 59) + (3,)], 0)
+        self.assertEqual(page[px(706, 59) + (3,)], 128)
+        self.assertEqual(page[px(712, 10) + (3,)], 128)
+        self.assertAlmostEqual(shaded[int(40 * s.K), int(737 * s.K), 0], 100 * (1 - s.TAB_SHADOW[3]), delta=1)
+
+    def test_shade_masters_refuses_missing_same_folder_and_shaded_masters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            masters, out = Path(tmp) / "masters", Path(tmp) / "out"
+            masters.mkdir()
+            with self.assertRaisesRegex(s.SurfaceError, "not found"):
+                s.shade_masters(masters, out)
+            sheet = np.zeros((1374, 1920, 4))
+            sheet[..., 3] = 128
+            s.save(np.full((1440, 2880, 3), 100.0), masters / "backdrop.schematic_base.png")
+            s.save(sheet, masters / "fixture.schem_paper.png")
+            with self.assertRaisesRegex(s.SurfaceError, "must not be"):
+                s.shade_masters(masters, masters)
+            s.shade_masters(masters, out)
+            with self.assertRaisesRegex(s.SurfaceError, "already carries"):
+                s.shade_masters(out, Path(tmp) / "again")
 
     def test_lowpass_uses_only_masked_samples(self):
         values = np.zeros((30, 30, 3))
