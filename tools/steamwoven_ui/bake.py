@@ -15,7 +15,7 @@ The resample (standard library only, exact integer arithmetic):
   * sRGB 8 bit -> linear light (16 bit table) -> premultiplied by alpha, averaged, un-premultiplied, -> sRGB 8 bit: no dark fringe, no colour
     bleeding out of transparent pixels; a pixel that ends fully transparent has colour 0 so its bytes do not depend on hidden colour (x1 is the exception: it is the master copied unchanged).
 A part may bring its own picture of a reduced step (ARC-UI-4405, the lens ring's grain, which the area average flattens): `<masters>/steps/<step>/<part id>.png` at exactly the baked size, with `<part id>.json` beside it
-naming the master it was made from (`{"master_sha256": ...}`). The bake then takes that picture's pixels for the step; a picture of another master, of another size or without its record is an error.
+naming the master and the bake version it was made with (`{"master_sha256": ..., "bake_version": ...}`, `write_step_picture`). The bake then takes that picture's pixels for the step; a picture of another master or bake version, of another size or without its record is an error.
 
 Same masters give the same bytes (the PNG writer is canonical; the manifest also holds a hash of the raw pixels, which does not depend on zlib).
 """
@@ -177,15 +177,26 @@ def step_picture_hash(masters: Path, step: str, part_id: str) -> str | None:
     return sha256(path.read_bytes()) if path.is_file() else None
 
 
+def write_step_picture(masters: Path, step: str, part_id: str, image: pngio.Image, master_hash: str) -> None:
+    """Writes the part's own picture of the step and its record."""
+    path, record = step_picture_paths(masters, step, part_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(pngio.encode(image))
+    record.write_text(json.dumps({"master_sha256": master_hash, "bake_version": BAKE_VERSION}) + "\n", encoding="utf-8")
+
+
 def read_step_picture(masters: Path, step: str, part_id: str, master_hash: str, size: tuple[int, int]) -> pngio.Image:
-    """The part's own picture of the step; ValueError when its record is missing, names another master, or the picture is not `size`."""
+    """The part's own picture of the step; ValueError when its record is missing, names another master or bake version, or the picture is not `size`."""
     path, record = step_picture_paths(masters, step, part_id)
     try:
-        named = json.loads(record.read_text(encoding="utf-8")).get("master_sha256")
+        fields = json.loads(record.read_text(encoding="utf-8"))
+        named, version = fields.get("master_sha256"), fields.get("bake_version")
     except (OSError, ValueError, AttributeError):
         raise ValueError(f"the step picture {path} has no readable record {record.name}") from None
     if named != master_hash:
         raise ValueError(f"the step picture {path} was made from another master; rebuild it or remove it")
+    if version != BAKE_VERSION:
+        raise ValueError(f"the step picture {path} was made for another bake version; rebuild it or remove it")
     image = pngio.decode(path.read_bytes())
     if not image.source_alpha or (image.w, image.h) != size:
         raise ValueError(f"the step picture {path} is {image.w} x {image.h}, not an RGBA picture of {size[0]} x {size[1]}")

@@ -794,10 +794,7 @@ def cmd_rule(args: argparse.Namespace) -> int:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(blob)
             for step, picture in step_pictures(part, image, cache).items():
-                path, stamp = bake.step_picture_paths(masters, step, part.ident)
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(pngio.encode(picture))
-                stamp.write_text(json.dumps({"master_sha256": bake.sha256(blob)}) + "\n", encoding="utf-8")
+                bake.write_step_picture(masters, step, part.ident, picture, bake.sha256(blob))
             record = provenance_record(part, frames, extra, size, blob)
             (local / "provenance" / "rule").mkdir(parents=True, exist_ok=True)
             (local / "provenance" / "rule" / f"{part.ident}.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

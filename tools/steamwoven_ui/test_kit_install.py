@@ -54,10 +54,7 @@ class KitInstallTests(unittest.TestCase):
     def test_a_new_step_picture_counts_as_not_installed(self) -> None:  # ARC-UI-4405
         self.part("plate.a")
         self.assertTrue(self.install()[0])
-        path, record = bake.step_picture_paths(self.masters, "x1-2", "plate.a")
-        path.parent.mkdir(parents=True)
-        path.write_bytes(pngio.encode(bake._synthetic_master(18, 12)))
-        record.write_text(json.dumps({"master_sha256": bake.sha256((self.masters / "plate.a.png").read_bytes())}))
+        bake.write_step_picture(self.masters, "x1-2", "plate.a", bake._synthetic_master(18, 12), bake.sha256((self.masters / "plate.a.png").read_bytes()))
         passed, lines = self.install(dry_run=True)
         self.assertFalse(passed)
         self.assertIn("ERROR plate.a: baked from an older master or bake (x1-2)", lines)

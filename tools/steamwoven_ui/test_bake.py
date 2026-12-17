@@ -404,10 +404,7 @@ class BakeToolTests(unittest.TestCase):
         self.assertTrue(any("differs from the manifest" in e for e in report.errors), report.errors)
 
     def step_picture(self, part_id: str, step: str, master: Path, image: pngio.Image) -> None:
-        path, record = bake.step_picture_paths(self.masters, step, part_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(pngio.encode(image))
-        record.write_text(json.dumps({"master_sha256": bake.sha256(master.read_bytes())}))
+        bake.write_step_picture(self.masters, step, part_id, image, bake.sha256(master.read_bytes()))
 
     def test_a_parts_own_step_picture_is_baked_and_follows_its_changes(self):  # ARC-UI-4405
         master = write_master(self.masters, "a", pattern(12, 12))
@@ -434,7 +431,11 @@ class BakeToolTests(unittest.TestCase):
         self.step_picture("a", "x1-2", master, solid(6, 6, (1, 2, 3, 255)))
         write_master(self.masters, "a", solid(12, 12, (9, 9, 9, 255)))
         self.assertTrue(any("made from another master" in e for e in self.run_bake(self.tmp / "out2", steps=["x1-2"]).errors))
-        bake.step_picture_paths(self.masters, "x1-2", "a")[1].unlink()
+        record = bake.step_picture_paths(self.masters, "x1-2", "a")[1]
+        fields = {"master_sha256": bake.sha256(master.read_bytes()), "bake_version": bake.BAKE_VERSION - 1}
+        record.write_text(json.dumps(fields))
+        self.assertTrue(any("another bake version" in e for e in self.run_bake(self.tmp / "out4", steps=["x1-2"]).errors))
+        record.unlink()
         self.assertTrue(any("no readable record" in e for e in self.run_bake(self.tmp / "out3", steps=["x1-2"]).errors))
 
     def test_three_and_four_tap_combinations_match_the_plain_sum(self):
