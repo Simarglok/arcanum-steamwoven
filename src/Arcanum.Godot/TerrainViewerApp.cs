@@ -51,6 +51,8 @@ public partial class TerrainViewerApp : Node
     {
         // ARC-DEV-3304: read now, because a settings test of the main app turns SelfTestBootstrap on later.
         _mainScene = GetTree().CurrentScene == this;
+        // ARC-DEV-3429: a SIGTERM quits from the main loop instead of hanging the process.
+        TerminationSignal.QuitOnSigterm(GetTree());
         // ARC-SCRIPT-4093 (ledger IAT10): the engine's one thread is the frame thread; a dispatch from another throws.
         Arcanum.Scripting.Scr.ScrEngineThread.BindCurrent();
         // ARC-DEV-051: the bug report's 120 s log is filled from the first line on.
