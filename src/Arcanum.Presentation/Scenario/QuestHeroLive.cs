@@ -186,6 +186,13 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     public void HeroStunEnds() => Knockdown?.StunEnds();
     public SessionGoalStepAnswer? StepHeroStun(GoalRun run) => HeroStun?.Invoke(run);
+
+    // ARC-DEV-4743: the hero's fidget nodes and idle restarts over the AI host, as the viewer's ViewerHeroPorts; null until the world asks for fidgets (StartFidget).
+    internal Func<AreaAiHost?>? Fidgets { get; set; }
+    public SessionGoalStepAnswer? StepHeroFidget(GoalRun run) => Fidgets?.Invoke()?.StepHeroFidget(run);
+    public void HeroFidgetEnds() => Fidgets?.Invoke()?.ClearHeroArt();
+    void IHeroPorts.IdleRestart(GoalHandle ending) => Fidgets?.Invoke()?.IdleRestart(AiSchedulerRules.Pc, ending);
+    bool IHeroLive.IdleRestart() => Fidgets?.Invoke()?.RestartHeroIdle() ?? false;
     public void HeroFalls(bool on) => Knockdown?.ForceDown(on);
     public bool HeroFellDown => Knockdown?.FellDown == true;
     public bool HeroStandsUp => Knockdown?.StandsUp != false;

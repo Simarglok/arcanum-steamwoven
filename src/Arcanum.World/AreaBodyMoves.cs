@@ -121,6 +121,18 @@ public static class AreaBodyMoveArt
     public const string Policy = "steamwoven-body-move-v1";
     private static readonly DatReaderOptions Options = new() { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 };
 
+    /// <summary>
+    /// ARC-COMBAT-3979: the stand ART a fidget plays, which times it: the ART of the weapon the critter shows where its stand is drawn with that (<paramref name="weaponDrawn"/>: it walked,
+    /// was re-wielded or is in combat mode; a load that keeps another weapon for a bare hand is not taken), else the stand of its body's own ART.
+    /// </summary>
+    public static AreaBodyArt? FidgetStand(bool weaponDrawn, int weapon, Func<AreaBodyArmedLoad> armed, Func<AreaBodyArt?> own)
+    {
+        ArgumentNullException.ThrowIfNull(armed);
+        ArgumentNullException.ThrowIfNull(own);
+        if (weaponDrawn && armed() is { Art: { } art } load && !(weapon == 0 && load.Weapon != 0)) return art;
+        return own();
+    }
+
     /// <param name="archives">The caller's open archives, or null to open (and close) the archive for this load.</param>
     public static AreaBodyMoves Load(AreaVisualRecord visual, string? archivePath, AreaArtArchives? archives = null)
     {
