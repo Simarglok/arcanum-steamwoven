@@ -374,7 +374,12 @@ public sealed class QuestScenarioTalkRealDataTests
         EndsOn(Say("story", [12], [31], [80], [85], [89], [93], [98]), 100);
         var jumped = session.QueryClockSnapshot().GameTimestampMs - clockBefore;
         Assert.IsTrue(jumped is >= 10_800_000 and < 10_860_000, $"line 100 moves the game clock by three hours: {jumped} ms");
-        CollectionAssert.AreEqual(new[] { 6 }, world.Talk.Scripts.TakeFades().Select(f => f.Movie).Where(m => m > 0).ToArray(), "movie 6 is asked for");
+        // Movies and the end of the game through the viewer's own call (ARC-DEV-4769).
+        var shown = new Queue<AreaScriptFade>();
+        bool TakeShows() => AreaScriptFades.Take(world.Talk.Scripts, world.Use, shown);
+        int[] TakenMovies() { var taken = shown.Select(f => f.Movie).Where(m => m > 0).ToArray(); shown.Clear(); return taken; }
+        Assert.IsFalse(TakeShows(), "no end of the game in the story talk");
+        CollectionAssert.AreEqual(new[] { 6 }, TakenMovies(), "movie 6 is asked for");
         Assert.AreEqual(DialogConversationPhase.AwaitingSelection, world.Dialog.Open?.Phase, "the dialog goes on with the node after line 100");
         world.Dialog.Flow.EndConversation(world.Dialog.Open!, resume: false);
         Assert.IsNull(world.Dialog.Open);
@@ -396,15 +401,14 @@ public sealed class QuestScenarioTalkRealDataTests
         var call = session.QueryScriptCalls().Single(c => c.Call.Script == script);
         Assert.AreEqual(86, call.Call.Line);
         Assert.AreEqual(made[0].Entity, call.Call.Attachee?.Entity, "the deferred call names the made critter");
-        Assert.IsFalse(world.Talk.Scripts.TakeEndGame() || world.Use.TakeEndGame(), "no end of the game before the call");
+        Assert.IsFalse(TakeShows(), "no end of the game before the call");
 
         var now = session.QueryClockSnapshot();
         var refusals = world.Events.CallRefusals;
         Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, session.JumpClocks(now.Token, Math.Max(1000, call.DeadlineMs - now.GameTimestampMs + 1000)).Disposition);
         Assert.IsTrue(world.WaitUntil(() => session.QueryScriptCalls().All(c => c.Call.Script != script), 200), "the deferred call ran at its due time");
         Assert.AreEqual(refusals, world.Events.CallRefusals, world.Events.LastCallRefusal?.ToString());
-        var fades = world.Talk.Scripts.TakeFades().Concat(world.Use.TakeFades()).Select(f => f.Movie).Where(m => m > 0).ToArray();
-        CollectionAssert.AreEqual(new[] { 3 }, fades, "the call asks for movie 3");
-        Assert.IsTrue(world.Talk.Scripts.TakeEndGame() || world.Use.TakeEndGame(), "the call asks for the end of the game");
+        Assert.IsTrue(TakeShows(), "the call asks for the end of the game");
+        CollectionAssert.AreEqual(new[] { 3 }, TakenMovies(), "the call asks for movie 3");
     }
 }
