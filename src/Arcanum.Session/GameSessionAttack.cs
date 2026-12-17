@@ -933,6 +933,7 @@ public sealed partial class GameSessionOwner
         // ARC-COMBAT-023: a thrown pack item takes no ammunition of the wielded weapon.
         AmmunitionShort = pending is null && pack is null && ShotAmmunition() is { Short: true },
         DeferHit = pending is null && attack.Flight,
+        Projectile = pending is null && (attack.Flight || thrown is not null || HasProjectileArt(attack.HeroWorn, hero.Weapon, hero.Skill, hero.Range)),
         // ARC-COMBAT-1929: a melee strike (not a shot's landing or a throw) may be a backstab.
         Backstab = pending is null && thrown is null ? BackstabOf(hero.Combatant, hero.Skill, hero.Weapon, attack.Backstab) : BackstabKind.None,
         TargetWasInBed = attack.TargetWasInBed,
@@ -947,7 +948,7 @@ public sealed partial class GameSessionOwner
         var resolved = Resolve(target.Target, out var record, out var facts, out _);
         if (resolved != GameSessionFailure.None) return RejectAttack(resolved);
         PendingShot? pending = null;
-        if (landing is { } id && (!_shots.TryGetValue(id, out pending) || pending.Struck || pending.Returning || !pending.Hit && pending.Entity == target.Entity))
+        if (landing is { } id && (!_shots.TryGetValue(id, out pending) || pending.Struck || pending.Returning || TurnedBack(pending.Check) || !pending.Hit && pending.Entity == target.Entity))
             return RejectAttack(GameSessionFailure.InvalidAttack);
         // ARC-COMBAT-023: a pack item's throw strikes with the item at its thrown range (ThrowHeroItem).
         var hero = pack?.Hero ?? QueryHeroAttack()!;
@@ -994,7 +995,7 @@ public sealed partial class GameSessionOwner
                 : AttackResolver.LandHit(request, pending.Hit && pending.Entity == target.Entity ? pending.Check : AttackResolver.ForcedHit(pending.Check.WeaponMagicCancelled),
                     rolls, OriginalCriticalEffects.Instance, _rules.Combat);
             // ARC-COMBAT-018: the ranged path draws a missed throw's direction after the dispatcher's decisions (0x4B39B0, 0x4CEF00(0, 7)).
-            if (thrown is not null && resolution.Refusal == AttackRefusal.None && resolution.Outcome is not (AttackOutcome.Hit or AttackOutcome.CriticalHit))
+            if (thrown is not null && resolution.Refusal == AttackRefusal.None && resolution.Outcome == AttackOutcome.Miss)
                 scatterRotation = rolls.Roll(CombatRollPurpose.ThrowScatter, 0, ThrowRules.ScatterDirections - 1);
         }
         catch (TrialCombatRolls.ExhaustedException) { return RejectAttack(GameSessionFailure.RandomExhausted); }

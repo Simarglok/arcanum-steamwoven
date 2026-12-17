@@ -71,7 +71,7 @@ public sealed partial class GameSessionOwner
         var struckKey = attack.Wall ? NpcShotWallTarget : attack.Target!.Entity;
         NpcArrow? arrow = null;
         // The strike of a shot in flight: the shot is the NPC's; a missed shot does not strike the object it was decided for (a wall is no target of its own: walls share one key and take nothing).
-        if (landing is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || !arrow.Hit && arrow.Target == struckKey && !attack.Wall || arrow.Returning))
+        if (landing is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || TurnedBack(arrow.Check) || !arrow.Hit && arrow.Target == struckKey && !attack.Wall || arrow.Returning))
             return RejectObject(GameSessionFailure.InvalidAttack);
         AttackTargetKind kind;
         Combatant defender;
@@ -114,7 +114,7 @@ public sealed partial class GameSessionOwner
         if (_revision >= long.MaxValue - 2) return RejectObject(GameSessionFailure.RevisionExhausted);
         if (attack.Target is { Baseline: { Kind: DamageableObjectKind.Scenery, Respawning: true } } && !RespawnFits()) return RejectObject(GameSessionFailure.EventBudgetExceeded);
         // ARC-DEV-282 (PF1): a shot on the ranged path with a weapon that has a projectile art flies, and the hit's damage waits for the strike.
-        var flies = arrow is null && attack.Flight && values.Range > 1 && weapon.Kind == WeaponKind.Weapon && attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt is not null;
+        var flies = arrow is null && attack.Flight && RangedPath(values.Skill, values.Range) && weapon.Kind == WeaponKind.Weapon && attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt is not null;
         var projectiles = flies ? ProjectileRules.Projectiles(values.Skill, values.Training) : 0;
         if (flies && ShotsInFlight > MaxShotsInFlight - projectiles) { flies = false; projectiles = 0; }
         // ARC-DEV-283 (RA3, AM4, 0x4B65D0): a companion's shot spends the weapon's ammunition from its own stack before the other rolls, all or nothing; once per attack, at the shot.
@@ -135,6 +135,7 @@ public sealed partial class GameSessionOwner
             Distance = arrow is null ? attack.Distance : 1,
             Difficulty = _difficulty,
             DeferHit = flies,
+            Projectile = arrow is null && HasProjectileArt(attack.AttackerWorn, weapon, values.Skill, values.Range),
             AmmunitionShort = unsupplied,
         };
         var rolls = new TrialCombatRolls(new SeededRandom(_random.Seed, _random.Draws));
