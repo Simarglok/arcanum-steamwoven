@@ -82,6 +82,8 @@ KILLED_WAIT_SECONDS = 30.0
 # group's number may be someone else's.
 STALE_STOP_SECONDS = 3600.0
 GROUP_POLL_SECONDS = 0.05
+# ARC-DEV-3774: what a command that ended by itself left in its group gets this long to end on its own before it is stopped.
+LINGER_SECONDS = 2.0
 TIMEOUT_EXIT = 124
 LOW_MEMORY_EXIT = 121  # ARC-DEV-3681: --strict-memory refused a solo run on low memory; its command did not start
 FRONT, NORMAL, LOW = 0, 1, 2  # ticket priority: FRONT for the owner's ./arcanum area|world|map launches and ./arcanum package (ARC-DEV-400); LOW for ./arcanum main-smoke (ARC-DEV-2226): every ordinary run goes first
@@ -1562,6 +1564,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             exit_code = LOW_MEMORY_EXIT
         else:
             exit_code = _supervise(child, minutes, ticket["seq"], start if log is not None else None, log, reason, sleep, mark)
+            _end_left_behind(child, ticket["seq"], mark)
             over = True
         if exit_code == 0 and hold is not None:
             hold()
@@ -1736,6 +1739,16 @@ def _stop_group(child: subprocess.Popen[bytes], mark: Callable[[], None] = lambd
     child.wait()
     if not _group_ended(child, KILLED_WAIT_SECONDS):
         say(f"note: a member of process group {child.pid} is still there after SIGKILL")
+
+
+def _end_left_behind(child: subprocess.Popen[bytes], seq: int, mark: Callable[[], None] = lambda: None) -> None:
+    """ARC-DEV-3774: a command that ended by itself, above all one that died by a signal, may leave members of its group
+    (MSBuild worker nodes, which join their build's group). They are stopped before the place is given up. Only the
+    group this run started is signalled, so no other run's processes are."""
+    if _group_ended(child, LINGER_SECONDS):
+        return
+    say(f"note: ticket={seq} stopping what the command left in its process group {child.pid}")
+    _stop_group(child, mark)
 
 
 def _await_end(child: subprocess.Popen[bytes], seconds: float | None) -> int:
