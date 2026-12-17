@@ -107,16 +107,18 @@ public sealed class AreaSwitchedOffNpcTests
     [TestMethod]
     public void A_host_built_while_the_npc_is_off_stands_it_on_its_recorded_place_once_on()
     {
-        var (f, build) = Open(Far, f => [(f.RowB.Key, f.B, Far)]);
+        // B's data cell is Next; the session placed it on Placed and switched it off.
+        var (f, build) = Open(Next, f => [(f.RowB.Key, f.B, Next)]);
         using var fixture = f;
-        Record(f, Next);
+        Record(f, Placed);
         Off(f, true);
         var host = build();
-        Assert.AreEqual(Next, host.Tile(f.B));
-        Assert.IsTrue(host.StepClear(f.A, Next), "off: no cell held");
+        Assert.AreEqual(Placed, host.Tile(f.B));
+        Assert.IsTrue(host.StepClear(f.A, Placed), "off: no cell held");
         Off(f, false);
-        Assert.AreEqual(Next, host.Tile(f.B));
-        Assert.IsFalse(host.StepClear(f.A, Next), "on: the place is held");
+        Assert.AreEqual(Placed, host.Tile(f.B));
+        Assert.IsFalse(host.StepClear(f.A, Placed), "on: the place is held");
+        Assert.IsTrue(host.StepClear(f.A, Next), "the old data cell is free");
     }
 
     [TestMethod]
