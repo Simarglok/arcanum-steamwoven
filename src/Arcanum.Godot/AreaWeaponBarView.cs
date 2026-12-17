@@ -95,6 +95,15 @@ public partial class AreaWeaponBarView : Control
         if (place == ButtonPlace) ButtonReleased?.Invoke(over); else SlotReleased?.Invoke(place, over);
     }
 
+    /// <summary>ARC-UI-4794 (as ARC-UI-3690): a window that loses the focus during a press gets no release through <c>gui_input</c>, so the press is let go here, over nothing: nothing is activated and no sound plays.</summary>
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMWindowFocusOut || _held is not { } place) return;
+        _held = null;
+        Render();
+        if (place == ButtonPlace) ButtonReleased?.Invoke(false); else SlotReleased?.Invoke(place, false);
+    }
+
     /// <summary>Draws <paramref name="look"/>.</summary>
     public void Bind(AreaWeaponBarLook look)
     {
