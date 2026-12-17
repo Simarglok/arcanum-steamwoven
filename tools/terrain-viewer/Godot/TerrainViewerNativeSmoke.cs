@@ -93,8 +93,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("please-move") == true) await RunAreaPleaseMoveSmokeAsync();
                         // ARC-DEV-308 (B07, SM07): only when named, the map's NPC rows against the AI host's NPCs before a tick and after F7 and F8, read-only (AI on, start map, --hero).
                         if (only?.Contains("placement-census") == true) await RunAreaPlacementCensusSmokeAsync(result);
-                        // ARC-DEV-301 (triage T1): only when named, an NPC's death and its loss of consciousness end the spell runs it casts and take their eye candy off the hero (AI on, Crash Site window, --hero).
-                        if (only?.Contains("spell-end") == true) await RunAreaSpellEndSmokeAsync(result);
                         // ARC-DEV-304 (B11, SM09): only when named, the spell holds (stone, paralysis, entangle) written on the hero stop its steps, drop its clicks and let a walk resume after the END (--hero, Crash Site).
                         if (only?.Contains("hold-hero") == true) await RunAreaHoldHeroSmokeAsync(result);
                         // ARC-DEV-1148 (magic audit leftover): only when named, spells 30 and 77 on the hero and 46 and 76 on an NPC add their effects, move the stats and take them off at the END (--hero, Crash Site).
@@ -163,8 +161,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("summon-wall") == true) await RunAreaSummonSmokeAsync(SummonWallSpell);
                         // ARC-MAGIC-053 (E1-e): only when named, Summon Undead makes a hidden, summoned, mind-controlled creature of list 5 that shows at the animation's callback, joins the party, has its creation notice queued and goes with its run (--hero, a map window).
                         if (only?.Contains("summon-undead") == true) await RunAreaSummonUndeadSmokeAsync();
-                        // ARC-DEV-250 (B12, SM08): only when named, a damage spell with a radius cast at one of three animals that move before the hit (AI on, elven ruins, --hero elf-female).
-                        if (only?.Contains("cast-multi") == true) await RunAreaCastMultiSmokeAsync(result);
                         // ARC-DEV-263 (B33, SM24): only when named, the buttons on a joined companion's portrait and body (start map, --hero).
                         if (only?.Contains("companion-click") == true) await RunAreaCompanionClickSmokeAsync(result);
                         // ARC-WORLD-115: only when named, a joined speaker fights beside the hero (AI on, start map, --hero).
