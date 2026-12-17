@@ -338,6 +338,8 @@ The hero's feet, requests and turn are shared (`HeroAdapter`); what a live side 
 `UseSpells()` before `StartAi()` gives the world a cast host wired as the viewer's (`AreaSpellCasterHost`), its missiles (`AreaSpellLaunch`) and the NPCs' cast eye candy timing (`AreaCastEyeCandy`); `HeroCast` starts the hero's run and
 gives it the casting goal shared with the viewer (`AreaHeroCastGoals`, ARC-DEV-4421), which plays on the goal table as frames are spent (`HeroCasting`, `HeroCastGoalEnds`; the cast log is not posted, so a hero's spell damage runs no object break steps or guard witnesses). The taking-damage, raise and use scripts are the shared hooks (ARC-DEV-4751). Not wired: effect rules, trap shots, the combat world's critter scan and facts, drawing.
 
+A spell whose components all name item triggers (the Wine record) applies nothing from a script's cast, which carries no trigger: its run ends in the first frame, in the kit as in the viewer (ARC-DEV-4787). Cast it as the game does, by using its item (`Give`, then `ItemAim.AskUse`).
+
 | Scenario | Retired windowed stage | Asserts |
 | --- | --- | --- |
 | `QuestScenarioAiReactRealDataTests` (town) | `ai-react` | an aggressive missile spell from range: COMBAT_FOCUS on the hero at the hit, the immediate AI pass, the reaction within 10 s of game time, the witnesses' FLEE |
