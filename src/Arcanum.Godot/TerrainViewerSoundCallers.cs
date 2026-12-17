@@ -158,17 +158,11 @@ public partial class TerrainViewerApp
     /// for an NPC, so the bark sounds with the fidget's start).</summary>
     private void PlayNpcFidgetBark(AreaAiHost host, string entity) => PlayNpcBark(host, entity, CritterSoundAction.Fidget, "fidget bark");
 
-    // ARC-COMBAT-4060 smoke observations: the fidget sounds the hero's fidget asked for and the last id.
-    private protected int _heroFidgetSounds;
-    private protected int? _heroFidgetSoundId;
-
     /// <summary>ARC-COMBAT-4060 (sound kind 3 at the step leaving frame 1, ledger ATB31): the hero's fidget bark on its tile; an id with no file plays nothing.</summary>
     private void PlayHeroFidgetSound()
     {
         var hero = HeroSounds();
         if (ActorCell() is not { } cell || SoundCueRules.Critter(CritterSoundAction.Fidget, SessionSoundCues.Critter(hero), SessionSoundCues.LocalPc(hero)) is not { } cue) return;
-        _heroFidgetSounds++;
-        _heroFidgetSoundId = cue.Id;
         var started = _audio is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "hero fidget bark").Result?.Started == true;
         GD.Print($"ARC-COMBAT-4060 hero-fidget-sound id={cue.Id} started={started}");
     }

@@ -167,7 +167,9 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   looks for `steamapps/content/app_500810/depot_500811` at fixed folders only: on Windows under the Steam folder named in the
   registry (`SteamPath`, `InstallPath`) and `Program Files (x86)\Steam`; on macOS under
   `~/Library/Application Support/Steam/Steam.AppBundle/Steam/Contents/MacOS`, `~/Library/Application Support/Steam` and a Windows
-  Steam in each CrossOver bottle; **Choose the downloaded folder…** picks it elsewhere. The folder dialog then asks for a new or
+  Steam in each CrossOver bottle; **Choose the downloaded folder…** picks it elsewhere. The depot keeps the game in its
+  `Arcanum/` subfolder (ARC-DEV-3522): the search, the import and the folder choice take it from there, so the player may pick
+  `depot_500811` or that subfolder. The folder dialog then asks for a new or
   empty folder, and `SteamDepotImporter` copies the download into it off the main thread (Steam owns its content folder and may
   clear it). It refuses an unfinished download (a game file missing, fewer than 99 % of the manifest's 1,199,679,598 bytes, an
   archive that does not open or holds a compressed entry that does not unpack, files that change during the copy; zeros left in
@@ -178,7 +180,8 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   which executable it is, and Play prepares missing first-start files only from the verified one. The launcher asks for no Steam
   credential or API key and reads no Steam account or settings file (on Windows only the two install folder registry values).
   Log lines start with `ARC-DEV-3515`. Checked with synthetic folders (Session tests, launcher self-test); the depot id was read
-  from a public mirror of Steam's app information (2026-11-28), and a real Steam download has not been imported yet.
+  from a public mirror of Steam's app information (2026-11-28). The owner's real download showed the `Arcanum/` layout
+  (#3522); repeating that import is the owner's check (#3516).
 - **The game data at Play (ARC-DEV-069, [research](../research/prototype-extraction.md#e4-results-arc-dev-069)).** Before the game
   starts on a folder (Play, or the start from a stored folder) `PrototypeProvisioner` checks that the folder has its prototype
   files: an installation the original ran has them (nothing is done); otherwise the files are built once from the player's own
