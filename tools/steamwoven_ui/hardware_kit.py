@@ -14,6 +14,7 @@ The rules (TRD SWI-KIT, the owner's rules: the original's muted palette and ligh
   where the circle touches its edge). Its MATERIAL (ARC-UI-4408) is the original's: the brightest colour of the band by angle measured on the original's ring (`RING_LIGHT`: cream at the top left, yellow at the bottom right, dim between), one cross-section (`RING_PROFILE`) for every angle, and the fine grain of the kit's
   approved brass, the rings of the HUD (#3259; its accepted master of before ARC-UI-4226, pinned, `BRASS_SOURCES`) and the menu sockets (#3260) unrolled along their circumference (the two details end to end, longer than the lens ring, so nothing repeats; their slow light is removed, only the grain is kept). The grain is added in luminance steps and fitted per quarter (`GRAIN_QUADRANTS`, `GRAIN_STRIDE`) to the noise of the ring before.
   Parts: `hardware.lens_ring` (378 x 378: the ring on the art's square plus 30 px each side, with its shadow, the circle open), `hardware.lens_ring_filled` (with the dark fill of art 367) and the eight lens arts' rows, the same ring cut to the art's own 318 x 318 square (a drop-in for the old art; cut where the old art cut it).
+  **The grain at the reduced steps** (ARC-UI-4405): `rule` also writes the whole rings' own pictures of x2-3, x1-2 and x1-3 to `masters/steps/` (`step_picture`, `STEP_GRAIN`), because the bake's area average flattens the grain.
   **The ring's shadow** (ARC-UI-4388, owner 2026-12-10: one definition for every window that draws the part, none in a background): `hardware.lens_ring` and `_filled` are 378 x 378 and hold a black shadow under the brass (`with_shadow`, `RING_SHADOW_*`), measured
   on the original's four ring windows; the drop-in rows are the ring only.
 * **Slot inset** (`inset`): the ten hotkey slot arts are one inset (a dark shadow along the top and left, a light line along the bottom and right) over ten crops of the strip's wood. The inset is the mean of the ten, each normalised by its own wood, so the
@@ -41,9 +42,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import fit, pngio, prompt_library
+    from . import bake, fit, pngio, prompt_library
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
+    import bake  # type: ignore
     import fit  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
@@ -89,6 +91,9 @@ GRAIN_STRIDE = (1.0, 1.0, 0.7626, 0.688)  # strip texels per master pixel along 
 GRAIN_STEPS = 10                # entries per degree of the table that integrates the stride round the ring
 GRAIN_SHIFT = 1143  # where on the strip the ring starts, texels
 GRAIN_LIMIT = 16.4748  # the added grain is soft-limited to this after its strength (luminance steps)
+# ARC-UI-4405: the bake's area average flattens the grain below 1:1, so the whole ring brings its own picture of each reduced step (`bake.STEP_PICTURES`): the area average with the grain's part of it (the average minus the average of
+# the same ring without grain) multiplied up, so that each quarter reads as noisy as the master. Per step, at the middles of the quarters bottom right, bottom left, top left, top right; smooth between.
+STEP_GRAIN = {"x2-3": (1.61, 1.41, 1.49, 1.28), "x1-2": (1.79, 1.66, 1.65, 1.42), "x1-3": (2.85, 2.41, 2.52, 1.95)}
 # ARC-UI-4408: the yellow glint of the original at the lower right (angle, its half spread in degrees, share of the band, spread, colour)
 RING_GLINT = (55.0, 13.0, 0.42, 0.24, (252, 249, 117))
 
@@ -400,11 +405,12 @@ def edge_coverage(dx: float, dy: float, dist: float, inner: float, outer: float)
     return a_in / total, a_ring / total
 
 
-def render_ring(radius: float, material: dict, size: tuple[int, int], fill: tuple[int, int, int] | None = None, pad: int = LENS_PAD) -> pngio.Image:
+def render_ring(radius: float, material: dict, size: tuple[int, int], fill: tuple[int, int, int] | None = None, pad: int = LENS_PAD, quadrants: tuple[float, ...] | None = None) -> pngio.Image:
     """The ring at the master size: the lens art's square (`size` minus `pad` on every side) with `pad` master px added all round, so the ring is drawn whole (the old art clipped it where the circle touches its edge). The shape is
     analytic: a dark line of RING_LINE original px outside the circle of `radius` original px and a gold band of RING_WIDTH outside it, anti-aliased, centred on the canvas; the gold's colour is the original's by angle
     (`ring_colour`) with the grain of the kit's approved brass.
-    A fill colour makes the circle's inside opaque (art 367)."""
+    A fill colour makes the circle's inside opaque (art 367). `quadrants` replaces GRAIN_QUADRANTS (all zero draws the ring without its grain)."""
+    strength = GRAIN_QUADRANTS if quadrants is None else quadrants
     w, h = size
     s = (w - 2 * pad) / (2 * radius)            # master px per original px (the art's square is the circle's diameter)
     if len(material["grain"]) < 2 * math.pi * (radius + RING_LINE + RING_WIDTH / 2) * s:
@@ -434,7 +440,7 @@ def render_ring(radius: float, material: dict, size: tuple[int, int], fill: tupl
                 colour = ring_colour(th, rho)
                 row = int(GRAIN_ROWS[0] + (GRAIN_ROWS[1] - GRAIN_ROWS[0]) * rho + 0.5)
                 g = GRAIN_CLIP * math.tanh(grain[(int(grain_index(th, along)) + GRAIN_SHIFT) % count][min(rows - 1, row)] / GRAIN_CLIP)
-                k = GRAIN_LIMIT * math.tanh(by_quadrant(th, GRAIN_QUADRANTS) * g / GRAIN_LIMIT) * smoothstep(0.0, GRAIN_FADE, rho) * smoothstep(0.0, GRAIN_FADE, 1.0 - rho)
+                k = GRAIN_LIMIT * math.tanh(by_quadrant(th, strength) * g / GRAIN_LIMIT) * smoothstep(0.0, GRAIN_FADE, rho) * smoothstep(0.0, GRAIN_FADE, 1.0 - rho)
                 gold = smoothstep(RING_LINE - LINE_SOFT, RING_LINE + LINE_SOFT, d)
                 dark = line_colour(th)
                 r, g, b = (clamp(dark[n] + (colour[n] + k - dark[n]) * gold, 0.0, 255.0) for n in range(3))
@@ -651,12 +657,13 @@ def build_part(part: Part, frames: Path, masters: Path, size: tuple[int, int], c
         radius = cache["hole"][2]
         if part.family == "lens_whole":     # the whole ring carries its shadow (ARC-UI-4388); the drop-in rows below are the art's square, ring only
             image = with_shadow(render_ring(radius, cache["brass"], LENS_WHOLE, fill), radius)
+            cache.setdefault("smooth", {})[part.ident] = with_shadow(render_ring(radius, cache["brass"], LENS_WHOLE, fill, quadrants=(0.0, 0.0, 0.0, 0.0)), radius)
         else:
             image = render_ring(radius, cache["brass"], LENS_WHOLE, fill).crop(LENS_PAD, LENS_PAD, LENS_BASE, LENS_BASE)
         return image, {"circle_radius": round(radius, 2), "fill": list(fill) if fill else None, "pad": RING_PAD if part.family == "lens_whole" else LENS_PAD, "ring_width": RING_WIDTH, "ring_line": RING_LINE,
                        "shadow": {"dx": RING_SHADOW_DX, "dy": RING_SHADOW_DY, "sigma": RING_SHADOW_SIGMA, "strength": RING_SHADOW_STRENGTH} if part.family == "lens_whole" else None, "brass_rows": BRASS_ROWS,
                        "grain": {"quadrants": GRAIN_QUADRANTS, "clip": GRAIN_CLIP, "rows": GRAIN_ROWS, "fade": GRAIN_FADE, "stride": GRAIN_STRIDE, "shift": GRAIN_SHIFT, "limit": GRAIN_LIMIT},
-                       "brass_sources": [list(x[:2]) for x in BRASS_SOURCES], "brass_sha256": cache["brass"]["sha256"], "shape_from": f"{LENS_ARTS[0].art}-{LENS_ARTS[0].name}/f0 (the circle)"}
+                       "step_grain": STEP_GRAIN if part.family == "lens_whole" else None, "brass_sources": [list(x[:2]) for x in BRASS_SOURCES], "brass_sha256": cache["brass"]["sha256"], "shape_from": f"{LENS_ARTS[0].art}-{LENS_ARTS[0].name}/f0 (the circle)"}
     if part.family == "inset":
         if "inset" not in cache:
             cache["inset"] = inset_layer([read_frame(frames, p) for p in INSET_ARTS])
@@ -679,6 +686,31 @@ def build_part(part: Part, frames: Path, masters: Path, size: tuple[int, int], c
     if part.family == "roller":
         return roller(original, size), {"mode": "smooth along the cylinder, blocks across it"}
     raise KitError(f"unknown family {part.family}")
+
+
+def step_picture(master: pngio.Image, smooth: pngio.Image, step: str, gains: tuple[float, ...] | None = None) -> pngio.Image:
+    """The whole ring at a reduced step (ARC-UI-4405): the area average of `master` with its grain, the difference to the average of `smooth` (the same ring without grain), multiplied by the step's STEP_GRAIN. Only the colour of
+    drawn pixels changes, and only where the grain is: the alpha, so the ring's shape, shadow and centre, is the area average's own."""
+    gains = STEP_GRAIN[step] if gains is None else gains
+    out, flat = bake.resample(master, step), bake.resample(smooth, step)
+    cx, cy = out.w / 2.0, out.h / 2.0
+    for y in range(out.h):
+        for x in range(out.w):
+            i = (y * out.w + x) * 4
+            if out.data[i:i + 3] == flat.data[i:i + 3] or not out.data[i + 3]:
+                continue
+            gain = by_quadrant((math.degrees(math.atan2(y + 0.5 - cy, x + 0.5 - cx)) + 360.0) % 360.0, gains)
+            for c in range(3):
+                out.data[i + c] = int(round(clamp(flat.data[i + c] + gain * (out.data[i + c] - flat.data[i + c]), 0.0, 255.0)))
+    return out
+
+
+def step_pictures(part: Part, master: pngio.Image, cache: dict) -> dict[str, pngio.Image]:
+    """The part's own pictures of the reduced steps: the whole lens rings' only (`build_part` leaves their ring without grain in `cache`)."""
+    if part.family != "lens_whole":
+        return {}
+    smooth = cache["smooth"][part.ident]
+    return {step: step_picture(master, smooth, step) for step in STEP_GRAIN}
 
 
 def gates(part: Part, image: pngio.Image, size: tuple[int, int]) -> list[str]:
@@ -760,6 +792,11 @@ def cmd_rule(args: argparse.Namespace) -> int:
             target = masters / f"{part.ident}.png"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(blob)
+            for step, picture in step_pictures(part, image, cache).items():
+                path, stamp = bake.step_picture_paths(masters, step, part.ident)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(pngio.encode(picture))
+                stamp.write_text(json.dumps({"master_sha256": bake.sha256(blob)}) + "\n", encoding="utf-8")
             record = provenance_record(part, frames, extra, size, blob)
             (local / "provenance" / "rule").mkdir(parents=True, exist_ok=True)
             (local / "provenance" / "rule" / f"{part.ident}.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

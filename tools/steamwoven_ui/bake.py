@@ -14,6 +14,9 @@ The resample (standard library only, exact integer arithmetic):
   * each output pixel is the exact area average of the master pixels it covers (weights are integers, no float in the sums);
   * sRGB 8 bit -> linear light (16 bit table) -> premultiplied by alpha, averaged, un-premultiplied, -> sRGB 8 bit: no dark fringe, no colour
     bleeding out of transparent pixels; a pixel that ends fully transparent has colour 0 so its bytes do not depend on hidden colour (x1 is the exception: it is the master copied unchanged).
+A part may bring its own picture of a reduced step (ARC-UI-4405, the lens ring's grain, which the area average flattens): `<masters>/steps/<step>/<part id>.png` at exactly the baked size, with `<part id>.json` beside it
+naming the master it was made from (`{"master_sha256": ...}`). The bake then takes that picture's pixels for the step; a picture of another master, of another size or without its record is an error.
+
 Same masters give the same bytes (the PNG writer is canonical; the manifest also holds a hash of the raw pixels, which does not depend on zlib).
 """
 from __future__ import annotations
@@ -159,13 +162,44 @@ class Report:
     lines: list[str] = field(default_factory=list)
 
 
+STEP_PICTURES = "steps"  # the folder under the masters that holds the parts' own step pictures; its files are no masters
+
+
+def step_picture_paths(masters: Path, step: str, part_id: str) -> tuple[Path, Path]:
+    """(picture, record) of the part's own picture of a step, whether or not they exist."""
+    base = masters / STEP_PICTURES / step
+    return base / f"{part_id}.png", base / f"{part_id}.json"
+
+
+def step_picture_hash(masters: Path, step: str, part_id: str) -> str | None:
+    """The hash of the part's own picture of the step, or None when it has none."""
+    path = step_picture_paths(masters, step, part_id)[0]
+    return sha256(path.read_bytes()) if path.is_file() else None
+
+
+def read_step_picture(masters: Path, step: str, part_id: str, master_hash: str, size: tuple[int, int]) -> pngio.Image:
+    """The part's own picture of the step; ValueError when its record is missing, names another master, or the picture is not `size`."""
+    path, record = step_picture_paths(masters, step, part_id)
+    try:
+        named = json.loads(record.read_text(encoding="utf-8")).get("master_sha256")
+    except (OSError, ValueError, AttributeError):
+        raise ValueError(f"the step picture {path} has no readable record {record.name}") from None
+    if named != master_hash:
+        raise ValueError(f"the step picture {path} was made from another master; rebuild it or remove it")
+    image = pngio.decode(path.read_bytes())
+    if not image.source_alpha or (image.w, image.h) != size:
+        raise ValueError(f"the step picture {path} is {image.w} x {image.h}, not an RGBA picture of {size[0]} x {size[1]}")
+    return image
+
+
 def find_masters(masters: Path, only: set[str] | None = None) -> dict[str, Path]:
     """Part id -> master file: every `*.png` below `masters`, the id being the relative path without the suffix, with `/` separators."""
     found: dict[str, Path] = {}
     if not masters.is_dir():
         return found
     for path in sorted(masters.rglob("*.png")):
-        if any(part.startswith(".") for part in path.relative_to(masters).parts):
+        relative = path.relative_to(masters).parts
+        if any(part.startswith(".") for part in relative) or relative[0] == STEP_PICTURES:
             continue
         part_id = path.relative_to(masters).with_suffix("").as_posix()
         if only is None or part_id in only:
@@ -247,8 +281,8 @@ def manifest_bytes(step: str, parts: list[dict]) -> bytes:
     return (json.dumps(body, indent=1, sort_keys=True) + "\n").encode()
 
 
-def bake_set(masters: dict[str, Path], everything: set[str], out: Path, step: str, prune: bool, dry_run: bool, kit: dict | None, report: Report) -> None:
-    """Bake one step. A part whose master hash and bake version are unchanged and whose file is intact is reused, not rebaked."""
+def bake_set(masters: dict[str, Path], everything: set[str], out: Path, step: str, prune: bool, dry_run: bool, kit: dict | None, report: Report, masters_dir: Path | None = None) -> None:
+    """Bake one step. A part whose master hash, step picture and bake version are unchanged and whose file is intact is reused, not rebaked. `masters_dir` is where the parts' own step pictures are (none without it)."""
     directory = set_dir(out, step)
     previous = read_manifest(directory) if directory.is_dir() else None
     if previous is None and directory.is_dir() and any(not p.name.endswith(".tmp") for p in directory.iterdir()):
@@ -261,8 +295,9 @@ def bake_set(masters: dict[str, Path], everything: set[str], out: Path, step: st
             master_bytes = path.read_bytes()
             master_hash = sha256(master_bytes)
             old = all_old.get(part_id)
+            own = step_picture_hash(masters_dir, step, part_id) if masters_dir else None
             target = directory / f"{part_id}.png"
-            if (old and old.get("bake_version") == BAKE_VERSION and old["master"]["sha256"] == master_hash and target.is_file()
+            if (old and old.get("bake_version") == BAKE_VERSION and old["master"]["sha256"] == master_hash and old.get("step_picture_sha256") == own and target.is_file()
                     and sha256(target.read_bytes()) == old["sha256"]):
                 if not check_against_kit(part_id, tuple(old["master"]["size"]), kit, report):
                     continue
@@ -280,11 +315,12 @@ def bake_set(masters: dict[str, Path], everything: set[str], out: Path, step: st
             if dry_run:
                 report.lines.append(f"{step} {part_id}: would bake {image.w} x {image.h} -> {size[0]} x {size[1]}")
                 continue
-            baked = resample(image, step)
+            baked = read_step_picture(masters_dir, step, part_id, master_hash, size) if own else resample(image, step)
             data = pngio.encode(baked)
             _write_atomic(target, data)
             parts.append({"id": part_id, "bake_version": BAKE_VERSION, "master": {"size": [image.w, image.h], "sha256": master_hash},
-                          "size": [baked.w, baked.h], "bytes": len(data), "sha256": sha256(data), "pixels_sha256": sha256(bytes(baked.data))})
+                          "size": [baked.w, baked.h], "bytes": len(data), "sha256": sha256(data), "pixels_sha256": sha256(bytes(baked.data)),
+                          **({"step_picture_sha256": own} if own else {})})
             report.lines.append(f"{step} {part_id}: {image.w} x {image.h} -> {baked.w} x {baked.h}")
         except (pngio.PngError, ValueError, OSError) as exc:
             report.errors.append(f"{step} {part_id}: {exc}")
@@ -360,12 +396,12 @@ def bake(masters_dir: Path, out: Path, steps: list[str], only: set[str] | None =
     sizes = load_kit_sizes(kit) if use_kit else None
     if dry_run:
         for step in steps:
-            bake_set(masters, everything, out, step, prune, True, sizes, report)
+            bake_set(masters, everything, out, step, prune, True, sizes, report, masters_dir)
         return report
     try:
         with Lock(out):
             for step in steps:
-                bake_set(masters, everything, out, step, prune, False, sizes, report)
+                bake_set(masters, everything, out, step, prune, False, sizes, report, masters_dir)
     except RuntimeError as exc:
         report.errors.append(str(exc))
     return report
@@ -419,6 +455,8 @@ def verify(masters_dir: Path, out: Path, steps: list[str]) -> Report:
             master = masters_dir / f"{part['id']}.png"
             if master.is_file() and sha256(master.read_bytes()) != part["master"]["sha256"]:
                 report.warnings.append(f"{name}: the master changed since the bake (rebake)")
+            elif master.is_file() and step_picture_hash(masters_dir, step, part["id"]) != part.get("step_picture_sha256"):
+                report.warnings.append(f"{name}: the step picture changed since the bake (rebake)")
         report.ok.append(step)
     return report
 

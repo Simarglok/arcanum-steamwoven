@@ -1615,6 +1615,7 @@ checkout, never git.
   other pixel is the exact area average of the master pixels it covers in integer weights, taken in linear light (16-bit table) with premultiplied alpha, so no dark fringe and no
   colour from transparent pixels; a fully transparent result has colour 0 (not at x1, which is the master unchanged). Two runs give identical bytes. Speed: pure Python, under a minute for all four sets of one 2880 x 2160 master (a full-screen plate); a
   second bake reuses what is unchanged.
+- **A part's own step picture** (ARC-UI-4405): `masters/steps/<step>/<part id>.png` at exactly the baked size, with `<part id>.json` beside it (`{"master_sha256": ...}`), replaces the area average for that step; files under `steps/` are not masters (copy and back them up with the masters). A picture of another master, of another size or without its record is an error, and a changed or removed picture is rebaked and counts as not installed until it is. Only `hardware_kit.py rule` writes them (the whole lens rings' grain).
 - **Checks** against `kit.json`: the id must be a manifest part and a master of `units` size basis must have the manifest size (`provisional` only warns; `--no-kit` skips this for scratch masters).
 
 ```sh
