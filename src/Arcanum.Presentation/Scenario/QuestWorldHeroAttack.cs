@@ -1,0 +1,95 @@
+using Arcanum.Data.Area;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+
+namespace Arcanum.Presentation.Scenario;
+
+/// <summary>
+/// ARC-DEV-4761 (viewer rules slice S3 remainder (f2)): the kit's attack goal of the hero on an object or a wall. The click, the goal table's steps and the hit are the viewer's own
+/// (<see cref="AreaHeroObjectClick"/>, <see cref="AreaHeroAttackSteps"/>, <see cref="AreaHeroBlows"/>); the kit has no attack animation, so the swing is a fixed time.
+/// </summary>
+public sealed partial class QuestWorld
+{
+    private AreaHeroAttackGoal? _heroAttack;
+
+    /// <summary>The attack goal the hero holds; null when none.</summary>
+    public AreaHeroAttackGoal? HeroAttack => _heroAttack;
+
+    /// <summary>The auto-attack option of the repeat test.</summary>
+    public bool AutoAttack { get; set; } = true;
+
+    private const int AttackSwingMs = 200;
+
+    /// <summary>The viewer's Alt click on the object or wall <paramref name="key"/> in combat mode (Shift: no walk): the attack goal starts, and <see cref="Frames"/> plays it. The click's decision is returned.</summary>
+    public AreaHeroObjectClick AttackClick(AreaObjectKey key, bool shift = false)
+    {
+        if (!Session.QueryCombatMode(SessionCombatant.Hero)) Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
+        Actions.AttackPorts ??= new KitAttackPorts(this);
+        Actions.AttackGoal ??= () => _heroAttack;
+        var click = AreaHeroObjectClick.Decide(HeroPorts, Session, key, bodyOfAir: false, polymorphed: false, takesDefaultThrow: false);
+        if (click.Kind != AreaHeroObjectClickKind.Attack) return click;
+        _heroAttack = click.Goal(null);
+        _heroAttack.NoWalk = shift;
+        var request = Actions.Requests.Apply(new ObjectClickRequest(_heroAttack.Name, Alt: true, Shift: shift));
+        if (request.Outcome != HeroRequestOutcome.Done) _heroAttack = null;
+        return click;
+    }
+
+    /// <summary>The reach test of the attack goal from the world cell <paramref name="from"/>.</summary>
+    public bool HeroReaches(AreaObjectRecord target, CellCoord from) => Session.QueryHeroAttack() is { } hero && AreaHeroAttackSteps.InReach(HeroPorts, Session, target, from, hero);
+
+    private sealed class KitAttackPorts(QuestWorld world) : IHeroPorts
+    {
+        private IHeroStrikeLive Live => (IHeroStrikeLive)world.HeroPorts;
+        private AreaGridSession Grid => (AreaGridSession)world.Hero.Session!;
+        private AreaHeroAttackGoal? Goal(string target) => world._heroAttack is { } goal && goal.Name == target ? goal : null;
+
+        public AiHeroAttackTarget? AttackTarget(string target) => Goal(target) is { } goal ? AreaHeroAttackSteps.Target(Live, world.Session, goal) : null;
+
+        public bool AttackPossible(string target)
+        {
+            if (Goal(target) is null) return false;
+            if (AreaHeroAttackSteps.Refusal(world.Session) is not { } why) return true;
+            world.Note(new("hero-attack-stopped", target, why));
+            return false;
+        }
+
+        public bool InAttackReach(string target) => Goal(target) is { } goal && world.HeroReaches(goal.Row, world.HeroCell);
+
+        public CellCoord? AttackApproachTile(string target)
+        {
+            if (Goal(target) is not { } goal || world.Session.QueryHeroAttack() is not { } hero) return null;
+            var plan = AreaHeroAttackSteps.Plan(Live, Grid, goal, hero);
+            if (plan.Cell is { } approach) return HeroAdapter.WorldTile(Grid, approach);
+            world.Note(new("hero-attack-blocked", target, plan.Blocked ?? ""));
+            return null;
+        }
+
+        public bool AttackWalkInReach(string target) => Goal(target) is { } goal && AreaHeroAttackSteps.WalkInReach(Live, world.Session, Grid, goal, out _);
+
+        public AiAttackSwing? HeroBeginAttack(string target) => Goal(target) is null ? null : new(AttackSwingMs, AttackSwingMs);
+
+        public void HeroAttackHit(string target)
+        {
+            if (Goal(target) is { } goal && AreaHeroBlows.Hit(Live, world.Session, goal, world.HeroCell) == AreaHeroHitStep.OutOfReach)
+                world.Note(new("hero-attack-stopped", target, "the target is out of reach"));
+        }
+
+        public bool HeroAttackRepeats(string target)
+        {
+            if (Goal(target) is not { } goal) return false;
+            var repeats = AreaHeroAttackSteps.Repeats(Live, world.Session, goal, world.Session.QueryCombatMode(SessionCombatant.Hero), world.AutoAttack);
+            if (!repeats && !world.Actions.Runs.AttackQueuedBeneath) world._heroAttack = null;
+            return repeats;
+        }
+
+        public void AttackEnds(string target, AiExecutorReason reason)
+        {
+            if (Goal(target) is null) return;
+            world._heroAttack = null;
+            world.Note(new("hero-attack-ends", target, reason.ToString()));
+        }
+    }
+}
