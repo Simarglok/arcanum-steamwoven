@@ -117,6 +117,8 @@ public static class GameFolderLocator
     public const int MaxVersionLength = 64;
     /// <summary>A folder mounting more archives than this (tig, <c>arcanum*.dat</c>, the module and its patches) is an unsupported layout.</summary>
     public const int MaxArchives = 64;
+    /// <summary>The subfolder that holds the game in a downloaded Steam depot (<c>depot_500811/Arcanum</c>, ARC-DEV-3522).</summary>
+    public const string GameSubfolderName = "Arcanum";
 
     private static readonly string[][] InstallFolders = [["GOG Games", "Arcanum"], ["Program Files (x86)", "GOG Galaxy", "Games", "Arcanum"]];
     private static readonly string[][] WrapperDrives = [["Contents", "SharedSupport", "prefix", "drive_c"], ["Contents", "Resources", "drive_c"]];
@@ -163,7 +165,25 @@ public static class GameFolderLocator
     public static GameFolderDetection Detect(GameFolderPlatform platform)
         => new(Candidates(platform).Select(candidate => Check(candidate.Path, candidate.Origin)).ToArray());
 
-    /// <summary>The folder the player chose: itself when it is a game folder; otherwise, for a Wine wrapper (<c>.app</c>), a bottle
+    /// <summary>Where the game is in <paramref name="folder"/>: its <see cref="GameSubfolderName"/> subfolder (not a link) when the
+    /// folder itself has no <c>tig.dat</c> (a downloaded Steam depot, finished or not), else <paramref name="folder"/>. Never throws
+    /// for a path.</summary>
+    public static string GameSubfolder(string folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        var check = Check(folder);
+        if (check.Status != GameFolderStatus.MissingTig) return folder;
+        try
+        {
+            var inner = new DirectoryInfo(Path.Combine(check.Path, GameSubfolderName));
+            return inner.Exists && inner.LinkTarget is null ? inner.FullName : folder;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException or NotSupportedException)
+        { return folder; }
+    }
+
+    /// <summary>The folder the player chose: itself when it is a game folder; otherwise, for a downloaded Steam depot, its ready
+    /// <see cref="GameSubfolder"/>; otherwise, for a Wine wrapper (<c>.app</c>), a bottle
     /// or its <c>drive_c</c>, the first ready GOG folder inside it (origin <see cref="GameFolderOrigin.Wrapper"/>); otherwise the
     /// chosen folder's own refusal.</summary>
     public static GameFolderCheck Choose(string path)
@@ -171,6 +191,8 @@ public static class GameFolderLocator
         ArgumentNullException.ThrowIfNull(path);
         var chosen = Check(path, GameFolderOrigin.Chosen);
         if (chosen.Ready || chosen.Status != GameFolderStatus.MissingTig && chosen.Status != GameFolderStatus.MissingModule) return chosen;
+        var depot = GameSubfolder(chosen.Path);
+        if (!string.Equals(depot, chosen.Path, StringComparison.Ordinal) && Check(depot, GameFolderOrigin.Chosen) is { Ready: true } game) return game;
         var drives = new List<string>();
         if (chosen.Path.EndsWith(".app", StringComparison.OrdinalIgnoreCase)) drives.AddRange(WrapperDrives.Select(parts => Path.Combine([chosen.Path, .. parts])));
         drives.Add(Path.Combine(chosen.Path, "drive_c"));

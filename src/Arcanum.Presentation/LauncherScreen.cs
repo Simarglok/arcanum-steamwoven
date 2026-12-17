@@ -442,7 +442,8 @@ public sealed class LauncherScreen
             SteamImportStatus.InvalidPath => "That folder cannot be used" + detail + ".",
             SteamImportStatus.SourceMissing => "The downloaded folder does not exist" + detail + ".",
             SteamImportStatus.Incomplete => "The download is not complete" + detail + ". Wait for \"Depot download complete\" in the Steam console, "
-                + "or run the command again; a folder you chose must be depot_" + SteamDepot.DepotId + " itself.",
+                + "or run the command again. A folder you choose can be depot_" + SteamDepot.DepotId + " or its "
+                + GameFolderLocator.GameSubfolderName + " folder.",
             SteamImportStatus.UnsupportedSource => "That folder cannot be copied" + detail + "." + partial,
             SteamImportStatus.TargetNotEmpty => "Choose a new or empty folder to copy into; that one has files in it" + detail + ".",
             SteamImportStatus.NotEnoughSpace => "Not enough free disk space to copy" + detail + ".",

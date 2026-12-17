@@ -101,12 +101,13 @@ public static class SteamDepot
         return candidates.AsReadOnly();
     }
 
-    /// <summary>The downloaded depot's folder: of the candidates that are game folders the one holding the most bytes (so a smaller,
+    /// <summary>The downloaded game's folder (each candidate's <see cref="GameFolderLocator.GameSubfolder"/>: the depot keeps the game
+    /// in <c>Arcanum/</c>): of the candidates that are game folders the one holding the most bytes (so a smaller,
     /// abandoned download does not hide a finished one; equal ones keep their order), else the first that exists (so the import can say
     /// what it lacks); null when none exists.</summary>
     public static string? Find(SteamPlatform platform)
     {
-        var existing = Candidates(platform).Where(Directory.Exists).ToArray();
+        var existing = Candidates(platform).Where(Directory.Exists).Select(GameFolderLocator.GameSubfolder).ToArray();
         var ready = existing.Where(folder => GameFolderLocator.Check(folder).Ready).ToArray();
         return ready.Length > 1 ? ready.OrderByDescending(Bytes).First() : ready.FirstOrDefault() ?? existing.FirstOrDefault();
     }
