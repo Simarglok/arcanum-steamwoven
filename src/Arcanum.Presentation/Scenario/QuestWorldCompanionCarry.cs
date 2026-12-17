@@ -44,9 +44,9 @@ public sealed partial class QuestWorld
 
     /// <summary>
     /// The follow smoke's second join (ARC-AI-1695): the nearest living free NPC of the shown map that is no dialog speaker, has follow facts and the scene draws joins the hero; the group is bound with its led body
-    /// (script 0). Not a pre-made hero's NPC (their heartbeats 1781-1792 kill the unchosen ones) and not one whose stored object is off or not drawn. Returns its entity, or null when the map has none.
+    /// (script 0). <paramref name="farthest"/>: the farthest instead, so the walk up is a check of its own. Not a pre-made hero's NPC (their heartbeats 1781-1792 kill the unchosen ones) and not one whose stored object is off or not drawn. Returns its entity, or null when the map has none.
     /// </summary>
-    public string? JoinLedNpc(string dialogCompanion)
+    public string? JoinLedNpc(string dialogCompanion, bool farthest = false)
     {
         var speakers = AreaConversationHost.FindSpeakers(Area.Snapshot).Select(s => s.Row.Key).ToHashSet();
         var here = HeroCell;
@@ -57,7 +57,7 @@ public sealed partial class QuestWorld
                 && (Combat.Fields(c.Entity)?.Object.Flags & 0x102) == 0 && Area.Plan.Commands.Any(command => command.Identity == row.Key)
                 && AreaUseScriptHost.LoadedSlot(row, Arcanum.Scripting.Scr.ScrPoint.Heartbeat)?.Script is not (>= 1781 and <= 1792)
                 && _companions?.Facts(new AreaSpeaker(AreaCompanionTemplate.LedMapNpcIndexBase, row, 0, row.WorldX.Value, row.WorldY.Value), out _, Session) is not null)
-            .OrderBy(c => Math.Max(Math.Abs(c.Row!.WorldX!.Value - here.X), Math.Abs(c.Row.WorldY!.Value - here.Y))).ThenBy(c => c.Entity, StringComparer.Ordinal)
+            .OrderBy(c => (farthest ? -1 : 1) * Math.Max(Math.Abs(c.Row!.WorldX!.Value - here.X), Math.Abs(c.Row.WorldY!.Value - here.Y))).ThenBy(c => c.Entity, StringComparer.Ordinal)
             .Select(c => c.Entity).FirstOrDefault();
         if (candidate is null) return null;
         if (Session.ForceJoinParty(Session.Version, candidate).Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException("QUEST_LED_JOIN");

@@ -310,7 +310,7 @@ public sealed partial class QuestWorld : IDisposable
     private void RegisterAiFrame()
     {
         Driver.Frame.Register(new AreaAiFrameParticipant(() => NpcsAct ? _ai : null));
-        Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), missiles: () => _missiles, projectiles: ProjectileHostNow, hero: () => Actions.Runs);
+        Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), missiles: () => _missiles, projectiles: ProjectileHostNow, hero: () => Actions.Runs, knockbacks: () => _knockbacks);
     }
 
     internal AreaAiHost? AiOrNull => _ai;
@@ -366,7 +366,7 @@ public sealed partial class QuestWorld : IDisposable
         var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
-        var scene = WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat)))));
+        var scene = WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat))))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
         return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
@@ -379,6 +379,8 @@ public sealed partial class QuestWorld : IDisposable
         host.ProjectileEnds = end => ProjectileHostNow().EndNodes(end);
         host.HeroEnds = end => Actions.Runs.EndNodes(end);
         host.MissileEnds = end => _missiles?.EndNodes(end);
+        host.KnockbackEnds = end => _knockbacks?.EndNodes(end);
+        host.FollowerSpeaks = SayFollowerLine;
     }
 
     private sealed class KitAiSceneLive(QuestWorld world) : IAiSceneLive
@@ -439,6 +441,9 @@ public sealed partial class QuestWorld : IDisposable
 
     private readonly HashSet<(string Attacker, string Target)> _hitPairs = [];
 
+    /// <summary>ARC-DEV-4742: every fidget and skill attempt the AI host told of since the world opened.</summary>
+    public List<AreaAiNotice> AiActs { get; } = [];
+
     // What the AI host tells the viewer, as events: the first hit of each attacker on each target (named as the events name them), which a fight scenario compares (every blow would be hundreds of events).
     private void DrainNotices()
     {
@@ -447,7 +452,8 @@ public sealed partial class QuestWorld : IDisposable
         foreach (var notice in ai.DrainNotices())
         {
             RecordCast(notice);
-            if (notice.Kind == AreaAiNoticeKind.Missile) LaunchNpcMissile(notice);
+            if (notice.Kind is AreaAiNoticeKind.Fidget or AreaAiNoticeKind.Skill) AiActs.Add(notice);
+            else if (notice.Kind == AreaAiNoticeKind.Missile) LaunchNpcMissile(notice);
             else if (notice.Kind == AreaAiNoticeKind.Hit && !Dialog.ConversationOpen && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
         }
     }
@@ -558,9 +564,7 @@ public sealed partial class QuestWorld : IDisposable
         if (damaged.Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException("QUEST_COMPANION_LIFE");
         _scriptOf[entity] = dialogScript.ToString();
         BindCompanions();
-        // Set-up (ARC-SCRIPT-4299): the follower has had its opening talk at the Crash Site already (ledger TG6: his heartbeat 1100 calls the dialog once and removes itself); run it here and drop its talk.
-        if (RowOf(entity) is { } followerRow && Use.Slot(new(MapNumber, entity), ScrPoint.Heartbeat) is { Script: > 0 })
-            Use.RunHeartbeat(followerRow, ScrPoint.Heartbeat, Session.Rules.Scripts);
+        SpendOpeningHeartbeat(entity);
         return entity;
     }
 

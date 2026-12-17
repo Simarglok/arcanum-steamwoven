@@ -377,26 +377,17 @@ fires `Item_Used` and is spent out of its list, its wand casts nothing from slot
 clears the run's source, from a wand pays its charge in Steamwoven and none in the Original setting (MG47), the refusals and the item
 answers. `ExecutorRulesTests` (Simulation): `FidgetAfterRun`'s combat mode, auto-animate flag, running animation, art test,
 PC, and in a round the action points and the gate. `CombatRoundTests` (Session): the subturn starts are counted
-whichever call began them, A9's twice, and not saved. Native smokes: `ARC_AREA_MAP_SMOKE_ONLY=ai` on `crash site cave` with
-`--hero`, marker `ARC-WORLD-092 native-smoke ai PASS` (since ARC-WORLD-099 also the fidget after the bite's run, `Fidgets` in the
-marker; since ARC-WORLD-109 a living animal's pickpocket run on itself, started through `PerformSkill`, walks goal 33 into 86 and its
-not-ready attempt reaches the viewer, `Skills` in the marker); `ai-turn-based`, marker `ARC-WORLD-095 native-smoke ai-turn-based PASS` (since ARC-WORLD-099 also the end-combat script
+whichever call began them, A9's twice, and not saved. Since ARC-DEV-4742 the game state of the `ai` and `ai-follower` stages is headless (`QuestScenarioAiFightRealDataTests` and `QuestScenarioAiFollowerRealDataTests`, [quest scenarios](../workflow/quest-scenarios.md)), and the windowed
+stages keep what only a window shows. Native smokes: `ARC_AREA_MAP_SMOKE_ONLY=ai` on `crash site cave` with `--hero`, marker `ARC-WORLD-092 native-smoke ai PASS` (the walk and attack drawn with their ART, the pick of the
+moving body, the hover and click on it, the status line, the combat-exit inputs, a pushed ground item and the view's hold on a pushed hero);
+`ai-turn-based`, marker `ARC-WORLD-095 native-smoke ai-turn-based PASS` (since ARC-WORLD-099 also the end-combat script
 asked at the NPC's subturn end, `EndCombatScripts`); (the NPC's cast, the script casts and damage, the healing potion and the saved cast of the former `ai-cast` stage are headless since
 ARC-DEV-4765: the opt-in scenario `QuestScenarioAiCastRealDataTests`, [quest scenarios](../workflow/quest-scenarios.md)); (the NPC cast pass, ARC-MAGIC-1835, is headless since ARC-DEV-4420: the opt-in scenario `QuestScenarioAiCastPassRealDataTests`, [quest scenarios](../workflow/quest-scenarios.md), [ledger AP1–AP7](../research/ledger/npc-ai.md#ai-cast-pass-arc-magic-1835)); `premade` on `Arcanum1-024-fixed` with `--hero` (ARC-WORLD-114): the hero stands by the north and then the
 south group of the twelve pre-made heroes' NPCs until their heartbeats have run; the chosen hero's NPC is switched off and not drawn,
 the eleven others are killed, drawn fallen and lootable as dead NPCs, the map data's own dead NPCs stay drawn and lootable; marker
 `ARC-WORLD-114 native-smoke premade PASS` (`ARC_PREMADE_SMOKE_SHOT` names an optional PNG of the view); `ai-follower` on
-`Arcanum1-024-fixed` with `--hero` (ARC-WORLD-115): a free speaker (Virgil) joins, the hero stands a few cells from the nearest living
-NPC that is not a pre-made hero's and attacks it; the follower is told, held, walks up through its own walk and strikes; marker
-`ARC-WORLD-115 native-smoke ai-follower PASS` (since ARC-WORLD-116 first, where the hero stands, the follower given an installed healing
-item heals the hero hurt to half through the heal skill's rung and goal 33; marker `ARC-WORLD-116 native-smoke ai-heal-item PASS`;
-since ARC-WORLD-117, right after the blow, the viewer's back-off order stops the fight with its AI pass and an attack order on the NPC
-as the highlighted object locks the follower on it, its pass starts the attack and the follower strikes again; marker
-`ARC-WORLD-117 native-smoke ai-order PASS`; since ARC-WORLD-119 a curse order then frees the follower, the hero's attack event on it
-runs and asks its reaction before its pass, and the same host runs it on as a free NPC for 200 frames; marker
-`ARC-WORLD-119 native-smoke ai-free PASS`, before the stage's own; the stage restores life and combat mode but leaves the session's
-danger records, who-hit-me-last, team and the follower's lowered reaction toward the hero, so a later stage in the same run meets a
-cursed Virgil); since ARC-DEV-065 the headless carry scenario (`QuestScenarioCompanionCarryRealDataTests`, ARC-DEV-4527; Virgil carried into the Crash Site cave as a visitor, after
+`Arcanum1-024-fixed` with `--hero` (ARC-WORLD-115): a free speaker joins, the hero stands beside the nearest living NPC it is not upset by and attacks it; the follower's blow is drawn with its attack ART; marker
+`ARC-WORLD-115 native-smoke ai-follower PASS`; since ARC-DEV-065 the headless carry scenario (`QuestScenarioCompanionCarryRealDataTests`, ARC-DEV-4527; Virgil carried into the Crash Site cave as a visitor, after
 his visitor talk) turns the AI on, the hero strikes the cave's living monstrous NPC with the fewest hit points and that NPC bites
 back while the visitor stands there; since ARC-DEV-075 Virgil, resolved by identity, is also told of the attack, stands in the NPC's
 square and strikes it;
