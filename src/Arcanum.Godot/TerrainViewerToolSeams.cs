@@ -67,9 +67,6 @@ public partial class TerrainViewerApp
 
     private protected int _clearShotStops;
 
-    // ARC-AI-1757: the strikes an NPC landed on an object through the AI host (shooter, struck object's entity, damage this strike dealt), for the npc-object stage.
-    private protected readonly List<(string Shooter, string? Struck, int? Damage)> _npcObjectStrikesForSelfTest = [];
-
     private protected CancellationTokenSource? _walkPlanCancellation;
 
     private protected string? _smokeCompanion;

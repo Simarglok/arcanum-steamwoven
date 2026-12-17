@@ -105,7 +105,18 @@ public sealed partial class QuestWorld
         return fields is null ? null : new(fields.Type, unchecked((int)fields.Flags), unchecked((int)fields.SceneryFlags));
     }
 
-    private AreaAiScene WithSpells(AreaAiScene scene) => !_spellsAsked ? scene : scene with { Spells = () => SpellCaster, MissileArt = spell => MissileArt(spell) is not null, CastEyeCandy = NpcCastEyeCandy };
+    private AreaAiScene WithSpells(AreaAiScene scene) => !_spellsAsked ? scene : scene with
+    {
+        Spells = () => SpellCaster, MissileArt = spell => MissileArt(spell) is not null, CastEyeCandy = NpcCastEyeCandy,
+        // ARC-DEV-4733: the objects an NPC can fight come from the cast map, as in the viewer.
+        ObjectFacts = AiObjects.Facts, ObjectAttackTarget = AiObjects.AttackTarget,
+    };
+
+    private AreaAiObjects? _aiObjects;
+    private AreaAiObjects AiObjects => _aiObjects ??= new(() => Session, () => _spellsAsked ? SpellCastMap : null, ObjectTargetsNow, row => Use.IsTrap(row) == true, IsCompanionRow);
+
+    /// <summary>The cast map of the shown map (the cast host's, built with it).</summary>
+    public AreaSpellCastMap SpellCastMap => SpellCaster is not null ? _spells!.Value.Map : throw new InvalidOperationException("QUEST_NO_SPELLS");
 
     private AreaExtraArt? _extraArt;
 

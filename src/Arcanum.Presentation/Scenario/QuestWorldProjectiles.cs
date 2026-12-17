@@ -50,8 +50,15 @@ public sealed partial class QuestWorld
         LaunchShot = Flights.AiLaunchShot,
         ObjectTarget = row => !IsCompanionRow(row.Key) ? ObjectTargetsNow()?.Target(Session, row.Key, row => Use.IsTrap(row) == true) : null,
         LaunchShotAtObject = Flights.AiLaunchShotAtObject,
-        ObjectStruck = (shooter, row, target, result) => Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}")),
+        ObjectStruck = (shooter, row, target, result) =>
+        {
+            NpcObjectStrikes.Add((shooter, target?.Entity, result.Object is { } hit ? hit.Damage - hit.DamageBefore : null));
+            Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}"));
+        },
     };
+
+    /// <summary>ARC-DEV-4733: every strike of an NPC on an object or a wall since the world opened: the shooter, the struck entity (null: a wall) and the damage the strike added.</summary>
+    public List<(string Shooter, string? Struck, int? Damage)> NpcObjectStrikes { get; } = [];
 
     private bool IsCompanionRow(AreaObjectKey key) => _bodies?.Group?.Companions.Any(c => c.Speaker.Row.Key == key) == true;
 

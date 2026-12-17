@@ -332,3 +332,12 @@ the host's entry points, without the casting goal. Not wired: taking-damage, rai
 | --- | --- | --- |
 | `QuestScenarioAiReactRealDataTests` (town) | `ai-react` | an aggressive missile spell from range: COMBAT_FOCUS on the hero at the hit, the immediate AI pass, the reaction within 10 s of game time, the witnesses' FLEE |
 | `QuestScenarioAiCastPassRealDataTests` (Crash Site) | `ai-cast-pass` | every AI-list spell cast by an NPC settles, and the hero's cast through the host's entry points (not its casting goal: #4736); no run or missile left; BEGIN refusals explained; maintained spells keep run and slot |
+
+## AI objects and route NPCs (ARC-DEV-4733, viewer rules slice S4)
+
+The objects an NPC can fight are read by the shared `AreaAiObjects` (object facts with the busted state, and the object its attack strikes), over the cast host's map (`UseSpells`); `NpcObjectStrikes` lists every NPC strike on an object or a wall.
+
+| Scenario | Retired windowed stage | Asserts |
+| --- | --- | --- |
+| `QuestScenarioNpcObjectRealDataTests` (town) | `npc-object` | the object's attack event gives a free NPC COMBAT_FOCUS on a scenery or container; its strikes damage it until it breaks; the focus and the attack goal on it are dropped; the hero is not struck |
+| `QuestScenarioNpcResidentRealDataTests` (town, `UseResidency`) | `npc-resident` | a route NPC starts a walk and moves three cells in 90 s of game time; after a quick save and load every recorded NPC stands on its saved cell |
