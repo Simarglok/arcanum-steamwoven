@@ -649,7 +649,7 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-020: in a turn-based round the attack's start charges its action points (ledger CT2); refused, there is no attack.
         // ARC-UI-063: a "default throws" weapon starts the throw goal instead, which costs the throw's points (TT4).
         var throws = ShotFlight(hero) is not null && HeroThrow(goal) is not null;
-        if (!replay && !ChargeHeroAction(throws ? _areaSession!.QueryHeroThrowCost() : TurnBasedRules.AttackCost(hero.WeaponSpeed), throws ? "throw" : "attack"))
+        if (!replay && !HeroCombat.ChargeAttack(hero, throws))
         { _attackBeginNotice = null; return null; } // the unpaid attack kills the run (the goal says why through HeroAttackEnds)
         // ARC-RENDER-037: the rate is the art id's weapon slot's (the hero's body shows its weapon in combat mode, WA1): the attack ART's
         // (the throw's file drops the weapon, the art id keeps it).

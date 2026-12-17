@@ -210,7 +210,11 @@ fade half of `transfer` counts black frames. Slice S2a moves the map-change deci
 
 **S3 status (ARC-DEV-4516: `knockdown`).** The knockdown machine (`AreaHeroKnockdown`) was already in `Arcanum.World`; its drive over the session (rebase, dying animation, forced fall, stun and fidget poses, the turn-based get-up charge, the
 stun goal's end) moved out of the viewer into `AreaHeroKnockdownHost` (over `IHeroKnockdownLive`, live sides in the viewer and the kit). The game state is the opt-in `QuestScenarioHeroKnockdownRealDataTests` (`DAT_ROOT`, four tests, about 15 s); the
-windowed stage is a stub (5.9 s median -> 0.4 s). `ranged` and `turn-based` are not part of it (`ranged` is [#4725](https://github.com/Simarglok/arcanum-steamwoven/issues/4725), blocked by #4552; `turn-based` is [#4726](https://github.com/Simarglok/arcanum-steamwoven/issues/4726)).
+windowed stage is a stub (5.9 s median -> 0.4 s). `ranged` and `turn-based` are not part of it (`ranged` is [#4725](https://github.com/Simarglok/arcanum-steamwoven/issues/4725), blocked by #4552; `turn-based` is below).
+
+**S3 status (ARC-DEV-4726: `turn-based`).** The decisions of `TerrainViewerTurnBased.cs` and `TerrainViewerCombatMode.cs` (the turn-based toggle, E, the round's frame and event, the step, action and attack charges, the pending cost, the
+combat-mode toggle, the right release, the leaves for a dialog, the world map and a map change, the combat-run charge) are `AreaHeroCombatHost`'s (over `IHeroCombatLive`, live sides in the viewer and the kit), the round's scan and
+facts `AreaRoundScan`'s and the weapon auto switch's conditions `AreaHeroAutoSwitch`'s (all `Arcanum.World`). The game state is the opt-in `QuestScenarioTurnBasedRealDataTests` (`DAT_ROOT`, about 10 s); the windowed stage is a stub of the drawn combat interface.
 
 **S3 status (ARC-DEV-4552: the hero's side, `creature-item`).** The hero's held throw, shot flight, strike and returned-boomerang response are `AreaProjectileFlights`' (`AreaProjectileHero.cs`), and the quest kit throws through goal 37. `creature-item` is headless (`QuestScenarioCreatureItemRealDataTests`, median 3.8 s freed); its drawn-companion assertion moved into `created-critter`. Still windowed: `grenade` and `ranged` (#4725, unblocked by this).
 
