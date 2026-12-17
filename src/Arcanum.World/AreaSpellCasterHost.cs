@@ -37,6 +37,13 @@ public sealed record AreaSpellCasterHooks
 /// <summary>ARC-DEV-4420: the wiring of a shown map's cast host, written once for the viewer (<c>SpellCasterNow</c>) and the headless quest kit.</summary>
 public static class AreaSpellCasterHost
 {
+    /// <summary>ARC-DEV-4766: the effect definitions a spell's Effect component asks for, from the hero's effect tables (<c>effect.mes</c>, the module's <c>gameeffect.mes</c>); a rule the session refuses is none.</summary>
+    public static SessionEffectDefinition? EffectDefinition(Func<int, Arcanum.Data.Characters.EffectRule?>? rules, int number)
+    {
+        try { return rules?.Invoke(number) is { } rule ? SessionEffectDefinition.FromRule(rule) : null; }
+        catch (ArgumentException) { return null; }
+    }
+
     public static void Wire(SessionSpellCaster caster, AreaSpellCasterHooks hooks)
     {
         ArgumentNullException.ThrowIfNull(caster);

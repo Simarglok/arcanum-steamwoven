@@ -52,9 +52,8 @@ public sealed partial class QuestWorld
 
         public bool LaunchMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now)
         {
-            var start = world.HeroCell;
-            if (!caster.LaunchMissile(goal.Run)) return false;
-            world.Fly(caster, SessionSpellCaster.Hero, start, goal.Run, goal.Spell, goal.TargetObject, goal.TargetTile, art);
+            if (!world.SpellMissiles.LaunchHero(caster, world.HeroCell, goal.Run, goal.Spell, goal.TargetObject, goal.TargetTile, art)) return false;
+            world.MissileLaunches.Add(goal.Run);
             return true;
         }
 

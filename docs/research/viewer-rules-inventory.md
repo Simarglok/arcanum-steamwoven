@@ -303,6 +303,10 @@ now headless with no windowed stub (medians 2.6 s and 1.0 s freed). `ai-cast` (a
 **S5 status, second slice (ARC-DEV-4765).** `ai-cast` (6.0 s median of 95 recorded passes) is headless: `QuestScenarioAiCastRealDataTests` asserts its observations over the kit, which now records the AI host's cast notices and how each missile ended. Not carried
 over: the status line's `AI:` text (the `ai` stage asserts it) and the NPC missile drawn (the hero's missile drawn by the same code is asserted by `cast`). The game-state half of `cast` is left for a later slice.
 
+**S5 status, third slice (ARC-DEV-4766).** The missile lifecycle (with the adoption of restored missiles, which #4773 needs), the hold rules and the hero's body-spell equipment are `AreaSpellMissiles`, `AreaSpellHolds` and `AreaTraitEquipment` in
+`Arcanum.World`; the kit uses them (and the viewer's effect definitions) too. `spell-effects` is headless (`QuestScenarioSpellEffectsRealDataTests`), and so is the rule part of `trait-body` (`QuestScenarioTraitRulesRealDataTests`), whose drawn bodies and line 25
+stay windowed. `summon-flash`, `summon-wall`, `summon-undead` and `created-scenery` stay windowed whole: they prove drawn objects, the eye candy and scenery animation that time them and the hover pick, and cost 0.1 to 0.2 s each.
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move

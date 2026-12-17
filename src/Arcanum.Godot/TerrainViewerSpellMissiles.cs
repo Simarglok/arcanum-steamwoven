@@ -22,192 +22,84 @@ namespace Arcanum.TerrainViewer;
 // arrives and is lost the same way.
 public partial class TerrainViewerApp
 {
-    // ARC-DEV-139 (MIG13 S8): a missile is a created object of the session that owns its run (goal 28, 78 per leg), stepped by the frame step through the router; the host is per session. The seams below are
-    // the smoke's: each missile's end (the run, how it ended, the legs it flew and the steps it took).
-    private AreaMissileHost? _missileHost;
+    // ARC-DEV-139 (MIG13 S8): a missile is a created object of the session that owns its run (goal 28, 78 per leg), stepped by the frame step through the router. Its lifecycle (the host per session, the launch, the
+    // restore, the ends) is the shared AreaSpellMissiles (ARC-DEV-4766); here are the viewer's side of it and the drawing. The seams below are the smoke's: each missile's end (the run, how it ended, the legs it flew and the steps it took).
+    private AreaSpellMissiles? _missiles;
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _spellMissileBodies = [];
     private protected readonly List<(int Run, string End, int Legs, long Steps)> _spellMissileEndsForSelfTest = [];
     // Smoke seam: the missile arts drawn (the faced art ids at frame 0).
     private protected readonly HashSet<uint> _spellMissilesDrawnForSelfTest = [];
-    // The steps the host took when the bodies were last drawn: a frame draws again only when a tick ran.
-    private int _missileDrawnSteps;
-    private readonly Queue<Action> _missileAfterEnds = new();
 
-    /// <summary>The missiles in flight now (the shown session's host, in the order they left); none without one (ARC-DEV-240: a host of a replaced session shows none).</summary>
-    private protected IReadOnlyList<SpellMissile> _spellMissiles => ShownMissileHost?.Missiles ?? [];
+    private AreaSpellMissiles SpellMissiles => _missiles ??= new(new ViewerSpellMissileLive(this));
 
-    /// <summary>The missile host as far as it belongs to the shown session; null when there is none or when it still belongs to a replaced session (a quick load, a carried session: its session is disposed). The goal-step router goes through this; <see cref="MissileHost"/> replaces the stale host.</summary>
-    private AreaMissileHost? ShownMissileHost => _missileHost is { } host && ReferenceEquals(host.Session, _areaSession) ? host : null;
+    /// <summary>The missiles in flight now (the shown session's host, in the order they left); none without one.</summary>
+    private protected IReadOnlyList<SpellMissile> _spellMissiles => SpellMissiles.Missiles;
 
-    /// <summary>The missile host of the shown session: a new session (a reload, a carried session) loses the old host's missiles first.</summary>
-    private AreaMissileHost MissileHost()
+    private AreaMissileHost? StepMissileHost() => SpellMissiles.StepHost();
+
+    private sealed class ViewerSpellMissileLive(TerrainViewerApp app) : IAreaSpellMissileLive
     {
-        if (_missileHost is { } host && ReferenceEquals(host.Session, _areaSession)) return host;
-        _missileHost?.LoseAll("the session changed");
-        _missileDrawnSteps = 0;
-        _missileAfterEnds.Clear();
-        var session = _areaSession!;
-        _missileHost = new(session, MissileLineMap, id => EyeCandyCell(session, id), OnMissileFinished);
-        // ARC-DEV-289: a restored session's missiles in flight join the new host before their runs step.
-        AdoptRestoredMissiles(_missileHost);
-        return _missileHost;
-    }
+        public GameSessionOwner? Session => app._areaSession;
+        public int Map => app.CurrentAreaMap;
+        public Func<CellCoord, bool>? Lines(SpellMissile missile) =>
+            app._areaSession is null || !ReferenceEquals(missile.Caster.Owner, app._areaSession) || missile.Map != app.CurrentAreaMap || !app.SpellMapActive || app.AreaLineOfFireNow() is not { } lines ? null : lines.Contains;
+        public CellCoord? CellOf(GameSessionOwner session, string id) => app.EyeCandyCell(session, id);
+        public SessionSpellCaster? Caster() => app.SpellCasterNow();
+        public bool CasterPending => app._spellDataTask is not null || app._readyArea is null;
+        public SpellEyeCandyEntry ProjectileEntry(int spell) => app.EyeCandyTable!.Entry(spell, SpellEyeCandyTable.Projectile);
+        public int? FramesPerSecond(uint art) => app.ExtraArt()?.Load(art).Frame?.FramesPerSecond;
+        public void PlayLaunchEyeCandy(string casterObject, int spell, int run) => app.PlayEyeCandy(casterObject, SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.SecondaryCast), run);
+        public void Log(string line) => GD.Print(line);
+        public void Changed() => app.SyncSpellMissileBodies();
 
-    /// <summary>ARC-DEV-289: the missile host the goal-step router hands a missile's run to: the shown one, or for a restored session that holds missiles in flight the new host that
-    /// adopts them (<see cref="MissileHost"/>), once the shown map is the session's; null when there is no session, its map is not shown yet or nothing flies.</summary>
-    private AreaMissileHost? StepMissileHost()
-    {
-        if (ShownMissileHost is { } shown)
+        public void Finished(MissileFinished end)
         {
-            // A restored missile still waiting for the cast host (the spell data loads after the load) is adopted once it can be.
-            if (shown.Expected.Count > 0) AdoptRestoredMissiles(shown);
-            return shown;
+            var missile = end.Missile;
+            app._spellMissileEndsForSelfTest.Add((missile.Run, end.Why, missile.Legs, missile.Steps));
+            if (app._spellMissileEndsForSelfTest.Count > 16) app._spellMissileEndsForSelfTest.RemoveAt(0);
+            GD.Print($"ARC-MAGIC-018 missile-end run={missile.Run} spell={missile.Spell} why={end.Why} at={missile.Flight.Tile.X},{missile.Flight.Tile.Y}"
+                + $" legs={missile.Legs} steps={missile.Steps} {end.Detail}");
+            app.SyncSpellMissileBodies();
         }
-        return _areaSession is { } owner && owner.QueryActor().Map.RuntimeMap == CurrentAreaMap && owner.QueryMissiles().Count > 0 ? MissileHost() : null;
-    }
 
-    /// <summary>
-    /// ARC-DEV-289 (saved-runs.md §3.5): the missiles the restored session brought (their objects, runs and spell runs came back with the save) are rebuilt for the host from their
-    /// saved flights, for the shown map's cast host (whose release and missile marks are rebuilt from the session's missiles); the target is found again by entity at each leg's end,
-    /// as before the save. A missile whose run did not survive the restore is given up as a missile whose map was left (MG44: its run freed unpaid); while the cast host cannot be
-    /// built yet (the spell data or the map still loading) the missiles wait (<see cref="AreaMissileHost.Expect"/>), and with none to come their objects and runs go.
-    /// </summary>
-    private void AdoptRestoredMissiles(AreaMissileHost host)
-    {
-        var owner = host.Session;
-        foreach (var saved in owner.QueryMissiles())
-            if (saved.Flight is not null && !host.Owns(saved.Entity)) host.Expect(saved.Entity);
-        var caster = SpellCasterNow();
-        // The spell data loads in the background after a cold load: the missiles wait for it.
-        if (caster is null && (_spellDataTask is not null || _readyArea is null)) return;
-        foreach (var saved in owner.QueryMissiles())
+        // The shown host's new entries, or, for a host replaced on the same map and session (a door changed its stamp), that host's own entries since the mark.
+        public void FlushLog(SpellMissile missile, int mark, string? lead)
         {
-            if (saved.Flight is not { } flight || host.Owns(saved.Entity)) continue;
-            var running = owner.QueryGoals().RunsOf(saved.Entity).Any(run => !run.Done);
-            if (caster is not null && ReferenceEquals(caster.Owner, owner) && SpellMissile.Rebuild(saved, caster) is { } missile)
-            {
-                if (running && saved.Map.RuntimeMap == CurrentAreaMap && host.Adopt(missile))
-                {
-                    GD.Print($"ARC-DEV-289 missile-restored run={flight.Run} spell={flight.Spell} caster={flight.Caster} entity={saved.Entity} at={saved.Cell.X},{saved.Cell.Y}"
-                        + $" line={flight.LineStart.X},{flight.LineStart.Y}->{flight.LineEnd.X},{flight.LineEnd.Y} steps={flight.Steps} legs={flight.Legs}");
-                    continue;
-                }
-                host.GiveUpRestored(missile, running ? "its map is not the shown one" : "its run did not survive the restore");
-            }
-            else
-            {
-                // No cast host to free its run through: the object and its run go; the spell run keeps its slot (no magic plays on this map).
-                host.Forget(saved.Entity);
-                owner.KillGoals(saved.Entity);
-                owner.DestroyMissile(saved.Entity);
-            }
-            GD.Print($"ARC-DEV-289 missile-not-restored run={flight.Run} entity={saved.Entity} caster={(caster is null ? "none" : "here")}");
+            if (!ReferenceEquals(missile.Caster.Owner, app._areaSession)) return;
+            if (ReferenceEquals(missile.Caster, app._spellCaster)) app.FlushSpellLog(lead);
+            else app.PostSpellLog(lead, missile.Caster.Log.Skip(mark));
         }
-        SyncSpellMissileBodies();
-    }
 
-    // The cells of the shown map for a missile that flew on it (null when the shown map, or the session, is another one).
-    private Func<CellCoord, bool>? MissileLineMap(SpellMissile missile) =>
-        _areaSession is null || !ReferenceEquals(missile.Caster.Owner, _areaSession) || missile.Map != CurrentAreaMap || !SpellMapActive || AreaLineOfFireNow() is not { } lines ? null : lines.Contains;
+        public void NpcSpellTook() => app.AiSpellTook();
+        public void HeroSpellArrived() => app.RefreshAreaStatus();
+    }
 
     /// <summary>The spell's missile art (the projectile entry's, 0x458B70), or null when it has none: the cast then releases.</summary>
     private protected uint? SpellMissileArt(int spell) => EyeCandyTable?.Entry(spell, SpellEyeCandyTable.Projectile) is { Art: { } art } ? art : null;
 
-    /// <summary>
-    /// The release frame of a spell with a missile (0x429C40): the run is marked released without a BEGIN, the secondary cast eye
-    /// candy plays on the hero (0x456E00) and the missile leaves the hero's tile for the target's (0x4248A0, goal 28). False when the
-    /// run could not launch (released or begun already): the goal then ends.
-    /// </summary>
-    private bool LaunchSpellMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now)
-    {
-        if (_areaSession is null || HeroWorldCell() is not { } start || !caster.LaunchMissile(goal.Run)) return false;
-        FlySpellMissile(caster, SessionSpellCaster.Hero, start, goal.Run, goal.Spell, goal.TargetObject, goal.TargetTile, art, now);
-        return true;
-    }
+    private bool LaunchSpellMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now) =>
+        SpellMissiles.LaunchHero(caster, HeroWorldCell(), goal.Run, goal.Spell, goal.TargetObject, goal.TargetTile, art);
 
-    /// <summary>
-    /// ARC-WORLD-105: an NPC's launch, which the AI host's casting goal made at its play's action frame (0x429C40, the same node as the
-    /// hero's, AC8): the missile flies from the NPC's live tile as the hero's does. A missile that cannot fly here (no cell, no art, a
-    /// run gone) is lost at once (MG44: its run freed unpaid).
-    /// </summary>
-    private void LaunchNpcSpellMissile(AreaAiNotice notice, long now)
-    {
-        // ARC-DEV-4420: the decision (fly or lose, MG44) is the shared AreaSpellLaunch, the headless quest kit's too.
-        if (!AreaSpellLaunch.Npc(_areaSession, notice, id => EyeCandyCell(_areaSession!, id), SpellMissileArt,
-                (caster, start, run, art) => FlySpellMissile(caster, notice.Npc, start, notice.Run, notice.Spell, run.Target?.Id, run.TargetTile, art, now), out var freed))
-            GD.Print($"ARC-WORLD-105 missile-not-flown npc={notice.Npc} run={notice.Run} spell={notice.Spell} freed={freed?.Disposition.ToString() ?? "nothing"}");
-    }
+    /// <summary>ARC-WORLD-105: an NPC's launch, which the AI host's casting goal made (ARC-DEV-4420).</summary>
+    private void LaunchNpcSpellMissile(AreaAiNotice notice, long now) => SpellMissiles.LaunchNpc(notice, SpellMissileArt);
 
-    // The launch after the session's (0x429C40): the secondary cast eye candy on the caster (0x456E00) and the missile from the caster's
-    // tile to its target's (0x4248A0, goal 28): the missile host creates the object and starts its run.
+    // The smoke's direct launch.
     private protected void FlySpellMissile(SessionSpellCaster caster, string casterObject, CellCoord start, int run, int spell, string? targetObject,
-        SpellLocation targetTile, uint art, long now)
-    {
-        var owner = caster.Owner;
-        PlayEyeCandy(casterObject, SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.SecondaryCast), run);
-        var entry = EyeCandyTable!.Entry(spell, SpellEyeCandyTable.Projectile);
-        var flight = AreaSpellLaunch.Plan(start, targetObject, targetTile, id => EyeCandyCell(owner, id), art, entry, faced => ExtraArt()?.Load(faced).Frame?.FramesPerSecond);
-        GD.Print($"ARC-MAGIC-018 missile-launch run={run} spell={spell} caster={casterObject} from={start.X},{start.Y} to={flight.Destination.X},{flight.Destination.Y}"
-            + $" target={targetObject ?? "tile"} direction={flight.Direction} art=0x{flight.Art:X8} speed={entry.ProjectileSpeed} leg={flight.Leg.Kind}");
-        var launched = MissileHost().Launch(caster, casterObject, CurrentAreaMap, start, flight.Destination, run, spell, targetObject, flight.Art, flight.StepsPerTick, flight.PaceMs);
-        if (launched) SyncSpellMissileBodies();
-    }
+        SpellLocation targetTile, uint art, long now) => SpellMissiles.Fly(caster, casterObject, start, run, spell, targetObject, targetTile, art);
 
     /// <summary>Per frame: the missiles' runs step in the frame step (the router hands them to the host); the draw follows a tick.</summary>
     private void ProcessSpellMissiles()
     {
-        // What an arrival does to the world (the AI's notice, the status line) waits for here: the end came inside a goal step, which must not be disturbed by an interrupt or a kill the notice may make.
-        while (_missileAfterEnds.Count > 0) _missileAfterEnds.Dequeue()();
-        if (_missileHost is not { } host) return;
-        if (host.Steps == _missileDrawnSteps) return;
-        _missileDrawnSteps = host.Steps;
-        SyncSpellMissileBodies();
+        if (SpellMissiles.Process()) SyncSpellMissileBodies();
     }
 
-    // A missile's end (arrived, lost, dropped), after the host acted: the diagnostic line, the caster's log and, for an NPC's, the AI's notice.
-    private void OnMissileFinished(MissileFinished end)
-    {
-        var missile = end.Missile;
-        Ended(missile, end.Why, end.Detail);
-        switch (end.Outcome)
-        {
-            case MissileOutcome.Arrived:
-                FlushMissileLog(missile, end.LogMark, end.Begun is null ? "the target is no longer valid" : null);
-                // ARC-WORLD-105: an NPC's missile hits as its release would.
-                if (missile.CasterObject != SessionSpellCaster.Hero && end.Begun is not null) _missileAfterEnds.Enqueue(AiSpellTook);
-                else _missileAfterEnds.Enqueue(RefreshAreaStatus);
-                break;
-            case MissileOutcome.Lost:
-                FlushMissileLog(missile, end.LogMark, "the missile was lost: " + end.Why);
-                break;
-        }
-    }
-
-    // The end nodes of a missile's run the session ended by itself (an interrupt, a map's close): the shown missile host's (ARC-DEV-240).
-    private void MissileRunEnded(GoalRunEnd end) => StepMissileHost()?.EndNodes(end);
-
-    /// <summary>The log lines of a missile's end: the shown host's new entries, or, for a host replaced on the same map and session
-    /// (a door changed its stamp), that host's own entries since <paramref name="mark"/>.</summary>
-    private void FlushMissileLog(SpellMissile missile, int mark, string? lead)
-    {
-        if (!ReferenceEquals(missile.Caster.Owner, _areaSession)) return;
-        if (ReferenceEquals(missile.Caster, _spellCaster)) FlushSpellLog(lead);
-        else PostSpellLog(lead, missile.Caster.Log.Skip(mark));
-    }
-
-    private void Ended(SpellMissile missile, string why, string detail)
-    {
-        _spellMissileEndsForSelfTest.Add((missile.Run, why, missile.Legs, missile.Steps));
-        if (_spellMissileEndsForSelfTest.Count > 16) _spellMissileEndsForSelfTest.RemoveAt(0);
-        GD.Print($"ARC-MAGIC-018 missile-end run={missile.Run} spell={missile.Spell} why={why} at={missile.Flight.Tile.X},{missile.Flight.Tile.Y}"
-            + $" legs={missile.Legs} steps={missile.Steps} {detail}");
-        SyncSpellMissileBodies();
-    }
+    // The end nodes of a missile's run the session ended by itself (an interrupt, a map's close).
+    private void MissileRunEnded(GoalRunEnd end) => SpellMissiles.EndNodes(end);
 
     /// <summary>Every missile is lost (a map change, a quick load, a replaced session).</summary>
     private protected void ClearSpellMissiles(string why)
     {
-        _missileHost?.LoseAll(why);
+        _missiles?.LoseAll(why);
         _spellMissileBodies = [];
     }
 
