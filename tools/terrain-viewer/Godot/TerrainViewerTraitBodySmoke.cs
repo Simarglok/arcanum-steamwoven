@@ -163,6 +163,7 @@ public partial class ViewerToolsApp
             {
                 var bodyAir = Cast(13, SessionSpellCaster.Hero);
                 await Until(() => HeroClickSpells().BodyOfAir, "the BEGIN of Body of Air wrote spell flag 0x4 on the hero");
+                Require(HeroRequests.ClickGoalOf("atk:smoke", false, false) == HeroClickGoal.None, "a hero in Body of Air builds no attack goal");
                 Require(RefuseAttackInBodyOfAir() && !string.IsNullOrEmpty(_bodyOfAirLine), "the message bar was given line 25 (text kind 6)");
                 GD.Print($"ARC-COMBAT-1943 trait-body hero-air refused line=\"{_bodyOfAirLine}\"");
                 SpellCasterNow()!.Act(new(SessionSpellRunActionKind.ForceEnd, bodyAir));

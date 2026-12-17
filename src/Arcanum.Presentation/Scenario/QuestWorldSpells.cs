@@ -197,6 +197,7 @@ public sealed partial class QuestWorld
             _spellHolds.Take(entry, Session, () => Actions.Runs.InterruptForHold(), npc => _ai?.InterruptForHold(npc) ?? 0);
             _traitEquipment.Take(entry);
         }
+        // The kit has no starting-kit wear table (as its projectile host), so only items whose own facts are wearable are chosen again.
         _traitEquipment.Drain(Session, Inventory, null, _ => { }, _ => { });
     }
 

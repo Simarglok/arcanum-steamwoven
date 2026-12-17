@@ -45,8 +45,9 @@ public sealed class QuestScenarioTraitRulesRealDataTests
         void End(int run) => world.SpellCaster.Act(new(SessionSpellRunActionKind.ForceEnd, run));
         HeroClickDecision Attack()
         {
-            var (air, polymorphed) = AreaSpellHolds.HeroForms(session);
-            return HeroClickRules.Decide(AreaHeroClickFacts.Attack(true, null, false, false) with { HeroBodyOfAir = air, HeroPolymorphed = polymorphed });
+            // The spell flags as the hero's own click facts carry them (the kit's producer; the viewer's is asserted by the trait-body stage).
+            var produced = world.Actions.ClickFacts("atk:scenario", false, false);
+            return HeroClickRules.Decide(AreaHeroClickFacts.Attack(true, null, false, false) with { HeroBodyOfAir = produced.HeroBodyOfAir, HeroPolymorphed = produced.HeroPolymorphed });
         }
 
         // ARC-COMBAT-1943 (0x54ED30): the polymorph flag reaches the click facts and refuses the cursor item's throw; an attack click is not refused by it.
