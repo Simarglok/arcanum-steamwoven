@@ -135,7 +135,7 @@ public sealed class ActiveDeviceTrackerTests
     [TestMethod]
     public void TheFirstClickOfASessionIsTheMouse()
     {
-        var t = new ActiveDeviceTracker(initial: ActiveDevice.Pad);
+        var t = new ActiveDeviceTracker(new ActiveDeviceOptions(EmulatedTouchClicks: true), ActiveDevice.Pad);
         t.Observe(DeviceSignal.MouseClick(1, P(900, 400))); t.Update(1.3);
         Assert.AreEqual(ActiveDevice.KeyboardMouse, t.Active);
     }
