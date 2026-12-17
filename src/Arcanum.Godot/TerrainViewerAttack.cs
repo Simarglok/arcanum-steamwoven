@@ -127,9 +127,7 @@ public partial class TerrainViewerApp
     {
         if (HeroInCombatMode || !AttackMapActive || _areaSession is not { } session || _combatHost is null || session.QueryHero() is null) return false;
         if (AreaObjectAtScreen(screen) is not { } key || AreaTargetOf(key) is not { } target) return false;
-        var facts = new HeroClickFacts(HeroActing(session), false, false, false, false, HeroClickTarget.Critter, TargetDead: target.Dead,
-            TargetAttacksHero: NpcAttacksHero(session, target.Entity), Alt: alt, Shift: shift);
-        if (!HeroClickRules.Decide(facts).EntersCombatMode) return false;
+        if (!AreaHeroAttackerClick.EntersCombatMode(session, HeroActing(session), target.Entity, target.Dead, alt, shift)) return false;
         ToggleCombatMode();
         GD.Print($"ARC-COMBAT-1944 click on an attacker entered combat mode target={target.Entity} in={HeroInCombatMode}");
         return HeroInCombatMode;
@@ -157,14 +155,6 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-COMBAT-1943 body-of-air attack refused line=\"{line}\"");
         RefreshAreaStatus();
     }
-
-    /// <summary>ARC-COMBAT-1944: the NPC's first run attacks the hero, or a creature whose chain of PC leaders ends at the hero (the goal table's first-run-attacks test, compared through the PC leader).</summary>
-    private static bool NpcAttacksHero(GameSessionOwner session, string npc) =>
-        session.QueryGoals().FirstRunAttacks(npc, AreaHeroRunsHost.Hero, id =>
-        {
-            try { return session.QueryPcLeader(id); }
-            catch (ArgumentException) { return null; } // an id that is no session entity has no leader
-        }) is not null;
 
     /// <summary>A guarded left press (see <c>WorldRouteClick</c>) in combat mode on an NPC: true when the press belongs to combat
     /// (an attack, a refused one). ARC-INPUT-1937: with no Alt key held the pick has already seen through the followers and the dead, so a corpse or follower reaches here only with an Alt key (a corpse with Alt is looted, a follower attacked with left Alt; right Alt gets the refusal below, FA2).</summary>
