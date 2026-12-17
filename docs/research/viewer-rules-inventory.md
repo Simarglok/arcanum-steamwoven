@@ -277,6 +277,13 @@ and route NPCs needed no move (the AI host already decides). Medians 3.7 s and 2
 
 **S4 status, sixth slice (ARC-DEV-4742, AI fight and follower stages).** The game state of `ai` and `ai-follower` is headless ([quest scenarios](../workflow/quest-scenarios.md)); the attacker click (`AreaHeroAttackerClick`) and the followers' barks (`AreaFollowerSpeech`) moved into `Arcanum.World`, the hero's pushed step (`AreaHeroPush`) into `Arcanum.Presentation`. Both stages stay as drawing stubs.
 
+**S4 status, seventh slice (ARC-DEV-4747, scenery run ends and the rest of the projectile rules).** Which goal runs a destroy or a break of an object ends, and the retry of a refused end, is `AreaObjectRunEnds`;
+a destroyed scenery's loop on a host built again and a respawned one's restart are `AreaSceneryHost.DropDestroyed` and `RestartRespawned`. The launches, the strike, the turn back and the shot-end
+scripts had left the viewer in earlier slices; what was left of its projectile host is in `Arcanum.World` too: the host of a session (`AreaProjectileFlights.HostFor`, `HoldsRestoredFlights`), where a row
+stands (`LiveCellOf`), the projectile art and the flight of the hero's shot (`AreaDefaultThrow.MissileArt`, `AreaHeroBlows.ShotFlight`), the throw of a default throw (`AreaDefaultThrow.OfGoal`) and the
+loudness of the hero's weapon (`AreaInventoryHost.HeroWeaponNoise`). The viewer and the quest kit call the same code. The viewer keeps the drawn bodies and what follows an NPC's shot on the screen. No windowed
+stage is retired, no windowed time freed.
+
 **S8 status, slice S8a (ARC-DEV-4424, sleep and clock order).** The stage mapping: `sleep`, `bed` and `bed-blow` read the rest and the bed, `hover`, `floaters`,
 `life` and the level-up messages (inside `map`) the messages and hover decisions, which are #4749. The sleep and rest order (open decision, bed script and seat, press, hour
 steps, stop) is `AreaRestFlow` over `IAreaRestLive`, and the order of a frame's clock work is `AreaClockOrder` over `IAreaClockLive`, both in `Arcanum.World`, called by the
