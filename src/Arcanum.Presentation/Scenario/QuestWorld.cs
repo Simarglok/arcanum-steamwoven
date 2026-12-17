@@ -104,11 +104,12 @@ public sealed partial class QuestWorld : IDisposable
     }
 
     /// <summary>Opens the shown map <paramref name="mapName"/> of the installed game in <paramref name="root"/> around the world cell <paramref name="arrival"/> and puts the hero there.</summary>
+    /// <param name="premade">ARC-DEV-4762: the pre-made hero the game starts (its stats, experience rules and starting kit) in place of the invented one.</param>
     /// <param name="loaded">ARC-SCRIPT-4294: a session the real load restored (<see cref="SaveAndLoad"/>) that the world is built over, as the viewer builds its hosts over a loaded session; null starts the invented hero's.</param>
-    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null, AreaSectorCoordinate? sector = null) =>
-        Open(root, mapName, arrival, intelligence, loaded, carry, sector, new StrongBox<QuestWorld?>());
+    public static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence = 8, GameSessionOwner? loaded = null, AreaInventoryCarry? carry = null, AreaSectorCoordinate? sector = null, string? premade = null) =>
+        Open(root, mapName, arrival, intelligence, loaded, carry, sector, new StrongBox<QuestWorld?>(), premade);
 
-    private static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence, GameSessionOwner? loaded, AreaInventoryCarry? carry, AreaSectorCoordinate? sector, StrongBox<QuestWorld?> current)
+    private static QuestWorld Open(string root, string mapName, CellCoord arrival, int intelligence, GameSessionOwner? loaded, AreaInventoryCarry? carry, AreaSectorCoordinate? sector, StrongBox<QuestWorld?> current, string? premade = null)
     {
         var module = Path.Combine(root, "modules", "Arcanum.dat");
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
@@ -123,7 +124,8 @@ public sealed partial class QuestWorld : IDisposable
         var content = ScriptContent.Over(stack);
         var records = new AreaMapRecords(launch, near: _ => arrival).Load(area.Snapshot.RuntimeMap, CancellationToken.None).Map
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
-        var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence);
+        var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence,
+            premade is null ? null : AreaStartingHero.Load(Path.Combine(root, "modules", "Arcanum.dat"), AreaStartingHero.Find(premade) ?? throw new InvalidOperationException("QUEST_NO_HERO")));
         var near = new EntityNear(arrival);
         // ARC-DEV-4456: the facts of an item the session made come from its prototype in the same content stack, as the viewer's host reads them (ARC-DEV-305, B36), and the session reads the prototypes' scripts and weights (ARC-DEV-099).
         var prototypes = new AreaPrototypeItems(stack);
@@ -139,7 +141,8 @@ public sealed partial class QuestWorld : IDisposable
         if (WorldAssembly.AdoptLoaded(inventory, null, session).Refusal != WorldAssembly.LoadRefusal.None) throw new InvalidOperationException("QUEST_INVENTORY"); // the viewer's load adoption (ARC-SCRIPT-4323)
         inventory.ReadCarriedRows(session); // ARC-DEV-354: the carried items whose row nothing handed over gives are read by identity from their origin map
         // ARC-SCRIPT-4351: the combat host reads the world's session at each use, as the viewer's reads its area session.
-        var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session, prototype => prototypes.Fields(prototype)); // ARC-DEV-4742: a made item's fields, as the viewer's host reads them
+        // ARC-DEV-4765: and, as the viewer's CombatPrototype, an item with no object row (one the session made or added to an NPC) reads its prototype's fields.
+        var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session, prototype => current.Value?.PrototypeFieldsOfCombat(prototype));
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
         var hero = new DiagnosticGridActor { AreaOccupancy = () => current.Value?.PcOverlay.Pc(), AreaDead = key => current.Value?.PcOverlay.CritterDead(key) == true };
         // ARC-DEV-4551: and, as the viewer's (ARC-WORLD-073, ARC-WORLD-3897), its steps pass living critters outside combat mode (a kit hero is never in it).
@@ -299,9 +302,12 @@ public sealed partial class QuestWorld : IDisposable
         RegisterAiFrame();
     }
 
+    /// <summary>ARC-DEV-4762: false holds the NPCs' AI steps, as a windowed smoke stage without the AI host does; the hero's own goals go on.</summary>
+    public bool NpcsAct { get; set; } = true;
+
     private void RegisterAiFrame()
     {
-        Driver.Frame.Register(new AreaAiFrameParticipant(() => _ai));
+        Driver.Frame.Register(new AreaAiFrameParticipant(() => NpcsAct ? _ai : null));
         Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), missiles: () => _missiles, projectiles: ProjectileHostNow, hero: () => Actions.Runs, knockbacks: () => _knockbacks);
     }
 
@@ -442,9 +448,20 @@ public sealed partial class QuestWorld : IDisposable
         // With spells asked the notices are taken during a conversation too (an NPC's missile must fly, as in the viewer).
         if (_ai is not { } ai || Dialog.ConversationOpen && !_spellsAsked) return;
         foreach (var notice in ai.DrainNotices())
+        {
+            RecordCast(notice);
             if (notice.Kind is AreaAiNoticeKind.Fidget or AreaAiNoticeKind.Skill) AiActs.Add(notice);
             else if (notice.Kind == AreaAiNoticeKind.Missile) LaunchNpcMissile(notice);
             else if (notice.Kind == AreaAiNoticeKind.Hit && !Dialog.ConversationOpen && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
+        }
+    }
+
+    /// <summary>ARC-DEV-4765: the AI host's cast, release, cast-end, missile and item-use notices since the world opened, as the viewer takes them (its cast counters are these).</summary>
+    public List<AreaAiNotice> CastNotices { get; } = [];
+
+    private void RecordCast(AreaAiNotice notice)
+    {
+        if (notice.Kind is AreaAiNoticeKind.Cast or AreaAiNoticeKind.Release or AreaAiNoticeKind.CastEnd or AreaAiNoticeKind.Missile or AreaAiNoticeKind.ItemUse) CastNotices.Add(notice);
     }
 
     // The entered-cell notices of the AI host wait in the shared queue and run as the viewer's do (a carried companion named by its home map); they wait while a conversation is open.

@@ -49,7 +49,7 @@ public partial class TerrainViewerApp
         _projectileDrawnSteps = 0;
         _projectileHost = new(_areaSession!, Flights);
         // ARC-DEV-288: a restored session's projectiles in flight join the new host before their runs step.
-        AdoptRestoredProjectiles(_projectileHost);
+        Flights.Adopt(_projectileHost);
         return _projectileHost;
     }
 
@@ -58,51 +58,6 @@ public partial class TerrainViewerApp
     /// session, its map is not shown yet or nothing flies.</summary>
     private AreaProjectileHost? StepProjectileHost() =>
         ShownProjectileHost ?? (_areaSession is { } owner && owner.QueryActor().Map.RuntimeMap == CurrentAreaMap && owner.QueryProjectiles().Count > 0 ? ProjectileHost() : null);
-
-    /// <summary>
-    /// ARC-DEV-288 (saved-runs.md §3.5): the projectiles the restored session brought (its objects, runs and shots came back with the save) are rebuilt for the host from their saved
-    /// flights: the rows of the launch are resolved again on the shown map by entity (the hero, an NPC or an item of the map, an attackable object), the aimed critter or object
-    /// again from that row. A flight of another map, or one whose rows are not on the shown map, is given up as a flight that lost its map (its run killed, its shot ended).
-    /// </summary>
-    private void AdoptRestoredProjectiles(AreaProjectileHost host)
-    {
-        var owner = host.Session;
-        foreach (var saved in owner.QueryProjectiles())
-        {
-            if (saved.Flight is not { } flight || host.Projectiles.Any(p => p.Entity == saved.Entity)) continue;
-            var launch = flight.Launch;
-            // A projectile whose run is gone (dropped at the restore) would hang in the air: it is given up below like one whose rows are gone.
-            var running = owner.QueryGoals().RunsOf(saved.Entity).Any(run => !run.Done);
-            var target = launch.Target is { } entity ? ProjectileRowOf(owner, entity) ?? (owner.QueryTrapShot(flight.Shot) is not null ? _spellCastMap?.Row(entity) : null) : null;
-            AreaObjectRecord? shooter = null, thrower = null;
-            var resolved = running && target is not null && saved.Map.RuntimeMap == CurrentAreaMap
-                && (launch.Shooter is not { } s || (shooter = ProjectileRowOf(owner, s)) is not null || owner.QueryTrapShot(flight.Shot) is not null)
-                && (launch.Thrower is not { } t || (thrower = ProjectileRowOf(owner, t)) is not null);
-            // ARC-TECHNOLOGY-1635: a trap's shot flies under the shooter object's row when the shown map has it, else under the stand-in (the cast ids are not entities of the inventory).
-            if (resolved && shooter is null && owner.QueryTrapShot(flight.Shot) is not null) shooter = _spellCastMap is { } cast && launch.Shooter is { } trapShooter ? cast.Row(trapShooter) ?? TrapShooterStandIn : TrapShooterStandIn;
-            var critter = resolved && launch.Critter && _combatHost?.Target(owner, target!.Key) is { Build.Combat: not null } npc ? new HeroShotCritter(npc, null) : null;
-            var obj = resolved && launch.Object ? ObjectTargets()?.Target(owner, target!.Key, AreaTrapped) : null;
-            resolved &= (!launch.Critter || critter is not null) && (!launch.Object || obj is not null);
-            if (resolved && AreaProjectile.Rebuild(saved, owner, target!, shooter, thrower, critter, obj) is { } projectile && host.Adopt(projectile))
-            {
-                GD.Print($"ARC-DEV-288 projectile-restored shot={flight.Shot.Id} entity={saved.Entity} target={launch.Target} at={saved.Cell.X},{saved.Cell.Y}"
-                    + $" to={flight.Destination.X},{flight.Destination.Y} steps={flight.Steps} hit={flight.State.Hit}");
-                continue;
-            }
-            // The given-up flight needs a projectile of its own to end: the saved one with the hero's row standing in for the rows that did not resolve.
-            if (AreaProjectile.Rebuild(saved, owner, target ?? HeroRow, shooter, thrower, null, null) is { } lost) host.GiveUpRestored(lost, running ? "its launch's rows are not on the shown map" : "its run did not survive the restore");
-            GD.Print($"ARC-DEV-288 projectile-not-restored shot={flight.Shot.Id} entity={saved.Entity} target={launch.Target ?? "none"}");
-        }
-        SyncAreaProjectileBodies();
-    }
-
-    // The row of the shown map an entity the save kept names (AreaProjectileFlights.RowEntity's inverse), or null.
-    private AreaObjectRecord? ProjectileRowOf(GameSessionOwner owner, string entity)
-    {
-        if (entity == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) return HeroRow;
-        if (_inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is { } map && map.TryGetRow(entity, out var row)) return row;
-        return ObjectTargets() is { } objects && objects.KeyOfEntity(entity) is { } key ? objects.Target(owner, key, AreaTrapped)?.Row : null;
-    }
 
     /// <summary>The wielded weapon's projectile art (field 127; null for none, -1): the smoke's lent art, else the wielded kit item's.</summary>
     private int? HeroMissileArt()
@@ -338,6 +293,7 @@ public partial class TerrainViewerApp
         }
 
         public void Log(string line) => GD.Print(line);
+        public AreaObjectRecord? TrapShotRow(string entity) => app._spellCastMap?.Row(entity);
         public void FlightPace(int stepsPerTick) => RecordForSelfTest(app.ProjectileStepsForSelfTest, stepsPerTick);
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) => app.RunThrownItemScript(projectile, item, tile, point, target);
         public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result) => app.NpcObjectHit(shooter, row, target, result);

@@ -66,6 +66,8 @@ public interface IProjectileLive : IHeroAttackLive
     /// <summary>The item event of a shot's end ran through the cast host: its spell log is flushed and the status refreshed.</summary>
     void AfterItemEvents();
     void Log(string line);
+    /// <summary>ARC-DEV-4762: the row a trap's shot names by its cast id (no inventory entity); null without a cast map.</summary>
+    AreaObjectRecord? TrapShotRow(string entity);
     /// <summary>A flight launched with this many steps a tick (the smoke records it).</summary>
     void FlightPace(int stepsPerTick);
     /// <summary>The thrown item's script at its landing (the hero's throw's host).</summary>

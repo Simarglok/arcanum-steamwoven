@@ -43,10 +43,6 @@ public partial class TerrainViewerApp
     private protected int _heroFidgets;
     // ARC-DEV-3845: the AI host's goal steps the frames took (the soak-moves stage reads that the host runs across the window moves).
     private protected long _aiStepsSeen;
-    // ARC-WORLD-102: the NPC casts the AI host played and released (smoke stage ai-cast).
-    private protected int _aiCasts, _aiCastReleases, _aiMissiles, _aiMissileArrivals;
-    // ARC-WORLD-108: the NPC item uses whose magic branch ran (smoke stage ai-cast).
-    private protected int _aiItemUses;
     private string? _aiNotice;
     // The line of fire the AI reads, rebuilt once per frame.
     private protected (ulong Frame, GameSessionOwner? Owner, AreaLineOfFire? Map)? _aiLineOfFire;
@@ -582,7 +578,6 @@ public partial class TerrainViewerApp
                     redraw = true;
                     break;
                 case AreaAiNoticeKind.Cast:
-                    _aiCasts++;
                     _aiNotice = $"{AiName(notice.Npc)} casts spell {notice.Spell}";
                     GD.Print($"ARC-WORLD-102 ai-cast npc={notice.Npc} spell={notice.Spell} run={notice.Run} target={notice.Target} plays={notice.CastSwing.Plays}"
                         + $" action={notice.CastSwing.ActionFrameMs} rest={notice.CastSwing.RestMs}");
@@ -593,7 +588,6 @@ public partial class TerrainViewerApp
                     break;
                 case AreaAiNoticeKind.Missile:
                     // ARC-WORLD-105: the NPC's launched missile flies as the hero's (TerrainViewerSpellMissiles.cs).
-                    _aiMissiles++;
                     _aiNotice = $"{AiName(notice.Npc)} casts spell {notice.Spell}: a missile";
                     LaunchNpcSpellMissile(notice, WorldMilliseconds()); // the missile and its eye candy run on the world clock (ARC-DEV-125), not the AI host's
                     break;
@@ -602,7 +596,6 @@ public partial class TerrainViewerApp
                     break;
                 case AreaAiNoticeKind.ItemUse:
                     // ARC-WORLD-108: an NPC used an item (goal 39 or the chooser's use at once): its spells ran through the cast host.
-                    _aiItemUses++;
                     _aiNotice = $"{AiName(notice.Npc)} uses an item";
                     GD.Print($"ARC-WORLD-108 ai-item-use npc={notice.Npc} item={notice.Item} target={notice.Target} outcome={notice.ItemUse?.Outcome}"
                         + $" cast={notice.ItemUse?.Cast} fired={notice.ItemUse?.ItemUsed?.Spells.Count ?? 0} spent={notice.ItemUse?.Spent}");
@@ -802,7 +795,6 @@ public partial class TerrainViewerApp
     // the message window (its eye-candy components play on their targets), and its damage the bodies, the inventory and the status line.
     private void AiCastReleased(AreaAiNotice notice)
     {
-        if (notice.Released) _aiCastReleases++;
         GD.Print($"ARC-WORLD-102 ai-cast-release npc={notice.Npc} spell={notice.Spell} run={notice.Run} released={notice.Released}"
             + $" disposition={notice.SpellRun?.Disposition} failure={notice.SpellRun?.Failure} hero-hp={_areaSession?.QueryHeroLife()?.Status.HitPoints}");
         FlushSpellLog(notice.Released ? null : $"{AiName(notice.Npc)}'s spell found no target");

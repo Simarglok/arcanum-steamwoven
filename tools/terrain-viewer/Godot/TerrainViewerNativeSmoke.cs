@@ -83,8 +83,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("ai") == true) await RunAreaAiSmokeAsync(result);
                         // ARC-WORLD-095: only when named, the fight in a turn-based round (the NPC acts in its own subturns).
                         if (only?.Contains("ai-turn-based") == true) await RunAreaAiTurnBasedSmokeAsync(result);
-                        // ARC-WORLD-102: only when named, an NPC with a college level casts its spell at the hero (AI on).
-                        if (only?.Contains("ai-cast") == true) await RunAreaAiCastSmokeAsync(result);
                         // ARC-DEV-248 (B13, SM11): only when named, a running animal killed by a spell lies on one cell: body, pool of blood and session (AI on, start map, --hero).
                         if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
                         // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).

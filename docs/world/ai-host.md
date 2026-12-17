@@ -381,10 +381,8 @@ whichever call began them, A9's twice, and not saved. Since ARC-DEV-4742 the gam
 stages keep what only a window shows. Native smokes: `ARC_AREA_MAP_SMOKE_ONLY=ai` on `crash site cave` with `--hero`, marker `ARC-WORLD-092 native-smoke ai PASS` (the walk and attack drawn with their ART, the pick of the
 moving body, the hover and click on it, the status line, the combat-exit inputs, a pushed ground item and the view's hold on a pushed hero);
 `ai-turn-based`, marker `ARC-WORLD-095 native-smoke ai-turn-based PASS` (since ARC-WORLD-099 also the end-combat script
-asked at the NPC's subturn end, `EndCombatScripts`); `ai-cast` on `Arcanum1-024-fixed` with `--hero`, marker
-`ARC-WORLD-102 native-smoke ai-cast PASS` (since ARC-WORLD-105 the NPC then casts the first listed missile spell whose run starts at
-the hero, as its pass record's choice: the missile flies from it, is drawn and arrives; `MissileSpell`, `MissileLegs` and
-`MissileSteps` in the marker); (the NPC cast pass, ARC-MAGIC-1835, is headless since ARC-DEV-4420: the opt-in scenario `QuestScenarioAiCastPassRealDataTests`, [quest scenarios](../workflow/quest-scenarios.md), [ledger AP1–AP7](../research/ledger/npc-ai.md#ai-cast-pass-arc-magic-1835)); `premade` on `Arcanum1-024-fixed` with `--hero` (ARC-WORLD-114): the hero stands by the north and then the
+asked at the NPC's subturn end, `EndCombatScripts`); (the NPC's cast, the script casts and damage, the healing potion and the saved cast of the former `ai-cast` stage are headless since
+ARC-DEV-4765: the opt-in scenario `QuestScenarioAiCastRealDataTests`, [quest scenarios](../workflow/quest-scenarios.md)); (the NPC cast pass, ARC-MAGIC-1835, is headless since ARC-DEV-4420: the opt-in scenario `QuestScenarioAiCastPassRealDataTests`, [quest scenarios](../workflow/quest-scenarios.md), [ledger AP1–AP7](../research/ledger/npc-ai.md#ai-cast-pass-arc-magic-1835)); `premade` on `Arcanum1-024-fixed` with `--hero` (ARC-WORLD-114): the hero stands by the north and then the
 south group of the twelve pre-made heroes' NPCs until their heartbeats have run; the chosen hero's NPC is switched off and not drawn,
 the eleven others are killed, drawn fallen and lootable as dead NPCs, the map data's own dead NPCs stay drawn and lootable; marker
 `ARC-WORLD-114 native-smoke premade PASS` (`ARC_PREMADE_SMOKE_SHOT` names an optional PNG of the view); `ai-follower` on
