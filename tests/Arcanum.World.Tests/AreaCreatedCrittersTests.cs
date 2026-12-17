@@ -162,8 +162,8 @@ public sealed class AreaCreatedCrittersTests
         CollectionAssert.DoesNotContain(host.Scene.Npcs.Select(n => n.Entity).ToArray(), critter.Entity);
     }
 
-    // ARC-DEV-4755: a critter that joined the party, left it and was destroyed is in no host's NPCs, whether the party change built a new host (the viewer's whole
-    // map) or rebound the standing one (a window move). A host retired by the change keeps what it held: only the standing host is asked.
+    // ARC-DEV-4755: a critter that joined the party, left it and was destroyed is in no standing host's NPCs. The viewer builds a new host at each party change (false; its
+    // stamp holds the companions); true holds the same for a standing host that is rebound over the changed party. A retired host keeps what it held.
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
