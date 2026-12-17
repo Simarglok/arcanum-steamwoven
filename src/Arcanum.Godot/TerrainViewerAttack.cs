@@ -1186,7 +1186,7 @@ public partial class TerrainViewerApp
         PostScriptLines(host.TakeItemHandUpLines());
         // ARC-SCRIPT-3597: a handed-up destroy runs the destroy point of its scenery or container, whose awards and float lines are a use run's.
         foreach (var award in host.TakeAwards()) LevelAreaFollowers(award);
-        foreach (var line in host.TakeFloats()) _tileScriptFloats.Enqueue((line.Speaker == host.Pc ? HeroFloater : line.Speaker.Code, line.Text, ListenerOwner(line.Listener), line.Voice));
+        foreach (var line in host.TakeFloats()) _tileScriptFloats.Enqueue((line.Speaker == host.Pc ? HeroFloater : line.Speaker.Code, line.Text, AreaFloaterDecisions.OwnerOf(line.Listener), line.Voice));
         QueueScriptSchematics(host.TakeSchematics());
         NoteScriptCreations(host.TakeCreations());
         // The sounds keep TickAudio's gate: nothing starts under a movie or the death screen (ARC-RENDER-1170, ARC-UI-026); they wait in the host.

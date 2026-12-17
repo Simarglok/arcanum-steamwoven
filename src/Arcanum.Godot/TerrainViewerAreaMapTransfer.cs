@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
@@ -211,7 +212,7 @@ public partial class TerrainViewerApp
     {
         foreach (var award in host.TakeAwards()) LevelAreaFollowers(award);
         // ARC-DEV-298 (B20): the float lines of the run (the ghost of Brego's) over their speakers, floated by the next frame.
-        foreach (var line in host.TakeFloats()) _tileScriptFloats.Enqueue((line.Speaker == host.Pc ? HeroFloater : line.Speaker.Code, line.Text, ListenerOwner(line.Listener), line.Voice));
+        foreach (var line in host.TakeFloats()) _tileScriptFloats.Enqueue((line.Speaker == host.Pc ? HeroFloater : line.Speaker.Code, line.Text, AreaFloaterDecisions.OwnerOf(line.Listener), line.Voice));
         NoteScriptCreations(host.TakeCreations());
         return ran;
     }
