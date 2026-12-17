@@ -111,7 +111,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   do not play before the first menu (the loading picture still shows, ARC-UI-3501); View Intro, the new game's movies and the scripts' movies play as before. The user
   argument `--skip-startup-movies` (after `--`, with or without other arguments) does the same for one run without storing
   anything, for tool runs and measurements of the packaged build. Either way the log says
-  `ARC-UI-3453 start-up movies skipped`. Source and automated runs never play the installed start-up movies; the smoke stages `movies`, `slides` and `kerghan-talk` turn movies on for their own checks (`movies` checks the start-up queue with generated stand-in files)
+  `ARC-UI-3453 start-up movies skipped`. Source and automated runs never play the installed start-up movies; the smoke stages `movies` and `slides` turn movies on for their own checks (`movies` checks the start-up queue with generated stand-in files)
   ([where movies play](../workflow/toolchain.md#movie-decoder-arc-render-1170)). Checked by the launcher self-test and the
   `movies` smoke stage.
 - **HD text font (ARC-UI-4332, owner 2026-12-09).** A drop-down at the end of the HD pack line, shown only while HD is On, stored by Play as `hdTextFont` of the `launcher` line
@@ -1440,9 +1440,10 @@ throw is ARC-COMBAT-023's `ThrowHeroItem` ([hero attack runtime](../world/hero-a
   The item lands where its flight ends. A refused throw empties the cursor with the reason (the item never left).
 - **Put back.** A right release in the game view (0x54E228), a window opening, a map change, or the item no longer held puts it back.
 - **Smoke.** The ranged stage (needs `--hero`) lifts the kit weapon from the round view (straight from the window without the art),
-  checks that a window opened puts it back, then throws it three times from the cursor at its target's tile and checks the flight and
-  the landing: `ARC-UI-063 native-smoke cursor-throw PASS` (the held cursor art is reported, `cursor=held-art`). Unit tests:
-  `AreaHeldThrowTests`.
+  checks that a window opened puts it back, then throws it once from the cursor at its target: the weapon's swing entry, the item not
+  drawn while it flies and drawn where it lands (`ARC-UI-063 native-smoke cursor-throw PASS`; the held cursor art is reported,
+  `cursor=held-art`). The throws themselves (the critter press, the tile press) are headless
+  (`QuestScenarioDefaultThrowRealDataTests`, ARC-DEV-4777). Unit tests: `AreaHeldThrowTests`.
 - **Ammunition stacks (ARC-UI-086, QW1, QW5, IW18).** The lift of one of the hero's ammunition stacks puts it back and reads its quantity as
   the original's move does: one unit lifts at once, more open the quantity window (interface mode 13, over the inventory window; keypad
   digits, Enter, I as for the drop), and 0 lifts nothing. The accepted count rides on the cursor (`GameCursorItem.Count`, the status line

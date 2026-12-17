@@ -220,6 +220,18 @@ public sealed class AreaDoorHostTests
         Assert.AreEqual(open, f.FrameOf(f.A), "the door never closes by itself now");
     }
 
+    // ARC-DEV-4747: a broken door's runs are the door host's, not the scenery's or the bare goal table's.
+    [TestMethod]
+    public void ABrokenDoorGoesToTheDoorHost()
+    {
+        using var f = Open();
+        f.Host.Open(f.A, "hero");
+        var log = new List<string>();
+        new AreaObjectRunEnds(() => f.Session, () => 1, () => null, () => f.Host, () => null, log.Add).Broken(new Arcanum.Scripting.Scr.ScrObjectRef(1, DoorA));
+        Assert.IsNull(f.Host.GoalOf(f.A));
+        StringAssert.EndsWith(log.Single(), "runs-ended=True");
+    }
+
     [TestMethod]
     public void ABreakDuringTheClosingEndsTheRunAndItsEndNodeSnapsTheDoorShut()
     {

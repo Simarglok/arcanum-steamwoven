@@ -21,6 +21,10 @@ public static class AreaHeroClickFacts
         return new(acting, false, false, false, combatMode, present ? HeroClickTarget.Critter : HeroClickTarget.Other, TargetDead: talksDead, TargetTalksDead: talksDead, Alt: alt, Shift: shift);
     }
 
+    /// <summary>ARC-DEV-181: the attack the hero decided on (a creature, or with Alt an object or, ARC-COMBAT-1941, a wall) is an attack for the click rules, in combat mode.</summary>
+    public static HeroClickFacts Attack(bool acting, AreaHeroAttackGoal? goal, bool alt, bool shift) =>
+        new(acting, false, false, false, true, goal is { Wall: true } ? HeroClickTarget.Wall : goal is { Object: not null } ? HeroClickTarget.Scenery : HeroClickTarget.Critter, Alt: alt, Shift: shift);
+
     /// <summary>Whether the object carries the spoken-with-dead spell flag (<c>OSF_SPOKEN_WITH_DEAD</c>): the session's writes over the data's own spell flags.</summary>
     public static bool SpokenWithDead(GameSessionOwner session, AreaCombatHost? combat, string entity) =>
         (session.QueryObjectFlags(entity).Spell(unchecked((int)(combat?.Fields(entity)?.Object.SpellFlags ?? 0))) & SessionSpellCaster.SpokenWithDeadSpellFlag) != 0;

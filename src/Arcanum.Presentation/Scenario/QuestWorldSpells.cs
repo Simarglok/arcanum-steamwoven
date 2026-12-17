@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
+using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
 using Arcanum.Data.Magic;
 using Arcanum.Data.Objects;
@@ -26,7 +27,9 @@ public sealed partial class QuestWorld
     private SessionSpellRecord[]? _spellRecords;
     private AreaSpellDataLoad? _spellData;
     private (GameSessionOwner Owner, SessionSpellCaster Caster, AreaSpellCastMap Map)? _spells;
-    private AreaMissileHost? _missiles;
+    private AreaSpellMissiles? _missiles;
+    private readonly AreaSpellHolds _spellHolds = new();
+    private readonly AreaTraitEquipment _traitEquipment = new();
     private int _spellLogSeen;
 
     /// <summary>The items lent to the hero with the spells given (a scenario's set-up, as the viewer's cast smokes lend the wielded kit weapon).</summary>
@@ -35,8 +38,14 @@ public sealed partial class QuestWorld
     /// <summary>Every NPC and hero missile launched since the world opened (the run numbers).</summary>
     public List<int> MissileLaunches { get; } = [];
 
+    /// <summary>ARC-DEV-4765: how each missile ended since the world opened (the run, the caster object and the outcome).</summary>
+    public List<MissileFinished> MissileEnds { get; } = [];
+
     /// <summary>The missiles in flight.</summary>
     public int MissilesInFlight => _missiles?.Missiles.Count ?? 0;
+
+    /// <summary>ARC-DEV-4766: what the last best-items step of a restored hero body did (TR6).</summary>
+    public string TraitEquipmentResult => _traitEquipment.Result;
 
     public void UseSpells()
     {
@@ -50,6 +59,9 @@ public sealed partial class QuestWorld
         _spellData = AreaSpellsPage.LoadData(Module);
         _spellRecords = AreaSpellCasting.Records(_spellData.Data ?? throw new InvalidOperationException("QUEST_NO_SPELL_DATA"));
     }
+
+    /// <summary>The installed weapon eye-candy list (a weapon's own effects and its projectile speed); null until the spells are loaded or when it does not read.</summary>
+    public SpellEyeCandyTable? WeaponEyeCandy => _spellData?.WeaponEyeCandy;
 
     public SessionSpellRecord[] SpellRecords => _spellRecords ?? throw new InvalidOperationException("QUEST_NO_SPELLS");
 
@@ -80,7 +92,7 @@ public sealed partial class QuestWorld
             Combat = SpellCombatWorld(),
             Ai = () => _ai,
             TakingDamage = (victim, attacker) => ScriptHooks.TakingDamageGoesOn(victim, attacker), RaiseScript = (target, healer) => ScriptHooks.RaiseGoesOn(target, healer),
-            UseObject = target => ScriptHooks.UseScriptOfCast(target), ViolenceFilter = null, DamageStepApplied = null, LaunchTrapShot = null, EffectDefinitions = null,
+            UseObject = target => ScriptHooks.UseScriptOfCast(target), ViolenceFilter = null, DamageStepApplied = null, LaunchTrapShot = null, EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_effects, number),
             Teleport = new AreaSpellTeleport(() => _worldMap.Data, () => MapNumber, id => id == SessionSpellCaster.Hero ? HeroCell : _ai?.Tile(id), owner.Rules.Travel),
             ItemScripts = () => Inventory.ItemScripts(owner),
             Summon = made =>
@@ -134,6 +146,26 @@ public sealed partial class QuestWorld
         return timing is null && background is null ? null : new CastEyeCandyAnimation(timing, background, release, 0, pace);
     }
 
+    /// <summary>ARC-DEV-4773: a fresh animation of the spell's cast eye candy from 0 ms, the one that times a casting goal; null when the entry has nothing to play.</summary>
+    public CastEyeCandyAnimation? CastEyeCandyOf(int spell) => NpcCastEyeCandy(SessionSpellCaster.Hero, spell);
+
+    /// <summary>
+    /// ARC-DEV-4773: the spells of the first weapon prototype (in number order) with a positive complexity, charges and a slot <paramref name="castable"/> accepts, as the hero's and marked identified
+    /// (the session does not model identification yet): what the viewer's cast smoke lent the wielded weapon.
+    /// </summary>
+    public (int Prototype, SessionItemSpells Spells) WeaponSpells(Func<int, bool> castable)
+    {
+        _createdPrototypes ??= ContentPrototypes.Open(_stack);
+        foreach (var number in _createdPrototypes.Numbers.Order())
+        {
+            if (CombatFieldReader.ReadPrototype(_createdPrototypes.Read, number).Fields is not { Item: { } item, Weapon: not null } fields
+                || item.MagickTechComplexity <= 0 || item.SpellManaStore == 0 || !item.Spells.Any(castable)) continue;
+            var spells = SessionItemSpells.FromCombatFields("", SessionSpellCaster.Hero, fields)!;
+            return (number, spells with { Flags = item.Flags | ItemSpellPaneRules.IdentifiedFlag });
+        }
+        throw new InvalidOperationException("QUEST_NO_WEAPON_SPELLS");
+    }
+
     // The cast entry's clips (0x431340), none without art or a part.
     private (EyeCandyClip? Timing, EyeCandyClip? Background, bool TimesRelease, EyeCandyClip? Pace) CastClips(int spell)
     {
@@ -145,21 +177,32 @@ public sealed partial class QuestWorld
         return (timing, background, parts.TimesRelease, pace);
     }
 
-    private AreaMissileHost Missiles()
+    // ARC-DEV-4766: the missiles' lifecycle is the viewer's too (AreaSpellMissiles); here is the kit's side of it.
+    private AreaSpellMissiles SpellMissiles => _missiles ??= new(new KitSpellMissileLive(this));
+
+    private sealed class KitSpellMissileLive(QuestWorld world) : IAreaSpellMissileLive
     {
-        if (_missiles is { } host && ReferenceEquals(host.Session, Session)) return host;
-        return _missiles = new(Session, _ => LineOfFireNow() is { } lines ? lines.Contains : null, id => id == SessionSpellCaster.Hero ? HeroCell : CellOf(id), _ => { });
+        public GameSessionOwner? Session => world.Session;
+        public int Map => world.MapNumber;
+        public Func<CellCoord, bool>? Lines(SpellMissile missile) => world.LineOfFireNow() is { } lines ? lines.Contains : null;
+        public CellCoord? CellOf(GameSessionOwner session, string id) => id == SessionSpellCaster.Hero ? world.HeroCell : world.CellOf(id);
+        public SessionSpellCaster? Caster() => world._spellsAsked ? world.CasterNow() : null;
+        public bool CasterPending => false;
+        public SpellEyeCandyEntry ProjectileEntry(int spell) => world._spellData!.EyeCandy!.Entry(spell, SpellEyeCandyTable.Projectile);
+        public int? FramesPerSecond(uint art) => (world._extraArt ??= new(world._stack)).Load(art).Frame?.FramesPerSecond;
+        public void PlayLaunchEyeCandy(string casterObject, int spell, int run) { } // nothing is drawn
+        public void Log(string line) { }
+        public void Changed() { }
+        public void Finished(MissileFinished end) => world.MissileEnds.Add(end);
+        public void FlushLog(SpellMissile missile, int mark, string? lead) { } // the kit reads the caster's log each frame
+        public void NpcSpellTook() { }
+        public void HeroSpellArrived() { }
     }
 
-    private void Fly(SessionSpellCaster caster, string casterObject, CellCoord start, int run, int spell, string? target, SpellLocation tile, uint art)
+    private void LaunchNpcMissile(AreaAiNotice notice)
     {
-        var entry = _spellData!.EyeCandy!.Entry(spell, SpellEyeCandyTable.Projectile);
-        var flight = AreaSpellLaunch.Plan(start, target, tile, id => id == SessionSpellCaster.Hero ? HeroCell : CellOf(id), art, entry, faced => (_extraArt ??= new(_stack)).Load(faced).Frame?.FramesPerSecond);
-        if (Missiles().Launch(caster, casterObject, MapNumber, start, flight.Destination, run, spell, target, flight.Art, flight.StepsPerTick, flight.PaceMs)) MissileLaunches.Add(run);
+        if (SpellMissiles.LaunchNpc(notice, MissileArt)) MissileLaunches.Add(notice.Run);
     }
-
-    private void LaunchNpcMissile(AreaAiNotice notice) =>
-        AreaSpellLaunch.Npc(Session, notice, id => _ai?.Tile(id), MissileArt, (caster, start, run, art) => Fly(caster, notice.Npc, start, notice.Run, notice.Spell, run.Target?.Id, run.TargetTile, art), out _);
 
     private readonly Dictionary<int, int> _orphanCallbacks = [];
 
@@ -172,7 +215,14 @@ public sealed partial class QuestWorld
         var from = _spellLogSeen;
         _spellLogSeen = built.Caster.Log.Count;
         foreach (var entry in built.Caster.Log.Skip(from).ToArray())
+        {
             if (entry.Kind == SpellCastEventKind.SummonDestroyed && entry.Object is { } entity) Session.KillGoals(entity);
+            // ARC-DEV-4766: the holds and the hero's equipment around a monster body, as the viewer takes them from the log.
+            _spellHolds.Take(entry, Session, () => Actions.Runs.InterruptForHold(), npc => _ai?.InterruptForHold(npc) ?? 0);
+            _traitEquipment.Take(entry);
+        }
+        // The kit has no starting-kit wear table (as its projectile host), so only items whose own facts are wearable are chosen again.
+        _traitEquipment.Drain(Session, Inventory, null, _ => { }, _ => { });
     }
 
     /// <summary>

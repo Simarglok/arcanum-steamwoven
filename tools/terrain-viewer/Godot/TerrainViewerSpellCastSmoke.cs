@@ -15,27 +15,14 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // Native observation (ARC-MAGIC-015, the first cast) with --hero, after the attack stage: the hero learns the first damaging rank-1
-    // college spell in its character editor (an experience award for the next level buys the point when it has none, with its
-    // auto-level scheme suspended), stands three cells from the living NPC with the fewest hit points, opens the spell pane with M,
-    // presses the spell, hovers the NPC (the cast cursor), clicks it, and the casting goal plays its start, release frame and end; the
-    // hero's fatigue drops by the spell's cost and the NPC resists or takes damage. Since ARC-MAGIC-017 the goal is timed by the spell's
-    // cast eye candy, drawn on the hero: the release comes at its action frame as the rules time it, within one frame of the smoke's
-    // clock, and an EyeCandy component the run logs is drawn on its target when its entry plays. ARC-MAGIC-018: the goal's start turns the
-    // hero toward the NPC; a spell with a missile launches it at the release frame and its BEGIN comes when it arrives on the NPC's
-    // tile, after one leg of the line's steps; when the first spell has no missile the hero also casts (learning it if needed) the first
-    // critter spell that has one (its damage, if any, is not asserted). ARC-MAGIC-019: a spell without a missile is clicked twice
-    // while its goal plays, the second cast queued beneath the first and played once it ends. A right click closes the cursor. The NPC and the
-    // hero's fatigue are restored for the later stages; the learned spell, the experience, the level and (ARC-UI-016) the kit weapon's spent spell charge stay. A map without a living
-    // NPC that has combat values reports that and passes nothing.
-    // ARC-UI-031: before the first cast the cast host knows every item the map's NPCs hold (that reads as an item) as its NPC's, placed
-    // at its holder with the inventory flag; the first cast's own life steps fire through the host's item triggers (recorded for the
-    // cast), every NPC item they walk known as its holder's, and a damage dealt with worn items on either side walks at least one.
-    // ARC-UI-016: then the weapon's spell pane. No kit weapon carries castable spells, so the stage lends the hero's wielded kit weapon
-    // the spell facts of the first weapon prototype (in number order, from the data) that has a castable critter spell needing a
-    // target that need not be damaged, marked identified (the session does not model identification yet): M shows the weapon button, it opens the weapon's pane,
-    // the slot opens the cursor with the weapon as the source, a click casts at the NPC and the weapon pays a charge instead of the
-    // hero's fatigue; unwielding the weapon returns the pane to the spell list. A hero without a weapon reports that and skips it.
+    // Native observation (ARC-MAGIC-015, the first cast) with --hero, after the attack stage: the drawing and input half of a cast. The hero learns the first damaging rank-1
+    // college spell (and, when that has no missile, a critter spell that has one), stands three cells from the living NPC with the fewest hit points, opens the spell pane
+    // with M, presses the spell, sees the cursor's art, hovers the NPC, clicks it, sees the spell's cast eye candy and missile drawn, closes the cursor with a right click
+    // and hides the pane. ARC-UI-016: then the wielded kit weapon's pane (it is lent the spells of a weapon prototype), its slot's cursor and click, its hotkey and the pane
+    // leaving and returning with the unwield and wield. Then the inventory-item cast, the hotkeys, the maintain bar and the hotkey bar stages. A map without a living NPC that
+    // has combat values reports that and passes nothing. The game state of the casts (the turn, the eye candy's timing, the fatigue paid, the damage or resist, the queued
+    // cast, the script cast by the PC, the item triggers and NPC items, the weapon's charge, the missile and the casts saved and loaded) is the headless
+    // QuestScenarioCastRealDataTests (ARC-DEV-4773).
 
     // A native smoke does not tick the animation clock; the runs on it (a spell missile, since ARC-DEV-140 a projectile) need it.
     private void SpellSmokeTick()
@@ -96,173 +83,15 @@ public partial class ViewerToolsApp
         var npcStart = session.QueryLife(npc).View!.Status.HitPoints;
         var scaled = false;
         var lastPressed = -1;
-        var lastMissileSpell = -1;
-
-        // ARC-DEV-289 (MIG14 S8): the hero's missile of <spell> launched at the NPC without a casting goal (built by hand, as before the hero's goal was saved in S9c), saved with F7
-        // after two frames of flight; the live missile flies to its end, F8 loads the save and the restored missile must be the saved one and end the same way, with the NPC's hit
-        // points the same.
-        async Task<object> SavedMissile(SessionSpellRecord spell)
-        {
-            if (session.QueryLife(npc).View?.Status is { } was && (was.HitPoints != npcStart || was.IsDead))
-                session.Heal(session.Version, npc, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
-            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = 1000 });
-            if (!scaled) { _areaSmokeTime *= 20; scaled = true; }
-            _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
-            var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-289-").FullName;
-            _saveLibraryForSelfTest = new(saves);
-            void Frame()
-            {
-                _areaSmokeTime++;
-                SpellSmokeTick();
-                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-            }
-            int Hp() => session.QueryLife(npc).View!.Status.HitPoints;
-            try
-            {
-                var host = SpellCasterNow()!;
-                var attempt = host.CastAt(SessionSpellCaster.Hero, spell.Data.Number, target.Holder.Entity, SpellLocation.None);
-                Require(attempt is { Outcome: SpellCastAttemptOutcome.Started, RunId: not null }, $"the missile spell {spell.Data.Number} cast at the NPC: {attempt.Outcome}");
-                var run = attempt.RunId!.Value;
-                Require(host.StartGoal(run, CombatWorldOrNull() ?? NoSpellCombat.Instance).Outcome == SpellCastGoalOutcome.Started && host.LaunchMissile(run), "the cast launched its missile");
-                FlySpellMissile(host, SessionSpellCaster.Hero, HeroWorldCell()!.Value, run, spell.Data.Number, target.Holder.Entity, SpellLocation.None, SpellMissileArt(spell.Data.Number)!.Value, 0);
-                for (var frames = 0; frames < 2 && _spellMissiles.Count > 0; frames++) Frame();
-                Require(_spellMissiles.Count == 1 && _spellGoal is null, $"the missile to save flies ({_spellMissiles.Count} in flight, goal {_spellGoal?.Run})");
-                var entity = _spellMissiles[0].Entity;
-                QuickKey(Key.F7);
-                Require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved with a missile in flight: " + _quickSaveStatus);
-                var atSave = session.QueryMissile(entity);
-                var captured = session.Capture();
-                Require(atSave?.Flight is { } saved && saved.Run == run && captured.Flights.Missiles.SingleOrDefault()?.Entity == entity && captured.Spells.Runs.Any(r => r.Id == run),
-                    "the snapshot holds the missile, its flight and the spell run it releases");
-                var ends = _spellMissileEndsForSelfTest.Count;
-                for (var frames = 0; frames < 400 && _spellMissiles.Count > 0; frames++) Frame();
-                Require(_spellMissiles.Count == 0 && _spellMissileEndsForSelfTest.Count > ends, "the live missile ended");
-                var live = _spellMissileEndsForSelfTest[^1];
-                var liveHp = Hp();
-                var liveRun = session.QuerySpellRuns()[run]?.Action;
-                var running = _areaSession;
-                QuickKey(Key.F8);
-                if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-                Require(!ReferenceEquals(running, _areaSession) && _areaSession is not null, "F8 loaded a new session: " + _quickSaveStatus);
-                session = _areaSession!;
-                Require(session.QueryMissile(entity) == atSave, "after the load the missile is the saved one, its flight field for field");
-                Require(session.QueryGoals().RunsOf(entity).Length == 1 && session.QuerySpellRuns()[run] is { Action: SpellRunAction.Begin }, "after the load its run and the waiting spell run are there");
-                ends = _spellMissileEndsForSelfTest.Count;
-                for (var frames = 0; frames < 400 && (_spellMissileEndsForSelfTest.Count == ends || _spellMissiles.Count > 0); frames++) Frame();
-                Require(_spellMissiles.Count == 0 && _spellMissileEndsForSelfTest.Count > ends, "the restored missile ended");
-                var restored = _spellMissileEndsForSelfTest[^1];
-                Require(restored == live && Hp() == liveHp && session.QuerySpellRuns()[run]?.Action == liveRun,
-                    $"the restored missile ends as the live one ({restored} hp {Hp()} run {session.QuerySpellRuns()[run]?.Action}, live {live} hp {liveHp} run {liveRun})");
-                Require(session.QueryMissiles().Count == 0, "nothing is left in flight");
-                GD.Print($"ARC-DEV-289 native-smoke saved-missile PASS map={_readyMapName} spell={spell.Data.Number} end={live.End} legs={live.Legs} steps={live.Steps} hp={liveHp}");
-                return new { Spell = spell.Data.Number, live.End, live.Legs, live.Steps, Hp = liveHp };
-            }
-            finally
-            {
-                _saveLibraryForSelfTest = null; _quickKeys.Reset();
-                try { System.IO.Directory.Delete(saves, recursive: true); } catch (System.IO.IOException) { }
-            }
-        }
-
-        // ARC-DEV-318 (MIG14 S9c): the hero's cast saved in its play. Two casts of <spell> at the NPC (the second queued beneath the first; a missile spell is cast once), F7 while the first goal 27
-        // is at <node> (2: waiting for its action frame; 3: released, in its rest); the live goals play to their end, F8 loads the save, and the restored goal with its queue must play the same way: the queued cast starts once, the NPC's hit
-        // points, the hero's fatigue and the random draws are the live ones. The NPC is raised as soon as it is down, the same way in both runs.
-        async Task<object> SavedCast(SessionSpellRecord spell, int node)
-        {
-            if (session.QueryLife(npc).View?.Status is { } was && (was.HitPoints != npcStart || was.IsDead))
-                session.Heal(session.Version, npc, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
-            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = 1000 });
-            _worldActor.TurnedFacing = null;
-            if (!scaled) { _areaSmokeTime *= 20; scaled = true; }
-            _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
-            var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-318-").FullName;
-            _saveLibraryForSelfTest = new(saves);
-            void Frame()
-            {
-                _areaSmokeTime++;
-                SpellSmokeTick();
-                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-            }
-            (int Starts, int Hp, int Fatigue, long Draws, int Frames, bool Ended) PlayOut(int? waiting)
-            {
-                var starts = _spellQueuedStarts;
-                var frames = 0; var ended = false; var killed = false;
-                for (; frames < 800 && (_spellGoal is not null || HeroRunsHost()?.CastRun is not null); frames++)
-                {
-                    if (session.QueryLife(npc).View?.Status is { IsActive: false })
-                    {
-                        killed = true;
-                        session.Heal(session.Version, npc, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
-                        PublishWorldSelection();
-                    }
-                    // ARC-MAGIC-1399 (QC7): the kill of the target by the first cast ends the run queued on it before its goal starts; a run gone with the target alive is no such case.
-                    if (killed && waiting is { } w && _spellQueuedStarts == starts && session.QuerySpellRuns()[w] is null) ended = true;
-                    Frame();
-                }
-                for (var flying = 0; flying < 400 && _spellMissiles.Count > 0; flying++) Frame();
-                Require(_spellGoal is null && _spellQueue.Count == 0 && HeroRunsHost()?.CastRun is null && _spellMissiles.Count == 0, $"the casts ended after {frames} frames");
-                return (_spellQueuedStarts - starts, session.QueryLife(npc).View!.Status.HitPoints, session.QueryHeroLife()!.Status.Fatigue, session.QueryRandom().Draws, frames, ended);
-            }
-            try
-            {
-                var queue = SpellMissileArt(spell.Data.Number) is null;
-                CastSpell(spell.Data.Number, target.Holder.Entity, SpellLocation.None);
-                Require(_spellGoal is { } goal, "the cast to save plays: " + _spellNotice);
-                var run = _spellGoal!.Run;
-                int? queued = null;
-                if (queue)
-                {
-                    CastSpell(spell.Data.Number, target.Holder.Entity, SpellLocation.None);
-                    Require(_spellQueue.Count == 1 && HeroRunsHost()?.CastRun?.Frames.Length == 2, "the second cast is queued beneath the first on the table: " + _spellNotice);
-                    queued = _spellQueue[0].Run;
-                }
-                bool AtNode() => HeroRunsHost()?.CastRun?.Top is { Goal: GoalType.AttemptSpell } top && top.Node == node && top.SpellRun == run;
-                for (var frames = 0; frames < 200 && !AtNode(); frames++) Frame();
-                Require(AtNode() && _spellGoal is { } at && at.Released == (node >= 3), $"the goal is at node {node} (released {_spellGoal?.Released})");
-                QuickKey(Key.F7);
-                Require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved while the hero casts: " + _quickSaveStatus);
-                var captured = session.Capture();
-                Require(captured.Goals.Runs.Count(r => r.Owner == SessionSpellCaster.Hero && r.Frames.Length == (queue ? 2 : 1)) == 1
-                    // After the release (node 3) the playing run began and an instant one is freed already: only a run still there is saved.
-                    && captured.Spells.Runs.Any(r => r.Id == run) == (session.QuerySpellRuns()[run] is not null) && (node >= 3 || captured.Spells.Runs.Any(r => r.Id == run))
-                    // The queued run is saved while it lives; a kill by the released cast already ended it (ARC-MAGIC-1399, QC7).
-                    && (queued is not { } q || captured.Spells.Runs.Any(r => r.Id == q) == (session.QuerySpellRuns()[q] is not null) && (node >= 3 || session.QuerySpellRuns()[q] is not null)),
-                    "the snapshot holds the hero's casting run, its queue and their spell runs");
-                var live = PlayOut(queued);
-                // ARC-MAGIC-1399 (QC7): a cast that kills its target ends the run queued on it, so its goal does not start (see the cast stage's first part).
-                Require(live.Starts == (queue && !live.Ended ? 1 : 0), $"the live queued cast started once, unless the first killed the target ({live.Starts}, queued run ended {live.Ended})");
-                var running = _areaSession;
-                QuickKey(Key.F8);
-                if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-                Require(!ReferenceEquals(running, _areaSession) && _areaSession is not null, "F8 loaded a new session: " + _quickSaveStatus);
-                session = _areaSession!;
-                Require(HeroRunsHost()?.CastRun is { Top: { Goal: GoalType.AttemptSpell } held } run2 && held.Node == node && run2.Frames.Length == (queue ? 2 : 1), "after the load the hero's casting run is the saved one");
-                Frame();
-                Require(_spellGoal?.Run == run && _spellQueue.Count == (queue ? 1 : 0) && (queued is null || _spellQueue[0].Run == queued), $"the restored cast was adopted with its queue (goal {_spellGoal?.Run}, {_spellQueue.Count} queued)");
-                var restored = PlayOut(queued);
-                Require(restored with { Frames = 0 } == live with { Frames = 0 }, $"the restored casts play as the live ones: {restored}, live {live}");
-                GD.Print($"ARC-DEV-318 native-smoke saved-cast PASS map={_readyMapName} spell={spell.Data.Number} node={node} queued={queue} hp={live.Hp} fatigue={live.Fatigue} draws={live.Draws}");
-                return new { Spell = spell.Data.Number, Node = node, Queued = queue, live.Hp, live.Fatigue };
-            }
-            finally
-            {
-                _saveLibraryForSelfTest = null; _quickKeys.Reset();
-                try { System.IO.Directory.Delete(saves, recursive: true); } catch (System.IO.IOException) { }
-            }
-        }
 
         // One cast at the NPC through the pane, the cursor and the click, played to its end (and its missile's arrival); the NPC and
         // the hero's fatigue are restored first and the hero turned back, so a second cast finds them as the first did.
-        // ARC-MAGIC-019 (SU13): a spell without a missile is clicked twice, the second cast queued beneath the first.
         async Task<object> CastOnce(SessionSpellRecord spell)
         {
             lastPressed = spell.Data.Number;
-            var queue = SpellMissileArt(spell.Data.Number) is null;
             if (session.QueryLife(npc).View?.Status is { } was && (was.HitPoints != npcStart || was.IsDead))
                 session.Heal(session.Version, npc, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
             session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = 1000 });
-            var heroBefore = session.QueryHeroLife()!.Status;
-            var npcBefore = session.QueryLife(npc).View!.Status.HitPoints;
             _worldActor.TurnedFacing = null;
 
             // M opens the pane with the spell; pressing it opens the cursor (or, for a spell cast at once, would cast).
@@ -286,10 +115,11 @@ public partial class ViewerToolsApp
             Require(hover == AreaHoverAction.Cast && _hoverCursor == Godot.Input.CursorShape.Cross, $"cast hover {hover} cursor {_hoverCursor}");
 
             var casts = _spellCasts;
-            var timings = _castTimingsForSelfTest.Count; _eyeCandyDrawnForSelfTest.Clear();
+            _eyeCandyDrawnForSelfTest.Clear(); _spellMissilesDrawnForSelfTest.Clear();
             var logStart = _spellCaster!.Log.Count;
             if (!scaled) { _areaSmokeTime *= 20; scaled = true; }
             _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            var heroCell = HeroWorldCell()!.Value;
             AreaSmokeClick(point);
             Require(_spellCasts == casts + 1, "the click cast: " + _spellNotice);
             // The targeting cursor stays open after a cast (SU9), and so does its art.
@@ -297,136 +127,24 @@ public partial class ViewerToolsApp
             Require(_spellTargeting is not null && CursorShownForSelfTest?.Art == AreaCursorArt.Spell, $"the spell cursor stays after the cast: {CursorShownForSelfTest}");
             Require(TargetModeOpen(InterfaceMode.SpellTarget) && TargetsMatchStack, $"mode 1 stays on the stack after the cast: {StackText()}");
             Require(_spellGoal is not null, "the casting goal plays: " + _spellNotice);
-            var run = _spellGoal!.Run;
-            var missileArt = SpellMissileArt(spell.Data.Number);
-            var missileEnds = _spellMissileEndsForSelfTest.Count;
-            _spellMissilesDrawnForSelfTest.Clear();
-            // ARC-MAGIC-019 (SU13): a second click while the goal plays queues a second cast beneath it, which plays once the first ends.
-            var queuedStarts = _spellQueuedStarts; var failedAtStart = _spellTargetFailedAtStart;
-            int? second = null;
-            if (queue)
-            {
-                AreaSmokeClick(point);
-                Require(_spellCasts == casts + 2 && _spellQueue.Count == 1 && _spellGoal?.Run == run, "the second click queued a cast: " + _spellNotice);
-                second = _spellQueue[0].Run;
-            }
-            // ARC-DEV-183: the casting goal is a run of the table, whose first step (the start and the turn) comes with the next tick.
-            _areaSmokeTime++; SpellSmokeTick();
-            WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-            // ARC-MAGIC-018: the facing turn toward the NPC (0x42C850).
-            var heroCell = HeroWorldCell()!.Value;
-            var npcCell = new CellCoord(checked((int)target.Row.WorldX!.Value), checked((int)target.Row.WorldY!.Value));
-            var rotation = LineOfFireRules.Rotation(heroCell, npcCell);
-            Require(_worldActor.TurnedFacing?.Octant == DiagnosticGridActor.Octant((NeighborDirection)rotation) && _worldActor.State.Facing == _worldActor.TurnedFacing?.Octant,
-                $"the hero turned toward the NPC: rotation {rotation}, turned {_worldActor.TurnedFacing}, drawn {_worldActor.State.Facing}");
-            var frames = 0;
-            var revived = false;
-            for (; frames < 800 && _spellGoal is not null; frames++)
-            {
-                // The first cast may kill the NPC (the one with the fewest hit points): it is raised while the queued goal waits, which keeps it alive for the
-                // script cast below; the kill has ended the queued run already (ARC-MAGIC-1399, QC7), so that goal then starts with no run. A surviving target lets the queued goal play
-                // (ARC-DEV-318: the queued goal is the frame beneath the first on the table, which starts it in the step the first pops).
-                if (second is { } waiting && _spellQueue.Any(q => q.Run == waiting) && session.QueryLife(npc).View?.Status is { IsActive: false })
-                {
-                    session.Heal(session.Version, npc, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
-                    PublishWorldSelection();
-                    revived = true;
-                }
-                _areaSmokeTime++;
-                // ARC-DEV-143: the component's eye candy is a run of the table, which steps on the animation clock.
-                SpellSmokeTick();
-                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-            }
-            Require(_spellGoal is null && _spellQueue.Count == 0, $"the goals ended after {frames} frames");
-            // ARC-MAGIC-1399 (QC7): a first cast that kills its target ends every queued run on it by event, which pays the run's BEGIN cost once and frees it, so the queued goal
-            // starts with no run and is refused; a target that survives lets the queued goal play. The weakest NPC of a map (a rat) dies of one cast, the others survive it.
-            var queuedPlayed = false;
-            if (second is { } queued)
-            {
-                queuedPlayed = _spellQueuedStarts == queuedStarts + 1;
-                Require(queuedPlayed != revived, revived
-                    ? "the first cast killed the target, so its queued cast ended with it and its goal did not start: " + _spellNotice
-                    : "the queued cast's goal started after the first: " + _spellNotice);
-                Require(session.QuerySpellRuns()[queued] is null, "the queued instant run is freed");
-            }
-            // ARC-MAGIC-018: a missile flies on after the goal until it arrives.
-            var flying = 0;
-            for (; flying < 400 && _spellMissiles.Count > 0; flying++)
-            {
-                _areaSmokeTime++;
-                SpellSmokeTick();
-                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-            }
-            Require(_spellMissiles.Count == 0, $"the missile arrived within {flying} frames");
-            string missileNote = "none";
-            if (missileArt is not null)
-            {
-                Require(_spellMissileEndsForSelfTest.Count > missileEnds || _spellMissileEndsForSelfTest.Count == 16, "the spell launched a missile");
-                var end = _spellMissileEndsForSelfTest[^1];
-                var leg = SpellMissileRules.Leg(heroCell, npcCell).Flight;
-                Require(end.Run == run && end.End == "arrived" && end.Legs == 1 && end.Steps == (leg?.Samples.Count ?? 0),
-                    $"the missile flew one leg of {leg?.Samples.Count} steps to the NPC and arrived: {end}");
-                var faced = ProjectileRules.FacedArt(missileArt.Value, ProjectileRules.Direction(heroCell, npcCell));
-                Require(faced is { } f && _spellMissilesDrawnForSelfTest.Contains(f), $"the missile was drawn faced toward the NPC: 0x{faced:X8}");
-                missileNote = $"{end.Steps} steps, {flying} frames after the goal";
-            }
-            else Require(_spellMissileEndsForSelfTest.Count == missileEnds, "a spell without a missile art launches none");
-            // ARC-MAGIC-017: the cast entry's eye candy timed the goal and was drawn on the hero.
+            var timed = false;
+            var frames = PlayOut(() => timed |= _spellGoal is { Animation.Immediate: false });
+            Require(timed, "the viewer's cast eye candy times the casting goal");
+
+            // The cast eye candy was drawn on the hero, and a component's on its target.
             var castEntry = SpellEyeCandyRules.EntryIndex(spell.Data.Number, SpellEyeCandyRules.Cast);
-            var goals = queuedPlayed ? 2 : 1;
-            var untimed = _spellTargetFailedAtStart - failedAtStart;
-            Require(_castTimingsForSelfTest.Count == Math.Min(timings + goals, 16) && untimed == 0, $"the goals recorded their eye-candy timing ({untimed} ended before it)");
-            var timing = _castTimingsForSelfTest[^1];
-            var entry = EyeCandyTable?.At(castEntry);
-            Require(entry?.Art is { } && !timing.Immediate, $"the spell's cast eye candy plays: {_spellData?.EyeCandyDetail}, entry art {entry?.Art}");
             Require(_eyeCandyDrawnForSelfTest.Contains(castEntry), "the cast eye candy was drawn on the hero");
-            var parts = PartsOf(entry!.Flags);
-            var (clip, back, pace) = EyeCandyClips(entry.Art!.Value, parts);
-            var expected = new CastEyeCandyAnimation(clip, back, parts.TimesRelease, 0, pace);
-            long? expectedRelease = null;
-            // ARC-MAGIC-018: a launch waits one pace before the goal's next step (0x4246E0).
-            expected.Advance(long.MaxValue / 4, () => { expectedRelease = expected.DueMs; expected.PaceAfterRelease = missileArt is not null; return true; });
-            var expectedEnd = expected.DueMs;
-            Require(expectedRelease is { } due ? timing.ReleaseMs >= due && timing.ReleaseMs < due + 50 : timing.ReleaseMs == timing.EndMs,
-                $"the release came at the eye candy's action frame: {timing.ReleaseMs} ms, expected {expectedRelease} ms (clip {clip})");
-            Require(timing.EndMs >= expectedEnd && timing.EndMs < expectedEnd + 50, $"the goal ended after the eye candy: {timing.EndMs} ms, expected {expectedEnd} ms");
-            var log = _spellCaster!.Log.Skip(logStart).ToArray();
-            foreach (var added in log.Where(e => e.Kind == SpellCastEventKind.EyeCandyAdded))
+            foreach (var added in _spellCaster!.Log.Skip(logStart).Where(e => e.Kind == SpellCastEventKind.EyeCandyAdded))
                 if (EyeCandyTable?.At(added.Value) is { Art: { } } shown && SpellEyeCandyRules.Plays((shown.Flags & SpellEyeCandyFlags.Animates) != 0, PartsOf(shown.Flags)))
                     Require(_eyeCandyDrawnForSelfTest.Contains(added.Value), $"the component's eye candy {added.Value} was drawn on {added.Object}");
-            Require(_spellTargeting is not null, "the cursor stays open after the cast (SU9)");
-            var paid = log.Where(e => e.Kind == SpellCastEventKind.FatiguePaid).Sum(e => e.Value);
-            var damaged = log.Where(e => e.Kind == SpellCastEventKind.Damaged && e.Object == target.Holder.Entity).Sum(e => e.Value);
-            var resisted = log.Any(e => e.Kind == SpellCastEventKind.Resisted && e.Object == target.Holder.Entity);
-            var heroAfter = session.QueryHeroLife()!.Status;
-            var npcAfter = session.QueryLife(npc).View!.Status.HitPoints;
-            Require(paid > 0 && heroAfter.Fatigue < heroBefore.Fatigue, $"the cast cost fatigue: paid {paid}, {heroBefore.Fatigue} -> {heroAfter.Fatigue}");
-            // Each cast pays once: at its own BEGIN, or, for a queued cast whose target died first, when the kill ends its run (QC7).
-            Require(log.Count(e => e.Kind == SpellCastEventKind.FatiguePaid) == (queue ? 2 : 1), "each cast paid once (SU13, QC7)");
-            Require(!Damaging(spell) || resisted || damaged > 0 && (revived || npcAfter == npcBefore - damaged) || npcAfter <= 0,
-                $"the NPC resists or takes the damage: damaged {damaged}, resisted {resisted}, hp {npcBefore} -> {npcAfter}");
-            Require(session.QuerySpellRuns()[run] is null, "the instant run is freed");
+            if (SpellMissileArt(spell.Data.Number) is { } missileArt)
+            {
+                var npcCell = new CellCoord(checked((int)target.Row.WorldX!.Value), checked((int)target.Row.WorldY!.Value));
+                var faced = ProjectileRules.FacedArt(missileArt, ProjectileRules.Direction(heroCell, npcCell));
+                Require(faced is { } f && _spellMissilesDrawnForSelfTest.Contains(f), $"the missile was drawn faced toward the NPC: 0x{faced:X8}");
+            }
             RefreshAreaStatus();
             Require(GetSelfTestSnapshot().Hud.Contains("M spells", StringComparison.Ordinal), "the status line shows the spell state");
-
-            // ARC-DEV-244 (GT183/GT184): a script's free cast by the PC at the NPC (the script host's request for caster = the PC): no cost is paid, the run is free, and the same casting goal plays.
-            session.Heal(session.Version, npc, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
-            var scriptCasts = _spellCasts; var scriptLog = _spellCaster!.Log.Count;
-            var scriptAnswer = CastByScriptAsHero(target.Holder.Entity, spell.Data.Number, free: true, unresistable: false);
-            Require(_spellCasts == scriptCasts + 1 && _spellGoal is not null, $"the script's cast by the PC started a casting goal: {scriptAnswer} {_spellNotice}");
-            var scriptRun = _spellGoal!.Run;
-            Require((session.QuerySpellRuns()[scriptRun]!.Flags & SpellRunFlags.Free) != 0, "the script's run is free");
-            var scriptFrames = 0;
-            for (; scriptFrames < 800 && (_spellGoal is not null || _spellMissiles.Count > 0); scriptFrames++)
-            {
-                _areaSmokeTime++;
-                SpellSmokeTick();
-                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-            }
-            Require(_spellGoal is null && _spellMissiles.Count == 0, $"the script's casting goal ended after {scriptFrames} frames");
-            Require(!_spellCaster.Log.Skip(scriptLog).Any(e => e.Kind == SpellCastEventKind.FatiguePaid), "a free cast pays no fatigue at its BEGIN");
-            Require(session.QuerySpellRuns()[scriptRun] is null, "the script's instant run is freed");
-            GD.Print($"ARC-DEV-244 cast script-by-pc spell={spell.Data.Number} answer={scriptAnswer} frames={scriptFrames}");
 
             _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = point });
             Require(_spellTargeting is null && !TargetModeOpen(InterfaceMode.SpellTarget) && _interfaceWindows.Stack.Depth == 1 && TargetsMatchStack,
@@ -434,12 +152,23 @@ public partial class ViewerToolsApp
             InventoryKey(Key.M);
             Require(_spellPane is { Shown: false }, "M hides the pane");
             HoverReleaseForSelfTest();
-            return new {
-                Spell = spell.Data.Number, Cost = spell.Data.Cost, Frames = frames, Queued = second, Revived = revived, Paid = paid,
-                Fatigue = $"{heroBefore.Fatigue}->{heroAfter.Fatigue}", HitPoints = $"{npcBefore}->{npcAfter}", Damaged = damaged, Resisted = resisted,
-                Log = string.Join(",", log.Select(e => e.Kind)), Hover = hover.ToString(),
-                EyeCandy = $"release {timing.ReleaseMs} end {timing.EndMs} drawn {string.Join("/", _eyeCandyDrawnForSelfTest.Order())}",
-                Turn = rotation, Missile = missileNote };
+            return new { Spell = spell.Data.Number, Frames = frames, Hover = hover.ToString(), Drawn = string.Join("/", _eyeCandyDrawnForSelfTest.Order()) };
+        }
+
+        // The casting goal, then its missile.
+        int PlayOut(Action? each = null)
+        {
+            var frames = 0;
+            for (; frames < 800 && (_spellGoal is not null || _spellMissiles.Count > 0); frames++)
+            {
+                _areaSmokeTime++;
+                // ARC-DEV-143: the component's eye candy is a run of the table, which steps on the animation clock.
+                SpellSmokeTick();
+                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+                each?.Invoke();
+            }
+            Require(_spellGoal is null && _spellMissiles.Count == 0, $"the cast ended after {frames} frames");
+            return frames;
         }
 
         // ARC-UI-016: the weapon's spell pane, cast at the NPC through it with the weapon as the source.
@@ -461,8 +190,6 @@ public partial class ViewerToolsApp
                 session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = 1000 });
                 if (session.QueryLife(npc).View?.Status is { } was && (was.HitPoints != npcStart || was.IsDead))
                     session.Heal(session.Version, npc, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
-                var fatigue = session.QueryHeroLife()!.Status.Fatigue;
-                var charges = SpellCasterNow()!.Item(wielded.Entity)!.Charges;
                 InventoryKey(Key.M);
                 Require(_spellPane?.WeaponShownForSelfTest is { ButtonShown: true, Open: false } shut && shut.Item == wielded.Entity,
                     "M shows the weapon button: " + _spellPane?.WeaponShownForSelfTest);
@@ -475,24 +202,10 @@ public partial class ViewerToolsApp
                     "the slot opened the cursor with the weapon as the source: " + _spellNotice);
                 var point = await HoverPointAsync(this, commands[target.Row.Key]) ?? throw new InvalidOperationException("ARC-UI-016 smoke: target not visible");
                 HoverAtForSelfTest(point);
-                var logStart = _spellCaster!.Log.Count;
                 var casts = _spellCasts;
                 AreaSmokeClick(point);
                 Require(_spellCasts == casts + 1 && _spellGoal is not null, "the click cast from the weapon: " + _spellNotice);
-                var frames = 0;
-                for (; frames < 800 && (_spellGoal is not null || _spellMissiles.Count > 0); frames++)
-                {
-                    _areaSmokeTime++;
-                    SpellSmokeTick();
-                    WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-                }
-                Require(_spellGoal is null && _spellMissiles.Count == 0, $"the weapon's cast ended after {frames} frames");
-                var log = _spellCaster!.Log.Skip(logStart).ToArray();
-                var left = SpellCasterNow()!.Item(wielded.Entity)!.Charges;
-                Require(charges < 0 ? left == charges : left == charges - 1, $"the weapon paid a charge: {charges} -> {left}");
-                Require(charges < 0 || log.Any(e => e.Kind == SpellCastEventKind.ChargeSpent && e.Object == wielded.Entity), "the log shows the weapon's charge");
-                Require(log.All(e => e.Kind != SpellCastEventKind.FatiguePaid) && session.QueryHeroLife()!.Status.Fatigue == fatigue,
-                    "the hero paid no fatigue for the weapon's spell");
+                var frames = PlayOut();
                 _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = point });
                 Require(_spellTargeting is null, "a right click closes the weapon's cursor");
                 // ARC-UI-022: the weapon's spell on entry 1 (key 2): the wielded weapon goes straight to the activation (0x57C080).
@@ -518,8 +231,8 @@ public partial class ViewerToolsApp
                 Require(_spellPane is { Shown: false }, "M hides the pane");
                 HoverReleaseForSelfTest();
                 GD.Print($"ARC-UI-016 native-smoke item-pane PASS weapon={wielded.Entity} lent={_lentItemSpellsDetail} slot={slot} spell={spellNumber} "
-                    + $"charges={charges}->{left} frames={frames} log={string.Join(",", log.Select(e => e.Kind))}");
-                return new { Lent = _lentItemSpellsDetail, Slot = slot, Spell = spellNumber, Charges = $"{charges}->{left}", Frames = frames };
+                    + $"frames={frames}");
+                return new { Lent = _lentItemSpellsDetail, Slot = slot, Spell = spellNumber, Frames = frames };
             }
             finally
             {
@@ -545,28 +258,7 @@ public partial class ViewerToolsApp
             AreaSmokePlace(map, castStart!.Value);
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             PublishWorldSelection();
-            if (SpellMissileArt(spell!.Data.Number) is not null)
-                GD.Print($"ARC-MAGIC-019 cast smoke: spell {spell.Data.Number} has a missile, so the queued second cast is not checked here");
-            Require(SpellCasterNow() is { ItemTriggers: not null }, "the map's cast host is built with its item triggers");
-            var caster = _spellCaster!;
-            var lookup = NpcItemLookupCheck(session, caster, map.RuntimeMap);
-            var recorder = new RecordingItemTriggers(caster.ItemTriggers!, caster);
-            caster.ItemTriggers = recorder;
-            var heroWorn = session.QueryEquipment().Worn.Count;
-            var npcWorn = _spellCastMap!.WornItems(target.Holder.Entity).Count;
-            var triggersLog = caster.Log.Count;
-            object first;
-            try { first = await CastOnce(spell!); }
-            finally { caster.ItemTriggers = recorder.Inner; }
-            Require(ReferenceEquals(_spellCaster, caster), "the cast host was not rebuilt during the first cast");
-            var damage = caster.Log.Skip(triggersLog).Where(e => e.Kind == SpellCastEventKind.Damaged && e.Object == target.Holder.Entity).Sum(e => e.Value);
-            var npcCalls = recorder.Calls.Where(c => c.Holder != SessionSpellCaster.Hero).ToArray();
-            Require(npcCalls.All(c => c.Holder == target.Holder.Entity && c.Known == c.Holder),
-                "every NPC item the cast's damage step walked is the target's and known as its: " + string.Join(";", npcCalls.Select(c => $"{c.Item}@{c.Holder}={c.Known}")));
-            Require(damage <= 0 || heroWorn + npcWorn == 0 || recorder.Calls.Count > 0,
-                $"a damage of {damage} with {heroWorn} hero and {npcWorn} NPC worn items walked them through the item triggers");
-            GD.Print($"ARC-UI-031 native-smoke item-triggers PASS map={map.RuntimeMap} {lookup} damage={damage} hero-worn={heroWorn} npc-worn={npcWorn} "
-                + $"calls={recorder.Calls.Count} npc-calls={npcCalls.Length} started={recorder.Calls.Sum(c => c.Started)}");
+            var first = await CastOnce(spell!);
             // ARC-MAGIC-018: a hero whose damaging spell has no missile also casts one that has (learned when it knows none).
             object? second = null;
             if (SpellMissileArt(spell!.Data.Number) is null)
@@ -576,7 +268,6 @@ public partial class ViewerToolsApp
                     && (r.Areas[0].Targets & 0x40) != 0 && !SpellUiRules.CastsAtOnce(r.Areas[0].Targets) && SpellMissileArt(r.Data.Number) is not null);
                 Require(missile is not null, "the hero knows a critter spell with a missile");
                 second = await CastOnce(missile!);
-                lastMissileSpell = missile!.Data.Number;
             }
             var weaponCast = await WeaponPaneCastAsync();
             // ARC-MAGIC-1128: a spell on an inventory item (spell 9) casts through the inventory window.
@@ -604,14 +295,9 @@ public partial class ViewerToolsApp
             await RunAreaMaintainBarSmokeAsync(session, target.Holder.Entity);
             // ARC-UI-027: the bar's art, its clicks and its right-button drag.
             await RunAreaHotkeyBarSmokeAsync(session, latest.Index);
-            // ARC-DEV-289 (MIG14 S8): a missile saved in flight flies on after F8 and ends as the live one did. Last, since the load replaces the session the stage holds.
-            var missileSpell = SpellMissileArt(spell!.Data.Number) is not null ? spell : records.FirstOrDefault(r => r.Data.Number == lastMissileSpell);
-            var savedMissile = missileSpell is null ? "NONE (no missile spell cast)" : await SavedMissile(missileSpell);
-            // ARC-DEV-318 (MIG14 S9c): the hero's cast saved in its play, with a queued cast beneath it.
-            var savedCast = new[] { await SavedCast(spell!, 2), await SavedCast(spell!, 3) };
             GD.Print("ARC-MAGIC-015 native-smoke cast PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                map.RuntimeMap, Target = target.Row.PrototypeNumber, Cast = first, MissileCast = second, WeaponCast = weaponCast, SavedMissile = savedMissile, SavedCast = savedCast,
-                Parity = "NOT_VERIFIED (spell UI, eye-candy timing and the missile read in the original executable; no original-runtime run)" }));
+                map.RuntimeMap, Target = target.Row.PrototypeNumber, Cast = first, MissileCast = second, WeaponCast = weaponCast,
+                Parity = "NOT_VERIFIED (spell UI read in the original executable; no original-runtime run)" }));
         }
         finally
         {
@@ -628,54 +314,6 @@ public partial class ViewerToolsApp
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
             _worldFocused = focused; RestoreWorldTestTime(testTime);
         }
-    }
-
-    // ARC-UI-031 smoke: every item an NPC of the map holds that reads as an item is the cast host's as its NPC's, at the NPC's location
-    // with the inventory flag (when the NPC is a map object); throws with the first that is not.
-    private string NpcItemLookupCheck(GameSessionOwner session, SessionSpellCaster caster, int runtimeMap)
-    {
-        int holders = 0, items = 0, placed = 0;
-        foreach (var holder in session.QueryMapInventory(new(runtimeMap))!.Holders.Where(h => h.Kind == SessionHolderKind.Npc))
-        {
-            holders++;
-            var at = caster.Facts(holder.Entity)?.Location;
-            foreach (var item in holder.Items.Where(i => _combatHost!.Fields(runtimeMap, i.Entity)?.Item is not null && !session.IsItemDestroyed(i.Entity)))
-            {
-                items++;
-                if (caster.Item(item.Entity)?.Holder is var known && known != holder.Entity)
-                {
-                    GD.Print($"ARC-UI-031 cast smoke FAIL: item {item.Entity} of {holder.Entity} is known as {known ?? "nothing"}");
-                    throw new InvalidOperationException("AREA_CAST_SMOKE_FAILED");
-                }
-                if (at is not { } location) continue;
-                var facts = caster.Facts(item.Entity);
-                if (facts?.Location != location || (facts.ObjectFlags & SpellTargetObject.Inventory) == 0)
-                {
-                    GD.Print($"ARC-UI-031 cast smoke FAIL: item {item.Entity} of {holder.Entity} stands at {facts?.Location} flags {facts?.ObjectFlags}, its holder at {location}");
-                    throw new InvalidOperationException("AREA_CAST_SMOKE_FAILED");
-                }
-                placed++;
-            }
-        }
-        return $"npcs={holders} npc-items={items} placed={placed}";
-    }
-
-    // ARC-UI-031 smoke: the cast host's item triggers with each executor call recorded (its item, holder, the holder the cast host knows
-    // the item as, and the runs it started).
-    private sealed class RecordingItemTriggers(ISessionItemTriggers inner, SessionSpellCaster caster) : ISessionItemTriggers
-    {
-        public ISessionItemTriggers Inner { get; } = inner;
-        public List<(string Item, string Holder, string? Known, int Started)> Calls { get; } = [];
-        public bool Supports(string item) => Inner.Supports(item);
-        public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null)
-        {
-            var known = caster.Item(item)?.Holder;
-            var result = Inner.Fire(eventMask, item, holder, other, tile, runOther);
-            Calls.Add((item, holder, known, result.Spells.Count(spell => spell.Outcome == SessionItemSpellOutcome.Started)));
-            return result;
-        }
-        public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) => Inner.Withdraw(eventMask, item, holder);
-        public SessionItemTriggerResult Remove(string item, string holder) => Inner.Remove(item, holder);
     }
 
     // ARC-UI-022 smoke: a key down and up through the WORLD keyboard route, with Ctrl or Shift held.

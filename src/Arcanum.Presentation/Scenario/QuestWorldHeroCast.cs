@@ -7,7 +7,7 @@ using Arcanum.World;
 namespace Arcanum.Presentation.Scenario;
 
 /// <summary>ARC-DEV-4421: one hero casting goal that popped after playing its cast eye candy: the waits the table was given and when the release came, from the goal's start.</summary>
-public sealed record QuestCastGoalEnd(int Run, int Spell, long PlannedReleaseMs, long PlannedEndMs, long? ReleasedAfterMs);
+public sealed record QuestCastGoalEnd(int Run, int Spell, long PlannedReleaseMs, long PlannedEndMs, long? ReleasedAfterMs, long? EndedAfterMs);
 
 /// <summary>
 /// ARC-DEV-4421: the hero's casting goal of the scenario kit, the viewer's own <see cref="AreaHeroCastGoals"/> over the kit's live side: the cast entry's eye candy times it (its art, no overlay is added and no slot is taken),
@@ -26,6 +26,15 @@ public sealed partial class QuestWorld
 
     /// <summary>A hero casting goal plays or waits, or the table still holds the hero's casting run.</summary>
     public bool HeroCasting => _heroCast is { Playing: not null } or { Queue.Count: > 0 } || Actions.Runs.CastRun is not null;
+
+    /// <summary>ARC-DEV-4773: the shared casting goal and its queue, for a scenario that reads what plays (the playing goal, the queued casts, the queued starts).</summary>
+    public AreaHeroCastGoals HeroCastState => HeroCasts;
+
+    /// <summary>The octant a casting goal last turned the hero to (0x42C850); null when none turned it.</summary>
+    public int? HeroTurnedOctant { get; private set; }
+
+    /// <summary>Clears <see cref="HeroTurnedOctant"/>, so the next goal's turn is read alone.</summary>
+    public void ForgetHeroTurn() => HeroTurnedOctant = null;
 
     // The viewer's ProcessAreaSpells each frame: the goal's guards and the eye candy's frames.
     private void TickHeroCast()
@@ -52,9 +61,8 @@ public sealed partial class QuestWorld
 
         public bool LaunchMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now)
         {
-            var start = world.HeroCell;
-            if (!caster.LaunchMissile(goal.Run)) return false;
-            world.Fly(caster, SessionSpellCaster.Hero, start, goal.Run, goal.Spell, goal.TargetObject, goal.TargetTile, art);
+            if (!world.SpellMissiles.LaunchHero(caster, world.HeroCell, goal.Run, goal.Spell, goal.TargetObject, goal.TargetTile, art)) return false;
+            world.MissileLaunches.Add(goal.Run);
             return true;
         }
 
@@ -66,7 +74,9 @@ public sealed partial class QuestWorld
         public void Turn(SpellFacing? facing)
         {
             if (facing is not { Kind: SpellFacingKind.Turned } turned) return;
-            world.Actions.SetTurnedFacing(DiagnosticGridActor.Octant((NeighborDirection)turned.Rotation), ((AreaGridSession)world.Hero.Session!).State.Facing);
+            var octant = DiagnosticGridActor.Octant((NeighborDirection)turned.Rotation);
+            world.HeroTurnedOctant = octant;
+            world.Actions.SetTurnedFacing(octant, ((AreaGridSession)world.Hero.Session!).State.Facing);
         }
 
         public void FlushLog(string? lead) { }
@@ -74,6 +84,6 @@ public sealed partial class QuestWorld
         public void Notice(string text) { }
         public void Refresh() { }
         public void Trace(string line) => world.HeroCastTrace.Add(line);
-        public void Popped(HeroCastGoal goal) => world.HeroCastGoalEnds.Add(new(goal.Run, goal.Spell, goal.PlannedReleaseMs, goal.PlannedEndMs, goal.ReleasedMs - goal.StartMs));
+        public void Popped(HeroCastGoal goal) => world.HeroCastGoalEnds.Add(new(goal.Run, goal.Spell, goal.PlannedReleaseMs, goal.PlannedEndMs, goal.ReleasedMs - goal.StartMs, world._hostMs - goal.StartMs));
     }
 }

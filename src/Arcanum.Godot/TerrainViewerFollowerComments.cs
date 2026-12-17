@@ -41,38 +41,27 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-AI-1527 follower-line speaker={entity} {what} nothing said (no conversation host)");
             return;
         }
-        var speaker = talk.Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == entity);
-        if (speaker is null)
+        var bark = AreaFollowerSpeech.Say(talk, CanSpeak, session, entity, refusesFightOrFlee, say);
+        if (bark.Refusal != AreaBarkRefusal.None)
         {
-            GD.Print($"ARC-AI-1527 follower-line speaker={entity} {what} nothing said (not a speaker of the map)");
+            var why = bark.Refusal == AreaBarkRefusal.NotSpeaker ? "not a speaker of the map" : "cannot speak";
+            GD.Print($"ARC-AI-1527 follower-line speaker={entity} {what} nothing said ({why})");
+            if (bark.TurnsToListener && listener is not null) FaceListenerOf(entity, listener);
             return;
         }
-        // ARC-UI-2085 (0x4AD800 with flag 0): the whole test, whose refusals are a fight or flight (2) and a refused level-2 interrupt (3) and which interrupts the speaker's runs; flag 1 is the head and the fatigue.
-        var canSpeak = refusesFightOrFlee ? DialogStartCanSpeak(speaker) == CanSpeakRules.Free : FollowerCanSpeak(session, speaker, entity);
-        if (!canSpeak)
-        {
-            GD.Print($"ARC-AI-1527 follower-line speaker={entity} {what} nothing said (cannot speak)");
-            if (listener is not null) FaceListenerOf(entity, listener);
-            return;
-        }
-        var line = say(talk, speaker);
+        var line = bark.Line;
         var text = line?.Text;
-        _followerLinesSaid += text is null ? 0 : 1;
         // ARC-AI-1640: the voice starts with the float; a line without one leaves a playing voice alone (0x5688D0 does nothing for -1).
         if (line is { Voice: >= 0 } && _audio is not null)
             ExecuteVoice(new(DialogVoiceCommandKind.Play, line.Voice), line.ListenerGender is { } gender ? (gender == DialogPcGender.Female ? SpeechGender.Female : SpeechGender.Male) : SpeechGender.Female);
         GD.Print($"ARC-AI-1527 follower-line speaker={entity} {what} listener={listener ?? "-"} said={(text is null ? "nothing" : text)}");
         // The line pick found nothing (a range without an entry, a refused roll): the original's display still turns the speaker to its listener.
-        if (text is null && listener is not null) FaceListenerOf(entity, listener);
+        if (bark.TurnsToListener && listener is not null) FaceListenerOf(entity, listener);
     }
-
-    private protected int _followerLinesSaid;
 
     /// <summary>ARC-SCRIPT-4308: the can-speak test (0x4AD800), shared with the headless quest kit (<see cref="AreaCanSpeak"/>): the talk start, the follower lines and the barter cycle ask it here.</summary>
     private AreaCanSpeak CanSpeak => _canSpeak ??= new(() => _areaSession, () => _combatHost, AreaAiHostNow, SpeakerDead, key => _areaCompanions?.InterruptGoals(key));
     private AreaCanSpeak? _canSpeak;
-
-    private bool FollowerCanSpeak(GameSessionOwner session, AreaSpeaker speaker, string entity) => CanSpeak.FollowerFree(session, speaker, entity);
 
     private CanSpeakFacts SpeakerCanSpeakFacts(GameSessionOwner session, AreaSpeaker speaker, string entity) => CanSpeak.Facts(session, speaker, entity);
 

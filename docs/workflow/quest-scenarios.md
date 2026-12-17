@@ -338,6 +338,7 @@ gives it the casting goal shared with the viewer (`AreaHeroCastGoals`, ARC-DEV-4
 | --- | --- | --- |
 | `QuestScenarioAiReactRealDataTests` (town) | `ai-react` | an aggressive missile spell from range: COMBAT_FOCUS on the hero at the hit, the immediate AI pass, the reaction within 10 s of game time, the witnesses' FLEE |
 | `QuestScenarioScriptHooksRealDataTests` (town) | none (the hooks have no stage) | a lock spell near a guard calls the guard witnesses; a witness runs its catching-thief script through the AI scene's hook |
+| `QuestScenarioAiCastRealDataTests` (Crash Site) | `ai-cast` | an NPC caster chooses and plays a spell, casts a missile spell that flies from it and arrives, script casts with and without a caster, a script's damage, heal, object and ground-item damage, a healing potion drunk at the heal step, and a casting goal saved in its play that launches the same missile after a quick load (ARC-DEV-4765) |
 | `QuestScenarioAiCastPassRealDataTests` (Crash Site) | `ai-cast-pass` | every AI-list spell cast by an NPC settles, and the hero's cast through its casting goal, which ends for every spell, the release within two frames of the action frame (ARC-DEV-4421); no run or missile left; BEGIN refusals explained; maintained spells keep run and slot |
 
 ## Spell ends and a radius spell (ARC-DEV-4421, viewer rules slice S5)
@@ -347,6 +348,29 @@ gives it the casting goal shared with the viewer (`AreaHeroCastGoals`, ARC-DEV-4
 | `QuestScenarioSpellEndRealDataTests` (Crash Site) | `spell-end` | an NPC's death, and its knock-out after it is raised and casts again, end its run within ten frames and take its eye candy off the hero |
 | `QuestScenarioCastMultiRealDataTests` (elven ruins) | `cast-multi` | a radius spell with a missile cast from a lent item at one of three animals hits each animal it reaches once, with one effect each, at least two of them; the hero's casting goal ends. The pane, cursor and click stay in the windowed `cast` stage |
 
+## Spell stat effects and body spells (ARC-DEV-4766, viewer rules slice S5)
+
+The missiles' lifecycle (launch, restore, ends), the holds a spell writes and the hero's equipment around a monster body are the shared `AreaSpellMissiles`, `AreaSpellHolds` and `AreaTraitEquipment` (`Arcanum.World`), used by the viewer and the kit.
+
+| Scenario | Retired windowed stage | Asserts |
+| --- | --- | --- |
+| `QuestScenarioSpellEffectsRealDataTests` (Crash Site) | `spell-effects` | spells 30 and 77 on the hero and 46 and 76 on an NPC add their effects, move the watched stat and a forced END brings every value back |
+| `QuestScenarioTraitRulesRealDataTests` (Crash Site) | none (the rule part of `trait-body`, whose drawn bodies stay windowed) | the polymorph flag on the click facts and the throw refusal, Body of Air refusing an attack with line 25, the four elemental bodies taking the worn items off and choosing them again in both END orders |
+
+The stages `summon-flash`, `summon-wall`, `summon-undead` and `created-scenery` stay windowed: they prove the drawn pieces and bodies, the eye candy and scenery animation that time them and the hover pick, none of which the kit runs (0.1 to 0.2 s each).
+
+## The hero's casts (ARC-DEV-4773, viewer rules slice S5)
+
+The game state of the windowed stage `cast`, over the Crash Site and the casting goal shared with the viewer (`AreaHeroCastGoals`). The kit's hero learns no spell: the cast host takes a cast of any spell, and the pane, which offers only the known ones, stays windowed.
+
+| Scenario | Retired part of `cast` | What it asserts |
+| --- | --- | --- |
+| `QuestScenarioCastRealDataTests` | the hero's turn, the eye candy's timing, the fatigue, damage or resist, the queued cast | a damaging spell (cast twice, the second queued) and a missile spell: the turn, release and end waits at the cast eye candy's action and last frame, each cast paying once, the NPC items in the cast host's lookup and item triggers, the missile's one leg |
+| (same class) | the script cast by the PC, the weapon's charge | a free script cast plays the same goal and pays nothing; a weapon's spell pays a charge and no fatigue |
+| (same class) | the missile and the casts saved and loaded (goal nodes 2 and 3) | each ends after the load as the live one |
+
+`cast` stays windowed for the pane, cursor, click, drawn eye candy and missile, the weapon pane, keys, the inventory-item cast and the maintain and hotkey bars.
+
 ## AI objects and route NPCs (ARC-DEV-4733, viewer rules slice S4)
 
 The objects an NPC can fight are read by the shared `AreaAiObjects` (object facts with the busted state, and the object its attack strikes), over the cast host's map (`UseSpells`); `NpcObjectStrikes` lists every NPC strike on an object or a wall.
@@ -355,6 +379,8 @@ The objects an NPC can fight are read by the shared `AreaAiObjects` (object fact
 | --- | --- | --- |
 | `QuestScenarioNpcObjectRealDataTests` (town) | `npc-object` | the object's attack event gives a free NPC COMBAT_FOCUS on a scenery or container; its strikes damage it until it breaks; the focus and the attack goal on it are dropped; the hero is not struck |
 | `QuestScenarioNpcResidentRealDataTests` (town, `UseResidency`) | `npc-resident` | a route NPC starts a walk and moves three cells in 90 s of game time; after a quick save and load every recorded NPC stands on its saved cell |
+| `QuestScenarioAiFightRealDataTests` (Crash Site) | `ai` (ARC-DEV-4742) | a press on an NPC enters combat mode only once its first run attacks the hero; told of the hero's attack the animal walks up and bites; its place is session state; in combat mode it fidgets and uses a skill; the hero strikes it; it and the hero are knocked back; it backs off. The windowed `ai` stage keeps the drawn walk and attack frames, the pick of the moving body, the hover and click on the walked body, the status line, the combat-exit inputs, the pushed ground item and the view's hold on a pushed hero |
+| `QuestScenarioAiFollowerRealDataTests` (Crash Site, Virgil) | `ai-follower` (ARC-DEV-4742) | the follower heals the hurt hero with an item, fights the hero's victim, backs off and attacks on order with its acknowledgement, says the near-death line for a hit and a burn step, is cursed into a free NPC the host keeps and can push; a led NPC without a dialog follows. The windowed `ai-follower` stage keeps the drawn attack frames |
 
 ## Script stages and NPC doors (ARC-DEV-4734, viewer rules slice S4)
 

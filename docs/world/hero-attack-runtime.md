@@ -189,13 +189,21 @@ Viewer (AREA; since ARC-DEV-181 the hero's attack is goals 18 and 19 of the [goa
 view), walks when it fails (`walking to attack: no clear shot` when within range), and under Steamwoven stops the walk at a clear
 shot (`ARC-COMBAT-015 clear-shot stop`). The hit passes the line to the struck NPC as `LineOfFire`; a wall blocker is struck
 (`ARC-COMBAT-015 line-of-fire strikes wall=…`, `wall-hit`). The hero is drawn with the attack ART of its wielded weapon at that weapon slot's
-rate (since [ARC-RENDER-037](#weapon-art-arc-render-037)). Native smoke `ARC-COMBAT-015 native-smoke ranged PASS` (map mode after the
-object attack, or alone with `ARC_AREA_MAP_SMOKE_ONLY=ranged`): no kit holds a bow, so the stage lends the wielded kit weapon a
-bow's values (range 10, no ammunition) and restores it; from a cell 3..6 tiles from an NPC with a clear shot the attack starts
-without a walk and the check carries the range penalty and the line's cost as cover; from a cell 12..16 tiles away under
-Steamwoven the walk stops at a clear shot (`clear-shot stop`) and the hit runs from 2..10 tiles. The stage `ranged` also runs the
-object-attack stage before it, as the map battery does after the cast stage (the critical hit and the line of fire are headless,
-`QuestScenarioHeroStrikeRealDataTests`). A wall struck on the line has no
+rate (since [ARC-RENDER-037](#weapon-art-arc-render-037)).
+
+Since ARC-DEV-4761 the goal's decisions are `Arcanum.World`'s, called by the viewer and the quest kit alike (`AreaHeroBlows.cs`): the
+goal's state (`AreaHeroAttackGoal`), the object or wall click (`AreaHeroObjectClick.Decide`), the reach, target, approach and repeat
+tests (`AreaHeroAttackSteps`) and the blow on a critter, object, wall or the line's blocker (`AreaHeroBlows`); the viewer keeps the
+animation, the status lines, the floaters and the break steps (`IHeroStrikeLive`).
+
+Native smoke `ARC-COMBAT-015 native-smoke ranged PASS` (map mode, or alone
+with `ARC_AREA_MAP_SMOKE_ONLY=ranged`): no kit holds a bow, so the stage lends the wielded kit weapon a
+bow's values (range 10, no ammunition) and restores it; it keeps the drawn arrow (`ARC-COMBAT-016 native-smoke drawn-arrow`), the throws,
+the boomerang's throw ART and the throws from the cursor. The shot, the approach and the Shift click, the arrow's flight and arrival, the
+saved flight, the expert bow, the trap's shot and the boomerang's flight are headless (`QuestScenarioHeroShotRealDataTests`, ARC-DEV-4762,
+ARC-DEV-4774), as are the critical hit and the line of fire
+(`QuestScenarioHeroStrikeRealDataTests`) and the object, Shift+Alt and wall attacks
+(`QuestScenarioHeroAttackRealDataTests`). A wall struck on the line has no
 native observation: the goal's reach test admits only a clear line, so the viewer meets a wall blocker only when the line changed
 after it; the session tests cover the wall's shot.
 
@@ -228,10 +236,10 @@ hero, the companions on their live cells and the map's living NPCs in row order,
 and a strike resolves through the session with the same sounds, status line, death pose and drawn bodies as a hit at once
 (`projectile-end strike=… struck=…`). The projectile is drawn from its faced art at its tile, moved by its pixel offset along the
 line, its frame advanced once per step; each projectile keeps the session that holds its shot, and a map change, a reload (F8 or the load window) or the smoke's end gives the flights up (a strike the session refuses ends its shot there too). A companion the shot meets on the
-way is struck like any critter (RH6, ARC-COMBAT-2568). Native smoke `ARC-COMBAT-016 native-smoke projectile PASS` (in the ranged stage,
-with the lent bow and scenery art 0 as its projectile art): from the first cell each shot flies, a hit deals nothing at the shot and
-strikes its target on arrival, a miss never strikes its target, the arrow is drawn while it flies and the session keeps no shot
-afterwards, until a hit has landed and a miss has flown (at most 60 shots; the miss is reported, not required; ARC-COMBAT-2573: the hit chance is a seeded roll, 25 % at the hero's bow level, so the number of shots a hit takes depends on how many draws the earlier stages of the chain made, and twelve misses in a row appeared after unrelated changes; a critical miss that takes the bow ends the leg with `NONE`).
+way is struck like any critter (RH6, ARC-COMBAT-2568). `QuestScenarioHeroShotRealDataTests` (ARC-DEV-4762, `DAT_ROOT`): with the lent bow and
+scenery art 0 as its projectile art, from the first cell each shot flies, a hit deals nothing at the shot and strikes its target on arrival,
+a miss never strikes its target and the session keeps no shot afterwards, until a hit has landed and a miss has flown (at most 60 shots;
+ARC-COMBAT-2573: the hit chance is a seeded roll). That the arrow is drawn while it flies is the smoke's (`ARC-COMBAT-016 native-smoke drawn-arrow PASS`).
 
 Not ready: (the scale arc of a thrown non-weapon item, PF11, is the viewer's since ARC-UI-063),
 boomerangs (ARC-COMBAT-019; thrown weapons since [ARC-COMBAT-017](#thrown-weapons-arc-combat-017)), the AI alert, taunt and attack end at the strike (no AI), the weapon's miss scripts and the item event
@@ -262,11 +270,10 @@ frame's hit, the line of fire's blocker and the wall shot (`ARC-COMBAT-016 proje
 original's throw goal, which nothing repeats, TW1); the projectile
 flies to the thrown range, the ground does not draw the item while it flies, and at the strike or the flight's end the item lands
 on the projectile's tile (`ARC-COMBAT-017 thrown-landing`) and is drawn there; a flight given up leaves it on the hero's cell. It is
-picked up as any placed kit item and wielded again by hand. Native smoke `ARC-COMBAT-017 native-smoke throw PASS` (in the ranged
-stage, after the projectile check): the lent bow becomes a throwing dagger (melee skill, weight 15) with the same projectile art;
-each throw leaves the hand, lies hidden on the hero's cell while it flies, lands on the tile its projectile ended on, drawn and
-without decay, and is picked up and wielded again; at most 12 throws until one hits (a hit is reported, not required: the pre-made
-heroes barely train throwing, and the session's tests strike with one).
+picked up as any placed kit item and wielded again by hand. The throws of a lent throwing dagger (melee skill, weight 15) are
+headless (`QuestScenarioDefaultThrowRealDataTests`, ARC-DEV-4777; the decisions are `AreaDefaultThrow`): the click on a critter and
+on an object, the attack-back, a throw that does not start, the dagger hidden on the hero's cell while it flies, the landing without
+decay, the hit and the scattered miss, the item's attacks-a-location spell, and picking it up and wielding it again.
 
 Not ready: a flagged weapon without a projectile art (the original flies the item's own art, PF2; every installed one has an art, so
 the viewer throws only with one), the inventory's
@@ -292,12 +299,10 @@ Viewer (AREA): every shot of `Shots` is launched as its own projectile (`ARC-COM
 destination), each ending on its own; a missed throw is launched to its scattered tile without a target, free from the start
 (`… scattered`), and its end at the destination lands the dagger there (`projectile-end … strike=DestinationEnd`, notice "the throw
 missed and fell aside"). A scatter back onto the hero's own cell has no line to fly: the dagger lands there at once. The throw passes
-the goal target's tile as `SessionThrow.Target`. Native smoke in the ranged stage: `ARC-COMBAT-018 native-smoke scatter PASS` (every
-missed throw of the dagger check scatters and lands on its scattered tile unless it strikes first) and `ARC-COMBAT-018 native-smoke
-expert-bow` (the hero's bow trained to expert, its level raised with unspent points in the character editor when it must, then
-restored: each shot flies as two projectiles on one line, both strike a hit's target and neither strikes a miss's); the pre-made
-heroes have a bow level of 4 and no unspent points, below expert's 9, so that check reports NONE and the two projectiles rest on
-the session's tests.
+the goal target's tile as `SessionThrow.Target`. A missed throw's scatter is headless (`QuestScenarioDefaultThrowRealDataTests`: it
+lands on its scattered tile unless it strikes first). The expert bow is headless
+(`QuestScenarioHeroShotRealDataTests`: the pre-made hero's Dexterity and bow raised to expert, each shot flies as two projectiles on one
+line, both strike a hit's target and neither strikes a miss's).
 
 Since ARC-DEV-140 the end of a scattered throw fires the thrown item's attacks-a-location event on the landing tile (PS5, PF10), so a missed grenade
 explodes where it falls; since ARC-COMBAT-1223 its item script runs at point 7 (the destination's hit point, ledger PS5), not 8 (PF9's range end). A scatter
@@ -329,14 +334,15 @@ to its attacker (`AreaAiHost.HeroBoomerangBack`): an open dialog ends, it takes 
 entry started, the turn goes to a living critter target, not to an own follower in Steamwoven) and, under `HeroAttackBackRules`
 (real time, the auto-attack setting, no main run or an idle one; never an own follower in Steamwoven), the attack starter makes a
 new attack on it (goal 18, not aimed). A flight goal's own end passes no target: no turn and no attack. A
-click while the boomerang is away says "the boomerang is still in flight". Native smoke in the ranged stage: `ARC-COMBAT-019
-native-smoke boomerang PASS` (the lent kit weapon with a boomerang's values and the bow's projectile art: it stays wielded, a second
-attack is refused while it flies, it turns at its first end, flies back to the hero's tile and ends there, the mark clears and the
-auto re-attack starts).
+click while the boomerang is away says "the boomerang is still in flight". The response's branches are `AreaHeroAttackBack`
+(`Arcanum.World`). Headless: the opt-in `QuestScenarioHeroShotRealDataTests` (ARC-DEV-4774: the lent kit weapon with a
+boomerang's values and the bow's projectile art stays wielded, a second attack is refused while it flies, it turns at its first
+end, flies back to the hero's tile and ends there, the mark clears and the response attacks again). The ranged stage keeps the
+drawing check `ARC-COMBAT-019 native-smoke boomerang-art PASS` (the boomerang attacks with the body's throw ART).
 
-Not ready: the return's hit script and item event (BR5, as PS5), the response in an automated run without the AI host (the
-ranged smoke lends it one for the response), a dead or broken target or a wall (not attacked again), the struck object's alert, and a boomerang across a save (the
-session keeps neither the shot nor the mark: a restored hero has it in the hand).
+Not ready: the return's hit script and item event (BR5, as PS5), a dead or broken target or a wall (not attacked again), the
+struck object's alert, and a boomerang across a save (the session keeps neither the shot nor the mark: a restored hero has it in
+the hand).
 
 ## NPC boomerangs (ARC-COMBAT-3848)
 

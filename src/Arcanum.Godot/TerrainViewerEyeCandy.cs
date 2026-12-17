@@ -41,9 +41,8 @@ public partial class TerrainViewerApp
     private protected readonly List<ShownEyeCandy> _eyeCandies = [];
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _eyeCandyBodies = [];
     private int _eyeCandySequence;
-    // Smoke seams: the entries drawn, and the cast animations' release and end times after their start.
+    // Smoke seam: the entries drawn.
     private protected readonly HashSet<int> _eyeCandyDrawnForSelfTest = [];
-    private protected readonly List<(int Index, long ReleaseMs, long EndMs, bool Immediate)> _castTimingsForSelfTest = [];
 
     private protected SpellEyeCandyTable? EyeCandyTable => _spellData?.EyeCandy;
 
@@ -63,8 +62,7 @@ public partial class TerrainViewerApp
     /// null when none, or when it is no weapon object, type 5: the original reads the entry only for a weapon): the <c>Proj Speed:</c> of the weapon list's kind-2 entry (<see cref="WeaponHitEffectRules.Projectile"/>), 4 for none.
     /// </summary>
     private protected int WeaponFlightSteps(int? weaponPrototype) =>
-        weaponPrototype is { } prototype && WeaponHitEffectRules.Index(prototype, WeaponHitEffectRules.Projectile) is { } index && _spellData?.WeaponEyeCandy is { } list
-            ? WeaponHitEffectRules.StepsPerTick(list.At(index).ProjectileSpeed) : ProjectileRules.DefaultStepsPerTick;
+        AreaProjectileFlights.FlightSteps(weaponPrototype, _spellData?.WeaponEyeCandy);
 
     private const int ForegroundSlots = 7, BackgroundSlots = 7, UnderlaySlots = 4;
 

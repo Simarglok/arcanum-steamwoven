@@ -845,6 +845,14 @@ public sealed class AreaInventoryHost
         return Arcanum.Simulation.Ai.AwarenessRules.WeaponLoudness(fields?.Weapon is { } weapon ? (uint)weapon.Flags : null);
     }
 
+    /// <summary>ARC-DEV-4747: the loudness of an attack event of the hero's wielded weapon (<see cref="WeaponNoise"/>); bare hands are normal. Asked before the attack, as a thrown weapon leaves the hand at it.</summary>
+    public Arcanum.Simulation.Ai.Loudness HeroWeaponNoise(GameSessionOwner session, IReadOnlyList<SessionWearItem?>? kitDurability)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return session.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon) is { Entity: { } wielded }
+            ? WeaponNoise(session, wielded, kitDurability) : Arcanum.Simulation.Ai.Loudness.Normal;
+    }
+
     public SessionWearableItem? Wearable(GameSessionOwner session, string entity, IReadOnlyList<SessionWearableItem?>? kitWear)
     {
         ArgumentNullException.ThrowIfNull(session);
