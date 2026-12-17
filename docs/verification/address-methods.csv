@@ -173,9 +173,6 @@ src/Arcanum.Godot/TerrainViewerOrderLine.cs,HandleOrderLineKey,exempt,host
 src/Arcanum.Godot/TerrainViewerOrderLine.cs,HeroSpeechState,exempt,host
 src/Arcanum.Godot/TerrainViewerOrderLine.cs,RouteOrderLineKey,exempt,host
 src/Arcanum.Godot/TerrainViewerPortraitHover.cs,FollowerPortraitHoverLeft,exempt,host
-src/Arcanum.Godot/TerrainViewerProjectiles.cs,HeroBoomerangReturned,exempt,host
-src/Arcanum.Godot/TerrainViewerProjectiles.cs,HeroStrike,exempt,host
-src/Arcanum.Godot/TerrainViewerProjectiles.cs,LaunchProjectile,pending,
 src/Arcanum.Godot/TerrainViewerSceneryAnimation.cs,AddOccupiedBeds,exempt,host
 src/Arcanum.Godot/TerrainViewerSceneryAnimation.cs,EndDestroyedObjectRuns,exempt,host
 src/Arcanum.Godot/TerrainViewerSceneryAnimation.cs,InterruptBrokenObjectRuns,exempt,host
@@ -354,6 +351,7 @@ src/Arcanum.Presentation/Hud/SpellPane.cs,ShownColleges,pending,
 src/Arcanum.Presentation/Hud/StripTextEntry.cs,Bind,exempt,host
 src/Arcanum.Presentation/Hud/StripTextEntry.cs,Replace,exempt,host
 src/Arcanum.Presentation/Scenario/QuestWorldSpells.cs,MissileArt,exempt,reference
+src/Arcanum.Presentation/Scenario/QuestWorldThrows.cs,ThrowNow,exempt,host
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,OpensWindow,pending,
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,ReadCollege,pending,
 src/Arcanum.Scripting/Dialog/DialogConversation.cs,ReadCompanion,pending,
@@ -1077,6 +1075,8 @@ src/Arcanum.World/AreaProjectileFlights.cs,RespondToReturn,exempt,host
 src/Arcanum.World/AreaProjectileFlights.cs,RunShotEndScripts,exempt,host
 src/Arcanum.World/AreaProjectileFlights.cs,Strike,pending,
 src/Arcanum.World/AreaProjectileFlights.cs,TurnBack,pending,
+src/Arcanum.World/AreaProjectileHero.cs,HeroStrike,exempt,host
+src/Arcanum.World/AreaProjectileHero.cs,RespondToHeroReturn,exempt,host
 src/Arcanum.World/AreaProjectileHost.cs,Finish,pending,
 src/Arcanum.World/AreaRest.cs,BedScriptRefusal,exempt,reference
 src/Arcanum.World/AreaRestock.cs,GeneratedOnceFacts,pending,
