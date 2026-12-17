@@ -997,6 +997,15 @@ src/Arcanum.World/AreaEyeCandyHost.cs,Play,pending,
 src/Arcanum.World/AreaEyeCandyHost.cs,StartHover,pending,
 src/Arcanum.World/AreaGreeting.cs,FactsFor,pending,
 src/Arcanum.World/AreaHeldThrow.cs,Lift,pending,
+src/Arcanum.World/AreaHeroCastGoals.cs,ActionFrame,exempt,host
+src/Arcanum.World/AreaHeroCastGoals.cs,BeginCast,exempt,host
+src/Arcanum.World/AreaHeroCastGoals.cs,Cancel,exempt,host
+src/Arcanum.World/AreaHeroCastGoals.cs,Ends,exempt,host
+src/Arcanum.World/AreaHeroCastGoals.cs,Refuse,exempt,host
+src/Arcanum.World/AreaHeroCastGoals.cs,Release,exempt,host
+src/Arcanum.World/AreaHeroCastGoals.cs,ReleaseCast,exempt,host
+src/Arcanum.World/AreaHeroCastGoals.cs,StartCast,exempt,host
+src/Arcanum.World/AreaHeroCastGoals.cs,StartQueued,exempt,host
 src/Arcanum.World/AreaHeroDeath.cs,BeginShow,exempt,reference
 src/Arcanum.World/AreaHeroDeath.cs,StartCredits,exempt,reference
 src/Arcanum.World/AreaHeroPull.cs,Distance,exempt,reference

@@ -92,7 +92,11 @@ public sealed class QuestScenarioCastMultiRealDataTests
         var clicked = mine.Select(TileOf).ToArray();
         var caster = world.SpellCaster;
         var logStart = caster.Log.Count;
-        var cast = world.HeroCast(spell.Data.Number, mine[0], SpellLocation.None, item);
+        // The click on the animal's body goes through the cursor's picker (0x4F28A0) with the cursor's mask, as the viewer's: from this range it may answer the tile, not the object.
+        var mask = SpellUiRules.TargetingMask(spell.Areas[0].Targets, spell.Resist.Aggressive, altHeld: false);
+        var pick = caster.PickTarget(SessionSpellCaster.Hero, spell.Data.Number, mask, mine[0], new SpellLocation((uint)clicked[0].X, (uint)clicked[0].Y));
+        Assert.IsTrue(pick.Test.Passes, "the pick passes the area test");
+        var cast = world.HeroCast(spell.Data.Number, pick.Object?.Id, pick.Tile, item);
         Assert.IsTrue(cast.Started, "the cast started: " + cast.Why);
 
         CellCoord[]? atHit = null;
@@ -107,12 +111,13 @@ public sealed class QuestScenarioCastMultiRealDataTests
         var log = caster.Log.Skip(logStart).ToArray();
         int Hits(string entity) => log.Count(e => e.Kind is SpellCastEventKind.Damaged or SpellCastEventKind.Resisted && e.Object == entity);
         int Effects(string entity) => log.Count(e => e.Kind == SpellCastEventKind.EyeCandyAdded && e.Object == entity);
-        // An object target is the area's centre where it stands at the hit, not where it stood at the cast.
-        var inReach = atHit.Count(t => Distance(atHit[0], t) <= radius);
+        // The area's centre is the cast's: the picked tile, or the picked object where it stands at the hit.
+        var centre = pick.Object is null ? clicked[0] : atHit[0];
+        var inReach = atHit.Count(t => Distance(centre, t) <= radius);
         var moved = Enumerable.Range(0, 3).Count(i => clicked[i] != atHit[i]);
         Console.WriteLine($"cast-multi tiles {string.Join(" ", Enumerable.Range(0, 3).Select(i => $"{clicked[i].X},{clicked[i].Y}->{atHit[i].X},{atHit[i].Y}"))}");
-        Console.WriteLine($"cast-multi spell={spell.Data.Number} radius={radius} inReach={inReach} moved={moved} hits={string.Join("/", mine.Select(Hits))} effects={string.Join("/", mine.Select(Effects))}");
-        Assert.IsTrue(inReach >= 2, $"two of the three animals stood within {radius} cells of the target at the hit: {inReach}");
+        Console.WriteLine($"cast-multi spell={spell.Data.Number} radius={radius} picked={(pick.Object is null ? "tile " + pick.Tile.X + "," + pick.Tile.Y : "object")} inReach={inReach} moved={moved} hits={string.Join("/", mine.Select(Hits))} effects={string.Join("/", mine.Select(Effects))}");
+        Assert.IsTrue(inReach >= 2, $"two of the three animals stood within {radius} cells of the cast's centre at the hit: {inReach}");
         Assert.IsTrue(moved >= 1, "an animal had moved between the cast and the hit");
         foreach (var entity in mine)
         {

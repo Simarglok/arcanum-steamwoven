@@ -151,6 +151,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
     /// <summary>The hero's cast is stopped (a cancel, a lost hero): its table run is killed, which ends the goal through its end node.</summary>
     public void Stop(string why)
     {
+        // Runs is the live side's current runs host (the viewer builds or rebinds it on read); only a goal of the shown session gets here.
         try { live.Runs?.EndCast(why); }
         catch (ObjectDisposedException) { /* a replaced session */ }
         if (Playing is { } goal && ReferenceEquals(goal.Caster.Owner, live.Session)) End(goal, why);
