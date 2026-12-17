@@ -110,6 +110,10 @@ public static class AreaHeroBlows
     /// <summary>ARC-COMBAT-012/015: the attack takes the original's ranged path (RA1: the throwing skill or a reach above 1).</summary>
     public static bool RangedPath(SessionHeroAttack? hero) => Reach(hero) > 1 || hero?.Skill == CombatSkill.Throwing;
 
+    /// <summary>ARC-COMBAT-016 (ledger PF1, RH3; ARC-DEV-4747): a shot on the ranged path flies as a projectile when the weapon has a projectile art (<paramref name="missileArt"/>): that art and the weapon's range,
+    /// read before the shot (a critical miss may drop or break the weapon); null when it hits at once on the action frame.</summary>
+    public static (int Art, int Range)? ShotFlight(SessionHeroAttack? hero, int? missileArt) => RangedPath(hero) && missileArt is { } art ? (art, Reach(hero)) : null;
+
     /// <summary>The distance in cells from <paramref name="cell"/> to where the row stands now.</summary>
     public static long Distance(IProjectileLive live, AreaObjectRecord row, CellCoord cell)
     {

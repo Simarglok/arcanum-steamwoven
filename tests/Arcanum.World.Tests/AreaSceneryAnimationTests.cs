@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Animation;
 using Arcanum.Simulation.Goals;
@@ -381,6 +382,65 @@ public sealed class AreaSceneryAnimationTests
         Assert.IsFalse(f.Host.ObjectDestroyed(entity), "a second destroy has nothing to end");
         Assert.IsFalse(f.Host.ObjectDestroyed("not-in-this-host"));
     }
+    // ARC-DEV-4747: the decision of who ends an object's runs, shared by the viewer and these tests.
+    private static AreaObjectRunEnds Ends(Fixture f, Func<AreaSceneryHost?> host, List<string> log) => new(() => f.Session, () => 1, host, () => null, () => null, log.Add);
+
+    [TestMethod]
+    public void A_destroy_and_a_break_of_the_shown_map_go_to_the_scenery_host_and_another_maps_are_left()
+    {
+        var (plan, row) = Scenery(frames: 4, fps: 8);
+        using var f = new Fixture(plan, row);
+        var log = new List<string>();
+        var ends = Ends(f, () => f.Host, log);
+        var entity = f.Loop.Entity;
+        f.Host.Start();
+        ends.Destroyed(new ScrObjectRef(2, entity));
+        ends.Broken(new ScrObjectRef(2, entity));
+        Assert.AreEqual(0, log.Count, "another map has no run in the shown session's table");
+        Assert.AreEqual(1, f.Host.Running);
+        ends.Broken(new ScrObjectRef(1, entity));
+        Assert.AreEqual(0, f.Host.Running, "the break ends the loop");
+        Assert.AreEqual(1, f.Animation.Loops.Count, "the object keeps its loop for a respawn");
+        Assert.AreEqual(1, f.Host.RestartRespawned(1), "a whole object gets it back");
+        ends.Destroyed(new ScrObjectRef(1, entity));
+        Assert.AreEqual(0, f.Animation.Loops.Count);
+        Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(entity).Count(r => !r.Done));
+        Assert.AreEqual(2, log.Count);
+    }
+
+    [TestMethod]
+    public void With_no_shown_host_the_goal_table_ends_the_runs_and_a_refused_end_is_tried_again()
+    {
+        var (plan, row) = Scenery(frames: 4, fps: 8);
+        using var f = new Fixture(plan, row);
+        var ends = Ends(f, () => null, []);
+        var entity = f.Loop.Entity;
+        f.Host.Start();
+        // The session refuses goal calls while its spell runs are being stepped; only a destroy from inside that pass meets it, so the flag is set here.
+        var busy = typeof(GameSessionOwner).GetField("_spellRunsBusy", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        busy.SetValue(f.Session, true);
+        ends.Destroyed(new ScrObjectRef(1, entity));
+        ends.Retry();
+        Assert.AreEqual(1, f.Session.QueryGoals().RunsOf(entity).Count(r => !r.Done), "still inside the pass: kept for later");
+        busy.SetValue(f.Session, false);
+        ends.Retry();
+        Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(entity).Count(r => !r.Done));
+    }
+
+    [TestMethod]
+    public void A_host_built_again_gets_no_loop_for_a_destroyed_scenery()
+    {
+        var (plan, row) = Scenery(frames: 4, fps: 8);
+        using var f = new Fixture(plan, row);
+        var entity = f.Loop.Entity;
+        f.Host.DropDestroyed(1);
+        Assert.AreEqual(1, f.Animation.Loops.Count, "a whole scenery keeps its loop");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.SetMapChange(f.Session.Version, new(1), MapChangeKey.ForEntity(entity, AreaUseScriptHost.DestroyedProperty), 1).Disposition);
+        f.Host.DropDestroyed(1);
+        Assert.AreEqual(0, f.Animation.Loops.Count);
+        Assert.AreEqual(0, f.Host.Start());
+    }
+
     [TestMethod]
     public void A_destroy_also_ends_the_overlay_runs_owned_by_the_objects_cast_id()
     {

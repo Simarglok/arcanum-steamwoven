@@ -37,12 +37,7 @@ public sealed partial class QuestWorld
     /// <summary>The projectile host of this world's session (built on first use).</summary>
     public AreaProjectileHost ProjectileHostNow()
     {
-        if (_projectileHost is { } host && ReferenceEquals(host.Session, Session)) return host;
-        _projectileHost?.LoseAll("the session changed");
-        _projectileHost = new(Session, Flights);
-        // As the viewer: a restored session's flights join the new host before their runs step.
-        Flights.Adopt(_projectileHost);
-        return _projectileHost;
+        return _projectileHost = Flights.HostFor(_projectileHost, Session);
     }
 
     public AreaObjectTargets? ObjectTargetsNow() => _portals is null ? null : _objectTargets ??= AreaObjectTargets.From(Area.Snapshot, _portals, Map);
@@ -131,18 +126,8 @@ public sealed partial class QuestWorld
 
         public bool CritterDead(GameSessionOwner owner, int map, AreaObjectRecord row) => AreaPcOverlay.CritterDead(world.Combat, owner, map, row.Key);
 
-        public CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row)
-        {
-            if (world._bodies?.Group is { } group && group.Companions.FirstOrDefault(c => c.Speaker.Row.Key == row.Key) is { } companion)
-            {
-                var (x, y) = group.WorldCell(companion.Speaker);
-                return new(checked((int)x), checked((int)y));
-            }
-            if (row.Key == AreaProjectileFlights.HeroRow.Key) return world.HeroCell;
-            if (world.ObjectTargetsNow()?.IsGone(owner, row.Key) == true) return null;
-            if (row.Type is 15 or 16 && row.WorldX is not null && row.WorldY is not null) return NpcCell(row);
-            return row.WorldX is { } wx && row.WorldY is { } wy ? new(checked((int)wx), checked((int)wy)) : null;
-        }
+        public CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row) =>
+            AreaProjectileFlights.LiveCellOf(row, world._bodies?.Group, () => world.HeroCell, () => world.ObjectTargetsNow()?.IsGone(owner, row.Key) == true, NpcCell);
 
         // Without the spells of a scenario there is no cast host: a shot's end item event fires nothing and a trap fires no shot.
         public SessionSpellCaster? Caster => world._spellsAsked ? world.SpellCaster : null;
@@ -199,10 +184,9 @@ public sealed partial class QuestWorld
 
         // ---- IHeroStrikeLive (ARC-DEV-4761): the kit has missile art only where a test lends it, no weapon effect entries and no break steps of a struck object ----
         public AreaProjectileFlights Flights => world.Flights;
-        public (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) =>
-            AreaHeroBlows.RangedPath(hero) && world.LentMissileArt is { } art ? (art, AreaHeroBlows.Reach(hero)) : null;
-        public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => world.DefaultThrowWeight is { } weight ? new(weight) { Target = goal.Tile } : null;
-        public Arcanum.Simulation.Ai.Loudness WeaponNoise(GameSessionOwner owner) => Arcanum.Simulation.Ai.Loudness.Normal;
+        public (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) => AreaHeroBlows.ShotFlight(hero, AreaDefaultThrow.MissileArt(owner: world.Session, lent: world.LentMissileArt, kit: null));
+        public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => AreaDefaultThrow.OfGoal(world.DefaultThrowWeight, goal);
+        public Arcanum.Simulation.Ai.Loudness WeaponNoise(GameSessionOwner owner) => world.Inventory?.HeroWeaponNoise(owner, world._premade?.KitDurability) ?? Arcanum.Simulation.Ai.Loudness.Normal;
         public int? WeaponPrototype(GameSessionOwner owner, string? thrownItem) => null;
         public void BeforeCritterStrike(GameSessionOwner owner) { }
         public void Swung(AreaHeroAttackGoal goal, int? weaponPrototype) { }
