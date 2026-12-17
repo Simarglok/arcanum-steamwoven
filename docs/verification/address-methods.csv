@@ -88,15 +88,12 @@ src/Arcanum.Godot/TerrainViewerAreaStatLines.cs,LeaveBarPane,exempt,reference
 src/Arcanum.Godot/TerrainViewerAreaWorldMap.cs,AppendTownRoute,pending,
 src/Arcanum.Godot/TerrainViewerAreaWorldMap.cs,MarkTownMapByScenery,pending,
 src/Arcanum.Godot/TerrainViewerAreaWorldMap.cs,WorldMapTravelCheck,pending,
-src/Arcanum.Godot/TerrainViewerAttack.cs,AttackApproachCell,pending,
 src/Arcanum.Godot/TerrainViewerAttack.cs,AttackCritterClick,exempt,host
-src/Arcanum.Godot/TerrainViewerAttack.cs,BedOccupantGoal,exempt,host
 src/Arcanum.Godot/TerrainViewerAttack.cs,ClickDefaultThrow,exempt,host
 src/Arcanum.Godot/TerrainViewerAttack.cs,HeroAttackRepeats,pending,
 src/Arcanum.Godot/TerrainViewerAttack.cs,HeroAttacksBack,exempt,host
 src/Arcanum.Godot/TerrainViewerAttack.cs,HeroStartsAttackBack,exempt,host
 src/Arcanum.Godot/TerrainViewerAttack.cs,HeroWeaponPrototype,exempt,reference
-src/Arcanum.Godot/TerrainViewerAttack.cs,InAttackReach,pending,
 src/Arcanum.Godot/TerrainViewerAttack.cs,RepeatAttackClick,exempt,host
 src/Arcanum.Godot/TerrainViewerAttack.cs,TraceLineOfFire,pending,
 src/Arcanum.Godot/TerrainViewerAudioCues.cs,PlayAmmunitionRefusalSound,exempt,host
@@ -997,6 +994,11 @@ src/Arcanum.World/AreaEyeCandyHost.cs,Play,pending,
 src/Arcanum.World/AreaEyeCandyHost.cs,StartHover,pending,
 src/Arcanum.World/AreaGreeting.cs,FactsFor,pending,
 src/Arcanum.World/AreaHeldThrow.cs,Lift,pending,
+src/Arcanum.World/AreaHeroAttack.cs,ApproachCell,pending,
+src/Arcanum.World/AreaHeroAttack.cs,BedOccupant,exempt,host
+src/Arcanum.World/AreaHeroAttack.cs,Decide,exempt,host
+src/Arcanum.World/AreaHeroAttack.cs,InReach,pending,
+src/Arcanum.World/AreaHeroAttack.cs,Repeats,exempt,host
 src/Arcanum.World/AreaHeroDeath.cs,BeginShow,exempt,reference
 src/Arcanum.World/AreaHeroDeath.cs,StartCredits,exempt,reference
 src/Arcanum.World/AreaHeroPull.cs,Distance,exempt,reference
