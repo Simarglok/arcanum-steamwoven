@@ -494,7 +494,7 @@ class CutOutTest(unittest.TestCase):
         with self.assertRaises(sk.SmallError):
             sk.cut_from_magenta(flat_frame(60, 60, (255, 255, 255)))
 
-    def test_the_arrow_is_one_shape_in_the_two_ink_colours(self):
+    def test_the_arrow_is_one_shape_black_and_wider_when_pointed_at(self):
         b = sk.button_named("schm_larrow")
         sheet = flat_frame(1600, 980, (255, 255, 255))
         self.block(sheet, 100, 200, 700, 800, (30, 5, 0))
@@ -502,10 +502,23 @@ class CutOutTest(unittest.TestCase):
             self.frames(Path(tmp), b, lambda state: self.block(flat_frame(18, 22, (170, 150, 110)), 2, 3, 16, 20, (120, 85, 30) if state == "idle" else (30, 5, 0)))
             parts = sk.ink_parts(Path(tmp), sheet, b, None)
         idle, pressed = parts[f"plate.{b.name}"], parts[f"plate.{b.name}_pressed"]
-        self.assertEqual(idle.data[3::4], pressed.data[3::4])
+        self.assertEqual(pressed.data, parts[f"plate.{b.name}_hover"].data)
+        self.assertTrue(all(p >= i for i, p in zip(idle.data[3::4], pressed.data[3::4])), "the hot ink covers the rest ink (ARC-UI-4386)")
+        self.assertGreater(sum(pressed.data[3::4]), sum(idle.data[3::4]))
         self.assertEqual(idle.pixel(33, 39)[:3], sk.INK_REST, "the rest colour, not the original's lighter ink cells (ARC-UI-4330)")
-        self.assertEqual(pressed.pixel(33, 39)[:3], (30, 5, 0))
+        self.assertEqual(pressed.pixel(33, 39)[:3], sk.INK_HOT)
         self.assertEqual(idle.pixel(1, 1)[3], 0)
+
+    def test_grown_ink_widens_alike_on_every_side_and_the_canvas_cuts_it(self):
+        image = sk.Image.blank(9, 9)
+        image.data[(4 * 9 + 4) * 4:(4 * 9 + 4) * 4 + 4] = bytes((9, 8, 7, 200))
+        out = sk.grown(image, 0.5, 1.5, (1, 2, 3))
+        self.assertEqual(out.pixel(4, 4), (1, 2, 3, 255))
+        self.assertEqual({out.pixel(x, y)[3] for x, y in ((3, 4), (5, 4), (4, 3), (4, 5))}, {150}, "half the 200 half a pixel out, times 1.5")
+        self.assertEqual(out.pixel(2, 4)[3], 0)
+        image = sk.Image.blank(9, 9)
+        image.data[3] = 200
+        self.assertEqual(sk.grown(image, 1.0, 1.0, (1, 2, 3)).pixel(1, 0)[3], 200)
 
     def test_moved_ink_keeps_its_colour_and_alpha_and_refuses_to_leave_the_canvas(self):
         image = sk.Image.blank(10, 10)
