@@ -47,9 +47,10 @@ public partial class TerrainViewerApp
     private string? HeroWieldBest(string why, AreaObjectRecord? hint, bool magneticInversion)
     {
         if (_areaSession is not { } owner || _inventoryHost is not { } host) return null;
-        (long X, long Y)? cell = null;
-        if (_worldActor.Session is AreaGridSession session && session.Chart.ToWorld(session.State.CommittedCell) is var at) cell = (at.X, at.Y);
-        var target = AreaHeroAutoSwitch.Target(hint is null ? null : LiveWorldCell(hint), cell, magneticInversion);
+        // The hint is read only with a hero cell to measure from.
+        SessionWieldTarget? target = null;
+        if (hint is not null && _worldActor.Session is AreaGridSession session && session.Chart.ToWorld(session.State.CommittedCell) is var at)
+            target = AreaHeroAutoSwitch.Target(LiveWorldCell(hint), (at.X, at.Y), magneticInversion);
         var result = owner.WieldBestWeapon(owner.Version, entity => host.Wearable(owner, entity, _areaKitWear), (_, _) => true, host.InsertCheck, target, host.ItemScripts(owner));
         var wielded = result.Steps.FirstOrDefault(step => step.Wielded is not null)?.Wielded;
         ShowEquipBest(result);

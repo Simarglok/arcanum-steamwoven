@@ -36,7 +36,7 @@ public sealed partial class QuestWorld
         var round = _round = new(new QuestCombatLive(this));
         Hero.AreaStepCharge = round.StepCharge;
         ((AreaGridSession)Hero.Session!).StepCharge = round.StepCharge;
-        Driver.Frame.RealSteps = new AreaRealStepHost(() => null, round.StepEvent);
+        WireRealSteps();
         Actions.Round = () => _round;
         return round;
     }

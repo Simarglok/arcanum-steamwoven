@@ -209,6 +209,7 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         scene.Stands();
         var refused = world.Charges.LastOrDefault(c => c.What == "step");
         Assert.AreEqual(AreaHeroCharge.Refused, refused.Charge, $"the walk was refused: {refused}");
+        Assert.AreEqual("ROUTE_STOPPED_BY_TURN_BASED", world.Actions.FollowedRoute?.StopReason, "the refusal stopped the walk");
         scene.Until(() => scene.HeroTurn && scene.Round.Turn == turn + 1, 40, "the refusal passed the turn on");
         Assert.AreEqual(1, world.Charges.Count(c => c.Charge == AreaHeroCharge.Overexerted) - overexertedBefore, "one overexertion");
         Assert.IsTrue(scene.Session.QueryHeroLife()!.Record.State.FatigueDamage > fatigue, "the overexertion took fatigue");

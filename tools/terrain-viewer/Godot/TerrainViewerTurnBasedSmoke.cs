@@ -192,7 +192,7 @@ public partial class ViewerToolsApp
             Require(Round().Turn == turn + 1 && HeroTurn(), $"the end-turn button passed the turn: round {Round().Turn}");
             Tap(Key.Space);
             RefreshCombatHud();
-            Require(_combatHud is { ShownForSelfTest: false }, "ARC-UI-1114: the HUD is hidden once the round ends");
+            Require(_combatHud is { ShownForSelfTest: false } && ActionPointPending == 0, "ARC-UI-1114: the HUD is hidden and the pending cost cleared once the round ends");
             GD.Print("ARC-COMBAT-020 native-smoke turn-based PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Grant = grant, Hud = "lamps+list+gauge" }));
         }
         finally

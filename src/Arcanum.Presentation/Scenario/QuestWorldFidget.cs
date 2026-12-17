@@ -32,9 +32,16 @@ public sealed partial class QuestWorld
 
     private void WireFidgets()
     {
-        if (_fidgets is not { } chain) return;
-        Actions.Fidgets = () => _ai;
-        Driver.Frame.RealSteps = new AreaRealStepHost(() => null, () => null, () => chain.Run(Session, Session.QueryClockSnapshot().PauseDisposition.Paused, FireTimedFidget));
+        if (_fidgets is not null) Actions.Fidgets = () => _ai;
+        WireRealSteps();
+    }
+
+    // The frame's real-time events, both owners at once: the turn-based event of the round host and the timed fidget's chain (ARC-DEV-4726).
+    private void WireRealSteps()
+    {
+        if (_round is null && _fidgets is null) return;
+        Driver.Frame.RealSteps = new AreaRealStepHost(() => null, () => _round?.StepEvent(),
+            () => _fidgets is { } chain ? chain.Run(Session, Session.QueryClockSnapshot().PauseDisposition.Paused, FireTimedFidget) : null);
     }
 
     /// <summary>The results of the chain's events that listed critters.</summary>
