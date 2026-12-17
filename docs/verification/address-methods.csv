@@ -92,7 +92,6 @@ src/Arcanum.Godot/TerrainViewerAreaSheet.cs,PressScheme,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaSheetArt.cs,SheetHoverEntry,pending,
 src/Arcanum.Godot/TerrainViewerAreaSleep.cs,ApplyBedUse,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaSleep.cs,BedScriptAnswer,exempt,host
-src/Arcanum.Godot/TerrainViewerAreaSleep.cs,SleepPressed,exempt,host
 src/Arcanum.Godot/TerrainViewerAreaStatLines.cs,LeaveBarPane,exempt,reference
 src/Arcanum.Godot/TerrainViewerAreaWorldMap.cs,AppendTownRoute,pending,
 src/Arcanum.Godot/TerrainViewerAreaWorldMap.cs,MarkTownMapByScenery,pending,

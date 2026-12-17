@@ -35,7 +35,7 @@ public sealed class AreaRestFlowTests
         public bool OpenWindow(AreaRestRun run) { Calls.Add("open-window"); return WindowOpen = !ModeRefused; }
         public void Opened(AreaRestRun run, AreaObjectKey? bed) => Calls.Add("opened");
         public void CloseWindow() { Calls.Add("close-window"); WindowOpen = false; }
-        public void RunLeaderSleeping() => Calls.Add("leader-sleeping");
+        public void LeaderSleeping() => Calls.Add("leader-sleeping");
         public bool EndMaintainedSpells() { Calls.Add("end-spells"); return true; }
         public void PressedButton(int button, AreaRestRun run, bool spellsEnded) => Calls.Add($"pressed {run.Code}");
         public void Jump(long gameMs) { Calls.Add($"jump {gameMs}"); if (JumpThrows) throw new InvalidOperationException(); Hour = (Hour + 1) % 24; }

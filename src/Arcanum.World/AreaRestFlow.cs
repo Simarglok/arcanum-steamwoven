@@ -34,7 +34,7 @@ public interface IAreaRestLive
     void CloseWindow();
 
     /// <summary>Script event 29, leader sleeping, on the hero's direct followers.</summary>
-    void RunLeaderSleeping();
+    void LeaderSleeping();
     /// <summary>Ends the sleeper's maintained spells; false without a cast host.</summary>
     bool EndMaintainedSpells();
     void PressedButton(int button, AreaRestRun run, bool spellsEnded);
@@ -121,7 +121,7 @@ public sealed class AreaRestFlow(IAreaRestLive live, AreaBedOccupancy occupancy)
         if (!run.Press(button, live.NowMs)) return;
         Presses++;
         if (!Dark) { Dark = true; Fade.Out(live.NowMs); }
-        live.RunLeaderSleeping();
+        live.LeaderSleeping();
         var spellsEnded = live.EndMaintainedSpells();
         live.PressedButton(button, run, spellsEnded);
     }

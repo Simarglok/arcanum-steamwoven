@@ -258,7 +258,7 @@ public partial class TerrainViewerApp
         }
 
         public void CloseWindow() => app.CloseWindowMode(InterfaceMode.Sleep);
-        public void RunLeaderSleeping() => app.RunLeaderSleeping(app._areaSession!);
+        public void LeaderSleeping() => app.RunLeaderSleeping(app._areaSession!);
 
         public bool EndMaintainedSpells()
         {
