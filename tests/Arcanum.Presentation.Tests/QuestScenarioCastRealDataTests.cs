@@ -98,11 +98,18 @@ public sealed class QuestScenarioCastRealDataTests
     }
 
     // The goals and then the missile play out; a queued cast whose target the first killed is left waiting on a raised NPC (ARC-MAGIC-1399, QC7).
-    private static (int Frames, bool Revived) PlayOut(Stage stage, int? queued = null)
+    private static (int Frames, bool Revived, CellCoord? NpcAtLanding) PlayOut(Stage stage, int? queued = null)
     {
         var world = stage.World;
         var revived = false;
         var frames = 0;
+        var ends = world.MissileEnds.Count;
+        CellCoord? atLanding = null;
+        void Frame()
+        {
+            world.Frames(1);
+            if (atLanding is null && world.MissileEnds.Count > ends) atLanding = world.Ai.Tile(stage.Npc);
+        }
         for (; frames < 1200 && world.HeroCasting; frames++)
         {
             if (queued is { } waiting && world.HeroCastState.Queue.Any(q => q.Run == waiting) && stage.Session.QueryLife(stage.Life).View?.Status is { IsActive: false })
@@ -110,12 +117,12 @@ public sealed class QuestScenarioCastRealDataTests
                 stage.Raise();
                 revived = true;
             }
-            world.Frames(1);
+            Frame();
         }
-        for (var flying = 0; flying < 400 && world.MissilesInFlight > 0; flying++) world.Frames(1);
+        for (var flying = 0; flying < 400 && world.MissilesInFlight > 0; flying++) Frame();
         Assert.IsFalse(world.HeroCasting, $"the casting goals ended after {frames} frames");
         Assert.AreEqual(0, world.MissilesInFlight, "the missile ended");
-        return (frames, revived);
+        return (frames, revived, atLanding);
     }
 
     private sealed class RecordingItemTriggers(ISessionItemTriggers inner, SessionSpellCaster caster) : ISessionItemTriggers
@@ -186,6 +193,7 @@ public sealed class QuestScenarioCastRealDataTests
             var queuedStarts = world.HeroCastState.QueuedStarts;
             var untimed = world.HeroCastState.TargetFailedAtStart;
             var heroCell = world.HeroCell;
+            world.ForgetHeroTurn();
 
             var first = Cast(stage, cast);
             var second = queue ? Cast(stage, cast).Run : null;
@@ -194,7 +202,7 @@ public sealed class QuestScenarioCastRealDataTests
             // ARC-MAGIC-018: the goal's start turns the hero toward the NPC (0x42C850).
             var rotation = LineOfFireRules.Rotation(heroCell, stage.NpcCell);
             Assert.AreEqual(DiagnosticGridActor.Octant((NeighborDirection)rotation), world.HeroTurnedOctant, $"the hero turned toward the NPC (rotation {rotation})");
-            var (_, revived) = PlayOut(stage, second);
+            var (_, revived, npcAtLanding) = PlayOut(stage, second);
 
             // ARC-MAGIC-1399 (QC7): a first cast that kills its target ends the queued run by event, so its goal does not start; a surviving target lets it play.
             var queuedPlayed = world.HeroCastState.QueuedStarts == queuedStarts + 1;
@@ -246,7 +254,8 @@ public sealed class QuestScenarioCastRealDataTests
                 Assert.AreEqual(first.Run, landed.Missile.Run);
                 Assert.AreEqual(MissileOutcome.Arrived, landed.Outcome, landed.Why);
                 Assert.AreEqual(1, landed.Missile.Legs);
-                // The NPC walks up to the hero while the cast plays, so the line is the one to the tile the missile landed on.
+                // The NPC walks up to the hero while the cast plays, so the line is the one to the tile it stands on at the landing.
+                Assert.AreEqual(npcAtLanding, landed.Missile.Flight.Tile, "the missile landed on the NPC");
                 Assert.AreEqual((long)(SpellMissileRules.Leg(heroCell, landed.Missile.Flight.Tile).Flight?.Samples.Count ?? 0), landed.Missile.Steps, $"one leg of the line's steps to {landed.Missile.Flight.Tile}");
             }
         }
@@ -391,6 +400,7 @@ public sealed class QuestScenarioCastRealDataTests
             }
             for (var flying = 0; flying < 400 && world.MissilesInFlight > 0; flying++) world.Frames(1);
             Assert.IsFalse(world.HeroCasting, $"the casts ended after {frames} frames");
+            Assert.AreEqual(0, world.MissilesInFlight, "no missile is left");
             return (world.HeroCastState.QueuedStarts - starts, stage.Session.QueryLife(stage.Life).View!.Status.HitPoints, stage.Session.QueryHeroLife()!.Status.Fatigue, stage.Session.QueryRandom().Draws, ended);
         }
 

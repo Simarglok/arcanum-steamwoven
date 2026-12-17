@@ -33,6 +33,9 @@ public sealed partial class QuestWorld
     /// <summary>The octant a casting goal last turned the hero to (0x42C850); null when none turned it.</summary>
     public int? HeroTurnedOctant { get; private set; }
 
+    /// <summary>Clears <see cref="HeroTurnedOctant"/>, so the next goal's turn is read alone.</summary>
+    public void ForgetHeroTurn() => HeroTurnedOctant = null;
+
     // The viewer's ProcessAreaSpells each frame: the goal's guards and the eye candy's frames.
     private void TickHeroCast()
     {

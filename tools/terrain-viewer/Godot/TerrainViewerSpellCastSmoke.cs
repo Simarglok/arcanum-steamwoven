@@ -127,7 +127,9 @@ public partial class ViewerToolsApp
             Require(_spellTargeting is not null && CursorShownForSelfTest?.Art == AreaCursorArt.Spell, $"the spell cursor stays after the cast: {CursorShownForSelfTest}");
             Require(TargetModeOpen(InterfaceMode.SpellTarget) && TargetsMatchStack, $"mode 1 stays on the stack after the cast: {StackText()}");
             Require(_spellGoal is not null, "the casting goal plays: " + _spellNotice);
-            var frames = PlayOut();
+            var timed = false;
+            var frames = PlayOut(() => timed |= _spellGoal is { Animation.Immediate: false });
+            Require(timed, "the viewer's cast eye candy times the casting goal");
 
             // The cast eye candy was drawn on the hero, and a component's on its target.
             var castEntry = SpellEyeCandyRules.EntryIndex(spell.Data.Number, SpellEyeCandyRules.Cast);
@@ -154,7 +156,7 @@ public partial class ViewerToolsApp
         }
 
         // The casting goal, then its missile.
-        int PlayOut()
+        int PlayOut(Action? each = null)
         {
             var frames = 0;
             for (; frames < 800 && (_spellGoal is not null || _spellMissiles.Count > 0); frames++)
@@ -163,6 +165,7 @@ public partial class ViewerToolsApp
                 // ARC-DEV-143: the component's eye candy is a run of the table, which steps on the animation clock.
                 SpellSmokeTick();
                 WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+                each?.Invoke();
             }
             Require(_spellGoal is null && _spellMissiles.Count == 0, $"the cast ended after {frames} frames");
             return frames;
