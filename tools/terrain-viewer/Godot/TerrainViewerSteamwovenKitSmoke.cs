@@ -551,7 +551,8 @@ public partial class ViewerToolsApp
                 var at = new Vector2((float)dx, (float)dy);
                 require(KitLookCapture || Near(PixelAt(at), KitFixture) == kit, $"[{tag}] the barter frame's {what} is {(kit ? "the kit part" : "its stand-in, not the kit part")} at ({wx}, {wy}) (got {PixelAt(at)})");
             }
-            var barterDrawn = new[] { "grid.inventory_cells", "fixture.count_pit", "fixture.count_icons", "fixture.quote_field", "fixture.panel_divider", "fixture.panel_divider_shade" };
+            RequireBarterHolderPlaces(tag, "barter frame", follower: false, require);
+            var barterDrawn = new[] { "grid.inventory_cells", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.count_pit", "fixture.count_icons", "fixture.quote_field", "fixture.panel_divider", "fixture.panel_divider_shade" };
             RequireDividerPlaces(tag, "barter frame", require);
             require(barterDrawn.All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)), $"[{tag}] the barter frame drew the kit's cell wells, count pits and signs, quote field and divider (drew {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
         }
@@ -947,6 +948,18 @@ public partial class ViewerToolsApp
     }
 
     // ARC-UI-4632, ARC-UI-4701 (AC2): the divider's line and its dark column lie at the original's places: the line on units 356 to 358, the column on 358 to 359, both the window's full height.
+    // ARC-UI-4716: after a redraw of the barter window the two name studs are the kit's at the original's places and, on the merchant's plain art, the picture's frame too (the follower's art 825 takes none).
+    private static void RequireBarterHolderPlaces(string tag, string window, bool follower, Action<bool, string> require)
+    {
+        var frame = AreaKitFixtures.PlaceForSelfTest("fixture.holder_frame_loot");
+        // The place kept is the last stud drawn: the right one.
+        var dot = AreaKitFixtures.PlaceForSelfTest("fixture.holder_dot_loot");
+        // A place within a unit of the original's: the rest is the pixel snap correction of the resolution (AreaKitStandIns.BarterSnap).
+        static bool At(Rect2? place, float x, float y, float side) => place is { } at && Math.Abs(at.Position.X - x) < 1 && Math.Abs(at.Position.Y - y) < 1 && at.Size == new Vector2(side, side);
+        require(At(dot, AreaKitStandIns.NameDotX[1], AreaKitStandIns.NameDotY, 20) && (follower ? frame is null : At(frame, 181, 31, 68)),
+            $"[{tag}] the {window}'s name studs and picture frame are at the original's places (stud {dot}, frame {frame})");
+    }
+
     private static void RequireDividerPlaces(string tag, string window, Action<bool, string> require)
     {
         var line = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider");
@@ -1456,7 +1469,18 @@ public partial class ViewerToolsApp
                     require(panel.KitForSelfTest.Background.Count == 2 && panel.KitForSelfTest.Background[0].PartId is "backdrop.barter" or "backdrop.barter_follower", $"[{tag}] the barter window's kit background is the merchant piece and the inventory piece");
                     RequireOneLensRing(tag, "barter", true, require);
                     RequireDividerPlaces(tag, "barter window", require);
+                    RequireBarterHolderPlaces(tag, "barter window", follower: AreaBarterArtLayout.CycleShown(frame!.BarterFrame?.Background ?? AreaBarterArtLayout.BarterArt), require);
                     await CaptureHudAsync("steamwoven-" + tag + "-barter-window", frames);
+                    // ARC-UI-4716: the follower's art 825 keeps the name's studs and takes no frame (its own plate stands there).
+                    if (frame!.BarterFrame is { Background: AreaBarterArtLayout.BarterArt } plain)
+                    {
+                        AreaKitFixtures.ResetForSelfTest();
+                        frame.SetBarter(plain with { Background = AreaBarterArtLayout.FollowerArt });
+                        await frames(2);
+                        RequireBarterHolderPlaces(tag, "follower barter window", follower: true, require);
+                        frame.SetBarter(plain);
+                        await frames(2);
+                    }
                     CloseBarterByPlayer(); await frames(3);
                     require(!BarterOpen && frame!.KitBackdrop is null, $"[{tag}] closing the barter window drops the kit background from its frame");
                 }
