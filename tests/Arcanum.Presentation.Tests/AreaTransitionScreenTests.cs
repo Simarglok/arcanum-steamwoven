@@ -214,4 +214,15 @@ public sealed class AreaTransitionScreenTests
         faded.BeginFadeOut();
         Assert.AreEqual(AreaLoadPicture.Black, faded.Picture);
     }
+
+    [TestMethod]
+    public void The_clock_stands_in_the_game_view_windows_top_right_corner()
+    {
+        // ARC-UI-3504 (LS1): the windowed 800 × 600 layout, the view window from y 41: x 758..798, y 43..93.
+        Assert.AreEqual((758d, 43d, 40d, 50d), AreaTransitionScreen.IndicatorRect(0, 0, 1, 40, 50));
+        // At a whole interface scale, the screen standing 162 pixels from the window's left edge.
+        Assert.AreEqual((1678d, 86d, 80d, 100d), AreaTransitionScreen.IndicatorRect(162, 0, 2, 40, 50));
+        // A screen that stands lower (the Steamwoven strips' screen) carries the clock with it.
+        Assert.AreEqual((479d, 31.5d, 20d, 25d), AreaTransitionScreen.IndicatorRect(100, 10, .5, 40, 50));
+    }
 }
