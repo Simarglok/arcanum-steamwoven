@@ -56,6 +56,7 @@ public sealed class QuestScenarioTraitRulesRealDataTests
         Assert.AreEqual((false, true), AreaSpellHolds.HeroForms(session), "the Polymorph spell flag 0x20000");
         Assert.IsTrue(HeroClickRules.ThrowRefused(AreaSpellHolds.HeroForms(session).Polymorphed), "a polymorphed hero's cursor throw press is refused");
         Assert.AreEqual(HeroClickGoal.Attack, Attack().Goal, "a polymorphed hero's attack click is not refused");
+        Assert.IsTrue(world.Actions.ClickFacts("atk:scenario", false, false).HeroPolymorphed, "the hero's click facts carry the polymorph flag");
         End(poly);
         Until(() => session.QueryTraitArt(hero) is null, "the END of Polymorph took the body off");
 
