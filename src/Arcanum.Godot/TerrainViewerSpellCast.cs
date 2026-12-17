@@ -62,8 +62,6 @@ public partial class TerrainViewerApp
     private protected AreaHeroCastGoals HeroCast => _heroCast ??= new(new ViewerHeroCastLive(this));
     private protected HeroCastGoal? _spellGoal => _heroCast?.Playing;
     private protected IReadOnlyList<HeroCastGoal> _spellQueue => _heroCast?.Queue ?? [];
-    private protected int _spellQueuedStarts => _heroCast?.QueuedStarts ?? 0;
-    private protected int _spellTargetFailedAtStart => _heroCast?.TargetFailedAtStart ?? 0;
 
     private protected bool SpellMapActive => AttackMapActive && _readyArea is not null && _worldActor.Session is AreaGridSession;
 

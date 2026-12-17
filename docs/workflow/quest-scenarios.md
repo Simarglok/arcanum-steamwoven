@@ -359,6 +359,18 @@ The missiles' lifecycle (launch, restore, ends), the holds a spell writes and th
 
 The stages `summon-flash`, `summon-wall`, `summon-undead` and `created-scenery` stay windowed: they prove the drawn pieces and bodies, the eye candy and scenery animation that time them and the hover pick, none of which the kit runs (0.1 to 0.2 s each).
 
+## The hero's casts (ARC-DEV-4773, viewer rules slice S5)
+
+The game state of the windowed stage `cast`, over the Crash Site and the casting goal shared with the viewer (`AreaHeroCastGoals`). The kit's hero learns no spell: the cast host takes a cast of any spell, and the pane, which offers only the known ones, stays windowed.
+
+| Scenario | Retired part of `cast` | What it asserts |
+| --- | --- | --- |
+| `QuestScenarioCastRealDataTests` | the hero's turn, the eye candy's timing, the fatigue, damage or resist, the queued cast | a damaging spell (cast twice, the second queued) and a missile spell: the turn, release and end waits at the cast eye candy's action and last frame, each cast paying once, the NPC items in the cast host's lookup and item triggers, the missile's one leg |
+| (same class) | the script cast by the PC, the weapon's charge | a free script cast plays the same goal and pays nothing; a weapon's spell pays a charge and no fatigue |
+| (same class) | the missile and the casts saved and loaded (goal nodes 2 and 3) | each ends after the load as the live one |
+
+`cast` stays windowed for the pane, cursor, click, drawn eye candy and missile, the weapon pane, keys, the inventory-item cast and the maintain and hotkey bars.
+
 ## AI objects and route NPCs (ARC-DEV-4733, viewer rules slice S4)
 
 The objects an NPC can fight are read by the shared `AreaAiObjects` (object facts with the busted state, and the object its attack strikes), over the cast host's map (`UseSpells`); `NpcObjectStrikes` lists every NPC strike on an object or a wall.
