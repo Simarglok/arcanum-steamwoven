@@ -338,6 +338,7 @@ gives it the casting goal shared with the viewer (`AreaHeroCastGoals`, ARC-DEV-4
 | --- | --- | --- |
 | `QuestScenarioAiReactRealDataTests` (town) | `ai-react` | an aggressive missile spell from range: COMBAT_FOCUS on the hero at the hit, the immediate AI pass, the reaction within 10 s of game time, the witnesses' FLEE |
 | `QuestScenarioScriptHooksRealDataTests` (town) | none (the hooks have no stage) | a lock spell near a guard calls the guard witnesses; a witness runs its catching-thief script through the AI scene's hook |
+| `QuestScenarioAiCastRealDataTests` (Crash Site) | `ai-cast` | an NPC caster chooses and plays a spell, casts a missile spell that flies from it and arrives, script casts with and without a caster, a script's damage, heal, object and ground-item damage, a healing potion drunk at the heal step, and a casting goal saved in its play that launches the same missile after a quick load (ARC-DEV-4765) |
 | `QuestScenarioAiCastPassRealDataTests` (Crash Site) | `ai-cast-pass` | every AI-list spell cast by an NPC settles, and the hero's cast through its casting goal, which ends for every spell, the release within two frames of the action frame (ARC-DEV-4421); no run or missile left; BEGIN refusals explained; maintained spells keep run and slot |
 
 ## Spell ends and a radius spell (ARC-DEV-4421, viewer rules slice S5)
