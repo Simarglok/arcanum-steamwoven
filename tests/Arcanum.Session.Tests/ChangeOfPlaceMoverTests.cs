@@ -314,6 +314,27 @@ public sealed class ChangeOfPlaceMoverTests
         Assert.AreEqual(Exterior, owner.QueryActor().Map, "the hero stays");
     }
 
+    // ARC-SCRIPT-4281 (ledger STF1, FM1): a script's teleport of a party member takes its non-waiting followers, recursively, in the move list; each departs with it.
+    [TestMethod]
+    public void A_scripts_request_takes_the_followers_of_the_mover_along()
+    {
+        using var owner = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Wolf).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Dog, Wolf).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Rat, Dog).Disposition);
+        Schedule(owner, Wolf);
+        Schedule(owner, Dog);
+        Assert.IsTrue(Npc(owner, Wolf, Cave.RuntimeMap, There, caller: ChangeOfPlaceCaller.Script).Accepted);
+        var host = new Host();
+        var run = owner.ProcessChangeOfPlace(host);
+        Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, run.Status, run.Failure.ToString());
+        CollectionAssert.AreEqual(new[] { Wolf, Dog, Rat }, host.MoveList!.Travelling.ToArray());
+        Assert.IsNull(owner.QueryAiTick(Dog), "the follower's tick goes with its departure to another map");
+        Assert.AreEqual(Wolf, owner.QueryNpcLink(Dog)!.Value.Leader, "the links stay");
+        Assert.AreEqual(Dog, owner.QueryNpcLink(Rat)!.Value.Leader);
+        Assert.AreEqual(SessionEventKinds.PlayerEntity, owner.QueryPcLeader(Rat));
+    }
+
     [TestMethod]
     public void The_heros_change_leaves_a_follower_that_stands_elsewhere()
     {

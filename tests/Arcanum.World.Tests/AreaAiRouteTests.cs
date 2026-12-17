@@ -77,15 +77,16 @@ public sealed class AreaAiRouteTests
         Func<AreaTraps?>? traps = null, Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? sheet = null, bool corridor = false, int size = 32,
         Func<CellCoord, bool>? wall = null, Func<IReadOnlySet<AreaObjectKey>>? removed = null, Func<IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)>>? others = null,
         Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>? objects = null, Func<IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? passages = null,
-        Dictionary<AreaStepCell, AreaStepWallEdge[]>? walls = null, Func<GameSessionOwner, AreaAiScene, AreaAiScene>? adjust = null)
+        Dictionary<AreaStepCell, AreaStepWallEdge[]>? walls = null, Func<GameSessionOwner, AreaAiScene, AreaAiScene>? adjust = null, AreaObjectRecord? second = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var heroDefinition = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
         var created = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, AreaStartingHero.NewGameFlags(identity, new OwnerEpoch(Guid.NewGuid()), null),
             new(new(Map), HeroCell, NeighborDirection.XPlus), Hero: heroDefinition, Rules: rules));
         var session = created.Owner ?? throw new AssertFailedException($"session {created.Failure}");
-        var map = new AreaInventoryMap(Map, new([new(Entity(0), SessionHolderKind.Npc, false, false, [], [])], []),
-            new Dictionary<string, AreaObjectRecord> { [Entity(0)] = row });
+        // ARC-SCRIPT-4281: a second NPC (a follower of the first) holds its inventory row and record too.
+        var map = new AreaInventoryMap(Map, new([new(Entity(0), SessionHolderKind.Npc, false, false, [], []), .. second is null ? [] : new[] { new SessionSeedHolder(Entity(1), SessionHolderKind.Npc, false, false, [], []) }], []),
+            new Dictionary<string, AreaObjectRecord>(second is null ? [] : [new(Entity(1), second)]) { [Entity(0)] = row });
         var inventory = new AreaInventoryHost([map]);
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         if (companion)
@@ -697,13 +698,64 @@ public sealed class AreaAiRouteTests
         }
     }
 
-    // ARC-SCRIPT-4278: a follower that leads followers of its own would take them (not modelled): still refused.
+    // ARC-SCRIPT-4281 (ledger STF1, FM1, TQ8): a follower that leads followers of its own is no longer refused: the follower tree is the move list's and the host stands each on the cell.
     [TestMethod]
-    public void A_scripts_teleport_of_a_follower_with_followers_of_its_own_is_refused()
+    public void A_scripts_teleport_of_a_follower_with_followers_of_its_own_takes_them_along()
+    {
+        var follower = Npc(0, [], 1, (1, 1), (1, 1)) with { Key = Key(1) };
+        var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), second: follower, adjust: (_, scene) => scene with { Npcs = [.. scene.Npcs, new(Entity(1), follower, new(11, 21))] });
+        Assert.AreEqual(GameSessionDisposition.Changed, led.Session.ForceJoinLeader(led.Session.Version, Entity(1), led.Npc).Disposition);
+        var target = new CellCoord(20, 20);
+        CollectionAssert.AreEqual(new[] { Entity(1) }, led.Host.ScriptFollowerTree(led.Npc).ToArray());
+        Assert.IsNull(led.Host.ScriptTeleportRefusal(led.Npc, target));
+        Assert.AreEqual("queued", led.Host.RequestScriptTeleport(led.Npc, target, ChangeOfPlaceFlags.None, 0));
+        Assert.IsTrue(led.Host.FlushHomecomings());
+        Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, led.Session.ProcessChangeOfPlace(new SameMapPing()).Status);
+        StringAssert.Contains(led.Host.PlaceTeleported(led.Npc, target), "->");
+        StringAssert.Contains(led.Host.PlaceTeleported(Entity(1), target), "->");
+        Assert.AreEqual(target, led.Host.Tile(Entity(1)));
+        Assert.AreEqual(led.Npc, led.Session.QueryNpcLink(Entity(1))!.Value.Leader, "the link stays");
+    }
+
+    private sealed class Live(GameSessionOwner session, AreaAiHost ai) : IMapChangeLive
+    {
+        public GameSessionOwner? Session => session;
+        public AreaCombatHost? Combat => null;
+        public AreaInventoryHost? Inventory => null;
+        public AreaCompanionGroup? Group => null;
+        public AreaAiHost? Ai => ai;
+        public int CurrentMap => Map;
+        public void RecordCompanions(string reason) { }
+        public bool RunStep(ChangeOfPlaceStep step, Arcanum.Scripting.Scr.ScrTeleportFade? fade) => true;
+        public void CarrySpellRuns(SessionMoveList moveList) { }
+        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList) => ChangeOfPlaceReadiness.Ready;
+        public void Log(string line) { }
+    }
+
+    // ARC-SCRIPT-4281 (STF1, FM1, STF3): to another map the mover and the follower it leads both leave, each with its placement edits there and its away change; the links stay.
+    [TestMethod]
+    public void A_scripts_teleport_to_another_map_takes_the_followers_of_the_mover_to_it()
+    {
+        var follower = Npc(0, [], 1, (1, 1), (1, 1)) with { Key = Key(1) };
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), second: follower, mapListed: map => map is Map or 9,
+            adjust: (_, shown) => shown with { Npcs = [.. shown.Npcs, new(Entity(1), follower, new(11, 21))] });
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.ForceJoinLeader(scene.Session.Version, Entity(1), scene.Npc).Disposition);
+        Assert.IsNull(scene.Host.ScriptTeleportRefusal(scene.Npc, 9, new(5, 5)));
+        Assert.AreEqual("queued", scene.Host.RequestScriptTeleport(scene.Npc, 9, new(5, 5), ChangeOfPlaceFlags.None, 0));
+        var change = AreaMapChange.ProcessNpc(new Live(scene.Session, scene.Host), scene.Host, map => map is Map or 9, _ => { });
+        Assert.AreEqual(AreaMapChange.NpcChangeKind.DepartedByScript, change.Kind, change.Run?.Failure.ToString());
+        foreach (var npc in new[] { scene.Npc, Entity(1) })
+            Assert.AreEqual(9, scene.Session.QueryMapChange(new(Map), AreaCompanionPlacement.MapKey(npc)), $"{npc} stands on map 9 now");
+        Assert.AreEqual(scene.Npc, scene.Session.QueryNpcLink(Entity(1))!.Value.Leader, "the link stays");
+    }
+
+    // ARC-SCRIPT-4281: a follower the host does not run here is named by the refusal (the other refusals of the mover stay).
+    [TestMethod]
+    public void A_scripts_teleport_is_refused_when_a_follower_of_the_mover_is_not_run_by_the_host()
     {
         var led = Open(Npc(0, [], 0, (1, 1), (1, 1)), companion: true, led: true);
         Assert.AreEqual(GameSessionDisposition.Changed, led.Session.ForceJoinLeader(led.Session.Version, Entity(5), led.Npc).Disposition);
-        StringAssert.Contains(led.Host.ScriptTeleportRefusal(led.Npc, new(20, 20))!, "followers of its own");
+        StringAssert.Contains(led.Host.ScriptTeleportRefusal(led.Npc, new(20, 20))!, Entity(5));
     }
 
     [TestMethod]

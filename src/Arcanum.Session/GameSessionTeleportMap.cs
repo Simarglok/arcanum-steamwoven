@@ -63,9 +63,9 @@ public sealed partial class GameSessionOwner
     // FM6 (0x4D3D60, both cases): every NPC the change of place prepares gets the open map as its teleport map while it has none. The edits join the
     // step's own, so they are one revision with the move: the travellers of the hero's change (with the hero's map as the map they leave) and a
     // non-player mover. An entity that is not a mobile object, and one that has a teleport map, is left out.
-    private IReadOnlyList<MapChangeEdit> WithTeleportMaps(IReadOnlyList<MapChangeEdit> changes, IEnumerable<string>? travelling, string? mover)
+    private IReadOnlyList<MapChangeEdit> WithTeleportMaps(IReadOnlyList<MapChangeEdit> changes, IEnumerable<string>? travelling, IEnumerable<string>? movers)
     {
-        var entities = (travelling ?? []).Concat(mover is null ? [] : [mover]).Distinct(StringComparer.Ordinal)
+        var entities = (travelling ?? []).Concat(movers ?? []).Distinct(StringComparer.Ordinal)
             .Where(entity => entity.StartsWith(ObjectStateVocabulary.EntityPrefix, StringComparison.Ordinal) && QueryTeleportMap(entity) is null).ToArray();
         if (entities.Length == 0) return changes;
         var open = _actor.Map;

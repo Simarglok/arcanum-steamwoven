@@ -339,6 +339,12 @@ public sealed partial class AreaAiHost
         {
             var (scripted, scriptedMap, scriptedCell, flags, seconds) = _scriptTeleports[0];
             _scriptTeleports.RemoveAt(0);
+            var mapNow = scriptedMap == -1 ? _scene.RuntimeMap : scriptedMap;
+            if (FollowerRefusal(scripted, mapNow) is { } followerRefusal)
+            {
+                Trace(scripted).Route += $" -> script teleport refused ({followerRefusal})";
+                return false;
+            }
             var (scriptedText, scriptedAccepted) = Submit(scripted, scriptedMap, scriptedCell, ChangeOfPlaceCaller.Script, flags, seconds);
             Trace(scripted).Route += $" -> script teleport {scriptedText}";
             return scriptedAccepted;
@@ -363,11 +369,29 @@ public sealed partial class AreaAiHost
     /// <summary>The script teleports waiting to ask for their change of place (<see cref="FlushHomecomings"/> makes one per frame).</summary>
     public IReadOnlyList<string> PendingScriptTeleports => [.. _scriptTeleports.Select(t => t.Npc)];
 
+    /// <summary>ARC-SCRIPT-4281 (ledger STF1, FM1, TQ8): the followers a script's teleport of <paramref name="npc"/> takes with it: its direct followers that do not wait (the session's array leaves a waiting one out) and, recursively, theirs, in the order of the session's follower tree.</summary>
+    public IReadOnlyList<string> ScriptFollowerTree(string npc)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(npc);
+        return _session.QueryFollowerTree(npc);
+    }
+
     /// <summary>
     /// ARC-WORLD-1837 (ledger TT20, FM1): why a script's teleport of <paramref name="npc"/> to <paramref name="cell"/> of the shown map cannot be requested, or null. The NPC must be one this host runs here, a companion body included: the hero's follower is moved alone with its link kept
     /// (ARC-SCRIPT-4278; one that leads followers of its own is refused); the shown map must hold the cell (as a route's relocation requires, <see cref="Relocate"/>).
     /// </summary>
     public string? ScriptTeleportRefusal(string npc, CellCoord cell) => ScriptTeleportRefusal(npc, _scene.RuntimeMap, cell);
+
+    // ARC-SCRIPT-4281: why a follower the mover leads now cannot go with it, or null. Asked again when the queued request is made (a follower may have joined since).
+    private string? FollowerRefusal(string npc, int map)
+    {
+        foreach (var follower in ScriptFollowerTree(npc))
+        {
+            if (!Runs(follower)) return $"{npc} leads {follower}, which is not an NPC the AI host runs here";
+            if (map != _scene.RuntimeMap && _created.Contains(follower)) return $"{npc} leads {follower}, a created critter: its departure to another map by a script is not modelled";
+        }
+        return null;
+    }
 
     /// <summary>
     /// ARC-WORLD-2039 (ledger TT20, FM1): <see cref="ScriptTeleportRefusal(string, CellCoord)"/> for a destination map that may be another one. The NPC leaves the shown scene when the map is another (the original moves its record alone, FM1: it opens no map), so the
@@ -379,8 +403,8 @@ public sealed partial class AreaAiHost
         ArgumentException.ThrowIfNullOrEmpty(npc);
         if (map == -1) map = _scene.RuntimeMap;
         if (!Runs(npc)) return $"{npc} is not an NPC the AI host runs here";
-        // ARC-SCRIPT-4278 (ledger STF1-STF4): the original moves a follower of the hero alone, its link kept. One that leads followers of its own would take them (not modelled: the change moves one object).
-        if (PcLeader(npc) is not null && _session.QueryFollowers(npc).Count > 0) return $"{npc} follows the hero and leads followers of its own: their teleport by a script is not modelled";
+        // ARC-SCRIPT-4278 (ledger STF1-STF4): the original moves a follower of the hero alone, its link kept. ARC-SCRIPT-4281 (STF1, FM1): it takes the mover's non-waiting followers, recursively, to the same tile; this host must run each.
+        if (FollowerRefusal(npc, map) is { } follower) return follower;
         if (cell.X < 0 || cell.Y < 0) return $"target {cell.X},{cell.Y} outside the cell range";
         // An NPC a script already sent to another map no longer stands here (review of ARC-WORLD-2039: a second move would clear the wrong map's placement); its record moves again only when its own map's host runs it.
         if (_session.QueryMapChange(new SessionMapId(_scene.RuntimeMap), AreaCompanionPlacement.MapKey(npc)) is { } away and >= 1 && away != _scene.RuntimeMap) return $"{npc} already stands on map {away}: a second script teleport of it is not modelled";
