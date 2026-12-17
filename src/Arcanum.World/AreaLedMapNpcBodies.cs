@@ -12,6 +12,9 @@ public sealed class AreaLedMapNpcBodies
     // Seeded from the companion cells the session recorded on the map, so a load or a return finds the same set.
     private (GameSessionOwner Session, int Map, HashSet<string> Entities)? _ever;
 
+    /// <summary>ARC-DEV-4738: releases the session the set was built over. A host calls it when that session is replaced (a load); the next <see cref="Entities"/> seeds the set from the session it is given.</summary>
+    public void Forget() => _ever = null;
+
     /// <summary>The NPCs of the shown map's rows that the hero leads or has led and that no dialog speaker or template (<paramref name="covered"/>) of the map covers.</summary>
     public IReadOnlySet<string> Entities(GameSessionOwner session, int map, AreaInventoryMap? rows, IEnumerable<string> covered)
     {

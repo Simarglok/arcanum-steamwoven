@@ -459,6 +459,8 @@ public partial class TerrainViewerApp
         _aiSlot.Drop(); _aiHostStamp = null; _pcOverlay = null;
         // ARC-SCRIPT-4642: the created critters' reader and the listed-speakers stamp hold the replaced session until their next use.
         _createdCritters = null; _createdCrittersSession = null; _createdCrittersHost = null; _createdSpeakersSeen = default;
+        // ARC-DEV-4738: the led map NPCs' set and the last look at it hold the replaced session too.
+        _ledMapNpcBodies.Forget(); _ledMapNpcLooked = null;
         var previous = _areaSession;
         _areaSession = session;
         // ARC-DEV-354: the carried items this host has no row for (taken in a window of the main map it never showed) are read once the session is the
