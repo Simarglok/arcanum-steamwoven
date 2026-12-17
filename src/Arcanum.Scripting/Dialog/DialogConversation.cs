@@ -104,8 +104,8 @@ public sealed partial class DialogConversation
     /// ARC-SCRIPT-2965 (ledger FL4): plans the one NPC-line step a script's float line runs for <paramref name="request"/>'s entry record
     /// (any role) with no conversation open: the line's action string, then its text. Nothing is called on a port here, so a refusal
     /// (<see cref="Frontier"/> or <see cref="Failure"/>, <see cref="DialogConversationPhase"/> not <see cref="DialogConversationPhase.AwaitingSelection"/>)
-    /// leaves every effect unrun. Generated text (<c>g:</c>, <c>m:</c>, <c>r:</c>, a whole <c>i:</c>) and the operations that need an open
-    /// conversation (reaction, quest, known area, items, gold, companions, kill, windows, join, expert teacher, combat) are refused as a frontier. Run it with
+    /// leaves every effect unrun. Generated text (<c>g:</c>, <c>m:</c>, <c>r:</c>, a whole <c>i:</c>) and the operations no installed float line reaches
+    /// (known area, items, gold, companions, kill, windows, join, expert teacher, combat; ledger FL9) are refused as a frontier. Run it with
     /// <see cref="RunNpcLine"/>.
     /// </summary>
     public static DialogConversation PrepareNpcLine(
@@ -152,11 +152,15 @@ public sealed partial class DialogConversation
         return conversation;
     }
 
-    /// <summary>The operations of an action string a float line runs: the writes of the story state that need no open conversation
-    /// (local flags and counters, global flags, rumors, script variables, the story number).</summary>
+    /// <summary>The operations of an action string a float line runs: the writes of the story state (local flags and counters, global flags,
+    /// rumors, script variables, the story number) and, as the installed lines use them (ledger FL8), the reaction change and the quest
+    /// state.</summary>
     private static bool RunsWithoutConversation(ConversationOperation operation) =>
         operation is ConversationLocalFlag or ConversationCounter or ConversationGlobalFlag or ConversationRumor
-            or ConversationQuellRumor or ConversationScriptStore or ConversationStoryState;
+            or ConversationQuellRumor or ConversationScriptStore or ConversationStoryState or ConversationReaction or ConversationQuest;
+
+    /// <summary>Whether the planned NPC line's action string changes reactions only (the one operation a host without a dialog state runs).</summary>
+    public bool NpcLineChangesReactionsOnly => NpcLinePrepared && _step!.Action.All(operation => operation is ConversationReaction);
 
     /// <summary>Whether <see cref="PrepareNpcLine"/> planned a step, and nothing ran yet.</summary>
     public bool NpcLinePrepared => _step is not null && Turn == 0 && Phase == DialogConversationPhase.AwaitingSelection;

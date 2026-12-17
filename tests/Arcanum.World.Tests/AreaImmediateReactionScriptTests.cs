@@ -15,7 +15,7 @@ namespace Arcanum.World.Tests;
 public sealed class AreaImmediateReactionScriptTests
 {
     private const byte Global = 1, Attachee = 1, Number = 3, Player = 21;
-    private const int Reads = 820, Order = 821, SetFirst = 822, LaterRefused = 823;
+    private const int Reads = 820, Order = 821, SetFirst = 822, LaterRefused = 823, Floats = 824, FloatsMore = 825;
 
     private readonly record struct Clause(int Type, params (byte Kind, int Value)[] Operands);
     private static (byte, int) N(int value) => (Number, value);
@@ -51,7 +51,7 @@ public sealed class AreaImmediateReactionScriptTests
 
     private sealed class Reaction { public int Value = 20; public readonly List<int> Deltas = []; }
 
-    private static AreaScriptWorld World(Reaction reaction, bool aiHost = true) => new(() => null, _ => false, _ => null, () => null,
+    private static AreaScriptWorld World(Reaction reaction, bool aiHost = true) => new(() => new Arcanum.Simulation.Movement.CellCoord(12, 21), _ => false, _ => null, () => null,
         ScriptReaction: aiHost ? (_, value, set) => { reaction.Deltas.Add(value); reaction.Value = set ? value : reaction.Value + value; return "ok"; } : null,
         StandardReaction: _ => reaction.Value);
 
@@ -75,6 +75,11 @@ public sealed class AreaImmediateReactionScriptTests
             Write("scr/00822set.scr", Program(Do(new(ScrCatalogue.Action.SetReaction, (Attachee, -1), (Player, 0), N(60))), Do(Adjust(-15)), Do(Run)));
             // A queue slide (131) refuses the run whole at this point.
             Write("scr/00823refused.scr", Program(Do(Adjust(-5)), Do(new(ScrCatalogue.Action.SetGlobalFlag, N(8))), Do(new(ScrCatalogue.Action.QueueSlide, N(1))), Do(Run)));
+            // ARC-SCRIPT-3208: a float line whose DLG action string changes the reaction, and one whose string does more.
+            Write("scr/00824floats.scr", Program(Do(new(ScrCatalogue.Action.FloatLine, N(1), (Attachee, -1))), Do(Run)));
+            Write("dlg/00824floats.dlg", System.Text.Encoding.Latin1.GetBytes("{1}{Acted.}{}{}{}{}{re -5}\n"));
+            Write("scr/00825more.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(9))), Do(new(ScrCatalogue.Action.FloatLine, N(1), (Attachee, -1))), Do(Run)));
+            Write("dlg/00825more.dlg", System.Text.Encoding.Latin1.GetBytes("{1}{Acted.}{}{}{}{}{re -5, gf 5 1}\n"));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             using var session = ConversationSessionFixture.Create();
             var npc = Npc(script);
@@ -82,6 +87,40 @@ public sealed class AreaImmediateReactionScriptTests
             test(session, new AreaUseScriptHost(session, 1, [npc], [], content, World(reaction, aiHost)), reaction, AreaUseScriptHost.EntityId(npc));
         }
         finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    public void A_floated_lines_reaction_change_runs_through_the_ai_host_and_the_line_floats()
+    {
+        // ARC-SCRIPT-3208 (FL7): the use host runs a float line's reaction string with the floated NPC.
+        With(Floats, (session, host, reaction, npc) =>
+        {
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunHeartbeat(Npc(Floats), ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
+            CollectionAssert.AreEqual(new[] { -5 }, reaction.Deltas);
+            Assert.AreEqual("Acted.", host.TakeFloats().Single().Text);
+        });
+    }
+
+    [TestMethod]
+    public void A_floated_string_that_does_more_than_a_reaction_change_leaves_the_use_run_unapplied()
+    {
+        With(FloatsMore, (session, host, reaction, npc) =>
+        {
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, host.RunHeartbeat(Npc(FloatsMore), ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
+            Assert.AreEqual(0, reaction.Deltas.Count);
+            Assert.IsFalse(host.GlobalFlag(5));
+            Assert.AreEqual(0, host.TakeFloats().Count);
+        });
+    }
+
+    [TestMethod]
+    public void A_floated_reaction_change_without_an_ai_host_leaves_the_run_unapplied()
+    {
+        With(Floats, (session, host, reaction, npc) =>
+        {
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, host.RunHeartbeat(Npc(Floats), ScrPoint.Heartbeat, session.Rules.Scripts).Outcome);
+            Assert.AreEqual(0, host.TakeFloats().Count);
+        }, aiHost: false);
     }
 
     [TestMethod]
