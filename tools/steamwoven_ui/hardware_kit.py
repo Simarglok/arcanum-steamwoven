@@ -81,16 +81,17 @@ BRASS_ROWS = 18               # rows of the brass texture a band is made of (the
 BRASS_SOURCES = (("masters/hardware.menu_ring.png", 104, "0beb5e9886963cdf9a0bec6233bbf181b70635e1232b1e84bae2cfb585c424f0"),
                  ("archive/ARC-UI-3165/final/hardware.hud_ring.png", 73, "9a20939f3ca51667ca1d2dbecdb18a35d16a32e3df9fa729fcbb3512128b7092"))
 # ARC-UI-4408: the grain is fitted so that each quarter of the ring at each baked step reads as noisy as the ring before (RMS of brightness against the along-ring median) with no texel more than 30 off it.
-GRAIN_QUADRANTS = (1.54, 1.44, 3.977, 1.668)  # how strongly the grain (the brass's detail without its slow light) is added, per luminance step of the strip, at the middle of the quarters bottom right, bottom left, top left, top right (45, 135, 225, 315 degrees); smooth between
-GRAIN_CLIP = 44.4             # the strip's grain is soft-clipped to this (luminance steps), so no single texel reads as a black pit or a white spark
-GRAIN_ROWS = (7.246, 16.13)   # the rows of the brass strip the band takes its grain from (the first rows hold the bright inner edge of the kit's rings, which drew dots along the dark line)
-GRAIN_FADE = 0.04             # the share of the band's width over which the grain fades out towards both edges
-GRAIN_STRIDE = (0.7268, 1.0452, 1.0452, 1.1188)  # strip texels per master pixel along the ring at the same quarters' middles: how fine the grain is
-GRAIN_SHIFT = 0               # where on the strip the ring starts, texels
-GRAIN_LIMIT = 23.41           # the added grain is soft-limited to this after its strength (luminance steps)
+GRAIN_QUADRANTS = (2.0323, 5.0, 4.959, 3.1122)  # how strongly the grain (the brass's detail without its slow light) is added, per luminance step of the strip, at the middle of the quarters bottom right, bottom left, top left, top right (45, 135, 225, 315 degrees); smooth between
+GRAIN_CLIP = 28.4465             # the strip's grain is soft-clipped to this (luminance steps), so no single texel reads as a black pit or a white spark
+GRAIN_ROWS = (2.5652, 14.2995)   # the rows of the brass strip the band takes its grain from (the first rows hold the bright inner edge of the kit's rings, which drew dots along the dark line)
+GRAIN_FADE = 0.0484             # the share of the band's width over which the grain fades out towards both edges
+GRAIN_STRIDE = (0.9815, 0.9048, 0.7357, 0.7052)  # strip texels per master pixel along the ring at the same quarters' middles: how fine the grain is
+GRAIN_STEPS = 10                # entries per degree of the table that integrates the stride round the ring
+GRAIN_SHIFT = 1164               # where on the strip the ring starts, texels
+GRAIN_LIMIT = 15.9921           # the added grain is soft-limited to this after its strength (luminance steps)
 ORIGINAL_WIDTH = 3.05         # `--ring-width` of the other width offered (2.8 units of opaque gold, the original's): the grain is fitted to it separately
-GRAIN_AT_ORIGINAL_WIDTH = {"GRAIN_QUADRANTS": (1.5586, 1.75, 4.6427, 2.1959), "GRAIN_CLIP": 50.5101, "GRAIN_ROWS": (7.246, 16.1295), "GRAIN_FADE": 0.04,
-                           "GRAIN_STRIDE": (0.8294, 0.9941, 1.0452, 1.1188), "GRAIN_SHIFT": 1, "GRAIN_LIMIT": 19.2067}
+GRAIN_AT_ORIGINAL_WIDTH = {"GRAIN_QUADRANTS": (1.6191, 5.0, 3.5363, 4.3657), "GRAIN_CLIP": 47.1763, "GRAIN_ROWS": (4.7617, 17.0), "GRAIN_FADE": 0.04,
+                           "GRAIN_STRIDE": (1.0, 1.0, 0.7626, 0.688), "GRAIN_SHIFT": 1143, "GRAIN_LIMIT": 16.4748}
 # ARC-UI-4408: the yellow glint of the original at the lower right (angle, its half spread in degrees, share of the band, spread, colour)
 RING_GLINT = (55.0, 13.0, 0.42, 0.24, (252, 249, 117))
 
@@ -348,6 +349,23 @@ def by_quadrant(th: float, values: tuple[float, ...]) -> float:
     return values[i] + (values[(i + 1) % 4] - values[i]) * t
 
 
+def grain_table(middle: float, stride: tuple[float, ...]) -> list[float]:
+    """Where on the strip each angle of the ring is (entry i at i / GRAIN_STEPS degrees, texels): the stride integrated round the circle of radius `middle` master px. The stride changes with the angle, so multiplying it by the angle
+    would run backwards where it falls and replay the grain mirrored, as radial streaks."""
+    step = math.radians(1.0 / GRAIN_STEPS) * middle
+    table = [0.0]
+    for i in range(360 * GRAIN_STEPS):
+        table.append(table[-1] + by_quadrant((i + 0.5) / GRAIN_STEPS, stride) * step)
+    return table
+
+
+def grain_index(th: float, table: list[float]) -> float:
+    """The strip position at angle `th` (degrees, 0..360), linear between the table's entries."""
+    at = th * GRAIN_STEPS
+    i = min(int(at), len(table) - 2)
+    return table[i] + (table[i + 1] - table[i]) * (at - i)
+
+
 def line_colour(th: float) -> list[float]:
     """The dark line between the opening and the band: black at the top left, a dim brown at the bottom (the original's bounce light)."""
     w = math.exp(-(angle_gap(th, 90) / 55) ** 2)
@@ -399,6 +417,7 @@ def render_ring(radius: float, material: dict, size: tuple[int, int], fill: tupl
     rows, count = BRASS_ROWS, len(grain)
     middle = (radius + RING_LINE + RING_WIDTH / 2) * s
     tone_light = lum(*tone)
+    along = grain_table(middle, GRAIN_STRIDE)
     out = pngio.Image.blank(w, h)
     inner, outer = radius * s, (radius + RING_LINE + RING_WIDTH) * s     # the ring's edges, master px from the centre
     for my in range(h):
@@ -417,7 +436,7 @@ def render_ring(radius: float, material: dict, size: tuple[int, int], fill: tupl
                 rho = clamp((d - RING_LINE) / RING_WIDTH, 0.0, 1.0)   # an edge pixel takes the colour of the band's edge row
                 colour = ring_colour(th, rho)
                 row = int(GRAIN_ROWS[0] + (GRAIN_ROWS[1] - GRAIN_ROWS[0]) * rho + 0.5)
-                g = GRAIN_CLIP * math.tanh(grain[(int(math.radians(th) * middle * by_quadrant(th, GRAIN_STRIDE)) + GRAIN_SHIFT) % count][min(rows - 1, row)] / GRAIN_CLIP)
+                g = GRAIN_CLIP * math.tanh(grain[(int(grain_index(th, along)) + GRAIN_SHIFT) % count][min(rows - 1, row)] / GRAIN_CLIP)
                 k = GRAIN_LIMIT * math.tanh(by_quadrant(th, GRAIN_QUADRANTS) * g / GRAIN_LIMIT) * smoothstep(0.0, GRAIN_FADE, rho) * smoothstep(0.0, GRAIN_FADE, 1.0 - rho)
                 gold = smoothstep(RING_LINE - LINE_SOFT, RING_LINE + LINE_SOFT, d)
                 dark = line_colour(th)

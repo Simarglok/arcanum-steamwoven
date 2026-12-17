@@ -140,6 +140,13 @@ class RingTests(unittest.TestCase):
             self.assertEqual(pixel[3], 255)
             check(pixel)
 
+    def test_the_grain_runs_one_way_round_the_ring(self) -> None:
+        # a falling stride times the angle ran backwards and replayed the grain mirrored (ARC-UI-4408 review)
+        for width, stride in ((hk.RING_WIDTH, hk.GRAIN_STRIDE), (hk.ORIGINAL_WIDTH, hk.GRAIN_AT_ORIGINAL_WIDTH["GRAIN_STRIDE"])):
+            table = hk.grain_table((44.5 + hk.RING_LINE + width / 2) * 3.6, stride)
+            index = [hk.grain_index(k / 20, table) for k in range(360 * 20 + 1)]
+            self.assertTrue(all(b > a for a, b in zip(index, index[1:])), (width, stride))
+
     def test_the_brass_is_unrolled_and_only_its_grain_is_kept(self) -> None:
         strip = hk.unwrap(brass_ring_master(), 100)
         self.assertEqual(len(strip[0]), hk.BRASS_ROWS)
