@@ -270,6 +270,19 @@ longer than the shortest Open route to a free cell next to the barrel (a cell wi
 
 Not here: the pick of the barrel by its pixels and the drawn window (the windowed `container-click` stage). B44 (the room beyond the cave's walls) was answered in [open bugs](../research/open-bugs.md).
 
+## Save flow and the opening talk (`QuestScenarioSavedRunsRealDataTests`, `QuestScenarioSaveResumeRealDataTests`, `QuestScenarioOpeningTalkRealDataTests`, ARC-DEV-4423, viewer rules slice S7a)
+
+The headless twins of the retired windowed stages `saved-runs`, `save-resume` and `opening`. The quick save and load are the real ones (`QuestWorld.QuickSave`, then `QuestWorld.Load`, so a scenario plays on between F7 and F8); the maintained spell
+is started as the smokes start it (`QuestSaveSpell`). The viewer and the kit refuse a save for the same held work (`AreaQuickSave.HostWaiting`), and the viewer's busy refusal is `AreaQuickSave.Busy`.
+
+| Test | Retired stage | What it asserts |
+| --- | --- | --- |
+| NPC runs and a maintained spell | `saved-runs` | every saved goal run is back under its handle, the spell's run, slot and queued tick, and the tick fires after the load |
+| The hero's walk | `saved-runs` | saved mid-way with its replan flag; the loaded walk ends where the live one did |
+| The hero's talk | `saved-runs` | a far Shift talk walks nowhere; the talk saved on its approach opens with the same speaker |
+| A running animal and a spell | `save-resume` | saved in mid-step: the animal stands on its saved cell, keeps its run and danger and runs on at the hero |
+| The opening talk | `opening` | the heartbeat opens the talk once, hands over the item and removes itself |
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the former viewer Core)

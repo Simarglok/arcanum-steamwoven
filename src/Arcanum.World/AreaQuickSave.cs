@@ -11,6 +11,12 @@ public sealed record AreaQuickSaveResult(bool Saved, SaveSlotWriteResult? Write,
 /// on any failure there is no owner and the caller's session was not touched.</summary>
 public sealed record AreaQuickLoadResult(GameSessionOwner? Owner, SaveSlotReadResult? Read, GameSessionFailure RestoreFailure, string Status);
 
+/// <summary>ARC-DEV-4423: why a save or load is refused before the session is touched.</summary>
+public enum QuickBusy { None, NoActor, Lifecycle, TransferPending, MapLoading, LoadPending }
+
+/// <summary>ARC-DEV-4423: the facts of the host <see cref="AreaQuickSave.Busy"/> decides from.</summary>
+public readonly record struct SaveBusyFacts(bool HasActor, bool Lifecycle, bool MapLoading, bool LoadPending, bool TransferPending);
+
 /// <summary>
 /// ARC-WORLD-011 quick save and quick load (the original F7 and F8, one slot, no save list). A save records the
 /// actor's committed cell and facing in the session (<see cref="GameSessionOwner.PlaceActor"/>), captures the whole
@@ -24,6 +30,29 @@ public sealed record AreaQuickLoadResult(GameSessionOwner? Owner, SaveSlotReadRe
 /// </summary>
 public static class AreaQuickSave
 {
+    /// <summary>ARC-DEV-4423: why the host cannot save or load now, from the facts it holds: the first that applies, in this order.</summary>
+    public static QuickBusy Busy(SaveBusyFacts facts) =>
+        !facts.HasActor ? QuickBusy.NoActor
+        : facts.Lifecycle ? QuickBusy.Lifecycle
+        : facts.MapLoading ? QuickBusy.MapLoading
+        : facts.LoadPending ? QuickBusy.LoadPending
+        : facts.TransferPending ? QuickBusy.TransferPending
+        : QuickBusy.None;
+
+    public static string Describe(QuickBusy busy) => busy switch
+    {
+        QuickBusy.NoActor => "no area actor",
+        QuickBusy.Lifecycle => "reset/reload in progress",
+        QuickBusy.TransferPending => "map transfer pending",
+        QuickBusy.MapLoading => "another map is loading",
+        QuickBusy.LoadPending => "a load is starting",
+        _ => "ready",
+    };
+
+    /// <summary>ARC-SCRIPT-3613, ARC-DEV-4423: what the host and its AI still hold for a later frame that no save holds, or null (<see cref="SettleHeldWork"/>'s host queues).</summary>
+    public static string? HostWaiting(bool createdInventory, bool npcTeleport, bool tileScript) =>
+        createdInventory ? CreatedInventoryWaiting : npcTeleport ? NpcTeleportWaiting : tileScript ? TileScriptWaiting : null;
+
     public static AreaQuickSaveResult Save(GameSessionOwner session, ActorPlacement actor, GameSessionSaveSlot slot)
     {
         ArgumentNullException.ThrowIfNull(session);

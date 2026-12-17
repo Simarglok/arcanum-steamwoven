@@ -79,9 +79,6 @@ public partial class ViewerToolsApp
                         if (Stage("slides")) await RunAreaSlidesSmokeAsync();
                         // ARC-WORLD-081: only when named, the plant generator of a generated sector on a main-map window.
                         if (only?.Contains("plants") == true) await RunAreaTemplatePlantsSmokeAsync();
-                        // ARC-SCRIPT-047: only when named, Virgil's heartbeat opens his talk with the PC at the start (AI on, start map, --hero);
-                        // first of the AI stages: theirs run his heartbeat, which removes itself, and move the PC away.
-                        if (only?.Contains("opening") == true) await RunAreaOpeningTalkSmokeAsync(result);
                         // ARC-WORLD-092: only when named, the first fight with the AI on (the other stages run with it off).
                         if (only?.Contains("ai") == true) await RunAreaAiSmokeAsync(result);
                         // ARC-WORLD-095: only when named, the fight in a turn-based round (the NPC acts in its own subturns).
@@ -90,8 +87,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("ai-cast") == true) await RunAreaAiCastSmokeAsync(result);
                         // ARC-DEV-248 (B13, SM11): only when named, a running animal killed by a spell lies on one cell: body, pool of blood and session (AI on, start map, --hero).
                         if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
-                        // ARC-DEV-325 (B10, SM30): only when named, a wolf running at the hero and a maintained spell survive F7 and F8 (AI on, Crash Site, --hero).
-                        if (only?.Contains("save-resume") == true) await RunAreaSaveResumeSmokeAsync(result);
                         // ARC-DEV-264 (B08, SM06): only when named, an aggressive spell cast at a calm animal from afar makes it fight the hero (AI on, Crash Site, --hero).
                         if (only?.Contains("ai-react") == true) await RunAreaAiReactSmokeAsync(result);
                         // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).
@@ -190,8 +185,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("ai-follower") == true) await RunAreaAiFollowerSmokeAsync(result);
                         // ARC-DEV-170 (B06): only when named, the town's route NPCs walk their waypoints and standpoints (AI on, --hero, --sector 1409,1314) (SM05).
                         if (only?.Contains("npc-resident") == true) await RunAreaNpcResidentSmokeAsync(result);
-                        // ARC-DEV-208 (MIG14 S2, SM08): only when named, the NPCs' goal runs survive F7 and F8 (AI on, --hero, --sector 1409,1314).
-                        if (only?.Contains("saved-runs") == true) await RunAreaSavedRunsSmokeAsync(result);
                         // ARC-DEV-203 (B46, SM19): only when named, the fire of an animated scenery is drawn over its background.
                         if (only?.Contains("fire-order") == true) await RunFireOrderSmokeAsync();
                         // ARC-DEV-203 (B45, SM18): only when named, the hero's shade through a vault out of a window.
