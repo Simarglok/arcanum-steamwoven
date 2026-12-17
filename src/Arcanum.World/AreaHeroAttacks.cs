@@ -52,7 +52,7 @@ public sealed record HeroShotCritter(AreaCombatTarget Target, HitLocation? Aim);
 public sealed record AreaHeroThrow(string Item, CellCoord Tile, int? Count = null, SessionItemKind? StackKind = null, AreaObjectKey? Pressed = null);
 
 /// <summary>Why the hero's throw was not asked of the session.</summary>
-public enum AreaHeroThrowRefusal { None, Companion, NoFacts }
+public enum AreaHeroThrowRefusal { None, Companion, NoFacts, InFlight, CannotAct }
 
 /// <summary>What the session made of a throw: its result, the critter it struck at the cast (null: a throw at the location), and the thrown item's facts.</summary>
 public sealed record AreaHeroThrowOutcome(AreaHeroThrowRefusal Refusal, SessionHeroThrowResult? Result, AreaCombatTarget? Aimed, SessionGridMoveItem? Facts, SessionWearableItem? Wearable, int Range)

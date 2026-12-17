@@ -32,8 +32,6 @@ public partial class TerrainViewerApp
 
     // The smoke's lent projectile art (with its lent bow, ARC-COMBAT-016); null in play.
     private protected int? _lentMissileArtForSelfTest;
-    // The smoke's lent throw weight (with its lent throwing dagger, ARC-COMBAT-017); null in play.
-    private protected int? _lentThrowWeightForSelfTest;
 
     /// <summary>The projectiles in flight now (the shown session's host, in the order they left); none without one (ARC-DEV-240: a host of a replaced session shows none).</summary>
     private protected IReadOnlyList<AreaProjectile> _projectiles => ShownProjectileHost?.Projectiles ?? [];
@@ -68,14 +66,13 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-COMBAT-017: the throw of the wielded weapon when it "default throws" (weapon flag 0x200, ledger RH2), with its stored
-    /// weight: the smoke's lent one, else the wielded kit item's; null for a weapon that stays in the hand.</summary>
+    /// weight (the wielded kit item's); null for a weapon that stays in the hand.</summary>
     private SessionThrow? HeroThrow(AreaHeroAttackGoal goal) =>
         // ARC-COMBAT-018: the throw's target location is the goal target's tile, from which a missed throw scatters (TW1, RH2).
         HeroDefaultThrowWeight() is { } w ? new(w) { Target = goal.Tile } : null;
 
-    /// <summary>ARC-COMBAT-2524: the stored weight of the wielded weapon when it "default throws" (the smoke's lent one, else the wielded kit item's); null for a weapon that stays in the hand.</summary>
-    private int? HeroDefaultThrowWeight() =>
-        _lentThrowWeightForSelfTest ?? (WieldedKitNumber() is { } number && _areaKitThrowWeight is { } kit && number <= kit.Count ? kit[number - 1] : null);
+    /// <summary>ARC-COMBAT-2524: the stored weight of the wielded weapon when it "default throws" (the wielded kit item's); null for a weapon that stays in the hand.</summary>
+    private int? HeroDefaultThrowWeight() => AreaDefaultThrow.KitWeight(_areaSession, _areaKitThrowWeight);
 
     /// <summary>ARC-COMBAT-1930 (VCG9): the loudness of an attack event of the hero's wielded weapon (loud for weapon flag 0x1, silent for 0x2, else normal; bare hands and a non-weapon are normal). Asked before the attack,
     /// as a thrown weapon leaves the hand at it.</summary>
@@ -87,11 +84,7 @@ public partial class TerrainViewerApp
         _areaSession is { } owner && _inventoryHost?.WeaponNoise(owner, entity, _areaKitDurability) is { } noise ? noise : Arcanum.Simulation.Ai.Loudness.Normal;
 
     // The wielded kit item's number (1-based), or null when the hero wields nothing from its kit.
-    private int? WieldedKitNumber() =>
-        _areaSession?.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon) is { } wielded
-        && wielded.Entity.StartsWith("kit:", StringComparison.Ordinal)
-        && int.TryParse(wielded.Entity.AsSpan(4), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
-        && number >= 1 ? number : null;
+    private int? WieldedKitNumber() => AreaDefaultThrow.WieldedKitNumber(_areaSession);
 
     /// <summary>ARC-COMBAT-016 (ledger PF1, RH3): a shot on the ranged path flies as a projectile when the weapon has a projectile art:
     /// that art and the weapon's range, read before the shot (a critical miss may drop or break the weapon); null when it hits at once
