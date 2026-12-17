@@ -994,11 +994,11 @@ src/Arcanum.World/AreaEyeCandyHost.cs,Play,pending,
 src/Arcanum.World/AreaEyeCandyHost.cs,StartHover,pending,
 src/Arcanum.World/AreaGreeting.cs,FactsFor,pending,
 src/Arcanum.World/AreaHeldThrow.cs,Lift,pending,
-src/Arcanum.World/AreaHeroAttack.cs,ApproachCell,pending,
-src/Arcanum.World/AreaHeroAttack.cs,BedOccupant,exempt,host
-src/Arcanum.World/AreaHeroAttack.cs,Decide,exempt,host
-src/Arcanum.World/AreaHeroAttack.cs,InReach,pending,
-src/Arcanum.World/AreaHeroAttack.cs,Repeats,exempt,host
+src/Arcanum.World/AreaHeroBlows.cs,ApproachCell,pending,
+src/Arcanum.World/AreaHeroBlows.cs,BedOccupant,exempt,host
+src/Arcanum.World/AreaHeroBlows.cs,Decide,exempt,host
+src/Arcanum.World/AreaHeroBlows.cs,InReach,pending,
+src/Arcanum.World/AreaHeroBlows.cs,Repeats,exempt,host
 src/Arcanum.World/AreaHeroDeath.cs,BeginShow,exempt,reference
 src/Arcanum.World/AreaHeroDeath.cs,StartCredits,exempt,reference
 src/Arcanum.World/AreaHeroPull.cs,Distance,exempt,reference

@@ -191,7 +191,7 @@ shot (`ARC-COMBAT-015 clear-shot stop`). The hit passes the line to the struck N
 (`ARC-COMBAT-015 line-of-fire strikes wall=…`, `wall-hit`). The hero is drawn with the attack ART of its wielded weapon at that weapon slot's
 rate (since [ARC-RENDER-037](#weapon-art-arc-render-037)).
 
-Since ARC-DEV-4761 the goal's decisions are `Arcanum.World`'s, called by the viewer and the quest kit alike (`AreaHeroAttack.cs`): the
+Since ARC-DEV-4761 the goal's decisions are `Arcanum.World`'s, called by the viewer and the quest kit alike (`AreaHeroBlows.cs`): the
 goal's state (`AreaHeroAttackGoal`), the object or wall click (`AreaHeroObjectClick.Decide`), the reach, target, approach and repeat
 tests (`AreaHeroAttackSteps`) and the blow on a critter, object, wall or the line's blocker (`AreaHeroBlows`); the viewer keeps the
 animation, the status lines, the floaters and the break steps (`IHeroStrikeLive`).
