@@ -453,8 +453,21 @@ public sealed partial class AreaAiHost
         ArgumentException.ThrowIfNullOrEmpty(npc);
         if (!Runs(npc)) return $"{npc} is not an NPC the AI host runs here";
         // The NPC may have died or been removed between the request and the ping: a body is not stood up, and no tile's script is told for it.
-        if (Gone(npc) || DeadCritter(npc)) return $"{npc} is gone or dead";
+        if (GoneForTeleport(npc) || DeadCritter(npc)) return $"{npc} is gone or dead";
         return PlaceAt(npc, cell);
+    }
+
+    // ARC-WORLD-4812 (exe 0x4D3380, 0x4D3460, 0x4D39A0, 0x43E770; reading in docs/architecture/change-of-place.md): neither the request nor the ping nor the move tests the object's off flag (0x2),
+    // only the destroyed bit; a switched-off object is moved and stays off on its new cell. So an NPC that is only switched off is placed here; one destroyed or sent to another map is gone.
+    private bool GoneForTeleport(string npc)
+    {
+        // The destroyed bit (0x1) of the row's map data, as the script host's own test (AlreadyDestroyed) reads it: the session's removal alone does not see it.
+        if (TryNpc(npc, out var row) && row.Row.EffectiveFields.FirstOrDefault(f => f.Slot == 18) is { Presence: AreaPresence.Value, Number: { } flags } && (flags & 1) != 0) return true;
+        if (!Gone(npc)) return false;
+        if (row is null) return true;
+        var map = new SessionMapId(_scene.RuntimeMap);
+        return AreaUseScriptHost.Destroyed(_session, _scene.RuntimeMap, npc)
+            || _session.QueryMapChange(map, AreaCompanionPlacement.MapKey(npc)) is { } away and >= 1 && away != _scene.RuntimeMap;
     }
 
     /// <summary>
