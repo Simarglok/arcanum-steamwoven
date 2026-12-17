@@ -14,8 +14,6 @@ public partial class ViewerToolsApp
 {
 
     private const int LentBowRange = 10;
-    // ARC-COMBAT-2573: the most shots the projectile leg fires to see a hit land (the hit chance is a seeded roll, 25 % at the hero's bow level).
-    private const int MaxProjectileShots = 60;
     // ARC-COMBAT-016: the projectile art the smoke lends its bow: scenery number 0, the art of every installed bow (combat census).
     private const int LentMissileArt = 0x40000000;
 
@@ -34,18 +32,13 @@ public partial class ViewerToolsApp
         throw new InvalidOperationException("AREA_RANGED_SMOKE_FAILED");
     }
 
-    // Native observation (ARC-COMBAT-015) with --hero, in map mode (or alone with
-    // ARC_AREA_MAP_SMOKE_ONLY=ranged): the hero's ranged attack. No kit holds a bow, so the stage lends the wielded kit weapon a bow's
-    // values (range 10, no ammunition: the shot's ammunition is the session's tests') and restores the weapon afterwards. Shot: the
-    // hero stands 3..6 cells from a living NPC with combat values on a cell with a clear shot (the attack goal's reach test, 0x429960),
-    // the attack starts without a walk, and the session's check carries the range penalty (5 per cell beyond half the Perception)
-    // and the line's cost as cover. Approach: from 12..16 cells away the goal walks; Steamwoven stops it at the first cell with a
-    // clear shot within the range (EX9), so the hit runs from 2..10 cells away (the Original setting would walk to the target's
-    // side). The NPC is healed back afterwards. NONE on a map without such cells.
+    // Native observation with --hero, in map mode (or alone with ARC_AREA_MAP_SMOKE_ONLY=ranged): what of the hero's ranged attack is still windowed. No kit holds a bow, so the stage lends the wielded kit weapon
+    // a bow's values (range 10, no ammunition) and restores the weapon afterwards; the hero stands 3..6 cells from a living NPC with combat values on a cell with a clear shot. The arrow is checked to be drawn
+    // while it flies; then the trap's shot, the throws, the boomerang and the throws from the cursor. The shot, the approach, the projectile rules, the saved flight and the expert bow are headless
+    // (ARC-DEV-4762, QuestScenarioHeroShotRealDataTests). NONE on a map without such cells.
     private async Task RunAreaRangedSmokeAsync()
     {
-        // ARC-WORLD-1149: this stage judges the shots' flight, strikes and wear, and wants a hit within MaxProjectileShots; at night a shot would meet the darkness penalty
-        // (FR-LIGHT-011) and miss, so its checks read full light.
+        // ARC-WORLD-1149: this stage judges strikes and wear; at night a shot would meet the darkness penalty (FR-LIGHT-011) and miss, so its checks read full light.
         _cellLightForSelfTest = Arcanum.Simulation.Combat.AttackRules.MaxLightLevel;
         try { await RunAreaRangedSmokeCoreAsync(); }
         finally { _cellLightForSelfTest = null; }
@@ -128,71 +121,13 @@ public partial class ViewerToolsApp
             if (!HeroInCombatMode) ToggleCombatMode();
             Require(HeroInCombatMode, "the hero is in combat mode");
 
-            // Shot: in reach with a clear shot, no walk. A placement restarts the smoke clock in seconds; the frames count twentieths.
-            AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
-            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
-            PublishWorldSelection();
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            var at = World(pick.Target.Row);
-            var distance = Math.Max(Math.Abs(at.X - pick.Hero.X), Math.Abs(at.Y - pick.Hero.Y));
-            var trace = LineOfFireRules.Trace(pick.Hero, 0, 0, at, AreaLineOfFireNow()!, profile);
-            var perception = session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(CharacterStat.Perception);
-            var result = await ShootOnce(pick.Target, expectWalk: false);
-            Require(result?.Resolution is { Refusal: AttackRefusal.None }, $"the shot was not refused ({result?.Failure} {result?.Resolution?.Refusal})");
-            Require(result?.Resolution?.Difficulty is { } difficulty && difficulty.Range == 5 * Math.Max(0, distance - perception / 2) && difficulty.Cover == trace.Cost,
-                $"the check carries the range penalty and the cover (distance {distance}, PE {perception}, cost {trace.Cost},"
-                + $" range {result?.Resolution?.Difficulty?.Range}, cover {result?.Resolution?.Difficulty?.Cover})");
-            var first = new { Distance = distance, Perception = perception, trace.Cost, Range = result!.Resolution!.Difficulty!.Range, result.Resolution.Outcome };
-
-            // Approach: from farther away the walk stops at the first clear shot within the range (Steamwoven). A critical miss may
-            // have dropped or broken the lent bow; a far cell the approach cannot route from is skipped for the next (at most five).
-            object? second = null;
-            var stillBow = session.QueryHeroAttack() is { Skill: CombatSkill.Bow };
-            var tried = 0;
-            foreach (var far in profile.RangedApproachSkipsClearShot || !stillBow ? [] : Shootings(pick.Target, 12, 16).Take(5).ToArray())
-            {
-                tried++;
-                Heal();
-                _clearShotStops = 0;
-                AreaSmokePlace(map, map.Chart.ToChart(new(far.X, far.Y)));
-                _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
-                PublishWorldSelection();
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                CancelAreaAttack(null);
-                // ARC-DEV-270 (GS26, GS27): a Shift click is the attempt attack 19 with run flag 0x100: from this far cell the hero walks nowhere and the attack ends (the swing from where it stands is the hits above).
-                if (tried == 1)
-                {
-                    var before = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
-                    _attack = new(pick.Target, pick.Target.Build.Combat!, null) { NoWalk = true };
-                    StartAttackGoal(_attack);
-                    AttackSettleForSelfTest();
-                    Require(_attack is null && !AttackApproaching && ((AreaGridSession)_worldActor.Session!).State.CommittedCell == before, "a Shift click from a far cell starts no walk and the attack ends there");
-                    GD.Print($"ARC-DEV-270 shift-attack from far PASS notice={_attackNotice}");
-                    CancelAreaAttack(null);
-                }
-                _attack = new(pick.Target, pick.Target.Build.Combat!, null);
-                StartAttackGoal(_attack);
-                AttackSettleForSelfTest();
-                if (_attack is null || !AttackApproaching) { GD.Print($"ARC-COMBAT-015 ranged smoke approach skipped from={far.X},{far.Y}: {_attackNotice}"); continue; }
-                var walked = await ShootOnce(pick.Target, expectWalk: true, started: true);
-                var from = ((AreaGridSession)_worldActor.Session!).Chart.ToWorld(((AreaGridSession)_worldActor.Session!).State.CommittedCell);
-                var shotFrom = Math.Max(Math.Abs(at.X - from.X), Math.Abs(at.Y - from.Y));
-                Require(walked is { Failure: GameSessionFailure.None, Resolution.Refusal: AttackRefusal.None } && _clearShotStops > 0 && shotFrom is >= 2 and <= LentBowRange,
-                    $"the walk stopped at a clear shot ({_clearShotStops}) and the hit ran from {shotFrom} cells ({walked?.Failure}, notice {_attackNotice})");
-                second = new { From = new[] { far.X, far.Y }, ShotFrom = shotFrom, walked!.Resolution?.Difficulty?.Range };
-                break;
-            }
-            Require(second is not null || tried == 0, $"an approach ran from one of {tried} far cells");
-            var flights = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await Projectiles() : "NONE (a critical miss took the bow)";
+            var flights = await DrawnArrow();
             // ARC-DEV-1803: the trap leg's shooting cells are traced on the lines of the session this leg started with (their closures read it),
             // so they are read out here, before the saved-flight load disposes that session.
             var trapCells = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? Shootings(pick.Target, 3, 6).Take(40).ToArray() : [];
-            // ARC-DEV-288: while the lent bow is still wielded; the load replaces the session, so the sub-steps after it run on the loaded one (it holds the lent bow too).
-            var savedFlight = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await SavedFlight() : "NONE (a critical miss took the bow)";
-            // ARC-TECHNOLOGY-1635: a trap's shot of the default projectile art (the lent bow's), on the session the saved-flight leg left.
+            // ARC-TECHNOLOGY-1635: a trap's shot of the default projectile art (the lent bow's), the leg saves and loads, so the session is read again after it.
             var trapShots = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await TrapShotSmokeLegAsync(map, pick.Hero, trapCells) : "NONE (a critical miss took the bow)";
             session = _areaSession!;
-            var pairs = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await ExpertShots() : "NONE (a critical miss took the bow)";
             var throws = session.QueryHeroAttack() is { Skill: CombatSkill.Bow } ? await Throws() : "NONE (a critical miss took the bow)";
             // ARC-COMBAT-3666: the response to a returned boomerang is the AI host's, which a smoke runs only when asked: it is lent for the response alone (a running host's NPC heartbeats would remake this
             // stage's targets).
@@ -204,9 +139,8 @@ public partial class ViewerToolsApp
                 : "NONE (a critical miss took the lent weapon)";
             ToggleCombatMode();
             GD.Print("ARC-COMBAT-015 native-smoke ranged PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Map = _readyMapName, Target = pick.Target.Entity, Hero = new[] { pick.Hero.X, pick.Hero.Y }, Shot = first,
-                Approach = second ?? (object)(stillBow ? "NONE (no cell 12..16 away, or the Original setting)" : "NONE (the first shot's critical miss took the bow)"), Npcs = npcs.Length,
-                Projectiles = flights, TrapShots = trapShots, ExpertShots = pairs, Throws = throws, Boomerangs = boomerangs, CursorThrows = cursorThrows, SavedFlight = savedFlight,
+                Map = _readyMapName, Target = pick.Target.Entity, Hero = new[] { pick.Hero.X, pick.Hero.Y }, Npcs = npcs.Length,
+                Arrow = flights, TrapShots = trapShots, Throws = throws, Boomerangs = boomerangs, CursorThrows = cursorThrows,
                 Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
         finally
@@ -227,13 +161,8 @@ public partial class ViewerToolsApp
             _worldFocused = focused; RestoreWorldTestTime(testTime);
         }
 
-        // ARC-COMBAT-016: with the lent bow's projectile art each shot flies from the hero's cell: the hit decided at the shot deals
-        // nothing until the arrow leaves the target's tile, its art is drawn on the way, and a missed arrow flies on past the target
-        // (to its range's end, a stray critter or an obstruction). Shots from the first cell until a hit has landed and a miss has
-        // flown (at most MaxProjectileShots; a miss is reported, not required). The hero's check is a seeded stream of the session's draws and the
-        // hero's bow level (25 of 100 here), so how many shots a hit takes depends on every earlier stage of the chain (ARC-COMBAT-2573:
-        // twelve misses in a row after the map chain's earlier stages); the cap is far above that and a critical miss that took the bow ends the leg.
-        async Task<object> Projectiles()
+        // ARC-COMBAT-016 (drawing only; the flight's rules are headless): with the lent bow's projectile art a shot's arrow is drawn while it flies.
+        async Task<object> DrawnArrow()
         {
             _lentMissileArtForSelfTest = LentMissileArt;
             Heal();
@@ -241,195 +170,19 @@ public partial class ViewerToolsApp
             _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            var life = pick.Target.Build.Combat!.Target;
-            int Hp() => session.QueryLife(life).View!.Status.HitPoints;
-            var hits = 0; var misses = new List<string>(); var drawn = 0; var maxSteps = 0L; var bowLost = false;
-            // frames: counts shots
-            for (var shots = 0; shots < MaxProjectileShots && (hits == 0 || misses.Count == 0); shots++)
+            var result = await ShootOnce(pick.Target);
+            Require(result?.Shot is { } && _projectiles.Count == 1, $"the shot flies ({result?.Failure} {result?.Resolution?.Outcome}, {_projectiles.Count} in flight)");
+            var drawn = 0;
+            for (var frames = 0; frames < 400 && _projectiles.Count > 0; frames++)
             {
-                if (session.QueryHeroAttack() is not { Skill: CombatSkill.Bow }) { bowLost = true; break; }
-                Heal();
-                _projectileEndsForSelfTest.Clear(); _shotEndScriptsForSelfTest.Clear();
-                var unlaunchedArrow = _projectilesUnlaunchedForSelfTest;
-                var result = await ShootOnce(pick.Target, expectWalk: false);
-                Require(result?.Shot is { } && _projectiles.Count == 1, $"the shot flies ({result?.Failure} {result?.Resolution?.Outcome}, {_projectiles.Count} in flight)");
-                var hit = result!.Resolution!.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
-                var before = Hp();
-                Require(!hit || result.Life is null, "a hit deals nothing at the shot");
-                for (var frames = 0; frames < 400 && _projectiles.Count > 0; frames++)
-                {
-                    if (_projectileBodies.Count > 0) drawn++;
-                    maxSteps = Math.Max(maxSteps, _projectiles.Count > 0 ? _projectiles[0].Flight.Steps : 0);
-                    _areaSmokeTime++;
-                    SpellSmokeTick();
-                    WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-                }
-                Require(_projectiles.Count == 0 && _projectileEndsForSelfTest.Count == 1, $"the flight ended ({_projectiles.Count} in flight, {_projectileEndsForSelfTest.Count} ends)");
-                var end = _projectileEndsForSelfTest[0];
-                // ARC-COMBAT-1766 (0x4B2870, PF9, PS5): an end without a strike runs the weapon's end points once (hit 7 at the destination, miss 8 at the range end); a strike runs none of them here.
-                RequireShotEndScripts(end.Strike, unlaunchedArrow == _projectilesUnlaunchedForSelfTest, thrown: false, wieldedWeapon: null, $"arrow shot {shots}");
-                if (hit)
-                {
-                    Require(end.Strike == ProjectileStrikeKind.Target && end.Struck == pick.Target.Entity && Hp() <= before,
-                        $"the hit struck its target on arrival ({end.Strike} {end.Struck}, hp {before} -> {Hp()})");
-                    hits++;
-                }
-                else
-                {
-                    Require(end.Strike != ProjectileStrikeKind.Target, "a miss never strikes its target");
-                    misses.Add($"{end.Strike}:{end.Struck ?? "none"}");
-                }
-                Require(session.QueryShotsInFlight().Count == 0, "the session holds no shot after the flight");
-            }
-            if (hits == 0 && bowLost)
-            {
-                GD.Print($"ARC-COMBAT-016 native-smoke projectile NONE map={_readyMapName} (a critical miss took the bow after {misses.Count} misses)");
-                return $"NONE (a critical miss took the bow after {misses.Count} misses)";
-            }
-            Require(hits >= 1, $"a hit landed within {MaxProjectileShots} shots (misses {string.Join(",", misses)})");
-            Require(drawn > 0 && maxSteps >= ProjectileRules.DefaultStepsPerTick, $"the arrow was drawn while it flew ({drawn} frames, {maxSteps} steps)");
-            GD.Print($"ARC-COMBAT-016 native-smoke projectile PASS map={_readyMapName} target={pick.Target.Entity} misses={misses.Count} drawn={drawn} steps={maxSteps}");
-            return new { Hits = hits, Misses = misses, DrawnFrames = drawn, Steps = maxSteps };
-        }
-
-        // ARC-DEV-288 (saved-runs.md §3.5, SV5, SV6): an arrow in flight is saved with F7 (its projectile, flight run and shot), the live flight ends, and after F8 the restored
-        // arrow is the saved one, flies on from where it was and ends as the live one did (the same strike, the same target, the same hit points left). The load replaces the
-        // session, so the stage's session is the loaded one from here on.
-        async Task<object> SavedFlight()
-        {
-            _lentMissileArtForSelfTest = LentMissileArt;
-            Heal();
-            AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
-            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
-            PublishWorldSelection();
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-288-").FullName;
-            _saveLibraryForSelfTest = new(saves);
-            void Frame()
-            {
+                if (_projectileBodies.Count > 0) drawn++;
                 _areaSmokeTime++;
                 SpellSmokeTick();
                 WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
             }
-            int Hp() => session.QueryLife(pick.Target.Build.Combat!.Target).View!.Status.HitPoints;
-            try
-            {
-                // ARC-DEV-317: a shot whose flight ends within three frames (a miss scattered next to the hero, as the random stream decides) is shot again, up to five times.
-                // frames: counts shots
-                for (var tries = 0; ; tries++)
-                {
-                    _projectileEndsForSelfTest.Clear();
-                    var result = await ShootOnce(pick.Target, expectWalk: false);
-                    Require(result?.Shot is { } && _projectiles.Count == 1, $"the shot to save flies ({result?.Failure} {result?.Resolution?.Outcome}, {_projectiles.Count} in flight)");
-                    for (var frames = 0; frames < 3 && _projectiles.Count > 0; frames++) Frame();
-                    if (_projectiles.Count == 1 || tries >= 4) break;
-                    for (var frames = 0; frames < 400 && HeroRunsHost() is { AttackRun: not null }; frames++) Frame();
-                    CancelAreaAttack(null); Heal();
-                }
-                Require(_projectiles.Count == 1, "the arrow still flies a few frames on");
-                var entity = _projectiles[0].Entity;
-                CancelAreaAttack(null);
-                QuickKey(Key.F7);
-                Require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved with an arrow in flight: " + _quickSaveStatus);
-                var atSave = session.QueryProjectile(entity);
-                var flights = session.Capture().Flights;
-                Require(atSave?.Flight is not null && flights.Projectiles.SingleOrDefault()?.Entity == entity && flights.HeroShots.Count == 1, "the snapshot holds the arrow, its flight and its shot");
-                for (var frames = 0; frames < 400 && _projectiles.Count > 0; frames++) Frame();
-                Require(_projectiles.Count == 0 && _projectileEndsForSelfTest.Count == 1, $"the live flight ended ({_projectileEndsForSelfTest.Count} ends)");
-                var live = _projectileEndsForSelfTest[0];
-                var liveHp = Hp();
-                _projectileEndsForSelfTest.Clear();
-                var running = _areaSession;
-                QuickKey(Key.F8);
-                if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
-                Require(!ReferenceEquals(running, _areaSession) && _areaSession is not null, "F8 loaded a new session: " + _quickSaveStatus);
-                session = _areaSession!;
-                Require(session.QueryProjectile(entity) == atSave, "after the load the arrow is the saved one, its flight field for field");
-                Require(session.QueryGoals().RunsOf(entity).Count() == 1, "after the load the arrow's flight run is in the table");
-                for (var frames = 0; frames < 400 && (_projectileEndsForSelfTest.Count == 0 || _projectiles.Count > 0); frames++) Frame();
-                Require(_projectiles.Count == 0 && _projectileEndsForSelfTest.Count == 1, $"the restored flight ended ({_projectiles.Count} in flight, {_projectileEndsForSelfTest.Count} ends)");
-                var restored = _projectileEndsForSelfTest[0];
-                Require((restored.Strike, restored.Struck) == (live.Strike, live.Struck) && Hp() == liveHp,
-                    $"the restored arrow ends as the live one ({restored.Strike}:{restored.Struck} hp {Hp()}, live {live.Strike}:{live.Struck} hp {liveHp})");
-                Require(session.QueryShotsInFlight().Count == 0 && session.QueryProjectiles().Count == 0, "nothing is left in flight");
-                GD.Print($"ARC-DEV-288 native-smoke saved-flight PASS map={_readyMapName} strike={live.Strike} struck={live.Struck ?? "none"} hp={liveHp}");
-                return new { Strike = live.Strike.ToString(), live.Struck, Hp = liveHp, Steps = atSave!.Flight!.Steps };
-            }
-            finally
-            {
-                _saveLibraryForSelfTest = null; _quickKeys.Reset();
-                try { System.IO.Directory.Delete(saves, recursive: true); } catch (System.IO.IOException) { }
-            }
-        }
-
-        // ARC-COMBAT-018: with the hero's bow training raised to expert a shot flies as two projectiles on the same line, each ending on
-        // its own: both strike the target of a hit (the second may find a corpse), both fly on past it after a miss. The bow's level
-        // reaches the expert minimum with the hero's unspent points in the character editor when it must. Shots until a hit (at most
-        // 12); the training, the points and the editor are set back afterwards.
-        async Task<object> ExpertShots()
-        {
-            const Arcanum.Simulation.Skills.Skill Bow = Arcanum.Simulation.Skills.Skill.Bow;
-            var bow = session.QueryHeroSkills()![Bow].Training;
-            var opened = session.OpenHeroEditor().Disposition == GameSessionDisposition.Changed;
-            var spent = 0;
-            while (session.QueryHeroSkills()![Bow].Level < Arcanum.Simulation.Skills.SkillRules.MinimumLevel(SkillTraining.Expert)
-                && spent < 40 && session.SpendHeroPoint(session.Version, AdvancementTrack.BasicSkill, (int)Bow).Disposition == GameSessionDisposition.Changed) spent++;
-            foreach (var tier in new[] { SkillTraining.Apprentice, SkillTraining.Expert })
-                if (session.QueryHeroSkills()![Bow].Training < tier) session.SetHeroSkillTraining(session.Version, Bow, tier);
-            var ends = new List<string>();
-            var hit = false;
-            var level = session.QueryHeroSkills()![Bow].Level;
-            var restored = false;
-            try
-            {
-                // frames: counts shots
-                for (var shots = 0; shots < 12 && !hit && session.QueryHeroAttack() is { Training: >= SkillTraining.Expert }; shots++)
-                {
-                    Heal();
-                    _projectileEndsForSelfTest.Clear();
-                    var result = await ShootOnce(pick.Target, expectWalk: false);
-                    // A critical miss that took the bow ends the check; its arrows are given up.
-                    if (session.QueryHeroAttack() is not { Skill: CombatSkill.Bow }) { ClearAreaProjectiles("the bow was lost"); break; }
-                    Require(result?.Shots.Count == 2 && _projectiles.Count == 2 && _projectiles[0].Destination == _projectiles[1].Destination,
-                        $"the expert shot flies as two projectiles on one line ({result?.Failure} {result?.Resolution?.Outcome}, {_projectiles.Count} in flight)");
-                    hit = result!.Resolution!.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
-                    for (var frames = 0; frames < 400 && _projectiles.Count > 0; frames++)
-                    {
-                        _areaSmokeTime++;
-                        SpellSmokeTick();
-                        WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
-                    }
-                    Require(_projectiles.Count == 0 && _projectileEndsForSelfTest.Count == 2 && session.QueryShotsInFlight().Count == 0,
-                        $"both flights ended ({_projectiles.Count} in flight, {_projectileEndsForSelfTest.Count} ends)");
-                    if (hit) Require(_projectileEndsForSelfTest.All(e => e.Strike == ProjectileStrikeKind.Target && e.Struck == pick.Target.Entity),
-                        $"both arrows of a hit strike its target ({string.Join(",", _projectileEndsForSelfTest.Select(e => $"{e.Strike}:{e.Struck}"))})");
-                    else Require(_projectileEndsForSelfTest.All(e => e.Strike != ProjectileStrikeKind.Target), "a miss's arrows never strike its target");
-                    ends.Add(string.Join("+", _projectileEndsForSelfTest.Select(e => $"{e.Strike}:{e.Struck ?? "none"}")));
-                }
-            }
-            finally
-            {
-                session.SetHeroSkillTraining(session.Version, Bow, bow);
-                // Back down by the points spent here, one refund each.
-                for (var left = spent; left > 0; left--)
-                    if (session.RefundHeroPoint(session.Version, AdvancementTrack.BasicSkill, (int)Bow, SkillRefundClick.OnePoint).Disposition != GameSessionDisposition.Changed) break;
-                if (opened) session.CloseHeroEditor();
-                restored = session.QueryHeroSkills()![Bow].Training == bow;
-            }
-            Require(restored, "the hero's bow training is set back");
-            if (ends.Count == 0 && session.QueryHeroAttack() is { Skill: CombatSkill.Bow } && level < Arcanum.Simulation.Skills.SkillRules.MinimumLevel(SkillTraining.Expert))
-            {
-                GD.Print($"ARC-COMBAT-018 native-smoke expert-bow NONE (bow level {level} with {spent} points spent allows no expert training)");
-                return $"NONE (bow level {level} allows no expert training)";
-            }
-            if (ends.Count == 0)
-            {
-                GD.Print("ARC-COMBAT-018 native-smoke expert-bow NONE (a critical miss took the bow before an expert shot flew)");
-                return "NONE (a critical miss took the bow first)";
-            }
-            GD.Print($"ARC-COMBAT-018 native-smoke expert-bow PASS map={_readyMapName} target={pick.Target.Entity} level={level} spent={spent} hit={hit}"
-                + $" ends={string.Join(",", ends)}");
-            return new { Shots = ends.Count, Hit = hit, Ends = ends };
+            Require(_projectiles.Count == 0 && drawn > 0, $"the arrow was drawn while it flew ({drawn} frames, {_projectiles.Count} in flight)");
+            GD.Print($"ARC-COMBAT-016 native-smoke drawn-arrow PASS map={_readyMapName} target={pick.Target.Entity} drawn={drawn}");
+            return new { DrawnFrames = drawn };
         }
 
         // ARC-COMBAT-017: the lent bow becomes a throwing dagger (melee skill, "default throws", the installed 6072's weight 15) with the
@@ -641,7 +394,7 @@ public partial class ViewerToolsApp
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 _projectileEndsForSelfTest.Clear(); _boomerangTurnsForSelfTest.Clear(); _shotEndScriptsForSelfTest.Clear();
                 var unlaunchedBoomerang = _projectilesUnlaunchedForSelfTest;
-                var result = await ShootOnce(pick.Target, expectWalk: false);
+                var result = await ShootOnce(pick.Target);
                 // ARC-RENDER-039: a returning weapon attacks with the throw (WA4), drawn with the body's throw ART.
                 Require(lastStart == (Arcanum.Simulation.Equipment.WeaponArtRules.ThrowAnimation, ActorDiagnosticAction.Throw),
                     $"the boomerang plays the throw ({lastStart.Animation} {lastStart.Action}, throw ART {_worldActor.Profile.Throw is not null})");
@@ -835,19 +588,15 @@ public partial class ViewerToolsApp
             return thrown;
         }
 
-        // One attack goal on the target, run frame by frame until its first hit (a walk first when expected).
-        async Task<SessionAttackResult?> ShootOnce(AreaCombatTarget target, bool expectWalk, bool started = false)
+        // One attack goal on the target, run frame by frame until its first hit.
+        async Task<SessionAttackResult?> ShootOnce(AreaCombatTarget target)
         {
             _lastCritterAttackForSelfTest = null;
-            if (!started)
-            {
-                CancelAreaAttack(null);
-                _attack = new(target, target.Build.Combat!, null);
-                StartAttackGoal(_attack);
-            }
+            CancelAreaAttack(null);
+            _attack = new(target, target.Build.Combat!, null);
+            StartAttackGoal(_attack);
             AttackSettleForSelfTest();
-            Require(_attack is not null && AttackApproaching == expectWalk && (expectWalk || _attack.Player is not null),
-                $"the attack {(expectWalk ? "walks first" : "starts without a walk")}: {_attackNotice}");
+            Require(_attack is not null && !AttackApproaching && _attack.Player is not null, $"the attack starts without a walk: {_attackNotice}");
             if (_attack!.Player is not null) lastStart = (_attack.Animation, _attack.Action);
             // ARC-DEV-237: the goal is kept by reference: a critical miss that stuns the hero (a run of the table since ARC-DEV-187) interrupts the attack run and clears _attack at once, after the hit was counted.
             var shot = _attack!;
