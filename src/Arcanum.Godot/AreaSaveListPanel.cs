@@ -79,6 +79,7 @@ public partial class AreaSaveListPanel : CanvasLayer
     internal bool PreviewShownForSelfTest => _preview.Texture is not null;
     internal string NoticeForSelfTest => _notice.Text;
     internal void EmitRowActivatedForSelfTest(int row) => RowActivated?.Invoke(row);
+    internal void EmitCloseRequestedForSelfTest() => CloseRequested?.Invoke();
 
     public override void _Ready()
     {

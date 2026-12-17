@@ -23,6 +23,7 @@ public sealed class QuestScenarioFidgetRealDataTests
 {
     private const string Map = QuestScenarioWindowWalkRealDataTests.Map;
     private const string Pc = AiSchedulerRules.Pc;
+    private const int WineBottle = 10113; // a food item whose one spell is the Wine record
     private static readonly CellCoord CrashSite = new(92958, 82592);
     private static readonly AreaSectorCoordinate AutoAnimatorSector = new(1695, 1317);
 
@@ -31,6 +32,8 @@ public sealed class QuestScenarioFidgetRealDataTests
         for (var frame = 0; frame < limit && !done(); frame++) world.Frames(1);
         return done();
     }
+
+    private static bool UnderWine(QuestWorld world) => SpellRunRules.UnderInfluence(world.Session.QuerySpellRuns(), Pc, TimedFidgetRules.WineSpell);
 
     private static bool Running(QuestWorld world, string who) => world.Session.QueryGoals().RunsOf(who).Any(r => r.Bottom.Goal == GoalType.Fidget);
 
@@ -169,12 +172,19 @@ public sealed class QuestScenarioFidgetRealDataTests
         Assert.IsFalse(Running(world, player!), "leaving combat mode ended the held run");
         world.Frames(2);
 
-        // 3. A Wine drinker hero: the stunned art, saved and loaded mid-play (ARC-COMBAT-4099), and its sound (ARC-COMBAT-4060).
+        // 3. A hero who drank the Wine: the stunned art, saved and loaded mid-play (ARC-COMBAT-4099), and its sound (ARC-COMBAT-4060).
+        Frames(world, 300, () => !Running(world, Pc));
+        // ARC-DEV-4787: every component of the Wine record needs an item trigger, so a script's cast (no trigger) applies nothing and its run ends in the first frame.
+        world.SpellCaster.CastByScript(null, TimedFidgetRules.WineSpell, SessionSpellCaster.Hero, free: true, unresistable: true);
+        world.Frames(1);
+        Assert.IsFalse(UnderWine(world), "a script's cast of the Wine spell leaves no run");
+        // A drunk bottle casts it with the item-used trigger, and that run lasts.
+        var bottle = world.Give(WineBottle);
+        world.ItemAim.AskUse(bottle, Pc);
+        world.Frames(100);
+        Assert.IsTrue(UnderWine(world), $"the hero is still under the Wine run after 100 frames: {world.AimLive.LastUse}");
         Frames(world, 300, () => !Running(world, Pc));
         world.AiActs.Clear();
-        // Picked at once: the kit plays no eye candy, so the Wine run is over at its first frame (the drawn run of the viewer lasts).
-        world.SpellCaster.CastByScript(null, TimedFidgetRules.WineSpell, SessionSpellCaster.Hero, free: true, unresistable: true);
-        Assert.IsTrue(SpellRunRules.UnderInfluence(world.Session.QuerySpellRuns(), Pc, TimedFidgetRules.WineSpell), "the hero is under the Wine run");
         var picked = PickUntil(world, id => id == Pc);
         Assert.IsTrue(picked is { UnderWine: true }, $"the hero was picked under the Wine run: {picked}");
         var knockdown = world.StartKnockdown();
