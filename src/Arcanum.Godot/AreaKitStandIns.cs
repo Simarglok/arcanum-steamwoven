@@ -142,12 +142,12 @@ internal static class AreaKitStandIns
 
     internal const float NameDotY = 104.2f;
 
-    /// <summary>ARC-UI-4716: pixel snap corrections, in units, of the barter window's left name stud (x), both studs (y) and picture frame (y), measured on renders: at 1.8 px a unit (1920 x 1080) and 1.28 (1024 x 768) the plain places land a pixel off the original's rows. What is left (up to half a pixel) no single place closes.</summary>
-    internal static (float LeftX, float DotY, float FrameY) BarterSnap(float scale) => scale switch
+    /// <summary>ARC-UI-4716: pixel snap corrections, in units, of the barter window's name studs (left x, right x, y) and picture frame (y), measured on renders: at 1.8 px a unit (1920 x 1080) and 1.28 (1024 x 768) the plain places land a pixel off the original's rows. What is left (under a pixel) no single place closes: at 1.8 px the right stud's next pixel is further off; at 1.28 px the frame's opening is a pixel taller than the picture's (a black row under it), and every lower frame that avoids that stands half a unit high.</summary>
+    internal static (float LeftX, float RightX, float DotY, float FrameY) BarterSnap(float scale) => scale switch
     {
-        > 1.5f and < 2f => (0f, -0.57f, 0f),
-        > 1.1f and <= 1.5f => (-0.1f, 0.1f, 0.5f),
-        _ => (0f, 0f, 0f),
+        > 1.5f and < 2f => (0f, 0f, -0.57f, 0f),
+        > 1.1f and <= 1.5f => (-0.1f, 0.2f, 0.1f, 0.5f),
+        _ => (0f, 0f, 0f, 0f),
     };
 
     /// <summary>ARC-UI-4613, ARC-UI-4716: the brass frame round the holder's (the merchant's) picture box, <paramref name="dy"/> units lower by a pixel snap correction.</summary>
@@ -165,7 +165,7 @@ internal static class AreaKitStandIns
             // ARC-UI-4716: arts 235 and 825 painted a stud on each side of the merchant's name, and 235 the same brass frame round the picture as the loot window's (825 paints its own plate there, which the flat frame would not stand for).
             var snap = BarterSnap(scale);
             AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", NameDotX[0] + snap.LeftX, NameDotY + snap.DotY);
-            AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", NameDotX[1], NameDotY + snap.DotY);
+            AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", NameDotX[1] + snap.RightX, NameDotY + snap.DotY);
             if (!follower) PictureFrame(canvas, scale, snap.FrameY);
         }
         else
