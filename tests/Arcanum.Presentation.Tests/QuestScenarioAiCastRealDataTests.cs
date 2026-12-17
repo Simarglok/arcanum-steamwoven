@@ -71,15 +71,16 @@ public sealed class QuestScenarioAiCastRealDataTests
         var danger = session.QueryDanger(entity);
         Assert.IsTrue(danger.State == DangerState.CombatFocus && danger.Focus == SessionCombatant.Hero, $"the NPC fights the hero: {danger.State} {host.TraceOf(entity)?.Setter}");
         var choices = new HashSet<string>();
-        int Arrived() => world.MissileEnds.Count(e => e.Missile.CasterObject == entity && e.Outcome == MissileOutcome.Arrived);
+        int Arrived() => world.MissileEnds.Count(e => e.Missile.CasterObject == entity && e.Outcome == MissileOutcome.Arrived && e.Begun is not null);
+        int Released() => world.CastNotices.Count(n => n.Kind == AreaAiNoticeKind.Release && n.Npc == entity && n.Released);
         var frames = Until(() =>
         {
             if (host.TraceOf(entity)?.Spell is { } chosen) choices.Add(chosen);
-            return Count(AreaAiNoticeKind.Release) > 0 || Arrived() > 0;
+            return Released() > 0 || Arrived() > 0;
         }, 4000);
         Console.WriteLine($"ai-cast knows={string.Join(",", known)} choices={string.Join(" | ", choices)} frames={frames} cast={host.TraceOf(entity)?.Cast}");
         Assert.IsTrue(Count(AreaAiNoticeKind.Cast) > 0, $"a casting goal played after {frames} frames: {host.TraceOf(entity)?.Cast}");
-        Assert.IsTrue(Count(AreaAiNoticeKind.Release) > 0 || Arrived() > 0, $"its release (or its missile's arrival) began the run: {host.TraceOf(entity)?.Cast}");
+        Assert.IsTrue(Released() > 0 || Arrived() > 0, $"its release (or its missile's arrival) began the run: {host.TraceOf(entity)?.Cast}");
         var settled = Until(() => host.RunOf(entity)?.Frames.Any(g => g.SpellRun is not null) != true && world.MissilesInFlight == 0, 200);
         Assert.IsTrue(settled < 200, "its casting goal ended and no missile flies");
         Assert.IsFalse(world.Session.QuerySpellRuns().Runs.Any(r => r.Parent?.Id == entity && Waiting(r.Id)), "no run of the NPC waits for its BEGIN after its goal");
@@ -108,6 +109,7 @@ public sealed class QuestScenarioAiCastRealDataTests
         Assert.IsTrue(world.MissileLaunches.Contains(missileRun), $"the play's action frame launched a missile: {host.TraceOf(entity)?.Cast}");
         Assert.AreEqual(entity, end?.Missile.CasterObject, "the missile flew from the NPC");
         Assert.AreEqual(MissileOutcome.Arrived, end?.Outcome, "the missile arrived");
+        Assert.IsNotNull(end?.Begun, "the arrival released the cast (the target was still valid)");
         Assert.IsFalse(Waiting(missileRun), "its arrival began the run");
         Until(() => host.RunOf(entity)?.Frames.Any(g => g.SpellRun is not null) != true && world.MissilesInFlight == 0, 200);
 
