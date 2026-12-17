@@ -1475,7 +1475,8 @@ so a docs-only PR cannot change a block alone; `tools.local_dev.test_daily` hold
 
 Godot gives every C# script of a project an id in `NAME.cs.uid` beside it and writes a new random one when the file is missing.
 It is part of the script: a new, renamed or removed script of a Godot project takes its `.uid` with it in the same commit
-(a new one appears after an import, which every viewer smoke runs; `git add` it by name). `tools.local_dev.test_godot_uids`, a
+(a new one appears after an import of its own project; the viewer smokes import only `tools/terrain-viewer/Godot`, so a script of
+`src/Arcanum.Godot` needs the queued quick import that the failing test's message prints, `--path src/Arcanum.Godot --import`, ARC-DEV-4805; `git add` it by name). `tools.local_dev.test_godot_uids`, a
 root check in `run_tests.py`, fails for a tracked script without its tracked `.uid`, for a `.uid` without its script and for a
 malformed or repeated id. `experiments/gamepad-lab` ignores its `.uid` files and is left out.
 

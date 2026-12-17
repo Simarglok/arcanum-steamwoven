@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Messages;
 using Arcanum.Data.Scripts;
@@ -3001,13 +3002,19 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             printedLines.Add(new(line.Kind, printed.Text));
         }
         // ARC-DEV-298 (FL2, FL4): each float line's text, read before anything applies; a DLG that is missing or unreadable floats nothing (the original's load fails), a line
-        // the NPC-line step would do more for (an action field, generated text) leaves the run unapplied.
+        // the NPC-line step would do more for (generated text, an action field other than a reaction change, FL9) leaves the run unapplied.
         var floats = new List<AreaScriptFloat>();
+        var floatActions = new List<DialogConversation>();
         foreach (var line in effects.Floats)
         {
             if (_content.Dialog(line.Script, _session.Rules.Data) is not { Status: ScriptContentStatus.Read, Document: { } document }) continue;
             var printed = ScrPrintedLine.Read(document, line.Line, false, AreaDialogNames.For(_session, AreaConversationProfile.Diagnostic.Names, AreaDialogNames.NpcName(NpcName, Row(line.Speaker) ?? (attachee is { } at2 ? Row(at2) : null))));
-            if (printed.Status != ScrPrintedLineStatus.Shown && (RefusedRequest = line) is not null) return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: float line {line.Line} of script {line.Script} is not a plain line");
+            if (printed.Status != ScrPrintedLineStatus.Shown && ScrPrintedLine.HasActionField(document, line.Line) && PrepareFloatReaction(line, document) is { } prepared)
+            {
+                floatActions.Add(prepared.Conversation);
+                printed = new(ScrPrintedLineStatus.Shown, prepared.Text, printed.Detail);
+            }
+            if (printed.Status != ScrPrintedLineStatus.Shown && (RefusedRequest = line) is not null) return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: float line {line.Line} of script {line.Script} is not a plain line this host runs");
             floats.Add(new(line.Speaker, printed.Text, line.Pc, AreaScriptFloat.VoiceOf(document, line.Script, line.Line), line.Script, line.Line));
         }
         // ARC-SCRIPT-1764 (NP10): the float newspaper headline requests, read before anything applies.
@@ -3059,6 +3066,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         _removalMessages.RemoveRange(removalFrom, removalLines.Count);
         foreach (var message in removalLines) { lines.Add(message.Text); printedLines.Add(new(message.Kind, message.Text)); }
         if (!applied) return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script} {run.Stop}: the session refused its effects") { Printed = [.. removalLines.Select(m => new AreaPrintedLine(m.Kind, m.Text))] };
+        // ARC-SCRIPT-3208 (FL6): the float lines' action strings run after the run's other effects, as in a talk run.
+        foreach (var action in floatActions)
+            if (!action.RunNpcLine()) return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: a float line's action string did not run");
         _floats.AddRange(floats);
         // ARC-SCRIPT-3646 (0x44C7A0): an eye candy on the thrown item is on the object lying on the shown map, whatever map its row came from.
         _eyeCandies.AddRange(AreaScriptEyeCandy.Of(effects).Select(candy => _thrown is { } flying && candy.Object == flying.Item ? candy with { Object = new(_shownMap, candy.Object.Code) } : candy));
@@ -3161,6 +3171,21 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
         // ARC-SCRIPT-1481: the item in use that the run destroyed keeps no slot (a counter raised after the destroy would be an orphan map change).
         if (_itemUse is { } gone && _session.IsItemDestroyed(gone.Code)) return true;
         return effects.Writeback is not { } writeback || writeSlot(writeback) || ApplyFailed($"the run's own slot of point {writeback.Point} could not be written");
+    }
+
+    // ARC-SCRIPT-3208: the planned NPC-line step of a float line with an action string, or null when this host cannot run it: the string holds more
+    // than a reaction change, the speaker is no NPC of the shown map (the hero included: no installed use-host line floats one with a string), no AI
+    // host is there, or the text is generated.
+    private (DialogConversation Conversation, string Text)? PrepareFloatReaction(ScrFloatLine line, DlgDocument document)
+    {
+        var speaker = line.Speaker;
+        if (_world?.ScriptReaction is not { } react || !StandsHere(speaker) || Row(speaker) is not { } row) return null;
+        var ports = new AreaUseFloatPorts((value, set) => LastReaction = react(speaker.Code, value, set));
+        var participants = new DialogParticipants(new DialogId(line.Script), AreaConversationState.PcParticipant, AreaConversationState.Npc(0));
+        var request = new DialogConversationRequest(new DialogNodeId(line.Line), participants, new DialogScriptLine(0), AreaConversationProfile.Diagnostic.Pc,
+            AreaDialogNames.For(_session, AreaConversationProfile.Diagnostic.Names, AreaDialogNames.NpcName(NpcName, row)));
+        var conversation = DialogConversation.PrepareNpcLine(document, request, new DialogConversationPorts(ports, ports, _session.Flags, World: ports));
+        return conversation.NpcLineChangesReactionsOnly && conversation.NpcLine is { } npc ? (conversation, npc.Text) : null;
     }
 
     private bool ReactsHere(ScrObjectStateRequest request) => _world?.ScriptReaction is not null && StandsHere(request.Object) && request.Other is { } who && IsPc(who);

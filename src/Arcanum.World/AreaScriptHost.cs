@@ -698,7 +698,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         var request = new Arcanum.Scripting.Dialog.DialogConversationRequest(new Arcanum.Scripting.Dialog.DialogNodeId(line.Line), participants,
             new Arcanum.Scripting.Dialog.DialogScriptLine(0), _profile.Pc, names);
         var gated = new AreaFloatActionPorts(_state, npc => Slot(new ScrObjectRef(_map.RuntimeMap, AreaConversationState.EntityId(_speakers[checked((int)(npc.Value - 1000))].Row)), ScrPoint.Dialog) is { Script: > 0 });
-        var ports = new Arcanum.Scripting.Dialog.DialogConversationPorts(_state, gated, _session.Flags, Rumors: _state, Stores: new SessionDialogScriptStorePort(_session, AreaConversationState.PcParticipant),
+        var ports = new Arcanum.Scripting.Dialog.DialogConversationPorts(_state, gated, _session.Flags, World: _state, Rumors: _state, Stores: new SessionDialogScriptStorePort(_session, AreaConversationState.PcParticipant),
             Story: new SessionDialogStoryPort(_session, AreaConversationState.PcParticipant), Counters: gated);
         var conversation = Arcanum.Scripting.Dialog.DialogConversation.PrepareNpcLine(document, request, ports);
         return conversation.NpcLinePrepared && conversation.NpcLine is { } npcLine ? new(speaker, conversation, npcLine.Text) : null;
