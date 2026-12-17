@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
+using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
 using Arcanum.Data.Magic;
 using Arcanum.Data.Objects;
@@ -143,6 +144,26 @@ public sealed partial class QuestWorld
     {
         var (timing, background, release, pace) = CastClips(spell);
         return timing is null && background is null ? null : new CastEyeCandyAnimation(timing, background, release, 0, pace);
+    }
+
+    /// <summary>ARC-DEV-4773: a fresh animation of the spell's cast eye candy from 0 ms, the one that times a casting goal; null when the entry has nothing to play.</summary>
+    public CastEyeCandyAnimation? CastEyeCandyOf(int spell) => NpcCastEyeCandy(SessionSpellCaster.Hero, spell);
+
+    /// <summary>
+    /// ARC-DEV-4773: the spells of the first weapon prototype (in number order) with a positive complexity, charges and a slot <paramref name="castable"/> accepts, as the hero's and marked identified
+    /// (the session does not model identification yet): what the viewer's cast smoke lent the wielded weapon.
+    /// </summary>
+    public (int Prototype, SessionItemSpells Spells) WeaponSpells(Func<int, bool> castable)
+    {
+        _createdPrototypes ??= ContentPrototypes.Open(_stack);
+        foreach (var number in _createdPrototypes.Numbers.Order())
+        {
+            if (CombatFieldReader.ReadPrototype(_createdPrototypes.Read, number).Fields is not { Item: { } item, Weapon: not null } fields
+                || item.MagickTechComplexity <= 0 || item.SpellManaStore == 0 || !item.Spells.Any(castable)) continue;
+            var spells = SessionItemSpells.FromCombatFields("", SessionSpellCaster.Hero, fields)!;
+            return (number, spells with { Flags = item.Flags | ItemSpellPaneRules.IdentifiedFlag });
+        }
+        throw new InvalidOperationException("QUEST_NO_WEAPON_SPELLS");
     }
 
     // The cast entry's clips (0x431340), none without art or a part.

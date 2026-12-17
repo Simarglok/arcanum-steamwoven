@@ -19,7 +19,7 @@ goal"](../research/ledger/spell-runs.md#cast-host-and-casting-goal-arc-magic-014
 runs on the installed original (`AreaSpellCastRealDataTests`). The spell UI is read in [ledger "Spell
 UI"](../research/ledger/spell-runs.md#spell-ui-arc-magic-015) (SU1–SU14, MG42) and the queued cast in [ledger "Queued
 cast"](../research/ledger/spell-runs.md#queued-cast-arc-magic-019) (QC1–QC6, MG43); the viewer's cast, with a second cast queued
-behind it, is observed by the L2 native smoke `ARC-MAGIC-015 native-smoke cast`. The missile and the facing turn (ARC-MAGIC-018)
+behind it, is run by the headless `QuestScenarioCastRealDataTests` (its pane, cursor and click by the L2 native smoke `ARC-MAGIC-015 native-smoke cast`). The missile and the facing turn (ARC-MAGIC-018)
 are read in [ledger "Spell missile and caster facing"](../research/ledger/spell-runs.md#spell-missile-and-caster-facing-arc-magic-018)
 (SM1–SM9, MG44); the same smoke casts a missile spell. The cursor's pick is read in [ledger "Target
 picker"](../research/ledger/spell-runs.md#target-picker-arc-magic-021) (SU15–SU19, MG45).
@@ -275,8 +275,7 @@ the BEGIN waits for the missile's arrival. The rules are Godot-free (`SpellMissi
    step's frame, moved by its pixel offset, additive when translucent, at the art id's draw scale); the cast's log line follows the
    arrival. The casting goal's facing turn turns the drawn hero in place until it moves. F7 saves a missile in flight (ARC-DEV-289,
    [saved runs](../architecture/saved-runs.md) §3.5: its flight, run and spell run are saved and it flies on after a load). Smoke: when its first damaging spell has no missile, the `cast` stage also casts the first critter
-spell that has one (learning it if needed): the hero turns to the NPC, the missile is drawn faced toward it, flies one leg of the
-line's steps and arrives, and the run's BEGIN pays its cost.
+spell that has one (learning it if needed) and sees the missile drawn faced toward the NPC. The turn, the one leg of the line's steps, the cost and the save in flight are the headless `QuestScenarioCastRealDataTests` (ARC-DEV-4773).
 
 ## The weapon's spell pane (ARC-UI-016)
 
@@ -315,10 +314,10 @@ y 542; icon 0x4B1570); entering a slot writes its spell's name in mode 8's text 
 5. **The close** (IP6). The pane returns to the spell list as soon as its weapon is no longer the wielded one (the inventory
    callback 0x5570D0 does it on the item's removal).
 
-The native cast smoke (`ARC_AREA_MAP_SMOKE_ONLY=cast`) checks it after its casts: no kit weapon carries castable spells, so it lends
+The native cast smoke (`ARC_AREA_MAP_SMOKE_ONLY=cast`) checks its pane after its casts: no kit weapon carries castable spells, so it lends
 the wielded kit weapon the spell facts of the first weapon prototype with a castable critter spell that needs no damaged target
 (prototype 6134 in the installed data), marked identified; `M` shows the weapon button, the weapon's pane opens, the slot opens the
-cursor with the weapon as the source, a click casts at the NPC, the weapon pays one charge (20 → 19) and the hero no fatigue; taking
+cursor with the weapon as the source and a click casts at the NPC (that the weapon pays one charge and the hero no fatigue is the headless `QuestScenarioCastRealDataTests`, ARC-DEV-4773); taking
 the weapon off (through the trigger host, since the run still has it as its source) returns the pane to the list, and wielding it
 again brings the button back. Marker `ARC-UI-016 native-smoke item-pane PASS`.
 
