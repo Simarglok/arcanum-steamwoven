@@ -572,6 +572,22 @@ public sealed class AreaAiRouteTests
     }
 
     // ARC-WORLD-1837 (ledger TT20, VA18, FM1): a script's teleport of an NPC alone is a request in the session's one slot; the object moves at the ping, where the host stands it on the cell.
+    // ARC-WORLD-4812 (exe 0x4D3380, 0x4D3460, 0x4D39A0, 0x43E770): the original tests no off flag on the way, so a switched-off NPC is moved and stays off on its new cell.
+    [TestMethod]
+    public void A_scripts_teleport_of_a_switched_off_npc_places_it_on_the_cell()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), removed: () => new HashSet<AreaObjectKey> { Key(0) });
+        var target = new CellCoord(20, 20);
+        Assert.IsTrue(scene.Host.Gone(scene.Npc), "the NPC is switched off");
+        Assert.IsNull(scene.Host.ScriptTeleportRefusal(scene.Npc, target));
+        Assert.AreEqual("queued", scene.Host.RequestScriptTeleport(scene.Npc, target, ChangeOfPlaceFlags.None, 0));
+        Assert.IsTrue(scene.Host.FlushHomecomings());
+        Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, scene.Session.ProcessChangeOfPlace(new SameMapPing()).Status);
+        StringAssert.Contains(scene.Host.PlaceTeleported(scene.Npc, target), "->");
+        Assert.AreEqual(target, Cell(scene));
+        Assert.IsTrue(scene.Host.Gone(scene.Npc), "it stays off");
+    }
+
     [TestMethod]
     public void A_scripts_teleport_of_a_free_npc_is_a_request_the_ping_carries_out_and_the_host_then_stands_it_on_the_cell()
     {
