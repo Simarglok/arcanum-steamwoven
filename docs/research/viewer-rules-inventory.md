@@ -260,6 +260,13 @@ and route NPCs needed no move (the AI host already decides). Medians 3.7 s and 2
 
 **S4 status, third slice (ARC-DEV-4734, script stages and NPC doors).** `script-kill-pc`, `script-triggers` and `npc-door` are headless now ([quest scenarios](../workflow/quest-scenarios.md)); the door and use-script rules were already in `Arcanum.World`, and only the script-cast routing (`WorldAssembly.ScriptCast`) and the blessing effect (`AreaLogbook.BlessingEffect`) moved. The script hooks and damage, guard witnesses, scenery run ends and projectiles of 2.3 and 2.4 are still in the viewer (#4746, #4747).
 
+**S8 status, slice S8a (ARC-DEV-4424, sleep and clock order).** The stage mapping: `sleep`, `bed` and `bed-blow` read the rest and the bed, `hover`, `floaters`,
+`life` and the level-up messages (inside `map`) the messages and hover decisions, which are #4749. The sleep and rest order (open decision, bed script and seat, press, hour
+steps, stop) is `AreaRestFlow` over `IAreaRestLive`, and the order of a frame's clock work is `AreaClockOrder` over `IAreaClockLive`, both in `Arcanum.World`, called by the
+viewer and by `AreaRestFlowTests`. The three stages stay windowed whole: `sleep` (0.7 s) proves the window's art, buttons, sounds, fade cover and the keys of other windows
+over it; `bed` (0.2 s) the installed cave's bed scripts, the hover and click targets and the occupied bed's drawn frame; `bed-blow` (0.8 s) the Alt-click, the pick and the
+frames of the blow. No windowed time freed.
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move
