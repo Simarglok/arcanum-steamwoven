@@ -124,7 +124,13 @@ public sealed partial class QuestWorld
 
         public bool AttackWalkInReach(string target) => Goal(target) is { } goal && AreaHeroAttackSteps.WalkInReach(Live, world.Session, Grid, goal, out _);
 
-        public AiAttackSwing? HeroBeginAttack(string target) => Goal(target) is null ? null : new(AttackSwingMs, AttackSwingMs);
+        public AiAttackSwing? HeroBeginAttack(string target)
+        {
+            if (Goal(target) is null) return null;
+            // ARC-DEV-4726: the attack's start charges its action points in a round, as the viewer's.
+            if (world._round is { } round && world.Session.QueryHeroAttack() is { } hero && !round.ChargeAttack(hero, throws: false)) return null;
+            return new(AttackSwingMs, AttackSwingMs);
+        }
 
         public void HeroAttackHit(string target)
         {

@@ -212,7 +212,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-111 (SA44): a round runs and the participant whose turn it is is not the local hero. The original's game view does
     /// nothing then, in every mode.</summary>
-    private bool AnotherHasTheTurn => InTurnBasedRound && _areaSession?.QueryCombatRound() is { } round && !round.Actor.IsHero;
+    private bool AnotherHasTheTurn => HeroCombat.AnotherHasTheTurn;
 
     /// <summary>ARC-DEV-111: the panels outside the stack (the palette, the save list, the main menu, the hero-death cover, the bug report);
     /// each owns the input while it is open.</summary>
