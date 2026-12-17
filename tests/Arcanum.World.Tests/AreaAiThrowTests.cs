@@ -377,12 +377,13 @@ public sealed class AreaAiThrowTests
     }
 
     [TestMethod]
-    public void A_critical_miss_of_a_grenade_lob_is_a_throw_notice_with_the_self_hit_of_the_thrower()
+    public void A_critical_miss_of_a_grenade_lob_is_a_throw_notice_that_hurts_nobody()
     {
         var (session, host, npc, _) = OpenGrenadeThrow(outcome => outcome == AttackOutcome.CriticalMiss, (_, _, _, _) => true);
         Assert.IsTrue(host.ThrowItem(npc, Entity(2), HeroCell), host.TraceOf(npc)?.Throw);
         var thrown = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw);
-        Assert.AreEqual((DamageRecipient.Attacker, true), (thrown.Throw!.Attack!.Recipient, thrown.Throw.Attack.Life is not null), "the critical miss turns on the thrower: the viewer shows it as the thrower's self-hit");
+        Assert.AreEqual(((DamageRecipient?)null, false), (thrown.Throw!.Attack!.Recipient, thrown.Throw.Attack.Life is not null), "ARC-COMBAT-2979: the grenade turns on the thrower's own tile and hurts nobody");
+        Assert.IsTrue(session.QueryShotTurnedBack(thrown.Throw.Shots.Single()));
         Assert.AreEqual(1, session.QueryShotsInFlight().Count, "the grenade still flies");
     }
 

@@ -64,6 +64,38 @@ public sealed class NpcShotFlightStateTests
         throw new InvalidOperationException();
     }
 
+    // ARC-COMBAT-2979: the projectile art, not the host's flight, makes an attack a projectile; a flying critical miss's shot strikes nothing by any route.
+    [TestMethod]
+    public void AnArrowsCriticalMissHurtsNobodyWhetherOrNotTheHostCanFlyItAndItsShotStrikesNothing()
+    {
+        using var owner = Owner();
+        var archer = Combat(Archer, BowFields());
+        var other = Combat(Other);
+        SessionAttackResult Critical(SessionNpcAttack shoot)
+        {
+            for (var attempt = 0; attempt < 2000; attempt++)
+            {
+                var result = owner.AttackByNpc(owner.Version, shoot);
+                if (result.Resolution?.Outcome == AttackOutcome.CriticalMiss) return result;
+                foreach (var shot in result.Shots) Assert.IsTrue(owner.EndShot(shot));
+            }
+            throw new AssertFailedException("no critical miss within the bounded run");
+        }
+        foreach (var flight in new[] { false, true })
+        {
+            var result = Critical(Shoot(archer, flight: flight));
+            Assert.IsNull(result.Resolution!.Damage, $"flight {flight}");
+            Assert.IsNull(result.Life);
+            Assert.AreEqual(flight, result.Shot is not null);
+            if (result.Shot is not { } shot) continue;
+            var struck = owner.LandNpcShot(owner.Version, shot, Shoot(archer, target: other) with { Distance = 1 });
+            Assert.AreEqual(GameSessionDisposition.Rejected, struck.Disposition, "no forced hit on a critter it would pass");
+            Assert.IsTrue(owner.EndShot(shot));
+        }
+        // The control: without a projectile art the attack is resolved at once and hits the archer itself.
+        Assert.AreEqual(DamageRecipient.Attacker, Critical(Shoot(archer, art: false)).Recipient);
+    }
+
     // ARC-COMBAT-1766 (0x4B2870, PF9, PS5): an archer's arrow at the end of its flight names the archer as the shooter, the bow as the parent item and the hero (the marker target mapped to the player) or the aimed critter
     // as the extra object, for the weapon's scripts.
     [TestMethod]

@@ -303,9 +303,16 @@ public sealed record AttackRequest
     public bool AmmunitionShort { get; init; }
 
     /// <summary>ARC-COMBAT-016: the shot flies as a projectile (ledger PF1): a hit is decided now and its damage left to the arrival
-    /// (<see cref="AttackResolver.LandHit"/>), so the resolution of a hit has no damage packet; a miss and a critical miss resolve as
-    /// usual (the critical-miss procedure runs at the shot).</summary>
+    /// (<see cref="AttackResolver.LandHit"/>), so the resolution of a hit has no damage packet; a miss resolves as usual, and a
+    /// critical miss rolls its procedure at the shot and hurts nobody (<see cref="Projectile"/>).</summary>
     public bool DeferHit { get; init; }
+
+    /// <summary>
+    /// ARC-COMBAT-2979 (0x4B3170, 0x4B39B0, 0x4B24F0): the attack goes out as a projectile (a throw, or a shot of a weapon with a
+    /// projectile art), also one the host resolves at once (a full shot budget). A critical miss then turns on the attacker's own
+    /// tile and runs no hit step: no damage packet, no critical effect and no wear. <see cref="DeferHit"/> implies it.
+    /// </summary>
+    public bool Projectile { get; init; }
 
     /// <summary>
     /// ARC-COMBAT-2435 (ledger TW11, 0x4C7160 with no defender): a throw at a location holds no struck object. The hit roll drops every term of a defender (its armour class, conditions, awareness, aim, the dodge) and keeps the distance

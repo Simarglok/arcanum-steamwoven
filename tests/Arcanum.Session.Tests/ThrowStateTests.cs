@@ -308,7 +308,9 @@ public sealed class ThrowStateTests
             var draws = owner.QueryRandom().Draws;
             var shot = owner.AttackCritter(owner.Version, new(rat) { Distance = 3, Flight = true, Throw = Dagger });
             var hits = shot.Resolution!.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
-            Assert.AreEqual((hits, draws + shot.Resolution.Rolls.Count + (hits ? 0 : 1)), (shot.Scatter is null, owner.QueryRandom().Draws),
+            // ARC-COMBAT-2979: a critical miss turns on the thrower's own tile: it neither scatters nor draws a direction.
+            var scatters = shot.Resolution.Outcome == AttackOutcome.Miss;
+            Assert.AreEqual((!scatters, draws + shot.Resolution.Rolls.Count + (scatters ? 1 : 0)), (shot.Scatter is null, owner.QueryRandom().Draws),
                 $"throw {i}: {shot.Resolution.Outcome}");
             Assert.IsTrue(owner.EndShot(shot.Shot!.Value));
             Rewield(owner);
@@ -347,9 +349,12 @@ public sealed class ThrowStateTests
         {
             var miss = owner.AttackCritter(owner.Version, new(rat) { Distance = 1, Flight = true, Throw = near });
             Assert.AreEqual(GameSessionFailure.None, miss.Failure);
-            var at = miss.Scatter!.Value;
-            Assert.AreEqual(1, Math.Max(Math.Abs(at.X - here.X - 1), Math.Abs(at.Y - here.Y)), "one tile from the target location");
-            seen.Add(at);
+            if (miss.Resolution!.Outcome == AttackOutcome.Miss)
+            {
+                var at = miss.Scatter!.Value;
+                Assert.AreEqual(1, Math.Max(Math.Abs(at.X - here.X - 1), Math.Abs(at.Y - here.Y)), "one tile from the target location");
+                seen.Add(at);
+            }
             Assert.IsTrue(owner.EndShot(miss.Shot!.Value));
             Rewield(owner);
         }
@@ -362,7 +367,19 @@ public sealed class ThrowStateTests
         using var owner = Owner();
         var rat = Rat();
         var target = new CellCoord(Start.Cell.X + 2, Start.Cell.Y);
-        var walled = owner.AttackCritter(owner.Version, new(rat) { Distance = 2, Flight = true, Throw = Heavy, DropMap = new NoSteps() });
+        // A plain miss: a hit does not scatter and a critical miss turns on the thrower (ARC-COMBAT-2979).
+        SessionAttackResult Missed(SessionAttack attack)
+        {
+            for (var i = 0; i < 60; i++)
+            {
+                var shot = owner.AttackCritter(owner.Version, attack);
+                if (shot.Failure != GameSessionFailure.None || shot.Resolution!.Outcome == AttackOutcome.Miss) return shot;
+                Assert.IsTrue(owner.EndShot(shot.Shot!.Value));
+                Rewield(owner);
+            }
+            throw new AssertFailedException("no plain miss");
+        }
+        var walled = Missed(new(rat) { Distance = 2, Flight = true, Throw = Heavy, DropMap = new NoSteps() });
         Assert.AreEqual((GameSessionFailure.None, target), (walled.Failure, walled.Scatter), "every step leaves the map: it stays on the target location");
         Assert.IsTrue(owner.EndShot(walled.Shot!.Value));
         Rewield(owner);
@@ -373,7 +390,7 @@ public sealed class ThrowStateTests
             new(rat) { Distance = 2, Flight = true, Throw = new(15) { Target = new CellCoord(-1, 0) } }).Failure);
         Assert.AreEqual(draws, owner.QueryRandom().Draws);
         Assert.IsTrue(Wields(owner));
-        var fromCell = owner.AttackCritter(owner.Version, new(rat) { Distance = 2, Flight = true, Throw = new(ThrowRules.MaxWeight), TargetCell = target, DropMap = new NoSteps() });
+        var fromCell = Missed(new(rat) { Distance = 2, Flight = true, Throw = new(ThrowRules.MaxWeight), TargetCell = target, DropMap = new NoSteps() });
         Assert.AreEqual((GameSessionFailure.None, target), (fromCell.Failure, fromCell.Scatter));
     }
 

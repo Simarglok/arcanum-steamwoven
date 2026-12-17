@@ -410,7 +410,7 @@ public sealed partial class GameSessionOwner
         // ARC-DEV-282: the strike of an NPC's shot in flight: the shot is the NPC's, its target is not the shooter itself and a missed shot does not strike its own target.
         NpcArrow? arrow = null;
         var targetKey = target?.Entity ?? HeroArrowTarget;
-        if (strike is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || !arrow.Hit && arrow.Target == targetKey || arrow.Returning))
+        if (strike is { } shotId && (!_npcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || TurnedBack(arrow.Check) || !arrow.Hit && arrow.Target == targetKey || arrow.Returning))
             return RejectAttack(GameSessionFailure.InvalidAttack);
         SessionNpcAttackValues values;
         // ARC-COMBAT-2693: a grenade's stray strike is the grenade's, not the wielded weapon's: the NPC's weapon takes no wear from it.
@@ -459,7 +459,7 @@ public sealed partial class GameSessionOwner
         if (arrow is null && attack.AttackerWorn?.TryGetValue(EquipmentSlot.Weapon, out var wielded) == true && weapon.Kind == WeaponKind.Weapon)
             weapon = weapon with { ArtSubtype = wielded.ArtSubtype };
         // ARC-DEV-282 (PF1): a shot on the ranged path with a weapon that has a projectile art flies, and the hit's damage waits for the strike.
-        var flies = arrow is null && throwing is null && attack.Flight && values.Range > 1 && weapon.Kind == WeaponKind.Weapon
+        var flies = arrow is null && throwing is null && attack.Flight && RangedPath(values.Skill, values.Range) && weapon.Kind == WeaponKind.Weapon
             && attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt is not null;
         var projectiles = flies ? ProjectileRules.Projectiles(values.Skill, values.Training) : 0;
         // A full shot budget (the hero's, the NPCs' thrown items and arrows share it) lands the attack at once, as ARC-DEV-273's.
@@ -488,6 +488,8 @@ public sealed partial class GameSessionOwner
             LineOfFireBlocked = arrow is null && (throwing?.Line?.Blocked ?? (values.Range > 1 && (attack.LineOfFire?.Blocked ?? false))),
             Difficulty = _difficulty,
             DeferHit = flies,
+            // ARC-COMBAT-2979: a throw, or a shot with a projectile art, is a projectile also when it is resolved at once (a full shot budget, a host that cannot fly it).
+            Projectile = arrow is null && (throwing is not null || HasProjectileArt(attack.AttackerWorn, weapon, values.Skill, values.Range)),
             AmmunitionShort = unsupplied,
             // ARC-COMBAT-1929: a melee strike (not a shot's landing or a throw) may be a backstab.
             Backstab = arrow is null && throwing is null ? BackstabOf(values.Combatant, values.Skill, weapon, attack.Backstab) : BackstabKind.None,
@@ -502,7 +504,7 @@ public sealed partial class GameSessionOwner
                 : AttackResolver.LandHit(request, arrow.Hit && arrow.Target == targetKey ? arrow.Check : AttackResolver.ForcedHit(arrow.Check.WeaponMagicCancelled),
                     rolls, OriginalCriticalEffects.Instance, _rules.Combat);
             // ARC-WORLD-113: a missed throw's direction is drawn after the dispatcher's decisions (0x4B39B0, 0x4CEF00(0, 7)), as the hero's.
-            if (throwing is not null && resolution.Refusal == AttackRefusal.None && resolution.Outcome is not (AttackOutcome.Hit or AttackOutcome.CriticalHit))
+            if (throwing is not null && resolution.Refusal == AttackRefusal.None && resolution.Outcome == AttackOutcome.Miss)
                 scatterRotation = rolls.Roll(CombatRollPurpose.ThrowScatter, 0, ThrowRules.ScatterDirections - 1);
         }
         catch (TrialCombatRolls.ExhaustedException) { return RejectAttack(GameSessionFailure.RandomExhausted); }
@@ -533,7 +535,8 @@ public sealed partial class GameSessionOwner
         if (throwFlies && resolution.Refusal == AttackRefusal.None)
         {
             // ARC-COMBAT-1717 (0x4B3C00: 0x4415C0, no decay): the thrown weapon leaves the NPC's hand and lies hidden on its cell while it flies; a miss's scatter tile is the flight's destination.
-            scatter = scatterRotation is { } rotation ? ScatterThrow(throwing!.Target, values.SkillLevel, rotation, attack.DropMap, throwing.From) : null;
+            scatter = resolution.Outcome == AttackOutcome.CriticalMiss ? throwing!.From
+                : scatterRotation is { } rotation ? ScatterThrow(throwing!.Target, values.SkillLevel, rotation, attack.DropMap, throwing.From) : null;
             var leaving = LandNpcItem(throwing!.Item, throwing.From);
             if (leaving != GameSessionFailure.None) return new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, leaving, Version);
             attackerSide = attackerSide with { Worn = attack.AttackerWorn?.Where(pair => pair.Key != EquipmentSlot.Weapon).ToDictionary(pair => pair.Key, pair => pair.Value) };
@@ -561,7 +564,7 @@ public sealed partial class GameSessionOwner
         var thrown = throwing is not null && resolution.Refusal == AttackRefusal.None;
         if (thrown && !throwFlies)
         {
-            landed = scatterRotation is { } rotation
+            landed = resolution.Outcome == AttackOutcome.CriticalMiss ? throwing!.From : scatterRotation is { } rotation
                 ? ScatterThrow(throwing!.Target, values.SkillLevel, rotation, attack.DropMap, throwing.From) : throwing!.Struck;
             var landing = LandNpcItem(throwing.Item, landed.Value);
             if (landing != GameSessionFailure.None)
