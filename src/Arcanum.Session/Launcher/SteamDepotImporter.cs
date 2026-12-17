@@ -143,7 +143,7 @@ public sealed class SteamDepotImporter
         try
         {
             // Compared with links resolved: a link to the download must not become a way to write into it.
-            if (Within(Resolve(target, 0), Resolve(picked, 0)))
+            if (Within(Resolve(target, 0), DownloadRoot(Resolve(picked, 0))))
                 return new(SteamImportStatus.InvalidPath, "the target is the downloaded folder or inside it");
             if (CheckTarget(target) is { } refused) return refused;
 
@@ -202,6 +202,14 @@ public sealed class SteamDepotImporter
             return new(copying ? SteamImportStatus.CopyFailed : SteamImportStatus.UnsupportedSource, error.Message, Partial: writing);
         }
     }
+
+    /// <summary>The whole download <paramref name="source"/> (links resolved) belongs to: the depot's folder for its game subfolder
+    /// (<c>depot_500811/Arcanum</c>, which Steam may clear as a whole), else <paramref name="source"/> itself.</summary>
+    private static string DownloadRoot(string source)
+        => string.Equals(Path.GetFileName(source), GameFolderLocator.GameSubfolderName, StringComparison.OrdinalIgnoreCase)
+           && Path.GetDirectoryName(source) is { } depot
+           && string.Equals(Path.GetFileName(depot), SteamDepot.ContentParts[^1], StringComparison.OrdinalIgnoreCase)
+            ? depot : source;
 
     /// <summary><paramref name="path"/> with every linked folder on the way replaced by what it points to.</summary>
     private static string Resolve(string path, int depth)

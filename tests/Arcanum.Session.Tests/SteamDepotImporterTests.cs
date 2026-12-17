@@ -279,8 +279,32 @@ public sealed class SteamDepotImporterTests
             Assert.IsTrue(File.Exists(Path.Combine(target, "tig.dat")), picked);
             Assert.IsFalse(Directory.Exists(Path.Combine(target, "Manuals")), picked);
         }
-        var inside = await SteamImport(depot, Path.Combine(depot, "copy"));
-        Assert.AreEqual(SteamImportStatus.InvalidPath, inside.Status, inside.Detail);
+    }
+
+    [TestMethod]
+    public async Task NoTargetInsideTheDepotIsAcceptedWhicheverFolderIsTheSource()
+    {
+        var depot = SteamDepot.Candidates(Mac())[0];
+        var game = WriteSteamLayout(depot);
+        var found = SteamDepot.Find(Mac())!; // the automatic source
+        var sources = new List<string> { depot, game, found };
+        var targets = new List<string> { Path.Combine(depot, "copy") };
+        if (!OperatingSystem.IsWindows()) // creating a link needs a privilege there
+        {
+            var toDepot = Path.Combine(_root, "to-depot");
+            var toGame = Path.Combine(_root, "to-game");
+            Directory.CreateSymbolicLink(toDepot, depot);
+            Directory.CreateSymbolicLink(toGame, game);
+            sources.Add(toGame);
+            targets.Add(Path.Combine(toDepot, "copy"));
+        }
+        foreach (var source in sources)
+            foreach (var target in targets)
+            {
+                var result = await SteamImport(source, target);
+                Assert.AreEqual(SteamImportStatus.InvalidPath, result.Status, $"{source} -> {target}: {result.Detail}");
+            }
+        Assert.IsFalse(Directory.Exists(Path.Combine(depot, "copy")));
     }
 
     [TestMethod]
