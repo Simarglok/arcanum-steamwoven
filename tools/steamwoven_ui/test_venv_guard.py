@@ -107,6 +107,17 @@ class VenvGuardTests(unittest.TestCase):
             self.assertEqual(out.getvalue(), "")
             self.assertIn("installing", err.getvalue())
 
+    def test_the_schematic_resolver_prints_exactly_the_interpreter_path(self) -> None:
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"ARCANUM_SCHEMATIC_VENV": str(Path(tmp) / "v")}):
+            out = io.StringIO()
+            with mock.patch.object(venv_guard.venv, "EnvBuilder", FakeBuilder), mock.patch.object(venv_guard.subprocess, "call", return_value=0), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                path = schematic.venv_python()
+                print(path)
+            self.assertEqual(out.getvalue(), f"{Path(tmp) / 'v' / 'bin' / 'python3'}\n")
+
     def test_hd_font_lock_drift_gives_another_folder_not_a_replacement(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             first = self.ensure(venv_guard.hashed_venv(Path(tmp), b"lock A"), b"lock A")

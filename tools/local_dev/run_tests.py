@@ -105,8 +105,7 @@ def run_module(name: str, python: str) -> tuple[str, int, float, str]:
     if name == FONT_PILOT_MODULE:
         python = font_pilot_venv()
     command, cwd = command_for(name, python)
-    extra = {"ARCANUM_HD_FONT_VENV": str(venv_path(name))} if name == HD_FONT_MODULE else {}  # the child gets the same absolute path
-    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **extra})
+    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})  # hd_font picks its venv from its own lock read and the inherited override
     return name, done.returncode, time.monotonic() - started, done.stdout + done.stderr
 
 
