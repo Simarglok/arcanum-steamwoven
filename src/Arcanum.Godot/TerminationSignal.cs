@@ -22,8 +22,15 @@ internal static class TerminationSignal
         _registration = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
         {
             context.Cancel = true;
+            // A signal late in the shutdown: the tree is gone and the process is ending already.
+            if (!GodotObject.IsInstanceValid(tree)) return;
             // The handler runs on a .NET thread: only a deferred call may reach the engine from it.
-            tree.CallDeferred(SceneTree.MethodName.Quit, ExitCode);
+            Callable.From(() =>
+            {
+                if (!GodotObject.IsInstanceValid(tree)) return;
+                OS.SetRestartOnExit(false); // a pending restart (render thread) must not start a new game after a stop
+                tree.Quit(ExitCode);
+            }).CallDeferred();
         });
     }
 }

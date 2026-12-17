@@ -3794,7 +3794,7 @@ over a movie or a death show too (PROJECT). The owner's QA overlay key is Ctrl+Q
 the first play-test "crash" was a Cmd+Q closing the game). The `report` smoke stage drives the question (ask, no, yes, held key, setting off).
 
 **SIGTERM** (ARC-DEV-3429, not on Windows): `TerminationSignal` takes the signal from the .NET runtime, whose default calls `exit()` on its own
-thread while the engine runs and hung the macOS package, and quits from the main loop with exit code 143. No close request is sent, so no
+thread while the engine runs and hung the macOS package, and quits from the main loop with exit code 143, cancelling a pending restart. No close request is sent, so no
 question is asked and nothing is saved on the player's behalf; the exit writes only what every quit writes. A restarted process (separate
 rendering thread, profiling) registers its own.
 
