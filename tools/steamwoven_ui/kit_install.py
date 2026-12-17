@@ -36,7 +36,7 @@ def accepted_parts(parts: list[dict], masters: dict[str, Path]) -> list[str]:
                   if part["id"] in masters or part.get("status") in INSTALLED and not str(part.get("provenance")).startswith(HD_PACK_ART))
 
 
-def compare(ids: list[str], masters: dict[str, Path], out: Path) -> tuple[dict[str, dict[str, list[str]]], list[str]]:
+def compare(ids: list[str], masters: dict[str, Path], out: Path, masters_dir: Path | None = None) -> tuple[dict[str, dict[str, list[str]]], list[str]]:
     """(missing: part id -> reason -> steps, ids whose master file is gone though every set holds them)."""
     missing: dict[str, dict[str, list[str]]] = {}
     hashes = {part_id: bake.sha256(masters[part_id].read_bytes()) for part_id in ids if part_id in masters}
@@ -55,7 +55,8 @@ def compare(ids: list[str], masters: dict[str, Path], out: Path) -> tuple[dict[s
                     intact = False
                 if not intact:
                     reason = "the baked file is missing or changed"
-                elif part_id in masters and (part["master"]["sha256"] != hashes[part_id] or part.get("bake_version") != bake.BAKE_VERSION):
+                elif part_id in masters and (part["master"]["sha256"] != hashes[part_id] or part.get("bake_version") != bake.BAKE_VERSION
+                                             or masters_dir and part.get("step_picture_sha256") != bake.step_picture_hash(masters_dir, step, part_id)):
                     reason = "baked from an older master or bake"
                 else:
                     continue
@@ -95,7 +96,7 @@ def install(masters_dir: Path, out: Path, kit: Path = bake.KIT, dry_run: bool = 
         lines += [line for line in report.lines if not line.endswith(": unchanged")]
         lines += [f"WARN {line}" for line in report.warnings]
         errors = report.errors
-    missing, gone = compare(ids, masters, out)
+    missing, gone = compare(ids, masters, out, masters_dir)
     sockets_note, warnings = socket_warnings(masters_dir, set(masters))
     lines += warnings
     lines += [f"WARN {part_id}: its master file is gone, the baked copy stays" for part_id in gone]
