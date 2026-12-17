@@ -149,6 +149,8 @@ public sealed partial class QuestWorld : IDisposable
         var transfers = load.MapTransitions is { } transitions && load.MapDestinations is { } destinations
             ? new AreaMapTransfers(new(area.Snapshot, steps, area.Plan.Chart), transitions, destinations, load.MapTemplateScripts) : null;
         var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, events, hero, launch);
+        // The viewer's HealerHost (ARC-SCRIPT-1790): the healer replies of a talk read the AI host the kit has started.
+        talk.HealerHost = () => current.Value?._ai;
         current.Value = made; made._current = current; opening = null; made._transfers = transfers; made._worldMap = worldMap; made._mapArea = mapArea; made._records = records; made.WindowCentre = load.AreaMapWindowCentre;
         made.Dialog = new QuestDialogLive(made);
         made.BindSession();
@@ -253,6 +255,7 @@ public sealed partial class QuestWorld : IDisposable
                 // The viewer's NoteMapEntries (the shared pass): every step the hero started into a tile, for the tile script check of the frame; the kit runs the tile scripts only.
                 _heroEntries.Note(_transfers, advance, tileScriptOnly: true);
             });
+        BindClickFacts();
     }
 
     // The viewer's ScriptNpcBuild: a companion of the group is read by identity through the record resolver, any other NPC as the shown map's.
@@ -340,7 +343,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
         var scene = WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat)))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
-        return scene with { MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
+        return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
 
     private AreaAiHostStamp AiStamp() => AreaAiHostStamp.Of(Session, MapNumber, Area, string.Join(",", _bodies.Group?.Companions.Select(c => c.Entity) ?? []));

@@ -120,9 +120,9 @@ public partial class TerrainViewerApp
     {
         if (!HeroInCombatMode) return true;
         var session = _areaSession!;
-        var result = session.LeaveHeroCombatMode(session.Version, CombatModeContext(), CombatExitFacts());
+        var (proceeds, result) = AreaDialogCombatLeave.Apply(session, CombatModeContext(), CombatExitFacts());
         GD.Print($"ARC-COMBAT-004 dialog-leave disposition={result.Disposition} refusal={result.Refusal} on={result.InCombatMode}");
-        if (result.Refusal == SessionCombatModeRefusal.UnderAttack) { _combatModeNotice = "no dialog: " + Refusal(result.Refusal); return false; }
+        if (!proceeds) { _combatModeNotice = "no dialog: " + Refusal(result.Refusal); return false; }
         if (result.Disposition == GameSessionDisposition.Changed) _combatModeNotice = "left combat mode to talk";
         return true;
     }

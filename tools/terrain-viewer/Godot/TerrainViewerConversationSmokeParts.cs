@@ -15,10 +15,6 @@ public partial class ViewerToolsApp
 
     private int _finalLineStartsForSelfTest => DialogFlow.FinalLineStarts;
 
-    private int _deadTalkStarts => DialogFlow.DeadTalkStarts;
-
-    private AreaConversationStartStatus? _deadTalkStatus => DialogFlow.DeadTalkStatus;
-
     private void PresentTalkStart(AreaConversationHost host, AreaSpeaker speaker, AreaConversationStart start, bool replaceWindows) => DialogFlow.PresentTalkStart(host, speaker, start, replaceWindows);
 
     private void BeginScriptedConversation(AreaSpeaker speaker, Arcanum.Scripting.Scr.ScrDialogStart dialog) => DialogFlow.BeginScriptedConversation(speaker, dialog);

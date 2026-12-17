@@ -293,7 +293,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-304 (GT216): the spoken-with-dead spell flag (0x2000000) of an NPC now: the spells' writes over the stored fields' spell flags.</summary>
     private protected bool SpokenWithDead(string entity) =>
-        _areaSession is { } session && (session.QueryObjectFlags(entity).Spell(unchecked((int)(_combatHost?.Fields(entity)?.Object.SpellFlags ?? 0))) & SessionSpellCaster.SpokenWithDeadSpellFlag) != 0;
+        _areaSession is { } session && AreaHeroClickFacts.SpokenWithDead(session, _combatHost, entity);
 
     /// <summary>Where a speaker stands now (ARC-WORLD-2238, ARC-SCRIPT-1601): a following companion's live cell, else the cell the shown map's AI host has the NPC on (where its walker moved it),
     /// else its T0 cell. The one rule of the talk reach, the hover's Talk/WalkToTalk choice, the hero-run talk checks and the dialog's <c>d:</c>/<c>x:</c> directions.</summary>
