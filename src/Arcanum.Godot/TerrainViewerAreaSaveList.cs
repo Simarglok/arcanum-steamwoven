@@ -79,7 +79,7 @@ public partial class TerrainViewerApp
             _saveListPanel.ConfirmRequested += () => SaveListCommand(() => _saveList!.Confirm());
             _saveListPanel.DeleteRequested += () => SaveListCommand(() => _saveList!.RequestDelete());
             _saveListPanel.AnswerRequested += yes => SaveListCommand(() => _saveList!.Answer(yes));
-            _saveListPanel.CloseRequested += () => { if (!MenuInputBlockedByFade) EndSaveList(); };
+            _saveListPanel.CloseRequested += () => { if (!SaveListInputBlocked) EndSaveList(); };
             _saveListPanel.DescriptionChanged += text =>
             {
                 if (_saveList is null) return;
@@ -117,10 +117,13 @@ public partial class TerrainViewerApp
         return png;
     }
 
+    // ARC-UI-1504, ARC-UI-3512: the window takes no input, closing included, while a fade waits or its load waits for the screen.
+    private bool SaveListInputBlocked => MenuInputBlockedByFade || _pendingLoad is not null;
+
     /// <summary>Runs one step of the window (a selection, a confirm, an answer) and then the command it returns.</summary>
     private protected void SaveListCommand(Func<AreaSaveCommand> step)
     {
-        if (!SaveListOpen || _saveList is null || _pendingLoad is not null || MenuInputBlockedByFade) return; // ARC-UI-1504: the window takes no input while its load waits for the screen
+        if (!SaveListOpen || _saveList is null || SaveListInputBlocked) return;
         var command = step();
         switch (command.Kind)
         {
@@ -189,7 +192,7 @@ public partial class TerrainViewerApp
     /// <summary>While the window is open it owns the keys; false lets a typed key reach the description field.</summary>
     private protected bool HandleSaveListKey(InputEventKey key)
     {
-        if (MenuInputBlockedByFade) return true;
+        if (SaveListInputBlocked) return true;
         var routed = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
         var typing = _saveListPanel!.TypingDescription;
         // ARC-INPUT-2647 (save and load lists are the menu handler's windows 7 and 8, 0x546EE0, ledger SF6): Escape acts on the
@@ -224,7 +227,7 @@ public partial class TerrainViewerApp
 
     private void HandleSaveListPulse(IntentFrame intent)
     {
-        if (MenuInputBlockedByFade) return;
+        if (SaveListInputBlocked) return;
         if (intent.Cancel) { if (!_saveList!.Cancel()) EndSaveList(); else _saveListPanel!.Render(_saveList, SelectedPreview()); }
         else if (intent.Confirm) SaveListCommand(() => _saveList!.Confirm());
         else if (intent.MenuPressedDirection != 0) SaveListCommand(() => { _saveList!.Move(intent.MenuPressedDirection); return AreaSaveCommand.Nothing; });

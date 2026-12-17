@@ -214,6 +214,10 @@ public partial class ViewerToolsApp
                 InventoryKey(Key.Down); InventoryKey(Key.Enter);
                 Require(SaveListOpen && _pendingLoad is not null && ReferenceEquals(beforeScreen, _areaSession) && _transitionScreen is { Loading: true, Alpha: >= 1, Picture: AreaLoadPicture.FrozenWindow } && _transitionLoads == screens + 1,
                     "Return raised the load screen over the standing load window before the load ran (ARC-UI-3503)");
+                InventoryKey(Key.Escape);
+                HandleWorldPulse(new(default, default, false, true, false, false, false, false, false, 0, 0, GamepadLab.Core.InputMethod.Gamepad, true, "ARC-UI-3512"), true);
+                _saveListPanel.EmitCloseRequestedForSelfTest();
+                Require(SaveListOpen && _pendingLoad is not null, "Escape, pad Cancel and a close request leave the window of a pending load open (ARC-UI-3512)");
                 TickTransitionScreen(100);
                 Require(SaveListOpen && _pendingLoad is not null && ReferenceEquals(beforeScreen, _areaSession), "a frame drew the screen before the load ran");
                 TickTransitionScreen(100);
