@@ -1196,7 +1196,7 @@ public partial class ViewerToolsApp
         // A look that outlives frames is the view's own input (viewport point in, no hover or press in the window's GUI).
         void Move(Control view, Vector2 at) => view._GuiInput(Motion(view.GetGlobalTransform().AffineInverse() * at));
         void Button(Control view, Vector2 at, bool pressed) => view._GuiInput(Click(view.GetGlobalTransform().AffineInverse() * at, pressed));
-        // Outside events during such a look, as in BarSmokePointer.ProbeOutsideEvents: the window's focus-out notification and the engine dropping its GUI hover.
+        // Outside events during such a look: the window's focus-out notification and the engine dropping its GUI hover.
         async Task Outlive()
         {
             GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
