@@ -77,6 +77,9 @@ public sealed partial class QuestWorld
         }
     }
 
+    /// <summary>The tiles the hero entered that the map-transfer step has not run yet.</summary>
+    public int HeroEntriesWaiting => _heroEntries.Count;
+
     private AreaAiScene WithHeroPush(AreaAiScene scene) => scene with { HeroPush = new AreaHeroPush(new QuestHeroPushLive(this)) };
 
     /// <summary>The combat-mode click on the NPC of <paramref name="target"/> without Alt: the hero's attack goal on it (goal 18 walking up, then 19), started through the hero's request boundary as the object click is.</summary>

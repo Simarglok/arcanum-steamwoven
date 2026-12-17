@@ -26,7 +26,7 @@ public partial class ViewerToolsApp
     }
 
     // Native observation (ARC-WORLD-092, ARC_AREA_MAP_SMOKE_ONLY=ai, map mode with --hero): what only a window shows of an NPC's fight. The animal is told of the hero's attack, walks up and bites; its steps and its attack are drawn
-    // with its own walk and attack ART and the pick finds its moving body; the status line shows the AI. The fight's game state (and the attacker click, the skill run, the hero's strike, the knockbacks and the back-off) is
+    // with its own walk and attack ART and the pick finds its moving body; the status line shows the AI, and the walked body is hovered and clicked. The fight's game state (and the attacker click, the skill run, the hero's strike, the knockbacks and the back-off) is
     // the headless QuestScenarioAiFightRealDataTests (ARC-DEV-4742). The combat-exit inputs, a pushed ground item and the view's hold on a pushed hero stay here.
     // ARC-DEV-094 (MIG7c): where a walked NPC stands is session state, so the next AI stage of one run would find it where the last left it; each stage
     // picks its NPC by its map data's cell and stands the hero from there, so it starts from the map data's places.
@@ -63,6 +63,14 @@ public partial class ViewerToolsApp
             session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
             if (HeroWorldCell() == at) continue; // blocked at once: nothing moved, try another side
             Require(_camera.Held && _camera.Camera.Position == view, $"the view did not follow the pushed hero: held={_camera.Held} {view} -> {_camera.Camera.Position}");
+            // The hero's next step lets the view follow again.
+            foreach (var direction in new[] { new Vec2(1, 0), new Vec2(-1, 0), new Vec2(0, 1), new Vec2(0, -1), new Vec2(1, 1), new Vec2(-1, -1), new Vec2(1, -1), new Vec2(-1, 1) })
+            {
+                for (var frame = 0; frame < 40 && _camera.Held; frame++) { _areaSmokeTime++; tick(); WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(direction) }, .05, true, SimulationTime.At(_areaSmokeTime, 20)); }
+                if (!_camera.Held) break;
+            }
+            for (var frame = 0; frame < 40; frame++) { _areaSmokeTime++; tick(); WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20)); }
+            Require(!_camera.Held, "a step of the hero let the view follow again");
             GD.Print("ARC-DEV-287 native-smoke hero-push-view PASS");
             return;
         }
@@ -170,6 +178,20 @@ public partial class ViewerToolsApp
             }
             Require(_npcAttackFrames.Count - attackFrames >= 3, $"its attack was drawn with its attack ART: {_npcAttackFrames.Count - attackFrames} distinct frames; "
                 + string.Join(", ", _armedArts.Values.Select(l => $"{l.Status} {l.Detail}")));
+            // The pick and the click on the walked body: the hover says attack and the press starts the hero's attack where the NPC stands now (its hit is headless).
+            if (session.QueryLife(target.Build.Combat!.Target).View is { Status.IsActive: true })
+            {
+                var moved = AreaMovingCommands()?.FirstOrDefault(c => c.Identity == target.Row.Key);
+                Require(moved is not null, "the walked NPC's body is among the moved bodies");
+                var point = await HoverPointAsync(this, moved!) ?? throw new InvalidOperationException("ARC-WORLD-092 smoke: walked NPC not visible");
+                HoverAtForSelfTest(point);
+                Require(HoverActionForSelfTest == AreaHoverAction.Attack, "the hero attacks the walked NPC from where it stands: hover " + HoverActionForSelfTest);
+                _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+                _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = point, GlobalPosition = point });
+                Require(_attack is not null, "the click started the hero's attack: " + _attackNotice);
+                CancelAreaAttack(null);
+                HoverReleaseForSelfTest();
+            }
             RefreshAreaStatus();
             Require(GetSelfTestSnapshot().Hud.Contains(" | AI: ", StringComparison.Ordinal), "the status line shows the AI");
             RunAreaHeroPushViewSmoke(session, () => TickAreaClock(hostMs += 50));

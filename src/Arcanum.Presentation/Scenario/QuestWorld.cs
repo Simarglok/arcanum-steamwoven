@@ -545,9 +545,7 @@ public sealed partial class QuestWorld : IDisposable
         if (damaged.Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException("QUEST_COMPANION_LIFE");
         _scriptOf[entity] = dialogScript.ToString();
         BindCompanions();
-        // Set-up (ARC-SCRIPT-4299): the follower has had its opening talk at the Crash Site already (ledger TG6: his heartbeat 1100 calls the dialog once and removes itself); run it here and drop its talk.
-        if (RowOf(entity) is { } followerRow && Use.Slot(new(MapNumber, entity), ScrPoint.Heartbeat) is { Script: > 0 })
-            Use.RunHeartbeat(followerRow, ScrPoint.Heartbeat, Session.Rules.Scripts);
+        SpendOpeningHeartbeat(entity);
         return entity;
     }
 

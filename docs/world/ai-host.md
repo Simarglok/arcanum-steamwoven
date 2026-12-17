@@ -379,7 +379,7 @@ answers. `ExecutorRulesTests` (Simulation): `FidgetAfterRun`'s combat mode, auto
 PC, and in a round the action points and the gate. `CombatRoundTests` (Session): the subturn starts are counted
 whichever call began them, A9's twice, and not saved. Since ARC-DEV-4742 the game state of the `ai` and `ai-follower` stages is headless (`QuestScenarioAiFightRealDataTests` and `QuestScenarioAiFollowerRealDataTests`, [quest scenarios](../workflow/quest-scenarios.md)), and the windowed
 stages keep what only a window shows. Native smokes: `ARC_AREA_MAP_SMOKE_ONLY=ai` on `crash site cave` with `--hero`, marker `ARC-WORLD-092 native-smoke ai PASS` (the walk and attack drawn with their ART, the pick of the
-moving body, the status line, the combat-exit inputs, a pushed ground item and the view's hold on a pushed hero);
+moving body, the hover and click on it, the status line, the combat-exit inputs, a pushed ground item and the view's hold on a pushed hero);
 `ai-turn-based`, marker `ARC-WORLD-095 native-smoke ai-turn-based PASS` (since ARC-WORLD-099 also the end-combat script
 asked at the NPC's subturn end, `EndCombatScripts`); `ai-cast` on `Arcanum1-024-fixed` with `--hero`, marker
 `ARC-WORLD-102 native-smoke ai-cast PASS` (since ARC-WORLD-105 the NPC then casts the first listed missile spell whose run starts at

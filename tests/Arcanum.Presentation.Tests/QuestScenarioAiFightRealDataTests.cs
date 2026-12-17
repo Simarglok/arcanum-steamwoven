@@ -183,6 +183,8 @@ public sealed class QuestScenarioAiFightRealDataTests
         Assert.IsTrue(world.HeroCell == last && new CellCoord(actor.Cell.X, actor.Cell.Y) == last && host.Tile(AiSchedulerRules.Pc) == last,
             $"the grid, the session and the AI host agree on the last tile {last}: {world.HeroCell}, {actor.Cell}, {host.Tile(AiSchedulerRules.Pc)}");
         var grid = (AreaGridSession)world.Hero.Session!;
+        world.Frames(2);
+        Assert.AreEqual(0, world.HeroEntriesWaiting, "every tile the push entered was handled by the map-transfer step");
         Assert.IsTrue(grid.State.Phase == MovementPhase.Settled && grid.State.Segment is null, "the hero stands settled");
         Assert.IsTrue(new (int X, int Y)[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) }.Any(d => world.WalkTo(new(last.X + d.X, last.Y + d.Y), 200)), "the hero walks again");
     }
