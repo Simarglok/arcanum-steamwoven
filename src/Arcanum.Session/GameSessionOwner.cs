@@ -663,10 +663,8 @@ public sealed partial class GameSessionOwner : IDisposable
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // The last refusal: an atomic move that changes nothing when it fails.
         if (actorChanged && MoveFollowerEvents(actor!.Value.Map, transfer?.Travelling) is var moved && moved != GameSessionFailure.None) return Reject(moved);
-        // ARC-SCRIPT-4281: one plan per traveller; the first refusal ends the step (a pass in progress refuses the first, an event conflict is the queue's own refusal).
-        if (departing is not null)
-            foreach (var plan in departing)
-                if (DepartEvents(plan) is var departed && departed != GameSessionFailure.None) return Reject(departed);
+        // ARC-SCRIPT-4281: one plan per traveller, their events moved together (atomic: a conflict of any leaves all as they were).
+        if (departing is not null && DepartEvents(departing) is var departed && departed != GameSessionFailure.None) return Reject(departed);
 
         // All refusals precede the commit.
         if (departing is not null) foreach (var plan in departing) CommitDeparture(plan);

@@ -717,6 +717,38 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(led.Npc, led.Session.QueryNpcLink(Entity(1))!.Value.Leader, "the link stays");
     }
 
+    private sealed class Live(GameSessionOwner session, AreaAiHost ai) : IMapChangeLive
+    {
+        public GameSessionOwner? Session => session;
+        public AreaCombatHost? Combat => null;
+        public AreaInventoryHost? Inventory => null;
+        public AreaCompanionGroup? Group => null;
+        public AreaAiHost? Ai => ai;
+        public int CurrentMap => Map;
+        public void RecordCompanions(string reason) { }
+        public bool RunStep(ChangeOfPlaceStep step, Arcanum.Scripting.Scr.ScrTeleportFade? fade) => true;
+        public void CarrySpellRuns(SessionMoveList moveList) { }
+        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList) => ChangeOfPlaceReadiness.Ready;
+        public void Log(string line) { }
+    }
+
+    // ARC-SCRIPT-4281 (STF1, FM1, STF3): to another map the mover and the follower it leads both leave, each with its placement edits there and its away change; the links stay.
+    [TestMethod]
+    public void A_scripts_teleport_to_another_map_takes_the_followers_of_the_mover_to_it()
+    {
+        var follower = Npc(0, [], 1, (1, 1), (1, 1)) with { Key = Key(1) };
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), second: follower, mapListed: map => map is Map or 9,
+            adjust: (_, shown) => shown with { Npcs = [.. shown.Npcs, new(Entity(1), follower, new(11, 21))] });
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.ForceJoinLeader(scene.Session.Version, Entity(1), scene.Npc).Disposition);
+        Assert.IsNull(scene.Host.ScriptTeleportRefusal(scene.Npc, 9, new(5, 5)));
+        Assert.AreEqual("queued", scene.Host.RequestScriptTeleport(scene.Npc, 9, new(5, 5), ChangeOfPlaceFlags.None, 0));
+        var change = AreaMapChange.ProcessNpc(new Live(scene.Session, scene.Host), scene.Host, map => map is Map or 9, _ => { });
+        Assert.AreEqual(AreaMapChange.NpcChangeKind.DepartedByScript, change.Kind, change.Run?.Failure.ToString());
+        foreach (var npc in new[] { scene.Npc, Entity(1) })
+            Assert.AreEqual(9, scene.Session.QueryMapChange(new(Map), AreaCompanionPlacement.MapKey(npc)), $"{npc} stands on map 9 now");
+        Assert.AreEqual(scene.Npc, scene.Session.QueryNpcLink(Entity(1))!.Value.Leader, "the link stays");
+    }
+
     // ARC-SCRIPT-4281: a follower the host does not run here is named by the refusal (the other refusals of the mover stay).
     [TestMethod]
     public void A_scripts_teleport_is_refused_when_a_follower_of_the_mover_is_not_run_by_the_host()

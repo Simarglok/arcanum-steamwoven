@@ -121,23 +121,30 @@ public sealed partial class GameSessionOwner
 
     // The queue's part of the departure: the AI tick goes, the NPC's own events die or follow it. Refused inside an event pass whatever the setting, as the
     // hero's change is; atomic as far as the queue can refuse: the move comes first, and one NPC's events lie on one map while the session's rule holds.
-    private GameSessionFailure DepartEvents(DeparturePlan plan)
+    // ARC-SCRIPT-4281: the plans of a mover and its followers go together: one relocation per map the events lie on (the queue's own move is atomic, so a conflict of any traveller leaves every event where it was),
+    // and an event that names two travellers moves with both. Only then the ticks go and the runs and own events of each end (those cannot refuse).
+    private GameSessionFailure DepartEvents(IReadOnlyList<DeparturePlan> plans)
     {
-        var entity = plan.Departure.Entity;
-        if (!plan.Departure.OtherMap) return GameSessionFailure.None;
+        var leaving = plans.Where(plan => plan.Departure.OtherMap).ToArray();
+        if (leaving.Length == 0) return GameSessionFailure.None;
         if (_passWorld is not null) return GameSessionFailure.InvalidEventPass;
-        foreach (var from in plan.From)
+        foreach (var from in leaving.SelectMany(plan => plan.From).Distinct().Order())
         {
-            var moved = _events.Relocate(from, plan.Departure.DestinationMap, e => e.Code == entity, SessionEventKinds.MovesWithNpc).Failure;
+            var travelling = leaving.Where(plan => plan.From.Contains(from)).Select(plan => plan.Departure.Entity).ToHashSet(StringComparer.Ordinal);
+            var moved = _events.Relocate(from, leaving[0].Departure.DestinationMap, e => travelling.Contains(e.Code), SessionEventKinds.MovesWithNpc).Failure;
             if (moved == GameEventFailure.PassInProgress) return GameSessionFailure.InvalidEventPass;
             if (moved != GameEventFailure.None) return GameSessionFailure.EventConflict;
         }
-        _events.RemoveAll(SessionEventKinds.AiTick, e => SessionEventKinds.NamesNpc(e, entity));
-        // ARC-DEV-132: its goal runs stay with the map it leaves, so they end (both settings).
-        KillOwnerUnclaimed(entity);
-        if (plan.Drops)
-            foreach (var kind in OwnEvents(entity).Select(e => e.Kind).Where(kind => kind != SessionEventKinds.SpellRun).Distinct().ToArray())
-                _events.RemoveAll(kind, e => e.Payload.Entities.All(x => x.Code == entity));
+        foreach (var plan in leaving)
+        {
+            var entity = plan.Departure.Entity;
+            _events.RemoveAll(SessionEventKinds.AiTick, e => SessionEventKinds.NamesNpc(e, entity));
+            // ARC-DEV-132: its goal runs stay with the map it leaves, so they end (both settings).
+            KillOwnerUnclaimed(entity);
+            if (plan.Drops)
+                foreach (var kind in OwnEvents(entity).Select(e => e.Kind).Where(kind => kind != SessionEventKinds.SpellRun).Distinct().ToArray())
+                    _events.RemoveAll(kind, e => e.Payload.Entities.All(x => x.Code == entity));
+        }
         return GameSessionFailure.None;
     }
 
