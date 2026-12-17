@@ -34,7 +34,7 @@ public partial class ViewerToolsApp
         throw new InvalidOperationException("AREA_RANGED_SMOKE_FAILED");
     }
 
-    // Native observation (ARC-COMBAT-015) with --hero, in map mode after the line-of-fire stage (or alone with
+    // Native observation (ARC-COMBAT-015) with --hero, in map mode after the object attack (or alone with
     // ARC_AREA_MAP_SMOKE_ONLY=ranged): the hero's ranged attack. No kit holds a bow, so the stage lends the wielded kit weapon a bow's
     // values (range 10, no ammunition: the shot's ammunition is the session's tests') and restores the weapon afterwards. Shot: the
     // hero stands 3..6 cells from a living NPC with combat values on a cell with a clear shot (the attack goal's reach test, 0x429960),

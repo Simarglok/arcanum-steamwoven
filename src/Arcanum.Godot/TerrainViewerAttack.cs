@@ -32,13 +32,10 @@ public partial class TerrainViewerApp
     private bool _leftAltHeld;
     // Tests set the held aim key and Shift that a native click would read from the keyboard.
     private protected HitLocation? _attackAimForSelfTest;
-    // ARC-COMBAT-012: the line-of-fire smoke lends the hero a reach beyond 1 (no kit holds a reach weapon); the struck object is in
-    // the hero's real reach.
-    private protected int? _attackReachForSelfTest;
     // ARC-COMBAT-012: the entity the last line of fire struck instead of the goal's target.
     private protected string? _lineOfFireStruck;
 
-    private int HeroReach(SessionHeroAttack? hero) => _attackReachForSelfTest ?? hero?.Range ?? 1;
+    private int HeroReach(SessionHeroAttack? hero) => hero?.Range ?? 1;
 
     /// <summary>One attack goal: its target, the aim, and either the walk to reach it or the attack animation playing (or the
     /// 5 ms pause before the auto-attack repeat).</summary>
@@ -600,9 +597,6 @@ public partial class TerrainViewerApp
     /// <summary>The hero walks to its attack target: the attack run holds a walk goal.</summary>
     internal bool AttackApproaching => HeroRunsHost()?.AttackWalking == true;
 
-    // Self-test knobs (ARC-DEV-181): the line-of-fire smoke makes the goal's reach test pass although the line is blocked (as when the line changed after the test), so the hit meets the blocker.
-    private protected bool _attackAlwaysInReachForSelfTest;
-
     // ---- the ports of the attack goals (IAreaHeroRunsViewer) ----
 
     internal AiHeroAttackTarget? HeroAttackTarget(string target)
@@ -638,7 +632,7 @@ public partial class TerrainViewerApp
     internal bool HeroInAttackReach(string target)
     {
         if (AttackGoalOf(target) is not { } goal || _areaSession is not { } owner || owner.QueryHeroAttack() is not { } hero || HeroRunsViewerTile() is not { } here) return false;
-        return _attackAlwaysInReachForSelfTest || InAttackReach(goal.Row, here, hero);
+        return InAttackReach(goal.Row, here, hero);
     }
 
     private CellCoord? HeroRunsViewerTile()
@@ -867,11 +861,11 @@ public partial class TerrainViewerApp
         // or covers. A blocker strikes in place of the occupant, who keeps the -30 of being pulled out.
         var (pulledOut, occupantGoal) = BedOccupantGoal(goal);
         var trace = RangedPath(owner.QueryHeroAttack()) ? LoggedLineOfFire(session, goal.Row) : null;
-        if (trace?.Blocker is { } blocker && blocker.Key != goal.Row.Key) { StrikeBlocker(goal, blocker, session, pulledOut); return; }
-        if (occupantGoal is not null) { HitCritter(goal, occupantGoal, (int)distance, ShotLine(trace, goal.Row), inBed: true); return; }
+        if (AreaHeroStrikes.Interceptor(trace, goal.Row) is { } blocker) { StrikeBlocker(goal, blocker, session, pulledOut); return; }
+        if (occupantGoal is not null) { HitCritter(goal, occupantGoal, (int)distance, AreaHeroStrikes.ShotLine(trace, goal.Row), inBed: true); return; }
         if (goal.Object is { } struck) { RunObjectAttackHit(goal, struck, (int)distance); return; }
         if (goal.Wall) { StrikeWall(goal, goal.Row, (int)distance, false); return; }
-        HitCritter(goal, goal, (int)distance, ShotLine(trace, goal.Row));
+        HitCritter(goal, goal, (int)distance, AreaHeroStrikes.ShotLine(trace, goal.Row));
     }
 
     /// <summary>
@@ -900,9 +894,7 @@ public partial class TerrainViewerApp
     // A target next to the hero is read as the Original setting reads it (owner decision 2026-10-28, LineOfFireRules.ReachTrace): the
     // reach test, the redirect and the check read the same line.
     private LineOfFireTrace<AreaObjectRecord>? TraceLineOfFire(CellCoord from, AreaObjectRecord target) =>
-        target.WorldX is not null && target.WorldY is not null && AreaLineOfFireNow() is { } map && _areaSession is { } owner
-            && LiveWorldCell(target) is var (x, y)
-            ? LineOfFireRules.ReachTrace(from, 0, 0, new(checked((int)x), checked((int)y)), map, owner.Rules.Combat) : null;
+        _areaSession is { } owner ? AreaHeroStrikes.Trace(HeroAttackPorts, owner, from, target) : null;
 
     /// <summary>ARC-COMBAT-012: the line of fire from the hero's committed cell to <paramref name="target"/>, logged; the original strikes
     /// its blocker instead of the target (ledger RA4).</summary>
@@ -914,11 +906,6 @@ public partial class TerrainViewerApp
             + $" tiles={trace.Tiles.Count} blocker={(trace.Blocker is { } b ? $"{b.Key.Kind}:{b.Key.SourceIndex} type={b.Type}" : "none")}");
         return trace;
     }
-
-    /// <summary>ARC-COMBAT-015: what the shared check reads of a line traced to <paramref name="struck"/> (SC8): its cost and whether
-    /// another object stops it.</summary>
-    private static SessionLineOfFire? ShotLine(LineOfFireTrace<AreaObjectRecord>? trace, AreaObjectRecord struck) =>
-        trace is null ? null : new SessionLineOfFire(Math.Min(trace.Cost, AttackResolver.MaxMagnitude), trace.Blocker is { } b && b.Key != struck.Key);
 
     /// <summary>
     /// ARC-COMBAT-015: the attack goal's reach test (0x429960, ledger EX8, RH1) from the world cell <paramref name="from"/>: the target
@@ -951,24 +938,23 @@ public partial class TerrainViewerApp
         var owner = _areaSession!;
         var cell = session.Chart.ToWorld(session.State.CommittedCell);
         var distance = (int)Chebyshev(blocker, (cell.X, cell.Y));
-        // ARC-COMBAT-2568 (RH6, 0x4B3170, 0x4B2F60): a companion on the line of fire is struck like any critter (no leader or self test), by its identity and its live cell.
-        if (AreaTargetOf(blocker.Key) is { Dead: false, Build.Combat: { } combat } npc)
+        var hit = AreaHeroStrikes.Blocker(HeroAttackPorts, owner, blocker);
+        if (hit.Critter is { } npc)
         {
             GD.Print($"ARC-COMBAT-012 line-of-fire strikes npc={npc.Entity} instead of {goal.Entity}");
             _lineOfFireStruck = npc.Entity;
             // ARC-COMBAT-015: the shared check traces its own line, to the struck NPC (SC8).
-            HitCritter(goal, new AttackGoal(npc, combat, goal.Aim), distance, ShotLine(LoggedLineOfFire(session, blocker), blocker), inBed);
+            HitCritter(goal, new AttackGoal(npc, npc.Build.Combat!, goal.Aim), distance, AreaHeroStrikes.ShotLine(LoggedLineOfFire(session, blocker), blocker), inBed);
             return;
         }
-        if (ObjectTargets()?.Target(owner, blocker.Key, AreaTrapped) is { Refusal: null } struck
-            && struck.Kind is not Arcanum.Simulation.Combat.DamageableObjectKind.Item)
+        if (hit.Object is { } struck)
         {
             GD.Print($"ARC-COMBAT-012 line-of-fire strikes object={struck.Entity} instead of {goal.Entity}");
             _lineOfFireStruck = struck.Entity;
             RunObjectAttackHit(goal, struck, distance);
             return;
         }
-        if (blocker.Type == 0) { StrikeWall(goal, blocker, distance, true); return; }
+        if (hit.Kind == AreaHeroBlockerKind.Wall) { StrikeWall(goal, blocker, distance, true); return; }
         goal.Stop = true;
         _attackNotice = $"the line of fire stops at {(IsAreaCompanion(blocker.Key) ? "a companion without combat values" : $"an object of type {blocker.Type}")}: striking it is not ready";
         GD.Print($"ARC-COMBAT-012 line-of-fire stopped type={blocker.Type} (not ready)");
