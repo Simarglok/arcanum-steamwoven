@@ -55,8 +55,8 @@ public sealed class AreaTransitionScreen
     public const int IndicatorMargin = 2;
 
     /// <summary>
-    /// ARC-UI-3504: where the indicator stands (ledger LS1). Init 0x4BB9A0 and resize 0x4BBB20 put it inside the window of the game view, not the
-    /// screen: in the windowed 800 × 600 layout that window starts under the top strip, at (0, <see cref="AreaGameBarLayout.TopHeight"/>), and is as
+    /// ARC-UI-3504: where the indicator stands (ledger LS1, which holds the executable addresses). The original puts it inside the window of the
+    /// game view, not the screen: in the windowed 800 × 600 layout that window starts under the top strip, at (0, <see cref="AreaGameBarLayout.TopHeight"/>), and is as
     /// wide as the screen, so the 40 × 50 clock covers x 758..798, y 43..93. <paramref name="screenLeft"/>, <paramref name="screenTop"/> and
     /// <paramref name="scale"/> say where that 800 × 600 screen stands in the viewer's window; the clock is drawn at the same scale.
     /// </summary>
