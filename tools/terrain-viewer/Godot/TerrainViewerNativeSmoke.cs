@@ -233,8 +233,6 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("dead-window") == true) await RunAreaDeadHeroWindowSmokeAsync();
                 // ARC-WORLD-042: only when named, a long walk across the main map by its window route.
                 if (_readyMapName is not null && only?.Contains("walk") == true) await RunAreaMapWalkSmokeAsync();
-                // ARC-DEV-247 (B43, B44, SM17): only when named (with --hero), the hero's click on each barrel of the map walks only over Open steps, by a short route, and opens the search.
-                if (_readyMapName is not null && only?.Contains("route-barrel") == true) await RunAreaRouteBarrelSmokeAsync();
                 // ARC-DEV-249 (B14, SM12): only when named (with --hero), a real grenade thrown from the pack explodes where it lands, hurts the NPCs around and is gone.
                 if (_readyMapName is not null && only?.Contains("grenade") == true) await RunAreaGrenadeSmokeAsync();
                 // ARC-RENDER-1170: only when named (with --hero, and ffmpeg installed), the movie player on two generated test movies: the screen, the frozen clocks, the key skip, the failures that must not hang.

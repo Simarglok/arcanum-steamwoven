@@ -139,7 +139,8 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     # walk: window moves, walk and path code, the loader
     (_V + "TerrainViewerAreaMapWalkSmoke.cs", (WALK,), "walk stage"),     (_C + "TerrainViewerAreaMap.cs", (WALK,), "map window"), (_C + "TerrainViewerAreaMapVault.cs", (WALK,), "map window"),
     (_C + "TerrainViewerHeroRequests.cs", (WALK,), "hero walk requests"), (_C + "TerrainViewerHeroRuns.cs", (WALK,), "hero walk runs"),
-    (_C + "TerrainViewerHeroLocation.cs", (WALK,), "hero location"), (_C + "TerrainViewerStickWalk.cs", (WALK,), "held walk"),
+    (_C + "TerrainViewerHeroLocation.cs", (WALK,), "hero location"),
+    ("src/Arcanum.World/AreaInventoryApproach.cs", (CORE, WALK, CONTAINER_CLICK), "loot and pickup approach"), (_C + "TerrainViewerStickWalk.cs", (WALK,), "held walk"),
     (_C + "TerrainViewerWorld.cs", (WALK,), "world loop"),
     (_C + "TerrainViewerAreaMapStream.cs", (WALK,), "window moves"),
     ("src/Arcanum.Simulation/Navigation/", (WALK,), "paths"), ("src/Arcanum.Simulation/Movement/", (WALK,), "movement"),

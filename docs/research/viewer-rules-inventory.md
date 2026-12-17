@@ -206,6 +206,8 @@ fade half of `transfer` counts black frames. Slice S2a moves the map-change deci
 
 **S3 status (ARC-DEV-4550: `npc-shot`).** The game state of `npc-shot` (the hit and miss shots of a real archer, the bow's end scripts, the arrow that strikes the object stopping its way, the NPC's boomerang) is now the opt-in `QuestScenarioNpcShotRealDataTests` (`DAT_ROOT`, about 10 s) over the kit; the windowed stage is a stub of one arrow launched, drawn and ended.
 
+**S3 status (ARC-DEV-4551: `route-barrel`).** What the hero's click and goals make of an inventory target (its class for the click rules, the goal's cell and use range, the approach cell, an item's stand tile) moved out of `TerrainViewerHeroRuns.cs` and `TerrainViewerHeroRequests.cs` into `AreaInventoryApproach` (`Arcanum.World`), which the kit calls too; the kit's hero now walks to a clicked container and opens it (`QuestWorld.ClickContainer`), and its steps pass living critters as the viewer's do. The stage is retired for the opt-in `QuestScenarioRouteBarrelRealDataTests`; no windowed stub, since the viewer's use port and safe point are driven by `container-click`, which still picks by pixels.
+
 **S3 status (ARC-DEV-4516: `knockdown`).** The knockdown machine (`AreaHeroKnockdown`) was already in `Arcanum.World`; its drive over the session (rebase, dying animation, forced fall, stun and fidget poses, the turn-based get-up charge, the
 stun goal's end) moved out of the viewer into `AreaHeroKnockdownHost` (over `IHeroKnockdownLive`, live sides in the viewer and the kit). The game state is the opt-in `QuestScenarioHeroKnockdownRealDataTests` (`DAT_ROOT`, four tests, about 15 s); the
 windowed stage is a stub (5.9 s median -> 0.4 s). `ranged` and `turn-based` are not part of it (`ranged` is [#4725](https://github.com/Simarglok/arcanum-steamwoven/issues/4725), blocked by #4552; `turn-based` is [#4726](https://github.com/Simarglok/arcanum-steamwoven/issues/4726)).
@@ -239,6 +241,15 @@ changes in the same files.
 
 **S7 status, slice S7a (ARC-DEV-4423).** Medians of the last 15 passing runs are far under the plan's figures (`bar` 6.0 s, `saved-runs` 7.3, `menu` 3.9, `options` 1.0, `opening` 1.0, `save-resume` 0.4, `premade` 0.3: about 20 s, not 60).
 `saved-runs`, `save-resume` and `opening` are headless now ([quest scenarios](../workflow/quest-scenarios.md); the `opening` observation stayed inside `script-triggers` until ARC-DEV-4734 retired that stage), and the save-flow decisions (busy, held host work) are `AreaQuickSave.Busy` and `HostWaiting` in `Arcanum.World`. About 8.7 s freed per run of all three. `premade` stays windowed: it also proves the switched-off NPC is not drawn and the killed ones are drawn fallen, and takes 0.3 s. The bar, menu, options, new-game and interface-mode decisions are the next slice.
+
+**S7 status, slice S7b (ARC-DEV-4737).** The remaining decisions are in `Arcanum.Presentation`, called by the viewer and by
+the tables of `AreaViewerRulesTests`: `AreaGameBarRules` (bars played and shown, window, combat, skills, spells, fate and sleep
+buttons), `AreaInterfaceRules` (panels outside the stack, dropped targets, programmatic open, keys and right press over an open
+window), `AreaOptionChange` (range check and setter of an option change) and `AreaNewGameRules` (start scene, its map, scene-flow
+refusals). `bar` (6.0 s), `menu` (3.9 s) and `options` (1.0 s) stay windowed whole (owner-coordinator decision 2026-12-17): they
+prove drawing and input through the engine's GUI and keys (button frames and pixels, slider arrows, the menu's windows and the
+start scene behind new game, editor and shop), and cutting them to one drawing check would need large headless twins for at most
+8 s. No windowed time freed; `premade` stays as in S7a.
 
 **S4 status, first slice (ARC-DEV-4420, the AI cast group).** The stage reading found that `ai-cast-pass` and `ai-react` need a whole cast host, so the slice moves its wiring (`AreaSpellCasterHost`, with the placement of the cast map's rows and the
 orphan eye-candy callbacks), the missile launch (`AreaSpellLaunch`) and the choice of cast eye-candy clips (`AreaCastEyeCandy`) into `Arcanum.World`, gives the quest kit a cast host and replaces both stages with headless scenarios

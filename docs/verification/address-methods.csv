@@ -162,8 +162,8 @@ src/Arcanum.Godot/TerrainViewerHotkeys.cs,EndDialogForHotkey,exempt,host
 src/Arcanum.Godot/TerrainViewerHotkeys.cs,RecordRecentAction,pending,
 src/Arcanum.Godot/TerrainViewerHotkeys.cs,SpellEndsDialog,exempt,host
 src/Arcanum.Godot/TerrainViewerInterfaceModes.cs,ClearWindowsForProgrammaticOpen,exempt,host
-src/Arcanum.Godot/TerrainViewerInterfaceModes.cs,HandleGlobalKeyOverInterface,pending,
-src/Arcanum.Godot/TerrainViewerInterfaceModes.cs,HandleRightPressOverWindow,pending,
+src/Arcanum.Godot/TerrainViewerInterfaceModes.cs,HandleGlobalKeyOverInterface,exempt,host
+src/Arcanum.Godot/TerrainViewerInterfaceModes.cs,HandleRightPressOverWindow,exempt,host
 src/Arcanum.Godot/TerrainViewerInterfaceModes.cs,LeaveInterfaceForHeroTeleport,exempt,reference
 src/Arcanum.Godot/TerrainViewerItemAiming.cs,HeroUseItem,pending,
 src/Arcanum.Godot/TerrainViewerItemAiming.cs,HeroUseItemOnTile,pending,
@@ -275,6 +275,9 @@ src/Arcanum.Presentation/AreaHoverWindow.cs,HitPointText,pending,
 src/Arcanum.Presentation/AreaHoverWindow.cs,Image,pending,
 src/Arcanum.Presentation/AreaHoverWindow.cs,Kind,pending,
 src/Arcanum.Presentation/AreaHoverWindow.cs,LockMessage,pending,
+src/Arcanum.Presentation/AreaInterfaceRules.cs,OverKey,pending,
+src/Arcanum.Presentation/AreaInterfaceRules.cs,ProgrammaticOpen,exempt,host
+src/Arcanum.Presentation/AreaInterfaceRules.cs,RightPressPops,pending,
 src/Arcanum.Presentation/AreaInterfaceWindows.cs,GameViewActs,pending,
 src/Arcanum.Presentation/AreaItemIcons.cs,AmmoName,pending,
 src/Arcanum.Presentation/AreaItemIcons.cs,Describe,pending,

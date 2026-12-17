@@ -262,6 +262,14 @@ installed ARTs of its body (a monster body's on a second call); the AI host, sta
 The windowed stage `knockdown` stays as a stub: the fall and get-up drawn, the status line, and the viewer's own press and stick gates for a lying hero. The viewer's swap of the drawn body to a monster body is not
 observed by this stage any more.
 
+## Barrel routes (`QuestScenarioRouteBarrelRealDataTests`, ARC-DEV-4551, viewer rules slice S3 remainder)
+
+Replaces the windowed stage `route-barrel` (ARC-DEV-247, B43, B44). In the Crash Site cave the hero's click (`QuestWorld.ClickContainer`: the click rules, the use goal 81, the walk, the loot open at the frame's safe point)
+goes to each of three barrels from up to eight start cells. Every committed cell is checked: neighbours, each step Open over the hero's route source, no exit tile; the walk ends within reach, is at most two steps
+longer than the shortest Open route to a free cell next to the barrel (a cell with a living critter is no goal, ledger DC2) and the loot opens. About 20 s plus the build. The AI host is on (it steps the hero's goals).
+
+Not here: the pick of the barrel by its pixels and the drawn window (the windowed `container-click` stage). B44 (the room beyond the cave's walls) was answered in [open bugs](../research/open-bugs.md).
+
 ## Save flow and the opening talk (`QuestScenarioSavedRunsRealDataTests`, `QuestScenarioSaveResumeRealDataTests`, `QuestScenarioOpeningTalkRealDataTests`, ARC-DEV-4423, viewer rules slice S7a)
 
 The headless twins of the retired windowed stages `saved-runs`, `save-resume` and `opening`. The quick save and load are the real ones (`QuestWorld.QuickSave`, then `QuestWorld.Load`, so a scenario plays on between F7 and F8); the maintained spell

@@ -134,6 +134,9 @@ public sealed partial class QuestWorld : IDisposable
         var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session);
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
         var hero = new DiagnosticGridActor { AreaOccupancy = () => current.Value?.PcOverlay.Pc(), AreaDead = key => current.Value?.PcOverlay.CritterDead(key) == true };
+        // ARC-DEV-4551: and, as the viewer's (ARC-WORLD-073, ARC-WORLD-3897), its steps pass living critters outside combat mode (a kit hero is never in it).
+        hero.AreaCrittersPass = () => true;
+        hero.AreaStepPassesCritters = (from, to) => current.Value?.Actions.FollowedRoute?.GivenStepPassesCritters(from, to) == true;
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));
         var data = AreaCompanionData.Open(module);
         var talk = new AreaConversationHost(area.Snapshot, content, session, inventory: inventory, party: true, companions: speaker => data.Data?.Facts(speaker, out _));
@@ -232,7 +235,8 @@ public sealed partial class QuestWorld : IDisposable
         });
         var heroPortals = _portals; var heroDoors = _doors;
         WorldAssembly.BindHeroPassages((AreaGridSession)Hero.Session!, heroPortals, session);
-        Actions = new QuestHeroLive(session, Hero, entity => CellOf(entity), key => PcOverlay.CritterDead(key), itemAim: () => _itemAim, targetCells: TargetCells, lockpickAsked: (target, item) => LockpickAsked = (target, item), advanced:
+        Actions = new QuestHeroLive(session, Hero, entity => CellOf(entity), key => PcOverlay.CritterDead(key), itemAim: () => _itemAim, targetCells: TargetCells, lockpickAsked: (target, item) => LockpickAsked = (target, item),
+            inventoryTarget: id => _lootTargets.GetValueOrDefault(id), advanced:
             // The viewer's NoteMapPortals after the hero's advance: the closed doors its steps cross open.
             advance =>
             {
@@ -382,6 +386,7 @@ public sealed partial class QuestWorld : IDisposable
         foreach (var asked in Actions.TalkAsked.ToArray())
             if (Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == asked) is { } speaker) Dialog.Request(speaker);
         Actions.TalkAsked.Clear();
+        OpenAskedContainers();
         OpenHeartbeatTalk();
         RunHeroTileScripts();
         RunNpcTileScripts();
