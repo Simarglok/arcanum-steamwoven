@@ -117,8 +117,10 @@ public sealed class QuestScenarioCreatureItemRealDataTests
                 }
         Assert.IsNotNull(far, "a cell eight to ten cells from the hero to stand the pet on");
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, [AreaCompanionPlacement.Edit(companion.Template, new SessionMapId(runtime), far.Value, NeighborDirection.XPlus)]).Disposition);
-        world.CompanionsChanged();
+        world.RebindCompanions();
+        Assert.AreEqual(far.Value, world.CellOf(petCritter), "pet: it stands on the recorded cell");
         world.Frames(800);
+        Assert.IsFalse(world.TileNoticePending(petCritter), "pet: the creation notice was taken by the frame");
         var petCompanion = world.Group()!.Companions.First(c => c.Entity == petCritter);
         var walked = world.CellOf(petCritter)!.Value;
         Assert.IsTrue(Distance(walked, world.HeroCell) <= 6, $"pet: the pet stands near the hero after the follow ({walked.X},{walked.Y} hero {world.HeroCell.X},{world.HeroCell.Y}, {petCompanion.LastUpdate.Action})");

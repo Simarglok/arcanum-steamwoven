@@ -183,7 +183,7 @@ public partial class TerrainViewerApp
         {
             tile = at;
             // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
-            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; only a critter is struck (HeldThrowStruck reads its type).
+            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; only a critter is struck (AreaProjectileFlights.HeroThrowStruck reads its type).
             if (AreaHeldThrowPress.NamesObject(row.Type)) pressed = key;
         }
         else
@@ -452,7 +452,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// The session's throw of <paramref name="held"/> at <paramref name="tile"/> (TT2 → <see cref="GameSessionOwner.ThrowHeroItem"/>): the struck critter is the
-    /// line of fire's living NPC blocker, else the critter the press named (TT6, TW11), else none: a tile press names no critter (the line of fire skips the target tile's own objects, TW10); a companion named is NOT READY (the item stays). <see cref="HeldThrowStruck"/> never names a dead critter as the struck object (the line of fire passes it and the tile fallback skips it, so the item flies to the location), as the original's line of fire never does (ARC-COMBAT-2416, TW9); the press itself still takes an object's tile with no dead filter, and the original's click-through of corpses in combat mode is not reproduced. The session rolls against a corpse only for a struck critter that died before the roll (ARC-COMBAT-2392). ARC-COMBAT-2425 (TW11): the critter standing on a pressed tile is not named; the item lands there striking nothing (the original's hit with no struck object), a hit roll with no defender and the miss's scatter strikes of such a throw are NOT READY (#2435). On success each shot flies.
+    /// line of fire's living NPC blocker, else the critter the press named (TT6, TW11), else none: a tile press names no critter (the line of fire skips the target tile's own objects, TW10); a companion named is NOT READY (the item stays). <see cref="AreaProjectileFlights.HeroThrowStruck"/> never names a dead critter as the struck object (the line of fire passes it and the tile fallback skips it, so the item flies to the location), as the original's line of fire never does (ARC-COMBAT-2416, TW9); the press itself still takes an object's tile with no dead filter, and the original's click-through of corpses in combat mode is not reproduced. The session rolls against a corpse only for a struck critter that died before the roll (ARC-COMBAT-2392). ARC-COMBAT-2425 (TW11): the critter standing on a pressed tile is not named; the item lands there striking nothing (the original's hit with no struck object), a hit roll with no defender and the miss's scatter strikes of such a throw are NOT READY (#2435). On success each shot flies.
     /// </summary>
     private protected SessionHeroThrowResult? PerformHeroThrow(GameCursorItem held, CellCoord tile, AreaObjectKey? pressed = null)
     {

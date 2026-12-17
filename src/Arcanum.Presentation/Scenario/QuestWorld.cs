@@ -239,7 +239,7 @@ public sealed partial class QuestWorld : IDisposable
 
     /// <summary>The viewer's <c>BindAreaCompanions</c> at a dialog's end (FinishConversation: a speaker that joined or left becomes or stops being a companion): the group is bound again, and the AI host, which the viewer builds
     /// again on its next use, follows with the next frame. Until then a script the finished dialog resumes meets the old host, where a companion just disbanded is still a companion body (ledger DOC3).</summary>
-    public void CompanionsChanged()
+    internal void CompanionsChanged()
     {
         // The viewer's RecordAreaCompanions("dialog") first: the group writes where each companion stands, so a companion a script just disbanded stays in the group by its placement (AreaCompanionPlacement.Included).
         _bodies.Group?.Record(Session);

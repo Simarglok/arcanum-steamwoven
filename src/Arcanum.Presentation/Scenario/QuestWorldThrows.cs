@@ -26,6 +26,16 @@ public sealed partial class QuestWorld
     /// <summary>The location notifications queued for critters a thrown item's script made (ARC-DEV-402, TG9).</summary>
     public List<(string Entity, CellCoord Cell)> CreationNotices { get; } = [];
 
+    /// <summary>The group is bound again over the session's placements (the viewer's <c>BindAreaCompanions</c> after a placement was recorded): nothing the group walked is written first.</summary>
+    public void RebindCompanions()
+    {
+        _bodiesStamp = "?"; // no set of entities reads so: the bind runs
+        if (BindCompanions()) _aiStale = true;
+    }
+
+    /// <summary>Whether the location notification of <paramref name="entity"/> still waits for the frame to take it.</summary>
+    public bool TileNoticePending(string entity) => _npcTiles.Pending.Any(notice => notice.Npc == entity);
+
     /// <summary>The viewer's press of a held item on a tile (TT2): the hero's throw goal 37 starts, and <see cref="Frames"/> plays it (<paramref name="seed"/> sets the session's random stream at the action frame). False when the request was refused.</summary>
     public bool ThrowItem(string item, CellCoord tile, ulong? seed = null)
     {

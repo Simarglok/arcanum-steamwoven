@@ -564,7 +564,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         RespondToHeroReturn(projectile, goalEnd);
     }
 
-    /// <summary>The shot's strike (0x4B2F60): the item event of the end is asked while the shot is in flight; an NPC's thrown item or arrow strikes through the AI host, the hero's through <see cref="IProjectileLive.HeroStrike"/>.</summary>
+    /// <summary>The shot's strike (0x4B2F60): the item event of the end is asked while the shot is in flight; an NPC's thrown item or arrow strikes through the AI host, the hero's through <see cref="HeroStrike"/>.</summary>
     public ProjectileCrossResult Strike(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck)
     {
         var owner = projectile.Owner;
