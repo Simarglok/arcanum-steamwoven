@@ -101,12 +101,12 @@ def command_for(name: str, python: str) -> tuple[list[str], Path]:
 
 def run_module(name: str, python: str) -> tuple[str, int, float, str]:
     started = time.monotonic()
-    with venv_guard.venv_lock(venv_path(name)) if name == HD_FONT_MODULE else contextlib.nullcontext():  # hd_font makes its own venv inside the run
-        if name == FONT_PILOT_MODULE:
-            python = font_pilot_venv()  # a hashed venv is immutable once made, so no lock is held through the tests
-        command, cwd = command_for(name, python)
-        extra = {"ARCANUM_HD_FONT_VENV": str(venv_path(name))} if name == HD_FONT_MODULE else {}  # the child gets the same absolute path
-        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **extra})
+    # a hashed venv is immutable once made and made under its own lock by ensure_venv, so no lock is held through the tests
+    if name == FONT_PILOT_MODULE:
+        python = font_pilot_venv()
+    command, cwd = command_for(name, python)
+    extra = {"ARCANUM_HD_FONT_VENV": str(venv_path(name))} if name == HD_FONT_MODULE else {}  # the child gets the same absolute path
+    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **extra})
     return name, done.returncode, time.monotonic() - started, done.stdout + done.stderr
 
 

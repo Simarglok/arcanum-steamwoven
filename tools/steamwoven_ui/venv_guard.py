@@ -2,7 +2,8 @@
 
 A venv lives in the main checkout's ignored `local/`, one folder per lock hash, and is immutable once complete (a changed lock is another
 folder), so nothing ever removes a venv another caller is using. It is installed into a temporary sibling folder under the lock file
-`<venv>.lock` and renamed into place when complete, so an interrupted install leaves only a temp folder, removed by the next installer.
+`<venv>.lock` in a private staging folder and renamed into place when complete, so an interrupted install leaves only an ignored staging folder.
+A venv pointed at by hand at another hash's default folder is not a supported setup.
 """
 from __future__ import annotations
 
@@ -12,6 +13,8 @@ import hashlib
 import os
 import shutil
 import subprocess
+import sys
+import tempfile
 import venv
 from pathlib import Path
 
@@ -44,9 +47,10 @@ def is_complete(environment: Path, data: bytes) -> bool:
     return (environment / "bin" / "python3").exists() and stamp.is_file() and stamp.read_text().strip() == hashlib.sha256(data).hexdigest()
 
 
-def ensure_venv(environment: Path, data: bytes, label: str, *, override: bool, install_pip: bool = True) -> Path:
-    """The interpreter of `environment`, installed from the lock bytes `data` when absent. A complete venv is never touched; an override path
-    whose stamp does not match is refused (never reinstalled), a default (hashed) folder that is incomplete is replaced under the lock."""
+def ensure_venv(environment: Path, data: bytes, label: str, *, override: bool) -> Path:
+    """The interpreter of `environment`, installed from the lock bytes `data` when the folder is absent. A complete venv is never touched and
+    nothing but this call's own private staging folder is ever deleted: an existing destination that is not a complete venv for this lock
+    (a stale override, foreign content) is refused with a message. Progress goes to stderr (stdout may be a captured path)."""
     python = environment / "bin" / "python3"
     if is_complete(environment, data):
         return python
@@ -54,27 +58,22 @@ def ensure_venv(environment: Path, data: bytes, label: str, *, override: bool, i
         if is_complete(environment, data):  # another caller finished while this one waited
             return python
         if environment.exists() or environment.is_symlink():
-            if override:
-                raise SystemExit(f"{label}: {environment} exists but does not match the current lock (stamp); it is never replaced, "
-                                 "remove it or point the override elsewhere")
-            shutil.rmtree(environment)  # a hashed folder only appears by an atomic rename, so an incomplete one is foreign debris
-        for leftover in environment.parent.glob(environment.name + ".tmp-*"):
-            shutil.rmtree(leftover, ignore_errors=True)
-        temp = environment.with_name(f"{environment.name}.tmp-{os.getpid()}")
-        print(f"{label}: installing the locked dependencies into {environment}", flush=True)
+            raise SystemExit(f"{label}: {environment} exists but is not a complete venv for the current lock; it is never replaced"
+                             + (" (an override path: remove it or point the override elsewhere)" if override else " (remove it by hand)"))
+        environment.parent.mkdir(parents=True, exist_ok=True)
+        stage = Path(tempfile.mkdtemp(prefix=environment.name + ".tmp-", dir=environment.parent))  # exclusive and private: only this is deleted
+        print(f"{label}: installing the locked dependencies into {environment}", file=sys.stderr, flush=True)
         try:
-            venv.EnvBuilder(clear=False, with_pip=install_pip).create(temp)
-            requirements = temp.with_name(temp.name + ".requirements")
+            built = stage / "venv"
+            venv.EnvBuilder(clear=False, with_pip=True).create(built)
+            requirements = stage / "requirements.lock"
             requirements.write_bytes(data)  # the install reads the same bytes the hash came from
-            try:
-                code = subprocess.call([str(temp / "bin" / "python3"), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-                                        "--no-input", "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(requirements)])
-            finally:
-                requirements.unlink(missing_ok=True)
-            if code != 0:
+            if subprocess.call([str(built / "bin" / "python3"), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input",
+                                "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(requirements)],
+                               stdout=sys.stderr) != 0:
                 raise SystemExit(f"{label}: installing the locked dependencies failed (network or an unsupported platform)")
-            (temp / STAMP).write_text(hashlib.sha256(data).hexdigest() + "\n")
-            os.rename(temp, environment)
+            (built / STAMP).write_text(hashlib.sha256(data).hexdigest() + "\n")
+            os.rename(built, environment)
         finally:
-            shutil.rmtree(temp, ignore_errors=True)
+            shutil.rmtree(stage, ignore_errors=True)
     return python

@@ -476,10 +476,9 @@ class CommandTests(unittest.TestCase):
             foreign = Path(temp) / "venv"
             foreign.mkdir()
             (foreign / "pyvenv.cfg").write_text("home = x\n")
-            self.assertFalse(hd_font.replaceable_venv(foreign))
-            (foreign / hd_font.VENV_MARKER).write_text("ours\n")
-            self.assertTrue(hd_font.replaceable_venv(foreign))
-            self.assertTrue(hd_font.replaceable_venv(Path(temp) / "absent"))
+            with self.assertRaises(SystemExit):  # ARC-DEV-4808: an existing folder that is no complete venv for the lock is refused, never removed
+                hd_font.venv_guard.ensure_venv(foreign, hd_font.LOCK.read_bytes(), "hd_font", override=True)
+            self.assertTrue((foreign / "pyvenv.cfg").is_file())
 
     def test_a_foreign_non_empty_folder_is_not_overwritten(self) -> None:
         art, _ = synthetic_font()

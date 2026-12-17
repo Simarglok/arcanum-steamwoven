@@ -73,17 +73,58 @@ class VenvGuardTests(unittest.TestCase):
             self.assertTrue(venv_guard.is_complete(environment, b"x"))
             self.assertEqual([], [p.name for p in environment.parent.glob("v.tmp-*")])
 
-    def test_an_interrupted_install_leaves_no_venv_and_the_next_one_removes_the_temp_folder(self) -> None:
+    def test_a_second_caller_of_the_same_hash_does_not_reinstall(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            environment = Path(tmp) / "v"
+            with mock.patch.object(venv_guard.venv, "EnvBuilder", FakeBuilder), mock.patch.object(venv_guard.subprocess, "call", return_value=0) as call:
+                venv_guard.ensure_venv(environment, b"x", "test", override=False)
+                venv_guard.ensure_venv(environment, b"x", "test", override=False)
+            self.assertEqual(call.call_count, 1)
+
+    def test_a_foreign_sibling_survives_and_a_foreign_destination_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sibling = Path(tmp) / "v.tmp-production"
+            sibling.mkdir()
+            (sibling / "keep").write_text("foreign")
+            environment = Path(tmp) / "v"
+            self.ensure(environment, b"x")
+            self.assertTrue((sibling / "keep").is_file())
+            foreign = Path(tmp) / "w"
+            foreign.mkdir()
+            (foreign / "keep").write_text("foreign")
+            for override in (False, True):
+                with self.assertRaises(SystemExit):
+                    self.ensure(foreign, b"x", override=override)
+            self.assertTrue((foreign / "keep").is_file())
+
+    def test_the_install_banner_goes_to_stderr_not_stdout(self) -> None:
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.ensure(Path(tmp) / "v", b"x")
+            self.assertEqual(out.getvalue(), "")
+            self.assertIn("installing", err.getvalue())
+
+    def test_hd_font_lock_drift_gives_another_folder_not_a_replacement(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            first = self.ensure(venv_guard.hashed_venv(Path(tmp), b"lock A"), b"lock A")
+            second = self.ensure(venv_guard.hashed_venv(Path(tmp), b"lock B"), b"lock B")  # the lock changed: a new folder
+            self.assertNotEqual(first, second)
+            self.assertTrue(first.exists() and second.exists())
+
+    def test_an_interrupted_install_leaves_no_venv_and_the_next_one_installs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             environment = Path(tmp) / "v"
             with self.assertRaises(SystemExit):
                 self.ensure(environment, b"x", code=1)  # the pip step fails
             self.assertFalse(environment.exists())
-            debris = Path(tmp) / "v.tmp-99999"
-            (debris / "bin").mkdir(parents=True)  # as a killed process leaves it
+            self.assertEqual([], list(Path(tmp).glob("v.tmp-*")))  # the failed install removed its own staging folder
+            debris = Path(tmp) / "v.tmp-killed"
+            (debris / "venv").mkdir(parents=True)  # as a killed process leaves it: ignored
             self.ensure(environment, b"x")
             self.assertTrue(venv_guard.is_complete(environment, b"x"))
-            self.assertFalse(debris.exists())
 
     def test_a_complete_venv_is_never_touched_and_a_stale_override_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
