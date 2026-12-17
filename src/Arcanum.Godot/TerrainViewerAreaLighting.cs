@@ -207,27 +207,32 @@ public partial class TerrainViewerApp
         LogAreaEvents(held.Driver.Frame);
     }
 
-    // One production tick at the given host time; the frame loop passes the monotonic engine clock.
+    // One production tick at the given host time; the frame loop passes the monotonic engine clock. The order is AreaClockOrder's (ARC-DEV-4424).
     private protected void TickAreaClock(long hostMilliseconds)
     {
-        // ARC-WORLD-1160: the sleep window's steps are real-time events, which a frame's pass spends before the game's (TL27); the cover follows the fade.
         _clockHostMs = hostMilliseconds;
-        TickSleep(hostMilliseconds);
-        HandleEncounterNotices(hostMilliseconds);
-        if (_areaAmbient is not { } driver) { TickUnlitFrame(hostMilliseconds); HandleEncounterNotices(hostMilliseconds); return; }
-        DropUnlitFrame();
-        var paused = driver.MenuPaused;
-        var hourChanged = driver.Tick(hostMilliseconds, WorldMenuPause, AmbientSector(), WorldFrozenFrame);
-        LogAreaEvents(driver);
-        HandleEncounterNotices(hostMilliseconds);
-        // A roll that ended a journey started a landing, which dropped the shown map's driver: the rest of the tick belongs to the old world.
-        if (!ReferenceEquals(_areaAmbient, driver)) return;
-        // SWB11: the hourly light apply is off while the rest runs; the stop applies the current hour at once.
-        if (hourChanged && !_restDark) PushAreaAmbient();
-        if (hourChanged || paused != driver.MenuPaused)
+        AreaClockOrder.Tick(_clockLive ??= new ClockLive(this), hostMilliseconds);
+    }
+
+    private ClockLive? _clockLive;
+
+    private sealed class ClockLive(TerrainViewerApp app) : IAreaClockLive
+    {
+        public object? Ambient => app._areaAmbient;
+        public bool MenuPaused => app._areaAmbient!.MenuPaused;
+        public bool RestDark => app._restDark;
+        public void TickRest(long hostMs) => app.TickSleep(hostMs);
+        public void HandleEncounters(long hostMs) => app.HandleEncounterNotices(hostMs);
+        public void TickUnlit(long hostMs) => app.TickUnlitFrame(hostMs);
+        public void DropUnlit() => app.DropUnlitFrame();
+        public bool TickAmbient(long hostMs) => app._areaAmbient!.Tick(hostMs, app.WorldMenuPause, app.AmbientSector(), app.WorldFrozenFrame);
+        public void LogEvents() => app.LogAreaEvents(app._areaAmbient!);
+        public void PushLight() => app.PushAreaAmbient();
+
+        public void BindPalette()
         {
-            BindAreaAmbientPalette();
-            GD.Print("ARC-WORLD-010 clock " + AreaAmbientReceipt());
+            app.BindAreaAmbientPalette();
+            GD.Print("ARC-WORLD-010 clock " + app.AreaAmbientReceipt());
         }
     }
 
