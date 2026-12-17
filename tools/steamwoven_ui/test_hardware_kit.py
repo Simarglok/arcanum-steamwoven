@@ -7,6 +7,7 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
+from . import bake
 from . import build_kit
 from . import hardware_kit as hk
 from . import pngio
@@ -240,6 +241,31 @@ class RingTests(unittest.TestCase):
     def test_the_whole_ring_passes_its_gates_with_the_shadow(self) -> None:
         shadowed = hk.with_shadow(hk.render_ring(44.5, flat_material(), hk.LENS_WHOLE), 44.5)
         self.assertEqual(hk.gates(hk.BY_ID["hardware.lens_ring"], shadowed, hk.RING_WHOLE), [])
+
+
+class StepPictureTests(unittest.TestCase):
+    """ARC-UI-4405: the whole ring's own pictures of the reduced steps."""
+
+    def rings(self) -> tuple[pngio.Image, pngio.Image]:
+        material = flat_material()
+        material["grain"] = [[(((i * 7 + j * 3) % 11) - 5) * 4.0 for j in range(hk.BRASS_ROWS)] for i in range(1300)]
+        radius = 44.5
+        return (hk.with_shadow(hk.render_ring(radius, material, hk.LENS_WHOLE), radius),
+                hk.with_shadow(hk.render_ring(radius, material, hk.LENS_WHOLE, quadrants=(0.0, 0.0, 0.0, 0.0)), radius))
+
+    def test_the_grain_is_multiplied_and_nothing_else_moves(self) -> None:
+        master, smooth = self.rings()
+        plain = bake.resample(master, "x1-2")
+        self.assertEqual(hk.step_picture(master, smooth, "x1-2", (1.0,) * 4).data, plain.data)
+        boosted, flat = hk.step_picture(master, smooth, "x1-2", (2.0,) * 4), bake.resample(smooth, "x1-2")
+        self.assertEqual(boosted.data[3::4], plain.data[3::4])  # shape, shadow and centre are the area average's
+        spread = lambda image: sum(abs(image.data[i] - flat.data[i]) for i in range(0, len(flat.data), 4))
+        self.assertGreater(spread(boosted), 1.7 * spread(plain))
+
+    def test_only_the_whole_rings_have_step_pictures(self) -> None:
+        master, _ = self.rings()
+        self.assertEqual(hk.step_pictures(hk.BY_ID["hardware.pcwincvr"], master, {}), {})
+        self.assertEqual(sorted(hk.STEP_GRAIN), ["x1-2", "x1-3", "x2-3"])
 
 
 class ShadowTests(unittest.TestCase):

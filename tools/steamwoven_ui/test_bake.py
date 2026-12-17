@@ -403,6 +403,41 @@ class BakeToolTests(unittest.TestCase):
         bake.bake_set(bake.find_masters(self.masters), {"a.one"}, out, "x1-2", False, False, {"a.one": ([18, 12], "units")}, report)
         self.assertTrue(any("differs from the manifest" in e for e in report.errors), report.errors)
 
+    def step_picture(self, part_id: str, step: str, master: Path, image: pngio.Image) -> None:
+        bake.write_step_picture(self.masters, step, part_id, image, bake.sha256(master.read_bytes()))
+
+    def test_a_parts_own_step_picture_is_baked_and_follows_its_changes(self):  # ARC-UI-4405
+        master = write_master(self.masters, "a", pattern(12, 12))
+        out = self.tmp / "out"
+        self.step_picture("a", "x1-2", master, solid(6, 6, (10, 20, 30, 255)))
+        self.assertEqual(sorted(bake.find_masters(self.masters)), ["a"])  # a step picture is no master
+        self.assertEqual(self.run_bake(out).errors, [])
+        self.assertEqual(pixel(pngio.read(out / "x1-2" / "a.png"), 0, 0), (10, 20, 30, 255))
+        self.assertEqual(pngio.read(out / "x1-3" / "a.png").data, bake.resample(pattern(12, 12), "x1-3").data)
+        self.assertIn("x1-2 a: unchanged", self.run_bake(out).lines)
+        self.step_picture("a", "x1-2", master, solid(6, 6, (40, 50, 60, 255)))
+        self.assertEqual(bake.verify(self.masters, out, ["x1-2"]).warnings, ["x1-2 a: the step picture changed since the bake (rebake)"])
+        self.run_bake(out)
+        self.assertEqual(pixel(pngio.read(out / "x1-2" / "a.png"), 0, 0), (40, 50, 60, 255))
+        for path in bake.step_picture_paths(self.masters, "x1-2", "a"):
+            path.unlink()
+        self.run_bake(out)
+        self.assertEqual(pngio.read(out / "x1-2" / "a.png").data, bake.resample(pattern(12, 12), "x1-2").data)
+
+    def test_a_step_picture_of_another_master_or_size_is_refused(self):
+        master = write_master(self.masters, "a", pattern(12, 12))
+        self.step_picture("a", "x1-2", master, solid(6, 12, (1, 2, 3, 255)))
+        self.assertTrue(any("not an RGBA picture of 6 x 6" in e for e in self.run_bake(self.tmp / "out", steps=["x1-2"]).errors))
+        self.step_picture("a", "x1-2", master, solid(6, 6, (1, 2, 3, 255)))
+        write_master(self.masters, "a", solid(12, 12, (9, 9, 9, 255)))
+        self.assertTrue(any("made from another master" in e for e in self.run_bake(self.tmp / "out2", steps=["x1-2"]).errors))
+        record = bake.step_picture_paths(self.masters, "x1-2", "a")[1]
+        fields = {"master_sha256": bake.sha256(master.read_bytes()), "bake_version": bake.BAKE_VERSION - 1}
+        record.write_text(json.dumps(fields))
+        self.assertTrue(any("another bake version" in e for e in self.run_bake(self.tmp / "out4", steps=["x1-2"]).errors))
+        record.unlink()
+        self.assertTrue(any("no readable record" in e for e in self.run_bake(self.tmp / "out3", steps=["x1-2"]).errors))
+
     def test_three_and_four_tap_combinations_match_the_plain_sum(self):
         cols = [[1, 2], [3, 4], [5, 6], [7, 8]]
         self.assertEqual(bake._combine(cols[:3], [1, 2, 3]), [1 + 6 + 15, 2 + 8 + 18])
