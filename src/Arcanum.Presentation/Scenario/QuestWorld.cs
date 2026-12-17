@@ -11,6 +11,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
+using Arcanum.Simulation.Magic;
 
 namespace Arcanum.Presentation.Scenario;
 
@@ -153,6 +154,7 @@ public sealed partial class QuestWorld : IDisposable
         made.BindSession();
         // The viewer's NPC sheet (AreaFollowerSheet): an NPC's advancement from its fields and the module's effect rules, which the heal and the plain skills of the AI host need (the invented hero keeps its own definition).
         var effects = AreaStartingHero.Load(module, AreaStartingHero.Find("half-elf-male")!).Effects;
+        made._effects = effects;
         made._npcSheet = entity => effects is not null && combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, effects) : null;
         made._companions = data.Data; made._near = near; made._module = module; made._root = root;
         // The viewer's companion templates and home directory (MapCompanionTemplates, AreaHomeDirectory): the shown map's own speakers with follow facts, the other windows' bodies read from their home data.
@@ -165,6 +167,8 @@ public sealed partial class QuestWorld : IDisposable
     private AreaWorldMapDataLoad _worldMap = null!;
     private (int Area, bool Start)? _mapArea;
     private AreaInventoryMap _records = null!;
+    private Arcanum.Data.Messages.LogbookTexts? _logbookTexts;
+    private Func<int, Arcanum.Data.Characters.EffectRule?>? _effects;
 
     /// <summary>
     /// ARC-SCRIPT-4351: the hosts that take the session in their constructors, built over <see cref="Session"/>: the use-script host (with the script world's delegates the viewer wires from its live hosts), the frame driver, the
@@ -191,10 +195,21 @@ public sealed partial class QuestWorld : IDisposable
             },
             // The script actions that start a goal in the AI host, as the viewer wires them (UseScriptHost, TerrainViewerAreaMapTransfer.cs).
             ScriptAnimate: aiHooks.Animate,
+            // ARC-DEV-4734: a script's cast, the PC's through the kit's hero cast (the viewer's plays the casting goal), else the AI host's.
+            ScriptCast: WorldAssembly.ScriptCast(() => _ai, (target, spell, free, unresistable) =>
+            {
+                if (!_spellsAsked) return "no cast host";
+                var cast = HeroCast(spell, target, SpellLocation.None, byScript: true, free: free, unresistable: unresistable);
+                return cast.Started ? "cast" : $"not cast: {cast.Why}";
+            }),
             ScriptAttack: (attacker, victim) => _ai is { } ai ? $"{ai.ScriptAttack(attacker, victim)}" : "no AI host",
             ScriptReaction: aiHooks.Reaction,
             CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction);
-        var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world);
+        var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)
+        {
+            // ARC-DEV-4734: a script's add blessing and add curse take their effect from the module's tables, as the viewer's does.
+            BlessingEffects = (kind, number) => AreaLogbook.BlessingEffect(_logbookTexts ??= AreaLogbook.LoadTexts(Module).Texts, _effects, kind, number),
+        };
         WorldAssembly.LinkTalkScripts(Talk, () => Use);
         // ARC-DEV-4418 (TT20): the hero's teleport a dialog script or a deferred call asks for is queued as the map transfer, as the viewer's conversation host does.
         Talk.Scripts.HeroTeleportRefusal = teleport => AreaMapChange.HeroTeleportRefusal(_transfers, teleport);
