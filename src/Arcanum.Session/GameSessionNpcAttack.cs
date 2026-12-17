@@ -459,7 +459,7 @@ public sealed partial class GameSessionOwner
         if (arrow is null && attack.AttackerWorn?.TryGetValue(EquipmentSlot.Weapon, out var wielded) == true && weapon.Kind == WeaponKind.Weapon)
             weapon = weapon with { ArtSubtype = wielded.ArtSubtype };
         // ARC-DEV-282 (PF1): a shot on the ranged path with a weapon that has a projectile art flies, and the hit's damage waits for the strike.
-        var flies = arrow is null && throwing is null && attack.Flight && values.Range > 1 && weapon.Kind == WeaponKind.Weapon
+        var flies = arrow is null && throwing is null && attack.Flight && RangedPath(values.Skill, values.Range) && weapon.Kind == WeaponKind.Weapon
             && attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt is not null;
         var projectiles = flies ? ProjectileRules.Projectiles(values.Skill, values.Training) : 0;
         // A full shot budget (the hero's, the NPCs' thrown items and arrows share it) lands the attack at once, as ARC-DEV-273's.
@@ -489,7 +489,7 @@ public sealed partial class GameSessionOwner
             Difficulty = _difficulty,
             DeferHit = flies,
             // ARC-COMBAT-2979: a throw, or a shot with a projectile art, is a projectile also when it is resolved at once (a full shot budget, a host that cannot fly it).
-            Projectile = arrow is null && (throwing is not null || HasProjectileArt(attack.AttackerWorn, weapon, values.Range)),
+            Projectile = arrow is null && (throwing is not null || HasProjectileArt(attack.AttackerWorn, weapon, values.Skill, values.Range)),
             AmmunitionShort = unsupplied,
             // ARC-COMBAT-1929: a melee strike (not a shot's landing or a throw) may be a backstab.
             Backstab = arrow is null && throwing is null ? BackstabOf(values.Combatant, values.Skill, weapon, attack.Backstab) : BackstabKind.None,

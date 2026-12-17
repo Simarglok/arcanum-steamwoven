@@ -450,7 +450,7 @@ public sealed partial class GameSessionOwner
             Difficulty = _difficulty,
             AmmunitionShort = pending is null && ShotAmmunition() is { Short: true },
             DeferHit = pending is null && attack.Flight,
-            Projectile = pending is null && (attack.Flight || thrown is not null || HasProjectileArt(attack.HeroWorn, hero.Weapon, hero.Range)),
+            Projectile = pending is null && (attack.Flight || thrown is not null || HasProjectileArt(attack.HeroWorn, hero.Weapon, hero.Skill, hero.Range)),
         };
         var rolls = new TrialCombatRolls(new SeededRandom(_random.Seed, _random.Draws));
         AttackResolution resolution;

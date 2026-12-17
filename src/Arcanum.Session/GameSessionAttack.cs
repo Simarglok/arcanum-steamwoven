@@ -933,7 +933,7 @@ public sealed partial class GameSessionOwner
         // ARC-COMBAT-023: a thrown pack item takes no ammunition of the wielded weapon.
         AmmunitionShort = pending is null && pack is null && ShotAmmunition() is { Short: true },
         DeferHit = pending is null && attack.Flight,
-        Projectile = pending is null && (attack.Flight || thrown is not null || HasProjectileArt(attack.HeroWorn, hero.Weapon, hero.Range)),
+        Projectile = pending is null && (attack.Flight || thrown is not null || HasProjectileArt(attack.HeroWorn, hero.Weapon, hero.Skill, hero.Range)),
         // ARC-COMBAT-1929: a melee strike (not a shot's landing or a throw) may be a backstab.
         Backstab = pending is null && thrown is null ? BackstabOf(hero.Combatant, hero.Skill, hero.Weapon, attack.Backstab) : BackstabKind.None,
         TargetWasInBed = attack.TargetWasInBed,
