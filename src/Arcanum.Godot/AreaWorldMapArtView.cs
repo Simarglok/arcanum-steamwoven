@@ -896,6 +896,14 @@ public partial class AreaWorldMapArtView : Control
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMWindowFocusOut)
+        {
+            // ARC-UI-4794: the release never comes; the press goes (the compass repeat stops with it), nothing is activated.
+            if (_pressed is null && !_pressedInView && !_compassDragged) return;
+            (_pressed, _pressedInView, _compassDragged) = (null, false, false);
+            Redraw();
+            return;
+        }
         if (what != NotificationMouseExit) return;
         if (_hovered is not null) SetHovered(null);
         ClearDescription();
