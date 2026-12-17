@@ -27,17 +27,11 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 LOCK = HERE / "schematic.requirements.lock"
 IN_VENV = "ARCANUM_SCHEMATIC_IN_VENV"
-VENV_MARKER = ".schematic-venv"
 
 sys.path.insert(0, str(HERE))
 import prompt_library  # noqa: E402
 import venv_guard  # noqa: E402
 import schematic_context  # noqa: E402
-
-
-def replaceable_venv(environment: Path) -> bool:
-    """Only an absent folder or a venv this tool made (it carries the marker) may be (re)created."""
-    return not environment.exists() and not environment.is_symlink() or (environment / VENV_MARKER).is_file()
 
 
 def _deps_ready() -> bool:
@@ -48,39 +42,19 @@ def _deps_ready() -> bool:
     return True
 
 
-def venv_path() -> Path:
-    """The venv of the current lock: `ARCANUM_SCHEMATIC_VENV`, else `<main checkout>/local/steamwoven-ui/schematic-venvs/<lock hash>` (ARC-DEV-4808)."""
+def venv_path(data: bytes | None = None) -> Path:
+    """The venv of the lock `data`: `ARCANUM_SCHEMATIC_VENV` (a relative one anchored to the repository, so every caller sees one path), else
+    `<main checkout>/local/steamwoven-ui/schematic-venvs/<lock hash>` (ARC-DEV-4808)."""
     override = os.environ.get("ARCANUM_SCHEMATIC_VENV")
-    return Path(override) if override else venv_guard.hashed_venv(prompt_library.default_local_root() / "schematic-venvs", LOCK)
+    if override:
+        return REPO / override  # an absolute override stays itself
+    return venv_guard.hashed_venv(prompt_library.default_local_root() / "schematic-venvs", LOCK.read_bytes() if data is None else data)
 
 
 def venv_python() -> Path:
-    """The interpreter of the private venv, made from the lock when it is absent or half-made (under the venv's lock file)."""
-    environment = venv_path()
-    python = environment / "bin" / "python3"
-    stamp = environment / "lock.sha256"
-    lock_sha = hashlib.sha256(LOCK.read_bytes()).hexdigest()
-
-    def ready() -> bool:
-        return python.exists() and stamp.exists() and stamp.read_text().strip() == lock_sha
-
-    if not ready():
-        with venv_guard.venv_lock(environment):
-            if not ready():  # another caller may have finished the install while this one waited
-                if not replaceable_venv(environment):
-                    raise SystemExit(f"schematic: {environment} exists and was not made by this tool (no {VENV_MARKER}); refusing to replace it")
-                print(f"schematic: installing the locked dependencies into {environment}", flush=True)
-                if environment.exists():
-                    shutil.rmtree(environment)  # only a folder with this tool's marker gets here
-                environment.mkdir(parents=True)
-                (environment / VENV_MARKER).write_text("made by tools/steamwoven_ui/schematic.py\n")  # first, so an interrupted install stays replaceable
-                venv.EnvBuilder(clear=False, with_pip=True).create(environment)
-                install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input",
-                           "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(LOCK)]
-                if subprocess.call(install) != 0:
-                    raise SystemExit("schematic: installing the locked dependencies failed (network or an unsupported platform)")
-                stamp.write_text(lock_sha + "\n")
-    return python
+    """The interpreter of the private venv, made from the lock when absent (atomically, under the venv's lock file; never replaced)."""
+    data = LOCK.read_bytes()  # once: the path, the stamp and the installed packages all come from these bytes
+    return venv_guard.ensure_venv(venv_path(data), data, "schematic", override=bool(os.environ.get("ARCANUM_SCHEMATIC_VENV")))
 
 
 def ensure_venv(argv: list[str]) -> None:

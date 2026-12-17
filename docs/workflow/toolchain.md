@@ -1449,8 +1449,7 @@ run in the private venv of `tools/steamwoven_ui/schematic.py`, made from its loc
 install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot` and
 `tools/terrain-viewer/Godot/tools/test_hostfxr_validate.py`: the numpy/Pillow ones in the schematic venv, `test_hd_font` through
 `hd_font.py self-test` (its locked venv, in the main checkout's `local/hd-font/venvs/<lock hash>`) and `test_font_pilot` in its own locked venv in the main checkout's `local/font-pilot/venvs/<lock hash>`
-(`ARCANUM_FONT_PILOT_VENV`; ARC-DEV-4808: no worktree keeps a venv of its own, and the schematic venv shares the lock helper `tools/steamwoven_ui/venv_guard.py`). Each of the two modules holds a lock file `<venv>.lock` beside its venv (keyed by the resolved venv path, so worktrees
-sharing an override path share it) through its whole run, so concurrent runs never remove each other's installing venv (about 15 s the first time, in parallel with the other modules).
+(`ARCANUM_FONT_PILOT_VENV`; ARC-DEV-4808: no worktree keeps a venv of its own, and the schematic venv shares the lock helper `tools/steamwoven_ui/venv_guard.py`). A venv is immutable once complete (a changed lock is another folder) and is installed into a temporary sibling folder under a lock file `<venv>.lock` and renamed into place, so concurrent runs never remove a venv in use and an interrupted install leaves only a temp folder the next installer removes; an override path (`ARCANUM_*_VENV`, a relative one anchored to the repository) whose stamp does not match is refused, never reinstalled; `test_hd_font` also holds the lock through its run, since `hd_font.py` makes its own venv (about 15 s the first time, in parallel with the other modules).
 `tools/hd_pack/test_world_map_upscale.py` is manual (`MANUAL_TESTS`: every test needs opencv-python-headless, held by no locked venv);
 a few single tests of other modules that need packages no lock holds (`skimage` in `test_fit_guard`) skip themselves; `test_run_tests` fails for a `tools/**/test_*.py` that has neither a runner nor a
 reasoned row in `MANUAL_TESTS`. It is quiet: one line per module, the whole output of a failing one, the last line
@@ -1938,7 +1937,7 @@ python3 -B tools/steamwoven_ui/sheet_tab_kit.py ring --pre RING.png --target TAR
 python3 -B tools/steamwoven_ui/sheet_tab_kit.py plates --masters DIR --out DIR --report  # the three plates and their overlays: concentric dome, the original's rim, one smooth circle
 python3 -B tools/steamwoven_ui/sheet_tab_kit.py measure --masters DIR                    # dome and alpha circle of each plate, inner brass edge of the ring, and whether SheetTabRingOpeningX/Y of the composer is that fit (a new ring master needs the pair again)
 python3 -B tools/steamwoven_ui/build_kit.py && python3 -B tools/steamwoven_ui/kit_check.py --masters DIR
-SCHEM_PY=$(ls -d local/steamwoven-ui/schematic-venvs/*/ | tail -1)bin/python  # one folder per lock hash
+SCHEM_PY=$(python3 -B -c 'import sys; sys.path.insert(0, "tools/steamwoven_ui"); import schematic; print(schematic.venv_python())')
 $SCHEM_PY -B tools/steamwoven_ui/tab_render_check.py CAPTURE.png --masters DIR --size 2560x1440 --state hover   # where the dome and the ring really stand in a kit smoke picture
 $SCHEM_PY -B tools/steamwoven_ui/tab_fit.py --captures DIR --prefix c-hud-steamwoven-kit-2560x1440 --masters DIR --size 2560x1440 [--json OUT]   # every tab and state: ring and dome against the socket, glyph against dome, pressed and hover shift against the original's
 ```
