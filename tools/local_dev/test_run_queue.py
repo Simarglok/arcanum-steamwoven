@@ -1659,6 +1659,22 @@ class QueueRunTests(unittest.TestCase):
         self.assertEqual(self.after_gate(member), "gone")
         self.assertEqual(list(run_queue.folder().glob("g-*.json")), [])
 
+    def test_a_command_that_dies_by_a_signal_leaves_nothing_of_its_group_running(self) -> None:  # ARC-DEV-3774
+        # The synthetic child tree: a build (the group's leader) with two worker nodes, one of them deaf to SIGTERM.
+        pid_file, ready = self.root / "nodes.pid", self.root / "ignoring"
+        node = self.shell_wait("release-nodes")
+        code = (f"({node}) & a=$!; (trap '' TERM; : > '{ready}'; {node}) & b=$!; "
+                f"while [ ! -e '{ready}' ]; do sleep 0.05; done; echo $a $b > '{pid_file}'; kill -BUS $$")
+        bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], start_new_session=True)
+        self.addCleanup(bystander.wait)
+        self.addCleanup(bystander.kill)
+        process = self.wrapper("dotnet", "signalled", ["sh", "-c", code])
+        self.assertNotEqual(process.wait(HANG_GUARD_SECONDS), 0)
+        for member in map(int, pid_file.read_text().split()):
+            self.assertTrue(self.gone(member), member)
+        self.assertIsNone(bystander.poll())
+        self.assertEqual(run_queue.tickets(), [])
+
     def test_a_stopped_run_gives_up_its_place_only_when_its_whole_group_has_ended(self) -> None:  # ARC-DEV-3767
         command, pid_file = self.stubborn()
         first = self.wrapper("window", "stubborn", command)

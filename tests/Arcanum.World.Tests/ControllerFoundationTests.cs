@@ -184,6 +184,22 @@ public sealed class ControllerFoundationTests
     }
 
     [TestMethod]
+    public void Only_a_Steam_Deck_host_takes_a_jumped_mouse_click_for_a_touch()
+    {
+        foreach (var deck in new[] { false, true })
+        {
+            var foundation = Make(deck: deck);
+            Use(foundation, DeviceSignal.MouseClick(1, new(10, 10)));
+            Use(foundation, DeviceSignal.MouseClick(3, new(600, 300))); // the click that focuses the window
+            Assert.AreEqual(deck ? ActiveDevice.Touch : ActiveDevice.KeyboardMouse, foundation.Device, $"deck={deck}");
+            Assert.AreEqual(!deck, foundation.Strip(PromptContext.Play).Length == 0, $"deck={deck}: the desktop shows no prompt line");
+            Use(foundation, DeviceSignal.Key(5));
+            Use(foundation, DeviceSignal.Touch(7, new(50, 50)));
+            Assert.AreEqual(ActiveDevice.Touch, foundation.Device, $"deck={deck}: a real touch switches everywhere");
+        }
+    }
+
+    [TestMethod]
     public void Bad_arguments_are_refused()
     {
         Assert.ThrowsExactly<ArgumentNullException>(() => new ControllerFoundation(null!));

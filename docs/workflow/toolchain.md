@@ -1099,6 +1099,12 @@ after the freeze. The rules that follow keep a lane's builds from leaving proces
   Roslyn `VBCSCompiler`, about 1 GB and shared by every worktree); a Godot run's own C# build inherits them.
   [`Directory.Build.rsp`](../../Directory.Build.rsp) adds `-nodeReuse:false` to every MSBuild-based `dotnet` command (build,
   test, restore, publish) in this repository, queued or not.
+- **Nothing left of the run's group** (ARC-DEV-3774). A command that ends by itself, also one that dies by a signal
+  (a `SIGBUS` of the runtime, [#3134](https://github.com/Simarglok/arcanum-steamwoven/issues/3134)), can leave its MSBuild
+  worker nodes running; they are in the process group of the run. Before the run gives up its place, the wrapper gives
+  what is left of that group 2 s to end, then stops it (SIGTERM, SIGKILL 10 s later) with a
+  `note: ... stopping what the command left` line. No other group is signalled. So a process that must outlive its run
+  starts in a session of its own. A wrapper killed with SIGKILL during its command does none of this.
 - **Cleanup after the run.** When a `dotnet` run ends and no other `dotnet` run holds a place, the wrapper runs
   `dotnet build-server shutdown` with the pinned SDK (`DOTNET_ROOT`, from the repository's folder), which stops
   servers left by commands outside the queue. It runs after the run's PASS/FAIL line is printed, and a failure is only a note
