@@ -170,8 +170,6 @@ src/Arcanum.Godot/TerrainViewerOrderLine.cs,HeroSpeechState,exempt,host
 src/Arcanum.Godot/TerrainViewerOrderLine.cs,RouteOrderLineKey,exempt,host
 src/Arcanum.Godot/TerrainViewerPortraitHover.cs,FollowerPortraitHoverLeft,exempt,host
 src/Arcanum.Godot/TerrainViewerSceneryAnimation.cs,AddOccupiedBeds,exempt,host
-src/Arcanum.Godot/TerrainViewerSceneryAnimation.cs,EndDestroyedObjectRuns,exempt,host
-src/Arcanum.Godot/TerrainViewerSceneryAnimation.cs,InterruptBrokenObjectRuns,exempt,host
 src/Arcanum.Godot/TerrainViewerSceneryArt.cs,WantedSceneryArts,exempt,host
 src/Arcanum.Godot/TerrainViewerScriptEyeCandy.cs,StopScriptEyeCandy,exempt,host
 src/Arcanum.Godot/TerrainViewerSkillBar.cs,RouteSkillKey,exempt,host
@@ -1059,6 +1057,8 @@ src/Arcanum.World/AreaNewCharacter.cs,BeginName,pending,
 src/Arcanum.World/AreaNewCharacter.cs,WieldStart,pending,
 src/Arcanum.World/AreaNpcSheet.cs,Mark,pending,
 src/Arcanum.World/AreaObjectBreakHost.cs,Interrupts,exempt,reference
+src/Arcanum.World/AreaObjectRunEnds.cs,Broken,exempt,host
+src/Arcanum.World/AreaObjectRunEnds.cs,Destroyed,exempt,host
 src/Arcanum.World/AreaOpeningShop.cs,Make,pending,
 src/Arcanum.World/AreaPickPocket.cs,Start,pending,
 src/Arcanum.World/AreaPortals.cs,MayHandle,exempt,host
@@ -1096,6 +1096,7 @@ src/Arcanum.World/AreaSceneryHost.cs,ObjectDestroyed,exempt,host
 src/Arcanum.World/AreaSceneryHost.cs,Reframe,exempt,host
 src/Arcanum.World/AreaSceneryHost.cs,Restart,pending,
 src/Arcanum.World/AreaSceneryHost.cs,RestartBroken,exempt,host
+src/Arcanum.World/AreaSceneryHost.cs,RestartRespawned,exempt,host
 src/Arcanum.World/AreaSceneryHost.cs,TakeSoundBegins,exempt,host
 src/Arcanum.World/AreaScriptCritterWrites.cs,CarryTransformVitals,exempt,host
 src/Arcanum.World/AreaScriptCritterWrites.cs,FollowerHurt,exempt,host
