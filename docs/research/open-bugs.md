@@ -23,7 +23,7 @@ Every B-id not in the tables above is closed. A code in brackets was a part of t
 
 - **Object model and residency:** B01 ARC-DEV-314 (ARC-DEV-305, ARC-DEV-315, stage `inv-carry`); B02 ARC-DEV-085, ARC-DEV-155;
   B03 ARC-DEV-202; B04 ARC-DEV-310; B05 ARC-DEV-170 (stage `follower-far`); B06 ARC-DEV-170; B08 ARC-DEV-281 (ARC-DEV-264,
-  stage `ai-react`); B09 ARC-DEV-116 (ARC-DEV-155, stage `follower-home`); B10 ARC-DEV-325 (ARC-DEV-291, stage `save-resume`).
+  headless scenario `QuestScenarioAiReactRealDataTests` since ARC-DEV-4420); B09 ARC-DEV-116 (ARC-DEV-155, stage `follower-home`); B10 ARC-DEV-325 (ARC-DEV-291, stage `save-resume`).
 - **Goals, spells, projectiles:** B11 ARC-DEV-302, ARC-DEV-303, ARC-DEV-304 (read ARC-DEV-188, ARC-DEV-301, ARC-DEV-331);
   B12 ARC-DEV-327 (ARC-DEV-250, stage `cast-multi`; the rest is the original's rule); B13 ARC-DEV-248 (ARC-DEV-137, stage
   `critter-fall`); B14 ARC-DEV-259 (ARC-DEV-140, ARC-DEV-249, stage `grenade`); B15 ARC-DEV-138 (stage `door-close`).
