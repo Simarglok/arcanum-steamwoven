@@ -34,6 +34,28 @@ public static class AreaScriptFades
         fade.Flag);
 
     /// <summary>
+    /// ARC-DEV-4769: what the script runs applied since the last call asked to be shown. Puts the fades of the dialog runs (<paramref name="talk"/>) and then of the shown map's other runs
+    /// (<paramref name="use"/>) on <paramref name="fades"/> and returns whether either asked for the end of the game (132). The viewer and the headless tests take both through this one
+    /// call; a null host (none is built) is passed over.
+    /// </summary>
+    public static bool Take(AreaScriptHost? talk, AreaUseScriptHost? use, Queue<AreaScriptFade> fades)
+    {
+        ArgumentNullException.ThrowIfNull(fades);
+        var endGame = false;
+        if (talk is not null)
+        {
+            foreach (var fade in talk.TakeFades()) fades.Enqueue(fade);
+            endGame = talk.TakeEndGame();
+        }
+        if (use is not null)
+        {
+            foreach (var fade in use.TakeFades()) fades.Enqueue(fade);
+            endGame |= use.TakeEndGame();
+        }
+        return endGame;
+    }
+
+    /// <summary>
     /// Applies one fade's clock jump and returns the fade as the host asks for it. Null when the session's clock refuses the jump (a stale stamp, an overflowing calendar): the
     /// caller's later steps stop, the earlier stay, as for any refused step of a script run. A jump that wrapped below 0 is skipped (the original's helper would take it as a
     /// duration; no installed script has one).

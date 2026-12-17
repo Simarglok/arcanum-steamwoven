@@ -494,6 +494,18 @@ public sealed class AttackResolverTests
         Assert.AreEqual(AttackOutcome.Miss, plain.Outcome);
     }
 
+    // ARC-COMBAT-2979: a critical miss of a projectile (a throw, a shot with a projectile art, also one resolved at once) makes the dispatcher's rolls and deals nothing.
+    [TestMethod]
+    public void ACriticalMissOfAProjectileRollsAndHurtsNobody()
+    {
+        foreach (var request in new[] { Melee() with { Projectile = true }, Melee() with { DeferHit = true } })
+        {
+            var result = Run(request, Concat(Opening(), new[] { (AttackCheck, 100), (AttackCritical, 3), (CriticalSelfHit, 50) }));
+            Assert.AreEqual(AttackOutcome.CriticalMiss, result.Outcome);
+            Assert.AreEqual((false, (AttackDamage?)null, (AttackWear?)null), (result.CriticalSelfHit, result.Damage, result.Wear));
+        }
+    }
+
     [TestMethod]
     public void MagneticInversionHampersFirearmsOnly()
     {
