@@ -309,7 +309,7 @@ public sealed class HeroTalkGoalsTests
     }
 
     // ARC-AI-1320 (GT122): goal 21 itself holds no death test (node 1 refuses only what ObjectTarget reports as Refused or gone). These tests pin that contract of the executor: a world that keeps reporting the body (Dead only records
-    // that it died) sees the walk go on and the dialog asked. The viewer port that stopped reporting a dead speaker is covered by the spirit-talk smoke (step 1b).
+    // that it died) sees the walk go on and the dialog asked. The viewer port that stopped reporting a dead speaker is covered by QuestScenarioTalkRealDataTests (the spirit scenario, ARC-DEV-4422).
     [TestMethod]
     public void ATargetThatDiesDuringTheApproachStaysTheTargetAndTheDialogAsksAtTheBody()
     {
