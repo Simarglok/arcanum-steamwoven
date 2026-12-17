@@ -155,4 +155,20 @@ public sealed class AreaSwitchedOffNpcTests
             Assert.AreEqual(false, host.IsSwitchedOff(npc), "switched on by the session");
         });
     }
+
+    // The hidden set of a map with no inventory host (the viewer's refused seed): targets built without one.
+    [TestMethod]
+    public void Without_an_inventory_the_gone_set_holds_a_stored_off_npc_until_the_session_switches_it_on()
+    {
+        using var session = ConversationSessionFixture.Create();
+        var stored = AreaHeartbeatScriptTests.Row(1, 16, 806, OffBit);
+        var on = AreaHeartbeatScriptTests.Row(2, 16, 806);
+        var targets = new AreaObjectTargets(1, [stored, on], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null);
+        CollectionAssert.AreEquivalent(new[] { stored.Key }, targets.Gone(session).ToArray(), "stored off and still off");
+        var entity = AreaHeartbeatScriptTests.Ref(1).Code;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, entity, SessionObjectFlagField.Object, OffBit, false, true).Disposition);
+        Assert.AreEqual(0, targets.Gone(session).Count, "switched on");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, AreaHeartbeatScriptTests.Ref(2).Code, SessionObjectFlagField.Object, OffBit, true, false).Disposition);
+        CollectionAssert.AreEquivalent(new[] { on.Key }, targets.Gone(session).ToArray(), "switched off by the session");
+    }
 }
