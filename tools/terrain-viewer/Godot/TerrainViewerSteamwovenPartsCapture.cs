@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
         var size = GetViewport().GetVisibleRect().Size;
         var (freeTop, free) = AreaGameBarPanel.FreeArea(size);
         // ARC-UI-2940: both draw in the original's text font only, so the capture gives them the game's font (a synthetic one without a game folder).
-        var font = TextFonts()?.Text ?? AreaArtFontFace.SyntheticForSelfTest();
+        var font = TextFonts()?.Text ?? AreaArtFontFaceProbes.SyntheticForSelfTest();
         var layer = new AreaFloaterLayer(font);
         var portraits = new AreaFollowerPortraits { MenuFont = font };
         var overlay = new CanvasLayer { Layer = 20 };

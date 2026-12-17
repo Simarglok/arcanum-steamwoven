@@ -232,11 +232,8 @@ public partial class TerrainViewerApp
         return Math.Max(Math.Abs(at.X - cell.X), Math.Abs(at.Y - cell.Y));
     }
 
-    /// <summary>ARC-WORLD-092: where a map row stands now: a companion on its own actor's committed cell (ARC-COMBAT-1945), an NPC the AI walked on its cell, anything else on its map data's.</summary>
-    private protected (long X, long Y) LiveWorldCell(AreaObjectRecord row) =>
-        _areaCompanions?.Companions.FirstOrDefault(c => c.Speaker.Row.Key == row.Key) is { } companion ? _areaCompanions.WorldCell(companion.Speaker) :
-        _aiHost?.Scene.Npcs.FirstOrDefault(n => n.Row.Key == row.Key) is { } npc && _aiHost.Movers.IsMoved(npc.Entity) && _aiHost.Movers.Of(npc.Entity) is { } mover
-            ? (mover.Cell.X, mover.Cell.Y) : (row.WorldX!.Value, row.WorldY!.Value);
+    /// <summary>ARC-WORLD-092: where a map row stands now (<see cref="AreaLiveCell"/>).</summary>
+    private protected (long X, long Y) LiveWorldCell(AreaObjectRecord row) => AreaLiveCell.Of(row, _areaCompanions, _aiHost);
 
     /// <summary>
     /// A guarded left press (see <c>WorldRouteClick</c>) on a ground item, a container, a junk pile or a dead NPC: true when it was one. ARC-DEV-175 (MIG13 S11c, GS26 and GS27): the click is an <see cref="ObjectClickRequest"/>; the click
@@ -409,9 +406,6 @@ public partial class TerrainViewerApp
                // ARC-UI-1267 (IW25): the hero's own window prints its damage and armour ratings and fills a too heavy weapon's slot. ARC-UI-1918 (IW26): so do the windows of modes 1 to 4 once
                // the hero's doll toggle is set.
                HeroRatings = _combatHost?.HeroDollRatings(_areaSession!) };
-
-    /// <summary>The last heal's target and the session's answer, for the smoke.</summary>
-    internal (string Target, SessionHealResult Result)? LastHealForSelfTest => ItemAimHost.LastHeal;
 
     private void HealCritter(string item, string target, bool charged = false) => ItemAimHost.HealCritter(item, target, charged);
 

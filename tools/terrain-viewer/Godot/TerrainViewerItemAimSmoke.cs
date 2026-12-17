@@ -126,7 +126,7 @@ public partial class ViewerToolsApp
             Require(SheetOpen && _sheetNpc is not null && LastIdentifySheetForSelfTest is { Opened: true } identified && identified.Entity == patientNpc.Id, $"the Identify answer opened the NPC's sheet: {_sheetNpcStatus}");
             Require(_sheetPanel!.ReadOnly, "the NPC's sheet is read only (no + or - buttons)");
             // ARC-UI-1742 (ledger ALP7): the scheme page of the NPC's sheet lists the schemes read-only and names the NPC's own scheme.
-            Require(!_sheetPanel.ArtMode || (_sheetPanel.SchemesReadyForSelfTest && _sheetPanel.ArtViewForSelfTest!.Schemes.ReadOnly && NpcSchemes() is { } npcSchemes
+            Require(!_sheetPanel.ArtMode || (_sheetPanel._schemesReady && _sheetPanel._artView!.Schemes.ReadOnly && NpcSchemes() is { } npcSchemes
                 && npcSchemes.Scheme == _sheetNpc!.AutoLevelScheme && npcSchemes.Entries.Count > 0), "the NPC's scheme page is read only and names the NPC's own scheme");
             sheet = _sheetNpc!.View.Name;
             GD.Print($"ARC-UI-1127 item-aim identify sheet entity={patientNpc.Id} name={sheet} level={_sheetNpc.View.Level}");
@@ -194,9 +194,9 @@ public partial class ViewerToolsApp
                     var view = _inventoryPanel!.ViewForSelfTest!;
                     Require(WindowOpen(InterfaceMode.Loot) && view is { Contents: true, HolderContainer: true } && view.Holder == box.Entity, "the window is the loot window's frame in contents mode");
                     Require(AreaEvents.LootWindowShowsContainer, "the open container holds the items' decay (ID6)");
-                    var contentsGrid = _inventoryPanel.GridAreaForSelfTest;
+                    var contentsGrid = _inventoryPanel._area;
                     Require(contentsGrid.Mode == AreaInventoryMode.Contents && !AreaLootArtLayout.TakeAllShown(contentsGrid.Mode), "mode 4 has no Take all button");
-                    Require(!_inventoryPanel.TakeAllForSelfTest.Visible, "the diagnostic window hides Take all too");
+                    Require(!_inventoryPanel._takeAll.Visible, "the diagnostic window hides Take all too");
                     // ARC-UI-2489 (G04): ARC_AREA_CONTENTS_CAPTURE=PATH.png saves a readback of the See Contents window (mode 4) in the original look.
                     if (System.Environment.GetEnvironmentVariable("ARC_AREA_CONTENTS_CAPTURE") is { Length: > 0 } contentsCapture && _inventoryPanel.ArtMode && contentsGrid.LootLook)
                     {

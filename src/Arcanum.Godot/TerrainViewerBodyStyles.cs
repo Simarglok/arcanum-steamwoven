@@ -14,9 +14,6 @@ public partial class TerrainViewerApp
     private object? _bodyStyleStamp;
     private int _bodyStyleCount;
 
-    // For the smoke: the styles the last sync handed to the canvas.
-    internal IReadOnlyDictionary<AreaObjectKey, AreaBodyStyle>? BodyStylesForSelfTest => _canvas?.AreaBodyStyles;
-
     /// <summary>
     /// Recomputes the body styles when the session changed: for each mobile critter of the shown map (and each critter the session created on it) that carries written object flags, the style
     /// its flags now ask for, less what the map data's own flags already did to its T0 body (<see cref="AreaBodyStyleRules.Delta"/>); and the hero's. The local player sees invisible objects when

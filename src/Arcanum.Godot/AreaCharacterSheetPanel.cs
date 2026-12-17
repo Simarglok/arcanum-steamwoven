@@ -17,26 +17,26 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaCharacterSheetPanel : CanvasLayer
 {
-    private PanelContainer _panel = null!;
-    private Label _body = null!;
+    internal PanelContainer _panel = null!;
+    internal Label _body = null!;
     private Label _hint = null!;
-    private Button _close = null!;
-    private AreaCharacterSheetView? _view;
-    private AreaSkillsPageView? _skillsView;
-    private Label _skillMessage = null!;
-    private readonly List<(Button Minus, Label Text, Button Plus)> _skillRows = [];
-    private readonly List<(Button Minus, Label Text, Button Plus)> _statRows = [];
-    private readonly List<(Button Minus, Label Text, Button Plus)> _techRows = [];
-    private AreaStatsPageView? _statsView;
+    internal Button _close = null!;
+    internal AreaCharacterSheetView? _view;
+    internal AreaSkillsPageView? _skillsView;
+    internal Label _skillMessage = null!;
+    internal readonly List<(Button Minus, Label Text, Button Plus)> _skillRows = [];
+    internal readonly List<(Button Minus, Label Text, Button Plus)> _statRows = [];
+    internal readonly List<(Button Minus, Label Text, Button Plus)> _techRows = [];
+    internal AreaStatsPageView? _statsView;
     private readonly bool _creation;
-    private Button? _accept;
-    private AreaSpellsPageView? _spellsView;
+    internal Button? _accept;
+    internal AreaSpellsPageView? _spellsView;
     private TabContainer _pages = null!;
-    private readonly List<Button> _collegeTabs = [];
+    internal readonly List<Button> _collegeTabs = [];
     private Label _collegeLine = null!;
-    private readonly List<Label> _spellRows = [];
-    private Button _spellMinus = null!, _spellPlus = null!;
-    private AreaCharacterSheetArtView? _artView;
+    internal readonly List<Label> _spellRows = [];
+    internal Button _spellMinus = null!, _spellPlus = null!;
+    internal AreaCharacterSheetArtView? _artView;
     private ScrollContainer? _host;
     private Label? _notBuilt;
     private Texture2D? _portrait;
@@ -51,7 +51,7 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
     /// <summary>ARC-UI-076: + or − of a tech discipline (0..7).</summary>
     public event Action<int>? TechSpendRequested;
     public event Action<int>? TechRefundRequested;
-    private bool _pagesReady, _spellsReady, _schemesReady;
+    internal bool _pagesReady, _spellsReady, _schemesReady;
     private AreaSchemesPageView? _schemesView;
     /// <summary>ARC-UI-1742: a row of the scheme page released over itself (the scheme's number).</summary>
     public event Action<int>? SchemeChosen;
@@ -97,10 +97,6 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
         get => _artView?.ReadOnly ?? false;
         set { if (_artView is not null) _artView.ReadOnly = _artView.Pages.ReadOnly = _artView.Spells.ReadOnly = _artView.Schemes.ReadOnly = value; }
     }
-    /// <summary>ARC-UI-075: whether the main page shows in the original's look (its art read). ARC-UI-147: the creation editor too.</summary>
-    internal bool PagesReadyForSelfTest => _pagesReady;
-    internal bool SpellsReadyForSelfTest => _spellsReady;
-    internal bool SchemesReadyForSelfTest => _schemesReady;
     public bool ArtMode => _artView?.ArtSet == true;
 
     /// <summary>ARC-UI-2071 (ledger DH10): the lone left release after the reply that opened the sheet (screen point); only the original look takes it (a release in its close
@@ -111,35 +107,6 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
         _artView.LoneRelease(screen);
         return true;
     }
-    internal AreaCharacterSheetArtView? ArtViewForSelfTest => _artView;
-    /// <summary>ARC-UI-3035: the smoke shows the page of a tab as a click on the tab does.</summary>
-    internal void SelectTabForSelfTest(AreaSheetTab tab) { _artView?.SelectTab(tab); ApplyTab(tab); }
-    /// <summary>ARC-UI-147: the diagnostic panel is drawn (the editor's art look hides it).</summary>
-    internal bool PanelVisibleForSelfTest => _panel.Visible;
-    internal AreaCharacterSheetView? ViewForSelfTest => _view;
-    internal string TextForSelfTest => _body.Text;
-    internal AreaSkillsPageView? SkillsForSelfTest => _skillsView;
-    internal Button SkillPlusForSelfTest(int row) => _skillRows[row].Plus;
-    internal Button SkillMinusForSelfTest(int row) => _skillRows[row].Minus;
-    internal string SkillTextForSelfTest(int row) => _skillRows[row].Text.Text;
-    internal string SkillHintForSelfTest(int row) => AreaArtTip.Get(_skillRows[row].Text);
-    internal string SkillMessageForSelfTest => _skillMessage.Text;
-    internal AreaSpellsPageView? SpellsForSelfTest => _spellsView;
-    internal Button CollegeTabForSelfTest(int college) => _collegeTabs[college];
-    internal Button SpellPlusForSelfTest => _spellPlus;
-    internal Button SpellMinusForSelfTest => _spellMinus;
-    internal string SpellTextForSelfTest(int rank) => _spellRows[rank].Text;
-    internal string SpellHintForSelfTest(int rank) => AreaArtTip.Get(_spellRows[rank]);
-    internal string CollegeHintForSelfTest(int college) => AreaArtTip.Get(_collegeTabs[college]);
-    internal AreaStatsPageView? StatsForSelfTest => _statsView;
-    internal Button TechPlusForSelfTest(int discipline) => _techRows[discipline].Plus;
-    internal Button TechMinusForSelfTest(int discipline) => _techRows[discipline].Minus;
-    internal string TechTextForSelfTest(int discipline) => _techRows[discipline].Text.Text;
-    internal Button StatPlusForSelfTest(int row) => _statRows[row].Plus;
-    internal Button StatMinusForSelfTest(int row) => _statRows[row].Minus;
-    internal string StatTextForSelfTest(int row) => _statRows[row].Text.Text;
-    internal Button? AcceptForSelfTest => _accept;
-    internal Button CloseForSelfTest => _close;
 
     public AreaCharacterSheetPanel() { }
 
@@ -426,7 +393,7 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
 
     /// <summary>Shows the page of a tab: the skills and tech pages in the original's look when their art read, else the diagnostic skills page
     /// (tab Skills) or a NOT READY note (tab Tech); the spells page in the original's look when its art read (ARC-UI-077), else the diagnostic one; the schemes' tab shows the note.</summary>
-    private void ApplyTab(AreaSheetTab tab)
+    internal void ApplyTab(AreaSheetTab tab)
     {
         if (_host is null || _notBuilt is null || _artView is null) return;
         var original = _pagesReady && tab is AreaSheetTab.Skills or AreaSheetTab.Tech;

@@ -39,45 +39,45 @@ public sealed record AreaTownMapShow(AreaTownMapSource Source, AreaTownMapPlan P
 /// </summary>
 public partial class AreaWorldMapArtView : Control
 {
-    private AreaWorldMapArtLook? _look;
-    private AreaWorldMap? _map;
+    internal AreaWorldMapArtLook? _look;
+    internal AreaWorldMap? _map;
     private Func<int, bool>? _known;
-    private string _message = "";
-    private (int X, int Y) _offset;
+    internal string _message = "";
+    internal (int X, int Y) _offset;
     // ARC-UI-084: the town map (kind 2) with its own scroll offset (each kind keeps its own, WM62), the tile textures read so far and which tile files exist.
-    private AreaTownMapShow? _town;
+    internal AreaTownMapShow? _town;
     private (int X, int Y) _townOffset, _townMax;
     private (int X, int Y) _townParty;
-    private readonly Dictionary<int, Texture2D?> _townTextures = [];
+    internal readonly Dictionary<int, Texture2D?> _townTextures = [];
     private readonly Dictionary<int, bool> _townFiles = [];
     private const int MaxTownTextures = 6000;
-    private AreaWorldMapKind _kind;
+    internal AreaWorldMapKind _kind;
     // ARC-MAGIC-1147 (TP6, WM2): the window was opened by a Teleportation cast (0x560790): no journey, so no Travel button.
     private bool _teleportMode;
     private AreaWorldMapArtButton? _hovered, _pressed;
     private bool _compassDragged, _pressedInView;
     // ARC-UI-085, WM101/WM103: the armed flag (a press adds or selects a waypoint only while it is set; it is set at the open, on a kind switch and on every
     // left release, cleared by a press that adds or hits) and the drag state (state 1: the view scrolls near its edges until the left release).
-    private bool _armed, _dragging, _townArmed;
+    internal bool _armed, _dragging, _townArmed;
     private long _lastPoll, _nextCompass, _nextDrag, _nextMotionScroll;
-    private Vector2 _pointer;
-    private (long X, long Y)? _readoutPixel;
-    private int _hoverArea;
+    internal Vector2 _pointer;
+    internal (long X, long Y)? _readoutPixel;
+    internal int _hoverArea;
     // The areas that carry a marker, in the original's order: the known ones from the last down to 1 at the open, later finds after them (WM11).
-    private readonly List<int> _markers = [];
-    private Control _canvas = null!, _chrome = null!, _note = null!;
+    internal readonly List<int> _markers = [];
+    internal Control _canvas = null!, _chrome = null!, _note = null!;
     // ARC-UI-106 (WM30, WM92; Steamwoven rules): the note quill, tool state 3 of the town map, and the text entry it opens (a new note at a picture pixel, or the note at
     // _editIndex). ARC-UI-2306 (BM4): the entry runs on the bottom strip (bar mode 6, the host's AreaMapNoteEntryView); this view holds what the note needs: the text the entry
     // opened with (for the Cancel button and for leaving), the text it has now (the host mirrors it), and the marker type a new note was made with.
     private bool _quill, _noteEntry;
-    private int _editIndex = -1;
+    internal int _editIndex = -1;
     private (int X, int Y) _editPixel;
-    private string _editSaved = "", _editText = "";
-    private int _editType = AreaTownNotes.QuestionType;
+    internal string _editSaved = "", _editText = "";
+    internal int _editType = AreaTownNotes.QuestionType;
     // ARC-UI-110: the notes of the map view and of the continent view, lists owned by the host like the town's (null shows none and keeps the quill out of the view).
-    private AreaTownNotes? _mapNotes, _continentNotes;
+    internal AreaTownNotes? _mapNotes, _continentNotes;
     // The note under the pointer in the map and continent views (an area marker, when one is under it, wins), -1 for none.
-    private int _hoverNote = -1;
+    internal int _hoverNote = -1;
 
     /// <summary>A left press in the view, as the picture pixel of the executable (WM25), when the world is walkable.</summary>
     public event Action<WorldMapPixel>? WaypointRequested;
@@ -127,15 +127,12 @@ public partial class AreaWorldMapArtView : Control
             return _hdTiles.Result;
         }
     }
-    private double? _pixelsPerUnitForSelfTest;
+    internal double? _pixelsPerUnitForSelfTest;
     private double _fittedPixelsPerUnit = AreaWorldMapArtLayout.OriginalPixelsPerUnit;
-    private (int X, int Y) MapMax => _map is { } map ? AreaWorldMapArtLayout.MaxOffset(map.Data.Width, map.Data.Width, PixelsPerUnit) : AreaWorldMapArtLayout.MaxOffset();
-
-    /// <summary>A check forces the picture scale (null gives the window's own); the view keeps its centre and redraws.</summary>
-    internal void SetPixelsPerUnitForSelfTest(double? value) { _pixelsPerUnitForSelfTest = value; FitPicture(); Redraw(); }
+    internal (int X, int Y) MapMax => _map is { } map ? AreaWorldMapArtLayout.MaxOffset(map.Data.Width, map.Data.Width, PixelsPerUnit) : AreaWorldMapArtLayout.MaxOffset();
 
     /// <summary>The picture scale changed (the window was placed at another scale, the option was switched): keep the picture point at the view's centre and the offset inside its limits.</summary>
-    private void FitPicture()
+    internal void FitPicture()
     {
         var now = PixelsPerUnit;
         if (Math.Abs(now - _fittedPixelsPerUnit) < 1e-9) return;
@@ -150,27 +147,8 @@ public partial class AreaWorldMapArtView : Control
     public (int X, int Y) TownMaxOffset => _townMax;
     public (int X, int Y) TownParty => _townParty;
     public bool HasTown => _town is not null;
-    internal AreaTownMapPlan? TownPlanForSelfTest => _town?.Plan;
-    internal int TownTexturesForSelfTest => _townTextures.Count(pair => pair.Value is not null);
-    /// <summary>Swaps the town's reveal (a whole map or the set of revealed tile bits) for a check of the fog's drawing; the view redraws.</summary>
-    internal void TownRevealForSelfTest(bool whole, Func<int, bool> revealed)
-    {
-        if (_town is not { } town) return;
-        _town = town with { Plan = town.Plan with { Entry = town.Plan.Entry with { Whole = whole } }, CellRevealed = revealed };
-        Redraw();
-    }
-    internal string MessageForSelfTest => _message;
-    internal (string West, string South)? ReadoutForSelfTest => _readoutPixel is { } pixel && _map is { } map
-        ? AreaWorldMapArtLayout.Readouts(pixel.X, pixel.Y, map.Data.Width, _look!.Content.Offsets.Longitude, _look.Content.Offsets.Latitude) : null;
-    internal IReadOnlyList<int> MarkersForSelfTest => _markers;
-    /// <summary>The pointer at a window point of the 800 × 400 window, as a mouse move gives it (the readouts and the hover text follow).</summary>
-    internal void PointerForSelfTest(Vector2 windowPoint) { _pointer = windowPoint; SetHovered(ButtonAt(windowPoint)); PointerOverView(windowPoint); }
-    internal AreaTownNotes? TownNotesForSelfTest => _town?.Notes;
-    internal AreaTownNotes? NotesForSelfTest(AreaWorldMapKind kind) => kind == AreaWorldMapKind.Map ? _mapNotes : kind == AreaWorldMapKind.Continent ? _continentNotes : _town?.Notes;
-    internal int HoverWorldNoteForSelfTest => _hoverNote;
     /// <summary>ARC-UI-2445: the before look of the composite (the map view's notes without their labels).</summary>
     internal bool NoteLabelsOffForSelfTest { get; set; }
-    internal void RedrawForSelfTest() => _canvas?.QueueRedraw();
     private int NoteArtFor(AreaTownNote note) => AreaWorldMapArtLayout.NoteArtOf(note.Type);
     /// <summary>ARC-UI-106: the quill is the tool (town map only); its cursor is art 21 (WM30).</summary>
     public bool QuillActive => _quill;
@@ -184,21 +162,6 @@ public partial class AreaWorldMapArtView : Control
     public Func<int>? NoteMarkerType { get; set; }
     /// <summary>ARC-UI-2306: whether the bottom strip can show the entry (the bars, art 200 and the font read; a function of the host). Without it a press starts no note, and says so.</summary>
     public Func<bool>? NoteEntryAvailable { get; set; }
-    internal string NoteEditTextForSelfTest { get => _editText; set => _editText = value; }
-    internal int NoteEditIndexForSelfTest => _editIndex;
-    internal int NoteEditTypeForSelfTest => _editType;
-    internal int HoverNoteForSelfTest => _kind == AreaWorldMapKind.Town ? _hoverArea : -1;
-    internal bool ArmedForSelfTest => _armed;
-    internal bool DraggingForSelfTest => _dragging;
-    /// <summary>A left press or release at a window point, as the mouse gives it.</summary>
-    internal void LeftForSelfTest(Vector2 windowPoint, bool pressed) =>
-        MouseLeft(new InputEventMouseButton { Position = windowPoint, GlobalPosition = windowPoint, Pressed = pressed, ButtonIndex = MouseButton.Left });
-    internal void RightReleaseForSelfTest() => RightRelease();
-    /// <summary>The screen point of a point of the 800 × 400 window, as the pointer gives it (the window is scaled and placed between the bars).</summary>
-    internal Vector2 WindowPointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
-    /// <summary>A mouse move inside the view during a drag (the edge scroll of WM99).</summary>
-    internal void DragForSelfTest(Vector2 windowPoint) { _pointer = windowPoint; if (_dragging) DragEdgeScroll(windowPoint); }
-    internal void SetOffsetForSelfTest((int X, int Y) offset) { FitPicture(); _offset = AreaWorldMapArtLayout.Clamp(offset, MapMax); Redraw(); }
 
     public override void _Ready()
     {
@@ -414,7 +377,7 @@ public partial class AreaWorldMapArtView : Control
         }
     }
 
-    private void Redraw()
+    internal void Redraw()
     {
         _canvas?.QueueRedraw();
         _note?.QueueRedraw();
@@ -494,10 +457,6 @@ public partial class AreaWorldMapArtView : Control
         }
     }
 
-    /// <summary>ARC-UI-1197: the textures of the given art numbers that the window holds, every frame, with the art number of each (the native smoke).</summary>
-    internal IReadOnlyList<(int Art, HdInterfaceTexture Texture)> TexturesForSelfTest(IEnumerable<int> arts) =>
-        _look is null ? [] : [.. arts.Where(_look.Art.ContainsKey).SelectMany(number => _look.Art[number].OfType<HdInterfaceTexture>().Select(texture => (number, texture)))];
-
     public override void _Process(double delta)
     {
         // ARC-UI-134 (WM141): the lens goes black when the journey starts and comes back when it ends, whoever changed the state.
@@ -535,17 +494,15 @@ public partial class AreaWorldMapArtView : Control
         ScrollBy(direction, AreaWorldMapArtLayout.CompassStep);
     }
 
-    internal bool TravelButtonShownForSelfTest => Shown(AreaWorldMapArtButton.Travel);
-
     // The buttons shown now: Travel only on the walkable map view, the compass not in the continent view (WM31, WM62).
-    private bool Shown(AreaWorldMapArtButton button) => button switch
+    internal bool Shown(AreaWorldMapArtButton button) => button switch
     {
         AreaWorldMapArtButton.Travel => AreaWorldMapArtLayout.TravelShown(_map?.OnStartMap == true, _teleportMode, _kind),
         AreaWorldMapArtButton.Compass => _kind != AreaWorldMapKind.Continent,
         _ => true,
     };
 
-    private AreaWorldMapArtButton? ButtonAt(Vector2 at)
+    internal AreaWorldMapArtButton? ButtonAt(Vector2 at)
     {
         if (_look is null) return null;
         foreach (var button in Enum.GetValues<AreaWorldMapArtButton>())
@@ -591,7 +548,7 @@ public partial class AreaWorldMapArtView : Control
         return content.Text(AreaWorldMapArtContent.ActionText, "Action") + "\n" + text;
     }
 
-    private void SetHovered(AreaWorldMapArtButton? over)
+    internal void SetHovered(AreaWorldMapArtButton? over)
     {
         if (over == _hovered) return;
         _hovered = over;
@@ -602,7 +559,7 @@ public partial class AreaWorldMapArtView : Control
 
     // WM52, WM58, WM59: the readouts follow the pointer over the view; a marker under it (the newest wins) shows its description, in the map view only
     // while the world is not travelling.
-    private void PointerOverView(Vector2 at)
+    internal void PointerOverView(Vector2 at)
     {
         var pixel = PixelAt(at);
         // WM52, WM59: the town map writes no readouts; a note under the pointer (the newest wins) shows its text in the message window.
@@ -673,7 +630,7 @@ public partial class AreaWorldMapArtView : Control
         }
     }
 
-    private void MouseLeft(InputEventMouseButton button)
+    internal void MouseLeft(InputEventMouseButton button)
     {
         var at = ButtonAt(button.Position);
         if (at != _hovered) { _hovered = at; HintRequested?.Invoke(at is { } over ? ButtonHint(over) : null); }
@@ -756,7 +713,7 @@ public partial class AreaWorldMapArtView : Control
     }
 
     // WM98, WM88: the right release deletes the selected waypoint (or the last), wherever it is, from the list of the kind.
-    private void RightRelease()
+    internal void RightRelease()
     {
         // WM98: in the quill state the right release only leaves it (an open text entry is cancelled with it).
         if (_quill) { EndQuill(); Redraw(); return; }
@@ -930,7 +887,7 @@ public partial class AreaWorldMapArtView : Control
     }
 
     // WM99: within 23 px of the view's top or bottom edge, then of its left or right edge, the view scrolls 50 px; the dragged waypoint itself never moves.
-    private void DragEdgeScroll(Vector2 at)
+    internal void DragEdgeScroll(Vector2 at)
     {
         var (vertical, horizontal) = AreaWorldMapArtLayout.DragScroll(at.X, at.Y);
         if (vertical >= 0) ScrollBy(vertical, AreaWorldMapArtLayout.DragStep);

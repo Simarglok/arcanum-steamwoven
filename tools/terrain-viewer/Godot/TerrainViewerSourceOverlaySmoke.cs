@@ -47,13 +47,13 @@ public partial class ViewerToolsApp
             foreach (var source in sources)
             {
                 var colour = AreaSourceOverlayLayer.ColourOf(source);
-                var hit = _sourceOverlay!.ElementsForSelfTest.Where(element => element.Source == source).Any(element =>
+                var hit = _sourceOverlay!.ElementsForSelfTest().Where(element => element.Source == source).Any(element =>
                     Enumerable.Range(0, (int)element.Width).Any(dx =>
                     {
                         var (x, y) = ((int)element.X + dx, (int)element.Y + 1);
                         return x >= 0 && y >= 0 && x < image.GetWidth() && y < image.GetHeight() && Near(image.GetPixel(x, y), colour);
                     }));
-                require(hit, $"[{tag}] {where}: an outline of the {UiSourceReport.Name(source)} colour is on screen ({_sourceOverlay!.ElementsForSelfTest.Count(element => element.Source == source)} elements of it)");
+                require(hit, $"[{tag}] {where}: an outline of the {UiSourceReport.Name(source)} colour is on screen ({_sourceOverlay!.ElementsForSelfTest().Count(element => element.Source == source)} elements of it)");
                 found.Add(source);
             }
         }
@@ -67,19 +67,19 @@ public partial class ViewerToolsApp
             await ReadAsync();
             await WaitFramesResampledAsync(frames);
             await ReadAsync();
-            var lines = _sourceOverlay!.SummaryForSelfTest;
+            var lines = _sourceOverlay!.SummaryForSelfTest();
             require(lines.Contains("HUD top strip: kit background: yes") && lines.Contains("HUD bottom strip: kit background: yes") && lines.Any(line => line.StartsWith("HUD: kit ", StringComparison.Ordinal)),
                 $"[{tag}] the play screen's summary names the strips and the HUD's counts: {string.Join(" / ", lines)}");
-            require(_sourceOverlay.ElementsForSelfTest.Any(element => element is { Source: UiElementSource.Kit, Label: "board.inttop" }), $"[{tag}] the top strip is labelled with its part id");
-            require(_sourceOverlay.ElementsForSelfTest.Any(element => element is { Source: UiElementSource.Pack } && element.Label.StartsWith("art ", StringComparison.Ordinal)), $"[{tag}] a pack frame is labelled with its art number");
-            require(_sourceOverlay.ElementsForSelfTest.Any(element => element is { Source: UiElementSource.Legacy, Label: "smoke Legacy-only art" }), $"[{tag}] the art no pack holds is Legacy");
+            require(_sourceOverlay!.ElementsForSelfTest().Any(element => element is { Source: UiElementSource.Kit, Label: "board.inttop" }), $"[{tag}] the top strip is labelled with its part id");
+            require(_sourceOverlay!.ElementsForSelfTest().Any(element => element is { Source: UiElementSource.Pack } && element.Label.StartsWith("art ", StringComparison.Ordinal)), $"[{tag}] a pack frame is labelled with its art number");
+            require(_sourceOverlay!.ElementsForSelfTest().Any(element => element is { Source: UiElementSource.Legacy, Label: "smoke Legacy-only art" }), $"[{tag}] the art no pack holds is Legacy");
             ReadOutlines("play screen", UiElementSource.Kit, UiElementSource.Pack, UiElementSource.Legacy);
             await CaptureHudAsync("steamwoven-" + tag, frames);
 
             // The game's own screenshot (Ctrl+B, the owner checks) leaves the overlay out, and the overlay is back after it.
-            var legacy = _sourceOverlay.ElementsForSelfTest.First(element => element.Label == "smoke Legacy-only art");
+            var legacy = _sourceOverlay!.ElementsForSelfTest().First(element => element.Label == "smoke Legacy-only art");
             var (png, _, missing) = CaptureBugReportScreen();
-            require(png is not null && _sourceOverlay.Visible, $"[{tag}] the game's screenshot is taken and the overlay shown again ({missing})");
+            require(png is not null && _sourceOverlay!.Visible, $"[{tag}] the game's screenshot is taken and the overlay shown again ({missing})");
             using (var shot = new Image())
             {
                 require(shot.LoadPngFromBuffer(png!) == Error.Ok, $"[{tag}] the screenshot decodes");
@@ -90,12 +90,12 @@ public partial class ViewerToolsApp
             OpenInventory(); await frames(4);
             await WaitFramesResampledAsync(frames);
             await ReadAsync();
-            lines = _sourceOverlay.SummaryForSelfTest;
+            lines = _sourceOverlay!.SummaryForSelfTest();
             require(lines.Any(line => line.StartsWith("Inventory window: kit background: yes | kit ", StringComparison.Ordinal)), $"[{tag}] the inventory's summary line: {string.Join(" / ", lines)}");
-            require(_sourceOverlay.ElementsForSelfTest.Any(element => element is { Source: UiElementSource.StandIn, Label: "fixture.count_pit", Window: "Inventory window" })
-                && _sourceOverlay.ElementsForSelfTest.Any(element => element is { Source: UiElementSource.Kit, Label: "backdrop.pdoll" }), $"[{tag}] the missing count pits are stand-ins, the background is the kit's");
-            require(_sourceOverlay.ElementsForSelfTest.Any(element => element is { Source: UiElementSource.Legacy, Window: "Inventory window" } && element.Label.StartsWith("item ", StringComparison.Ordinal)),
-                $"[{tag}] an item's picture, which has no HD redraw, is Legacy: {string.Join(", ", _sourceOverlay.ElementsForSelfTest.Where(element => element.Window == "Inventory window").Select(element => element.Label).Distinct())}");
+            require(_sourceOverlay!.ElementsForSelfTest().Any(element => element is { Source: UiElementSource.StandIn, Label: "fixture.count_pit", Window: "Inventory window" })
+                && _sourceOverlay!.ElementsForSelfTest().Any(element => element is { Source: UiElementSource.Kit, Label: "backdrop.pdoll" }), $"[{tag}] the missing count pits are stand-ins, the background is the kit's");
+            require(_sourceOverlay!.ElementsForSelfTest().Any(element => element is { Source: UiElementSource.Legacy, Window: "Inventory window" } && element.Label.StartsWith("item ", StringComparison.Ordinal)),
+                $"[{tag}] an item's picture, which has no HD redraw, is Legacy: {string.Join(", ", _sourceOverlay!.ElementsForSelfTest().Where(element => element.Window == "Inventory window").Select(element => element.Label).Distinct())}");
             ReadOutlines("inventory", UiElementSource.Kit, UiElementSource.StandIn, UiElementSource.Pack, UiElementSource.Legacy);
             require(found.Count == 4, $"[{tag}] an outline of each of the four sources was read back");
             await CaptureHudAsync("steamwoven-" + tag + "-inventory", frames);
@@ -105,8 +105,8 @@ public partial class ViewerToolsApp
             panel.Relayout();
             await frames(4);
             await ReadAsync();
-            require(_sourceOverlay.SummaryForSelfTest.Any(line => line.StartsWith("Inventory window: kit background: NO (backdrop.pdoll: missing piece)", StringComparison.Ordinal)),
-                $"[{tag}] the missing background names its piece: {string.Join(" / ", _sourceOverlay.SummaryForSelfTest)}");
+            require(_sourceOverlay!.SummaryForSelfTest().Any(line => line.StartsWith("Inventory window: kit background: NO (backdrop.pdoll: missing piece)", StringComparison.Ordinal)),
+                $"[{tag}] the missing background names its piece: {string.Join(" / ", _sourceOverlay!.SummaryForSelfTest())}");
             EndInventory(); await frames(3);
 
             if (System.Environment.GetEnvironmentVariable(SteamwovenKitRoot.EnvName) is { Length: > 0 } real && System.IO.Directory.Exists(real))
@@ -122,7 +122,7 @@ public partial class ViewerToolsApp
                 OpenInventory(); await frames(4);
                 await WaitFramesResampledAsync(frames);
                 await ReadAsync();
-                GD.Print("ARC-UI-4215 real kit inventory: " + string.Join(" / ", _sourceOverlay.SummaryForSelfTest));
+                GD.Print("ARC-UI-4215 real kit inventory: " + string.Join(" / ", _sourceOverlay!.SummaryForSelfTest()));
                 await CaptureHudAsync("steamwoven-sources-real-2560x1440-inventory", frames);
                 EndInventory(); await frames(3);
                 probeLayer.Visible = true;

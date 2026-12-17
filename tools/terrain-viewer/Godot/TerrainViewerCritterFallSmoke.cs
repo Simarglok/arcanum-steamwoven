@@ -112,7 +112,7 @@ public partial class ViewerToolsApp
 
             // The cast through the pane, the cursor and the click, at the body where it is drawn now.
             InventoryKey(Key.M);
-            Require(_spellPane is { Shown: true } && _spellPane.ShownForSelfTest.Any(c => c.Spell == spell!.Data.Number), "M shows the pane with the spell: " + _spellNotice);
+            Require(_spellPane is { Shown: true } && _spellPane._shown.Any(c => c.Spell == spell!.Data.Number), "M shows the pane with the spell: " + _spellNotice);
             _spellPane!.PressForSelfTest(spell!.Data.Number);
             Require(_spellTargeting?.Spell == spell.Data.Number, "the spell opened the targeting cursor: " + _spellNotice);
             var moving = AreaMovingCommands()?.FirstOrDefault(c => c.Identity == target.Row.Key);

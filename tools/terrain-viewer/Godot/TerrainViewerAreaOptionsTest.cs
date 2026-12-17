@@ -70,21 +70,21 @@ public partial class ViewerToolsApp
             InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = true });
             InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = false });
         }
-        string[] Controls() => [.. _mainMenuPanel!.ControlsForSelfTest];
+        string[] Controls() => [.. _mainMenuPanel!.ControlsForSelfTest()];
         try
         {
             Require(_gameSettingsStore is null or { Persistent: false } && _gameSettings == AreaGameSettings.Defaults && !_turnBasedSetting,
                 "an automated run starts from the original's defaults without a file");
             // In play: Escape, then the in-play window's Options (its letter O) opens window 6 at the Game page.
             InventoryKey(Key.Escape); Letter('o');
-            Require(MainMenuOpen && WorldModal && _mainMenu!.Window == AreaMenuWindow.Options && _mainMenuPanel!.HeaderForSelfTest == "Options: Game",
-                "Options opened the options window at the Game page: " + _mainMenuPanel?.HeaderForSelfTest);
+            Require(MainMenuOpen && WorldModal && _mainMenu!.Window == AreaMenuWindow.Options && _mainMenuPanel!.HeaderForSelfTest() == "Options: Game",
+                "Options opened the options window at the Game page: " + _mainMenuPanel?.HeaderForSelfTest());
             var panel = _mainMenuPanel!;
-            Require(panel.ButtonsForSelfTest.SequenceEqual(["Game  (G)", "Video  (V)", "Sound  (S)", "Done  (D)"]), "page buttons: " + string.Join("|", panel.ButtonsForSelfTest));
+            Require(panel.ButtonsForSelfTest().SequenceEqual(["Game  (G)", "Video  (V)", "Sound  (S)", "Done  (D)"]), "page buttons: " + string.Join("|", panel.ButtonsForSelfTest()));
             Require(Controls().SequenceEqual(["Difficulty: Moderate", "Violence Filter: Off", "Default Combat Mode: Real Time", "Auto Attack: On", "Auto Switch Weapons: Off", "Always Run: Off", "Follower Skills: On", "Rules: Steamwoven"]),
                 "Game page: " + string.Join("|", Controls()));
-            Require(!panel.NoteForSelfTest.Contains("Video: ", StringComparison.Ordinal) && !panel.NoteForSelfTest.Contains("Violence Filter: ", StringComparison.Ordinal) && panel.NoteForSelfTest.Contains("Default Combat Mode: ", StringComparison.Ordinal),
-                "hidden controls are named: " + panel.NoteForSelfTest);
+            Require(!panel.NoteForSelfTest().Contains("Video: ", StringComparison.Ordinal) && !panel.NoteForSelfTest().Contains("Violence Filter: ", StringComparison.Ordinal) && panel.NoteForSelfTest().Contains("Default Combat Mode: ", StringComparison.Ordinal),
+                "hidden controls are named: " + panel.NoteForSelfTest());
 
             // Each arrow applies at once: the difficulty on the session, the turn-based setting, auto attack, Always Run.
             InventoryKey(Key.Right);
@@ -117,7 +117,7 @@ public partial class ViewerToolsApp
             // ARC-UI-021: the Video page's floating text level and speed apply at once.
             Letter('v');
             Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls().SequenceEqual(["Brightness: 0/9", "Text Duration: 6/10", "Floats: Minimal", "Float Speed: 2/10", "Combat Taunts: On", "Controls: Original", "Prompt style: Auto", "Evidence Log: Off"]), "Video page: " + string.Join("|", Controls()));
-            Require(panel.NoteForSelfTest.Length == 0 || !panel.NoteForSelfTest.Contains("Text Duration", StringComparison.Ordinal), "Text Duration is no longer hidden (ARC-UI-1797): " + panel.NoteForSelfTest);
+            Require(panel.NoteForSelfTest().Length == 0 || !panel.NoteForSelfTest().Contains("Text Duration", StringComparison.Ordinal), "Text Duration is no longer hidden (ARC-UI-1797): " + panel.NoteForSelfTest());
             // ARC-UI-1737 (OH1): Brightness is the Video page's first line, 0 to 9; the final colour layer shows at 1 and above with the factor 1.0 + 0.1 x value, hides at 0.
             Require(_brightnessLayer is null || !_brightnessLayer.Visible, "brightness 0 draws no layer: today's picture");
             panel.ChangeForSelfTest(0, 1);
@@ -204,7 +204,7 @@ public partial class ViewerToolsApp
             Letter('d');
             Require(!MainMenuOpen && _mainMenu is null && !WorldModal, "Done closed the menu from play");
             InventoryKey(Key.Escape); Letter('o');
-            Require(_mainMenu?.Window == AreaMenuWindow.Options && panel.HeaderForSelfTest == "Options: Game", "the window opens at the Game page again");
+            Require(_mainMenu?.Window == AreaMenuWindow.Options && panel.HeaderForSelfTest() == "Options: Game", "the window opens at the Game page again");
             // ARC-INPUT-2648: the O key closes the options window on its release; a lone release and the press do nothing.
             InputWorld(new InputEventKey { Keycode = Key.O, PhysicalKeycode = Key.O, Pressed = false });
             InputWorld(new InputEventKey { Keycode = Key.O, PhysicalKeycode = Key.O, Pressed = true });
@@ -216,7 +216,7 @@ public partial class ViewerToolsApp
             InputWorld(new InputEventKey { Keycode = Key.O, PhysicalKeycode = Key.O, Pressed = true });
             Require(!MainMenuOpen && _mainMenu is null, "the O press alone opens nothing in play");
             InputWorld(new InputEventKey { Keycode = Key.O, PhysicalKeycode = Key.O, Pressed = false });
-            Require(_mainMenu?.Window == AreaMenuWindow.Options && panel.HeaderForSelfTest == "Options: Game" && !WorldMenuPause, "the O release opened the options window without the pause");
+            Require(_mainMenu?.Window == AreaMenuWindow.Options && panel.HeaderForSelfTest() == "Options: Game" && !WorldMenuPause, "the O release opened the options window without the pause");
             Letter('d');
             Require(!MainMenuOpen && _mainMenu is null, "Done closed the menu the O key opened");
 

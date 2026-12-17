@@ -76,7 +76,7 @@ public partial class ViewerToolsApp
             }
             void CloseConversation()
             {
-                for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+                for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!._leave.EmitSignal(BaseButton.SignalName.Pressed);
                 Require(!ConversationOpen && !WorldModal, "the conversation was closed");
                 portraits.CloseMenu();
             }
@@ -107,7 +107,7 @@ public partial class ViewerToolsApp
                     var hoversEntry = PortraitHoversForSelfTest;
                     GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
                     Fact(rules + "entering the portrait runs no hover under the dialog", PortraitHoversForSelfTest == hoversEntry && PortraitHoverKeyForSelfTest is null, $"{PortraitHoversForSelfTest - hoversEntry} run(s)");
-                    Fact(rules + "the pointer over the portrait is no hover under the dialog", portraits.HoveredForSelfTest is null, portraits.HoveredForSelfTest ?? "none");
+                    Fact(rules + "the pointer over the portrait is no hover under the dialog", portraits._hovered is null, portraits._hovered ?? "none");
                     await ClickPortraitAsync(MouseButton.Right);
                     Fact(rules + "a right release on the portrait opens no menu under the dialog", !portraits.MenuShown, portraits.MenuShown ? "menu" : "none");
                     var hoversNow = PortraitHoversForSelfTest;
@@ -198,7 +198,7 @@ public partial class ViewerToolsApp
             Fact("a right click on a menu item closes the menu", !portraits.MenuShown, portraits.MenuShown ? "menu" : "closed");
             // ARC-UI-1736 (FP9): a left release over the menu's own margins (no row) closes it and is consumed.
             await ClickPortraitAsync(MouseButton.Right);
-            var marginAt = portraits.MenuForSelfTest is { } shownMenu ? shownMenu.Rect.Position + new Vector2(2, shownMenu.Rect.Size.Y - 2) : (Vector2?)null;
+            var marginAt = portraits.MenuForSelfTest() is { } shownMenu ? shownMenu.Rect.Position + new Vector2(2, shownMenu.Rect.Size.Y - 2) : (Vector2?)null;
             await ReleaseAtAsync(marginAt, MouseButton.Left);
             Fact("a left release over the menu's margin closes the menu", !portraits.MenuShown, portraits.MenuShown ? "menu" : "closed");
             portraits.CloseMenu();
@@ -209,16 +209,16 @@ public partial class ViewerToolsApp
 
             // 8. ARC-UI-1736 (FP5): the show/hide button hides his frame and shows it again; the GUI takes both presses (no world click, no talk).
             portraits.CloseMenu();
-            Fact("one follower: the hide button and no arrows", portraits.PanelForSelfTest is { Shown: true, Count: 1, ToggleArt: 501, UpArt: null, DownArt: null },
-                portraits.PanelForSelfTest.ToString());
+            Fact("one follower: the hide button and no arrows", portraits.PanelForSelfTest() is { Shown: true, Count: 1, ToggleArt: 501, UpArt: null, DownArt: null },
+                portraits.PanelForSelfTest().ToString());
             await ReleaseAtAsync(portraits.ButtonCentreForSelfTest("toggle"), MouseButton.Left);
-            Fact("the hide button removes his frame and shows art 502", portraits.PanelForSelfTest is { Shown: false, ToggleArt: 502 } && !portraits.EntitiesForSelfTest.Contains(follower),
-                portraits.PanelForSelfTest.ToString());
+            Fact("the hide button removes his frame and shows art 502", portraits.PanelForSelfTest() is { Shown: false, ToggleArt: 502 } && !portraits.EntitiesForSelfTest.Contains(follower),
+                portraits.PanelForSelfTest().ToString());
             Fact("... and starts no talk", !ConversationOpen, ConversationOpen ? "talk" : "none");
             if (ConversationOpen) CloseConversation();
             await ReleaseAtAsync(portraits.ButtonCentreForSelfTest("toggle"), MouseButton.Left);
-            Fact("the show button brings his frame back with art 501", portraits.PanelForSelfTest is { Shown: true, ToggleArt: 501 } && portraits.EntitiesForSelfTest.Contains(follower),
-                portraits.PanelForSelfTest.ToString());
+            Fact("the show button brings his frame back with art 501", portraits.PanelForSelfTest() is { Shown: true, ToggleArt: 501 } && portraits.EntitiesForSelfTest.Contains(follower),
+                portraits.PanelForSelfTest().ToString());
 
             // ARC-UI-2284: the three buttons hang off the bottom strip, which is anchored to the window's bottom: in taller windows (factor 1 at 1920 x 1080, 1080 units; factor 2 at 1700 x 1300, 650 units) the show/hide button
             // ends on the strip's top edge with the bars drawn and on the window's bottom edge with them hidden. A panel that missed the art (made after the content was read, as after a save window's
@@ -254,9 +254,9 @@ public partial class ViewerToolsApp
             // 9. ARC-UI-1736 (FP7, FP8): the menu stands at the frame's right edge and top with the original's eight rows 18 pixels apart; Wait is normal for a follower in his mind.
             await ClickPortraitAsync(MouseButton.Right);
             {
-                var factor = portraits.ScaleForSelfTest;
+                var factor = portraits.ScaleForSelfTest();
                 var frameTop = portraits.PortraitCentreForSelfTest(follower)!.Value.Y - AreaFollowerFrameLayout.Height * factor / 2;
-                var open = portraits.MenuForSelfTest;
+                var open = portraits.MenuForSelfTest();
                 Fact("the menu has eight rows at his frame's top", open is { Rows: 8 } && Math.Abs(open.Value.Rect.Position.Y - frameTop) < 2, open?.ToString() ?? "none");
                 var walk = portraits.MenuItemCentreForSelfTest(FollowerMenuItem.Walk); var sheet = portraits.MenuItemCentreForSelfTest(FollowerMenuItem.CharacterSheet);
                 Fact("the rows stand 18 pixels apart", walk is not null && sheet is not null && Math.Abs(sheet.Value.Y - walk.Value.Y - 18 * 7 * factor) < 2
@@ -274,8 +274,8 @@ public partial class ViewerToolsApp
                 portraits.MenuTexts = AreaFollowerMenuTexts.From(number => number == (int)FollowerMenuItem.StayClose ? null : $"row {number}", "smoke: message 2 missing");
                 await ClickPortraitAsync(MouseButton.Right);
                 Fact("a row without a message is skipped, the others keep their places and words",
-                    portraits.MenuForSelfTest is { Rows: 7 } && portraits.MenuItemCentreForSelfTest(FollowerMenuItem.StayClose) is null
-                    && portraits.MenuRowTextForSelfTest(FollowerMenuItem.SpreadOut) == "row 3", $"{portraits.MenuForSelfTest?.Rows} rows");
+                    portraits.MenuForSelfTest() is { Rows: 7 } && portraits.MenuItemCentreForSelfTest(FollowerMenuItem.StayClose) is null
+                    && portraits.MenuRowTextForSelfTest(FollowerMenuItem.SpreadOut) == "row 3", $"{portraits.MenuForSelfTest()?.Rows} rows");
                 portraits.CloseMenu();
                 portraits.MenuTexts = read;
                 await ClickPortraitAsync(MouseButton.Right);
@@ -371,20 +371,20 @@ public partial class ViewerToolsApp
                     strip.Show(Enumerable.Range(0, 8).Select(i => ($"smoke:{i}", $"F{i}", (AreaLife?)new AreaLife(100 - 9 * i, 100, 15 + 6 * i, 60, 0), (Texture2D?)null)).ToArray());
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     string Frames() => string.Join(",", strip.EntitiesForSelfTest.Select(e => e[^1]));
-                    Fact("eight followers: arrows, six frames from 0", strip.PanelForSelfTest is { Shown: true, Offset: 0, Count: 8, ToggleArt: 501, UpArt: 507, DownArt: 508 } && Frames() == "0,1,2,3,4,5", $"{strip.PanelForSelfTest} {Frames()}");
+                    Fact("eight followers: arrows, six frames from 0", strip.PanelForSelfTest() is { Shown: true, Offset: 0, Count: 8, ToggleArt: 501, UpArt: 507, DownArt: 508 } && Frames() == "0,1,2,3,4,5", $"{strip.PanelForSelfTest()} {Frames()}");
                     await Capture("strip-top");
                     await ReleaseAtAsync(strip.ButtonCentreForSelfTest("down"), MouseButton.Left);
                     await Capture("strip-scrolled");
-                    Fact("down scrolls by one follower", strip.PanelForSelfTest is { Offset: 1, UpArt: 506, DownArt: 508 } && Frames() == "1,2,3,4,5,6", $"{strip.PanelForSelfTest} {Frames()}");
+                    Fact("down scrolls by one follower", strip.PanelForSelfTest() is { Offset: 1, UpArt: 506, DownArt: 508 } && Frames() == "1,2,3,4,5,6", $"{strip.PanelForSelfTest()} {Frames()}");
                     await ReleaseAtAsync(strip.ButtonCentreForSelfTest("down"), MouseButton.Left);
                     await ReleaseAtAsync(strip.ButtonCentreForSelfTest("down"), MouseButton.Left);
-                    Fact("down clamps at count - 6 and shows its end art", strip.PanelForSelfTest is { Offset: 2, DownArt: 509 } && Frames() == "2,3,4,5,6,7", $"{strip.PanelForSelfTest} {Frames()}");
+                    Fact("down clamps at count - 6 and shows its end art", strip.PanelForSelfTest() is { Offset: 2, DownArt: 509 } && Frames() == "2,3,4,5,6,7", $"{strip.PanelForSelfTest()} {Frames()}");
                     await ReleaseAtAsync(strip.ButtonCentreForSelfTest("up"), MouseButton.Left);
-                    Fact("up scrolls back", strip.PanelForSelfTest is { Offset: 1 } && Frames() == "1,2,3,4,5,6", $"{strip.PanelForSelfTest} {Frames()}");
+                    Fact("up scrolls back", strip.PanelForSelfTest() is { Offset: 1 } && Frames() == "1,2,3,4,5,6", $"{strip.PanelForSelfTest()} {Frames()}");
                     await ReleaseAtAsync(strip.ButtonCentreForSelfTest("toggle"), MouseButton.Left);
-                    Fact("hidden: no frames and no arrows", strip.PanelForSelfTest is { Shown: false, ToggleArt: 502, UpArt: null, DownArt: null } && Frames() == "", $"{strip.PanelForSelfTest} {Frames()}");
+                    Fact("hidden: no frames and no arrows", strip.PanelForSelfTest() is { Shown: false, ToggleArt: 502, UpArt: null, DownArt: null } && Frames() == "", $"{strip.PanelForSelfTest()} {Frames()}");
                     await ReleaseAtAsync(strip.ButtonCentreForSelfTest("toggle"), MouseButton.Left);
-                    Fact("shown again keeps the offset", strip.PanelForSelfTest is { Shown: true, Offset: 1 } && Frames() == "1,2,3,4,5,6", $"{strip.PanelForSelfTest} {Frames()}");
+                    Fact("shown again keeps the offset", strip.PanelForSelfTest() is { Shown: true, Offset: 1 } && Frames() == "1,2,3,4,5,6", $"{strip.PanelForSelfTest()} {Frames()}");
                 }
                 finally { strip.QueueFree(); portraits.Visible = true; }
             }
@@ -405,7 +405,7 @@ public partial class ViewerToolsApp
         }
         finally
         {
-            if (ConversationOpen) for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            if (ConversationOpen) for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!._leave.EmitSignal(BaseButton.SignalName.Pressed);
             _followerPortraits?.CloseMenu();
             CancelTalkApproach("the smoke ended");
             if (joined) session.LeaveParty(session.Version, follower, new PartyLeave(Force: true));

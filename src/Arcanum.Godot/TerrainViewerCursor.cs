@@ -30,7 +30,6 @@ public partial class TerrainViewerApp
     private protected int _cursorReleases;
     private bool _cursorReapply;
     internal int CursorReappliesForSelfTest { get; private set; }
-    internal int CursorReleasesForSelfTest => _cursorReleases;
 
     /// <summary>The default system cursor shape; every change goes through here so the self-test can read it.</summary>
     private void SetCursorShape(Godot.Input.CursorShape shape)

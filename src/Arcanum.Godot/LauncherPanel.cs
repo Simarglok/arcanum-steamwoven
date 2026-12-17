@@ -21,41 +21,41 @@ public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, st
 public partial class LauncherPanel : CanvasLayer
 {
     private ColorRect _backdrop = null!;
-    private PanelContainer _panel = null!;
-    private ScrollContainer _scroll = null!;
-    private VBoxContainer _contents = null!;
-    private Label _hint = null!;
+    internal PanelContainer _panel = null!;
+    internal ScrollContainer _scroll = null!;
+    internal VBoxContainer _contents = null!;
+    internal Label _hint = null!;
     /// <summary>ARC-UI-3432: wide enough that the whole screen, the help text included, fits a 1280x800 viewport without scrolling.</summary>
     private const float MaxPanelWidth = 960;
     private const int PanelMarginY = 16, ScreenMargin = 24, HintFontSize = 14;
-    private Label _reason = null!;
-    private Label _file = null!;
-    private Label _folder = null!;
+    internal Label _reason = null!;
+    internal Label _file = null!;
+    internal Label _folder = null!;
     private VBoxContainer _candidates = null!;
-    private HBoxContainer _rules = null!;
-    private CheckBox _showAtStart = null!;
-    private CheckBox _debugMode = null!;
+    internal HBoxContainer _rules = null!;
+    internal CheckBox _showAtStart = null!;
+    internal CheckBox _debugMode = null!;
     private CheckBox _holdToQuit = null!;
-    private CheckBox _renderThread = null!;
-    private CheckBox _skipStartupMovies = null!;
-    private HBoxContainer _hd1 = null!;
-    private HBoxContainer _hdZoom = null!;
-    private OptionButton _hdTextFont = null!;
+    internal CheckBox _renderThread = null!;
+    internal CheckBox _skipStartupMovies = null!;
+    internal HBoxContainer _hd1 = null!;
+    internal HBoxContainer _hdZoom = null!;
+    internal OptionButton _hdTextFont = null!;
     private Label _hdTextFontLabel = null!;
-    private HBoxContainer _hdPack = null!;
-    private Label _hdNote = null!;
+    internal HBoxContainer _hdPack = null!;
+    internal Label _hdNote = null!;
     private LauncherHdLines _hd = new(false, HdPackSourceMode.Auto, "");
     private Button _play = null!;
     private Button _choose = null!;
-    private Button _install = null!;
-    private Button _cancelInstall = null!;
+    internal Button _install = null!;
+    internal Button _cancelInstall = null!;
     private Button _reset = null!;
-    private Label _notice = null!;
+    internal Label _notice = null!;
     private FileDialog _dialog = null!;
     private FileDialog _installerDialog = null!;
     private FileDialog _targetDialog = null!;
     private string? _installerPath;
-    private bool _busy;
+    internal bool _busy;
     private bool _rendering;
     public event Action<int>? CandidateRequested;
     public event Action<string>? FolderChosen;
@@ -89,37 +89,12 @@ public partial class LauncherPanel : CanvasLayer
     public event Action? ResetRequested;
     public event Action? QuitRequested;
     public bool IsOpen => Visible;
-    /// <summary>The screen's lines: reason, file, folder, rules (the chosen one in brackets), show at start, notice, then the debug mode.</summary>
-    internal IReadOnlyList<string> LinesForSelfTest =>
-    [
-        _reason.Text, _file.Text, _folder.Text,
-        "Rules: " + string.Join(" ", _rules.GetChildren().OfType<Button>().Select(button => button.ButtonPressed ? $"[{button.Text}]" : button.Text)),
-        "Show at every start: " + (_showAtStart.ButtonPressed ? "on" : "off"), _notice.Text, "Debug mode: " + (_debugMode.ButtonPressed ? "on" : "off"),
-        "Installer: " + (_busy ? "unpacking" : "idle") + (_install.Disabled ? ", install off" : ", install on") + (_cancelInstall.Visible ? ", cancel shown" : ""),
-        // ARC-UI-143: appended after the lines above, so their numbers stay.
-        "HD: " + Chosen(_hd1), "HD pack: " + Chosen(_hdPack), _hdNote.Text,
-        // ARC-UI-3059: appended, so the numbers above stay. ARC-UI-3142: shown only with HD On.
-        "World zoom: " + (_hdZoom.Visible ? Chosen(_hdZoom) : "hidden"),
-        // ARC-RENDER-3420: appended, so the numbers above stay.
-        "Separate rendering thread: " + (_renderThread.ButtonPressed ? "on" : "off"),
-        // ARC-UI-3453: appended, so the numbers above stay.
-        "Skip start-up movies: " + (_skipStartupMovies.ButtonPressed ? "on" : "off"),
-        // ARC-DEV-3515: appended, so the numbers above stay.
-        "Steam steps: " + (_steamGuide.Visible ? "shown" : "hidden"),
-        // ARC-UI-4332: appended, so the numbers above stay; shown only with HD On.
-        "HD text font: " + (_hdTextFont.Visible ? _hdTextFont.GetItemText(_hdTextFont.Selected) : "hidden"),
-    ];
-    internal void OpenHdTextFontForSelfTest() => _hdTextFont.ShowPopup();
     internal void HdTextFontForSelfTest(HdTextFontChoice choice) => HdTextFontRequested?.Invoke(choice);
-    private static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button.ButtonPressed)?.Text ?? "none";
-    internal bool HdEnabledForSelfTest => !_hd1.GetChildren().OfType<Button>().First().Disabled;
+    internal static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button.ButtonPressed)?.Text ?? "none";
     internal void HdWorldZoomForSelfTest(int step) => HdWorldZoomRequested?.Invoke(step);
-    /// <summary>The labels of the zoom row's buttons that are enabled (the steps the window offers, after Auto).</summary>
-    internal IReadOnlyList<string> HdWorldZoomEnabledForSelfTest => _hdZoom.GetChildren().OfType<Button>().Where(button => !button.Disabled).Select(button => button.Text).ToArray();
     internal void HdForSelfTest(bool on) => HdRequested?.Invoke(on);
     internal void HdPackForSelfTest(HdPackSourceMode mode) => HdPackRequested?.Invoke(mode);
     internal bool PlayEnabledForSelfTest => !_play.Disabled;
-    internal string CancelTextForSelfTest => _cancelInstall.Text;
     internal void ChooseForSelfTest(string path) => FolderChosen?.Invoke(path);
     internal void RulesForSelfTest(RuleMode mode) => RulesRequested?.Invoke(mode);
     internal void ShowAtStartForSelfTest(bool show) => ShowAtStartRequested?.Invoke(show);
@@ -131,12 +106,6 @@ public partial class LauncherPanel : CanvasLayer
     internal void CancelInstallForSelfTest() => CancelInstallRequested?.Invoke();
     internal void PlayForSelfTest() => PlayRequested?.Invoke();
     internal void ResetForSelfTest() => ResetRequested?.Invoke();
-
-    /// <summary>ARC-UI-3432: the panel's rectangle, the size its lines ask for and the size shown at once.</summary>
-    internal (Rect2 Panel, Vector2 Content, Vector2 View) LayoutForSelfTest => (_panel.GetRect(), _contents.GetCombinedMinimumSize(), _scroll.Size);
-    internal void ScrollForSelfTest(bool toEnd) => _scroll.ScrollVertical = toEnd ? (int)_scroll.GetVScrollBar().MaxValue : 0;
-    /// <summary>The end of the help text, the screen's last line, is inside the shown part.</summary>
-    internal bool LastLineShownForSelfTest => _hint.GetGlobalRect().End.Y <= _scroll.GetGlobalRect().End.Y + 1;
 
     public override void _Ready()
     {

@@ -16,10 +16,10 @@ public sealed record AreaMapNoteEntryLook(Texture2D? Background, IReadOnlyList<T
 /// </summary>
 public partial class AreaMapNoteEntryView : Control
 {
-    private TextureRect _background = null!;
+    internal TextureRect _background = null!;
     private TextLayer _text = null!;
-    private readonly TextureRect[] _buttons = new TextureRect[MapNoteEntry.Buttons.Count];
-    private readonly TextureRect[] _markers = new TextureRect[MapNoteEntry.Markers.Count];
+    internal readonly TextureRect[] _buttons = new TextureRect[MapNoteEntry.Buttons.Count];
+    internal readonly TextureRect[] _markers = new TextureRect[MapNoteEntry.Markers.Count];
     private AreaMapNoteEntryLook? _look;
     private int _marker;
     private (bool Marker, int Index)? _held, _hovered;
@@ -31,18 +31,8 @@ public partial class AreaMapNoteEntryView : Control
     public event Action<int>? MarkerPressed;
     public event Action<int, bool>? MarkerReleased;
 
-    internal Texture2D? BackgroundForSelfTest => _background.Visible ? _background.Texture : null;
-    internal string TextForSelfTest => _text.Shown;
-    internal Vector2? ButtonCentreForSelfTest(MapNoteAction action) => _buttons[(int)action].Visible ? _buttons[(int)action].GetGlobalRect().GetCenter() : null;
-    internal Vector2? MarkerCentreForSelfTest(int type) => _markers[type].Visible ? _markers[type].GetGlobalRect().GetCenter() : null;
-    internal Texture2D? ButtonArtForSelfTest(MapNoteAction action) => _buttons[(int)action].Visible ? _buttons[(int)action].Texture : null;
-    internal Texture2D? MarkerArtForSelfTest(int type) => _markers[type].Visible ? _markers[type].Texture : null;
-
     // ARC-UI-3347: the note markers of the kit, through the round-part layer (their rects stay for the pointer).
-    private readonly AreaKitRoundPartsLayer _rings = new();
-
-    /// <summary>ARC-UI-3347: the buttons drawn from the kit now, for the self-test.</summary>
-    internal IReadOnlyList<int> RingsShownForSelfTest => _rings.ShownForSelfTest;
+    internal readonly AreaKitRoundPartsLayer _rings = new();
 
     public override void _EnterTree()
     {

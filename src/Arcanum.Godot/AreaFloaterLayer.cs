@@ -51,9 +51,6 @@ public partial class AreaFloaterLayer : CanvasLayer
     public float DrawScale => FactorOverride is { } fixedFactor ? Math.Max(1, fixedFactor)
         : IsInsideTree() ? AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size) : 1;
 
-    /// <summary>Whether the original's font art draws the lines.</summary>
-    internal bool ArtFontForSelfTest => _face is not null;
-
     public int LineHeight { get; }
     public FloaterField<string> Field { get; }
     /// <summary>ARC-UI-2289: the owner's tile centre on the screen (with the original's (40, 20), no draw offset), or null when it is not on the shown map; the layer

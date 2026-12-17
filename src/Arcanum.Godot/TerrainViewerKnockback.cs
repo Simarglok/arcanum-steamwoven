@@ -14,7 +14,7 @@ public partial class TerrainViewerApp
     private AreaKnockbackHost? _knockbackHost;
     // The pushes that began and ended so far, for the smoke: the pushed entity, how it ended, the tiles it was pushed over and the tile it was left on (the NPC's own goals may move it on from there at once, ARC-DEV-294).
     private protected readonly List<(string Target, KnockbackOutcome Outcome, IReadOnlyList<CellCoord> Path, CellCoord Tile)> _knockbackEndsForSelfTest = [];
-    private protected int _knockbackStartsForSelfTest, _knockbackEndCountForSelfTest;
+    private protected int _knockbackEndCountForSelfTest;
     // The log entries already taken (by reference): a cast host's log can be flushed twice (a replaced host's entries after a mark), and a push must not start twice from one entry.
     private readonly HashSet<SpellCastEvent> _knockbackTaken = new(ReferenceEqualityComparer.Instance);
 
@@ -37,7 +37,6 @@ public partial class TerrainViewerApp
         if (_knockbackTaken.Count >= 256) _knockbackTaken.Clear();
         if (!_knockbackTaken.Add(entry)) return;
         var started = KnockbackHost().Start(target, new CellCoord(entry.Value, entry.Detail));
-        if (started) _knockbackStartsForSelfTest++;
         GD.Print($"ARC-DEV-141 knockback-start run={entry.Run} target={target} source={entry.Value},{entry.Detail} started={started}");
     }
 

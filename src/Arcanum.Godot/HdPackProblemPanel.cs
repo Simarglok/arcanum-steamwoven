@@ -10,15 +10,12 @@ namespace Arcanum.TerrainViewer;
 public partial class HdPackProblemPanel : CanvasLayer
 {
     private PanelContainer _panel = null!;
-    private Label _message = null!;
-    private Button _continue = null!;
-    private Button _close = null!;
+    internal Label _message = null!;
+    internal Button _continue = null!;
+    internal Button _close = null!;
     public event Action? ContinueRequested;
     public event Action? CloseGameRequested;
     public bool IsOpen => Visible;
-    internal string MessageForSelfTest => _message.Text;
-    internal void PressContinueForSelfTest() => _continue.EmitSignal(BaseButton.SignalName.Pressed);
-    internal void PressCloseGameForSelfTest() => _close.EmitSignal(BaseButton.SignalName.Pressed);
 
     public override void _Ready()
     {

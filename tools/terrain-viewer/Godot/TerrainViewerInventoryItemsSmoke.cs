@@ -61,7 +61,7 @@ public partial class ViewerToolsApp
             InventoryKey(Key.I);
             await Frames(3);
             Require(InventoryOpen && InventoryActive && _inventoryPanel is not null, "I opened the inventory");
-            var area = _inventoryPanel!.GridAreaForSelfTest;
+            var area = _inventoryPanel!._area;
             Vector2 CellAt(SessionHeroGridItem item) => area.ScreenPointForSelfTest(AreaInventoryGridArea.CellCentre(item.Slot));
             SessionHeroGridItem[] Grid() => session.QueryHeroGrid().Items.Where(item => item.Entity != SessionHeroGrid.GoldEntity).ToArray();
             SessionItemKind? KindOf(string entity) => HeroItemKind(session, entity);
@@ -135,8 +135,8 @@ public partial class ViewerToolsApp
             Require(BarSpells() && _spellPane?.Shown == true, "the Spells button opened the spell pane: " + _gameBarNotice);
             await Frames(3);
             var ranks = session.QueryHeroSpellBook()?.Ranks.ToArray() ?? new int[SpellPaneRules.Colleges];
-            Require(_spellBarView is { Visible: true } bar && bar.ShownCollegesForSelfTest.SequenceEqual(SpellPaneRules.ShownColleges(ranks)),
-                $"the pane lists the colleges with a rank ({string.Join(",", SpellPaneRules.ShownColleges(ranks))}): {string.Join(",", _spellBarView?.ShownCollegesForSelfTest ?? [])}");
+            Require(_spellBarView is { Visible: true } bar && bar.ShownCollegesForSelfTest().SequenceEqual(SpellPaneRules.ShownColleges(ranks)),
+                $"the pane lists the colleges with a rank ({string.Join(",", SpellPaneRules.ShownColleges(ranks))}): {string.Join(",", _spellBarView?.ShownCollegesForSelfTest() ?? [])}");
             _gameBar.SetOn(AreaBarButton.Spells, false);
             BarSpells();
             await Frames(2);

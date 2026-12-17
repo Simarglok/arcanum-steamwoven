@@ -198,15 +198,15 @@ public partial class ViewerToolsApp
         if (_inventoryHost is null || !InventoryView(null).Pc.Any(line => line.Lockpick))
         { GD.Print($"ARC-SKILLS-006 native-smoke pick NONE map={_readyMapName} (no lockpicks in the PC's list)"); return; }
         InventoryKey(Key.I);
-        Require(InventoryOpen && _inventoryPanel!.PickButtonsForSelfTest.Count > 0, "the window lists a Pick a lock button");
+        Require(InventoryOpen && _inventoryPanel!.PickButtonsForSelfTest().Count > 0, "the window lists a Pick a lock button");
         var listed = _inventoryPanel!.ViewForSelfTest!.Pc.First(line => line.Lockpick).Entity;
         // ARC-INPUT-1123: with no action points left on the hero's own subturn, the button's start is refused and the window stays closed.
         if (LockpickActionPointsRefusedSmoke(listed))
         {
             InventoryKey(Key.I);
-            Require(InventoryOpen && _inventoryPanel.PickButtonsForSelfTest.Count > 0, "the window reopened after the refused start");
+            Require(InventoryOpen && _inventoryPanel.PickButtonsForSelfTest().Count > 0, "the window reopened after the refused start");
         }
-        _inventoryPanel.PickButtonsForSelfTest[0].EmitSignal(BaseButton.SignalName.Pressed);
+        _inventoryPanel.PickButtonsForSelfTest()[0].EmitSignal(BaseButton.SignalName.Pressed);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(!InventoryOpen && _lockpickArmed == listed, "the button closed the window and armed the listed lockpicks: " + _portalNotice);
         // ARC-DEV-110 (MIG16 S3): the armed lockpicks are interface mode 16 (item use) over the base: the window closed through the stack

@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 internal sealed partial class SteamwovenColumnSidesView : Control
 {
-    private IReadOnlyList<PixelRect> _black = [];
+    internal IReadOnlyList<PixelRect> _black = [];
     private SteamwovenFullScreenPlan? _shown;
 
     public override void _Ready()
@@ -44,7 +44,4 @@ internal sealed partial class SteamwovenColumnSidesView : Control
     {
         foreach (var rect in _black) DrawRect(new Rect2(rect.X, rect.Y, rect.Width, rect.Height), Colors.Black);
     }
-
-    /// <summary>For the self-test: the black rectangles now drawn.</summary>
-    internal IReadOnlyList<PixelRect> BlackForSelfTest => Visible ? _black : [];
 }

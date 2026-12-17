@@ -48,6 +48,4 @@ public partial class TerrainViewerApp
         return host.Target(session, key) is { Build.Combat: not null } target && AreaLife.Of(session, host, target.Entity) is { } npc
             ? (npc, target.Follower) : null;
     }
-
-    internal AreaHeroGauges? HeroGaugesForSelfTest => _heroGauges;
 }

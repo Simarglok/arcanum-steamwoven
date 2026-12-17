@@ -18,8 +18,6 @@ public partial class TerrainViewerApp
     private protected AreaBarCounterView? _barCountersView;
     private ((GameSessionOwner, long, string?, bool, object?, object?, object?) Stamp, AreaBarCounterLook Look)? _barCountersShown;
 
-    internal AreaBarCounterView? BarCountersForSelfTest => _barCountersView is { Visible: true } ? _barCountersView : null;
-
     /// <summary>Per frame while the bars show (after the weapon parts, whose mode it reads): the two counters.</summary>
     private void SyncBarCounters()
     {

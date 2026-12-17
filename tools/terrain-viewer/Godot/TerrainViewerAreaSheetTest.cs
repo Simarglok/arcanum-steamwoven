@@ -80,68 +80,68 @@ public partial class ViewerToolsApp
             ReplaceAreaSession(owner, AreaRuntimes(), actor.Map.RuntimeMap, _conversationHost?.Rebind(owner));
 
             InventoryKey(Key.C);
-            Require(SheetOpen && WorldModal && WindowPanelsMatchStack && !_worldGate.IsOpen && _sheetPanel!.ViewForSelfTest is { Level: 1, ToNextLevel: 1000, UnspentPoints: 5 },
+            Require(SheetOpen && WorldModal && WindowPanelsMatchStack && !_worldGate.IsOpen && _sheetPanel!._view is { Level: 1, ToNextLevel: 1000, UnspentPoints: 5 },
                 "C opened the sheet (modal)");
-            var text = _sheetPanel!.TextForSelfTest;
+            var text = _sheetPanel!.TextForSelfTest();
             Require(text.StartsWith("half-elf-male | half-elf, male\nLevel 1 | experience 0, 1000 to the next level | unspent points 5", StringComparison.Ordinal)
                 && text.Contains("Dexterity 9 |", StringComparison.Ordinal), "sheet text: " + text);
             Require(GetSelfTestSnapshot().Hud.Contains(" | character sheet open: C closes", StringComparison.Ordinal), "HUD open status");
             // ARC-UI-009: the open sheet opened the hero's editor; + and − on the skills page go through the session's pool.
-            Require(_areaSession.HeroEditorOpen && _sheetPanel.SkillsForSelfTest is { EditorOpen: true, UnspentPoints: 5, Rows.Count: 16 }, "skills page with the editor open");
-            Require(_sheetPanel.SkillTextForSelfTest(0) == "Bow: level 0/20, 0 point(s); next point needs Dexterity 6"
-                && _sheetPanel.SkillHintForSelfTest(0) == "Bow\nDexterity: 6", "bow row and hint: " + _sheetPanel.SkillTextForSelfTest(0));
+            Require(_areaSession.HeroEditorOpen && _sheetPanel!._skillsView is { EditorOpen: true, UnspentPoints: 5, Rows.Count: 16 }, "skills page with the editor open");
+            Require(_sheetPanel!.SkillTextForSelfTest(0) == "Bow: level 0/20, 0 point(s); next point needs Dexterity 6"
+                && _sheetPanel!.SkillHintForSelfTest(0) == "Bow\nDexterity: 6", "bow row and hint: " + _sheetPanel!.SkillTextForSelfTest(0));
             var before = _areaSession.Version.Revision;
-            _sheetPanel.SkillPlusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_areaSession.Version.Revision == before + 1 && _sheetPanel.SkillsForSelfTest is { UnspentPoints: 4 } page && page.Rows[0].Points == 1
-                && _sheetPanel.SkillMessageForSelfTest == "spent 1 point(s)" && _sheetPanel.TextForSelfTest.Contains("unspent points 4", StringComparison.Ordinal),
-                "+ spent a point and rebuilt the sheet: " + _sheetPanel.SkillMessageForSelfTest);
+            _sheetPanel!.SkillPlusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_areaSession.Version.Revision == before + 1 && _sheetPanel!._skillsView is { UnspentPoints: 4 } page && page.Rows[0].Points == 1
+                && _sheetPanel.SkillMessageForSelfTest() == "spent 1 point(s)" && _sheetPanel.TextForSelfTest().Contains("unspent points 4", StringComparison.Ordinal),
+                "+ spent a point and rebuilt the sheet: " + _sheetPanel!.SkillMessageForSelfTest());
+            _sheetPanel!.SkillMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_sheetPanel!._skillsView is { UnspentPoints: 5 } back && back.Rows[0].Points == 0, "− refunded it");
             _sheetPanel.SkillMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SkillsForSelfTest is { UnspentPoints: 5 } back && back.Rows[0].Points == 0, "− refunded it");
-            _sheetPanel.SkillMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SkillMessageForSelfTest == "refused: nothing bought since the sheet opened to refund", "− at the floor: " + _sheetPanel.SkillMessageForSelfTest);
+            Require(_sheetPanel.SkillMessageForSelfTest() == "refused: nothing bought since the sheet opened to refund", "− at the floor: " + _sheetPanel.SkillMessageForSelfTest());
             _sheetPanel.SkillPlusForSelfTest(12).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SkillsForSelfTest!.Rows[12].Points == 1, "+ on a tech row");
+            Require(_sheetPanel._skillsView!.Rows[12].Points == 1, "+ on a tech row");
             // ARC-MAGIC-008: the spells page. College tabs pick the shown college; + learns its next rank and − unlearns it through
             // the pool (the synthetic hero: willpower 8, so rank 2's minimum of 9 refuses); − is disabled at the editor's floor.
-            Require(_sheetPanel.SpellsForSelfTest is { College: 0, Rank: 0, CanLearn: true, CanUnlearn: false, EditorOpen: true }
+            Require(_sheetPanel._spellsView is { College: 0, Rank: 0, CanLearn: true, CanUnlearn: false, EditorOpen: true }
                 && _sheetPanel.SpellTextForSelfTest(0) == "1. College 1 spell 1 (next) | minimum level 1"
-                && _sheetPanel.SpellHintForSelfTest(0) == "College 1 spell 1\nMinimum willpower: 6" && _sheetPanel.SpellMinusForSelfTest.Disabled,
+                && _sheetPanel.SpellHintForSelfTest(0) == "College 1 spell 1\nMinimum willpower: 6" && _sheetPanel._spellMinus.Disabled,
                 "spells page: " + _sheetPanel.SpellTextForSelfTest(0));
             _sheetPanel.CollegeTabForSelfTest(2).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SpellsForSelfTest is { College: 2 } && _sheetPanel.CollegeTabForSelfTest(2).ButtonPressed
+            Require(_sheetPanel._spellsView is { College: 2 } && _sheetPanel.CollegeTabForSelfTest(2).ButtonPressed
                 && !_sheetPanel.CollegeTabForSelfTest(0).ButtonPressed, "a college tab shows its spells");
-            _sheetPanel.SpellPlusForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SpellsForSelfTest is { Rank: 1, CanUnlearn: true, UnspentPoints: 3 } && _sheetPanel.SkillMessageForSelfTest == "learned College 3 spell 1"
-                && _areaSession.QueryHeroSpellBook()!.Ranks[2] == 1, "+ learned rank 1: " + _sheetPanel.SkillMessageForSelfTest);
-            _sheetPanel.SpellPlusForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SkillMessageForSelfTest == "refused: raise Willpower first" && _sheetPanel.SpellsForSelfTest!.Rank == 1,
-                "+ refused for willpower: " + _sheetPanel.SkillMessageForSelfTest);
-            _sheetPanel.SpellMinusForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SpellsForSelfTest is { Rank: 0, CanUnlearn: false, UnspentPoints: 4 } && _sheetPanel.SkillMessageForSelfTest == "unlearned College 3 spell 1"
-                && _sheetPanel.SpellMinusForSelfTest.Disabled, "− unlearned it: " + _sheetPanel.SkillMessageForSelfTest);
+            _sheetPanel._spellPlus.EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_sheetPanel._spellsView is { Rank: 1, CanUnlearn: true, UnspentPoints: 3 } && _sheetPanel.SkillMessageForSelfTest() == "learned College 3 spell 1"
+                && _areaSession.QueryHeroSpellBook()!.Ranks[2] == 1, "+ learned rank 1: " + _sheetPanel.SkillMessageForSelfTest());
+            _sheetPanel._spellPlus.EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_sheetPanel.SkillMessageForSelfTest() == "refused: raise Willpower first" && _sheetPanel._spellsView!.Rank == 1,
+                "+ refused for willpower: " + _sheetPanel.SkillMessageForSelfTest());
+            _sheetPanel._spellMinus.EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_sheetPanel._spellsView is { Rank: 0, CanUnlearn: false, UnspentPoints: 4 } && _sheetPanel.SkillMessageForSelfTest() == "unlearned College 3 spell 1"
+                && _sheetPanel._spellMinus.Disabled, "− unlearned it: " + _sheetPanel.SkillMessageForSelfTest());
             // ARC-UI-034: the stats page's + and − on charisma (row 9) through the same pool, down to the opening.
             _sheetPanel.StatPlusForSelfTest(9).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.StatsForSelfTest is { UnspentPoints: 3 } stats && stats.Rows[9] is { Stat: CharacterStat.Charisma, Value: 9, FloorValue: 8 }
-                && _sheetPanel.SkillMessageForSelfTest == "spent 1 point(s)", "stat + bought charisma: " + _sheetPanel.SkillMessageForSelfTest);
+            Require(_sheetPanel._statsView is { UnspentPoints: 3 } stats && stats.Rows[9] is { Stat: CharacterStat.Charisma, Value: 9, FloorValue: 8 }
+                && _sheetPanel.SkillMessageForSelfTest() == "spent 1 point(s)", "stat + bought charisma: " + _sheetPanel.SkillMessageForSelfTest());
             _sheetPanel.StatMinusForSelfTest(9).EmitSignal(BaseButton.SignalName.Pressed);
             _sheetPanel.StatMinusForSelfTest(9).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.StatsForSelfTest is { UnspentPoints: 4 } && _areaSession.QueryHero()!.Stats[(int)CharacterStat.Charisma] == 8
-                && _sheetPanel.SkillMessageForSelfTest == "refused: nothing bought since the sheet opened to refund", "stat − to the opening: " + _sheetPanel.SkillMessageForSelfTest);
+            Require(_sheetPanel._statsView is { UnspentPoints: 4 } && _areaSession.QueryHero()!.Stats[(int)CharacterStat.Charisma] == 8
+                && _sheetPanel.SkillMessageForSelfTest() == "refused: nothing bought since the sheet opened to refund", "stat − to the opening: " + _sheetPanel.SkillMessageForSelfTest());
             // ARC-DEV-111: the Inventory key is the original's global key (it replaces the open sheet); the logbook test covers the move.
             // A session change rebuilds the open sheet.
             var item = new SessionEffectDefinition(120, [new EffectChange(EffectAttributeKind.Stat, 0, EffectChangeOperator.Add, 2)]);
             Require(_areaSession.AddHeroEffect(_areaSession.Version, item, EffectCause.Item).Failure == GameSessionFailure.None, "add an item effect");
             SyncAreaSheet();
-            Require(_sheetPanel.TextForSelfTest.Contains("Strength 10 (raised by effects)", StringComparison.Ordinal), "rebuilt sheet: " + _sheetPanel.TextForSelfTest);
+            Require(_sheetPanel.TextForSelfTest().Contains("Strength 10 (raised by effects)", StringComparison.Ordinal), "rebuilt sheet: " + _sheetPanel.TextForSelfTest());
             InventoryKey(Key.C);
             Require(!SheetOpen && !WorldModal && !_worldGate.IsOpen, "C closed the sheet and quarantined the click guards");
             Require(!_areaSession.HeroEditorOpen, "closing the sheet closed the editor");
             // Reopened: the tech point bought before is the new floor.
             InventoryKey(Key.C);
             _sheetPanel.SkillMinusForSelfTest(12).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SkillsForSelfTest!.Rows[12] is { Points: 1, FloorPoints: 1 } && _sheetPanel.SkillMessageForSelfTest == "refused: nothing bought since the sheet opened to refund",
+            Require(_sheetPanel._skillsView!.Rows[12] is { Points: 1, FloorPoints: 1 } && _sheetPanel.SkillMessageForSelfTest() == "refused: nothing bought since the sheet opened to refund",
                 "the reopened editor's floor holds the bought point");
-            Require(_sheetPanel.SpellsForSelfTest is { College: 2 }, "the shown college is kept between opens");
+            Require(_sheetPanel._spellsView is { College: 2 }, "the shown college is kept between opens");
             InventoryKey(Key.C);
             // Controller pulses through the production pulse route: confirm presses the close button, cancel closes.
             static GamepadLab.Core.IntentFrame Pulse(bool confirm, bool cancel) =>

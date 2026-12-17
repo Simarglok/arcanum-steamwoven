@@ -136,7 +136,7 @@ public partial class ViewerToolsApp
             // The original Inventory key opens the window (modal) and closes it again; Escape closes it too.
             InventoryKey(Key.I);
             Require(InventoryOpen && WorldModal && WindowPanelsMatchStack && _inventoryPanel!.ViewForSelfTest!.Pc.Count == 1 && _inventoryPanel.Holder is null, "I opened the window");
-            Require(_inventoryPanel!.PcTextForSelfTest.Contains("name unavailable] (food, weight 1)", StringComparison.Ordinal), "the PC's list names the item: " + _inventoryPanel.PcTextForSelfTest);
+            Require(_inventoryPanel!.PcTextForSelfTest().Contains("name unavailable] (food, weight 1)", StringComparison.Ordinal), "the PC's list names the item: " + _inventoryPanel!.PcTextForSelfTest());
             HoverAtForSelfTest(point);
             Require(HoverActionForSelfTest == AreaHoverAction.None && HoverCursorForSelfTest == Godot.Input.CursorShape.Arrow, "the modal window hides the hover");
             InventoryKey(Key.I);
@@ -162,51 +162,51 @@ public partial class ViewerToolsApp
             Require(HoverActionForSelfTest == AreaHoverAction.Loot, "dead NPC within reach: " + HoverActionForSelfTest);
             _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = point, GlobalPosition = point });
             for (var i = 0; i < 40 && !InventoryOpen; i++) SelfTestAreaFrame();
-            Require(InventoryOpen && WindowPanelsMatchStack && _inventoryPanel!.Holder == "syn:body" && _inventoryPanel.TakeButtonsForSelfTest.Count == 3, "the press opened the body to loot");
-            _inventoryPanel!.TakeButtonsForSelfTest[0].EmitSignal(BaseButton.SignalName.Pressed);
+            Require(InventoryOpen && WindowPanelsMatchStack && _inventoryPanel!.Holder == "syn:body" && _inventoryPanel.TakeButtonsForSelfTest().Count == 3, "the press opened the body to loot");
+            _inventoryPanel!.TakeButtonsForSelfTest()[0].EmitSignal(BaseButton.SignalName.Pressed);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(_areaSession.QueryPcInventory().Count == 2 && _inventoryPanel.ViewForSelfTest!.Loot.Count == 2 && !_inventoryPanel.TakeAllForSelfTest.Disabled,
-                "the take button moved the item: " + _inventoryPanel.MessageForSelfTest);
-            Require(_inventoryPanel.MessageForSelfTest.StartsWith("took ", StringComparison.Ordinal), "window message " + _inventoryPanel.MessageForSelfTest);
+            Require(_areaSession.QueryPcInventory().Count == 2 && _inventoryPanel!.ViewForSelfTest!.Loot.Count == 2 && !_inventoryPanel._takeAll.Disabled,
+                "the take button moved the item: " + _inventoryPanel!.MessageForSelfTest());
+            Require(_inventoryPanel!.MessageForSelfTest().StartsWith("took ", StringComparison.Ordinal), "window message " + _inventoryPanel!.MessageForSelfTest());
             var quantity = await QuantityForSelfTestAsync(host);
             // ARC-SKILLS-005: a healing line gets a use button that runs the heal through the app; the synthetic line names no item
             // the host knows (and this session has no hero), so the app finds no healing item and reports it.
             // ARC-UI-025: the Use button runs the original's item use; the synthetic item has no use facts the host knows.
-            _inventoryPanel.Render(new AreaInventoryView([new("syn:item", "bandage") { Healing = true, Usable = true }, new("syn:listed", "sword")], null, null, []), null);
-            Require(_inventoryPanel.UseButtonsForSelfTest.Count == 1 && _inventoryPanel.DropButtonsForSelfTest.Count == 2, "one use button for the one usable line, a drop button per line");
-            _inventoryPanel.UseButtonsForSelfTest[0].EmitSignal(BaseButton.SignalName.Pressed);
+            _inventoryPanel!.Render(new AreaInventoryView([new("syn:item", "bandage") { Healing = true, Usable = true }, new("syn:listed", "sword")], null, null, []), null);
+            Require(_inventoryPanel.UseButtonsForSelfTest().Count == 1 && _inventoryPanel.DropButtonsForSelfTest().Count == 2, "one use button for the one usable line, a drop button per line");
+            _inventoryPanel.UseButtonsForSelfTest()[0].EmitSignal(BaseButton.SignalName.Pressed);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(_inventoryStatus.EndsWith("'s use facts do not read here", StringComparison.Ordinal) && _inventoryPanel.UseButtonsForSelfTest.Count == 0,
+            Require(_inventoryStatus.EndsWith("'s use facts do not read here", StringComparison.Ordinal) && _inventoryPanel.UseButtonsForSelfTest().Count == 0,
                 "the use button ran the app's use: " + _inventoryStatus);
             // ARC-SKILLS-006: a lockpick line gets a Pick a lock button; lockpicks the host does not know are refused and the window stays.
             _inventoryPanel.Render(new AreaInventoryView([new("syn:picks", "lockpicks") { Lockpick = true }], null, null, []), null);
-            Require(_inventoryPanel.PickButtonsForSelfTest.Count == 1 && _inventoryPanel.UseButtonsForSelfTest.Count == 0, "one pick button for the one lockpick line");
-            _inventoryPanel.PickButtonsForSelfTest[0].EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_inventoryPanel.PickButtonsForSelfTest().Count == 1 && _inventoryPanel.UseButtonsForSelfTest().Count == 0, "one pick button for the one lockpick line");
+            _inventoryPanel.PickButtonsForSelfTest()[0].EmitSignal(BaseButton.SignalName.Pressed);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(InventoryOpen && _lockpickArmed is null && _inventoryStatus == "not used: not lockpicks the hero holds", "unknown lockpicks: " + _inventoryStatus);
             // ARC-SKILLS-007: a damaged line gets a Repair button; an item without a known condition is not repaired.
             _inventoryPanel.Render(new AreaInventoryView([new("syn:worn", "sword") { Repairable = true }], null, null, []), null);
-            Require(_inventoryPanel.RepairButtonsForSelfTest.Count == 1, "one repair button for the one damaged line");
-            _inventoryPanel.RepairButtonsForSelfTest[0].EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_inventoryPanel.RepairButtonsForSelfTest().Count == 1, "one repair button for the one damaged line");
+            _inventoryPanel.RepairButtonsForSelfTest()[0].EmitSignal(BaseButton.SignalName.Pressed);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(InventoryOpen && _inventoryStatus == "not repaired: no condition for this item", "unknown item: " + _inventoryStatus);
             // ARC-UI-015: a doll slot with an item gets a take-off button and a wearable line a wear button per slot; this session has no
             // hero, so the app's wear finds no wear values and its take-off no hero.
             _inventoryPanel.Render(new AreaInventoryView([new("syn:ring", "ring") { WearSlots = [EquipmentSlot.Ring1, EquipmentSlot.Ring2] }], null, null, [])
                 { Doll = [new(EquipmentSlot.Shield, "syn:torch", "torch"), new(EquipmentSlot.Helmet, null, null)] }, null);
-            Require(_inventoryPanel.WearButtonsForSelfTest.Count == 2 && _inventoryPanel.TakeOffButtonsForSelfTest.Count == 1
-                && _inventoryPanel.DollTextForSelfTest.Contains("shield: torch", StringComparison.Ordinal), "two ring wear buttons, one take-off button: " + _inventoryPanel.DollTextForSelfTest);
-            _inventoryPanel.WearButtonsForSelfTest[1].EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_inventoryPanel.WearButtonsForSelfTest().Count == 2 && _inventoryPanel.TakeOffButtonsForSelfTest().Count == 1
+                && _inventoryPanel.DollTextForSelfTest().Contains("shield: torch", StringComparison.Ordinal), "two ring wear buttons, one take-off button: " + _inventoryPanel.DollTextForSelfTest());
+            _inventoryPanel.WearButtonsForSelfTest()[1].EmitSignal(BaseButton.SignalName.Pressed);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(InventoryOpen && _inventoryStatus.StartsWith("not worn: ", StringComparison.Ordinal) && _inventoryStatus.EndsWith("has no wear values here", StringComparison.Ordinal),
                 "the wear button ran the app's wear: " + _inventoryStatus);
             _inventoryPanel.Render(new AreaInventoryView([], null, null, []) { Doll = [new(EquipmentSlot.Shield, "syn:torch", "torch")] }, null);
-            _inventoryPanel.TakeOffButtonsForSelfTest[0].EmitSignal(BaseButton.SignalName.Pressed);
+            _inventoryPanel.TakeOffButtonsForSelfTest()[0].EmitSignal(BaseButton.SignalName.Pressed);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(InventoryOpen && _inventoryStatus == "not taken off: no hero", "the take-off button ran the app's take-off: " + _inventoryStatus);
             // ARC-UI-019: a press on a grid item holds it and its release on another cell asks the app for the move; this item is unknown here.
             _inventoryPanel.Render(new AreaInventoryView([], null, null, []) { Grid = [new("syn:box", 0, 2, 1, "box")] }, null);
-            var area = _inventoryPanel.GridAreaForSelfTest;
+            var area = _inventoryPanel._area;
             area.PressAt(AreaInventoryGridArea.CellCentre(1));
             Require(area.Held == new AreaInventoryHeld("syn:box", null, 1), "the press holds the box with its grab offset");
             area.ReleaseAt(AreaInventoryGridArea.CellCentre(16));
@@ -242,25 +242,25 @@ public partial class ViewerToolsApp
         async Task Frame() => await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         var panel = _inventoryPanel!;
         var session = _areaSession!;
-        Button Take(string entity) => panel.TakeButtonsForSelfTest[panel.ViewForSelfTest!.Loot.ToList().FindIndex(line => line.Entity == entity)];
+        Button Take(string entity) => panel.TakeButtonsForSelfTest()[panel.ViewForSelfTest!.Loot.ToList().FindIndex(line => line.Entity == entity)];
         Require(panel.ViewForSelfTest!.Loot.Any(line => line.Entity == "syn:coins" && line.Text.EndsWith(" ×7", StringComparison.Ordinal) && line.Units == 7),
             "the gold pile shows its coins");
         // The arrows: keypad 1 then 5 is clamped to 12, Backspace leaves 1, +1 makes 2, Enter takes 2.
         Take("syn:arrows").EmitSignal(BaseButton.SignalName.Pressed);
         await Frame();
-        Require(panel.Asking && panel.QuantityForSelfTest == new QuantityBar(0, 12) && panel.TakeAllForSelfTest.Disabled && panel.GridAreaForSelfTest.Blocked,
+        Require(panel.Asking && panel._bar == new QuantityBar(0, 12) && panel._takeAll.Disabled && panel._area.Blocked,
             "the take asks with the rest of the window inert: " + _inventoryStatus);
         // ARC-DEV-110 (MIG16 S3): the question is interface mode 13 over the inventory window, which keeps its window.
         Require(TargetModeOpen(InterfaceMode.QuantityPicker) && TargetsMatchStack && InventoryOpen && WindowPanelsMatchStack && _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker
             && CursorMode == AreaCursorMode.Window, "the question is mode 13 over the inventory: " + StackText());
         InventoryKey(Key.Kp1); InventoryKey(Key.Kp5);
-        Require(panel.QuantityForSelfTest!.Value.Count == 12, "15 is clamped to the stack: " + panel.QuantityTextForSelfTest);
+        Require(panel._bar!.Value.Count == 12, "15 is clamped to the stack: " + panel.QuantityTextForSelfTest());
         InventoryKey(Key.Backspace);
-        panel.QuantityButtonsForSelfTest[1].EmitSignal(BaseButton.SignalName.Pressed);
+        panel.QuantityButtonsForSelfTest()[1].EmitSignal(BaseButton.SignalName.Pressed);
         await Frame();
-        Require(panel.QuantityForSelfTest!.Value.Count == 2, "Backspace then +1: " + panel.QuantityTextForSelfTest);
+        Require(panel._bar!.Value.Count == 2, "Backspace then +1: " + panel.QuantityTextForSelfTest());
         InventoryKey(Key.Key1);
-        Require(panel.QuantityForSelfTest!.Value.Count == 2, "a main-row digit does nothing (QW4)");
+        Require(panel._bar!.Value.Count == 2, "a main-row digit does nothing (QW4)");
         InventoryKey(Key.Enter);
         var hero = LastQuantityMoveForSelfTest?.Item;
         Require(InventoryOpen && !panel.Asking && LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && session.QueryAmmo("syn:arrows")?.Units == 10
@@ -270,17 +270,17 @@ public partial class ViewerToolsApp
         // The coins: I cancels (the window stays; Escape would open the menu, which closes the window with the question); All then Accept asks the session, which has no hero to hold gold.
         Take("syn:coins").EmitSignal(BaseButton.SignalName.Pressed);
         await Frame();
-        Require(panel.QuantityForSelfTest == new QuantityBar(0, 7), "the coins ask");
+        Require(panel._bar == new QuantityBar(0, 7), "the coins ask");
         InventoryKey(Key.I);
-        Require(InventoryOpen && !panel.Asking && _inventoryStatus.StartsWith("nothing moved", StringComparison.Ordinal) && !panel.TakeAllForSelfTest.Disabled,
+        Require(InventoryOpen && !panel.Asking && _inventoryStatus.StartsWith("nothing moved", StringComparison.Ordinal) && !panel._takeAll.Disabled,
             "I cancelled the question only: " + _inventoryStatus);
         Require(!TargetModeOpen(InterfaceMode.QuantityPicker) && TargetsMatchStack && WindowPanelsMatchStack, "Cancel left mode 13: " + StackText());
         Take("syn:coins").EmitSignal(BaseButton.SignalName.Pressed);
         await Frame();
-        panel.QuantityButtonsForSelfTest[0].EmitSignal(BaseButton.SignalName.Pressed);
+        panel.QuantityButtonsForSelfTest()[0].EmitSignal(BaseButton.SignalName.Pressed);
         await Frame();
-        Require(panel.QuantityForSelfTest!.Value.Count == 7, "All");
-        panel.QuantityButtonsForSelfTest[3].EmitSignal(BaseButton.SignalName.Pressed);
+        Require(panel._bar!.Value.Count == 7, "All");
+        panel.QuantityButtonsForSelfTest()[3].EmitSignal(BaseButton.SignalName.Pressed);
         await Frame();
         Require(LastQuantityMoveForSelfTest is { Failure: GameSessionFailure.GoldUnavailable } && session.QueryNpcGold("syn:body") == 7,
             "no hero holds gold: " + _inventoryStatus);
@@ -288,15 +288,15 @@ public partial class ViewerToolsApp
         // The taken arrows: a drop asks; 1 lies on the actor's tile and 1 stays.
         var line = panel.ViewForSelfTest!.Pc.ToList().FindIndex(entry => entry.Entity == hero);
         Require(line >= 0 && panel.ViewForSelfTest.Pc[line].Units == 2, "the hero's stack is listed with its units");
-        panel.DropButtonsForSelfTest[line].EmitSignal(BaseButton.SignalName.Pressed);
+        panel.DropButtonsForSelfTest()[line].EmitSignal(BaseButton.SignalName.Pressed);
         await Frame();
-        Require(panel.QuantityForSelfTest == new QuantityBar(0, 2), "the drop asks: " + _inventoryStatus);
+        Require(panel._bar == new QuantityBar(0, 2), "the drop asks: " + _inventoryStatus);
         InventoryKey(Key.Kp1); InventoryKey(Key.KpEnter);
         var dropped = LastQuantityMoveForSelfTest?.Item;
         Require(LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && session.QueryAmmo(hero!)?.Units == 1 && dropped is not null
             && session.QueryPlacedItems().Any(item => item.Entity == dropped) && session.QueryAmmo(dropped)?.Units == 1, "one arrow dropped: " + _inventoryStatus);
         // The header's ammunition counts are the hero's (QueryHeroAmmo); this session has no hero, so they stay 0.
-        Require(panel.HeaderForSelfTest.Contains("| arrows 0 | bullets 0 | charges 0 | fuel 0", StringComparison.Ordinal), "the header's counts: " + panel.HeaderForSelfTest);
+        Require(panel.HeaderForSelfTest().Contains("| arrows 0 | bullets 0 | charges 0 | fuel 0", StringComparison.Ordinal), "the header's counts: " + panel.HeaderForSelfTest());
         GD.Print($"ARC-UI-029 self-test quantity took=2 cancelled=1 gold={gold} dropped=1");
         return "quantity window (take 2 of 12 arrows by keypad and buttons, I cancel, gold without a hero, drop 1 of 2)";
     }
@@ -394,16 +394,16 @@ public partial class ViewerToolsApp
                     lootDragged |= await LootArtForSmoke(lootArt == 0, !scripted && !lootDragged);
                     lootArt++;
                 }
-                _inventoryPanel!.TakeAllForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+                _inventoryPanel!._takeAll.EmitSignal(BaseButton.SignalName.Pressed);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 looted += _areaSession.QueryPcInventory().Count - before; left += _inventoryPanel.ViewForSelfTest!.Loot.Count;
                 // The printed line follows " — " in the message; its text is not logged.
                 if (scripted) { Require(_inventoryStatus.Contains(" — ", StringComparison.Ordinal), "the amulet's script printed its line"); printed++; }
-                if (_inventoryPanel.ArtMode && _inventoryPanel.GridAreaForSelfTest.LootLook)
+                if (_inventoryPanel.ArtMode && _inventoryPanel._area.LootLook)
                 {
                     // ARC-UI-054: a message keeps the frame's scale; the round view shows the game view around the PC (IW33); on the first
                     // body a left release in it closes the window (IW34).
-                    var grid = _inventoryPanel.GridAreaForSelfTest; var shown = _inventoryPanel.ViewForSelfTest!;
+                    var grid = _inventoryPanel._area; var shown = _inventoryPanel.ViewForSelfTest!;
                     _inventoryPanel.Render(shown, null); var quiet = grid.FrameScale;
                     _inventoryPanel.Render(shown, "took 9 item(s) and a line long enough to reach past the window's right edge, cut there");
                     Require(grid.FrameScale == quiet, $"a message kept the loot frame's scale ({quiet} → {grid.FrameScale})");
@@ -435,16 +435,16 @@ public partial class ViewerToolsApp
             var dragged = 0;
             if (_areaSession.QueryHero() is not null)
             {
-                Require(view.Doll.Count == 9 && view.Carry is not null && _inventoryPanel.HeaderForSelfTest.Contains("encumbrance level", StringComparison.Ordinal), "the doll and weight line");
+                Require(view.Doll.Count == 9 && view.Carry is not null && _inventoryPanel.HeaderForSelfTest().Contains("encumbrance level", StringComparison.Ordinal), "the doll and weight line");
                 foreach (var slot in view.Doll.Where(slot => slot.Entity is not null).ToArray())
                 {
-                    var button = _inventoryPanel.TakeOffButtonsForSelfTest.First(b => b.Text.StartsWith($"Take off ({AreaInventoryHost.SlotName(slot.Slot)})", StringComparison.Ordinal));
+                    var button = _inventoryPanel.TakeOffButtonsForSelfTest().First(b => b.Text.StartsWith($"Take off ({AreaInventoryHost.SlotName(slot.Slot)})", StringComparison.Ordinal));
                     button.EmitSignal(BaseButton.SignalName.Pressed);
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     Require(_areaSession.QueryEquipment().Worn.All(w => w.Slot != slot.Slot) && _inventoryStatus.StartsWith("took off ", StringComparison.Ordinal), "take off: " + _inventoryStatus);
-                    var target = _inventoryPanel.WearTargetsForSelfTest.ToList().IndexOf((slot.Entity!, slot.Slot));
+                    var target = _inventoryPanel.WearTargetsForSelfTest().ToList().IndexOf((slot.Entity!, slot.Slot));
                     Require(target >= 0, $"a wear button for {slot.Entity} in {slot.Slot}");
-                    var wear = _inventoryPanel.WearButtonsForSelfTest[target];
+                    var wear = _inventoryPanel.WearButtonsForSelfTest()[target];
                     wear.EmitSignal(BaseButton.SignalName.Pressed);
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     Require(_areaSession.QueryEquipment().Worn.Any(w => w.Slot == slot.Slot && w.Entity == slot.Entity) && _inventoryStatus.StartsWith("wore ", StringComparison.Ordinal), "wear: " + _inventoryStatus);
@@ -491,7 +491,7 @@ public partial class ViewerToolsApp
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("AREA_INVENTORY_SMOKE " + why); }
         var panel = _inventoryPanel!;
-        var area = panel.GridAreaForSelfTest;
+        var area = panel._area;
         var view = panel.ViewForSelfTest!;
         Require(panel.ArtMode && area.LootLook && area.Look is { } look && AreaLootArtLayout.ArtNumbers.All(look.Art.ContainsKey), "the loot window shows the original look");
         Require(view.HolderImage is { } image && area.Look!.Art.ContainsKey(image), $"the body's image {view.HolderImage?.ToString() ?? "none"} reads");
@@ -529,17 +529,17 @@ public partial class ViewerToolsApp
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("AREA_INVENTORY_SMOKE " + why); }
         var panel = _inventoryPanel!;
-        Require(panel.ArtMode && panel.GridAreaForSelfTest.Look is { } look && AreaInventoryArtLayout.ArtNumbers.All(look.Art.ContainsKey),
+        Require(panel.ArtMode && panel._area.Look is { } look && AreaInventoryArtLayout.ArtNumbers.All(look.Art.ContainsKey),
             "the original look shows with every window art");
         var view = panel.ViewForSelfTest!;
         var items = view.Grid.Select(item => item.Entity).Concat(view.Doll.Where(slot => slot.Entity is not null).Select(slot => slot.Entity!)).ToArray();
-        var drawn = items.Count(item => panel.GridAreaForSelfTest.Look!.ItemArt(item) is not null);
+        var drawn = items.Count(item => panel._area.Look!.ItemArt(item) is not null);
         Require(items.Length > 0 && drawn == items.Length, $"every item's inventory art reads ({drawn}/{items.Length})");
-        var lines = panel.GridAreaForSelfTest.Look!.Texts.Lines(view.Carry, view.Speed);
+        var lines = panel._area.Look!.Texts.Lines(view.Carry, view.Speed);
         Require(lines.All(line => line.Length > 0), "the weight, encumbrance and speed lines: " + string.Join(" | ", lines));
         GD.Print($"ARC-UI-051 native-smoke inventory-art PASS art={AreaInventoryArtLayout.ArtNumbers.Distinct().Count()} items={drawn}/{items.Length} lines=\"{string.Join(" | ", lines)}\"");
         // ARC-UI-055: every grid item takes its inventory art's cells (0x461780), and the kit holds at least one item larger than a cell.
-        var sized = view.Grid.Select(item => (item, art: panel.GridAreaForSelfTest.Look!.ItemArt(item.Entity)!))
+        var sized = view.Grid.Select(item => (item, art: panel._area.Look!.ItemArt(item.Entity)!))
             .Select(pair => (pair.item, cells: Arcanum.Simulation.Items.InventoryGridRules.CellsOf(((uint)pair.art.GetWidth(), (uint)pair.art.GetHeight())))).ToArray();
         var wrong = sized.Where(pair => pair.cells != (pair.item.Width, pair.item.Height)).Select(pair => $"{pair.item.Entity} {pair.item.Width}x{pair.item.Height} art {pair.cells}").ToArray();
         Require(wrong.Length == 0, "grid items take their art's cells: " + string.Join("; ", wrong));
@@ -553,7 +553,7 @@ public partial class ViewerToolsApp
     private async Task<(int Dragged, AreaInventoryView View)> DragForSmoke(AreaInventoryView view)
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("AREA_INVENTORY_SMOKE " + why); }
-        var area = _inventoryPanel!.GridAreaForSelfTest;
+        var area = _inventoryPanel!._area;
         var session = _areaSession!;
         int? Free() => Enumerable.Range(0, Arcanum.Session.SessionHeroGrid.Slots).Cast<int?>().FirstOrDefault(cell => AreaInventoryDrag.ItemAt(_inventoryPanel.ViewForSelfTest!.Grid, cell!.Value) is null);
         // The first cell where a rectangle of the given size lies inside the grid and meets no item (the pile's art may give it more than one cell).
@@ -596,7 +596,7 @@ public partial class ViewerToolsApp
                 Require(area.Held is not null, "the press holds the gold pile");
                 area.ReleaseAt(AreaInventoryGridArea.IconCentre(AreaInventoryIcon.Drop));
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(_inventoryPanel.QuantityForSelfTest == new QuantityBar(0, coins), "the gold drop asks: " + _inventoryStatus);
+                Require(_inventoryPanel._bar == new QuantityBar(0, coins), "the gold drop asks: " + _inventoryStatus);
                 InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
                 var coin = LastQuantityMoveForSelfTest?.Item;
                 var lying = session.QueryPlacedItems().FirstOrDefault(item => item.Entity == coin);
@@ -628,7 +628,7 @@ public partial class ViewerToolsApp
     private async Task StillPointerForSmoke()
     {
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-035 native-smoke inventory-still FAIL " + why); throw new InvalidOperationException("AREA_INVENTORY_SMOKE " + why); } }
-        var area = _inventoryPanel!.GridAreaForSelfTest;
+        var area = _inventoryPanel!._area;
         var view = _inventoryPanel.ViewForSelfTest!;
         if (view.Grid.FirstOrDefault() is not { } item) { GD.Print("ARC-UI-035 native-smoke inventory-still SKIP the grid is empty"); return; }
         var bars = _gameBarForSelfTest;
@@ -641,8 +641,8 @@ public partial class ViewerToolsApp
             area.StillAt(AreaInventoryGridArea.CellCentre(item.Slot));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var log = _gameBarPanel!.MessageLog;
-            Require(_hotkeyDescriptionsForSelfTest == described + 1 && log.ShownKindForSelfTest == AreaMessageKind.Item, $"the still pointer drew {item.Entity}'s item window: {log.ShownKindForSelfTest}");
-            Require(log.IconForSelfTest is not null && log.DrawnTextsForSelfTest == ItemWindowTextsForSelfTest && ItemWindowLinesForSelfTest is { Weight.Length: > 0 }, $"the window shows the type icon, the name and the lines (icon {log.IconForSelfTest is not null}, texts {log.DrawnTextsForSelfTest})");
+            Require(_hotkeyDescriptionsForSelfTest == described + 1 && log.ShownKindForSelfTest() == AreaMessageKind.Item, $"the still pointer drew {item.Entity}'s item window: {log.ShownKindForSelfTest()}");
+            Require(log.IconForSelfTest() is not null && log.DrawnTextsForSelfTest() == ItemWindowTextsForSelfTest && ItemWindowLinesForSelfTest is { Weight.Length: > 0 }, $"the window shows the type icon, the name and the lines (icon {log.IconForSelfTest() is not null}, texts {log.DrawnTextsForSelfTest()})");
             area.StillAt(AreaInventoryGridArea.CellCentre(item.Slot));
             Require(_hotkeyDescriptionsForSelfTest == described + 1, "resting on the same item again draws nothing new");
             // ARC-UI-2766 (FR-ITEM-003, FR-ITEM-008): the hero's gold pile is named by the gold prototype (no "[Gold: unnamed]") and shows the hero's coins.
@@ -650,7 +650,7 @@ public partial class ViewerToolsApp
             {
                 area.StillAt(AreaInventoryGridArea.CellCentre(pile.Slot));
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                var shown = log.ShownTextForSelfTest;
+                var shown = log.ShownTextForSelfTest();
                 var coins = _areaSession!.QueryGold();
                 Require(!shown.Contains("unnamed", StringComparison.OrdinalIgnoreCase) && ItemWindowLinesForSelfTest is { } goldLines
                     && goldLines.Second.EndsWith(": " + coins.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal),
@@ -658,8 +658,8 @@ public partial class ViewerToolsApp
             }
             int? free = Enumerable.Range(0, Arcanum.Session.SessionHeroGrid.Slots).Cast<int?>().FirstOrDefault(cell => AreaInventoryDrag.ItemAt(view.Grid, cell!.Value) is null);
             if (free is { } cell) area.StillAt(AreaInventoryGridArea.CellCentre(cell));
-            Require(log.ShownKindForSelfTest == AreaMessageKind.Item, "resting on a free cell keeps the description");
-            GD.Print($"ARC-UI-035 native-smoke inventory-still PASS item={item.Entity} colour={log.FirstTextColourForSelfTest.ToHtml(false)} free={(free is null ? "-" : free)}");
+            Require(log.ShownKindForSelfTest() == AreaMessageKind.Item, "resting on a free cell keeps the description");
+            GD.Print($"ARC-UI-035 native-smoke inventory-still PASS item={item.Entity} colour={log.FirstTextColourForSelfTest().ToHtml(false)} free={(free is null ? "-" : free)}");
         }
         finally
         {
@@ -674,7 +674,7 @@ public partial class ViewerToolsApp
     private async Task<AreaInventoryView> DropAndUseForSmoke()
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("AREA_INVENTORY_SMOKE " + why); }
-        var area = _inventoryPanel!.GridAreaForSelfTest;
+        var area = _inventoryPanel!._area;
         var session = _areaSession!;
         var view = _inventoryPanel.ViewForSelfTest!;
         if (view.Doll.FirstOrDefault(slot => slot.Entity is not null) is { } worn)
@@ -770,9 +770,9 @@ public partial class ViewerToolsApp
         var stack = session.QueryHeroAmmo().First(entry => entry.Units >= 2);
         var line = panel.ViewForSelfTest!.Pc.ToList().FindIndex(entry => entry.Entity == stack.Entity);
         Require(line >= 0 && panel.ViewForSelfTest.Pc[line].Units == stack.Units, "the hero's stack is listed with its units");
-        panel.DropButtonsForSelfTest[line].EmitSignal(BaseButton.SignalName.Pressed);
+        panel.DropButtonsForSelfTest()[line].EmitSignal(BaseButton.SignalName.Pressed);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(panel.QuantityForSelfTest == new QuantityBar(0, stack.Units), "the drop asks: " + _inventoryStatus);
+        Require(panel._bar == new QuantityBar(0, stack.Units), "the drop asks: " + _inventoryStatus);
         // ARC-UI-1884 (QW3): with the bars up and the pane's art read, the original's pane in the bottom strip shows the question (background, five buttons,
         // the kind's icon, the count "0"); its buttons step the count as the window's do (up, down), and the diagnostic row is not drawn.
         var barForSelfTest = _gameBarForSelfTest;
@@ -782,9 +782,9 @@ public partial class ViewerToolsApp
         if (_gameBarPanel is { Visible: true } && Art(QuantityPaneRules.BackgroundArt) is not null)
         {
             var pane = QuantityPaneForSelfTest;
-            Require(pane is not null && pane.BackgroundForSelfTest is not null, "the quantity pane draws its background art 298");
+            Require(pane is not null && pane.BackgroundForSelfTest() is not null, "the quantity pane draws its background art 298");
             Require(QuantityPaneRules.Buttons.All(button => Art(button.Art) is null || pane!.ButtonArtForSelfTest(button.Action) is not null), "the pane's buttons draw their art");
-            GD.Print($"ARC-UI-1884 native-smoke quantity pane icon={(pane!.IconForSelfTest is { } icon ? $"{icon.GetWidth()}x{icon.GetHeight()}" : "none")} count={pane.CountTextForSelfTest}");
+            GD.Print($"ARC-UI-1884 native-smoke quantity pane icon={(pane!.IconForSelfTest() is { } icon ? $"{icon.GetWidth()}x{icon.GetHeight()}" : "none")} count={pane!.CountTextForSelfTest()}");
             // ARC_AREA_WINDOW_CAPTURE=PREFIX saves the viewport with the pane (PREFIX-quantity-pane.png) and with the diagnostic row it replaces (PREFIX-quantity-row.png); local, never in git.
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_WINDOW_CAPTURE") is { Length: > 0 } capture)
             {
@@ -808,9 +808,9 @@ public partial class ViewerToolsApp
             }
             var pressed = QuantityPanePressesForSelfTest;
             QuantityPaneReleased(QuantityPaneAction.Up, true);
-            Require(panel.QuantityForSelfTest == new QuantityBar(1, stack.Units) && QuantityPanePressesForSelfTest == pressed + 1, "the pane's up button adds one");
+            Require(panel._bar == new QuantityBar(1, stack.Units) && QuantityPanePressesForSelfTest == pressed + 1, "the pane's up button adds one");
             QuantityPaneReleased(QuantityPaneAction.Down, true);
-            Require(panel.QuantityForSelfTest == new QuantityBar(0, stack.Units), "the pane's down button takes it back");
+            Require(panel._bar == new QuantityBar(0, stack.Units), "the pane's down button takes it back");
             GD.Print("ARC-UI-1884 native-smoke quantity-pane PASS");
             // ARC-UI-1818: the opt-in window-art part (ARC_AREA_WINDOW_ART=legacy|hd) for the pane's background and five buttons.
             if (WindowArtSmokeRequested) await QuantityPaneArtSmokeAsync();
@@ -827,7 +827,7 @@ public partial class ViewerToolsApp
         var placed = session.QueryPlacedItems().FirstOrDefault(item => item.Entity == dropped);
         Require(LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && placed is not null && placed.Cell == session.QueryActor().Cell
             && session.QueryAmmo(dropped!)?.Units == 1 && session.QueryAmmo(stack.Entity)?.Units == stack.Units - 1, "one unit dropped on the hero's tile: " + _inventoryStatus);
-        Require(panel.HeaderForSelfTest.Contains(" | arrows ", StringComparison.Ordinal), "the header counts the ammunition: " + panel.HeaderForSelfTest);
+        Require(panel.HeaderForSelfTest().Contains(" | arrows ", StringComparison.Ordinal), "the header counts the ammunition: " + panel.HeaderForSelfTest());
         var pile = session.QueryJunkPiles().FirstOrDefault(p => p.Items.Any(item => item.Entity == dropped));
         var back = pile is null ? _inventoryHost!.PickUp(session, dropped!) : _inventoryHost!.Loot(session, pile.Entity, dropped!);
         Require(back.Disposition == GameSessionDisposition.Changed && session.QueryAmmo(stack.Entity)?.Units == stack.Units, "taken back into the stack: " + back.Failure);
@@ -840,7 +840,7 @@ public partial class ViewerToolsApp
         {
             LiftToGameCursor(liftStack.Entity, "smoke");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(panel.QuantityForSelfTest == new QuantityBar(0, liftStack.Units), "the lift asks how many: " + _inventoryStatus);
+            Require(panel._bar == new QuantityBar(0, liftStack.Units), "the lift asks how many: " + _inventoryStatus);
             InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
             Require(GameCursorItemForSelfTest == liftStack.Entity && GameCursorCountForSelfTest == 1 && !InventoryOpen, $"one unit is on the cursor and the window closed ({GameCursorItemForSelfTest}, {GameCursorCountForSelfTest}, open {InventoryOpen}): {_inventoryStatus}");
             var cursor = _gameCursorItem!; _gameCursorItem = null;
@@ -870,7 +870,7 @@ public partial class ViewerToolsApp
             var coins = session.QueryGold();
             LiftToGameCursor(SessionHeroGrid.GoldEntity, "smoke");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(panel.QuantityForSelfTest == new QuantityBar(0, coins), "the gold lift asks how many coins: " + _inventoryStatus);
+            Require(panel._bar == new QuantityBar(0, coins), "the gold lift asks how many coins: " + _inventoryStatus);
             InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
             Require(GameCursorItemForSelfTest == SessionHeroGrid.GoldEntity && GameCursorCountForSelfTest == 1 && !InventoryOpen, $"one coin is on the cursor and the window closed ({GameCursorItemForSelfTest}, {GameCursorCountForSelfTest}, open {InventoryOpen}): {_inventoryStatus}");
             var coinCursor = _gameCursorItem!; _gameCursorItem = null;
@@ -946,14 +946,14 @@ public partial class ViewerToolsApp
         ActOnInventoryTarget(picked!);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(InventoryOpen && panel.Holder == pile.Entity, "the window opened on the junk pile: " + _inventoryStatus);
-        Button Take(string entity) => panel.TakeButtonsForSelfTest[panel.ViewForSelfTest!.Loot.ToList().FindIndex(line => line.Entity == entity)];
+        Button Take(string entity) => panel.TakeButtonsForSelfTest()[panel.ViewForSelfTest!.Loot.ToList().FindIndex(line => line.Entity == entity)];
         int Units(string entity) => panel.ViewForSelfTest!.Loot.FirstOrDefault(line => line.Entity == entity)?.Units ?? 0;
         Require(Units(coinsA.Item!) == 3 && Units(coinsB.Item!) == 2 && Units(arrows.Item!) == 2, "the pile lists the stacks with their units");
         var afterDrops = session.QueryGold();
         // Three coins: the question asks (mode 13), 2 move and 1 stays in the pile.
         Take(coinsA.Item!).EmitSignal(BaseButton.SignalName.Pressed);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(panel.Asking && panel.QuantityForSelfTest == new QuantityBar(0, 3) && TargetModeOpen(InterfaceMode.QuantityPicker), "the pile's coins ask: " + _inventoryStatus);
+        Require(panel.Asking && panel._bar == new QuantityBar(0, 3) && TargetModeOpen(InterfaceMode.QuantityPicker), "the pile's coins ask: " + _inventoryStatus);
         InventoryKey(Key.Kp2); InventoryKey(Key.Enter);
         Require(LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && session.QueryGold() == afterDrops + 2 && Units(coinsA.Item!) == 1
             && session.QueryJunkPiles().Any(p => p.Entity == pile.Entity && p.Items.Any(item => item.Entity == coinsA.Item)) && !panel.Asking, "2 of 3 coins moved, 1 stays: " + _inventoryStatus);
@@ -964,7 +964,7 @@ public partial class ViewerToolsApp
         // The other pile of 2 coins: the question asks and the whole pile moves (the pile's item is destroyed), then the arrows.
         Take(coinsB.Item!).EmitSignal(BaseButton.SignalName.Pressed);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(panel.Asking && panel.QuantityForSelfTest == new QuantityBar(0, 2), "the second pile asks: " + _inventoryStatus);
+        Require(panel.Asking && panel._bar == new QuantityBar(0, 2), "the second pile asks: " + _inventoryStatus);
         InventoryKey(Key.Kp2); InventoryKey(Key.Enter);
         Require(session.QueryGold() == afterDrops + 5 && session.IsItemDestroyed(coinsB.Item!), "the whole second pile moved: " + _inventoryStatus);
         Require(session.QueryGold() == coins, $"the hero holds the coins it had again: {session.QueryGold()} of {coins}");
@@ -972,7 +972,7 @@ public partial class ViewerToolsApp
         var heroUnits = session.QueryAmmo(ammo.Entity)!.Value.Units;
         Take(arrows.Item!).EmitSignal(BaseButton.SignalName.Pressed);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(panel.Asking && panel.QuantityForSelfTest == new QuantityBar(0, 2), "the pile's arrows ask: " + _inventoryStatus);
+        Require(panel.Asking && panel._bar == new QuantityBar(0, 2), "the pile's arrows ask: " + _inventoryStatus);
         InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
         Require(session.QueryAmmo(ammo.Entity)?.Units == heroUnits + 1 && session.QueryAmmo(arrows.Item!)?.Units == 1 && Units(arrows.Item!) == 1, "1 of 2 arrows moved, 1 stays: " + _inventoryStatus);
         Take(arrows.Item!).EmitSignal(BaseButton.SignalName.Pressed);

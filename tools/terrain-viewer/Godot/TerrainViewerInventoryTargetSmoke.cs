@@ -86,10 +86,10 @@ public partial class ViewerToolsApp
         var logStart = caster.Log.Count;
         var cell = new Vector2(AreaLootArtLayout.GridX + (listed.Location % AreaLootArtLayout.Columns + .5f) * AreaLootArtLayout.CellPixels,
             AreaLootArtLayout.GridY + (listed.Location / AreaLootArtLayout.Columns + .5f) * AreaLootArtLayout.CellPixels);
-        _inventoryPanel.GridAreaForSelfTest.PressAt(cell);
+        _inventoryPanel._area.PressAt(cell);
         // frames: an input event reaches the app within a few frames
         for (var i = 0; i < 30 && _spellCasts == casts; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(_inventoryPanel.GridAreaForSelfTest.Held is null, "the press lifted nothing");
+        Require(_inventoryPanel._area.Held is null, "the press lifted nothing");
         for (var frames = 0; frames < 800 && (_spellGoal is not null || _spellMissiles.Count > 0); frames++)
         {
             _areaSmokeTime++;
@@ -100,7 +100,7 @@ public partial class ViewerToolsApp
         Require(session.QueryItemIdentified(found.Item), $"the container's item {found.Item} is identified: {_spellNotice} log={string.Join(",", log)}");
         Require(log.Contains(SpellCastEventKind.ItemIdentified), "the cast host logged the identification: " + string.Join(",", log));
         Require(_spellTargeting is not null && StackText() == "Game>Loot>SpellTarget", "the cursor and the loot window stay after the cast: " + StackText());
-        _inventoryPanel.GridAreaForSelfTest.RightReleaseAt(new(AreaLootArtLayout.GridX + 2, AreaLootArtLayout.GridY + 2));
+        _inventoryPanel._area.RightReleaseAt(new(AreaLootArtLayout.GridX + 2, AreaLootArtLayout.GridY + 2));
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(_spellTargeting is null && !InventoryOpen && StackText() == "Game" && TargetsMatchStack && WindowPanelsMatchStack && !_inventoryPanel.TargetPicking,
             "a right release cancelled the cursor and closed the loot window: " + StackText());
@@ -149,15 +149,15 @@ public partial class ViewerToolsApp
         // The grid is ten cells wide and an item covers Width x Height of them (a tall item hides the cells under its first row), so the empty cell is one no item's rectangle holds.
         var empty = Enumerable.Range(0, 60).First(cell => view.Grid.All(g => !(cell % 10 >= g.Slot % 10 && cell % 10 < g.Slot % 10 + g.Width && cell / 10 >= g.Slot / 10 && cell / 10 < g.Slot / 10 + g.Height)));
         var casts = _spellCasts;
-        _inventoryPanel.GridAreaForSelfTest.PressAt(AreaInventoryGridArea.CellCentre(empty));
+        _inventoryPanel._area.PressAt(AreaInventoryGridArea.CellCentre(empty));
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(CursorOpen() && _spellCasts == casts && _inventoryPanel.GridAreaForSelfTest.Held is null, $"[{way}] a press on an empty cell cast nothing and held nothing");
+        Require(CursorOpen() && _spellCasts == casts && _inventoryPanel._area.Held is null, $"[{way}] a press on an empty cell cast nothing and held nothing");
         // A press on the item casts at it through the window's own pointer path.
         var logStart = SpellCasterNow()!.Log.Count;
-        _inventoryPanel.GridAreaForSelfTest.PressAt(AreaInventoryGridArea.CellCentre(item!.Slot));
+        _inventoryPanel._area.PressAt(AreaInventoryGridArea.CellCentre(item!.Slot));
         // frames: an input event reaches the app within a few frames
         for (var i = 0; i < 30 && _spellCasts == casts && !(viaItem && !CursorOpen()); i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(_inventoryPanel.GridAreaForSelfTest.Held is null, $"[{way}] the press lifted nothing");
+        Require(_inventoryPanel._area.Held is null, $"[{way}] the press lifted nothing");
         // The casting goal plays on the world frames' clock, as in the other cast steps.
         for (var frames = 0; frames < 800 && (_spellGoal is not null || _spellMissiles.Count > 0); frames++)
         {
@@ -198,7 +198,7 @@ public partial class ViewerToolsApp
         if (!viaItem)
         {
             // A right release in the window cancels the cursor, which takes the window with it (SA38).
-            _inventoryPanel.GridAreaForSelfTest.RightReleaseAt(AreaInventoryGridArea.CellCentre(empty));
+            _inventoryPanel._area.RightReleaseAt(AreaInventoryGridArea.CellCentre(empty));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_spellTargeting is null && !InventoryOpen && StackText() == "Game" && TargetsMatchStack && WindowPanelsMatchStack && !_inventoryPanel.TargetPicking,
                 "a right release cancelled the cursor and closed the window: " + StackText());

@@ -55,8 +55,8 @@ public partial class ViewerToolsApp
             await Frames(2);
             Require(BugReportOpen && WorldModal && !_worldGate.IsOpen, "Ctrl+B opened the modal report and closed the actor gate");
             // ARC-DEV-064: the first open of the run fits the screen (it was as tall as one word per line of the hint).
-            Require(_bugReportPanel!.CheckRowVisibleForSelfTest && _bugReportPanel.CheckText == "ARC-DEV-2189#3", "the window shows the active owner check: " + _bugReportPanel.CheckText);
-            var screen = GetViewport().GetVisibleRect(); var panel = _bugReportPanel!.PanelRectForSelfTest;
+            Require(_bugReportPanel!.CheckRowVisibleForSelfTest() && _bugReportPanel!.CheckText == "ARC-DEV-2189#3", "the window shows the active owner check: " + _bugReportPanel!.CheckText);
+            var screen = GetViewport().GetVisibleRect(); var panel = _bugReportPanel!.PanelRectForSelfTest();
             Require(screen.Encloses(panel), $"the first report window fits the screen: {panel} in {screen}");
             Require(_canvas!.ShowActorGuides == DebugMode, $"the actor frame and anchor cross only in the debug mode: guides={_canvas.ShowActorGuides} debug={DebugMode}");
             Require(_bugReport is { Save: not null }, "the key's moment holds a save: " + _bugReport?.SaveMissing);

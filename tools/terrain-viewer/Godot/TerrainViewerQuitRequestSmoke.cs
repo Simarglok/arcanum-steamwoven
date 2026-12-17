@@ -41,8 +41,8 @@ public partial class ViewerToolsApp
             HandleCloseRequest();
             await Frames(2);
             Require(QuitAsking && WorldModal && WorldMenuPause && ends.Count == 0, "a close request asks the question, makes the game modal and freezes it, and ends nothing");
-            Require(_quitPanel!.QuestionForSelfTest == question, "the question is message 5100: " + _quitPanel.QuestionForSelfTest);
-            Require(_quitPanel.InArt == _quitPanel.DialogForSelfTest.HasArt, "the original's dialog box asks when its art is read");
+            Require(_quitPanel!.QuestionForSelfTest() == question, "the question is message 5100: " + _quitPanel!.QuestionForSelfTest());
+            Require(_quitPanel!.InArt == _quitPanel._dialog.HasArt, "the original's dialog box asks when its art is read");
             // A second request while asking is not an answer; another key is swallowed.
             clock += 2_000; HandleCloseRequest();
             Push(Key.Z); Push(Key.Space); Push(Key.L);
@@ -97,7 +97,7 @@ public partial class ViewerToolsApp
             Push(Key.Escape);
             await Frames(1);
             Require(!QuitAsking && !WorldModal, "and Escape answers no");
-            GD.Print("ARC-DEV-2270 native-smoke quit PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = CurrentAreaMap, InArt = _quitPanel.DialogForSelfTest.HasArt }));
+            GD.Print("ARC-DEV-2270 native-smoke quit PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = CurrentAreaMap, InArt = _quitPanel._dialog.HasArt }));
         }
         finally
         {

@@ -193,13 +193,20 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         var cost = TurnBasedRules.AttackCost(scene.Session.QueryHeroAttack()!.WeaponSpeed);
         // ARC-UI-1114: the attack hover next to the NPC previews the attack alone; from further off the steps to it are added (the viewer's own preview).
         var ap = scene.Round.ActionPoints;
-        var stands = world.CellOf(scene.Npc)!.Value;
+        Assert.IsTrue(world.Map.TryGetRow(scene.Npc, out var stands), "the NPC's map row");
         combat.PreviewHover(AreaHoverAction.Attack, stands, null, alwaysRun: false);
         Assert.IsTrue(combat.PendingCost == cost && scene.Round.ActionPoints == ap, $"the attack hover stored the attack's cost {cost} and charged nothing: {combat.PendingCost}, ap {ap} -> {scene.Round.ActionPoints}");
         Assert.IsTrue(world.Actions.Place(new(scene.NpcCell.X + 3 * (scene.Beside.X - scene.NpcCell.X), scene.NpcCell.Y + 3 * (scene.Beside.Y - scene.NpcCell.Y))), "three cells from the NPC");
         combat.PreviewHover(AreaHoverAction.WalkToAttack, stands, null, alwaysRun: false);
         Assert.AreEqual(cost + 2 * TurnBasedRules.WalkStepCost, combat.PendingCost, "the attack and two steps to a cell next to the NPC");
+        // ARC-DEV-4809: an NPC that has left its map-data cell is measured to where it stands.
         Assert.IsTrue(world.Actions.Place(scene.Beside), "back next to the NPC");
+        var away = new CellCoord(2 * scene.NpcCell.X - scene.Home.X, 2 * scene.NpcCell.Y - scene.Home.Y); // three cells beyond the NPC, seen from where the hero started
+        StringAssert.Contains(world.Ai.PlaceTeleported(scene.Npc, away), "->", "the NPC moved");
+        Assert.AreNotEqual(scene.NpcCell, world.CellOf(scene.Npc), "the NPC stands off its map-data cell");
+        combat.PreviewHover(AreaHoverAction.WalkToAttack, stands, null, alwaysRun: false);
+        Assert.AreEqual(cost + 3 * TurnBasedRules.WalkStepCost, combat.PendingCost, "the attack and three steps to a cell next to where the NPC stands now");
+        StringAssert.Contains(world.Ai.PlaceTeleported(scene.Npc, scene.NpcCell), "->", "the NPC moved back");
         world.Frames(2);
         Assert.IsNotNull(world.AttackCritter(npc, shift: true), "the click started the attack goal");
         scene.Until(() => world.Charges.Any(c => c.What == "attack"), 200, "the attack started");

@@ -10,19 +10,10 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 internal static class AreaKitFixtures
 {
-    private static readonly Dictionary<string, Texture2D> Held = [], HeldPremultiplied = [];
+    internal static readonly Dictionary<string, Texture2D> Held = [], HeldPremultiplied = [];
     // ARC-UI-3182: the fixtures the menu screens publish (the creation editor's sheet, the opening shop's barter frame; the bar panel is hidden there). A separate holder, so the bar panel's publish (which clears its own on every window change) never
     // clobbers it and nothing is written into the bar panel's.
-    private static readonly Dictionary<string, Texture2D> HeldMenu = [];
-
-    /// <summary>The ids drawn from the kit now, for the self-test.</summary>
-    internal static IReadOnlyCollection<string> ShownForSelfTest => [.. Held.Keys.Union(HeldMenu.Keys).Order()];
-
-    /// <summary>ARC-UI-3182: the ids the bar panel publishes now (none while a menu screen is up), for the self-test.</summary>
-    internal static IReadOnlyCollection<string> BarShownForSelfTest => [.. Held.Keys.Order()];
-
-    /// <summary>ARC-UI-3182: the ids the menu screen publishes now, for the self-test.</summary>
-    internal static IReadOnlyCollection<string> MenuShownForSelfTest => [.. HeldMenu.Keys.Order()];
+    internal static readonly Dictionary<string, Texture2D> HeldMenu = [];
 
     private static bool TryGet(string id, out Texture2D texture) => Held.TryGetValue(id, out texture!) || HeldMenu.TryGetValue(id, out texture!);
 
@@ -35,21 +26,12 @@ internal static class AreaKitFixtures
         if (fixtures is not null) foreach (var pair in fixtures) HeldMenu[pair.Key] = pair.Value;
     }
 
-    /// <summary>The ids drawn from the kit, and the ids a stand-in took the place of, since <see cref="ResetForSelfTest"/>.</summary>
-    internal static IReadOnlyCollection<string> DrawnForSelfTest => [.. Drawn.Order()];
+    internal static readonly HashSet<string> Drawn = [];
 
-    private static readonly HashSet<string> Drawn = [];
+    internal static readonly Dictionary<string, Rect2> DrawnAt = [];
 
-    private static readonly Dictionary<string, Rect2> DrawnAt = [];
-
-    /// <summary>Where <see cref="Draw"/> last laid the fixture <paramref name="id"/> since <see cref="ResetForSelfTest"/>, in units; null when it did not.</summary>
-    internal static Rect2? PlaceForSelfTest(string id) => DrawnAt.TryGetValue(id, out var place) ? place : null;
-
-    // Distinct places only, so it stays small in play.
-    private static readonly Dictionary<string, HashSet<Rect2>> DrawnPlaces = [];
-
-    /// <summary>ARC-UI-4716: every place <see cref="Draw"/> laid the fixture <paramref name="id"/> since <see cref="ResetForSelfTest"/>, for a part drawn more than once.</summary>
-    internal static IReadOnlyCollection<Rect2> PlacesForSelfTest(string id) => DrawnPlaces.TryGetValue(id, out var places) ? places : [];
+    /// <summary>ARC-UI-4716: every place a part drawn more than once was laid. Distinct places only, so it stays small in play.</summary>
+    internal static readonly Dictionary<string, HashSet<Rect2>> DrawnPlaces = [];
 
     private static void Keep(string id, Rect2 place)
     {
@@ -57,13 +39,6 @@ internal static class AreaKitFixtures
         DrawnAt[id] = place;
         if (!DrawnPlaces.TryGetValue(id, out var places)) DrawnPlaces[id] = places = [];
         places.Add(place);
-    }
-
-    internal static void ResetForSelfTest()
-    {
-        Drawn.Clear();
-        DrawnAt.Clear();
-        DrawnPlaces.Clear();
     }
 
     internal static bool Has(string id) => Held.ContainsKey(id) || HeldMenu.ContainsKey(id);

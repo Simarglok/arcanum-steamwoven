@@ -10,9 +10,7 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaActionPointGaugeView : Control
 {
-    private ActionPointGaugePixel[]? _pixels;
-
-    internal ActionPointGaugePixel[]? PixelsForSelfTest => _pixels;
+    internal ActionPointGaugePixel[]? _pixels;
 
     public override void _Ready() => Size = new Vector2(ActionPointGaugeRules.Width, ActionPointGaugeRules.Height);
 

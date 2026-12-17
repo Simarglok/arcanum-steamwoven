@@ -100,17 +100,17 @@ public partial class ViewerToolsApp
             Require(GetSelfTestSnapshot().Hud.Contains(" | barter open", StringComparison.Ordinal), "HUD open status");
             // ARC-DEV-111: the sheet key is a global key (it replaces the open window); the logbook test covers the move.
 
-            _barterPanel.SellButtonsForSelfTest[0].EmitSignal(BaseButton.SignalName.Pressed);
+            _barterPanel.SellButtonsForSelfTest()[0].EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(owner.QueryGold() == 1055 && owner.QueryNpcGold("merchant") == 45 && _barterSounds.Last() == BarterTradeSound
-                && _barterPanel.MessageForSelfTest == "sold kit:1 for 55", "the sale moved the sword and 55 coins: " + _barterPanel.MessageForSelfTest);
+                && _barterPanel.MessageForSelfTest() == "sold kit:1 for 55", "the sale moved the sword and 55 coins: " + _barterPanel.MessageForSelfTest());
             Require(_barterPanel.View!.Hero.Count == 0 && _barterPanel.View.Wares.Count == 2, "the sword is now a ware");
-            _barterPanel.BuyButtonsForSelfTest.Single(button => button.Text.StartsWith("Buy: axe", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
+            _barterPanel.BuyButtonsForSelfTest().Single(button => button.Text.StartsWith("Buy: axe", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(owner.QueryGold() == 295 && owner.QueryNpcGold("merchant") == 805 && changes.Count == 0, "the buy moved the axe and 760 coins");
             var sounds = _barterSounds.Count;
             Require(_barterPanel.View!.Hero.Single(line => line.Entity == "axe").Quote.Price > 0, "the axe sells back");
-            Require(_barterPanel.BuyButtonsForSelfTest.Single().Text.Contains("kit:1", StringComparison.Ordinal), "the sword can be bought back");
+            Require(_barterPanel.BuyButtonsForSelfTest().Single().Text.Contains("kit:1", StringComparison.Ordinal), "the sword can be bought back");
             Require(_barterSounds.Count == sounds, "no sound without a move");
             var art = await AreaBarterArtForSelfTestAsync(owner, Model);
             // The original look's part closed the window through the round view; the diagnostic window opens again for the keys.
@@ -211,7 +211,7 @@ public partial class ViewerToolsApp
         {
             OpenBarterWindow(model(owner));
             var panel = _barterPanel!;
-            var area = panel.GridAreaForSelfTest;
+            var area = panel._area;
             Require(panel.ArtMode && area.BarterLook && owner.QueryGamblingRoll() is >= 1 and <= 100, "the original look opened and the open threw the first roll");
             var ware = panel.ArtView!.LootGrid.Single(item => item.Entity == "axe");
             var price = panel.View!.Wares.Single(line => line.Entity == "axe").Quote.Price;
@@ -325,7 +325,7 @@ public partial class ViewerToolsApp
         {
             OpenBarterWindow(model(owner));
             var panel = _barterPanel!;
-            var area = panel.GridAreaForSelfTest;
+            var area = panel._area;
             Require(panel.ArtMode && area.BarterLook, "the original look opened");
             var dollPoint = new Vector2(AreaBarterArtLayout.DollButton.X + 5, AreaBarterArtLayout.DollButton.Y + 5);
             area.PressAt(dollPoint); area.ReleaseAt(dollPoint);
@@ -386,29 +386,29 @@ public partial class ViewerToolsApp
         {
             OpenBarterWindow(model(owner));
             var panel = _barterPanel!;
-            var area = panel.GridAreaForSelfTest;
+            var area = panel._area;
             Require(panel.ArtMode && area.BarterLook && area.LookMode == AreaInventoryMode.Barter && area.BarterFrame is { Background: 235, Name: "Smith" },
                 "the original look opened in mode 1 with background 235");
-            Require(panel.LookToggleForSelfTest is { Visible: false } && !panel.SellButtonsForSelfTest[0].IsVisibleInTree(), "ARC-UI-2764: no Diagnostic view switch in play, the list hidden");
+            Require(panel._lookToggle is { Visible: false } && !panel.SellButtonsForSelfTest()[0].IsVisibleInTree(), "ARC-UI-2764: no Diagnostic view switch in play, the list hidden");
             // ARC-UI-3033: without a kit background the frame draws its own background art and the hero's inventory art; over a complete kit background it draws neither, and the kit's doll view and doll cover (when it has
             // them) are drawn in place of the window's; the opening shop's docked frame and the diagnostic look never take the kit.
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(area.KitBackdrop is null && area.KitDrawForSelfTest is { Background: true, Pack: true, KitDoll: false, KitCover: false }, "without a kit background the frame draws its own art: " + area.KitDrawForSelfTest);
+            Require(area.KitBackdrop is null && area._kitDraw is { Background: true, Pack: true, KitDoll: false, KitCover: false }, "without a kit background the frame draws its own art: " + area._kitDraw);
             var kitTexture = ImageTexture.CreateFromImage(Image.CreateEmpty(4, 4, false, Image.Format.Rgba8));
             panel.SetKitBackdrop(new AreaKitBackdrop(new AreaKitOverlay(kitTexture, 1290 / 3.6, 876 / 3.6), null));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(area.KitBackdrop is not null && area.KitDrawForSelfTest is { Background: false, Pack: false, KitDoll: false, KitCover: false }, "over a kit background the frame draws neither its background nor the hero's inventory art: " + area.KitDrawForSelfTest);
+            Require(area.KitBackdrop is not null && area._kitDraw is { Background: false, Pack: false, KitDoll: false, KitCover: false }, "over a kit background the frame draws neither its background nor the hero's inventory art: " + area._kitDraw);
             Require(panel.KitState is { Background: 235, InZone: true }, "the window is the plain barter window in the zone: " + panel.KitState);
             var kitDollButton = new Vector2(AreaBarterArtLayout.DollButton.X + 5, AreaBarterArtLayout.DollButton.Y + 5);
             area.PressAt(kitDollButton); area.ReleaseAt(kitDollButton);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(area.BodyDoll && area.KitDrawForSelfTest is { Background: false, KitDoll: true, KitCover: false }, "the merchant's doll view is the kit's: " + area.KitDrawForSelfTest);
+            Require(area.BodyDoll && area._kitDraw is { Background: false, KitDoll: true, KitCover: false }, "the merchant's doll view is the kit's: " + area._kitDraw);
             var kitBagButton = new Vector2(AreaBarterArtLayout.BagButton.X + 5, AreaBarterArtLayout.BagButton.Y + 5);
             area.PressAt(kitBagButton); area.ReleaseAt(kitBagButton);
             Require(!area.BodyDoll, "the bag button shows the grid again");
             panel.SetKitBackdrop(null);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(area.KitBackdrop is null && area.KitDrawForSelfTest is { Background: true, Pack: true, KitDoll: false }, "without the kit background the frame is as before: " + area.KitDrawForSelfTest);
+            Require(area.KitBackdrop is null && area._kitDraw is { Background: true, Pack: true, KitDoll: false }, "without the kit background the frame is as before: " + area._kitDraw);
             panel.Docked = true;
             Require(!panel.KitState.InZone, "the docked frame is not in the window zone");
             panel.SetKitBackdrop(new AreaKitBackdrop(null, null));
@@ -421,7 +421,7 @@ public partial class ViewerToolsApp
             Require(panel.KitState is { Background: 235, InZone: true }, "undocked again the frame is in the zone: " + panel.KitState);
             panel.DiagnosticSwitch = true;
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(!panel.LookToggleForSelfTest.Visible && !panel.DebugBlockForSelfTest.Visible, "ARC-UI-2615: nothing of the debug mode in or around the original look");
+            Require(!panel._lookToggle.Visible && !panel._debugBlock.Visible, "ARC-UI-2615: nothing of the debug mode in or around the original look");
             panel.DiagnosticSwitch = false;
             var view = panel.ArtView!;
             var sword = view.LootGrid.Single(item => item.Entity == "kit:1");
@@ -632,10 +632,10 @@ public partial class ViewerToolsApp
             var heroToggle = HeroDollToggleForSelfTest(area, panel.ArtView!, "barter");
 
             panel.DiagnosticSwitch = true;
-            panel.LookToggleForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            panel._lookToggle.EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(!panel.ArtMode && panel.BuyButtonsForSelfTest.Count > 0 && panel.BuyButtonsForSelfTest[0].IsVisibleInTree(), "the switch shows the diagnostic window");
-            panel.LookToggleForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            Require(!panel.ArtMode && panel.BuyButtonsForSelfTest().Count > 0 && panel.BuyButtonsForSelfTest()[0].IsVisibleInTree(), "the switch shows the diagnostic window");
+            panel._lookToggle.EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(panel.ArtMode, "and the original look again");
             panel.DiagnosticSwitch = false;
@@ -807,7 +807,7 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(ItemServiceOpen && _servicePanel is { IsOpen: true }, $"the {name} window opened: {_serviceStatus}");
             var panel = _servicePanel!;
-            var area = panel.GridAreaForSelfTest;
+            var area = panel._area;
             var look = area.Look;
             Require(panel.ArtMode && area.ServiceLook && look is not null && look.Art.ContainsKey(AreaServiceArtLayout.BackgroundArt), $"the {name} window shows the original look: " + (_inventoryArtContent?.Detail ?? "no art read"));
             var image = area.ServiceFrame?.Image;
@@ -833,7 +833,7 @@ public partial class ViewerToolsApp
             // ARC_AREA_WINDOW_ART=legacy|hd (the generated mode is retired, ARC-UI-3143): the window's three frames (the own window's `PDoll` and `Inventor` and the round view's lens) draw plain frames (ARC_AREA_WINDOW_CAPTURE=PREFIX saves PREFIX-item-service-NAME-MODE.png).
             await WindowArtSmokeAsync("item-service-" + name, area, [AreaServiceArtLayout.BackgroundArt, AreaInventoryArtLayout.PackArt, AreaInventoryHole.Art(AreaInventoryMode.Own), AreaInventoryArtLayout.ArrangeArt]);
             // The interface switch may rebuild the panel's view: read it again.
-            area = _servicePanel!.GridAreaForSelfTest;
+            area = _servicePanel!._area;
             Require(ItemServiceOpen && area.ServiceLook, $"the {name} window is still open in its original look after the window art run");
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_SERVICE_CAPTURE") is { Length: > 0 } capture)
             {
@@ -858,13 +858,13 @@ public partial class ViewerToolsApp
                 }
                 // The "before" of the graphics comparison: the diagnostic list behind the switch.
                 panel.DiagnosticSwitch = true;
-                panel.LookToggleForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+                panel._lookToggle.EmitSignal(BaseButton.SignalName.Pressed);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var list = GetViewport().GetTexture().GetImage();
                 if (list.SavePng($"{capture}-{name}-diagnostic.png") != Error.Ok) throw new InvalidOperationException("AREA_SERVICE_CAPTURE_FAILED");
-                panel.LookToggleForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+                panel._lookToggle.EmitSignal(BaseButton.SignalName.Pressed);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(panel.ArtMode, "the switch went back to the original look");
                 panel.DiagnosticSwitch = false;
@@ -886,7 +886,7 @@ public partial class ViewerToolsApp
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-064 barter-art smoke: " + why); }
         var panel = _barterPanel!;
-        var area = panel.GridAreaForSelfTest;
+        var area = panel._area;
         Require(panel.ArtMode && area.BarterLook && area.LookMode == AreaInventoryMode.Barter && area.Look is { } look
             && AreaBarterArtLayout.ArtNumbers.All(look.Art.ContainsKey), "the barter window shows the original look: " + (_inventoryArtContent?.Detail ?? "no art read"));
         var view = panel.ArtView!;
@@ -1013,7 +1013,7 @@ public partial class ViewerToolsApp
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-1740 barter-gamble smoke: " + why); }
         var panel = _barterPanel!;
-        var area = panel.GridAreaForSelfTest;
+        var area = panel._area;
         var view = panel.ArtView;
         if (!panel.ArtMode || view is null || area.Look is null) return "no original look";
         if (view.LootGrid.FirstOrDefault(item => AreaBarterArtLayout.ItemRect(item, area.LootScroll) is not null) is not { } ware) return "no ware shown";
@@ -1209,7 +1209,7 @@ public partial class ViewerToolsApp
         {
             QueueDialogBarter(talk, (entity, index));
             TakeDialogBarter();
-            if (!BarterOpen || _barterPanel is not { ArtMode: true } panel || panel.GridAreaForSelfTest is not { BarterLook: true, ArrangeShown: true } area) { if (BarterOpen) EndBarter(); return null; }
+            if (!BarterOpen || _barterPanel is not { ArtMode: true } panel || panel._area is not { BarterLook: true, ArrangeShown: true } area) { if (BarterOpen) EndBarter(); return null; }
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var art = area.Look!.Art[AreaInventoryArtLayout.ArrangeArt];
             var centre = new Vector2(AreaInventoryArtLayout.ArrangeButton.X + art.GetWidth() / 2f, AreaInventoryArtLayout.ArrangeButton.Y + art.GetHeight() / 2f);

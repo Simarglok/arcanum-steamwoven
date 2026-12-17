@@ -76,7 +76,7 @@ public partial class ViewerToolsApp
             require(pile is not null, $"[lens {tag}] a junk pile for the loot window: {skip}");
             OpenInventory(pile);
             await frames(6);
-            require(_inventoryPanel?.GridAreaForSelfTest is { LootLook: true }, $"[lens {tag}] the loot window opens");
+            require(_inventoryPanel?._area is { LootLook: true }, $"[lens {tag}] the loot window opens");
             await MeasureLensRingAsync(tag, "loot", null, frames, require);
             EndInventory();
             await frames(3);
@@ -93,12 +93,12 @@ public partial class ViewerToolsApp
             await MeasureLensRingAsync(tag, "barter", null, frames, require);
             // The follower's window has a background of its own with its own hole (backdrop.barter_follower): the open window drawn with the follower's art, so the host itself names that background.
             var shown = _barterPanel!.View!;
-            var followerFrame = _barterPanel.GridAreaForSelfTest.BarterFrame! with { Background = AreaBarterArtLayout.FollowerArt };
+            var followerFrame = _barterPanel._area.BarterFrame! with { Background = AreaBarterArtLayout.FollowerArt };
             _barterPanel.Render(shown, null, (InventoryView(shown.Merchant.Container ?? shown.Merchant.Entity), followerFrame));
             await frames(6);
             await WaitFramesResampledAsync(frames);
-            bool FollowerShown() => AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.BarterFollower && panel.KitForSelfTest.Background is [{ PartId: "backdrop.barter_follower" }, _];
-            require(FollowerShown(), $"[lens {tag}] the follower's barter window stands over backdrop.barter_follower (got {string.Join(",", panel.KitForSelfTest.Background.Select(piece => piece.PartId))})");
+            bool FollowerShown() => AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.BarterFollower && panel.KitForSelfTest().Background is [{ PartId: "backdrop.barter_follower" }, _];
+            require(FollowerShown(), $"[lens {tag}] the follower's barter window stands over backdrop.barter_follower (got {string.Join(",", panel.KitForSelfTest().Background.Select(piece => piece.PartId))})");
             await MeasureLensRingAsync(tag, "barter-follower", null, frames, require);
             require(FollowerShown(), $"[lens {tag}] the follower's background stayed through the read");
             CloseBarterByPlayer();

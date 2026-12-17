@@ -27,9 +27,6 @@ public partial class TerrainViewerApp
     // The keys whose press the line took: their release is the line's too, so no release-acting hotkey (M, K, E, ...) sees the typing.
     private readonly HashSet<Key> _orderLineTaken = [];
 
-    internal OrderLine OrderLineForSelfTest => _orderLine;
-    internal string? OrderLineLastSentForSelfTest => _orderLineLastSent;
-
     private (int PaneMode, bool Quantity) OrderLineBarMode() => (_messagePaneShown ? _messagePaneMode : 0, _inventoryPanel is { Quantity: not null });
 
     /// <summary>Enter while the line is closed (0x54C8E0 → 0x5718A0): opens it when the world owns input, the bars show and the message window's font read. Enter in

@@ -73,7 +73,7 @@ public partial class ViewerToolsApp
             var layer = _sourceOverlay!;
             for (long until = 0; layer.ReadingsForSelfTest < 2 && SmokeWaiting(ref until);) await frames(1);
             require(layer.ReadingsForSelfTest >= 2, $"[{tag}] the overlay read the tree");
-            var read = layer.UnroundedForSelfTest.ToList();
+            var read = layer.UnroundedForSelfTest().ToList();
             ShowSourceOverlay(false);
             return read;
         }

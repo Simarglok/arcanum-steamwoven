@@ -109,7 +109,7 @@ public partial class ViewerToolsApp
                     var expected = SteamwovenHud.Plan(size.X, size.Y, options);
                     async Task WaitPaintedAsync() => await WaitFramesResampledAsync(frames);
                     await WaitPaintedAsync();
-                    var plan = panel.PlanForSelfTest;
+                    var plan = panel._plan;
                     Require(expected is not null && plan is not null && plan.Layout == expected.Layout && plan.StripLeft == expected.StripLeft, $"[{tag}] the panel is laid out by the plan");
                     var layout = plan!.Layout;
                     if (variant == "column") await VerifySteamwovenWorldZoomAsync(tag, size, plan.StripScale, frames, Require);
@@ -198,7 +198,7 @@ public partial class ViewerToolsApp
                 var whole = OriginalComposition.WholeFactor(size.X, size.Y);
                 var (virtualWidth, virtualHeight) = OriginalComposition.VirtualSize(size.X, size.Y);
                 // AC1: the HD option is off (Legacy textures, no plan, no bars); one scale: the virtual screen is 800 n x 600 n and the strips stand at the whole factor n with the original's insets.
-                require(!InterfaceHd.Enabled && !AreaGameBarPanel.SteamwovenOn && panel.PlanForSelfTest is null && !panel.BarsShownForSelfTest,
+                require(!InterfaceHd.Enabled && !AreaGameBarPanel.SteamwovenOn && panel._plan is null && !panel.BarsShownForSelfTest(),
                     $"[{tag}] the HD option is off: no Steamwoven layout, no plan");
                 require(OriginalCompositionFactor == whole && panel.Factor == whole, $"[{tag}] the composition's whole factor is {whole}, got {OriginalCompositionFactor} (strips {panel.Factor})");
                 require(Math.Abs(panel.StripScale - whole) < 1e-4f && AreaGameBarPanel.TopInset == AreaGameBarLayout.TopHeight * whole && AreaGameBarPanel.BottomInset == AreaGameBarLayout.BottomHeight * whole,
@@ -335,12 +335,12 @@ public partial class ViewerToolsApp
         var (freeTop, free) = AreaGameBarPanel.FreeArea(new Vector2(size.X, size.Y));
         require(free.X == column.Column.Width && AreaGameBarPanel.FreeLeft == column.Column.X && freeTop == plan.TopInset && free.Y == layout.Middle.Height,
             $"[{tag}] the windows' free area is the column's {column.Column.Width} wide at {column.Column.X} between the strips (got {free} at {AreaGameBarPanel.FreeLeft})");
-        require(!panel.BackdropShownForSelfTest && panel.DimmedWorldForSelfTest.Count == 0, $"[{tag}] no menu layer and no dimmed world with no menu");
+        require(!panel.BackdropShownForSelfTest() && panel.DimmedWorldForSelfTest().Count == 0, $"[{tag}] no menu layer and no dimmed world with no menu");
         // ARC-UI-3143 (SWI-RUN-3): with no kit the two strips are the pack's art (the Legacy art where the pack has none), whole: no kit part is drawn.
-        require(panel.KitForSelfTest is { Top: null, Bottom: null, Background.Count: 0 }
+        require(panel.KitForSelfTest() is { Top: null, Bottom: null, Background.Count: 0 }
             && new[] { AreaBarStrip.Top, AreaBarStrip.Bottom }.All(strip => panel.GetNode<TextureRect>($"{strip}Strip/Art") is { Visible: true, Texture: HdInterfaceTexture { IsHd: true } }),
             $"[{tag}] with no kit both strips are the pack's art, whole");
-        long barArea = panel.BarsForSelfTest.Where(bar => bar.Visible).Sum(bar => (long)bar.Size.X * (long)bar.Size.Y);
+        long barArea = panel.BarsForSelfTest().Where(bar => bar.Visible).Sum(bar => (long)bar.Size.X * (long)bar.Size.Y);
         require(barArea + (long)frame.Width * frame.Height == (long)size.X * size.Y, $"[{tag}] the bars ({barArea}) and the frame {frame} fill the window");
         await CheckSteamwovenColumnPartsAsync(tag, plan, size, frames, require);
         await CaptureSteamwovenPartsAsync(tag, frames);
@@ -359,7 +359,7 @@ public partial class ViewerToolsApp
         require(InventoryOpen, $"[{tag}] the inventory opened");
         await waitPainted();
         CheckBackdrop(tag, "inventory", SteamwovenBackdropFamily.Inventory, plan, panel, require);
-        var dimmed = panel.DimmedWorldForSelfTest;
+        var dimmed = panel.DimmedWorldForSelfTest();
         var worlds = SteamwovenColumnEdges.DimmedWorld(plan);
         require(dimmed.Count == worlds.Count && dimmed.Zip(worlds).All(pair => pair.First == new Rect2(pair.Second.X, pair.Second.Y, pair.Second.Width, pair.Second.Height)), $"[{tag}] the world left and right of the column is dimmed ({dimmed.Count} rectangles, expected {worlds.Count})");
         await frames(2);
@@ -373,7 +373,7 @@ public partial class ViewerToolsApp
         }
         EndInventory();
         await frames(3);
-        require(!panel.BackdropShownForSelfTest && panel.DimmedWorldForSelfTest.Count == 0, $"[{tag}] the menu layer and the dimming go with the menu");
+        require(!panel.BackdropShownForSelfTest() && panel.DimmedWorldForSelfTest().Count == 0, $"[{tag}] the menu layer and the dimming go with the menu");
     }
 
     // The mean brightness (0..1) of the pixels of the given rectangles, every eighth pixel each way.
@@ -414,7 +414,7 @@ public partial class ViewerToolsApp
             spellPane.Show(Array.Empty<AreaSpellChoice>());
             combatHud.Show(new AreaCombatHudView(ActionPointRules.Lamps(5, 0), true, 1, new[] { ("Smoke", true), ("Foe", false) }, 0), _gameBarPanel);
             await frames(2);
-            var paneRect = spellPane.PanelRectForSelfTest; var listRect = combatHud.PlacementForSelfTest.List;
+            var paneRect = spellPane.PanelRectForSelfTest(); var listRect = combatHud.PlacementForSelfTest().List;
             require(Math.Abs(paneRect.Position.X - (frame.X + 12)) <= 1e-2f && Math.Abs(paneRect.End.Y - (frame.Bottom - 12)) <= 1.01f,
                 $"[{tag}] the spell pane stands at the frame's left edge {frame.X} + 12 and 12 above its bottom {frame.Bottom} (got {paneRect})");
             require(Math.Abs(listRect.End.X - (frame.Right - 8)) <= 1e-2f && Math.Abs(listRect.Position.Y - (frame.Y + 8)) <= 1e-2f, $"[{tag}] the combat list stands at the frame's right edge {frame.Right} - 8, 8 under its top (got {listRect})");
@@ -425,7 +425,7 @@ public partial class ViewerToolsApp
             portraits.Show(Enumerable.Range(0, 7).Select(i => ($"smoke:{i}", $"F{i}", (AreaLife?)new AreaLife(100, 100, 50, 60, 0), (Texture2D?)null)).ToArray());
             await frames(2);
             var origin = new Vector2(plan.StripLeft, plan.TopStripY);
-            require(portraits.OriginForSelfTest == origin && Math.Abs(portraits.ScaleForSelfTest - scale) < 1e-4f, $"[{tag}] the follower group hangs from the composition's left edge at {origin} (got {portraits.OriginForSelfTest} at {portraits.ScaleForSelfTest})");
+            require(portraits.OriginForSelfTest() == origin && Math.Abs(portraits.ScaleForSelfTest() - scale) < 1e-4f, $"[{tag}] the follower group hangs from the composition's left edge at {origin} (got {portraits.OriginForSelfTest()} at {portraits.ScaleForSelfTest()})");
             bool Near(Rect2 got, float x, float y, float w, float h) => Math.Abs(got.Position.X - (origin.X + x * scale)) <= 1.01f && Math.Abs(got.Position.Y - (origin.Y + y * scale)) <= 1.01f
                 && Math.Abs(got.Size.X - w * scale) <= 1.01f && Math.Abs(got.Size.Y - h * scale) <= 1.01f;
             require(portraits.ButtonScreenRectForSelfTest("toggle") is { } toggleRect && Near(toggleRect, 0, 428, 67, 13), $"[{tag}] the show/hide button is 67 x 13 units at (0, 428) of the composition (got {portraits.ButtonScreenRectForSelfTest("toggle")})");
@@ -438,7 +438,7 @@ public partial class ViewerToolsApp
                 $"[{tag}] the show/hide button stands on the bottom strip's top left corner (x {column.Column.X}, bottom {plan.BottomStripY}); got {portraits.ButtonScreenRectForSelfTest("toggle")}");
             await WaitFramesResampledAsync(frames);
             await CaptureHudAsync("steamwoven-" + tag + "-followers", frames);
-            require(Math.Abs(portraits.OriginForSelfTest.X - column.Column.X) <= 1e-3f, $"[{tag}] the follower group's left edge is the column's at {column.Column.X} (got {portraits.OriginForSelfTest.X})");
+            require(Math.Abs(portraits.OriginForSelfTest().X - column.Column.X) <= 1e-3f, $"[{tag}] the follower group's left edge is the column's at {column.Column.X} (got {portraits.OriginForSelfTest().X})");
             sleep.Place(); fate.Place();
             // The sleep and fate views are screens of the original: they stay on the strips' screen, centred in the column.
             var whole = AreaGameBarPanel.ScreenFactor(winSize);
@@ -540,32 +540,32 @@ public partial class ViewerToolsApp
         var noteLines = (System.Environment.GetEnvironmentVariable("ARC_AREA_READING_NOTE_LINES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(part => int.TryParse(part, out var n) ? n : -1).Where(n => n >= 0).ToArray();
         SteamwovenWindowProbe[] windows =
         [
-            new("inventory", () => OpenInventory(), () => InventoryOpen, EndInventory, () => _inventoryPanel is { } p ? (p.GridAreaForSelfTest.GetGlobalRect().Position, p.GridAreaForSelfTest.FrameScale) : null, ZoneBody, SteamwovenBackdropFamily.Inventory),
-            new("sheet", OpenSheet, () => SheetOpen, EndSheet, () => _sheetPanel?.ArtViewForSelfTest is { } v ? (v.Position, v.Scale.X) : null, ZoneBody, SteamwovenBackdropFamily.CharacterSheet),
-            new("logbook", OpenLogbook, () => LogbookOpen, CloseLogbookByPlayer, () => _logbookPanel?.ArtViewForSelfTest is { } v ? (v.Position, v.Scale.X) : null, ZoneBody, SteamwovenBackdropFamily.Logbook),
-            new("map", OpenWorldMap, () => WorldMapOpen, CloseWorldMapByPlayer, () => _worldMapPanel?.ArtViewForSelfTest is { } v ? (v.Position, v.Scale.X) : null, ZoneBody, SteamwovenBackdropFamily.WorldMap),
-            new("schematics", () => OpenSchematics(), () => SchematicsOpen, CloseSchematicsByPlayer, () => _schematicsPanel?.ArtViewForSelfTest is { } v ? (v.Position, v.Scale.X) : null, ZoneBody, SteamwovenBackdropFamily.Schematic),
-            new("saves", () => OpenSaveList(AreaSaveListMode.Load), () => SaveListOpen, () => EndSaveList(), () => _saveListPanel?.ArtForSelfTest is { } v ? (v.Position, v.Scale.X) : null, ZoneScreen),
+            new("inventory", () => OpenInventory(), () => InventoryOpen, EndInventory, () => _inventoryPanel is { } p ? (p._area.GetGlobalRect().Position, p._area.FrameScale) : null, ZoneBody, SteamwovenBackdropFamily.Inventory),
+            new("sheet", OpenSheet, () => SheetOpen, EndSheet, () => _sheetPanel?._artView is { } v ? (v.Position, v.Scale.X) : null, ZoneBody, SteamwovenBackdropFamily.CharacterSheet),
+            new("logbook", OpenLogbook, () => LogbookOpen, CloseLogbookByPlayer, () => _logbookPanel?._artView is { } v ? (v.Position, v.Scale.X) : null, ZoneBody, SteamwovenBackdropFamily.Logbook),
+            new("map", OpenWorldMap, () => WorldMapOpen, CloseWorldMapByPlayer, () => _worldMapPanel?._artView is { } v ? (v.Position, v.Scale.X) : null, ZoneBody, SteamwovenBackdropFamily.WorldMap),
+            new("schematics", () => OpenSchematics(), () => SchematicsOpen, CloseSchematicsByPlayer, () => _schematicsPanel?._artView is { } v ? (v.Position, v.Scale.X) : null, ZoneBody, SteamwovenBackdropFamily.Schematic),
+            new("saves", () => OpenSaveList(AreaSaveListMode.Load), () => SaveListOpen, () => EndSaveList(), () => _saveListPanel?._art is { } v ? (v.Position, v.Scale.X) : null, ZoneScreen),
             new("loot", () => { if (SteamwovenLootTarget() is { } target) OpenContainerContents(target); }, () => ContainerLootOpen, EndInventory,
-                () => _inventoryPanel is { } p ? (p.GridAreaForSelfTest.GetGlobalRect().Position, p.GridAreaForSelfTest.FrameScale) : null, ZoneBody, SteamwovenBackdropFamily.Inventory),
+                () => _inventoryPanel is { } p ? (p._area.GetGlobalRect().Position, p._area.FrameScale) : null, ZoneBody, SteamwovenBackdropFamily.Inventory),
             new("barter", () => { if (SteamwovenBarter() is { } barter) OpenBarterWindow(barter); }, () => BarterOpen, CloseBarterByPlayer,
-                () => _barterPanel is { } p ? (p.GridAreaForSelfTest.GetGlobalRect().Position, p.GridAreaForSelfTest.FrameScale) : null, ZoneBody, SteamwovenBackdropFamily.Inventory),
+                () => _barterPanel is { } p ? (p._area.GetGlobalRect().Position, p._area.FrameScale) : null, ZoneBody, SteamwovenBackdropFamily.Inventory),
             // ARC-UI-2615: the identify and repair windows (the inventory's frame), of the first NPC of the map that offers them.
             .. new[] { (ItemServiceKind.Identify, "identify"), (ItemServiceKind.Repair, "repair") }.Select(kind =>
                 new SteamwovenWindowProbe(kind.Item2, () => SteamwovenOpenService(kind.Item1), () => ItemServiceOpen, EndItemService,
-                    () => _servicePanel is { } p ? (p.GridAreaForSelfTest.GetGlobalRect().Position, p.GridAreaForSelfTest.FrameScale) : null, ZoneBody, SteamwovenBackdropFamily.Inventory)),
+                    () => _servicePanel is { } p ? (p._area.GetGlobalRect().Position, p._area.FrameScale) : null, ZoneBody, SteamwovenBackdropFamily.Inventory)),
             new("reading", () => { if (SteamwovenReading() is { } document) OpenReading(document, "steamwoven", replaceWindows: true); }, () => ReadingOpen, CloseReadingByPlayer,
-                () => _readingPanel?.ArtViewForSelfTest is { } v ? (v.Position, v.Scale.X) : null, ZoneReading, SteamwovenBackdropFamily.Reading),
+                () => _readingPanel?._artView is { } v ? (v.Position, v.Scale.X) : null, ZoneReading, SteamwovenBackdropFamily.Reading),
             // ARC-UI-2890: the reading window of each other kind the map's data has (a letter, a newspaper, a telegram, a plaque), captured when there is one.
             .. new[] { (WrittenSubtype.Note, "letter"), (WrittenSubtype.Newspaper, "newspaper"), (WrittenSubtype.Telegram, "telegram"), (WrittenSubtype.Plaque, "plaque") }.Select(kind =>
                 new SteamwovenWindowProbe("reading-" + kind.Item2, () => { if (SteamwovenReading(kind.Item1) is { } document) OpenReading(document, "steamwoven", replaceWindows: true); }, () => ReadingOpen, CloseReadingByPlayer,
-                    () => _readingPanel?.ArtViewForSelfTest is { } v ? (v.Position, v.Scale.X) : null, ZoneReading, SteamwovenBackdropFamily.Reading, Optional: true)),
+                    () => _readingPanel?._artView is { } v ? (v.Position, v.Scale.X) : null, ZoneReading, SteamwovenBackdropFamily.Reading, Optional: true)),
             .. noteLines.Select(line => new SteamwovenWindowProbe("reading-note-" + line, () => { if (SteamwovenReading(WrittenSubtype.Note, line) is { } document) OpenReading(document, "steamwoven", replaceWindows: true); },
-                () => ReadingOpen, CloseReadingByPlayer, () => _readingPanel?.ArtViewForSelfTest is { } v ? (v.Position, v.Scale.X) : null, ZoneReading, SteamwovenBackdropFamily.Reading, Optional: true)),
+                () => ReadingOpen, CloseReadingByPlayer, () => _readingPanel?._artView is { } v ? (v.Position, v.Scale.X) : null, ZoneReading, SteamwovenBackdropFamily.Reading, Optional: true)),
             new("premade", () => SteamwovenOpenMenuWindow(420, require), () => _mainMenu is { Window: AreaMenuWindow.PickCharacter }, () => EndMainMenu("steamwoven smoke"),
-                () => _mainMenuPanel is { PremadeArtMode: true } m ? (m.PremadeArtForSelfTest.Position, m.PremadeArtForSelfTest.Scale.X) : null, ZoneScreen),
+                () => _mainMenuPanel is { PremadeArtMode: true } m ? (m._premadeArt.Position, m._premadeArt.Scale.X) : null, ZoneScreen),
             new("newcharacter", () => SteamwovenOpenMenuWindow(421, require), () => _mainMenu is { Window: AreaMenuWindow.NewCharacter }, () => EndMainMenu("steamwoven smoke"),
-                () => _mainMenuPanel is { NewCharacterArtMode: true } m ? (m.NewCharacterArtForSelfTest.Position, m.NewCharacterArtForSelfTest.Scale.X) : null, ZoneScreen),
+                () => _mainMenuPanel is { NewCharacterArtMode: true } m ? (m._newCharacterArt.Position, m._newCharacterArt.Scale.X) : null, ZoneScreen),
         ];
         foreach (var window in windows)
         {
@@ -599,7 +599,7 @@ public partial class ViewerToolsApp
             // ARC-UI-2694: the lens of the sheet and the map window is a close spot (a mouse-up in its square closes the window): a click on its centre, at the zone place, closes it.
             if (plan is not null && name is "sheet" or "map")
             {
-                var at = name == "sheet" ? _sheetPanel!.ArtViewForSelfTest!.PointForSelfTest(56.5, 54.5) : _worldMapPanel!.ArtViewForSelfTest!.WindowPointForSelfTest(69.5, 68.5);
+                var at = name == "sheet" ? _sheetPanel!._artView!.PointForSelfTest(56.5, 54.5) : _worldMapPanel!._artView!.WindowPointForSelfTest(69.5, 68.5);
                 // ARC-DEV-3746: no frame between press and release, so no press is left held in the GUI across a frame (see BarSmokePointer).
                 foreach (var pressed in new[] { true, false })
                     GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 }, inLocalCoords: true);
@@ -619,10 +619,10 @@ public partial class ViewerToolsApp
     {
         Action<bool> debug = name switch { "barter" => on => _barterPanel!.DiagnosticSwitch = on, "identify" or "repair" => on => _servicePanel!.DiagnosticSwitch = on, _ => on => _inventoryPanel!.DiagnosticSwitch = on };
         var asks = name is "inventory" or "loot";
-        AreaDebugBlock Block() => name switch { "barter" => _barterPanel!.DebugBlockForSelfTest, "identify" or "repair" => _servicePanel!.DebugBlockForSelfTest, _ => _inventoryPanel!.DebugBlockForSelfTest };
+        AreaDebugBlock Block() => name switch { "barter" => _barterPanel!._debugBlock, "identify" or "repair" => _servicePanel!._debugBlock, _ => _inventoryPanel!._debugBlock };
         bool Art() => name switch { "barter" => _barterPanel!.ArtMode, "identify" or "repair" => _servicePanel!.ArtMode, _ => _inventoryPanel!.ArtMode };
-        Rect2 Window() => name switch { "barter" => _barterPanel!.WindowRectForSelfTest, "identify" or "repair" => _servicePanel!.WindowRectForSelfTest, _ => _inventoryPanel!.WindowRectForSelfTest };
-        AreaInventoryGridArea Frame() => name switch { "barter" => _barterPanel!.GridAreaForSelfTest, "identify" or "repair" => _servicePanel!.GridAreaForSelfTest, _ => _inventoryPanel!.GridAreaForSelfTest };
+        Rect2 Window() => name switch { "barter" => _barterPanel!.WindowRectForSelfTest(), "identify" or "repair" => _servicePanel!.WindowRectForSelfTest(), _ => _inventoryPanel!.WindowRectForSelfTest() };
+        AreaInventoryGridArea Frame() => name switch { "barter" => _barterPanel!._area, "identify" or "repair" => _servicePanel!._area, _ => _inventoryPanel!._area };
         // The window's place with the debug switch off (in the layout passes the check above has held it to the zone).
         var (place, size) = (Frame().GetGlobalRect().Position, Frame().FrameScale);
         void RequireFrame(string when)
@@ -672,18 +672,18 @@ public partial class ViewerToolsApp
                 await frames(4);
                 await CaptureHudAsync("steamwoven-" + tag + "-" + name + "-fallback", frames);
                 var window = MessageWindow();
-                foreach (var control in _inventoryPanel!.QuantityButtonsForSelfTest.Cast<Control>().Append(_inventoryPanel.QuantityRowForSelfTest))
+                foreach (var control in _inventoryPanel!.QuantityButtonsForSelfTest().Cast<Control>().Append(_inventoryPanel.QuantityRowForSelfTest()))
                 {
                     var rect = control.GetGlobalTransform() * new Rect2(Vector2.Zero, control.Size);
                     require(control.IsVisibleInTree() && window.Encloses(rect), $"[{tag}] the {name} diagnostic quantity row lies in the message window {window}: {control.Name} {rect}");
                 }
-                require(_inventoryPanel.QuantityButtonsForSelfTest[0].HasFocus(), $"[{tag}] the {name} quantity window's first button keeps the focus on the strip");
+                require(_inventoryPanel.QuantityButtonsForSelfTest()[0].HasFocus(), $"[{tag}] the {name} quantity window's first button keeps the focus on the strip");
                 _quantityPaneHiddenForCapture = false;
                 // Accept with the count 0 closes the question and moves nothing, as the original's (0x578B80 returns before any move, ledger QW5).
                 if (name == "inventory") _inventoryPanel.AcceptQuantity();
                 else _inventoryPanel.CancelQuantity();
                 await frames(2);
-                require(_inventoryPanel.Quantity is null && !_inventoryPanel.QuantityRowForSelfTest.IsVisibleInTree() && _areaSession!.QueryGold() == coins,
+                require(_inventoryPanel.Quantity is null && !_inventoryPanel.QuantityRowForSelfTest().IsVisibleInTree() && _areaSession!.QueryGold() == coins,
                     $"[{tag}] the {name} question is gone with its row and nothing moved (gold {_areaSession!.QueryGold()} of {coins})");
                 // The message the diagnostic view's block shows below.
                 if (_inventoryPanel.CurrentView is { } view) _inventoryPanel.Render(view, "took 1 item(s)");
@@ -691,7 +691,7 @@ public partial class ViewerToolsApp
             await Key();
             require(!Art(), $"[{tag}] {AreaDebugBlock.KeyName} changes the {name} window to the diagnostic view");
             var block = Block();
-            require(block.IsVisibleInTree() && block.KeyTextForSelfTest.StartsWith(AreaDebugBlock.KeyName, StringComparison.Ordinal), $"[{tag}] the {name} diagnostic view has the debug block with the key's note in a test run");
+            require(block.IsVisibleInTree() && block.KeyTextForSelfTest().StartsWith(AreaDebugBlock.KeyName, StringComparison.Ordinal), $"[{tag}] the {name} diagnostic view has the debug block with the key's note in a test run");
             await CaptureHudAsync("steamwoven-" + tag + "-" + name + "-diag", frames);
             var bounds = block.GetGlobalTransform() * new Rect2(Vector2.Zero, block.Size);
             var visible = GetViewport().GetVisibleRect().Size;
@@ -703,7 +703,7 @@ public partial class ViewerToolsApp
             require(new Control[] { block }.Concat(block.GetChildren().OfType<Control>()).All(control => control.MouseFilter == Control.MouseFilterEnum.Ignore), $"[{tag}] the {name} debug block takes no pointer");
             AreaDebugBlock.KeyHint = false;
             await frames(2);
-            require(block.KeyTextForSelfTest.Length == 0 && block.IsVisibleInTree() == block.MessageTextForSelfTest.Length > 0, $"[{tag}] the {name} player's block names no key and shows only with a message");
+            require(block.KeyTextForSelfTest().Length == 0 && block.IsVisibleInTree() == block.MessageTextForSelfTest().Length > 0, $"[{tag}] the {name} player's block names no key and shows only with a message");
             AreaDebugBlock.KeyHint = true;
             await Key();
             require(Art() && !Block().IsVisibleInTree(), $"[{tag}] {AreaDebugBlock.KeyName} changes the {name} window back to the original look");
@@ -727,8 +727,8 @@ public partial class ViewerToolsApp
     // window's, the inventory's) shows the game view in its square: the layer leaves the square out (nothing is laid under the lens), and the lens stands at the window's own place (the pack art's: the common place is the kit's, ARC-UI-2714).
     private void CheckBackdrop(string tag, string name, SteamwovenBackdropFamily? family, SteamwovenHudPlan plan, AreaGameBarPanel panel, Action<bool, string> require)
     {
-        var (shownFamily, shown) = panel.BackdropForSelfTest;
-        var shownLayer = panel.BackdropShownForSelfTest;
+        var (shownFamily, shown) = panel.BackdropForSelfTest();
+        var shownLayer = panel.BackdropShownForSelfTest();
         if (family is not { } expectedFamily)
         {
             require(shownFamily is null && !shownLayer, $"[{tag}] the {name} window has no menu layer (family {shownFamily}, layer shown {shownLayer})");

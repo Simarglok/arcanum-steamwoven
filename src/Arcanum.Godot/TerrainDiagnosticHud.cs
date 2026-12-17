@@ -9,11 +9,11 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class TerrainDiagnosticHud : CanvasLayer
 {
-    private PanelContainer? _panel;
+    internal PanelContainer? _panel;
     private Label? _sticky;
     private string _stickyBase = string.Empty;
     private string? _notice;
-    private Label? _detail;
+    internal Label? _detail;
     private ScrollContainer? _scroll;
     private TerrainViewerMode? _mode;
     private Button? _settings;
@@ -46,17 +46,6 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         if (_scroll is null) return;
         var bar = _scroll.GetVScrollBar();
         _scroll.SetVScroll(Mathf.IsEqualApprox(bar.Value, 0) ? (int)bar.MaxValue : 0);
-    }
-
-    internal void AddOverflowProbeForSelfTest()
-    {
-        if (_detail is null) return;
-        // Exercise the production label/container range with real wrapped
-        // content. This is self-test-only diagnostic text, never a normal
-        // launch claim or source-data observation.
-        for (var line = 0; line < 48; line++)
-            _detail.Text += $"\nWrapped diagnostic overflow probe {line}: viewport layout must preserve the sticky policy summary.";
-        _detail.CustomMinimumSize = new Vector2(0, 2000);
     }
 
     public override void _Ready()
@@ -141,7 +130,7 @@ public partial class TerrainDiagnosticHud : CanvasLayer
     }
 
     // ARC-UI-024: the follower frames' right edge; the panel and the failure line take it while they are shown.
-    private float _leftInset;
+    internal float _leftInset;
 
     /// <summary>ARC-UI-024: starts the panel right of the follower frames down the window's left edge (the window x of their right
     /// edge; 0 without them), which would otherwise cover its left end.</summary>
@@ -159,9 +148,6 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         if (_panel is { Visible: true } panel && panel.OffsetLeft != left) panel.OffsetLeft = left;
         if (_failure is { Visible: true } failure && failure.OffsetLeft != left) failure.OffsetLeft = left;
     }
-
-    /// <summary>Self-test (ARC-UI-1994): the shown panel's left inset; a hidden panel's is the one last set by <see cref="SetLeftInset"/>.</summary>
-    internal float LeftInsetForSelfTest => _panel is { Visible: true } panel ? panel.OffsetLeft - 16 : _leftInset;
 
     private void ResizeForViewport()
     {

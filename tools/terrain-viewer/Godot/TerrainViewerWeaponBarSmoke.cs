@@ -85,25 +85,25 @@ public partial class ViewerToolsApp
             await frames(3);
             var view = _weaponBarView;
             Require(view is { Visible: true } && !_messageLog.PaneMode, "the strip shows the weapon parts in the message mode");
-            Require(view!.ButtonArtForSelfTest is { } buttonArt && Art(MagickWeaponPaneRules.ButtonArt) is { } buttonFrames && buttonFrames.Contains(buttonArt),
+            Require(view!.ButtonArtForSelfTest() is { } buttonArt && Art(MagickWeaponPaneRules.ButtonArt) is { } buttonFrames && buttonFrames.Contains(buttonArt),
                 "the weapon button draws its art 563");
-            Require(view.ButtonPositionForSelfTest == new Vector2(MagickWeaponPaneRules.ButtonX, MagickWeaponPaneRules.ButtonY - AreaGameBarLayout.BottomTop),
-                $"the button stands at ({MagickWeaponPaneRules.ButtonX}, {MagickWeaponPaneRules.ButtonY}): {view.ButtonPositionForSelfTest}");
-            Require(view.BackgroundForSelfTest is null && view.ShownSlotsForSelfTest.Count == 0, "no pane before the press");
-            Require(_spellPane is null || !_spellPane.DrawnForSelfTest, "the diagnostic pane shows nothing");
+            Require(view!.ButtonPositionForSelfTest() == new Vector2(MagickWeaponPaneRules.ButtonX, MagickWeaponPaneRules.ButtonY - AreaGameBarLayout.BottomTop),
+                $"the button stands at ({MagickWeaponPaneRules.ButtonX}, {MagickWeaponPaneRules.ButtonY}): {view!.ButtonPositionForSelfTest()}");
+            Require(view!.BackgroundForSelfTest() is null && view!.ShownSlotsForSelfTest().Count == 0, "no pane before the press");
+            Require(_spellPane is null || !_spellPane.DrawnForSelfTest(), "the diagnostic pane shows nothing");
             await Capture("button");
             await CaptureWithoutCounters("button-before");
             // ARC-UI-2311: counter 3 beside the weapon (its ammunition, else its mana store, else the gold), none of counter 4 outside mode 8.
             var counters = _barCountersView;
-            Require(counters is { Visible: true } && counters.Counter4ForSelfTest is null, "counter 4 does not draw outside bar mode 8");
+            Require(counters is { Visible: true } && counters.Counter4ForSelfTest() is null, "counter 4 does not draw outside bar mode 8");
             var worn = session.QueryEquipment().Worn.First(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon);
             var expected3 = ExpectedCounter3(session, worn);
-            Require(counters!.Counter3ForSelfTest == BarCounterRules.Text(expected3.Value, BarCounterRules.Counter3Digits),
-                $"counter 3 shows {expected3.Value}: '{counters.Counter3ForSelfTest}'");
-            Require(InSlot(counters.Counter3RectForSelfTest, BarCounterRules.Counter3Rect), $"counter 3 stands in its rectangle: {counters.Counter3RectForSelfTest}");
+            Require(counters!.Counter3ForSelfTest() == BarCounterRules.Text(expected3.Value, BarCounterRules.Counter3Digits),
+                $"counter 3 shows {expected3.Value}: '{counters!.Counter3ForSelfTest()}'");
+            Require(InSlot(counters!.Counter3RectForSelfTest(), BarCounterRules.Counter3Rect), $"counter 3 stands in its rectangle: {counters!.Counter3RectForSelfTest()}");
             if (expected3.Icon is { } icon3 && Art(icon3) is { } icon3Frames)
-                Require(counters.IconForSelfTest is { } shown3 && icon3Frames.Contains(shown3)
-                    && counters.IconPositionForSelfTest == new Vector2(BarCounterRules.IconX, BarCounterRules.IconY - AreaGameBarLayout.BottomTop), $"counter 3's icon {icon3} stands at (61, 509)");
+                Require(counters!.IconForSelfTest() is { } shown3 && icon3Frames.Contains(shown3)
+                    && counters!.IconPositionForSelfTest() == new Vector2(BarCounterRules.IconX, BarCounterRules.IconY - AreaGameBarLayout.BottomTop), $"counter 3's icon {icon3} stands at (61, 509)");
 
             // ARC-MAGIC-2371 (BC7, BC10): counter 3 follows the weapon's mana store the session keeps (a payment drains it, the recharge event restores it): a written store shows at once, and the old value comes back.
             var storeChecked = "skipped (ammunition weapon)";
@@ -114,58 +114,58 @@ public partial class ViewerToolsApp
                 var changed = session.WriteItemManaStore(session.Version, worn.Entity, baseline, storeBefore + 7);
                 Require(changed.Disposition == GameSessionDisposition.Changed, $"the weapon's store is written: {changed.Disposition} {changed.Failure}");
                 await frames(3);
-                Require(counters.Counter3ForSelfTest == BarCounterRules.Text(storeBefore + 7, BarCounterRules.Counter3Digits),
-                    $"counter 3 follows the session's store {storeBefore + 7}: '{counters.Counter3ForSelfTest}'");
+                Require(counters!.Counter3ForSelfTest() == BarCounterRules.Text(storeBefore + 7, BarCounterRules.Counter3Digits),
+                    $"counter 3 follows the session's store {storeBefore + 7}: '{counters!.Counter3ForSelfTest()}'");
                 var drain = session.WriteItemManaStore(session.Version, worn.Entity, baseline, storeBefore);
                 Require(drain.Disposition == GameSessionDisposition.Changed, $"the store is put back: {drain.Disposition} {drain.Failure}");
                 await frames(3);
-                Require(counters.Counter3ForSelfTest == BarCounterRules.Text(expected3.Value, BarCounterRules.Counter3Digits), $"counter 3 follows the store back: '{counters.Counter3ForSelfTest}'");
+                Require(counters!.Counter3ForSelfTest() == BarCounterRules.Text(expected3.Value, BarCounterRules.Counter3Digits), $"counter 3 follows the store back: '{counters!.Counter3ForSelfTest()}'");
                 storeChecked = $"{storeBefore}->{storeBefore + 7}->{storeBefore}";
             }
 
             // ARC-UI-2368: with the game folder the numbers are written in the bar font (art 171), centred in the slot (BC5, BC9), the vials' too.
             if (TextFonts()?.Bar is { } barFont)
             {
-                Require(ReferenceEquals(counters.FontForSelfTest, barFont), "counter 3 draws in the bar font (art 171)");
-                var layout = barFont.Font.Layout(counters.Counter3ForSelfTest!);
-                var (textWidth, textHeight) = barFont.Font.Measure(counters.Counter3ForSelfTest!);
+                Require(ReferenceEquals(counters!.FontForSelfTest(), barFont), "counter 3 draws in the bar font (art 171)");
+                var layout = barFont.Font.Layout(counters!.Counter3ForSelfTest()!);
+                var (textWidth, textHeight) = barFont.Font.Measure(counters!.Counter3ForSelfTest()!);
                 var expectedAt = BarNumberRules.Place(BarCounterRules.Counter3Rect.Width, BarCounterRules.Counter3Rect.Height,
                     textWidth + BarNumberRules.ShadowOffset, textHeight + BarNumberRules.ShadowOffset);
-                Require(layout.Count == counters.Counter3ForSelfTest!.Length && counters.Counter3PlacementForSelfTest == expectedAt,
-                    $"counter 3's text is placed by the digit writer's centring: {counters.Counter3PlacementForSelfTest} expected {expectedAt}");
-                if (_heroGauges is { ShownForSelfTest: true } gauges && gauges.PlacementForSelfTest.InBars)
-                    Require(ReferenceEquals(gauges.FontForSelfTest, barFont), "the vials' numbers draw in the bar font");
+                Require(layout.Count == counters!.Counter3ForSelfTest()!.Length && counters!.Counter3PlacementForSelfTest() == expectedAt,
+                    $"counter 3's text is placed by the digit writer's centring: {counters!.Counter3PlacementForSelfTest()} expected {expectedAt}");
+                if (_heroGauges is { } gauges && gauges.ShownForSelfTest() && gauges.PlacementForSelfTest().InBars)
+                    Require(ReferenceEquals(gauges.FontForSelfTest(), barFont), "the vials' numbers draw in the bar font");
             }
 
             _gameBarSoundsForSelfTest.Clear();
-            await click(view.ButtonCentreForSelfTest!.Value);
+            await click(view!.ButtonCentreForSelfTest()!.Value);
             await frames(2);
             Require(_itemPaneItem == wielded.Entity && _messageLog.PaneMode && MessagePaneMode == MagickWeaponPaneRules.BarMode, "the release opened bar mode 8 for the weapon");
             Require(_gameBarSoundsForSelfTest.Select(s => s.Id).SequenceEqual([AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound]),
                 "the weapon button played 3000 then 3001: " + string.Join(",", _gameBarSoundsForSelfTest.Select(s => s.Id)));
             Require(!_gameBar.IsOn(AreaBarButton.Spells) && !_gameBar.IsOn(AreaBarButton.Skills), "the Spells and Skills toggles are up in mode 8");
-            Require(view.BackgroundForSelfTest == Art(MagickWeaponPaneRules.BackgroundArt)?[0], "the pane draws the background art 564");
+            Require(view!.BackgroundForSelfTest() == Art(MagickWeaponPaneRules.BackgroundArt)?[0], "the pane draws the background art 564");
             var pane = WeaponPaneNow();
-            Require(pane is { Open: true } && view.ShownSlotsForSelfTest.SequenceEqual(pane.Buttons.Select(b => b.Slot)) && view.ShownSlotsForSelfTest.Contains(slot),
-                $"the shown slots are the pane's: {string.Join(",", view.ShownSlotsForSelfTest)}");
+            Require(pane is { Open: true } && view!.ShownSlotsForSelfTest().SequenceEqual(pane.Buttons.Select(b => b.Slot)) && view!.ShownSlotsForSelfTest().Contains(slot),
+                $"the shown slots are the pane's: {string.Join(",", view!.ShownSlotsForSelfTest())}");
             foreach (var shown in pane!.Buttons)
             {
-                Require(view.SlotPositionForSelfTest(shown.Slot) == new Vector2(MagickWeaponPaneRules.SlotButtonX[shown.Slot], MagickWeaponPaneRules.SlotButtonY - AreaGameBarLayout.BottomTop),
-                    $"slot {shown.Slot} stands at its place: {view.SlotPositionForSelfTest(shown.Slot)}");
-                Require(view.SlotArtForSelfTest(shown.Slot) is { } art && Art(MagickWeaponPaneRules.SpellIcon(shown.Spell, false)) is { } icon && icon.Contains(art),
+                Require(view!.SlotPositionForSelfTest(shown.Slot) == new Vector2(MagickWeaponPaneRules.SlotButtonX[shown.Slot], MagickWeaponPaneRules.SlotButtonY - AreaGameBarLayout.BottomTop),
+                    $"slot {shown.Slot} stands at its place: {view!.SlotPositionForSelfTest(shown.Slot)}");
+                Require(view!.SlotArtForSelfTest(shown.Slot) is { } art && Art(MagickWeaponPaneRules.SpellIcon(shown.Spell, false)) is { } icon && icon.Contains(art),
                     $"slot {shown.Slot} draws spell {shown.Spell}'s icon");
             }
 
             // ARC-UI-2311: counter 4 in mode 8 is the item's charges (−1 unlimited, −2 unidentified).
             var gauge = SpellCasterNow()!.ItemPane(wielded.Entity)!.Gauge;
             var expected4 = BarCounterRules.Counter4(gauge.Kind != ItemSpellGaugeKind.Unknown, gauge.Kind == ItemSpellGaugeKind.Unlimited ? -1 : gauge.Charges);
-            Require(counters.Counter4ForSelfTest == BarCounterRules.Text(expected4, BarCounterRules.Counter4Digits) && InSlot(counters.Counter4RectForSelfTest, BarCounterRules.Counter4Rect),
-                $"counter 4 shows {expected4} in its rectangle: '{counters.Counter4ForSelfTest}'");
+            Require(counters!.Counter4ForSelfTest() == BarCounterRules.Text(expected4, BarCounterRules.Counter4Digits) && InSlot(counters!.Counter4RectForSelfTest(), BarCounterRules.Counter4Rect),
+                $"counter 4 shows {expected4} in its rectangle: '{counters!.Counter4ForSelfTest()}'");
 
-            var at = view.SlotCentreForSelfTest(slot)!.Value;
+            var at = view!.SlotCentreForSelfTest(slot)!.Value;
             hover(at, at + new Vector2(0, 40));
-            Require(_messageLog.PaneMode && _gameBarPanel!.MessageLog.PaneNameForSelfTest == AreaSpellsPage.SpellName(_spellData?.Data, spell),
-                $"entering slot {slot} names spell {spell}: '{_gameBarPanel!.MessageLog.PaneNameForSelfTest}'");
+            Require(_messageLog.PaneMode && _gameBarPanel!.MessageLog.PaneNameForSelfTest() == AreaSpellsPage.SpellName(_spellData?.Data, spell),
+                $"entering slot {slot} names spell {spell}: '{_gameBarPanel!.MessageLog.PaneNameForSelfTest()}'");
             await Capture("pane");
             await CaptureWithoutCounters("pane-before");
 
@@ -178,36 +178,36 @@ public partial class ViewerToolsApp
             CancelSpellTargeting(null);
             Require(_itemPaneItem == wielded.Entity, "the activation leaves mode 8 up");
 
-            await click(view.ButtonCentreForSelfTest!.Value);
+            await click(view!.ButtonCentreForSelfTest()!.Value);
             await frames(2);
-            Require(_itemPaneItem is null && !_messageLog.PaneMode && view.BackgroundForSelfTest is null, "a second release gives the message mode back");
+            Require(_itemPaneItem is null && !_messageLog.PaneMode && view!.BackgroundForSelfTest() is null, "a second release gives the message mode back");
 
-            await click(view.ButtonCentreForSelfTest!.Value);
+            await click(view!.ButtonCentreForSelfTest()!.Value);
             await frames(1);
             Require(_itemPaneItem == wielded.Entity, "the pane opened again");
             InventoryKey(Key.M);
             await frames(2);
-            Require(_itemPaneItem is null && MessagePaneMode == SpellPaneRules.BarMode && view.BackgroundForSelfTest is null && _spellBarView is { Visible: true },
+            Require(_itemPaneItem is null && MessagePaneMode == SpellPaneRules.BarMode && view!.BackgroundForSelfTest() is null && _spellBarView is { Visible: true },
                 "M replaced mode 8 with the spells mode");
             _spellPane!.HidePane();
             await frames(2);
 
-            await click(view.ButtonCentreForSelfTest!.Value);
+            await click(view!.ButtonCentreForSelfTest()!.Value);
             await frames(1);
             Require(_itemPaneItem == wielded.Entity, "the pane opened before the weapon goes");
             var host = new SessionItemTriggers(SpellCasterNow()!, CombatWorldOrNull() ?? NoSpellCombat.Instance);
             var off = session.Unequip(session.Version, Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, _ => SessionInsertVerdict.Accepted, triggers: host);
             Require(off.Disposition == GameSessionDisposition.Changed, $"the weapon is taken off: {off.Failure} {off.Refusal}");
             await frames(3);
-            Require(_itemPaneItem is null && !_messageLog.PaneMode && view.ButtonCentreForSelfTest is null, "taking the weapon off closed mode 8 and hid the button");
+            Require(_itemPaneItem is null && !_messageLog.PaneMode && view!.ButtonCentreForSelfTest() is null, "taking the weapon off closed mode 8 and hid the button");
             // ARC-UI-2311: with no weapon in the hand counter 3 is the hero's gold with icon 474, and counter 4 is gone.
-            Require(counters.Counter3ForSelfTest == BarCounterRules.Text(session.QueryGold(), BarCounterRules.Counter3Digits) && counters.Counter4ForSelfTest is null,
-                $"counter 3 shows the gold {session.QueryGold()} without a weapon: '{counters.Counter3ForSelfTest}'");
-            if (Art(BarCounterRules.GoldIcon) is { } goldFrames) Require(counters.IconForSelfTest is { } goldShown && goldFrames.Contains(goldShown), "the gold icon 474 draws");
+            Require(counters!.Counter3ForSelfTest() == BarCounterRules.Text(session.QueryGold(), BarCounterRules.Counter3Digits) && counters!.Counter4ForSelfTest() is null,
+                $"counter 3 shows the gold {session.QueryGold()} without a weapon: '{counters!.Counter3ForSelfTest()}'");
+            if (Art(BarCounterRules.GoldIcon) is { } goldFrames) Require(counters!.IconForSelfTest() is { } goldShown && goldFrames.Contains(goldShown), "the gold icon 474 draws");
             Require(session.Equip(session.Version, wielded.Entity, Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, new(kit.Kind, [], false, wielded.Item),
                 (_, _) => true, _ => SessionInsertVerdict.Accepted, triggers: host).Disposition == GameSessionDisposition.Changed, "the weapon is wielded again");
             await frames(3);
-            Require(view.ButtonCentreForSelfTest is not null && _itemPaneItem is null, "the weapon button is back, the bar in the message mode");
+            Require(view!.ButtonCentreForSelfTest() is not null && _itemPaneItem is null, "the weapon button is back, the bar in the message mode");
             GD.Print($"ARC-UI-2304 native-smoke weapon-pane PASS weapon={wielded.Entity} mana-store={storeChecked} lent={_lentItemSpellsDetail} slots={string.Join(",", pane.Buttons.Select(b => $"{b.Slot}:{b.Spell}"))} "
                 + $"slot={slot} spell={spell} capture={capture ?? "none"}");
         }

@@ -18,36 +18,36 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaInventoryPanel : CanvasLayer
 {
-    private PanelContainer _panel = null!;
-    private Label _header = null!;
-    private Label _pc = null!;
+    internal PanelContainer _panel = null!;
+    internal Label _header = null!;
+    internal Label _pc = null!;
     private VBoxContainer _use = null!;
-    private readonly List<Button> _useButtons = new();
-    private readonly List<Button> _pickButtons = new();
-    private readonly List<Button> _repairButtons = new();
-    private readonly List<Button> _dropButtons = new();
-    private Label _doll = null!;
+    internal readonly List<Button> _useButtons = new();
+    internal readonly List<Button> _pickButtons = new();
+    internal readonly List<Button> _repairButtons = new();
+    internal readonly List<Button> _dropButtons = new();
+    internal Label _doll = null!;
     private VBoxContainer _wear = null!;
-    private readonly List<Button> _wearButtons = new();
-    private readonly List<Button> _takeOffButtons = new();
-    private readonly List<(string Entity, EquipmentSlot Slot)> _wearTargets = new();
+    internal readonly List<Button> _wearButtons = new();
+    internal readonly List<Button> _takeOffButtons = new();
+    internal readonly List<(string Entity, EquipmentSlot Slot)> _wearTargets = new();
     private Label _lootHeader = null!;
     private VBoxContainer _loot = null!;
-    private Label _message = null!;
+    internal Label _message = null!;
     private Label _hint = null!;
-    private Button _takeAll = null!;
+    internal Button _takeAll = null!;
     private Button _close = null!;
     private ScrollContainer _scroll = null!;
     private HBoxContainer _columns = null!;
-    private AreaInventoryGridArea _area = null!;
-    private readonly List<Button> _buttons = new();
+    internal AreaInventoryGridArea _area = null!;
+    internal readonly List<Button> _buttons = new();
     private AreaInventoryView? _view;
     // ARC-UI-029: the quantity window's row, its buttons (All, +1, −1, Accept, Cancel) and its state while it asks.
-    private VBoxContainer _quantity = null!;
+    internal VBoxContainer _quantity = null!;
     private VBoxContainer _contents = null!;
-    private Label _quantityLabel = null!;
-    private readonly List<Button> _quantityButtons = new();
-    private QuantityBar? _bar;
+    internal Label _quantityLabel = null!;
+    internal readonly List<Button> _quantityButtons = new();
+    internal QuantityBar? _bar;
     private string _quantityName = string.Empty;
     // ARC-UI-051: the original look of the player's own window, the owner's choice of the diagnostic view instead, the button that
     // switches between them and the panel's two backgrounds.
@@ -108,7 +108,6 @@ public partial class AreaInventoryPanel : CanvasLayer
 
     /// <summary>ARC-UI-029: the quantity window is up.</summary>
     public bool Asking => _bar is not null;
-    internal QuantityBar? QuantityForSelfTest => _bar;
     /// <summary>ARC-UI-1884: the quantity window's count and maximum while it asks (the original's art pane draws them), null otherwise.</summary>
     public QuantityBar? Quantity => _bar;
     private bool _quantityRowHidden;
@@ -124,9 +123,6 @@ public partial class AreaInventoryPanel : CanvasLayer
         _quantity.Modulate = hidden ? new Color(1, 1, 1, 0) : Colors.White;
         foreach (var button in _quantityButtons) button.MouseFilter = hidden ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
     }
-    internal IReadOnlyList<Button> QuantityButtonsForSelfTest => _quantityButtons;
-    internal string QuantityTextForSelfTest => _quantityLabel.Text;
-    internal Control QuantityRowForSelfTest => _quantity;
 
     /// <summary>The quantity row's text size on the bottom strip, in original units: no smaller than the message window's text.</summary>
     private const int QuantityRowFontSize = 13;
@@ -154,24 +150,7 @@ public partial class AreaInventoryPanel : CanvasLayer
     /// <summary>ARC-SKILLS-010: a Plant press for the smoke (the button's own signal).</summary>
     internal void EmitPlantForSelfTest(string item) => PlantRequested?.Invoke(item);
     internal AreaInventoryView? ViewForSelfTest => _view;
-    internal IReadOnlyList<Button> TakeButtonsForSelfTest => _buttons;
-    internal IReadOnlyList<Button> UseButtonsForSelfTest => _useButtons;
-    internal IReadOnlyList<Button> PickButtonsForSelfTest => _pickButtons;
-    internal IReadOnlyList<Button> RepairButtonsForSelfTest => _repairButtons;
-    internal IReadOnlyList<Button> DropButtonsForSelfTest => _dropButtons;
-    internal IReadOnlyList<Button> WearButtonsForSelfTest => _wearButtons;
-    internal IReadOnlyList<Button> TakeOffButtonsForSelfTest => _takeOffButtons;
-    internal IReadOnlyList<(string Entity, EquipmentSlot Slot)> WearTargetsForSelfTest => _wearTargets;
-    internal string DollTextForSelfTest => _doll.Text;
-    internal string HeaderForSelfTest => _header.Text;
-    internal Button TakeAllForSelfTest => _takeAll;
-    internal string MessageForSelfTest => _message.Text;
-    internal string PcTextForSelfTest => _pc.Text;
-    internal AreaInventoryGridArea GridAreaForSelfTest => _area;
-    internal Button LookToggleForSelfTest => _lookToggle;
-    private AreaDebugBlock _debugBlock = null!;
-    internal AreaDebugBlock DebugBlockForSelfTest => _debugBlock;
-    internal Rect2 WindowRectForSelfTest => _panel.GetGlobalRect();
+    internal AreaDebugBlock _debugBlock = null!;
 
     /// <summary>ARC-UI-2764: the switch to the diagnostic view and the original look's message are a debug and self-test path (ARC-UI-2615: both in the debug block outside the window); false (the default) draws neither in play.</summary>
     public bool DiagnosticSwitch

@@ -154,8 +154,4 @@ public partial class TerrainViewerApp
         CloseFate();
         return true;
     }
-
-    // Native observation (self-test and smoke).
-    internal bool FateOpenForSelfTest => FateOpen;
-    internal void ToggleFateForSelfTest() => ToggleFate("self-test");
 }

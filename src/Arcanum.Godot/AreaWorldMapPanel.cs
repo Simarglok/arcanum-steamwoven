@@ -18,15 +18,15 @@ public partial class AreaWorldMapPanel : CanvasLayer
     private PanelContainer _panel = null!;
     private TextureRect _picture = null!;
     private AreaWorldMapOverlay _overlay = null!;
-    private ItemList _areas = null!;
+    internal ItemList _areas = null!;
     private Label _status = null!;
-    private Label _message = null!;
+    internal Label _message = null!;
     private Label _header = null!, _hint = null!;
     // ARC-MAGIC-1147 (TP6): opened by a Teleportation cast, which has no journey.
     private bool _teleportMode;
-    private Button _travel = null!, _clear = null!, _close = null!, _teleport = null!;
+    internal Button _travel = null!, _clear = null!, _close = null!, _teleport = null!;
     private bool _debugMode;
-    private AreaWorldMapArtView _artView = null!;
+    internal AreaWorldMapArtView _artView = null!;
     private AreaWorldMapArtLook? _artLook;
     private AreaWorldMap? _map;
     private Func<int, bool>? _known;
@@ -67,20 +67,6 @@ public partial class AreaWorldMapPanel : CanvasLayer
     public Func<(Vector2 Foot, float Zoom)?>? HolderView { get; set; }
     /// <summary>ARC-UI-134: the lens shows the game view around the hero under the window.</summary>
     internal bool RoundViewShown => _roundView.Visible;
-    internal string StatusForSelfTest => _status.Text;
-    internal string MessageForSelfTest => _message.Text;
-    /// <summary>ARC-MAGIC-1147 (TP6): whether the original look shows its Travel button now (hidden in a Teleportation cast's window).</summary>
-    internal bool TravelShownForSelfTest => _artView.TravelButtonShownForSelfTest;
-    internal AreaWorldMapArtView ArtViewForSelfTest => _artView;
-    /// <summary>ARC-DEV-050: the area list and Teleport are shown (debug mode only).</summary>
-    internal bool DebugControlsShownForSelfTest => _areas.Visible && _teleport.Visible;
-    /// <summary>Selects an area in the list and presses Teleport, as a player does.</summary>
-    internal void TeleportForSelfTest(int area)
-    {
-        for (var i = 0; i < _areas.ItemCount; i++)
-            if ((int)_areas.GetItemMetadata(i) == area) { _areas.Select(i); break; }
-        _teleport.EmitSignal(BaseButton.SignalName.Pressed);
-    }
 
     public override void _Ready()
     {

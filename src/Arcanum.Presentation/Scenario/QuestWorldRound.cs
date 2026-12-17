@@ -72,6 +72,8 @@ public sealed partial class QuestWorld
         public bool HasCombat => true;
         public int Map => world.MapNumber;
         public IEnumerable<(string Entity, CellCoord World)> Companions() => AreaRoundScan.Companions(Cells, world._bodies.Group).Select(c => (c.Entity, c.World));
+        public AreaCompanionGroup? CompanionGroup => world._bodies.Group;
+        public AreaAiHost? BuiltAi => world._ai;
         public bool TurnBasedSetting { get => world.TurnBasedSetting; set => world.TurnBasedSetting = value; }
         public void SaveTurnBasedSetting(bool value) { }
         public ISessionCombatWorld World() => world.RoundWorld();

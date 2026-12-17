@@ -26,7 +26,7 @@ public partial class ViewerToolsApp
     private async Task MenuColumnForSmoke(Action<bool, string> require, Func<int, Task> frames)
     {
         var panel = _mainMenuPanel!;
-        var art = panel.ArtForSelfTest;
+        var art = panel._art;
         var window = GetWindow();
         var (savedMode, savedAspect, savedSize, savedFactor) = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);
         var (savedHd, savedSuspended) = (_gameSettings.HdInterface, SteamwovenHud.Suspended);
@@ -56,21 +56,21 @@ public partial class ViewerToolsApp
             // The screens: name, open (from the main window), is open, the drawn plate (position, scale) of its view, the sides view that surrounds it, close (back to the main window).
             var screens = new (string Name, Action Open, Func<bool> IsOpen, Func<(Vector2, float)?> Plate, Func<SteamwovenColumnSidesView> Sides, Action Close, Func<string?>? Hovered, IReadOnlyList<(string Name, int X, int Y)> Spots)[]
             {
-                ("main", () => { }, () => art.Visible && _mainMenu?.Window == AreaMenuWindow.Main, () => (art.Position, art.Scale.X), () => panel.ColumnSidesForSelfTest.Sides, () => { }, null, []),
+                ("main", () => { }, () => art.Visible && _mainMenu?.Window == AreaMenuWindow.Main, () => (art.Position, art.Scale.X), () => panel.ColumnSidesForSelfTest().Sides, () => { }, null, []),
                 ("options", () =>
                 {
                     var options = _mainMenu!.Shown.ToList().FindIndex(button => button.Message == 12);
                     require(options >= 0, "the main window offers Options");
                     MainMenuCommand(() => _mainMenu.Activate(options));
-                }, () => art.Visible && _mainMenu?.Window == AreaMenuWindow.Options, () => (art.Position, art.Scale.X), () => panel.ColumnSidesForSelfTest.Sides,
+                }, () => art.Visible && _mainMenu?.Window == AreaMenuWindow.Options, () => (art.Position, art.Scale.X), () => panel.ColumnSidesForSelfTest().Sides,
                     () => MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; }), null, []),
                 ("premade", () => SteamwovenOpenMenuWindow(420, require), () => panel.PremadeArtMode,
-                    () => (panel.PremadeArtForSelfTest.Position, panel.PremadeArtForSelfTest.Scale.X), () => panel.ColumnSidesForSelfTest.Sides, ReopenMainForColumnSmoke,
-                    () => panel.PremadeArtForSelfTest.HoveredForSelfTest?.ToString(),
+                    () => (panel._premadeArt.Position, panel._premadeArt.Scale.X), () => panel.ColumnSidesForSelfTest().Sides, ReopenMainForColumnSmoke,
+                    () => panel._premadeArt._hovered?.ToString(),
                     [.. Enum.GetValues<AreaPremadeBrowserButton>().Select(button => (button.ToString(), AreaPremadeBrowserArtLayout.Button(button).X, AreaPremadeBrowserArtLayout.Button(button).Y))]),
                 ("newcharacter", () => SteamwovenOpenMenuWindow(421, require), () => panel.NewCharacterArtMode,
-                    () => (panel.NewCharacterArtForSelfTest.Position, panel.NewCharacterArtForSelfTest.Scale.X), () => panel.ColumnSidesForSelfTest.Sides, ReopenMainForColumnSmoke,
-                    () => panel.NewCharacterArtForSelfTest.HoveredForSelfTest?.ToString(),
+                    () => (panel._newCharacterArt.Position, panel._newCharacterArt.Scale.X), () => panel.ColumnSidesForSelfTest().Sides, ReopenMainForColumnSmoke,
+                    () => panel._newCharacterArt._hovered?.ToString(),
                     [.. Enum.GetValues<AreaNewCharacterArtButton>().Select(button => (button.ToString(), AreaNewCharacterArtLayout.Button(button).X, AreaNewCharacterArtLayout.Button(button).Y))]),
             };
             {
@@ -106,15 +106,15 @@ public partial class ViewerToolsApp
                         // ARC-UI-2461: with the synthetic kit the full-screen menus draw its plates.
                         if (syntheticKit is not null && screen.Name is "main" or "options")
                         {
-                            if (art.WidePlateForSelfTest) GD.Print($"ARC-UI-3483 [{tag}] kit plate check skipped: the pack's 16:9 plate is drawn");
+                            if (art.WidePlateForSelfTest()) GD.Print($"ARC-UI-3483 [{tag}] kit plate check skipped: the pack's 16:9 plate is drawn");
                             else await CheckKitPlateAsync(tag, layout, screen.Name, art, frames, require);
                         }
                         // ARC-UI-3039, ARC-UI-3040: with the synthetic kit the pre-made browser and the new character screen draw their two strips and their bodies.
-                        if (syntheticKit is not null && screen.Name == "premade") { await CheckKitCharacterScreenAsync(tag, layout, KitPremadeView(panel.PremadeArtForSelfTest), firstPremade, syntheticKit, frames, require); firstPremade = false; premadeKitCases++; }
-                        if (syntheticKit is not null && screen.Name == "newcharacter") { await CheckKitCharacterScreenAsync(tag, layout, KitNewCharacterView(panel.NewCharacterArtForSelfTest), firstNewCharacter, syntheticKit, frames, require); firstNewCharacter = false; newCharacterKitCases++; }
+                        if (syntheticKit is not null && screen.Name == "premade") { await CheckKitCharacterScreenAsync(tag, layout, KitPremadeView(panel._premadeArt), firstPremade, syntheticKit, frames, require); firstPremade = false; premadeKitCases++; }
+                        if (syntheticKit is not null && screen.Name == "newcharacter") { await CheckKitCharacterScreenAsync(tag, layout, KitNewCharacterView(panel._newCharacterArt), firstNewCharacter, syntheticKit, frames, require); firstNewCharacter = false; newCharacterKitCases++; }
                         // ARC-DEV-4216: the new character screen's cycle buttons are socket domes of the kit.
                         if (CentringFolder is not null && screen.Name == "newcharacter")
-                            await DumpKitCentringAsync("new-character", size, layout.Layout.Step, panel.NewCharacterArtForSelfTest.QueueRedraw,
+                            await DumpKitCentringAsync("new-character", size, layout.Layout.Step, panel._newCharacterArt.QueueRedraw,
                                 () => { if (syntheticKit is null) SteamwovenKitStore.ClearOverride(); else SteamwovenKitStore.UseRoot(syntheticKit); }, frames, require);
                         await SaveAsync($"column-{tag}");
                         checkedCases++;
@@ -155,7 +155,7 @@ public partial class ViewerToolsApp
             _gameSettings = _gameSettings with { HdInterface = false };
             SyncInterfaceHd();
             await frames(3);
-            require(!InterfaceHd.Enabled && art.FullScreenPlan is null && AreaGameBarPanel.ColumnMenuPlan(window.GetVisibleRect().Size) is null && !panel.ColumnSidesForSelfTest.Shown,
+            require(!InterfaceHd.Enabled && art.FullScreenPlan is null && AreaGameBarPanel.ColumnMenuPlan(window.GetVisibleRect().Size) is null && !panel.ColumnSidesForSelfTest().Shown,
                 "with the HD option off the Steamwoven layout draws nothing: no plan, no surroundings");
             GD.Print($"ARC-UI-2891 native-smoke menu column PASS cases={checkedCases}");
             if (syntheticKit is not null) GD.Print($"ARC-UI-3039 native-smoke premade kit PASS cases={premadeKitCases}");
@@ -217,8 +217,8 @@ public partial class ViewerToolsApp
                 var tag = $"saves-{size.X}x{size.Y}";
                 var plan = SteamwovenColumnMenu.Plan(size.X, size.Y, SteamwovenLayoutOptions.ColumnOriginal);
                 require(plan is not null && AreaGameBarPanel.ColumnMenuPlan(window.GetVisibleRect().Size) == plan, $"[{tag}] the save list is laid out by the column plan");
-                var art = panel.ArtForSelfTest;
-                await CheckColumnCaseAsync(tag, plan!, panel.ColumnSidesForSelfTest, (art.Position, art.Scale.X), null, frames, require);
+                var art = panel._art;
+                await CheckColumnCaseAsync(tag, plan!, panel._sides, (art.Position, art.Scale.X), null, frames, require);
                 // ARC-UI-3038: with the synthetic kit the screen draws its strips and body.
                 if (syntheticKit is not null) { await CheckKitSaveScreenAsync(tag, plan!, art, firstSize, syntheticKit, frames, require); firstSize = false; }
                 if (capture is not null)
@@ -260,12 +260,12 @@ public partial class ViewerToolsApp
         require(Math.Abs(scale - (float)layout.Factor) < 1e-4f, $"[{tag}] the plate is drawn at {layout.Factor:F4}, got {scale}");
         require(Math.Abs(position.X - layout.Zone.X) <= 1.01f && Math.Abs(position.Y - layout.Zone.Y) <= 1.01f, $"[{tag}] the plate stands at {layout.Zone}, got {position}");
         // The black is the plan's.
-        require(surround.Visible && surround.BlackForSelfTest.SequenceEqual(SteamwovenColumnMenu.BlackRects(layout)), $"[{tag}] the black is the plan's rectangles");
+        require(surround.Visible && surround.BlackForSelfTest().SequenceEqual(SteamwovenColumnMenu.BlackRects(layout)), $"[{tag}] the black is the plan's rectangles");
         // Hit testing (the full-screen windows): the pointer over each drawn label lights it, over the black beside the plate it lights none.
         if (art is not null)
         {
             // ARC-DEV-3858: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame between a motion and what it lights.
-            var buttons = art.ButtonsForSelfTest;
+            var buttons = art.ButtonsForSelfTest();
             require(buttons.Count > 0, $"[{tag}] the window shows labels");
             for (var slot = 0; slot < buttons.Count; slot++)
             {
@@ -274,11 +274,11 @@ public partial class ViewerToolsApp
                 var centre = art.ButtonCentreForSelfTest(slot) ?? throw new InvalidOperationException($"[{tag}] no centre for label {slot}");
                 require(Math.Abs(centre.X - cx) < 0.5 && Math.Abs(centre.Y - cy) < 0.5, $"[{tag}] label {slot} stands at ({cx:F1}, {cy:F1}), got {centre}");
                 GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre }, true);
-                require(art.HoveredForSelfTest == slot, $"[{tag}] the pointer over label {slot} lights it, got {art.HoveredForSelfTest}");
+                require(art._hovered == slot, $"[{tag}] the pointer over label {slot} lights it, got {art._hovered}");
             }
             var side = new Vector2(Math.Max(1, layout.Zone.X / 2), layout.Zone.Y + layout.Zone.Height / 2);
             GetViewport().PushInput(new InputEventMouseMotion { Position = side, GlobalPosition = side }, true);
-            require(art.HoveredForSelfTest == -1, $"[{tag}] the pointer on the black lights no label");
+            require(art._hovered == -1, $"[{tag}] the pointer on the black lights no label");
             await frames(1); // the pixels below are read from a drawn frame
         }
         // Pixels: the black beside the plate is black, and the plate's own pixels are not.
@@ -288,7 +288,7 @@ public partial class ViewerToolsApp
         static int Sum(Color c) => c.R8 + c.G8 + c.B8;
         var rowY = layout.Zone.Y + layout.Zone.Height / 2;
         // ARC-UI-3483: the pack's 16:9 plate lies over the black beside the table scene, so only what is outside its width stays black.
-        var wide = art?.WidePlateForSelfTest == true;
+        var wide = art?.WidePlateForSelfTest() == true;
         var plateLeft = wide ? layout.Zone.X - (int)Math.Ceiling((600 * 16 / 9.0 - 800) / 2 * layout.Factor) : layout.Zone.X;
         if (plateLeft > 4)
         {
@@ -360,7 +360,7 @@ public partial class ViewerToolsApp
                 var plan = SteamwovenColumnMenu.Plan(size.X, size.Y, options);
                 require(plan is not null && AreaGameBarPanel.ColumnMenuPlan(window.GetVisibleRect().Size) == plan, $"[{tag}] the screen is laid out by the column plan");
                 var layout = plan!;
-                await CheckColumnCaseAsync(tag, layout, panel.ColumnSidesForSelfTest.Sides, plate(), null, frames, require);
+                await CheckColumnCaseAsync(tag, layout, panel.ColumnSidesForSelfTest().Sides, plate(), null, frames, require);
                 // The 800 × 400 body (the editor's sheet, the shop's barter window) starts at the screen's (0, 41), on the plate.
                 var (bx, by) = layout.ToDevice(0, AreaShopArtLayout.Window.Y);
                 require(Math.Abs(body().X - bx) <= 1.01 && Math.Abs(body().Y - by) <= 1.01, $"[{tag}] the body stands at ({bx:F1}, {by:F1}), got {body()}");
@@ -414,7 +414,7 @@ public partial class ViewerToolsApp
     /// </summary>
     private async Task CaptureEditorTabStatesAsync(string capture, string tag, AreaCharacterSheetPanel editor, Func<int, Task> frames, Action<bool, string> require)
     {
-        var view = editor.ArtViewForSelfTest!;
+        var view = editor._artView!;
         var entries = new List<string>();
         async Task Tap(Vector2 at)
         {

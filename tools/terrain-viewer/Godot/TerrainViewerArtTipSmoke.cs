@@ -23,9 +23,9 @@ public partial class ViewerToolsApp
             // Time, not frames: the popup counts the frames' delta (0.5 s), and an automated host runs at any rate.
             var start = Time.GetTicksMsec();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(Time.GetTicksMsec() - start > 400 || AreaArtTip.ShownForSelfTest(GetTree()).Length == 0, "the hint waits for its delay");
-            while (Time.GetTicksMsec() - start < 5000 && AreaArtTip.ShownForSelfTest(GetTree()).Length == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(AreaArtTip.ShownForSelfTest(GetTree()) == Hint, "the hint shows after the delay: '" + AreaArtTip.ShownForSelfTest(GetTree()) + "'");
+            require(Time.GetTicksMsec() - start > 400 || AreaArtTipProbes.ShownForSelfTest(GetTree()).Length == 0, "the hint waits for its delay");
+            while (Time.GetTicksMsec() - start < 5000 && AreaArtTipProbes.ShownForSelfTest(GetTree()).Length == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(AreaArtTipProbes.ShownForSelfTest(GetTree()) == Hint, "the hint shows after the delay: '" + AreaArtTipProbes.ShownForSelfTest(GetTree()) + "'");
             var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_HOVER_WINDOW_CAPTURE");
             if (!string.IsNullOrWhiteSpace(capture))
             {
@@ -41,7 +41,7 @@ public partial class ViewerToolsApp
             }
             AreaArtTipPopup.Leave(button);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(AreaArtTip.ShownForSelfTest(GetTree()).Length == 0, "leaving hides the hint");
+            require(AreaArtTipProbes.ShownForSelfTest(GetTree()).Length == 0, "leaving hides the hint");
             return "art-tip=ok";
         }
         finally { layer.QueueFree(); }

@@ -16,14 +16,14 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaItemServicePanel : CanvasLayer
 {
-    private PanelContainer _panel = null!;
+    internal PanelContainer _panel = null!;
     private Label _header = null!;
     private VBoxContainer _items = null!;
-    private Label _message = null!;
+    internal Label _message = null!;
     private Label _hint = null!;
     private Button _close = null!;
     private ScrollContainer _scroll = null!;
-    private readonly List<Button> _buttons = new();
+    internal readonly List<Button> _buttons = new();
     public event Action? CloseRequested;
     /// <summary>An item button was pressed (or, in the original look, an item of the frame): its entity.</summary>
     public event Action<string>? ItemClicked;
@@ -41,19 +41,15 @@ public partial class AreaItemServicePanel : CanvasLayer
     private AreaInventoryArtLook? _look;
     private bool _diagnosticChosen;
     private bool _diagnosticSwitch;
-    private Button _lookToggle = null!;
-    private AreaInventoryGridArea _area = null!;
+    internal Button _lookToggle = null!;
+    internal AreaInventoryGridArea _area = null!;
     private AreaRoundView _roundView = null!;
     private StyleBoxFlat _diagnosticStyle = null!;
     private readonly StyleBoxEmpty _originalStyle = new();
     private (AreaInventoryView Inventory, AreaServiceFrame Frame)? _art;
     public bool IsOpen => Visible;
     public AreaItemServiceView? View { get; private set; }
-    internal AreaInventoryGridArea GridAreaForSelfTest => _area;
-    internal Button LookToggleForSelfTest => _lookToggle;
-    private AreaDebugBlock _debugBlock = null!;
-    internal AreaDebugBlock DebugBlockForSelfTest => _debugBlock;
-    internal Rect2 WindowRectForSelfTest => _panel.GetGlobalRect();
+    internal AreaDebugBlock _debugBlock = null!;
 
     /// <summary>ARC-UI-2764: the switch to the diagnostic view is a debug and self-test path (ARC-UI-2615: the debug block's key outside the window); false (the default) gives none in play.</summary>
     public bool DiagnosticSwitch
@@ -75,9 +71,6 @@ public partial class AreaItemServicePanel : CanvasLayer
         _look = look;
         if (IsOpen && View is { } view) Render(view, _art);
     }
-    internal IReadOnlyList<Button> ButtonsForSelfTest => _buttons;
-    internal string MessageForSelfTest => _message.Text;
-    internal string HeaderForSelfTest => _header.Text;
 
     public override void _Ready()
     {

@@ -7,5 +7,5 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     internal (int Health, string HealthText, int Fatigue, string FatigueText, bool Poisoned)? HoverBarsForSelfTest =>
-        _hoverPanel?.Visible == true ? _hoverBars?.ValuesForSelfTest : null;
+        _hoverPanel?.Visible == true ? _hoverBars?.ValuesForSelfTest() : null;
 }

@@ -14,10 +14,6 @@ public partial class TerrainViewerApp
     private protected AreaMapNoteEntryView? _mapNoteView;
     private (object? Art, object? Font)? _mapNoteShown;
     private int _mapNoteShownRevision = -1;
-    private int _mapNoteReleasesForSelfTest;
-
-    internal MapNoteEntry MapNoteForSelfTest => _mapNote;
-    internal int MapNoteReleasesForSelfTest => _mapNoteReleasesForSelfTest;
 
     /// <summary>The window's questions to the host (set once with the panel): whether the strip can run the entry now, and the radio group's marker.</summary>
     private void BindMapNoteEntry(AreaWorldMapPanel panel)
@@ -110,7 +106,6 @@ public partial class TerrainViewerApp
     {
         if (!over || !_mapNote.IsOpen || _worldMapPanel is not { EditingNote: true }) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "note entry button");
-        _mapNoteReleasesForSelfTest++;
         GD.Print($"ARC-UI-2306 note entry button={action}");
         switch (action)
         {
@@ -124,7 +119,6 @@ public partial class TerrainViewerApp
     {
         if (!over || !_mapNote.IsOpen) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "note entry marker");
-        _mapNoteReleasesForSelfTest++;
         if (_mapNote.Select(type)) GD.Print($"ARC-UI-2306 note entry marker={type}");
     }
 }

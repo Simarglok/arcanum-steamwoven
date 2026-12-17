@@ -101,12 +101,9 @@ public partial class AreaVialGauge : Control
 /// </summary>
 public partial class AreaCompactPanel : Control
 {
-    private (int Top, int Rows) _health, _fatigue;
-    private bool _poisoned;
-    private AreaArtLabel _healthNumber = null!, _fatigueNumber = null!, _poison = null!;
-
-    internal ((int Top, int Rows) Health, (int Top, int Rows) Fatigue, string HealthText, string FatigueText, string? PoisonText, bool Poisoned) ValuesForSelfTest =>
-        (_health, _fatigue, _healthNumber.Text, _fatigueNumber.Text, _poison.Visible ? _poison.Text : null, _poisoned);
+    internal (int Top, int Rows) _health, _fatigue;
+    internal bool _poisoned;
+    internal AreaArtLabel _healthNumber = null!, _fatigueNumber = null!, _poison = null!;
 
     private static Color Rgb((int R, int G, int B) c) => Color.Color8((byte)c.R, (byte)c.G, (byte)c.B);
 
@@ -192,36 +189,14 @@ public partial class AreaCompactPanel : Control
 public partial class AreaHeroGauges : CanvasLayer
 {
     private Control _root = null!;
-    private AreaVialGauge _health = null!;
-    private AreaVialGauge _fatigue = null!;
-    private AreaCompactPanel _compact = null!;
-    private AreaBarNumber _healthNumber = null!;
-    private AreaBarNumber _fatigueNumber = null!;
-    private AreaBarNumber _poison = null!;
+    internal AreaVialGauge _health = null!;
+    internal AreaVialGauge _fatigue = null!;
+    internal AreaCompactPanel _compact = null!;
+    internal AreaBarNumber _healthNumber = null!;
+    internal AreaBarNumber _fatigueNumber = null!;
+    internal AreaBarNumber _poison = null!;
     private AreaGameBarPanel? _bars;
-    private AreaLife _life;
-
-    /// <summary>The drawn fills (the vials' rows in the bars, the compact columns' rows otherwise), the numbers and the poison.</summary>
-    internal (int Health, int Fatigue, string HealthText, string FatigueText, string? PoisonText, bool Poisoned) ValuesForSelfTest
-    {
-        get
-        {
-            if (_compact.Visible)
-            {
-                var c = _compact.ValuesForSelfTest;
-                return (c.Health.Rows, c.Fatigue.Rows, c.HealthText, c.FatigueText, c.PoisonText, c.Poisoned);
-            }
-            return (_health.Filled, _fatigue.Filled, _healthNumber.Text, _fatigueNumber.Text, _poison.Visible ? _poison.Text : null, _life.Poisoned);
-        }
-    }
-    internal bool ShownForSelfTest => Visible;
-    /// <summary>Whether the gauges sit in the interface bar's vials, and the health and fatigue gauges' window rectangles (the
-    /// compact panel's rectangle twice without the bars).</summary>
-    internal (bool InBars, Rect2 Health, Rect2 Fatigue) PlacementForSelfTest =>
-        _compact.Visible ? (false, _compact.GetGlobalRect(), _compact.GetGlobalRect()) : (true, _health.GetGlobalRect(), _fatigue.GetGlobalRect());
-    /// <summary>The vials' fill art numbers drawn (null for a plain fill) and whether both draw the empty vial art.</summary>
-    internal (int? Health, int? Fatigue, bool Empty) VialArtForSelfTest => (_health.FillArt, _fatigue.FillArt, _health.EmptyArt && _fatigue.EmptyArt);
-    internal AreaCompactPanel CompactForSelfTest => _compact;
+    internal AreaLife _life;
 
     /// <summary>ARC-UI-4032: whether the shown compact panel takes the pointer at a window point: a drawn pixel of it while the bar is hidden.</summary>
     internal bool CompactCovers(Vector2 screen) => Visible && _compact is { Visible: true, MouseFilter: Control.MouseFilterEnum.Stop }
@@ -261,9 +236,6 @@ public partial class AreaHeroGauges : CanvasLayer
 
     /// <summary>ARC-UI-2795: the text font (art 229) the compact panel's numbers are written in.</summary>
     public void SetCompactFont(AreaArtFontFace? face) => _compact.SetFont(face);
-
-    /// <summary>The bar font now drawing the numbers (null: the stand-in).</summary>
-    internal AreaArtFontFace? FontForSelfTest => _healthNumber.Face;
 
     /// <summary>Shows the PC's values, in the vials of <paramref name="bars"/> when given (shown), else in the compact panel; or
     /// hides the gauges (null life). <paramref name="barHidden"/> (F10, ARC-UI-4032) makes the compact panel take the pointer over its
@@ -324,10 +296,10 @@ public partial class AreaHeroGauges : CanvasLayer
 public partial class AreaHoverLifeBars : VBoxContainer
 {
     public const int BarWidth = 120;
-    private AreaLifeBar _health = null!;
-    private AreaLifeBar _fatigue = null!;
-    private AreaArtLabel _healthText = null!;
-    private AreaArtLabel _fatigueText = null!;
+    internal AreaLifeBar _health = null!;
+    internal AreaLifeBar _fatigue = null!;
+    internal AreaArtLabel _healthText = null!;
+    internal AreaArtLabel _fatigueText = null!;
     private AreaArtFontFace? _font;
 
     /// <summary>ARC-UI-2940: the font of the two texts (art 229, the original's, white); null draws no text.</summary>
@@ -339,9 +311,6 @@ public partial class AreaHoverLifeBars : VBoxContainer
     }
 
     private void Fit(AreaArtLabel text) => text.CustomMinimumSize = _font is { } face ? new Vector2(text.TextWidth, AreaTextFontLayout.LineHeight(face.Frames)) : Vector2.Zero;
-
-    internal (int Health, string HealthText, int Fatigue, string FatigueText, bool Poisoned)? ValuesForSelfTest =>
-        Visible ? (_health.Filled, _healthText.Text, _fatigue.Filled, _fatigueText.Text, _health.FillColor == AreaLifeBar.PoisonedHealthColor) : null;
 
     public override void _Ready()
     {
@@ -387,14 +356,11 @@ public partial class AreaWindowLifeBars : Control
     public static readonly (int X, int Y) HealthLine = (290, 546), FatigueLine = (290, 564);
     /// <summary>ARC-UI-2795 (exe 0x553F70): the health text is drawn in font 0x64C49C (art 229, red), the fatigue text in 0x64C500 (art 229, blue).</summary>
     public static readonly (byte R, byte G, byte B) HealthTextColour = (255, 0, 0), FatigueTextColour = (0, 0, 255);
-    private AreaLifeBar _health = null!;
-    private AreaLifeBar _fatigue = null!;
-    private AreaArtLabel _healthText = null!;
-    private AreaArtLabel _fatigueText = null!;
+    internal AreaLifeBar _health = null!;
+    internal AreaLifeBar _fatigue = null!;
+    internal AreaArtLabel _healthText = null!;
+    internal AreaArtLabel _fatigueText = null!;
     private AreaArtFontFace? _font;
-
-    internal (int Health, string HealthText, int Fatigue, string FatigueText, bool Poisoned)? ValuesForSelfTest =>
-        Visible ? (_health.Filled, _healthText.Text, _fatigue.Filled, _fatigueText.Text, _health.FillColor == AreaLifeBar.PoisonedHealthColor) : null;
 
     public override void _Ready()
     {
