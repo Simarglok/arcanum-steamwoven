@@ -48,7 +48,9 @@ FRAME_WINDOW = 3  # units: median along a frame side
 BAND_WINDOW = 7  # the same beside a socket, where the original's ring comes near the frame
 ROW_BLEND = 0.3  # units: the soft step between two rows of a cross-section
 LOBE_LEVELS = (0.5, 1.5, 2.5, 3.2)  # depth below a lobe's edge; deeper is the last level (flat brass)
-LOBE_FLAT_SHIFT = 9.0
+LOBE_TURN = 8.0  # units past the socket's centre over which the flat brass turns from the straight bar's colour to the disc's
+BAR_X = ((174.5, 178.5), (251.5, 255.5))  # the flat brass of each straight bar clear of the ring, and its two rows
+BAR_ROWS = ((51.0, 55.0), (76.0, 80.0))
 GRAIN_BOX = (188.0, 29.6, 242.0, 32.0)  # the pack's clean top bar (pack units)
 GRAIN_LIMIT, GRAIN_STRENGTH = 0.08, 0.5
 UNDER_DOME = 11.0  # units: inside this the plate is the dark of the socket (the button covers it)
@@ -143,6 +145,7 @@ class Profiles:
                 table.append([_median([original.pixel(*place(n, k))[:3] for n in near]) for k in range(depth)])
             self.sides[side] = table
         self.lobes = [[self._lobe(original, side, degrees) for degrees in range(90, 271, 3)] for side in (0, 1)]
+        self.bars = [[_median([sample(original, x0 + i + 0.5, y0 + j + 0.5) for i in range(int(x1 - x0)) for j in range(int(y1 - y0))]) for y0, y1 in BAR_ROWS] for x0, x1 in BAR_X]
 
     @staticmethod
     def _lobe(original: pngio.Image, side: int, degrees: int) -> list[Colour]:
@@ -186,13 +189,18 @@ class Profiles:
         dy = v - LOBE_Y
         depth = LOBE_RADIUS - math.hypot(dx, dy)
 
+        degrees = math.degrees(math.atan2(dy, dx)) % 360
+        place = min(max((degrees - 90) / 3, 0.0), len(self.lobes[side]) - 1.0001)
+        i = int(place)
+
         def level(k: int) -> Colour:
-            # the flat brass turns about a centre moved towards the frame, so the bar has no step on its middle line
-            shift = LOBE_FLAT_SHIFT if k == len(LOBE_LEVELS) - 1 else 0.0
-            degrees = math.degrees(math.atan2(dy, dx - shift)) % 360
-            place = min(max((degrees - 90) / 3, 0.0), len(self.lobes[side]) - 1.0001)
-            i = int(place)
-            return _mix(self.lobes[side][i][k], self.lobes[side][i + 1][k], place - i)
+            colour = _mix(self.lobes[side][i][k], self.lobes[side][i + 1][k], place - i)
+            if k < len(LOBE_LEVELS) - 1:
+                return colour
+            # the flat brass: the bar's own colour at the frame (top to bottom), the disc's past the socket, so neither step nor ring shadow
+            top, bottom = self.bars[side]
+            bar = _mix(top, bottom, min(max((dy + 10) / 20, 0.0), 1.0))
+            return _mix(bar, colour, min(-dx / LOBE_TURN, 1.0))
 
         for k in range(len(LOBE_LEVELS) - 1):
             if depth < LOBE_LEVELS[k + 1]:
