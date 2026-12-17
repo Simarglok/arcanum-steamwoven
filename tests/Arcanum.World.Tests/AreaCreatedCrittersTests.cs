@@ -162,6 +162,43 @@ public sealed class AreaCreatedCrittersTests
         CollectionAssert.DoesNotContain(host.Scene.Npcs.Select(n => n.Entity).ToArray(), critter.Entity);
     }
 
+    // ARC-DEV-4755: a critter that joined the party, left it and was destroyed is in no host's NPCs, whether the party change built a new host (the viewer's whole
+    // map) or rebound the standing one (a window move). A host retired by the change keeps what it held: only the standing host is asked.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_created_critter_that_joined_left_and_was_destroyed_is_dropped_by_the_standing_host(bool rebound)
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var created = new AreaCreatedCritters(f.Session, Row);
+        AreaAiScene Scene(params AreaAiNpc[] followers) => f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)])
+            with { Followers = followers.Length == 0 ? null : new AreaAiRouteTests.Walks(followers[0]) };
+        var host = f.Build(Scene());
+        void Sync() { f.Inventory.Resolver.SetCreated(created.Maps(new(Map))); host.SyncCreated(created.Npcs(new(Map))); }
+        void Party(params AreaAiNpc[] followers)
+        {
+            if (rebound) host.Rebind(Scene(followers));
+            else host = f.Build(Scene(followers));
+            Sync();
+        }
+        var critter = Make(f, Spot).Entity;
+        Sync();
+        var npc = host.Scene.Npcs.Single(n => n.Entity == critter);
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, critter).Disposition);
+        Party(npc);
+        CollectionAssert.Contains(host.RunCompanions.ToArray(), critter, "the party's critter is run as a follower");
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, f.Session.LeaveParty(f.Session.Version, critter, new PartyLeave(true)).Disposition);
+        Party();
+        CollectionAssert.Contains(host.Scene.Npcs.Select(n => n.Entity).ToArray(), critter, "released, it is an NPC of the host again");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, critter).Disposition);
+        Sync();
+        CollectionAssert.DoesNotContain(host.Scene.Npcs.Select(n => n.Entity).ToArray(), critter);
+        CollectionAssert.DoesNotContain(host.RunCompanions.ToArray(), critter);
+        Assert.IsFalse(host.Knows(critter));
+    }
+
     [TestMethod]
     public void A_critter_stands_where_the_session_recorded_it_and_a_prototype_that_does_not_read_is_reported_once()
     {
