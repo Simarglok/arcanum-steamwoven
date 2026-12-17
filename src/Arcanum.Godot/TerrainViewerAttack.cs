@@ -582,7 +582,6 @@ public partial class TerrainViewerApp
         if (first)
         {
             var world = session.Chart.ToWorld(session.State.CommittedCell);
-            _clearShotStops++;
             GD.Print($"ARC-COMBAT-015 clear-shot stop at={world.X},{world.Y} target={goal.Entity}");
         }
         return stops;
