@@ -16,10 +16,14 @@ public sealed partial class QuestWorld
 {
     private AreaProjectileFlights? _flights;
     private AreaProjectileHost? _projectileHost;
+    private IProjectileLive? _heroPorts;
     private (long Frame, AreaLineOfFire? Map)? _lineOfFire;
 
     /// <summary>The projectile rules over this world.</summary>
-    public AreaProjectileFlights Flights => _flights ??= new(new KitProjectileLive(this));
+    public AreaProjectileFlights Flights => _flights ??= new(HeroPorts);
+
+    /// <summary>ARC-DEV-4725: the kit's ports of the hero's own blows, for a test that asks the attack the viewer asks.</summary>
+    public IProjectileLive HeroPorts => _heroPorts ??= new KitProjectileLive(this);
 
     /// <summary>The projectiles in flight now.</summary>
     public int ProjectilesInFlight => _projectileHost is { } host && ReferenceEquals(host.Session, Session) ? host.Projectiles.Count : 0;

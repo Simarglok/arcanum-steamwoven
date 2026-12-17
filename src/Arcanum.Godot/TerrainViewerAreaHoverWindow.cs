@@ -212,7 +212,7 @@ public partial class TerrainViewerApp
         if (host.Target(session, key) is not { Build.Combat: { } combat }) return null;
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
         var distance = Chebyshev(row, (cell.X, cell.Y));
-        var line = RangedPath(session.QueryHeroAttack()) ? ShotLine(TraceLineOfFire(new(checked((int)cell.X), checked((int)cell.Y)), row), row) : null;
+        var line = RangedPath(session.QueryHeroAttack()) ? AreaHeroStrikes.ShotLine(TraceLineOfFire(new(checked((int)cell.X), checked((int)cell.Y)), row), row) : null;
         if (session.QueryHeroAttackChance(combat, (int)Math.Min(distance, AttackResolver.MaxMagnitude), line, AreaRowLightLevel(row)) is not { } chance) return null;
         var label = (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("hover")).Text(AreaCombatPanelLayout.ToHitMessage);
         return AreaCombatPanelLayout.Panel(chance, label);
