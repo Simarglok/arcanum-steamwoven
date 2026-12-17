@@ -659,7 +659,6 @@ public partial class TerrainViewerApp
                 case AreaAiNoticeKind.FidgetSound:
                     // ARC-COMBAT-3979 (0x42CF40): the fidget's frame step leaving frame 1, of the hero (ARC-COMBAT-4060) as of an NPC.
                     if (notice.Npc == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) { PlayHeroFidgetSound(); break; }
-                    _timedFidgetSounds++;
                     PlayNpcFidgetBark(host, notice.Npc);
                     break;
                 case AreaAiNoticeKind.Sound:

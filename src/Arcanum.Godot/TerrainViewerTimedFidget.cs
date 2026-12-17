@@ -13,8 +13,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected readonly AreaTimedFidget _timedFidget = new();
-    /// <summary>Smoke observation: the fidget runs started, the fidget sounds asked and the distinct stand frames drawn.</summary>
-    private protected int _timedFidgetStarts, _timedFidgetSounds;
+    /// <summary>Smoke observation: the distinct stand frames drawn.</summary>
     private protected readonly HashSet<AreaFrameKey> _timedFidgetFrames = [];
 
     /// <summary>Arms the chain in the game being played, or leaves it dead (the Original setting's rules).</summary>
@@ -32,7 +31,6 @@ public partial class TerrainViewerApp
     {
         if (AiFrameHost() is not { } host || TimedFidgetCells() is not { } cells) return;
         var result = host.TimedFidget(cells, _timedFidget);
-        if (result.Started) _timedFidgetStarts++;
         GD.Print($"ARC-COMBAT-3979 timed-fidget candidates={result.Candidates.Count} picked={result.Picked ?? "none"} wine={result.UnderWine} started={result.Started}");
     }
 
@@ -43,23 +41,17 @@ public partial class TerrainViewerApp
         var view = GetViewport().GetVisibleRect();
         var down = OriginalCompositionFactor > 0 ? (float)(OriginalComposition.PlayViewCentreY / OriginalComposition.ScreenHeight) : .5f;
         var middle = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * new Vector2(view.Position.X + view.Size.X / 2, view.Position.Y + view.Size.Y * down);
-        var topLeft = new Vec2(middle.X - TimedFidgetRules.ScreenWidth / 2.0, middle.Y - OriginalComposition.PlayViewCentreY);
-        // The cut to the map's last tile never drops a critter, which all stand on the map, so only the first tile cuts.
         var chart = _readyArea.Plan.Chart;
-        return AreaFidgetCells.Of(topLeft, chart.OriginX, chart.OriginY, int.MaxValue, int.MaxValue);
+        return AreaFidgetCells.AroundViewMiddle(new Vec2(middle.X, middle.Y), OriginalComposition.PlayViewCentreY, chart.OriginX, chart.OriginY);
     }
 
     /// <summary>The stand ART an NPC's or companion's fidget plays: the weapon it shows where its stand is drawn with that, else the stand of its body's own ART.</summary>
     private AreaBodyArt? FidgetStandArt(AreaAiHost host, string entity, AreaVisualRecord visual)
     {
         if (_readyArea is not { } area) return null;
-        if (host.Movers.Of(entity) is not null || RewieldedNpcs(host).Contains(entity) || host.InCombatMode(entity))
-        {
-            var shown = host.ShownWeapon(entity);
-            var load = ArmedArt(area, visual, entity, AreaBodyMoveArt.Stand, shown.Weapon, shown.Shield);
-            if (load.Art is { } armed && !(shown.Weapon == 0 && load.Weapon != 0)) return armed;
-        }
-        return BodyMovesOf(area, visual).Stand;
+        var shown = host.ShownWeapon(entity);
+        return AreaBodyMoveArt.FidgetStand(host.Movers.Of(entity) is not null || RewieldedNpcs(host).Contains(entity) || host.InCombatMode(entity), shown.Weapon,
+            () => ArmedArt(area, visual, entity, AreaBodyMoveArt.Stand, shown.Weapon, shown.Shield), () => BodyMovesOf(area, visual).Stand);
     }
 
     /// <summary>The body of a critter whose fidget shows a later stand frame, drawn with that frame; null when it shows none or its ART does not read.</summary>
