@@ -37,16 +37,23 @@ public static class AreaOptionChange
             case AreaOption.Difficulty: return new(AreaOptionRoute.Difficulty, Settings: current with { Difficulty = value });
             case AreaOption.DefaultCombatMode: return new(AreaOptionRoute.CombatMode);
             case AreaOption.AutoAttack: return Save(current with { AutoAttack = value == 1 });
-            // ARC-UI-021: the floating text's level and speed (CH10).
+            // ARC-UI-021: the floating text's level and speed (CH10); lines in flight keep moving at the new speed.
             case AreaOption.Floats or AreaOption.FloatSpeed:
                 if (value < 0 || value > AreaOptionTable.Of(option).Limit) return OutOfRange;
                 return Save(option == AreaOption.Floats ? current with { Floats = value } : current with { FloatSpeed = value });
+            // ARC-AI-1527: the combat taunts setting (OH5): the end of a hit asks the followers' comment (the host reads the saved setting at each hit).
             case AreaOption.CombatTaunts: return Switch(value, () => current with { CombatTaunts = value == 1 });
+            // ARC-UI-1737: the violence filter (OH2: the dying goal's art node, the pool of blood and the hit's blood effect read it when they run).
             case AreaOption.ViolenceFilter: return Switch(value, () => current with { ViolenceFilter = value == 1 });
+            // ARC-COMBAT-1738: the auto switch setting (OH3): the hero's attack and a strike read the saved setting when its weapon is lost.
             case AreaOption.AutoSwitchWeapons: return Switch(value, () => current with { AutoSwitchWeapons = value == 1 });
+            // ARC-COMBAT-1777: the follower skills setting (OH4): the lockpick press and the Disarm Traps press read the saved setting when
+            // they choose who acts.
             case AreaOption.FollowerSkills: return Switch(value, () => current with { FollowerSkills = value == 1 });
+            // ARC-UI-1737: the brightness (OH1: the final colour multiply, applied at once).
             case AreaOption.Brightness:
                 return value < 0 || value > BrightnessRules.Max ? OutOfRange : Save(current with { Brightness = value });
+            // ARC-UI-1797: the text duration setting: saved in the settings file; no text bubble reads it yet (the bubbles are not built).
             case AreaOption.TextDuration:
                 return value < 0 || value > AreaOptionTable.TextDurationMax ? OutOfRange : Save(current with { TextDuration = value });
             case AreaOption.AlwaysRun: return new(AreaOptionRoute.AlwaysRun);
@@ -56,6 +63,8 @@ public static class AreaOptionChange
             // ARC-UI-1797: one line: 0 off, 1 on without a task, 2 to 9 on with Task 1 to 8.
             case AreaOption.EvidenceLog:
                 return value < 0 || value > 1 + AreaOptionTable.TestTaskCount ? OutOfRange : new(AreaOptionRoute.EvidenceLog);
+            // ARC-GPAD-1374, ARC-GPAD-1463: the Controls line (the original or scheme A, B or C) and the prompt style, switched at run time
+            // with no restart and saved at once; the original mouse and keyboard stay live.
             case AreaOption.ControlScheme:
                 if (!Enum.IsDefined((ControlChoice)value)) return Refused("no such control scheme");
                 var chosen = current.Controls.WithChoice((ControlChoice)value);

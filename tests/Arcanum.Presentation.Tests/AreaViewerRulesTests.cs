@@ -53,9 +53,10 @@ public sealed class AreaViewerRulesTests
         Assert.IsNull(AreaGameBarRules.CombatRefusal(true, new(Conversation: true)));
         Assert.AreEqual("combat: not available here", AreaGameBarRules.CombatRefusal(false, None));
         Assert.AreEqual("combat: ignored while a window is open", AreaGameBarRules.CombatRefusal(true, new(WorldModal: true)));
+        Assert.AreEqual("combat: not available here", AreaGameBarRules.CombatRefusal(false, new(WorldModal: true)));
         Assert.IsNull(AreaGameBarRules.SkillsRefusal(new(Barter: true, WorldModal: true)));
-        Assert.IsNotNull(AreaGameBarRules.SkillsRefusal(new(Conversation: true)));
-        Assert.IsNotNull(AreaGameBarRules.SkillsRefusal(new(WorldMap: true)));
+        Assert.AreEqual("skills: ignored while another window owns input", AreaGameBarRules.SkillsRefusal(new(Conversation: true)));
+        Assert.AreEqual("skills: ignored while another window owns input", AreaGameBarRules.SkillsRefusal(new(WorldMap: true)));
         Assert.IsNull(AreaGameBarRules.SpellsRefusal(true, new(Conversation: true)));
         Assert.AreEqual("spells: needs a hero on a map", AreaGameBarRules.SpellsRefusal(false, new(WorldModal: true)));
         Assert.AreEqual("spells: ignored while a window is open", AreaGameBarRules.SpellsRefusal(true, new(WorldModal: true)));
@@ -100,6 +101,10 @@ public sealed class AreaViewerRulesTests
         Assert.AreEqual(AreaTargetOpen.Opened, windows.OpenTarget(InterfaceMode.ItemTarget, overInventory: true));
         Assert.IsTrue(AreaInterfaceRules.TargetOverInventory(windows, true));
         Assert.IsFalse(AreaInterfaceRules.TargetOverInventory(windows, false));
+        var holding = new AreaInterfaceWindows();
+        Assert.AreEqual(AreaWindowOpen.Opened, holding.Open(InterfaceMode.Inventory, () => { }, () => { }));
+        Assert.AreEqual(AreaTargetOpen.Opened, holding.OpenTarget(InterfaceMode.SpellTarget, overInventory: true));
+        Assert.IsTrue(AreaInterfaceRules.TargetOverInventory(holding, false));
         var casting = new AreaInterfaceWindows();
         Assert.AreEqual(AreaWindowOpen.Opened, casting.Open(InterfaceMode.Loot, () => { }, () => { }));
         Assert.AreEqual(AreaTargetOpen.Opened, casting.OpenTarget(InterfaceMode.SpellTarget, overInventory: true));
@@ -197,6 +202,8 @@ public sealed class AreaViewerRulesTests
         })
             Assert.AreEqual(new AreaOptionPlan(AreaOptionRoute.Refused, "out of range"), Plan(option, value), $"{option} {value}");
         Assert.AreEqual(AreaOptionRoute.EvidenceLog, Plan(AreaOption.EvidenceLog, 0).Route);
+        Assert.AreEqual(AreaOptionRoute.EvidenceLog, Plan(AreaOption.EvidenceLog, 1 + AreaOptionTable.TestTaskCount).Route);
+        Assert.AreEqual("out of range", Plan(AreaOption.EvidenceLog, -1).Refusal);
         Assert.AreEqual(AreaOptionRoute.Rules, Plan(AreaOption.Rules, 0).Route);
         Assert.AreEqual("no such rule mode", Plan(AreaOption.Rules, 9).Refusal);
         Assert.AreEqual("no such control scheme", Plan(AreaOption.ControlScheme, 9).Refusal);

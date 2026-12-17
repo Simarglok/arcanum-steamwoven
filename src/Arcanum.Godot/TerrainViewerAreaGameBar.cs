@@ -34,11 +34,11 @@ public partial class TerrainViewerApp
     internal string? ClockLineForSelfTest { get; private set; }
 
     /// <summary>ARC-UI-1120: the interface is on (the original's toggle 0x64C67C clear, 0x5578C0): the bars play with a session, whatever window is open over
-    /// them. ARC-UI-3623: off while F10 has hidden the bar. The dialog start's description is made only then (0x567460); the viewer asks the same of the barter window's line.</summary>
+    /// them. ARC-UI-3623: off while F10 has hidden the bar. The dialog start's description is made only then (0x567460); the viewer asks the same of the barter window's still pointer (PROJECT).</summary>
     private protected bool InterfaceBarsOn => AreaGameBarRules.BarsOn(_areaSession is not null && _readyMode == TerrainViewerMode.Area,
         _interfaceWindows.Bar.Hidden, ViewerAutomatedStorage.Automated, _gameBarForSelfTest);
 
-    // ARC-UI-2576: in the Steamwoven layout the barter, identify and repair and reading windows keep the bars (every menu window of the middle band has its family's back
+    // ARC-UI-2576: in the Steamwoven layout the barter, identify and repair and reading windows keep the bars (every menu window of the middle band has its family's backdrop between them, SWI-BDR-1; the original hides the
     // bars for these three); the screens with their own strips (the main menu, the save list) and the palette still hide them.
     private protected bool GameBarActive => AreaGameBarRules.Shown(InterfaceBarsOn, BarSurfaces(), AreaGameBarPanel.SteamwovenOn);
 
