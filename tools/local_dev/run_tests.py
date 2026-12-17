@@ -3,7 +3,7 @@
 The modules are every `tools/local_dev/test_*.py`, every `tools/steamwoven_ui/test_*.py`, the audio probe test (ARC-DEV-3388) and the
 tests of hd_pack (with res095), hd_font, font_pilot and the hostfxr validator (ARC-DEV-4806).
 Those that need numpy, scipy and Pillow run in the private venv of `tools/steamwoven_ui/schematic.py`, made on first use; hd_font runs
-through its own `hd_font.py self-test` (its locked venv) and font_pilot in its own locked venv (`local/font-pilot/runner-venv`), each made once.
+through its own `hd_font.py self-test` (its locked venv) and font_pilot in its own locked venv (the main checkout's `local/font-pilot/venvs/<lock hash>`), each made once.
 
 The root check "all launcher tests" (docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225): one serial
 `unittest discover` took about 250 s, the modules are independent (each builds its own temp folders), so a small pool runs them in
@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
-import fcntl
 import hashlib
 import os
 from pathlib import Path
@@ -31,7 +30,8 @@ DEFAULT_JOBS = 4
 sys.path.insert(0, str(ROOT))
 
 import tools.local_dev  # noqa: E402,F401  ARC-DEV-3829: drops a caller's GIT_DIR before the test processes inherit it
-from tools.steamwoven_ui import schematic  # noqa: E402
+from tools.steamwoven_ui import prompt_library, schematic  # noqa: E402
+from tools.steamwoven_ui.venv_guard import hashed_venv, venv_lock  # noqa: E402
 
 TEST_FOLDERS = ("tools/local_dev", "tools/steamwoven_ui", "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
 EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
@@ -98,21 +98,15 @@ def font_pilot_venv() -> str:
 
 
 def venv_path(name: str) -> Path:
-    """Where an own-venv module's venv lives (the same override variables as the tools themselves)."""
-    variable, default = (("ARCANUM_HD_FONT_VENV", "local/hd-font/venv") if name == HD_FONT_MODULE
-                         else ("ARCANUM_FONT_PILOT_VENV", "local/font-pilot/runner-venv"))
-    return ROOT / (os.environ.get(variable) or default)  # a relative override is anchored to the repository, not to the caller's folder
-
-
-@contextlib.contextmanager
-def venv_lock(environment: Path):
-    """One process at a time makes and uses a venv: a lock file `<venv>.lock` beside it (outside the folder a tool may replace, keyed by the
-    resolved path, so two worktrees sharing one override path share the lock), appended to never truncated, held through the tests."""
-    guard_path = environment.resolve().with_name(environment.resolve().name + ".lock")
-    guard_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(guard_path, "a") as guard:
-        fcntl.flock(guard, fcntl.LOCK_EX)
-        yield
+    """Where an own-venv module's venv lives: the same override variables as the tools themselves (a relative one anchored to the repository),
+    else the main checkout's `local/`, one folder per lock hash, so no worktree keeps a venv of its own (ARC-DEV-4808)."""
+    if name == HD_FONT_MODULE:
+        variable, folder, lock = "ARCANUM_HD_FONT_VENV", "hd-font/venvs", ROOT / "tools" / "hd_font" / "requirements.lock"
+    else:
+        variable, folder, lock = "ARCANUM_FONT_PILOT_VENV", "font-pilot/venvs", ROOT / "tools" / "font_pilot" / "requirements.lock"
+    if os.environ.get(variable):
+        return ROOT / os.environ[variable]
+    return hashed_venv(prompt_library.main_checkout(ROOT) / "local" / folder, lock)
 
 
 def command_for(name: str, python: str) -> tuple[list[str], Path]:

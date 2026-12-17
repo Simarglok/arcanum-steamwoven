@@ -31,6 +31,7 @@ VENV_MARKER = ".schematic-venv"
 
 sys.path.insert(0, str(HERE))
 import prompt_library  # noqa: E402
+import venv_guard  # noqa: E402
 import schematic_context  # noqa: E402
 
 
@@ -47,26 +48,38 @@ def _deps_ready() -> bool:
     return True
 
 
+def venv_path() -> Path:
+    """The venv of the current lock: `ARCANUM_SCHEMATIC_VENV`, else `<main checkout>/local/steamwoven-ui/schematic-venvs/<lock hash>` (ARC-DEV-4808)."""
+    override = os.environ.get("ARCANUM_SCHEMATIC_VENV")
+    return Path(override) if override else venv_guard.hashed_venv(prompt_library.default_local_root() / "schematic-venvs", LOCK)
+
+
 def venv_python() -> Path:
-    """The interpreter of the private venv, made from the lock when it is absent or older than the lock."""
-    environment = Path(os.environ.get("ARCANUM_SCHEMATIC_VENV") or prompt_library.default_local_root() / "schematic-venv")
+    """The interpreter of the private venv, made from the lock when it is absent or half-made (under the venv's lock file)."""
+    environment = venv_path()
     python = environment / "bin" / "python3"
     stamp = environment / "lock.sha256"
     lock_sha = hashlib.sha256(LOCK.read_bytes()).hexdigest()
-    if not python.exists() or not stamp.exists() or stamp.read_text().strip() != lock_sha:
-        if not replaceable_venv(environment):
-            raise SystemExit(f"schematic: {environment} exists and was not made by this tool (no {VENV_MARKER}); refusing to replace it")
-        print(f"schematic: installing the locked dependencies into {environment}", flush=True)
-        if environment.exists():
-            shutil.rmtree(environment)  # only a folder with this tool's marker gets here
-        environment.mkdir(parents=True)
-        (environment / VENV_MARKER).write_text("made by tools/steamwoven_ui/schematic.py\n")  # first, so an interrupted install stays replaceable
-        venv.EnvBuilder(clear=False, with_pip=True).create(environment)
-        install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input",
-                   "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(LOCK)]
-        if subprocess.call(install) != 0:
-            raise SystemExit("schematic: installing the locked dependencies failed (network or an unsupported platform)")
-        stamp.write_text(lock_sha + "\n")
+
+    def ready() -> bool:
+        return python.exists() and stamp.exists() and stamp.read_text().strip() == lock_sha
+
+    if not ready():
+        with venv_guard.venv_lock(environment):
+            if not ready():  # another caller may have finished the install while this one waited
+                if not replaceable_venv(environment):
+                    raise SystemExit(f"schematic: {environment} exists and was not made by this tool (no {VENV_MARKER}); refusing to replace it")
+                print(f"schematic: installing the locked dependencies into {environment}", flush=True)
+                if environment.exists():
+                    shutil.rmtree(environment)  # only a folder with this tool's marker gets here
+                environment.mkdir(parents=True)
+                (environment / VENV_MARKER).write_text("made by tools/steamwoven_ui/schematic.py\n")  # first, so an interrupted install stays replaceable
+                venv.EnvBuilder(clear=False, with_pip=True).create(environment)
+                install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input",
+                           "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(LOCK)]
+                if subprocess.call(install) != 0:
+                    raise SystemExit("schematic: installing the locked dependencies failed (network or an unsupported platform)")
+                stamp.write_text(lock_sha + "\n")
     return python
 
 

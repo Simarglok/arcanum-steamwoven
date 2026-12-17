@@ -8,7 +8,7 @@ The Steamwoven context tone check (ARC-RES-2455, `tools/steamwoven_ui/tone_check
 The Steamwoven material cut-outs and tiles (ARC-RES-2455, `tools/steamwoven_ui/cutouts.py`, [SWI-GEN-10](../ui/steamwoven-interface-trd.md); list `tools/steamwoven_ui/prompts/cutouts.json`) are standard library only: `check`, `cut` (the cut-outs, the context crop of each small one, the provenance record), `tiles-inbox` (then `codex_batch.py run style-anchors-tiles`) and `tile-check`; tests `python3 -B -m unittest tools.steamwoven_ui.test_cutouts` (task check, under a second).
 The Steamwoven kit assembly tool (ARC-DEV-2972, `tools/steamwoven_ui/assemble.py`, [page](../ui/steamwoven-kit-assembly.md)) is standard library only; its tests `python3 -B -m unittest tools.steamwoven_ui.test_assemble` also run in the batched `tools/local_dev/run_tests.py`. Its sibling `tools/steamwoven_ui/pack_plan.py` (ARC-UI-3077, standard library only, tests `python3 -B -m unittest tools.steamwoven_ui.test_pack_plan`, batched the same way) writes the pack importer's plan and alpha masks from the assembled frames ([workflow](hd-pack.md#kit-assembled-frames-in-the-pack-arc-ui-3077)).
 The Steamwoven kit fit tool (ARC-DEV-2459, `tools/steamwoven_ui/fit.py`, [section](#steamwoven-kit-fit-arc-dev-2459)) is standard library only; its tests `python3 -B -m unittest tools.steamwoven_ui.test_fit` (about 5 s) also run in the batched `tools/local_dev/run_tests.py`.
-The schematic record constructor (ARC-UI-4229, `tools/steamwoven_ui/schematic.py`, [as built](../ui/steamwoven-interface-trd.md#schematic-constructor-as-built-arc-ui-4229)) needs numpy, scipy and Pillow: they are installed from `schematic.requirements.lock` with hashes into `local/steamwoven-ui/schematic-venv` of the main checkout on first use; tests `python3 -B tools/steamwoven_ui/schematic.py self-test`.
+The schematic record constructor (ARC-UI-4229, `tools/steamwoven_ui/schematic.py`, [as built](../ui/steamwoven-interface-trd.md#schematic-constructor-as-built-arc-ui-4229)) needs numpy, scipy and Pillow: they are installed from `schematic.requirements.lock` with hashes into `local/steamwoven-ui/schematic-venvs/<lock hash>` of the main checkout on first use (one folder per lock hash, installed under a lock file `<venv>.lock`; ARC-DEV-4808); tests `python3 -B tools/steamwoven_ui/schematic.py self-test`.
 Fps, frame time, GPU time and memory of the packaged game on a Mac, with outside tools: [performance monitoring](mac-performance-monitoring.md) (ARC-DEV-3378).
 
 ## Process-local environment
@@ -1448,8 +1448,8 @@ those, `test_run_queue` or `tools.local_dev.test_run_queue`). The numpy, scipy a
 run in the private venv of `tools/steamwoven_ui/schematic.py`, made from its lock on first use (needs the network then; a failed
 install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot` and
 `tools/terrain-viewer/Godot/tools/test_hostfxr_validate.py`: the numpy/Pillow ones in the schematic venv, `test_hd_font` through
-`hd_font.py self-test` (its locked venv `local/hd-font/venv`) and `test_font_pilot` in its own locked venv `local/font-pilot/runner-venv`
-(`ARCANUM_FONT_PILOT_VENV`). Each of the two modules holds a lock file `<venv>.lock` beside its venv (keyed by the resolved venv path, so worktrees
+`hd_font.py self-test` (its locked venv, in the main checkout's `local/hd-font/venvs/<lock hash>`) and `test_font_pilot` in its own locked venv in the main checkout's `local/font-pilot/venvs/<lock hash>`
+(`ARCANUM_FONT_PILOT_VENV`; ARC-DEV-4808: no worktree keeps a venv of its own, and the schematic venv shares the lock helper `tools/steamwoven_ui/venv_guard.py`). Each of the two modules holds a lock file `<venv>.lock` beside its venv (keyed by the resolved venv path, so worktrees
 sharing an override path share it) through its whole run, so concurrent runs never remove each other's installing venv (about 15 s the first time, in parallel with the other modules).
 `tools/hd_pack/test_world_map_upscale.py` is manual (`MANUAL_TESTS`: every test needs opencv-python-headless, held by no locked venv);
 a few single tests of other modules that need packages no lock holds (`skimage` in `test_fit_guard`) skip themselves; `test_run_tests` fails for a `tools/**/test_*.py` that has neither a runner nor a
@@ -1938,7 +1938,7 @@ python3 -B tools/steamwoven_ui/sheet_tab_kit.py ring --pre RING.png --target TAR
 python3 -B tools/steamwoven_ui/sheet_tab_kit.py plates --masters DIR --out DIR --report  # the three plates and their overlays: concentric dome, the original's rim, one smooth circle
 python3 -B tools/steamwoven_ui/sheet_tab_kit.py measure --masters DIR                    # dome and alpha circle of each plate, inner brass edge of the ring, and whether SheetTabRingOpeningX/Y of the composer is that fit (a new ring master needs the pair again)
 python3 -B tools/steamwoven_ui/build_kit.py && python3 -B tools/steamwoven_ui/kit_check.py --masters DIR
-SCHEM_PY=local/steamwoven-ui/schematic-venv/bin/python
+SCHEM_PY=$(ls -d local/steamwoven-ui/schematic-venvs/*/ | tail -1)bin/python  # one folder per lock hash
 $SCHEM_PY -B tools/steamwoven_ui/tab_render_check.py CAPTURE.png --masters DIR --size 2560x1440 --state hover   # where the dome and the ring really stand in a kit smoke picture
 $SCHEM_PY -B tools/steamwoven_ui/tab_fit.py --captures DIR --prefix c-hud-steamwoven-kit-2560x1440 --masters DIR --size 2560x1440 [--json OUT]   # every tab and state: ring and dome against the socket, glyph against dome, pressed and hover shift against the original's
 ```
