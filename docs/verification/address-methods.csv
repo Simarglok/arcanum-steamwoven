@@ -1114,6 +1114,8 @@ src/Arcanum.World/AreaShopMerchant.cs,Start,pending,
 src/Arcanum.World/AreaSpellCastMap.cs,Direction,pending,
 src/Arcanum.World/AreaSpellCastMap.cs,TileBlocked,pending,
 src/Arcanum.World/AreaSpellLaunch.cs,Npc,exempt,host
+src/Arcanum.World/AreaSpellMissiles.cs,Fly,exempt,host
+src/Arcanum.World/AreaSpellMissiles.cs,LaunchHero,exempt,host
 src/Arcanum.World/AreaSpellTeleport.cs,MapAreaLocation,pending,
 src/Arcanum.World/AreaSpellTeleport.cs,Pick,exempt,host
 src/Arcanum.World/AreaSpellTeleport.cs,Portal,pending,
