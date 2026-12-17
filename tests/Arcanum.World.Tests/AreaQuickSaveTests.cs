@@ -259,4 +259,30 @@ public sealed class AreaQuickSaveTests
         Press(WorldKey.F8); gate.Reset();
         Assert.AreEqual(QuickKeyAction.None, Release(WorldKey.F8));
     }
+
+    [TestMethod]
+    public void The_host_is_busy_for_the_first_fact_that_applies()
+    {
+        var idle = new SaveBusyFacts(HasActor: true, Lifecycle: false, MapLoading: false, LoadPending: false, TransferPending: false);
+        var every = new SaveBusyFacts(HasActor: false, Lifecycle: true, MapLoading: true, LoadPending: true, TransferPending: true);
+        foreach (var (facts, busy) in new (SaveBusyFacts, QuickBusy)[]
+        {
+            (idle, QuickBusy.None), (every, QuickBusy.NoActor), (every with { HasActor = true }, QuickBusy.Lifecycle),
+            (every with { HasActor = true, Lifecycle = false }, QuickBusy.MapLoading),
+            (idle with { LoadPending = true, TransferPending = true }, QuickBusy.LoadPending), (idle with { TransferPending = true }, QuickBusy.TransferPending),
+        })
+        {
+            Assert.AreEqual(busy, AreaQuickSave.Busy(facts), facts.ToString());
+            Assert.AreEqual(busy == QuickBusy.None, AreaQuickSave.Describe(busy) == "ready", "only an idle host is ready");
+        }
+    }
+
+    [TestMethod]
+    public void Held_host_work_refuses_a_save_by_its_first_queue()
+    {
+        Assert.IsNull(AreaQuickSave.HostWaiting(createdInventory: false, npcTeleport: false, tileScript: false));
+        Assert.AreEqual(AreaQuickSave.CreatedInventoryWaiting, AreaQuickSave.HostWaiting(true, true, true));
+        Assert.AreEqual(AreaQuickSave.NpcTeleportWaiting, AreaQuickSave.HostWaiting(false, true, true));
+        Assert.AreEqual(AreaQuickSave.TileScriptWaiting, AreaQuickSave.HostWaiting(false, false, true));
+    }
 }

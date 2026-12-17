@@ -262,6 +262,19 @@ installed ARTs of its body (a monster body's on a second call); the AI host, sta
 The windowed stage `knockdown` stays as a stub: the fall and get-up drawn, the status line, and the viewer's own press and stick gates for a lying hero. The viewer's swap of the drawn body to a monster body is not
 observed by this stage any more.
 
+## Save flow and the opening talk (`QuestScenarioSavedRunsRealDataTests`, `QuestScenarioSaveResumeRealDataTests`, `QuestScenarioOpeningTalkRealDataTests`, ARC-DEV-4423, viewer rules slice S7a)
+
+The headless twins of the retired windowed stages `saved-runs`, `save-resume` and `opening`. The quick save and load are the real ones (`QuestWorld.QuickSave`, then `QuestWorld.Load`, so a scenario plays on between F7 and F8); the maintained spell
+is started as the smokes start it (`QuestSaveSpell`). The viewer and the kit refuse a save for the same held work (`AreaQuickSave.HostWaiting`), and the viewer's busy refusal is `AreaQuickSave.Busy`.
+
+| Test | Retired stage | What it asserts |
+| --- | --- | --- |
+| NPC runs and a maintained spell | `saved-runs` | every saved goal run is back under its handle, the spell's run, slot and queued tick, and the tick fires after the load |
+| The hero's walk | `saved-runs` | saved mid-way with its replan flag; the loaded walk ends where the live one did |
+| The hero's talk | `saved-runs` | a far Shift talk walks nowhere; the talk saved on its approach opens with the same speaker |
+| A running animal and a spell | `save-resume` | saved in mid-step: the animal stands on its saved cell, keeps its run and danger and runs on at the hero |
+| The opening talk | `opening` | the heartbeat opens the talk once, hands over the item and removes itself |
+
 ## Where the headless twin can drift from the viewer
 
 **Shared assembly (ARC-SCRIPT-4292, slice 1, epic #4147).** The wiring of the world hosts that the kit used to copy is now written once in `Arcanum.World` (`WorldAssembly`, `AreaFrameDriver` moved there from the former viewer Core)

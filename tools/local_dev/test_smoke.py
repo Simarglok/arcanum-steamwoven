@@ -446,11 +446,11 @@ class PlanTests(unittest.TestCase):
 
     def test_stages_are_grouped_by_configuration_into_the_fewest_processes(self) -> None:
         said: list[str] = []
-        steps = smoke.plan(parse("pr", "--stages", "cast,plants,knockdown,altar,ai,report,npc-tile,saved-runs,resources",
+        steps = smoke.plan(parse("pr", "--stages", "cast,plants,knockdown,altar,ai,report,npc-tile,npc-resident,resources",
                                  "--no-build"), self.conf, self.prefs, ENVIRON, True, say=said.append)
         self.assertEqual([step.name for step in steps], ["stages-main", "stages-wild", "stages-shrine", "stages-town"])
         self.assertEqual([step.requires for step in steps],
-                         [("cast", "knockdown", "ai", "report", "resources"), ("plants",), ("altar", "npc-tile"), ("saved-runs",)])
+                         [("cast", "knockdown", "ai", "report", "resources"), ("plants",), ("altar", "npc-tile"), ("npc-resident",)])
         self.assertEqual([self.arg(step, "--area-map-sector") for step in steps], [None, smoke.WILD, smoke.SHRINE, smoke.TOWN])
         self.assertEqual([self.arg(step, "--hero") for step in steps], [smoke.AUTO_HERO, None, smoke.AUTO_HERO, smoke.AUTO_HERO])
         self.assertEqual([step.settings for step in steps], [step.name for step in steps])
@@ -514,7 +514,7 @@ class PlanTests(unittest.TestCase):
                          [(("cast-multi",), smoke.RUINS), (("map",), smoke.MAIN_MAP)])
         # the spelling of a map and of a sector does not matter
         self.assertEqual(len(self.plan("map", "Crash Site Cave", "--stages", "tile-ghost", "--no-build")), 1)
-        self.assertEqual(self.arg(self.plan("pr", "--stages", "saved-runs", "--sector", "01409,01314", "--no-build")[0],
+        self.assertEqual(self.arg(self.plan("pr", "--stages", "npc-resident", "--sector", "01409,01314", "--no-build")[0],
                                   "--area-map-sector"), smoke.TOWN)
         # --no-config-check also lets a stage without a hero run from the main menu; a hero stage never does
         self.assertEqual(len(self.plan("pr", "--stages", "report", "--main-menu", "--no-config-check", "--no-build")), 1)
