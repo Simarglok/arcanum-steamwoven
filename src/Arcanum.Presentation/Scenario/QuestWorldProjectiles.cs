@@ -54,6 +54,8 @@ public sealed partial class QuestWorld
         {
             NpcObjectStrikes.Add((shooter, target?.Entity, result.Object is { } hit ? hit.Damage - hit.DamageBefore : null));
             Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}"));
+            // The viewer's NpcObjectHit → FinishObjectHit: the guards near the object see or hear the attack.
+            if (target is not null) WitnessesOfObjectHit(_ai, target.Entity, row, result.Host, shooter);
         },
     };
 
@@ -131,7 +133,11 @@ public sealed partial class QuestWorld
         public void Log(string line) => world.Note(new("projectile", "-", line));
         public void FlightPace(int stepsPerTick) { }
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) { }
-        public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result) => world.Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}"));
+        public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result)
+        {
+            world.Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}"));
+            if (target is not null) world.WitnessesOfObjectHit(world._ai, target.Entity, row, result.Host, shooter);
+        }
         public ProjectileCrossResult HeroStrike(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck) => throw new InvalidOperationException("QUEST_HERO_SHOT_NOT_HOSTED");
         public void HeroReturned(AreaProjectile projectile, bool goalEnd) { }
         public void WhileAiLent(Action respond) => respond();

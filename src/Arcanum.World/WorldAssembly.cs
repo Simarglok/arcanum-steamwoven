@@ -108,6 +108,10 @@ public static class WorldAssembly
     public static SessionCritterCombatBuild ScriptNpcBuild(AreaCombatHost combat, GameSessionOwner session, int shownMap, string npc, bool companion) =>
         companion ? combat.Build(session, npc) : combat.Build(session, shownMap, npc);
 
+    /// <summary>The worn items with their durability values that a script's damage wears on an NPC: a companion's by identity, any other NPC's as the shown map's (as <see cref="ScriptNpcBuild"/>).</summary>
+    public static IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? ScriptNpcWorn(AreaCombatHost combat, GameSessionOwner session, int shownMap, string npc, bool companion) =>
+        companion ? combat.WornItems(session, npc) : combat.WornItems(session, shownMap, npc);
+
     /// <summary>Whether a script's kill of <paramref name="obj"/> applies (the check before the run applies anything).</summary>
     public static bool CanKillByScript(int shownMap, ScrObjectRef obj, Func<string, SessionCritterCombat?> build) => obj.Map == shownMap && build(obj.Code) is not null;
 
