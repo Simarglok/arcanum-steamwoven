@@ -54,7 +54,7 @@ LUMA = np.array([0.299, 0.587, 0.114])
 # ARC-UI-4352: the cast shadow of the eight discipline tabs, which art 365 paints into the window around them (right of the tabs and in the 5 unit gaps). The tabs' outline (tab_kit)
 # open to the left (the page's rail runs on), shifted right and down and blurred; offsets in units, strength the share of the light taken away. Fitted to art 365.
 TAB_AT = (707, 17, 45)                         # the first tab's corner and the pitch, window units (AreaSchematicWindowLayout.DisciplineTab)
-TAB_SHADOW = (8.5, 6.0, 1.0, 0.26)             # dx, dy, sigma, strength
+TAB_SHADOW = (8.0, 6.0, 1.0, 0.25)             # dx, dy, sigma, strength
 RAIL_END = TAB_AT[0] + tab_kit.LEFT_STRIP_U    # x, units: the tab part paints the page's rail up to here; beyond it the wood shows
 PAGE_FADE = (14, 17, 377, 380)                 # y, units: the page's own cast shadow beyond the rail gives way to the tabs' shadow over this column
 FIELD = 8                                      # samples per unit of the shadow field
