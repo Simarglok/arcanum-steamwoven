@@ -18,7 +18,18 @@ GAME = "src/Arcanum.Godot"
 # The lab's own .gitignore drops *.uid: nothing refers to its scripts by id.
 IGNORING_PROJECTS = frozenset({"experiments/gamepad-lab"})
 SIDECAR = re.compile(rb"uid://[a-z0-9]+\n")
-HOW = "import the project (any viewer smoke does, e.g. ./arcanum smoke self-test --headless), then git add the file by name"
+# ARC-DEV-4805: the viewer smokes import only the tool project (tools/terrain-viewer/Godot), never the game client's, so a new script of
+# either project gets its uid from an import of that project through the queue (the canonical Godot start of docs/workflow/toolchain.md).
+GODOT = "/Applications/Godot_mono.app/Contents/MacOS/Godot"
+
+
+def import_command(project: str) -> str:
+    return ("./arcanum run --kind quick -- env __GODOT_SHELL_ENV_SET=1 DOTNET_ROOT=$HOME/.local/share/dotnet "
+            f"PATH=$HOME/.local/share/dotnet:/usr/bin:/bin:/usr/sbin:/sbin {GODOT} --headless --path {project} --import")
+
+
+def how(project: str) -> str:
+    return f"import the project ({import_command(project)}), then git add the file by name"
 
 
 def tracked(root: Path) -> list[str]:
@@ -32,14 +43,16 @@ def projects(files: list[str]) -> list[str]:
 
 def uid_problems(root: Path, files: list[str]) -> list[str]:
     known = set(files)
-    folders = tuple(f"{folder}/" for folder in projects(files) if folder not in IGNORING_PROJECTS)
+    roots = [folder for folder in projects(files) if folder not in IGNORING_PROJECTS]
+    folders = tuple(f"{folder}/" for folder in roots)
     problems: list[str] = []
     owners: dict[bytes, str] = {}
     for name in sorted(files):
         if not name.startswith(folders):
             continue
+        project = next(folder for folder in roots if name.startswith(f"{folder}/"))
         if name.endswith(".cs") and f"{name}.uid" not in known:
-            problems.append(f"{name}: no tracked {PurePosixPath(name).name}.uid; {HOW}")
+            problems.append(f"{name}: no tracked {PurePosixPath(name).name}.uid; {how(project)}")
         if not name.endswith(".cs.uid"):
             continue
         if name[:-len(".uid")] not in known:
@@ -49,7 +62,7 @@ def uid_problems(root: Path, files: list[str]) -> list[str]:
         if not SIDECAR.fullmatch(content):
             problems.append(f"{name}: not one uid:// line")
         elif content in owners:
-            problems.append(f"{name}: same id as {owners[content]}; delete one and {HOW}")
+            problems.append(f"{name}: same id as {owners[content]}; delete one and {how(project)}")
         else:
             owners[content] = name
     return problems
@@ -99,6 +112,17 @@ class SyntheticTests(unittest.TestCase):
         self.add(f"{VIEWER}/Sub/View.cs.uid", "uid://abc1\n", stage=False)
         [problem] = self.problems()
         self.assertTrue(problem.startswith(f"{VIEWER}/Sub/View.cs: no tracked View.cs.uid"), problem)
+
+    def test_the_advised_step_imports_the_projects_own_folder_through_the_queue(self):
+        self.add(f"{GAME}/project.godot", "")
+        self.add(f"{GAME}/New.cs", "")
+        self.add(f"{VIEWER}/Old.cs", "")
+        [game] = [problem for problem in self.problems() if problem.startswith(GAME)]
+        [viewer] = [problem for problem in self.problems() if problem.startswith(VIEWER)]
+        self.assertIn(f"--path {GAME} --import", game)
+        self.assertNotIn(VIEWER, game)
+        self.assertIn(f"--path {VIEWER} --import", viewer)
+        self.assertIn("./arcanum run --kind quick -- env __GODOT_SHELL_ENV_SET=1", game)
 
     def test_a_uid_without_its_script_a_bad_line_and_a_copied_id_fail(self):
         self.add(f"{VIEWER}/Gone.cs.uid", "uid://abc1\n")
