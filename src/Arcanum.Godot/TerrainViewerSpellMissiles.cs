@@ -118,7 +118,7 @@ public partial class TerrainViewerApp
     /// candy plays on the hero (0x456E00) and the missile leaves the hero's tile for the target's (0x4248A0, goal 28). False when the
     /// run could not launch (released or begun already): the goal then ends.
     /// </summary>
-    private bool LaunchSpellMissile(SessionSpellCaster caster, SpellCastGoal goal, uint art, long now)
+    private bool LaunchSpellMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now)
     {
         if (_areaSession is null || HeroWorldCell() is not { } start || !caster.LaunchMissile(goal.Run)) return false;
         FlySpellMissile(caster, SessionSpellCaster.Hero, start, goal.Run, goal.Spell, goal.TargetObject, goal.TargetTile, art, now);

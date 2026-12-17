@@ -37,19 +37,15 @@ public partial class TerrainViewerApp
     private object? _spellCasterStamp;
     private protected AreaSpellPane? _spellPane;
     private protected SpellTargeting? _spellTargeting;
-    private protected SpellCastGoal? _spellGoal;
     // ARC-UI-016: the item whose spell pane is open (bar mode 8), or null for the spell list.
     private protected string? _itemPaneItem;
     // The weapon pane last built and what it was built from (the session's revision, the weapon, open, the spell data).
     private protected ((GameSessionOwner, long, string, bool, object?) Stamp, AreaWeaponSpellPane? Pane)? _weaponPaneCache;
-    // ARC-MAGIC-019: the casts queued beneath the playing goal, first cast first (the original inserts each at the bottom of the
-    // caster's goal stack, 0x44D9B0).
-    private protected readonly List<SpellCastGoal> _spellQueue = [];
     private protected string? _spellNotice;
     // The Alt keys held, left and right apart (the original adds the non-party bit back only when the last one is released).
     private bool _spellAltLeft, _spellAltRight;
     private protected int _spellLogSeen;
-    private protected int _spellCasts, _spellQueuedStarts, _spellTargetFailedAtStart;
+    private protected int _spellCasts;
 
     /// <summary>The open targeting cursor: the spell, its record and the cursor's mask (the Alt keys change it); ARC-UI-016: the item
     /// that is the cast's source (null for the hero's own spell).</summary>
@@ -61,45 +57,13 @@ public partial class TerrainViewerApp
         public string? Item { get; } = item;
     }
 
-    /// <summary>A casting goal playing: its run, spell and target, when it started (the first frame after the click, on the frames'
-    /// clock), its eye candy (ARC-MAGIC-017: it times the release frame and the end) and whether its release frame fired.
-    /// ARC-MAGIC-018: the target object (null for a tile) and tile its missile flies to.</summary>
-    private protected sealed class SpellCastGoal(SessionSpellCaster caster, int run, int spell, string? targetObject, SpellLocation targetTile)
-    {
-        public SessionSpellCaster Caster { get; } = caster;
-        public int Run { get; } = run;
-        public int Spell { get; } = spell;
-        public string? TargetObject { get; } = targetObject;
-        public SpellLocation TargetTile { get; } = targetTile;
-        public string Target => TargetObject ?? $"tile {TargetTile.X},{TargetTile.Y}";
-        public long? StartMs { get; set; }
-        public CastEyeCandyAnimation? Animation { get; set; }
-        public bool Released { get; set; }
-        public long? ReleasedMs { get; set; }
-        // ARC-MAGIC-019: the target failed the re-check before the cast eye candy was added (0x429F00): the goal ends through the end step.
-        public bool TargetFailedAtStart { get; set; }
-        /// <summary>ARC-WORLD-108: the release's refused re-check freed the run (MG41): the goal's end frees nothing.</summary>
-        public bool FreedAtRelease { get; set; }
-        /// <summary>ARC-DEV-183: the play never reaches its action frame (EC7): the action frame releases nothing.</summary>
-        public bool NoRelease { get; set; }
-        /// <summary>ARC-DEV-183: a queued cast whose table run starts at the next safe point (its start is not made yet).</summary>
-        public bool Queued { get; set; }
-        /// <summary>ARC-DEV-183: the goal's start (node 1 of goal 26) passed; a goal cut before it frees its run unpaid.</summary>
-        public bool Started { get; set; }
-        /// <summary>ARC-DEV-183: the waits the table was given (release at, end at, from the goal's start): the smoke's timing record.</summary>
-        public long PlannedReleaseMs { get; set; }
-        public long PlannedEndMs { get; set; }
-        /// <summary>ARC-DEV-318: the play's start found cast eye candy that plays (goal 27 went on to its action frame); without it the goal ends through the end step and drops the queue.</summary>
-        public bool Played { get; set; }
-        /// <summary>ARC-DEV-318: the holder was rebuilt from a restored run (its play was not timed here: no self-test timing).</summary>
-        public bool Restored { get; init; }
-    }
-
-    // ARC-DEV-183: why the last start was refused (for the refusal's message).
-    private SpellCastGoalOutcome _spellStartOutcome;
-    // ARC-DEV-318 (MIG14 S9c): the session whose hero casts this host has seen start; a restored session's casting run is adopted once (the holder and the queue rebuilt from the run),
-    // a live run whose holder was cleared never is.
-    private GameSessionOwner? _castOwner;
+    // ARC-DEV-4421: the casting goal and its queue are the shared AreaHeroCastGoals (Arcanum.World), the headless quest kit's too; the viewer's side is ViewerHeroCastLive (TerrainViewerSpellCastGoal.cs).
+    private AreaHeroCastGoals? _heroCast;
+    private protected AreaHeroCastGoals HeroCast => _heroCast ??= new(new ViewerHeroCastLive(this));
+    private protected HeroCastGoal? _spellGoal => _heroCast?.Playing;
+    private protected IReadOnlyList<HeroCastGoal> _spellQueue => _heroCast?.Queue ?? [];
+    private protected int _spellQueuedStarts => _heroCast?.QueuedStarts ?? 0;
+    private protected int _spellTargetFailedAtStart => _heroCast?.TargetFailedAtStart ?? 0;
 
     private protected bool SpellMapActive => AttackMapActive && _readyArea is not null && _worldActor.Session is AreaGridSession;
 
@@ -288,251 +252,18 @@ public partial class TerrainViewerApp
         if (_spellTargeting is not null && (!SpellMapActive || TargetsDroppedByModal || ConversationOpen)) CancelSpellTargeting("a window opened or the map changed");
         // Another map, actor or session rebuilds the host, which ends the goal through its own host first; no host ends it too.
         if (_spellGoal is not null && SpellCasterNow() is null) CancelSpellCast("the map changed");
-        // ARC-DEV-318: a restored session's casting run gets its holder back.
-        if (_spellGoal is null) AdoptRestoredCast();
-        if (_spellGoal is not { } goal || _areaSession is not { } owner) return;
-        // ARC-DEV-183 (MIG13 S12c): the goal is a run of the table (HeroCastNode, HeroAttemptSpellNode); this keeps its guards and the cast eye candy's frames. ARC-DEV-318: a queued cast is a goal 26 beneath it on the table, which starts it when the goals above it pop.
-        if (!goal.Released && owner.QueryHeroLife() is not { Status.IsActive: true }) { StopHeroCast("the hero cannot act"); return; }
-        // The run is gone (a round's start sweep, an interrupt, the goal's own end): the cast host ends the goal.
-        if (HeroRunsHost() is { CastRun: null }) { EndSpellGoal(goal.Caster, goal, "the cast was interrupted"); return; }
-        // The overlay's frames follow the clock; the release and the end are the table's.
-        if (goal.Animation is { Immediate: false } play) play.Advance(WorldMilliseconds(), () => true);
-    }
-
-    /// <summary>The casting run of a goal the cast host built: goal 26 starts on the table. False (and the run freed unpaid) when the request was refused.</summary>
-    private bool StartHeroCastRun(SpellCastGoal goal)
-    {
-        if (HeroRunsHost() is not null && HeroRequests.Apply(new CastRequest(goal.Run, goal.TargetObject)).Outcome == HeroRequestOutcome.Done) return true;
-        _spellGoal = null;
-        RefuseSpellGoal(goal.Caster, goal.Run, SpellCastGoalOutcome.NoRun);
-        return false;
-    }
-
-    /// <summary>The hero's cast is stopped (a cancel, a lost hero): its table run is killed, which ends the goal through its end node.</summary>
-    private void StopHeroCast(string why)
-    {
-        try { _heroRunsHost?.EndCast(why); }
-        catch (ObjectDisposedException) { /* a replaced session */ }
-        if (_spellGoal is { } goal && ReferenceEquals(goal.Caster.Owner, _areaSession)) EndSpellGoal(goal.Caster, goal, why);
+        HeroCast.Tick();
     }
 
     // ---- the casting goals' ports (ARC-DEV-183) ----
 
-    // ARC-DEV-318: the goal of the run, adopted from a restored run when the host has none (by the nodes' ports, which only the shown session's stepper calls; not by an interrupt, which may be
-    // a dropped session's, whose run number a restored run of the same save shares). A holder of a replaced session (a quick load) is dropped first.
-    private SpellCastGoal? CastGoalOf(int run, bool adopt = true)
-    {
-        if (_spellGoal is { } stale && !ReferenceEquals(stale.Caster.Owner, _areaSession)) CancelSpellCast("the session was replaced");
-        return _spellGoal is { } goal ? goal.Run == run ? goal : null : adopt ? AdoptRestoredCast(run) : null;
-    }
-
-    /// <summary>
-    /// ARC-DEV-318 (MIG14 S9c): a restored session's hero casting run gets its holder back once: the playing goal from the run's top (its spell and tile from the spell run, its target from the frame) and the queue from the
-    /// goals 26 beneath it, first cast first. A goal 27 between its play's start and its action frame replays the cast eye candy from its first frame (the overlay is not saved) and asks it again whether the play releases;
-    /// one after its action frame is released (its run freed or begun meanwhile ends nothing more). Null when there is nothing to adopt or no cast host can be built (a cold load's spell data still loading waits for it at
-    /// the run's first step, bounded).
-    /// </summary>
-    private SpellCastGoal? AdoptRestoredCast(int? run = null)
-    {
-        if (_spellGoal is not null || _areaSession is not { } owner || ReferenceEquals(_castOwner, owner)) return null;
-        GoalRun? held;
-        try { held = HeroRunsHost()?.CastRun; }
-        catch (ObjectDisposedException) { return null; } // a replaced session
-        if (held is not { Top.SpellRun: { } top } || run is { } asked && asked != top) return null;
-        var caster = SpellCasterNow();
-        if (caster is null && run is not null && _spellData is null && _spellDataTask is { } loading)
-        {
-            try { loading.Wait(TimeSpan.FromSeconds(30)); }
-            catch (AggregateException) { /* AdoptSpellData records the failure */ }
-            caster = SpellCasterNow();
-        }
-        if (caster is null) return null;
-        _castOwner = owner;
-        var runs = owner.QuerySpellRuns();
-        SpellCastGoal Holder(GoalFrame frame)
-        {
-            var id = frame.SpellRun!.Value;
-            return new(caster, id, runs[id]?.Spell ?? -1, frame.Target, runs[id]?.TargetTile ?? default) { Restored = true };
-        }
-        var goal = Holder(held.Top);
-        var now = WorldMilliseconds();
-        if (held.Top.Goal == GoalType.AttemptSpell)
-        {
-            goal.Started = true; goal.StartMs = now;
-            goal.Played = held.Top.Node >= 2;
-            if (held.Top.Node == 2 && goal.Spell >= 0)
-            {
-                var animation = goal.Animation = StartCastEyeCandy(top, goal.Spell, now, out var probe);
-                animation.PaceAfterRelease = probe.PaceAfterRelease = SpellMissileArt(goal.Spell) is not null;
-                // A play whose art the body lacks now is not asked: the action frame releases, as a play with a release frame does.
-                if (!probe.Immediate) goal.NoRelease = !probe.Advance(long.MaxValue, () => true).Any(step => step.Kind == EyeCandyStepKind.Release);
-            }
-            // After the action frame the run was released or launched (or freed by its re-check, MG41): the goal's end frees nothing, whoever holds the slot now.
-            else if (held.Top.Node >= 3) { goal.Released = true; goal.ReleasedMs = now; goal.FreedAtRelease = true; }
-        }
-        _spellQueue.Clear();
-        for (var i = held.Frames.Length - 2; i >= 0; i--) _spellQueue.Add(Holder(held.Frames[i]));
-        _spellGoal = goal;
-        // A goal adopted after its release may name a run already freed (an instant spell): its spell is not known (−1) and is not named.
-        _spellNotice = (goal.Spell >= 0 ? $"casting {AreaSpellsPage.SpellName(_spellData?.Data, goal.Spell)}" : "casting") + (_spellQueue.Count > 0 ? $" ({_spellQueue.Count} queued)" : "");
-        GD.Print($"ARC-DEV-318 cast-adopt run={top} spell={goal.Spell} goal={(int)held.Top.Goal} node={held.Top.Node} released={goal.Released} no-release={goal.NoRelease} queued={_spellQueue.Count}");
-        RefreshAreaStatus();
-        return goal;
-    }
-
-    /// <summary>The casting goal's start (0x429B50 → 0x429BC0): the action points of a round and the pre-animation check through the cast host; the turn it computed is applied here.</summary>
-    internal AiCastGoalStart HeroStartCast(int run)
-    {
-        if (CastGoalOf(run) is not { } goal) return AiCastGoalStart.Refused;
-        var start = goal.Caster.StartGoal(run, CombatWorldOrNull() ?? NoSpellCombat.Instance);
-        _spellStartOutcome = start.Outcome;
-        goal.Started = start.Outcome == SpellCastGoalOutcome.Started;
-        if (start.Outcome != SpellCastGoalOutcome.Started) return start.Outcome == SpellCastGoalOutcome.TargetGone ? AiCastGoalStart.TargetGone : AiCastGoalStart.Refused;
-        if (goal.Queued) { _spellQueuedStarts++; GD.Print($"ARC-MAGIC-019 queued-start run={run} spell={goal.Spell} outcome={start.Outcome} waiting={_spellQueue.Count}"); }
-        // ARC-MAGIC-018: goal 26 turns the caster toward its target (0x42C850).
-        TurnHeroForCast(start.Facing);
-        _spellNotice = $"casting {AreaSpellsPage.SpellName(_spellData?.Data, goal.Spell)}" + (_spellQueue.Count > 0 ? $" ({_spellQueue.Count} queued)" : "");
-        GD.Print($"ARC-MAGIC-015 goal-start run={run} spell={goal.Spell} ap={start.ActionPoints?.Charge.ToString() ?? "no round"}");
-        RefreshAreaStatus();
-        return AiCastGoalStart.Started;
-    }
-
+    internal AiCastGoalStart HeroStartCast(int run) => HeroCast.StartCast(run);
     internal bool HeroFaceCast(int run) => true;
-
-    /// <summary>The play's start (0x429F00): the target re-check, then the hero's cast eye candy, whose release frame and last frame time the goal (a dry run of the same animation gives the table its waits).</summary>
-    internal AiCastSwing HeroBeginCast(int run)
-    {
-        if (CastGoalOf(run) is not { } goal || _areaSession is not { } owner) return new(false);
-        var now = WorldMilliseconds();
-        goal.StartMs = now;
-        // ARC-MAGIC-019: before the cast eye candy is added the target is checked again (0x429F00 → 0x456A90); a failure releases at once (nothing begins, MG41) and the goal ends through the end step.
-        if (owner.QuerySpellRuns()[run] is { } awaiting && !goal.Caster.TargetStillValid(awaiting)) { goal.TargetFailedAtStart = true; _spellTargetFailedAtStart++; return new(false); }
-        var animation = goal.Animation = StartCastEyeCandy(run, goal.Spell, now, out var probe);
-        if (animation.Immediate) return new(false);
-        // ARC-MAGIC-018: a release that launches a missile restarts the goal one pace later (0x4246E0, SM1).
-        animation.PaceAfterRelease = probe.PaceAfterRelease = SpellMissileArt(goal.Spell) is not null;
-        long? release = null;
-        long end = probe.StartMs;
-        foreach (var step in probe.Advance(long.MaxValue, () => true))
-        {
-            if (step.Kind == EyeCandyStepKind.Release) release ??= step.AtMs;
-            end = Math.Max(end, step.AtMs);
-        }
-        if (release is null) goal.NoRelease = true;
-        goal.Played = true;
-        var swing = release is { } at
-            ? new AiCastSwing(true, (int)Math.Clamp(at - probe.StartMs, 1, int.MaxValue), (int)Math.Clamp(end - at, 0, int.MaxValue))
-            : new AiCastSwing(true, (int)Math.Clamp(end - probe.StartMs, 1, int.MaxValue));
-        goal.PlannedReleaseMs = swing.ActionFrameMs; goal.PlannedEndMs = swing.ActionFrameMs + swing.RestMs;
-        return swing;
-    }
-
-    /// <summary>The play's action frame (0x42CAA0 → 0x429C40): the missile launches or the run is released; a play that never reaches its action frame releases nothing.</summary>
-    internal bool HeroCastActionFrame(int run) =>
-        CastGoalOf(run) is { NoRelease: false } goal && ReleaseSpellGoal(goal.Caster, goal, WorldMilliseconds(), fromGate: true);
-
-    /// <summary>The release without a play (0x429C80).</summary>
-    internal bool HeroReleaseCast(int run) => CastGoalOf(run) is { } goal && ReleaseSpellGoal(goal.Caster, goal, WorldMilliseconds(), fromGate: false);
-
-    /// <summary>The goal ended on its own (the end node 0x429CD0): the run is freed as it was, and the queue decided.</summary>
-    internal void HeroCastEnds(int run, HeroCastEnd how)
-    {
-        if (CastGoalOf(run) is not { } goal) return;
-        switch (how)
-        {
-            case HeroCastEnd.Refused:
-                _spellGoal = null;
-                RefuseSpellGoal(goal.Caster, run, _spellStartOutcome);
-                DropSpellQueue(goal.Caster, "a cast was refused at its start");
-                RefreshAreaStatus();
-                return;
-            case HeroCastEnd.Popped when goal is { Restored: false, Animation: { Immediate: false } played }:
-                {
-                    _castTimingsForSelfTest.Add((SpellEyeCandyRules.EntryIndex(goal.Spell, SpellEyeCandyRules.Cast), goal.PlannedReleaseMs, goal.PlannedEndMs, played.Immediate));
-                    if (_castTimingsForSelfTest.Count > 16) _castTimingsForSelfTest.RemoveAt(0);
-                    break;
-                }
-        }
-        EndSpellGoal(goal.Caster, goal, null, endStep: how == HeroCastEnd.EndStep);
-    }
-
-    /// <summary>A cast run ended by an interrupt or a kill: the cast host frees the run and drops the queue.</summary>
-    internal void HeroCastInterrupted(int run, string why)
-    {
-        if (CastGoalOf(run, adopt: false) is { } goal) EndSpellGoal(goal.Caster, goal, why);
-    }
-
-    /// <summary>The release frame (0x429C80): the target re-check and BEGIN; when it passes, the secondary cast entry's eye candy on the
-    /// hero (0x456E00, 6·spell + 4). ARC-MAGIC-018: a spell whose projectile eye candy has art launches its missile instead
-    /// (0x429C40), which releases when it arrives.</summary>
-    private bool ReleaseSpellGoal(SessionSpellCaster caster, SpellCastGoal goal, long now, bool fromGate)
-    {
-        goal.Released = true; goal.ReleasedMs = now;
-        if (fromGate && SpellMissileArt(goal.Spell) is { } missile)
-        {
-            var launched = LaunchSpellMissile(caster, goal, missile, now);
-            // The launch's true step restarts goal 27 one pace later (0x4246E0, delay −2).
-            if (launched && goal.Animation is { } playing) playing.PaceAfterRelease = true;
-            return launched;
-        }
-        var released = caster.Release(goal.Run);
-        GD.Print($"ARC-MAGIC-015 cast-release run={goal.Run} spell={goal.Spell} begun={released?.Disposition.ToString() ?? "re-check failed"}"
-            + $" failure={released?.Failure} at={now - (goal.StartMs ?? now)}ms");
-        if (released is not null) PlayEyeCandy(SessionSpellCaster.Hero, SpellEyeCandyRules.EntryIndex(goal.Spell, SpellEyeCandyRules.SecondaryCast), goal.Run);
-        // MG41 (fixed in both settings): a refused re-check freed the run, so the goal's end must not touch its slot, which another
-        // cast may take before the end (a queued hero cast, an NPC's cast through the same host).
-        else if (_areaSession?.QuerySpellRuns()[goal.Run] is null) goal.FreedAtRelease = true;
-        FlushSpellLog(released is null ? "the target is no longer valid" : null);
-        return released is not null;
-    }
-
-    private void EndSpellGoal(SessionSpellCaster caster, SpellCastGoal goal, string? why, bool endStep = false)
-    {
-        _spellGoal = null;
-        // The end node removes the cast eye candy (0x429CD0, 0x431A40).
-        _eyeCandies.RemoveAll(e => e.Run == goal.Run);
-        var ended = goal.FreedAtRelease ? null : caster.EndGoal(goal.Run, refused: !goal.Started);
-        GD.Print($"ARC-MAGIC-015 cast-end run={goal.Run} spell={goal.Spell} released={goal.Released} freed={ended?.Disposition.ToString() ?? "nothing"}"
-            + (why is null ? "" : " why=" + why));
-        FlushSpellLog(why);
-        // ARC-MAGIC-019: a goal that played its cast eye candy to the end pops (the overlay's removal answers true, 0x431A40), so the
-        // next queued cast's goal starts; without cast eye candy, or after a target that failed before it, the goal ends through the
-        // end step (0x90000000), and a goal cut short interrupts the caster's whole stack (0x44E2C0): both drop the queue.
-        if (why is not null) DropSpellQueue(caster, why);
-        else if (goal.TargetFailedAtStart) DropSpellQueue(caster, "the target failed before the cast eye candy (end step)");
-        else if (endStep || !goal.Played) DropSpellQueue(caster, "the cast had no eye candy (end step)");
-        else StartQueuedSpellGoal(caster);
-        RefreshAreaStatus();
-    }
-
-    /// <summary>The first queued cast's goal starts (0x423D10's pop restarts it at its first node). A start refused there ends
-    /// through the goal's end and the end step, which ends the caster's stack and drops the casts queued behind it. ARC-DEV-318: the queued goal is the frame
-    /// beneath the popping one on the table, which steps it next; this makes it the playing goal.</summary>
-    private void StartQueuedSpellGoal(SessionSpellCaster caster)
-    {
-        if (_spellQueue.Count == 0) return;
-        // A caster lost meanwhile (knocked out by the release, say) kills its whole stack (0x44E2C0): no queued goal starts.
-        if (_areaSession?.QueryHeroLife() is not { Status.IsActive: true }) { DropSpellQueue(caster, "the hero cannot act"); return; }
-        var next = _spellQueue[0];
-        _spellQueue.RemoveAt(0);
-        if (!ReferenceEquals(next.Caster, caster)) { DropSpellQueue(caster, "the cast host changed"); return; }
-        next.Queued = true;
-        _spellGoal = next;
-    }
-
-    /// <summary>The casts queued behind a stack that ended or was interrupted never play (their runs: MG43).</summary>
-    private void DropSpellQueue(SessionSpellCaster? caster, string why)
-    {
-        if (_spellQueue.Count == 0) return;
-        foreach (var queued in _spellQueue)
-        {
-            // A queued cast of a replaced session (a quick load) is only dropped with it.
-            var freed = caster is not null && ReferenceEquals(queued.Caster, caster) && ReferenceEquals(caster.Owner, _areaSession) ? caster.DropQueued(queued.Run) : null;
-            GD.Print($"ARC-MAGIC-019 queued-drop run={queued.Run} spell={queued.Spell} freed={freed?.Disposition.ToString() ?? "nothing"} why={why}");
-        }
-        _spellQueue.Clear();
-        FlushSpellLog("queued casts dropped: " + why);
-    }
+    internal AiCastSwing HeroBeginCast(int run) => HeroCast.BeginCast(run);
+    internal bool HeroCastActionFrame(int run) => HeroCast.ActionFrame(run);
+    internal bool HeroReleaseCast(int run) => HeroCast.ReleaseCast(run);
+    internal void HeroCastEnds(int run, HeroCastEnd how) => HeroCast.Ends(run, how);
+    internal void HeroCastInterrupted(int run, string why) => HeroCast.Interrupted(run, why);
 
     // ---- the weapon's spell pane (ARC-UI-016) ----
 
@@ -699,12 +430,7 @@ public partial class TerrainViewerApp
     private protected void CancelSpellCast(string? why)
     {
         CancelSpellTargeting(why);
-        // A goal ends through its own host while its session is the shown one (a map change frees its run, 0x429CD0); a goal of a
-        // replaced session (a quick load) is only dropped.
-        if (_spellGoal is { } goal && ReferenceEquals(goal.Caster.Owner, _areaSession)) StopHeroCast(why ?? "cancelled");
-        else if (_spellGoal is { } dropped) _eyeCandies.RemoveAll(e => e.Run == dropped.Run);
-        _spellGoal = null;
-        DropSpellQueue(_spellQueue.Count > 0 ? _spellQueue[0].Caster : null, why ?? "cancelled");
+        HeroCast.Cancel(why ?? "cancelled");
     }
 
     /// <summary>The Alt keys while the cursor is open (0x57C0B0, 0x57C0E0): an aggressive spell may then pick the hero's party.</summary>
@@ -806,8 +532,7 @@ public partial class TerrainViewerApp
     {
         if (SpellCasterNow() is not { } caster) return;
         // ARC-DEV-318: a restored cast not adopted yet is the playing one; this host has seen the session's casts from now on.
-        AdoptRestoredCast();
-        _castOwner = _areaSession;
+        HeroCast.SeeSession();
         // ARC-DEV-244: a script's cast by the PC (script) starts the run through the script entry point (no cost test, the free and unresistable flags) and then plays the same casting goal.
         var attempt = script is null ? caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item) : script(caster);
         _spellCasts++;
@@ -825,43 +550,7 @@ public partial class TerrainViewerApp
             RefreshAreaStatus();
             return;
         }
-        // ARC-MAGIC-019 (SU13): while a goal plays the new cast's goal is queued beneath it, or refused (its run freed, silently).
-        if (_spellGoal is { } playing)
-        {
-            var depth = _spellQueue.Count;
-            var queued = ReferenceEquals(playing.Caster, caster) ? caster.Queue(run, depth) : SpellCastQueueOutcome.NoRun;
-            // ARC-DEV-318: the queued goal goes beneath the playing one in the table (0x44D9B0); a stack the table refuses has no goal to play the run, which is freed unpaid as a dropped queue's.
-            var table = queued == SpellCastQueueOutcome.Queued ? HeroRunsHost()?.QueueCast(run, target) ?? SessionGoalFailure.NoRun : SessionGoalFailure.None;
-            GD.Print($"ARC-MAGIC-019 cast-queue run={run} spell={spell} depth={depth} outcome={queued} table={table}");
-            if (table != SessionGoalFailure.None)
-            {
-                caster.DropQueued(run);
-                _spellNotice = "the cast could not be queued: " + table;
-            }
-            else if (queued == SpellCastQueueOutcome.Queued)
-            {
-                // An entry whose run was freed meanwhile (cancelled by a run that began, QC6) lost its slot to this one.
-                _spellQueue.RemoveAll(q => q.Run == run);
-                _spellQueue.Add(new(caster, run, spell, target, tile));
-                _spellNotice = $"{AreaSpellsPage.SpellName(_spellData?.Data, spell)} queued ({_spellQueue.Count} waiting)";
-            }
-            else
-            {
-                if (queued == SpellCastQueueOutcome.NoRun) caster.Act(new(SessionSpellRunActionKind.Free, run));
-                _spellNotice = _areaSession?.QueryCombatRound() is not null ? "no cast is queued in a turn-based round" : "the cast queue is full";
-            }
-            FlushSpellLog(null);
-            RefreshAreaStatus();
-            return;
-        }
-        // ARC-COMBAT-020: in a turn-based round the casting goal's start charges its 4 action points (GR19: a loaded round's rule first). ARC-DEV-183: the start is node 1 of goal 26 on the table (HeroStartCast).
-        ResumeLoadedRound();
-        StopWorldRoute("ROUTE_REPLACED_BY_CAST");
-        CancelAreaAttack("a cast replaced it");
-        _spellGoal = new(caster, run, spell, target, tile);
-        _spellNotice = $"casting {AreaSpellsPage.SpellName(_spellData?.Data, spell)}";
-        StartHeroCastRun(_spellGoal);
-        RefreshAreaStatus();
+        HeroCast.Cast(caster, run, spell, target, tile);
     }
 
     /// <summary>
@@ -878,21 +567,6 @@ public partial class TerrainViewerApp
         if (_spellCasts == before) return "not cast";
         if (_spellGoal is not null && !ReferenceEquals(_spellGoal, playing)) return "cast, the casting goal plays";
         return _spellQueue.Count > waiting ? "cast, queued under the playing cast" : "not started: refused or freed";
-    }
-
-    /// <summary>A goal refused at its start ends through its end (0x429CD0, MG39).</summary>
-    private void RefuseSpellGoal(SessionSpellCaster caster, int run, SpellCastGoalOutcome outcome)
-    {
-        var ended = caster.EndGoal(run, refused: true);
-        GD.Print($"ARC-MAGIC-015 goal-refused run={run} outcome={outcome} freed={ended?.Disposition}");
-        FlushSpellLog(outcome switch
-        {
-            SpellCastGoalOutcome.NoActionPoints => "not enough action points",
-            SpellCastGoalOutcome.CannotAfford => "the hero cannot afford the spell",
-            SpellCastGoalOutcome.TargetGone => "the target is gone",
-            SpellCastGoalOutcome.CannotTurn => "the hero cannot turn to the target",
-            _ => "the cast did not start",
-        });
     }
 
     /// <summary>The cast host's new log entries as the status notice and a message window entry.</summary>

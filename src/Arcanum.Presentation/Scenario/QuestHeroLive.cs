@@ -55,6 +55,15 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     /// <summary>ARC-DEV-4516: the hero's knockdown once a scenario asked for it (<see cref="QuestWorld.StartKnockdown"/>); without it the hero never lies.</summary>
     internal AreaHeroKnockdownHost? Knockdown { get; set; }
+    /// <summary>ARC-DEV-4421: the hero's casting goals once the scenario asked for spells; without them the hero has no casting goal.</summary>
+    internal AreaHeroCastGoals? Casts { get; set; }
+    public AiCastGoalStart HeroStartCast(int run) => Casts?.StartCast(run) ?? AiCastGoalStart.Refused;
+    public AiCastSwing HeroBeginCast(int run) => Casts?.BeginCast(run) ?? new(false);
+    public bool HeroCastActionFrame(int run) => Casts?.ActionFrame(run) == true;
+    public bool HeroReleaseCast(int run) => Casts?.ReleaseCast(run) == true;
+    public void HeroCastEnds(int run, HeroCastEnd how) => Casts?.Ends(run, how);
+    public void HeroCastInterrupted(int run, string why) => Casts?.Interrupted(run, why);
+
     /// <summary>The AI host's nodes that play the hero's stun (null without an AI host).</summary>
     internal Func<GoalRun, SessionGoalStepAnswer?>? HeroStun { get; set; }
 
