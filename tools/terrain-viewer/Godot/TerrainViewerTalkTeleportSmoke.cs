@@ -1,6 +1,5 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

@@ -6,10 +6,12 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Arcanum.TerrainViewer.Tests" />
+    <InternalsVisibleTo Include="Arcanum.Presentation.Tests" />
+    <InternalsVisibleTo Include="Arcanum.World.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Arcanum.Data/Arcanum.Data.csproj" />
     <ProjectReference Include="../../src/Arcanum.World/Arcanum.World.csproj" />
-    <ProjectReference Include="../terrain-viewer/Core/Arcanum.TerrainViewer.Core.csproj" />
+    <ProjectReference Include="../../src/Arcanum.Presentation/Arcanum.Presentation.csproj" />
   </ItemGroup>
 </Project>

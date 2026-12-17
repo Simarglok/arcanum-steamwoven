@@ -113,7 +113,25 @@
         "type": "Project"
       },
       "arcanum.presentation": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Arcanum.Data": "[1.0.0, )",
+          "Arcanum.Input": "[1.0.0, )",
+          "Arcanum.Scripting": "[1.0.0, )",
+          "Arcanum.Session": "[1.0.0, )",
+          "Arcanum.Simulation": "[1.0.0, )",
+          "Arcanum.World": "[1.0.0, )"
+        }
+      },
+      "arcanum.presentation.tests": {
+        "type": "Project",
+        "dependencies": {
+          "Arcanum.Presentation": "[1.0.0, )",
+          "Arcanum.World.Tests": "[1.0.0, )",
+          "MSTest.TestAdapter": "[4.4.1, )",
+          "MSTest.TestFramework": "[4.4.1, )",
+          "Microsoft.NET.Test.Sdk": "[18.10.1, )"
+        }
       },
       "arcanum.scripting": {
         "type": "Project",
@@ -136,11 +154,7 @@
         "type": "Project",
         "dependencies": {
           "Arcanum.Data": "[1.0.0, )",
-          "Arcanum.Input": "[1.0.0, )",
           "Arcanum.Presentation": "[1.0.0, )",
-          "Arcanum.Scripting": "[1.0.0, )",
-          "Arcanum.Session": "[1.0.0, )",
-          "Arcanum.Simulation": "[1.0.0, )",
           "Arcanum.World": "[1.0.0, )"
         }
       },
@@ -151,6 +165,15 @@
           "Arcanum.Input": "[1.0.0, )",
           "Arcanum.Session": "[1.0.0, )",
           "Arcanum.Simulation": "[1.0.0, )"
+        }
+      },
+      "arcanum.world.tests": {
+        "type": "Project",
+        "dependencies": {
+          "Arcanum.World": "[1.0.0, )",
+          "MSTest.TestAdapter": "[4.4.1, )",
+          "MSTest.TestFramework": "[4.4.1, )",
+          "Microsoft.NET.Test.Sdk": "[18.10.1, )"
         }
       },
       "SharpZipLib": {

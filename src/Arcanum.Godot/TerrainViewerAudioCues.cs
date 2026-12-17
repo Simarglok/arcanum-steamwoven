@@ -5,7 +5,6 @@ using Arcanum.Presentation.Audio;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Sound;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 

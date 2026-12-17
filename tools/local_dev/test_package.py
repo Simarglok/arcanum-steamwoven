@@ -367,7 +367,7 @@ class PackageTests(unittest.TestCase):
     def test_the_repository_holds_every_packaged_font_with_its_licence_and_the_viewer_names_the_same_files(self) -> None:
         for path, _ in package.text_font_files():
             self.assertTrue((package.ROOT / path).is_file(), path)
-        spec = (package.ROOT / "tools/terrain-viewer/Core/AreaHdTextFontSpec.cs").read_text()
+        spec = (package.ROOT / "src/Arcanum.Presentation/AreaHdTextFontSpec.cs").read_text()
         import re
         rows = re.findall(r'new\(HdTextFontChoice\.\w+, "(\w+)", "([^"]+)", "([^"]+)"', spec)
         self.assertEqual(sorted(rows), sorted(package.TEXT_FONTS))

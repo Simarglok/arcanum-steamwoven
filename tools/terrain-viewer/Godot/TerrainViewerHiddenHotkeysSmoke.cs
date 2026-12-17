@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Hotkeys;
@@ -32,7 +33,7 @@ public partial class ViewerToolsApp
             var view = _hiddenHotkeys!.View;
             var size = GetViewport().GetVisibleRect().Size;
             var factor = AreaGameBarPanel.ScreenFactor(size);
-            var origin = new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - Core.AreaGameBarLayout.ScreenHeight * factor);
+            var origin = new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - Arcanum.Presentation.AreaGameBarLayout.ScreenHeight * factor);
             Vector2 At(float x, float y) => origin + new Vector2(x, y) * factor;
             var rect = view.WindowRectForSelfTest;
             Require(rect.Position.IsEqualApprox(At(HotkeyBarRules.HiddenX, HotkeyBarRules.HiddenY)), $"the window at (196, 563): {rect}");
@@ -44,7 +45,7 @@ public partial class ViewerToolsApp
             await CaptureHudAsync("f10-hidden-hotkeys", frames);
 
             var described = _hotkeyDescriptionsForSelfTest;
-            _messageClockShiftForSelfTest += Core.AreaMessageLog.QuietMilliseconds + 1;
+            _messageClockShiftForSelfTest += Arcanum.Presentation.AreaMessageLog.QuietMilliseconds + 1;
             Motion(At(40, 300)); Motion(slot4);
             await frames(2);
             Require(_hotkeyDescriptionsForSelfTest > described, "entering slot 4 describes it");

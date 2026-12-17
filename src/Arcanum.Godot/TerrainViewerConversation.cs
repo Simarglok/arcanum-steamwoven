@@ -2,7 +2,6 @@ using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Presentation.Audio;
 using Arcanum.Scripting.Dialog;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;

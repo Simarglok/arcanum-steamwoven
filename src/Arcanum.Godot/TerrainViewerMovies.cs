@@ -1,6 +1,6 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Movies;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -80,20 +80,13 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Why movies cannot play (null: they can): not the game build, no decoder program, or no movie table in the shown module.</summary>
-    private protected string? MovieRefusal()
-    {
-        if (!MoviesEnabled) return NotGameBuildRefusal;
-        if (MovieSource() is FfmpegMovieSource { HasDecoder: false }) return $"movies need ffmpeg (install it or set {FfmpegLocator.EnvironmentVariable})";
-        var table = MovieTable();
-        return table.Loaded ? null : "the movie table is not read: " + table.Detail;
-    }
+    private protected string? MovieRefusal() => AreaMovieRules.Refusal(MoviesEnabled,
+        () => MovieSource() is FfmpegMovieSource { HasDecoder: false }, FfmpegLocator.EnvironmentVariable, MovieTable);
 
-    internal const string NotGameBuildRefusal = "movies play in the game build only";
+    internal const string NotGameBuildRefusal = AreaMovieRules.NotGameBuildRefusal;
 
-    /// <summary>Movies play only in the game build (a packaged build, not an automated run) and where a check turns them on (the
-    /// <c>movies</c> smoke stage): they last seconds to minutes, wait for a key, and the source viewer and the other smokes start games for
-    /// other checks (owner 2026-11-12, ARC-RENDER-1242).</summary>
-    private bool MoviesEnabled => _moviesForSelfTest || (!AutomatedVisualRun && ViewerBuild.Current.IsPackage);
+    /// <summary><see cref="AreaMovieRules.Enabled"/>; the check that turns them on is the <c>movies</c> smoke stage.</summary>
+    private bool MoviesEnabled => AreaMovieRules.Enabled(_moviesForSelfTest, AutomatedVisualRun, ViewerBuild.Current.IsPackage);
 
     /// <summary>Plays <paramref name="numbers"/> one after another on the movie screen, each ended by a key or by its last frame, then runs
     /// <paramref name="done"/>. False, and nothing started (the caller goes on at once), when movies cannot play or are off for this run.</summary>
@@ -102,8 +95,7 @@ public partial class TerrainViewerApp
 
     private protected bool PlayMovieItems(IReadOnlyList<MovieItem> numbers, int track, Action? done, string reason)
     {
-        // ARC-UI-3501: the loading picture needs no decoder and no movie table, so a queue of it alone is not refused for them.
-        if (_movieActive || !MoviesEnabled || (numbers.Any(item => !item.Picture) && MovieRefusal() is not null))
+        if (AreaMovieRules.Refuses(_movieActive, MoviesEnabled, numbers.Any(item => !item.Picture), MovieRefusal))
         {
             if (MoviesEnabled && !_movieActive) GD.Print($"ARC-RENDER-1170 movies {string.Join(",", numbers)} not played ({reason}): {MovieRefusal()}");
             return false;

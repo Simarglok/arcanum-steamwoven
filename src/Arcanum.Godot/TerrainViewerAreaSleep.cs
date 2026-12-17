@@ -1,8 +1,8 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -29,20 +29,20 @@ public partial class TerrainViewerApp
     // ARC-UI-1363: the original's window art (565, 293 and the font 229), read once for a module in the background.
     private protected Task<AreaSleepContent>? _sleepArtTask;
     private AreaSleepContent? _sleepArt;
-    // The open window's chain, the session it opened in (a replaced session closes it) and the host time of the last frame (the steps run on it).
-    private protected AreaRestRun? _rest;
-    private protected GameSessionOwner? _restSession;
+    // ARC-DEV-4424: the order of work (open, press, hour steps, stop) is AreaRestFlow in Arcanum.World; this class is its live side. The chain, the session it opened in, the bed,
+    // the once-per-rest dark flag, the presses, the fade and the step log are the flow's; the names below read them for the window, the status line and the native observation.
+    private AreaRestFlow? _restFlow;
+    private protected AreaRestFlow RestFlow => _restFlow ??= new(new RestLive(this), _bedOccupancy);
+    private protected AreaRestRun? _rest => _restFlow?.Run;
+    private protected object? _restSession { get => _restFlow?.Session; set => RestFlow.Session = value; }
     // ARC-WORLD-1162: who lies in which bed of the shown map (the hero only, while his window is open) and the bed of the open window.
     private protected readonly AreaBedOccupancy _bedOccupancy = new();
-    private protected AreaObjectKey? _restBed;
-    private protected readonly AreaRestFade _restFade = new();
-    // Once per rest (flag 0x6834E0, SWB11): the screen faded and the hourly light apply switched off.
-    private protected bool _restDark;
-    // How many presses ran the press's work (event 29 and the demaintain) in this window: a second press restarts the rest and runs them again (issue #1511).
-    private protected int _restPresses;
+    private protected AreaObjectKey? _restBed => _restFlow?.Bed;
+    private protected AreaRestFade _restFade => RestFlow.Fade;
+    private protected bool _restDark => _restFlow?.Dark == true;
+    private protected int _restPresses => _restFlow?.Presses ?? 0;
     private protected long _clockHostMs;
-    // Native observation: the steps that ran, the hours they jumped and what each healed, for the self-test and the smoke.
-    private protected readonly List<string> _restLog = [];
+    private protected IReadOnlyList<string> _restLog => RestFlow.Log;
     private protected bool SleepOpen => WindowOpen(InterfaceMode.Sleep);
     private protected bool SleepActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
@@ -109,83 +109,25 @@ public partial class TerrainViewerApp
             !inCombat || _areaSession!.QueryCanExitCombatMode(exit), bed);
     }
 
-    /// <summary>The S key, the bar's Sleep button and (ARC-WORLD-1162) a click on a bed: the open decision (SWB1 to SWB5). <paramref name="bed"/> is the used bed or none. Other windows stay open when it refuses, and are closed once it opens (SWB6).</summary>
-    private protected void OpenSleep(AreaObjectKey? bed = null)
-    {
-        if (!SleepActive) return;
-        // The town-map files decide a town sector (SWB3, a call without a bed); while they are not read (or cannot be) the key answers that, not message 20.
-        if (bed is null && !SleepOpen && PcTownMapNumber() > 0 && AdoptTownMapSource() is null)
-        {
-            _sleepStatus = "sleep: the town-map files are not read yet";
-            PostMessage(AreaMessageEntry.Text(AreaMessageKind.Message, _sleepStatus), "sleep town map unknown");
-            RefreshAreaStatus();
-            return;
-        }
-        var exit = CombatExitFacts();
-        var opening = AreaRestRules.Decide(RestFacts(exit, bed is not null));
-        GD.Print($"ARC-WORLD-1160 sleep open decision={opening.Outcome} wait={opening.Wait} message={opening.Message?.ToString() ?? "-"} leaves-combat={opening.LeavesCombatMode} bed={bed is not null}");
-        switch (opening.Outcome)
-        {
-            case AreaRestOpenOutcome.Nothing: return;
-            case AreaRestOpenOutcome.Close: EndSleep(); return;
-            case AreaRestOpenOutcome.Refused: SleepNotice(opening.Message!.Value); return;
-        }
-        var session = _areaSession!;
-        // The hero leaves combat mode at once, before the window or another refusal can follow.
-        if (opening.LeavesCombatMode)
-        {
-            var left = session.LeaveHeroCombatMode(session.Version, CombatModeContext(), exit);
-            if (!HeroInCombatMode) CancelAreaAttack("left combat mode");
-            if (left.Refusal == SessionCombatModeRefusal.UnderAttack) { SleepNotice(AreaRestMessages.CombatRefused); return; }
-        }
-        // ARC-WORLD-1162 (SWB5, SWB15): a bed's use script answers first (the answer 1 refuses, with the hero already out of combat mode), then the seat (an occupied bed refuses).
-        if (bed is { } usedBed)
-        {
-            if (BedScriptAnswer(session, usedBed) is { } refused) { if (refused.Message is { } message) SleepNotice(message); else BedStatus(refused.Detail!); return; }
-            if (!_bedOccupancy.Seat(usedBed, AreaScriptHost.PcCode)) { SleepNotice(AreaRestMessages.BedOccupied); return; }
-        }
-        if (_sleepPanel is null)
-        {
-            _sleepPanel = new AreaSleepPanel(); AddChild(_sleepPanel);
-            _sleepPanel.ButtonPressed += SleepPressed;
-            _sleepPanel.SoundRequested += id => PlayBarSound(id, "sleep button");
-        }
-        AdoptSleepArt();
-        CloseOtherInterfaceWindows();
-        // A quick key held across the window must not act on its release afterwards (its press predates the window).
-        QuarantineWorld(); _quickKeys.Reset();
-        var texts = SleepTexts();
-        var rest = new AreaRestRun(opening.Wait);
-        var labels = Enumerable.Range(0, AreaRestRules.ButtonCount(opening.Wait)).Select(i => texts.Label(i, opening.Wait)).ToArray();
-        _rest = rest; _restSession = session; _restLog.Clear(); _restPresses = 0; _restBed = bed;
-        if (!OpenWindowMode(InterfaceMode.Sleep, () => _sleepPanel!.Open(labels, opening.Wait), CloseSleepByStack))
-        {
-            // A refused mode change takes the hero out of the bed again (SWB6).
-            if (bed is { } seated) _bedOccupancy.Unseat(seated, AreaScriptHost.PcCode);
-            _rest = null; _restSession = null; _restBed = null;
-            return;
-        }
-        _sleepStatus = null;
-        GD.Print($"ARC-WORLD-1160 sleep open wait={opening.Wait} buttons={labels.Length} texts={(texts.FromGame ? "game" : "project")} bed={bed is not null}");
-        RefreshReadyStatus();
-    }
+    /// <summary>The S key, the bar's Sleep button and (ARC-WORLD-1162) a click on a bed: <see cref="AreaRestFlow.Open"/>. <paramref name="bed"/> is the used bed or none.</summary>
+    private protected void OpenSleep(AreaObjectKey? bed = null) => RestFlow.Open(bed);
 
     /// <summary>
     /// ARC-WORLD-1162 (SWB5, 0x441980): the bed's use script with the hero as triggerer. Null when the hero goes on to the seat; otherwise the refusal: the message 8 of the answer 1 (the run-default end and a bed with no script), or the detail
     /// of a run the host does not model (no message of the original's says that, the status line does).
     /// </summary>
-    private (int? Message, string? Detail)? BedScriptAnswer(GameSessionOwner session, AreaObjectKey bed)
+    private AreaBedRefusal? BedScriptAnswer(GameSessionOwner session, AreaObjectKey bed)
     {
-        if (_readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host || UseObjectRow(bed) is not { } row) return (null, "no script host for the shown map");
+        if (_readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host || UseObjectRow(bed) is not { } row) return new(null, "no script host for the shown map");
         var run = host.RunBed(row, session.Rules.Scripts);
         Trapped(Awarded(host, run.Use));
         foreach (var entry in ScriptLineEntries(run.Use.Printed)) PostMessage(entry, "bed script line");
         GD.Print($"ARC-WORLD-1162 bed script bed={AreaUseScriptHost.EntityId(row)} answer={run.Answer} outcome={run.Use.Outcome} script={run.Use.Run?.Script} detail={run.Use.Detail}");
         return run.Answer switch
         {
-            AreaBedAnswer.RunDefault => (AreaRestRules.BedScriptRefusal(true), null),
+            AreaBedAnswer.RunDefault => new(AreaRestRules.BedScriptRefusal(true), null),
             AreaBedAnswer.SkipDefault => null,
-            _ => (null, "the bed's script is not modelled: " + run.Use.Detail),
+            _ => new(null, "the bed's script is not modelled: " + run.Use.Detail),
         };
     }
 
@@ -215,20 +157,8 @@ public partial class TerrainViewerApp
         RefreshAreaStatus();
     }
 
-    /// <summary>A left click on a length (SWB8; the buttons stay, so a second click restarts the chain, issue #1511): the pending step is removed and the first is due 50 ms later; the screen fades out once per rest (<c>_restDark</c>, flag 0x6834E0); script event 29 runs on the direct followers; then the sleeper's maintained spells end
-    /// (0x457450, ledger UE6, ARC-MAGIC-1161: the sleeper only, no interrupt of its actions, in the wait window too).</summary>
-    private protected void SleepPressed(int button)
-    {
-        if (!SleepOpen || _rest is not { } rest || _areaSession is not { } session || !ReferenceEquals(_restSession, session)) return;
-        if (!rest.Press(button, _clockHostMs)) return;
-        _restPresses++;
-        if (!_restDark) { _restDark = true; _restFade.Out(_clockHostMs); }
-        RunLeaderSleeping(session);
-        var caster = SpellCasterNow();
-        caster?.EndMaintainedSpells(SessionSpellCaster.Hero);
-        GD.Print($"ARC-WORLD-1160 sleep press button={button} code={rest.Code} wait={rest.Wait} due={rest.DueMs} maintained-spells-ended={caster is not null} (ARC-MAGIC-1161)");
-        RefreshReadyStatus();
-    }
+    /// <summary>A left click on a length (SWB8): <see cref="AreaRestFlow.Press"/>.</summary>
+    private protected void SleepPressed(int button) => RestFlow.Press(button);
 
     // SWB8 (0x57BAC0): script event 29, leader sleeping, on every direct follower of the sleeper, the hero as the triggerer; its answer decides nothing.
     private void RunLeaderSleeping(GameSessionOwner session)
@@ -250,73 +180,120 @@ public partial class TerrainViewerApp
         if (_unlitFrame is { } held) { held.Driver.Frame.Jump(gameMs); LogAreaEvents(held.Driver.Frame); }
     }
 
-    /// <summary>Per frame on the host clock (<see cref="TickAreaClock(long)"/>): a due step jumps an hour, heals and tests the end; the cover follows the fade.</summary>
-    private protected void TickSleep(long hostMs)
-    {
-        _restFade.Tick(hostMs);
-        // The death cover freezes the frame (TL25): no hour is jumped under it; the pending step waits.
-        if (_rest is { } rest && !WorldFrozenFrame && rest.TakeDue(hostMs) && _areaSession is { } session && ReferenceEquals(_restSession, session))
-        {
-            try { RestJump(AreaRestRules.StepGameMs); }
-            catch { EndSleep(); throw; } // a rejected jump must not leave the window dark and stuck
-            var healed = AreaRestParty.Step(session, _aiHost is { } ai && ReferenceEquals(ai.Session, session) ? ai : null, AreaRestRules.HealKind(_restBed is not null), heal: !rest.Wait);
-            var hour = session.QueryClockSnapshot().Hour;
-            var code = rest.Code;
-            var end = rest.Finish(hostMs, hour, healed.SleeperDead, healed.SleeperHasHitPointDamage);
-            if (_restLog.Count < 64) _restLog.Add($"code={code} hour={hour} healed={healed.Healed} damage={healed.SleeperHasHitPointDamage} end={end}");
-            GD.Print($"ARC-WORLD-1160 sleep step code={code} hour={hour:00} healed={healed.Healed} hp-damage={healed.SleeperHasHitPointDamage} dead={healed.SleeperDead} end={end}");
-            if (end != AreaRestEnd.Continue) EndSleep();
-        }
-        _sleepPanel?.SetFade(_restFade.Alpha(hostMs));
-    }
+    /// <summary>Per frame on the host clock (<see cref="TickAreaClock(long)"/>): <see cref="AreaRestFlow.Tick"/>.</summary>
+    private protected void TickSleep(long hostMs) { _clockHostMs = hostMs; RestFlow.Tick(); }
 
-    /// <summary>The stop (SWB11) and the close (SWB12): the pending step is removed, the light is applied at once, the screen fades back in and the window closes.</summary>
-    private protected void EndSleep()
-    {
-        if (!SleepOpen && _rest is null) return;
-        // The stack's leave step (<see cref="CloseSleepByStack"/>) hides the window and stops the rest; a leave that did not run still stops it here.
-        if (SleepOpen) CloseWindowMode(InterfaceMode.Sleep);
-        StopRest();
-        QuarantineWorld(); RefreshReadyStatus();
-    }
+    private protected void EndSleep() => RestFlow.End();
 
-    /// <summary>
-    /// Issue #1548 (SWB11, SWB12): the leave step of the sleep mode on the interface stack. Whoever leaves the mode (EndSleep, or any other pop of it) hides the window and stops the
-    /// rest: a rest must never keep stepping with no window.
-    /// </summary>
+    /// <summary>Issue #1548 (SWB11, SWB12): the leave step of the sleep mode on the interface stack. Whoever leaves the mode hides the window and stops the rest.</summary>
     private void CloseSleepByStack()
     {
         _sleepPanel!.CloseView();
-        StopRest();
+        RestFlow.Stop();
     }
 
-    /// <summary>The rest's end, once: the pending step is removed, the hero leaves his bed, the screen fades in and the hourly light applies. A no-op when no rest is under way.</summary>
-    private void StopRest()
-    {
-        if (_rest is null) return;
-        _rest.Clear(); _restPresses = 0;
-        // The close takes the hero out of his bed (SWB12, SWB16).
-        if (_restBed is { } bed) { _bedOccupancy.Unseat(bed, AreaScriptHost.PcCode); _restBed = null; }
-        if (_restDark)
-        {
-            _restDark = false;
-            _restFade.In(_clockHostMs);
-            if (_areaAmbient is not null) { PushAreaAmbient(); BindAreaAmbientPalette(); }
-        }
-        GD.Print("ARC-WORLD-1160 sleep closed");
-        _rest = null; _restSession = null;
-    }
-
-    /// <summary>Per frame: a replaced session or a session that cannot show it closes the window; the cover is cleared at once with it (a load closes the window and its events).</summary>
+    /// <summary>Per frame: the panel is placed; a replaced session closes the window (<see cref="AreaRestFlow.Sync"/>).</summary>
     private protected void SyncAreaSleep()
     {
         _sleepPanel?.PlaceView();
-        if (_rest is not null && (!SleepActive || !ReferenceEquals(_restSession, _areaSession)))
+        _restFlow?.Sync();
+    }
+
+    private sealed class RestLive(TerrainViewerApp app) : IAreaRestLive
+    {
+        public bool Active => app.SleepActive;
+        public object? Session => app._areaSession;
+        public bool WindowOpen => app.SleepOpen;
+        public bool TownMapUnread => app.PcTownMapNumber() > 0 && app.AdoptTownMapSource() is null;
+        public long NowMs => app._clockHostMs;
+        public bool FrozenFrame => app.WorldFrozenFrame;
+
+        public SessionCombatExit CombatExit() => app.CombatExitFacts();
+        public AreaRestFacts Facts(SessionCombatExit exit, bool bed) => app.RestFacts(exit, bed);
+
+        public bool TryLeaveCombatMode(SessionCombatExit exit)
         {
-            _restDark = false; _restFade.Reset();
-            EndSleep();
-            _sleepPanel?.SetFade(0);
+            var left = app._areaSession!.LeaveHeroCombatMode(app._areaSession.Version, app.CombatModeContext(), exit);
+            if (!app.HeroInCombatMode) app.CancelAreaAttack("left combat mode");
+            return left.Refusal != SessionCombatModeRefusal.UnderAttack;
         }
+
+        public void Decided(AreaRestOpening opening, bool bed) =>
+            GD.Print($"ARC-WORLD-1160 sleep open decision={opening.Outcome} wait={opening.Wait} message={opening.Message?.ToString() ?? "-"} leaves-combat={opening.LeavesCombatMode} bed={bed}");
+
+        public AreaBedRefusal? BedScript(AreaObjectKey bed) => app.BedScriptAnswer(app._areaSession!, bed);
+        public void Notice(int message) => app.SleepNotice(message);
+        public void Status(string detail) => app.BedStatus(detail);
+
+        public void TownMapNotReadYet()
+        {
+            app._sleepStatus = "sleep: the town-map files are not read yet";
+            app.PostMessage(AreaMessageEntry.Text(AreaMessageKind.Message, app._sleepStatus), "sleep town map unknown");
+            app.RefreshAreaStatus();
+        }
+
+        public void PrepareWindow()
+        {
+            if (app._sleepPanel is null)
+            {
+                app._sleepPanel = new AreaSleepPanel(); app.AddChild(app._sleepPanel);
+                app._sleepPanel.ButtonPressed += app.SleepPressed;
+                app._sleepPanel.SoundRequested += id => app.PlayBarSound(id, "sleep button");
+            }
+            app.AdoptSleepArt();
+            app.CloseOtherInterfaceWindows();
+            // A quick key held across the window must not act on its release afterwards (its press predates the window).
+            app.QuarantineWorld(); app._quickKeys.Reset();
+        }
+
+        public bool OpenWindow(AreaRestRun run)
+        {
+            var texts = app.SleepTexts();
+            var labels = Enumerable.Range(0, AreaRestRules.ButtonCount(run.Wait)).Select(i => texts.Label(i, run.Wait)).ToArray();
+            return app.OpenWindowMode(InterfaceMode.Sleep, () => app._sleepPanel!.Open(labels, run.Wait), app.CloseSleepByStack);
+        }
+
+        public void Opened(AreaRestRun run, AreaObjectKey? bed)
+        {
+            app._sleepStatus = null;
+            GD.Print($"ARC-WORLD-1160 sleep open wait={run.Wait} buttons={AreaRestRules.ButtonCount(run.Wait)} texts={(app.SleepTexts().FromGame ? "game" : "project")} bed={bed is not null}");
+            app.RefreshReadyStatus();
+        }
+
+        public void CloseWindow() => app.CloseWindowMode(InterfaceMode.Sleep);
+        public void LeaderSleeping() => app.RunLeaderSleeping(app._areaSession!);
+
+        public bool EndMaintainedSpells()
+        {
+            var caster = app.SpellCasterNow();
+            caster?.EndMaintainedSpells(SessionSpellCaster.Hero);
+            return caster is not null;
+        }
+
+        public void PressedButton(int button, AreaRestRun run, bool spellsEnded)
+        {
+            GD.Print($"ARC-WORLD-1160 sleep press button={button} code={run.Code} wait={run.Wait} due={run.DueMs} maintained-spells-ended={spellsEnded} (ARC-MAGIC-1161)");
+            app.RefreshReadyStatus();
+        }
+
+        public void Jump(long gameMs) => app.RestJump(gameMs);
+        public AreaRestHealed Heal(object session, int kind, bool heal) =>
+            AreaRestParty.Step((GameSessionOwner)session, app._aiHost is { } ai && ReferenceEquals(ai.Session, session) ? ai : null, kind, heal);
+
+        public int Hour(object session) => ((GameSessionOwner)session).QueryClockSnapshot().Hour;
+
+        public void Stepped(int code, int hour, AreaRestHealed healed, AreaRestEnd end) =>
+            GD.Print($"ARC-WORLD-1160 sleep step code={code} hour={hour:00} healed={healed.Healed} hp-damage={healed.SleeperHasHitPointDamage} dead={healed.SleeperDead} end={end}");
+
+        public void ApplyLight()
+        {
+            if (app._areaAmbient is null) return;
+            app.PushAreaAmbient(); app.BindAreaAmbientPalette();
+        }
+
+        public void SetFade(double alpha) => app._sleepPanel?.SetFade(alpha);
+        public void RestStopped() => GD.Print("ARC-WORLD-1160 sleep closed");
+        public void RestEnded() { app.QuarantineWorld(); app.RefreshReadyStatus(); }
     }
 
     /// <summary>The window's own keys: it takes none (the original's window has no key handler); a controller cancel closes it, as a project key.</summary>

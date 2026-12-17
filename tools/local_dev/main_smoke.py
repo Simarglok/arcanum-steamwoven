@@ -46,9 +46,9 @@ DEFAULT_AREA = "area:scene"
 AREAS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("area:combat-magic-tech", ("cast", "spell", "turn-based", "knockdown", "ranged", "grenade", "tech", "shot", "burn", "magic", "combat", "blow")),
     ("area:items-economy", ("barter", "loot", "inv", "container", "junk", "pickpocket", "item", "disarm", "bed")),
-    ("area:story-social-ai", ("ai", "npc", "premade", "opening", "follower", "companion", "dialog", "healer", "talk", "life")),
-    ("area:world-travel-runtime", ("transfer", "worldmap", "travel", "roundtrip", "stream", "resident", "teleport", "saved-runs",
-                                   "save-resume", "census", "walk", "door", "wild")),
+    ("area:story-social-ai", ("ai", "npc", "premade", "follower", "companion", "dialog", "healer", "talk", "life")),
+    ("area:world-travel-runtime", ("transfer", "worldmap", "travel", "roundtrip", "stream", "resident", "teleport",
+                                   "census", "walk", "door", "wild")),
     ("area:ui-media-lifecycle", ("menu", "options", "bar", "death", "slides", "movies", "hover", "scene", "report")),
 )
 MAX_RANGE_LINES = 60

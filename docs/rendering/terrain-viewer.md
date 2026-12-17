@@ -554,8 +554,8 @@ receipts in the immutable evidence inventory. Independent private original
 pixel reference stays local/ignored, never in the app, manifest or PR.
 
 The production bridge/readback tests live in
-[Core tests](../../tests/Arcanum.TerrainViewer.Tests/DiagnosticGridSessionTests.cs),
-[original bridge](../../tests/Arcanum.TerrainViewer.Tests/OriginalGridBridgeTests.cs),
+[Core tests](../../tests/Arcanum.World.Tests/DiagnosticGridSessionTests.cs),
+[original bridge](../../tests/Arcanum.Presentation.Tests/OriginalGridBridgeTests.cs),
 [grid notifications](../../tools/terrain-viewer/Godot/TerrainViewerWorldGridTest.cs),
 [retirement/ownership](../../tools/terrain-viewer/Godot/TerrainViewerWorldRetirementTest.cs)
 and [original graphical readback](../../src/Arcanum.Godot/TerrainViewerWorldOriginalGridValidation.cs).
@@ -661,7 +661,7 @@ recalculation (0x437E50) with its block regions, corner offsets and edge table, 
 wall-flag updates (0x438570, 0x4386B0, 0x438720, 0x4387C0, 0x438830), the object
 draw's wall skip under a faded roof (0x43B390), the render alpha choice (0x442520),
 the tile object lists (0x4407C0) and the ART alpha lerp; a source reading (F0) except
-what the ledger lists (BL2, RF8, RF9). `AreaWallCheck` (viewer Core) restates it:
+what the ledger lists (BL2, RF8, RF9). `AreaWallCheck` (`Arcanum.World`) restates it:
 
 - Walls stand on a lattice of corners every four tiles. The player's committed tile
   is resolved to the 4×4 block with corner `(x - (x-2) mod 4, y - (y-2) mod 4)`; on
@@ -763,7 +763,7 @@ production key route next to the entrance, F7 ignored under the palette with the
 unchanged, the entrance into the cave, F8 back to the saved exterior cell under a new
 session, then a damaged file makes F8 fail without changing the session or map; it
 prints `ARC-WORLD-011 native-smoke quicksave PASS`. Core rules are covered by
-`AreaQuickSaveTests` (terrain viewer tests) and `SaveSlotTests` (session tests).
+`AreaQuickSaveTests` (World tests) and `SaveSlotTests` (session tests).
 
 ### Hover tooltip and action cursor (ARC-UI-005)
 
@@ -1015,7 +1015,7 @@ visual parity NOT VERIFIED.
 FR-UI-002: the in-game panel's art after the [interface bars](#interface-bars-arc-ui-018) and the
 [health and fatigue bars](#health-and-fatigue-bars-arc-ui-020), read in the 1.0.7.4 executable (ledger
 [PA1–PA6](../research/ledger/ui-audio.md#panel-art-arc-ui-024) and CH9). The rules are `LifeBarRules.GaugeArt`,
-`CompactFill` and `CompactNumber`; the layouts and the portrait reading are `AreaPanelArt.cs` in the viewer's Core.
+`CompactFill` and `CompactNumber`; the layouts and the portrait reading are `AreaPanelArt.cs` in `src/Arcanum.Presentation`.
 
 - **Vials** (PA1–PA3). While the bars are drawn each gauge draws, as the original, the empty vial (art 20) over its
   empty rows from the art's top left, then the fill art (18 health, 17 while poisoned, 19 fatigue; frame 0 of the 15)
@@ -1486,8 +1486,8 @@ also checks that F8 brings back the PC's items. Not verified: original inventory
 `area` and `world-diagnostic` can draw characters and objects from an HD pack
 ([format](../formats/hd-pack.md)) under the rules of the
 [HD presentation contract](hd-presentation-contract.md) (FR-PRODUCT-004). Code: Godot-free
-[`HdFrameSource`](../../tools/terrain-viewer/Core/HdFrameSource.cs),
-[`HdResidency`](../../tools/terrain-viewer/Core/HdResidency.cs),
+[`HdFrameSource`](../../src/Arcanum.Presentation/HdFrameSource.cs),
+[`HdResidency`](../../src/Arcanum.Presentation/HdResidency.cs),
 [`HdPresentation`](../../src/Arcanum.World/HdPresentation.cs) and the diagnostic
 [`HdNearestPack`](../../tools/terrain-viewer/Core/HdNearestPack.cs); the canvas partial
 `TerrainCanvasHd` and the `AreaDrawItem` crop and fade uniforms.
@@ -1959,7 +1959,7 @@ at the floor, which is the new character's start.
 
 With the player's game folder (`--game-root`, the arts of [CHW1–CHW9](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)
 read) the sheet's main page is the original's window: art 22 `char_maint` (800 × 400) between the strips (`AreaGameBarPanel.FittedWindow`, ARC-UI-132: with the HD pack the whole free height at the exact, fractional scale, aspect ratio kept, side margins at 16:9; without it the largest whole scale that fits), standing on the bottom strip (`AreaGameBarPanel.DockedWindowTop`, ARC-UI-127; in the original's 800 × 600 that is also directly under the top strip, in a larger window the free height lies above the sheet, not as a gap above the HUD),
-the hero's portrait in its slot (141, 21), every number in the original's fonts and colours (`Core/AreaCharacterSheetArt.cs`,
+the hero's portrait in its slot (141, 21), every number in the original's fonts and colours (`src/Arcanum.Presentation/AreaCharacterSheetArt.cs`,
 `AreaCharacterSheetArtLayout.Texts`), the alignment gauge (art 254, frame by hot point) and the aptitude marker (art 255), the ten + / − art
 buttons (art 24 / 23: the knobs at either end of each number's oval, which is part of art 22) and the four tabs (arts 34, 35, 36, 568). Texts come
 from the player's `charedit.mes`, `stat.mes` and `MainMenu.mes`; a missing number falls back to a project label. The pointer over a button
@@ -1973,7 +1973,7 @@ the right-hand panel (503, 63, 235 × 325) shows the skills page (art 29: four g
 skill's name and training, a level gauge of art 623 six pixels a level, and the − and + art buttons) and the tech page (art 30: eight
 discipline buttons, the header with the discipline's and degree's names and the expertise, seven degree rows named by their schematic in white,
 yellow or grey, the learned-degree icons and a + and a − in the icon slots; the − is shown only above the editor's snapshot) from
-`Core/AreaCharacterSheetPages.cs` and `Godot/AreaCharacterSheetPageView.cs`. The pointer over a skill writes its type-7 hint (name,
+`src/Arcanum.Presentation/AreaCharacterSheetPages.cs` and `Godot/AreaCharacterSheetPageView.cs`. The pointer over a skill writes its type-7 hint (name,
 description, key stat with the minimum for the next point), over a tab, the header, a discipline or a degree its `charedit.mes` / `tech.mes`
 text (PROJECT: the type 10 and 11 layouts are not drawn, the text goes as a hover entry); a + or − goes through the session's point pool
 (skills as before, the tech page through the technology lane, TD7, TD8) and a refusal to the message window. The tech page does not draw the
@@ -1987,7 +1987,7 @@ above it greyed. A + (art 647) sits over the next spell's icon below five known 
 above the editor's snapshot. There is no college header, points line or mastery mark. The pointer over a tab writes the college's hint
 (its large icon, name and description; PROJECT: the type 9 layout is not read), over a spell, the + or the − the spell hint the hotkey bar
 shows (icon, name, willpower, cost, description). A tab, + and − act when released over themselves (PROJECT); + and − go through the session's
-point pool (spell book lane) and a refusal to the message window. From `Core/AreaCharacterSheetSpells.cs` and
+point pool (spell book lane) and a refusal to the message window. From `src/Arcanum.Presentation/AreaCharacterSheetSpells.cs` and
 `Godot/AreaCharacterSheetSpellsView.cs`; without the page's arts (80 icons, 16 tabs, arts 31 and 28) the diagnostic spells page stays. The
 icons' grey is the usual luminance (the exe's weights are F0).
 
@@ -3042,7 +3042,7 @@ on the button; the window opens put them out; a light with its window open is no
 ### Clock and date (ARC-UI-1111)
 
 The top strip's clock window, as the 1.0.7.4 executable draws and answers it (ledger
-[GB8–GB12](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)); `AreaGameClock.cs` (Core, Godot-free: `AreaClockLayout`,
+[GB8–GB12](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)); `AreaGameClock.cs` (`Arcanum.Presentation`, Godot-free: `AreaClockLayout`,
 `AreaGameClock`, `AreaClockText`) and `AreaClockView` on the bar panel.
 
 - **The window.** 128 × 30 at (648, 5) of the top strip, black behind a sky of 512 pixels that repeats the day strip
@@ -3738,7 +3738,7 @@ shell. Do not place those paths in a manifest, commit, or issue.
 
     "$DOTNET" restore tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --locked-mode
     "$DOTNET" build tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.sln --no-restore
-    "$DOTNET" test tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj --no-build
+    "$DOTNET" test tests/Arcanum.Presentation.Tests/Arcanum.Presentation.Tests.csproj --no-build
     godot_canonical --headless --path tools/terrain-viewer/Godot -- --self-test
     godot_canonical --path tools/terrain-viewer/Godot -- --self-test
     godot_canonical --path tools/terrain-viewer/Godot -- --native-smoke --mode world-diagnostic --module "$MODULE" --resource "$RESOURCE" --actor-resource "$ACTOR_RESOURCE" --prototypes "$PROTOTYPES" --source-id "$SOURCE_ID"

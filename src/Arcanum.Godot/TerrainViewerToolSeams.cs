@@ -3,6 +3,7 @@ using Arcanum.Data.Magic;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Traversal;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Scripting.Dialog;
@@ -18,7 +19,6 @@ using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.Simulation.Party;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -66,12 +66,6 @@ public partial class TerrainViewerApp
     private protected SessionAttackResult? _lastCritterAttackForSelfTest;
 
     private protected int _clearShotStops;
-
-    // ARC-AI-1757: the strikes an NPC landed on an object through the AI host (shooter, struck object's entity, damage this strike dealt), for the npc-object stage.
-    private protected readonly List<(string Shooter, string? Struck, int? Damage)> _npcObjectStrikesForSelfTest = [];
-
-    // ARC-DEV-351: the objects the opens of maps notified through their teleported marks (entity, map, cell), for the follower-home smoke.
-    private protected readonly List<(string Entity, int Map, AreaStepCell Cell)> _teleportedNoticesForSmoke = [];
 
     private protected CancellationTokenSource? _walkPlanCancellation;
 

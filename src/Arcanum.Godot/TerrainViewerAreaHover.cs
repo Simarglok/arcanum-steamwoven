@@ -1,7 +1,7 @@
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Data.Area;
 using Arcanum.Data.Messages;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -103,22 +103,19 @@ public partial class TerrainViewerApp
     // ARC-INPUT-1937: the pick's click-through set while a mode-0 left press is answered (WorldRouteClickMode0); null everywhere else.
     private Func<AreaObjectKey, bool>? _pressSpared;
 
-    /// <summary>ARC-INPUT-1937 (0x551F80, 0x4F28A0): what the mode-0 left-press pick sees through: in combat mode with no Alt key held the PC's followers and
-    /// the dead critters (the click lands on the object or tile behind them), see <see cref="AreaHover.PickSeesThrough"/>; null when nothing is hidden. The hover pick
-    /// (0x551910) takes the same mask, with the Alt state at that moment, so the tooltip and the cursor name what the press would reach.</summary>
-    private protected Func<AreaObjectKey, bool>? PressPickSpared(bool altHeld)
-    {
-        // The armed cursors and skills are other interface modes (the open spell and item cursors, lockpicks, pick pocket, disarm): they keep their own mask.
-        if (altHeld || !AttackMapActive || !HeroInCombatMode || _spellTargeting is not null || _itemAiming is not null || _lockpickArmed is not null || PickPocketArmed || DisarmArmed) return null;
-        // ARC-INPUT-2517 (0x441260, 0x4411C0): the whole follower tree of the PC is hidden, followers of followers too (a follower of a follower waiting under its NPC leader is no entry of the leader's array).
-        var tree = _areaSession!.QueryFollowerTree(SessionEventKinds.PlayerEntity).ToHashSet(StringComparer.Ordinal);
-        var deadBox = DeadPickBox();
-        return key => IsAreaCompanion(key) || AreaTargetOf(key) is { } t
-            && AreaHover.PickSeesThrough(true, false, t.Dead && DeadInPickBox(deadBox, t.Row), tree.Contains(t.Entity));
-    }
+    /// <summary>The pick's click-through set for a press or the hover (<see cref="AreaPickSparing.Spared"/>).</summary>
+    private protected Func<AreaObjectKey, bool>? PressPickSpared(bool altHeld) => AreaPickSparing.Spared(new PickLive(this), altHeld);
 
-    private static bool DeadInPickBox(PickHideRules.Box? box, Arcanum.Data.Area.AreaObjectRecord row) =>
-        box is { } b && row.WorldX is { } x && row.WorldY is { } y && b.Contains(x, y);
+    private sealed class PickLive(TerrainViewerApp app) : IAreaPickLive
+    {
+        public bool AttackMapActive => app.AttackMapActive;
+        public bool HeroInCombatMode => app.HeroInCombatMode;
+        public bool OtherCursorArmed => app._spellTargeting is not null || app._itemAiming is not null || app._lockpickArmed is not null || app.PickPocketArmed || app.DisarmArmed;
+        public IReadOnlySet<string> FollowerTree() => app._areaSession!.QueryFollowerTree(SessionEventKinds.PlayerEntity).ToHashSet(StringComparer.Ordinal);
+        public PickHideRules.Box? DeadBox() => app.DeadPickBox();
+        public bool IsCompanion(AreaObjectKey key) => app.IsAreaCompanion(key);
+        public AreaPickTarget? Target(AreaObjectKey key) => app.AreaTargetOf(key) is { } t ? new(t.Entity, t.Dead, t.Row) : null;
+    }
 
     /// <summary>ARC-INPUT-2517: the tile box of the dead critters the pick hides, from the view's centre point, its size and the hero's tile; null when the original lists none.</summary>
     private PickHideRules.Box? DeadPickBox()
@@ -200,53 +197,55 @@ public partial class TerrainViewerApp
         ShowAreaHover(key, action, screen);
     }
 
-    /// <summary>What WorldRouteClick would do for a press here (talk, then use, then ground), given open guards.</summary>
-    private AreaHoverAction HoverAction(Vector2 screen, AreaObjectKey? key)
+    /// <summary>What WorldRouteClick would do for a press here (<see cref="AreaHoverDecision"/>), given open guards.</summary>
+    private AreaHoverAction HoverAction(Vector2 screen, AreaObjectKey? key) =>
+        _worldActor.Session is not AreaGridSession session || _canvas is null ? AreaHoverAction.None
+            : AreaHoverDecision.Decide(new HoverLive(this, session, screen, key));
+
+    // The pointed spot's answers, each read when the decision asks it.
+    private sealed class HoverLive(TerrainViewerApp app, AreaGridSession session, Vector2 screen, AreaObjectKey? key) : IAreaHoverLive
     {
-        if (_worldActor.Session is not AreaGridSession session || _canvas is null) return AreaHoverAction.None;
-        // ARC-MAGIC-015: the targeting cursor answers for every point.
-        if (_spellTargeting is not null) return SpellTargetAt(screen) is { Test.Passes: true } ? AreaHoverAction.Cast : AreaHoverAction.CastNoTarget;
-        var actor = session.Chart.ToWorld(session.State.CommittedCell);
-        if (key is { } hit)
+        private AreaCombatTarget? _foe;
+
+        private Arcanum.Data.Traversal.AreaStepCell Actor => session.Chart.ToWorld(session.State.CommittedCell);
+
+        private int Distance(Arcanum.Data.Area.AreaObjectRecord row) => (int)app.Chebyshev(row, (Actor.X, Actor.Y));
+
+        public bool? SpellPasses() => app._spellTargeting is null ? null : app.SpellTargetAt(screen) is { Test.Passes: true };
+        public bool HasObject => key is not null;
+        public bool CombatAim => app.AttackMapActive && app.HeroInCombatMode;
+        public AreaHoverFoe? Foe()
         {
-            // ARC-COMBAT-005: in combat mode a living NPC is attacked; a corpse is looted only with Alt, a follower attacked only
-            // with left Alt (as WorldRouteClick decides).
-            if (AttackMapActive && HeroInCombatMode && AreaTargetOf(hit) is { } foe)
-            {
-                // Without Alt the pick sees through a corpse (ARC-INPUT-1937), so a corpse reaches here only with an Alt key held.
-                if (foe.Dead) return Godot.Input.IsKeyPressed(Key.Alt) && InventoryActive && _inventoryHost!.Target(_areaSession!, CurrentAreaMap, hit) is { } corpse
-                    ? Chebyshev(corpse.Row, (actor.X, actor.Y)) <= AreaInventoryHost.Reach ? AreaHoverAction.Loot : AreaHoverAction.WalkToLoot
-                    : AreaHoverAction.None;
-                if (foe.Follower && !LeftAltHeld || foe.Build.Combat is null) return AreaHoverAction.None;
-                if (_areaSession!.QueryHeroAttack() is not { Supported: true } hero || _areaSession.QueryHeroLife() is not { Status.IsActive: true })
-                    return AreaHoverAction.None;
-                var reach = hero.Range;
-                return Chebyshev(foe.Row, (actor.X, actor.Y)) <= reach ? AreaHoverAction.Attack : AreaHoverAction.WalkToAttack;
-            }
-            if (!ConversationOpen && TalkMapActive && PresentSpeaker(hit) is { } speaker)
-                return AreaConversationHost.Distance(speaker, actor.X, actor.Y, SpeakerCell) < Arcanum.Simulation.Ai.AiExecutorRules.HeroTalkRange ? AreaHoverAction.Talk : AreaHoverAction.WalkToTalk; // ARC-DEV-169: the hero talks from less than 5 cells (goal 21 node 4)
-            if (IsAreaTrigger(hit))
-            {
-                var row = _hoverIndex!.Row(hit);
-                var distance = Math.Max(Math.Abs(row.WorldX!.Value - actor.X), Math.Abs(row.WorldY!.Value - actor.Y));
-                return distance <= AreaTransitionCoordinator.UseRange ? AreaHoverAction.Use : AreaHoverAction.WalkToUse;
-            }
-            if (InventoryActive && AreaInventoryTargetOf(hit) is { } target)
-            {
-                // ARC-DEV-175: the hero picks an item up standing on its tile (goal 15 walks with range 0); a body or a container is looted from the next cell (goal 81, range 1).
-                var near = Chebyshev(target.Row, (actor.X, actor.Y)) <= (target.Kind == AreaInventoryTargetKind.GroundItem ? 0 : AreaInventoryHost.Reach);
-                // ARC-DEV-304: a body with the spoken-with-dead spell flag is talked to by the click (goal 21), so the cursor says so.
-                return target.Kind == AreaInventoryTargetKind.GroundItem
-                    ? near ? AreaHoverAction.PickUp : AreaHoverAction.WalkToPickUp
-                    : AreaHover.Body(target.Kind == AreaInventoryTargetKind.DeadNpc && SpokenWithDead(target.Entity), (int)Chebyshev(target.Row, (actor.X, actor.Y)), AreaInventoryHost.Reach, Arcanum.Simulation.Ai.AiExecutorRules.HeroTalkRange);
-            }
+            _foe = app.AreaTargetOf(key!.Value);
+            return _foe is null ? null : new(_foe.Dead, _foe.Follower, _foe.Build.Combat is not null, Distance(_foe.Row));
         }
-        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return AreaHoverAction.None;
-        if (!ReferenceEquals(_hoverRoutesSession, session)) { _hoverRoutes = new AreaRouteSource(session.Snapshot, session.Chart); _hoverRoutesSession = session; }
-        // As WorldRoute's follower: a goal beyond the local reach is a walk (its corridor, ARC-WORLD-042), not under the
-        // Original rule mode (ARC-WORLD-072).
-        return AreaHover.Ground(_hoverRoutes!, session.State.CommittedCell, cell, _areaSession?.Rules.Navigation.FarClickDoesNotMove == true);
+        public bool AltHeld => Godot.Input.IsKeyPressed(Key.Alt);
+        public bool LeftAltHeld => app.LeftAltHeld;
+        public int? CorpseDistance() => app.InventoryActive && app._inventoryHost!.Target(app._areaSession!, app.CurrentAreaMap, key!.Value) is { } corpse ? Distance(corpse.Row) : null;
+        public int? HeroReach() => app._areaSession!.QueryHeroAttack() is { Supported: true } hero && app._areaSession.QueryHeroLife() is { Status.IsActive: true } ? hero.Range : null;
+        public int? SpeakerDistance() => !app.ConversationOpen && app.TalkMapActive && app.PresentSpeaker(key!.Value) is { } speaker
+            ? checked((int)AreaConversationHost.Distance(speaker, Actor.X, Actor.Y, app.SpeakerCell)) : null;
+        public int? TriggerDistance()
+        {
+            if (!app.IsAreaTrigger(key!.Value)) return null;
+            var row = app._hoverIndex!.Row(key.Value);
+            return checked((int)Math.Max(Math.Abs(row.WorldX!.Value - Actor.X), Math.Abs(row.WorldY!.Value - Actor.Y)));
+        }
+        public AreaHoverItem? Item()
+        {
+            if (!app.InventoryActive || app.AreaInventoryTargetOf(key!.Value) is not { } target) return null;
+            return new(target.Kind == AreaInventoryTargetKind.GroundItem,
+                target.Kind == AreaInventoryTargetKind.DeadNpc && app.SpokenWithDead(target.Entity), Distance(target.Row));
+        }
+        public AreaHoverAction Ground()
+        {
+            var chart = app._canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
+            if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return AreaHoverAction.None;
+            if (!ReferenceEquals(app._hoverRoutesSession, session)) { app._hoverRoutes = new AreaRouteSource(session.Snapshot, session.Chart); app._hoverRoutesSession = session; }
+            // As WorldRoute's follower: a goal beyond the local reach is a walk (its corridor, ARC-WORLD-042), not under the
+            // Original rule mode (ARC-WORLD-072).
+            return AreaHover.Ground(app._hoverRoutes!, session.State.CommittedCell, cell, app._areaSession?.Rules.Navigation.FarClickDoesNotMove == true);
+        }
     }
 
     private void ShowAreaHover(AreaObjectKey? key, AreaHoverAction action, Vector2? screen, bool refreshStatus = true)

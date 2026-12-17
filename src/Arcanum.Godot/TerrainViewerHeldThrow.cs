@@ -1,10 +1,10 @@
 using Arcanum.Data.Area;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -183,7 +183,7 @@ public partial class TerrainViewerApp
         {
             tile = at;
             // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
-            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; only a critter is struck (HeldThrowStruck reads its type).
+            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; only a critter is struck (AreaProjectileFlights.HeroThrowStruck reads its type).
             if (AreaHeldThrowPress.NamesObject(row.Type)) pressed = key;
         }
         else
@@ -204,7 +204,7 @@ public partial class TerrainViewerApp
     internal bool ThrowGameCursorItem(CellCoord tile, AreaObjectKey? pressed = null)
     {
         if (_gameCursorItem is not { } held || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession grid || _combatHost is null) return false;
-        var struck = HeldThrowStruck(owner, HeroCellNow(grid), tile, pressed);
+        var struck = Flights.HeroThrowStruck(owner, HeroCellNow(grid), tile, pressed);
         if (struck is { Companion: true })
         {
             SetHeldThrowNotice("throwing at a companion is NOT READY (the item stays on the cursor)");
@@ -452,62 +452,26 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// The session's throw of <paramref name="held"/> at <paramref name="tile"/> (TT2 → <see cref="GameSessionOwner.ThrowHeroItem"/>): the struck critter is the
-    /// line of fire's living NPC blocker, else the critter the press named (TT6, TW11), else none: a tile press names no critter (the line of fire skips the target tile's own objects, TW10); a companion named is NOT READY (the item stays). <see cref="HeldThrowStruck"/> never names a dead critter as the struck object (the line of fire passes it and the tile fallback skips it, so the item flies to the location), as the original's line of fire never does (ARC-COMBAT-2416, TW9); the press itself still takes an object's tile with no dead filter, and the original's click-through of corpses in combat mode is not reproduced. The session rolls against a corpse only for a struck critter that died before the roll (ARC-COMBAT-2392). ARC-COMBAT-2425 (TW11): the critter standing on a pressed tile is not named; the item lands there striking nothing (the original's hit with no struck object), a hit roll with no defender and the miss's scatter strikes of such a throw are NOT READY (#2435). On success each shot flies.
+    /// line of fire's living NPC blocker, else the critter the press named (TT6, TW11), else none: a tile press names no critter (the line of fire skips the target tile's own objects, TW10); a companion named is NOT READY (the item stays). <see cref="AreaProjectileFlights.HeroThrowStruck"/> never names a dead critter as the struck object (the line of fire passes it and the tile fallback skips it, so the item flies to the location), as the original's line of fire never does (ARC-COMBAT-2416, TW9); the press itself still takes an object's tile with no dead filter, and the original's click-through of corpses in combat mode is not reproduced. The session rolls against a corpse only for a struck critter that died before the roll (ARC-COMBAT-2392). ARC-COMBAT-2425 (TW11): the critter standing on a pressed tile is not named; the item lands there striking nothing (the original's hit with no struck object), a hit roll with no defender and the miss's scatter strikes of such a throw are NOT READY (#2435). On success each shot flies.
     /// </summary>
     private protected SessionHeroThrowResult? PerformHeroThrow(GameCursorItem held, CellCoord tile, AreaObjectKey? pressed = null)
     {
         if (_areaSession is not { } owner || _worldActor.Session is not AreaGridSession grid || _combatHost is null) return null;
         var from = HeroCellNow(grid);
-        var struck = HeldThrowStruck(owner, from, tile, pressed);
-        if (struck is { Companion: true })
+        var ask = new AreaHeroThrow(held.Item, tile, held.Count, held.StackKind, pressed);
+        // ARC-COMBAT-2698: the refused weapon's sound fields are read while it is still the hero's (the refusal's sound plays after it left the list).
+        var thrownSounds = EntitySounds(held.Item);
+        // ARC-RENDER-2035: the thrown weapon's prototype, read while the item is still the hero's.
+        var thrownWeapon = HeroThrownWeaponPrototype(owner, held.Item);
+        var thrown = Flights.ThrowHeroItem(ask);
+        if (thrown.Refusal == AreaHeroThrowRefusal.Companion)
         {
             SetHeldThrowNotice("throwing at a companion is NOT READY (the item stays in the pack)");
             RefreshAreaStatus();
             return null;
         }
-        if (_inventoryHost!.GridMoveItem(owner, held.Item, _areaKitGridMove) is not { } facts) { SetHeldThrowNotice("not thrown: its facts do not read here"); return null; }
-        var range = owner.QueryHeroThrowRange(held.Item, held.Count) ?? 1;
-        var wearable = _inventoryHost.Wearable(owner, held.Item, _areaKitWear);
-        var request = new SessionHeroThrow(held.Item, facts, tile)
-        {
-            Count = held.Count, SplitKind = held.StackKind, ObjectPress = pressed is not null,
-            Combat = wearable?.Item, Throwable = wearable?.Throwable == true,
-            HeroWorn = AreaCombatHost.HeroWorn(owner, _areaKitDurability), DropMap = AreaDropMapNow(), ItemTriggers = ItemTriggersNow(),
-            // ARC-COMBAT-1955: the removal's and the throw script (point 6) of the item run through the shown map's item script host.
-            Scripts = _inventoryHost.ItemScripts(owner),
-            // ARC-SCRIPT-2828: the worn armour's critical-hit scripts on a critical self-hit of the throw at a location (a struck critter's hit lands through LandShot).
-            ArmourScripts = HeroArmourScripts(SessionSpellCaster.Hero),
-        };
-        var aimed = struck?.Goal;
-        if (aimed is not null)
-        {
-            var cell = NpcCell(aimed.Row);
-            request = request with
-            {
-                Struck = aimed.Combat, StruckCell = cell, StruckLight = AreaRowLightLevel(aimed.Row), StruckWorn = _combatHost.WornItems(owner, aimed.Entity),
-                LineOfFire = ShotLine(TraceLineOfFire(from, aimed.Row), aimed.Row),
-            };
-        }
-        // ARC-COMBAT-2435 (TW11): a throw that names no critter rolls as a throw at the location: the light of the tile and the line of fire's cost are its terms (the blocker, if any, is no living critter, or it would be the struck one); the light
-        // also serves a throw that falls back to the location after its scripts ran.
-        var locationLine = new SessionLineOfFire(from != tile && AreaLineOfFireNow() is { } lineMap ? Math.Min(LineOfFireRules.Trace(from, 0, 0, tile, lineMap, owner.Rules.Combat).Cost, AttackResolver.MaxMagnitude) : 0, false);
-        request = request with { TargetLight = AreaCellLightLevel(tile.X, tile.Y) };
-        if (aimed is null) request = request with { LineOfFire = locationLine };
-        // ARC-COMBAT-2435 smoke seam: a smoke that needs its throw at a tile to hit sets the session's random stream at the action frame (the stream's draws before it are not the smoke's to count).
-        if (_heldThrowSeedForSelfTest is { } seed) { owner.RestoreRandom(new SessionRandomState(seed, 0)); _heldThrowSeedForSelfTest = null; }
-        // ARC-COMBAT-2698: the refused weapon's sound fields are read while it is still the hero's (the refusal's sound plays after it left the list).
-        var thrownSounds = EntitySounds(held.Item);
-        // ARC-RENDER-2035: the thrown weapon's prototype, read while the item is still the hero's.
-        var thrownWeapon = HeroThrownWeaponPrototype(owner, held.Item);
-        var result = owner.ThrowHeroItem(owner.Version, request);
-        // A struck critter that died meanwhile refuses the attack: the original's press throws at the location anyway.
-        if (aimed is not null && result.Disposition == GameSessionDisposition.NoChange && owner.QueryHeroLife() is { Status.IsActive: true })
-        {
-            aimed = null;
-            result = owner.ThrowHeroItem(owner.Version, request with { Struck = null, StruckCell = null, StruckWorn = null, LineOfFire = locationLine });
-        }
-        // ARC-COMBAT-1955: the scripts ran, the session threw at the location itself because the struck critter refused: no struck critter is left.
-        if (aimed is not null && result.AtLocation) aimed = null;
+        if (thrown.Refusal == AreaHeroThrowRefusal.NoFacts) { SetHeldThrowNotice("not thrown: its facts do not read here"); return null; }
+        var (result, aimed, wearable) = (thrown.Result!, thrown.Aimed, thrown.Wearable);
         _lastHeldThrowForSelfTest = result;
         GD.Print($"ARC-UI-063 throw item={held.Item} tile={tile.X},{tile.Y} struck={aimed?.Entity ?? "none"} disposition={result.Disposition}"
             + $" failure={result.Failure} outcome={result.Attack?.Resolution?.Outcome.ToString() ?? "-"} shots={result.Shots.Count}"
@@ -548,19 +512,10 @@ public partial class TerrainViewerApp
             RecordForSelfTest(HeroThrowSwingsForSelfTest, (swung, SpellCasterNow() is { } caster && caster.WeaponAttackEffect(SessionSpellCaster.Hero, WeaponHitEffectRules.Swing, swung,
                 _throwSwing is { } swinging && swinging.Held.Item == held.Item ? swinging.Octant : _worldActor.Session is AreaGridSession gridNow ? HeroThrowOctant(gridNow, tile) : 0)));
         var (art, unfaced) = HeldThrowArt(held.Item, wearable);
-        var hit = result.Attack?.Resolution?.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
-        // ARC-COMBAT-1930 (0x4B3170, PF1, PF5, VCG9): a throw sends no attack event at the throw; the projectile's end alerts only the object it strikes. A throw decided a hit raises it here for the aimed critter (the arrival's
-        // time is the accepted deviation A) with the thrown item's loudness as a weapon (0x4B2810); a throw decided a miss never strikes its aimed target and alerts none.
-        if (aimed is not null && hit && result.Attack?.Resolution?.Refusal == AttackRefusal.None) _aiHost?.HeroAttacked(aimed.Entity, KitItemNoise(held.Item));
-        foreach (var shot in result.Shots)
-            // ARC-COMBAT-2435: a hit with no struck critter flies to its tile and strikes nothing (the targetless hit shot, ProjectileRules.Cross); a miss flies toward its scattered tile and strikes what it passes.
-            FlyShot(shot, result.Destination ?? tile, art, unfaced, range, hit, aimed?.Row ?? HeroRow, aimed, null, result.Destination is not null,
-                sizeArc: facts.Kind.Type != SessionItemType.Weapon, weaponPrototype: thrownWeapon);
+        var hit = thrown.Hit;
+        Flights.LaunchHeroThrow(ask, thrown, art, unfaced, thrownWeapon);
         SetHeldThrowNotice($"{held.Name} thrown at {tile.X},{tile.Y}" + (aimed is null ? (result.Attack?.Resolution is null ? "" : hit ? ": it lands there" : result.Destination is { } scattered ? $": it missed and flies to {scattered.X},{scattered.Y}" : ": it missed") : hit ? $": it will hit {aimed.Entity}" : ": it missed"));
-        // A critical miss turned on the hero at once (its result is the attack's); a strike waits for the flight.
-        if (aimed is not null && result.Attack is { } attack && (result.Shots.Count == 0 || attack.Life is not null)) FinishCritterHit(aimed, attack, selfHitReachesTaunt: false, thrownItem: held.Item); // ARC-AI-1639: a held throw has weapon type 3 (0x465D80), which skips the attack end's taunt call
-        // ARC-COMBAT-2435: a critical miss of a throw at a location turns on the hero (its damage was applied by the session): the hero's lines, its worn-out weapon and its stun.
-        if (aimed is null && result.Attack is { Recipient: Arcanum.Simulation.Combat.DamageRecipient.Attacker } turned) FinishLocationThrow(owner, turned);
+        Flights.ResolveHeroThrow(ask, thrown);
         SyncAreaInventory(); RefreshAreaStatus();
         return result;
     }
@@ -575,24 +530,6 @@ public partial class TerrainViewerApp
             + $" wear={string.Join(",", result.Wear?.Steps.Select(s => $"{s.Kind}:{s.Entity}:{s.Amount}:{s.Skip}") ?? [])}");
         if (result.Life is { } took && took.Events.HasFlag(LifeEvents.Stunned)) HeroStunned(owner);
         SyncAreaCombatBodies();
-    }
-
-    // The struck critter of a throw at the tile (ARC-COMBAT-2425, TW4 as corrected by TW10 and TW11): the line of fire's blocker when it is a living NPC with combat values (a blocker replaces the target, RA4),
-    // else the critter the press named (TT6: the object press stores the object as the goal's target), else none: a press on a tile stores a location only, and the line of fire never names the critter on
-    // the target's own tile. A companion is named so the throw can refuse it (NOT READY).
-    private (AttackGoal? Goal, bool Companion)? HeldThrowStruck(GameSessionOwner owner, CellCoord from, CellCoord tile, AreaObjectKey? pressed)
-    {
-        if (_readyArea is not { } area) return null;
-        (AttackGoal? Goal, bool Companion)? Critter(AreaObjectRecord row)
-        {
-            if (IsAreaCompanion(row.Key)) return (null, true);
-            return _combatHost!.Target(owner, row.Key) is { Dead: false, Build.Combat: { } combat } npc ? (new AttackGoal(npc, combat, null), false) : null;
-        }
-        if (from != tile && AreaLineOfFireNow() is { } map && LineOfFireRules.Trace(from, 0, 0, tile, map, owner.Rules.Combat).Blocker is { } blocker)
-            return blocker.Type is 15 or 16 ? Critter(blocker) : null;
-        if (pressed is { } key && area.Snapshot.Objects.FirstOrDefault(row => row.Key == key) is { Type: 15 or 16 } named && !AreaCritterDead(owner, CurrentAreaMap, named))
-            return Critter(named);
-        return null;
     }
 
     // An NPC's cell now (one the AI walked stands on its own cell, ARC-WORLD-092).
@@ -622,9 +559,6 @@ public partial class TerrainViewerApp
     /// <summary>ARC-DEV-315: the stored fields of an item the session made (no row in any map: a copy of its prototype), or null for any other item.</summary>
     private Arcanum.Data.Combat.CombatFields? MadeItemFields(string item) =>
         _areaSession is { } session && AreaMadeItems.Prototype(session, item) is { } prototype ? PrototypeItems()?.Fields(prototype) : null;
-
-    /// <summary>ARC-COMBAT-2435: the seed the next held throw's roll starts from (a smoke whose throw at a tile must hit: the hit roll of seed 727 is 1); cleared by that throw.</summary>
-    private protected ulong? _heldThrowSeedForSelfTest;
 
     private void SetHeldThrowNotice(string notice) { _heldThrowNotice = notice; _heldThrowNoticeAt = Time.GetTicksMsec(); }
 

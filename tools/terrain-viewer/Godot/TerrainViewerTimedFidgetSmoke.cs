@@ -1,5 +1,4 @@
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;

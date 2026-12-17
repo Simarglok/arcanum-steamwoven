@@ -1,9 +1,9 @@
+using Arcanum.Presentation;
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -79,8 +79,6 @@ public partial class TerrainViewerApp
             // Named by its home map even when that is this map (the shared TakeTeleportedMarks): a former follower whose home cell lies outside the loaded window is no row of the host, but the original loads every mobile object at the open, RL27.
             _arrivalTilePending.Add((marked.Entity, marked.Home, new AreaStepCell(marked.Cell.X, marked.Cell.Y)));
             GD.Print($"ARC-DEV-351 teleported {marked.Entity} on map {here.RuntimeMap} at {marked.Cell.X},{marked.Cell.Y}");
-            _teleportedNoticesForSmoke.Add((marked.Entity, here.RuntimeMap, new AreaStepCell(marked.Cell.X, marked.Cell.Y)));
-            if (_teleportedNoticesForSmoke.Count > 64) _teleportedNoticesForSmoke.RemoveAt(0);
         }
     }
 
@@ -214,7 +212,7 @@ public partial class TerrainViewerApp
     {
         foreach (var award in host.TakeAwards()) LevelAreaFollowers(award);
         // ARC-DEV-298 (B20): the float lines of the run (the ghost of Brego's) over their speakers, floated by the next frame.
-        foreach (var line in host.TakeFloats()) _tileScriptFloats.Enqueue((line.Speaker == host.Pc ? HeroFloater : line.Speaker.Code, line.Text, ListenerOwner(line.Listener), line.Voice));
+        foreach (var line in host.TakeFloats()) _tileScriptFloats.Enqueue((line.Speaker == host.Pc ? HeroFloater : line.Speaker.Code, line.Text, AreaFloaterDecisions.OwnerOf(line.Listener), line.Voice));
         NoteScriptCreations(host.TakeCreations());
         return ran;
     }
@@ -284,8 +282,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-236 (S14e): a script's become prone interrupts the NPC's runs at level 4 and lays it in the fall pose.
             npc => AreaAiHostNow()?.ScriptProne(npc) ?? "no AI host",
             // ARC-DEV-241 (S14f): a script's cast runs the cast host's script entry point; an NPC caster's casting goal starts in the AI host.
-            (caster, target, spell, free, unresistable) => caster == Arcanum.Simulation.Ai.AiSchedulerRules.Pc
-                ? CastByScriptAsHero(target, spell, free, unresistable) : AreaAiHostNow()?.ScriptCast(caster, target, spell, free, unresistable) ?? "no AI host",
+            WorldAssembly.ScriptCast(AreaAiHostNow, CastByScriptAsHero),
             // ARC-DEV-243 (S14g): a script's damage and heal of hit points go through the cast host's damage step and the session's life step.
             DamageByScript, HealHitPointsByScript,
             // ARC-DEV-261 (GT198): a destroyed object's taking-damage script is asked all the same; the answer cannot change the outcome.

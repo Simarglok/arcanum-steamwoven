@@ -253,19 +253,19 @@ host holds takes the host's goal walk and its door goals instead. Both rule mode
 - `tests/Arcanum.Simulation.Tests/Party/CompanionFollowTests.cs`: the distance table, approach to range 2 through the
   route, a moving leader, the unreachable back-off, the jump and the shared-cell step, waiting mid-step, spread out
   and the route range.
-- `tests/Arcanum.TerrainViewer.Tests/AreaCompanionTests.cs`: the overlay rule (moved record, destination and shoulder
+- `tests/Arcanum.World.Tests/AreaCompanionTests.cs`: the overlay rule (moved record, destination and shoulder
   actors, precedence, core edge), placement packing, a companion following the PC through the session party and drawn
   on its cell, waiting, the jump, and the placement surviving a save and load.
-- `tests/Arcanum.TerrainViewer.Tests/AreaBodyMoveTests.cs` (ARC-WORLD-111): the move ART names and their missing-art
+- `tests/Arcanum.World.Tests/AreaBodyMoveTests.cs` (ARC-WORLD-111): the move ART names and their missing-art
   repair, the refusals, a facing's group and its mirrored hotspot, a walking body's cycle frame at its anchor, the stand
   frame of a turned body, the gait clock and an AI mover's gait. Native smoke: `ARC-WORLD-111 native-smoke follower walk
   PASS` (Virgil's walk drawn with ≥ 3 distinct frames of his walk cycle and never his T0 frame while he walks, inside the
   ARC-WORLD-016 follow stage) and the `ai` map stage's NPC steps drawn with its move cycle (`StepFrames` in
   `ARC-WORLD-092 native-smoke ai PASS`).
-- `tests/Arcanum.TerrainViewer.Tests/AreaVisitorTalkTests.cs` (ARC-WORLD-048): a visitor's host reads and writes its home map's
+- `tests/Arcanum.World.Tests/AreaVisitorTalkTests.cs` (ARC-WORLD-048): a visitor's host reads and writes its home map's
   dialog keys and slot, follows through the session party, keeps its state over a save and load, a companion without a kept
   body is reported, and a give-item without the home seed is refused.
-- `tests/Arcanum.TerrainViewer.Tests/VirgilFollowOriginalTests.cs` (opt-in `RealData`, `ARC_AREA_ORIGINAL=1` and the
+- `tests/Arcanum.World.Tests/VirgilFollowOriginalTests.cs` (opt-in `RealData`, `ARC_AREA_ORIGINAL=1` and the
   `ARC_AREA_*` roles): on the authenticated exterior the viewer host joins Virgil through his first talk, node 385
   then opens, and from his T0 chart cell (31,34) he follows a PC at (42,33) to (40,34) in two plans; the cell survives
   a save and load. Development Mac, 2026-10-16.
@@ -273,7 +273,7 @@ host holds takes the host's goal walk and its door goals instead. Both rule mode
   arrival cell and back in one revision each, absent at home meanwhile, steps off the shared cell, drawn and lit there,
   survives a save and load; a waiting one stays; unreadable or missing away placements are reported; template frames.
   `tests/Arcanum.Session.Tests/SessionOwnerTests.cs`: `ApplyChanges` atomicity, refusals and the end-state budget.
-- `tests/Arcanum.TerrainViewer.Tests/VirgilCaveOriginalTests.cs` (opt-in `RealData`, `ARC_AREA_ORIGINAL=1`, the
+- `tests/Arcanum.World.Tests/VirgilCaveOriginalTests.cs` (opt-in `RealData`, `ARC_AREA_ORIGINAL=1`, the
   `ARC_AREA_*` roles and `ARC_CAVE_MOBILE`): a following Virgil goes from his T0 cell (31,34) through the entrance onto
   (2087,2018), steps off to an Open neighbour ((2086,2018) in the native smoke), is absent from the exterior meanwhile, and comes back onto (92913,82598)
   through the exit; nothing of him stays in the cave map's changes. Development Mac, 2026-10-16.
@@ -281,7 +281,7 @@ host holds takes the host's goal walk and its door goals instead. Both rule mode
   Virgil follows into the cave, steps off the arrival cell, is drawn, picked and talked to there; waiting in the cave he
   stays while the PC leaves and the exterior has no T0 Virgil; following again he comes back out and steps off next to
   the PC. `ARC_AREA_CAVE_FOLLOW_CAPTURE=<png>` saves the cave frame.
-- `tests/Arcanum.TerrainViewer.Tests/AreaCompanionLoyaltyTests.cs` (ARC-WORLD-045): the AI tick delay, the step on a following
+- `tests/Arcanum.World.Tests/AreaCompanionLoyaltyTests.cs` (ARC-WORLD-045): the AI tick delay, the step on a following
   companion's tick and its schedule, the follow-goal gate and a talk ending it, a refused check making it leave, the approach
   starting the goal and waiting ending it, a wait timer jilting through the event pump with the area's reaction facts, and `AL`
   arming the followers.

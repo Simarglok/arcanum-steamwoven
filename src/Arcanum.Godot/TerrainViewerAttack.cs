@@ -1,11 +1,11 @@
 using Arcanum.Data.Area;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -490,15 +490,8 @@ public partial class TerrainViewerApp
         EndStun(owner, SessionLifeTarget.Hero, "hero");
     }
 
-    /// <summary>ARC-DEV-187: the stun goal's end node for the hero: the stunned bit is cleared (idempotent).</summary>
-    internal void HeroStunEnded()
-    {
-        if (_areaSession is not { } owner) return;
-        var cleared = owner.ClearStun(owner.Version, SessionLifeTarget.Hero);
-        // ARC-COMBAT-1741: the hero shows its standing art again (the stun nodes wrote the stunned art).
-        _aiHost?.ClearHeroArt();
-        if (cleared.Disposition == GameSessionDisposition.Changed) GD.Print("ARC-DEV-187 hero stun ended by its goal");
-    }
+    /// <summary>ARC-DEV-187: the stun goal's end node for the hero (<see cref="AreaHeroKnockdownHost.StunEnds"/>).</summary>
+    internal void HeroStunEnded() => _heroKnockdown.StunEnds();
 
     // ARC-COMBAT-009: the original keeps a critter stunned while its stun animation (goal 57) runs. ARC-COMBAT-1741: the viewer plays it where the body's art has it; this fallback ends the stun at once
     // for a stun with no run (no AI host or hero host, or the start refused), as the session's contract has it for an animation that could not start.
@@ -1088,36 +1081,8 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-COMBAT-005: the hero's attack on <paramref name="struck"/> as the session sees it now (its worn items, cell and the
     /// shown map for drops).</summary>
-    private protected SessionAttack CritterAttack(AttackGoal struck, int distance, SessionLineOfFire? line, bool inBed = false)
-    {
-        var owner = _areaSession!;
-        // ARC-COMBAT-008: the two sides' worn items with their durability values, so the attack wears them (ARC-COMBAT-007).
-        return new(struck.Combat!)
-        {
-            // ARC-DEV-261 (GT198): the struck NPC's taking-damage script, with the hero as the attacker; the hero's own (a critical self-hit) has none.
-            TakingDamage = recipient => recipient != Arcanum.Simulation.Combat.DamageRecipient.Target || TakingDamageGoesOn(struck.Entity, SessionSpellCaster.Hero),
-            HitScripts = HeroHitScripts(struck.Entity),
-            // ARC-SCRIPT-2828: the worn armour's critical-hit scripts of a critical damage step on the struck NPC (or on the hero on a critical self-hit).
-            ArmourScripts = HeroArmourScripts(struck.Entity),
-            Aim = struck.Aim, Distance = distance,
-            // ARC-COMBAT-015: the bow and firearms skills read the line of fire's cost and blocker (SC8).
-            LineOfFire = line,
-            HeroWorn = AreaCombatHost.HeroWorn(owner, _areaKitDurability),
-            TargetWorn = _combatHost!.WornItems(owner, struck.Entity),
-            // ARC-COMBAT-009: a critical drops the NPC's items where it stands (ARC-WORLD-092: where the AI walked it).
-            TargetCell = struck.Row.WorldX is not null && struck.Row.WorldY is not null && LiveWorldCell(struck.Row) is var (x, y)
-                ? new(checked((int)x), checked((int)y)) : null,
-            // ARC-WORLD-1149 (FR-LIGHT-011): the light at the target's cell, for the check's darkness penalty (0x4C8430, 0x4DCE10).
-            TargetLight = AreaRowLightLevel(struck.Row),
-            // ARC-COMBAT-010: the original's draws choose the cell a dropped item lands on, over the shown map.
-            DropMap = AreaDropMapNow(),
-            // ARC-MAGIC-060: the damage step's item events (ledger IC1-IC6): the hero's worn items fire on its hit (a cell weapon's Target_Hit, 0x4CBE70), the struck NPC's on being hit.
-            ItemTriggers = ItemTriggersNow(),
-            // ARC-COMBAT-1929: the target's facing and awareness of the hero decide a backstab (0x45F9D0).
-            // ARC-COMBAT-1942 (0x4B2210 gates the bit on a PC or NPC target, built for the clicked target before 0x4B3170 retargets): a blow that pulled the occupant out of a bed is no backstab.
-            Backstab = inBed ? null : _aiHost?.HeroBackstabFacts(struck.Entity),
-        };
-    }
+    private protected SessionAttack CritterAttack(AttackGoal struck, int distance, SessionLineOfFire? line, bool inBed = false) =>
+        AreaHeroAttackRequests.Critter(HeroAttackPorts, _areaSession!, struck.Target!, struck.Aim, distance, line, inBed);
 
     /// <summary>ARC-RENDER-1990: the prototype number of the weapon of the hero's attack (the context's weapon, 0x4B2210): the thrown item of a throw, else the weapon the hero wields; null for none, or an item whose kind the session cannot name.</summary>
     private int? HeroWeaponPrototype(GameSessionOwner owner, string? thrownItem)
@@ -1193,7 +1158,7 @@ public partial class TerrainViewerApp
         PostScriptLines(host.TakeItemHandUpLines());
         // ARC-SCRIPT-3597: a handed-up destroy runs the destroy point of its scenery or container, whose awards and float lines are a use run's.
         foreach (var award in host.TakeAwards()) LevelAreaFollowers(award);
-        foreach (var line in host.TakeFloats()) _tileScriptFloats.Enqueue((line.Speaker == host.Pc ? HeroFloater : line.Speaker.Code, line.Text, ListenerOwner(line.Listener), line.Voice));
+        foreach (var line in host.TakeFloats()) _tileScriptFloats.Enqueue((line.Speaker == host.Pc ? HeroFloater : line.Speaker.Code, line.Text, AreaFloaterDecisions.OwnerOf(line.Listener), line.Voice));
         QueueScriptSchematics(host.TakeSchematics());
         NoteScriptCreations(host.TakeCreations());
         // The sounds keep TickAudio's gate: nothing starts under a movie or the death screen (ARC-RENDER-1170, ARC-UI-026); they wait in the host.

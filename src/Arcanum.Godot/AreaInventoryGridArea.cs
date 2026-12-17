@@ -1,5 +1,5 @@
+using Arcanum.Presentation;
 using Arcanum.Simulation.Equipment;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -582,7 +582,7 @@ public partial class AreaInventoryGridArea : Control
         if (Held is not null || _view is null) return;
         // ARC-UI-1918 (0x573850): the hero's toggle buttons are the button system's (the button handler), served in every mode that makes them (1 to 4, the See Contents window too); the press takes the press sound.
         // ARC-UI-3370 (IW48): the pair is a radio: the press itself chooses, the release does nothing more.
-        if (HeroToggleAt(frame) is { } heroToggle) { _heroToggleDown = heroToggle; SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.PressSound); SetHeroDoll(heroToggle); return; }
+        if (HeroToggleAt(frame) is { } heroToggle) { _heroToggleDown = heroToggle; SoundRequested?.Invoke(Arcanum.Presentation.AreaGameBarLayout.PressSound); SetHeroDoll(heroToggle); return; }
         // ARC-UI-1924 (IW46): the stat hot spots are buttons of the button system too (no sound), served in every mode that makes them; the stat lines come on their release.
         if (StatAt(frame) is { } stat) { _statDown = stat; _statArtDown = PushButtonAt(frame) is AreaWindowButton.StatWeapon or AreaWindowButton.StatArmour; return; }
         // ARC-RES-1327 (ledger XR16): the See Contents window (mode 4) is not served by the left press of modes 0 to 3 (0x573850 skips it for modes 4, 5 and 6): nothing is picked, not even by a
@@ -604,9 +604,9 @@ public partial class AreaInventoryGridArea : Control
             return;
         }
         // ARC-UI-1120: a cycle button takes the press as the arrange button does (art buttons of the bars: press sound 3000).
-        if (CycleAt(frame) is { } cycle) { _cycleDown = cycle; SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.PressSound); QueueRedraw(); return; }
+        if (CycleAt(frame) is { } cycle) { _cycleDown = cycle; SoundRequested?.Invoke(Arcanum.Presentation.AreaGameBarLayout.PressSound); QueueRedraw(); return; }
         // ARC-DEV-339: the arrange button takes the press first (the button system, not the window's handler, serves it), with its press sound.
-        if (ArrangeAt(frame)) { _arrangeDown = true; SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.PressSound); QueueRedraw(); return; }
+        if (ArrangeAt(frame)) { _arrangeDown = true; SoundRequested?.Invoke(Arcanum.Presentation.AreaGameBarLayout.PressSound); QueueRedraw(); return; }
         // ARC-UI-1765: in the item identify and repair windows nothing is picked up (the left press of 0x573850 serves the inventory modes 8, 10, 11 and 4, IW2): a press on an item is its quote and
         // payment event, which the app runs through the model (IS3: the original's event is the still pointer or the click, ledger IS3 says which was not settled).
         if (ServiceLook)
@@ -711,7 +711,7 @@ public partial class AreaInventoryGridArea : Control
             _cycleDown = null;
             if (CycleAt(frame) == pressed)
             {
-                SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.ReleaseSound);
+                SoundRequested?.Invoke(Arcanum.Presentation.AreaGameBarLayout.ReleaseSound);
                 Callable.From(() => CycleRequested?.Invoke(pressed)).CallDeferred();
             }
             return;
@@ -727,7 +727,7 @@ public partial class AreaInventoryGridArea : Control
         {
             // ARC-UI-1918: the press already chose (ARC-UI-3370); a release over the button keeps its release sound (3001).
             _heroToggleDown = null;
-            if (HeroToggleAt(frame) == heroPressed) SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.ReleaseSound);
+            if (HeroToggleAt(frame) == heroPressed) SoundRequested?.Invoke(Arcanum.Presentation.AreaGameBarLayout.ReleaseSound);
             return;
         }
         if (_arrangeDown)
@@ -736,7 +736,7 @@ public partial class AreaInventoryGridArea : Control
             _arrangeDown = false;
             if (ArrangeAt(frame))
             {
-                SoundRequested?.Invoke(Arcanum.TerrainViewer.Core.AreaGameBarLayout.ReleaseSound);
+                SoundRequested?.Invoke(Arcanum.Presentation.AreaGameBarLayout.ReleaseSound);
                 Callable.From(() => ArrangeRequested?.Invoke()).CallDeferred();
             }
             return;

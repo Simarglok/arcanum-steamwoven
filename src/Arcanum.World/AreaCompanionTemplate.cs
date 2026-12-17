@@ -41,6 +41,30 @@ public sealed record AreaCompanionTemplate(AreaSpeaker Speaker, AreaCompanionFac
             new ReadOnlyDictionary<AreaVisualKey, AreaVisualRecord>(new Dictionary<AreaVisualKey, AreaVisualRecord> { [visual.Key] = visual }), true);
     }
 
+    /// <summary>ARC-MAGIC-053 (SUM5): a created critter that carries OF_DONTDRAW (a summoned creature until its summoning animation's callback) is not drawn, and stands in no group.</summary>
+    public static bool CreatedHidden(GameSessionOwner session, string entity) => (session.QueryObjectFlags(entity).Object(0) & Arcanum.Simulation.Magic.SpellTargetObject.DontDraw) != 0;
+
+    /// <summary>
+    /// ARC-MAGIC-050 (TI12): the companion templates of the critters the session created on <paramref name="map"/> (<paramref name="npcs"/>) that are in the party (following or waiting, not free), each with the body
+    /// <paramref name="body"/> gives it: a hidden one, one without a body or follow facts, and a dead speaker are left out (<paramref name="skipped"/> hears one without follow facts). The viewer and the quest kit
+    /// build their groups from it.
+    /// </summary>
+    public static IReadOnlyList<AreaCompanionTemplate> ForCreatedParty(GameSessionOwner session, IReadOnlyList<AreaAiNpc> npcs, Func<AreaAiNpc, (AreaDrawCommand Command, AreaVisualRecord Visual)?> body,
+        Func<AreaSpeaker, AreaCompanionFacts?> facts, SessionMapId map, AreaChart chart, Func<AreaSpeaker, bool> dead, Action<string>? skipped = null)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(npcs); ArgumentNullException.ThrowIfNull(body); ArgumentNullException.ThrowIfNull(dead);
+        var templates = new List<AreaCompanionTemplate>();
+        foreach (var npc in npcs)
+        {
+            if (session.QueryCompanion(npc.Entity).Standing == CompanionStanding.Free || CreatedHidden(session, npc.Entity) || SessionCreatedObject.Number(npc.Entity) is not { } number) continue;
+            if (body(npc) is not { } drawn) continue;
+            var template = ForCreated(number, npc.Row, facts, map, chart, drawn.Command, drawn.Visual);
+            if (template is null) { skipped?.Invoke(npc.Entity); continue; }
+            if (!dead(template.Speaker)) templates.Add(template);
+        }
+        return templates;
+    }
+
     /// <summary>The first <see cref="AreaSpeaker.Index"/> of a led map NPC's speaker (<see cref="ForLedMapNpcs"/>): the index is this base plus the row's position among the map's
     /// objects, so it is stable across rebuilds and clear of a created critter's (<see cref="CreatedIndexBase"/>) and of a map's own dialog NPCs.</summary>
     public const int LedMapNpcIndexBase = 2_000_000;

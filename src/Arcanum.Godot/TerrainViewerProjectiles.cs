@@ -4,7 +4,6 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -21,7 +20,9 @@ public partial class TerrainViewerApp
     private IReadOnlyList<int?>? _areaKitThrowWeight;
     // ARC-DEV-4515: the projectile rules live in Arcanum.World (AreaProjectileFlights), shared with the headless tests; the viewer is their host program (ProjectileLive). What the flights did so far is the rules' own record.
     private AreaProjectileFlights? _flights;
-    private protected AreaProjectileFlights Flights => _flights ??= new(new ProjectileLive(this));
+    private protected AreaProjectileFlights Flights => _flights ??= new(HeroAttackPorts);
+    private ProjectileLive? _projectileLive;
+    private ProjectileLive HeroAttackPorts => _projectileLive ??= new ProjectileLive(this);
     private void Ended(AreaProjectile projectile, ProjectileStrikeKind kind, string? struck, string detail) => Flights.Ended(projectile, kind, struck, detail);
     private void EndOnTile(AreaProjectile projectile, int? scriptPoint = null, string? scriptTarget = null, bool afterStrike = false) => Flights.EndOnTile(projectile, scriptPoint, scriptTarget, afterStrike);
     private protected bool AiLaunchShot(string shooter, string target, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchShot(shooter, target, shot, from, destination);
@@ -79,7 +80,7 @@ public partial class TerrainViewerApp
                 && (launch.Thrower is not { } t || (thrower = ProjectileRowOf(owner, t)) is not null);
             // ARC-TECHNOLOGY-1635: a trap's shot flies under the shooter object's row when the shown map has it, else under the stand-in (the cast ids are not entities of the inventory).
             if (resolved && shooter is null && owner.QueryTrapShot(flight.Shot) is not null) shooter = _spellCastMap is { } cast && launch.Shooter is { } trapShooter ? cast.Row(trapShooter) ?? TrapShooterStandIn : TrapShooterStandIn;
-            object? critter = resolved && launch.Critter && _combatHost?.Target(owner, target!.Key) is { Build.Combat: { } combat } npc ? new AttackGoal(npc, combat, null) : null;
+            var critter = resolved && launch.Critter && _combatHost?.Target(owner, target!.Key) is { Build.Combat: not null } npc ? new HeroShotCritter(npc, null) : null;
             var obj = resolved && launch.Object ? ObjectTargets()?.Target(owner, target!.Key, AreaTrapped) : null;
             resolved &= (!launch.Critter || critter is not null) && (!launch.Object || obj is not null);
             if (resolved && AreaProjectile.Rebuild(saved, owner, target!, shooter, thrower, critter, obj) is { } projectile && host.Adopt(projectile))
@@ -95,16 +96,7 @@ public partial class TerrainViewerApp
         SyncAreaProjectileBodies();
     }
 
-    /// <summary>ARC-DEV-288: the entity a save keeps for a projectile's row: the hero's <c>pc</c>, an NPC's or item's of the shown map, an attackable object's; null for a row the session
-    /// names by no entity (a wall).</summary>
-    private string? ProjectileRowEntity(AreaObjectRecord row)
-    {
-        if (row.Key == HeroRow.Key) return Arcanum.Simulation.Ai.AiSchedulerRules.Pc;
-        if (_inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is { } map && map.TryGetEntity(row.Key, out var entity)) return entity;
-        return ObjectTargets()?.EntityOfKey(row.Key);
-    }
-
-    // The row of the shown map an entity the save kept names (ProjectileRowEntity's inverse), or null.
+    // The row of the shown map an entity the save kept names (AreaProjectileFlights.RowEntity's inverse), or null.
     private AreaObjectRecord? ProjectileRowOf(GameSessionOwner owner, string entity)
     {
         if (entity == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) return HeroRow;
@@ -157,60 +149,14 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-COMBAT-016: the session's shot leaves the hero's tile for the goal target's tile (the destination stays the target's tile
-    /// after a line-of-fire redirect, ledger PF2) with the art faced in its screen direction (0x4B6A00, 0x4B6B10); a shot that cannot
-    /// fly (no line between the tiles) ends at once. ARC-COMBAT-017: a thrown item flies to its thrown range (PF9) and lands where the
+    /// after a line-of-fire redirect, ledger PF2); <see cref="AreaProjectileFlights.FlyHeroShot"/> flies it. ARC-COMBAT-017: a thrown item flies to its thrown range (PF9) and lands where the
     /// projectile ends. ARC-COMBAT-018: a missed throw flies to its <paramref name="scatter"/> tile without a target, free from the
     /// start, and lands where it ends.
     /// </summary>
     private void LaunchProjectile(AttackGoal goal, SessionShot shot, (int Art, int Range) weapon, AttackResolution resolution, AreaObjectRecord target,
         AttackGoal? critter, AreaObjectAttackTarget? obj, CellCoord? scatter, int? weaponPrototype) =>
-        FlyShot(shot, scatter ?? GoalTile(goal), unchecked((uint)weapon.Art), false, weapon.Range,
-            resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit, target, critter, obj, scatter is not null, weaponPrototype: weaponPrototype);
-
-    /// <summary>
-    /// The flight of one shot from the hero's cell to <paramref name="destination"/> (<see cref="LaunchProjectile"/>'s; ARC-UI-063: the
-    /// inventory throw's too). <paramref name="art"/> is faced in the flight's direction (an item art stays as it is, PF14: the rotation
-    /// setter leaves it); an art without a facing rule (a kit item's art, <paramref name="unfacedArt"/>) flies unfaced. ARC-UI-063:
-    /// <paramref name="sizeArc"/> draws a thrown item that is not a weapon on PF11's size arc. A <paramref name="targetless"/> shot (a
-    /// scatter, or a throw at a location) flies free from the start and ends on leaving its destination. ARC-DEV-140: the projectile is
-    /// a created object whose run, goal 36, builds the line itself; a shot whose destination is its own tile pops at once (no flight).
-    /// </summary>
-    private void FlyShot(SessionShot shot, CellCoord destination, uint? art, bool unfacedArt, int range, bool hit, AreaObjectRecord target,
-        AttackGoal? critter, AreaObjectAttackTarget? obj, bool targetless, bool sizeArc = false, int? weaponPrototype = null)
-    {
-        var owner = _areaSession!;
-        var session = (AreaGridSession)_worldActor.Session!;
-        var hero = session.Chart.ToWorld(session.State.CommittedCell);
-        var start = new CellCoord(checked((int)hero.X), checked((int)hero.Y));
-        var thrown = owner.QueryThrownShot(shot);
-        var direction = ProjectileRules.Direction(start, destination);
-        var faced = art is { } raw ? ProjectileRules.FacedArt(raw, direction) ?? (unfacedArt ? raw : null) : null;
-        var projectile = new AreaProjectile
-        {
-            Shot = shot, Owner = owner, Map = CurrentAreaMap, Target = target, Critter = critter, Object = obj, Destination = destination, Art = faced,
-            Flight = new(start, start, [(0, 0)], 1, start, 0, 0, 0), State = new(hit, targetless, thrown?.Range ?? range), Thrown = thrown,
-            Targetless = targetless, Returns = owner.QueryShotReturns(shot), SizeArc = sizeArc, StepsPerTick = WeaponFlightSteps(weaponPrototype),
-            Launched = new(ProjectileRowEntity(target), critter is not null, critter is null && obj is not null, null, null),
-        };
-        if (!ProjectileHost().Launch(projectile, start, critter?.Entity ?? obj?.Entity))
-        {
-            GD.Print($"ARC-DEV-140 projectile-not-launched shot={shot.Id}");
-            return;
-        }
-        _attackNotice = $"the shot flies ({(hit ? "it will hit" : !targetless ? "it missed" : "it missed and scatters")})";
-        GD.Print($"ARC-COMBAT-016 projectile-launch shot={shot.Id} entity={projectile.Entity} target={target.Key.Kind}:{target.Key.SourceIndex} hit={hit} from={start.X},{start.Y}"
-            + $" to={destination.X},{destination.Y} direction={direction} art={(faced is { } a ? $"0x{a:X8}" : "none")}"
-            + (thrown is { } t ? $" thrown={t.Item} range={t.Range}" : "") + (targetless ? " scattered" : "")
-            + (owner.QueryShotReturns(shot) ? $" boomerang range={range}" : ""));
-        RecordForSelfTest(ProjectileStepsForSelfTest, projectile.StepsPerTick);
-        SyncAreaProjectileBodies();
-    }
-
-
-
-
-
-
+        Flights.FlyHeroShot(shot, scatter ?? GoalTile(goal), unchecked((uint)weapon.Art), false, weapon.Range,
+            resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit, target, critter is null ? null : new HeroShotCritter(critter.Target!, critter.Aim), obj, scatter is not null, weaponPrototype: weaponPrototype);
 
     /// <summary>
     /// ARC-COMBAT-016, per frame: the projectiles' runs step in the frame step (the router hands them to the host: a tick of steps every 35 ms of the
@@ -237,96 +183,9 @@ public partial class TerrainViewerApp
     // ARC-COMBAT-3666 (the ranged smoke): the AI host is built for a returned boomerang's response and retired after it.
     private protected bool _aiLentForReturnSelfTest;
 
-    /// <summary>ARC-COMBAT-019, ARC-COMBAT-3666 (the second end of 0x4B2690 -> 0x4A9AD0 with the hero and the goal's target object): back in the hand, the hero responds to what the shot was fired at (the goal's target
-    /// slot: the clicked target, or the line of fire's blocker, not a critter a stray strike hit on the way) through the AI host (<see cref="AreaAiHost.HeroBoomerangBack"/>) and the attack starter
-    /// (<see cref="HeroStartsAttackBack"/>). <paramref name="goalEnd"/>: the flight goal's own end, which passes no target. A dead or broken target and a wall are not attacked again.</summary>
-    private void HeroBoomerangReturned(AreaProjectile projectile, bool goalEnd)
-    {
-        var owner = projectile.Owner;
-        if (!ReferenceEquals(owner, _areaSession) || projectile.Map != CurrentAreaMap || owner.QueryHeroLife() is not { Status.IsActive: true }
-            || _combatHost is null || AreaAiHostNow() is not { } ai || !ReferenceEquals(ai.Session, owner)) return;
-        var key = projectile.Target.Key;
-        var critter = goalEnd ? null : IsAreaCompanion(key) ? AreaTargetOf(key) : _combatHost.Target(owner, key);
-        var thing = goalEnd || critter is not null || projectile.Object is null ? null : ObjectTargets()?.Target(owner, key, AreaTrapped) is { Refusal: null } found ? found : null;
-        AttackGoal? goal = critter is { Build.Combat: { } combat } ? new(critter, combat, null) : thing is not null ? new(thing, null) : null;
-        var inRound = owner.QueryCombatRound() is not null;
-        var attacks = ai.HeroBoomerangBack(goal?.Entity) && goal is not null && critter?.Dead != true;
-        // The round the response's combat-mode entry started stops the hero's walk and approaches, as the toggle's does.
-        if (!inRound && owner.QueryCombatRound() is not null) InterruptForRound();
-        GD.Print($"ARC-COMBAT-019 boomerang-back shot={projectile.Shot.Id} target={goal?.Entity ?? "none"} reattack={(attacks ? goal!.Entity : "none")}");
-        if (attacks) HeroStartsAttackBack(goal!);
-    }
-
     // The attacker as the rules compare it (the hero has no map row; nothing on a tile is this object) and the stand-in shooter of a trap's shot (ARC-DEV-4515: both moved to the projectile rules).
     private static AreaObjectRecord HeroRow => AreaProjectileFlights.HeroRow;
     private static AreaObjectRecord TrapShooterStandIn => AreaProjectileFlights.TrapShooterStandIn;
-
-    /// <summary>The struck object takes the shot through the session: an NPC with combat values (<see cref="GameSessionOwner.LandShot"/>),
-    /// a door, window, container, scenery or trap (<see cref="GameSessionOwner.LandShotOnObject"/>), a wall; a companion or an NPC
-    /// without combat values is not ready (the shot ends without a strike). ARC-COMBAT-017: a thrown item then lands on the tile left
-    /// (the original lands it just before the hit, PF8; nothing of the hit reads it). ARC-DEV-140 (B14): the projectile's item then
-    /// attacks the struck object's tile (0x4CBDB0, PF8, PF10): a grenade's own item spell goes off there. A boomerang turns back instead
-    /// of ending.</summary>
-    private ProjectileCrossResult HeroStrike(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck)
-    {
-        var owner = projectile.Owner;
-        var map = CurrentAreaMap;
-        ProjectileCrossResult end;
-        // ARC-COMBAT-2568 (RH6, 0x4B2F60): a companion the shot meets is struck like any critter (its identity, its live cell).
-        if ((struck.Key == projectile.Target.Key && projectile.Critter is AttackGoal aimed ? aimed
-                : (IsAreaCompanion(struck.Key) ? AreaTargetOf(struck.Key) : _combatHost!.Target(owner, map, struck.Key)) is { Dead: false, Build.Combat: { } combat } npc ? new AttackGoal(npc, combat, null) : null) is { } goal)
-        {
-            var result = owner.LandShot(owner.Version, projectile.Shot, CritterAttack(goal, 1, null));
-            Flights.Ended(projectile, kind, goal.Entity, $"disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome}"
-                + $" damage={result.Life?.HitPointDamage}");
-            // A refused strike leaves the shot in the session: it ends there too (a boomerang turns back). ARC-MAGIC-042: a thrown item's hit script runs for a hit, its miss script for anything else.
-            end = Flights.StruckEnd(projectile, result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Outcome is Arcanum.Simulation.Combat.AttackOutcome.Hit or Arcanum.Simulation.Combat.AttackOutcome.CriticalHit, goal.Entity);
-            // ARC-DEV-292: the attack event of the aimed NPC was raised at the shot; an NPC the arrow met on the way gets its own at the strike (as an NPC's stray shot does, AreaAiHost.LandShot), before its pass.
-            // ARC-AI-1516 (EX14): the stray strike's event carries the accidental bit.
-            if (result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Refusal == AttackRefusal.None && !(struck.Key == projectile.Target.Key && projectile.Critter is AttackGoal)) _aiHost?.HeroStrayAttacked(goal.Entity);
-            if (result.Disposition != GameSessionDisposition.Rejected) FinishCritterHit(goal, result, aimed: struck.Key == projectile.Target.Key && projectile.Critter is AttackGoal, thrownItem: projectile.Thrown?.Item);
-        }
-        else if (!IsAreaCompanion(struck.Key) && (struck.Key == projectile.Target.Key && projectile.Object is { } aimedObject ? aimedObject
-                : ObjectTargets()?.Target(owner, struck.Key, AreaTrapped) is { Refusal: null } found && found.Kind is not DamageableObjectKind.Item ? found : null) is { } target)
-        {
-            if (ObjectTargets()?.Target(owner, target.Row.Key, AreaTrapped) is { Refusal: null } now) target = now;
-            var result = owner.LandShotOnObject(owner.Version, projectile.Shot,
-                target.Attack(1, null, AreaCombatHost.HeroWorn(owner, _areaKitDurability)) with { DropMap = AreaDropMapNow(), TakingDamage = () => TakingDamageGoesOn(target.Entity, SessionSpellCaster.Hero), HitScripts = HeroHitScripts(target.Entity), ArmourScripts = HeroArmourScripts(target.Entity) });
-            Flights.Ended(projectile, kind, target.Entity, $"disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome}"
-                + $" damage={result.Object?.Damage}");
-            end = Flights.StruckEnd(projectile, result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Outcome is Arcanum.Simulation.Combat.AttackOutcome.Hit or Arcanum.Simulation.Combat.AttackOutcome.CriticalHit, target.Entity);
-            if (result.Disposition != GameSessionDisposition.Rejected) FinishObjectHit(null, target, result, true);
-        }
-        else if (struck.Type == 0)
-        {
-            var result = owner.LandShotOnObject(owner.Version, projectile.Shot,
-                new SessionObjectAttack
-                {
-                    Wall = true, HeroWorn = AreaCombatHost.HeroWorn(owner, _areaKitDurability), DropMap = AreaDropMapNow(),
-                    // ARC-COMBAT-1973 (RH5): the strike offers the weapon's hit scripts and the wall's taking-damage script as any object's.
-                    TakingDamage = () => TakingDamageGoesOn(AreaUseScriptHost.EntityId(struck), SessionSpellCaster.Hero), HitScripts = HeroHitScripts(AreaUseScriptHost.EntityId(struck)), ArmourScripts = HeroArmourScripts(AreaUseScriptHost.EntityId(struck)),
-                });
-            Flights.Ended(projectile, kind, $"wall:{struck.Key.SourceIndex}", $"disposition={result.Disposition} failure={result.Failure} prevented={result.Resolution?.Damage?.Prevented}");
-            // ARC-COMBAT-1973 (RH5): a wall is hit without a roll, so a thrown item's hit script (not its miss script) ends the flight, with the wall as the target.
-            end = Flights.StruckEnd(projectile, result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Outcome is Arcanum.Simulation.Combat.AttackOutcome.Hit or Arcanum.Simulation.Combat.AttackOutcome.CriticalHit, AreaUseScriptHost.EntityId(struck));
-            if (result.Disposition != GameSessionDisposition.Rejected)
-            {
-                _attackNotice = "the shot struck a wall: " + AreaObjectTargets.Describe(result);
-                FloatObjectAttack(result, $"wall:{struck.Key.SourceIndex}", null);
-            }
-            RefreshAreaStatus();
-        }
-        else
-        {
-            Flights.Ended(projectile, kind, null, $"struck {(IsAreaCompanion(struck.Key) ? "a companion" : $"an object of type {struck.Type}")}: not ready");
-            end = Flights.StruckEnd(projectile);
-            if (end == ProjectileCrossResult.Turned || !projectile.Returns)
-                _attackNotice = "the shot struck " + (IsAreaCompanion(struck.Key) ? "a companion" : "an object") + ": striking it is not ready";
-            RefreshAreaStatus();
-        }
-        return end;
-    }
-
 
     /// <summary>
     /// ARC-COMBAT-1140: what follows an NPC's shot that struck an object or a wall (the AI host's <see cref="AreaAiScene.ObjectStruck"/>, or the arrow's landing): the floaters over the object, the status line, the trap and BUST script
@@ -334,7 +193,6 @@ public partial class TerrainViewerApp
     /// </summary>
     private void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result)
     {
-        if (_aiForSmoke) _npcObjectStrikesForSelfTest.Add((shooter, target?.Entity, result.Object is { } hit ? hit.Damage - hit.DamageBefore : null));
         if (target is not null) FinishObjectHit(null, target, result, ranged: true, byHero: false, attacker: shooter);
         else
         {
@@ -497,8 +355,30 @@ public partial class TerrainViewerApp
         public void FlightPace(int stepsPerTick) => RecordForSelfTest(app.ProjectileStepsForSelfTest, stepsPerTick);
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) => app.RunThrownItemScript(projectile, item, tile, point, target);
         public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result) => app.NpcObjectHit(shooter, row, target, result);
-        public ProjectileCrossResult HeroStrike(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck) => app.HeroStrike(projectile, kind, struck);
-        public void HeroReturned(AreaProjectile projectile, bool goalEnd) => app.HeroBoomerangReturned(projectile, goalEnd);
+        public AreaInventoryHost? Inventory => app._inventoryHost;
+        public IReadOnlyList<SessionGridMoveItem?>? KitGridMove => app._areaKitGridMove;
+        public IReadOnlyList<SessionWearableItem?>? KitWear => app._areaKitWear;
+        public IReadOnlyList<SessionWearItem?>? KitDurability => app._areaKitDurability;
+        public bool TakingDamageGoesOn(string victim, string? attacker) => app.TakingDamageGoesOn(victim, attacker);
+        public Action<SessionHitScriptEvent>? HeroHitScripts(string victim) => app.HeroHitScripts(victim);
+        public Action<SessionArmourCriticalEvent>? HeroArmourScripts(string victim) => app.HeroArmourScripts(victim);
+        public int CellLight(long worldX, long worldY) => app.AreaCellLightLevel(worldX, worldY);
+        public AreaDropMap? DropMap() => app.AreaDropMapNow();
+        public ISessionItemTriggers? ItemTriggers() => app.ItemTriggersNow();
+        public AreaLineOfFire? HeroLineOfFire() => app.AreaLineOfFireNow();
+        public AreaCombatTarget? TargetOf(AreaObjectKey key) => app.AreaTargetOf(key);
+        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, string? thrownItem) =>
+            app.FinishCritterHit(new(target, target.Build.Combat!, null), result, aimed, selfHitReachesTaunt, thrownItem);
+        public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result) => app.FinishObjectHit(null, target, result, true);
+        public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result)
+        {
+            app._attackNotice = "the shot struck a wall: " + AreaObjectTargets.Describe(result);
+            app.FloatObjectAttack(result, $"wall:{wall.Key.SourceIndex}", null);
+        }
+        public void LocationThrowTurned(SessionAttackResult result) => app.FinishLocationThrow(app._areaSession!, result);
+        public void InterruptForRound() => app.InterruptForRound();
+        public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) =>
+            app.HeroStartsAttackBack(critter is { Build.Combat: { } combat } ? new(critter, combat, null) : new(thing!, null));
         public ProjectileCrossResult TrapShotEnd(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord? struck) => app.TrapShotEnd(projectile, kind, struck);
 
         public void WhileAiLent(Action respond)

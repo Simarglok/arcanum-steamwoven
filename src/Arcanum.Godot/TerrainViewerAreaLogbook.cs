@@ -1,7 +1,7 @@
 using Arcanum.Data.Messages;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -50,14 +50,8 @@ public partial class TerrainViewerApp
     /// (<see cref="Arcanum.Data.Characters.BlessingRules.EffectOf"/>, BC2), then that effect's rule from the hero's effect tables; a number the effect tables do not hold has no changes, as in the source. Null while
     /// the logbook texts have not loaded or the session has no hero tables (the script's action is refused then).
     /// </summary>
-    private protected SessionEffectDefinition? BlessingEffectOf(SessionBlessingKind kind, int number)
-    {
-        if (_logbookTexts?.Texts is not { } texts || _areaEffectRules is not { } rules) return null;
-        var table = kind == SessionBlessingKind.Blessing ? texts.Blessings : texts.Curses;
-        if (table is null || Arcanum.Data.Characters.BlessingRules.EffectOf(table, number).Effect is not { } effect) return null;
-        try { return rules(effect) is { } rule ? SessionEffectDefinition.FromRule(rule) : new SessionEffectDefinition(effect, []); }
-        catch (ArgumentException) { return null; }
-    }
+    private protected SessionEffectDefinition? BlessingEffectOf(SessionBlessingKind kind, int number) =>
+        AreaLogbook.BlessingEffect(_logbookTexts?.Texts, _areaEffectRules, kind, number);
 
     private AreaLogbookBuild BuildLogbook() =>
         AreaLogbook.Build(_areaSession!, _logbookTexts?.Texts, _logbookTab, AreaHoverIndex.TextProfile);

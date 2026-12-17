@@ -3,7 +3,6 @@ using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -155,7 +154,7 @@ public partial class TerrainViewerApp
         EndSchematics(); _schematicsStatus = null; _schematicScriptOpen = null;
         EndBarter(); EndItemService(); _serviceStatus = null; _servicePending = null; _barterStatus = null; _barterPending = null; _npcSheetPending = null; _identifySheetPending = null;
         EndReading(); _readingStatus = null; _readingScriptOpen = null;
-        _restDark = false; _restFade.Reset(); EndSleep(); _sleepStatus = null; _sleepPanel?.SetFade(0);
+        _restFlow?.ResetCover(); EndSleep(); _sleepStatus = null; _sleepPanel?.SetFade(0);
         EndWorldMap(); _worldMapStatus = null;
         EndMainMenuForTeardown();
         EndSaveList();

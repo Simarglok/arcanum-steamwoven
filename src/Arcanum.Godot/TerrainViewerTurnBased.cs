@@ -3,7 +3,6 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -148,7 +147,7 @@ public partial class TerrainViewerApp
     private long _seenTurnBasedRefusals;
     private WeakReference<GameSessionOwner>? _seenRefusalsOf;
 
-    /// <summary>The turn-based event's host (<see cref="Arcanum.TerrainViewer.Core.AreaRealStepHost"/>): one pass of the round host as the event's handler, without a repeat
+    /// <summary>The turn-based event's host (<see cref="Arcanum.World.AreaRealStepHost"/>): one pass of the round host as the event's handler, without a repeat
     /// (the callback asks for the next event).</summary>
     private long? RunTurnBasedStepEvent()
     {

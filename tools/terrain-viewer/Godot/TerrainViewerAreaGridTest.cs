@@ -6,11 +6,10 @@ using Arcanum.Data.Terrain;
 using Arcanum.Data.Traversal;
 using Arcanum.Input;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
-using Arcanum.TerrainViewer.Tests;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
+using Arcanum.World.Tests;
 
 namespace Arcanum.TerrainViewer;
 

@@ -36,7 +36,7 @@ vicinity (the PCs and NPCs in the play-window box centred on the attachee, at mo
 TG4), and for the PC calls his own dialog point (script 1324, line 4; the dialog gates of a call-ex apply, TG5) whose dialog
 action opens DLG 1324 at node 1, then removes itself and skips the tick's default (TG6). Steamwoven added set S17 (critter
 vicinity, `IScrWorldQueries.CrittersInVicinity`), call-ex of the dialog point, a wider heartbeat set and the viewer's
-`OpenHeartbeatConversation`; the smoke stage `opening` observes it. Both rule modes behave the same (the original's own
+`OpenHeartbeatConversation`; the headless scenario `QuestScenarioOpeningTalkRealDataTests` observes it. Both rule modes behave the same (the original's own
 behaviour). A talk asked for while another conversation is open is dropped, not kept (the start callback returns silently in dialog mode, ARC-SCRIPT-2760, U5); one asked for while a window outside the stack is open or the hero is held in combat mode stays pending and opens
 once it can (Steamwoven's choice, U5). A call-ex of the dialog point refuses a callee that reaches call script.
 
@@ -173,8 +173,8 @@ DAT_ROOT="$GAME" ARC_SCRIPT_TRIGGER_CENSUS="$PRIVATE/script-triggers.json" "$DOT
   --no-build --filter FullyQualifiedName~ScriptTriggerCensusTests
 # Virgil's heartbeat over the installed Crash Site
 DAT_ROOT="$GAME" "$DOTNET" test tests/Arcanum.TerrainViewer.Tests/Arcanum.TerrainViewer.Tests.csproj --no-build --filter FullyQualifiedName~AreaHeartbeatScriptTests
-# the native observation
-./arcanum smoke pr --stages opening --hero human-male
+# the headless trigger run (tile and written-item scripts of the start window)
+DAT_ROOT="$GAME" ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.Presentation.Tests --filter FullyQualifiedName~QuestScenarioScriptTriggers
 ```
 
 The call-site table of section 2 comes from one full disassembly of `.text` into the session scratchpad and a scan of every

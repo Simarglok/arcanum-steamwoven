@@ -219,6 +219,61 @@ public static class AreaMapChange
         return new(SubmitStatus.Completed, submitted.Effects, run, null);
     }
 
+    /// <summary>What the request of a landing did: <see cref="SubmitStatus.Awaiting"/> another map is being loaded (<c>elsewhere</c> was asked for it), <see cref="SubmitStatus.Completed"/> the start map is shown and
+    /// the session wrote the hero's landing; the followers that travel (<c>Leaving</c>, <c>Bodyless</c>) are stood by the load of the window around it.</summary>
+    public sealed record Landed(SubmitStatus Status, ChangeOfPlaceRequestEffects Effects, IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>? Leaving,
+        IReadOnlyList<AreaBodylessFollower>? Bodyless, ChangeOfPlaceRun? Run, string? Refusal);
+
+    /// <summary>
+    /// ARC-DEV-115 (MIG11 S4, WT12, RL24, RL29), ARC-DEV-4527: the request of a landing on the start map (the world map's journey, the teleport mode's pick, an area portal, the debug teleport) and this frame's
+    /// ping. From another map <paramref name="elsewhere"/> readies the destination with the followers that leave (their places recorded). On the start map the session writes the hero and the followers stay in
+    /// their rows until the window around the landing stands them (a failed load must not have moved them). The viewer's RequestWorldMapLanding and the quest kit call this one.
+    /// </summary>
+    public static Landed Land(GameSessionOwner owner, ChangeOfPlaceCaller caller, ChangeOfPlaceFlags flags, int startRuntime, CellCoord landing, NeighborDirection facing, IMapChangeLive live,
+        Action<SessionMoveList> leaveCombatMode, Action<ChangeOfPlaceRequestEffects> blank, Action<ChangeOfPlaceRun> log,
+        Func<IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>, IReadOnlyList<AreaBodylessFollower>, ChangeOfPlaceReadiness> elsewhere)
+    {
+        var submitted = owner.RequestHeroChangeOfPlace(caller, startRuntime, landing, flags, 0, map => map == startRuntime);
+        if (!submitted.Accepted) return new(SubmitStatus.Refused, default, null, null, null, $"{submitted.Status} {submitted.Failure}");
+        blank(submitted.Effects);
+        var host = new LandingHost(live, startRuntime, facing, leaveCombatMode, elsewhere);
+        var run = owner.ProcessChangeOfPlace(host);
+        log(run);
+        if (run.Status == ChangeOfPlaceRunStatus.AwaitingDestination) return new(SubmitStatus.Awaiting, submitted.Effects, host.Leaving, host.Bodyless, run, null);
+        if (run.Status != ChangeOfPlaceRunStatus.Completed) return new(SubmitStatus.Refused, submitted.Effects, null, null, run, $"{run.Status} {run.Failure} at {run.StoppedAt}");
+        return new(SubmitStatus.Completed, submitted.Effects, host.Leaving, host.Bodyless, run, null);
+    }
+
+    private sealed class LandingHost(IMapChangeLive live, int startRuntime, NeighborDirection facing, Action<SessionMoveList> leaveCombatMode,
+        Func<IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>, IReadOnlyList<AreaBodylessFollower>, ChangeOfPlaceReadiness> elsewhere) : IChangeOfPlaceHost
+    {
+        public IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>? Leaving { get; private set; }
+        public IReadOnlyList<AreaBodylessFollower>? Bodyless { get; private set; }
+
+        public bool DestinationListed(int map) => map == startRuntime;
+
+        public SessionTransferFacts TransferFacts(ChangeOfPlaceRequest request) => AreaMapChange.TransferFacts(live);
+
+        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
+        {
+            leaveCombatMode(moveList);
+            Leaving = LeavingCompanions(live, moveList);
+            Bodyless = BodylessFollowers(live, moveList);
+            return elsewhere(Leaving, Bodyless);
+        }
+
+        public ChangeOfPlaceArrival Arrive(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
+        {
+            Leaving = LeavingCompanions(live, moveList);
+            Bodyless = BodylessFollowers(live, moveList);
+            return new(request.Destination, facing, []);
+        }
+
+        public bool Run(ChangeOfPlaceStep step, ChangeOfPlaceRequest request) => live.RunStep(step, null);
+
+        public void CarrySpellRuns(SessionMoveList moveList) => live.CarrySpellRuns(moveList);
+    }
+
     /// <summary>The map-mode change from the map shown: a same-map payload stands the companions that travel on the arrival with the hero; another map is readied by the live side (<see cref="IMapChangeLive.ReadyDestination"/>).</summary>
     public sealed class ChangeHost(IMapChangeLive live, Func<int, bool> listed, NeighborDirection facing, ScrTeleportFade? fade) : IChangeOfPlaceHost
     {

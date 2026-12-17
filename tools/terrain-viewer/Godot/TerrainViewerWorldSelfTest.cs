@@ -1,6 +1,6 @@
 using Arcanum.Data.StaticObjects;
 using Arcanum.Data.Terrain;
-using Arcanum.TerrainViewer.Core;
+using Arcanum.Presentation;
 using Arcanum.World;
 using Godot;
 
@@ -22,7 +22,7 @@ public static partial class TerrainViewerSelfTest
     }
     internal static SyntheticActorLoad WorldFixture()
     {
-        using var grid = new Arcanum.TerrainViewer.Tests.GridWireFixture(policy: Arcanum.Data.Traversal.CardinalTraversalAdmissionPolicy.BoundedAdjacent);
+        using var grid = new Arcanum.World.Tests.GridWireFixture(policy: Arcanum.Data.Traversal.CardinalTraversalAdmissionPolicy.BoundedAdjacent);
         var fixture = SyntheticActorFixture.Create();
         var terrainKey = fixture.Result.Textures.Keys.Single();
         var terrain = TerrainScenePlan.CreateSynthetic(new(-2600, -100, 5200, 2800),

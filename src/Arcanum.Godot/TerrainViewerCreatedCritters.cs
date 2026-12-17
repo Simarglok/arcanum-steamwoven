@@ -1,8 +1,8 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Data.Objects;
+using Arcanum.Presentation;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.Session;
 using Arcanum.World;
 using Godot;
@@ -224,11 +224,10 @@ public partial class TerrainViewerApp
         .Where(made => made.Kind == SessionCreatedKind.Critter && session.QueryCompanion(made.Entity).Standing != Arcanum.Session.CompanionStanding.Free
             && !CreatedHidden(session, made.Entity) && _combatHost?.Target(session, made.Entity) is not { Dead: true }).Select(made => made.Entity));
 
-    /// <summary>ARC-MAGIC-053 (SUM5): a created critter that carries OF_DONTDRAW (a summoned creature until its summoning animation's callback) is not drawn, as a body of the ground or of the party; the flag going changes the set the party's bodies are built for.</summary>
-    private static bool CreatedHidden(GameSessionOwner session, string entity) => (session.QueryObjectFlags(entity).Object(0) & Arcanum.Simulation.Magic.SpellTargetObject.DontDraw) != 0;
+    private static bool CreatedHidden(GameSessionOwner session, string entity) => AreaCompanionTemplate.CreatedHidden(session, entity);
 
     /// <summary>Rebuilds the companions when the created critters in the party are not the ones the group was last built for (a joined pet, one that left, a load). The group's own walk state is recorded first.</summary>
-    private void SyncCreatedCompanions(GameSessionOwner session)
+    private protected void SyncCreatedCompanions(GameSessionOwner session)
     {
         if (_readyMapName is null || _readyArea is null || _areaCompanions is null || _companionData?.Data is null || _createdPrototypeRead is null || ExtraArt() is null) return;
         var wanted = (session, CurrentAreaMap, CreatedPartyEntities(session));
@@ -248,16 +247,15 @@ public partial class TerrainViewerApp
         if (_readyArea is not { } area || ExtraArt() is not { } extra || _createdPrototypeRead is not { } read || _companionData?.Data is null) return [];
         var map = new SessionMapId(CurrentAreaMap);
         var critters = CreatedCrittersOf(session, read);
-        var templates = new List<(AreaCompanionTemplate, IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame>)>();
-        foreach (var npc in critters.Npcs(map))
-        {
-            if (session.QueryCompanion(npc.Entity).Standing == Arcanum.Session.CompanionStanding.Free || CreatedHidden(session, npc.Entity) || SessionCreatedObject.Number(npc.Entity) is not { } number) continue;
-            if (CreatedCritterBody(area, (AreaFrameOverlay)AreaFrames(), extra, npc) is not { } body) continue;
-            var template = AreaCompanionTemplate.ForCreated(number, npc.Row, MapCompanionFacts, map, grid.Chart, body.Command, body.Visual);
-            if (template is null) { GD.Print($"ARC-MAGIC-050 created-companion entity={npc.Entity} no follow facts (the AI row or fields do not read)"); continue; }
-            if (SpeakerDead(template.Speaker)) continue;
-            templates.Add((template, new Dictionary<AreaFrameKey, DecodedAreaFrame> { [body.Pose.Key] = body.Pose.Frame }));
-        }
+        var frames = new Dictionary<AreaObjectKey, AreaBodyPose>();
+        var templates = AreaCompanionTemplate.ForCreatedParty(session, critters.Npcs(map), npc =>
+            {
+                if (CreatedCritterBody(area, (AreaFrameOverlay)AreaFrames(), extra, npc) is not { } body) return null;
+                frames[npc.Row.Key] = body.Pose;
+                return (body.Command, body.Visual);
+            }, MapCompanionFacts, map, grid.Chart, SpeakerDead, entity => GD.Print($"ARC-MAGIC-050 created-companion entity={entity} no follow facts (the AI row or fields do not read)"))
+            .Select(template => (template, (IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame>)new Dictionary<AreaFrameKey, DecodedAreaFrame> { [frames[template.Speaker.Row.Key].Key] = frames[template.Speaker.Row.Key].Frame }))
+            .ToList();
         _createdCompanionLooked = (session, CurrentAreaMap, CreatedPartyEntities(session));
         return templates;
     }

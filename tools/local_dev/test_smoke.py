@@ -302,8 +302,8 @@ class PlanTests(unittest.TestCase):
         # ARC-DEV-404: the hover stage's item window draws the lines after the name, which the original draws only for a valid local PC.
         hover = self.plan("pr", "--stages", "hover", "--no-build")[0]
         self.assertEqual(hover.command[hover.command.index("--hero") + 1], smoke.AUTO_HERO)
-        # ARC-DEV-1547: transfer runs the visitor-fight sub-check, which prints NONE (no hero) while the stage's own PASS line
-        # still comes, so the stage gets a hero (and is refused with --main-menu) instead of passing without the check.
+        # ARC-DEV-1547: transfer's follow smoke runs the attack click and line of fire with the hero, so the stage gets a hero (and is
+        # refused with --main-menu) instead of passing without them.
         run = self.plan("pr", "--stages", "transfer", "--no-build")[0]
         self.assertEqual(run.command[run.command.index("--hero") + 1], smoke.AUTO_HERO)
         with self.assertRaisesRegex(ValueError, "stage transfer needs a hero, and --main-menu starts without one"):
@@ -446,11 +446,11 @@ class PlanTests(unittest.TestCase):
 
     def test_stages_are_grouped_by_configuration_into_the_fewest_processes(self) -> None:
         said: list[str] = []
-        steps = smoke.plan(parse("pr", "--stages", "cast,plants,knockdown,altar,ai,report,npc-tile,saved-runs,resources",
+        steps = smoke.plan(parse("pr", "--stages", "cast,plants,knockdown,altar,ai,report,npc-tile,indoor-fade,resources",
                                  "--no-build"), self.conf, self.prefs, ENVIRON, True, say=said.append)
         self.assertEqual([step.name for step in steps], ["stages-main", "stages-wild", "stages-shrine", "stages-town"])
         self.assertEqual([step.requires for step in steps],
-                         [("cast", "knockdown", "ai", "report", "resources"), ("plants",), ("altar", "npc-tile"), ("saved-runs",)])
+                         [("cast", "knockdown", "ai", "report", "resources"), ("plants",), ("altar", "npc-tile"), ("indoor-fade",)])
         self.assertEqual([self.arg(step, "--area-map-sector") for step in steps], [None, smoke.WILD, smoke.SHRINE, smoke.TOWN])
         self.assertEqual([self.arg(step, "--hero") for step in steps], [smoke.AUTO_HERO, None, smoke.AUTO_HERO, smoke.AUTO_HERO])
         self.assertEqual([step.settings for step in steps], [step.name for step in steps])
@@ -496,8 +496,6 @@ class PlanTests(unittest.TestCase):
         self.assertEqual((self.arg(scene, "--area-map"), "--main-menu" in scene.command), (smoke.SCENE_MAP, True))
         self.assertEqual(self.arg(self.plan("pr", "--stages", "plants", "--no-build")[0], "--area-map-sector"), smoke.WILD)
         self.assertEqual(self.arg(self.plan("pr", "--stages", "door-close", "--no-build")[0], "--area-map-sector"), smoke.TOWN)
-        # ARC-DEV-1577: ai-react needs a bystander the witness rule sends fleeing (the town has one, the Crash Site start none)
-        self.assertEqual(self.arg(self.plan("pr", "--stages", "ai-react", "--no-build")[0], "--area-map-sector"), smoke.TOWN)
 
     def test_a_pinned_map_or_sector_holds_for_every_stage_that_accepts_it(self) -> None:
         steps = self.plan("pr", "--stages", "cast,report,junk", "--map", smoke.RUINS, "--no-build")
@@ -516,7 +514,7 @@ class PlanTests(unittest.TestCase):
                          [(("cast-multi",), smoke.RUINS), (("map",), smoke.MAIN_MAP)])
         # the spelling of a map and of a sector does not matter
         self.assertEqual(len(self.plan("map", "Crash Site Cave", "--stages", "tile-ghost", "--no-build")), 1)
-        self.assertEqual(self.arg(self.plan("pr", "--stages", "saved-runs", "--sector", "01409,01314", "--no-build")[0],
+        self.assertEqual(self.arg(self.plan("pr", "--stages", "indoor-fade", "--sector", "01409,01314", "--no-build")[0],
                                   "--area-map-sector"), smoke.TOWN)
         # --no-config-check also lets a stage without a hero run from the main menu; a hero stage never does
         self.assertEqual(len(self.plan("pr", "--stages", "report", "--main-menu", "--no-config-check", "--no-build")), 1)
@@ -823,15 +821,14 @@ class ExecuteTests(unittest.TestCase):
         self.assertEqual(verdict(lines[-1]), "SMOKE FAIL 1 of 3 steps passed")
 
 
-    def test_transfer_needs_the_visitor_fight_pass_line_too(self) -> None:
-        # ARC-DEV-1556: the stage's own PASS line comes before the visitor-fight sub-check, which can print NONE or NO-TARGET.
+    def test_transfer_needs_the_carry_pass_line_too(self) -> None:
+        # ARC-DEV-1556: the stage's own PASS line comes before the carry's report, which prints nothing without a joined companion.
         steps = [smoke.Step("stages", "window", ("g",), requires=("transfer",))]
         own = smoke.STAGE_PASS["transfer"]
         every = "".join(f"{marker} {{}}\n" for marker in smoke.STAGE_ALSO_PASS["transfer"])
         code, _, lines = self.run_steps(steps, {}, {"stages": f"{own} {{}}\n{every}"})
         self.assertEqual((code, lines[-1]), (0, "SMOKE PASS 1 of 1 steps passed"))
-        for reason in ("ARC-DEV-065 native-smoke visitor-fight NO-TARGET map=79",
-                       "ARC-DEV-065 native-smoke visitor-fight NONE (no hero)", ""):
+        for reason in ("ARC-WORLD-037 native-smoke follow NONE map=x (none can walk 6 cells)", ""):
             code, _, lines = self.run_steps(steps, {}, {"stages": f"{own} {{}}\n{reason}\n"})
             self.assertEqual(code, 1, reason)
             self.assertTrue(any(line.startswith(f"  FAIL exit={smoke.STAGE_NOT_RUN} stages not run: transfer ") for line in lines), lines)

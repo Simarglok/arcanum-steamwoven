@@ -177,7 +177,7 @@ class LauncherSyncTests(unittest.TestCase):
         # ARC-DEV-050: the viewer takes its lone --debug-mode out before parsing; the launchers pass it in map mode only.
         app = (REPO / "src/Arcanum.Godot/TerrainViewerApp.cs").read_text()
         self.assertIn("ViewerDebugMode.Take(args)", app)
-        self.assertIn(f'Flag = "{launch.DEBUG_MODE_FLAG}"', (REPO / "tools/terrain-viewer/Core/ViewerDebugMode.cs").read_text())
+        self.assertIn(f'Flag = "{launch.DEBUG_MODE_FLAG}"', (REPO / "src/Arcanum.Presentation/ViewerDebugMode.cs").read_text())
         inputs = self.inputs()
         self.assertNotIn("--debug-mode", launch.map_arguments(inputs, "Arcanum1-024-fixed"))
         self.assertEqual(launch.map_arguments(inputs, "Arcanum1-024-fixed", "elf-male", debug_mode=True)[-1], "--debug-mode")

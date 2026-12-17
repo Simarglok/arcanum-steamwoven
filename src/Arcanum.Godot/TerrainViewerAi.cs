@@ -4,7 +4,6 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.ChangeOfPlace;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -253,13 +252,13 @@ public partial class TerrainViewerApp
             LaunchShotAtObject = AiLaunchShotAtObject,
             ObjectStruck = NpcObjectHit,
             // ARC-TECHNOLOGY-1619 (VB2-2 gap d): a trap's shooter object (an object that is no critter) as the attack event reads it.
-            ObjectFacts = AiObjectFacts,
+            ObjectFacts = AiObjects.Facts,
             // ARC-COMBAT-1776 (0x42A4E0): the door, window or container a pick-locks goal's target string names, as the session picks it, at the light of its cell.
             PickLockTarget = AiPickLockTarget,
             // ARC-AI-2625 (0x4C7160 case 7, target test 0x4BBDD0): the trap class of the object a spot-trap attempt names.
             TargetTrapClass = target => _spellCastMap?.Row(target) is { } trapRow && AreaTrapsNow() is { } areaTraps ? areaTraps.TargetClass(trapRow) : Arcanum.Simulation.Traps.TrapClass.None,
             // ARC-AI-1636: an NPC's attack on the object it holds as its focus is the session's object attack on the map row the cast id names.
-            ObjectAttackTarget = id => _areaSession is { } objectOwner && _spellCastMap?.Row(id) is { } objectRow && !IsAreaCompanion(objectRow.Key) ? ObjectTargets()?.Target(objectOwner, objectRow.Key, AreaTrapped) : null,
+            ObjectAttackTarget = AiObjects.AttackTarget,
             // ARC-DEV-261 (GT198): the victims' taking-damage scripts (point 0x17) of the NPCs' attacks, throws and knockback bumps.
             TakingDamage = TakingDamageGoesOn,
             // ARC-SCRIPT-1483: the combat-point scripts (hit, critter hits, critical hit) of the NPCs' hits.
@@ -293,90 +292,20 @@ public partial class TerrainViewerApp
         return AreaAiPartnerRules.Partner(speaker, merchant?.Entity, merchant?.Follower == true, ItemServiceOpen && _itemService is { } service ? service.Merchant.Entity : null);
     }
 
-    /// <summary>
-    /// ARC-DEV-246 (MIG13 S14l, GT208): the victim's catching-thief script (point 11) of a noticed NPC pick pocket, the NPC thief as the triggerer, through the shown map's use-script host; true when the consequences go on (run default, or no script), false when the script's answer stopped them or the viewer could not finish the run (Not ready, as the hero's).
-    /// </summary>
-    private bool AiCatchingThief(string victim, string thief)
-    {
-        if (victim == Arcanum.Simulation.Ai.AiSchedulerRules.Pc || _readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host
-            || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map || !map.TryGetRow(victim, out var row)
-            || host.Slot(new(CurrentAreaMap, victim), AreaUseScriptHost.CatchingThiefPoint) is not { Script: > 0 }) return true;
-        var ran = Awarded(host, host.RunCatchingThief(row, session.Rules.Scripts, new(CurrentAreaMap, thief)));
-        GD.Print($"ARC-DEV-246 catching-thief victim={victim} thief={thief} outcome={ran.Outcome} run={ran.Run?.Outcome} detail={ran.Detail}");
-        // As the hero's thief (AreaPickPocket.Caught): a script that ran and skipped the default stops the consequences, and so does one the viewer cannot finish (Not ready, nothing applied).
-        return ran.Outcome == AreaScriptedUseOutcome.NoTeleport && ran.Run?.Outcome != Arcanum.Scripting.Scr.ScrOutcome.SkipDefault;
-    }
-
-    /// <summary>ARC-SCRIPT-2858 (TQ16, 0x4C7160): the NPC thief's caught-thief script (point 33) of a noticed failed pick pocket through the shown map's use-script host (<see cref="AreaUseScriptHost.RunCaughtThief"/>), the victim (the hero is "pc") as the triggerer; the original ignores its
-    /// answer, so nothing is returned. A refused run is logged with its refusal and goes on as without a script.</summary>
-    private void AiCaughtThief(string thief, string victim)
-    {
-        if (_readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host
-            || host.Slot(new(CurrentAreaMap, thief), AreaUseScriptHost.CaughtThiefPoint) is not { Script: > 0 }) return;
-        var who = victim == Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? host.Pc : new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, victim);
-        var ran = EventRun(host, host.RunCaughtThief(thief, who, session.Rules.Scripts));
-        GD.Print($"ARC-SCRIPT-2858 caught-thief thief={thief} victim={victim} outcome={ran.Outcome} run={ran.Run?.Outcome} detail={ran.Detail}");
-    }
-
-    /// <summary>
-    /// ARC-AI-2821 (ledger TQ14, exe 0x4AE120 → 0x441980(candidate, npc, none, 22)): the will-KOS script of the NPC <paramref name="npc"/> with <paramref name="candidate"/> ("pc" is the hero) as the triggerer, through the shown map's use-script host. True lets the kill-on-sight
-    /// evaluation go on (the script ran default, or none runs: no script at the point, a refused or unapplied run, logged once); false when the script skipped the default.
-    /// </summary>
-    private bool AiWillKos(string npc, string candidate)
-    {
-        if (_readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host
-            || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map) return true;
-        if (host.Slot(new(CurrentAreaMap, npc), Arcanum.Scripting.Scr.ScrPoint.WillKos) is not { Script: > 0 }) return true;
-        if ((map.TryGetRow(npc, out var held) ? held : CreatedCrittersRow(npc) ?? CompanionRow(npc)) is not { } row) return true;
-        var ran = EventRun(host, host.RunWillKos(row, new(CurrentAreaMap, candidate), session.Rules.Scripts));
-        if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport)
-        {
-            return true;   // ARC-SCRIPT-3555: the run-time record has the refusal
-        }
-        var veto = AreaUseScriptHost.WillKosVetoes(ran);
-        if (_heartbeatRefusalsLogged.Add($"kos|{npc}|{candidate}|{veto}|{ran.Run!.Script}"))
-            GD.Print($"ARC-AI-2821 will-kos npc={npc} candidate={candidate} script={ran.Run.Script} outcome={ran.Run.Outcome} veto={veto}");
-        return !veto;
-    }
+    // ARC-DEV-4746: the thief, will-KOS, item, damage, armour, hit, raise, use and leader-killing script hooks are the shared AreaScriptHooks (Arcanum.World).
+    private bool AiCatchingThief(string victim, string thief) => ScriptHooks.CatchingThief(victim, thief);
+    private bool AiGuardCatchingThief(string witness, string actor, string guarded) => ScriptHooks.GuardCatchingThief(witness, actor, guarded);
+    private void AiCaughtThief(string thief, string victim) => ScriptHooks.CaughtThief(thief, victim);
+    private bool AiWillKos(string npc, string candidate) => ScriptHooks.WillKos(npc, candidate);
 
     // ARC-WORLD-114: the heartbeats whose refusal was logged (one line per NPC, point and reason, as the tick repeats every few seconds).
     private readonly HashSet<string> _heartbeatRefusalsLogged = new(StringComparer.Ordinal);
     // ARC-WORLD-114: the NPCs a heartbeat script killed or switched off (the pre-made smoke counts them).
     private protected int _heartbeatKills, _heartbeatOffs;
 
-    /// <summary>
-    /// ARC-TECHNOLOGY-1619 (VB2-2 gap d): the facts of an object that is no critter (a trap's shooter: a wall, a portal, a scenery or a trap object) as the AI host's attack event and target validity read them, from the shown map's cast map
-    /// object flags; ARC-AI-1636: with the busted state (0x43F630, <see cref="AreaObjectTargets.IsBusted"/>), so an NPC drops a focus the object's break has made invalid. Null for the hero, a critter, an item or an id the cast map does not know.
-    /// </summary>
-    private protected AreaAiObjectFacts? AiObjectFacts(string id) =>
-        _spellCastMap?.Object(id) is { IsCritter: false, IsItem: false } found
-            ? new AreaAiObjectFacts(found.Type, new CellCoord(checked((int)found.Location.X), checked((int)found.Location.Y)))
-            {
-                Destroyed = (found.ObjectFlags & Arcanum.Simulation.Magic.SpellTargetObject.Destroyed) != 0, Off = (found.ObjectFlags & Arcanum.Simulation.Magic.SpellTargetObject.Off) != 0,
-                DontDraw = (found.ObjectFlags & Arcanum.Simulation.Magic.SpellTargetObject.DontDraw) != 0, Invulnerable = (found.ObjectFlags & Arcanum.Simulation.Magic.SpellTargetObject.Invulnerable) != 0,
-                Busted = AiObjectBusted(id),
-                // ARC-AI-1756 (0x42B9C0 node 5): the object's art and flags the attack animation reads.
-                Art = unchecked((uint)(_spellCastMap.Row(id)?.EffectiveFields.FirstOrDefault(field => field.Slot == 0 && field.Presence == AreaPresence.Value)?.Number ?? 0)),
-                Flags = unchecked((uint)found.ObjectFlags),
-            }
-            : null;
-
-    // ARC-AI-1636: the busted answers of one session revision and one map's targets (a fight asks the same object every pass); a revision or another map's targets start a new set.
-    private readonly Dictionary<string, bool> _aiBusted = new(StringComparer.Ordinal);
-    private GameSessionVersion _aiBustedVersion;
-    private AreaObjectTargets? _aiBustedTargets;
-
-    private bool AiObjectBusted(string id)
-    {
-        if (_areaSession is not { } session || _spellCastMap?.Row(id) is not { } row || ObjectTargets() is not { } targets) return false;
-        if (_aiBustedVersion != session.Version || !ReferenceEquals(_aiBustedTargets, targets))
-        {
-            _aiBusted.Clear();
-            (_aiBustedVersion, _aiBustedTargets) = (session.Version, targets);
-        }
-        if (_aiBusted.TryGetValue(id, out var known)) return known;
-        return _aiBusted[id] = targets.IsBusted(session, row.Key, AreaTrapped);
-    }
+    // ARC-DEV-4733: the shared AreaAiObjects (Arcanum.World), the kit's too.
+    private AreaAiObjects? _aiObjects;
+    private protected AreaAiObjects AiObjects => _aiObjects ??= new(() => _areaSession, () => _spellCastMap, ObjectTargets, AreaTrapped, IsAreaCompanion);
 
     /// <summary>ARC-WORLD-114: an NPC's first-heartbeat or heartbeat script through the shown map's use-script host (the shared <see cref="AreaScriptHooks.Heartbeat"/>, ARC-SCRIPT-4323), whose toggle state and
     /// kill reach the session; true lets the tick go on. A run that is refused or not applied goes on as without a script.</summary>
@@ -386,17 +315,7 @@ public partial class TerrainViewerApp
     /// triggerer; the callers ignore the answer. It runs on every AI pass of an NPC in combat mode, so a miss on the slot returns before anything else; a refused run is logged once per NPC, point and outcome, like the heartbeat's.</summary>
     private void AiCombatScript(AiScriptPoint point, string npc, string? triggerer) => ScriptHooks.CombatScript(point, npc, triggerer);
 
-    /// <summary>ARC-SCRIPT-1590 (item use 0x462CC0 → 0x441980, ledger IU2, VT8): the use script of an item an NPC of the shown map holds, through the shown map's use-script host with the NPC as the user and triggerer and the target as the extra object ("pc" is the hero).
-    /// True lets the use go on (the script ran default, or none that runs: a refused or unapplied run goes on as without a script, logged once); false when the script skipped the default, or (ARC-SCRIPT-3602) asked for a teleport of the hero that was refused (<see cref="AreaUseScriptHost.NpcItemUseGoesOn"/>).</summary>
-    private bool AiItemUseScript(string npc, string item, string? target)
-    {
-        if (_readyArea is not { } area || _areaSession is not { } session || UseScriptHost(area.Snapshot) is not { } host) return true;
-        var ran = Awarded(host, host.RunItemUse(CurrentAreaMap, item, session.Rules.Scripts, target, new(CurrentAreaMap, npc)));
-        // ARC-SCRIPT-3555: the run-time record has a refusal.
-        if (ran.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport)
-            GD.Print($"ARC-SCRIPT-1590 item-use npc={npc} item={item} script={ran.Run!.Script} outcome={ran.Run.Outcome} states={string.Join(",", ran.Run.Effects.ObjectStates.Select(s => $"{s.Change}:{s.Object.Code}"))}");
-        return AreaUseScriptHost.NpcItemUseGoesOn(ran);
-    }
+    private bool AiItemUseScript(string npc, string item, string? target) => ScriptHooks.NpcItemUse(npc, item, target);
 
     // ARC-SCRIPT-047: the conversation a heartbeat asked for is held by the dialog flow (Arcanum.World, ARC-SCRIPT-4327) and opens after the event pump that ran the tick.
     private void OpenHeartbeatConversation() => DialogFlow.OpenHeartbeatConversation();
@@ -502,138 +421,14 @@ public partial class TerrainViewerApp
     private string ScriptCodeOfCast(string castId) =>
         castId == SessionSpellCaster.Hero || _spellCastMap?.Row(castId) is not { } row ? castId : ObjectTargets()?.EntityOfKey(row.Key) ?? castId;
 
-    /// <summary>
-    /// ARC-DEV-254 (MIG13 S14j, GT198–GT203): the victim's taking-damage script (point 0x17) asked by a damage the cast host applies: true when the damage goes on (no script, a script that ran default, or one the viewer cannot
-    /// apply), false when the script skipped the default and cancelled it or destroyed the victim. The PC has no script here (no attachment data), so its damage always goes on.
-    /// </summary>
-    private bool TakingDamageGoesOn(string victim, string? attacker)
-    {
-        if (victim == SessionSpellCaster.Hero || _areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return true;
-        var ran = EventRun(host, host.RunTakingDamage(ScriptCodeOfCast(victim), attacker is null ? null : new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, ScriptCodeOfCast(attacker)), owner.Rules.Scripts));
-        // ARC-SCRIPT-3941 (TZ51): a victim its script destroyed (a transform) takes none of the pending damage either.
-        var vetoed = host.TakingDamageStops(ran, ScriptCodeOfCast(victim));
-        if (ran.Run is not null || ran.Detail.StartsWith("nested", StringComparison.Ordinal))
-            GD.Print($"ARC-DEV-254 taking-damage victim={victim} attacker={attacker ?? "-"} outcome={ran.Outcome} run={ran.Run?.Outcome} stop={ran.Run?.Stop} vetoed={vetoed} detail={ran.Detail}");
-        return !vetoed;
-    }
-
-    /// <summary>
-    /// ARC-SCRIPT-2853 (exe read, ledger PI1, VP6, TQ19; 0x461AB0 → 0x441980): the drop script (point 5) of an item a critter drops, asked by the session after the drop's distance is drawn and before the no-drop check, through the shown map's use-script host
-    /// (<see cref="AreaUseScriptHost.RunItemDrop"/>): the holder (the hero's handle, or an NPC of the shown map) is the triggerer and the item the attachee, read by identity from the map a carried item was taken on. Skip default refuses the drop; a run the host cannot apply
-    /// (refused by the admission, effects it cannot apply, a holder that is not on the shown map) leaves the drop unapplied. The run's awards, float lines and created objects are taken as for any other script run.
-    /// </summary>
-    private SessionDropScriptAnswer RunItemDropScript(SessionDropScriptRequest request)
-    {
-        if (request.Map != CurrentAreaMap || _areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return SessionDropScriptAnswer.NotModelled;
-        var holder = request.Holder == SessionSpellCaster.Hero ? host.Pc : new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, ScriptCodeOfCast(request.Holder));
-        var ran = EventRun(host, host.RunItemDrop(new(request.ItemMap, request.Item), holder, owner.Rules.Scripts));
-        var refuses = AreaUseScriptHost.ItemDropRefuses(ran);
-        if (ran.Run is not null)
-            GD.Print($"ARC-SCRIPT-2853 item-drop-script item={request.Item} holder={request.Holder} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} refuses={refuses} detail={ran.Detail}");
-        return !AreaUseScriptHost.ItemDropModelled(ran) ? SessionDropScriptAnswer.NotModelled : refuses ? SessionDropScriptAnswer.SkipDefault : SessionDropScriptAnswer.RunDefault;
-    }
-
-    /// <summary>ARC-SCRIPT-2828: the armour scripts of a hero's critical damage step on <paramref name="victim"/> (the hero itself on a critical self-hit), the event the session raised before its damage was written.</summary>
+    private bool TakingDamageGoesOn(string victim, string? attacker) => ScriptHooks.TakingDamageGoesOn(victim, attacker);
+    private SessionDropScriptAnswer RunItemDropScript(SessionDropScriptRequest request) => ScriptHooks.ItemDrop(request);
     private Action<SessionArmourCriticalEvent> HeroArmourScripts(string victim) => armour => RunArmourScripts(SessionSpellCaster.Hero, victim, armour);
-
-    /// <summary>
-    /// ARC-SCRIPT-2828 (ledger TQ23; 0x4B4390, 0x4B47F8): the critical-hit script (point 34) of each armour piece the critter that takes a critical damage step wears, asked by the session after the victim's taking-damage script and before the
-    /// hit points are written, through the shown map's use-script host (<see cref="AreaUseScriptHost.RunArmourCritical"/>): the attacker is the triggerer, the critter that takes the damage (the victim, or the attacker on a critical self-hit) the extra
-    /// object. The hero's pieces are items it carries (read by identity from the map it took them on), an NPC's rows of the shown map. The answers cancel nothing; a run that is refused or whose effects the host cannot apply is said and the damage
-    /// goes on. An attacker or victim that is not on the shown map runs nothing here.
-    /// </summary>
-    private void RunArmourScripts(string attacker, string victim, SessionArmourCriticalEvent armour)
-    {
-        if (_areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
-        var map = CurrentAreaMap;
-        static bool IsHero(string id) => id == SessionSpellCaster.Hero || id == Arcanum.Simulation.Ai.AiSchedulerRules.Pc;
-        Arcanum.Scripting.Scr.ScrObjectRef Ref(string id) => IsHero(id) ? host.Pc : new(map, ScriptCodeOfCast(id));
-        var struck = armour.Recipient == Arcanum.Simulation.Combat.DamageRecipient.Target ? victim : attacker;
-        var carried = IsHero(struck) ? owner.QueryPcInventory() : null;
-        var pieces = armour.Worn.Select(entity => new Arcanum.Scripting.Scr.ScrObjectRef(carried?.FirstOrDefault(held => held.Entity == entity) is { Entity: not null } held ? held.Origin.RuntimeMap : map, entity)).ToArray();
-        foreach (var one in host.RunArmourCritical(pieces, Ref(attacker), Ref(struck), owner.Rules.Scripts))
-        {
-            var ran = EventRun(host, one);
-            if (ran.Run is not null)
-                GD.Print($"ARC-SCRIPT-2828 armour-critical attacker={attacker} victim={struck} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
-        }
-    }
-
-    /// <summary>
-    /// ARC-MAGIC-1167 (MA-10, ledger RZ1–RZ3): the dead target's raise script (point 0x12) asked by a Heal with the raise bit: true when the raise goes on (no script, a script that ran default, or one the viewer cannot apply), false when
-    /// the script skipped the default and refuses it. The healer is the triggerer. The PC has no script here (no attachment data), so a raise of the hero always goes on.
-    /// </summary>
-    private bool RaiseGoesOn(string target, string? healer)
-    {
-        if (target == SessionSpellCaster.Hero || _areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return true;
-        Arcanum.Scripting.Scr.ScrObjectRef? triggerer = healer is null ? null : healer == SessionSpellCaster.Hero ? host.Pc : new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, ScriptCodeOfCast(healer));
-        var ran = EventRun(host, host.RunRaise(ScriptCodeOfCast(target), triggerer, owner.Rules.Scripts));
-        var refused = AreaUseScriptHost.RaiseRefuses(ran);
-        if (ran.Run is not null || ran.Detail.StartsWith("nested", StringComparison.Ordinal))
-            GD.Print($"ARC-MAGIC-1167 raise-script target={target} healer={healer ?? "-"} outcome={ran.Outcome} run={ran.Run?.Outcome} stop={ran.Run?.Stop} refused={refused} detail={ran.Detail}");
-        return !refused;
-    }
-
-    /// <summary>ARC-SCRIPT-1483: the combat-point scripts of a hero's hit on <paramref name="victim"/>, the hit event the session raised before its damage step.</summary>
+    private void RunArmourScripts(string attacker, string victim, SessionArmourCriticalEvent armour) => ScriptHooks.ArmourScripts(attacker, victim, armour);
+    private bool RaiseGoesOn(string target, string? healer) => ScriptHooks.RaiseGoesOn(target, healer);
     private Action<SessionHitScriptEvent> HeroHitScripts(string victim) => hit => RunHitScripts(SessionSpellCaster.Hero, hit.SelfHit ? SessionSpellCaster.Hero : victim, hit);
-
-    /// <summary>
-    /// ARC-SCRIPT-1483 (script trigger audit slice 5, ledger CP1–CP5; 0x4B3770, 0x4B2F60): the combat-point scripts of a hit, asked by the session before the damage step, through the shown map's use-script host
-    /// (<see cref="AreaUseScriptHost.RunCombatPoint"/>), in the original's order (but for a hero's thrown item, whose hit script is the thrown-item host's, run after the strike): the weapon's hit script (7) and, for a critical hit, its critical-hit script (34), each with the attacker as the triggerer and the victim as the extra
-    /// object, then the attacker's critter-hits script (26) with the victim as the triggerer. The hero has no script data (no attachment of its own here), so point 26 runs for an NPC attacker only; the hero's thrown item's hit script
-    /// is the thrown-item host's (ARC-MAGIC-042). The answers cancel nothing (the original's call sites ignore them); a run that is refused or whose effects the host cannot apply is said and the hit goes on. An attacker or victim that is not on
-    /// the shown map runs nothing here.
-    /// ARC-SCRIPT-4204 (0x4B3770, 0x4B2F60, the miss branch): a missed swing or instant shot runs the weapon's miss script (8) only, through the path of the shot ends (<see cref="RunWeaponPoints"/>).
-    /// </summary>
-    private void RunHitScripts(string attacker, string victim, SessionHitScriptEvent hit)
-    {
-        if (_areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
-        var map = CurrentAreaMap;
-        static bool IsHero(string id) => id == SessionSpellCaster.Hero || id == Arcanum.Simulation.Ai.AiSchedulerRules.Pc;
-        Arcanum.Scripting.Scr.ScrObjectRef Ref(string id) => IsHero(id) ? host.Pc : new(map, ScriptCodeOfCast(id));
-        var attackerRef = Ref(attacker);
-        var victimRef = Ref(victim);
-        void Run(int point, Arcanum.Scripting.Scr.ScrObjectRef attachee, Arcanum.Scripting.Scr.ScrObjectRef? triggerer, Arcanum.Scripting.Scr.ScrObjectRef? extra)
-        {
-            var ran = EventRun(host, host.RunCombatPoint(point, attachee, triggerer, extra, owner.Rules.Scripts));
-            if (ran.Run is not null)
-                GD.Print($"ARC-SCRIPT-1483 combat-point point={point} attacker={attacker} victim={victim} attachee={attachee.Code} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
-        }
-        if (hit.Weapon is { } weapon)
-        {
-            // A carried item's row is read by identity from the map the hero took it on; an NPC's weapon is a row of the shown map.
-            var weaponMap = IsHero(attacker) && owner.QueryPcInventory().FirstOrDefault(held => held.Entity == weapon) is { Entity: not null } carried ? carried.Origin.RuntimeMap : map;
-            var weaponRef = new Arcanum.Scripting.Scr.ScrObjectRef(weaponMap, weapon);
-            if (hit.Miss)
-            {
-                var ran = RunWeaponPoints(AreaShotEndScripts.Points(destination: false, critical: false, weapon: true, thrownByHero: false), weaponRef, attackerRef, victimRef,
-                    $"ARC-SCRIPT-4204 weapon-miss-script attacker={attacker} weapon={weapon} target={victim}");
-                if (ran) RefreshAreaStatus();
-                return;
-            }
-            if (!(hit.Thrown && IsHero(attacker))) Run(Arcanum.Scripting.Scr.ScrPoint.Hit, weaponRef, attackerRef, victimRef);
-            // 0x4B2F60 (CP2): on the projectile path the critical-hit script runs only for a weapon item (object type 5): a thrown potion, ammunition or junk item runs none. An NPC's thrown item is its wielded weapon, but for a generic item (a grenade, ARC-SCRIPT-2724: the event's SessionHitScriptEvent.Generic); the hero's item is read from its list (an item not found counts as the wielded weapon).
-            var isWeapon = !IsHero(attacker) || owner.QueryPcInventory().FirstOrDefault(held => held.Entity == weapon) is not { Entity: not null } kindHolder || kindHolder.Kind.Type == SessionItemType.Weapon;
-            if (hit.RunsCriticalHitPoint(isWeapon)) Run(Arcanum.Scripting.Scr.ScrPoint.CriticalHit, weaponRef, attackerRef, victimRef);
-        }
-        if (!IsHero(attacker)) Run(Arcanum.Scripting.Scr.ScrPoint.CritterHits, attackerRef, victimRef, null);
-    }
-
-    /// <summary>
-    /// ARC-MAGIC-048 (E4-c, CN6): the Use component's call (0x452ED0 → 0x441980, point 1): the target's own use script, with the target as the triggerer. True when a script ran. The PC has no script here (no attachment data), an
-    /// object that is not a row of the shown map has none; the target is also the extra object (the three object pairs of 0x452ED0); the run's awards, float lines and created objects are taken as for any other script run.
-    /// </summary>
-    private bool UseScriptOfCast(string target)
-    {
-        if (target == SessionSpellCaster.Hero || _areaSession is not { } owner || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return false;
-        var code = ScriptCodeOfCast(target);
-        var ran = Awarded(host, host.RunUseScript(code, new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, code), new Arcanum.Scripting.Scr.ScrObjectRef(CurrentAreaMap, code), owner.Rules.Scripts));
-        QueueScriptTalk(ran);
-        // True when a script ran and its effects applied (a refused or rejected run is not one).
-        var applied = ran.Run is not null && ran.Outcome == AreaScriptedUseOutcome.NoTeleport;
-        if (ran.Run is not null) GD.Print($"ARC-MAGIC-048 use-component target={target} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
-        return applied;
-    }
+    private void RunHitScripts(string attacker, string victim, SessionHitScriptEvent hit) => ScriptHooks.HitScripts(attacker, victim, hit);
+    private bool UseScriptOfCast(string target) => ScriptHooks.UseScriptOfCast(target);
 
     /// <summary>ARC-MAGIC-031: hands the shown session the ground under the hero (<see cref="GameSessionOwner.HeroGround"/>: the sector's aptitude adjustment and the tile facts the mage backgrounds read) from the shown
     /// area's snapshot, the hero's committed cell and the module's tile-name table; called wherever the viewer takes a session, with <see cref="AttachAreaDyingScript"/>.</summary>
@@ -677,17 +472,7 @@ public partial class TerrainViewerApp
         session.GenerateOnceWorld = () => AreaEvents;
     }
 
-    /// <summary>
-    /// ARC-SCRIPT-2859 (LK1–LK3): the leader-killing script (point 20) of one follower of the hero, asked by the session once per follower after a kill the hero's side dealt: the dead NPC as the triggerer, the follower as the
-    /// attachee, the hero as the extra object, through the shown map's use-script host; the answer is ignored. A follower that is not a row of the shown map (or has no script at the point) runs nothing.
-    /// </summary>
-    private void RunLeaderKillingScript(SessionLeaderKillingRequest request)
-    {
-        if (_areaSession is not { } owner || request.Map != CurrentAreaMap || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
-        var ran = EventRun(host, host.RunLeaderKilling(request.Follower, request.Victim, host.Pc, owner.Rules.Scripts));
-        if (ran.Run is not null)
-            GD.Print($"ARC-SCRIPT-2859 leader-killing victim={request.Victim} follower={request.Follower} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");
-    }
+    private void RunLeaderKillingScript(SessionLeaderKillingRequest request) => ScriptHooks.LeaderKilling(request);
 
     /// <summary>
     /// ARC-DEV-312 (DY1–DY3, MIG13 slice 4): the dying script (point 12) of an NPC whose life step has just killed it, asked by the session before the death processing, with the killer as the triggerer, through the shown map's

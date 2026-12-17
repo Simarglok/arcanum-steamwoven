@@ -1,8 +1,8 @@
 using Arcanum.Data.Traversal;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -41,8 +41,6 @@ public partial class TerrainViewerApp
     private protected GameSaveLibrary? _saveLibraryForSelfTest;
     private protected readonly QuickKeyGate _quickKeys = new();
     private protected string? _quickSaveStatus;
-
-    private protected enum QuickBusy { None, NoActor, Lifecycle, TransferPending, MapLoading, LoadPending }
 
     // ARC-DEV-407: the folder follows the launch map, so the menu's Load Game before the start map has loaded reads the map saves.
     private protected GameSaveLibrary SaveLibrary => _saveLibraryForSelfTest ?? (AreaSaveFolder.UsesMapFolder(_readyMapName, _launchArguments?.AreaMapName)
@@ -95,25 +93,12 @@ public partial class TerrainViewerApp
         QuickSave();
     }
 
-    private protected QuickBusy QuickBusyReason()
-    {
-        if (_worldActor.Session is not AreaGridSession || _readyArea is null) return QuickBusy.NoActor;
-        if (_worldLifecycleSession is not null || _worldResetPending || _worldReloadPending) return QuickBusy.Lifecycle;
-        if (_mapHandoff is not null) return QuickBusy.MapLoading;
-        if (_pendingLoad is not null) return QuickBusy.LoadPending;
-        if (AreaTransferPending) return QuickBusy.TransferPending;
-        return QuickBusy.None;
-    }
+    private protected QuickBusy QuickBusyReason() => AreaQuickSave.Busy(new(
+        HasActor: _worldActor.Session is AreaGridSession && _readyArea is not null,
+        Lifecycle: _worldLifecycleSession is not null || _worldResetPending || _worldReloadPending,
+        MapLoading: _mapHandoff is not null, LoadPending: _pendingLoad is not null, TransferPending: AreaTransferPending));
 
-    private protected static string Describe(QuickBusy busy) => busy switch
-    {
-        QuickBusy.NoActor => "no area actor",
-        QuickBusy.Lifecycle => "reset/reload in progress",
-        QuickBusy.TransferPending => "map transfer pending",
-        QuickBusy.MapLoading => "another map is loading",
-        QuickBusy.LoadPending => "a load is starting",
-        _ => "ready",
-    };
+    private protected static string Describe(QuickBusy busy) => AreaQuickSave.Describe(busy);
 
     private protected int CurrentAreaMap => _areaTransitions?.CurrentMap ?? _readyArea!.Snapshot.RuntimeMap;
 
@@ -182,16 +167,11 @@ public partial class TerrainViewerApp
     }
 
     // What the viewer and its AI host still hold for a later frame, or null.
-    private string? HostHeldScriptWork(GameSessionOwner session)
-    {
-        if (_createdInventoryPending.Count > 0) return AreaQuickSave.CreatedInventoryWaiting;
-        if (_scriptTeleportQueue is { } teleports && ReferenceEquals(teleports.Session, session) && teleports.Map == CurrentAreaMap && teleports.Queue.Count > 0)
-            return AreaQuickSave.NpcTeleportWaiting;
+    private string? HostHeldScriptWork(GameSessionOwner session) => AreaQuickSave.HostWaiting(
+        createdInventory: _createdInventoryPending.Count > 0,
+        npcTeleport: _scriptTeleportQueue is { } teleports && ReferenceEquals(teleports.Session, session) && teleports.Map == CurrentAreaMap && teleports.Queue.Count > 0,
         // An automated run without its AI never runs the notices.
-        if (AiEnabled && (_npcTilePending.Pending.Any(n => n.Held) || (_aiHost is { } host && ReferenceEquals(host.Session, session) && host.HasEnteredNotices)))
-            return AreaQuickSave.TileScriptWaiting;
-        return null;
-    }
+        tileScript: AiEnabled && (_npcTilePending.Pending.Any(n => n.Held) || (_aiHost is { } host && ReferenceEquals(host.Session, session) && host.HasEnteredNotices)));
 
     // One NPC change of place per request, as the frames' pings make them (a teleport's seconds advance the clocks the same way).
     private void SettleNpcTeleportsForSave()
@@ -479,6 +459,8 @@ public partial class TerrainViewerApp
         _aiSlot.Drop(); _aiHostStamp = null; _pcOverlay = null;
         // ARC-SCRIPT-4642: the created critters' reader and the listed-speakers stamp hold the replaced session until their next use.
         _createdCritters = null; _createdCrittersSession = null; _createdCrittersHost = null; _createdSpeakersSeen = default;
+        // ARC-DEV-4738: the led map NPCs' set and the last look at it hold the replaced session too.
+        _ledMapNpcBodies.Forget(); _ledMapNpcLooked = null;
         var previous = _areaSession;
         _areaSession = session;
         // ARC-DEV-354: the carried items this host has no row for (taken in a window of the main map it never showed) are read once the session is the

@@ -1,9 +1,8 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Terrain;
-using Arcanum.TerrainViewer.Core;
-using Arcanum.TerrainViewer.Tests;
 using Arcanum.World;
 using Godot;
+using Arcanum.World.Tests;
 
 namespace Arcanum.TerrainViewer;
 

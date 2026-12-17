@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Arcanum.Data.Hd;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.TerrainViewer.Core;

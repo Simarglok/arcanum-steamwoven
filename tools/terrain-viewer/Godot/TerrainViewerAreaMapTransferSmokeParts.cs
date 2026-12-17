@@ -1,9 +1,9 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -37,25 +37,15 @@ public partial class ViewerToolsApp
             var map = transfers.Map; var row = transfers.Object(exit); var site = transfers.Site(exit)!;
             var from = _readyMapName;
             AreaSmokePlace(map, near);
-            // ARC-WORLD-038: F7 next to the exit, a step away, F8 back onto the saved cell under a new session.
-            object? sameMapLoad = null;
+            // ARC-WORLD-038: F7 next to the exit, for the F8 from the destination below (the step away and F8 on the same map are headless, QuestScenarioCompanionCarryRealDataTests).
+            var saved = false;
             if (_areaSession is not null)
             {
                 quickDirectory = System.IO.Directory.CreateTempSubdirectory("arc-world-038-").FullName;
                 _saveLibraryForSelfTest = new(quickDirectory);
                 QuickKey(Key.F7);
                 if (_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) != true) throw new InvalidOperationException("AREA_MAP_QUICK_SAVE " + _quickSaveStatus);
-                var away = Enum.GetValues<NeighborDirection>().Select(d => RoutePlanner.Neighbor(near, d))
-                    .First(c => map.Chart.Contains(c) && map.Steps.IsAdmitted(map.Chart.ToWorld(c)));
-                AreaSmokePlace(map, away);
-                if (((AreaGridSession)_worldActor.Session!).State.CommittedCell != away) throw new InvalidOperationException("AREA_MAP_QUICK_SAVE_NOT_MOVED");
-                var running = _areaSession;
-                for (var i = 0; i < 3; i++) AreaSmokeFrame();
-                QuickKey(Key.F8);
-                if (_quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) != true || ReferenceEquals(running, _areaSession)
-                    || ((AreaGridSession)_worldActor.Session!).State.CommittedCell != near || !SameMapName(_readyMapName, from))
-                    throw new InvalidOperationException("AREA_MAP_QUICK_LOAD_SAME_MAP " + _quickSaveStatus);
-                sameMapLoad = new { Map = from, Cell = map.Chart.ToWorld(near), Away = map.Chart.ToWorld(away) };
+                saved = true;
                 for (var i = 0; i < 3; i++) AreaSmokeFrame();
             }
             var session = _areaSession;
@@ -104,7 +94,7 @@ public partial class ViewerToolsApp
             if (MapSmokeStages()?.Contains("follower-home") == true) SendAreaMapFormerFollowerHome();
             // ARC-WORLD-038: on the destination (after its jump smoke), F8 loads the save's map again and stands the actor on
             // the saved cell.
-            if (sameMapLoad is not null && !pending.SameMap && _areaSession is { } carried)
+            if (saved && !pending.SameMap && _areaSession is { } carried)
             {
                 for (var i = 0; i < 3; i++) AreaSmokeFrame();
                 var quickLoadScreens = _transitionLoads;
@@ -124,11 +114,18 @@ public partial class ViewerToolsApp
                 // ARC-WORLD-037: a companion the follow smoke joined comes back with the save.
                 if (_smokeCompanion is { } joined && _areaCompanions?.Companions.Any(c => c.Entity == joined) != true)
                     throw new InvalidOperationException("AREA_MAP_QUICK_LOAD_COMPANION_MISSING " + _areaCompanions?.Status());
+                // ARC-DEV-337 (B52): the follower's portrait shows its life after the load too (the drawn half of the retired follower-far F8 check).
+                if (_smokeCompanion is { } shown && _areaCompanions?.Companions.SingleOrDefault(c => c.Entity == shown) is { } back2)
+                {
+                    RefreshFollowerPortraits();
+                    if (_followerPortraits?.EntitiesForSelfTest.Contains(shown) != true || _followerPortraits.BarsForSelfTest(shown) is not { Health: > 0 } || CompanionLife(back2) is not { Health: > 0 })
+                        throw new InvalidOperationException("AREA_MAP_QUICK_LOAD_PORTRAIT " + _areaCompanions?.Status());
+                }
                 GD.Print("ARC-WORLD-038 native-smoke quickload PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                    SameMap = sameMapLoad, OtherMap = new { From = pending.To.Name, To = from, Cell = map.Chart.ToWorld(near) }, Session = _areaSession.Version.Revision,
+                    OtherMap = new { From = pending.To.Name, To = from, Cell = map.Chart.ToWorld(near) }, Session = _areaSession.Version.Revision,
                     Companions = _areaCompanions?.Companions.Count ?? 0 }));
             }
-            else GD.Print($"ARC-WORLD-038 native-smoke quickload {(sameMapLoad is null ? "NONE (no session)" : "SAME-MAP-ONLY " + System.Text.Json.JsonSerializer.Serialize(sameMapLoad))}");
+            else GD.Print($"ARC-WORLD-038 native-smoke quickload {(saved ? "NONE (the exit stays on the map)" : "NONE (no session)")}");
         }
         finally
         {

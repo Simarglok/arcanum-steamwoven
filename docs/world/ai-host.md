@@ -384,7 +384,7 @@ not-ready attempt reaches the viewer, `Skills` in the marker); `ai-turn-based`, 
 asked at the NPC's subturn end, `EndCombatScripts`); `ai-cast` on `Arcanum1-024-fixed` with `--hero`, marker
 `ARC-WORLD-102 native-smoke ai-cast PASS` (since ARC-WORLD-105 the NPC then casts the first listed missile spell whose run starts at
 the hero, as its pass record's choice: the missile flies from it, is drawn and arrives; `MissileSpell`, `MissileLegs` and
-`MissileSteps` in the marker); `ai-cast-pass` (only when named, ARC-MAGIC-1835, Crash Site, `--hero`): every spell of the AI action lists cast by the NPC at the chooser's target and compared with the hero's cast of it ([ledger AP1–AP7](../research/ledger/npc-ai.md#ai-cast-pass-arc-magic-1835); marker `ARC-MAGIC-1835 native-smoke ai-cast-pass PASS`, one `DIFF`, `NPC-REFUSED` or `NOT-RUN` row per spell; the maintained Defensive spells 10, 15, 20, 25, 30, 40, 45 cast at the NPC itself must keep their run and a maintenance slot, AP4); `premade` on `Arcanum1-024-fixed` with `--hero` (ARC-WORLD-114): the hero stands by the north and then the
+`MissileSteps` in the marker); (the NPC cast pass, ARC-MAGIC-1835, is headless since ARC-DEV-4420: the opt-in scenario `QuestScenarioAiCastPassRealDataTests`, [quest scenarios](../workflow/quest-scenarios.md), [ledger AP1–AP7](../research/ledger/npc-ai.md#ai-cast-pass-arc-magic-1835)); `premade` on `Arcanum1-024-fixed` with `--hero` (ARC-WORLD-114): the hero stands by the north and then the
 south group of the twelve pre-made heroes' NPCs until their heartbeats have run; the chosen hero's NPC is switched off and not drawn,
 the eleven others are killed, drawn fallen and lootable as dead NPCs, the map data's own dead NPCs stay drawn and lootable; marker
 `ARC-WORLD-114 native-smoke premade PASS` (`ARC_PREMADE_SMOKE_SHOT` names an optional PNG of the view); `ai-follower` on
@@ -398,10 +398,10 @@ as the highlighted object locks the follower on it, its pass starts the attack a
 runs and asks its reaction before its pass, and the same host runs it on as a free NPC for 200 frames; marker
 `ARC-WORLD-119 native-smoke ai-free PASS`, before the stage's own; the stage restores life and combat mode but leaves the session's
 danger records, who-hit-me-last, team and the follower's lowered reaction toward the hero, so a later stage in the same run meets a
-cursed Virgil); since ARC-DEV-065 the `transfer` stage with `--hero` (Virgil carried into the Crash Site cave as a visitor, after
+cursed Virgil); since ARC-DEV-065 the headless carry scenario (`QuestScenarioCompanionCarryRealDataTests`, ARC-DEV-4527; Virgil carried into the Crash Site cave as a visitor, after
 his visitor talk) turns the AI on, the hero strikes the cave's living monstrous NPC with the fewest hit points and that NPC bites
 back while the visitor stands there; since ARC-DEV-075 Virgil, resolved by identity, is also told of the attack, stands in the NPC's
-square and strikes it (`Resolved=true`, `VisitorHit` in the marker; an unresolved visitor keeps the ARC-DEV-065 checks): marker `ARC-DEV-065 native-smoke visitor-fight PASS` (without a hero it prints `NONE`);
+square and strikes it;
 `opening` on `Arcanum1-024-fixed` with `--hero` (ARC-SCRIPT-047): the AI runs with the hero where the new game puts it, without any
 input; Virgil's heartbeat 1100 opens his talk (DLG 1324, a talk at the dialog point), removes itself, and after the talk is closed
 no second talk opens; since ARC-SCRIPT-1987 it also requires that the talk reaches its first replies (node 1's `in -2804` takes the item Virgil wears off him: no `CommandRejected`), the item is in the hero's pack and Virgil no longer wears it; marker `ARC-SCRIPT-047 native-smoke opening PASS`.

@@ -15,7 +15,15 @@
         "type": "Project"
       },
       "arcanum.presentation": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "Arcanum.Data": "[1.0.0, )",
+          "Arcanum.Input": "[1.0.0, )",
+          "Arcanum.Scripting": "[1.0.0, )",
+          "Arcanum.Session": "[1.0.0, )",
+          "Arcanum.Simulation": "[1.0.0, )",
+          "Arcanum.World": "[1.0.0, )"
+        }
       },
       "arcanum.scripting": {
         "type": "Project",
@@ -33,18 +41,6 @@
       },
       "arcanum.simulation": {
         "type": "Project"
-      },
-      "arcanum.terrainviewer.core": {
-        "type": "Project",
-        "dependencies": {
-          "Arcanum.Data": "[1.0.0, )",
-          "Arcanum.Input": "[1.0.0, )",
-          "Arcanum.Presentation": "[1.0.0, )",
-          "Arcanum.Scripting": "[1.0.0, )",
-          "Arcanum.Session": "[1.0.0, )",
-          "Arcanum.Simulation": "[1.0.0, )",
-          "Arcanum.World": "[1.0.0, )"
-        }
       },
       "arcanum.world": {
         "type": "Project",

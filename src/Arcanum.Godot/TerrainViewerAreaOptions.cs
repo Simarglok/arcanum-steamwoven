@@ -1,8 +1,8 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Audio;
 using Arcanum.Presentation.Display;
 using Arcanum.Session;
 using Arcanum.Session.Settings;
-using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -75,14 +75,16 @@ public partial class TerrainViewerApp
     /// <summary>Applies a change the options window asked for; null when it took effect, else why the setting stayed.</summary>
     private protected string? ApplyOptionChange(AreaOption option, int value)
     {
-        string? refused = null;
-        switch (option)
+        var plan = AreaOptionChange.Plan(_gameSettings, option, value);
+        var refused = plan.Refusal;
+        switch (plan.Route)
         {
-            case AreaOption.Difficulty:
-                SaveGameSettings(_gameSettings with { Difficulty = value });
+            case AreaOptionRoute.Settings: SaveGameSettings(plan.Settings!); break;
+            case AreaOptionRoute.Difficulty:
+                SaveGameSettings(plan.Settings!);
                 if (_areaSession is { } session) ApplySessionSettings(session);
                 break;
-            case AreaOption.DefaultCombatMode:
+            case AreaOptionRoute.CombatMode:
                 var turnBased = value == 1;
                 // The original's setter runs the turn-based switch (OP5): with a hero it is Space's toggle; with none (the main menu over
                 // a scene without a hero) the setting changes alone.
@@ -94,71 +96,19 @@ public partial class TerrainViewerApp
                 if (_turnBasedSetting != turnBased) refused = _turnBasedNotice;
                 else SaveGameSettings(_gameSettings with { TurnBased = turnBased });
                 break;
-            case AreaOption.AutoAttack: SaveGameSettings(_gameSettings with { AutoAttack = value == 1 }); break;
-            // ARC-UI-021: the floating text's level and speed (CH10); lines in flight keep moving at the new speed.
-            case AreaOption.Floats or AreaOption.FloatSpeed:
-                var floater = AreaOptionTable.Of(option);
-                if (value < 0 || value > floater.Limit) { refused = "out of range"; break; }
-                SaveGameSettings(option == AreaOption.Floats ? _gameSettings with { Floats = value } : _gameSettings with { FloatSpeed = value });
+            case AreaOptionRoute.AlwaysRun: SetAlwaysRun(value == 1); break;
+            case AreaOptionRoute.Volume:
+                PaletteVolumeChanged(option switch { AreaOption.Effects => AudioChannel.Effects, AreaOption.Voice => AudioChannel.Voice, _ => AudioChannel.Music }, value);
                 break;
-            // ARC-AI-1527: the combat taunts setting (OH5): the end of a hit asks the followers' comment (the host reads the saved setting at each hit).
-            case AreaOption.CombatTaunts:
-                if (value is not (0 or 1)) { refused = "out of range"; break; }
-                SaveGameSettings(_gameSettings with { CombatTaunts = value == 1 });
-                break;
-            // ARC-UI-1737: the violence filter (OH2: the dying goal's art node, the pool of blood and the hit's blood effect read it when they run) and the brightness (OH1: the final colour multiply, applied at once).
-            case AreaOption.ViolenceFilter:
-                if (value is not (0 or 1)) { refused = "out of range"; break; }
-                SaveGameSettings(_gameSettings with { ViolenceFilter = value == 1 });
-                break;
-            case AreaOption.Brightness:
-                if (value < 0 || value > BrightnessRules.Max) { refused = "out of range"; break; }
-                SaveGameSettings(_gameSettings with { Brightness = value });
-                break;
-            // ARC-UI-1797: the text duration setting: saved in the settings file; no text bubble reads it yet (the bubbles are not built).
-            case AreaOption.TextDuration:
-                if (value < 0 || value > AreaOptionTable.TextDurationMax) { refused = "out of range"; break; }
-                SaveGameSettings(_gameSettings with { TextDuration = value });
-                break;
-            // ARC-COMBAT-1738: the auto switch setting (OH3): the hero's attack and a strike read the saved setting when its weapon is lost.
-            case AreaOption.AutoSwitchWeapons:
-                if (value is not (0 or 1)) { refused = "out of range"; break; }
-                SaveGameSettings(_gameSettings with { AutoSwitchWeapons = value == 1 });
-                break;
-            // ARC-COMBAT-1777: the follower skills setting (OH4): the lockpick press and the Disarm Traps press read the saved setting when they choose who acts.
-            case AreaOption.FollowerSkills:
-                if (value is not (0 or 1)) { refused = "out of range"; break; }
-                SaveGameSettings(_gameSettings with { FollowerSkills = value == 1 });
-                break;
-            case AreaOption.AlwaysRun: SetAlwaysRun(value == 1); break;
-            case AreaOption.Effects: PaletteVolumeChanged(AudioChannel.Effects, value); break;
-            case AreaOption.Voice: PaletteVolumeChanged(AudioChannel.Voice, value); break;
-            case AreaOption.Music: PaletteVolumeChanged(AudioChannel.Music, value); break;
-            case AreaOption.Rules:
+            case AreaOptionRoute.Rules:
                 // The contract's safety rules make a switch in play safe: the next decision of every domain follows it, nothing is converted
                 // and nothing is saved (docs/world/rule-modes.md).
-                if (!Enum.IsDefined((RuleMode)value)) { refused = "no such rule mode"; break; }
                 _ruleMode = (RuleMode)value;
                 SaveLauncherRules();
                 if (_areaSession is { } ruled) ApplySessionSettings(ruled);
                 break;
-            // ARC-GPAD-1376: the controller test's evidence log and its task marker; this run only, never saved.
-            // ARC-UI-1797: one line: 0 off, 1 on without a task, 2 to 9 on with Task 1 to 8 (a chosen task starts the log first).
-            case AreaOption.EvidenceLog:
-                if (value < 0 || value > 1 + AreaOptionTable.TestTaskCount) { refused = "out of range"; break; }
-                refused = SetEvidenceLog(value > 0) ?? SetEvidenceTask(Math.Max(0, value - 1));
-                break;
-            // ARC-GPAD-1374, ARC-GPAD-1463: the Controls line (the original or scheme A, B or C) and the prompt style, switched at run time with no restart and saved at once; the original mouse and keyboard stay live.
-            case AreaOption.ControlScheme:
-                if (!Enum.IsDefined((Arcanum.Input.ControlChoice)value)) { refused = "no such control scheme"; break; }
-                var chosen = _gameSettings.Controls.WithChoice((Arcanum.Input.ControlChoice)value);
-                SaveGameSettings(_gameSettings with { Pad = chosen.Pad, Touch = chosen.Touch });
-                break;
-            case AreaOption.PromptStyle:
-                if (!Enum.IsDefined((Arcanum.Input.PromptStyle)value)) { refused = "no such prompt style"; break; }
-                SaveGameSettings(_gameSettings with { Prompts = (Arcanum.Input.PromptStyle)value });
-                break;
-            default: refused = option + " is not offered"; break;
+            // ARC-GPAD-1376: the controller test's evidence log and its task marker; this run only, never saved (a chosen task starts the log first).
+            case AreaOptionRoute.EvidenceLog: refused = SetEvidenceLog(value > 0) ?? SetEvidenceTask(Math.Max(0, value - 1)); break;
         }
         GD.Print($"ARC-UI-013 option {option}={value} {(refused is null ? "applied" : "refused: " + refused)}");
         return refused;

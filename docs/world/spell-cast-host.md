@@ -42,9 +42,9 @@ Code:
 Tests:
 - [`SessionSpellRecordsTests`](../../tests/Arcanum.Session.Tests/SessionSpellRecordsTests.cs);
 - [`SessionSpellCasterTests`](../../tests/Arcanum.Session.Tests/SessionSpellCasterTests.cs);
-- [`AreaSpellCastRealDataTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaSpellCastRealDataTests.cs);
+- [`AreaSpellCastRealDataTests`](../../tests/Arcanum.World.Tests/AreaSpellCastRealDataTests.cs);
 - [`SpellUiRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellUiRulesTests.cs),
-  [`AreaSpellCastingTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaSpellCastingTests.cs) (ARC-MAGIC-015);
+  [`AreaSpellCastingTests`](../../tests/Arcanum.World.Tests/AreaSpellCastingTests.cs) (ARC-MAGIC-015);
 - [`SpellMissileRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellMissileRulesTests.cs) and the missile census in
   `SpellEyeCandyRealDataTests` (ARC-MAGIC-018);
 - [`SpellPickRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/SpellPickRulesTests.cs) (ARC-MAGIC-021).
@@ -448,12 +448,12 @@ spells and a click on one ends its spell (ledger [MB1–MB9](../research/ledger/
 Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.cs) (Simulation), the session's bar
 (`GameSessionOwner.QueryMaintainBar`, `QueryMaintainBarOpenSlots`, `MaintainBarTakes`, `StopMaintainedSpell` in
 [`GameSessionSpellRuns`](../../src/Arcanum.Session/GameSessionSpellRuns.cs)), `SessionSpellCaster.StopMaintainedSpell`,
-[`AreaMaintainBarLayout`](../../tools/terrain-viewer/Core/AreaMaintainBar.cs) (Core),
+[`AreaMaintainBarLayout`](../../src/Arcanum.Presentation/AreaMaintainBar.cs) (Core),
 [`AreaMaintainBarView`](../../src/Arcanum.Godot/AreaMaintainBarView.cs) and the host
 [`TerrainViewerMaintainBar`](../../src/Arcanum.Godot/TerrainViewerMaintainBar.cs). Tests:
 [`MaintainBarRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/MaintainBarRulesTests.cs), the bar case of
 [`SessionSpellRunTests`](../../tests/Arcanum.Session.Tests/SessionSpellRunTests.cs) and
-[`AreaMaintainBarTests`](../../tests/Arcanum.TerrainViewer.Tests/AreaMaintainBarTests.cs).
+[`AreaMaintainBarTests`](../../tests/Arcanum.Presentation.Tests/AreaMaintainBarTests.cs).
 
 1. **Slots** (MB1, MB7). Five slots, each empty, showing its run, or stopping (its stop asked). The hero's effective intelligence / 4
    slots are open, at most five (MG12); the others are closed.
@@ -719,9 +719,9 @@ the same ObjFlag component 0x454A10 and its reference count 0x455100.
   (`CanSpeakRules.Head`, 0x4AD800) answers 0 for it where it answers 1 for a body without the flag; the viewer's `SpeakerPresent` counts it, and
   the hostile check is skipped for the dead (0x412FD0). The dialog point of a dead NPC runs its own script only when the script file has the death-speech flag 0x8 (SU15): the conversation host's `DialogState` now answers `Dead` for a dead NPC of its map (as the use host's does), so the dispatcher stops a dead NPC without the flag at run default (`ScrStop.DeadWithoutSpeech`) and the start answers `GenericGreeting`: the generic greeting (ARC-DEV-324, GT220–GT222), a floating line over the corpse and no window. The line is the greeting builder's dead line, an NPC line 1500..1599 (the NPC's own override record 12014 first, else the NPC generated file; no `g:` line or dialog file needed), through `DialogGenericGreeting.Say` over the NPC's `AreaGreeting`; the host queues it on `AreaScriptHost.TakeFloats` and the viewer floats it as it floats a script's float line. The flag taken off, the body is a corpse to
   loot again and the talk click does nothing. The cast log says "can be spoken with" and "can no longer be spoken with". The hover cursor over a flagged body is the talk cursor (`AreaHover.Body`) and the pick-pocket loot click's status names the goal the click resolved to (`AreaPickPocket.LootStatus`), so cursor, click and status agree. A flagged body that is no dialog NPC still ends "no longer a speaker" at the talk goal's last node.
-- **Smoke.** Stage `spirit-talk` (SM26): a script's free cast of spell 56 at a killed dialog NPC with no caster (the hero's own cast
+- **Scenario.** `QuestScenarioTalkRealDataTests` (opt-in, `DAT_ROOT`; SM26, it replaced the smoke stage `spirit-talk`, ARC-DEV-4422): a script's free cast of spell 56 at a killed dialog NPC with no caster (the hero's own cast
   hits the willpower check, RN5, which does not apply to a run with no parent), the loot click before, the talk click during (the
-  dialog start is `Started` for an NPC whose script has the death-speech flag 0x8, `GenericGreeting` with a floated line and no window for one without; the recorded Crash Site run printed `DeathSpeech:false`, `DialogStart:GenericGreeting`) and the loot click after the END.
+  dialog start is `Started` for an NPC whose script has the death-speech flag 0x8, `GenericGreeting` with a floated line and no window for one without; the last windowed Crash Site run printed `DeathSpeech:false`, `DialogStart:GenericGreeting`) and the loot click after the END.
 
 **Not ready.** The conversation host's dialog gates (`DialogState`) answer dead, surrendered (the session's danger record, 0x4AF210) and mind-controlled (spell flag 0x8000000; ARC-SCRIPT-2464) for NPCs of the shown map only; the generic greeting (run default, ARC-DEV-324) is the builder's text as a floating line only (no log record, no speech sound, no duration or colour of the original's display 0x568540, GT223; the viewer still leaves combat mode and refuses a talk under attack before it knows no window opens, which the original's dialog-start callback does and this path does not reach), and a flagged body that is no dialog NPC (a plain critter without NPC fields) has no greeting facts and says nothing; the reader at 0x4C31A0 (GT217); an open conversation is not closed by the END in
 the part read.

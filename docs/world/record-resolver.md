@@ -157,8 +157,8 @@ visitor host cache (`_visitorHosts`, `_talkHost`, `VisitorHost`, `VisitorCallHos
   ([object directory](../architecture/object-directory.md#mig6e-what-is-built)). The port's `prepare` hook (`AreaInventoryHost.AttachHolderMap`) attaches the home
   map's seed first when the resolver read it on demand and the session holds none. A speaker whose map has no attached seed (never read, or refused by the
   session) is still refused with `UnknownHolder` (a rejected command). A host with no inventory records the item only, for every speaker.
-- **Smoke.** The `transfer` stage's visitor talk (`ARC-WORLD-048 native-smoke visitor-talk`) now runs through the one host and asserts the speaker is
-  listed with its state on the home map.
+- **Scenario.** The visitor talk of `QuestScenarioCompanionCarryRealDataTests` (ARC-DEV-4527) runs through the one host and asserts the talk's state map is
+  the home map.
 
 ## Not ready (ARC-DEV-081)
 
