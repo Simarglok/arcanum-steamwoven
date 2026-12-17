@@ -14,7 +14,7 @@ logs stay local.
   [#4579](https://github.com/Simarglok/arcanum-steamwoven/issues/4579), found by
   [the correlation study](perf-correlation-4597.md): a rabbit's failed goal-7 wander route plans (to cells next to
   (90229,84148)) rebuilt the occupancy overlay at every assessed step, 0.2-0.47 s and 640-930 MiB per plan. In the
-  before runs every plan of 20 ms or more but one (a 22 ms plan of another NPC) is that rabbit's; the robbery's own
+  before runs every plan of 20 ms or more in the package runs but one (a 22 ms plan of another NPC) is that rabbit's (the old headless logs add plans of 22-33 ms of other NPCs); the robbery's own
   scripts, dialogs and fight produce no frame of 200 ms or more.
 - **What is not shown:** the build after the fix contains #4617 (PR #4630) **and** #4664 (the step evidence of route
   plans, #4625) and the other work between the two builds (0c7bbb53e..f03069ba0), so the gain is not attributed to
@@ -84,7 +84,7 @@ spikes is `TickAreaClock` (13.7 s summed over the spikes of slot0033, 3.9 s of s
 total inside a stall frame reaches 38.8 ms (slot0090) and 44.6 ms (slot0033) of frames of 0.4-0.84 s
 (`gc-pause-dominated=0` in every phase): the stall is the plan, not a collection, as in the study.
 
-Frames of 100 ms or more after the load in the after runs: one, 148.8 ms at the walk (t = 316 s) of slot0033, with
+Frames of 100 ms or more in the settled gameplay of the after runs (the settling holds 136.1 and 160.4 ms ones): one, 148.8 ms at the walk (t = 316 s) of slot0033, with
 the viewer's update at 1.3 ms; the before run of the same save has a similar frame (159.9 ms) at the same moment. The
 whole-frame allocation counted for both (145-147 MB) cannot say where it was made, so no cause is named; it is 150 ms,
 not a second, and it does not change the result.
@@ -118,5 +118,5 @@ reports of 2026-12-05 and 2026-12-13 as at or over 200 ms.
   with the real hosts, and the package runs cover the after-robbery state where the owner's frames were seen.
 - One machine, one window size, saves of two of the owner's heroes (Aviendha and Ailrien), one rabbit; the rabbit's target is
   unreachable only in the first session of a process (not explained, [study](perf-correlation-4597.md#the-cause-of-the-stalls-4579));
-  after the fix its plans cost 24 ms and happen twice in ten minutes.
+  after the fix its two slow plans (34.5 and 23.6 ms) came during the settling and none in the 10 minutes of gameplay.
 - The owner's in-game check of #4579 and #4153 on a package built after #4630 stays theirs.
