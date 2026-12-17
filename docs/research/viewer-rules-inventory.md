@@ -292,6 +292,9 @@ the viewer's `ViewerHeroCastLive`, the kit's `QuestHeroCastLive`), and the AI ca
 now headless with no windowed stub (medians 2.6 s and 1.0 s freed). `ai-cast` (also asserts the script damage moved by #4751) and `cast` (pane, keys, cursor, queue, saves) are #4765; the missile, hold and trait rules, `spell-effects`, `trait-body`, `summon-*` and
 `created-scenery` are #4766.
 
+**S5 status, second slice (ARC-DEV-4765).** `ai-cast` (6.0 s median of 95 recorded passes) is headless: `QuestScenarioAiCastRealDataTests` asserts its observations over the kit, which now records the AI host's cast notices and how each missile ended. Not carried
+over: the status line's `AI:` text (the `ai` stage asserts it) and the NPC missile drawn (the hero's missile drawn by the same code is asserted by `cast`). The game-state half of `cast` is left for a later slice.
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move

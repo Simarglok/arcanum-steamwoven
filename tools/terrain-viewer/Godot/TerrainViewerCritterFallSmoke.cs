@@ -39,7 +39,7 @@ public partial class ViewerToolsApp
             .Where(c => c.Build.Combat is { Monstrous: true } && commands.ContainsKey(c.Row.Key) && c.Row.Scope == AreaScope.Core)
             .OrderBy(c => LifeRules.MaxHitPoints(c.Build.Combat!.Facts, 0)).ThenBy(c => c.Holder.Entity, StringComparer.Ordinal).ToArray();
         ForgetNpcPlacesForSmoke(session, map.RuntimeMap);
-        // ARC-DEV-293: an earlier stage of one run (ai-cast, ai, ai-follower) leaves its victim in a fight with the hero, and danger is session state: that animal would already be running at the hero
+        // ARC-DEV-293: an earlier stage of one run (ai, ai-follower) leaves its victim in a fight with the hero, and danger is session state: that animal would already be running at the hero
         // before the cast (and the stage counts the cells it runs after the click), so every animal starts calm.
         var inDanger = candidates.Count(c => session.QueryDanger(c.Holder.Entity).State != DangerState.None);
         CalmNpcsForSmoke(session, candidates.Select(c => c.Holder.Entity));

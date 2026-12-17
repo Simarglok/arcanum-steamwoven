@@ -35,6 +35,9 @@ public sealed partial class QuestWorld
     /// <summary>Every NPC and hero missile launched since the world opened (the run numbers).</summary>
     public List<int> MissileLaunches { get; } = [];
 
+    /// <summary>ARC-DEV-4765: how each missile ended since the world opened (the run, the caster object and the outcome).</summary>
+    public List<MissileFinished> MissileEnds { get; } = [];
+
     /// <summary>The missiles in flight.</summary>
     public int MissilesInFlight => _missiles?.Missiles.Count ?? 0;
 
@@ -148,7 +151,7 @@ public sealed partial class QuestWorld
     private AreaMissileHost Missiles()
     {
         if (_missiles is { } host && ReferenceEquals(host.Session, Session)) return host;
-        return _missiles = new(Session, _ => LineOfFireNow() is { } lines ? lines.Contains : null, id => id == SessionSpellCaster.Hero ? HeroCell : CellOf(id), _ => { });
+        return _missiles = new(Session, _ => LineOfFireNow() is { } lines ? lines.Contains : null, id => id == SessionSpellCaster.Hero ? HeroCell : CellOf(id), MissileEnds.Add);
     }
 
     private void Fly(SessionSpellCaster caster, string casterObject, CellCoord start, int run, int spell, string? target, SpellLocation tile, uint art)

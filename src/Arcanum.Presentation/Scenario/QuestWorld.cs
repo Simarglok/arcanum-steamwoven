@@ -139,7 +139,8 @@ public sealed partial class QuestWorld : IDisposable
         if (WorldAssembly.AdoptLoaded(inventory, null, session).Refusal != WorldAssembly.LoadRefusal.None) throw new InvalidOperationException("QUEST_INVENTORY"); // the viewer's load adoption (ARC-SCRIPT-4323)
         inventory.ReadCarriedRows(session); // ARC-DEV-354: the carried items whose row nothing handed over gives are read by identity from their origin map
         // ARC-SCRIPT-4351: the combat host reads the world's session at each use, as the viewer's reads its area session.
-        var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session);
+        // ARC-DEV-4765: and, as the viewer's CombatPrototype, an item with no object row (one the session made or added to an NPC) reads its prototype's fields.
+        var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session, prototype => current.Value?.Barter.Prototype(prototype));
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
         var hero = new DiagnosticGridActor { AreaOccupancy = () => current.Value?.PcOverlay.Pc(), AreaDead = key => current.Value?.PcOverlay.CritterDead(key) == true };
         // ARC-DEV-4551: and, as the viewer's (ARC-WORLD-073, ARC-WORLD-3897), its steps pass living critters outside combat mode (a kit hero is never in it).
@@ -428,8 +429,17 @@ public sealed partial class QuestWorld : IDisposable
         // With spells asked the notices are taken during a conversation too (an NPC's missile must fly, as in the viewer).
         if (_ai is not { } ai || Dialog.ConversationOpen && !_spellsAsked) return;
         foreach (var notice in ai.DrainNotices())
-            if (notice.Kind == AreaAiNoticeKind.Missile) LaunchNpcMissile(notice);
+            if (RecordCast(notice) && notice.Kind == AreaAiNoticeKind.Missile) LaunchNpcMissile(notice);
             else if (notice.Kind == AreaAiNoticeKind.Hit && !Dialog.ConversationOpen && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
+    }
+
+    /// <summary>ARC-DEV-4765: the AI host's cast, release, cast-end, missile and item-use notices since the world opened, as the viewer takes them (its cast counters are these).</summary>
+    public List<AreaAiNotice> CastNotices { get; } = [];
+
+    private bool RecordCast(AreaAiNotice notice)
+    {
+        if (notice.Kind is AreaAiNoticeKind.Cast or AreaAiNoticeKind.Release or AreaAiNoticeKind.CastEnd or AreaAiNoticeKind.Missile or AreaAiNoticeKind.ItemUse) CastNotices.Add(notice);
+        return true;
     }
 
     // The entered-cell notices of the AI host wait in the shared queue and run as the viewer's do (a carried companion named by its home map); they wait while a conversation is open.
