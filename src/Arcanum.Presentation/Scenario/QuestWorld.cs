@@ -183,8 +183,16 @@ public sealed partial class QuestWorld : IDisposable
         var aiHooks = WorldAssembly.ScriptAi(() => _ai); // ARC-SCRIPT-4292: the viewer's own AI-forwarding hooks
         var world = new AreaScriptWorld(() => HeroCell, _ => false, _ => null, () => null,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything (the viewer's KillByScript, CanKillByScript): a death with no killer through the session's life domain.
-            Kill: obj => WorldAssembly.Killed(WorldAssembly.KillByScript(Session, map, obj, ScriptKillBuild(Combat, Session))),
-            CanKill: obj => WorldAssembly.CanKillByScript(map, obj, ScriptKillBuild(Combat, Session)),
+            Kill: obj => ScriptWrites.Kill(obj),
+            CanKill: obj => ScriptWrites.CanKill(obj),
+            // ARC-DEV-4751: a script's damage, heals, vitals and transform percentages are the shared AreaScriptCritterWrites, as the viewer's.
+            ScriptDamage: (victim, amount, type, unresistable) => ScriptWrites.Damage(victim, amount, type, unresistable),
+            ScriptHeal: (victim, amount) => ScriptWrites.HealHitPoints(victim, amount),
+            ScriptDamageAsk: code => ScriptHooks.TakingDamageGoesOn(code, null),
+            HealFatigue: (obj, amount) => ScriptWrites.HealFatigue(obj, amount),
+            ScriptHealLife: (victim, fatigue, poison) => ScriptWrites.HealLife(victim, fatigue, poison),
+            Vitals: npc => ScriptWrites.Vitals(npc),
+            CarryVitals: (entity, hitPointPercent, fatiguePercent) => ScriptWrites.CarryTransformVitals(Session, entity, hitPointPercent, fatiguePercent),
             MapArea: () => _mapArea, StartMapAreaAt: cell => _worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(_worldMap.Data, Area.Snapshot.Sectors, cell),
             Companions: () => _bodies?.ScriptRows() ?? [],
             CreatedRow: entity => _created?.Row(new SessionMapId(MapNumber), entity), // ARC-SCRIPT-4626: the viewer's CreatedCrittersRow
@@ -220,6 +228,7 @@ public sealed partial class QuestWorld : IDisposable
         session.DyingScript = request => DyingGoesOn(request);
         WorldAssembly.LinkNpcLives(session, () => Combat); // ARC-WORLD-4665
         session.DangerHookScript = hook => RunDangerHook(hook);
+        BindScriptHooks(session);
         // The viewer's SpellCasterForEvents: a timed spell event runs through the cast host, built for it when the session holds runs (a scenario that asked for spells).
         Driver = AreaFrameDriver.Create(session, Events, () => _spellsAsked && (Session.QuerySpellRuns().Count > 0 || _spells is not null) ? SpellCaster : null);
         // ARC-SCRIPT-017: every tile and sector script the hero enters runs on the session the same way.
@@ -332,7 +341,7 @@ public sealed partial class QuestWorld : IDisposable
         var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
-        var scene = WithSpells(WithKnockdown(WithProjectiles(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat))));
+        var scene = WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat)))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
         return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
