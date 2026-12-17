@@ -269,6 +269,8 @@ and route NPCs needed no move (the AI host already decides). Medians 3.7 s and 2
 
 **S4 status, fifth slice (ARC-DEV-4751, script writes on a critter).** A script's damage and its aftermath (armour wear, a follower's near-death line), the heals of hit points, fatigue and poison, the kill, the vitals and the transform percentages are `AreaScriptCritterWrites` in `Arcanum.World` with headless tests (`AreaScriptCritterWritesTests`); the quest kit runs them and the hooks of the fourth slice (`QuestScenarioScriptHooksRealDataTests`). No windowed stage was retired (the smoke stages that write through them also draw).
 
+**S4 status, sixth slice (ARC-DEV-4742, AI fight and follower stages).** The game state of `ai` and `ai-follower` is headless ([quest scenarios](../workflow/quest-scenarios.md)); the attacker click (`AreaHeroAttackerClick`) and the followers' barks (`AreaFollowerSpeech`) moved into `Arcanum.World`, the hero's pushed step (`AreaHeroPush`) into `Arcanum.Presentation`. Both stages stay as drawing stubs.
+
 **S8 status, slice S8a (ARC-DEV-4424, sleep and clock order).** The stage mapping: `sleep`, `bed` and `bed-blow` read the rest and the bed, `hover`, `floaters`,
 `life` and the level-up messages (inside `map`) the messages and hover decisions, which are #4749. The sleep and rest order (open decision, bed script and seat, press, hour
 steps, stop) is `AreaRestFlow` over `IAreaRestLive`, and the order of a frame's clock work is `AreaClockOrder` over `IAreaClockLive`, both in `Arcanum.World`, called by the

@@ -139,7 +139,7 @@ public sealed partial class QuestWorld : IDisposable
         if (WorldAssembly.AdoptLoaded(inventory, null, session).Refusal != WorldAssembly.LoadRefusal.None) throw new InvalidOperationException("QUEST_INVENTORY"); // the viewer's load adoption (ARC-SCRIPT-4323)
         inventory.ReadCarriedRows(session); // ARC-DEV-354: the carried items whose row nothing handed over gives are read by identity from their origin map
         // ARC-SCRIPT-4351: the combat host reads the world's session at each use, as the viewer's reads its area session.
-        var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session);
+        var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session, prototype => prototypes.Fields(prototype)); // ARC-DEV-4742: a made item's fields, as the viewer's host reads them
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
         var hero = new DiagnosticGridActor { AreaOccupancy = () => current.Value?.PcOverlay.Pc(), AreaDead = key => current.Value?.PcOverlay.CritterDead(key) == true };
         // ARC-DEV-4551: and, as the viewer's (ARC-WORLD-073, ARC-WORLD-3897), its steps pass living critters outside combat mode (a kit hero is never in it).
@@ -302,7 +302,7 @@ public sealed partial class QuestWorld : IDisposable
     private void RegisterAiFrame()
     {
         Driver.Frame.Register(new AreaAiFrameParticipant(() => _ai));
-        Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), missiles: () => _missiles, projectiles: ProjectileHostNow, hero: () => Actions.Runs);
+        Driver.Frame.GoalSteps = new AreaGoalStepRouter(() => _doors, new AreaAiGoalSteps(() => _ai), missiles: () => _missiles, projectiles: ProjectileHostNow, hero: () => Actions.Runs, knockbacks: () => _knockbacks);
     }
 
     internal AreaAiHost? AiOrNull => _ai;
@@ -358,7 +358,7 @@ public sealed partial class QuestWorld : IDisposable
         var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
-        var scene = WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat)))));
+        var scene = WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat))))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
         return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
@@ -371,6 +371,8 @@ public sealed partial class QuestWorld : IDisposable
         host.ProjectileEnds = end => ProjectileHostNow().EndNodes(end);
         host.HeroEnds = end => Actions.Runs.EndNodes(end);
         host.MissileEnds = end => _missiles?.EndNodes(end);
+        host.KnockbackEnds = end => _knockbacks?.EndNodes(end);
+        host.FollowerSpeaks = SayFollowerLine;
     }
 
     private sealed class KitAiSceneLive(QuestWorld world) : IAiSceneLive
@@ -431,13 +433,17 @@ public sealed partial class QuestWorld : IDisposable
 
     private readonly HashSet<(string Attacker, string Target)> _hitPairs = [];
 
+    /// <summary>ARC-DEV-4742: every fidget and skill attempt the AI host told of since the world opened.</summary>
+    public List<AreaAiNotice> AiActs { get; } = [];
+
     // What the AI host tells the viewer, as events: the first hit of each attacker on each target (named as the events name them), which a fight scenario compares (every blow would be hundreds of events).
     private void DrainNotices()
     {
         // With spells asked the notices are taken during a conversation too (an NPC's missile must fly, as in the viewer).
         if (_ai is not { } ai || Dialog.ConversationOpen && !_spellsAsked) return;
         foreach (var notice in ai.DrainNotices())
-            if (notice.Kind == AreaAiNoticeKind.Missile) LaunchNpcMissile(notice);
+            if (notice.Kind is AreaAiNoticeKind.Fidget or AreaAiNoticeKind.Skill) AiActs.Add(notice);
+            else if (notice.Kind == AreaAiNoticeKind.Missile) LaunchNpcMissile(notice);
             else if (notice.Kind == AreaAiNoticeKind.Hit && !Dialog.ConversationOpen && _hitPairs.Add((ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)))) Note(new("first-hit", ScriptOf(notice.Npc), notice.Target is null ? "-" : ScriptOf(notice.Target)));
     }
 
