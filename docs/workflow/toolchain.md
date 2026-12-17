@@ -1400,7 +1400,7 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   `Godot.DisposablesTracker.UnregisterDisposable` after a fatal `System.AccessViolationException`), as `handle_crash:
   Program crashed with signal 11` and exit `-6`. It was seen once in a `pr --auto` run on the cave stage (#2405 merge,
   2026-11-16), then reproduced: the cave stage (`./arcanum smoke map "crash site cave" --stages tile-ghost,route-barrel,
-  grenade`) alone passed 10 of 10, and with four such loops running at once it crashed in 5 of 16 runs, then in 3 of
+  grenade`; `route-barrel` is retired since ARC-DEV-4551) alone passed 10 of 10, and with four such loops running at once it crashed in 5 of 16 runs, then in 3 of
   16 and 3 of 10 in later batches (at different points of the stage, from 26 s to 80 s in; the stage's checks are not at
   fault). The line `The caller thread can't call the function propagate_notification() on this node` that precedes the
   crash comes from the engine's crash handler (the crash handler line follows it in every such log, and the backtrace of the crashing
