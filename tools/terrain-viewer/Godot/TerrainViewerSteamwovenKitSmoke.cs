@@ -1480,19 +1480,17 @@ public partial class ViewerToolsApp
                     RequireDividerPlaces(tag, "barter window", require);
                     RequireBarterHolderPlaces(tag, "barter window", follower: AreaBarterArtLayout.CycleShown(frame!.BarterFrame?.Background ?? AreaBarterArtLayout.BarterArt), require);
                     await CaptureHudAsync("steamwoven-" + tag + "-barter-window", frames);
-                    // ARC-UI-4716: the follower's art 825 keeps the name's studs and takes no frame (its own plate stands there).
-                    if (frame!.BarterFrame is { Background: AreaBarterArtLayout.BarterArt } plain)
+                    // ARC-UI-4716: the follower's art 825 keeps the name's studs, takes no flat frame and draws its own plate with the two socket rings. The window is drawn again as the follower's, so the kit window and its parts follow.
+                    if (_barterPanel!.ArtForSelfTest is { Frame.Background: AreaBarterArtLayout.BarterArt } plain && _barterPanel.View is { } barterShown)
                     {
-                        // The kit window is the follower's too (its parts are the ones resident), and the frame draws over it.
-                        _smokeKitBackdrop = (SteamwovenBackdropFamily.Inventory, SteamwovenKitWindow.BarterFollower);
-                        await frames(3);
+                        _barterPanel.Render(barterShown, null, (plain.Inventory, plain.Frame with { Background = AreaBarterArtLayout.FollowerArt }));
+                        await frames(4);
                         AreaKitFixtures.ResetForSelfTest();
-                        frame.SetBarter(plain with { Background = AreaBarterArtLayout.FollowerArt });
+                        frame!.QueueRedraw();
                         await frames(2);
                         RequireBarterHolderPlaces(tag, "follower barter window", follower: true, require);
-                        _smokeKitBackdrop = null;
-                        frame.SetBarter(plain);
-                        await frames(3);
+                        _barterPanel.Render(barterShown, null, plain);
+                        await frames(4);
                     }
                     CloseBarterByPlayer(); await frames(3);
                     require(!BarterOpen && frame!.KitBackdrop is null, $"[{tag}] closing the barter window drops the kit background from its frame");
