@@ -26,7 +26,7 @@ Every B-id not in the tables above is closed. A code in brackets was a part of t
   headless scenario `QuestScenarioAiReactRealDataTests` since ARC-DEV-4420); B09 ARC-DEV-116 (ARC-DEV-155, stage `follower-home`); B10 ARC-DEV-325 (ARC-DEV-291, stage `save-resume`).
 - **Goals, spells, projectiles:** B11 ARC-DEV-302, ARC-DEV-303, ARC-DEV-304 (read ARC-DEV-188, ARC-DEV-301, ARC-DEV-331);
   B12 ARC-DEV-327 (ARC-DEV-250, stage `cast-multi`; the rest is the original's rule); B13 ARC-DEV-248 (ARC-DEV-137, stage
-  `critter-fall`); B14 ARC-DEV-259 (ARC-DEV-140, ARC-DEV-249, stage `grenade`); B15 ARC-DEV-138 (stage `door-close`).
+  `critter-fall`); B14 ARC-DEV-259 (ARC-DEV-140, ARC-DEV-249, `QuestScenarioGrenadeRealDataTests` since ARC-DEV-4754); B15 ARC-DEV-138 (stage `door-close`).
 - **Change of place:** B16 ARC-DEV-204.
 - **Scripts and dialogs:** B17 ARC-DEV-171; B18 ARC-DEV-326; B19 ARC-DEV-178; B20 ARC-DEV-298 (the ghost's drawing: B53);
   B21 ARC-DEV-309, ARC-DEV-312 (the refusal is the original's rule, gate flag 2365); B22 ARC-DEV-205; B23 ARC-DEV-157,
