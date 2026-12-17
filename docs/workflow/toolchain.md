@@ -4,7 +4,7 @@ Configuration is authoritative: [global.json](../../global.json) pins .NET SDK `
 
 The player's local HD interface pack (staging build, diff-only update, backup, rollback) has its own page: [HD pack workflow](hd-pack.md) (ARC-DEV-329, `tools/hd_pack/hd_pack.py`; tests `python3 -B -m unittest tools.hd_pack.test_hd_pack`).
 The Steamwoven kit manifest (ARC-DEV-2454, `tools/steamwoven_ui/kit.json`, made from the [census](../ui/steamwoven-interface-census.md) by `python3 -B tools/steamwoven_ui/build_kit.py`, `--check` fails on drift) is validated by `python3 -B tools/steamwoven_ui/kit_check.py` (`KIT CHECK PASS`); tests `python3 -B -m unittest tools.steamwoven_ui.test_kit_check`. These three are task checks, run by a change to the manifest, the census tables or these tools, and are not in the root check list. It holds identifiers, sizes and verdicts only, never pixels.
-The Steamwoven context tone check (ARC-RES-2455, `tools/steamwoven_ui/tone_check.py`, [SWI-GEN-9](../ui/steamwoven-interface-trd.md); masks `tools/steamwoven_ui/prompts/tone_masks.json`) is standard library only: `python3 -B tools/steamwoven_ui/tone_check.py batch --originals local/steamwoven-ui/refs --results local/steamwoven-ui/outbox/style-anchors-contexts` (about 5 s per screen; exit 1 = a region over a limit) and `... fit SCREEN ORIGINAL RESULT OUTPUT --material paper`; tests `python3 -B -m unittest tools.steamwoven_ui.test_tone_check` (about 55 s, a task check, not in `run_tests.py`). The glyph tools (ARC-UI-3058, standard library only; [what they do](../ui/steamwoven-kit-pilot.md)): `tools/steamwoven_ui/glyph_cells.py mask|cells|plate` draws a button glyph by rule from the original's frame and the kit plate with a soft shadow, `glyph_tone.py measure|fit|report` fits the tone; their synthetic-image tests are in `run_tests.py` (`test_steamwoven_glyph_cells.py`, `test_steamwoven_glyph_tone.py`).
+The Steamwoven context tone check (ARC-RES-2455, `tools/steamwoven_ui/tone_check.py`, [SWI-GEN-9](../ui/steamwoven-interface-trd.md); masks `tools/steamwoven_ui/prompts/tone_masks.json`) is standard library only: `python3 -B tools/steamwoven_ui/tone_check.py batch --originals local/steamwoven-ui/refs --results local/steamwoven-ui/outbox/style-anchors-contexts` (about 5 s per screen; exit 1 = a region over a limit) and `... fit SCREEN ORIGINAL RESULT OUTPUT --material paper`; tests `python3 -B -m unittest tools.steamwoven_ui.test_tone_check` (about 55 s, also in the batched `run_tests.py` set). The glyph tools (ARC-UI-3058, standard library only; [what they do](../ui/steamwoven-kit-pilot.md)): `tools/steamwoven_ui/glyph_cells.py mask|cells|plate` draws a button glyph by rule from the original's frame and the kit plate with a soft shadow, `glyph_tone.py measure|fit|report` fits the tone; their synthetic-image tests are in `run_tests.py`.
 The Steamwoven material cut-outs and tiles (ARC-RES-2455, `tools/steamwoven_ui/cutouts.py`, [SWI-GEN-10](../ui/steamwoven-interface-trd.md); list `tools/steamwoven_ui/prompts/cutouts.json`) are standard library only: `check`, `cut` (the cut-outs, the context crop of each small one, the provenance record), `tiles-inbox` (then `codex_batch.py run style-anchors-tiles`) and `tile-check`; tests `python3 -B -m unittest tools.steamwoven_ui.test_cutouts` (task check, under a second).
 The Steamwoven kit assembly tool (ARC-DEV-2972, `tools/steamwoven_ui/assemble.py`, [page](../ui/steamwoven-kit-assembly.md)) is standard library only; its tests `python3 -B -m unittest tools.steamwoven_ui.test_assemble` also run in the batched `tools/local_dev/run_tests.py`. Its sibling `tools/steamwoven_ui/pack_plan.py` (ARC-UI-3077, standard library only, tests `python3 -B -m unittest tools.steamwoven_ui.test_pack_plan`, batched the same way) writes the pack importer's plan and alpha masks from the assembled frames ([workflow](hd-pack.md#kit-assembled-frames-in-the-pack-arc-ui-3077)).
 The Steamwoven kit fit tool (ARC-DEV-2459, `tools/steamwoven_ui/fit.py`, [section](#steamwoven-kit-fit-arc-dev-2459)) is standard library only; its tests `python3 -B -m unittest tools.steamwoven_ui.test_fit` (about 5 s) also run in the batched `tools/local_dev/run_tests.py`.
@@ -427,9 +427,9 @@ history held about 500 runs of such copies of one template).
   with the stage order. Until then the stage may fail once without a regression and is named in the PR, not investigated.
   Since ARC-DEV-4734 the stage is retired: its observation is `QuestScenarioNpcDoorRealDataTests` (headless, no Godot process,
   so a teardown crash cannot fail it); the note stays for the record of the flake.
-- **Targets of the combat stages (ARC-DEV-089).** The stages that fight an NPC (`attack` in `map`, `cast`, `turn-based`, `ai`) do not take the
+- **Targets of the combat stages (ARC-DEV-089).** The stages that fight an NPC (`attack` in `map`, `cast`, `ai`) do not take the
   map's weakest NPC blindly: they take the first one (weakest first, at most 24 tried) the hero can stand next to and, with the hero placed there,
-  see (`AreaSmokeFightableStartAsync`: a roof-covered or walled-in NPC is skipped; a stage that also places the hero next to the NPC, `turn-based`, needs a pickable pixel from that adjacent cell too, ARC-UI-1425), and print `NO-TARGET` when none is, which the battery tolerates (so a regression that hides every target shows only in a `--stages` run, which reports the stage as not run; a limit). A stage
+  see (`AreaSmokeFightableStartAsync`: a roof-covered or walled-in NPC is skipped), and print `NO-TARGET` when none is, which the battery tolerates (so a regression that hides every target shows only in a `--stages` run, which reports the stage as not run; a limit). A stage
   whose content is the Crash Site's (`wreck`, `altar`: Virgil's home and a script tile) prints `NONE` in any other window, not a failure; asked for with
   `--stages` on such a window the runner reports it as not run. `ai-follower` takes the first speaker of the map that can heal with the skill and fight (not undead, mechanical, invulnerable or nigh-invulnerable: the original's heal skill check and danger setter refuse those, ARC-DEV-129) and prints `NO-FOLLOWER` when there is none (the unlit mine `bessietoonesmine-fixed` has only an undead, invulnerable speaker), which a `--stages` run reports as not run. Its last part (ARC-AI-1622) force-joins the first living NPC without a dialog script that has combat values (what Dominate Will does) and requires it to be a group companion the AI host runs that walks up to the hero; it prints `ARC-AI-1622 native-smoke ai-led-npc NONE` when the map has no such NPC. The AI stages put the hero's life back at their end, a dead hero resurrected, so a stage after them never starts with a dead hero. The viewer's `HoverPointAsync` scans only the screen rectangle of the body (its T0 command and the moving command drawn for it).
 - **The Crash Site smoke** is the viewer's pinned Crash Site exterior regression (`--mode area` without
@@ -1099,6 +1099,12 @@ after the freeze. The rules that follow keep a lane's builds from leaving proces
   Roslyn `VBCSCompiler`, about 1 GB and shared by every worktree); a Godot run's own C# build inherits them.
   [`Directory.Build.rsp`](../../Directory.Build.rsp) adds `-nodeReuse:false` to every MSBuild-based `dotnet` command (build,
   test, restore, publish) in this repository, queued or not.
+- **Nothing left of the run's group** (ARC-DEV-3774). A command that ends by itself, also one that dies by a signal
+  (a `SIGBUS` of the runtime, [#3134](https://github.com/Simarglok/arcanum-steamwoven/issues/3134)), can leave its MSBuild
+  worker nodes running; they are in the process group of the run. Before the run gives up its place, the wrapper gives
+  what is left of that group 2 s to end, then stops it (SIGTERM, SIGKILL 10 s later) with a
+  `note: ... stopping what the command left` line. No other group is signalled. So a process that must outlive its run
+  starts in a session of its own. A wrapper killed with SIGKILL during its command does none of this.
 - **Cleanup after the run.** When a `dotnet` run ends and no other `dotnet` run holds a place, the wrapper runs
   `dotnet build-server shutdown` with the pinned SDK (`DOTNET_ROOT`, from the repository's folder), which stops
   servers left by commands outside the queue. It runs after the run's PASS/FAIL line is printed, and a failure is only a note
@@ -1401,7 +1407,7 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   `Godot.DisposablesTracker.UnregisterDisposable` after a fatal `System.AccessViolationException`), as `handle_crash:
   Program crashed with signal 11` and exit `-6`. It was seen once in a `pr --auto` run on the cave stage (#2405 merge,
   2026-11-16), then reproduced: the cave stage (`./arcanum smoke map "crash site cave" --stages tile-ghost,route-barrel,
-  grenade`; `route-barrel` is retired since ARC-DEV-4551) alone passed 10 of 10, and with four such loops running at once it crashed in 5 of 16 runs, then in 3 of
+  grenade`; `route-barrel` is retired since ARC-DEV-4551, `grenade` since ARC-DEV-4754) alone passed 10 of 10, and with four such loops running at once it crashed in 5 of 16 runs, then in 3 of
   16 and 3 of 10 in later batches (at different points of the stage, from 26 s to 80 s in; the stage's checks are not at
   fault). The line `The caller thread can't call the function propagate_notification() on this node` that precedes the
   crash comes from the engine's crash handler (the crash handler line follows it in every such log, and the backtrace of the crashing
@@ -1435,13 +1441,15 @@ wrapper runs).
 
 ## All launcher tests in one command (ARC-DEV-1565, ARC-DEV-2225)
 
-`python3 -B tools/local_dev/run_tests.py` from the repository root runs every `tools/local_dev/test_*.py` module, one process per
-module, four at a time (`--jobs N`; module names after the options run only those, `test_run_queue` or
-`tools.local_dev.test_run_queue`). It is quiet: one line per module, the whole output of a failing one, the last line
+`python3 -B tools/local_dev/run_tests.py` from the repository root runs every `tools/local_dev/test_*.py` and
+`tools/steamwoven_ui/test_*.py` module and `tools/research/audio_resource_probe_tests.py` (ARC-DEV-3388; a new test file in those
+two folders needs no shim or list), one process per module, four at a time (`--jobs N`; module names after the options run only
+those, `test_run_queue` or `tools.local_dev.test_run_queue`). The numpy, scipy and Pillow tests (`VENV_MODULES` in the runner)
+run in the private venv of `tools/steamwoven_ui/schematic.py`, made from its lock on first use (needs the network then; a failed
+install fails the run). Tests of other `tools/` folders are not in this batch. It is quiet: one line per module, the whole output of a failing one, the last line
 `LOCAL_DEV TESTS PASS|FAIL`, exit 1 when any module failed. The modules are independent (each makes its own temp folders and
-queue home), which is why the pool is safe; one serial `python3 -B -m unittest discover -s tools/local_dev -t . -p 'test_*.py'`
-(`-t .` names the modules `tools.local_dev.test_*`, which their imports need) runs the same tests in about 250 s, the pool in
-about 90 s (the slowest module, `test_run_queue`, is the limit). The per-module commands above stay the quick way to run one.
+queue home), which is why the pool is safe; the pool takes about 170 s
+(measured with 99 modules; the slowest module, `test_run_queue`, is the limit, and the slow modules start first). The per-module commands above stay the quick way to run one.
 The `test_run_queue` tests that need a run to hold its place while others queue (ARC-DEV-2254, issue #2254: under load the
 fixed-length runs ended before the waiters registered) holds that run with `held()` until `release()` instead of timing it, so a
 loaded Mac cannot fail them; a new test of that kind does the same.
@@ -1455,7 +1463,7 @@ smoke runner, the queue tests and the self-test reached `main` while no PR ran t
 `./arcanum run --kind dotnet -- sh -c '... && python3 -B tools/local_dev/run_tests.py'` step and passes inside it (a test that
 calls `smoke.run` clears the queue ticket variable, the guard itself stays). The smoke self-test cannot be nested in
 `./arcanum run` (`smoke` refuses a ticket variable; each smoke takes its own `quick` place and checks its own start), so it is a
-second command beside the batch. Added time per PR: about 90 s for the tests and about 15 s for the self-test (plus the viewer
+second command beside the batch. Added time per PR: about 3 min for the tests and about 15 s for the self-test (plus the viewer
 build when the checkout has none). A new `tools/local_dev` test that waits for fixed seconds must be made fast (hold and release
 instead of sleeping) or the PR says why it is slow. The daily build runs its own copy of the root checks
 ([packaging, step 3](packaging.md#daily-package-build-arc-dev-062)), these two included (ARC-DEV-2237; `run_tests.py` as an
@@ -1615,6 +1623,8 @@ checkout, never git.
   other pixel is the exact area average of the master pixels it covers in integer weights, taken in linear light (16-bit table) with premultiplied alpha, so no dark fringe and no
   colour from transparent pixels; a fully transparent result has colour 0 (not at x1, which is the master unchanged). Two runs give identical bytes. Speed: pure Python, under a minute for all four sets of one 2880 x 2160 master (a full-screen plate); a
   second bake reuses what is unchanged.
+- **A part's own step picture** (ARC-UI-4405): `masters/steps/<step>/<part id>.png` at exactly the baked size, with `<part id>.json` beside it (`{"master_sha256": ..., "bake_version": ...}`), replaces the area average for that step; files under `steps/` are not masters (copy and back them up with the masters). A picture of another master or bake version, of another size or without its record is an error, and a changed or removed picture is rebaked and counts as not installed until it is. Only `hardware_kit.py rule` writes them (the whole lens rings' grain).
+- **Delivering the lens rings' grain** (ARC-UI-4405): the pictures are local, so merging the code changes no kit. After the merge, from the merged code, with a copy of the two masters, their provenance and the six baked files kept as a backup: `python3 -B tools/steamwoven_ui/hardware_kit.py rule --only hardware.lens_ring,hardware.lens_ring_filled` (both rings; the masters stay the same bytes), then `python3 -B tools/steamwoven_ui/kit_install.py`, then `python3 -B tools/steamwoven_ui/ring_grain.py delivered`, which passes only when both rings' manifest entries at x2-3, x1-2 and x1-3 carry `step_picture_sha256`. Without the `rule` step `kit_install.py` passes and the rings stay the plain area average. `ring_grain.py measure MASTER STEP...` gives the grain per quarter (method in the tool's doc).
 - **Checks** against `kit.json`: the id must be a manifest part and a master of `units` size basis must have the manifest size (`provisional` only warns; `--no-kit` skips this for scratch masters).
 
 ```sh
@@ -1921,7 +1931,7 @@ $SCHEM_PY -B tools/steamwoven_ui/tab_render_check.py CAPTURE.png --masters DIR -
 $SCHEM_PY -B tools/steamwoven_ui/tab_fit.py --captures DIR --prefix c-hud-steamwoven-kit-2560x1440 --masters DIR --size 2560x1440 [--json OUT]   # every tab and state: ring and dome against the socket, glyph against dome, pressed and hover shift against the original's
 ```
 
-A candidate set is baked from a copy of the accepted `masters/` plus the candidates (`kit_install.py --masters ... --out local/steamwoven-ui/work/ARC-UI-4488/baked`) and shown with `ARC_STEAMWOVEN_KIT` and `ARC_STEAMWOVEN_KIT_LOOK` (the baked set and its step); nothing goes into the shared `masters/` and `baked/` before the owner's OK. The kit smoke (`bar` stage) captures the three tabs idle, hovered, pressed and the page's own tab (`...-faces-tabs-idle-kit.png`, `...-faces-tab34-hover-kit.png`, `...-faces-tab34-pressed-kit.png`, `...-faces-tabs-selected-tech-kit.png`). Tests: `python3 -B -m unittest tools.steamwoven_ui.test_sheet_tab_kit tools.steamwoven_ui.test_centring_check` (a few seconds, `test_steamwoven_sheet_tab_kit` in the batched `tools/local_dev/run_tests.py`) and `$SCHEM_PY -B -m unittest tools.steamwoven_ui.test_tab_render_check`.
+A candidate set is baked from a copy of the accepted `masters/` plus the candidates (`kit_install.py --masters ... --out local/steamwoven-ui/work/ARC-UI-4488/baked`) and shown with `ARC_STEAMWOVEN_KIT` and `ARC_STEAMWOVEN_KIT_LOOK` (the baked set and its step); nothing goes into the shared `masters/` and `baked/` before the owner's OK. The kit smoke (`bar` stage) captures the three tabs idle, hovered, pressed and the page's own tab (`...-faces-tabs-idle-kit.png`, `...-faces-tab34-hover-kit.png`, `...-faces-tab34-pressed-kit.png`, `...-faces-tabs-selected-tech-kit.png`). Tests: `python3 -B -m unittest tools.steamwoven_ui.test_sheet_tab_kit tools.steamwoven_ui.test_centring_check` (a few seconds, also in the batched `tools/local_dev/run_tests.py`) and `$SCHEM_PY -B -m unittest tools.steamwoven_ui.test_tab_render_check`.
 
 ## Steamwoven parchment boxes, batch B-BUTTONS slice 5 (ARC-UI-3205)
 

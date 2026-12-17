@@ -1,0 +1,488 @@
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+
+namespace Arcanum.World;
+
+/// <summary>What the hero runs this moment, as far as the round and the right release need it.</summary>
+public readonly record struct AreaHeroActionFacts(bool Settled, bool Attacking, bool Casting, bool StickHeld, bool Turning, bool Walking)
+{
+    /// <summary>The hero runs no action: settled, no walk, attack, cast, turn (goal 53) or held stick.</summary>
+    public bool Idle => Settled && !Attacking && !Casting && !StickHeld && !Turning && !Walking;
+}
+
+/// <summary>ARC-DEV-4726: what the hero's combat mode and turn-based round ask of their host (the viewer and the quest kit).</summary>
+public interface IHeroCombatLive
+{
+    /// <summary>The session, or null without one.</summary>
+    GameSessionOwner? Session { get; }
+    /// <summary>An AREA map is shown, so combat mode and rounds exist.</summary>
+    bool Active { get; }
+    /// <summary>The hero's AREA grid, or null when the hero is not drawn on one.</summary>
+    AreaGridSession? Grid { get; }
+    /// <summary>A combat host reads the critters' values.</summary>
+    bool HasCombat { get; }
+    /// <summary>The shown map's runtime number.</summary>
+    int Map { get; }
+    /// <summary>The companions of the shown map at their live world cells.</summary>
+    IEnumerable<(string Entity, CellCoord World)> Companions();
+    /// <summary>The original's turn-based setting.</summary>
+    bool TurnBasedSetting { get; set; }
+    /// <summary>The setting is kept as the player's preference.</summary>
+    void SaveTurnBasedSetting(bool value);
+    /// <summary>The round's world for a session call.</summary>
+    ISessionCombatWorld World();
+    /// <summary>The map's AI host; asking may build it (and revise the session). Null without one.</summary>
+    AreaAiHost? Ai();
+    /// <summary>The exit gate's facts (0x4B3D90).</summary>
+    SessionCombatExit CombatExit();
+    /// <summary>What the hero runs now.</summary>
+    AreaHeroActionFacts Action();
+    /// <summary>An attack plays that keeps the hero from switching the turn-based setting.</summary>
+    bool AttackPlaying { get; }
+    /// <summary>A cast goal plays.</summary>
+    bool Casting { get; }
+    /// <summary>The hero is falling, down or getting up.</summary>
+    bool Lying { get; }
+    /// <summary>The hero holds its idle fidget.</summary>
+    bool Fidgeting { get; }
+    /// <summary>A real-time frame step fires the turn-based event.</summary>
+    bool HasFrameSource { get; }
+    /// <summary>A transfer, reset or reload waits, so the frame is not stepped.</summary>
+    bool FramePending { get; }
+    void CancelAttack(string why);
+    /// <summary>A round began: the hero's walk and approaches end.</summary>
+    void InterruptForRound();
+    /// <summary>The hero's walk ends with <paramref name="reason"/>.</summary>
+    void StopRoute(string reason);
+    /// <summary>The hero's stored location is <paramref name="cell"/> (a chart cell).</summary>
+    void WriteHeroLocation(CellCoord cell);
+    /// <summary>One action-point charge of the hero.</summary>
+    void Charged(string what, int cost, AreaHeroCharge charge);
+    void TurnBasedNotice(string text);
+    void CombatModeNotice(string text);
+    /// <summary>A run step in combat mode took the last fatigue: the rest of the move walks.</summary>
+    void OutOfFatigue();
+    /// <summary>The right release ended prowling (or was refused: <paramref name="failure"/>).</summary>
+    void ConcealmentLeft(GameSessionFailure? failure);
+    /// <summary>The right release's tail (RR5): the hero's runs are interrupted and it turns toward <paramref name="pointer"/>.</summary>
+    HeroRequestResult StopHero(CellCoord? pointer);
+    void Refresh();
+    void Log(string line);
+    void LogRound(IReadOnlyList<SessionCombatEvent> events);
+}
+
+/// <summary>
+/// ARC-DEV-4726: the hero's combat mode (ARC-COMBAT-004, -022) and turn-based round (ARC-COMBAT-020) over the session's combat domain (ARC-COMBAT-003), moved out of the viewer; Godot-free.
+/// The host reads keys, the pointer and the guards on who owns input; this class holds what they decide.
+/// </summary>
+public sealed class AreaHeroCombatHost
+{
+    private readonly IHeroCombatLive _live;
+    private readonly AreaSectorEntries _sectorEntries = new();
+    private int? _sectorEntriesMap;
+    private long _seenSubturns = -1;
+    // Run steps of the current move in combat mode (the source counts them per move goal).
+    private int _combatRunSteps;
+    // The session's refused requests for the turn-based event already answered by a frame pass, and the session they were counted in.
+    private long _seenTurnBasedRefusals;
+    private WeakReference<GameSessionOwner>? _seenRefusalsOf;
+
+    public AreaHeroCombatHost(IHeroCombatLive live) => _live = live ?? throw new ArgumentNullException(nameof(live));
+
+    /// <summary>When the hero and the companions entered their sectors, for the round's scan order.</summary>
+    public AreaSectorEntries SectorEntries => _sectorEntries;
+
+    public bool HeroInCombatMode => _live.Session is { } session && session.QueryHero() is not null && session.QueryCombatMode(SessionCombatant.Hero);
+
+    /// <summary>A turn-based round runs on an AREA map.</summary>
+    public bool InRound => _live.Active && _live.Session?.QueryCombatRound() is not null;
+
+    /// <summary>ARC-COMBAT-020: a world press waits, for another participant holds the turn.</summary>
+    public bool AnotherHasTheTurn => InRound && _live.Session?.QueryCombatRound() is { Actor.IsHero: false };
+
+    public bool HeroIdle => _live.Grid is not null && _live.Action().Idle;
+
+    /// <summary>The combat-mode context of every toggle: the turn-based setting and the round's world. A round that runs is ended by
+    /// leaving whatever the host can scan (leaving needs no world).</summary>
+    public SessionCombatModeContext Context() => _live.TurnBasedSetting && _live.HasCombat && _live.Grid is not null
+        ? new() { TurnBased = true, World = _live.World() }
+        : _live.Session?.QueryCombatRound() is not null ? new() { TurnBased = true } : SessionCombatModeContext.RealTime;
+
+    // ---- the pending cost ----
+
+    /// <summary>ARC-UI-1114 (CH4): the action-point cost the last check stored, which the lamps show against the points.</summary>
+    public int PendingCost { get; private set; }
+
+    /// <summary>A subturn start clears the pending cost (the original's subturn start runs the action-point check with 0, CH4); called before any read or write of the pending cost of <paramref name="round"/>.</summary>
+    public void NoteSubturn(SessionCombatRound round)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        if (round.SubturnStarts == _seenSubturns) return;
+        _seenSubturns = round.SubturnStarts;
+        PendingCost = 0;
+    }
+
+    /// <summary>An action-point check of <paramref name="round"/> stores <paramref name="cost"/> as the pending one (a hover preview's, or a charge's).</summary>
+    public void StorePendingCost(SessionCombatRound? round, int cost)
+    {
+        if (round is not null) NoteSubturn(round);
+        PendingCost = cost;
+    }
+
+    /// <summary>The end of a round and a replaced session start afresh (the original's load resets the pending cost).</summary>
+    public void ResetPendingCost()
+    {
+        PendingCost = 0;
+        _seenSubturns = -1;
+    }
+
+    /// <summary>
+    /// ARC-UI-1114 (CH4, 0x557370): on the hero's subturn of a round the action under the pointer runs its action-point check, whose cost is
+    /// stored as the pending one; an action that runs no check leaves it. <paramref name="target"/> is the world cell where the object under the pointer
+    /// stands now (a companion or a walked NPC has left its map-data cell; none for a walk), <paramref name="pointed"/> the chart cell a walk goes to.
+    /// </summary>
+    public void PreviewHover(AreaHoverAction action, CellCoord? target, CellCoord? pointed, bool alwaysRun)
+    {
+        if (!InRound || _live.Session is not { } session || session.QueryCombatRound() is not { Actor.IsHero: true } round || _live.Grid is not { } grid) return;
+        NoteSubturn(round);
+        var distance = 0L;
+        // A walk goes to the picked cell, even when the pointer is over an object that offers no action of its own.
+        if (action != AreaHoverAction.Walk && target is { } there)
+        {
+            var actor = grid.Chart.ToWorld(grid.State.CommittedCell);
+            distance = Math.Max(Math.Abs(there.X - (long)actor.X), Math.Abs(there.Y - (long)actor.Y));
+        }
+        else if (action == AreaHoverAction.Walk && pointed is { } cell)
+        {
+            var from = grid.State.CommittedCell;
+            distance = Math.Max(Math.Abs((long)cell.X - from.X), Math.Abs((long)cell.Y - from.Y));
+        }
+        var hero = session.QueryHeroAttack() is { Supported: true } attack ? attack : null;
+        var cost = AreaActionPointPreview.Cost(action, (int)Math.Min(distance, TurnBasedRules.MaxPathSteps),
+            hero is null ? 0 : TurnBasedRules.AttackCost(hero.WeaponSpeed), hero?.Range ?? 0, alwaysRun);
+        if (cost is { } value) StorePendingCost(round, value);
+    }
+
+    // ---- the turn-based round ----
+
+    /// <summary>Space (the original's turn-based toggle): the setting, and with the hero in combat mode the round's start or end.</summary>
+    public void ToggleTurnBased()
+    {
+        if (_live.Session is not { } session) return;
+        if (session.QueryHero() is null || !_live.HasCombat || _live.Grid is null) { _live.TurnBasedNotice("turn-based needs a hero (start with --hero)"); _live.Refresh(); return; }
+        var requested = !_live.TurnBasedSetting;
+        if (requested && session.QueryHeroLife() is not { Status.IsActive: true }) { _live.TurnBasedNotice("the hero cannot act: turn-based stays off"); _live.Refresh(); return; }
+        // The original refuses while the PC runs an animation it cannot interrupt; the viewer counts an attack and a cast as such.
+        var busy = _live.AttackPlaying || _live.Casting;
+        var result = session.SwitchTurnBased(session.Version, _live.TurnBasedSetting, requested, _live.World(), !busy);
+        if (result.Store) _live.TurnBasedSetting = requested;
+        // ARC-UI-013: the same setting as the options window's default combat mode, kept as a user preference.
+        if (result.Store) _live.SaveTurnBasedSetting(requested);
+        _live.LogRound(result.Round?.Events ?? []);
+        if (result.Round is { Disposition: GameSessionDisposition.Changed } && session.QueryCombatRound() is not null) _live.InterruptForRound();
+        _live.TurnBasedNotice(result switch
+        {
+            { Disposition: GameSessionDisposition.Rejected } => $"turn-based refused: {result.Failure}",
+            { Store: false } => "turn-based unchanged: " + (busy ? "the hero's action cannot be interrupted" : "no round could start"),
+            _ => $"turn-based {(_live.TurnBasedSetting ? "on" : "off")}" + (session.QueryCombatRound() is { } round ? $": round {round.Turn} began" : HeroInCombatMode ? "" : " (a round starts with combat mode)"),
+        });
+        _live.Log($"ARC-COMBAT-020 turn-based setting={_live.TurnBasedSetting} disposition={result.Disposition} failure={result.Failure} store={result.Store} round={session.QueryCombatRound()?.Turn}");
+        _live.Refresh();
+    }
+
+    /// <summary>
+    /// GR19 (ARC-DEV-078): a round a load brought takes its load rule (Original rebuilds it as round 1, Steamwoven resumes it)
+    /// before the host hands the round's world to any other session call, so no commit keeps it as loaded: every frame before
+    /// the world steps, and before each input action that may charge or end a subturn (the hero's charges do it in
+    /// <see cref="AreaTurnBased.ChargeHero(GameSessionOwner, int, ISessionCombatWorld, out IReadOnlyList{SessionCombatEvent})"/>).
+    /// A rebuilt round interrupts the hero's walk and approaches as a round's start does. NoChange once the rule ran.
+    /// </summary>
+    public void ResumeLoadedRound()
+    {
+        if (!InRound || !_live.HasCombat || _live.Grid is null || _live.Session is not { } session) return;
+        var result = session.ResumeLoadedCombatRound(session.Version, _live.World());
+        _live.LogRound(result.Events);
+        if (result.Disposition == GameSessionDisposition.Rejected)
+        {
+            _live.TurnBasedNotice("loaded round refused: " + result.Failure);
+            _live.Log($"ARC-DEV-078 loaded-round failure={result.Failure}");
+            _live.Refresh();
+            return;
+        }
+        if (result.Events.Count == 0) return;
+        _live.Log($"ARC-DEV-078 loaded-round rules={session.Rules.Name} round={session.QueryCombatRound()?.Turn} actor={session.QueryCombatRound()?.Actor}");
+        if (session.QueryCombatRound() is not null) _live.InterruptForRound();
+        _live.Refresh();
+    }
+
+    /// <summary>E and the end-turn button: the hero's own subturn ends when it runs no action (the original's E with the PC idle, ledger CT5).</summary>
+    public void EndSubturn()
+    {
+        ResumeLoadedRound();
+        if (_live.Session is not { } session) return;
+        if (session.QueryCombatRound() is not { } round) { _live.TurnBasedNotice("E: no turn-based round"); _live.Refresh(); return; }
+        if (!round.Actor.IsHero) { _live.TurnBasedNotice("E: not the hero's turn"); _live.Refresh(); return; }
+        if (!HeroIdle) { _live.TurnBasedNotice("E: the hero's action has not ended"); _live.Refresh(); return; }
+        var result = session.EndCombatTurn(session.Version, SessionCombatant.Hero, _live.World());
+        _live.LogRound(result.Events);
+        _live.TurnBasedNotice(result.Disposition == GameSessionDisposition.Rejected ? $"E refused: {result.Failure}" : "the hero ended its turn");
+        _live.Log($"ARC-COMBAT-020 end-turn disposition={result.Disposition} failure={result.Failure}");
+        _live.Refresh();
+    }
+
+    /// <summary>Per frame, before the hero moves: the sector entries, then, while a round runs, the host's frame of the round. ARC-DEV-136 (MIG13 S5b, goal-table.md §3.7, TL39): the turn-based
+    /// event (kind 12, 2 ms ahead) is asked for by the animation system's callback, not by the frame: the session's goal table calls the callback
+    /// (<see cref="GameSessionOwner.AnimationsDone"/>, 0x4B7080) when a slot is freed with no significant goal left, and the hero, whose actions are no runs yet (S10-S13), calls it through
+    /// <see cref="AreaTurnBased.Frame"/> once it is idle with nothing significant playing. The completion itself (the forced spend and the pass of the turn) runs when that
+    /// event falls due, in the frame step (MIG12 S8, ARC-DEV-127), so it fires behind the Esc menu as the original's does. The frame here only follows the round and plays the NPCs' hooks (the
+    /// goal stepper's end of a done run is the round host's next frame, as before). A scene without a frame step (no session on the shown map; an unlit map has the frame driver of ARC-DEV-124)
+    /// has no real list to fire the event, so the event a callback asked for counts as due in the same frame.</summary>
+    public void Frame()
+    {
+        ObserveSectorEntries();
+        if (!InRound || !_live.HasCombat || _live.Grid is null) return;
+        Step(false);
+        if (_live.Session is not { } session) return;
+        // Without a frame step there is no real list to fire the event: the one a callback asked for counts as due now.
+        var due = !_live.HasFrameSource && session.CancelRealStep(SessionRealStep.TurnBasedStep);
+        // A request for the event that the session refused (a full queue) must not stall the round: the handler's pass runs here, as the frame ran the step when the request was refused before.
+        // The count belongs to the session (a new session starts at 0), so it is compared with the one it was last read from.
+        if (_seenRefusalsOf is null || !_seenRefusalsOf.TryGetTarget(out var seenOf) || !ReferenceEquals(seenOf, session)) { _seenRefusalsOf = new(session); _seenTurnBasedRefusals = 0; }
+        var refused = session.TurnBasedEventRefusals != _seenTurnBasedRefusals;
+        if (refused)
+        {
+            _seenTurnBasedRefusals = session.TurnBasedEventRefusals;
+            _live.Log("ARC-COMBAT-020 turn-based event refused by the session; stepping in the frame");
+        }
+        if (due || refused) Step(true);
+    }
+
+    /// <summary>The turn-based event's handler (<see cref="AreaRealStepHost"/>): one pass of the round, without a repeat (the callback asks for the next event).</summary>
+    public long? StepEvent()
+    {
+        Step(true);
+        return null;
+    }
+
+    private void Step(bool eventFired)
+    {
+        if (!InRound || !_live.HasCombat || _live.Grid is null) return;
+        // The step runs at the head of the frame (the frame step), before the world's own pass: a frame in which a transfer, reset or reload is
+        // pending was skipped whole by the world, and so is the round's step; a loaded round takes its load rule first (GR19).
+        if (_live.FramePending)
+        {
+            // The event's pass the frame skipped is not lost: it is asked for again (the next frame step fires it).
+            if (eventFired) _live.Session?.RequestTurnBasedEvent();
+            return;
+        }
+        ResumeLoadedRound();
+        if (!InRound) return;
+        var session = _live.Session!;
+        var step = AreaTurnBased.Step(session, _live.World(), HeroIdle, _live.Ai(), AreaTurnBased.MaxSubturnsPerFrame, eventFired);
+        _live.LogRound(step.Events);
+        if (step.Failure != GameSessionFailure.None) { _live.TurnBasedNotice("round step refused: " + step.Failure); _live.Log($"ARC-COMBAT-020 round-step failure={step.Failure}"); }
+        if (step.WriteFailure != GameSessionFailure.None) _live.Log($"ARC-WORLD-095 subturn-hook write-failure={step.WriteFailure}");
+        if (step.Events.Count > 0) _live.Refresh();
+    }
+
+    // ---- the action points ----
+
+    /// <summary>
+    /// The PC's step charge (<see cref="AreaGridSession.StepCharge"/>): free outside a round; in one, the step's action points (walk 2,
+    /// run 1) through the session; a refused charge, another participant's subturn or an inactive hero refuses the step.
+    /// </summary>
+    public string? StepCharge(AdmissionKey key, MovementGait gait)
+    {
+        if (!InRound || !_live.HasCombat || _live.Grid is null) return null;
+        var session = _live.Session!;
+        // The charge asks inside an advance, before the advance's end writes the location; a step that follows another in one advance starts from the cell
+        // the first one entered, so the location is written for the step's own start cell (the original charges when the step starts, 0x430FC0).
+        _live.WriteHeroLocation(key.From);
+        var cost = AreaTurnBased.StepCost(gait, session.QueryHeroLife()?.Status.Fatigue ?? 0);
+        var charge = Charge(session, "step", cost);
+        _live.Log($"ARC-COMBAT-020 step-charge cost={cost} charge={charge} ap={session.QueryCombatRound()?.ActionPoints} {key.From.X},{key.From.Y}->{key.To.X},{key.To.Y}");
+        if (AreaTurnBased.Proceeds(charge)) { _live.Refresh(); return null; }
+        _live.TurnBasedNotice("step refused: " + AreaTurnBased.Refusal(charge));
+        StepUnpaid = true; // ARC-WORLD-3899: an unpaid step ends the hero's run; its approach does not plan again
+        // The walk ends (the original fails the move goal); a route must not plan around the cell and walk on in a later turn.
+        _live.StopRoute("ROUTE_STOPPED_BY_TURN_BASED");
+        _live.Refresh();
+        return "TURN_BASED_" + charge.ToString().ToUpperInvariant();
+    }
+
+    /// <summary>ARC-WORLD-3899: the last step the hero's walk gave was refused by the round's action points (the host clears it when the next step is given).</summary>
+    public bool StepUnpaid { get; set; }
+
+    /// <summary>A hero's action other than a step (attack, pickup, loot, use): true when it goes ahead; a refusal is shown.</summary>
+    public bool ChargeAction(int cost, string what)
+    {
+        if (!InRound || !_live.HasCombat || _live.Grid is null) return true;
+        var session = _live.Session!;
+        var charge = Charge(session, what, cost);
+        _live.Log($"ARC-COMBAT-020 action-charge what={what} cost={cost} charge={charge} ap={session.QueryCombatRound()?.ActionPoints}");
+        if (AreaTurnBased.Proceeds(charge)) { _live.Refresh(); return true; }
+        _live.TurnBasedNotice($"{what} refused: {AreaTurnBased.Refusal(charge)}");
+        _live.Refresh();
+        return false;
+    }
+
+    /// <summary>The attack's start charges its action points (ledger CT2); ARC-UI-063: a "default throws" weapon costs the throw's points (TT4).</summary>
+    public bool ChargeAttack(SessionHeroAttack hero, bool throws) =>
+        ChargeAction(throws ? _live.Session!.QueryHeroThrowCost() : TurnBasedRules.AttackCost(hero.WeaponSpeed), throws ? "throw" : "attack");
+
+    private AreaHeroCharge Charge(GameSessionOwner session, string what, int cost)
+    {
+        StorePendingCost(session.QueryCombatRound(), cost); // CH4: the check stores its cost as the pending one
+        var charge = AreaTurnBased.ChargeHero(session, cost, _live.World(), out var events);
+        _live.Charged(what, cost, charge);
+        _live.LogRound(events);
+        return charge;
+    }
+
+    /// <summary>Where the hero and the companions stand, for the scan's in-sector order; cleared with a map change.</summary>
+    private void ObserveSectorEntries()
+    {
+        if (!_live.Active || _live.Grid is not { } grid) return;
+        if (_sectorEntriesMap != _live.Map) { _sectorEntries.Clear(); _sectorEntriesMap = _live.Map; }
+        var hero = grid.Chart.ToWorld(grid.State.CommittedCell);
+        _sectorEntries.Observe(null, new(checked((int)hero.X), checked((int)hero.Y)));
+        foreach (var (entity, cell) in _live.Companions()) _sectorEntries.Observe(entity, cell);
+    }
+
+    /// <summary>A replaced session (a quick load) keeps the setting, and a round it brings turns the setting on (and the saved
+    /// preference with it, ARC-UI-013: the original's save carries the setting and its settings file keeps it).</summary>
+    public void SyncSetting(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (session.QueryCombatRound() is not null) { _live.TurnBasedSetting = true; _live.SaveTurnBasedSetting(true); }
+        _sectorEntries.Clear(); _sectorEntriesMap = null;
+    }
+
+    // ---- combat mode ----
+
+    /// <summary>The original Ready/Unready key (R) and the right release's toggle.</summary>
+    public void ToggleCombatMode()
+    {
+        if (_live.Session is not { } session) return;
+        if (session.QueryHero() is null) { _live.CombatModeNotice("combat mode needs a hero (start with --hero)"); _live.Refresh(); return; }
+        // ARC-COMBAT-005: an attack animation playing keeps the hero in combat mode (the exit gate's attempt-attack test).
+        // ARC-COMBAT-020: with the turn-based setting on, entering starts a round and leaving ends it.
+        // ARC-COMBAT-1935 (ledger VC59, VC60): and the NPCs near the hero that fight it or its followers keep it in combat mode too (the gate's NPC threat scan).
+        // ARC-COMBAT-3833: the AI host plays the head's truncated subturn of the round an entry begins (Original setting). Asked for before the version is read: building it can revise the session.
+        var context = Context() with { Entry = _live.Ai() };
+        var exit = _live.CombatExit();
+        var result = session.ToggleHeroCombatMode(session.Version, context, exit);
+        if (!HeroInCombatMode) _live.CancelAttack("left combat mode");
+        if (result.Round is { Disposition: GameSessionDisposition.Changed } && session.QueryCombatRound() is not null) _live.InterruptForRound();
+        _live.LogRound(result.Round?.Events ?? []);
+        _live.CombatModeNotice(result switch
+        {
+            { Disposition: GameSessionDisposition.Changed, InCombatMode: true } => session.QueryCombatRound() is { } round
+                ? $"entered combat mode: round {round.Turn} began" : _live.TurnBasedSetting ? "entered combat mode (turn-based, no round)" : "entered combat mode (real time)",
+            { Disposition: GameSessionDisposition.Changed } => "left combat mode",
+            { Disposition: GameSessionDisposition.NoChange } => $"combat mode unchanged: {Refusal(result.Refusal)}",
+            _ => $"combat mode refused: {result.Failure}",
+        });
+        _combatRunSteps = 0;
+        _live.Log($"ARC-COMBAT-004 combat-mode disposition={result.Disposition} refusal={result.Refusal} failure={result.Failure} on={result.InCombatMode}");
+        _live.Refresh();
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-022: the game view's mouse right release once the host's own guards (who owns input, an armed targeting) let it through: <see cref="AreaRightRelease"/> with this hero's toggle,
+    /// concealment and tail toward the <paramref name="pointer"/>.
+    /// </summary>
+    public AreaRightReleaseResult? RightRelease(CellCoord? pointer)
+    {
+        if (_live.Session is not { } session) return null;
+        var released = AreaRightRelease.Apply(session, _live.Lying, HeroIdle, _live.Fidgeting,
+            action => _live.Log($"ARC-COMBAT-022 right-release action={action}"), ToggleCombatMode,
+            () =>
+            {
+                var result = session.ToggleHeroConcealment(session.Version);
+                _live.ConcealmentLeft(result.Disposition == GameSessionDisposition.Rejected ? result.Failure : null);
+            },
+            // Over a held fidget the facing is written at once, without one goal 53 turns.
+            () => _live.StopHero(pointer));
+        if (released is not { Tail: var stop }) return released;
+        _live.Log($"ARC-DEV-145 right-release tail outcome={stop.Outcome} verdict={stop.Verdict} rotation={stop.Rotation?.ToString() ?? "none"} written={stop.FacingWritten}");
+        _live.Refresh();
+        return released;
+    }
+
+    public static string Refusal(SessionCombatModeRefusal refusal) => refusal switch
+    {
+        SessionCombatModeRefusal.Inactive => "the hero cannot act (unconscious or stunned)",
+        SessionCombatModeRefusal.Stunned => "a stunned hero cannot leave it",
+        SessionCombatModeRefusal.UnderAttack => "cannot leave combat mode when under attack",
+        SessionCombatModeRefusal.HeroDead => "the hero is dead",
+        _ => refusal.ToString(),
+    };
+
+    /// <summary>Before a dialog starts: false when the hero must stay in combat mode (under attack); a refused deactivation
+    /// of a stunned hero lets the dialog go ahead, as the source does.</summary>
+    public bool LeaveForDialog()
+    {
+        if (!HeroInCombatMode) return true;
+        var (proceeds, result) = AreaDialogCombatLeave.Apply(_live.Session!, Context(), _live.CombatExit());
+        _live.Log($"ARC-COMBAT-004 dialog-leave disposition={result.Disposition} refusal={result.Refusal} on={result.InCombatMode}");
+        if (!proceeds) { _live.CombatModeNotice("no dialog: " + Refusal(result.Refusal)); return false; }
+        if (result.Disposition == GameSessionDisposition.Changed) _live.CombatModeNotice("left combat mode to talk");
+        return true;
+    }
+
+    /// <summary>
+    /// ARC-UI-1940 (WM3, ledger VC60): the hero leaves combat mode as the world map opens, after the opener has asked the exit gate (a refusal there is message 600 and no map). A stunned hero the
+    /// leave refuses stays in it and the open goes on, as for a dialog start.
+    /// </summary>
+    public void LeaveForWorldMap()
+    {
+        if (!HeroInCombatMode) return;
+        var session = _live.Session!;
+        var result = session.LeaveHeroCombatMode(session.Version, Context(), _live.CombatExit());
+        _live.Log($"ARC-UI-1940 world-map-leave disposition={result.Disposition} refusal={result.Refusal} on={result.InCombatMode}");
+        if (!HeroInCombatMode) _live.CancelAttack("left combat mode");
+        if (result.Disposition == GameSessionDisposition.Changed) _live.CombatModeNotice("left combat mode to open the world map");
+    }
+
+    /// <summary>The hero leaves combat mode with a map change (the source's teleport).</summary>
+    public void LeaveForMapChange()
+    {
+        if (!HeroInCombatMode) return;
+        var session = _live.Session!;
+        var result = session.SetCombatMode(session.Version, SessionCombatant.Hero, false, Context());
+        _live.Log($"ARC-COMBAT-004 map-change-leave disposition={result.Disposition} refusal={result.Refusal}");
+        if (result.Disposition == GameSessionDisposition.Changed) _live.CombatModeNotice("left combat mode with the map change");
+    }
+
+    /// <summary>A new move starts its run counter at 0 (the source counts per move goal).</summary>
+    public void ResetRunSteps() => _combatRunSteps = 0;
+
+    /// <summary>
+    /// After an advance: every run step the hero started in combat mode counts, and every fifth charges one fatigue through
+    /// the session (<see cref="RealTimeCombatRules.RunStep"/>). A step the hero started out of fatigue walked and counts
+    /// nothing; when a charge empties the fatigue, the rest of the move walks. Returns the charges the session took.
+    /// </summary>
+    public int ObserveRunSteps(GridAdvance advance)
+    {
+        ArgumentNullException.ThrowIfNull(advance);
+        if (!_live.Active || !HeroInCombatMode) return 0;
+        var period = RealTimeCombatRules.RunChargePeriod(false, false);
+        var charges = 0;
+        foreach (var evidence in advance.AreaEvidence)
+        {
+            if (evidence.Gait != MovementGait.Run || (evidence.Live?.Disposition ?? evidence.Assessment.Disposition) != Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) continue;
+            (_combatRunSteps, var charge) = RealTimeCombatRules.RunStep(_combatRunSteps, period);
+            if (!charge) continue;
+            var session = _live.Session!;
+            var result = session.ChargeCombatRun(session.Version, SessionLifeTarget.Hero);
+            if (result.Disposition == GameSessionDisposition.Changed) charges++;
+            var fatigue = session.QueryHeroLife()?.Status.Fatigue;
+            _live.Log($"ARC-COMBAT-004 run-charge disposition={result.Disposition} failure={result.Failure} fatigue={fatigue}");
+            if (fatigue is <= 0) _live.OutOfFatigue();
+        }
+        return charges;
+    }
+}

@@ -131,6 +131,8 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     {
         if (live.Session is not { } owner || live.MapRows is not { } map || !map.TryGetRow(shooter, out var shooterRow)
             || owner.QueryNpcShot(shot) is not { } facts) return false;
+        // ARC-COMBAT-2979: a critical miss's shot has the shooter's own tile as its destination.
+        if (owner.QueryShotTurnedBack(shot)) destination = from;
         var art = live.Combat?.WornItems(owner, live.Map, shooter)?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt;
         var direction = ProjectileRules.Direction(from, destination);
         var faced = art is { } raw ? ProjectileRules.FacedArt(raw, direction) : null;
@@ -173,6 +175,8 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     {
         if (live.Session is not { } owner || live.MapRows is not { } map || !map.TryGetRow(thrower, out var row)
             || owner.QueryThrownShot(shot) is not { } thrown) return false;
+        // ARC-COMBAT-2979: a critical miss's throw comes down on the thrower's own tile.
+        if (owner.QueryShotTurnedBack(shot)) destination = from;
         var direction = ProjectileRules.Direction(from, destination);
         // ARC-DEV-315: an item the session made has no row; it is a copy of its prototype, so its art is the prototype's current art.
         uint? art = map.TryGetRow(thrown.Item, out var itemRow) ? live.ItemArt(itemRow)

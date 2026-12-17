@@ -159,7 +159,14 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public bool StickHeld => false;
     public bool Attacking => false;
     public bool SpellGoal => false;
-    public bool StepUnpaid { get; set; }
+    /// <summary>ARC-DEV-4726: the round host once a scenario asked for it; it holds whether the last step was unpaid.</summary>
+    internal Func<AreaHeroCombatHost?>? Round { get; set; }
+    private bool _stepUnpaid;
+    public bool StepUnpaid
+    {
+        get => Round?.Invoke()?.StepUnpaid ?? _stepUnpaid;
+        set { if (Round?.Invoke() is { } round) round.StepUnpaid = value; else _stepUnpaid = value; }
+    }
     public HeroInputOptions Options() => new(false, false);
     public void Log(string line) { }
     public void CancelApproaches(string why) { }
@@ -186,6 +193,13 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     public void HeroStunEnds() => Knockdown?.StunEnds();
     public SessionGoalStepAnswer? StepHeroStun(GoalRun run) => HeroStun?.Invoke(run);
+
+    // ARC-DEV-4743: the hero's fidget nodes and idle restarts over the AI host, as the viewer's ViewerHeroPorts; null until the world asks for fidgets (StartFidget).
+    internal Func<AreaAiHost?>? Fidgets { get; set; }
+    public SessionGoalStepAnswer? StepHeroFidget(GoalRun run) => Fidgets?.Invoke()?.StepHeroFidget(run);
+    public void HeroFidgetEnds() => Fidgets?.Invoke()?.ClearHeroArt();
+    void IHeroPorts.IdleRestart(GoalHandle ending) => Fidgets?.Invoke()?.IdleRestart(AiSchedulerRules.Pc, ending);
+    bool IHeroLive.IdleRestart() => Fidgets?.Invoke()?.RestartHeroIdle() ?? false;
     public void HeroFalls(bool on) => Knockdown?.ForceDown(on);
     public bool HeroFellDown => Knockdown?.FellDown == true;
     public bool HeroStandsUp => Knockdown?.StandsUp != false;

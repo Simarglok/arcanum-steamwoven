@@ -95,7 +95,7 @@ public sealed partial class GameSessionOwner
         {
             resolution = AttackResolver.Resolve(check, rolls, OriginalCriticalEffects.Instance, _rules.Combat);
             // 0x4B39B0 (0x4CEF00(0, 7)): a missed throw's direction follows the dispatcher's decisions.
-            if (resolution.Refusal == AttackRefusal.None && resolution.Outcome is not (AttackOutcome.Hit or AttackOutcome.CriticalHit))
+            if (resolution.Refusal == AttackRefusal.None && resolution.Outcome == AttackOutcome.Miss)
                 scatterRotation = rolls.Roll(CombatRollPurpose.ThrowScatter, 0, ThrowRules.ScatterDirections - 1);
         }
         catch (TrialCombatRolls.ExhaustedException) { return ThrowNpcUnrolled(expected, request, generic, ammo); }
@@ -110,7 +110,8 @@ public sealed partial class GameSessionOwner
         }
         var hit = resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
         var scatter = scatterRotation is { } rotation ? ScatterThrow(request.Target, level, rotation, request.DropMap, request.ThrowerCell) : (CellCoord?)null;
-        var destination = scatter ?? request.Target;
+        // ARC-COMBAT-2979: a critical miss does not scatter; the item comes down on the thrower's own tile.
+        var destination = resolution.Outcome == AttackOutcome.CriticalMiss ? request.ThrowerCell : scatter ?? request.Target;
         // The item leaves the thrower's hand: it lies on its cell while it flies (0x4415C0, no decay), or lands at once on the hit location or the scatter tile.
         var leaving = LandNpcItem(request.Item, flies ? request.ThrowerCell : destination);
         if (leaving != GameSessionFailure.None) return new(GameSessionDisposition.Changed, leaving, null, null, Version);
@@ -139,24 +140,9 @@ public sealed partial class GameSessionOwner
             shots = [shot];
         }
 
-        SessionAttackResult Attack(DamageRecipient? recipient = null, LifeOutcome? life = null, GameSessionFailure stepFailure = GameSessionFailure.None) =>
-            new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, recipient, life, null, null, stepFailure, Version) { Shots = shots, Scatter = scatter, Ammunition = spentAmmo };
-        SessionNpcThrowResult Done(SessionAttackResult attack) =>
-            new(GameSessionDisposition.Changed, GameSessionFailure.None, attack, flies ? null : destination, Version) { Shots = shots, Destination = flies ? destination : null };
-
-        if (resolution.Damage is null || LifeDamage.FromAttack(resolution) is not { } damage) return Done(Attack());
-        // A critical miss: the throw turns on the thrower (the attacker is the victim, as in any attack's critical-miss procedure).
-        var recipientOfDamage = resolution.Damage.Recipient;
-        // The thrower's taking-damage script comes first in the damage apply (GT198, GT199); a veto ends the step.
-        if (request.TakingDamage is { } asks && !asks(recipientOfDamage)) return Done(Attack(recipientOfDamage) with { Vetoed = true });
-        // ARC-SCRIPT-2828 (0x4B47F8): the thrower's worn armour runs its critical-hit script on a critical self-hit, after its own taking-damage script and before the hit points are written.
-        NotifyArmourCritical(request.ArmourScripts, resolution, request.ThrowerWorn, QueryLife(request.Thrower.Target).View?.Status);
-        var applied = ApplyDamage(Version, request.Thrower.Target, damage, killer: null);
-        if (applied.Disposition == GameSessionDisposition.Rejected) return Done(Attack(recipientOfDamage) with { StepFailure = applied.Failure });
-        var outcome = applied.Outcome!;
-        var criticals = new List<SessionCriticalStep>();
-        var (wear, stepFailure) = CriticalAndWearSteps(resolution, outcome, throwerSide, new SessionWearSide(), levelled, request.ThrowerCell, request.DropMap, criticals, (weapon.AmmoType, weapon.AmmoConsumption));
-        return Done(Attack(recipientOfDamage, outcome, stepFailure) with { Wear = wear, Criticals = criticals });
+        // ARC-COMBAT-2979: nothing is applied at the throw: a hit waits for the strike and a critical miss hurts nobody.
+        var attack = new SessionAttackResult(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Shots = shots, Scatter = scatter, Ammunition = spentAmmo };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, attack, flies ? null : destination, Version) { Shots = shots, Destination = flies ? destination : null };
     }
 
     // The throw without its rolls (a random stream that cannot give them): a generic item flies to the location, a weapon flies there when the host can fly it, else lands on it, as before ARC-COMBAT-2523.

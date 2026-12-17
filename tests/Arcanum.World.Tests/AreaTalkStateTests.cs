@@ -922,8 +922,11 @@ public sealed class AreaTalkStateTests
             Assert.AreEqual(ScrOutcome.SkipDefault, run.Outcome, run.FirstFailure()?.ToString());
             Assert.AreEqual(0, run.LineFailures.Count);
             Assert.IsTrue(talk.Host.Apply(run.Effects));
-            CollectionAssert.AreEqual(new[] { 3 }, talk.Host.TakeFades().Select(f => f.Movie).ToArray());
-            Assert.IsTrue(talk.Host.TakeEndGame());
+            var fades = new Queue<AreaScriptFade>();
+            Assert.IsTrue(AreaScriptFades.Take(talk.Host, null, fades), "the end of the game is taken from the talk host");
+            CollectionAssert.AreEqual(new[] { 3 }, fades.Select(f => f.Movie).ToArray(), "the movie is taken from the talk host");
+            Assert.IsFalse(AreaScriptFades.Take(talk.Host, null, fades), "taken once");
+            Assert.AreEqual(1, fades.Count, "taken once");
         });
     }
 

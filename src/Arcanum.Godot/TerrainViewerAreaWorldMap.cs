@@ -47,7 +47,6 @@ public partial class TerrainViewerApp
 
     // ARC-SCRIPT-1358: the session whose talk ended with an l: reply; the map opens once the dialog window has left the stack.
     private protected Arcanum.Session.GameSessionOwner? _dialogWorldMapPending;
-    private int _dialogWorldMapWaits;
 
     /// <summary>An <c>l:</c> reply ended the conversation (<see cref="Arcanum.Scripting.Dialog.DialogEndKind.WorldMapWindow"/>): the world map opens as
     /// for the bar's Map button (the same refusals, <see cref="OpenWorldMap"/>) once the dialog has closed.</summary>
@@ -65,8 +64,7 @@ public partial class TerrainViewerApp
         if (WindowOpen(InterfaceMode.Dialog)) return;
         if (AnyWindowOpen) { _dialogWorldMapPending = null; GD.Print("ARC-SCRIPT-1358 dialog world map dropped: another window is open"); return; }
         AdoptWorldMapData();
-        if (_worldMapData is null && ++_dialogWorldMapWaits < 600) return; // the data still loads: wait for it, as the barter does
-        _dialogWorldMapWaits = 0;
+        if (_worldMapDataTask is not null) return; // the data still loads: wait until the load ends, however many frames that takes
         _dialogWorldMapPending = null;
         OpenWorldMap();
         GD.Print($"ARC-SCRIPT-1358 dialog world map open={WorldMapOpen} status={_worldMapStatus}");
@@ -155,7 +153,7 @@ public partial class TerrainViewerApp
         // the hero leaves only once this viewer's own refusals below (the loaded data, the start map, a pending transfer, a moving actor) have let the open through.
         if (HeroInCombatMode && !_areaSession!.QueryCanExitCombatMode(CombatExitFacts()))
         {
-            _worldMapStatus = $"the world map cannot be opened: {Refusal(SessionCombatModeRefusal.UnderAttack)} (message 600)";
+            _worldMapStatus = $"the world map cannot be opened: {AreaHeroCombatHost.Refusal(SessionCombatModeRefusal.UnderAttack)} (message 600)";
             GD.Print("ARC-UI-1940 world map refused under attack (message 600)");
             RefreshAreaStatus();
             return;

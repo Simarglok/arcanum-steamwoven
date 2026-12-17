@@ -312,7 +312,7 @@ public partial class ViewerToolsApp
             _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            // The flight lands off the aimed tile by a fixed offset from where the hero stands (the grenade smoke prints it as the flight's, not judged): the first throw learns it, the next aims so that it lands on the NPC.
+            // The flight lands off the aimed tile by a fixed offset from where the hero stands (it is the flight's, not judged): the first throw learns it, the next aims so that it lands on the NPC.
             var grenadeAim = aimedAt; var grenadeHurt = Array.Empty<string>(); var grenades = 0; var grenade = "";
             // ARC-WORLD-1149: the cave is dark, so a throw at the NPC would meet the darkness penalty and miss; this stage judges the grenade's run, not the hit chance.
             _cellLightForSelfTest = Arcanum.Simulation.Combat.AttackRules.MaxLightLevel;
@@ -344,6 +344,12 @@ public partial class ViewerToolsApp
                 grenadeHurt = [.. SpellCasterNow()!.Log.Skip(grenadeLog).Where(e => e.Kind is SpellCastEventKind.Damaged or SpellCastEventKind.Resisted && e.Object is not null && caveNpcs.Contains(e.Object)).Select(e => e.Object!).Distinct()];
                 var landed = _thrownLandingsForSelfTest.Count > 0 ? _thrownLandingsForSelfTest[0].Tile : default;
                 GD.Print($"{TechProductsCode} tech-products grenade record={grenadeRecord} throw={grenades} events={grenadeEvents.Length} started={string.Join(",", grenadeEvents.Select(e => e.Started))} hurt={grenadeHurt.Length} landed={landed.X},{landed.Y} aimed={grenadeAim.X},{grenadeAim.Y}");
+                // ARC-COMBAT-2979: a critical miss ends on the hero's own tile with no item event: the grenade lies there unexploded and the next throw is judged.
+                if (_lastHeldThrowForSelfTest?.Attack?.Resolution?.Outcome == AttackOutcome.CriticalMiss)
+                {
+                    TechProductsRequire(grenadeEvents.Length == 0 && landed.Equals(throwFrom.Value) && !session.IsItemDestroyed(grenade), $"the critical miss left the grenade at the hero's feet (events {grenadeEvents.Length})");
+                    continue;
+                }
                 TechProductsRequire(grenadeEvents.Any(e => e.Started > 0), $"the grenade's item event started a spell run (events {grenadeEvents.Length})");
                 TechProductsRequire(!session.QueryPlacedItems().Any(p => p.Entity == grenade) && !session.QueryPcInventory().Any(i => i.Entity == grenade) && session.IsItemDestroyed(grenade), "the grenade is gone after the explosion");
                 if (grenadeHurt.Length == 0 && _thrownLandingsForSelfTest.Count > 0) grenadeAim = new CellCoord(aimedAt.X - (landed.X - grenadeAim.X), aimedAt.Y - (landed.Y - grenadeAim.Y));

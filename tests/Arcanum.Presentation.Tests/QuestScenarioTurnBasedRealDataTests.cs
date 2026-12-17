@@ -1,0 +1,244 @@
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+using Arcanum.Presentation.Scenario;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.Presentation.Tests;
+
+/// <summary>
+/// Opt-in ARC-DEV-4726 scenarios (<c>DAT_ROOT</c>, the game folder): the game-state half of the windowed smoke stage <c>turn-based</c> (ARC-COMBAT-020, -022), headless, over
+/// <see cref="AreaHeroCombatHost"/>, the decisions the viewer calls. As the stage, the NPCs' AI steps are held, so an NPC's subturn ends at once. The lamps, the turn-order list and the gauge
+/// stay in the windowed stub.
+/// </summary>
+[TestClass]
+public sealed class QuestScenarioTurnBasedRealDataTests
+{
+    private const string Map = "Arcanum1-024-fixed";
+    private static readonly CellCoord Start = new(90226, 84176); // Shrouded Hills
+
+    private static string? Root() => Environment.GetEnvironmentVariable("DAT_ROOT") is { Length: > 0 } root ? root : null;
+
+    private sealed record Scene(QuestWorld World, AreaHeroCombatHost Combat, string Npc, CellCoord Home, CellCoord NpcCell, CellCoord Beside) : IDisposable
+    {
+        public void Dispose() => World.Dispose();
+        public GameSessionOwner Session => World.Session;
+        public AreaGridSession Grid => (AreaGridSession)World.Hero.Session!;
+        public CellCoord Cell => Grid.State.CommittedCell;
+        public SessionCombatRound Round => Session.QueryCombatRound() ?? throw new AssertFailedException("no round");
+        public bool HeroTurn => Session.QueryCombatRound() is { Actor.IsHero: true };
+        public bool Walking => World.Actions.Runs.WalkRun is not null || World.Actions.RouteFollowing;
+
+        public CellCoord WorldOf(CellCoord chart) => World.Chart.ToWorld(chart) is var at ? new(checked((int)at.X), checked((int)at.Y)) : default;
+
+        public void Until(Func<bool> done, int limit, string what)
+        {
+            for (var i = 0; !done(); i++)
+            {
+                Assert.IsTrue(i < limit, $"{what} within {limit} frames (round {Session.QueryCombatRound()}, {Combat.HeroIdle}, {World.TurnBasedNotice}, {World.CombatModeNotice})");
+                World.Frames(1);
+            }
+        }
+
+        public void Stands()
+        {
+            World.Frames(2); // the press's run starts with the next frame
+            Until(() => !Walking && Grid.State.Phase == MovementPhase.Settled && !World.Actions.Adapter.Turning, 600, "the hero stands");
+        }
+
+        /// <summary>The end of the longest open straight line of up to <paramref name="steps"/> cells from the hero (at least two, never the NPC's cell).</summary>
+        public CellCoord Far(int steps)
+        {
+            var from = Cell;
+            var npc = World.Chart.ToChart(new(NpcCell.X, NpcCell.Y));
+            var (best, length) = (from, 0);
+            foreach (var direction in Enum.GetValues<NeighborDirection>())
+            {
+                var cell = from;
+                var reached = 0;
+                for (; reached < steps; reached++)
+                {
+                    if (new AreaRouteSource(Grid.Snapshot, Grid.Chart).Assess(cell, direction) != RouteStepVerdict.Open || RoutePlanner.Neighbor(cell, direction) == npc) break;
+                    cell = RoutePlanner.Neighbor(cell, direction);
+                }
+                if (reached > length) (best, length) = (cell, reached);
+            }
+            Assert.IsTrue(length >= Math.Min(steps, 2), $"an open straight line from {from}: {length} of {steps} cells");
+            return best;
+        }
+    }
+
+    private static Scene? Open()
+    {
+        if (Root() is not { } root) return null;
+        var world = QuestWorld.Open(root, Map, Start);
+        var combat = world.StartRound();
+        world.StartKnockdown();
+        world.NpcsAct = false; // as the windowed stage: without the AI host an NPC's subturn ends at once
+        world.StartAi();
+        world.Frames(5);
+        var home = world.HeroCell;
+        var npcs = world.Session.QueryMapInventory(new SessionMapId(world.MapNumber))!.Holders
+            .Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && world.Session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free)
+            .Where(h => !world.Removed(h.Entity))
+            .Select(h => (h.Entity, Build: world.Combat.Build(world.Session, world.MapNumber, h.Entity), Cell: world.CellOf(h.Entity)))
+            .Where(c => c.Build.Combat is not null && world.Session.QueryLife(c.Build.Combat.Target).View?.Status is { IsDead: false, IsUnconscious: false, IsActive: true } && c.Cell is { } at && Math.Max(Math.Abs(at.X - home.X), Math.Abs(at.Y - home.Y)) <= 25)
+            .OrderBy(c => LifeRules.MaxHitPoints(c.Build.Combat!.Facts, 0)).ThenBy(c => c.Entity, StringComparer.Ordinal).ToArray();
+        // The first NPC (weakest first) the hero can walk next to from a cell at least three cells away.
+        foreach (var npc in npcs)
+        {
+            var at = npc.Cell!.Value;
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                var beside = new CellCoord(at.X + dx, at.Y + dy);
+                var start = new CellCoord(at.X + 3 * dx, at.Y + 3 * dy);
+                if (!world.Actions.Place(start) || !world.WalkTo(beside, 400) || world.HeroCell != beside || !world.Actions.Place(start)) continue;
+                world.Frames(2);
+                // A hostile neighbour would keep the hero in combat mode (the exit gate): a peaceful one is wanted.
+                if (combat.HeroInCombatMode || world.Ai.CombatThreats().Count > 0 || world.Removed(npc.Entity))
+                {
+                    if (combat.HeroInCombatMode) combat.ToggleCombatMode();
+                    continue;
+                }
+                return new(world, combat, npc.Entity, start, at, beside);
+            }
+        }
+        Assert.Fail($"an NPC the hero can stand near and next to ({npcs.Length} candidates)");
+        return null;
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void A_right_release_keeps_combat_mode_while_walking_leaves_it_standing_never_enters_it_and_ends_prowling()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+
+        combat.ToggleCombatMode();
+        Assert.IsTrue(combat.HeroInCombatMode && scene.Session.QueryCombatRound() is null, $"R entered combat mode in real time: {world.CombatModeNotice}");
+        var goal = scene.WorldOf(scene.Far(6));
+        Assert.AreEqual(HeroRequestOutcome.Done, combat.AnotherHasTheTurn ? HeroRequestOutcome.Ignored : world.PressCell(goal));
+        scene.Until(() => scene.Grid.State.Phase != MovementPhase.Settled, 30, "the hero is mid-step on its walk");
+        Assert.IsTrue(scene.Walking, "the hero walks");
+        var walking = scene.Cell;
+        var side = world.Hero.State.Facing == 3 ? 5 : 3;
+        world.RightRelease(scene.WorldOf(side == 3 ? new(walking.X, walking.Y + 5) : new(walking.X + 5, walking.Y)));
+        Assert.IsTrue(combat.HeroInCombatMode, "a right release while the hero walks keeps combat mode");
+        Assert.IsNull(world.Actions.Runs.WalkRun, "the release's level-3 interrupt ended the walk's run");
+        scene.Stands();
+        world.Frames(1);
+        Assert.AreEqual(side, world.Hero.State.Facing, "the walking hero turned toward the pointer after it stood");
+
+        var standing = scene.Cell;
+        var (pointer, wanted) = world.Hero.State.Facing == 3 ? (new CellCoord(standing.X + 3, standing.Y), 5) : (new CellCoord(standing.X, standing.Y + 3), 3);
+        world.RightRelease(scene.WorldOf(pointer));
+        Assert.IsFalse(combat.HeroInCombatMode, $"a right release of a standing hero left combat mode: {world.CombatModeNotice}");
+        scene.Stands();
+        Assert.AreEqual(wanted, world.Hero.State.Facing, "the hero turned toward the pointer");
+        world.RightRelease(scene.WorldOf(standing with { Y = standing.Y + 3 }));
+        Assert.IsFalse(combat.HeroInCombatMode, "a right release does not enter combat mode");
+        scene.Stands();
+
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.ToggleHeroConcealment(scene.Session.Version).Disposition);
+        Assert.IsTrue(scene.Session.IsConcealed(SessionCombatant.Hero), "the hero prowls");
+        world.RightRelease(scene.WorldOf(standing with { X = standing.X + 3 }));
+        Assert.IsFalse(scene.Session.IsConcealed(SessionCombatant.Hero), "a right release ended prowling");
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void A_round_charges_the_walk_and_the_attack_passes_the_turn_and_ends_with_the_setting_or_the_combat_mode()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+
+        Assert.IsTrue(!combat.HeroInCombatMode && scene.Session.QueryCombatRound() is null, $"the hero starts out of combat mode: {world.CombatModeNotice}");
+        combat.ToggleTurnBased(); // Space out of combat mode: the setting only
+        Assert.IsTrue(world.TurnBasedSetting && scene.Session.QueryCombatRound() is null, $"Space turned the setting on without a round: {world.TurnBasedNotice}");
+        combat.ToggleCombatMode(); // R: combat mode and round 1, the party goes last
+        var participant = SessionCombatant.Critter(scene.Npc);
+        Assert.IsTrue(combat.HeroInCombatMode && scene.Session.QueryCombatRound() is { Turn: 1 } first && first.Participants.Contains(participant), $"R began round 1 with the NPC {scene.Npc}: {world.CombatModeNotice}, participants {string.Join(',', (scene.Session.QueryCombatRound()?.Participants ?? []).Select(p => p.Entity is null ? "hero" : p.Entity[..10] + world.CellOf(p.Entity)))}");
+        var clock = scene.Session.QueryClockSnapshot().GameTimestampMs;
+        scene.Until(() => scene.HeroTurn, 40, "the hero's subturn");
+        var grant = scene.Round.ActionPoints;
+        Assert.IsTrue(grant >= TurnBasedRules.MinActionPoints, $"the hero's grant {grant}");
+        Assert.AreEqual(0, combat.PendingCost);
+
+        // One walk step costs 2, and the charge stores its cost as the pending one.
+        var step = scene.Far(1);
+        Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.WorldOf(step)));
+        scene.Stands();
+        Assert.AreEqual(step, scene.Cell, $"the hero walked one cell: {world.TurnBasedNotice}, charges {string.Join(',', world.Charges)}, ap {scene.Round.ActionPoints}/{grant}, turn {scene.Round.Actor}, stop {world.Actions.FollowedRoute?.Status} {world.Actions.FollowedRoute?.StopReason}");
+        Assert.IsTrue(scene.HeroTurn && scene.Round.ActionPoints == grant - TurnBasedRules.WalkStepCost, $"the step cost 2: {grant} -> {scene.Round.ActionPoints}");
+        Assert.AreEqual(TurnBasedRules.WalkStepCost, combat.PendingCost);
+
+        // E: the subturn ends, round 2 one game second later with the points granted again and no pending cost.
+        combat.EndSubturn();
+        // Another participant holds the turn until a frame ends its subturn: the world takes no press of the hero meanwhile.
+        Assert.IsTrue(combat.AnotherHasTheTurn, $"E passed the turn on: {world.TurnBasedNotice}");
+        Assert.AreEqual(HeroRequestOutcome.Ignored, world.PressCell(scene.WorldOf(scene.Far(6))), "a press on an NPC's subturn is ignored");
+        Assert.IsFalse(scene.Walking);
+        scene.Until(() => scene.HeroTurn && scene.Round.Turn == 2, 40, "round 2 reached the hero");
+        Assert.AreEqual(grant, scene.Round.ActionPoints);
+        Assert.AreEqual(clock + TurnBasedRules.RoundGameTimeMs, scene.Session.QueryClockSnapshot().GameTimestampMs, "one game second per round");
+        combat.NoteSubturn(scene.Round);
+        Assert.AreEqual(0, combat.PendingCost, "the new subturn cleared the pending cost");
+
+        // Next to the NPC an attack charges its cost at its start.
+        Assert.IsTrue(world.Actions.Place(scene.Beside), "a cell next to the NPC");
+        world.Frames(2);
+        var npc = world.Combat.Target(scene.Session, scene.Npc)!;
+        var cost = TurnBasedRules.AttackCost(scene.Session.QueryHeroAttack()!.WeaponSpeed);
+        // ARC-UI-1114: the attack hover next to the NPC previews the attack alone; from further off the steps to it are added (the viewer's own preview).
+        var ap = scene.Round.ActionPoints;
+        var stands = world.CellOf(scene.Npc)!.Value;
+        combat.PreviewHover(AreaHoverAction.Attack, stands, null, alwaysRun: false);
+        Assert.IsTrue(combat.PendingCost == cost && scene.Round.ActionPoints == ap, $"the attack hover stored the attack's cost {cost} and charged nothing: {combat.PendingCost}, ap {ap} -> {scene.Round.ActionPoints}");
+        Assert.IsTrue(world.Actions.Place(new(scene.NpcCell.X + 3 * (scene.Beside.X - scene.NpcCell.X), scene.NpcCell.Y + 3 * (scene.Beside.Y - scene.NpcCell.Y))), "three cells from the NPC");
+        combat.PreviewHover(AreaHoverAction.WalkToAttack, stands, null, alwaysRun: false);
+        Assert.AreEqual(cost + 2 * TurnBasedRules.WalkStepCost, combat.PendingCost, "the attack and two steps to a cell next to the NPC");
+        Assert.IsTrue(world.Actions.Place(scene.Beside), "back next to the NPC");
+        world.Frames(2);
+        Assert.IsNotNull(world.AttackCritter(npc, shift: true), "the click started the attack goal");
+        scene.Until(() => world.Charges.Any(c => c.What == "attack"), 200, "the attack started");
+        var attack = world.Charges.Last(c => c.What == "attack");
+        Assert.IsTrue(attack.Cost == cost && AreaTurnBased.Proceeds(attack.Charge), $"the attack charged {cost}: {attack}");
+        world.CancelAttack();
+        scene.Until(() => combat.HeroIdle, 200, "the attack ended");
+
+        // A long walk spends the rest, overexerts and is refused: the turn passes on.
+        if (!scene.HeroTurn) scene.Until(() => scene.HeroTurn, 40, "the hero's subturn");
+        var turn = scene.Round.Turn;
+        // With 3 points left the walk's first step is paid, its second overexerts and the third is refused (a pickup costs 1 point).
+        while (scene.Round.ActionPoints > 3) Assert.IsTrue(combat.ChargeAction(TurnBasedRules.PickUpCost, "pickup") && scene.HeroTurn, "a pickup's point");
+        var fatigue = scene.Session.QueryHeroLife()!.Record.State.FatigueDamage;
+        var overexertedBefore = world.Charges.Count(c => c.Charge == AreaHeroCharge.Overexerted);
+        Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.WorldOf(scene.Far(4))));
+        scene.Stands();
+        var refused = world.Charges.LastOrDefault(c => c.What == "step");
+        Assert.AreEqual(AreaHeroCharge.Refused, refused.Charge, $"the walk was refused: {refused}");
+        Assert.AreEqual("ROUTE_STOPPED_BY_TURN_BASED", world.Actions.FollowedRoute?.StopReason, "the refusal stopped the walk");
+        scene.Until(() => scene.HeroTurn && scene.Round.Turn == turn + 1, 40, "the refusal passed the turn on");
+        Assert.AreEqual(1, world.Charges.Count(c => c.Charge == AreaHeroCharge.Overexerted) - overexertedBefore, "one overexertion");
+        Assert.IsTrue(scene.Session.QueryHeroLife()!.Record.State.FatigueDamage > fatigue, "the overexertion took fatigue");
+
+        // Space off: the round ends, combat mode stays, and the clock flows again, so the event pump recovers the fatigue.
+        combat.ToggleTurnBased();
+        Assert.IsTrue(!world.TurnBasedSetting && scene.Session.QueryCombatRound() is null && combat.HeroInCombatMode, $"Space ended the round: {world.TurnBasedNotice}");
+        var damage = scene.Session.QueryHeroLife()!.Record.State.FatigueDamage;
+        Assert.IsTrue(damage > 0 && scene.Session.QueryEvents().Any(e => e.Kind == SessionEventKinds.HeroFatigue), $"the fatigue recovery is on the queue ({damage})");
+        for (var i = 0; i < 1000 && scene.Session.QueryHeroLife()!.Record.State.FatigueDamage >= damage; i++) world.Driver.Frame.Jump(10_000);
+        Assert.IsTrue(scene.Session.QueryHeroLife()!.Record.State.FatigueDamage < damage, "the event pump recovered fatigue");
+        combat.ToggleCombatMode();
+        Assert.IsFalse(combat.HeroInCombatMode, "R left combat mode");
+
+        // On the hero's own subturn a right release leaves combat mode, which ends the round.
+        combat.ToggleTurnBased();
+        combat.ToggleCombatMode();
+        scene.Until(() => scene.HeroTurn && combat.HeroIdle, 40, "a new round reached the idle hero's subturn");
+        world.RightRelease(scene.WorldOf(scene.Cell with { Y = scene.Cell.Y + 3 }));
+        Assert.IsTrue(!combat.HeroInCombatMode && scene.Session.QueryCombatRound() is null, $"a right release left combat mode and ended the round: {world.CombatModeNotice}");
+    }
+}

@@ -111,13 +111,11 @@ public partial class ViewerToolsApp
         public void ReleaseInside() => Send(false, Control.Size / 2);
         public void ReleaseOutside() => Send(false, new Vector2(Control.Size.X + 2, Control.Size.Y / 2));
 
-        // Two outside events during a hold: the window focus-out notification, and the engine dropping its GUI hover as on a window mouse
-        // exit (GUI input switched off and on; with a press held through the GUI that turned the button Idle). It raises neither the window's
-        // focus_exited signal nor the application's focus-out.
+        // An outside event during a hold: the engine dropping its GUI hover as on a window mouse exit (GUI input switched off and on; with a
+        // press held through the GUI that turned the button Idle). A focus loss is not one: it lets the button go (ARC-UI-3690, checked apart).
         public void ProbeOutsideEvents()
         {
-            Trail("test: probe focus-out and hover drop");
-            _app.GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
+            Trail("test: probe hover drop");
             _app.GetViewport().GuiDisableInput = true;
             _app.GetViewport().GuiDisableInput = false;
         }
@@ -642,6 +640,31 @@ public partial class ViewerToolsApp
                     $"releasing outside clears the hold and leaves combat off: {pointer.State()}");
                 GuiDragOut(pointer, AreaBarButton.Combat, combat);
                 Require(!HeroInCombatMode, $"a release outside through the GUI leaves combat off: {pointer.State()}");
+                // ARC-UI-3690: a focus loss during a press through the GUI lets the button go without acting, and hover works again.
+                var soundsBeforeFocus = _gameBarSoundsForSelfTest.Count;
+                pointer.Park();
+                Move(combat);
+                SendButton(combat, true);
+                Require(_gameBar.Held == AreaBarButton.Combat, $"the press holds Combat before the focus loss: {pointer.State()}");
+                GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
+                Require(_gameBar.Held is null && !HeroInCombatMode && panel.FrameForSelfTest(AreaBarButton.Combat) != 1, $"the focus loss lets Combat go without acting: {pointer.State()}");
+                SendButton(combat, false);
+                Require(_gameBar.Held is null && !HeroInCombatMode, $"the release after the focus loss acts on nothing: {pointer.State()}");
+                Move(panel.ButtonCentreForSelfTest(AreaBarButton.Character));
+                Require(_gameBar.Hovered == AreaBarButton.Character && panel.FrameForSelfTest(AreaBarButton.Character) == 2, $"another button takes the pointer after the focus loss: {pointer.State()}");
+                Require(_gameBarSoundsForSelfTest.Skip(soundsBeforeFocus).All(sound => sound.Id != AreaGameBarLayout.ReleaseSound), $"the focus loss played no release: {Sounds()} {pointer.State()}");
+                // A held control that is hidden with its bar (F10) is let go too.
+                pointer.Park();
+                Move(combat);
+                SendButton(combat, true);
+                Require(_gameBar.Held == AreaBarButton.Combat, $"the press holds Combat before the bar hides: {pointer.State()}");
+                Key(Godot.Key.F10);
+                await Frames(2);
+                Require(!panel.Visible && _gameBar.Held is null && _gameBar.Hovered is null && !HeroInCombatMode, $"the hidden bar holds nothing: {pointer.State()}");
+                SendButton(combat, false);
+                Key(Godot.Key.F10);
+                await Frames(2);
+                Require(panel.Visible && _gameBar.Held is null && !HeroInCombatMode, $"the bar comes back holding nothing: {pointer.State()}");
                 Require(_gameBarSoundsForSelfTest.Count(sound => sound.Id == AreaGameBarLayout.ReleaseSound) == releasesBeforeCombat + 2,
                     $"only the two inside releases activated Combat, once each: {pointer.State()}");
             }

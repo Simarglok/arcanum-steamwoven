@@ -332,7 +332,7 @@ public sealed partial class GameSessionOwner
     /// recorded as given (<see cref="QueryGivenItems"/>), so taking it back returns it to the list it came from. Refused before any effect:
     /// an invalid input (<see cref="GameSessionFailure.InvalidItem"/>), the version, an NPC the session does not know
     /// (<see cref="GameSessionFailure.UnknownHolder"/>), an item the hero does not hold (<see cref="GameSessionFailure.ItemNotAvailable"/>),
-    /// an NPC with a transfer script (point 32) when there is no <paramref name="scripts"/> host or the shown map's seed does not list it (with a host the script runs first, ARC-SCRIPT-2827: skip default is
+    /// an NPC with a transfer script (point 32) when there is no <paramref name="scripts"/> host, or the shown map's seed does not list it and the host does not answer for it as a carried companion (with a host the script runs first, ARC-SCRIPT-2827: skip default is
     /// <see cref="InventoryMutationResult.DeclinedBy"/> 32 and the item stays; otherwise <see cref="GameSessionFailure.HolderScriptUnsupported"/>), a taken item whose attached origin seed shows a remove-item, insert-item
     /// or (worn) wield-off script (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), a full list, store or durability budget or a sum
     /// past 32 bits (<see cref="GameSessionFailure.BudgetExceeded"/>), the revision, the host's verdict
@@ -403,10 +403,10 @@ public sealed partial class GameSessionOwner
         gateAtLine = null;
         if (HeroListed(item) is not { } held) return RejectItem(GameSessionFailure.ItemNotAvailable);
         // ARC-SCRIPT-2827 (IE2, TQ19; 0x461CA0 → 0x441980 point 32): the recipient's transfer script is the first gate of the move, run with the giver (the hero) as the triggerer, the recipient as the attachee and the item as the
-        // extra, before the no-drop check, the capacity checks and the insert check; skip default refuses the move. The script host answers for the shown map's rows, so a recipient that map's seed does not list with the point,
-        // or a move without a host, stays refused (HolderScriptUnsupported) as before.
+        // extra, before the no-drop check, the capacity checks and the insert check; skip default refuses the move. A move without a host, or a recipient whose script the host does not answer for
+        // (HostAnswersHolderScript), stays refused (HolderScriptUnsupported).
         var holderTransfer = HolderHasScript(npc, kind, SessionScriptPoint.Transfer);
-        if (holderTransfer && (scripts is null || !ShownHolderHasScript(npc, kind, SessionScriptPoint.Transfer))) return RejectItem(GameSessionFailure.HolderScriptUnsupported);
+        if (holderTransfer && (scripts is null || !HostAnswersHolderScript(scripts, npc, kind, SessionScriptPoint.Transfer))) return RejectItem(GameSessionFailure.HolderScriptUnsupported);
         // ARC-WORLD-083: a made item keeps its complexity in the NPC's list, so taking it back can refuse it (a taken item's seed answers).
         var complexity = held.Origin is { } takenFrom && _inventory.Seeds.TryGetValue(takenFrom, out var takenSeed) && takenSeed.Items.TryGetValue(item, out var seedRow)
             ? seedRow.Facts.Complexity : held.Complexity;
@@ -964,9 +964,16 @@ public sealed partial class GameSessionOwner
                 if (item.Kind.Type == SessionItemType.Gold) yield return (item.Entity, _inventory.Piles[item.Entity], null);
     }
 
-    // ARC-SCRIPT-2827: whether the seed of the shown map lists the holder with the point: the script host answers for that map's rows alone.
-    private bool ShownHolderHasScript(string holder, SessionHolderKind kind, int point) =>
-        _inventory.Seeds.TryGetValue(_actor.Map, out var seed) && seed.Holders.TryGetValue(holder, out var row) && row.Kind == kind && row.ScriptPoints.Contains(point);
+    // ARC-SCRIPT-2827: the script host answers for the rows of a holder the shown map's seed lists with the point. ARC-WORLD-3215: and for a companion carried here (listed with the point by its
+    // home map's seed, the original keeps one object wherever it stands), when the host gives its slot under the shown map's number; else its script could not be run and would be passed over.
+    private bool HostAnswersHolderScript(ISessionItemScriptHost scripts, string holder, SessionHolderKind kind, int point)
+    {
+        if (_inventory.Seeds.TryGetValue(_actor.Map, out var shown) && shown.Holders.TryGetValue(holder, out var here) && here.Kind == kind && here.ScriptPoints.Contains(point)) return true;
+        if (kind != SessionHolderKind.Npc || !NpcHolderSeed(holder, out var map, out _, out var row) || map == _actor.Map || !row.ScriptPoints.Contains(point)) return false;
+        var slot = scripts.Slot(new ScrObjectRef(_actor.Map.RuntimeMap, holder), point);
+        ThrowIfDisposed();
+        return slot is not null;
+    }
 
     // ARC-WORLD-090: the same for a holder of either kind.
     private bool HolderHasScript(string holder, SessionHolderKind kind, int point) => _inventory.Seeds.Values.Any(seed =>

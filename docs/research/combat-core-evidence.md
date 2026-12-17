@@ -283,7 +283,10 @@ Order of resolution in `sub_4B3170` (0x4B3170):
    critically; when the attacker is not a PC, a PC target with an armed
    critical-miss fate makes the attack a critical miss (resolution (0x4B3170), fate (0x4F5270)).
 10. A critical miss turns the attack on the attacker (crit miss (0x4B6410)):
-    it always strikes itself with a normal damage roll, and with chance 50 %
+    where the attack is resolved at once (a swing, a shot without a projectile
+    art) it strikes itself with a normal damage roll, while a flying shot or a
+    throw ends on the attacker's own tile and hurts nobody (ledger TQ31,
+    ARC-COMBAT-2979), and with chance 50 %
     the self-hit is also critical, adding chances to destroy or explode the
     weapon and lose ammunition plus a critical-hit roll on itself (anomaly
     A7). The effect tables belong to FR-COMBAT-009 (read in the executable by

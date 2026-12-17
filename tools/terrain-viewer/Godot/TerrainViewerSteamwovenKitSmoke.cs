@@ -379,6 +379,17 @@ public partial class ViewerToolsApp
         if (SteamwovenKitTable.Screens[art.Screen].BodyWindow == SteamwovenKitWindow.Character)
             require(AreaKitLensRing.ShownForSelfTest.SequenceEqual([AreaKitLens.RingPart]), $"[{tag}] the creation editor's sheet shows the kit's ring once (got {string.Join(",", AreaKitLensRing.ShownForSelfTest)})");
         if (composed is null || drawn is null) return;
+        // ARC-UI-4401: the editor has no round view and nothing in the frame marks its lens: its ring against the lens centre computed from the body piece's rectangle.
+        if (SteamwovenKitTable.Screens[art.Screen].BodyWindow == SteamwovenKitWindow.Character && !KitLookCapture)
+        {
+            var body = composed.BodyPieces[0].Rect;
+            var (cornerX, cornerY) = AreaKitLens.CornerOf(SteamwovenKitWindow.Character)!.Value;
+            var half = AreaLensPlace.Side / 2f;
+            var lens = new Vector2(body.X + (cornerX + half) * body.Width / (float)AreaShopArtLayout.Window.Width, body.Y + (cornerY + half) * body.Height / (float)AreaShopArtLayout.Window.Height);
+            _lensRingFailures.Clear();
+            await MeasureLensRingAsync(tag, "creation-editor", (lens, body.Width / (double)AreaShopArtLayout.Window.Width), frames, require);
+            require(_lensRingFailures.Count == 0, $"[{tag}] the editor's ring is on its computed lens: {string.Join("; ", _lensRingFailures)}");
+        }
         for (var i = 0; i < drawn.Count; i++)
             require(art.Nearest(i) == drawn[i].Exact, $"[{tag}] part {drawn[i].PartId} is sampled {(drawn[i].Exact ? "nearest" : "linear")} as its draw is {(drawn[i].Exact ? "exact" : "scaled")}");
         require(ResidentBackdrops().Order().SequenceEqual(expected), $"[{tag}] only the {art.Name} body and its overlays are resident (got {string.Join(",", ResidentBackdrops().Order())}, expected {string.Join(",", expected)})");
@@ -1218,7 +1229,7 @@ public partial class ViewerToolsApp
         // A look that outlives frames is the view's own input (viewport point in, no hover or press in the window's GUI).
         void Move(Control view, Vector2 at) => view._GuiInput(Motion(view.GetGlobalTransform().AffineInverse() * at));
         void Button(Control view, Vector2 at, bool pressed) => view._GuiInput(Click(view.GetGlobalTransform().AffineInverse() * at, pressed));
-        // Outside events during such a look, as in BarSmokePointer.ProbeOutsideEvents: the window's focus-out notification and the engine dropping its GUI hover.
+        // Outside events during such a look: the window's focus-out notification and the engine dropping its GUI hover.
         async Task Outlive()
         {
             GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
@@ -1349,6 +1360,7 @@ public partial class ViewerToolsApp
         try
         {
             SteamwovenHud.Options = SteamwovenLayoutOptions.ColumnFitted;
+            await CheckKitLensRingsAsync(panel, window, root, step => Ensure("kit", root, step), frames, require); // ARC-UI-4401
             var first = true;
             foreach (var size in SteamwovenSizes())
             {
