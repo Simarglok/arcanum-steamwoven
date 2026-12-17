@@ -113,12 +113,7 @@ public partial class TerrainViewerApp
     private void PreviewHoverCost(AreaHoverAction action, AreaObjectKey? key, Vector2? screen)
     {
         if (!InTurnBasedRound) return;
-        CellCoord? target = null;
-        if (action != AreaHoverAction.Walk && key is { } hit && _hoverIndex is { } index && index.Contains(hit) && index.Row(hit) is { WorldX: not null, WorldY: not null } row)
-        {
-            var at2 = LiveWorldCell(row);
-            target = new(checked((int)at2.X), checked((int)at2.Y));
-        }
+        var target = key is { } hit && _hoverIndex is { } index && index.Contains(hit) ? index.Row(hit) : null;
         CellCoord? pointed = null;
         if (action == AreaHoverAction.Walk && screen is { } at && _canvas is not null)
         {
