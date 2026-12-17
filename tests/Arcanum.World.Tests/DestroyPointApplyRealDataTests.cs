@@ -14,7 +14,7 @@ namespace Arcanum.World.Tests;
 
 /// <summary>
 /// ARC-SCRIPT-3918 opt-in check (DAT_ROOT = the game folder, ledger TZ90, TZ91): every installed destroy point (2) of a scenery or a container, which a script's destroy runs from inside its own run, is run on its map and applies whole, so none leaves its parent run
-/// half applied. An NPC's script destroy with a point is refused before anything applies; a transform's point of the three NPC scripts is run by <see cref="AreaBodyDecayDestroyScriptRealDataTests"/> (on the body). Numbers only.
+/// half applied. An NPC's script destroy with a point is refused by the host (no point runs); a transform's point of the three NPC scripts is run by <see cref="AreaBodyDecayDestroyScriptRealDataTests"/> (on the body). Numbers only.
 /// </summary>
 [TestClass]
 public sealed class DestroyPointApplyRealDataTests

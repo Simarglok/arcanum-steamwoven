@@ -2253,6 +2253,7 @@ Source: issue [#3990](https://github.com/Simarglok/arcanum-steamwoven/issues/399
 |---|---|---|---|
 | TZ88 | installed data (opt-in real-data scan of every installed script file, `DAT_ROOT`, 2026-12-17) | No installed script can empty the use slot of a scenery between the click and the arrival. All script files read (none unread). Of the 140 change-script (99) clauses, none takes its attachment point from a variable and only one writes the use point: script 2942 writes 2943 on its extra object, a script and not 0. None of the 27 use scripts of the clickable sceneries (TZ82: 1185, 1531, 1583-1589, 2487, 2548, 2686, 2802-2813, 2817, 2881, 2948) holds remove this script, change this script, change script or destroy object, and remove or change this script acts on its own run's point only, at a use of the scenery. | in the original |
 | TZ89 | what Steamwoven builds | Nothing (owner decision 2026-12-02: only cases an installed script reaches are built). A slot found empty at the walk's end still reports `NotATrigger` ("use refused") where the original runs nothing and says nothing; [#3990](https://github.com/Simarglok/arcanum-steamwoven/issues/3990) stays open as backlog | Steamwoven |
+
 ## Destroy points inside a parent run: no installed one is left unapplied (ARC-SCRIPT-3918)
 
 | ID | Subject | Statement | Verdict |
