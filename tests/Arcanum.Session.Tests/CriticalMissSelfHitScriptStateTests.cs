@@ -99,9 +99,18 @@ public sealed class CriticalMissSelfHitScriptStateTests
         for (var attempt = 0; attempt < 6000 && seen < 3; attempt++)
         {
             var heard = new List<SessionHitScriptEvent>();
+            var damage = owner.QueryHeroLife()!.Record.State.HitPointDamage;
             var result = owner.AttackCritter(owner.Version, new SessionAttack(victim) { Flight = true, Distance = 1, HitScripts = heard.Add });
             if (result.Resolution?.Refusal != AttackRefusal.None) continue;
-            if (result.Resolution!.Outcome == AttackOutcome.CriticalMiss) { seen++; Assert.AreEqual(0, heard.Count, "a flying shot's self-hit runs no hit scripts"); }
+            if (result.Resolution!.Outcome == AttackOutcome.CriticalMiss)
+            {
+                seen++;
+                Assert.AreEqual(0, heard.Count, "a flying shot's self-hit runs no hit scripts");
+                // ARC-COMBAT-2979: nor does it deal damage, and the host flies the shot to the hero's own tile.
+                Assert.AreEqual(damage, owner.QueryHeroLife()!.Record.State.HitPointDamage);
+                Assert.IsNull(result.Life);
+                Assert.IsTrue(result.Shots.All(owner.QueryShotTurnedBack));
+            }
             foreach (var shot in result.Shots) owner.EndShot(shot);
         }
         Assert.IsTrue(seen >= 1, $"critical misses {seen}");

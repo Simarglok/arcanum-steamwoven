@@ -112,7 +112,7 @@ public sealed partial class GameSessionOwner
         try
         {
             var resolution = AttackResolver.Resolve(strike, rolls, OriginalCriticalEffects.Instance, _rules.Combat);
-            if (resolution.Refusal == AttackRefusal.None && resolution.Outcome is not (AttackOutcome.Hit or AttackOutcome.CriticalHit)) rolls.Roll(CombatRollPurpose.ThrowScatter, 0, ThrowRules.ScatterDirections - 1);
+            if (resolution.Refusal == AttackRefusal.None && resolution.Outcome == AttackOutcome.Miss) rolls.Roll(CombatRollPurpose.ThrowScatter, 0, ThrowRules.ScatterDirections - 1);
         }
         catch (TrialCombatRolls.ExhaustedException) { return GameSessionFailure.RandomExhausted; }
         catch (ArgumentException) { return GameSessionFailure.InvalidAttack; }

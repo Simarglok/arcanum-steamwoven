@@ -191,6 +191,13 @@ public static class AttackResolver
                     criticalEffects, rolls);
             }
         }
+        // ARC-COMBAT-2979: a projectile ends on the attacker's own tile at its first step and never reaches the hit step (0x4B2870, 0x4B2F60);
+        // the dispatcher's rolls above were made.
+        if (request.DeferHit || request.Projectile)
+        {
+            return new AttackResolution(AttackRefusal.None, AttackOutcome.CriticalMiss, missCause, location, Aimed: false,
+                magicCancelled, difficulty, attackCheck, dodgeCheck, fate, CriticalSelfHit: false, Damage: null, rolls.Rolls.ToArray());
+        }
         var selfDamage = Damage(request, DamageRecipient.Attacker, attacker, AttackTargetKind.Critter, selfCritical, location,
             aimed: false, magicCancelled, accumulator, criticalEffects, rolls, profile);
         // The self-hit keeps the attack's location (rolled or aimed), so the attacker's own armour there takes the wear.
