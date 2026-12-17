@@ -996,6 +996,7 @@ src/Arcanum.World/AreaHeroCastGoals.cs,ReleaseCast,exempt,host
 src/Arcanum.World/AreaHeroCastGoals.cs,StartCast,exempt,host
 src/Arcanum.World/AreaHeroCastGoals.cs,StartQueued,exempt,host
 src/Arcanum.World/AreaHeroCombatHost.cs,Frame,exempt,host
+src/Arcanum.World/AreaHeroCombatHost.cs,PreviewHover,exempt,host
 src/Arcanum.World/AreaHeroDeath.cs,BeginShow,exempt,reference
 src/Arcanum.World/AreaHeroDeath.cs,StartCredits,exempt,reference
 src/Arcanum.World/AreaHeroPull.cs,Distance,exempt,reference
