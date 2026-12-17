@@ -18,7 +18,8 @@ namespace Arcanum.Presentation.Tests;
 /// Opt-in ARC-DEV-4762 scenarios (<c>DAT_ROOT</c>, the game folder; viewer rules slice S3): the ranged shot, approach, projectile, saved-flight and expert-bow parts of the windowed smoke stage <c>ranged</c>
 /// (ARC-COMBAT-015, ARC-COMBAT-016, ARC-COMBAT-018, ARC-DEV-270, ARC-DEV-288, ARC-COMBAT-1766) and (ARC-DEV-4774) its trap-shot and boomerang parts (ARC-TECHNOLOGY-1635, ARC-COMBAT-019), headless in the quest kit's world on the town sector. The goal's steps, the hit and the flight are the viewer's
 /// own (<see cref="AreaHeroAttackSteps"/>, <see cref="AreaHeroBlows"/>, <see cref="AreaProjectileFlights"/>). As in the smoke the wielded kit weapon is lent a bow's values and a projectile art.
-/// What stays out: the drawn arrow and the attack's animation, a returning weapon's throw included (the windowed stage).
+/// What stays out: the drawn arrow and the attack's animation, a returning weapon's throw included (the windowed stage). A trap's missile is drawn from the same art (0x40000000) by the same body sync as the lent arrow, so its
+/// drawing is that stage's drawn-arrow check.
 /// </summary>
 [TestClass]
 public sealed class QuestScenarioHeroShotRealDataTests
