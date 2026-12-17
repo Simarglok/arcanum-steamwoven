@@ -217,6 +217,10 @@ The hero's side of the projectiles left the viewer: `AreaProjectileFlights` (`sr
 
 The windowed stage `creature-item` is retired (median 3.8 s of window time). The scenario asserts its observations: the pet thrown at a tile lands on the hit point, becomes the script's critter following the hero with a location notification, is run by the AI host as a follower with a body template of its own and walks back to the hero; the aggressor thrown at an NPC's tile becomes a critter that raises the attack event on that NPC. The one drawing assertion (a companion critter is drawn by one moving command) moved into the windowed `created-critter` stage. Not hosted by the kit: the light (always full) and the hero's own attack goal; the hit, armour and taking-damage hooks are the shared ones (ARC-DEV-4751).
 
+## A thrown grenade (`QuestScenarioGrenadeRealDataTests`, ARC-DEV-4754, viewer rules slice S3)
+
+The windowed stage `grenade` (ARC-DEV-249, B14, SM12) is retired. The scenario asserts its observations on "crash site cave": the hero takes a map grenade with the attacks-a-location trigger, throws it through goal 37 at the tile of a living NPC that has another within two cells; the flight's end item event starts the spell (`AreaProjectileFlights.FireShotEnd`, over the kit's cast host of `UseSpells`), the spell reaches one of the two NPCs and the grenade is gone. Where the grenade lands is not judged. The viewer's cursor throw of a grenade stays windowed in `tech-products`.
+
 ## NPC throw (`QuestScenarioNpcThrowRealDataTests`, ARC-DEV-4515, viewer rules slice S3b)
 
 The projectile rules left the viewer: `AreaProjectileFlights` (`src/Arcanum.World/AreaProjectileFlights.cs`, over the narrow `IProjectileLive`) holds the launches of an NPC's arrow, bullet and thrown item (`AiLaunchShot`, `AiLaunchShotAtObject`, `AiLaunchThrown`), the tile left (`CrossTile`: 0x4B2870), the strike of an NPC's shot (`Strike`, `NpcShotOnObject`), the ends of a flight with the thrown item's landing and the weapon's scripts (`EndProjectile`, `EndOnTile`, `RunShotEndScripts`, `FireShotEnd`), the boomerang's turn and return (`TurnBack`, `StruckEnd`, `BoomerangReturned`) and the line-of-fire map's assembly (`AreaLineOfFireNow`). The viewer (`TerrainViewerProjectiles.cs`, `ProjectileLive`) and the kit (`QuestWorldProjectiles.cs`, `KitProjectileLive`) are its two host programs; a trap's shot stays the viewer's (the hero's side followed in ARC-DEV-4552, below).
@@ -333,6 +337,8 @@ The hero's feet, requests and turn are shared (`HeroAdapter`); what a live side 
 
 `UseSpells()` before `StartAi()` gives the world a cast host wired as the viewer's (`AreaSpellCasterHost`), its missiles (`AreaSpellLaunch`) and the NPCs' cast eye candy timing (`AreaCastEyeCandy`); `HeroCast` starts the hero's run and
 gives it the casting goal shared with the viewer (`AreaHeroCastGoals`, ARC-DEV-4421), which plays on the goal table as frames are spent (`HeroCasting`, `HeroCastGoalEnds`; the cast log is not posted, so a hero's spell damage runs no object break steps or guard witnesses). The taking-damage, raise and use scripts are the shared hooks (ARC-DEV-4751). Not wired: effect rules, trap shots, the combat world's critter scan and facts, drawing.
+
+A spell whose components all name item triggers (the Wine record) applies nothing from a script's cast, which carries no trigger: its run ends in the first frame, in the kit as in the viewer (ARC-DEV-4787). Cast it as the game does, by using its item (`Give`, then `ItemAim.AskUse`).
 
 | Scenario | Retired windowed stage | Asserts |
 | --- | --- | --- |
