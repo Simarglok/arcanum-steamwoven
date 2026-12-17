@@ -67,7 +67,6 @@ public partial class TerrainViewerApp
 
     private protected int _clearShotStops;
 
-
     private protected CancellationTokenSource? _walkPlanCancellation;
 
     private protected string? _smokeCompanion;

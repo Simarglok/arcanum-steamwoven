@@ -245,7 +245,7 @@ orphan eye-candy callbacks), the missile launch (`AreaSpellLaunch`) and the choi
 (median 50.3 s and 4.3 s of recorded runs freed, about 55 s). The hero's casting goal and its queue stay in the viewer (S5): the headless hero leg uses the cast host's entry points. The AI stages left (#4733) and the script and door part (#4734) are filed.
 
 **S4 status, second slice (ARC-DEV-4733, AI objects and route NPCs).** `npc-object` and `npc-resident` are headless now ([quest scenarios](../workflow/quest-scenarios.md)); the object facts and the object an NPC strikes moved into `AreaAiObjects` in `Arcanum.World`,
-and route NPCs needed no move (the AI host already decides). Medians 3.7 s and 2.4 s freed. `ai`, `ai-follower` and `fidget` are filed as follow-ups: they also check drawn frames and poses, so each keeps a windowed stub.
+and route NPCs needed no move (the AI host already decides). Medians 3.7 s and 2.4 s freed. `ai`, `ai-follower` (#4742) and `fidget` (#4743) are filed as follow-ups: they also check drawn frames and poses, so each keeps a windowed stub.
 
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
