@@ -278,6 +278,8 @@ the tooltip, the cursor shape and the highlight; `floaters` (0.5 s) the drawn li
 `life` (1.2 s) is the drawn gauges and life bars, which none of these decisions touch; the level-up messages inside `map` the drawn
 message window and its sound.
 
+**S6 status (ARC-DEV-4422).** Stage reading: `healer-talk` and `spirit-talk` check game state only and are now the headless `QuestScenarioTalkRealDataTests`; their click facts for a body or a dead speaker moved to `Arcanum.World/AreaHeroClickFacts` and the dialog's combat-mode leave to `AreaDialogCombatLeave`. `companion-click` stays windowed whole: it proves GUI input (button releases over a portrait and a body, typed keys of the order line, pointer hover). `created-critter` stays: most of it proves drawing and picking (body command, frames, pick over pixels, walk frame). `script-critters` stays: it asserts the viewer's save settle of the queued inventories, tile notices and teleport. `kerghan-talk` needs the kit's script vitals of #4751 and is a follow-up issue.
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move

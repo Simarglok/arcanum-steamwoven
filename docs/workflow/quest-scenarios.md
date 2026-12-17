@@ -352,3 +352,12 @@ The objects an NPC can fight are read by the shared `AreaAiObjects` (object fact
 
 The kit wires what these need and the viewer shares: a script's cast (`WorldAssembly.ScriptCast`; the hero's goes to `HeroCast`, without the casting goal's timing) and add blessing / add curse (`AreaLogbook.BlessingEffect`).
 
+## Talks (ARC-DEV-4422, viewer rules slice S6)
+
+| Scenario | Retired windowed stage | Asserts |
+| --- | --- | --- |
+| `QuestScenarioTalkRealDataTests` (Crash Site), healer | `healer-talk` | a dialog start by click and by script is refused for a dead hero (the NPC's walk untouched), then for a fighting NPC (can-speak 2, the hero stays in combat mode); with a talk open the second start still ends the walk; the leaderless healer's price is paid and its cast (not free) heals the hero with the talk open; as a follower it casts at once, free of charge |
+| `QuestScenarioTalkRealDataTests` (Crash Site), spirit | `spirit-talk` | the talk walk whose target dies reaches the body and opens no window; the corpse's click loots; under spell 56 the click talks (its own dialog with the death-speech script flag, else the default greeting line); when the spell ends it loots again |
+
+The kit answers the dialog's hero-down and combat-mode questions from the session (`QuestDialogLive`), names the talk partner to the AI host and hands the healer replies the AI host. Click facts for a body and for a dead speaker are the shared `AreaHeroClickFacts`; `QuestWorld.ClickBody` is the viewer's click on a picked body. The greeting's bubble over a corpse is drawing (`TextBubblesTests`).
+
