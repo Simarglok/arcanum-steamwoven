@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 internal static class SteamwovenKitStore
 {
     private static readonly Dictionary<SteamwovenStep, SteamwovenKitSet?> Sets = [];
-    private static readonly Dictionary<string, Texture2D?> Textures = [];
+    internal static readonly Dictionary<string, Texture2D?> Textures = [];
     private static readonly HashSet<string> Reported = [];
     private static SteamwovenKitSkips _skips = new(line => GD.Print(line));
     private static string? _rootOverride;
@@ -168,9 +168,6 @@ internal static class SteamwovenKitStore
 
     /// <summary>ARC-UI-4215: why the runtime skipped the part (its ARC-DEV-3475 line), or null.</summary>
     public static string? SkipReason(string id, SteamwovenStep step) => _skips.ReasonOf(id, step);
-
-    /// <summary>How many textures are resident now, for the self-test (SWI-RUN-5).</summary>
-    public static IReadOnlyList<string> ResidentForSelfTest => [.. Textures.Where(pair => pair.Value is not null).Select(pair => pair.Key)];
 }
 
 /// <summary>
@@ -179,16 +176,13 @@ internal static class SteamwovenKitStore
 /// </summary>
 internal sealed partial class SteamwovenKitView : Control
 {
-    private readonly List<(Texture2D Texture, SteamwovenKitDraw Draw)> _items = [];
+    internal readonly List<(Texture2D Texture, SteamwovenKitDraw Draw)> _items = [];
 
     public SteamwovenKitView()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsPreset(LayoutPreset.TopLeft);
     }
-
-    /// <summary>The parts drawn now, for the self-test.</summary>
-    internal IReadOnlyList<SteamwovenKitDraw> DrawsForSelfTest => [.. _items.Select(item => item.Draw)];
 
     /// <summary>True when every part drawn is exact (the view is sampled nearest).</summary>
     internal bool AllExact => _items.All(item => item.Draw.Exact);

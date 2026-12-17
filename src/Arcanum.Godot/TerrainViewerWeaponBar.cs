@@ -17,7 +17,6 @@ public partial class TerrainViewerApp
 {
     private protected AreaWeaponBarView? _weaponBarView;
     private (GameSessionOwner Session, AreaWeaponSpellPane? Pane, bool Button, bool Open, object? Data)? _weaponBarShown;
-    private int _weaponBarReleasesForSelfTest;
 
     /// <summary>Whether the bottom strip draws the weapon button and pane: the bars show and the button's and the pane's arts read.</summary>
     private bool WeaponPaneInStrip =>
@@ -80,7 +79,6 @@ public partial class TerrainViewerApp
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "magick weapon button");
         // As the Spells toggle (BarSpells): a window open keeps the mode as it is.
         if (WorldModal) { _gameBarNotice = "magick weapon: ignored while a window is open"; RefreshAreaStatus(); return; }
-        _weaponBarReleasesForSelfTest++;
         ToggleWeaponPaneInStrip();
     }
 
@@ -110,7 +108,6 @@ public partial class TerrainViewerApp
     {
         if (!over || ConversationOpen) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "magick weapon slot");
-        _weaponBarReleasesForSelfTest++;
         ActivateItemSlot(slot);
         RefreshAreaStatus();
     }

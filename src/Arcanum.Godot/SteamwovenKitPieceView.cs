@@ -39,9 +39,6 @@ internal sealed partial class SteamwovenKitPieceView : TextureRect
     /// <summary>How many rectangles the piece leaves out now (0 to 2), for the self-test.</summary>
     public int HoleCount { get; private set; }
 
-    /// <summary>The size of the texture shown, for the self-test.</summary>
-    internal Vector2I PixelSizeForSelfTest => Texture is { } texture ? new Vector2I(texture.GetWidth(), texture.GetHeight()) : Vector2I.Zero;
-
     /// <summary>Leaves the given rectangles (in the piece's parent's coordinates, at most two) out of the piece; none restores it whole.</summary>
     public void SetHoles(IReadOnlyList<Rect2> rects)
     {

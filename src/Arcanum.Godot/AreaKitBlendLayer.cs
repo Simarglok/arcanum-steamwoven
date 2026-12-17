@@ -12,7 +12,7 @@ internal sealed partial class AreaKitBlendLayer : Control
     /// <summary>One picture to lay: the kit part it is, its texture, where it goes (view units) and the part of the texture it shows (texel rectangle; none: the whole).</summary>
     internal readonly record struct Piece(string Part, Texture2D Texture, Rect2 Rect, Rect2? Region = null);
 
-    private Piece[] _pieces = [];
+    internal Piece[] _pieces = [];
 
     internal AreaKitBlendLayer(string name, CanvasItemMaterial.BlendModeEnum mode)
     {
@@ -22,9 +22,6 @@ internal sealed partial class AreaKitBlendLayer : Control
         TextureFilter = TextureFilterEnum.Linear;
         Material = new CanvasItemMaterial { BlendMode = mode };
     }
-
-    /// <summary>What the layer lays now, in order, for the self-test.</summary>
-    internal IReadOnlyList<Piece> ShownForSelfTest => _pieces;
 
     /// <summary>The blend mode of the layer.</summary>
     internal CanvasItemMaterial.BlendModeEnum Mode => ((CanvasItemMaterial)Material!).BlendMode;

@@ -40,7 +40,7 @@ No new state: the snapshot schema stays as it is.
 
 ## Viewer host (`Arcanum.World.AreaAiHost`)
 
-One host per shown map, built when the session, the map or the party changes (a load or a map change builds it again; since ARC-DEV-119 a window move of the main map does not: the host is rebound to the new window's scene, `AreaAiHost.Rebind`, and keeps its runs, movers and ticks, and the NPCs of the windows it has seen; a whole map's area still builds it again). Goal
+One host per shown map, built when the session, the map or the party changes (a load or a map change builds it again; since ARC-DEV-119 a window move of the main map does not: the host is rebound to the new window's scene, `AreaAiHost.Rebind`, and keeps its runs, movers and ticks, and the NPCs of the windows it has seen; a whole map's area still builds it again). A standing NPC the new window does not hold loses its host row but keeps its tick: its distance and the far path's loaded test come from where the residency has it (`QueryResidentNpcCell`, ARC-AI-2818), so far from the PC it runs no heartbeat and, on an unloaded sector, its chain ends until the next fold (one away on another map counts as far and unloaded). Goal
 runs are not saved, but where an NPC stands is, ARC-DEV-094, so the host restores each NPC on the place the session recorded and an NPC with none stands on its map data's cell. It answers in world cells; the planners
 take chart cells.
 

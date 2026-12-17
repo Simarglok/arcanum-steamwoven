@@ -115,7 +115,7 @@ public static partial class TerrainViewerSelfTest
                 [AreaFrameKey.From(visual)] = new(160, 160, AreaCompositionFixture.Pixels(160, 160, true)), [ring.Key] = ring.Pixels };
             canvas.PublishArea(plan, first, actor, placement, cache); await Settle();
             canvas.AreaRing = new(body.Key, ring, ring, (255, 255, 255)); await Settle();
-            if (canvas.AreaRingDrawnForSelfTest is not { Under: not null, Over: not null }) throw new InvalidOperationException("AREA_RING_SWAP_NOT_DRAWN");
+            if (canvas.AreaRingDrawnForSelfTest() is not { Under: not null, Over: not null }) throw new InvalidOperationException("AREA_RING_SWAP_NOT_DRAWN");
             // The next window: the same body, its own repository without the ring's frame.
             var next = new Dictionary<AreaFrameKey, DecodedAreaFrame> { [AreaFrameKey.From(visual)] = new(160, 160, AreaCompositionFixture.Pixels(160, 160, true)) };
             canvas.ClearScene();

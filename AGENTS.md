@@ -57,7 +57,7 @@ Check a new work item against the [Definition of Ready](docs/workflow/tasks.md#d
   python3 -B tools/docs_check.py
   ```
 
-  The `tools/local_dev` unit tests (`run_tests.py`, modules in parallel, about 1.5 min) go into the batched `./arcanum run --kind dotnet` step; the headless smoke self-test queues itself (`quick`, about 15 s, never inside `./arcanum run`) ([root check set](docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225), ARC-DEV-2225).
+  The tooling unit tests (`run_tests.py`: `tools/local_dev`, `tools/steamwoven_ui`, the audio probe; modules in parallel, about 3 min) go into the batched `./arcanum run --kind dotnet` step; the headless smoke self-test queues itself (`quick`, about 15 s, never inside `./arcanum run`) ([root check set](docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225), ARC-DEV-2225).
 
   The oracle self-test installs its pinned Unicorn into an ignored local virtual environment on first use. The root solution builds the game client, `Arcanum.Input` and the tool code library, and leaves out the viewer's tool project and tests, research probes and labs ([toolchain](docs/workflow/toolchain.md#root-solution-synthetic-checks)). Documentation or source inspection alone is not runtime verification.
 

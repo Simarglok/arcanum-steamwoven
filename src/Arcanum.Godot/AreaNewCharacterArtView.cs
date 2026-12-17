@@ -19,22 +19,22 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaNewCharacterArtView : Control
 {
     private static readonly AreaNewCharacterArtButton[] AllButtons = Enum.GetValues<AreaNewCharacterArtButton>();
-    private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
+    internal IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     // ARC-UI-2575: the pack's frames are area-resampled at this view's own device scale (the unit scale of the Steamwoven layout).
     private AreaDeviceScale? _claim;
     private AreaDeviceScale Claim => _claim ??= new(this);
     private bool _zoned;
     private AreaPremadeBrowserFonts? _fonts;
-    private AreaNewCharacterView? _view;
-    private Texture2D? _portrait;
+    internal AreaNewCharacterView? _view;
+    internal Texture2D? _portrait;
     private int _focus = -1;
     private bool _focusLit;
-    private AreaNewCharacterArtButton? _hovered, _pressed;
+    internal AreaNewCharacterArtButton? _hovered, _pressed;
     private bool _overName, _pressedName;
-    private AreaNewCharacterHover _hover;
+    internal AreaNewCharacterHover _hover;
     // ARC-UI-3040: the kit's three parts of the screen and the original arts the last draw painted as its backdrop.
-    private readonly AreaKitTwoStripLayer _kit = new(SteamwovenKitScreen.NewCharacter, "twostrip-newcharacter");
-    private IReadOnlyList<int> _ownBackdropDrawn = [];
+    internal readonly AreaKitTwoStripLayer _kit = new(SteamwovenKitScreen.NewCharacter, "twostrip-newcharacter");
+    internal IReadOnlyList<int> _ownBackdropDrawn = [];
 
     /// <summary>A button released over itself after its press.</summary>
     public event Action<AreaNewCharacterArtButton>? ButtonPressed;
@@ -46,25 +46,6 @@ public partial class AreaNewCharacterArtView : Control
     public event Action<int>? SoundRequested;
 
     public bool ArtSet => _fonts is not null;
-    internal AreaNewCharacterView? ViewForSelfTest => Visible ? _view : null;
-    internal AreaNewCharacterHover HoverForSelfTest => _hover;
-    internal bool PortraitForSelfTest => Visible && _portrait is not null;
-    /// <summary>ARC-UI-2865: the portrait texture the window draws (the HD smoke reads whether it is the pack's redraw).</summary>
-    internal Texture2D? PortraitTextureForSelfTest => _portrait;
-    internal AreaCharacterDescription? DescriptionForSelfTest => Visible && _view is { } view ? AreaNewCharacterArtLayout.Description(view, _hover) : null;
-    /// <summary>ARC-UI-3040: the kit's three draws of the screen as of the last draw (top strip, body, bottom strip), null while the screen draws its own art.</summary>
-    internal IReadOnlyList<SteamwovenKitDraw>? KitScreenForSelfTest => _kit.DrawsForSelfTest;
-    /// <summary>ARC-UI-3040: the original arts drawn as the backdrop in the last draw (336, 335, 765 as far as the pack has them; none over the kit).</summary>
-    internal IReadOnlyList<int> OwnBackdropDrawnForSelfTest => _ownBackdropDrawn;
-    /// <summary>ARC-UI-3040: true when the kit part drawn for <paramref name="index"/> (0 top, 1 body, 2 bottom) is sampled nearest (its draw is exact).</summary>
-    internal bool KitSampledNearestForSelfTest(int index) => _kit.SampledNearestForSelfTest(index);
-    /// <summary>The art frames the view holds, by number.</summary>
-    internal IReadOnlyDictionary<int, Texture2D[]> TexturesForSelfTest => _art;
-    internal int FrameForSelfTest(AreaNewCharacterArtButton button) => Frame(button);
-    /// <summary>ARC-UI-2924: the button the pointer lights now, or null.</summary>
-    internal AreaNewCharacterArtButton? HoveredForSelfTest => _hovered;
-    /// <summary>The window position of a screen point of the 800 × 600 screen.</summary>
-    internal Vector2 ScreenPointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
 
     public override void _Ready()
     {
@@ -82,10 +63,7 @@ public partial class AreaNewCharacterArtView : Control
     public override void _ExitTree() => InterfaceHd.Changed -= QueueRedraw;
 
     // ARC-UI-3347: the ringed buttons (the cycle arrows) of the kit, through the round-part layer.
-    private readonly AreaKitRoundPartsLayer _rings = new();
-
-    /// <summary>ARC-UI-3347: the buttons the last redraw drew from the kit, for the self-test.</summary>
-    internal IReadOnlyList<int> RingsShownForSelfTest => _rings.ShownForSelfTest;
+    internal readonly AreaKitRoundPartsLayer _rings = new();
 
     /// <summary>The art's frames by number and the two fonts.</summary>
     public void SetArt(IReadOnlyDictionary<int, Texture2D[]> art, AreaPremadeBrowserFonts fonts)
@@ -138,7 +116,7 @@ public partial class AreaNewCharacterArtView : Control
         Position = new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), MathF.Round((size.Y - AreaPremadeBrowserArtLayout.ScreenHeight * factor) / 2));
     }
 
-    private int Frame(AreaNewCharacterArtButton button)
+    internal int Frame(AreaNewCharacterArtButton button)
     {
         var frames = _art.TryGetValue(AreaNewCharacterArtLayout.Button(button).Art, out var art) ? art.Length : 1;
         return AreaCharacterArtDraw.Frame(frames, _pressed is not null || _pressedName, _pressed == button, _hovered == button,

@@ -107,16 +107,16 @@ public partial class ViewerToolsApp
                 var read = capturePanel.ViewForSelfTest!;
                 foreach (var (name, shown) in new[] { ("before", read with { HeroRatings = null }), ("after", read), ("too-heavy", read with { HeroRatings = heroRatings with { WeaponTooHeavy = true } }) })
                 {
-                    capturePanel.GridAreaForSelfTest.Render(shown);
+                    capturePanel._area.Render(shown);
                     await Frames(2);
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     using var image = GetViewport().GetTexture().GetImage();
                     if (image.SavePng(System.IO.Path.ChangeExtension(capture, null) + "-" + name + ".png") != Error.Ok) throw new InvalidOperationException("AREA_INVENTORY_CAPTURE_FAILED");
                 }
-                capturePanel.GridAreaForSelfTest.Render(read);
+                capturePanel._area.Render(read);
             }
             // ARC-UI-1924 (IW46): the hot spots over the damage and armour numbers show the weapon and armour stat lines in the message window.
-            if (_inventoryPanel is { ArtMode: true } statPanel && statPanel.GridAreaForSelfTest is { Look: not null } statGrid && statPanel.ViewForSelfTest is { } statView)
+            if (_inventoryPanel is { ArtMode: true } statPanel && statPanel._area is { Look: not null } statGrid && statPanel.ViewForSelfTest is { } statView)
             {
                 var statLine = await StatHotSpotsStepAsync(statGrid, statView, "inventory");
                 GD.Print("ARC-UI-1924 inv-ui " + statLine);

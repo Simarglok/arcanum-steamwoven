@@ -109,15 +109,15 @@ public partial class ViewerToolsApp
                 && view.Items.Single(line => line.Entity == "kit:1").Quote.Status == ItemServiceStatus.AlreadyIdentified, "quotes: the axe costs 100, the sword is identified");
             Require(GetSelfTestSnapshot().Hud.Contains(" | item service open", StringComparison.Ordinal), "HUD open status");
             await Capture("identify-1-open");
-            var axe = _servicePanel.ButtonsForSelfTest.Single(button => button.Text.Contains("kit:2", StringComparison.Ordinal));
+            var axe = _servicePanel.ButtonsForSelfTest().Single(button => button.Text.Contains("kit:2", StringComparison.Ordinal));
             axe.EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await Capture("identify-2-quote");
             Require(owner.QueryGold() == 1000 && !owner.QueryItemIdentified("kit:2") && _servicePanel.View!.Selected == "kit:2", "the first click only selects and quotes");
-            _servicePanel.ButtonsForSelfTest.Single(button => button.Text.Contains("kit:2", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
+            _servicePanel.ButtonsForSelfTest().Single(button => button.Text.Contains("kit:2", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(owner.QueryGold() == 900 && owner.QueryNpcGold("merchant") == 200 && owner.QueryItemIdentified("kit:2")
-                && _servicePanel.MessageForSelfTest == "identified kit:2 for 100 gold", "the second click paid 100 and identified the axe: " + _servicePanel.MessageForSelfTest);
+                && _servicePanel.MessageForSelfTest() == "identified kit:2 for 100 gold", "the second click paid 100 and identified the axe: " + _servicePanel.MessageForSelfTest());
 
             await Capture("identify-3-paid");
             // ARC-DEV-111: Escape opens the menu (kind 3), which closes the window; Escape again continues play.
@@ -134,11 +134,11 @@ public partial class ViewerToolsApp
             var quote = _servicePanel!.View!.Items.Single(line => line.Entity == "kit:1").Quote;
             Require(quote.Quoted && quote.Price >= 2, "the damaged sword is quoted");
             await Capture("repair-1-open");
-            _servicePanel.ButtonsForSelfTest.Single(button => button.Text.Contains("kit:1", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
+            _servicePanel.ButtonsForSelfTest().Single(button => button.Text.Contains("kit:1", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            _servicePanel.ButtonsForSelfTest.Single(button => button.Text.Contains("kit:1", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
+            _servicePanel.ButtonsForSelfTest().Single(button => button.Text.Contains("kit:1", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(owner.QueryGold() == 900 - quote.Price && owner.QueryItemCondition("kit:1", stock)!.Value.Damage < 20, "the repair was paid and restored hit points: " + _servicePanel.MessageForSelfTest);
+            Require(owner.QueryGold() == 900 - quote.Price && owner.QueryItemCondition("kit:1", stock)!.Value.Damage < 20, "the repair was paid and restored hit points: " + _servicePanel.MessageForSelfTest());
             await Capture("repair-2-paid");
 
             // ARC-UI-1765: the original look over a synthetic art set (blank arts of the original sizes): mode 6's frame with the NPC's generated quote line, a press quotes (and
@@ -154,13 +154,13 @@ public partial class ViewerToolsApp
             {
                 OpenItemServiceWindow(ArtModel());
                 var panel = _servicePanel!;
-                var area = panel.GridAreaForSelfTest;
+                var area = panel._area;
                 Require(panel.ArtMode && area.ServiceLook && area.LookMode == AreaInventoryMode.Own && area.ServiceFrame is { Selected: null, Quote: "" },
                     $"the original look opened in the own window's frame (art {panel.ArtMode}, service {area.ServiceLook}, look {area.Look is not null}, mode {area.LookMode}, frame {area.ServiceFrame})");
-                Require(panel.LookToggleForSelfTest is { Visible: false } && !panel.ButtonsForSelfTest[0].IsVisibleInTree(), "ARC-UI-2764: no Diagnostic view switch in play, the list hidden");
+                Require(panel._lookToggle is { Visible: false } && !panel.ButtonsForSelfTest()[0].IsVisibleInTree(), "ARC-UI-2764: no Diagnostic view switch in play, the list hidden");
                 panel.DiagnosticSwitch = true;
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(!panel.LookToggleForSelfTest.Visible && !panel.DebugBlockForSelfTest.Visible, "ARC-UI-2615: nothing of the debug mode in or around the original look");
+                Require(!panel._lookToggle.Visible && !panel._debugBlock.Visible, "ARC-UI-2615: nothing of the debug mode in or around the original look");
                 panel.DiagnosticSwitch = false;
                 var sword = panel.ArtView!.Grid.Single(item => item.Entity == "kit:1");
                 area.PressAt(AreaInventoryGridArea.CellCentre(sword.Slot));
@@ -178,10 +178,10 @@ public partial class ViewerToolsApp
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(items.Count < 2 || area.ServiceFrame.Selected != "kit:1", "the pad moved to another item and quoted it: " + area.ServiceFrame.Selected);
                 panel.DiagnosticSwitch = true;
-                panel.LookToggleForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+                panel._lookToggle.EmitSignal(BaseButton.SignalName.Pressed);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(!panel.ArtMode && panel.ButtonsForSelfTest.Count > 0 && panel.ButtonsForSelfTest[0].IsVisibleInTree(), "the switch shows the diagnostic list");
-                panel.LookToggleForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+                Require(!panel.ArtMode && panel.ButtonsForSelfTest().Count > 0 && panel.ButtonsForSelfTest()[0].IsVisibleInTree(), "the switch shows the diagnostic list");
+                panel._lookToggle.EmitSignal(BaseButton.SignalName.Pressed);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(panel.ArtMode, "and the original look again");
                 panel.DiagnosticSwitch = false;
@@ -220,7 +220,7 @@ public partial class ViewerToolsApp
                     }
                     finally { _replyPressDown = false; _replyRelease = null; }
                     OpenItemServiceWindow(ArtModel());
-                    panel = _servicePanel!; area = panel.GridAreaForSelfTest;
+                    panel = _servicePanel!; area = panel._area;
                     Require(ItemServiceOpen && panel.ArtMode, "the window opened again");
                 }
                 var (holeX, holeY) = AreaInventoryHole.Corner(AreaInventoryMode.Own);

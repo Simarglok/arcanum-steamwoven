@@ -20,10 +20,10 @@ public sealed record AreaSpellBarLook(Texture2D? Background, IReadOnlyList<AreaS
 /// </summary>
 public partial class AreaSpellBarView : Control
 {
-    private TextureRect _background = null!;
-    private readonly TextureRect[] _colleges = new TextureRect[SpellPaneRules.Colleges];
-    private readonly TextureRect[] _spells = new TextureRect[SpellPaneRules.Ranks];
-    private AreaSpellBarLook? _look;
+    internal TextureRect _background = null!;
+    internal readonly TextureRect[] _colleges = new TextureRect[SpellPaneRules.Colleges];
+    internal readonly TextureRect[] _spells = new TextureRect[SpellPaneRules.Ranks];
+    internal AreaSpellBarLook? _look;
     // The button held down with the left button (true a college, its number) and the one under the pointer.
     private (bool College, int Number)? _held, _hovered;
 
@@ -38,16 +38,6 @@ public partial class AreaSpellBarView : Control
     public event Action<int>? SpellRightPressed;
     /// <summary>The pointer entered a college's or a spell's button (true a college).</summary>
     public event Action<bool, int>? Entered;
-
-    internal Vector2? CollegeCentreForSelfTest(int college) => _colleges[college].Visible ? _colleges[college].GetGlobalRect().GetCenter() : null;
-    internal Vector2? SpellCentreForSelfTest(int spell) =>
-        _look?.Spells.Any(button => button.Number == spell) == true && spell % SpellPaneRules.Ranks is var rank && _spells[rank].Visible
-            ? _spells[rank].GetGlobalRect().GetCenter() : null;
-    internal Texture2D? CollegeArtForSelfTest(int college) => _colleges[college].Visible ? _colleges[college].Texture : null;
-    internal Texture2D? SpellArtForSelfTest(int rank) => _spells[rank].Visible ? _spells[rank].Texture : null;
-    internal Texture2D? BackgroundForSelfTest => _background.Visible ? _background.Texture : null;
-    internal IReadOnlyList<int> ShownCollegesForSelfTest => _look?.Colleges.Select(button => button.Number).ToArray() ?? [];
-    internal IReadOnlyList<int> ShownSpellsForSelfTest => _look?.Spells.Select(button => button.Number).ToArray() ?? [];
 
     public override void _Ready()
     {

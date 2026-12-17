@@ -21,12 +21,13 @@ public readonly record struct DeviceSignal(DeviceSignalKind Kind, double Time, V
 /// <summary>Numbers of concept §0.2; the defaults are the concept's.</summary>
 public sealed record ActiveDeviceOptions(double PadDeadzone = .3, double MouseMotionPixels = 12, double MouseMotionWindow = .1,
     double PointerFromPadWindow = 2, double PointerFromPadFade = 3, double Hysteresis = .25,
-    bool EmulatedTouchClicks = true, double EmulatedTouchJump = 24, double TouchMouseEchoWindow = .5);
+    bool EmulatedTouchClicks = false, double EmulatedTouchJump = 24, double TouchMouseEchoWindow = .5);
 
 /// <summary>"Last meaningful input wins" with hysteresis, no clocks and no Godot. Meaningful input: a pad button, a stick or trigger beyond the
 /// deadzone (drift is ignored), a mouse click or key, mouse motion over a threshold, a touch. Mouse motion alone that follows pad use within the
-/// pointer-from-pad window (a Deck trackpad or gyro mapped to a mouse) keeps the pad prompts and only shows the cursor. When emulated touch is on,
-/// a click that appears at a new spot with no motion before it counts as touch (the Deck's touch screen under Proton arrives that way).
+/// pointer-from-pad window (a Deck trackpad or gyro mapped to a mouse) keeps the pad prompts and only shows the cursor. When emulated touch is on (off by
+/// default; <see cref="ControllerFoundation"/> turns it on for a Steam Deck host only), a click that appears at a new spot with no motion before it
+/// counts as touch (the Deck's touch screen under Proton arrives that way).
 /// A change of the active device only becomes visible after <see cref="ActiveDeviceOptions.Hysteresis"/>; the tracker holds no window or
 /// focus state, so a change never resets an open window.</summary>
 public sealed class ActiveDeviceTracker

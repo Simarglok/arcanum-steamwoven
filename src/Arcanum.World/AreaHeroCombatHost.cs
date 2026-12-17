@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
@@ -27,6 +28,10 @@ public interface IHeroCombatLive
     int Map { get; }
     /// <summary>The companions of the shown map at their live world cells.</summary>
     IEnumerable<(string Entity, CellCoord World)> Companions();
+    /// <summary>The shown map's companion bodies; null without any.</summary>
+    AreaCompanionGroup? CompanionGroup { get; }
+    /// <summary>The map's AI host as it stands, never built by asking (where the walked NPCs are read).</summary>
+    AreaAiHost? BuiltAi { get; }
     /// <summary>The original's turn-based setting.</summary>
     bool TurnBasedSetting { get; set; }
     /// <summary>The setting is kept as the player's preference.</summary>
@@ -136,6 +141,34 @@ public sealed class AreaHeroCombatHost
     {
         PendingCost = 0;
         _seenSubturns = -1;
+    }
+
+    /// <summary>
+    /// ARC-UI-1114 (CH4, 0x557370): on the hero's subturn of a round the action under the pointer runs its action-point check, whose cost is
+    /// stored as the pending one; an action that runs no check leaves it. <paramref name="target"/> is the row of the object under the pointer (none for
+    /// none), measured to where it stands now (<see cref="AreaLiveCell"/>: a companion or a walked NPC has left its map-data cell), <paramref name="pointed"/> the chart cell a walk goes to.
+    /// </summary>
+    public void PreviewHover(AreaHoverAction action, AreaObjectRecord? target, CellCoord? pointed, bool alwaysRun)
+    {
+        if (!InRound || _live.Session is not { } session || session.QueryCombatRound() is not { Actor.IsHero: true } round || _live.Grid is not { } grid) return;
+        NoteSubturn(round);
+        var distance = 0L;
+        // A walk goes to the picked cell, even when the pointer is over an object that offers no action of its own.
+        if (action != AreaHoverAction.Walk && target is { WorldX: not null, WorldY: not null } row)
+        {
+            var there = AreaLiveCell.Of(row, _live.CompanionGroup, _live.BuiltAi);
+            var actor = grid.Chart.ToWorld(grid.State.CommittedCell);
+            distance = Math.Max(Math.Abs(there.X - (long)actor.X), Math.Abs(there.Y - (long)actor.Y));
+        }
+        else if (action == AreaHoverAction.Walk && pointed is { } cell)
+        {
+            var from = grid.State.CommittedCell;
+            distance = Math.Max(Math.Abs((long)cell.X - from.X), Math.Abs((long)cell.Y - from.Y));
+        }
+        var hero = session.QueryHeroAttack() is { Supported: true } attack ? attack : null;
+        var cost = AreaActionPointPreview.Cost(action, (int)Math.Min(distance, TurnBasedRules.MaxPathSteps),
+            hero is null ? 0 : TurnBasedRules.AttackCost(hero.WeaponSpeed), hero?.Range ?? 0, alwaysRun);
+        if (cost is { } value) StorePendingCost(round, value);
     }
 
     // ---- the turn-based round ----

@@ -78,9 +78,9 @@ public partial class ViewerToolsApp
             await Frames(2);
             Require(OwnerQaOpen && WorldModal && !_worldGate.IsOpen, "Ctrl+Q opened the modal overlay and closed the actor gate");
             var panel = _ownerQaPanel!;
-            Require(GetViewport().GetVisibleRect().Encloses(panel.PanelRectForSelfTest), $"the overlay fits the screen: {panel.PanelRectForSelfTest}");
-            Require(_ownerQa!.CurrentId == "ARC-DEV-9001#1" && panel.RowCountForSelfTest == 2, $"the first open step is current, open rows only: {_ownerQa.CurrentId} rows={panel.RowCountForSelfTest}");
-            Require(panel.RowTextForSelfTest(0).StartsWith("> ARC-DEV-9001#1", StringComparison.Ordinal) && panel.DetailForSelfTest.Contains("Expected: It opens", StringComparison.Ordinal), "the current step is listed first with its text");
+            Require(GetViewport().GetVisibleRect().Encloses(panel.PanelRectForSelfTest()), $"the overlay fits the screen: {panel.PanelRectForSelfTest()}");
+            Require(_ownerQa!.CurrentId == "ARC-DEV-9001#1" && panel.RowCountForSelfTest() == 2, $"the first open step is current, open rows only: {_ownerQa.CurrentId} rows={panel.RowCountForSelfTest()}");
+            Require(panel.RowTextForSelfTest(0).StartsWith("> ARC-DEV-9001#1", StringComparison.Ordinal) && panel.DetailForSelfTest().Contains("Expected: It opens", StringComparison.Ordinal), "the current step is listed first with its text");
             // ARC-DEV-2236: opening records nothing in the game (no save, no companion record, no placement): the revision is the same.
             Require(_areaSession.Version.Revision == revisionBefore && _ownerQaMoment is { Save: null, SaveMissing: null }, $"opening the overlay left the session alone: {revisionBefore} -> {_areaSession.Version.Revision}");
             // Ctrl+B over the open overlay opens the bug report above it (it comes first in the route); Escape closes only the report, the
@@ -88,22 +88,22 @@ public partial class ViewerToolsApp
             // ARC-DEV-3245: the first open step is the session's own choice: nothing is written and the report offers no check.
             var activePath = System.IO.Path.Combine(folder, BugReportCheck.FileName);
             System.Environment.SetEnvironmentVariable(BugReportCheck.FileVariable, activePath);
-            Require(!_ownerQa.CurrentPicked && !System.IO.File.Exists(activePath) && panel.DetailForSelfTest.Contains("Not tagged on Ctrl+B", StringComparison.Ordinal),
+            Require(!_ownerQa.CurrentPicked && !System.IO.File.Exists(activePath) && panel.DetailForSelfTest().Contains("Not tagged on Ctrl+B", StringComparison.Ordinal),
                 $"the step the session chose is not written for Ctrl+B: picked={_ownerQa.CurrentPicked} file={System.IO.File.Exists(activePath)}");
             Press(Key.B, ctrl: true);
             await Frames(1);
             Require(OwnerQaOpen && BugReportOpen, "Ctrl+B over the overlay opened the bug report above it");
-            Require(!_bugReportPanel!.CheckRowVisibleForSelfTest && _bugReportPanel.CheckText.Length == 0, "Ctrl+B offers no check for a step the owner did not pick: " + _bugReportPanel.CheckText);
+            Require(!_bugReportPanel!.CheckRowVisibleForSelfTest() && _bugReportPanel!.CheckText.Length == 0, "Ctrl+B offers no check for a step the owner did not pick: " + _bugReportPanel!.CheckText);
             Press(Key.Escape);
             await Frames(1);
             Require(OwnerQaOpen && !BugReportOpen, "Escape closed the bug report and kept the overlay");
-            Require(_ownerQaPlate!.TextForSelfTest.Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal), "the plate says the step is not tagged: " + _ownerQaPlate.TextForSelfTest);
+            Require(_ownerQaPlate!.TextForSelfTest().Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal), "the plate says the step is not tagged: " + _ownerQaPlate!.TextForSelfTest());
             await Shot("overlay-offered");
             // Choosing the row of that step picks it: written for Ctrl+B, the typed note kept.
             panel.SetNoteForSelfTest("typed before the pick");
             panel.ChooseRowForSelfTest(0);
             Require(_ownerQa.CurrentPicked && System.IO.File.ReadAllText(activePath).Trim() == "ARC-DEV-9001#1" && panel.Note == "typed before the pick"
-                && !_ownerQaPlate.TextForSelfTest.Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal), $"choosing the row picked the step: {_ownerQa.CurrentPicked} note={panel.Note}");
+                && !_ownerQaPlate!.TextForSelfTest().Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal), $"choosing the row picked the step: {_ownerQa.CurrentPicked} note={panel.Note}");
             panel.SetNoteForSelfTest("");
             Press(Key.B, ctrl: true);
             await Frames(1);
@@ -111,19 +111,19 @@ public partial class ViewerToolsApp
             Press(Key.Escape);
             await Frames(1);
             System.Environment.SetEnvironmentVariable(BugReportCheck.FileVariable, null);
-            Require(_ownerQaPlate!.IsShown && _ownerQaPlate.TextForSelfTest.Contains("ARC-DEV-9001#1", StringComparison.Ordinal), "the plate shows the current step");
-            Require(_ownerQaPlate.MouseFilterForSelfTest == Control.MouseFilterEnum.Ignore, "the plate takes no click");
+            Require(_ownerQaPlate!.IsShown && _ownerQaPlate.TextForSelfTest().Contains("ARC-DEV-9001#1", StringComparison.Ordinal), "the plate shows the current step");
+            Require(_ownerQaPlate.MouseFilterForSelfTest() == Control.MouseFilterEnum.Ignore, "the plate takes no click");
             await Shot("overlay");
             // A step picked in the list becomes current: Ctrl+B and the page follow active-check.txt.
             panel.PressForSelfTest("all");
-            Require(panel.RowCountForSelfTest == 2, "the All filter lists the unanswered steps (the third is `same` in the list, so it sits in the collapsed group): " + panel.RowCountForSelfTest);
+            Require(panel.RowCountForSelfTest() == 2, "the All filter lists the unanswered steps (the third is `same` in the list, so it sits in the collapsed group): " + panel.RowCountForSelfTest());
             panel.PressForSelfTest("answered");
-            Require(panel.RowCountForSelfTest == 3, "the answered group lists the third step: " + panel.RowCountForSelfTest);
+            Require(panel.RowCountForSelfTest() == 3, "the answered group lists the third step: " + panel.RowCountForSelfTest());
             panel.PressForSelfTest("answered");
-            Require(panel.RowCountForSelfTest == 2, "the answered group collapses: " + panel.RowCountForSelfTest);
+            Require(panel.RowCountForSelfTest() == 2, "the answered group collapses: " + panel.RowCountForSelfTest());
             AfterOwnerQaStepChange(_ownerQa.SetCurrent("ARC-DEV-9001#2"));
             Require(System.IO.File.ReadAllText(System.IO.Path.Combine(folder, BugReportCheck.FileName)).Trim() == "ARC-DEV-9001#2", "the current step is written to active-check.txt");
-            Require(_ownerQaPlate.TextForSelfTest.Contains("ARC-DEV-9001#2", StringComparison.Ordinal), "the plate follows the current step");
+            Require(_ownerQaPlate.TextForSelfTest().Contains("ARC-DEV-9001#2", StringComparison.Ordinal), "the plate follows the current step");
             // Send: the Ctrl+B report of the key's moment tagged with the step, its folder name recorded.
             panel.SetNoteForSelfTest("Smoke: the door stays open");
             panel.PressForSelfTest("send");
@@ -139,9 +139,9 @@ public partial class ViewerToolsApp
                 && recorded.Contains("\"status\":\"open\"", StringComparison.Ordinal), "the report folder name is recorded in the step's result: " + recorded);
             // ARC-DEV-2797: after Send the next unanswered step is current in the same run: the window and the plate; ARC-DEV-3245: not
             // picked, so active-check.txt is cleared.
-            Require(_ownerQa.CurrentId == "ARC-DEV-9001#1" && !_ownerQa.CurrentPicked && !System.IO.File.Exists(activePath) && _ownerQaPlate.TextForSelfTest.Contains("ARC-DEV-9001#1", StringComparison.Ordinal)
-                && _ownerQaPlate.TextForSelfTest.Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal) && panel.RowTextForSelfTest(0).StartsWith("> ARC-DEV-9001#1", StringComparison.Ordinal) && panel.RowCountForSelfTest == 1,
-                $"Send moved on to the next unanswered step: {_ownerQa.CurrentId} file={System.IO.File.Exists(activePath)} rows={panel.RowCountForSelfTest} plate={_ownerQaPlate.TextForSelfTest}");
+            Require(_ownerQa.CurrentId == "ARC-DEV-9001#1" && !_ownerQa.CurrentPicked && !System.IO.File.Exists(activePath) && _ownerQaPlate.TextForSelfTest().Contains("ARC-DEV-9001#1", StringComparison.Ordinal)
+                && _ownerQaPlate.TextForSelfTest().Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal) && panel.RowTextForSelfTest(0).StartsWith("> ARC-DEV-9001#1", StringComparison.Ordinal) && panel.RowCountForSelfTest() == 1,
+                $"Send moved on to the next unanswered step: {_ownerQa.CurrentId} file={System.IO.File.Exists(activePath)} rows={panel.RowCountForSelfTest()} plate={_ownerQaPlate.TextForSelfTest()}");
             Require(panel.Note.Length == 0, "the sent note does not stay on the next step: " + panel.Note);
             // The answered step is picked again from the Answered group. Differs keeps the report; Same writes its own line; both carry the build.
             AfterOwnerQaStepChange(_ownerQa.SetCurrent("ARC-DEV-9001#2"));
@@ -156,12 +156,12 @@ public partial class ViewerToolsApp
             Require(all.Length == 3 && all[^1].Contains("\"step\":\"ARC-DEV-9001#1\"", StringComparison.Ordinal) && all[^1].Contains("\"status\":\"same\"", StringComparison.Ordinal), "Same is one more line: " + all.Length);
             Require(_ownerQa.ResultOf("ARC-DEV-9001#2")?.Status == "differs", "the latest event of a step wins");
             panel.PressForSelfTest("open");
-            Require(panel.RowCountForSelfTest == 1, "the Open filter hides the marked steps (only the current one stays first): " + panel.RowCountForSelfTest);
+            Require(panel.RowCountForSelfTest() == 1, "the Open filter hides the marked steps (only the current one stays first): " + panel.RowCountForSelfTest());
             // ARC-DEV-2768: the answered steps are a collapsed group at the end; the Answered button expands it and Reopen clears the answer.
             panel.PressForSelfTest("answered");
-            Require(panel.RowCountForSelfTest == 3 && panel.RowTextForSelfTest(1).Contains("[differs 20", StringComparison.Ordinal), "the answered group lists the answered steps with their day: " + panel.RowCountForSelfTest + " " + panel.RowTextForSelfTest(1));
+            Require(panel.RowCountForSelfTest() == 3 && panel.RowTextForSelfTest(1).Contains("[differs 20", StringComparison.Ordinal), "the answered group lists the answered steps with their day: " + panel.RowCountForSelfTest() + " " + panel.RowTextForSelfTest(1));
             panel.PressForSelfTest("answered");
-            Require(panel.RowCountForSelfTest == 1, "the answered group collapses again: " + panel.RowCountForSelfTest);
+            Require(panel.RowCountForSelfTest() == 1, "the answered group collapses again: " + panel.RowCountForSelfTest());
             panel.PressForSelfTest("reopen");
             Require(!_ownerQa.IsAnswered(_ownerQa.Current!) && ResultLines().Last().Contains("\"status\":\"open\"", StringComparison.Ordinal) && ResultLines().Last().Contains("\"report\":null", StringComparison.Ordinal), "Reopen writes an open result without a report: " + ResultLines().Last());
             panel.PressForSelfTest("same");
@@ -214,7 +214,7 @@ public partial class ViewerToolsApp
             var expiryWait = Time.GetTicksMsec() + 20_000;
             while (_ownerQaPlate.IsShown && Time.GetTicksMsec() < expiryWait) await Frames(1);
             Require(!_ownerQaPlate.IsShown && _ownerQa is { Steps.Count: 0 } && !System.IO.File.Exists(activePath),
-                $"the poll dropped the expired list: plate={_ownerQaPlate.TextForSelfTest} file={System.IO.File.Exists(activePath)}");
+                $"the poll dropped the expired list: plate={_ownerQaPlate.TextForSelfTest()} file={System.IO.File.Exists(activePath)}");
             System.IO.File.WriteAllText(checksPath, freshList);
             _ownerQa!.Reload();
             AfterOwnerQaStepChange(_ownerQa.SetCurrent(heldStep));   // every step may be answered by now: pick the one held before
@@ -237,9 +237,9 @@ public partial class ViewerToolsApp
             _bugReportPanel!.SetTextForSelfTest("Smoke: tagged report");
             _bugReportPanel.PressSendForSelfTest();
             await Frames(1);
-            Require(_ownerQa.CurrentId == "ARC-DEV-9001#2" && !_ownerQa.CurrentPicked && !System.IO.File.Exists(activePath) && _ownerQaPlate.TextForSelfTest.Contains("ARC-DEV-9001#2", StringComparison.Ordinal)
-                && _ownerQaPlate.TextForSelfTest.Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal),
-                $"a tagged Ctrl+B report moved on to the next unanswered step: {_ownerQa.CurrentId} file={System.IO.File.Exists(activePath)} plate={_ownerQaPlate.TextForSelfTest}");
+            Require(_ownerQa.CurrentId == "ARC-DEV-9001#2" && !_ownerQa.CurrentPicked && !System.IO.File.Exists(activePath) && _ownerQaPlate.TextForSelfTest().Contains("ARC-DEV-9001#2", StringComparison.Ordinal)
+                && _ownerQaPlate.TextForSelfTest().Contains(AreaOwnerQaPlate.NotTagged, StringComparison.Ordinal),
+                $"a tagged Ctrl+B report moved on to the next unanswered step: {_ownerQa.CurrentId} file={System.IO.File.Exists(activePath)} plate={_ownerQaPlate.TextForSelfTest()}");
             Press(Key.Escape);
             await Frames(1);
             Require(!BugReportOpen && !WorldModal, "Escape closed the sent report");
@@ -266,7 +266,7 @@ public partial class ViewerToolsApp
                 Press(Key.Escape);
                 await Frames(1);
                 Require(OwnerQaOpen && !BugReportOpen && _ownerQa!.CurrentId != step, "the open window moved on from " + step);
-                return _ownerQaPanel!.NoticeForSelfTest;
+                return _ownerQaPanel!.NoticeForSelfTest();
             }
             OwnerQaFiles.AppendResult(folder, "ARC-DEV-9001#1", "open", "", null, "smoke", DateTime.UtcNow);
             OwnerQaFiles.AppendResult(folder, "ARC-DEV-9001#2", "open", "Smoke: saved before", null, "smoke", DateTime.UtcNow);
@@ -277,9 +277,9 @@ public partial class ViewerToolsApp
             var movedNotice = await TaggedReportUnderTheWindow("ARC-DEV-9001#1");
             Require(movedNotice.Contains("Unsent note of ARC-DEV-9001#1: typed and not sent typed", StringComparison.Ordinal) && movedNotice.Length < 600 && !movedNotice.Contains('\n'),
                 "the long unsent note is shown bounded: " + movedNotice);
-            Require(GetViewport().GetVisibleRect().Encloses(_ownerQaPanel.PanelRectForSelfTest), $"the window with the notice fits the screen: {_ownerQaPanel.PanelRectForSelfTest}");
+            Require(GetViewport().GetVisibleRect().Encloses(_ownerQaPanel!.PanelRectForSelfTest()), $"the window with the notice fits the screen: {_ownerQaPanel!.PanelRectForSelfTest()}");
             AfterOwnerQaStepChange(_ownerQa.SetCurrent("ARC-DEV-9001#2"));
-            Require(_ownerQaPanel.Note == "Smoke: saved before", "the box is prefilled with the saved note: " + _ownerQaPanel.Note);
+            Require(_ownerQaPanel!.Note == "Smoke: saved before", "the box is prefilled with the saved note: " + _ownerQaPanel.Note);
             movedNotice = await TaggedReportUnderTheWindow("ARC-DEV-9001#2");
             Require(movedNotice.StartsWith("A report was recorded for ARC-DEV-9001#2", StringComparison.Ordinal) && !movedNotice.Contains("Unsent", StringComparison.Ordinal),
                 "the saved note is not called unsent: " + movedNotice);
@@ -290,15 +290,15 @@ public partial class ViewerToolsApp
             _ownerQa!.Reload();
             AfterOwnerQaStepChange(_ownerQa.SetCurrent("ARC-DEV-9002#1"));
             await Frames(2);
-            Require(GetViewport().GetVisibleRect().Encloses(_ownerQaPanel.PanelRectForSelfTest), $"the window with the long saved note fits the screen: {_ownerQaPanel.PanelRectForSelfTest}");
+            Require(GetViewport().GetVisibleRect().Encloses(_ownerQaPanel.PanelRectForSelfTest()), $"the window with the long saved note fits the screen: {_ownerQaPanel.PanelRectForSelfTest()}");
             Require(_ownerQaPanel!.Note == longSaved, $"the box holds the whole saved note: {_ownerQaPanel.Note.Length} of {longSaved.Length}");
-            Require(_ownerQaPanel.DetailForSelfTest.Contains("\nNote: " + OwnerQaSession.NoticeText(longSaved), StringComparison.Ordinal) && _ownerQaPanel.DetailForSelfTest.Length < 600,
-                "the detail shows the long saved note bounded: " + _ownerQaPanel.DetailForSelfTest.Length);
+            Require(_ownerQaPanel.DetailForSelfTest().Contains("\nNote: " + OwnerQaSession.NoticeText(longSaved), StringComparison.Ordinal) && _ownerQaPanel.DetailForSelfTest().Length < 600,
+                "the detail shows the long saved note bounded: " + _ownerQaPanel.DetailForSelfTest().Length);
             await Shot("long-note");
             System.IO.File.WriteAllText(checksPath, "{\"version\":1,\"commit\":\"empty123\",\"steps\":[]}");
             _ownerQaPanel!.PressForSelfTest("send");
-            Require(_ownerQa!.CurrentId is null && _ownerQaPanel.NoticeForSelfTest.Contains("No step is listed now: the list has no steps.", StringComparison.Ordinal),
-                "the Send notice says the list has no steps: " + _ownerQaPanel.NoticeForSelfTest);
+            Require(_ownerQa!.CurrentId is null && _ownerQaPanel.NoticeForSelfTest().Contains("No step is listed now: the list has no steps.", StringComparison.Ordinal),
+                "the Send notice says the list has no steps: " + _ownerQaPanel.NoticeForSelfTest());
             await Frames(1);
             GD.Print("ARC-DEV-2190 native-smoke owner-qa PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = CurrentAreaMap, Results = all.Length }));
         }

@@ -96,7 +96,7 @@ public partial class ViewerToolsApp
 
             // M opens the pane with the spell; pressing it opens the cursor (or, for a spell cast at once, would cast).
             InventoryKey(Key.M);
-            Require(_spellPane is { Shown: true } && _spellPane.ShownForSelfTest.Any(c => c.Spell == spell.Data.Number), "M shows the pane with the spell: " + _spellNotice);
+            Require(_spellPane is { Shown: true } && _spellPane._shown.Any(c => c.Spell == spell.Data.Number), "M shows the pane with the spell: " + _spellNotice);
             _spellPane!.PressForSelfTest(spell.Data.Number);
             Require(_spellTargeting?.Spell == spell.Data.Number, "the spell opened the targeting cursor: " + _spellNotice);
             // ARC-DEV-110 (MIG16 S3): the cursor is interface mode 1 on the stack, over the base, and the cursor mode reads it.
@@ -191,10 +191,10 @@ public partial class ViewerToolsApp
                 if (session.QueryLife(npc).View?.Status is { } was && (was.HitPoints != npcStart || was.IsDead))
                     session.Heal(session.Version, npc, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
                 InventoryKey(Key.M);
-                Require(_spellPane?.WeaponShownForSelfTest is { ButtonShown: true, Open: false } shut && shut.Item == wielded.Entity,
-                    "M shows the weapon button: " + _spellPane?.WeaponShownForSelfTest);
+                Require(_spellPane?._weaponShown is { ButtonShown: true, Open: false } shut && shut.Item == wielded.Entity,
+                    "M shows the weapon button: " + _spellPane?._weaponShown);
                 _spellPane!.PressWeaponForSelfTest();
-                var pane = _spellPane.WeaponShownForSelfTest;
+                var pane = _spellPane._weaponShown;
                 Require(pane is { Open: true } && pane.Buttons.Any(b => b.Slot == slot && b.Spell == spellNumber && b.Activates),
                     $"the weapon button opens the weapon's pane with slot {slot}: {pane?.Gauge} [{string.Join(",", pane?.Buttons.Select(b => $"{b.Slot}:{b.Spell}:{b.Activates}") ?? [])}]");
                 _spellPane.PressItemForSelfTest(slot);
@@ -222,11 +222,11 @@ public partial class ViewerToolsApp
                 var off = session.Unequip(session.Version, Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, _ => SessionInsertVerdict.Accepted, triggers: host);
                 Require(off.Disposition == GameSessionDisposition.Changed, $"the weapon is taken off: {off.Failure} {off.Refusal}");
                 ProcessAreaSpells();
-                Require(_itemPaneItem is null && _spellPane.WeaponShownForSelfTest is null, "the pane left the weapon's spells when it was taken off");
+                Require(_itemPaneItem is null && _spellPane._weaponShown is null, "the pane left the weapon's spells when it was taken off");
                 Require(session.Equip(session.Version, wielded.Entity, Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, new(kit.Kind, [], false, wielded.Item),
                     (_, _) => true, _ => SessionInsertVerdict.Accepted, triggers: host).Disposition == GameSessionDisposition.Changed, "the weapon is wielded again");
                 ProcessAreaSpells();
-                Require(_spellPane.WeaponShownForSelfTest is { ButtonShown: true, Open: false }, "the weapon button is back, the pane on the spell list");
+                Require(_spellPane._weaponShown is { ButtonShown: true, Open: false }, "the weapon button is back, the pane on the spell list");
                 InventoryKey(Key.M);
                 Require(_spellPane is { Shown: false }, "M hides the pane");
                 HoverReleaseForSelfTest();

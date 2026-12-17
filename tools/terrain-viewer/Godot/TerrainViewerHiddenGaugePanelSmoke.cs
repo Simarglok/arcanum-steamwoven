@@ -26,8 +26,8 @@ public partial class ViewerToolsApp
             await frames(3);
             for (long until = 0; !_worldGate.IsOpen && SmokeWaiting(ref until);) await frames(1);
             Require(WorldClickInputOpen, $"the world takes input (gate {_worldGate.IsOpen})");
-            Require(_interfaceWindows.Bar.Hidden && _heroGauges is { ShownForSelfTest: true } shown && !shown.PlacementForSelfTest.InBars, "the compact panel over a hidden bar");
-            var panel = _heroGauges!.CompactForSelfTest;
+            Require(_interfaceWindows.Bar.Hidden && _heroGauges is { } shown && shown.ShownForSelfTest() && !shown.PlacementForSelfTest().InBars, "the compact panel over a hidden bar");
+            var panel = _heroGauges!._compact;
             Vector2 At(int x, int y) => panel.GetGlobalTransformWithCanvas() * new Vector2(x + .5f, y + .5f);
             // The outline, the divider and the fatigue fill; above the half-empty fatigue column only the colour key.
             (string Name, Vector2 At)[] drawn = [("outline", At(0, 10)), ("divider", At(AreaCompactPanelLayout.Divider.X, 10)), ("fatigue fill", At(36, 95))];

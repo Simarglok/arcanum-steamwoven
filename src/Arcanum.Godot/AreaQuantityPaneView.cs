@@ -14,29 +14,19 @@ public sealed record AreaQuantityPaneLook(Texture2D? Background, IReadOnlyList<T
 /// </summary>
 public partial class AreaQuantityPaneView : Control
 {
-    private TextureRect _background = null!, _icon = null!;
-    private CountLayer _count = null!;
-    private readonly TextureRect[] _buttons = new TextureRect[QuantityPaneRules.Buttons.Count];
+    internal TextureRect _background = null!, _icon = null!;
+    internal CountLayer _count = null!;
+    internal readonly TextureRect[] _buttons = new TextureRect[QuantityPaneRules.Buttons.Count];
     private AreaQuantityPaneLook? _look;
-    private int _value;
+    internal int _value;
     private int? _held, _hovered;
 
     /// <summary>A left press on button <c>n</c> (the index of <see cref="QuantityPaneRules.Buttons"/>), and its release (over the button or not).</summary>
     public event Action<QuantityPaneAction>? ButtonPressed;
     public event Action<QuantityPaneAction, bool>? ButtonReleased;
 
-    internal Vector2? ButtonCentreForSelfTest(QuantityPaneAction action) => _buttons[(int)action].Visible ? _buttons[(int)action].GetGlobalRect().GetCenter() : null;
-    internal Texture2D? ButtonArtForSelfTest(QuantityPaneAction action) => _buttons[(int)action].Visible ? _buttons[(int)action].Texture : null;
-    internal Texture2D? BackgroundForSelfTest => _background.Visible ? _background.Texture : null;
-    internal Texture2D? IconForSelfTest => _icon.Visible ? _icon.Texture : null;
-    /// <summary>The digits the count draws (the cells' text, no leading zeros), empty without the font.</summary>
-    internal string CountTextForSelfTest => _count.Font is null ? string.Empty : new string(QuantityPaneRules.Cells(_value).Where(c => c is not null).Reverse().Select(c => c!.Value).ToArray());
-
     // ARC-UI-3347: the All button of the kit, through the round-part layer (its rect stays for the pointer).
-    private readonly AreaKitRoundPartsLayer _rings = new();
-
-    /// <summary>ARC-UI-3347: the buttons drawn from the kit now, for the self-test.</summary>
-    internal IReadOnlyList<int> RingsShownForSelfTest => _rings.ShownForSelfTest;
+    internal readonly AreaKitRoundPartsLayer _rings = new();
 
     public override void _EnterTree()
     {
@@ -156,7 +146,7 @@ public partial class AreaQuantityPaneView : Control
     }
 
     /// <summary>The count: its digits right-aligned in six cells of the roller font's "0" width (0x56A300), black.</summary>
-    private sealed partial class CountLayer : Control
+    internal sealed partial class CountLayer : Control
     {
         private AreaArtFontFace? _face;
         private int _count;

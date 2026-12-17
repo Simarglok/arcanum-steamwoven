@@ -77,7 +77,7 @@ public partial class ViewerToolsApp
             AreaSmokeFramesUntilConversation(); Require(ConversationOpen, "a conversation with Virgil opened: " + _conversationNotice);
             var joined = session.ForceJoinParty(session.Version, template.Entity);
             Require(joined.Disposition != GameSessionDisposition.Rejected, "Virgil joined: " + joined.Failure);
-            for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!._leave.EmitSignal(BaseButton.SignalName.Pressed);
             Require(!ConversationOpen, "the conversation closed");
             AreaSmokePlace(map, line!.Value.Pc);
             var from = map.Chart.ToWorld(line.Value.From);
@@ -102,7 +102,7 @@ public partial class ViewerToolsApp
             {
                 var options = _conversationPanel.Conversation!.Options.ToList();
                 var reply = options.FindIndex(o => o.Transition == Arcanum.Scripting.Dialog.DialogOptionTransition.WorldMap);
-                Require(reply >= 0 && options[reply].Block is null && !_conversationPanel.ButtonsForSelfTest[reply].Disabled, $"the world map reply is offered at node {node} ({options.Count} replies)");
+                Require(reply >= 0 && options[reply].Block is null && !_conversationPanel.ButtonsForSelfTest()[reply].Disabled, $"the world map reply is offered at node {node} ({options.Count} replies)");
                 _conversationPanel.Choose(options[reply].Number);
                 for (var wait = 0; wait < 10 && ConversationOpen; wait++) AreaSmokeFrame();
                 Require(!ConversationOpen, "the world map reply closed the talk");
@@ -114,7 +114,7 @@ public partial class ViewerToolsApp
                 Require(worldMapOpened, $"the world map opened after the reply (status {worldMapStatus})");
                 if (WorldMapOpen) CloseWorldMapByPlayer();
             }
-            for (var close = 0; close < 8 && ConversationOpen; close++) _conversationPanel.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            for (var close = 0; close < 8 && ConversationOpen; close++) _conversationPanel._leave.EmitSignal(BaseButton.SignalName.Pressed);
             Require(!ConversationOpen, "his conversation closed");
             // ARC-SCRIPT-2822 (ledger TQ7, 0x4F2330): the hero's entry into another sector runs the new-sector script (point 27) of every direct follower, Virgil's installed 1568 here, whatever the sector's own script is.
             var newSector = place == "wreck" ? NewSectorFollowerCheck(map, line.Value.Pc, template.Entity, Require) : null;
@@ -161,7 +161,7 @@ public partial class ViewerToolsApp
     {
         var panel = _conversationPanel!;
         var fonts = TextFonts();
-        Require(panel.ArtFontsForSelfTest == (fonts is not null), $"the conversation panel draws in the original's fonts exactly when they read (fonts {fonts is not null})");
+        Require(panel.ArtFontsForSelfTest() == (fonts is not null), $"the conversation panel draws in the original's fonts exactly when they read (fonts {fonts is not null})");
         if (fonts is null) { GD.Print("ARC-UI-071 conversation panel in the viewer's font (no game fonts)"); return; }
         var texts = panel.ArtTextsForSelfTest();
         var shown = texts.Where(text => text.Visible).ToArray();
@@ -172,7 +172,7 @@ public partial class ViewerToolsApp
         Require(shown.All(text => text.Name != "npc"), "the NPC's line is not drawn in the panel (ARC-UI-2027: a bubble over the NPC)");
         GD.Print("ARC-UI-071 conversation panel art text " + string.Join(", ", shown.Select(text => $"{text.Name}:{text.Lines}@{text.Wrap}")));
         // ARC-UI-2083 (ledger DH15): the reply stack never holds more than the band's five slots (the source builder keeps five, DQR5; the trainer list refuses more, DTR3).
-        Require(panel.ButtonsForSelfTest.Count <= DialogReplyBand.Slots, $"the reply stack holds at most {DialogReplyBand.Slots} replies ({panel.ButtonsForSelfTest.Count})");
+        Require(panel.ButtonsForSelfTest().Count <= DialogReplyBand.Slots, $"the reply stack holds at most {DialogReplyBand.Slots} replies ({panel.ButtonsForSelfTest().Count})");
         RequireReplyBandWidening(Require);
     }
 

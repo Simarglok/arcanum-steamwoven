@@ -275,16 +275,6 @@ public partial class TerrainCanvas
         if (_area is null && _plan is not null && HdRefreshDue()) QueueRedraw();
     }
 
-    /// <summary>The world destinations of the drawn character and object items, in draw order, as
-    /// a count and a SHA-256 prefix (ARC-UI-006 invariance: equal under Legacy and HD).</summary>
-    internal string DrawnDestinationsForSelfTest()
-    {
-        EnsureAreaView();
-        var items = GetChildren().OfType<AreaDrawItem>().Where(item => item.Visible && item.Command?.Identity is not null).ToArray();
-        var text = string.Join(";", items.Select(item => $"{item.Command!.Identity}@{item.Command.Destination.X},{item.Command.Destination.Y},{item.Command.Destination.Width},{item.Command.Destination.Height}"));
-        return $"{items.Length} items {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16]}";
-    }
-
     /// <summary>HUD text: profile, pack, counts of the last submission and HD residency.</summary>
     public string HdStatusText()
     {

@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaCharacterSheetPageView : Control
 {
-    private enum Page { Skills, Tech }
+    internal enum Page { Skills, Tech }
     private readonly record struct Hit(AreaPageHit Kind, int A);
 
     private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
@@ -23,7 +23,7 @@ public partial class AreaCharacterSheetPageView : Control
     private AreaCharacterSheetTexts _texts = AreaCharacterSheetTexts.Project("not set");
     private AreaSkillsPageView? _skills;
     private AreaTechPageView? _tech;
-    private Page _page = Page.Skills;
+    internal Page _page = Page.Skills;
     private int _group, _discipline;
     private Hit? _hovered, _pressed;
 
@@ -39,16 +39,12 @@ public partial class AreaCharacterSheetPageView : Control
     public bool ReadOnly { get; set; }
     public int Group => _group;
     public int Discipline => _discipline;
-    internal AreaSheetTab ShownForSelfTest => _page == Page.Skills ? AreaSheetTab.Skills : AreaSheetTab.Tech;
-    internal Vector2 PointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
 
     // ARC-UI-3035: the kit's sheet behind this page (the page draws its own panel art only while the kit has none).
-    private readonly AreaKitSheetView _kitSheet = new();
-    internal bool KitSheetShownForSelfTest => _kitSheet.Shown;
+    internal readonly AreaKitSheetView _kitSheet = new();
     // ARC-UI-3101: over the kit's sheet the skill group buttons and the discipline buttons are cut to their gold circle and cast the generated shadow (separate arts with the old stone in their edge pixels).
-    private readonly AreaKitRoundPartsLayer _round = new();
+    internal readonly AreaKitRoundPartsLayer _round = new();
     private readonly List<AreaKitRoundPartsLayer.Item> _rings = [];
-    internal AreaKitRoundPartsLayer RoundPartsForSelfTest => _round;
 
     public override void _EnterTree() => AreaKitSheets.Changed += QueueRedraw;
 

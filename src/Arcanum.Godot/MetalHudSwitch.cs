@@ -73,22 +73,18 @@ internal sealed class MetalHudSwitch
     /// <summary>Pixels per point of the window: the layer's contents scale (2 on a Retina screen).</summary>
     public double Scale => SendNumber(_layer, Selector("contentsScale")) is > 0 and var scale ? scale : 1;
 
-    /// <summary>The window server's number of <paramref name="window"/> (an <c>NSWindow*</c>), for the smoke's capture of the HUD.</summary>
-    internal static long WindowNumberForSelfTest(long window)
-        => OperatingSystem.IsMacOS() && window != 0 ? (long)Send((IntPtr)window, Selector("windowNumber")) : 0;
-
     [DllImport("libSystem.dylib", EntryPoint = "dlopen")]
     private static extern IntPtr LoadLibrary([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int mode);
 
     [DllImport(Runtime, EntryPoint = "sel_registerName")]
-    private static extern IntPtr Selector([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    internal static extern IntPtr Selector([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     [DllImport(Runtime, EntryPoint = "objc_getClass")]
     private static extern IntPtr Class([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     // objc_msgSend is declared once per signature used: on arm64 a call must match the method's own, never a variadic one.
     [DllImport(Runtime, EntryPoint = "objc_msgSend")]
-    private static extern IntPtr Send(IntPtr receiver, IntPtr selector);
+    internal static extern IntPtr Send(IntPtr receiver, IntPtr selector);
 
     [DllImport(Runtime, EntryPoint = "objc_msgSend")]
     private static extern IntPtr Send(IntPtr receiver, IntPtr selector, IntPtr first);

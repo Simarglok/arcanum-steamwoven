@@ -28,58 +28,28 @@ public partial class AreaCombatHud : CanvasLayer
     private static readonly Color LeftColor = new(0f, 1f, 0f), CostColor = new(1f, .5f, 0f), ShortfallColor = new(1f, 0f, 0f), OffColor = new(.08f, .09f, .1f);
 
     private Control _root = null!;
-    private ColorRect _panel = null!;
-    private readonly ColorRect[] _lamps = new ColorRect[ActionPointRules.LampCount];
+    internal ColorRect _panel = null!;
+    internal readonly ColorRect[] _lamps = new ColorRect[ActionPointRules.LampCount];
     // ARC-UI-1888: the original's art version of the panel: the panel picture, one picture a lamp (shown only when lit) and the end-turn button.
-    private TextureRect _panelArt = null!;
-    private readonly TextureRect[] _lampArt = new TextureRect[ActionPointRules.LampCount];
-    private TextureRect _endTurn = null!;
+    internal TextureRect _panelArt = null!;
+    internal readonly TextureRect[] _lampArt = new TextureRect[ActionPointRules.LampCount];
+    internal TextureRect _endTurn = null!;
     private Func<int, Texture2D[]?>? _art;
-    private bool _artShown, _endTurnHeld;
-    private AreaActionPointGaugeView _gauge = null!;
-    private PanelContainer _list = null!;
-    private VBoxContainer _rows = null!;
+    internal bool _artShown, _endTurnHeld;
+    internal AreaActionPointGaugeView _gauge = null!;
+    internal PanelContainer _list = null!;
+    internal VBoxContainer _rows = null!;
     private AreaGameBarPanel? _bars;
     private bool _inBars;
-    private AreaCombatHudView? _view;
+    internal AreaCombatHudView? _view;
     private string? _rowsKey;
 
     /// <summary>The end-turn button went down (for its sound).</summary>
     public event Action? EndTurnPressed;
     /// <summary>The end-turn button came up, and whether the pointer was still over it: a release over it ends the hero's subturn as E does (CT5).</summary>
     public event Action<bool>? EndTurnReleased;
-
-    internal ActionPointLamp[]? LampsForSelfTest => _view?.Lamps;
-    /// <summary>Whether the last <see cref="Show"/> drew the original's art panel.</summary>
-    internal bool ArtShownForSelfTest => _artShown && _panelArt.Visible;
-    /// <summary>The art number a lamp's picture shows (-1: the lamp is not drawn lit), for the art panel.</summary>
-    internal int LampArtNumberForSelfTest(int lamp) => _lampArt[lamp].Visible && _lampArt[lamp].HasMeta("art") ? (int)_lampArt[lamp].GetMeta("art") : -1;
-    internal Rect2 LampArtRectForSelfTest(int lamp) => _lampArt[lamp].GetGlobalRect();
-    /// <summary>The first lamp's rectangle in window pixels, whichever look draws.</summary>
-    internal Rect2 FirstLampRectForSelfTest => _artShown ? _lampArt[0].GetGlobalRect() : _lamps[0].GetGlobalRect();
-    internal Rect2 PanelArtRectForSelfTest => _panelArt.GetGlobalRect();
-    internal Rect2 EndTurnRectForSelfTest => _endTurn.GetGlobalRect();
-    internal bool EndTurnShownForSelfTest => _artShown && _endTurn.Visible;
-    /// <summary>A left press and release at the middle of the button (its own input path).</summary>
-    internal void EndTurnClickForSelfTest()
-    {
-        var local = _endTurn.Size / 2;
-        EndTurnInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = local });
-        EndTurnInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = local });
-    }
-    internal int EndTurnFrameForSelfTest => _endTurn.HasMeta("frame") ? (int)_endTurn.GetMeta("frame") : -1;
-    internal bool ListShownForSelfTest => _list.Visible;
-    internal IReadOnlyList<string> RowTextsForSelfTest => _rows.GetChildren().OfType<AreaArtLabel>().Select(l => l.Text).ToArray();
-    internal bool ShownForSelfTest => Visible;
-    /// <summary>ARC-UI-3928: the compact gauge when it draws (null while the lamp panel does), and whether the lamp panel draws.</summary>
-    internal AreaActionPointGaugeView? GaugeForSelfTest => _gauge.Visible ? _gauge : null;
-    internal bool LampPanelShownForSelfTest => _panel.Visible;
     /// <summary>ARC-UI-3928: the drawn gauge takes the pointer at the window point.</summary>
     internal bool GaugeCovers(Vector2 screen) => Visible && _gauge.Visible && _gauge._HasPoint(_gauge.GetGlobalTransformWithCanvas().AffineInverse() * screen);
-    /// <summary>The panel's and the list's rectangles in window pixels.</summary>
-    internal (Rect2 Panel, Rect2 List) PlacementForSelfTest => (_panel.GetGlobalRect(), _list.GetGlobalRect());
-    internal Rect2 LampRectForSelfTest(int lamp) => _lamps[lamp].GetGlobalRect();
-    internal Color LampColorForSelfTest(int lamp) => _lamps[lamp].Color;
 
     public override void _Ready()
     {
@@ -138,7 +108,7 @@ public partial class AreaCombatHud : CanvasLayer
 
     private bool ArtReady => AreaCombatLampLayout.ArtNumbers.All(number => ArtFrame(number) is not null);
 
-    private void EndTurnInput(InputEvent input)
+    internal void EndTurnInput(InputEvent input)
     {
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } click) return;
         _endTurn.AcceptEvent();

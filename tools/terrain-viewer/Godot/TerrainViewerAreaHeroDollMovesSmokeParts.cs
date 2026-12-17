@@ -140,7 +140,7 @@ public partial class ViewerToolsApp
     {
         void Require(bool value, string why) { if (value) return; GD.Print("ARC-UI-1925 barter hero doll moves FAIL: " + why); throw new InvalidOperationException("ARC-UI-1925 barter hero doll moves"); }
         var panel = _barterPanel!;
-        var area = panel.GridAreaForSelfTest;
+        var area = panel._area;
         if (!area.HeroTogglesShown || panel.ArtView is not { } view) return "not driven (the original look or the toggle art does not read)";
         var worn = session.QueryEquipment().Worn.Select(entry => entry.Slot).ToHashSet();
         var gold = session.QueryGold();

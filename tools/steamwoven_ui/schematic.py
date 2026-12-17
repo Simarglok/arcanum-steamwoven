@@ -47,12 +47,8 @@ def _deps_ready() -> bool:
     return True
 
 
-def ensure_venv(argv: list[str]) -> None:
-    """Continue inside the private venv with the locked dependencies, else make it from the lock and re-run there. The host's own packages are never used."""
-    if os.environ.get(IN_VENV):
-        if _deps_ready():
-            return
-        raise SystemExit(f"schematic: the locked dependencies are not importable in {sys.prefix}")
+def venv_python() -> Path:
+    """The interpreter of the private venv, made from the lock when it is absent or older than the lock."""
     environment = Path(os.environ.get("ARCANUM_SCHEMATIC_VENV") or prompt_library.default_local_root() / "schematic-venv")
     python = environment / "bin" / "python3"
     stamp = environment / "lock.sha256"
@@ -71,6 +67,16 @@ def ensure_venv(argv: list[str]) -> None:
         if subprocess.call(install) != 0:
             raise SystemExit("schematic: installing the locked dependencies failed (network or an unsupported platform)")
         stamp.write_text(lock_sha + "\n")
+    return python
+
+
+def ensure_venv(argv: list[str]) -> None:
+    """Continue inside the private venv with the locked dependencies, else make it from the lock and re-run there. The host's own packages are never used."""
+    if os.environ.get(IN_VENV):
+        if _deps_ready():
+            return
+        raise SystemExit(f"schematic: the locked dependencies are not importable in {sys.prefix}")
+    python = venv_python()
     os.execve(str(python), [str(python), "-B", str(Path(__file__).resolve()), *argv], dict(os.environ, **{IN_VENV: "1"}))
 
 

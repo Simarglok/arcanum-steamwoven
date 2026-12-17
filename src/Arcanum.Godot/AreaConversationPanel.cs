@@ -21,35 +21,35 @@ public partial class AreaConversationPanel : CanvasLayer
     private const int ContentMargin = 16, ButtonPadX = 8, ButtonPadY = 4;
     private static readonly (byte, byte, byte) HeaderColour = (179, 191, 204), OutcomeColour = (255, 217, 140), EffectsColour = (153, 204, 166),
         HintColour = (140, 153, 166), ReplyColour = (223, 223, 223), BlockedColour = (111, 111, 111);
-    private PanelContainer _panel = null!;
-    private Label _header = null!;
-    private VBoxContainer _options = null!;
-    private Label _outcome = null!;
-    private Label _effects = null!;
-    private Label _hint = null!;
-    private readonly List<Button> _buttons = new();
-    private Button _leave = null!;
+    internal PanelContainer _panel = null!;
+    internal Label _header = null!;
+    internal VBoxContainer _options = null!;
+    internal Label _outcome = null!;
+    internal Label _effects = null!;
+    internal Label _hint = null!;
+    internal readonly List<Button> _buttons = new();
+    internal Button _leave = null!;
     private Control _bandTop = null!;
     private VBoxContainer _contents = null!;
     // ARC-UI-2022: the Original band: a translucent strip over the game view (the shade subtracts 18 from each channel under it), the reply stack inside it.
-    private Control _band = null!;
-    private ColorRect _bandShade = null!;
-    private int _bandWidth = DialogReplyBand.MinWidth;
-    private DialogReplyBand.Hover? _hover;
+    internal Control _band = null!;
+    internal ColorRect _bandShade = null!;
+    internal int _bandWidth = DialogReplyBand.MinWidth;
+    internal DialogReplyBand.Hover? _hover;
     private (int Width, int Rows) _hoverKey;
     // ARC-UI-2052: the pointer's last place as a viewport point (null: left the band or never seen; the panel moves under a stationary pointer when its
     // texts change, so a band-local point would go stale) and whether the hover is to be recomputed; a re-render (a reply rebuilt the rows) redraws
     // them against the pointer, as the original's row drawer does against the live cursor.
     private Vector2? _pointer;
     private bool _hoverStale;
-    private DialogConversation? _conversation;
+    internal DialogConversation? _conversation;
     private string _title = string.Empty;
-    private string? _message;
+    internal string? _message;
     // ARC-UI-071: the original's text fonts (null: the viewer's font) and the paragraphs that draw with them beside each label.
-    private AreaTextFonts? _fonts;
-    private AreaArtParagraph _headerArt = null!, _outcomeArt = null!, _effectsArt = null!, _hintArt = null!, _leaveArt = null!;
+    internal AreaTextFonts? _fonts;
+    internal AreaArtParagraph _headerArt = null!, _outcomeArt = null!, _effectsArt = null!, _hintArt = null!, _leaveArt = null!;
     private int _contentWidth = 640;
-    private bool _artDirty;
+    internal bool _artDirty;
     public event Action? CloseRequested;
     /// <summary>ARC-UI-043: a reply the PC picked was processed (whatever it did to the dialog).</summary>
     public event Action? Picked;
@@ -88,7 +88,7 @@ public partial class AreaConversationPanel : CanvasLayer
             if (IsNodeReady() && IsOpen) Render(_message);
         }
     }
-    private bool _originalRows;
+    internal bool _originalRows;
     /// <summary>ARC-UI-2025: where an open panel reads <see cref="OriginalReplyRows"/> from every frame (a rule-mode switch made over the dialog).</summary>
     public Func<bool>? OriginalRowsSource { get; set; }
     /// <summary>
@@ -119,84 +119,10 @@ public partial class AreaConversationPanel : CanvasLayer
     public Func<bool>? ChromeHiddenSource { get; set; }
     private bool Awaiting => _conversation is { Phase: DialogConversationPhase.AwaitingSelection };
     /// <summary>Whether the Leave button is offered: hidden with the chrome hidden while a reply can be chosen (the original has no way out but a reply); with no enabled reply (none offered, all blocked, a refused reply) it stays so that the modal panel cannot lock.</summary>
-    private bool LeaveOffered => !(_chromeHidden && Awaiting && _buttons.Any(button => !button.Disabled));
-    internal bool LeaveOfferedForSelfTest => LeaveOffered;
-    /// <summary>ARC-UI-2023: which diagnostic parts draw now (a label or an art paragraph is visible): header, outcome, effects, hint, Leave.</summary>
-    internal (bool Header, bool Outcome, bool Effects, bool Hint, bool Leave) ChromeShownForSelfTest =>
-        (_header.Visible || _headerArt.Visible, _outcome.Visible || _outcomeArt.Visible, _effects.Visible || _effectsArt.Visible, _hint.Visible || _hintArt.Visible, _leave.Visible);
+    internal bool LeaveOffered => !(_chromeHidden && Awaiting && _buttons.Any(button => !button.Disabled));
     public DialogConversation? Conversation => _conversation;
-    internal IReadOnlyList<Button> ButtonsForSelfTest => _buttons;
-    /// <summary>The conversation's current NPC line (held, not drawn here: it is a bubble over the NPC).</summary>
-    internal string NpcLineForSelfTest => _conversation?.NpcLine?.Text ?? string.Empty;
-    internal string OutcomeForSelfTest => _outcome.Text;
-    internal Button LeaveForSelfTest => _leave;
-    /// <summary>ARC-UI-2025: the reply stack's width (the band's) and whether row i draws lit now.</summary>
-    internal int BandWidthForSelfTest => (int)_band.Size.X;
-    /// <summary>ARC-UI-2022: the band's place in the view ((left, top, width, height)), whether it is shown and the shade's blend mode name.</summary>
-    internal (int X, int Y, int W, int H) BandRectForSelfTest => ((int)_band.Position.X, (int)_band.Position.Y, (int)_band.Size.X, (int)_band.Size.Y);
-    /// <summary>ARC-UI-2022: whether the framed diagnostic panel draws (with the chrome hidden it holds nothing and does not).</summary>
-    internal bool PanelShownForSelfTest => _panel.Visible;
-    internal bool BandShownForSelfTest => _band.Visible && _originalRows && IsOpen;
-    /// <summary>ARC-UI-2022: whether the reply stack lives in the band (Original) rather than in the panel.</summary>
-    internal bool StackInBandForSelfTest => _options.GetParent() == _band;
-    internal string BandShadeForSelfTest => $"{_bandShade.Color.R8},{_bandShade.Color.G8},{_bandShade.Color.B8}|{(_bandShade.Material as CanvasItemMaterial)?.BlendMode}";
-    /// <summary>ARC-UI-2022: the text colour of reply row i (the main paragraph's, or the button's font colour without the original's fonts).</summary>
-    internal (byte R, byte G, byte B)? RowColourForSelfTest(int row) => row < 0 || row >= _buttons.Count ? null
-        : _buttons[row].GetNodeOrNull<AreaArtParagraph>(ArtName) is { } art ? art.Colour
-        : ((byte)(_buttons[row].GetThemeColor("font_color").R8), (byte)_buttons[row].GetThemeColor("font_color").G8, (byte)_buttons[row].GetThemeColor("font_color").B8);
-    /// <summary>ARC-UI-2022: whether row i has its drop shadow paragraph, and where (relative to the row).</summary>
-    internal Vector2? RowShadowForSelfTest(int row) => row < 0 || row >= _buttons.Count ? null : _buttons[row].GetNodeOrNull<AreaArtParagraph>(ShadowName)?.Position;
-    internal bool RowLitForSelfTest(int row) => _hover is { } hover && hover.IsLit(row);
-    /// <summary>ARC-UI-2025: an event as the reply stack receives it (point relative to the band's top-left); true when the band took it.</summary>
-    internal bool BandInputForSelfTest(InputEvent input) => HandleBandInput(input);
-    /// <summary>ARC-UI-2083: the width of the first line a band row would draw for <paramref name="text"/> broken at <paramref name="wrap"/>, in the original's fonts (0 without them).</summary>
-    internal int FirstLineWidthForSelfTest(string text, int wrap)
-    {
-        if (_fonts is null) return 0;
-        var lines = AreaPremadeBrowserArtLayout.Wrap(_fonts.Text.Font, text, wrap);
-        return lines.Count == 0 || lines[0].Count == 0 ? 0 : lines[0][^1].Glyph.Right(lines[0][^1].X);
-    }
-    /// <summary>
-    /// ARC-UI-2083: lays the texts out as a new reply set of the band (the box back at its 400 px first, the rows widening it as the original's row drawer does) and
-    /// returns the band's rectangle (the band's rows are used for the probe whatever the setting is); null without the original's fonts or an open panel.
-    /// <see cref="RestoreRepliesForSelfTest"/> puts the setting and the conversation's own set back.
-    /// </summary>
-    internal (int X, int Y, int W, int H)? ShowReplySetForSelfTest(IReadOnlyList<string> texts)
-    {
-        if (_fonts is null || !IsOpen) return null;
-        _probedRows ??= _originalRows;
-        _originalRows = true;
-        _bandWidth = DialogReplyBand.MinWidth;
-        foreach (var button in _buttons) { _options.RemoveChild(button); button.QueueFree(); }
-        _buttons.Clear();
-        ApplyRowGeometry();
-        for (var row = 0; row < texts.Count; row++) AddReplyRow($"Probe{row}", texts[row], false, () => { });
-        _artDirty = true;
-        ResizePanel();
-        return BandRectForSelfTest;
-    }
-    /// <summary>ARC-UI-2083: draws the conversation's own reply set again after <see cref="ShowReplySetForSelfTest"/>.</summary>
-    internal void RestoreRepliesForSelfTest()
-    {
-        if (_probedRows is { } rows) { _originalRows = rows; _probedRows = null; }
-        Render(_message);
-    }
-    private bool? _probedRows;
-    /// <summary>Whether the original's font art draws the panel's texts (false: the viewer's font).</summary>
-    internal bool ArtFontsForSelfTest => _fonts is not null;
-    /// <summary>The text a reply button shows, in either font.</summary>
-    internal static string ReplyTextForSelfTest(Button button) => button.HasMeta(ReplyTextMeta) ? button.GetMeta(ReplyTextMeta).AsString() : button.Text;
-    /// <summary>The panel's art-font paragraphs: (name, text, lines drawn, wrap width, visible).</summary>
-    internal IReadOnlyList<(string Name, string Text, int Lines, int Wrap, bool Visible)> ArtTextsForSelfTest()
-    {
-        var found = new List<(string, string, int, int, bool)>();
-        foreach (var (name, art) in new[] { ("header", _headerArt), ("outcome", _outcomeArt), ("effects", _effectsArt), ("hint", _hintArt), ("leave", _leaveArt) })
-            found.Add((name, art.Text, art.LineCount, art.WrapWidth, art.Visible));
-        foreach (var button in _buttons)
-            if (button.GetNodeOrNull<AreaArtParagraph>(ArtName) is { } reply) found.Add((button.Name, reply.Text, reply.LineCount, reply.WrapWidth, reply.Visible));
-        return found;
-    }
-    private const string ReplyTextMeta = "replyText", ArtName = "Art", ShadowName = "Shadow";
+    internal bool? _probedRows;
+    internal const string ReplyTextMeta = "replyText", ArtName = "Art", ShadowName = "Shadow";
 
     public override void _Ready()
     {
@@ -354,7 +280,7 @@ public partial class AreaConversationPanel : CanvasLayer
     }
 
     /// <summary>One reply row (a button, in the band's geometry), added to the stack; <paramref name="chosen"/> runs after the pressing signal returns.</summary>
-    private void AddReplyRow(string name, string text, bool blocked, Action chosen, string? reason = null)
+    internal void AddReplyRow(string name, string text, bool blocked, Action chosen, string? reason = null)
     {
         var button = new Button
         {
@@ -387,7 +313,7 @@ public partial class AreaConversationPanel : CanvasLayer
         _options.AddChild(button); _buttons.Add(button);
     }
 
-    private void Render(string? message)
+    internal void Render(string? message)
     {
         _message = message; _artDirty = true;
         // ARC-UI-2022 (0x4C9720): every new reply set starts the box at its 400 px again.
@@ -473,7 +399,7 @@ public partial class AreaConversationPanel : CanvasLayer
 
     /// <summary>ARC-UI-2025: the reply stack as the original's band (a 100 px tall area, rows every 19 px starting 3 px down) or as the plain stack.
     /// ARC-UI-2022: the band's stack lives in the band over the game view; the plain one in the panel.</summary>
-    private void ApplyRowGeometry()
+    internal void ApplyRowGeometry()
     {
         var home = _originalRows ? (Node)_band : _contents;
         if (_options.GetParent() != home)
@@ -548,7 +474,7 @@ public partial class AreaConversationPanel : CanvasLayer
     /// ARC-UI-2025: a pointer event on the reply band. Original rows: a move updates the original's hover bookkeeping and a left press resolves
     /// the row by the band's rules (a gap or an empty slot is refused, a blocked reply chooses nothing). True when the band took the event.
     /// </summary>
-    private bool HandleBandInput(InputEvent input)
+    internal bool HandleBandInput(InputEvent input)
     {
         if (!_originalRows || !IsOpen) return false;
         var width = (int)_band.Size.X;
@@ -570,7 +496,7 @@ public partial class AreaConversationPanel : CanvasLayer
         }
     }
 
-    private void ResizePanel()
+    internal void ResizePanel()
     {
         if (_panel is null) return;
         // ARC-UI-2022: with the chrome gone (ARC-UI-2023) the framed panel has nothing to hold (the band carries the replies): it is not drawn.

@@ -73,7 +73,7 @@ public partial class ViewerToolsApp
         if (!SleepOpenForSelfTest) { GD.Print($"ARC-WORLD-1160 native-smoke sleep NONE map={_readyMapName} (the open decision refused: {_sleepStatus ?? "no notice"})"); return; }
         // A sector with a town map that carries the wait marker (the Crash Site start) opens the wait window: seven buttons, no heal (SWB3); any other sector (the wilderness sector 1384,239) the ground window with eight.
         var wait = RestForSelfTest!.Wait; var buttons = wait ? 7 : 8;
-        Require(SleepPanelForSelfTest is { } panel && panel.ButtonCountForSelfTest == buttons, $"the {(wait ? "wait" : "ground")} window has {buttons} buttons (buttons={SleepPanelForSelfTest?.ButtonCountForSelfTest})");
+        Require(SleepPanelForSelfTest is { } panel && panel.ButtonCountForSelfTest() == buttons, $"the {(wait ? "wait" : "ground")} window has {buttons} buttons (buttons={SleepPanelForSelfTest?.ButtonCountForSelfTest()})");
         Require(WindowPanelsMatchStack && _interfaceWindows.Stack.Current == Arcanum.World.InterfaceMode.Sleep, "the stack and the panel agree: mode 6 on top");
         Require(AreaSleepStatus().Contains("window open", StringComparison.Ordinal), "the status line says the window is open");
         var labels = Enumerable.Range(0, buttons).Select(i => SleepPanelForSelfTest!.ButtonTextForSelfTest(i)).ToArray();
@@ -82,18 +82,18 @@ public partial class ViewerToolsApp
         // ARC-UI-1363 (SZ13, SWB6, SWB7): the window is the original's art 565 at (573, 42) of the 800 x 600 screen, with a button of art 293 and a line for each length.
         {
             Require(SleepPanelForSelfTest!.OriginalLook, "the window is drawn in the original's look (art 565), not as the plain panel");
-            var view = SleepPanelForSelfTest.ViewForSelfTest;
+            var view = SleepPanelForSelfTest._view;
             var size = GetViewport().GetVisibleRect().Size;
             var factor = AreaGameBarPanel.ScreenFactor(size);
-            var rect = view.WindowRectForSelfTest;
+            var rect = view.WindowRectForSelfTest();
             var windowAt = new Vector2(AreaGameBarPanel.ScreenLeft(size, factor) + AreaSleepLayout.ScreenX * factor, AreaSleepLayout.ScreenY * factor);
             Require(rect.Position.IsEqualApprox(windowAt) && rect.Size.X > 0 && rect.Size.Y > 0, $"the window stands at the original's place: {rect.Position} expected {windowAt}, size {rect.Size}");
             Require(view.RowCount == buttons, "every row has its line and a button");
             // A pointer over a button lights it (frame two steps on, GB4) and the others stay idle.
             view.HoverForSelfTest(1);
-            var lit = AreaGameBarLayout.Frame(AreaBarButtonLook.Hovered, view.ButtonFramesForSelfTest);
+            var lit = AreaGameBarLayout.Frame(AreaBarButtonLook.Hovered, view.ButtonFramesForSelfTest());
             Require(view.FrameForSelfTest(1) == lit && view.FrameForSelfTest(2) == 0, $"the pointer lights its button (frame {view.FrameForSelfTest(1)}, expected {lit})");
-            GD.Print($"ARC-UI-1363 sleep window rect={rect} factor={factor} buttons={buttons} button-frames={view.ButtonFramesForSelfTest}");
+            GD.Print($"ARC-UI-1363 sleep window rect={rect} factor={factor} buttons={buttons} button-frames={view.ButtonFramesForSelfTest()}");
             view.Buttons.Reset();
             // ARC-UI-1200: the opt-in window-art part (ARC_AREA_WINDOW_ART): the window art and the button art (every frame) draw as the mode under test says, at the window's own device scale.
             if (WindowArtSmokeRequested)
@@ -117,11 +117,11 @@ public partial class ViewerToolsApp
         Tick(host + 1_000);
         var pressedAt = host;
         // ARC-UI-1363: the press is a click on the first button of the original-look window (the pointer moves on, presses and releases there: sounds 3000 then 3001).
-        var sounds = SleepPanelForSelfTest!.ViewForSelfTest.SoundsForSelfTest;
+        var sounds = SleepPanelForSelfTest!._view.SoundsForSelfTest;
         sounds.Clear();
         if (SleepPanelForSelfTest.OriginalLook)
         {
-            SleepPanelForSelfTest.ViewForSelfTest.ClickForSelfTest(0);
+            SleepPanelForSelfTest._view.ClickForSelfTest(0);
             Require(sounds.SequenceEqual([AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound]), "the click played the press and the release sounds: " + string.Join(",", sounds));
         }
         else SleepPressedForSelfTest(0);
@@ -133,9 +133,9 @@ public partial class ViewerToolsApp
         Require(wait ? HpDamage() == hpBefore && FatigueDamage() <= fatigueBefore : HpDamage() < hpBefore && FatigueDamage() < fatigueBefore, $"the step {(wait ? "left the hit points alone in the wait window (the game's own fatigue recovery fires inside the jump)" : "healed the hero")}: hit-point damage {hpBefore} -> {HpDamage()}, fatigue {fatigueBefore} -> {FatigueDamage()}");
         Require(!SleepOpenForSelfTest && RestForSelfTest is null, "a one-hour rest ends at its first step and the window closes");
         Require(RestLogForSelfTest.Count == 1 && RestLogForSelfTest[0].EndsWith("end=Done", StringComparison.Ordinal), "one step, ended Done: " + string.Join(" | ", RestLogForSelfTest));
-        Require(_sleepPanel!.FadeForSelfTest > 0, "the fade-in starts from the cover the short rest reached");
+        Require(_sleepPanel!.FadeForSelfTest() > 0, "the fade-in starts from the cover the short rest reached");
         Tick(host + AreaRestFade.DurationMs + 100);
-        Require(_sleepPanel.FadeForSelfTest == 0 && !_restFade.Visible(host), "the screen is clear again after the fade-in");
+        Require(_sleepPanel!.FadeForSelfTest() == 0 && !_restFade.Visible(host), "the screen is clear again after the fade-in");
         Report("one-hour", 1);
 
         // ---- until healed (the ground window only): a step every 200 ms while hit-point damage is left; the wait window has no such button ----
@@ -222,13 +222,13 @@ public partial class ViewerToolsApp
         Require(stepsBefore == 1 && RestForSelfTest is { Code: 23, Pending: true }, $"one hour of the 24 ran, the next step waits ({string.Join(" | ", RestLogForSelfTest)})");
         Tick(host + 20);
         // The press is a click on a button of the still-drawn window (the plain panel's button: the press itself).
-        if (SleepPanelForSelfTest!.OriginalLook) SleepPanelForSelfTest.ViewForSelfTest.ClickForSelfTest(1); else SleepPressedForSelfTest(1);
+        if (SleepPanelForSelfTest!.OriginalLook) SleepPanelForSelfTest._view.ClickForSelfTest(1); else SleepPressedForSelfTest(1);
         Require(RestPressesForSelfTest == 2 && RestForSelfTest is { Pressed: true, Code: 2, Pending: true } && RestForSelfTest.DueMs == host + AreaRestRun.FirstStepMs, $"a second press restarts the chain: code 2, a first step 50 ms later (code {RestForSelfTest?.Code}, due {RestForSelfTest?.DueMs}, host {host})");
-        Require(SleepOpenForSelfTest && _restDark && _sleepPanel!.ViewForSelfTest.RowCount == buttons, "the window and its buttons stay");
+        Require(SleepOpenForSelfTest && _restDark && _sleepPanel!._view.RowCount == buttons, "the window and its buttons stay");
         Tick(host + 49);
         Require(RestLogForSelfTest.Count == stepsBefore, "no step before the new first step is due");
         var fadeSteps = (int)((host - firstPressAt) * AreaRestFade.Steps / AreaRestFade.DurationMs);
-        Require(fadeSteps > 0 && Math.Abs(_sleepPanel.FadeForSelfTest - fadeSteps / (double)AreaRestFade.Steps) < 1e-9, $"the fade goes on from the first press ({_sleepPanel.FadeForSelfTest}, expected step {fadeSteps} of {AreaRestFade.Steps}): the second press did not restart it");
+        Require(fadeSteps > 0 && Math.Abs(_sleepPanel!.FadeForSelfTest() - fadeSteps / (double)AreaRestFade.Steps) < 1e-9, $"the fade goes on from the first press ({_sleepPanel!.FadeForSelfTest()}, expected step {fadeSteps} of {AreaRestFade.Steps}): the second press did not restart it");
         var restartedAt = host;
         Tick(restartedAt + 1);
         Require(RestLogForSelfTest.Count == stepsBefore + 1 && RestForSelfTest is { Code: 1 }, "the first step of the new chain ran 50 ms after the second press");
@@ -266,7 +266,7 @@ public partial class ViewerToolsApp
                     Require(_bedOccupancy.BedOf(AreaScriptHost.PcCode) is null, $"{window}: the hero is out of his bed");
                     Tick(host + 5_000);
                     Require(RestLogForSelfTest.Count == restSteps, $"{window}: no step after the key ({restSteps} -> {RestLogForSelfTest.Count})");
-                    Require(WindowPanelsMatchStack && !_sleepPanel!.IsOpen && _sleepPanel.FadeForSelfTest == 0, $"{window}: the stack and the panels agree and the cover is clear after the fade-in");
+                    Require(WindowPanelsMatchStack && !_sleepPanel!.IsOpen && _sleepPanel.FadeForSelfTest() == 0, $"{window}: the stack and the panels agree and the cover is clear after the fade-in");
                     CloseOtherInterfaceWindows(); Tick(host + AreaRestFade.DurationMs + 100);
                 }
                 // The leave of the mode by any path other than EndSleep (a direct pop of mode 6) ends the rest too.
@@ -291,11 +291,11 @@ public partial class ViewerToolsApp
         SleepPressedForSelfTest(4);
         Require(SleepOpenForSelfTest && _restDark, "a 24-hour rest is under way and the screen is dark");
         for (var i = 0; i < 44; i++) Tick(host + 50);
-        Require(SleepOpenForSelfTest && _sleepPanel.FadeForSelfTest == 1, $"after 2.2 s the cover is black ({_sleepPanel.FadeForSelfTest}) and the rest goes on");
+        Require(SleepOpenForSelfTest && _sleepPanel!.FadeForSelfTest() == 1, $"after 2.2 s the cover is black ({_sleepPanel!.FadeForSelfTest()}) and the rest goes on");
         await Shot("dark");
         _restSession = null;
         SyncAreaSleep();
-        Require(!SleepOpenForSelfTest && !_restDark && _sleepPanel.FadeForSelfTest == 0, "a session that is no longer the shown one closes the window at once and clears the fade");
+        Require(!SleepOpenForSelfTest && !_restDark && _sleepPanel!.FadeForSelfTest() == 0, "a session that is no longer the shown one closes the window at once and clears the fade");
         Require(WindowPanelsMatchStack, "the stack and the panels agree at the end");
 
         GD.Print("ARC-WORLD-1160 native-smoke sleep PASS " + System.Text.Json.JsonSerializer.Serialize(new

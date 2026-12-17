@@ -102,6 +102,8 @@ public partial class TerrainViewerApp
         public int Map => app.CurrentAreaMap;
         public IEnumerable<(string Entity, CellCoord World)> Companions() => app._worldActor.Session is AreaGridSession grid
             ? AreaRoundScan.Companions(grid, app._areaCompanions).Select(c => (c.Entity, c.World)) : [];
+        public AreaCompanionGroup? CompanionGroup => app._areaCompanions;
+        public AreaAiHost? BuiltAi => app._aiHost;
         public bool TurnBasedSetting { get => app._turnBasedSetting; set => app._turnBasedSetting = value; }
         public void SaveTurnBasedSetting(bool value) => app.SaveGameSettings(app._gameSettings with { TurnBased = value });
         public ISessionCombatWorld World() => app.AreaCombatWorldNow();

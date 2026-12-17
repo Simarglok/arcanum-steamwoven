@@ -49,13 +49,13 @@ public partial class ViewerToolsApp
             InventoryKey(Key.C);
             Require(SheetOpen && _sheetPanel!.ArtMode, "C opened the sheet in the original's look: " + _sheetStatus + " " + _sheetArtContent?.Detail);
             await Frame();
-            var art = _sheetPanel!.ArtViewForSelfTest!;
+            var art = _sheetPanel!._artView!;
             if (verifyHd)
             {
                 // ARC-UI-2865: the hero's portrait is drawn at its bitmap's size, and from the pack's redraw when the pack holds that bitmap (the pack of this run
                 // may be an interface-only one: then the portrait stays Legacy and the line says so).
                 var packPortraits = _canvas!.HdSource!.Pack!.Entries.Count(e => e.Kind == Arcanum.Data.Hd.HdEntryKind.Portrait);
-                var (portraitOk, portraitDetail) = PortraitHd.Check(art.PortraitTextureForSelfTest, _canvas.HdSource.Pack, 64);
+                var (portraitOk, portraitDetail) = PortraitHd.Check(art._portrait, _canvas.HdSource.Pack, 64);
                 Require(portraitOk, "the sheet's portrait at 64 x 64: " + portraitDetail);
                 GD.Print($"ARC-UI-2865 native sheet portrait HD PASS packPortraits={packPortraits} {portraitDetail}");
                 var count = 0;
@@ -75,15 +75,15 @@ public partial class ViewerToolsApp
                 Require(count > 0, "character frames resolved");
                 GD.Print($"ARC-UI-114 native character HD frames PASS count={count}");
             }
-            var view = art.ViewForSelfTest ?? throw new InvalidOperationException("ARC-UI-075 sheet art smoke: no view");
-            var texts = art.TextsForSelfTest;
+            var view = art.ViewForSelfTest() ?? throw new InvalidOperationException("ARC-UI-075 sheet art smoke: no view");
+            var texts = art.TextsForSelfTest();
             Require(texts.Count(text => text.Colour == AreaSheetColour.Gold) == 1 && texts.Any(text => text.Text.StartsWith(view.Name[..Math.Min(view.Name.Length, 3)], StringComparison.Ordinal)),
                 "the name in gold");
             Require(texts.Count(text => text.Font == AreaSheetFont.Label && text.Centred) >= 10 && texts.Count(text => text.Font == AreaSheetFont.Flare) == 13
                 && texts.Count(text => text.Font == AreaSheetFont.Cloister) == 3, "the stat, derived, resistance and gauge texts");
             // ARC-UI-1791 (ledger CHW25): the hero's sheet prints its age at (337, 72) when the session stores one, and its portrait slot never holds an icon.
             Require(view.Age is not { } heroAge || texts.Any(text => text.X == 337 && text.Y == 72 && text.Text.EndsWith(heroAge.ToString(), StringComparison.Ordinal)), "the hero's age line: " + view.Age);
-            Require(!art.IconForSelfTest, "the hero's portrait slot holds no icon");
+            Require(!art.IconForSelfTest(), "the hero's portrait slot holds no icon");
             // The pointer over the first stat's + button: its text in the message window.
             var (px, py) = AreaCharacterSheetArtLayout.Plus(2);
             GetViewport().PushInput(new InputEventMouseMotion { Position = art.PointForSelfTest(px + 3, py + 3), GlobalPosition = art.PointForSelfTest(px + 3, py + 3) });
@@ -116,7 +116,7 @@ public partial class ViewerToolsApp
                     new Vector2I(1600, 1200)); // the bars are hidden here, so the sheet stands at the whole factor of the screen: 2 from 1600 x 1200 (1 at 1280 x 800 and 1920 x 1080)
             }
             var pages = art.Pages;
-            Require(_sheetPanel.PagesReadyForSelfTest && pages.Visible && pages.ShownForSelfTest == AreaSheetTab.Skills, "the pages' art read and the sheet opens on the skills page");
+            Require(_sheetPanel._pagesReady && pages.Visible && pages.ShownForSelfTest() == AreaSheetTab.Skills, "the pages' art read and the sheet opens on the skills page");
             var entries = new List<AreaMessageEntry?>();
             void Heard(AreaMessageEntry? entry) => entries.Add(entry);
             _sheetPanel.HoverEntryRequested += Heard;
@@ -138,7 +138,7 @@ public partial class ViewerToolsApp
             // The tech tab shows the tech page: a discipline button, the pointer over the header, a degree's + refused with no points.
             var (_, techX, techY, _) = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Tech);
             await Click(art.PointForSelfTest(techX + 5, techY + 5));
-            Require(art.Tab == AreaSheetTab.Tech && pages.Visible && pages.ShownForSelfTest == AreaSheetTab.Tech, "the tech tab shows the tech page");
+            Require(art.Tab == AreaSheetTab.Tech && pages.Visible && pages.ShownForSelfTest() == AreaSheetTab.Tech, "the tech tab shows the tech page");
             var (dx, dy) = AreaCharacterSheetPagesLayout.DisciplineTab(2);
             await Click(pages.PointForSelfTest(dx + 5, dy + 5));
             Require(pages.Discipline == 2, "a discipline button");
@@ -163,20 +163,20 @@ public partial class ViewerToolsApp
             await Click(art.PointForSelfTest(tx + 5, ty + 5));
             var spells = art.Spells;
             Require(art.Tab == AreaSheetTab.Spells && !pages.Visible, "the spells tab");
-            Require(_sheetPanel.SpellsReadyForSelfTest, "the spells page's art read");
-            Require(spells.Visible && spells.ViewForSelfTest is not null, "the spells page shows");
-            var startCollege = spells.ViewForSelfTest!.College;
+            Require(_sheetPanel._spellsReady, "the spells page's art read");
+            Require(spells.Visible && spells._spells is not null, "the spells page shows");
+            var startCollege = spells._spells!.College;
             await Capture("-spells");
             await WindowArt("spells", AreaCharacterSheetArtLayout.SpellsPageArtNumbers);
             _sheetPanel.HoverEntryRequested += Heard;
             entries.Clear();
             var (cx, cy) = AreaCharacterSheetSpellsLayout.CollegeTab(9);
             await Click(spells.PointForSelfTest(cx + 5, cy + 5));
-            Require(spells.ViewForSelfTest!.College == 9, "a college tab shows another college: " + spells.ViewForSelfTest.College);
+            Require(spells._spells!.College == 9, "a college tab shows another college: " + spells._spells.College);
             entries.Clear();
             GetViewport().PushInput(new InputEventMouseMotion { Position = spells.PointForSelfTest(cx + 5, cy + 5), GlobalPosition = spells.PointForSelfTest(cx + 5, cy + 5) });
             Require(entries.Any(entry => entry is { Kind: AreaMessageKind.SpellHint, Icon: not null, Title.Length: > 0 }), "the pointer over a tab writes the college's hint");
-            var rank = spells.ViewForSelfTest.Rank;
+            var rank = spells._spells.Rank;
             var (ix, iy) = AreaCharacterSheetSpellsLayout.Icon(Math.Min(rank, 4));
             entries.Clear();
             GetViewport().PushInput(new InputEventMouseMotion { Position = spells.PointForSelfTest(ix + 5, iy + 5), GlobalPosition = spells.PointForSelfTest(ix + 5, iy + 5) });
@@ -193,7 +193,7 @@ public partial class ViewerToolsApp
             // The shown college is kept between opens (CHW17): the smoke puts it back for the stages after it.
             var (bx, by) = AreaCharacterSheetSpellsLayout.CollegeTab(startCollege);
             await Click(spells.PointForSelfTest(bx + 5, by + 5));
-            Require(spells.ViewForSelfTest!.College == startCollege, "the first college is shown again");
+            Require(spells._spells!.College == startCollege, "the first college is shown again");
             // ARC-UI-1742: the schemes tab shows the scheme page in the original's look (art 567, the hero's scheme named at the top, fifteen rows of names, the
             // scroll bar): the pointer over a row lights it, the wheel and the arrows scroll the list, a release on a row writes that scheme into the hero (the original
             // restores nothing: the smoke writes the first scheme back for the stages after it).
@@ -201,46 +201,46 @@ public partial class ViewerToolsApp
             await Click(art.PointForSelfTest(schX + 5, schY + 5));
             var schemes = art.Schemes;
             Require(art.Tab == AreaSheetTab.Schemes && !spells.Visible && !pages.Visible, "the schemes tab");
-            Require(_sheetPanel.SchemesReadyForSelfTest && schemes.Visible && schemes.ViewForSelfTest is not null, "the scheme page shows in the original's look");
-            var schemePage = schemes.ViewForSelfTest!;
+            Require(_sheetPanel._schemesReady && schemes.Visible && schemes._view is not null, "the scheme page shows in the original's look");
+            var schemePage = schemes._view!;
             var startScheme = session.QueryHero()!.Advancement.AutoLevelScheme;
-            Require(schemePage.Scheme == startScheme && schemePage.Entries.Count > AreaSchemesPage.Rows && schemes.BarForSelfTest is { Maximum: > 0 } bar && bar.Value == 0
+            Require(schemePage.Scheme == startScheme && schemePage.Entries.Count > AreaSchemesPage.Rows && schemes._bar is { Maximum: > 0 } bar && bar.Value == 0
                 && schemePage.Entries.Zip(schemePage.Entries.Skip(1)).All(pair => pair.First.Number < pair.Second.Number), "the hero's scheme, an ordered list longer than the rows, a bar at its top");
             await Capture("-schemes");
             await WindowArt("schemes", AreaCharacterSheetArtLayout.SchemesPageArtNumbers);
             var (rx, ry, _, _) = AreaCharacterSheetSchemesLayout.Row(2);
             GetViewport().PushInput(new InputEventMouseMotion { Position = schemes.PointForSelfTest(rx + 5, ry + 5), GlobalPosition = schemes.PointForSelfTest(rx + 5, ry + 5) });
-            Require(schemes.HoverRowForSelfTest == 2, "the pointer over a row lights it: " + schemes.HoverRowForSelfTest);
+            Require(schemes._hoverRow == 2, "the pointer over a row lights it: " + schemes._hoverRow);
             var wheelAt = schemes.PointForSelfTest(rx + 5, ry + 5);
             // A wheel turn is a press and a release (Godot keeps the mouse grab on the pressed control until the button mask empties).
             foreach (var pressed in new[] { true, false })
                 GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelDown, Pressed = pressed, Position = wheelAt, GlobalPosition = wheelAt });
             await Frame();
-            Require(schemes.ScrollForSelfTest == AreaSheetScrollBar.DefaultWheel, "the wheel scrolls three entries: " + schemes.ScrollForSelfTest);
-            var bar2 = schemes.BarForSelfTest!;
+            Require(schemes._scroll == AreaSheetScrollBar.DefaultWheel, "the wheel scrolls three entries: " + schemes._scroll);
+            var bar2 = schemes._bar!;
             var (downX, downY) = bar2.DownArrow;
             await Click(schemes.PointForSelfTest(downX + 3, downY + 3));
-            Require(schemes.ScrollForSelfTest == AreaSheetScrollBar.DefaultWheel + 1, "the down arrow scrolls one more: " + schemes.ScrollForSelfTest);
+            Require(schemes._scroll == AreaSheetScrollBar.DefaultWheel + 1, "the down arrow scrolls one more: " + schemes._scroll);
             await Capture("-schemes-scrolled");
-            var rowEntry = AreaCharacterSheetSchemesLayout.EntryAt(schemePage, schemes.ScrollForSelfTest, 2)!;
+            var rowEntry = AreaCharacterSheetSchemesLayout.EntryAt(schemePage, schemes._scroll, 2)!;
             var chosenRow = rowEntry.Number == startScheme ? 3 : 2;
-            var chosen = AreaCharacterSheetSchemesLayout.EntryAt(schemePage, schemes.ScrollForSelfTest, chosenRow)!;
+            var chosen = AreaCharacterSheetSchemesLayout.EntryAt(schemePage, schemes._scroll, chosenRow)!;
             var (cx2, cy2, _, _) = AreaCharacterSheetSchemesLayout.Row(chosenRow);
             var schemeRevision = session.Version.Revision;
             await Click(schemes.PointForSelfTest(cx2 + 5, cy2 + 5));
             Require(session.QueryHero()!.Advancement.AutoLevelScheme == chosen.Number && session.Version.Revision == schemeRevision + 1,
                 "a release on a row writes its scheme into the hero: " + session.QueryHero()!.Advancement.AutoLevelScheme);
             await Frame();
-            Require(schemes.ViewForSelfTest!.Scheme == chosen.Number && schemes.ViewForSelfTest.SchemeName == chosen.Name, "the page names the chosen scheme at the top");
+            Require(schemes._view!.Scheme == chosen.Number && schemes._view.SchemeName == chosen.Name, "the page names the chosen scheme at the top");
             Require(session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.Hero, startScheme).Disposition == GameSessionDisposition.Changed, "the first scheme written back");
             SyncAreaSheet();
             await Frame();
-            Require(schemes.ViewForSelfTest!.Scheme == startScheme, "the page follows the hero's scheme again");
+            Require(schemes._view!.Scheme == startScheme, "the page follows the hero's scheme again");
             // A tab away and back keeps the scroll while the sheet stays open (the exe's list offset is reset only at an open).
-            var keptScroll = schemes.ScrollForSelfTest;
+            var keptScroll = schemes._scroll;
             await Click(art.PointForSelfTest(tx + 5, ty + 5));
             await Click(art.PointForSelfTest(schX + 5, schY + 5));
-            Require(schemes.ScrollForSelfTest == keptScroll, "the list keeps its place between tabs");
+            Require(schemes._scroll == keptScroll, "the list keeps its place between tabs");
             var close = AreaCharacterSheetArtView.CloseRectangle;
             await Click(art.PointForSelfTest(close.X + 20, close.Y + 20));
             Require(!SheetOpen && !session.HeroEditorOpen, $"a release in the close rectangle closed the sheet and its editor (sheet open {SheetOpen}, editor open {session.HeroEditorOpen}, tab {art.Tab})");
@@ -262,12 +262,12 @@ public partial class ViewerToolsApp
                     Require(SheetOpen && _sheetPanel.ArtMode && _sheetPanel.ReadOnly && art.ReadOnly && pages.ReadOnly && spells.ReadOnly, "the NPC's sheet opened read-only");
                     Require(!session.HeroEditorOpen, "the NPC's sheet took no editor snapshot");
                     await Frame();
-                    var npcTexts = art.TextsForSelfTest;
+                    var npcTexts = art.TextsForSelfTest();
                     Require(npcTexts.Any(text => text.Colour == AreaSheetColour.Gold && text.Text.StartsWith(npc.View.Name[..Math.Min(npc.View.Name.Length, 3)], StringComparison.Ordinal)),
                         "the NPC's name in gold: " + npc.View.Name);
                     // ARC-UI-1791 (ledger CHW25): an NPC's sheet has no age line; its slot shows the icon of 0x553D10 (the race's or its flag's) unless it shows the portrait of a follower.
                     Require(!npcTexts.Any(text => text.X == 337 && text.Y == 72), "no age line on the NPC's sheet");
-                    Require(npc.View.IconArt is null || art.IconForSelfTest, "the NPC's slot icon, art " + npc.View.IconArt + " (the arts read: " + _sheetArtContent?.Detail + ")");
+                    Require(npc.View.IconArt is null || art.IconForSelfTest(), "the NPC's slot icon, art " + npc.View.IconArt + " (the arts read: " + _sheetArtContent?.Detail + ")");
                     var shownBefore = _messageLog.Shown; var revisionNpc = session.Version.Revision;
                     await Click(art.PointForSelfTest(px + 3, py + 3));
                     Require(session.Version.Revision == revisionNpc && ReferenceEquals(_messageLog.Shown, shownBefore), "a click where the + stands presses nothing");
@@ -278,11 +278,11 @@ public partial class ViewerToolsApp
                     await Capture("-npc-spells");
                     // ARC-UI-1742: the NPC sheet's scheme page names the NPC's own scheme and lists the schemes with no row button (mode 2): a press writes nothing.
                     await Click(art.PointForSelfTest(schX + 5, schY + 5));
-                    Require(art.Tab == AreaSheetTab.Schemes && schemes.Visible && schemes.ReadOnly && schemes.ViewForSelfTest is { } npcPage && npcPage.Scheme == npc.AutoLevelScheme,
-                        "the NPC's scheme page: " + schemes.ViewForSelfTest?.Scheme + " of " + npc.AutoLevelScheme);
+                    Require(art.Tab == AreaSheetTab.Schemes && schemes.Visible && schemes.ReadOnly && schemes._view is { } npcPage && npcPage.Scheme == npc.AutoLevelScheme,
+                        "the NPC's scheme page: " + schemes._view?.Scheme + " of " + npc.AutoLevelScheme);
                     var npcRevision = session.Version.Revision;
                     await Click(schemes.PointForSelfTest(rx + 5, ry + 5));
-                    Require(session.Version.Revision == npcRevision && schemes.HoverRowForSelfTest == -1, "a press on a row of the NPC's list writes nothing");
+                    Require(session.Version.Revision == npcRevision && schemes._hoverRow == -1, "a press on a row of the NPC's list writes nothing");
                     await Capture("-npc-schemes");
                     var closeNpc = AreaCharacterSheetArtView.CloseRectangle;
                     await Click(art.PointForSelfTest(closeNpc.X + 20, closeNpc.Y + 20));

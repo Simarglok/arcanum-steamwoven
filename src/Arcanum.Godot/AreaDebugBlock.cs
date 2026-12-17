@@ -29,8 +29,8 @@ public partial class AreaDebugBlock : VBoxContainer
 
     private Func<AreaDebugNote?> _describe = null!;
     private Action _toggle = null!;
-    private Label _key = null!;
-    private Label _message = null!;
+    internal Label _key = null!;
+    internal Label _message = null!;
 
     /// <summary>How far down from the screen's top the block reaches where it stands at the top left (the window starts below it); 0 otherwise.</summary>
     internal float TopReserve { get; private set; }
@@ -42,9 +42,6 @@ public partial class AreaDebugBlock : VBoxContainer
         block._message = block.Line(new Color(.6f, .8f, .65f));
         return block;
     }
-
-    internal string KeyTextForSelfTest => _key.Visible ? _key.Text : string.Empty;
-    internal string MessageTextForSelfTest => _message.Visible ? _message.Text : string.Empty;
 
     private Label Line(Color colour)
     {

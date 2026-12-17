@@ -23,26 +23,26 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaSaveListArtView : Control
 {
     private static readonly AreaSaveListArtButton[] AllButtons = Enum.GetValues<AreaSaveListArtButton>();
-    private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
+    internal IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     // ARC-UI-2575: the pack's frames are area-resampled at this view's own device scale (the unit scale of the Steamwoven layout).
     private AreaDeviceScale? _claim;
     private AreaDeviceScale Claim => _claim ??= new(this);
     private bool _zoned;
-    private AreaArtFont? _font;
+    internal AreaArtFont? _font;
     private AreaArtFontFace? _face;
-    private IReadOnlyList<string> _rows = [];
-    private Texture2D? _preview, _portrait;
-    private AreaSaveInfo? _info;
-    private bool _unread, _toggleDown, _overToggle, _infoShown = true;
+    internal IReadOnlyList<string> _rows = [];
+    internal Texture2D? _preview, _portrait;
+    internal AreaSaveInfo? _info;
+    internal bool _unread, _toggleDown, _overToggle, _infoShown = true;
     private AreaSaveInfoMessages _messages = AreaSaveInfoMessages.Project;
     private AreaSaveDateOrder _dateOrder;
     private AreaSaveListMode _mode;
-    private int _selected = -1, _top;
+    internal int _selected = -1, _top;
     private bool _blocked;
     private AreaSaveListArtButton? _hovered, _pressed;
     // ARC-UI-3038: the kit's three parts of the screen (the shared two-strip layer, ARC-UI-3039).
-    private readonly AreaKitTwoStripLayer _kit = new(SteamwovenKitScreen.SaveLoad, "twostrip-saveload");
-    private IReadOnlyList<int> _ownBackdropDrawn = [];
+    internal readonly AreaKitTwoStripLayer _kit = new(SteamwovenKitScreen.SaveLoad, "twostrip-saveload");
+    internal IReadOnlyList<int> _ownBackdropDrawn = [];
 
     /// <summary>A press on a row (its index in the list).</summary>
     public event Action<int>? RowPressed;
@@ -52,26 +52,6 @@ public partial class AreaSaveListArtView : Control
     public event Action<int>? SoundRequested;
 
     public bool ArtSet => _font is not null;
-    internal IReadOnlyDictionary<int, Texture2D[]> TexturesForSelfTest => _art;
-    internal int TopForSelfTest => _top;
-    /// <summary>The shown rows' texts as drawn (fitted), from the scroll top.</summary>
-    internal IReadOnlyList<string> ShownRowsForSelfTest => Visible && _font is { } font
-        ? [.. Enumerable.Range(_top, Math.Clamp(_rows.Count - _top, 0, AreaSaveListArtLayout.ShownRows))
-            .Select(row => AreaSaveListArtLayout.Fit(font, _rows[row], AreaSaveListArtLayout.Row(0).Width))] : [];
-    /// <summary>ARC-UI-3038: the kit's three draws of the screen as of the last draw (top strip, body, bottom strip), null while the screen draws its own art.</summary>
-    internal IReadOnlyList<SteamwovenKitDraw>? KitScreenForSelfTest => _kit.DrawsForSelfTest;
-    /// <summary>ARC-UI-3038: the original arts drawn as the backdrop in the last draw (336, 335, 745 as far as the pack has them; none over the kit).</summary>
-    internal IReadOnlyList<int> OwnBackdropDrawnForSelfTest => _ownBackdropDrawn;
-    /// <summary>ARC-UI-3038: true when the kit part drawn for <paramref name="index"/> (0 top, 1 body, 2 bottom) is sampled nearest (its draw is exact).</summary>
-    internal bool KitSampledNearestForSelfTest(int index) => _kit.SampledNearestForSelfTest(index);
-    internal int FrameForSelfTest(AreaSaveListArtButton button) => Frame(button);
-    internal int ToggleFrameForSelfTest => ToggleFrame();
-    internal bool InfoShownForSelfTest => _infoShown;
-    /// <summary>The info display's texts as drawn now (none while it is off or there is no info).</summary>
-    internal IReadOnlyList<AreaSaveInfoText> InfoTextsForSelfTest => Visible ? InfoTexts() : [];
-    internal bool PortraitDrawnForSelfTest => Visible && _infoShown && _info is { Portrait: > 0 } && !_unread && _portrait is not null;
-    /// <summary>The window position of a screen point of the 800 × 600 screen.</summary>
-    internal Vector2 ScreenPointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
 
     public override void _Ready()
     {
@@ -152,7 +132,7 @@ public partial class AreaSaveListArtView : Control
 
     private Texture2D? Art(int number, int frame = 0) => _art.TryGetValue(number, out var frames) && frame < frames.Length ? frames[frame] : null;
 
-    private int Frame(AreaSaveListArtButton button)
+    internal int Frame(AreaSaveListArtButton button)
     {
         var frames = _art.TryGetValue(AreaSaveListArtLayout.Button(button).Art, out var art) ? art.Length : 1;
         // GB3/GB4: a held button shows down over it and idle away from it; another button is not lit while one is held.
@@ -162,7 +142,7 @@ public partial class AreaSaveListArtView : Control
     }
 
     /// <summary>The toggle's frame (GB4): down while on (it stays down under the pointer); its two frames show frame 0 when lit.</summary>
-    private int ToggleFrame()
+    internal int ToggleFrame()
     {
         var frames = _art.TryGetValue(AreaSaveListArtLayout.ToggleArt, out var art) ? art.Length : 1;
         // GB3: nothing is lit while a button is held.
@@ -175,7 +155,7 @@ public partial class AreaSaveListArtView : Control
 
     /// <summary>MW23/MW24: the info texts while the display is on and the save's info read; 5005 (red) whatever the display when it did
     /// not.</summary>
-    private IReadOnlyList<AreaSaveInfoText> InfoTexts() => _font is not { } font ? []
+    internal IReadOnlyList<AreaSaveInfoText> InfoTexts() => _font is not { } font ? []
         : _unread ? [AreaSaveListArtLayout.Unread(font, _messages)]
         : _info is { } info && _infoShown ? AreaSaveListArtLayout.InfoTexts(font, info, _messages, _dateOrder) : [];
 

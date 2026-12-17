@@ -197,23 +197,23 @@ public partial class ViewerToolsApp
                 for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             // ARC-UI-1736 (FP5): the show/hide button hides the frames and shows them again; one follower has no arrows (they stand from seven).
-            Require(_followerPortraits!.PanelForSelfTest is { Shown: true, Count: 1, ToggleArt: 501, UpArt: null, DownArt: null }, "the panel is shown with the hide button and no arrows: " + _followerPortraits.PanelForSelfTest);
+            Require(_followerPortraits!.PanelForSelfTest() is { Shown: true, Count: 1, ToggleArt: 501, UpArt: null, DownArt: null }, "the panel is shown with the hide button and no arrows: " + _followerPortraits!.PanelForSelfTest());
             // ARC-UI-1785 (FP1, SZ11): the three buttons stand at the bars-drawn places (y 428; the arrows 415) while the bars show and at y 587 (arrows 574) with the bars hidden; the layout
             // follows the bars at once and the frame is where it was.
             Require(_gameBarPanel is not null, "the interface bars exist for the hidden-interface layout step");
             if (_gameBarPanel is { } barPanel)
             {
                 var wasVisible = barPanel.Visible;
-                var frameAt = _followerPortraits.FrameForSelfTest(companion.Entity)!.Value.Rect.Position;
+                var frameAt = _followerPortraits!.FrameForSelfTest(companion.Entity)!.Value.Rect.Position;
                 foreach (var barsOn in new[] { true, false })
                 {
                     barPanel.Visible = barsOn;
-                    var toggleRect = _followerPortraits.ButtonRectForSelfTest("toggle");
+                    var toggleRect = _followerPortraits!.ButtonRectForSelfTest("toggle");
                     var wanted = AreaFollowerPanelRules.ToggleRectFor(barsOn);
                     Require(AreaGameBarPanel.BottomInset > 0 == barsOn, $"the bars' inset follows their visibility ({barsOn})");
-                    var heightUnits = GetViewport().GetVisibleRect().Size.Y / _followerPortraits.ScaleForSelfTest;
+                    var heightUnits = GetViewport().GetVisibleRect().Size.Y / _followerPortraits!.ScaleForSelfTest();
                     Require(toggleRect is { } rect && Math.Abs(rect.Position.Y - AreaFollowerPanelRules.AnchoredY(wanted.Y, heightUnits)) < 0.01f && wanted.Y == (barsOn ? 428 : 587) && (int)rect.Position.X == wanted.X, $"the show/hide button stands {(barsOn ? 172 : 13)} units above the bottom with the bars {(barsOn ? "drawn" : "hidden")}: {toggleRect}");
-                    Require(_followerPortraits.FrameForSelfTest(companion.Entity)!.Value.Rect.Position == frameAt, "the portrait frame does not move with the layout");
+                    Require(_followerPortraits!.FrameForSelfTest(companion.Entity)!.Value.Rect.Position == frameAt, "the portrait frame does not move with the layout");
                 }
                 barPanel.Visible = wasVisible;
             }
@@ -223,36 +223,36 @@ public partial class ViewerToolsApp
             {
                 var panel = _followerPortraits;
                 int[] arts = [AreaFollowerFrameLayout.FrameArt, AreaFollowerPanelRules.ShownArt, AreaFollowerPanelRules.MenuArt];
-                await WindowArtSmokeAsync("followers", () => arts.Select(art => panel.TextureForSelfTest(art)
+                await WindowArtSmokeAsync("followers", () => arts.Select(art => panel!.TextureForSelfTest(art)
                     ?? throw new InvalidOperationException($"ARC-UI-1817 follower panel art smoke: art {art} is no interface texture")).ToArray(),
-                    arts, panel.DeviceScale, () => panel.Visible && panel.EntitiesForSelfTest.Count > 0, new Vector2I(1600, 1200)); // the bars' whole factor steps to 2 only from 1200 high
+                    arts, panel!.DeviceScale, () => panel!.Visible && panel.EntitiesForSelfTest.Count > 0, new Vector2I(1600, 1200)); // the bars' whole factor steps to 2 only from 1200 high
             }
-            await ClickAsync(_followerPortraits.ButtonCentreForSelfTest("toggle"), "the hide button");
-            Require(_followerPortraits.PanelForSelfTest is { Shown: false, ToggleArt: 502 } && _followerPortraits.EntitiesForSelfTest.Count == 0 && _followerPortraits.RightEdge == 0,
-                "hiding removed the frame and set the show art: " + _followerPortraits.PanelForSelfTest);
+            await ClickAsync(_followerPortraits!.ButtonCentreForSelfTest("toggle"), "the hide button");
+            Require(_followerPortraits!.PanelForSelfTest() is { Shown: false, ToggleArt: 502 } && _followerPortraits!.EntitiesForSelfTest.Count == 0 && _followerPortraits.RightEdge == 0,
+                "hiding removed the frame and set the show art: " + _followerPortraits!.PanelForSelfTest());
             Require(ReferenceEquals(_worldRouteClick, lastClick), "the GUI took the hide press");
-            await ClickAsync(_followerPortraits.ButtonCentreForSelfTest("toggle"), "the show button");
-            Require(_followerPortraits.PanelForSelfTest is { Shown: true, ToggleArt: 501 } && _followerPortraits.EntitiesForSelfTest.Contains(companion.Entity), "showing brought the frame back");
+            await ClickAsync(_followerPortraits!.ButtonCentreForSelfTest("toggle"), "the show button");
+            Require(_followerPortraits!.PanelForSelfTest() is { Shown: true, ToggleArt: 501 } && _followerPortraits!.EntitiesForSelfTest.Contains(companion.Entity), "showing brought the frame back");
             // ARC-UI-1994: a modal window covers the frames (the HUD starts at the window's left edge) and its close brings them back with the HUD right of them again.
-            Require(_hud is not null && _hud.LeftInsetForSelfTest > 0 && Math.Abs(_hud.LeftInsetForSelfTest - _followerPortraits.RightEdge) < 0.5f, $"the HUD starts right of the frames: inset {_hud?.LeftInsetForSelfTest} edge {_followerPortraits.RightEdge}");
+            Require(_hud is not null && _hud.LeftInsetForSelfTest() > 0 && Math.Abs(_hud.LeftInsetForSelfTest() - _followerPortraits!.RightEdge) < 0.5f, $"the HUD starts right of the frames: inset {_hud?.LeftInsetForSelfTest()} edge {_followerPortraits!.RightEdge}");
             OpenInventory();
             Require(AnyWindowOpen, "the inventory window opened for the HUD inset step");
             for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             RefreshFollowerPortraits();
-            Require(_hud!.LeftInsetForSelfTest == 0, "a modal window covering the frames took the HUD inset back to 0: " + _hud.LeftInsetForSelfTest);
+            Require(_hud!.LeftInsetForSelfTest() == 0, "a modal window covering the frames took the HUD inset back to 0: " + _hud!.LeftInsetForSelfTest());
             EndInventory();
             for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             RefreshFollowerPortraits();
-            Require(!AnyWindowOpen && _followerPortraits.RightEdge > 0 && Math.Abs(_hud.LeftInsetForSelfTest - _followerPortraits.RightEdge) < 0.5f,
-                $"the modal's close put the HUD right of the frames again: inset {_hud.LeftInsetForSelfTest} edge {_followerPortraits.RightEdge}");
+            Require(!AnyWindowOpen && _followerPortraits.RightEdge > 0 && Math.Abs(_hud!.LeftInsetForSelfTest() - _followerPortraits.RightEdge) < 0.5f,
+                $"the modal's close put the HUD right of the frames again: inset {_hud!.LeftInsetForSelfTest()} edge {_followerPortraits.RightEdge}");
             // ARC-DEV-280 (B33): the original opens the menu on the right button's release over the portrait.
             await ClickAsync(_followerPortraits!.PortraitCentreForSelfTest(companion.Entity), "his portrait button", MouseButton.Right);
             Require(_followerPortraits.MenuShown, "a right click on his portrait opened the order menu");
             Require(_worldFocusExitSignals == focusExits && GetWindow().HasFocus() == windowFocused,
                 $"the order menu kept the world window's focus (exits {focusExits}->{_worldFocusExitSignals}, focused {windowFocused}->{GetWindow().HasFocus()})");
             // ARC-UI-1736 (FP7, FP8): the menu stands at the frame's right edge and top, with the original's eight rows 18 pixels apart.
-            var openMenu = _followerPortraits.MenuForSelfTest;
-            var factor = _followerPortraits.ScaleForSelfTest;
+            var openMenu = _followerPortraits.MenuForSelfTest();
+            var factor = _followerPortraits.ScaleForSelfTest();
             var frameTop = _followerPortraits.PortraitCentreForSelfTest(companion.Entity)!.Value.Y - AreaFollowerFrameLayout.Height * factor / 2;
             Require(openMenu is { Rows: 8 } && Math.Abs(openMenu.Value.Rect.Position.Y - frameTop) < 2,
                 $"the menu has eight rows at the frame's top ({frameTop}): {openMenu}");

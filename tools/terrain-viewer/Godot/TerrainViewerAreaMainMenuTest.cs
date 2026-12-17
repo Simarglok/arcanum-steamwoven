@@ -118,15 +118,15 @@ public partial class ViewerToolsApp
             InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = true });
             InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = false });
         }
-        string[] Buttons() => [.. _mainMenuPanel!.ButtonsForSelfTest];
+        string[] Buttons() => [.. _mainMenuPanel!.ButtonsForSelfTest()];
         try
         {
             // Opened by the publication: modal, the root window with the offered buttons and the hidden ones named.
             var placeholder = _areaSession;
             Require(MainMenuOpen && WorldModal && !_worldGate.IsOpen && _mainMenu!.Window == AreaMenuWindow.Main, "the menu opened modal over the scene");
             Require(Buttons().SequenceEqual(["Single Player  (S)", "Options  (O)", "Exit Game  (E)"]), "root buttons: " + string.Join("|", Buttons()));
-            Require(_mainMenuPanel!.NoteForSelfTest.Contains("MultiPlayer: ", StringComparison.Ordinal) && !_mainMenuPanel.NoteForSelfTest.Contains("Options: ", StringComparison.Ordinal)
-                && _mainMenuPanel.NoteForSelfTest.Contains("Credits: ", StringComparison.Ordinal), "the hidden buttons are named: " + _mainMenuPanel.NoteForSelfTest);
+            Require(_mainMenuPanel!.NoteForSelfTest().Contains("MultiPlayer: ", StringComparison.Ordinal) && !_mainMenuPanel!.NoteForSelfTest().Contains("Options: ", StringComparison.Ordinal)
+                && _mainMenuPanel!.NoteForSelfTest().Contains("Credits: ", StringComparison.Ordinal), "the hidden buttons are named: " + _mainMenuPanel!.NoteForSelfTest());
             Require(GetSelfTestSnapshot().Hud.Contains(" | main menu open", StringComparison.Ordinal), "HUD open status");
             // The root ignores Escape; a letter of a hidden button (M) or of no button (Q) does nothing; the menu owns F7 and L.
             InventoryKey(Key.Escape); Letter('m'); Letter('q'); QuickKey(Key.F7); InventoryKey(Key.L);
@@ -138,7 +138,7 @@ public partial class ViewerToolsApp
                 "single player buttons: " + string.Join("|", Buttons()));
             Letter('S');
             Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.SinglePlayer && ReferenceEquals(placeholder, _areaSession)
-                && _mainMenuPanel.NoticeForSelfTest == "no save to continue from", "Last Save with no save stayed: " + _mainMenuPanel.NoticeForSelfTest);
+                && _mainMenuPanel!.NoticeForSelfTest() == "no save to continue from", "Last Save with no save stayed: " + _mainMenuPanel!.NoticeForSelfTest());
             InventoryKey(Key.Escape);
             Require(_mainMenu!.Window == AreaMenuWindow.Main, "Escape went back to the root");
 
@@ -149,31 +149,31 @@ public partial class ViewerToolsApp
             // ARC-UI-030: New Character opens its window with the generic human man; its arrows change him; Escape goes back.
             Letter('n');
             Require(_mainMenu!.Window == AreaMenuWindow.NewCharacter && Buttons().Length == 0
-                && _mainMenuPanel.CreationForSelfTest.SequenceEqual(["Gender: Male", "Race: Human", "Background: Default (0)", "Portrait: HUM3 (1005)",
+                && _mainMenuPanel!.CreationForSelfTest().SequenceEqual(["Gender: Male", "Race: Human", "Background: Default (0)", "Portrait: HUM3 (1005)",
                     "Name: Enter Name", "plain"]),
-                "the new-character window: " + string.Join("|", _mainMenuPanel.CreationForSelfTest));
+                "the new-character window: " + string.Join("|", _mainMenuPanel!.CreationForSelfTest()));
             // ARC-UI-068: without a game folder the window keeps its diagnostic look.
-            Require(!_mainMenuPanel.NewCharacterArtMode && _mainMenuPanel.PanelVisibleForSelfTest, "the new-character window without art shows the diagnostic window");
+            Require(!_mainMenuPanel!.NewCharacterArtMode && _mainMenuPanel.PanelVisibleForSelfTest(), "the new-character window without art shows the diagnostic window");
             _mainMenuPanel.CreationPressForSelfTest(AreaNewCharacterButton.RaceNext);
             _mainMenuPanel.CreationPressForSelfTest(AreaNewCharacterButton.BackgroundNext);
-            Require(_mainMenuPanel.CreationForSelfTest.SequenceEqual(["Gender: Male", "Race: Dwarf", "Background: Stout (1)", "Portrait: ANY1 (1006)",
+            Require(_mainMenuPanel.CreationForSelfTest().SequenceEqual(["Gender: Male", "Race: Dwarf", "Background: Stout (1)", "Portrait: ANY1 (1006)",
                     "Name: Enter Name", "stub"]),
-                "race and background arrows: " + string.Join("|", _mainMenuPanel.CreationForSelfTest));
+                "race and background arrows: " + string.Join("|", _mainMenuPanel.CreationForSelfTest()));
             Letter('p');
             Require(_mainMenu!.Window == AreaMenuWindow.NewCharacter, "the new-character window takes no letters");
             InventoryKey(Key.Escape);
             Require(_mainMenu!.Window == AreaMenuWindow.NewGame && _mainMenu.Creation is null, "Escape went back and dropped the character");
             Letter('p');
-            Require(_mainMenu!.Window == AreaMenuWindow.PickCharacter && _mainMenuPanel.HeroForSelfTest.StartsWith("1/12 halfling-male\n", StringComparison.Ordinal),
-                "the browser starts at the first hero: " + _mainMenuPanel.HeroForSelfTest);
+            Require(_mainMenu!.Window == AreaMenuWindow.PickCharacter && _mainMenuPanel.HeroForSelfTest().StartsWith("1/12 halfling-male\n", StringComparison.Ordinal),
+                "the browser starts at the first hero: " + _mainMenuPanel.HeroForSelfTest());
             // ARC-UI-066: without a game folder the browser keeps its diagnostic window.
-            Require(!_mainMenuPanel.PremadeArtMode && _mainMenuPanel.PanelVisibleForSelfTest, "the browser without art shows the diagnostic window");
+            Require(!_mainMenuPanel.PremadeArtMode && _mainMenuPanel.PanelVisibleForSelfTest(), "the browser without art shows the diagnostic window");
             Letter('n');
             Require(_mainMenu!.Window == AreaMenuWindow.PickCharacter && _mainMenu!.Hero == 0, "the browser takes no letters");
             MainMenuCommand(() => { _mainMenu!.Browse(-1); return AreaMenuCommand.Nothing; });
-            Require(_mainMenuPanel.HeroForSelfTest.StartsWith("12/12 half-elf-female\n", StringComparison.Ordinal), "Previous wrapped to the last hero");
+            Require(_mainMenuPanel.HeroForSelfTest().StartsWith("12/12 half-elf-female\n", StringComparison.Ordinal), "Previous wrapped to the last hero");
             MainMenuCommand(() => { _mainMenu!.Browse(1); _mainMenu!.Browse(1); _mainMenu!.Browse(1); return AreaMenuCommand.Nothing; });
-            Require(_mainMenuPanel.HeroForSelfTest.StartsWith("3/12 half-elf-male\n", StringComparison.Ordinal), "Next browsed on: " + _mainMenuPanel.HeroForSelfTest);
+            Require(_mainMenuPanel.HeroForSelfTest().StartsWith("3/12 half-elf-male\n", StringComparison.Ordinal), "Next browsed on: " + _mainMenuPanel.HeroForSelfTest());
             MainMenuCommand(() => _mainMenu!.Start());
             Require(!MainMenuOpen && _mainMenu is null && !WorldModal && !ReferenceEquals(placeholder, _areaSession)
                 && _areaSession!.QueryHero()?.Prototype == 16069 + Arcanum.Data.Characters.PremadeHeroReader.PrototypeOffset
@@ -213,24 +213,24 @@ public partial class ViewerToolsApp
             _mainMenuPanel.NameClickForSelfTest();
             foreach (var letter in "Dainn") Letter(letter);
             InventoryKey(Key.Backspace);
-            Require(_mainMenuPanel.CreationForSelfTest.Contains("Name: Dain|"), "typing shows the caret: " + string.Join("|", _mainMenuPanel.CreationForSelfTest));
+            Require(_mainMenuPanel.CreationForSelfTest().Contains("Name: Dain|"), "typing shows the caret: " + string.Join("|", _mainMenuPanel.CreationForSelfTest()));
             InventoryKey(Key.Enter);
-            Require(_mainMenuPanel.CreationForSelfTest.Contains("Name: Dain") && _mainMenu!.Window == AreaMenuWindow.NewCharacter, "Enter ended the typing");
+            Require(_mainMenuPanel.CreationForSelfTest().Contains("Name: Dain") && _mainMenu!.Window == AreaMenuWindow.NewCharacter, "Enter ended the typing");
             var beforeCreation = _areaSession;
             // ARC-UI-034: Accept opens the character editor (window 14) over a draft of the character; Cancel goes back to a new one.
             _mainMenuPanel.AcceptForSelfTest();
             Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.CharacterEditor && CharacterEditorShown && ReferenceEquals(beforeCreation, _areaSession)
-                && _editorPanel!.StatsForSelfTest is { UnspentPoints: 5, EditorOpen: true } && _mainMenu.Editor!.Draft.QueryHero()!.Race == Arcanum.Simulation.Character.CharacterRace.Dwarf,
+                && _editorPanel!._statsView is { UnspentPoints: 5, EditorOpen: true } && _mainMenu.Editor!.Draft.QueryHero()!.Race == Arcanum.Simulation.Character.CharacterRace.Dwarf,
                 "Accept opened the editor on the dwarf's draft: " + _mainMenu?.Notice);
             HandleMainMenuPulse(Pad(false, 1));
-            Require(_mainMenu!.Focus == 1 && _editorPanel!.CloseForSelfTest.Modulate != Colors.White && _editorPanel.AcceptForSelfTest!.Modulate == Colors.White,
+            Require(_mainMenu!.Focus == 1 && _editorPanel!._close.Modulate != Colors.White && _editorPanel._accept!.Modulate == Colors.White,
                 "the controller's focus moved to Cancel and is shown");
             HandleMainMenuPulse(Pad(false, -1));
             _editorPanel!.StatPlusForSelfTest(2).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_editorPanel!.StatsForSelfTest is { UnspentPoints: 4 } && _editorPanel!.StatTextForSelfTest(2).StartsWith("Strength: 10 (base 9)", StringComparison.Ordinal),
+            Require(_editorPanel!._statsView is { UnspentPoints: 4 } && _editorPanel!.StatTextForSelfTest(2).StartsWith("Strength: 10 (base 9)", StringComparison.Ordinal),
                 "+ bought strength on the draft: " + _editorPanel!.StatTextForSelfTest(2));
             var firstDraft = _mainMenu!.Editor!;
-            _editorPanel!.CloseForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            _editorPanel!._close.EmitSignal(BaseButton.SignalName.Pressed);
             Require(_mainMenu!.Window == AreaMenuWindow.NewCharacter && !CharacterEditorShown && firstDraft.Disposed
                 && _mainMenu.Creation is { Race: Arcanum.Simulation.Character.CharacterRace.Human, Presses.Count: 0 }, "Cancel went back to a new character");
             _mainMenuPanel.CreationPressForSelfTest(AreaNewCharacterButton.RaceNext);
@@ -245,30 +245,30 @@ public partial class ViewerToolsApp
                 (plus ? _editorPanel!.StatPlusForSelfTest(row) : _editorPanel!.StatMinusForSelfTest(row)).EmitSignal(BaseButton.SignalName.Pressed);
             _editorPanel!.SkillPlusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
             _editorPanel!.StatMinusForSelfTest(3).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_editorPanel!.StatsForSelfTest is { UnspentPoints: 2 } && _editorPanel!.SkillMessageForSelfTest.StartsWith("refused: nothing bought", StringComparison.Ordinal)
-                && _mainMenu.Creation!.Presses.Count == 5, "the presses on the draft: " + _editorPanel!.SkillMessageForSelfTest);
+            Require(_editorPanel!._statsView is { UnspentPoints: 2 } && _editorPanel!.SkillMessageForSelfTest().StartsWith("refused: nothing bought", StringComparison.Ordinal)
+                && _mainMenu.Creation!.Presses.Count == 5, "the presses on the draft: " + _editorPanel!.SkillMessageForSelfTest());
             // ARC-MAGIC-043: the tech page's + buys a degree (a point), its − gives it back, a second − is refused at the snapshot (TC10).
             _editorPanel!.TechPlusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_editorPanel!.StatsForSelfTest is { UnspentPoints: 1 } && _editorPanel.TechTextForSelfTest(0).StartsWith("Herbology: degree 1", StringComparison.Ordinal)
-                && _mainMenu.Creation!.Presses.Count == 6, "+ bought a degree on the draft: " + _editorPanel.TechTextForSelfTest(0) + " " + _editorPanel.SkillMessageForSelfTest);
+            Require(_editorPanel!._statsView is { UnspentPoints: 1 } && _editorPanel.TechTextForSelfTest(0).StartsWith("Herbology: degree 1", StringComparison.Ordinal)
+                && _mainMenu.Creation!.Presses.Count == 6, "+ bought a degree on the draft: " + _editorPanel.TechTextForSelfTest(0) + " " + _editorPanel.SkillMessageForSelfTest());
             _editorPanel.TechMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
             _editorPanel.TechMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_editorPanel.StatsForSelfTest is { UnspentPoints: 2 } && _editorPanel.TechTextForSelfTest(0).StartsWith("Herbology: degree 0", StringComparison.Ordinal)
-                && _editorPanel.SkillMessageForSelfTest.StartsWith("refused: nothing bought", StringComparison.Ordinal) && _mainMenu.Creation!.Presses.Count == 7,
-                "− gave the degree back and stopped at the snapshot: " + _editorPanel.TechTextForSelfTest(0) + " " + _editorPanel.SkillMessageForSelfTest);
+            Require(_editorPanel._statsView is { UnspentPoints: 2 } && _editorPanel.TechTextForSelfTest(0).StartsWith("Herbology: degree 0", StringComparison.Ordinal)
+                && _editorPanel.SkillMessageForSelfTest().StartsWith("refused: nothing bought", StringComparison.Ordinal) && _mainMenu.Creation!.Presses.Count == 7,
+                "− gave the degree back and stopped at the snapshot: " + _editorPanel.TechTextForSelfTest(0) + " " + _editorPanel.SkillMessageForSelfTest());
             // ARC-UI-036: Return opens the opening shop with the kit (120 gold, the clothes skipped); Back returns to the editor with
             // the points still free; Return twice starts the game with the kit.
             InventoryKey(Key.Enter);
-            Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Shop && !CharacterEditorShown && _mainMenuPanel.ShopForSelfTest.StartsWith("gold 120 (background 1)", StringComparison.Ordinal)
+            Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Shop && !CharacterEditorShown && _mainMenuPanel.ShopForSelfTest().StartsWith("gold 120 (background 1)", StringComparison.Ordinal)
                 && _mainMenu.Creation!.Kit is { Gold: 120, Skipped: 1, Clothes: 8065, Jacket: false } && _mainMenu.Creation.Kit.Kit.Count == 0,
-                "Return opened the shop: " + _mainMenu?.Notice + " " + _mainMenuPanel.ShopForSelfTest);
-            Require(_mainMenuPanel.NoteForSelfTest.Contains(AreaMainMenu.ShopUnavailable("synthetic: no shop map"), StringComparison.Ordinal) && !BarterOpen,
-                "the shop names the merchant it lacks: " + _mainMenuPanel.NoteForSelfTest);
+                "Return opened the shop: " + _mainMenu?.Notice + " " + _mainMenuPanel.ShopForSelfTest());
+            Require(_mainMenuPanel.NoteForSelfTest().Contains(AreaMainMenu.ShopUnavailable("synthetic: no shop map"), StringComparison.Ordinal) && !BarterOpen,
+                "the shop names the merchant it lacks: " + _mainMenuPanel.NoteForSelfTest());
             _mainMenuPanel.ShopPressForSelfTest(accept: false);
             Require(_mainMenu!.Window == AreaMenuWindow.CharacterEditor && CharacterEditorShown && _mainMenu.Creation!.Kit is null, "Back returned to the editor");
             _editorPanel!.StatMinusForSelfTest(2).EmitSignal(BaseButton.SignalName.Pressed);
             _editorPanel!.StatPlusForSelfTest(2).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_mainMenu!.Creation!.Presses.Count == 9 && _editorPanel!.StatsForSelfTest is { UnspentPoints: 2 }, "the strength bought before the shop is still free");
+            Require(_mainMenu!.Creation!.Presses.Count == 9 && _editorPanel!._statsView is { UnspentPoints: 2 }, "the strength bought before the shop is still free");
             InventoryKey(Key.Enter);
             Require(_mainMenu!.Window == AreaMenuWindow.Shop, "Return opened the shop again");
             _mainMenuPanel.ShopPressForSelfTest(accept: true);

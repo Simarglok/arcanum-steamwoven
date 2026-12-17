@@ -23,8 +23,6 @@ public partial class TerrainViewerApp
     private readonly HashSet<AreaFrameKey> _ringAdded = [];
     private readonly HashSet<string> _ringSaid = new(StringComparer.Ordinal);
 
-    internal AreaHoverRingDraw? HoverRingForSelfTest => _canvas?.AreaRing;
-
     /// <summary>The ring colour table and arts of the module the area was read from, read once (a failure is kept and said once).</summary>
     private protected AreaHoverRingContent? HoverRingContent()
     {

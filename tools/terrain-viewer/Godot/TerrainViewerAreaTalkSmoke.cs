@@ -139,7 +139,7 @@ public partial class ViewerToolsApp
                 Require(WorldModal && !_worldGate.IsOpen, "the panel is modal and the actor gate is closed");
                 var conversation = _conversationPanel!.Conversation;
                 var offered = conversation is { Phase: DialogConversationPhase.AwaitingSelection };
-                var status = conversation is null ? _conversationPanel.OutcomeForSelfTest : "Started";
+                var status = conversation is null ? _conversationPanel.OutcomeForSelfTest() : "Started";
                 // ARC-UI-1120 (HK25): the dialog start described the speaker for the hero (0x567460 → 0x57CD60): a started talk ran its examine step once with the interface on (the smoke runs with it off: none).
                 Require(conversation is null || _dialogExaminesForSelfTest == _talkSmokeExaminesBefore + (_talkSmokeBarsOn ? 1 : 0),  $"script {speaker.ScriptId}: the dialog start examined the speaker as many times as the interface asks (bars={_talkSmokeBarsOn} {_dialogExaminesForSelfTest - _talkSmokeExaminesBefore})");
                 // A start the content or the source refused is a regression of the wiring, not a gap of the dialog runtime.
@@ -215,7 +215,7 @@ public partial class ViewerToolsApp
                 var awaitingAtClose = conversation is { Phase: DialogConversationPhase.AwaitingSelection, NpcLine.Text.Length: > 0 };
                 var lastLine = conversation?.NpcLine?.Text;
                 // Close; a dialog script that opens the next conversation is closed again.
-                for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+                for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel._leave.EmitSignal(BaseButton.SignalName.Pressed);
                 Require(!ConversationOpen && !WorldModal, "Close ends the modal panel");
                 Require(_floaters?.Bubbles.Of(bubbleOwner) is not { Persistent: true }, $"script {speaker.ScriptId}: the end left no persistent bubble");
                 Require(!awaitingAtClose || _floaters?.Bubbles.Of(bubbleOwner) is { Persistent: false } kept && kept.Text == lastLine, $"script {speaker.ScriptId}: the line stays as a timed bubble after the end");

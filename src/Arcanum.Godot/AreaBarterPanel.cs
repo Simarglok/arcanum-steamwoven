@@ -16,19 +16,19 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaBarterPanel : CanvasLayer
 {
-    private PanelContainer _panel = null!;
+    internal PanelContainer _panel = null!;
     private Label _header = null!;
     private Label _heroHeader = null!;
     private Label _waresHeader = null!;
     private VBoxContainer _hero = null!;
     private VBoxContainer _wares = null!;
-    private Label _message = null!;
+    internal Label _message = null!;
     private Label _hint = null!;
     private Button _close = null!;
     private ScrollContainer _scroll = null!;
     private HBoxContainer _columns = null!;
-    private readonly List<Button> _sellButtons = new();
-    private readonly List<Button> _buyButtons = new();
+    internal readonly List<Button> _sellButtons = new();
+    internal readonly List<Button> _buyButtons = new();
     public event Action? CloseRequested;
     public event Action<string>? SellRequested;
     public event Action<string>? BuyRequested;
@@ -56,8 +56,8 @@ public partial class AreaBarterPanel : CanvasLayer
     private AreaInventoryArtLook? _look;
     private bool _diagnosticChosen;
     private bool _diagnosticSwitch;
-    private Button _lookToggle = null!;
-    private AreaInventoryGridArea _area = null!;
+    internal Button _lookToggle = null!;
+    internal AreaInventoryGridArea _area = null!;
     private AreaRoundView _roundView = null!;
     private StyleBoxFlat _diagnosticStyle = null!;
     private readonly StyleBoxEmpty _originalStyle = new();
@@ -78,11 +78,6 @@ public partial class AreaBarterPanel : CanvasLayer
         set { var was = _docked; _docked = value; if (value != was) _area?.SetKitBackdrop(value && ArtMode ? _shopKit : null); Layer = value ? 5 : 4; if (_close is not null) ApplyLook(); ResizePanel(); }
     }
     public AreaBarterView? View { get; private set; }
-    internal IReadOnlyList<Button> SellButtonsForSelfTest => _sellButtons;
-    internal IReadOnlyList<Button> BuyButtonsForSelfTest => _buyButtons;
-    internal string MessageForSelfTest => _message.Text;
-    internal string HeaderForSelfTest => _header.Text;
-    internal AreaInventoryGridArea GridAreaForSelfTest => _area;
 
     /// <summary>ARC-UI-3033: how the window stands for the kit: the merchant's background art, and whether the frame lies in the window zone (the original look undocked; the diagnostic look and the opening shop's docked frame keep the pack's look (the Legacy art where the pack lacks it)).</summary>
     internal SteamwovenKitBarterState KitState => new(_art?.Frame.Background ?? AreaBarterArtLayout.BarterArt, IsOpen && ArtMode && !_docked);
@@ -98,10 +93,7 @@ public partial class AreaBarterPanel : CanvasLayer
         if (_docked) _area?.SetKitBackdrop(ArtMode ? kit : null);
     }
     private AreaKitBackdrop? _shopKit;
-    internal Button LookToggleForSelfTest => _lookToggle;
-    private AreaDebugBlock _debugBlock = null!;
-    internal AreaDebugBlock DebugBlockForSelfTest => _debugBlock;
-    internal Rect2 WindowRectForSelfTest => _panel.GetGlobalRect();
+    internal AreaDebugBlock _debugBlock = null!;
 
     /// <summary>ARC-UI-2764: the switch to the diagnostic view is a debug and self-test path (ARC-UI-2615: the debug block's key outside the window); false (the default) gives none in play.</summary>
     public bool DiagnosticSwitch

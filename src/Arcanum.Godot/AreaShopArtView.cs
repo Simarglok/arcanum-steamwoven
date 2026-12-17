@@ -16,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaShopArtView : Control
 {
     private static readonly AreaShopArtButton[] AllButtons = Enum.GetValues<AreaShopArtButton>();
-    private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
+    internal IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     // ARC-UI-2575: the pack's frames are area-resampled at this view's own device scale (the unit scale of the Steamwoven layout).
     private AreaDeviceScale? _claim;
     private AreaDeviceScale Claim => _claim ??= new(this);
@@ -24,13 +24,13 @@ public partial class AreaShopArtView : Control
     private bool _artSet;
     private int _focus = -1;
     private bool _focusLit;
-    private AreaShopArtButton? _hovered, _pressed;
+    internal AreaShopArtButton? _hovered, _pressed;
     // ARC-UI-3041: the kit's parts of the opening shop and of the creation editor (one layer each, owner-resident only while its screen shows), which screen the view is now, the barter window's merchant background art (a follower's side has
     // its own kit piece), the original arts the last draw painted as its backdrop and the body window the kit showed at the last draw (what the frame over it was told).
     private readonly AreaKitTwoStripLayer _kitShop = new(SteamwovenKitScreen.OpeningShop, "twostrip-shop"), _kitEditor = new(SteamwovenKitScreen.CharacterEditor, "twostrip-editor");
     private bool _editor;
     private int _barterBackground = AreaBarterArtLayout.BarterArt;
-    private IReadOnlyList<int> _ownBackdropDrawn = [];
+    internal IReadOnlyList<int> _ownBackdropDrawn = [];
     private SteamwovenKitWindow? _kitBodyWindow;
     private AreaKitBackdrop? _kitBackdrop;
 
@@ -55,17 +55,7 @@ public partial class AreaShopArtView : Control
 
     /// <summary>The centre of that lens on the drawn body, in canvas coordinates.</summary>
     internal Vector2? KitLensCentre { get; private set; }
-    private AreaKitTwoStripLayer Kit => _editor ? _kitEditor : _kitShop;
-    /// <summary>ARC-UI-3041: the kit's draws of the screen as of the last draw (top strip, body piece or pieces, bottom strip), null while the screen draws its own art.</summary>
-    internal IReadOnlyList<SteamwovenKitDraw>? KitScreenForSelfTest => Kit.DrawsForSelfTest;
-    /// <summary>ARC-UI-3041: the original arts the last draw painted as its backdrop (336 and 335 as far as the pack has them; none over the kit).</summary>
-    internal IReadOnlyList<int> OwnBackdropDrawnForSelfTest => _ownBackdropDrawn;
-    /// <summary>ARC-UI-3041: true when the kit part drawn for <paramref name="index"/> (0 top, then the body piece or pieces, last the bottom strip) is sampled nearest (its draw is exact).</summary>
-    internal bool KitSampledNearestForSelfTest(int index) => Kit.SampledNearestForSelfTest(index);
-    /// <summary>ARC-UI-3041: the art frames the view holds, by number.</summary>
-    internal IReadOnlyDictionary<int, Texture2D[]> TexturesForSelfTest => _art;
-    /// <summary>ARC-UI-3041: the screen the view draws (the creation editor or the opening shop).</summary>
-    internal SteamwovenKitScreen KitScreenKindForSelfTest => _editor ? SteamwovenKitScreen.CharacterEditor : SteamwovenKitScreen.OpeningShop;
+    internal AreaKitTwoStripLayer Kit => _editor ? _kitEditor : _kitShop;
 
     /// <summary>ARC-UI-3041: the merchant background art of the shop's barter window (235, or 825 for a follower): a follower's side has its own kit piece. The draw follows.</summary>
     public void SetBarterBackground(int art)
@@ -74,10 +64,6 @@ public partial class AreaShopArtView : Control
         _barterBackground = art;
         QueueRedraw();
     }
-    internal int FrameForSelfTest(AreaShopArtButton button) => Frame(button);
-    internal AreaShopArtButton? HoveredForSelfTest => _hovered;
-    /// <summary>The window position of a screen point of the 800 × 600 screen.</summary>
-    internal Vector2 ScreenPointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
 
     public override void _Ready()
     {
@@ -163,7 +149,7 @@ public partial class AreaShopArtView : Control
         Position = new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), MathF.Round((size.Y - AreaPremadeBrowserArtLayout.ScreenHeight * factor) / 2));
     }
 
-    private int Frame(AreaShopArtButton button)
+    internal int Frame(AreaShopArtButton button)
     {
         var frames = _art.TryGetValue(AreaShopArtLayout.Button(button).Art, out var art) ? art.Length : 1;
         return AreaCharacterArtDraw.Frame(frames, _pressed is not null, _pressed == button, _hovered == button,

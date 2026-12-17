@@ -76,7 +76,7 @@ public partial class ViewerToolsApp
             InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = true });
             InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = false });
         }
-        string[] Buttons() => [.. _mainMenuPanel!.ButtonsForSelfTest];
+        string[] Buttons() => [.. _mainMenuPanel!.ButtonsForSelfTest()];
         try
         {
             // Launched without the menu: Escape in play opens the in-play window; Escape and Continue close it.

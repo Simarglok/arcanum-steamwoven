@@ -60,7 +60,6 @@ public partial class AreaLogbookArtView : Control
     public AreaLogbookSpread Spread => _spread;
     public bool HasPrevious => _spreadIndex > 0;
     public bool HasNext => _spread.End < _wrapped.Count - 1 && _starts.Count > _spreadIndex + 1;
-    internal Vector2 WindowPointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
 
     public override void _EnterTree() => AreaGameBarPanel.KitBackgroundChanged += QueueRedraw;
 

@@ -29,7 +29,4 @@ public static class AreaArtTip
     public static T Tip<T>(T control, string text) where T : Control { Set(control, text); return control; }
 
     public static string Get(Control control) => control.HasMeta(TextMeta) ? control.GetMeta(TextMeta).AsString() : "";
-
-    /// <summary>The hint now shown, "" none (a self-test).</summary>
-    internal static string ShownForSelfTest(SceneTree tree) => tree.Root.GetNodeOrNull<AreaArtTipPopup>(AreaArtTipPopup.NodeName)?.Shown ?? "";
 }

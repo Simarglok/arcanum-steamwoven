@@ -52,39 +52,39 @@ public static partial class TerrainViewerSelfTest
                 new DialogConversationPorts(state, state, session.Flags, state));
             panel.Open("Synthetic NPC", conversation);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(panel.IsOpen && panel.NpcLineForSelfTest == "Greetings, [PC]. The road is closed.", "panel shows the substituted NPC line");
+            Require(panel.IsOpen && panel.NpcLineForSelfTest() == "Greetings, [PC]. The road is closed.", "panel shows the substituted NPC line");
             Require(lines.Count == 1 && lines[0] == "P:Greetings, [PC]. The road is closed.", $"the open hands the NPC line out as a persistent bubble: {string.Join("|", lines)}");
-            Require(panel.ButtonsForSelfTest.Count == 3 && panel.ButtonsForSelfTest[0].Text == "1. Why is it closed?", "eligible replies in order");
-            Require(panel.ButtonsForSelfTest[2].Disabled && AreaArtTip.Get(panel.ButtonsForSelfTest[2]).Contains("UnsupportedInteraction") && !panel.ButtonsForSelfTest[2].Text.Contains("not supported"),
+            Require(panel.ButtonsForSelfTest().Count == 3 && panel.ButtonsForSelfTest()[0].Text == "1. Why is it closed?", "eligible replies in order");
+            Require(panel.ButtonsForSelfTest()[2].Disabled && AreaArtTip.Get(panel.ButtonsForSelfTest()[2]).Contains("UnsupportedInteraction") && !panel.ButtonsForSelfTest()[2].Text.Contains("not supported"),
                 "generated barter is shown blocked, the reason in the tooltip and not in the row text (ARC-UI-2791)");
             panel.Choose(3);
-            Require(conversation.Turn == 1 && panel.OutcomeForSelfTest.Contains("UnsupportedTransition"), "blocked reply runs nothing");
+            Require(conversation.Turn == 1 && panel.OutcomeForSelfTest().Contains("UnsupportedTransition"), "blocked reply runs nothing");
             Require(picks == 0 && lines.Count == 1, "a reply that was not processed keeps the bubble");
             // ARC-UI-2019: Steamwoven numbers the replies and a digit key chooses an offered, unblocked one; Original draws no number and reads no digit.
             var turn = conversation.Turn;
             Require(!panel.ChooseByDigit(3) && !panel.ChooseByDigit(9) && !panel.ChooseByDigit(0) && conversation.Turn == turn, "a blocked or absent number chooses nothing");
             // The setting switched while the panel is open (an Options change over the dialog) redraws it at once and moves the digits with it.
             panel.NumberedReplies = false;
-            Require(panel.ButtonsForSelfTest[0].Text == "Why is it closed?" && !panel.ButtonsForSelfTest[2].Text.StartsWith("3.") && !panel.ChooseByDigit(1) && conversation.Turn == turn,
+            Require(panel.ButtonsForSelfTest()[0].Text == "Why is it closed?" && !panel.ButtonsForSelfTest()[2].Text.StartsWith("3.") && !panel.ChooseByDigit(1) && conversation.Turn == turn,
                 "Original draws no number and a digit chooses nothing");
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await ScreenshotAsync(host, "original-unnumbered");
             panel.NumberedReplies = true;
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await ScreenshotAsync(host, "steamwoven-numbered");
-            Require(panel.ButtonsForSelfTest[0].Text == "1. Why is it closed?", "Steamwoven draws the number again");
+            Require(panel.ButtonsForSelfTest()[0].Text == "1. Why is it closed?", "Steamwoven draws the number again");
             // ARC-UI-2023: Steamwoven keeps the diagnostic chrome; Original shows only the reply rows (no header, outcome, effects, hint, Leave, nor a cancel leave).
-            Require(panel.ChromeShownForSelfTest.Header && panel.ChromeShownForSelfTest.Hint && panel.ChromeShownForSelfTest.Leave && panel.LeaveOfferedForSelfTest, "Steamwoven keeps the diagnostic chrome");
+            Require(panel.ChromeShownForSelfTest().Header && panel.ChromeShownForSelfTest().Hint && panel.ChromeShownForSelfTest().Leave && panel.LeaveOffered, "Steamwoven keeps the diagnostic chrome");
             await ScreenshotAsync(host, "steamwoven-chrome");
             panel.DiagnosticChromeHidden = true; panel.NumberedReplies = false; panel.OriginalReplyRows = true;
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await ScreenshotAsync(host, "original-chrome-hidden");
-            Require(panel.ChromeShownForSelfTest == (false, false, false, false, false) && !panel.LeaveOfferedForSelfTest && panel.ButtonsForSelfTest.Count > 0,
-                $"Original shows only the reply rows: {panel.ChromeShownForSelfTest}");
+            Require(panel.ChromeShownForSelfTest() == (false, false, false, false, false) && !panel.LeaveOffered && panel.ButtonsForSelfTest().Count > 0,
+                $"Original shows only the reply rows: {panel.ChromeShownForSelfTest()}");
             // ARC-UI-2791: the Original band draws the blocked reply as any row: its own text, no suffix, no tooltip (it still chooses nothing).
-            Require(panel.ButtonsForSelfTest[2].Disabled && AreaArtTip.Get(panel.ButtonsForSelfTest[2]).Length == 0 && !panel.ButtonsForSelfTest[2].Text.Contains("not supported")
-                && !(panel.ButtonsForSelfTest[2].GetMeta("replyText").AsString().Contains("not supported")), "Original: a blocked reply is a plain row without the diagnostic suffix");
+            Require(panel.ButtonsForSelfTest()[2].Disabled && AreaArtTip.Get(panel.ButtonsForSelfTest()[2]).Length == 0 && !panel.ButtonsForSelfTest()[2].Text.Contains("not supported")
+                && !(panel.ButtonsForSelfTest()[2].GetMeta("replyText").AsString().Contains("not supported")), "Original: a blocked reply is a plain row without the diagnostic suffix");
             var closedAtCancel = closed;
             panel.Cancel();
             Require(closed == closedAtCancel && panel.IsOpen && conversation.Phase == DialogConversationPhase.AwaitingSelection, "Original: the cancel does not leave an awaiting dialog");
@@ -99,12 +99,12 @@ public static partial class TerrainViewerSelfTest
                 var shut = closed; var mark = lines.Count;
                 panel.DiagnosticChromeHidden = true;
                 panel.Open("Synthetic NPC", blockedOnly);
-                Require(blockedOnly.Phase == DialogConversationPhase.AwaitingSelection && panel.ButtonsForSelfTest.All(button => button.Disabled) && panel.LeaveOfferedForSelfTest,
+                Require(blockedOnly.Phase == DialogConversationPhase.AwaitingSelection && panel.ButtonsForSelfTest().All(button => button.Disabled) && panel.LeaveOffered,
                     "Original: an awaiting dialog with no enabled reply keeps Leave");
                 panel.Cancel();
                 Require(closed == shut + 1 && !panel.IsOpen, "Original: the cancel leaves a dialog with no enabled reply");
                 panel.Open("Synthetic NPC", null, "No dialog could start");
-                Require(panel.LeaveOfferedForSelfTest && panel.OutcomeForSelfTest == "No dialog could start", "Original: a message-only panel keeps its message and Close");
+                Require(panel.LeaveOffered && panel.OutcomeForSelfTest() == "No dialog could start", "Original: a message-only panel keeps its message and Close");
                 panel.Cancel();
                 panel.DiagnosticChromeHidden = false;
                 panel.Open("Synthetic NPC", conversation);
@@ -121,32 +121,32 @@ public static partial class TerrainViewerSelfTest
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(conversation.Turn == before && conversation.Phase == DialogConversationPhase.AwaitingSelection, "the blocked reply and the empty slot choose nothing");
             panel.OriginalReplyRows = false;
-            Require(!panel.BandShownForSelfTest && !panel.StackInBandForSelfTest, "Steamwoven: the stack is back in the panel and the band is gone");
+            Require(!panel.BandShownForSelfTest() && !panel.StackInBandForSelfTest(), "Steamwoven: the stack is back in the panel and the band is gone");
             Require(panel.ChooseByDigit(1), "a digit chooses the numbered reply");
-            Require(conversation.CurrentNode.Value == 10 && panel.NpcLineForSelfTest.StartsWith("A bridge fell.") && panel.ButtonsForSelfTest.Count == 1, "Direct reply continues");
+            Require(conversation.CurrentNode.Value == 10 && panel.NpcLineForSelfTest().StartsWith("A bridge fell.") && panel.ButtonsForSelfTest().Count == 1, "Direct reply continues");
             Require(picks == 1 && lines.Count == 3 && lines[1] == "removed" && lines[2].StartsWith("P:A bridge fell."), $"a processed reply removes the bubble, then the answer is a new persistent one: {string.Join("|", lines)}");
             await ScreenshotAsync(host, "synthetic");
             // ARC-UI-2025: a reply is chosen on the press, in both settings (Steamwoven: the button; Original: the band, y / 20, empty slots refused).
-            Require(panel.ButtonsForSelfTest.All(button => button.ActionMode == BaseButton.ActionModeEnum.Press) && panel.LeaveForSelfTest.ActionMode == BaseButton.ActionModeEnum.Press,
+            Require(panel.ButtonsForSelfTest().All(button => button.ActionMode == BaseButton.ActionModeEnum.Press) && panel._leave.ActionMode == BaseButton.ActionModeEnum.Press,
                 "the reply buttons act on the press");
             panel.OriginalReplyRows = true;
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            var button0 = panel.ButtonsForSelfTest[0];
-            Require(panel.BandWidthForSelfTest > 0 && Math.Abs(button0.Position.Y - 3) < .5f && Math.Abs(button0.Size.Y - 16) < .5f, $"Original: the first row is 16 px tall 3 px down ({button0.Position.Y}, {button0.Size.Y})");
+            var button0 = panel.ButtonsForSelfTest()[0];
+            Require(panel.BandWidthForSelfTest() > 0 && Math.Abs(button0.Position.Y - 3) < .5f && Math.Abs(button0.Size.Y - 16) < .5f, $"Original: the first row is 16 px tall 3 px down ({button0.Position.Y}, {button0.Size.Y})");
             var node = conversation.CurrentNode.Value;
             Require(!panel.BandInputForSelfTest(Press(new(-3, 5))) && !panel.BandInputForSelfTest(Press(new(10, 100))), "a press outside the band is not taken");
             Require(panel.BandInputForSelfTest(Press(new(10, 25))) && conversation.CurrentNode.Value == node, "an empty slot is refused");
             Require(!panel.BandInputForSelfTest(Release(new(10, 2))) && conversation.CurrentNode.Value == node, "the band takes no release (the reply buttons act on the press, not the release)");
             // ARC-UI-2022: the band is the original's strip over the view: 400 px wide (short replies), centred, 100 tall, its top by the view height, a subtract shade of 18.
             var view = host.GetViewport().GetVisibleRect().Size;
-            var rect = panel.BandRectForSelfTest;
-            Require(panel.BandShownForSelfTest && rect.W == DialogReplyBand.MinWidth && rect.H == DialogReplyBand.Height && rect.X == DialogReplyBand.BoxLeft((int)view.X, rect.W) && rect.Y == DialogReplyBand.BoxTop((int)view.Y),
+            var rect = panel.BandRectForSelfTest();
+            Require(panel.BandShownForSelfTest() && rect.W == DialogReplyBand.MinWidth && rect.H == DialogReplyBand.Height && rect.X == DialogReplyBand.BoxLeft((int)view.X, rect.W) && rect.Y == DialogReplyBand.BoxTop((int)view.Y),
                 $"Original: the band is a 400x100 strip centred in the view at {DialogReplyBand.BoxTop((int)view.Y)}: {rect} in {view}");
-            Require(panel.BandShadeForSelfTest == "18,18,18|Sub", $"the band darkens by subtracting 18: {panel.BandShadeForSelfTest}");
+            Require(panel.BandShadeForSelfTest() == "18,18,18|Sub", $"the band darkens by subtracting 18: {panel.BandShadeForSelfTest()}");
             Require(!panel.BandInputForSelfTest(Press(new(rect.W, 5))) && !panel.BandInputForSelfTest(Press(new(rect.W + 50, 5))), "a press right of the band's width is outside it (not the panel's width)");
             Require(panel.RowColourForSelfTest(0) is (255, 255, 255), $"a normal row is pure white: {panel.RowColourForSelfTest(0)}");
-            if (panel.ArtFontsForSelfTest) Require(panel.RowShadowForSelfTest(0) == new Vector2(1, 1), "a row draws a shadow one pixel right and down");
+            if (panel.ArtFontsForSelfTest()) Require(panel.RowShadowForSelfTest(0) == new Vector2(1, 1), "a row draws a shadow one pixel right and down");
             await ScreenshotAsync(host, "original-band");
             panel.BandInputForSelfTest(new InputEventMouseMotion { Position = new(10, 5) });
             Require(panel.RowLitForSelfTest(0), "the pointer on the first row's drawn pixels lights it");
@@ -159,7 +159,7 @@ public static partial class TerrainViewerSelfTest
             panel.NumberedReplies = false;
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(panel.RowLitForSelfTest(0) && panel.ButtonsForSelfTest[0].HasMeta("rowLit") && panel.ButtonsForSelfTest[0].GetMeta("rowLit").AsBool(),
+            Require(panel.RowLitForSelfTest(0) && panel.ButtonsForSelfTest()[0].HasMeta("rowLit") && panel.ButtonsForSelfTest()[0].GetMeta("rowLit").AsBool(),
                 "after a re-render the row under the stationary pointer is lit again, with no new motion");
             panel.BandInputForSelfTest(new InputEventMouseMotion { Position = new(10, 20) });
             Require(!panel.RowLitForSelfTest(0), "moving off the row (into the gap below) unlights it");
@@ -182,20 +182,20 @@ public static partial class TerrainViewerSelfTest
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(panel.RowColourForSelfTest(0) is (255, 255, 255), "the unlit row is white again");
             // With the chrome hidden (ARC-UI-2023) the framed panel is empty and not drawn: the band alone is on screen.
-            Require(panel.PanelShownForSelfTest, "Original with the chrome shown still draws the framed panel above the band");
+            Require(panel.PanelShownForSelfTest(), "Original with the chrome shown still draws the framed panel above the band");
             panel.DiagnosticChromeHidden = true;
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(!panel.PanelShownForSelfTest && panel.BandShownForSelfTest, "Original with the chrome hidden draws only the band");
+            Require(!panel.PanelShownForSelfTest() && panel.BandShownForSelfTest(), "Original with the chrome hidden draws only the band");
             await ScreenshotAsync(host, "original-band-only");
             panel.DiagnosticChromeHidden = false;
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(panel.BandInputForSelfTest(Press(new(10, 2))), "a press above the first row's drawn top is still in its click band");
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(picks == 2 && lines.Count == 4 && lines[3] == "removed", $"the ending reply removes the bubble and shows no new persistent one: {string.Join("|", lines)}");
-            Require(conversation.Phase == DialogConversationPhase.Ended && panel.OutcomeForSelfTest.Contains("SCR line 5") && panel.ButtonsForSelfTest.Count == 0, "Exit returns to the caller's next SCR line");
+            Require(conversation.Phase == DialogConversationPhase.Ended && panel.OutcomeForSelfTest().Contains("SCR line 5") && panel.ButtonsForSelfTest().Count == 0, "Exit returns to the caller's next SCR line");
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(!panel.BandShownForSelfTest, "a finished dialog has no reply, so no band is drawn");
+            Require(!panel.BandShownForSelfTest(), "a finished dialog has no reply, so no band is drawn");
             panel.OriginalReplyRows = false;
             Require(state.LocalFlag(0, 2) && session.QueryQuest(1003)?.State == Arcanum.Session.SessionQuestState.Mentioned && session.QueryRumor(1001) is not null,
                 "typed effects reached the session");
@@ -204,8 +204,8 @@ public static partial class TerrainViewerSelfTest
             // ARC-UI-2023: a finished dialog keeps its Close button even under Original (nothing else could close it); the rest of the chrome stays hidden.
             panel.DiagnosticChromeHidden = true;
             panel.Open("Synthetic NPC", conversation);
-            Require(panel.LeaveOfferedForSelfTest && panel.ChromeShownForSelfTest is { Leave: true, Header: false, Hint: false }, "Original: a finished dialog keeps only Close");
-            panel.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            Require(panel.LeaveOffered && panel.ChromeShownForSelfTest() is { Leave: true, Header: false, Hint: false }, "Original: a finished dialog keeps only Close");
+            panel._leave.EmitSignal(BaseButton.SignalName.Pressed);
             panel.DiagnosticChromeHidden = false;
             Require(closed == 2 && !panel.IsOpen, "Close dismisses a finished dialog");
             // ARC-UI-2027: a reply that ends on a new final line removes the bubble, then shows the line with the default life (not persistent).
@@ -253,7 +253,7 @@ public static partial class TerrainViewerSelfTest
                 await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
                 var closedAt = closed;
                 panel.Choose(1);
-                Require(returning.End?.Kind == DialogEndKind.ReturnToScript && (hidden ? closed == closedAt + 1 && !panel.IsOpen : closed == closedAt && panel.IsOpen && panel.LeaveOfferedForSelfTest),
+                Require(returning.End?.Kind == DialogEndKind.ReturnToScript && (hidden ? closed == closedAt + 1 && !panel.IsOpen : closed == closedAt && panel.IsOpen && panel.LeaveOffered),
                     $"a reply back to the script {(hidden ? "closes the window at once" : "keeps the diagnostic Close")}");
                 if (panel.IsOpen) panel.Leave();
             }
@@ -289,25 +289,25 @@ public static partial class TerrainViewerSelfTest
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             var wrap = Math.Max(1, Math.Min(960, (int)host.GetViewport().GetVisibleRect().Size.X - 48)) - 32;
-            Require(panel.ArtFontsForSelfTest && panel.NpcLineForSelfTest == "Greetings, [PC]. The road is closed.", "art mode shows the substituted NPC line");
+            Require(panel.ArtFontsForSelfTest() && panel.NpcLineForSelfTest() == "Greetings, [PC]. The road is closed.", "art mode shows the substituted NPC line");
             var texts = panel.ArtTextsForSelfTest();
             // ARC-UI-2027: the NPC line is a bubble over the NPC, no longer a paragraph of the panel.
             Require(texts.All(text => text.Name != "npc"), "the panel draws no NPC line (it is a bubble over the NPC)");
             Require(texts.Where(text => text.Name is "header" or "hint" or "leave").All(text => text.Visible && text.Lines > 0), "header, hint and Leave are art text");
-            Require(panel.ButtonsForSelfTest.Count == 3 && AreaConversationPanel.ReplyTextForSelfTest(panel.ButtonsForSelfTest[0]) == "1. Why is it closed?"
-                && panel.ButtonsForSelfTest.All(button => button.Text.Length == 0), "the replies are art text, the buttons draw none");
-            foreach (var button in panel.ButtonsForSelfTest.Append(panel.LeaveForSelfTest))
+            Require(panel.ButtonsForSelfTest().Count == 3 && AreaConversationPanelProbes.ReplyTextForSelfTest(panel.ButtonsForSelfTest()[0]) == "1. Why is it closed?"
+                && panel.ButtonsForSelfTest().All(button => button.Text.Length == 0), "the replies are art text, the buttons draw none");
+            foreach (var button in panel.ButtonsForSelfTest().Append(panel._leave))
             {
-                var reply = texts.Single(text => text.Name == (button == panel.LeaveForSelfTest ? "leave" : button.Name.ToString()));
+                var reply = texts.Single(text => text.Name == (button == panel._leave ? "leave" : button.Name.ToString()));
                 Require(reply.Lines > 0 && reply.Wrap == wrap - 16 && button.CustomMinimumSize.Y == reply.Lines * 12 + 8 && button.GetCombinedMinimumSize().Y == button.CustomMinimumSize.Y,
                     $"{button.Name}: lines {reply.Lines} wrap {reply.Wrap} height {button.CustomMinimumSize.Y} real minimum {button.GetCombinedMinimumSize().Y}");
             }
-            Require(panel.ButtonsForSelfTest[2].Disabled, "the blocked reply stays disabled");
+            Require(panel.ButtonsForSelfTest()[2].Disabled, "the blocked reply stays disabled");
             panel.Choose(1);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(conversation.CurrentNode.Value == 10 && panel.NpcLineForSelfTest.StartsWith("A bridge fell."), "a reply continues the dialog in art mode");
+            Require(conversation.CurrentNode.Value == 10 && panel.NpcLineForSelfTest().StartsWith("A bridge fell."), "a reply continues the dialog in art mode");
             panel.SetFonts(null);
-            Require(!panel.ArtFontsForSelfTest && panel.ButtonsForSelfTest.Count == 1 && panel.ButtonsForSelfTest[0].Text.Length > 0
+            Require(!panel.ArtFontsForSelfTest() && panel.ButtonsForSelfTest().Count == 1 && panel.ButtonsForSelfTest()[0].Text.Length > 0
                 && panel.ArtTextsForSelfTest().All(text => !text.Visible), "without the fonts the labels and buttons draw again");
             GD.Print("ARC-UI-071 self-test PASS conversation panel in the original's font art");
         }
@@ -429,12 +429,12 @@ public partial class ViewerToolsApp
             _selfTestStandInSpeaker = new AreaSpeaker(0, row, 1, row.WorldX ?? 0, row.WorldY ?? 0);
             BeginConversation(_selfTestStandInSpeaker);
             TerrainViewerSelfTest.Require(ConversationOpen && WorldModal && WindowPanelsMatchStack && !_worldGate.IsOpen && _conversationPanel!.Conversation is null
-                && (_conversationPanel.OutcomeForSelfTest.Contains(nameof(AreaConversationStartStatus.EntryError))
-                    || _conversationPanel.OutcomeForSelfTest.Contains(nameof(AreaConversationStartStatus.EntryNotAdmitted))
-                    || _conversationPanel.OutcomeForSelfTest.Contains(nameof(AreaConversationStartStatus.GenericGreeting))
-                    || _conversationPanel.OutcomeForSelfTest.Contains(nameof(AreaConversationStartStatus.SourceChanged))
-                    || _conversationPanel.OutcomeForSelfTest.Contains(nameof(AreaConversationStartStatus.ContentUnavailable))),
-                "the modal panel opens with the typed start status: " + (_conversationPanel?.OutcomeForSelfTest ?? "no panel") + $" open={ConversationOpen} modal={WorldModal} gate={_worldGate.IsOpen}");
+                && (_conversationPanel.OutcomeForSelfTest().Contains(nameof(AreaConversationStartStatus.EntryError))
+                    || _conversationPanel.OutcomeForSelfTest().Contains(nameof(AreaConversationStartStatus.EntryNotAdmitted))
+                    || _conversationPanel.OutcomeForSelfTest().Contains(nameof(AreaConversationStartStatus.GenericGreeting))
+                    || _conversationPanel.OutcomeForSelfTest().Contains(nameof(AreaConversationStartStatus.SourceChanged))
+                    || _conversationPanel.OutcomeForSelfTest().Contains(nameof(AreaConversationStartStatus.ContentUnavailable))),
+                "the modal panel opens with the typed start status: " + (_conversationPanel?.OutcomeForSelfTest() ?? "no panel") + $" open={ConversationOpen} modal={WorldModal} gate={_worldGate.IsOpen}");
             foreach (var key in new[] { Key.Key1, Key.Enter, Key.T }) Press(key);
             TerrainViewerSelfTest.Require(ConversationOpen, "keyboard key events are not redirected to dialog actions");
             // ARC-DEV-111 (SF1, SA45): Escape is the main loop's global key, never a dialog action: it opens the limited in-play menu (window 4,
@@ -490,7 +490,7 @@ public partial class ViewerToolsApp
                 WorldRouteClick(at, repeat: true);
                 TerrainViewerSelfTest.Require(_worldClickDrops == afterPress, "a held repeat of a dropped press is not counted again");
             }
-            _conversationPanel!.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            _conversationPanel!._leave.EmitSignal(BaseButton.SignalName.Pressed);
             TerrainViewerSelfTest.Require(!ConversationOpen && !WorldModal, "Close ends the modal surface");
             // ARC-UI-2052: Close and the replies act on the press, so the panel is gone when the matching left release arrives: that lone release
             // (through the world's input callback and the unhandled path) sets no route, picks nothing, opens nothing.
@@ -558,7 +558,7 @@ public partial class ViewerToolsApp
                     new DialogConversationPorts(state, state, digitSession.Flags, state));
                 ShowConversationPanel("Digit test", digitDialog, null);
                 TerrainViewerSelfTest.Require(ConversationOpen && DialogRepliesNumbered && _conversationPanel!.Conversation == digitDialog
-                    && AreaConversationPanel.ReplyTextForSelfTest(_conversationPanel.ButtonsForSelfTest[0]).StartsWith("1. "), "the Steamwoven panel numbers its replies");
+                    && AreaConversationPanelProbes.ReplyTextForSelfTest(_conversationPanel.ButtonsForSelfTest()[0]).StartsWith("1. "), "the Steamwoven panel numbers its replies");
                 Press(Key.Key9); Press(Key.Enter);
                 TerrainViewerSelfTest.Require(digitDialog.CurrentNode.Value == 1, "an unknown digit and Enter choose nothing");
                 Press(Key.Key1);

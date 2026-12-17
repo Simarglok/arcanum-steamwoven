@@ -67,7 +67,7 @@ public partial class ViewerToolsApp
                 TickCarriedLight();
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
-            int Carried() => _canvas.AreaCarriedForSelfTest?.CarriedLightCount ?? 0;
+            int Carried() => _canvas.AreaCarriedForSelfTest()?.CarriedLightCount ?? 0;
             // Only for the thread's before/after picture (never committed): ARC_EYE_LIGHT_CAPTURE names a folder, the hero's view is saved there before the cast and while the spell holds.
             var captureDir = System.Environment.GetEnvironmentVariable("ARC_EYE_LIGHT_CAPTURE");
             async Task Shot(string name)

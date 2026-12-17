@@ -97,9 +97,9 @@ public partial class ViewerToolsApp
             // The save window: modal, the new-save row only, the description field has the keyboard.
             OpenSaveList(AreaSaveListMode.Save);
             Require(SaveListOpen && WorldModal && !_worldGate.IsOpen, "the save window opened modal");
-            Require(_saveListPanel!.RowsForSelfTest.SequenceEqual(["<new save>"]) && _saveList!.Selected == 0, "an empty folder lists the new-save row only");
+            Require(_saveListPanel!.RowsForSelfTest().SequenceEqual(["<new save>"]) && _saveList!.Selected == 0, "an empty folder lists the new-save row only");
             Require(GetSelfTestSnapshot().Hud.Contains(" | save list open: Escape closes", StringComparison.Ordinal), "HUD open status");
-            Require(_saveListPanel.TypingDescription && !HandleSaveListKey(new InputEventKey { Keycode = Key.A, PhysicalKeycode = Key.A, Pressed = true }),
+            Require(_saveListPanel!.TypingDescription && !HandleSaveListKey(new InputEventKey { Keycode = Key.A, PhysicalKeycode = Key.A, Pressed = true }),
                 "a typed letter reaches the description field on the new-save row");
             _saveList!.Description = "Synthetic start";
             // ARC-INPUT-2648 (menu handler 0x546EE0, key events act on the release): a release with no press seen, a press and its echo do nothing; the release of the press saves.
@@ -117,9 +117,9 @@ public partial class ViewerToolsApp
 
             // Overwrite asks first: Escape answers no (the window stays), Return yes; the listed save keeps its description.
             OpenSaveList(AreaSaveListMode.Save);
-            Require(_saveListPanel.RowsForSelfTest.SequenceEqual(["<new save>", "Synthetic start"]) && _saveList!.Selected == 1 && !_saveListPanel.TypingDescription,
+            Require(_saveListPanel.RowsForSelfTest().SequenceEqual(["<new save>", "Synthetic start"]) && _saveList!.Selected == 1 && !_saveListPanel.TypingDescription,
                 "the first save is selected and the field does not take the keys there");
-            Require(_saveListPanel.PreviewShownForSelfTest == framed, "the save's preview is shown when a frame was read");
+            Require(_saveListPanel.PreviewShownForSelfTest() == framed, "the save's preview is shown when a frame was read");
             _saveList!.Description = "Typed but not used";
             InventoryKey(Key.Enter);
             Require(_saveList.Prompt == AreaSavePrompt.ConfirmOverwrite && SaveListOpen, "Return on a listed save asks before overwriting");
@@ -132,30 +132,30 @@ public partial class ViewerToolsApp
             // the box on the plate, no Godot Label or Button; Escape answers no and ClearArt gives the diagnostic window back.
             AttachSyntheticSaveArtForSelfTest(_saveListPanel);
             _saveListPanel.Render(_saveList, SelectedPreview());
-            Require(_saveListPanel.ArtMode && _saveListPanel.NoticeArtForSelfTest.Text.Length == 0 && _saveListPanel.HintForSelfTest.Length == 0
-                && !_saveListPanel.DialogForSelfTest.Visible, "the box is blank with the art: " + _saveListPanel.ArtNoticeForSelfTest);
+            Require(_saveListPanel.ArtMode && _saveListPanel._noticeArt.Text.Length == 0 && _saveListPanel.HintForSelfTest().Length == 0
+                && !_saveListPanel._dialog.Visible, "the box is blank with the art: " + _saveListPanel.ArtNoticeForSelfTest());
             // ARC-UI-3503 (MW33): a hint takes the box and gives it back.
             _saveListPanel.ShowHint(AreaMessageEntry.Text(AreaMessageKind.Hover, "Action:\nLoad Game"), MessageLogNow);
-            Require(_saveListPanel.HintForSelfTest == "Action:\nLoad Game" && !_saveListPanel.NoticeArtForSelfTest.Visible, "the hint shows: " + _saveListPanel.HintForSelfTest);
+            Require(_saveListPanel.HintForSelfTest() == "Action:\nLoad Game" && !_saveListPanel._noticeArt.Visible, "the hint shows: " + _saveListPanel.HintForSelfTest());
             _saveListPanel.ShowHint(null, MessageLogNow);
-            Require(_saveListPanel.HintForSelfTest.Length == 0 && _saveListPanel.NoticeArtForSelfTest.Visible, "leaving blanks the box: " + _saveListPanel.HintForSelfTest);
+            Require(_saveListPanel.HintForSelfTest().Length == 0 && _saveListPanel._noticeArt.Visible, "leaving blanks the box: " + _saveListPanel.HintForSelfTest());
             // A notice that comes while a hint shows takes the box, so a refusal under the pointer is seen.
             _saveListPanel.ShowHint(AreaMessageEntry.Text(AreaMessageKind.Hover, "Action:\nDelete Save Game"), MessageLogNow);
             _saveList.Refresh(_saveList.Entries, _saveList.SelectedEntry!.Name, "synthetic refusal");
             _saveListPanel.Render(_saveList, SelectedPreview());
-            Require(_saveListPanel.NoticeArtForSelfTest.Visible && _saveListPanel.NoticeArtForSelfTest.Text == "synthetic refusal" && _saveListPanel.HintForSelfTest.Length == 0,
-                "a refusal shows over the hint: " + _saveListPanel.ArtNoticeForSelfTest + " | " + _saveListPanel.HintForSelfTest);
+            Require(_saveListPanel._noticeArt.Visible && _saveListPanel._noticeArt.Text == "synthetic refusal" && _saveListPanel.HintForSelfTest().Length == 0,
+                "a refusal shows over the hint: " + _saveListPanel.ArtNoticeForSelfTest() + " | " + _saveListPanel.HintForSelfTest());
             _saveList.Refresh(_saveList.Entries, _saveList.SelectedEntry!.Name, null);
             _saveListPanel.Render(_saveList, SelectedPreview());
             InventoryKey(Key.Enter);
-            Require(_saveList.Prompt == AreaSavePrompt.ConfirmOverwrite && _saveListPanel.DialogForSelfTest.Visible && _saveListPanel.DialogForSelfTest.TextForSelfTest.StartsWith("Overwrite", StringComparison.Ordinal)
-                && _saveListPanel.ArtNoticeForSelfTest == _saveListPanel.DialogForSelfTest.TextForSelfTest
-                && _saveListPanel.DialogForSelfTest.ButtonCentreForSelfTest(true) is not null, "the overwrite question is the dialog box: " + _saveListPanel.ArtNoticeForSelfTest);
+            Require(_saveList.Prompt == AreaSavePrompt.ConfirmOverwrite && _saveListPanel._dialog.Visible && _saveListPanel._dialog.TextForSelfTest().StartsWith("Overwrite", StringComparison.Ordinal)
+                && _saveListPanel.ArtNoticeForSelfTest() == _saveListPanel._dialog.TextForSelfTest()
+                && _saveListPanel._dialog.ButtonCentreForSelfTest(true) is not null, "the overwrite question is the dialog box: " + _saveListPanel.ArtNoticeForSelfTest());
             InventoryKey(Key.Escape);
-            Require(_saveList.Prompt == AreaSavePrompt.None && !_saveListPanel.DialogForSelfTest.Visible && _saveListPanel.NoticeArtForSelfTest.Text.Length == 0, "Escape closed the box");
+            Require(_saveList.Prompt == AreaSavePrompt.None && !_saveListPanel._dialog.Visible && _saveListPanel._noticeArt.Text.Length == 0, "Escape closed the box");
             _saveListPanel.ClearArt();
             _saveListPanel.Render(_saveList, SelectedPreview());
-            Require(!_saveListPanel.ArtMode && !_saveListPanel.DialogForSelfTest.Visible && _saveListPanel.NoticeArtForSelfTest.Text.Length == 0, "without the art the plate's texts are gone");
+            Require(!_saveListPanel.ArtMode && !_saveListPanel._dialog.Visible && _saveListPanel._noticeArt.Text.Length == 0, "without the art the plate's texts are gone");
             // The open window owns the keys: F7 saves nothing, L opens no logbook.
             InventoryKey(Key.F7); InventoryKey(Key.L);
             Require(!System.IO.File.Exists(File("quicksave.json")) && !LogbookOpen && SaveListOpen, "F7 and L did nothing under the save window");
@@ -173,9 +173,9 @@ public partial class ViewerToolsApp
             // The load window: the auto-save first; it cannot be deleted; Down and Return load slot0000 under a new session.
             Age("slot0000", 30); Age("quicksave", 10);
             OpenSaveList(AreaSaveListMode.Load);
-            Require(_saveListPanel.RowsForSelfTest.SequenceEqual(["[auto] Auto-Save", "Synthetic start"]) && _saveList!.Selected == 0, "load rows, auto first");
+            Require(_saveListPanel.RowsForSelfTest().SequenceEqual(["[auto] Auto-Save", "Synthetic start"]) && _saveList!.Selected == 0, "load rows, auto first");
             InventoryKey(Key.Delete);
-            Require(_saveList.Prompt == AreaSavePrompt.None && _saveListPanel.NoticeForSelfTest == "the auto-save cannot be deleted" && library.AutoSlot.Exists,
+            Require(_saveList.Prompt == AreaSavePrompt.None && _saveListPanel.NoticeForSelfTest() == "the auto-save cannot be deleted" && library.AutoSlot.Exists,
                 "the auto-save is not deleted");
             var running = _areaSession;
             // ARC-INPUT-2648: Down moves on the release; the press and its echo do not (no repeat), a lone release does not.
@@ -281,12 +281,12 @@ public partial class ViewerToolsApp
 
             // A delete asks first; Return deletes; the selection is cleared and the list keeps the auto-save.
             OpenSaveList(AreaSaveListMode.Load);
-            Require(_saveListPanel.RowsForSelfTest.SequenceEqual(["[auto] Auto-Save", "Synthetic start"]), "the auto-save stays first");
+            Require(_saveListPanel.RowsForSelfTest().SequenceEqual(["[auto] Auto-Save", "Synthetic start"]), "the auto-save stays first");
             InventoryKey(Key.Down); InventoryKey(Key.Backspace);
             Require(_saveList!.Prompt == AreaSavePrompt.ConfirmDelete && library.Slot("slot0000").Exists, "Backspace asked before deleting");
             InventoryKey(Key.Enter);
-            Require(!library.Slot("slot0000").Exists && _saveListPanel.RowsForSelfTest.SequenceEqual(["[auto] Auto-Save"])
-                && _saveListPanel.NoticeForSelfTest == "deleted" && _saveList.Selected == -1, "Return deleted slot0000 and cleared the selection");
+            Require(!library.Slot("slot0000").Exists && _saveListPanel.RowsForSelfTest().SequenceEqual(["[auto] Auto-Save"])
+                && _saveListPanel.NoticeForSelfTest() == "deleted" && _saveList.Selected == -1, "Return deleted slot0000 and cleared the selection");
             InventoryKey(Key.Escape);
             Require(!SaveListOpen, "Escape closed the load window");
             return $"new save closes, overwrite asked (row activation ignored, no then yes) keeping the description, keys owned, F7 auto-save details, " +

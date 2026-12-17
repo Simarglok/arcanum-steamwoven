@@ -51,7 +51,7 @@ public partial class ViewerToolsApp
         // ARC_AREA_LOOT_DOLL_CAPTURE=PATH.png saves a readback of the doll view before the take.
         OpenInventory(body.Entity);
         string? dragged = null;
-        if (InventoryOpen && _inventoryPanel is { ArtMode: true } panel && panel.GridAreaForSelfTest is { LootLook: true } grid)
+        if (InventoryOpen && _inventoryPanel is { ArtMode: true } panel && panel._area is { LootLook: true } grid)
         {
             Require(grid.TogglesShown, "the doll and bag buttons are shown on a body");
             Require(!grid.BodyDoll, "the grid view shows first");

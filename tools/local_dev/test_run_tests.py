@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import redirect_stdout
 import io
+import re
 import unittest
 
 from tools.local_dev import run_tests
@@ -19,6 +20,24 @@ class RunTestsTests(unittest.TestCase):
         self.assertIn("tools.local_dev.test_run_queue", names)
         self.assertIn("tools.local_dev.test_run_tests", names)
         self.assertEqual(names, sorted(set(names)))
+
+    def test_every_test_file_of_the_covered_folders_has_a_runner(self) -> None:
+        names = set(run_tests.modules())
+        files = [path for folder in run_tests.TEST_FOLDERS for path in (run_tests.ROOT / folder).glob("*test*.py")
+                 if path.stem != "run_tests" and path.stem != "viewer_tests"]
+        self.assertEqual([], sorted(str(p) for p in files if ".".join(p.relative_to(run_tests.ROOT).with_suffix("").parts) not in names))
+        self.assertIn("tools.research.audio_resource_probe_tests", names)
+        self.assertLessEqual(run_tests.VENV_MODULES | set(run_tests.SLOW_FIRST), names)
+
+    def test_every_test_file_that_imports_the_venv_packages_runs_in_the_venv(self) -> None:
+        imports = re.compile(r"^\s*(?:import|from)\s+(?:numpy|scipy|PIL)\b", re.MULTILINE)
+        found = {name for name in run_tests.modules()
+                 if imports.search((run_tests.ROOT / f"{name.replace('.', '/')}.py").read_text(encoding="utf-8"))}
+        self.assertEqual(sorted(found - run_tests.VENV_MODULES), [])
+
+    def test_a_short_name_finds_its_folder(self) -> None:
+        self.assertEqual(run_tests.resolve("test_fit"), "tools.steamwoven_ui.test_fit")
+        self.assertEqual(run_tests.resolve("test_menubar.py"), "tools.local_dev.test_menubar")
 
     def test_a_passing_module_gives_exit_0_and_a_summary_line(self) -> None:
         code, text = self.run_main("--jobs", "2", "test_world_clock_sync", "tools.local_dev.test_menubar")

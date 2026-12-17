@@ -13,14 +13,12 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaClockView : Control
 {
     private Texture2D? _strip, _moon, _needle;
-    private AreaClockFace? _face;
+    internal AreaClockFace? _face;
 
     /// <summary>The slices the last draw cut (empty without a face or the art), for the self-test.</summary>
     internal IReadOnlyList<AreaClockSlice> SlicesForSelfTest { get; private set; } = [];
     /// <summary>Whether the needle was drawn at the last draw.</summary>
     internal bool NeedleForSelfTest { get; private set; }
-    /// <summary>The moon art the last draw used (null without a face).</summary>
-    internal int? MoonArtForSelfTest => _face?.MoonArt;
 
     public override void _Ready()
     {

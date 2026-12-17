@@ -118,11 +118,7 @@ public sealed partial class QuestWorld
 
         public CellCoord NpcCell(AreaObjectRecord row) => LiveCell(row) is var (x, y) ? new(checked((int)x), checked((int)y)) : default;
 
-        // The viewer's LiveWorldCell: a companion at its live cell, an NPC the AI walked on its own cell, anything else at its map cell.
-        private (long X, long Y) LiveCell(AreaObjectRecord row) =>
-            world._bodies?.Group is { } group && group.Companions.FirstOrDefault(c => c.Speaker.Row.Key == row.Key) is { } companion ? group.WorldCell(companion.Speaker) :
-            world._ai?.Scene.Npcs.FirstOrDefault(n => n.Row.Key == row.Key) is { } npc && world._ai.Movers.IsMoved(npc.Entity) && world._ai.Movers.Of(npc.Entity) is { } mover
-                ? (mover.Cell.X, mover.Cell.Y) : (row.WorldX!.Value, row.WorldY!.Value);
+        private (long X, long Y) LiveCell(AreaObjectRecord row) => AreaLiveCell.Of(row, world._bodies?.Group, world._ai);
 
         public bool CritterDead(GameSessionOwner owner, int map, AreaObjectRecord row) => AreaPcOverlay.CritterDead(world.Combat, owner, map, row.Key);
 

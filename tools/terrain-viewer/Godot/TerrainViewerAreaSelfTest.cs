@@ -137,12 +137,12 @@ public static partial class TerrainViewerSelfTest
             viewport.CanvasTransform=new Transform2D(0,new Vector2(1,1),0,new Vector2(104,100));
             if (canvas.AreaRebuildCount != rebuilds) throw new InvalidOperationException("AREA rebuilt before the frame's camera was final");
             await NextFrame();
-            if (canvas.AreaRebuildCount != rebuilds + 1 || canvas.AreaHighlightDrawnForSelfTest is null || canvas.AreaRebuildCount != rebuilds + 1)
+            if (canvas.AreaRebuildCount != rebuilds + 1 || canvas.AreaHighlightDrawnForSelfTest() is null || canvas.AreaRebuildCount != rebuilds + 1)
                 throw new InvalidOperationException($"AREA moving frame rebuilds {canvas.AreaRebuildCount - rebuilds}");
             // A read between a publication and the frame's rebuild sees the new selection, and that rebuild is the frame's only one.
             await NextFrame(); rebuilds = canvas.AreaRebuildCount;
             canvas.AreaHighlight = null;
-            if (canvas.AreaHighlightDrawnForSelfTest is not null || canvas.AreaRebuildCount != rebuilds + 1)
+            if (canvas.AreaHighlightDrawnForSelfTest() is not null || canvas.AreaRebuildCount != rebuilds + 1)
                 throw new InvalidOperationException("AREA read between publication and rebuild");
             await NextFrame();
             if (canvas.AreaRebuildCount != rebuilds + 1) throw new InvalidOperationException("AREA second rebuild of an unchanged view");

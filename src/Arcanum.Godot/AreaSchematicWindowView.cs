@@ -28,8 +28,8 @@ public sealed record AreaSchematicWindowFonts(AreaArtFontFace Name, AreaArtFontF
 /// </summary>
 public partial class AreaSchematicWindowView : Control
 {
-    private enum Kind { Previous, Next, Assemble, ListTab, Discipline, Slot }
-    private readonly record struct Hit(Kind Kind, int A);
+    internal enum Kind { Previous, Next, Assemble, ListTab, Discipline, Slot }
+    internal readonly record struct Hit(Kind Kind, int A);
 
     /// <summary>Black: the window's fonts are built with the colour tables' first entry (0x56CD60).</summary>
     public static (byte R, byte G, byte B) Black { get; } = (0, 0, 0);
@@ -38,7 +38,7 @@ public partial class AreaSchematicWindowView : Control
     private AreaSchematicWindowFonts? _fonts;
     private AreaSchematicsView? _view;
     private AreaSchematicWindowTexts? _texts;
-    private Hit? _hovered, _pressed;
+    internal Hit? _hovered, _pressed;
     private bool _lensCut;
 
     public event Action<AreaSchematicTab>? TabRequested;
@@ -76,29 +76,12 @@ public partial class AreaSchematicWindowView : Control
         set { if (_lensCut == value) return; _lensCut = value; QueueRedraw(); }
     }
 
-    internal Vector2 PointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
-    internal int? HoveredForSelfTest => _hovered is { } hit ? (int)hit.Kind * 100 + hit.A : null;
-    /// <summary>ARC-DEV-3749: the arts of the buttons the pointer lights and holds now (the native smoke; a slot region has no button art).</summary>
-    internal (int? Hovered, int? Held) PointerArtsForSelfTest => (_hovered is { Kind: not Kind.Slot } hit ? Place(hit).Art : null, _pressed is { } held ? Place(held).Art : null);
-
     // ARC-UI-4230: the sheet's layers, bottom to top, each a child drawn behind the window's own draw: the kit's paper (mix), the record's ink (multiply) and the ruling (subtract); the arrows, slots and texts lie over all three.
-    private readonly AreaKitBlendLayer _paper = new("SheetPaper", CanvasItemMaterial.BlendModeEnum.Mix), _recordInk = new("RecordInk", CanvasItemMaterial.BlendModeEnum.Mul), _ruling = new("SheetRuling", CanvasItemMaterial.BlendModeEnum.Sub);
-    private readonly AreaKitFaceLayer _kitFaces = new();
+    internal readonly AreaKitBlendLayer _paper = new("SheetPaper", CanvasItemMaterial.BlendModeEnum.Mix), _recordInk = new("RecordInk", CanvasItemMaterial.BlendModeEnum.Mul), _ruling = new("SheetRuling", CanvasItemMaterial.BlendModeEnum.Sub);
+    internal readonly AreaKitFaceLayer _kitFaces = new();
     private readonly AreaKitLensRingView _lensRing = new();
 
-    /// <summary>ARC-UI-3341: the kit faces the window's page arrows show now (the native smoke).</summary>
-    internal IReadOnlyList<AreaKitFaceLayer.Item> KitFacesForSelfTest => _kitFaces.ShownForSelfTest;
-
-    /// <summary>ARC-UI-4230: the layers the last draw laid, bottom to top (paper, record ink, ruling), for the self-test; the ink is empty when the record is drawn from its original art.</summary>
-    internal (IReadOnlyList<AreaKitBlendLayer.Piece> Paper, IReadOnlyList<AreaKitBlendLayer.Piece> Ink, IReadOnlyList<AreaKitBlendLayer.Piece> Ruling) SheetLayersForSelfTest => (_paper.ShownForSelfTest, _recordInk.ShownForSelfTest, _ruling.ShownForSelfTest);
-
-    /// <summary>ARC-UI-4230: the blend modes of the three layers, bottom to top, for the self-test.</summary>
-    internal (CanvasItemMaterial.BlendModeEnum Paper, CanvasItemMaterial.BlendModeEnum Ink, CanvasItemMaterial.BlendModeEnum Ruling) SheetBlendModesForSelfTest => (_paper.Mode, _recordInk.Mode, _ruling.Mode);
-
-    private readonly List<int> _ownFaceArts = [];
-
-    /// <summary>ARC-UI-3341: the page arrows the last draw painted from their arts' own frames (the native smoke).</summary>
-    internal IReadOnlyList<int> OwnFaceArtsForSelfTest => _ownFaceArts;
+    internal readonly List<int> _ownFaceArts = [];
 
     public override void _EnterTree()
     {
@@ -213,7 +196,7 @@ public partial class AreaSchematicWindowView : Control
     private bool PreviousShown => _view is { Page: > 0 };
     private bool NextShown => _view is { } view && view.Page < view.Pages - 1;
 
-    private (int Art, (int X, int Y) At) Place(Hit hit) => hit.Kind switch
+    internal (int Art, (int X, int Y) At) Place(Hit hit) => hit.Kind switch
     {
         Kind.Previous => (AreaSchematicWindowLayout.PreviousArt, AreaSchematicWindowLayout.Previous),
         Kind.Next => (AreaSchematicWindowLayout.NextArt, AreaSchematicWindowLayout.Next),

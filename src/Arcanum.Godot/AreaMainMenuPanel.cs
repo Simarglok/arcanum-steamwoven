@@ -26,32 +26,32 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaMainMenuPanel : CanvasLayer
 {
     private ColorRect _backdrop = null!;
-    private SteamwovenColumnSidesView _sides = null!;
-    private PanelContainer _panel = null!;
-    private Label _header = null!;
-    private VBoxContainer _buttons = null!;
-    private VBoxContainer _controls = null!;
-    private VBoxContainer _browser = null!;
-    private VBoxContainer _creation = null!;
-    private Label _creationText = null!;
-    private VBoxContainer _shop = null!;
-    private Label _shopText = null!;
-    private Label _hero = null!;
-    private Label _note = null!;
-    private Label _notice = null!;
+    internal SteamwovenColumnSidesView _sides = null!;
+    internal PanelContainer _panel = null!;
+    internal Label _header = null!;
+    internal VBoxContainer _buttons = null!;
+    internal VBoxContainer _controls = null!;
+    internal VBoxContainer _browser = null!;
+    internal VBoxContainer _creation = null!;
+    internal Label _creationText = null!;
+    internal VBoxContainer _shop = null!;
+    internal Label _shopText = null!;
+    internal Label _hero = null!;
+    internal Label _note = null!;
+    internal Label _notice = null!;
     private Label _hint = null!;
-    private AreaMenuArtView _art = null!;
-    private AreaPremadeBrowserArtView _premadeArt = null!;
-    private AreaNewCharacterArtView _newCharacterArt = null!;
-    private AreaShopArtView _shopArt = null!;
+    internal AreaMenuArtView _art = null!;
+    internal AreaPremadeBrowserArtView _premadeArt = null!;
+    internal AreaNewCharacterArtView _newCharacterArt = null!;
+    internal AreaShopArtView _shopArt = null!;
     private static readonly Color DiagnosticBackdrop = new(.06f, .05f, .04f, .96f);
     // ARC-UI-2968: the note over the art menus (name-typing and creation refusals) in the original's font 229, on the plate's scale.
     private Control _noteScreen = null!;
-    private AreaArtParagraph _artNote = null!;
+    internal AreaArtParagraph _artNote = null!;
     private Control _messageHost = null!;
-    private AreaMessageLogView _messageView = null!;
+    internal AreaMessageLogView _messageView = null!;
     private Control _modal = null!, _dialogScreen = null!;
-    private AreaDialogBoxView _dialog = null!;
+    internal AreaDialogBoxView _dialog = null!;
     public event Action<int>? ButtonPressed;
     public event Action<int>? BrowseRequested;
     public event Action? StartRequested;
@@ -73,30 +73,16 @@ public partial class AreaMainMenuPanel : CanvasLayer
     public bool IsOpen => Visible;
     /// <summary>ARC-DEV-334: the quit question is drawn as the original's dialog box (DB1–DB4) over the menu's screen.</summary>
     public bool QuitInArt => Visible && _dialog.Visible;
-    internal AreaDialogBoxView DialogForSelfTest => _dialog;
-    /// <summary>ARC-DEV-334: the window position of the quit box's Yes (true) or No button's centre, or null.</summary>
-    internal Vector2? QuitButtonCentreForSelfTest(bool yes) => QuitInArt ? _dialog.ButtonCentreForSelfTest(yes) : null;
-    internal Vector2? ButtonCentreForSelfTest(int index) => ArtMode ? _art.ButtonCentreForSelfTest(index) :
-        _buttons.Visible && _buttons.GetChildren().OfType<Button>().ElementAtOrDefault(index) is { } button ? button.GetGlobalRect().GetCenter() : null;
-    internal IReadOnlyList<string> ButtonsForSelfTest => ArtMode ? _art.LabelsForSelfTest : _buttons.Visible ? _buttons.GetChildren().OfType<Button>().Select(button => button.Text).ToArray() : [];
-    internal string HeroForSelfTest => _browser.Visible ? _hero.Text : "";
-    internal string NoteForSelfTest => _note.Text;
-    internal string NoticeForSelfTest => _notice.Text;
-    internal string HeaderForSelfTest => _header.Text;
     /// <summary>ARC-UI-058: the button window is drawn in the original's look.</summary>
     public bool ArtMode => Visible && _art.Visible;
-    internal AreaMenuArtView ArtForSelfTest => _art;
     /// <summary>ARC-UI-066: the pre-made browser is drawn in the original's look.</summary>
     public bool PremadeArtMode => Visible && _premadeArt.Visible;
-    internal AreaPremadeBrowserArtView PremadeArtForSelfTest => _premadeArt;
     /// <summary>ARC-UI-068: the new-character window is drawn in the original's look.</summary>
     public bool NewCharacterArtMode => Visible && _newCharacterArt.Visible;
-    internal AreaNewCharacterArtView NewCharacterArtForSelfTest => _newCharacterArt;
     /// <summary>ARC-UI-069: the opening shop is drawn in the original's look.</summary>
     public bool ShopArtMode => Visible && _shopArt.Visible;
     /// <summary>ARC-UI-069: the opening shop's art is set (its strips and buttons read), so the shop can be drawn in the original's look.</summary>
     public bool ShopArtSet => _shopArt.ArtSet;
-    internal AreaShopArtView ShopArtForSelfTest => _shopArt;
     /// <summary>ARC-UI-3041: the kit's body window of the opening shop or the creation editor (the barter window, the character sheet), or null while the screen draws its own art.</summary>
     internal SteamwovenKitWindow? ShopKitWindow => _shopArt.KitBodyWindow;
     /// <summary>ARC-UI-3041: the overlays the shop's barter frame takes from the kit's body, or null.</summary>
@@ -110,31 +96,14 @@ public partial class AreaMainMenuPanel : CanvasLayer
     internal void SetShopBarterBackground(int art) => _shopArt.SetBarterBackground(art);
     /// <summary>ARC-UI-068: a press in the new-character art not on the name field.</summary>
     public event Action? PressedOutsideName;
-    /// <summary>The diagnostic window is shown (ARC-UI-066: the browser's, when its art is not drawn).</summary>
-    internal bool PanelVisibleForSelfTest => Visible && _panel.Visible;
-    internal string ArtNoteForSelfTest => _artNote.Text;
-    internal AreaArtParagraph ArtNoteViewForSelfTest => _artNote;
     /// <summary>ARC-UI-3120: the message log the editor's and the shop's bottom message window draws (the menu's own: its entries go with the window).</summary>
     public AreaMessageLog MessageLog { get; } = new();
-    /// <summary>ARC-UI-3120: the message window's view (for the self-tests): shown while the editor or the opening shop is drawn in the original's look.</summary>
-    internal AreaMessageLogView MessageViewForSelfTest => _messageView;
     internal bool MessageWindowShownForSelfTest => Visible && _messageHost.IsVisibleInTree();
-    /// <summary>ARC-UI-013: the options window's controls as "label: value" (ARC-UI-061: the art's when it draws them).</summary>
-    internal IReadOnlyList<string> ControlsForSelfTest => _optionsArt ? _art.ControlsForSelfTest : _controls.Visible
-        ? _controls.GetChildren().OfType<HBoxContainer>().Select(row => row.GetChildren().OfType<Label>().ToArray()).Select(labels => $"{labels[0].Text}: {labels[1].Text}").ToArray() : [];
     internal void ChangeForSelfTest(int index, int direction) => OptionChangeRequested?.Invoke(index, direction);
-    internal void PressForSelfTest(int index) => ButtonPressed?.Invoke(index);
-    /// <summary>ARC-UI-030: the new-character window's rows as "label: value", then the background text.</summary>
-    internal IReadOnlyList<string> CreationForSelfTest => _creation.Visible
-        ? [.. _creation.GetChildren().OfType<HBoxContainer>().Where(row => row.Name.ToString().StartsWith("Creation", StringComparison.Ordinal))
-            .Select(row => row.GetChildren().OfType<Label>().ToArray())
-            .Select(labels => $"{labels[0].Text}: {(labels.Length > 1 ? labels[1].Text : NameFieldText)}"), _creationText.Text] : [];
-    private string NameFieldText => _creation.GetNodeOrNull<Button>("CreationName/Field")?.Text ?? "";
+    internal string NameFieldText => _creation.GetNodeOrNull<Button>("CreationName/Field")?.Text ?? "";
     internal void NameClickForSelfTest() => NameClicked?.Invoke();
     internal void CreationPressForSelfTest(AreaNewCharacterButton button) => CreationPressed?.Invoke(button);
     internal void AcceptForSelfTest() => AcceptRequested?.Invoke();
-    /// <summary>ARC-UI-036: the opening shop's kit text (empty outside the shop).</summary>
-    internal string ShopForSelfTest => _shop.Visible ? _shopText.Text : "";
     /// <summary>ARC-UI-036: the opening shop's Accept (true) or Back.</summary>
     internal void ShopPressForSelfTest(bool accept) => (accept ? AcceptRequested : BackRequested)?.Invoke();
 
@@ -548,12 +517,9 @@ public partial class AreaMainMenuPanel : CanvasLayer
         else _sides.Clear();
     }
 
-    /// <summary>ARC-UI-2891: for the self-test: the black around the plate and whether it shows.</summary>
-    internal (SteamwovenColumnSidesView Sides, bool Shown) ColumnSidesForSelfTest => (_sides, _sides.Visible);
-
     private const int NoteScreenWidth = 800, NoteMargin = 24, NoteTop = 8;
     private static readonly (byte R, byte G, byte B) NoteColour = (224, 214, 190);
-    private bool _dockedBelow, _optionsArt;
+    internal bool _dockedBelow, _optionsArt;
 
     /// <summary>ARC-UI-2968: the original's text font (art 229) for the art menus' note; without it the note draws nothing.</summary>
     public void SetNoteFonts(AreaTextFonts? fonts) { _artNote.SetFonts(fonts); _messageView.SetFonts(fonts); }

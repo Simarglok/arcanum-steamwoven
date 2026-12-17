@@ -14,16 +14,14 @@ public partial class AreaQuitPanel : CanvasLayer
 {
     private ColorRect _veil = null!;
     private Control _screen = null!;
-    private AreaDialogBoxView _dialog = null!;
-    private PanelContainer _box = null!;
-    private Label _question = null!;
+    internal AreaDialogBoxView _dialog = null!;
+    internal PanelContainer _box = null!;
+    internal Label _question = null!;
 
     public event Action<bool>? AnswerRequested;
     /// <summary>True while the box asks.</summary>
     public bool Asking => Visible;
-    internal AreaDialogBoxView DialogForSelfTest => _dialog;
     internal bool InArt => Visible && _dialog.Visible;
-    internal string QuestionForSelfTest => _dialog.Visible ? _dialog.TextForSelfTest : _box.Visible ? _question.Text : "";
     /// <summary>The real answer wiring of a click (the diagnostic box's button, or the art box's pressed button).</summary>
     internal void PressForSelfTest(bool yes)
     {

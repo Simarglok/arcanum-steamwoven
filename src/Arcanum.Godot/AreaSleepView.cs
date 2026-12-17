@@ -13,10 +13,10 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaSleepView : Control
 {
-    private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
+    internal IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     private AreaArtFontFace? _font;
     private IReadOnlyList<string> _labels = [];
-    private readonly AreaSleepButtons _buttons = new();
+    internal readonly AreaSleepButtons _buttons = new();
     // ARC-UI-1200: the pack's frames and buttons are area-resampled at the window's own device scale (claimed at every draw).
     private AreaDeviceScale? _claim;
     private AreaDeviceScale Claim => _claim ??= new(this);
@@ -29,43 +29,11 @@ public partial class AreaSleepView : Control
     /// <summary>The window's art and font read and are set.</summary>
     public bool ArtSet => _font is not null && _art.ContainsKey(AreaSleepLayout.BackgroundArt) && _art.ContainsKey(AreaSleepLayout.ButtonArt);
     internal int RowCount => _labels.Count;
-    internal string LabelForSelfTest(int row) => _labels[row];
-    internal Rect2 WindowRectForSelfTest => new(GlobalPosition, Size * Scale);
-    internal Vector2 ButtonCentreForSelfTest(int row)
-    {
-        var (x, y) = AreaSleepLayout.ButtonAt(row);
-        var (width, height) = ButtonSize();
-        return GetGlobalTransform() * new Vector2(x + width / 2f, y + height / 2f);
-    }
-    internal int FrameForSelfTest(int row) => AreaGameBarLayout.Frame(_buttons.Look(row), ButtonFrames());
     /// <summary>ARC-UI-1200: the window's device scale (what its pack frames are resampled at) and its textures by art number, every frame (the native smoke).</summary>
     internal float DeviceScale() => Claim.Current();
-    internal IReadOnlyList<(int Art, HdInterfaceTexture Texture)> TexturesForSelfTest(IEnumerable<int> arts) =>
-        [.. arts.Where(_art.ContainsKey).SelectMany(number => _art[number].OfType<HdInterfaceTexture>().Select(texture => (number, texture)))];
     internal AreaSleepButtons Buttons => _buttons;
     /// <summary>The interface sounds the buttons asked for, newest last (self-test and smoke).</summary>
     internal List<int> SoundsForSelfTest { get; } = [];
-
-    /// <summary>A left click on a row's button as the pointer does it: it moves onto the button, presses and releases there (self-test and smoke).</summary>
-    internal void ClickForSelfTest(int row)
-    {
-        var (x, y) = AreaSleepLayout.ButtonAt(row);
-        var (width, height) = ButtonSize();
-        var at = new Vector2(x + width / 2f, y + height / 2f);
-        _GuiInput(new InputEventMouseMotion { Position = at });
-        _GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at });
-        _GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = at });
-    }
-
-    /// <summary>The pointer moves onto a row's button (self-test and smoke).</summary>
-    internal void HoverForSelfTest(int row)
-    {
-        var (x, y) = AreaSleepLayout.ButtonAt(row);
-        var (width, height) = ButtonSize();
-        _GuiInput(new InputEventMouseMotion { Position = new Vector2(x + width / 2f, y + height / 2f) });
-    }
-
-    internal int ButtonFramesForSelfTest => ButtonFrames();
 
     private void Sound(int id) { SoundsForSelfTest.Add(id); SoundRequested?.Invoke(id); }
 
@@ -141,9 +109,9 @@ public partial class AreaSleepView : Control
         return true;
     }
 
-    private int ButtonFrames() => _art.TryGetValue(AreaSleepLayout.ButtonArt, out var frames) ? Math.Max(1, frames.Length) : 1;
+    internal int ButtonFrames() => _art.TryGetValue(AreaSleepLayout.ButtonArt, out var frames) ? Math.Max(1, frames.Length) : 1;
 
-    private (int Width, int Height) ButtonSize() =>
+    internal (int Width, int Height) ButtonSize() =>
         _art.TryGetValue(AreaSleepLayout.ButtonArt, out var frames) && frames.Length > 0 ? (frames[0].GetWidth(), frames[0].GetHeight()) : (0, 0);
 
     private int? RowAt(Vector2 at)

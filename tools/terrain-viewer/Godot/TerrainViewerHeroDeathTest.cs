@@ -109,7 +109,7 @@ public partial class ViewerToolsApp
             Key(Godot.Key.Escape);
             Require(!MainMenuOpen && _heroDeath.Stage == AreaDeathStage.FadeOut, "Escape during the fade did nothing");
             TickHeroDeath(AreaHeroDeath.FadeTime / 2);
-            Require(_heroDeath.Stage == AreaDeathStage.SlideIn && _heroDeathPanel.PictureShown && _heroDeathPanel.PictureSizeForSelfTest == new Vector2I(800, 600)
+            Require(_heroDeath.Stage == AreaDeathStage.SlideIn && _heroDeathPanel.PictureShown && _heroDeathPanel.PictureSizeForSelfTest() == new Vector2I(800, 600)
                 && _heroDeathPanel.Veil == 1, "the death slide's picture is there under the black veil");
             TickHeroDeath(AreaHeroDeath.FadeTime);
             Require(_heroDeath.Stage == AreaDeathStage.Slide && _heroDeathPanel.Veil == 0 && voices == 1, "the slide faded in and its voice started");
@@ -202,10 +202,10 @@ public partial class ViewerToolsApp
             loads = _sceneLoadsForSelfTest;
             Require(DieToTheBox(game) == AreaDeathStage.Asking && _heroDeathPanel.Asking && _heroDeathPanel.Veil == 0 && _heroDeathPanel.PictureShown
                 && voicePlaying && !_heroDeathPanel.AsksInArt
-                && _heroDeathPanel.QuestionForSelfTest == AreaHeroDeath.LoadQuestion && _heroDeathPanel.SaveForSelfTest == "Auto-Save (quicksave)"
-                && _heroDeathPanel.ButtonsForSelfTest.SequenceEqual(["Yes  (Y)", "No  (N)"]) && _heroDeath.OfferedSave == saved,
+                && _heroDeathPanel.QuestionForSelfTest() == AreaHeroDeath.LoadQuestion && _heroDeathPanel.SaveForSelfTest() == "Auto-Save (quicksave)"
+                && _heroDeathPanel.ButtonsForSelfTest().SequenceEqual(["Yes  (Y)", "No  (N)"]) && _heroDeath.OfferedSave == saved,
                 "the box asks over the shown slide (the diagnostic box without game art) to load the hero's save: "
-                + string.Join("|", _heroDeathPanel.ButtonsForSelfTest) + " " + _heroDeathPanel.SaveForSelfTest);
+                + string.Join("|", _heroDeathPanel.ButtonsForSelfTest()) + " " + _heroDeathPanel.SaveForSelfTest());
             Key(Godot.Key.A, 'a');
             voicePlaying = false;
             TickHeroDeath(16);
@@ -227,7 +227,7 @@ public partial class ViewerToolsApp
             Require(DieToTheBox(game) == AreaDeathStage.Asking, "the box again");
             System.IO.File.WriteAllText(SaveLibrary.Slot(saved!).Path, "{");
             Key(Godot.Key.Enter);
-            Require(_heroDeath.Stage == AreaDeathStage.Asking && _heroDeath.LoadRefusal is { Length: > 0 } && _heroDeathPanel.NoticeForSelfTest == _heroDeath.LoadRefusal
+            Require(_heroDeath.Stage == AreaDeathStage.Asking && _heroDeath.LoadRefusal is { Length: > 0 } && _heroDeathPanel.NoticeForSelfTest() == _heroDeath.LoadRefusal
                 && ReferenceEquals(game, _areaSession), "Return on a corrupt save keeps the box with why: " + _heroDeath.LoadRefusal);
             Key(Godot.Key.Escape);
             Require(_heroDeath.Stage == AreaDeathStage.SlideOut && !_heroDeathPanel.Asking, "Escape: the slide fades out");

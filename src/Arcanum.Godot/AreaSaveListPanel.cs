@@ -17,11 +17,11 @@ public partial class AreaSaveListPanel : CanvasLayer
 {
     private PanelContainer _panel = null!;
     private Label _header = null!;
-    private ItemList _rows = null!;
+    internal ItemList _rows = null!;
     private LineEdit _description = null!;
     private Label _detail = null!;
-    private TextureRect _preview = null!;
-    private Label _notice = null!;
+    internal TextureRect _preview = null!;
+    internal Label _notice = null!;
     private Button _confirm = null!;
     private Button _delete = null!;
     private Button _close = null!;
@@ -31,19 +31,19 @@ public partial class AreaSaveListPanel : CanvasLayer
     // original's dialog box, on the plate (children of the art view, so on its scale); the Labels and Buttons above only hold the state
     // (and are the diagnostic window's). ARC-UI-3503: the box is the original's bottom message window, which shows a button's hint
     // (MW32); the selected save's details show in the preview, as the original's.
-    private AreaArtParagraph _noticeArt = null!;
+    internal AreaArtParagraph _noticeArt = null!;
     private Control _messageHost = null!;
-    private AreaMessageLogView _messageView = null!;
+    internal AreaMessageLogView _messageView = null!;
     private readonly AreaMessageLog _messageLog = new();
-    private AreaDialogBoxView _dialog = null!;
+    internal AreaDialogBoxView _dialog = null!;
     private AreaTextFonts? _fonts;
     private static readonly (byte R, byte G, byte B) NoticeColour = (255, 153, 102);
     private const int BoxLeft = 208, BoxTop = AreaSaveListArtLayout.BottomStripTop + 49, BoxWidth = 384, BoxHeight = AreaSaveListArtLayout.ScreenHeight - BoxTop - 3;
     private HBoxContainer _buttons = null!;
     private Control _body = null!;
     private Control _contents = null!;
-    private AreaSaveListArtView _art = null!;
-    private SteamwovenColumnSidesView _sides = null!;
+    internal AreaSaveListArtView _art = null!;
+    internal SteamwovenColumnSidesView _sides = null!;
     private StyleBoxFlat _panelStyle = null!;
     private string _newSaveLabel = AreaSaveListArtContent.ProjectNewSaveLabel;
     private IReadOnlyDictionary<int, string> _storyTexts = new Dictionary<int, string>();
@@ -64,20 +64,8 @@ public partial class AreaSaveListPanel : CanvasLayer
     public Func<int, Texture2D?>? PortraitSource { get; set; }
     /// <summary>True while the window shows the original's look.</summary>
     public bool ArtMode => IsOpen && _art.Visible;
-    internal AreaSaveListArtView ArtForSelfTest => _art;
-    /// <summary>ARC-UI-2891: for the self-test: the column's surroundings of the list.</summary>
-    internal SteamwovenColumnSidesView ColumnSidesForSelfTest => _sides;
-    /// <summary>ARC-UI-3503: the button's hint the message window shows now ("" none).</summary>
-    internal string HintForSelfTest => _art.Visible ? _messageView.HoverTextForSelfTest : "";
-    /// <summary>ARC-UI-2968: the notice as the original's look shows it (the dialog box's text while a question is open).</summary>
-    internal string ArtNoticeForSelfTest => !_art.Visible ? "" : _dialog.Visible ? _dialog.TextForSelfTest : _noticeArt.Text;
-    internal AreaDialogBoxView DialogForSelfTest => _dialog;
-    internal AreaArtParagraph NoticeArtForSelfTest => _noticeArt;
     /// <summary>True while the description field has the keyboard (typed keys go to it, not to the list).</summary>
     public bool TypingDescription => IsOpen && _description.Visible && _description.HasFocus();
-    internal IReadOnlyList<string> RowsForSelfTest => Enumerable.Range(0, _rows.ItemCount).Select(_rows.GetItemText).ToArray();
-    internal bool PreviewShownForSelfTest => _preview.Texture is not null;
-    internal string NoticeForSelfTest => _notice.Text;
     internal void EmitRowActivatedForSelfTest(int row) => RowActivated?.Invoke(row);
     internal void EmitCloseRequestedForSelfTest() => CloseRequested?.Invoke();
 
