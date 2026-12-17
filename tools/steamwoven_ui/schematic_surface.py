@@ -13,6 +13,9 @@ Writes, only into an ignored `local/` folder:
 - `preview.schem_page.png`: sheet minus grid, what the page looks like without a record; for look captures only, never a kit part.
 - `surface.json`: hashes of the inputs and outputs and the measured numbers.
 
+The two layers also carry the discipline tabs' cast shadow of art 365 (ARC-UI-4352, `tab_shadow`); `schematic.py tab-shadow --masters DIR --out DIR` puts it into accepted masters
+without the generator's inputs.
+
 Needs numpy, scipy and Pillow (the private venv of `schematic.py`).
 """
 from __future__ import annotations
@@ -26,6 +29,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 import schematic_run
+import tab_kit
 
 K = 3.6                                        # master px per unit
 ZONE = (2880, 1440)
@@ -47,8 +51,93 @@ TONE_SIGMA = 10.0                              # units: the sheet's low frequenc
 LUMA = np.array([0.299, 0.587, 0.114])
 
 
+# ARC-UI-4352: the cast shadow of the eight discipline tabs, which art 365 paints into the window around them (right of the tabs and in the 5 unit gaps). The tabs' outline (tab_kit)
+# open to the left (the page's rail runs on), shifted right and down and blurred; offsets in units, strength the share of the light taken away. Fitted to art 365.
+TAB_AT = (707, 17, 45)                         # the first tab's corner and the pitch, window units (AreaSchematicWindowLayout.DisciplineTab)
+TAB_SHADOW = (8.5, 6.0, 1.0, 0.26)             # dx, dy, sigma, strength
+RAIL_END = TAB_AT[0] + tab_kit.LEFT_STRIP_U    # x, units: the tab part paints the page's rail up to here; beyond it the wood shows
+PAGE_FADE = (14, 17, 377, 380)                 # y, units: the page's own cast shadow beyond the rail gives way to the tabs' shadow over this column
+FIELD = 8                                      # samples per unit of the shadow field
+FIELD_X = (680, 770)
+
+
 class SurfaceError(Exception):
     """An input that cannot be used."""
+
+
+def tab_field() -> np.ndarray:
+    """The shadow (0 to strength) on a grid of FIELD samples per unit, rows from y 0 to 400 units, columns over FIELD_X."""
+    dx, dy, sigma, strength = TAB_SHADOW
+    x = FIELD_X[0] + (np.arange((FIELD_X[1] - FIELD_X[0]) * FIELD) + 0.5) / FIELD
+    y = (np.arange(400 * FIELD) + 0.5) / FIELD
+    mask = np.zeros((len(y), len(x)), bool)
+    xr = x - TAB_AT[0] - dx
+    bottom = np.minimum(tab_kit.UNITS[1], tab_kit.DIAG[0] + tab_kit.DIAG[1] * xr)
+    for tab in range(8):
+        yr = (y - TAB_AT[1] - TAB_AT[2] * tab - dy)[:, None]
+        mask |= (xr <= tab_kit.RIGHT_U) & (yr >= tab_kit.TOP_U) & (yr <= bottom)
+    return ndi.gaussian_filter(mask.astype(float), sigma * FIELD) * strength
+
+
+def part_field() -> np.ndarray:
+    """The shadow the eight tab parts themselves lay (black, under their paper) on the same grid as `tab_field`."""
+    face = np.asarray(tab_kit.shadow_alpha(), float)
+    x = FIELD_X[0] + (np.arange((FIELD_X[1] - FIELD_X[0]) * FIELD) + 0.5) / FIELD
+    y = (np.arange(400 * FIELD) + 0.5) / FIELD
+    out = np.zeros((len(y), len(x)))
+    for tab in range(8):
+        column = (x - TAB_AT[0] + tab_kit.EXT_U) * tab_kit.PPU_X - 0.5
+        row = (y - TAB_AT[1] - TAB_AT[2] * tab + tab_kit.V_EXT_U) * tab_kit.PPU_Y - 0.5
+        out = np.maximum(out, ndi.map_coordinates(face, np.meshgrid(row, column, indexing="ij"), order=1, mode="constant"))
+    return out
+
+
+def sample(field: np.ndarray, shape: tuple[int, int], at: tuple[int, int] = (0, 0)) -> np.ndarray:
+    """`field` at the pixel centres of a K px per unit image whose corner is at `at` (window units)."""
+    x = at[0] + (np.arange(shape[1]) + 0.5) / K
+    y = at[1] + (np.arange(shape[0]) + 0.5) / K
+    rows, columns = np.meshgrid(y * FIELD - 0.5, (x - FIELD_X[0]) * FIELD - 0.5, indexing="ij")
+    return ndi.map_coordinates(field, [rows, columns], order=1, mode="constant")
+
+
+def tab_shadow(surface: np.ndarray, sheet: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(the background with the tabs' cast shadow, the page sheet without its own shadow beyond the rail). The background darkens so that, under the tab parts' own shadow,
+    the two together take `tab_field` of the light; the sheet's pure shadow (dark, see-through pixels) right of the rail goes, else it lies over this as a second, stronger one."""
+    target, parts = tab_field(), part_field()
+    share = sample(np.clip(1 - (1 - target) / np.maximum(1 - parts, 1e-3), 0, 1), surface.shape[:2])
+    shaded = surface.copy()
+    shaded[..., :3] = np.rint(surface[..., :3] * (1 - share[..., None]))
+    height, width = sheet.shape[:2]
+    x = PAGE_AT[0] + (np.arange(width) + 0.5) / K
+    y = PAGE_AT[1] + (np.arange(height) + 0.5) / K
+    wx = np.clip((x - (RAIL_END - 0.5)) / 0.5, 0, 1)
+    wy = np.clip(np.minimum((y - PAGE_FADE[0]) / (PAGE_FADE[1] - PAGE_FADE[0]), (PAGE_FADE[3] - y) / (PAGE_FADE[3] - PAGE_FADE[2])), 0, 1)
+    pure = sheet[..., :3] @ LUMA < 60
+    page = sheet.copy()
+    page[..., 3] = np.rint(sheet[..., 3] * (1 - pure * wx[None, :] * wy[:, None]))
+    return shaded, page
+
+
+def shade_masters(masters: Path, out: Path, known: tuple[str, ...] = ()) -> dict:
+    """`tab_shadow` on an accepted background and sheet; `known` holds hashes of results this tool already wrote, which are refused (a second pass would darken twice)."""
+    names = ("backdrop.schematic_base.png", "fixture.schem_paper.png")
+    paths = [masters / name for name in names]
+    for path in paths:
+        if not path.is_file():
+            raise SurfaceError(f"{path} not found")
+        if sha256(path) in known:
+            raise SurfaceError(f"{path} already carries the tabs' shadow")
+    if out.resolve() == masters.resolve():
+        raise SurfaceError("the output folder must not be the masters folder")
+    arrays = [np.asarray(Image.open(path).convert("RGBA"), float) for path in paths]
+    results = tab_shadow(*arrays)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, array in zip(names, results):
+        save(array, out / name)
+    record = {"schema": "steamwoven-schematic-tab-shadow/1", "shadow": list(TAB_SHADOW), "inputs": {p.name: sha256(p) for p in paths},
+              "outputs": {name: sha256(out / name) for name in names}}
+    (out / "tab_shadow.json").write_text(json.dumps(record, indent=1) + "\n")
+    return record
 
 
 def sha256(path: Path) -> str:
@@ -315,6 +404,7 @@ def build(wood: Path, drawn_paper: Path, local_root: Path, out: Path, tone_of: s
     surface, wood_numbers = backdrop(Image.open(wood), window, frame[..., 3], kit_screen(local_root))
     sheet, sheet_mask, paper_numbers = paper(Image.open(drawn_paper), np.asarray(Image.open(accepted).convert("RGBA")), page, tone_of)
     grid, grid_numbers = grid_layer(page, sheet_mask)
+    surface, sheet = tab_shadow(surface, sheet)
     out.mkdir(parents=True, exist_ok=True)
     files = {"backdrop.schematic_base.png": surface, "fixture.schem_paper.png": sheet, "grid.schematic.png": grid,
              "preview.schem_page.png": subtract(sheet, grid)}
