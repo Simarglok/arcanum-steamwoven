@@ -113,14 +113,19 @@ public partial class TerrainViewerApp
     private void PreviewHoverCost(AreaHoverAction action, AreaObjectKey? key, Vector2? screen)
     {
         if (!InTurnBasedRound) return;
-        var row = action != AreaHoverAction.Walk && key is { } hit && _hoverIndex is { } index && index.Contains(hit) ? index.Row(hit) : null;
+        CellCoord? target = null;
+        if (action != AreaHoverAction.Walk && key is { } hit && _hoverIndex is { } index && index.Contains(hit) && index.Row(hit) is { WorldX: not null, WorldY: not null } row)
+        {
+            var at2 = LiveWorldCell(row);
+            target = new(checked((int)at2.X), checked((int)at2.Y));
+        }
         CellCoord? pointed = null;
         if (action == AreaHoverAction.Walk && screen is { } at && _canvas is not null)
         {
             var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * at;
             pointed = AreaCellPicking.Pick(new(chart.X, chart.Y));
         }
-        HeroCombat.PreviewHover(action, row, pointed, _alwaysRunOption);
+        HeroCombat.PreviewHover(action, target, pointed, _alwaysRunOption);
     }
 
     internal AreaCombatHud? CombatHudForSelfTest => _combatHud;
