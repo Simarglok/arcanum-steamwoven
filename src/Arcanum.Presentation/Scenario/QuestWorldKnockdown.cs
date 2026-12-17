@@ -82,8 +82,8 @@ public sealed partial class QuestWorld
         public bool ViolenceFilter => world._ai?.ViolenceFilter == true;
         public GoalRun? DownRun => world.Actions.Runs.DownRun;
         public (int Animation, int Frame)? HeroArt => world._ai?.ArtOf(AiSchedulerRules.Pc);
-        public bool InTurnBasedRound => false; // the kit starts no turn-based round
-        public bool ChargeGetUp(int actionPoints) => true;
+        public bool InTurnBasedRound => world._round?.InRound == true;
+        public bool ChargeGetUp(int actionPoints) => world._round?.ChargeAction(actionPoints, "get up") ?? true;
         public void StopHeroForKnockdown() { Stops++; world.Actions.StopRoute("HERO_DOWN"); }
         public void ClearHeroArt() => world._ai?.ClearHeroArt();
         public void Log(string line) => world.Note(new("knockdown", "pc", line));

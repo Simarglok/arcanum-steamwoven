@@ -354,7 +354,7 @@ public sealed partial class QuestWorld : IDisposable
         _ai?.Retire();
         var map = Area.Snapshot.RuntimeMap;
         // The host is the world's before its first ticks are scheduled, as the old build had it.
-        var host = AreaAiAssembly.Host(Session, scene, Events, new AreaCombatWorld(map, () => [], _ => null), map);
+        var host = AreaAiAssembly.Host(Session, scene, Events, _round is null ? new AreaCombatWorld(map, () => [], _ => null) : RoundWorld(), map);
         _aiSlot.Built(host, AiStamp(), Area);
         WireAi(host);
         host.ScheduleTicks();
@@ -366,7 +366,7 @@ public sealed partial class QuestWorld : IDisposable
         var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         // ARC-SCRIPT-4323: the scene's common providers and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay.
-        var scene = WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat))))));
+        var scene = WithRound(WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiAssembly.Scene(new KitAiSceneLive(this), Session, MapNumber, Chart, Steps, npcs, [], Combat)))))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
         return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
@@ -407,6 +407,7 @@ public sealed partial class QuestWorld : IDisposable
         {
             var report = Driver.Tick(_hostMs += 50, menuOpen: false);
             GoalStepsRun += report.GoalSteps.Count; GoalStepsRefused += report.GoalStepsRefused; GoalStepsUnhandled += report.GoalStepsUnhandled;
+            _round?.Frame(); // the viewer's ProcessTurnBasedRound, before the hero moves
             Actions.Frame(++FrameCount);
             _itemAim?.ProcessPending(); // the viewer's frame safe point of the item use goals (ARC-DEV-4455)
             // The viewer's AreaAiHostNow (asked at each use): a changed set of companions builds the AI host again, lazily, on the next use after the group was bound again (CompanionsChanged).

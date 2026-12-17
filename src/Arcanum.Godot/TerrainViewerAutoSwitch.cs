@@ -19,9 +19,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private protected string? HeroWeaponWornOut(SessionAttackWearResult? wear, AreaObjectRecord struck, bool magneticInversion)
     {
-        if (!_gameSettings.AutoSwitchWeapons || wear is null) return null;
-        if (!wear.Steps.Any(step => step is { Kind: SessionWearStepKind.AttackerWeapon, Skip: SessionWearSkip.None, Item.Break: not Arcanum.Simulation.Items.ItemBreakStep.None })) return null;
-        return HeroWieldBest("wear", struck, magneticInversion);
+        return AreaHeroAutoSwitch.WornOut(_gameSettings.AutoSwitchWeapons, wear) ? HeroWieldBest("wear", struck, magneticInversion) : null;
     }
 
     /// <summary>
@@ -29,7 +27,7 @@ public partial class TerrainViewerApp
     /// 0) wields the best weapon for the struck object when the setting is on. Returns the entity wielded, or null.
     /// </summary>
     private protected string? HeroOutOfAmmunition(AttackRefusal? refusal, AreaObjectRecord? struck, bool magneticInversion) =>
-        _gameSettings.AutoSwitchWeapons && refusal == AttackRefusal.OutOfAmmunition ? HeroWieldBest("no-ammunition", struck, magneticInversion) : null;
+        AreaHeroAutoSwitch.OutOfAmmunition(_gameSettings.AutoSwitchWeapons, refusal) ? HeroWieldBest("no-ammunition", struck, magneticInversion) : null;
 
     /// <summary>
     /// ARC-COMBAT-2698 (0x4B3170, 0x4B83E0): the hero's throw of a weapon the ammunition check refused (<see cref="SessionHeroThrowResult.AmmunitionShort"/>) runs the same auto switch as an attack the check refused,
@@ -44,13 +42,14 @@ public partial class TerrainViewerApp
     /// the hero still holds, with the attacker as the hint for the choice. Returns the entity wielded, or null.
     /// </summary>
     private protected string? HeroWeaponLostToStrike(SessionAttackResult result, AreaObjectRecord? attacker, bool magneticInversion) =>
-        _gameSettings.AutoSwitchWeapons && AreaHeroWeaponLoss.TookStruckWeapon(result.Recipient, result.Criticals, result.Wear) ? HeroWieldBest("struck", attacker, magneticInversion) : null;
+        AreaHeroAutoSwitch.LostToStrike(_gameSettings.AutoSwitchWeapons, result) ? HeroWieldBest("struck", attacker, magneticInversion) : null;
 
     private string? HeroWieldBest(string why, AreaObjectRecord? hint, bool magneticInversion)
     {
         if (_areaSession is not { } owner || _inventoryHost is not { } host) return null;
-        SessionWieldTarget? target = hint is not null && _worldActor.Session is AreaGridSession session && session.Chart.ToWorld(session.State.CommittedCell) is var cell
-            ? new SessionWieldTarget(checked((int)Chebyshev(hint, (cell.X, cell.Y))), magneticInversion) : null;
+        (long X, long Y)? cell = null;
+        if (_worldActor.Session is AreaGridSession session && session.Chart.ToWorld(session.State.CommittedCell) is var at) cell = (at.X, at.Y);
+        var target = AreaHeroAutoSwitch.Target(hint is null ? null : LiveWorldCell(hint), cell, magneticInversion);
         var result = owner.WieldBestWeapon(owner.Version, entity => host.Wearable(owner, entity, _areaKitWear), (_, _) => true, host.InsertCheck, target, host.ItemScripts(owner));
         var wielded = result.Steps.FirstOrDefault(step => step.Wielded is not null)?.Wielded;
         ShowEquipBest(result);

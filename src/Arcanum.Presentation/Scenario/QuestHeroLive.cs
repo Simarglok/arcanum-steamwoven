@@ -159,7 +159,14 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public bool StickHeld => false;
     public bool Attacking => false;
     public bool SpellGoal => false;
-    public bool StepUnpaid { get; set; }
+    /// <summary>ARC-DEV-4726: the round host once a scenario asked for it; it holds whether the last step was unpaid.</summary>
+    internal Func<AreaHeroCombatHost?>? Round { get; set; }
+    private bool _stepUnpaid;
+    public bool StepUnpaid
+    {
+        get => Round?.Invoke()?.StepUnpaid ?? _stepUnpaid;
+        set { if (Round?.Invoke() is { } round) round.StepUnpaid = value; else _stepUnpaid = value; }
+    }
     public HeroInputOptions Options() => new(false, false);
     public void Log(string line) { }
     public void CancelApproaches(string why) { }

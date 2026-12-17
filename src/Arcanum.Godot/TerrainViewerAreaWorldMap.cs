@@ -155,7 +155,7 @@ public partial class TerrainViewerApp
         // the hero leaves only once this viewer's own refusals below (the loaded data, the start map, a pending transfer, a moving actor) have let the open through.
         if (HeroInCombatMode && !_areaSession!.QueryCanExitCombatMode(CombatExitFacts()))
         {
-            _worldMapStatus = $"the world map cannot be opened: {Refusal(SessionCombatModeRefusal.UnderAttack)} (message 600)";
+            _worldMapStatus = $"the world map cannot be opened: {AreaHeroCombatHost.Refusal(SessionCombatModeRefusal.UnderAttack)} (message 600)";
             GD.Print("ARC-UI-1940 world map refused under attack (message 600)");
             RefreshAreaStatus();
             return;
