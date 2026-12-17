@@ -164,10 +164,10 @@ public sealed partial class QuestWorld
     /// The hero's cast at a target through the cast host (the viewer's <c>CastSpell</c>): a script's cast (<paramref name="byScript"/>, free and resistable) or the hero's own with the cost tests. A started run's goal
     /// starts, then the run is released, or its missile leaves the hero's tile when the spell has one, and the goal ends.
     /// </summary>
-    public QuestCast HeroCast(int spell, string? target, SpellLocation tile, string? item = null, bool byScript = false)
+    public QuestCast HeroCast(int spell, string? target, SpellLocation tile, string? item = null, bool byScript = false, bool free = true, bool unresistable = false)
     {
         var caster = SpellCaster;
-        var attempt = byScript ? caster.CastByScript(SessionSpellCaster.Hero, spell, target!, true, false) : caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item);
+        var attempt = byScript ? caster.CastByScript(SessionSpellCaster.Hero, spell, target!, free, unresistable) : caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item);
         if (attempt.Outcome != SpellCastAttemptOutcome.Started || attempt.RunId is not { } run)
             return new(false, null, $"{attempt.Outcome} {attempt.Message} {attempt.Run?.Creation?.Check} {attempt.Run?.Failure}");
         var start = caster.StartGoal(run, SpellCombatWorld());

@@ -82,6 +82,17 @@ public static class AreaLogbook
             $"{(texts.QuestDescriptionsLoaded ? "" : " (no quest table)")}, rumor texts {texts.Rumors?.Count ?? 0}/{texts.RumorsLow?.Count ?? 0}");
     }
 
+    /// <summary>ARC-SCRIPT-1165: the effect rule of a blessing or curse number: the number's effect in <paramref name="texts"/>' table, resolved by the module's effect <paramref name="rules"/> (an effect without a
+    /// rule changes nothing); null when the texts or rules are not loaded or the number has no effect. The viewer's use-script and dialog hosts and the quest kit's call it.</summary>
+    public static SessionEffectDefinition? BlessingEffect(LogbookTexts? texts, Func<int, EffectRule?>? rules, SessionBlessingKind kind, int number)
+    {
+        if (texts is null || rules is null) return null;
+        var table = kind == SessionBlessingKind.Blessing ? texts.Blessings : texts.Curses;
+        if (table is null || BlessingRules.EffectOf(table, number).Effect is not { } effect) return null;
+        try { return rules(effect) is { } rule ? SessionEffectDefinition.FromRule(rule) : new SessionEffectDefinition(effect, []); }
+        catch (ArgumentException) { return null; }
+    }
+
     /// <summary>Whether the logbook opens for this session, without building it.</summary>
     public static AreaLogbookRefusal Refusal(GameSessionOwner session)
     {
