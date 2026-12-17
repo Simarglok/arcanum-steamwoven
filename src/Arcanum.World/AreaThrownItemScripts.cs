@@ -54,6 +54,17 @@ public sealed record AreaThrownItemRun(AreaThrownItemOutcome Outcome, int Point,
 /// </summary>
 public sealed class AreaThrownItemScripts
 {
+    /// <summary>The NPCs of the shown map that stand within <paramref name="reach"/> tiles of <paramref name="tile"/> on both axes, as the AI host places them (the map NPCs, the created critters and the followers):
+    /// the <see cref="AreaThrownItemWorld.CrittersNear"/> of the viewer and the quest kit.</summary>
+    public static IReadOnlyList<string> CrittersNear(AreaAiHost? ai, CellCoord tile, int reach)
+    {
+        if (ai is null) return [];
+        var near = new List<string>();
+        foreach (var entity in ai.Scene.Npcs.Select(npc => npc.Entity).Concat(ai.Scene.Followers?.Npcs.Select(npc => npc.Entity) ?? []).Distinct(StringComparer.Ordinal))
+            if (ai.Tile(entity) is { } at && Math.Abs((long)at.X - tile.X) <= reach && Math.Abs((long)at.Y - tile.Y) <= reach) near.Add(entity);
+        return near;
+    }
+
     /// <summary>The commands a thrown item's script may use: <see cref="ScrAdmissionSet.S1"/> (control flow, the returns, local flags and counters, arithmetic, global flags and story state), transform (40), force follow (21) and
     /// attack (36), call script (7), call script ex (81) and change script (99) (ARC-SCRIPT-3658, ledger TZ11–TZ15; a called script runs under this set too), the actions whose effects the use host applies (<see cref="ScrEffectApplier.HostEffectActions"/>), the single-object focus kinds and everyone or anyone in the vicinity.</summary>
     public static ScrAdmissionSet Admission { get; } = new("S33-thrown-item", ScrAdmissionSet.S1.Conditions,
