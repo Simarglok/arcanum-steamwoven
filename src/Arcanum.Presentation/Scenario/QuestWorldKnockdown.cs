@@ -24,11 +24,21 @@ public sealed partial class QuestWorld
         if (_knockdownLive is null)
         {
             _knockdownLive = new(this);
-            Actions.Knockdown = new(_knockdownLive);
-            Actions.HeroStun = run => _ai?.StepHeroStun(run);
+            WireHeroBody();
         }
         _knockdownLive.Profile = profile;
         return Actions.Knockdown!;
+    }
+
+    // The hero's knockdown and fidgets over the body of the moment: asked once, and again for the body a load builds.
+    private void WireHeroBody()
+    {
+        if (_knockdownLive is not null)
+        {
+            Actions.Knockdown = new(_knockdownLive);
+            Actions.HeroStun = run => _ai?.StepHeroStun(run);
+        }
+        WireFidgets();
     }
 
     private static DatArchive ArtArchive(string path) => DatArchive.Open(path, new DatReaderOptions { MaxArchiveBytes = 536870912, MaxStoredEntryBytes = 1048576, MaxDecodedEntryBytes = 1048576 });
@@ -58,10 +68,11 @@ public sealed partial class QuestWorld
     public int HeroStops => _knockdownLive?.Stops ?? 0;
 
     // The viewer's NpcAnimationClip: the hero's stun from its body's ART (only after a knockdown was asked for), an NPC's poses read from its body's visual; null ends the goal at once.
-    private AreaAiScene WithKnockdown(AreaAiScene scene) => scene with { AnimationClip = StunClip };
+    private AreaAiScene WithKnockdown(AreaAiScene scene) => scene with { AnimationClip = StunClip, HeroIdle = _fidgets is null ? scene.HeroIdle : HeroIdle };
 
     private AiAnimationClip? StunClip(string entity, int animation)
     {
+        if (_fidgets is not null && animation == TimedFidgetRules.StandAnimation) return FidgetStandClip(entity);
         if (entity == AiSchedulerRules.Pc) return _knockdownLive is not null && animation == AreaFallenPoses.Stunned && _knockdownLive.Profile.Stunned is { } own ? new(own.FramesPerGroup, own.RawFramesPerSecond) : null;
         // ARC-DEV-4742: an NPC's fall, get-up, stun and death poses time its knockdown as in the viewer (a critical miss can knock the attacker down).
         if (animation is not (AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg))) return null;

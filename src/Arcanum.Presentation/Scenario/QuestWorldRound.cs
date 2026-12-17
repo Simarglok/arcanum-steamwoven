@@ -48,9 +48,6 @@ public sealed partial class QuestWorld
         return Actions.Requests.Apply(new WalkRequest(Chart.ToChart(new(cell.X, cell.Y)), false)).Outcome;
     }
 
-    /// <summary>The viewer's right release over the world cell <paramref name="pointer"/>, with nothing armed and input open.</summary>
-    public void RightRelease(CellCoord pointer) => (_round ?? throw new InvalidOperationException("QUEST_NO_ROUND")).RightRelease(Chart.ToChart(new(pointer.X, pointer.Y)));
-
     /// <summary>The session destroyed or switched off the NPC <paramref name="entity"/>, so no round counts it.</summary>
     public bool Removed(string entity) => Map.TryGetRow(entity, out var row) && PcOverlay.IsRemoved(row.Key);
 

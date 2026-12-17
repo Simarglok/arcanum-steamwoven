@@ -364,31 +364,25 @@ public sealed class AreaHeroCombatHost
     }
 
     /// <summary>
-    /// ARC-COMBAT-022: the game view's mouse right release (the original's 0x54DE50, subtype 3, ledger RR1–RR4) once the host's own guards (who owns input, an armed targeting) let it through,
-    /// and only on the hero's own turn-based subturn: an idle, active hero standing in combat mode toggles it, which leaves
-    /// through the exit gate (refused with "cannot leave combat mode when under attack", the original's message 24); out of combat
-    /// mode an idle concealed hero stops prowling. A walking, attacking or casting hero keeps its mode. The release never enters
-    /// combat mode. Then (ARC-DEV-145, RR5) the hero's runs are interrupted at level 3 and it turns toward the <paramref name="pointer"/>.
+    /// ARC-COMBAT-022: the game view's mouse right release once the host's own guards (who owns input, an armed targeting) let it through: <see cref="AreaRightRelease"/> with this hero's toggle,
+    /// concealment and tail toward the <paramref name="pointer"/>.
     /// </summary>
-    public void RightRelease(CellCoord? pointer)
+    public AreaRightReleaseResult? RightRelease(CellCoord? pointer)
     {
-        if (_live.Session is not { } session || session.QueryHeroLife() is not { } life) return;
-        if (session.QueryCombatRound() is { } round && !round.Actor.IsHero) return;
-        // A held fidget does not count as animating: the original toggles when the first run is the fidget or there is no main run (ARC-COMBAT-4100).
-        var action = RealTimeCombatRules.RightRelease(new(life.Status.IsActive, _live.Lying, HeroInCombatMode, session.IsConcealed(SessionCombatant.Hero),
-            Animating: !HeroIdle, Fidgeting: _live.Fidgeting));
-        _live.Log($"ARC-COMBAT-022 right-release action={action}");
-        if (action == RightReleaseAction.ToggleCombatMode) ToggleCombatMode();
-        else if (action == RightReleaseAction.LeaveConcealment)
-        {
-            var result = session.ToggleHeroConcealment(session.Version);
-            _live.ConcealmentLeft(result.Disposition == GameSessionDisposition.Rejected ? result.Failure : null);
-        }
-        // ARC-DEV-145 (RR5, GT101): then, in both cases, the hero's runs are interrupted at level 3, its idle fidget restarts (ARC-COMBAT-4100) and it turns toward the pointer: over a held
-        // fidget the facing is written at once, without one goal 53 turns.
-        var stop = _live.StopHero(pointer);
+        if (_live.Session is not { } session) return null;
+        var released = AreaRightRelease.Apply(session, _live.Lying, HeroIdle, _live.Fidgeting,
+            action => _live.Log($"ARC-COMBAT-022 right-release action={action}"), ToggleCombatMode,
+            () =>
+            {
+                var result = session.ToggleHeroConcealment(session.Version);
+                _live.ConcealmentLeft(result.Disposition == GameSessionDisposition.Rejected ? result.Failure : null);
+            },
+            // Over a held fidget the facing is written at once, without one goal 53 turns.
+            () => _live.StopHero(pointer));
+        if (released is not { Tail: var stop }) return released;
         _live.Log($"ARC-DEV-145 right-release tail outcome={stop.Outcome} verdict={stop.Verdict} rotation={stop.Rotation?.ToString() ?? "none"} written={stop.FacingWritten}");
         _live.Refresh();
+        return released;
     }
 
     public static string Refusal(SessionCombatModeRefusal refusal) => refusal switch

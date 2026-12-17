@@ -37,6 +37,13 @@ public static class SessionSoundCues
         return new(fields.SoundEffect, fields.Material, SoundCueRules.ItemWeight(fields.Type, item.Weight, ammoUnits ?? item.AmmoQuantity ?? 0, magic), item.UnknownDescription);
     }
 
+    /// <summary>The hero's sound fields: its prototype's (<paramref name="prototype"/>, null when unread), with the sound base of its race and gender; without a hero, a bare PC.</summary>
+    public static ObjectSoundFields Hero(SessionHeroState? hero, ObjectSoundFields? prototype)
+    {
+        var none = new ObjectSoundFields(SoundCueRules.PcType, -1, 0, 4, 0, 0);
+        return hero is null ? none : (prototype ?? none) with { SoundEffect = SoundCueRules.PcSoundBase(hero.Race, hero.Gender) };
+    }
+
     /// <summary>A critter's sound facts; <paramref name="tileSound"/> is the class of the ground tile under it
     /// (<see cref="TileSoundTable.SoundClass"/>), needed for footsteps only.</summary>
     public static SoundCritter Critter(ObjectSoundFields fields, int? tileSound = null)

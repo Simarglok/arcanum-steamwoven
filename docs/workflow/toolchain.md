@@ -1401,7 +1401,7 @@ on each later step, so `./arcanum run` keeps the command's output out of it by d
   `Godot.DisposablesTracker.UnregisterDisposable` after a fatal `System.AccessViolationException`), as `handle_crash:
   Program crashed with signal 11` and exit `-6`. It was seen once in a `pr --auto` run on the cave stage (#2405 merge,
   2026-11-16), then reproduced: the cave stage (`./arcanum smoke map "crash site cave" --stages tile-ghost,route-barrel,
-  grenade`; `route-barrel` is retired since ARC-DEV-4551) alone passed 10 of 10, and with four such loops running at once it crashed in 5 of 16 runs, then in 3 of
+  grenade`; `route-barrel` is retired since ARC-DEV-4551, `grenade` since ARC-DEV-4754) alone passed 10 of 10, and with four such loops running at once it crashed in 5 of 16 runs, then in 3 of
   16 and 3 of 10 in later batches (at different points of the stage, from 26 s to 80 s in; the stage's checks are not at
   fault). The line `The caller thread can't call the function propagate_notification() on this node` that precedes the
   crash comes from the engine's crash handler (the crash handler line follows it in every such log, and the backtrace of the crashing
@@ -1615,6 +1615,8 @@ checkout, never git.
   other pixel is the exact area average of the master pixels it covers in integer weights, taken in linear light (16-bit table) with premultiplied alpha, so no dark fringe and no
   colour from transparent pixels; a fully transparent result has colour 0 (not at x1, which is the master unchanged). Two runs give identical bytes. Speed: pure Python, under a minute for all four sets of one 2880 x 2160 master (a full-screen plate); a
   second bake reuses what is unchanged.
+- **A part's own step picture** (ARC-UI-4405): `masters/steps/<step>/<part id>.png` at exactly the baked size, with `<part id>.json` beside it (`{"master_sha256": ..., "bake_version": ...}`), replaces the area average for that step; files under `steps/` are not masters (copy and back them up with the masters). A picture of another master or bake version, of another size or without its record is an error, and a changed or removed picture is rebaked and counts as not installed until it is. Only `hardware_kit.py rule` writes them (the whole lens rings' grain).
+- **Delivering the lens rings' grain** (ARC-UI-4405): the pictures are local, so merging the code changes no kit. After the merge, from the merged code, with a copy of the two masters, their provenance and the six baked files kept as a backup: `python3 -B tools/steamwoven_ui/hardware_kit.py rule --only hardware.lens_ring,hardware.lens_ring_filled` (both rings; the masters stay the same bytes), then `python3 -B tools/steamwoven_ui/kit_install.py`, then `python3 -B tools/steamwoven_ui/ring_grain.py delivered`, which passes only when both rings' manifest entries at x2-3, x1-2 and x1-3 carry `step_picture_sha256`. Without the `rule` step `kit_install.py` passes and the rings stay the plain area average. `ring_grain.py measure MASTER STEP...` gives the grain per quarter (method in the tool's doc).
 - **Checks** against `kit.json`: the id must be a manifest part and a master of `units` size basis must have the manifest size (`provisional` only warns; `--no-kit` skips this for scratch masters).
 
 ```sh
