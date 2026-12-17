@@ -27,17 +27,17 @@ public sealed class QuestScenarioHeroShotRealDataTests
     private const string Map = QuestScenarioWindowWalkRealDataTests.Map;
     private static readonly AreaSectorCoordinate Town = new(1409, 1314);
     private const string Hero = "dwarf-male";
-    private const int BowRange = 10;
+    internal const int BowRange = 10;
     // The art of every installed bow (combat census).
-    private const int MissileArt = 0x40000000;
+    internal const int MissileArt = 0x40000000;
     // The hit chance is a seeded roll, 25 % at the hero's bow level.
     private const int MaxShots = 60;
 
-    private sealed record Scene(QuestWorld World, AreaCombatTarget Target, CellCoord Hero);
+    internal sealed record Scene(QuestWorld World, AreaCombatTarget Target, CellCoord Hero);
 
     private static AreaGridSession Grid(QuestWorld world) => (AreaGridSession)world.Hero.Session!;
 
-    private static CellCoord At(AreaObjectRecord row) => new(checked((int)row.WorldX!.Value), checked((int)row.WorldY!.Value));
+    internal static CellCoord At(AreaObjectRecord row) => new(checked((int)row.WorldX!.Value), checked((int)row.WorldY!.Value));
 
     private static int Chebyshev(CellCoord a, CellCoord b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
 
@@ -62,7 +62,7 @@ public sealed class QuestScenarioHeroShotRealDataTests
     }
 
     // The world with the hero's kit weapon lent a bow's values, standing 3..6 cells from a living NPC with a clear shot.
-    private static Scene? Open(bool spells = false)
+    internal static Scene? Open(bool spells = false, bool lendBow = true)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return null; }
         var world = QuestWorld.Open(root, Map, default, sector: Town, premade: Hero);
@@ -71,7 +71,7 @@ public sealed class QuestScenarioHeroShotRealDataTests
         // As in the smoke, no NPC acts: a wandering target would leave the tile the arrow flies to.
         world.NpcsAct = false;
         world.Frames(3);
-        LendBow(world);
+        if (lendBow) LendBow(world);
         var targets = world.Area.Snapshot.Objects.Where(row => row.Type == 16 && row.Scope == AreaScope.Core && row.WorldX is not null && row.WorldY is not null)
             .Select(row => world.Combat.Target(world.Session, world.MapNumber, row.Key))
             .Where(t => t is { Dead: false, Follower: false, Build.Combat: not null } && world.Session.QueryLife(t.Build.Combat!.Target).View?.Status.IsDead != true)
@@ -104,14 +104,14 @@ public sealed class QuestScenarioHeroShotRealDataTests
         Assert.IsTrue(hero.Skill == skill && hero is { Range: BowRange, Supported: true } && (skill != CombatSkill.Bow || hero.RangedSkill), $"the hero holds the lent weapon ({hero.Skill} {hero.Range})");
     }
 
-    private static void Heal(Scene scene)
+    internal static void Heal(Scene scene)
     {
         var session = scene.World.Session;
         if (session.QueryHeroLife() is { Status.IsDead: false }) session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
         Assert.AreNotEqual(GameSessionDisposition.Rejected, session.Heal(session.Version, scene.Target.Build.Combat!.Target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition);
     }
 
-    private static void Stand(Scene scene, CellCoord cell)
+    internal static void Stand(Scene scene, CellCoord cell)
     {
         Assert.IsTrue(scene.World.Actions.Place(cell), "the hero is placed");
         scene.World.Frames(1);
@@ -132,7 +132,7 @@ public sealed class QuestScenarioHeroShotRealDataTests
         return world.HeroAttackResult;
     }
 
-    private static void Fly(QuestWorld world, int limit = 400)
+    internal static void Fly(QuestWorld world, int limit = 400)
     {
         for (var frames = 0; frames < limit && world.ProjectilesInFlight > 0; frames++) world.Frames(1);
     }

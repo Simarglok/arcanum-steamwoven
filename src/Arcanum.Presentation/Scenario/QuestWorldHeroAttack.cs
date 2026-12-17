@@ -26,7 +26,8 @@ public sealed partial class QuestWorld
     public AreaHeroObjectClick AttackClick(AreaObjectKey key, bool shift = false)
     {
         PrepareAttack();
-        var click = AreaHeroObjectClick.Decide(HeroPorts, Session, key, bodyOfAir: false, polymorphed: false, takesDefaultThrow: false);
+        var click = AreaHeroObjectClick.Decide(HeroPorts, Session, key, bodyOfAir: false, polymorphed: false, TakesDefaultThrow);
+        if (click.Kind == AreaHeroObjectClickKind.DefaultThrow) TryDefaultThrow(click.Target?.Row ?? click.Wall!, critter: false, starter: false);
         if (click.Kind != AreaHeroObjectClickKind.Attack) return click;
         _heroAttack = click.Goal(null);
         _heroAttack.NoWalk = shift;
@@ -37,24 +38,36 @@ public sealed partial class QuestWorld
 
     /// <summary>
     /// ARC-DEV-4762: the attack goal on the living NPC <paramref name="target"/> with its combat values, in combat mode (Shift: the attempt attack without a walk), as the viewer starts it (<c>StartAttackGoal</c>);
-    /// <see cref="Frames"/> plays it. Null when the goal table refused the click.
+    /// <see cref="Frames"/> plays it. Null when the goal table refused the click, or (ARC-DEV-4777) when the wielded weapon "default throws": the click then starts the throw goal, if any, and no attack goal.
     /// </summary>
     public AreaHeroAttackGoal? AttackCritter(AreaCombatTarget target, bool shift = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         PrepareAttack();
+        if (TakesDefaultThrow)
+        {
+            TryDefaultThrow(target.Row, critter: true, starter: false);
+            return null;
+        }
         _heroAttack = new(target, target.Build.Combat!, null) { NoWalk = shift };
         if (Actions.Requests.Apply(new ObjectClickRequest(_heroAttack.Name, Alt: false, Shift: shift)).Outcome != HeroRequestOutcome.Done) _heroAttack = null;
         return _heroAttack;
     }
 
-    // The viewer's HeroStartsAttackBack (ARC-DEV-4774: the response of a hero whose boomerang is back): the starter's decision is AreaHeroAttackBack's. The kit has no "default throws" weight and no Body of Air here.
+    /// <summary>ARC-DEV-4777: the viewer's <c>HeroAttacksBack</c>: the hero's response to the attack of <paramref name="attacker"/> (the AI host must let the hero answer).</summary>
+    public void HeroAttacksBack(string attacker)
+    {
+        if (Combat.Target(Session, attacker) is { Dead: false, Build.Combat: not null } npc) AttackBack(npc, null);
+    }
+
+    // The viewer's HeroStartsAttackBack (ARC-DEV-4774: the response of a hero whose boomerang is back): the starter's decision is AreaHeroAttackBack's. The kit has no Body of Air here.
     private void AttackBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing)
     {
         if (_ai is not { } ai || !ReferenceEquals(ai.Session, Session) || !Session.QueryCombatMode(SessionCombatant.Hero) || !ai.HeroMayAttackBack()) return;
         AreaHeroAttackGoal goal = critter is { Build.Combat: { } combat } ? new(critter, combat, null) : new(thing!, null);
         PrepareAttack();
-        var response = AreaHeroAttackBack.Respond(ai, Actions.Runs, goal.Name, bodyOfAir: false, takesDefaultThrow: false, cursorBusy: false, () => false, () =>
+        var response = AreaHeroAttackBack.Respond(ai, Actions.Runs, goal.Name, bodyOfAir: false, TakesDefaultThrow, cursorBusy: _cursorItem is { } held && held != _defaultThrow.Item,
+            () => goal.Target is { } thrownAt ? TryDefaultThrow(thrownAt.Row, critter: true, starter: true) : TryDefaultThrow(goal.Row, critter: false, starter: true), () =>
         {
             CancelAttack();
             _heroAttack = goal;

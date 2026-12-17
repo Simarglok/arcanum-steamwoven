@@ -63,8 +63,7 @@ public partial class TerrainViewerApp
     /// null when none, or when it is no weapon object, type 5: the original reads the entry only for a weapon): the <c>Proj Speed:</c> of the weapon list's kind-2 entry (<see cref="WeaponHitEffectRules.Projectile"/>), 4 for none.
     /// </summary>
     private protected int WeaponFlightSteps(int? weaponPrototype) =>
-        weaponPrototype is { } prototype && WeaponHitEffectRules.Index(prototype, WeaponHitEffectRules.Projectile) is { } index && _spellData?.WeaponEyeCandy is { } list
-            ? WeaponHitEffectRules.StepsPerTick(list.At(index).ProjectileSpeed) : ProjectileRules.DefaultStepsPerTick;
+        AreaProjectileFlights.FlightSteps(weaponPrototype, _spellData?.WeaponEyeCandy);
 
     private const int ForegroundSlots = 7, BackgroundSlots = 7, UnderlaySlots = 4;
 

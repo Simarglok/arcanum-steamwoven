@@ -204,19 +204,17 @@ public partial class TerrainViewerApp
     internal bool ThrowGameCursorItem(CellCoord tile, AreaObjectKey? pressed = null)
     {
         if (_gameCursorItem is not { } held || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession grid || _combatHost is null) return false;
-        var struck = Flights.HeroThrowStruck(owner, HeroCellNow(grid), tile, pressed);
-        if (struck is { Companion: true })
+        // ARC-DEV-4777: the refusals are Arcanum.World's (AreaProjectileFlights.ThrowStartRefusal), checked before the round's points are charged.
+        switch (Flights.ThrowStartRefusal(held.Item, tile, pressed))
         {
-            SetHeldThrowNotice("throwing at a companion is NOT READY (the item stays on the cursor)");
-            RefreshAreaStatus();
-            return false;
+            case AreaHeroThrowRefusal.Companion:
+                SetHeldThrowNotice("throwing at a companion is NOT READY (the item stays on the cursor)");
+                RefreshAreaStatus();
+                return false;
+            case AreaHeroThrowRefusal.NoFacts: PutBackGameCursorItem("its facts do not read here"); return false;
+            case AreaHeroThrowRefusal.InFlight: PutBackGameCursorItem("it is still in flight"); return false;
+            case AreaHeroThrowRefusal.CannotAct: PutBackGameCursorItem("the hero cannot act"); return false;
         }
-        if (_inventoryHost!.GridMoveItem(owner, held.Item, _areaKitGridMove) is null) { PutBackGameCursorItem("its facts do not read here"); return false; }
-        // The session's refusals a throw can meet after the lift, checked before the round's points are charged: a wielded boomerang
-        // still away, a hero that cannot act.
-        if (owner.QueryBoomerangInFlight() && owner.QueryEquipment().Worn.Any(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && w.Entity == held.Item))
-        { PutBackGameCursorItem("it is still in flight"); return false; }
-        if (owner.QueryHeroLife() is not { Status.IsActive: true }) { PutBackGameCursorItem("the hero cannot act"); return false; }
         CancelAreaAttack("a throw replaced it");
         CancelTalkApproach("a throw replaced it"); CancelAreaUseApproach("a throw replaced it"); CancelInventoryApproach("a throw replaced it");
         // The throw goal replaces the walk (the hero throws from the cell it stands on).
@@ -240,40 +238,38 @@ public partial class TerrainViewerApp
     /// when a throw started, or was refused with its notice; false when there was nothing to start. Either way a caller that took the default-throw branch
     /// (<see cref="HeroTakesDefaultThrow"/>) starts no attack goal (ARC-COMBAT-3981).
     /// </summary>
-    private bool TryDefaultThrowClick(AreaCombatTarget target) => TryDefaultThrowAt(NpcCell(target.Row), target.Entity, starter: false);
+    private bool TryDefaultThrowClick(AreaCombatTarget target) => TryDefaultThrowAt(target.Row, critter: true, target.Entity, starter: false);
 
     /// <summary>
     /// ARC-COMBAT-2735 (ledger RH2, TW1): the Alt attack on a door, window, container, scenery or wall with a "default throws" weapon wielded: the attack start builds the throw goal with the object's <b>location</b> as for any
     /// attacker target, so the click throws at the object's tile and strikes no object unless the line of fire names a blocker. The answer is <see cref="TryDefaultThrowClick"/>'s.
     /// </summary>
-    private bool TryDefaultThrowObjectClick(AreaObjectRecord row, string entity) =>
-        _areaSession is { } owner && LiveCell(owner, row) is { } tile && TryDefaultThrowAt(tile, entity, starter: false);
+    private bool TryDefaultThrowObjectClick(AreaObjectRecord row, string entity) => TryDefaultThrowAt(row, critter: false, entity, starter: false);
 
     /// <summary>
     /// ARC-COMBAT-3982 (ledger TA2, 0x434B00): the attack starter's default throw on a critter or an object: as the click's, but the item thrown is the wielded weapon itself, never a spare
     /// (<see cref="GameSessionOwner.QueryAttackStartThrowItem"/>).
     /// </summary>
-    private bool TryDefaultThrowStart(AttackGoal goal) => goal.Target is { } critter ? TryDefaultThrowAt(NpcCell(critter.Row), critter.Entity, starter: true)
-        : _areaSession is { } owner && LiveCell(owner, goal.Row) is { } tile && TryDefaultThrowAt(tile, goal.Entity, starter: true);
+    private bool TryDefaultThrowStart(AttackGoal goal) => goal.Target is { } critter ? TryDefaultThrowAt(critter.Row, critter: true, critter.Entity, starter: true)
+        : TryDefaultThrowAt(goal.Row, critter: false, goal.Entity, starter: true);
 
-    private bool TryDefaultThrowAt(CellCoord tile, string targetName, bool starter)
+    // ARC-DEV-4777: which item, which tile and the repeat click are Arcanum.World's (AreaDefaultThrow); the viewer puts the item on its cursor and presses the tile.
+    private bool TryDefaultThrowAt(AreaObjectRecord row, bool critter, string targetName, bool starter)
     {
         if (_areaSession is not { } owner || _inventoryHost is null || HeroRunsHost() is null || _worldActor.Session is not AreaGridSession) return false;
-        // A click while the weapon waits on the cursor for the throw goal's first node is a repeat click: the goal is pending, the click is taken (the original's start branch ignores an equal goal).
-        if (_gameCursorItem is { } waiting) return waiting.Item == _defaultThrowCursorItem && HeroRunsHost()?.ThrowRun is not null;
-        if (HeroDefaultThrowWeight() is not { } weight
-            || (starter ? owner.QueryAttackStartThrowItem(new(weight)) : owner.QueryDefaultThrowItem(new(weight))) is not { } item) return false;
-        _gameCursorItem = new GameCursorItem(item, _inventoryHost.ItemName(owner, item, _hoverNames?.Catalog), owner, CurrentAreaMap);
-        _defaultThrowCursorItem = item;
-        var started = ThrowGameCursorItem(tile);
-        // A throw that did not start leaves the weapon where it is: the cursor holds it only until the throw goal's first node (HeroThrowEnds clears it when that node refuses).
-        if (!started) { _gameCursorItem = null; _defaultThrowCursorItem = null; }
-        GD.Print($"{(starter ? "ARC-COMBAT-3982 default-throw-start" : "ARC-COMBAT-2524 default-throw-click")} item={item} target={targetName} tile={tile.X},{tile.Y} started={started}");
-        return true;
+        if (AreaDefaultThrow.Tile(HeroAttackPorts, owner, row, critter) is not { } tile) return false;
+        return _defaultThrow.Try(owner, HeroDefaultThrowWeight(), starter, tile, _gameCursorItem?.Item, HeroRunsHost()?.ThrowRun is not null,
+            (item, at) =>
+            {
+                _gameCursorItem = new GameCursorItem(item, _inventoryHost.ItemName(owner, item, _hoverNames?.Catalog), owner, CurrentAreaMap);
+                var started = ThrowGameCursorItem(at);
+                GD.Print($"{(starter ? "ARC-COMBAT-3982 default-throw-start" : "ARC-COMBAT-2524 default-throw-click")} item={item} target={targetName} tile={at.X},{at.Y} started={started}");
+                return started;
+            },
+            () => _gameCursorItem = null);
     }
 
-    // ARC-COMBAT-2524: the wielded weapon the default-throw click put on the cursor for the throw goal (null when none waits).
-    private string? _defaultThrowCursorItem;
+    private readonly AreaDefaultThrow _defaultThrow = new();
 
     // The throw run in progress: the item, its tile and name while the hero's swing plays (the cursor is empty from the swing's start, TT2).
     private sealed record HeroThrowSwing(GameCursorItem Held, CellCoord Tile, AreaAttackPlayer Player, ActorDiagnosticAction Action, int Octant)
@@ -408,11 +404,7 @@ public partial class TerrainViewerApp
     {
         _throwPressed = null;
         // ARC-COMBAT-2524: a default throw whose first node refused (no points, no throw ART) leaves the weapon in the hand: the cursor it waited on is emptied.
-        if (_defaultThrowCursorItem == item)
-        {
-            _defaultThrowCursorItem = null;
-            if (_gameCursorItem?.Item == item) _gameCursorItem = null;
-        }
+        if (_defaultThrow.Ends(item) && _gameCursorItem?.Item == item) _gameCursorItem = null;
         // A throw that never began (unpaid, no ART) has said why; one cut after the item left has nothing to say; only a swing cut before it left leaves the item in the pack.
         if (_throwSwing is { } swing && swing.Held.Item == item)
         {

@@ -189,6 +189,8 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     internal Func<string, CellCoord, bool>? ThrowAction { get; set; }
     Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginThrow(string item, CellCoord tile) => ThrowSwing;
     bool IHeroPorts.HeroThrowItem(string item, CellCoord tile) => ThrowAction?.Invoke(item, tile) ?? false;
+    internal Action<string>? ThrowEnds { get; set; }
+    void IHeroPorts.HeroThrowEnds(string item, Arcanum.Simulation.Ai.AiExecutorReason reason) => ThrowEnds?.Invoke(item);
 
     // ---- IHeroPorts: the attack goals 18 and 19 (ARC-DEV-4761); null until the world asks for an attack ----
     internal Func<AreaHeroAttackGoal?>? AttackGoal { get; set; }

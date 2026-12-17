@@ -36,6 +36,24 @@ public sealed partial class AreaProjectileFlights
     }
 
     /// <summary>
+    /// The refusals of a press with the held item <paramref name="item"/> that leave it unthrown, asked before the throw goal starts (and before a turn-based round charges its points): a companion on the tile
+    /// (NOT READY), an item whose facts do not read, a wielded boomerang still away, a hero that cannot act.
+    /// </summary>
+    public AreaHeroThrowRefusal ThrowStartRefusal(string item, CellCoord tile, AreaObjectKey? pressed)
+    {
+        var owner = live.Session!;
+        if (HeroThrowStruck(owner, live.HeroCell!.Value, tile, pressed) is { Companion: true }) return AreaHeroThrowRefusal.Companion;
+        if (live.Inventory!.GridMoveItem(owner, item, live.KitGridMove) is null) return AreaHeroThrowRefusal.NoFacts;
+        if (owner.QueryBoomerangInFlight() && owner.QueryEquipment().Worn.Any(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && w.Entity == item)) return AreaHeroThrowRefusal.InFlight;
+        return owner.QueryHeroLife() is not { Status.IsActive: true } ? AreaHeroThrowRefusal.CannotAct : AreaHeroThrowRefusal.None;
+    }
+
+    /// <summary>The steps a flight takes in one tick for the weapon of prototype <paramref name="weaponPrototype"/> (null when the flight's weapon is no weapon object): the weapon list's <c>Proj Speed:</c> (ledger RH10, PF4), 4 for none.</summary>
+    public static int FlightSteps(int? weaponPrototype, Arcanum.Data.Magic.SpellEyeCandyTable? weapons) =>
+        weaponPrototype is { } prototype && WeaponHitEffectRules.Index(prototype, WeaponHitEffectRules.Projectile) is { } index && weapons is { } list
+            ? WeaponHitEffectRules.StepsPerTick(list.At(index).ProjectileSpeed) : ProjectileRules.DefaultStepsPerTick;
+
+    /// <summary>
     /// The session's throw of the held item (TT2 → <see cref="GameSessionOwner.ThrowHeroItem"/>): the struck critter is <see cref="HeroThrowStruck"/>'s; a companion named is NOT READY (the item stays). Nothing flies yet
     /// (<see cref="LaunchHeroThrow"/>).
     /// </summary>

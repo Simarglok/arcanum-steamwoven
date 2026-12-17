@@ -270,11 +270,10 @@ frame's hit, the line of fire's blocker and the wall shot (`ARC-COMBAT-016 proje
 original's throw goal, which nothing repeats, TW1); the projectile
 flies to the thrown range, the ground does not draw the item while it flies, and at the strike or the flight's end the item lands
 on the projectile's tile (`ARC-COMBAT-017 thrown-landing`) and is drawn there; a flight given up leaves it on the hero's cell. It is
-picked up as any placed kit item and wielded again by hand. Native smoke `ARC-COMBAT-017 native-smoke throw PASS` (in the ranged
-stage, after the projectile check): the lent bow becomes a throwing dagger (melee skill, weight 15) with the same projectile art;
-each throw leaves the hand, lies hidden on the hero's cell while it flies, lands on the tile its projectile ended on, drawn and
-without decay, and is picked up and wielded again; at most 12 throws until one hits (a hit is reported, not required: the pre-made
-heroes barely train throwing, and the session's tests strike with one).
+picked up as any placed kit item and wielded again by hand. The throws of a lent throwing dagger (melee skill, weight 15) are
+headless (`QuestScenarioDefaultThrowRealDataTests`, ARC-DEV-4777; the decisions are `AreaDefaultThrow`): the click on a critter and
+on an object, the attack-back, a throw that does not start, the dagger hidden on the hero's cell while it flies, the landing without
+decay, the hit and the scattered miss, the item's attacks-a-location spell, and picking it up and wielding it again.
 
 Not ready: a flagged weapon without a projectile art (the original flies the item's own art, PF2; every installed one has an art, so
 the viewer throws only with one), the inventory's
@@ -300,8 +299,8 @@ Viewer (AREA): every shot of `Shots` is launched as its own projectile (`ARC-COM
 destination), each ending on its own; a missed throw is launched to its scattered tile without a target, free from the start
 (`… scattered`), and its end at the destination lands the dagger there (`projectile-end … strike=DestinationEnd`, notice "the throw
 missed and fell aside"). A scatter back onto the hero's own cell has no line to fly: the dagger lands there at once. The throw passes
-the goal target's tile as `SessionThrow.Target`. Native smoke in the ranged stage: `ARC-COMBAT-018 native-smoke scatter PASS` (every
-missed throw of the dagger check scatters and lands on its scattered tile unless it strikes first). The expert bow is headless
+the goal target's tile as `SessionThrow.Target`. A missed throw's scatter is headless (`QuestScenarioDefaultThrowRealDataTests`: it
+lands on its scattered tile unless it strikes first). The expert bow is headless
 (`QuestScenarioHeroShotRealDataTests`: the pre-made hero's Dexterity and bow raised to expert, each shot flies as two projectiles on one
 line, both strike a hit's target and neither strikes a miss's).
 
