@@ -24,7 +24,8 @@ class RunTestsTests(unittest.TestCase):
     def test_every_test_file_of_the_covered_folders_has_a_runner(self) -> None:
         names = set(run_tests.modules())
         files = [path for folder in run_tests.TEST_FOLDERS for path in (run_tests.ROOT / folder).glob("*test*.py")
-                 if path.stem != "run_tests" and path.stem != "viewer_tests"]
+                 if path.stem != "run_tests" and path.stem != "viewer_tests"
+                 and str(path.relative_to(run_tests.ROOT)) not in run_tests.MANUAL_TESTS]
         self.assertEqual([], sorted(str(p) for p in files if ".".join(p.relative_to(run_tests.ROOT).with_suffix("").parts) not in names))
         self.assertIn("tools.research.audio_resource_probe_tests", names)
         self.assertLessEqual(run_tests.VENV_MODULES | set(run_tests.SLOW_FIRST), names)

@@ -3,7 +3,7 @@
 The modules are every `tools/local_dev/test_*.py`, every `tools/steamwoven_ui/test_*.py`, the audio probe test (ARC-DEV-3388) and the
 tests of hd_pack (with res095), hd_font, font_pilot and the hostfxr validator (ARC-DEV-4806).
 Those that need numpy, scipy and Pillow run in the private venv of `tools/steamwoven_ui/schematic.py`, made on first use; hd_font runs
-through its own `hd_font.py self-test` (its locked venv) and font_pilot in its own locked venv (`local/font-pilot/venv`), each made once.
+through its own `hd_font.py self-test` (its locked venv) and font_pilot in its own locked venv (`local/font-pilot/runner-venv`), each made once.
 
 The root check "all launcher tests" (docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225): one serial
 `unittest discover` took about 250 s, the modules are independent (each builds its own temp folders), so a small pool runs them in
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import fcntl
 import hashlib
 import os
@@ -38,12 +39,14 @@ EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
 HOSTFXR_TEST = "tools.terrain-viewer.Godot.tools.test_hostfxr_validate"
 HOSTFXR_DIR = "tools/terrain-viewer/Godot/tools"
 # Test files no batched check runs, each with the reason (test_run_tests fails for a tools test file with neither a runner nor a row here).
-MANUAL_TESTS: dict[str, str] = {}
+MANUAL_TESTS: dict[str, str] = {
+    "tools/hd_pack/test_world_map_upscale.py": "all its tests need opencv-python-headless, which no locked venv holds (run it by hand in the res094 venv)",
+}
 # Modules that need the locked numpy/scipy/Pillow venv: every test file that imports one of them, as test_run_tests checks
 # (one that skips without them would otherwise pass under the host Python having run nothing).
 VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
     "family_backdrop", "schematic", "schematic_surface", "sheet_backdrop", "tab_fit", "tab_render_check")) | frozenset((
-    "tools.hd_pack.test_town_render", "tools.hd_pack.test_world_map_upscale",
+    "tools.hd_pack.test_town_render",
     "tools.hd_pack.res095.test_fit_guard", "tools.hd_pack.res095.test_lens_ring"))
 # Modules that run in their own locked venv (not the schematic one): hd_font through its own self-test command, font_pilot in `font_pilot_venv`.
 HD_FONT_MODULE = "tools.hd_font.test_hd_font"
@@ -56,7 +59,8 @@ SLOW_FIRST = ("tools.local_dev.test_run_queue", "tools.steamwoven_ui.test_sheet_
 
 def modules() -> list[str]:
     found = [f"{folder.replace('/', '.')}.{path.stem}" for folder in TEST_FOLDERS for path in (ROOT / folder).glob("test_*.py")]
-    return sorted([*found, *EXTRA_MODULES, HOSTFXR_TEST])
+    manual = {path[:-3].replace("/", ".") for path in MANUAL_TESTS}
+    return sorted(name for name in [*found, *EXTRA_MODULES, HOSTFXR_TEST] if name not in manual)
 
 
 def resolve(name: str) -> str:
@@ -68,31 +72,39 @@ def resolve(name: str) -> str:
 
 
 def font_pilot_venv() -> str:
-    """The interpreter of font_pilot's private venv (numpy, Pillow, fontTools from requirements.lock), made once per lock under a file lock."""
+    """The interpreter of font_pilot's private venv (numpy, Pillow, fontTools from requirements.lock), made once per lock (the caller holds `own_venv_lock`)."""
     lock_file = ROOT / "tools" / "font_pilot" / "requirements.lock"
-    environment = Path(os.environ.get("ARCANUM_FONT_PILOT_VENV") or ROOT / "local" / "font-pilot" / "venv")
+    environment = Path(os.environ.get("ARCANUM_FONT_PILOT_VENV") or ROOT / "local" / "font-pilot" / "runner-venv")
     python = environment / "bin" / "python3"
     stamp = environment / "lock.sha256"
     lock_sha = hashlib.sha256(lock_file.read_bytes()).hexdigest()
     environment.parent.mkdir(parents=True, exist_ok=True)
-    with open(environment.parent / "venv.lock", "w") as guard:
-        fcntl.flock(guard, fcntl.LOCK_EX)  # a second run waits for the first one's install instead of racing it
-        if not python.exists() or not stamp.exists() or stamp.read_text().strip() != lock_sha:
-            marker = environment / ".font-pilot-venv"
-            if environment.exists() and not marker.is_file():
-                raise SystemExit(f"run_tests: {environment} exists and was not made by this runner (no {marker.name}); refusing to replace it")
-            print(f"run_tests: installing font_pilot's locked dependencies into {environment}", flush=True)
-            if environment.exists():
-                shutil.rmtree(environment)
-            environment.mkdir(parents=True)
-            marker.write_text("made by tools/local_dev/run_tests.py\n")
-            venv.EnvBuilder(clear=False, with_pip=True).create(environment)
-            install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input",
-                       "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(lock_file)]
-            if subprocess.call(install) != 0:
-                raise SystemExit("run_tests: installing font_pilot's locked dependencies failed (network or an unsupported platform)")
-            stamp.write_text(lock_sha + "\n")
+    if not python.exists() or not stamp.exists() or stamp.read_text().strip() != lock_sha:
+        marker = environment / ".font-pilot-venv"
+        if environment.exists() and not marker.is_file():
+            raise SystemExit(f"run_tests: {environment} exists and was not made by this runner (no {marker.name}); refusing to replace it")
+        print(f"run_tests: installing font_pilot's locked dependencies into {environment}", flush=True)
+        if environment.exists():
+            shutil.rmtree(environment)
+        environment.mkdir(parents=True)
+        marker.write_text("made by tools/local_dev/run_tests.py\n")
+        venv.EnvBuilder(clear=False, with_pip=True).create(environment)
+        install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input",
+                   "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(lock_file)]
+        if subprocess.call(install) != 0:
+            raise SystemExit("run_tests: installing font_pilot's locked dependencies failed (network or an unsupported platform)")
+        stamp.write_text(lock_sha + "\n")
     return str(python)
+
+
+@contextlib.contextmanager
+def own_venv_lock(name: str):
+    """One process at a time makes and uses an own-venv module's venv (appended to, never truncated, held through the tests)."""
+    folder = ROOT / "local" / "run-tests-locks"
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / f"{name.rsplit('.', 1)[1]}.lock", "a") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        yield
 
 
 def command_for(name: str, python: str) -> tuple[list[str], Path]:
@@ -106,8 +118,11 @@ def command_for(name: str, python: str) -> tuple[list[str], Path]:
 
 def run_module(name: str, python: str) -> tuple[str, int, float, str]:
     started = time.monotonic()
-    command, cwd = command_for(name, python)
-    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    with own_venv_lock(name) if name in OWN_VENV_MODULES else contextlib.nullcontext():
+        if name == FONT_PILOT_MODULE:
+            python = font_pilot_venv()
+        command, cwd = command_for(name, python)
+        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
     return name, done.returncode, time.monotonic() - started, done.stdout + done.stderr
 
 
@@ -120,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     started = time.monotonic()
     failed: list[str] = []
     venv_python = str(schematic.venv_python()) if VENV_MODULES.intersection(names) else ""  # once, before the pool
-    python_of = lambda n: venv_python if n in VENV_MODULES else font_pilot_venv() if n == FONT_PILOT_MODULE else sys.executable  # noqa: E731
+    python_of = lambda n: venv_python if n in VENV_MODULES else sys.executable  # noqa: E731
     names.sort(key=lambda n: SLOW_FIRST.index(n) if n in SLOW_FIRST else len(SLOW_FIRST))
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
         for name, code, seconds, output in pool.map(lambda n: run_module(n, python_of(n)), names):
