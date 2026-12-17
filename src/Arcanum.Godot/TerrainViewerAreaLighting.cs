@@ -228,7 +228,11 @@ public partial class TerrainViewerApp
         public void TickUnlit(long hostMs) => app.TickUnlitFrame(hostMs);
         public void DropUnlit() => app.DropUnlitFrame();
         public bool TickAmbient(long hostMs) => (_ticked = app._areaAmbient!).Tick(hostMs, app.WorldMenuPause, app.AmbientSector(), app.WorldFrozenFrame);
-        public void LogEvents() => app.LogAreaEvents(_ticked!);
+        public void LogEvents()
+        {
+            app.LogAreaEvents(_ticked!);
+            _ticked = null; // a kept driver would hold a retired map's session
+        }
         public void PushLight() => app.PushAreaAmbient();
 
         public void BindPalette()

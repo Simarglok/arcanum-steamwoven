@@ -240,7 +240,7 @@ changes in the same files.
   pixels) and says so in its PR.
 
 **S7 status, slice S7a (ARC-DEV-4423).** Medians of the last 15 passing runs are far under the plan's figures (`bar` 6.0 s, `saved-runs` 7.3, `menu` 3.9, `options` 1.0, `opening` 1.0, `save-resume` 0.4, `premade` 0.3: about 20 s, not 60).
-`saved-runs`, `save-resume` and `opening` are headless now ([quest scenarios](../workflow/quest-scenarios.md); the `opening` observation stays inside `script-triggers`), and the save-flow decisions (busy, held host work) are `AreaQuickSave.Busy` and `HostWaiting` in `Arcanum.World`. About 8.7 s freed per run of all three. `premade` stays windowed: it also proves the switched-off NPC is not drawn and the killed ones are drawn fallen, and takes 0.3 s. The bar, menu, options, new-game and interface-mode decisions are the next slice.
+`saved-runs`, `save-resume` and `opening` are headless now ([quest scenarios](../workflow/quest-scenarios.md); the `opening` observation stayed inside `script-triggers` until ARC-DEV-4734 retired that stage), and the save-flow decisions (busy, held host work) are `AreaQuickSave.Busy` and `HostWaiting` in `Arcanum.World`. About 8.7 s freed per run of all three. `premade` stays windowed: it also proves the switched-off NPC is not drawn and the killed ones are drawn fallen, and takes 0.3 s. The bar, menu, options, new-game and interface-mode decisions are the next slice.
 
 **S7 status, slice S7b (ARC-DEV-4737).** The remaining decisions are in `Arcanum.Presentation`, called by the viewer and by
 the tables of `AreaViewerRulesTests`: `AreaGameBarRules` (bars played and shown, window, combat, skills, spells, fate and sleep
@@ -258,12 +258,16 @@ orphan eye-candy callbacks), the missile launch (`AreaSpellLaunch`) and the choi
 **S4 status, second slice (ARC-DEV-4733, AI objects and route NPCs).** `npc-object` and `npc-resident` are headless now ([quest scenarios](../workflow/quest-scenarios.md)); the object facts and the object an NPC strikes moved into `AreaAiObjects` in `Arcanum.World`,
 and route NPCs needed no move (the AI host already decides). Medians 3.7 s and 2.4 s freed. `ai`, `ai-follower` (#4742) and `fidget` (#4743) are filed as follow-ups: they also check drawn frames and poses, so each keeps a windowed stub.
 
+<<<<<<< HEAD
 **S8 status, slice S8a (ARC-DEV-4424, sleep and clock order).** The stage mapping: `sleep`, `bed` and `bed-blow` read the rest and the bed, `hover`, `floaters`,
 `life` and the level-up messages (inside `map`) the messages and hover decisions, which are #4749. The sleep and rest order (open decision, bed script and seat, press, hour
 steps, stop) is `AreaRestFlow` over `IAreaRestLive`, and the order of a frame's clock work is `AreaClockOrder` over `IAreaClockLive`, both in `Arcanum.World`, called by the
 viewer and by `AreaRestFlowTests`. The three stages stay windowed whole: `sleep` (0.7 s) proves the window's art, buttons, sounds, fade cover and the keys of other windows
 over it; `bed` (0.2 s) the installed cave's bed scripts, the hover and click targets and the occupied bed's drawn frame; `bed-blow` (0.8 s) the Alt-click, the pick and the
 frames of the blow. No windowed time freed.
+=======
+**S4 status, third slice (ARC-DEV-4734, script stages and NPC doors).** `script-kill-pc`, `script-triggers` and `npc-door` are headless now ([quest scenarios](../workflow/quest-scenarios.md)); the door and use-script rules were already in `Arcanum.World`, and only the script-cast routing (`WorldAssembly.ScriptCast`) and the blessing effect (`AreaLogbook.BlessingEffect`) moved. The script hooks and damage, guard witnesses, scenery run ends and projectiles of 2.3 and 2.4 are still in the viewer (#4746, #4747).
+>>>>>>> origin/main
 
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
