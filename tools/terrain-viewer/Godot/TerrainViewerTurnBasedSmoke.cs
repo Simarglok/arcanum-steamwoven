@@ -192,15 +192,21 @@ public partial class ViewerToolsApp
             FramesUntil(() => HeroTurn() && Round().Turn > turn, 40);
             Require(Round().Turn == turn + 1 && HeroTurn(), $"the end-turn button passed the turn: round {Round().Turn}");
             // ARC-COMBAT-020 (CT2): the viewer's own attack start charges the attack. A headless test cannot see that call: it is the viewer's animation code (AP alone is read here, so no walk to the NPC).
-            var foe = session.QueryMapInventory(new SessionMapId(map.RuntimeMap))!.Holders.Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead)
-                .Select(h => _combatHost.Target(session, h.Entity)).FirstOrDefault(t => t is { Dead: false, Build.Combat: not null });
-            Require(foe is not null, "an NPC to start an attack on");
-            var unpaid = Round().ActionPoints;
-            _attack = new(foe!, foe!.Build.Combat!, null);
-            var swing = HeroBeginAttack(_attack.Name);
-            var paid = unpaid - Round().ActionPoints;
-            CancelAreaAttack(null);
-            Require(swing is not null && paid == TurnBasedRules.AttackCost(session.QueryHeroAttack()!.WeaponSpeed), $"the attack's start charged its action points: {paid} of {unpaid}");
+            // A map with no living NPC (a wilderness sector, ARC-DEV-4818) has no one to start it on: CT2 is skipped there, and asserted wherever one lives.
+            var npcs = session.QueryMapInventory(new SessionMapId(map.RuntimeMap))!.Holders.Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead).ToArray();
+            if (npcs.Length == 0) GD.Print($"ARC-COMBAT-020 native-smoke turn-based CT2 SKIP map={map.RuntimeMap} (no living NPC on this map)");
+            else
+            {
+                var foe = npcs.Select(h => _combatHost.Target(session, h.Entity)).FirstOrDefault(t => t is { Dead: false, Build.Combat: not null });
+                Require(foe is not null, "an NPC to start an attack on");
+                var unpaid = Round().ActionPoints;
+                _attack = new(foe!, foe!.Build.Combat!, null);
+                var swing = HeroBeginAttack(_attack.Name);
+                var paid = unpaid - Round().ActionPoints;
+                CancelAreaAttack(null);
+                Require(swing is not null && paid == TurnBasedRules.AttackCost(session.QueryHeroAttack()!.WeaponSpeed), $"the attack's start charged its action points: {paid} of {unpaid}");
+                GD.Print($"ARC-COMBAT-020 native-smoke turn-based CT2 PASS map={map.RuntimeMap} charged={paid} of={unpaid}");
+            }
             Tap(Key.Space);
             RefreshCombatHud();
             Require(_combatHud is { } hiddenHud && !hiddenHud.ShownForSelfTest() && ActionPointPending == 0, "ARC-UI-1114: the HUD is hidden and the pending cost cleared once the round ends");
