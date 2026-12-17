@@ -196,8 +196,6 @@ src/Arcanum.Godot/TerrainViewerSpellCast.cs,SpellTargetClick,pending,
 src/Arcanum.Godot/TerrainViewerSpellCast.cs,ToggleWeaponPane,pending,
 src/Arcanum.Godot/TerrainViewerSpellCast.cs,TrackSpellModifiers,pending,
 src/Arcanum.Godot/TerrainViewerSpellCast.cs,WeaponPaneNow,pending,
-src/Arcanum.Godot/TerrainViewerSpellMissiles.cs,LaunchNpcSpellMissile,pending,
-src/Arcanum.Godot/TerrainViewerSpellMissiles.cs,LaunchSpellMissile,pending,
 src/Arcanum.Godot/TerrainViewerSpellMissiles.cs,SpellMissileArt,pending,
 src/Arcanum.Godot/TerrainViewerSpellMissiles.cs,TurnHeroForCast,pending,
 src/Arcanum.Godot/TerrainViewerSummon.cs,CritterSummonedHere,exempt,host
@@ -1116,6 +1114,8 @@ src/Arcanum.World/AreaShopMerchant.cs,Start,pending,
 src/Arcanum.World/AreaSpellCastMap.cs,Direction,pending,
 src/Arcanum.World/AreaSpellCastMap.cs,TileBlocked,pending,
 src/Arcanum.World/AreaSpellLaunch.cs,Npc,exempt,host
+src/Arcanum.World/AreaSpellMissiles.cs,Fly,exempt,host
+src/Arcanum.World/AreaSpellMissiles.cs,LaunchHero,exempt,host
 src/Arcanum.World/AreaSpellTeleport.cs,MapAreaLocation,pending,
 src/Arcanum.World/AreaSpellTeleport.cs,Pick,exempt,host
 src/Arcanum.World/AreaSpellTeleport.cs,Portal,pending,
