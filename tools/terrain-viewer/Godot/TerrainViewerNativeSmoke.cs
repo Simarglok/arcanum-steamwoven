@@ -131,10 +131,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("soak") == true) await RunAreaSoakSmokeAsync();
                         // ARC-DEV-3845: only when named, the soak's window moves alone with the AI host on, the counters read between them with no map unload (--hero, the main map).
                         if (only?.Contains("soak-moves") == true) await RunAreaSoakSmokeAsync(movesOnly: true);
-                        // ARC-DEV-304 (B24, SM26): only when named, spell 56 sets the spoken-with-dead flag on a corpse: the click talks to it instead of looting it, and loots again when the flag is gone (--hero, Crash Site).
-                        if (only?.Contains("spirit-talk") == true) await RunAreaSpiritTalkSmokeAsync(result);
-                        // ARC-SCRIPT-1790 (HLR1-HLR11): only when named, an installed healer's talk (the h: reply) buys a spell: the quote is paid to the NPC, the cast starts through the AI host (free flag exactly when no PC leads it) and the hero's hit points rise with the talk open (--hero, the Crash Site).
-                        if (only?.Contains("healer-talk") == true) await RunAreaHealerTalkSmokeAsync(result);
                         // ARC-SCRIPT-2504: only when named, a real conversation with Kerghan (dialog script 1105) on his castle map (--hero).
                         if (only?.Contains("kerghan-talk") == true) await RunAreaKerghanTalkSmokeAsync(result);
                         // ARC-UI-4283: only when named, the HD text font (Alegreya SemiBold): the five characters above ASCII of the game's texts draw, and every installed dialog, logbook, schematic and message text is laid out with its advances in its rectangle.

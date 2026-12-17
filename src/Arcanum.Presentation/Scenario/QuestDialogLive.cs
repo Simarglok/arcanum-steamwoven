@@ -1,5 +1,7 @@
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.World;
 
 namespace Arcanum.Presentation.Scenario;
@@ -55,14 +57,25 @@ public sealed class QuestDialogLive : IDialogFlowLive
     public AreaCanSpeak CanSpeak => _world.CanSpeak;
     public int ShownMap => _world.Area.Snapshot.RuntimeMap;
     public bool ConversationOpen => Open is not null;
-    public bool HeroDownForDialog => false;
+    public bool HeroDownForDialog => _world.Session.QueryHeroLife()?.Status is { } life && InterfaceModes.OpenerRefuses(InterfaceMode.Dialog, life.IsDead, life.IsUnconscious);
     public bool ProgrammaticOpenBlocked => false;
-    public bool HeroHeldInCombatMode => false;
+    public bool HeroHeldInCombatMode => HeroInCombatMode && !_world.Session.QueryCanExitCombatMode(CombatExit());
     public bool SpeakerSilentDead(AreaSpeaker speaker) => _world.CanSpeak.SilentDead(speaker);
 
     public bool CanStart(bool replaceWindows) => true;
     public bool CanOpenWindow() => true;
-    public bool LeaveCombatModeForDialog() => true;
+    // The viewer's LeaveCombatModeForDialog: the shared leave over the same facts (the kit has no turn-based rounds and no attack playing).
+    public bool LeaveCombatModeForDialog()
+    {
+        if (!HeroInCombatMode) return true;
+        var (proceeds, result) = AreaDialogCombatLeave.Apply(_world.Session, SessionCombatModeContext.RealTime, CombatExit());
+        _world.Note(new("combat-leave", "hero", result.Refusal.ToString()));
+        return proceeds;
+    }
+
+    private bool HeroInCombatMode => _world.Session.QueryHero() is not null && _world.Session.QueryCombatMode(SessionCombatant.Hero);
+
+    private SessionCombatExit CombatExit() => new() { Threats = _world.ThreatsNow() };
     public bool ScriptedStartHeld(ScrDialogStart dialog, AreaSpeaker speaker) => false;
     public void ScriptedStarting() { }
     public void StartRan() => _world.DrainFloats();
@@ -89,7 +102,10 @@ public sealed class QuestDialogLive : IDialogFlowLive
     public void ExpireBubble(AreaSpeaker? speaker) { }
     public void WindowEnd(DialogConversation conversation, AreaConversationHost host) { }
     public void Log(string line) { }
-    public void Notice(string? notice) { }
+    /// <summary>The last notice the flow showed (null when a start cleared it).</summary>
+    public string? LastNotice { get; private set; }
+
+    public void Notice(string? notice) => LastNotice = notice;
     public void Refresh() { }
     public void Report(string kind, AreaSpeaker speaker, string? detail = null) => _world.Note(new(kind, speaker.ScriptId.ToString(), detail ?? ""));
 }

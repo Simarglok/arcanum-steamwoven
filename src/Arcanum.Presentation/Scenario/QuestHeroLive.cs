@@ -155,8 +155,13 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void Log(string line) { }
     public void CancelApproaches(string why) { }
     public void CancelOrdinary(string why) { }
-    public HeroClickFacts ClickFacts(string target, bool alt, bool shift) => new(true, false, false, false, false,
-        _inventoryTarget?.Invoke(target) is { } found ? AreaInventoryApproach.ClickTarget(found.Kind) : _cellOf(target) is null ? HeroClickTarget.Other : HeroClickTarget.Critter, Alt: alt, Shift: shift);
+    public HeroClickFacts ClickFacts(string target, bool alt, bool shift) =>
+        _inventoryTarget?.Invoke(target) is { } found ? AreaHeroClickFacts.Inventory(true, false, found, SpokenWithDead, alt, shift)
+        : _cellOf(target) is null ? new(true, false, false, false, false, HeroClickTarget.Other, Alt: alt, Shift: shift)
+        : AreaHeroClickFacts.Speaker(true, false, !SilentDead(target), _session.QueryNpcDead(target), alt, shift);
+    // ARC-DEV-4422: the dead-speaker facts of a click, set by the world (a live NPC without them).
+    internal Func<string, bool> SpokenWithDead { get; set; } = _ => false;
+    internal Func<string, bool> SilentDead { get; set; } = _ => false;
     public IHeroPorts Ports => this;
 
     // ---- IHeroPorts: the knockdown and the stun (ARC-DEV-4516), as the viewer's ViewerHeroPorts ----
