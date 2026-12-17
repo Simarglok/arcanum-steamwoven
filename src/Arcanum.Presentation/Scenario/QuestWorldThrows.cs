@@ -58,10 +58,6 @@ public sealed partial class QuestWorld
             (item, at) => ThrowItem(item, at), () => _cursorItem = null);
     }
 
-    /// <summary>The weapon prototype of a thrown item that is a weapon object (a kit item), else null (ledger RH10).</summary>
-    private int? ThrownWeaponPrototype(string item) =>
-        Session.QueryHeroKit().Where(k => k.Entity == item).Select(k => k.Kind).FirstOrDefault() is { Type: SessionItemType.Weapon } kind ? kind.Prototype : null;
-
     /// <summary>The steps per tick of the hero's flights since the world opened, in launch order.</summary>
     public List<int> FlightPaces { get; } = [];
 
@@ -96,7 +92,7 @@ public sealed partial class QuestWorld
     private bool ThrowNow(string item, CellCoord tile, AreaObjectKey? pressed)
     {
         var ask = new AreaHeroThrow(item, tile, Pressed: pressed);
-        var weapon = ThrownWeaponPrototype(item); // read while the item is still the hero's
+        var weapon = AreaProjectileFlights.ThrownWeaponPrototype(Session, item); // read while the item is still the hero's
         var thrown = Flights.ThrowHeroItem(ask);
         HeroThrows.Add(thrown);
         Note(new("hero-throw", item, $"{tile.X},{tile.Y} {thrown.Refusal} {thrown.Result?.Disposition} {thrown.Result?.Failure}"));

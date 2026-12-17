@@ -360,14 +360,6 @@ public partial class TerrainViewerApp
         AreaCombatHost.Facing(session.State.CommittedCell, session.Chart.ToChart(new(tile.X, tile.Y))) is { } facing ? DiagnosticGridActor.Octant(facing)
             : DiagnosticGridActor.RenderState(session.State).Facing;
 
-    /// <summary>
-    /// ARC-RENDER-2035 (ledger RH10, the throw's kind-1 swing): the prototype number of the item the hero throws when it is a weapon object (type 5), else null. The weapon list's swing and projectile-speed entries are read only for a weapon; a thrown
-    /// non-weapon (a grenade, a potion) has none. Read before the throw: the item leaves the pack with it.
-    /// </summary>
-    private int? HeroThrownWeaponPrototype(GameSessionOwner owner, string item) =>
-        item == SessionHeroGrid.GoldEntity ? null
-        : (HeroItemKind(owner, item) ?? PlacedItemKind(owner, item) ?? RowlessItemKind(owner, item)) is { Type: SessionItemType.Weapon } kind ? kind.Prototype : null;
-
     /// <summary>The held throws' swing effects the viewer asked (smoke seam): the thrown weapon's prototype and whether its kind-1 entry played.</summary>
     internal readonly List<(int Prototype, bool Played)> HeroThrowSwingsForSelfTest = [];
 
@@ -454,7 +446,7 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-2698: the refused weapon's sound fields are read while it is still the hero's (the refusal's sound plays after it left the list).
         var thrownSounds = EntitySounds(held.Item);
         // ARC-RENDER-2035: the thrown weapon's prototype, read while the item is still the hero's.
-        var thrownWeapon = HeroThrownWeaponPrototype(owner, held.Item);
+        var thrownWeapon = AreaProjectileFlights.ThrownWeaponPrototype(owner, held.Item);
         var thrown = Flights.ThrowHeroItem(ask);
         if (thrown.Refusal == AreaHeroThrowRefusal.Companion)
         {

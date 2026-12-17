@@ -234,7 +234,7 @@ public sealed class QuestScenarioDefaultThrowRealDataTests
     [TestMethod, TestCategory("RealData")]
     public void A_throw_from_the_cursor_names_the_pressed_critter_or_only_its_tile()
     {
-        if (Open(null) is not { } thrown) return;
+        if (Open(null, spells: true) is not { } thrown) return; // the spells load the weapon list the flight pace is read from
         var (world, session) = (thrown.World, thrown.Session);
         world.LentMissileArt = Shot.MissileArt;
         for (var attempt = 0; attempt < 4; attempt++)
@@ -246,13 +246,19 @@ public sealed class QuestScenarioDefaultThrowRealDataTests
             var unlaunched = world.Flights.Unlaunched;
             var before = world.HeroThrows.Count;
             var aimedAt = world.HeroPorts.NpcCell(thrown.Row);
+            Assert.AreEqual(thrown.Kind.Prototype, AreaProjectileFlights.ThrownWeaponPrototype(session, thrown.Entity), "the thrown item is a weapon object of its prototype");
             Assert.IsTrue(world.ThrowItem(thrown.Entity, aimedAt, pressed: tilePress ? null : thrown.Row.Key), "the press starts the throw goal");
             var outcome = Await(thrown, before);
             var result = outcome.Result!;
             Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition);
             Assert.IsFalse(Wields(thrown), "the weapon left the slot at the throw");
             Assert.IsNull(world.CursorItem);
-            Assert.AreEqual(world.HeroPorts.WeaponFlightSteps(thrown.Kind.Prototype), world.FlightPaces.Single(), "the flight takes the weapon's projectile-speed steps");
+            // The pre-made hero's weapon has a list entry whose speed gives the default steps, so the prototype the launch is given is asserted on its own.
+            var list = world.WeaponEyeCandy;
+            Assert.IsNotNull(list, "the installed weapon list is read");
+            var entry = WeaponHitEffectRules.Index(thrown.Kind.Prototype, WeaponHitEffectRules.Projectile);
+            var steps = entry is { } index ? WeaponHitEffectRules.StepsPerTick(list.At(index).ProjectileSpeed) : ProjectileRules.DefaultStepsPerTick;
+            Assert.AreEqual(steps, world.FlightPaces.Single(), "the flight takes the weapon's projectile-speed steps");
             var (_, tile) = Landed(thrown, unlaunched);
             if (tilePress)
             {

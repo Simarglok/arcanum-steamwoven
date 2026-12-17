@@ -54,6 +54,9 @@ public sealed partial class QuestWorld
         _spellRecords = AreaSpellCasting.Records(_spellData.Data ?? throw new InvalidOperationException("QUEST_NO_SPELL_DATA"));
     }
 
+    /// <summary>The installed weapon eye-candy list (a weapon's own effects and its projectile speed); null until the spells are loaded or when it does not read.</summary>
+    public SpellEyeCandyTable? WeaponEyeCandy => _spellData?.WeaponEyeCandy;
+
     public SessionSpellRecord[] SpellRecords => _spellRecords ?? throw new InvalidOperationException("QUEST_NO_SPELLS");
 
     /// <summary>The spell's missile art (0x458B70), null when it has none: the cast then releases.</summary>

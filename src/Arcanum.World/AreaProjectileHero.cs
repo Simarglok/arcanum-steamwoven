@@ -48,6 +48,18 @@ public sealed partial class AreaProjectileFlights
         return owner.QueryHeroLife() is not { Status.IsActive: true } ? AreaHeroThrowRefusal.CannotAct : AreaHeroThrowRefusal.None;
     }
 
+    /// <summary>The prototype number of the item the hero throws when it is a weapon object (ledger RH10: the weapon list is read only for a weapon), else null. Asked before the throw: the item leaves the hero with it.</summary>
+    public static int? ThrownWeaponPrototype(GameSessionOwner owner, string item)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        if (item == SessionHeroGrid.GoldEntity) return null;
+        var kind = owner.QueryHeroKit().FirstOrDefault(held => held.Entity == item) is { Entity: not null } kit ? kit.Kind
+            : owner.QueryPcInventory().FirstOrDefault(held => held.Entity == item) is { Entity: not null } taken ? taken.Kind
+            : owner.QueryMadeItems().FirstOrDefault(held => held.Entity == item) is { Entity: not null } made ? made.Kind
+            : owner.QueryPlacedItems().FirstOrDefault(placed => placed.Entity == item)?.Kind ?? owner.QueryPrototypeItemKind(item);
+        return kind is { Type: SessionItemType.Weapon } weapon ? weapon.Prototype : null;
+    }
+
     /// <summary>The steps a flight takes in one tick for the weapon of prototype <paramref name="weaponPrototype"/> (null when the flight's weapon is no weapon object): the weapon list's <c>Proj Speed:</c> (ledger RH10, PF4), 4 for none.</summary>
     public static int FlightSteps(int? weaponPrototype, Arcanum.Data.Magic.SpellEyeCandyTable? weapons) =>
         weaponPrototype is { } prototype && WeaponHitEffectRules.Index(prototype, WeaponHitEffectRules.Projectile) is { } index && weapons is { } list
