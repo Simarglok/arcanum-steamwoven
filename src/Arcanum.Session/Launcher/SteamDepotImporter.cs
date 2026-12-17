@@ -117,7 +117,8 @@ public sealed class SteamDepotImporter
     }
 
     /// <summary>Copies <paramref name="sourceFolder"/> into <paramref name="targetFolder"/> (a new folder whose parent exists, or an
-    /// empty one). Progress is reported from the thread that runs the copy. Cancelling gives <see cref="SteamImportStatus.Cancelled"/>.</summary>
+    /// empty one). A depot folder that keeps the game in <c>Arcanum/</c> is copied from there
+    /// (<see cref="GameFolderLocator.GameSubfolder"/>). Progress is reported from the thread that runs the copy. Cancelling gives <see cref="SteamImportStatus.Cancelled"/>.</summary>
     public async Task<SteamImportResult> ImportAsync(string sourceFolder, string targetFolder, Action<SteamImportProgress>? progress = null,
         CancellationToken cancel = default)
     {
@@ -135,12 +136,14 @@ public sealed class SteamDepotImporter
             return new(SteamImportStatus.InvalidPath, "path");
         }
         if (!Directory.Exists(source)) return new(SteamImportStatus.SourceMissing, source);
+        var picked = source; // the target stays outside all of it, not only outside the game's subfolder
+        source = GameFolderLocator.GameSubfolder(picked);
         var copying = false; // a failure from here on is the copy's, not the download's
         var writing = false; // a file exists in the target
         try
         {
             // Compared with links resolved: a link to the download must not become a way to write into it.
-            if (Within(Resolve(target, 0), Resolve(source, 0)))
+            if (Within(Resolve(target, 0), Resolve(picked, 0)))
                 return new(SteamImportStatus.InvalidPath, "the target is the downloaded folder or inside it");
             if (CheckTarget(target) is { } refused) return refused;
 
@@ -152,14 +155,18 @@ public sealed class SteamDepotImporter
                 // A file that is not there yet, or cannot be read yet, is an unfinished download; anything else would not change by waiting.
                 var missing = downloaded.Status is GameFolderStatus.MissingTig or GameFolderStatus.MissingModule or GameFolderStatus.MissingModuleArchive
                     or GameFolderStatus.MissingActorArchive or GameFolderStatus.MissingTerrainArchive or GameFolderStatus.Unreadable;
+                // Where it looked: the picked folder's subfolder too, when that could have held the game.
+                var looked = downloaded.Status == GameFolderStatus.MissingTig && source == picked
+                             && !string.Equals(Path.GetFileName(picked), GameFolderLocator.GameSubfolderName, StringComparison.OrdinalIgnoreCase)
+                    ? picked + " and its " + GameFolderLocator.GameSubfolderName + " folder" : source;
                 return new(missing ? SteamImportStatus.Incomplete : SteamImportStatus.UnsupportedSource,
-                    downloaded.Status + (downloaded.Detail is { Length: > 0 } detail ? " " + detail : ""));
+                    downloaded.Status + (downloaded.Detail is { Length: > 0 } detail ? " " + detail : "") + "; looked in " + looked);
             }
             var (files, listRefusal) = List(source, cancel);
             if (listRefusal is not null) return listRefusal;
             var total = files.Sum(file => file.Bytes);
             if (total < _options.MinimumBytes)
-                return new(SteamImportStatus.Incomplete, $"{Megabytes(total)} of about {Megabytes(_options.MinimumBytes)} MB are there");
+                return new(SteamImportStatus.Incomplete, $"{Megabytes(total)} of about {Megabytes(_options.MinimumBytes)} MB are there in {source}");
             Action<long, long>? verified = progress is null ? null
                 : (bytes, of) => progress(new(SteamImportStage.Verifying, 0, files.Count, bytes, of, null));
             progress?.Invoke(new(SteamImportStage.Verifying, 0, files.Count, 0, 0, null));

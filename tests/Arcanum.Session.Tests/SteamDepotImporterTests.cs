@@ -243,6 +243,64 @@ public sealed class SteamDepotImporterTests
         Assert.AreEqual(candidates[1], SteamDepot.Find(Mac()));
     }
 
+    /// <summary>ARC-DEV-3522: the depot as Steam writes it, the game in <c>Arcanum/</c> beside the other files.</summary>
+    private static string WriteSteamLayout(string depot)
+    {
+        var game = Path.Combine(depot, "Arcanum");
+        WriteDepot(game);
+        Directory.CreateDirectory(Path.Combine(depot, "Manuals"));
+        File.WriteAllBytes(Path.Combine(depot, "SierraLauncher.ini"), [1, 2, 3]);
+        return game;
+    }
+
+    [TestMethod]
+    public void TheGameInTheDepotsSubfolderIsFound()
+    {
+        var candidates = SteamDepot.Candidates(Mac());
+        StringAssert.Contains(candidates[0], Path.Combine("Steam.AppBundle", "Steam", "Contents", "MacOS", "steamapps", "content", "app_500810", "depot_500811"));
+        var game = WriteSteamLayout(candidates[0]);
+        Assert.AreEqual(game, SteamDepot.Find(Mac()));
+        Assert.AreEqual(game, GameFolderLocator.Choose(candidates[0]).Path);
+        Assert.AreEqual(game, GameFolderLocator.Choose(game).Path);
+        // A stale, unfinished folder does not hide it.
+        Directory.CreateDirectory(Path.Combine(candidates[1], "Arcanum"));
+        Assert.AreEqual(game, SteamDepot.Find(Mac()));
+    }
+
+    [TestMethod]
+    public async Task TheDepotAndItsSubfolderBothImportTheGameAlone()
+    {
+        var depot = Path.Combine(_root, "depot_500811");
+        var game = WriteSteamLayout(depot);
+        foreach (var (picked, target) in new[] { (depot, _target), (game, _target + "2") })
+        {
+            var result = await SteamImport(picked, target);
+            Assert.AreEqual(SteamImportStatus.Imported, result.Status, result.Detail);
+            Assert.IsTrue(File.Exists(Path.Combine(target, "tig.dat")), picked);
+            Assert.IsFalse(Directory.Exists(Path.Combine(target, "Manuals")), picked);
+        }
+        var inside = await SteamImport(depot, Path.Combine(depot, "copy"));
+        Assert.AreEqual(SteamImportStatus.InvalidPath, inside.Status, inside.Detail);
+    }
+
+    [TestMethod]
+    public async Task AnUnfinishedDownloadNamesWhereItLooked()
+    {
+        var empty = Path.Combine(_root, "depot_500811");
+        Directory.CreateDirectory(empty);
+        var none = await SteamImport(empty, _target);
+        Assert.AreEqual(SteamImportStatus.Incomplete, none.Status);
+        StringAssert.Contains(none.Detail, "looked in " + empty + " and its Arcanum folder");
+        var game = WriteSteamLayout(empty);
+        File.Delete(Path.Combine(game, "tig.dat"));
+        var partial = await SteamImport(empty, _target);
+        Assert.AreEqual(SteamImportStatus.Incomplete, partial.Status);
+        StringAssert.Contains(partial.Detail, "tig.dat; looked in " + game);
+    }
+
+    private Task<SteamImportResult> SteamImport(string source, string target)
+        => new SteamDepotImporter(Options()).ImportAsync(source, target);
+
     /// <summary>A synthetic 1TAD archive of one zlib entry; <paramref name="holed"/> leaves the payload as zeros.</summary>
     private static void WriteArchive(string path, byte[] content, bool holed)
     {
