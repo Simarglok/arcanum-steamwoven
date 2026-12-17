@@ -135,7 +135,7 @@ RING_PAD = 30                  # master px of the whole ring parts (`hardware.le
 RING_WHOLE = (LENS_BASE + 2 * RING_PAD, LENS_BASE + 2 * RING_PAD)
 INSET_ARTS = tuple(p for p in PARTS if p.family == "inset")
 FAMILY_NOTE = {
-    "lens_whole": "the whole lens ring: dark line, then 3.05 px of gold in the original's colours by angle (kit grain) with its own shadow under it (ARC-UI-4388); the art's square plus 30 px each side, centred; circle open or dark-filled",
+    "lens_whole": "the whole lens ring: dark line and 3.05 px of gold in the original's colours (ARC-UI-4408), own shadow (ARC-UI-4388); the art's square plus 30 px each side; circle open or dark-filled",
     "lens": "the lens art's square with the ring of hardware.lens_ring on it (drop-in for the old art, cut where the old art cut it); no wood corners, circle open",
     "inset": "the hotkey slot's inset by rule from the ten slot arts: shadow top and left, light line bottom and right, the middle open for the strip's wood",
     "wood": "the maintain slot's wood: a crop of the strip's wood shaded by the original's smooth light (the slot is an opening in the strip art)",
