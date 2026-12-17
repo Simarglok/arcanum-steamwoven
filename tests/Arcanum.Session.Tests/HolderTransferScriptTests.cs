@@ -17,7 +17,7 @@ public sealed class HolderTransferScriptTests
     private const int TransferScript = 701;
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
 
-    private sealed class Host(GameSessionOwner session) : ISessionItemScriptHost
+    internal sealed class Host(GameSessionOwner session) : ISessionItemScriptHost
     {
         public Dictionary<(string, int), int> Slots { get; } = [];
         public Dictionary<int, ScrProgram> Programs { get; } = [];
