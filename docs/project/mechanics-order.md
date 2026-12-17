@@ -72,10 +72,10 @@ same files at once:
 Each lane checks first whether an installed script or the installed data reaches an issue (owner rule 2026-12-02). A case that
 nothing reaches is recorded and parked under #4718, as [the last section](#suspected-unreachable) lists.
 
-**First issues per lane:** A: #4281, #3720, #3721 (then #3148, #4135). B: #4362, #4286, #3972 once #4362 has merged (then #2088,
+**First issues per lane:** A: #4281, #3720, #3721 (then #4135, #4136). B: #4362, #4286, #3972 once #4362 has merged (then #2088,
 #2759). C: #2145, #4151, #4140.
 
-**Counts:** layer 1: 13, layer 2: 6, layer 3: 6, layer 4: 10, layer 5: 23, layer 6: 97 issues. Lane A: 71, lane B: 49,
+**Counts:** layer 1: 13, layer 2: 6, layer 3: 5, layer 4: 10, layer 5: 23, layer 6: 98 issues. Lane A: 71, lane B: 49,
 lane C: 35.
 
 ## Layer 1: one live world
@@ -134,15 +134,15 @@ adjustment and, for the PC, the background. In Steamwoven every reader builds it
 - companion facts are captured once (#1642);
 - the PC backgrounds 66-68 are missing (#4006).
 
-AI decisions, combat rolls, spell eligibility and item choices above all read these values. #3975 comes first and makes the
-shared NPC reader (stored stats, effect list, sector adjustment) that #4045 then reuses.
+AI decisions, combat rolls, spell eligibility and item choices above all read these values. #3975 and #4045 both change the NPC
+stat code in `Arcanum.Session`, so they run one after the other in lane C.
 
 Lane C, in work order:
 
 | # | Issue | Short title | Blocked by |
 | --- | --- | --- | --- |
 | 1 | [#3975](https://github.com/Simarglok/arcanum-steamwoven/issues/3975) | An NPC's aptitude leaves out the adjustment of its sector outside get stat | none |
-| 2 | [#4045](https://github.com/Simarglok/arcanum-steamwoven/issues/4045) | An NPC's best-items choice reads none of the NPC's effect list | [#3975](https://github.com/Simarglok/arcanum-steamwoven/issues/3975) |
+| 2 | [#4045](https://github.com/Simarglok/arcanum-steamwoven/issues/4045) | An NPC's best-items choice reads none of the NPC's effect list | none |
 | 3 | [#2746](https://github.com/Simarglok/arcanum-steamwoven/issues/2746) | Summon alignment copy: an NPC summoner's effective alignment (effects included) is copied by... | none |
 | 4 | [#1323](https://github.com/Simarglok/arcanum-steamwoven/issues/1323) | Combat and life readers of a spell-written undead bit (#1142 tail) | none |
 | 5 | [#4006](https://github.com/Simarglok/arcanum-steamwoven/issues/4006) | Backgrounds 66, 67 and 68 do not change the PC's strength, dexterity, intelligence and willp... | none |
@@ -152,8 +152,7 @@ Lane C, in work order:
 
 The AI host holds every run on the shown map. Today a change of the viewer's companion group retires the host and drops every run
 (#4135). A hero follower outside the group reads as dead to other NPCs (#4136). A rebuild drops the created critters' tile notices
-(#3722). The host's existence test misses forgotten, other-map and viewer-removed objects (#1369). The intermittent fault in
-`FireAiTick` (#3148) is first because it may be the same lifecycle. The AI behaviour issues of layer 6 (pickups, door goals,
+(#3722). The host's existence test misses forgotten, other-map and viewer-removed objects (#1369). The intermittent fault in `FireAiTick` (#3148) has no confirmed lifecycle cause and sits early in layer 6. The AI behaviour issues of layer 6 (pickups, door goals,
 spread-out, follower skills, spell casts) assume a host that keeps its runs and knows which objects exist. #1423 and #3722 build
 directly on #4135.
 
@@ -161,12 +160,11 @@ Lane A, in work order:
 
 | # | Issue | Short title | Blocked by |
 | --- | --- | --- | --- |
-| 1 | [#3148](https://github.com/Simarglok/arcanum-steamwoven/issues/3148) | Smoke ai-cast-pass: intermittent NullReferenceException in GameSessionOwner.FireAiTick (defa... | none |
-| 2 | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) | A companion entering the viewer's group retires the AI host, dropping every run | none |
-| 3 | [#4136](https://github.com/Simarglok/arcanum-steamwoven/issues/4136) | A hero follower outside the viewer's group reads as dead to the other NPCs' AI | none |
-| 4 | [#3722](https://github.com/Simarglok/arcanum-steamwoven/issues/3722) | An AI host rebuild drops the tile notices of created critters | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) |
-| 5 | [#1369](https://github.com/Simarglok/arcanum-steamwoven/issues/1369) | Enemy-list purge: host existence test misses forgotten, other-map and viewer-removed objects | [#2145](https://github.com/Simarglok/arcanum-steamwoven/issues/2145) (L1, lane C) |
-| 6 | [#2542](https://github.com/Simarglok/arcanum-steamwoven/issues/2542) | Destroyed NPC: flee-from field (0xE6) and followers of a destroyed leader (leader field 0x11... | none |
+| 1 | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) | A companion entering the viewer's group retires the AI host, dropping every run | none |
+| 2 | [#4136](https://github.com/Simarglok/arcanum-steamwoven/issues/4136) | A hero follower outside the viewer's group reads as dead to the other NPCs' AI | none |
+| 3 | [#3722](https://github.com/Simarglok/arcanum-steamwoven/issues/3722) | An AI host rebuild drops the tile notices of created critters | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) |
+| 4 | [#1369](https://github.com/Simarglok/arcanum-steamwoven/issues/1369) | Enemy-list purge: host existence test misses forgotten, other-map and viewer-removed objects | [#2145](https://github.com/Simarglok/arcanum-steamwoven/issues/2145) (L1, lane C) |
+| 5 | [#2542](https://github.com/Simarglok/arcanum-steamwoven/issues/2542) | Destroyed NPC: flee-from field (0xE6) and followers of a destroyed leader (leader field 0x11... | none |
 
 ## Layer 4: script run order
 
@@ -260,65 +258,66 @@ Lane A, in work order:
 | # | Issue | Short title | Blocked by |
 | --- | --- | --- | --- |
 | 1 | [#4162](https://github.com/Simarglok/arcanum-steamwoven/issues/4162) | A retargeted NPC walk finishes its old segment before it plans again | none |
-| 2 | [#2196](https://github.com/Simarglok/arcanum-steamwoven/issues/2196) | Combat: after EX15 the Original setting's blocker immediate AI pass (0x4B52FC) and the redir... | none |
-| 3 | [#2725](https://github.com/Simarglok/arcanum-steamwoven/issues/2725) | Stray strike of a flight whose thrower died (critical miss self-hit kill): NpcAttack runs fo... | none |
-| 4 | [#1933](https://github.com/Simarglok/arcanum-steamwoven/issues/1933) | Combat: a flight line restart does not move the destination as the original does (0x42F6A0) | none |
-| 5 | [#2184](https://github.com/Simarglok/arcanum-steamwoven/issues/2184) | Boomerang turn: the original's turning tick keeps stepping outward into the next tile (lefto... | none |
-| 6 | [#2013](https://github.com/Simarglok/arcanum-steamwoven/issues/2013) | NPC's thrown item is not the weapon of its flying hit's own hit effect (0x4377C0) | none |
-| 7 | [#2738](https://github.com/Simarglok/arcanum-steamwoven/issues/2738) | Weapon eye candy leftovers 2: looping entry sound, static entry quirk, NPC begin gates, type... | none |
-| 8 | [#2407](https://github.com/Simarglok/arcanum-steamwoven/issues/2407) | Oracle check of two off-flag throw paths: PC item-cursor tile throw, NPC default-throws weap... | none |
-| 9 | [#2547](https://github.com/Simarglok/arcanum-steamwoven/issues/2547) | Hero throw of a spare of the wielded prototype: spares that are not kit items (taken or made... | none |
-| 10 | [#2548](https://github.com/Simarglok/arcanum-steamwoven/issues/2548) | Hero throw of a spare: weapon wear and critical-miss weapon steps read the wielded weapon st... | none |
-| 11 | [#2560](https://github.com/Simarglok/arcanum-steamwoven/issues/2560) | Hero click start: a refused level-3 interrupt applies the click's flags to the main run (0x5... | none |
-| 12 | [#2545](https://github.com/Simarglok/arcanum-steamwoven/issues/2545) | Hero click on an attacker: follower portrait release and the ClickFacts request port do not... | none |
-| 13 | [#2633](https://github.com/Simarglok/arcanum-steamwoven/issues/2633) | Hero attack walk ended by NoWalkStep: the Shift 'target not in reach' notice is lost (tail o... | none |
-| 14 | [#2863](https://github.com/Simarglok/arcanum-steamwoven/issues/2863) | Shift use/loot/pickup out of reach in a round: end the participant's round turn, closed door... | none |
-| 15 | [#2710](https://github.com/Simarglok/arcanum-steamwoven/issues/2710) | Attack dispatcher ammunition refusal: play the weapon's out-of-ammunition sound for the ordi... | none |
-| 16 | [#2721](https://github.com/Simarglok/arcanum-steamwoven/issues/2721) | Combat: an NPC whose wielded weapon names no attack ART file swings bare-handed (the origina... | none |
-| 17 | [#2800](https://github.com/Simarglok/arcanum-steamwoven/issues/2800) | Check companion attack animation for spear and ranged weapons (left from #2769) | none |
-| 18 | [#1683](https://github.com/Simarglok/arcanum-steamwoven/issues/1683) | Hero ranged critical-miss self-hit: taunt kind 0 at the projectile strike (0x4B2870) | none |
-| 19 | [#1691](https://github.com/Simarglok/arcanum-steamwoven/issues/1691) | Script attack (36): an item as the attacker, and a carried follower through the real AI host | none |
-| 20 | [#2874](https://github.com/Simarglok/arcanum-steamwoven/issues/2874) | Kill log (0x4F5330) for spell and trap kills | none |
-| 21 | [#3984](https://github.com/Simarglok/arcanum-steamwoven/issues/3984) | A raised critter keeps its pool of blood | none |
-| 22 | [#3987](https://github.com/Simarglok/arcanum-steamwoven/issues/3987) | Use of a trigger object charges no action points in a turn-based round | none |
-| 23 | [#2605](https://github.com/Simarglok/arcanum-steamwoven/issues/2605) | NPC throw: insert-item script of the give-back when a throw script refuses (0x4617F0) | [#2606](https://github.com/Simarglok/arcanum-steamwoven/issues/2606) (L5, lane B) |
-| 24 | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) | AI skill attempt (0x4C7160): pick pocket plant, item and ammo variants, and the thief's caug... | none |
-| 25 | [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | Pass the attempt's item as the extra object to points 33 and 11 of an NPC pick pocket | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) |
-| 26 | [#2666](https://github.com/Simarglok/arcanum-steamwoven/issues/2666) | Exe check of 0x4C7160 spot trap and dodge: operand signs and the null-target read of 0x4BBDD0 | none |
-| 27 | [#2751](https://github.com/Simarglok/arcanum-steamwoven/issues/2751) | Follower lock pick: lockpicks with charges, a magical flag or no-ranged-use go to the item-u... | none |
-| 28 | [#2888](https://github.com/Simarglok/arcanum-steamwoven/issues/2888) | Portal step test: skip the unlock script and block for walkers that cannot handle portals | none |
-| 29 | [#4170](https://github.com/Simarglok/arcanum-steamwoven/issues/4170) | Hero's door click ignores the leaving-a-building case of the open attempt | none |
-| 30 | [#4171](https://github.com/Simarglok/arcanum-steamwoven/issues/4171) | A free NPC's own key does not open an always locked door | none |
-| 31 | [#1351](https://github.com/Simarglok/arcanum-steamwoven/issues/1351) | Step apart from the follow request's in-range branch and the leaderless routine's end (0x436... | none |
-| 32 | [#1492](https://github.com/Simarglok/arcanum-steamwoven/issues/1492) | WAIT bit edges: timer of a free NPC that joins, unforced leave whose unwait is refused | none |
-| 33 | [#2543](https://github.com/Simarglok/arcanum-steamwoven/issues/2543) | Hero-led follow check and unforced leave: read the mind-control controller record (the roste... | none |
-| 34 | [#1421](https://github.com/Simarglok/arcanum-steamwoven/issues/1421) | Spread-out order of the viewer starts goal 69 | none |
-| 35 | [#1423](https://github.com/Simarglok/arcanum-steamwoven/issues/1423) | Spread-out starter: queued-goal branch and a follower joined on this map | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) (L3, lane A) |
-| 36 | [#2959](https://github.com/Simarglok/arcanum-steamwoven/issues/2959) | Tile scripts of followers: wait-flag rule, followers of followers, same-map teleport and the... | none |
-| 37 | [#4024](https://github.com/Simarglok/arcanum-steamwoven/issues/4024) | An NPC does not make the original's 1 in 100 pickup of any item (0x4AC380) | none |
-| 38 | [#4013](https://github.com/Simarglok/arcanum-steamwoven/issues/4013) | An NPC's take out of a junk pile runs a map row's get script and skips its remove-item script | [#4024](https://github.com/Simarglok/arcanum-steamwoven/issues/4024) |
-| 39 | [#1713](https://github.com/Simarglok/arcanum-steamwoven/issues/1713) | NPC pickup: does the original's search re-target an item whose get script answered skip defa... | none |
-| 40 | [#1715](https://github.com/Simarglok/arcanum-steamwoven/issues/1715) | NPC pickup scripts: run the item scripts with the NPC as the wearer-style target (effects, s... | none |
-| 41 | [#4037](https://github.com/Simarglok/arcanum-steamwoven/issues/4037) | An NPC's auto-level rewield leaves a map-worn light item's saved light | none |
-| 42 | [#4179](https://github.com/Simarglok/arcanum-steamwoven/issues/4179) | A follower's best-items wield refused for lack of a wielder is silent and drops the re-wield... | none |
-| 43 | [#1175](https://github.com/Simarglok/arcanum-steamwoven/issues/1175) | MA-8 remainder: Trait/Polymorph limits (record 222) | none |
-| 44 | [#1191](https://github.com/Simarglok/arcanum-steamwoven/issues/1191) | Spell-run ending remainders: summon death (MT17), worn-store recharge event, carried-run tic... | none |
-| 45 | [#2556](https://github.com/Simarglok/arcanum-steamwoven/issues/2556) | Spell on an inventory item: items of a session-made junk pile are not targets (the pile is n... | none |
-| 46 | [#2675](https://github.com/Simarglok/arcanum-steamwoven/issues/2675) | Ai-cast-pass: an NPC's summoned creature kills the hero inside the pair, so the hero's cast... | none |
-| 47 | [#2656](https://github.com/Simarglok/arcanum-steamwoven/issues/2656) | Ai-cast-pass triage: 23 spells where the NPC's cast and the hero's differ in component event... | [#2675](https://github.com/Simarglok/arcanum-steamwoven/issues/2675) |
-| 48 | [#2657](https://github.com/Simarglok/arcanum-steamwoven/issues/2657) | Ai-cast-pass: the Resurrect list's spells (64, 190) are not run, no dead ally within eight c... | none |
-| 49 | [#2706](https://github.com/Simarglok/arcanum-steamwoven/issues/2706) | Ai-cast-pass: observe Offensive 142 and 39 at an in-range, non-animal NPC foe, and read the... | none |
-| 50 | [#3627](https://github.com/Simarglok/arcanum-steamwoven/issues/3627) | Single dying item event in Steamwoven once a record uses Parent_Dying | none |
-| 51 | [#2009](https://github.com/Simarglok/arcanum-steamwoven/issues/2009) | Tests for the poison tick blood: NPC path, zero-damage tick, lethal tick | none |
-| 52 | [#3028](https://github.com/Simarglok/arcanum-steamwoven/issues/3028) | NPC grenade stray strike (ARC-SCRIPT-2724) test gaps: heavy weapon keeps Generic == false; g... | none |
-| 53 | [#2743](https://github.com/Simarglok/arcanum-steamwoven/issues/2743) | Tests for the shooter offset of NPC throw, redirect and cast line-of-fire paths (ARC-COMBAT-... | none |
-| 54 | [#1607](https://github.com/Simarglok/arcanum-steamwoven/issues/1607) | Back-off: tests for retarget in place, range reached and gate refusal (ARC-AI-1512 review gaps) | none |
-| 55 | [#2629](https://github.com/Simarglok/arcanum-steamwoven/issues/2629) | Smoke: a closed door stops a missed shot flying free (viewer wiring of #1725) | none |
-| 56 | [#2558](https://github.com/Simarglok/arcanum-steamwoven/issues/2558) | Companion-click smoke: a menu choice with a missing follower_ui.mes message sends no order | none |
-| 57 | [#2113](https://github.com/Simarglok/arcanum-steamwoven/issues/2113) | Guard witnesses: smoke stage with the shouted line bubble and a composite image | none |
-| 58 | [#1444](https://github.com/Simarglok/arcanum-steamwoven/issues/1444) | Wander goals 65/66: read the path-failure branches of the nodes again | none |
-| 59 | [#1350](https://github.com/Simarglok/arcanum-steamwoven/issues/1350) | Census NPC rows with flag 0x200 (standpoint latch / WAYPOINTS_BED) in the installed data | none |
-| 60 | [#1443](https://github.com/Simarglok/arcanum-steamwoven/issues/1443) | Census of real-data wandering NPCs (flags 0x1000/0x2000) for the wander goals | none |
+| 2 | [#3148](https://github.com/Simarglok/arcanum-steamwoven/issues/3148) | Smoke ai-cast-pass: intermittent NullReferenceException in GameSessionOwner.FireAiTick (defa... | none |
+| 3 | [#2196](https://github.com/Simarglok/arcanum-steamwoven/issues/2196) | Combat: after EX15 the Original setting's blocker immediate AI pass (0x4B52FC) and the redir... | none |
+| 4 | [#2725](https://github.com/Simarglok/arcanum-steamwoven/issues/2725) | Stray strike of a flight whose thrower died (critical miss self-hit kill): NpcAttack runs fo... | none |
+| 5 | [#1933](https://github.com/Simarglok/arcanum-steamwoven/issues/1933) | Combat: a flight line restart does not move the destination as the original does (0x42F6A0) | none |
+| 6 | [#2184](https://github.com/Simarglok/arcanum-steamwoven/issues/2184) | Boomerang turn: the original's turning tick keeps stepping outward into the next tile (lefto... | none |
+| 7 | [#2013](https://github.com/Simarglok/arcanum-steamwoven/issues/2013) | NPC's thrown item is not the weapon of its flying hit's own hit effect (0x4377C0) | none |
+| 8 | [#2738](https://github.com/Simarglok/arcanum-steamwoven/issues/2738) | Weapon eye candy leftovers 2: looping entry sound, static entry quirk, NPC begin gates, type... | none |
+| 9 | [#2407](https://github.com/Simarglok/arcanum-steamwoven/issues/2407) | Oracle check of two off-flag throw paths: PC item-cursor tile throw, NPC default-throws weap... | none |
+| 10 | [#2547](https://github.com/Simarglok/arcanum-steamwoven/issues/2547) | Hero throw of a spare of the wielded prototype: spares that are not kit items (taken or made... | none |
+| 11 | [#2548](https://github.com/Simarglok/arcanum-steamwoven/issues/2548) | Hero throw of a spare: weapon wear and critical-miss weapon steps read the wielded weapon st... | none |
+| 12 | [#2560](https://github.com/Simarglok/arcanum-steamwoven/issues/2560) | Hero click start: a refused level-3 interrupt applies the click's flags to the main run (0x5... | none |
+| 13 | [#2545](https://github.com/Simarglok/arcanum-steamwoven/issues/2545) | Hero click on an attacker: follower portrait release and the ClickFacts request port do not... | none |
+| 14 | [#2633](https://github.com/Simarglok/arcanum-steamwoven/issues/2633) | Hero attack walk ended by NoWalkStep: the Shift 'target not in reach' notice is lost (tail o... | none |
+| 15 | [#2863](https://github.com/Simarglok/arcanum-steamwoven/issues/2863) | Shift use/loot/pickup out of reach in a round: end the participant's round turn, closed door... | none |
+| 16 | [#2710](https://github.com/Simarglok/arcanum-steamwoven/issues/2710) | Attack dispatcher ammunition refusal: play the weapon's out-of-ammunition sound for the ordi... | none |
+| 17 | [#2721](https://github.com/Simarglok/arcanum-steamwoven/issues/2721) | Combat: an NPC whose wielded weapon names no attack ART file swings bare-handed (the origina... | none |
+| 18 | [#2800](https://github.com/Simarglok/arcanum-steamwoven/issues/2800) | Check companion attack animation for spear and ranged weapons (left from #2769) | none |
+| 19 | [#1683](https://github.com/Simarglok/arcanum-steamwoven/issues/1683) | Hero ranged critical-miss self-hit: taunt kind 0 at the projectile strike (0x4B2870) | none |
+| 20 | [#1691](https://github.com/Simarglok/arcanum-steamwoven/issues/1691) | Script attack (36): an item as the attacker, and a carried follower through the real AI host | none |
+| 21 | [#2874](https://github.com/Simarglok/arcanum-steamwoven/issues/2874) | Kill log (0x4F5330) for spell and trap kills | none |
+| 22 | [#3984](https://github.com/Simarglok/arcanum-steamwoven/issues/3984) | A raised critter keeps its pool of blood | none |
+| 23 | [#3987](https://github.com/Simarglok/arcanum-steamwoven/issues/3987) | Use of a trigger object charges no action points in a turn-based round | none |
+| 24 | [#2605](https://github.com/Simarglok/arcanum-steamwoven/issues/2605) | NPC throw: insert-item script of the give-back when a throw script refuses (0x4617F0) | [#2606](https://github.com/Simarglok/arcanum-steamwoven/issues/2606) (L5, lane B) |
+| 25 | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) | AI skill attempt (0x4C7160): pick pocket plant, item and ammo variants, and the thief's caug... | none |
+| 26 | [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | Pass the attempt's item as the extra object to points 33 and 11 of an NPC pick pocket | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) |
+| 27 | [#2666](https://github.com/Simarglok/arcanum-steamwoven/issues/2666) | Exe check of 0x4C7160 spot trap and dodge: operand signs and the null-target read of 0x4BBDD0 | none |
+| 28 | [#2751](https://github.com/Simarglok/arcanum-steamwoven/issues/2751) | Follower lock pick: lockpicks with charges, a magical flag or no-ranged-use go to the item-u... | none |
+| 29 | [#2888](https://github.com/Simarglok/arcanum-steamwoven/issues/2888) | Portal step test: skip the unlock script and block for walkers that cannot handle portals | none |
+| 30 | [#4170](https://github.com/Simarglok/arcanum-steamwoven/issues/4170) | Hero's door click ignores the leaving-a-building case of the open attempt | none |
+| 31 | [#4171](https://github.com/Simarglok/arcanum-steamwoven/issues/4171) | A free NPC's own key does not open an always locked door | none |
+| 32 | [#1351](https://github.com/Simarglok/arcanum-steamwoven/issues/1351) | Step apart from the follow request's in-range branch and the leaderless routine's end (0x436... | none |
+| 33 | [#1492](https://github.com/Simarglok/arcanum-steamwoven/issues/1492) | WAIT bit edges: timer of a free NPC that joins, unforced leave whose unwait is refused | none |
+| 34 | [#2543](https://github.com/Simarglok/arcanum-steamwoven/issues/2543) | Hero-led follow check and unforced leave: read the mind-control controller record (the roste... | none |
+| 35 | [#1421](https://github.com/Simarglok/arcanum-steamwoven/issues/1421) | Spread-out order of the viewer starts goal 69 | none |
+| 36 | [#1423](https://github.com/Simarglok/arcanum-steamwoven/issues/1423) | Spread-out starter: queued-goal branch and a follower joined on this map | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) (L3, lane A) |
+| 37 | [#2959](https://github.com/Simarglok/arcanum-steamwoven/issues/2959) | Tile scripts of followers: wait-flag rule, followers of followers, same-map teleport and the... | none |
+| 38 | [#4024](https://github.com/Simarglok/arcanum-steamwoven/issues/4024) | An NPC does not make the original's 1 in 100 pickup of any item (0x4AC380) | none |
+| 39 | [#4013](https://github.com/Simarglok/arcanum-steamwoven/issues/4013) | An NPC's take out of a junk pile runs a map row's get script and skips its remove-item script | [#4024](https://github.com/Simarglok/arcanum-steamwoven/issues/4024) |
+| 40 | [#1713](https://github.com/Simarglok/arcanum-steamwoven/issues/1713) | NPC pickup: does the original's search re-target an item whose get script answered skip defa... | none |
+| 41 | [#1715](https://github.com/Simarglok/arcanum-steamwoven/issues/1715) | NPC pickup scripts: run the item scripts with the NPC as the wearer-style target (effects, s... | none |
+| 42 | [#4037](https://github.com/Simarglok/arcanum-steamwoven/issues/4037) | An NPC's auto-level rewield leaves a map-worn light item's saved light | none |
+| 43 | [#4179](https://github.com/Simarglok/arcanum-steamwoven/issues/4179) | A follower's best-items wield refused for lack of a wielder is silent and drops the re-wield... | none |
+| 44 | [#1175](https://github.com/Simarglok/arcanum-steamwoven/issues/1175) | MA-8 remainder: Trait/Polymorph limits (record 222) | none |
+| 45 | [#1191](https://github.com/Simarglok/arcanum-steamwoven/issues/1191) | Spell-run ending remainders: summon death (MT17), worn-store recharge event, carried-run tic... | none |
+| 46 | [#2556](https://github.com/Simarglok/arcanum-steamwoven/issues/2556) | Spell on an inventory item: items of a session-made junk pile are not targets (the pile is n... | none |
+| 47 | [#2675](https://github.com/Simarglok/arcanum-steamwoven/issues/2675) | Ai-cast-pass: an NPC's summoned creature kills the hero inside the pair, so the hero's cast... | none |
+| 48 | [#2656](https://github.com/Simarglok/arcanum-steamwoven/issues/2656) | Ai-cast-pass triage: 23 spells where the NPC's cast and the hero's differ in component event... | [#2675](https://github.com/Simarglok/arcanum-steamwoven/issues/2675) |
+| 49 | [#2657](https://github.com/Simarglok/arcanum-steamwoven/issues/2657) | Ai-cast-pass: the Resurrect list's spells (64, 190) are not run, no dead ally within eight c... | none |
+| 50 | [#2706](https://github.com/Simarglok/arcanum-steamwoven/issues/2706) | Ai-cast-pass: observe Offensive 142 and 39 at an in-range, non-animal NPC foe, and read the... | none |
+| 51 | [#3627](https://github.com/Simarglok/arcanum-steamwoven/issues/3627) | Single dying item event in Steamwoven once a record uses Parent_Dying | none |
+| 52 | [#2009](https://github.com/Simarglok/arcanum-steamwoven/issues/2009) | Tests for the poison tick blood: NPC path, zero-damage tick, lethal tick | none |
+| 53 | [#3028](https://github.com/Simarglok/arcanum-steamwoven/issues/3028) | NPC grenade stray strike (ARC-SCRIPT-2724) test gaps: heavy weapon keeps Generic == false; g... | none |
+| 54 | [#2743](https://github.com/Simarglok/arcanum-steamwoven/issues/2743) | Tests for the shooter offset of NPC throw, redirect and cast line-of-fire paths (ARC-COMBAT-... | none |
+| 55 | [#1607](https://github.com/Simarglok/arcanum-steamwoven/issues/1607) | Back-off: tests for retarget in place, range reached and gate refusal (ARC-AI-1512 review gaps) | none |
+| 56 | [#2629](https://github.com/Simarglok/arcanum-steamwoven/issues/2629) | Smoke: a closed door stops a missed shot flying free (viewer wiring of #1725) | none |
+| 57 | [#2558](https://github.com/Simarglok/arcanum-steamwoven/issues/2558) | Companion-click smoke: a menu choice with a missing follower_ui.mes message sends no order | none |
+| 58 | [#2113](https://github.com/Simarglok/arcanum-steamwoven/issues/2113) | Guard witnesses: smoke stage with the shouted line bubble and a composite image | none |
+| 59 | [#1444](https://github.com/Simarglok/arcanum-steamwoven/issues/1444) | Wander goals 65/66: read the path-failure branches of the nodes again | none |
+| 60 | [#1350](https://github.com/Simarglok/arcanum-steamwoven/issues/1350) | Census NPC rows with flag 0x200 (standpoint latch / WAYPOINTS_BED) in the installed data | none |
+| 61 | [#1443](https://github.com/Simarglok/arcanum-steamwoven/issues/1443) | Census of real-data wandering NPCs (flags 0x1000/0x2000) for the wander goals | none |
 
 Lane B, in work order:
 
@@ -376,7 +375,6 @@ Each row is a GitHub "blocked by" relation on the first issue. The graph has no 
 | [#1369](https://github.com/Simarglok/arcanum-steamwoven/issues/1369) | [#2145](https://github.com/Simarglok/arcanum-steamwoven/issues/2145) | case 2 of the existence test (an object of another map) is the question #2145 settles from the exe |
 | [#3722](https://github.com/Simarglok/arcanum-steamwoven/issues/3722) | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) | #4135 decides which companion-group changes still rebuild the AI host; #3722 keeps notices across exactly that rebuild |
 | [#1423](https://github.com/Simarglok/arcanum-steamwoven/issues/1423) | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) | part 2 needs the host to admit a follower who joins after it was built, which #4135 builds instead of a host rebuild |
-| [#4045](https://github.com/Simarglok/arcanum-steamwoven/issues/4045) | [#3975](https://github.com/Simarglok/arcanum-steamwoven/issues/3975) | the best-items chooser scores aptitude too; #3975 makes the NPC aptitude readers add the sector adjustment, which the chooser's effect-list reader should reuse |
 | [#3972](https://github.com/Simarglok/arcanum-steamwoven/issues/3972) | [#4362](https://github.com/Simarglok/arcanum-steamwoven/issues/4362) | #4362 makes one ordered list of a run's lines; the blessing/level-up message order is fixed on that list |
 | [#3255](https://github.com/Simarglok/arcanum-steamwoven/issues/3255) | [#3256](https://github.com/Simarglok/arcanum-steamwoven/issues/3256) | the take-gold action runs 21 then 28 on the emptied pile through RunPileInserts, whose run-set split #3256 changes |
 | [#3257](https://github.com/Simarglok/arcanum-steamwoven/issues/3257) | [#3258](https://github.com/Simarglok/arcanum-steamwoven/issues/3258) | #3258 adds the spend preflight to the hero shot and throw; the per-caller SpendAmmo tests pin the result after it |
@@ -386,12 +384,13 @@ Each row is a GitHub "blocked by" relation on the first issue. The graph has no 
 | [#2974](https://github.com/Simarglok/arcanum-steamwoven/issues/2974) | [#2948](https://github.com/Simarglok/arcanum-steamwoven/issues/2948) | the encounter-creature destroy refusal by a 28 sits in the same created-critter destroy walk #2948 rewrites |
 | [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | [#2987](https://github.com/Simarglok/arcanum-steamwoven/issues/2987) | whether a pending Teleported event replays at a load decides #2850's 'a load does not run the sector script' |
 | [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | [#2989](https://github.com/Simarglok/arcanum-steamwoven/issues/2989) | if a new-game party exists, #2850 must also run the followers' sector entry at the new-game placement |
-| [#4013](https://github.com/Simarglok/arcanum-steamwoven/issues/4013) | [#4024](https://github.com/Simarglok/arcanum-steamwoven/issues/4024) | PR #4025 found no built NPC pickup reaches the junk-pile take; #4024 builds the 1 in 100 pickup that does |
+| [#4013](https://github.com/Simarglok/arcanum-steamwoven/issues/4013) | [#4024](https://github.com/Simarglok/arcanum-steamwoven/issues/4024) | a reachability order, not a model change: PR #4025 found no built NPC pickup reaches the junk-pile take, and the owner rule builds reached cases first; #4024 builds the 1 in 100 pickup that reaches it |
 | [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) | Kept (set before this pass): the attempt's item exists only in the plant, item and ammo variants #2624 builds (gold has no object) |
 | [#2948](https://github.com/Simarglok/arcanum-steamwoven/issues/2948) | [#1834](https://github.com/Simarglok/arcanum-steamwoven/issues/1834) | Kept (set before this pass): the summon's end destroys the items the summon marked; #1834 writes that mark |
 
 Removed:
 
+- [#4045](https://github.com/Simarglok/arcanum-steamwoven/issues/4045) is no longer blocked by [#3975](https://github.com/Simarglok/arcanum-steamwoven/issues/3975): set by this pass and removed after review: #4045's chooser misses the effect list, #3975 the sector adjustment of other readers; they share no model change, only the NPC stat code, so they run one after the other in lane C.
 - [#2882](https://github.com/Simarglok/arcanum-steamwoven/issues/2882) is no longer blocked by [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624): the NPC gold steal already exists (GameSessionNpcPickPocket.cs:140); #2882 only threads the script host into it, and the dialog payment already passes one (SessionDialogGoldPort.cs:83).
 
 ## Closures and comments
