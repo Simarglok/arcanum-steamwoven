@@ -240,9 +240,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-COMBAT-3862, ARC-COMBAT-3981 (ledger ATB5, TA2): whether an attack of the hero, started by the click or by the attack-back, takes the default-throw branch
     /// (<see cref="Arcanum.Simulation.Ai.HeroAttackBackRules.TakesDefaultThrow"/> over the wielded weapon). Once taken, no attack goal starts, whether or not the throw does.</summary>
-    private bool HeroTakesDefaultThrow() =>
-        Arcanum.Simulation.Ai.HeroAttackBackRules.TakesDefaultThrow(HeroDefaultThrowWeight() is not null,
-            _areaSession?.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.Item);
+    private bool HeroTakesDefaultThrow() => AreaDefaultThrow.Takes(_areaSession, HeroDefaultThrowWeight());
 
     /// <summary>ARC-COMBAT-3981 (0x54ED30): the click's default-throw branch returns whatever the throw starter answers: the running attack and the approaches stay as they are. A started or refused
     /// throw says so on its own line; a throw with no item to query (or the cursor holding another item) says it here.</summary>
@@ -446,7 +444,7 @@ public partial class TerrainViewerApp
         // ARC-DEV-4774: the starter's branches are Arcanum.World's (AreaHeroAttackBack). A "default throws" weapon throws through the game cursor here: while the cursor holds another item nothing is started (NOT READY: the
         // original takes the weapon from its slot whatever the cursor holds). A weapon the remove check refuses does not take the branch.
         var run = Arcanum.Simulation.Goals.HeroInputRules.AlwaysRun(_alwaysRunOption, Godot.Input.IsKeyPressed(Key.Ctrl), _numLockRun);
-        var response = AreaHeroAttackBack.Respond(ai, runs, AttackTargetOf(goal), bodyOfAir, HeroTakesDefaultThrow(), _gameCursorItem is { } held && held.Item != _defaultThrowCursorItem,
+        var response = AreaHeroAttackBack.Respond(ai, runs, AttackTargetOf(goal), bodyOfAir, HeroTakesDefaultThrow(), _gameCursorItem is { } held && held.Item != _defaultThrow.Item,
             () =>
             {
                 CancelApproaches();

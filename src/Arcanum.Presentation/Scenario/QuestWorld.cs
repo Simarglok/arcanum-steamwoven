@@ -124,8 +124,8 @@ public sealed partial class QuestWorld : IDisposable
         var content = ScriptContent.Over(stack);
         var records = new AreaMapRecords(launch, near: _ => arrival).Load(area.Snapshot.RuntimeMap, CancellationToken.None).Map
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
-        var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence,
-            premade is null ? null : AreaStartingHero.Load(Path.Combine(root, "modules", "Arcanum.dat"), AreaStartingHero.Find(premade) ?? throw new InvalidOperationException("QUEST_NO_HERO")));
+        var premadeLoad = premade is null ? null : AreaStartingHero.Load(Path.Combine(root, "modules", "Arcanum.dat"), AreaStartingHero.Find(premade) ?? throw new InvalidOperationException("QUEST_NO_HERO"));
+        var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence, premadeLoad);
         var near = new EntityNear(arrival);
         // ARC-DEV-4456: the facts of an item the session made come from its prototype in the same content stack, as the viewer's host reads them (ARC-DEV-305, B36), and the session reads the prototypes' scripts and weights (ARC-DEV-099).
         var prototypes = new AreaPrototypeItems(stack);
@@ -159,7 +159,7 @@ public sealed partial class QuestWorld : IDisposable
         // The tile scripts an AI-host mover enters run with it as the triggerer, as the viewer's StartMapTransfers wires them (ARC-SCRIPT-046): Doc Roberts' own exit tiles send him to the bank.
         var transfers = load.MapTransitions is { } transitions && load.MapDestinations is { } destinations
             ? new AreaMapTransfers(new(area.Snapshot, steps, area.Plan.Chart), transitions, destinations, load.MapTemplateScripts) : null;
-        var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, events, hero, launch);
+        var made = new QuestWorld(stack, content, session, area, steps, records, inventory, combat, talk, events, hero, launch) { _premade = premadeLoad };
         // The viewer's HealerHost (ARC-SCRIPT-1790): the healer replies of a talk read the AI host the kit has started.
         talk.HealerHost = () => current.Value?._ai;
         current.Value = made; made._current = current; opening = null; made._transfers = transfers; made._worldMap = worldMap; made._mapArea = mapArea; made._records = records; made.WindowCentre = load.AreaMapWindowCentre;
@@ -177,6 +177,8 @@ public sealed partial class QuestWorld : IDisposable
         return made;
     }
 
+    // ARC-DEV-4777: the pre-made hero's kit tables, as the viewer's host keeps them (null for the invented hero).
+    private AreaHeroLoad? _premade;
     private AreaWorldMapDataLoad _worldMap = null!;
     private (int Area, bool Start)? _mapArea;
     private AreaInventoryMap _records = null!;

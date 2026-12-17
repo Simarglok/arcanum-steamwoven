@@ -10,8 +10,7 @@ namespace Arcanum.Presentation.Scenario;
 /// <summary>
 /// ARC-DEV-4515 (viewer rules slice S3b): the kit's projectiles. The rules are <see cref="AreaProjectileFlights"/> (Arcanum.World), the viewer's own; this world is their host program: the NPCs' arrows and thrown items launch
 /// through them, the projectile host steps the flights in the frame step, and what a flight leaves for the screen (status line, drawn bodies, floaters) is not shown here. The hero's throws (<see cref="ThrowItem"/>) fly and strike
-/// through them too (ARC-DEV-4552) and ask the shared hit, armour and taking-damage hooks and the guard witnesses (ARC-DEV-4751); the light (always full), and a weapon's flight pace (no weapon
-/// eye-candy list) are not hosted; the hero's attack goal is <c>QuestWorldHeroAttack.cs</c>.
+/// through them too (ARC-DEV-4552) and ask the shared hit, armour and taking-damage hooks and the guard witnesses (ARC-DEV-4751); the light (always full) is not hosted; the hero's attack goal is <c>QuestWorldHeroAttack.cs</c>.
 /// </summary>
 public sealed partial class QuestWorld
 {
@@ -151,7 +150,7 @@ public sealed partial class QuestWorld
         public AreaUseScriptHost? UseScripts => world.Use;
         public AreaScriptedUse EventRun(AreaUseScriptHost host, AreaScriptedUse ran) => ran; // no awards, printed lines or creations in the kit
         public string ScriptCodeOfCast(string castId) => castId;
-        public int WeaponFlightSteps(int? weaponPrototype) => ProjectileRules.DefaultStepsPerTick;
+        public int WeaponFlightSteps(int? weaponPrototype) => AreaProjectileFlights.FlightSteps(weaponPrototype, world._spellData?.WeaponEyeCandy);
         public uint? ItemArt(AreaObjectRecord itemRow) => itemRow.EffectiveFields.FirstOrDefault(f => f.Slot == 0 && f.Presence == AreaPresence.Value)?.Number is { } art ? unchecked((uint)art) : null;
         public AreaPrototypeItems? PrototypeItems() => null;
         public string? Notice { set { } }
@@ -160,7 +159,7 @@ public sealed partial class QuestWorld
         public void GroundChanged() { }
         public void AfterItemEvents() { }
         public void Log(string line) => world.Note(new("projectile", "-", line));
-        public void FlightPace(int stepsPerTick) { }
+        public void FlightPace(int stepsPerTick) => world.FlightPaces.Add(stepsPerTick);
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) => world.RunThrownScript(projectile, item, tile, point, target);
         public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result)
         {
@@ -168,9 +167,9 @@ public sealed partial class QuestWorld
             if (target is not null) world.WitnessesOfObjectHit(world._ai, target.Entity, row, result.Host, shooter);
         }
         public AreaInventoryHost? Inventory => world.Inventory;
-        public IReadOnlyList<SessionGridMoveItem?>? KitGridMove => null;
-        public IReadOnlyList<SessionWearableItem?>? KitWear => null;
-        public IReadOnlyList<SessionWearItem?>? KitDurability => null;
+        public IReadOnlyList<SessionGridMoveItem?>? KitGridMove => world._premade?.KitGridMove;
+        public IReadOnlyList<SessionWearableItem?>? KitWear => world._premade?.KitWear;
+        public IReadOnlyList<SessionWearItem?>? KitDurability => world._premade?.KitDurability;
         public bool TakingDamageGoesOn(string victim, string? attacker) => world.ScriptHooks.TakingDamageGoesOn(victim, attacker);
         public Action<SessionHitScriptEvent>? HeroHitScripts(string victim) => hit => world.ScriptHooks.HitScripts(SessionSpellCaster.Hero, hit.SelfHit ? SessionSpellCaster.Hero : victim, hit);
         public Action<SessionArmourCriticalEvent>? HeroArmourScripts(string victim) => armour => world.ScriptHooks.ArmourScripts(SessionSpellCaster.Hero, victim, armour);
@@ -198,11 +197,11 @@ public sealed partial class QuestWorld
         public void InterruptForRound() { }
         public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) => world.AttackBack(critter, thing);
 
-        // ---- IHeroStrikeLive (ARC-DEV-4761): the kit has missile art only where a test lends it, no "default throws" weight, no weapon effect list and no break steps of a struck object ----
+        // ---- IHeroStrikeLive (ARC-DEV-4761): the kit has missile art only where a test lends it, no weapon effect entries and no break steps of a struck object ----
         public AreaProjectileFlights Flights => world.Flights;
         public (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) =>
             AreaHeroBlows.RangedPath(hero) && world.LentMissileArt is { } art ? (art, AreaHeroBlows.Reach(hero)) : null;
-        public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => null;
+        public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => world.DefaultThrowWeight is { } weight ? new(weight) { Target = goal.Tile } : null;
         public Arcanum.Simulation.Ai.Loudness WeaponNoise(GameSessionOwner owner) => Arcanum.Simulation.Ai.Loudness.Normal;
         public int? WeaponPrototype(GameSessionOwner owner, string? thrownItem) => null;
         public void BeforeCritterStrike(GameSessionOwner owner) { }
