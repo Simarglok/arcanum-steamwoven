@@ -85,9 +85,10 @@ public partial class TerrainViewerApp
     /// </summary>
     private bool ClearWindowsForProgrammaticOpen(InterfaceMode mode, string who)
     {
-        if (!AnyWindowOpen && !FateOpen) return true;
-        if (ConversationOpen && mode == InterfaceMode.Dialog) return false;
-        if (WindowRefusedForHero(mode))
+        var decision = AreaInterfaceRules.ProgrammaticOpen(AnyWindowOpen, FateOpen, ConversationOpen, mode, WindowRefusedForHero(mode));
+        if (decision == AreaProgrammaticOpen.Clear) return true;
+        if (decision == AreaProgrammaticOpen.DialogStays) return false;
+        if (decision == AreaProgrammaticOpen.RefusedForHero)
         {
             GD.Print($"ARC-UI-1125 {who} refused for the hero; the open window stays (stack {StackText()})");
             return false;
@@ -215,7 +216,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-DEV-111: the panels outside the stack (the palette, the save list, the main menu, the hero-death cover, the bug report);
     /// each owns the input while it is open.</summary>
-    private protected bool PanelOutsideStackOpen => PaletteOpen || SaveListOpen || MainMenuOpen || HeroDeathCovering || MovieCovering || ReportModalOpen;
+    private protected bool PanelOutsideStackOpen => AreaInterfaceRules.PanelOutsideStack(PaletteOpen, SaveListOpen, MainMenuOpen, HeroDeathCovering, MovieCovering, ReportModalOpen);
 
     /// <summary>ARC-DEV-200 (SA44): the stack's mode scrolls the isometric game view (0, 1, 2, 3, 16 and 18; the world map's scroll moves
     /// the map) and no panel outside the stack owns the input. The main menu runs its own loop in the original, which never scrolls.</summary>
@@ -235,13 +236,12 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-MAGIC-1128: a spell's or an item's target mode stands over the player's own inventory window or, ARC-MAGIC-1336, a loot window (the spell's target area has the inventory bit,
     /// IA4, SU3): the window is the cursor's picking surface, so it does not drop the target.</summary>
-    private bool TargetOverInventory => (TargetModeOpen(InterfaceMode.SpellTarget) && (WindowOpen(InterfaceMode.Inventory) || WindowOpen(InterfaceMode.Loot))
-        || _itemAiming is not null && TargetModeOpen(InterfaceMode.ItemTarget) && WindowOpen(InterfaceMode.Inventory));
+    private bool TargetOverInventory => AreaInterfaceRules.TargetOverInventory(_interfaceWindows, _itemAiming is not null);
 
     /// <summary>ARC-DEV-111 (SA51, 0x541180): what drops an open target mode. A window that opens pops it (SA40) and so do the palette, the
     /// death cover and the bug report; the in-play menu does not (it is no mode: it changes nothing on the stack, and Continue returns to the
     /// same cursor).</summary>
-    private bool TargetsDroppedByModal => PaletteOpen || AnyWindowOpen && !TargetOverInventory || HeroDeathCovering || MovieCovering || ReportModalOpen;
+    private bool TargetsDroppedByModal => AreaInterfaceRules.DropsTargets(PaletteOpen, AnyWindowOpen, TargetOverInventory, HeroDeathCovering, MovieCovering, ReportModalOpen);
 
     /// <summary>
     /// ARC-DEV-111 (MIG16 S4; SA45, SA40, SA44; main loop 0x401560 and bar handler 0x54C8E0, read in the executable): with a window open,
@@ -257,53 +257,57 @@ public partial class TerrainViewerApp
         var routed = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
         var world = GodotInputAdapter.ToWorldKey(routed);
         var decision = new WorldKeyDecision(world, key.Pressed, key.Echo, WorldKeyRole.OriginalReserved, false, false, null);
-        if (routed == Key.Escape)
+        var over = routed switch
         {
-            RouteGameMenuKey(decision);
-            return true;
-        }
-        // ARC-UI-2026 (SA43, main loop 0x401560): the dialog's handler lets the release of O through like Escape's; the options window opens over any window.
-        if ((routed == Key.O || key.PhysicalKeycode == Key.O) && _inventoryPanel?.Asking != true && RouteOptionsKey(key, decision)) return true;
-        // ARC-DEV-323 (SL12; main loop 0x401834): no window takes F7 (the inventory handler answers 0 to a key), so the quick save goes on over the steal window.
-        if (routed == Key.F7 && !ConversationOpen && InventoryOpen && InterfaceModes.QuickSaveClosesWindow(_interfaceWindows.Stack.Current))
+            Key.Escape => AreaOverKey.Escape,
+            Key.F7 => AreaOverKey.QuickSave,
+            >= Key.Key0 and <= Key.Key9 => AreaOverKey.Digit,
+            Key.S => AreaOverKey.Sleep,
+            Key.C => AreaOverKey.Character,
+            Key.I => AreaOverKey.Inventory,
+            Key.L => AreaOverKey.Logbook,
+            Key.T => AreaOverKey.Schematics,
+            Key.W => AreaOverKey.WorldMap,
+            _ => AreaOverKey.Other,
+        };
+        var (own, active, open) = over switch
         {
-            RouteQuickSaveOverWindow(decision);
-            return true;
-        }
-        if (ConversationOpen || !key.Pressed || key.Echo) return false;
-        var modifiers = KeyModifiers(key);
-        if (OriginalWorldKeyboard.CharacterKeySilenced(world, modifiers)) return false;
-        if (routed is >= Key.Key0 and <= Key.Key9)
-        {
-            if (_inventoryPanel?.Asking == true || DropHeldOnHotkey(key)) return false;
-            return RouteHotkeyKey(decision, modifiers);
-        }
-        // ARC-WORLD-1160: S asks the sleep opener for its own decision (0x57B180): it leaves the open window as it is when it refuses and replaces it when it opens.
-        if (routed == Key.S && !SleepOpen)
-        {
-            if (!SleepActive || _inventoryPanel?.Asking == true) return false;
-            if (!_worldFocused || WorldUiFocus) return true;
-            OpenSleep();
-            return true;
-        }
-        var (own, active, open) = routed switch
-        {
-            Key.C => (SheetOpen, SheetActive, (Action)OpenSheet),
-            Key.I => (InventoryOpen, InventoryActive, (Action)(() => OpenInventory())),
-            Key.L => (LogbookOpen, LogbookActive, (Action)OpenLogbook),
-            Key.T => (SchematicsOpen, SchematicsActive, (Action)(() => OpenSchematics())),
-            Key.W => (WorldMapOpen, WorldMapActive, (Action)OpenWorldMap),
+            AreaOverKey.Character => (SheetOpen, SheetActive, (Action)OpenSheet),
+            AreaOverKey.Inventory => (InventoryOpen, InventoryActive, (Action)(() => OpenInventory())),
+            AreaOverKey.Logbook => (LogbookOpen, LogbookActive, (Action)OpenLogbook),
+            AreaOverKey.Schematics => (SchematicsOpen, SchematicsActive, (Action)(() => OpenSchematics())),
+            AreaOverKey.WorldMap => (WorldMapOpen, WorldMapActive, (Action)OpenWorldMap),
             _ => (false, false, (Action?)null),
         };
-        // The own key toggles through the window's own handler; a key that is no window key falls through to it too.
-        if (open is null || own || !active || _inventoryPanel?.Asking == true) return false;
-        if (!_worldFocused || WorldUiFocus) return true;
-        if (WindowRefusedForHero(routed switch { Key.C => InterfaceMode.Character, Key.I => InterfaceMode.Inventory, Key.L => InterfaceMode.Logbook, Key.T => InterfaceMode.Schematic, _ => InterfaceMode.WorldMap }))
-        { GD.Print($"ARC-DEV-111 window key {routed} refused for the hero; the open window stays (stack {StackText()})"); return true; }
-        GD.Print($"ARC-DEV-111 window key {routed} replaces the open window (stack {StackText()})");
-        CloseOtherInterfaceWindows();
-        open();
-        return true;
+        var modifiers = KeyModifiers(key);
+        var facts = new AreaOverKeyFacts(true, false, _interfaceWindows.Stack.Current, ConversationOpen, key.Pressed, key.Echo,
+            OptionsKey: routed == Key.O || key.PhysicalKeycode == Key.O, Silenced: OriginalWorldKeyboard.CharacterKeySilenced(world, modifiers),
+            Asking: _inventoryPanel?.Asking == true, InventoryOpen: InventoryOpen, SleepOpen: SleepOpen, SleepActive: SleepActive,
+            WindowOwn: own, WindowActive: active, WindowRefusedForHero: AreaInterfaceRules.WindowOf(over) is { } window && WindowRefusedForHero(window),
+            Focused: _worldFocused && !WorldUiFocus);
+        var step = AreaInterfaceRules.OverKey(over, facts);
+        if (step == AreaOverKeyStep.Options)
+        {
+            if (RouteOptionsKey(key, decision)) return true;
+            step = AreaInterfaceRules.OverKey(over, facts with { OptionsTried = true });
+        }
+        switch (step)
+        {
+            case AreaOverKeyStep.Menu: RouteGameMenuKey(decision); return true;
+            case AreaOverKeyStep.QuickSave: RouteQuickSaveOverWindow(decision); return true;
+            case AreaOverKeyStep.Hotkey: return !DropHeldOnHotkey(key) && RouteHotkeyKey(decision, modifiers);
+            case AreaOverKeyStep.Swallow: return true;
+            case AreaOverKeyStep.Sleep: OpenSleep(); return true;
+            case AreaOverKeyStep.RefusedForHero:
+                GD.Print($"ARC-DEV-111 window key {routed} refused for the hero; the open window stays (stack {StackText()})");
+                return true;
+            case AreaOverKeyStep.ReplaceWindow:
+                GD.Print($"ARC-DEV-111 window key {routed} replaces the open window (stack {StackText()})");
+                CloseOtherInterfaceWindows();
+                open!();
+                return true;
+            default: return false;
+        }
     }
 
     /// <summary>
@@ -316,25 +320,20 @@ public partial class TerrainViewerApp
     /// </summary>
     private bool HandleRightPressOverWindow(Vector2 position, bool ctrl)
     {
-        if (!InterfaceModes.RightPressOutsidePops(_interfaceWindows.Stack.Current)) return false;
-        if (PanelOutsideStackOpen || ConversationOpen || AnotherHasTheTurn || _gameCursorItem is not null || WorldUiFocus || !_worldFocused || ctrl) return false;
-        if (!OutsideGameViewWindow(position)) return false;
+        if (!AreaInterfaceRules.RightPressPops(_interfaceWindows.Stack.Current, PanelOutsideStackOpen, ConversationOpen, AnotherHasTheTurn,
+            _gameCursorItem is not null, _worldFocused && !WorldUiFocus, ctrl, OutsideGameViewWindow(position))) return false;
         GD.Print($"ARC-DEV-201 right press on the bar pops mode {(int)_interfaceWindows.Stack.Current} (stack {StackText()})");
         CloseOtherInterfaceWindows();
         return true;
     }
 
-    /// <summary>ARC-DEV-201: the game view's window is the screen between the original's top strip (0..41) and bottom strip (441..600) of its
-    /// 800×600 screen, which the viewer draws at a whole factor, centred. The original tests the coordinates, not whether the bars are drawn,
-    /// so the strips count while the world map and the reading window hide the bars. A press beside the screen (the margins of a wider window)
-    /// is no press on the original's screen and pops nothing.</summary>
+    /// <summary>ARC-DEV-201: <see cref="AreaInterfaceRules.OutsideGameView"/> at the whole factor the viewer draws the screen at, centred. The original tests the
+    /// coordinates, not whether the bars are drawn, so the strips count while the world map and the reading window hide the bars.</summary>
     private bool OutsideGameViewWindow(Vector2 position)
     {
         var size = GetViewport().GetVisibleRect().Size;
         var factor = AreaGameBarPanel.ScreenFactor(size);
-        var left = AreaGameBarPanel.ScreenLeft(size, factor);
-        if (position.X < left || position.X >= left + AreaGameBarLayout.ScreenWidth * factor) return false;
-        return position.Y < AreaGameBarLayout.TopHeight * factor || position.Y >= size.Y - AreaGameBarLayout.BottomHeight * factor;
+        return AreaInterfaceRules.OutsideGameView(position.X, position.Y, size.Y, factor, AreaGameBarPanel.ScreenLeft(size, factor));
     }
 
     private protected string StackText() => string.Join(">", _interfaceWindows.Stack.Modes);

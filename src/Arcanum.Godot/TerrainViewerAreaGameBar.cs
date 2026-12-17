@@ -35,13 +35,16 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-1120: the interface is on (the original's toggle 0x64C67C clear, 0x5578C0): the bars play with a session, whatever window is open over
     /// them. ARC-UI-3623: off while F10 has hidden the bar. The dialog start's description is made only then (0x567460); the viewer asks the same of the barter window's still pointer (PROJECT).</summary>
-    private protected bool InterfaceBarsOn => _areaSession is not null && _readyMode == TerrainViewerMode.Area && !_interfaceWindows.Bar.Hidden
-        && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
+    private protected bool InterfaceBarsOn => AreaGameBarRules.BarsOn(_areaSession is not null && _readyMode == TerrainViewerMode.Area,
+        _interfaceWindows.Bar.Hidden, ViewerAutomatedStorage.Automated, _gameBarForSelfTest);
 
     // ARC-UI-2576: in the Steamwoven layout the barter, identify and repair and reading windows keep the bars (every menu window of the middle band has its family's backdrop between them, SWI-BDR-1; the original hides the
     // bars for these three); the screens with their own strips (the main menu, the save list) and the palette still hide them.
-    private protected bool GameBarActive => InterfaceBarsOn
-        && !MainMenuOpen && !SaveListOpen && !PaletteOpen && (AreaGameBarPanel.SteamwovenOn || !BarterOpen && !ItemServiceOpen && !ReadingOpen);
+    private protected bool GameBarActive => AreaGameBarRules.Shown(InterfaceBarsOn, BarSurfaces(), AreaGameBarPanel.SteamwovenOn);
+
+    /// <summary>ARC-DEV-4737: what the bar's button rules read.</summary>
+    private AreaBarSurfaces BarSurfaces() => new(PaletteOpen, ConversationOpen, SaveListOpen, MainMenuOpen, WorldMapOpen, BarterOpen, ItemServiceOpen,
+        ReadingOpen, WorldModal);
 
     /// <summary>Per frame: shows the bars while an area session plays (reading their art once a run) and follows the spell pane.</summary>
     private protected void SyncGameBar()
@@ -200,8 +203,7 @@ public partial class TerrainViewerApp
             case AreaBarButton.Schematics: BarWindow("schematics", InterfaceMode.Schematic, SchematicsActive, SchematicsOpen, () => OpenSchematics(), CloseSchematicsByPlayer); break;
             case AreaBarButton.Map: BarWindow("world map", InterfaceMode.WorldMap, WorldMapActive, WorldMapOpen, OpenWorldMap, CloseWorldMapByPlayer); break;
             case AreaBarButton.Combat:
-                if (!CombatModeActive) _gameBarNotice = "combat: not available here";
-                else if (WorldModal) _gameBarNotice = "combat: ignored while a window is open";
+                if (AreaGameBarRules.CombatRefusal(CombatModeActive, BarSurfaces()) is { } combat) _gameBarNotice = combat;
                 else ToggleCombatMode();
                 break;
             case AreaBarButton.Spells:
@@ -210,9 +212,9 @@ public partial class TerrainViewerApp
                 break;
             case AreaBarButton.Skills:
                 // ARC-UI-2024 (DB2): consumed without effect while the dialog's hook is set; the pair is given back as it was.
-                if (ConversationOpen || WorldMapOpen)
+                if (AreaGameBarRules.SkillsRefusal(BarSurfaces()) is { } skills)
                 {
-                    _gameBarNotice = "skills: ignored while another window owns input";
+                    _gameBarNotice = skills;
                     _gameBar.SetOn(AreaBarButton.Skills, !_gameBar.IsOn(AreaBarButton.Skills));
                     if (effect.LetGo is { } letGo) _gameBar.SetOn(letGo, true);
                     break;
@@ -224,31 +226,26 @@ public partial class TerrainViewerApp
                 break;
             case AreaBarButton.FatePoints:
                 // ARC-UI-1112: the button and the key F call one function (0x56FBF0); only the dialog's modal hook and the panels outside the stack keep the press from acting.
-                if (!FateActive) _gameBarNotice = "fate points: not available here";
-                else if (!FateOpen && (WorldModal || ConversationOpen || BarterOpen || ItemServiceOpen || ReadingOpen || WorldMapOpen)) _gameBarNotice = "fate points: ignored while another window owns input";
+                if (AreaGameBarRules.FateRefusal(FateActive, FateOpen, BarSurfaces()) is { } fate) _gameBarNotice = fate;
                 else ToggleFate("button");
                 break;
             case AreaBarButton.Clock: ClockButton(); break;
             case AreaBarButton.Sleep:
                 // ARC-WORLD-1160: the bar button runs the same opener as the key S (its own decision answers a dead or unconscious hero).
-                if (!SleepActive) _gameBarNotice = "sleep: not available here";
-                else if (SleepOpen) OpenSleep(); // the same decision as the key: a dead hero gets nothing, even the close
-                else if (PaletteOpen || ConversationOpen || SaveListOpen || MainMenuOpen || WorldMapOpen) _gameBarNotice = "sleep: ignored while another window owns input";
+                // A dead hero gets nothing from the opener, even the close.
+                if (AreaGameBarRules.SleepRefusal(SleepActive, SleepOpen, BarSurfaces()) is { } sleep) _gameBarNotice = sleep;
                 else OpenSleep();
                 break;
         }
         _gameBarPanel?.Render();
     }
 
-    /// <summary>A window button: closes its window when open; otherwise closes the other window that is open and opens its own (the
-    /// original's opener pops and pushes, SA40; ARC-DEV-111). Only the dialog (its modal hook swallows the buttons) and the panels outside
-    /// the stack (palette, save list, menu) keep the press from acting.</summary>
+    /// <summary>A window button, by <see cref="AreaGameBarRules.WindowButton"/> (the original's opener pops and pushes, SA40; ARC-DEV-111).</summary>
     private void BarWindow(string name, InterfaceMode mode, bool active, bool open, Action openWindow, Action close)
     {
-        if (!active) { _gameBarNotice = $"{name}: not available here"; return; }
-        if (open) { close(); return; }
-        if (PaletteOpen || ConversationOpen || SaveListOpen || MainMenuOpen) { _gameBarNotice = $"{name}: ignored while another window owns input"; return; }
-        if (WindowRefusedForHero(mode)) { _gameBarNotice = $"{name}: not available for the hero as it is"; return; }
+        var press = AreaGameBarRules.WindowButton(active, open, BarSurfaces(), active && !open && WindowRefusedForHero(mode));
+        if (press == AreaBarWindowPress.Close) { close(); return; }
+        if (press != AreaBarWindowPress.Open) { _gameBarNotice = AreaGameBarRules.WindowNotice(name, press); return; }
         CloseOtherInterfaceWindows();
         openWindow();
     }
@@ -276,8 +273,7 @@ public partial class TerrainViewerApp
         var on = _gameBar.IsOn(AreaBarButton.Spells);
         // ARC-UI-2304: the spells mode's end leaves no weapon pane behind (the diagnostic pane opens it only inside the spell pane).
         if (!on) { _spellPane?.HidePane(); _spellNotice = null; _itemPaneItem = null; _weaponPaneCache = null; return true; }
-        if (!SpellMapActive || _areaSession?.QueryHero() is null) _gameBarNotice = "spells: needs a hero on a map";
-        else if (WorldModal) _gameBarNotice = "spells: ignored while a window is open";
+        if (AreaGameBarRules.SpellsRefusal(SpellMapActive && _areaSession?.QueryHero() is not null, BarSurfaces()) is { } refused) _gameBarNotice = refused;
         else { ShowSpellPane(); return true; }
         _gameBar.SetOn(AreaBarButton.Spells, false);
         return false;
