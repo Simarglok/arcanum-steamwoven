@@ -505,17 +505,6 @@ public partial class TerrainViewerApp
     }
 
     // ARC-COMBAT-2435: the reaction to a critical miss of a throw at a location: the self-hit's floaters, the hero's weapon that wore out and its stun (the attacker is the victim, no struck critter).
-    private void FinishLocationThrow(GameSessionOwner owner, SessionAttackResult result)
-    {
-        HeroWeaponWornOut(result.Wear, HeroRow, false);
-        FloatCritterAttack(result, HeroFloater, HeroFloater);
-        _attackNotice = "critical miss: the throw turned on the hero";
-        GD.Print($"ARC-COMBAT-2435 location-throw-critical-miss damage={result.Life?.HitPointDamage} events={result.Life?.Events} step={result.StepFailure}"
-            + $" wear={string.Join(",", result.Wear?.Steps.Select(s => $"{s.Kind}:{s.Entity}:{s.Amount}:{s.Skip}") ?? [])}");
-        if (result.Life is { } took && took.Events.HasFlag(LifeEvents.Stunned)) HeroStunned(owner);
-        SyncAreaCombatBodies();
-    }
-
     // An NPC's cell now (one the AI walked stands on its own cell, ARC-WORLD-092).
     private CellCoord NpcCell(AreaObjectRecord row) => LiveWorldCell(row) is var (x, y) ? new(checked((int)x), checked((int)y)) : default;
 

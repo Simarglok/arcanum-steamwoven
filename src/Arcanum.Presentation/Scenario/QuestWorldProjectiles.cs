@@ -178,7 +178,6 @@ public sealed partial class QuestWorld
             world.WitnessesOfObjectHit(world._ai, target.Entity, target.Row, result.Host, AiSchedulerRules.Pc);
         }
         public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result) => world.Note(new("hero-object-hit", $"wall:{wall.Key.SourceIndex}", $"{result.Disposition}"));
-        public void LocationThrowTurned(SessionAttackResult result) => world.Note(new("hero-hit", SessionSpellCaster.Hero, $"{result.Disposition} {result.Life?.HitPointDamage}"));
         public void InterruptForRound() { }
         public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) => world.AttackBack(critter, thing);
 

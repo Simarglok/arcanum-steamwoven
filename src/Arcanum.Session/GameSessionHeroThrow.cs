@@ -350,7 +350,7 @@ public sealed partial class GameSessionOwner
         {
             resolved = AttackResolver.Resolve(check, rolls, OriginalCriticalEffects.Instance, _rules.Combat);
             // 0x4B39B0 (0x4CEF00(0, 7)): a missed throw's direction follows the dispatcher's decisions.
-            if (resolved.Refusal == AttackRefusal.None && resolved.Outcome is not (AttackOutcome.Hit or AttackOutcome.CriticalHit))
+            if (resolved.Refusal == AttackRefusal.None && resolved.Outcome == AttackOutcome.Miss)
                 scatterRotation = rolls.Roll(CombatRollPurpose.ThrowScatter, 0, ThrowRules.ScatterDirections - 1);
         }
         // The project's random stream is bounded and the original's is not: a throw whose rolls the stream cannot give flies to its tile unrolled (a thrown item is never refused for it once a script ran).
@@ -391,27 +391,9 @@ public sealed partial class GameSessionOwner
         var shots = Launch(new PendingShot(ShotFacts.Of(hero), resolution, hit, null, null)
             { Thrown = new SessionThrownShot(thrownItem, range), WeaponItem = thrownItem }, 1);
         var destination = scatter ?? request.Target;
-        if (resolution.Damage is null || LifeDamage.FromAttack(resolution) is not { } damage)
-            return (GameSessionFailure.None, new(GameSessionDisposition.Changed, GameSessionFailure.None,
-                new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Shots = shots, Scatter = scatter, Ammunition = ammunition }, Version) { Destination = destination, AtLocation = true });
-
-        // A critical miss: the throw turns on the hero (the attacker is the victim, as in any attack's critical-miss procedure).
-        // ARC-SCRIPT-2828 (0x4B47F8): the hero's worn armour runs its critical-hit script on a critical self-hit, before the hit points are written.
-        NotifyArmourCritical(request.ArmourScripts, resolution, request.HeroWorn, QueryLife(SessionLifeTarget.Hero).View?.Status);
-        var applied = ApplyDamage(Version, SessionLifeTarget.Hero, damage, killer: null);
-        var recipient = resolution.Damage.Recipient;
-        if (applied.Disposition == GameSessionDisposition.Rejected)
-            return (GameSessionFailure.None, new(GameSessionDisposition.Changed, GameSessionFailure.None,
-                new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, recipient, null, null, null, applied.Failure, Version) { Shots = shots, Scatter = scatter, Ammunition = ammunition }, Version) { Destination = destination, AtLocation = true });
-        var outcome = applied.Outcome!;
-        var stepFailure = RecordHeroInjuries(outcome.Events, SelfInflictedCause);
-        SessionAttackWearResult? wear = null;
-        var criticals = new List<SessionCriticalStep>();
-        if (stepFailure == GameSessionFailure.None)
-            (wear, stepFailure) = CriticalAndWearSteps(resolution, outcome, heroSide, new SessionWearSide(), null, null, request.DropMap, criticals);
+        // ARC-COMBAT-2979: nothing is applied at the throw: a hit waits for the strike and a critical miss hurts nobody.
         return (GameSessionFailure.None, new(GameSessionDisposition.Changed, GameSessionFailure.None,
-            new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, recipient, outcome, null, null, stepFailure, Version)
-            { Wear = wear, Criticals = criticals, Shots = shots, Scatter = scatter, ItemEvents = applied.ItemEvents, Ammunition = ammunition }, Version) { Destination = destination, AtLocation = true });
+            new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Shots = shots, Scatter = scatter, Ammunition = ammunition }, Version) { Destination = destination, AtLocation = true });
     }
 
     /// <summary>

@@ -37,8 +37,6 @@ public interface IHeroAttackLive
     /// <summary>What follows a hit on a door, window, container, scenery or trap (floaters, the break steps, the witnesses).</summary>
     void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result);
     void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result);
-    /// <summary>The reaction to a critical miss of a throw at a location: the self-hit turned on the hero.</summary>
-    void LocationThrowTurned(SessionAttackResult result);
     /// <summary>The round a response's combat-mode entry started stops the hero's walk and approaches.</summary>
     void InterruptForRound();
     /// <summary>The attack starter of the hero's response (0x4A9AD0 -> 0x434B00) on a critter or an object.</summary>
