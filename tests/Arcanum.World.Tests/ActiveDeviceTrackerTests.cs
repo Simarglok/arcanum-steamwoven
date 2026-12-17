@@ -108,7 +108,7 @@ public sealed class ActiveDeviceTrackerTests
         t.Observe(DeviceSignal.Touch(1, P(5, 5))); t.Update(1.3);
         Assert.AreEqual(ActiveDevice.Touch, t.Active);
 
-        var e = new ActiveDeviceTracker();
+        var e = new ActiveDeviceTracker(new ActiveDeviceOptions(EmulatedTouchClicks: true));
         e.Observe(DeviceSignal.MouseMotion(0, P(10, 10), P(1, 0)));
         e.Observe(DeviceSignal.MouseClick(0.1, P(10, 10))); // an ordinary click at the cursor: mouse
         e.Update(0.5); Assert.AreEqual(ActiveDevice.KeyboardMouse, e.Active);
@@ -120,6 +120,16 @@ public sealed class ActiveDeviceTrackerTests
         var off = new ActiveDeviceTracker(new ActiveDeviceOptions(EmulatedTouchClicks: false));
         off.Observe(DeviceSignal.MouseClick(0, P(0, 0))); off.Observe(DeviceSignal.MouseClick(1, P(500, 500))); off.Update(2);
         Assert.AreEqual(ActiveDevice.KeyboardMouse, off.Active);
+    }
+
+    [TestMethod]
+    public void ByDefaultAJumpedClickWithNoMotionIsTheMouse()
+    {
+        var t = new ActiveDeviceTracker();
+        t.Observe(DeviceSignal.MouseClick(0, P(10, 10)));
+        t.Observe(DeviceSignal.MouseClick(2, P(600, 300))); // the click that focuses a desktop window
+        t.Update(2.3);
+        Assert.AreEqual(ActiveDevice.KeyboardMouse, t.Active);
     }
 
     [TestMethod]
