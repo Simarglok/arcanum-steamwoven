@@ -61,7 +61,7 @@ public partial class AreaBarterPanel : CanvasLayer
     private AreaRoundView _roundView = null!;
     private StyleBoxFlat _diagnosticStyle = null!;
     private readonly StyleBoxEmpty _originalStyle = new();
-    private (AreaInventoryView Inventory, AreaBarterFrame Frame)? _art;
+    internal (AreaInventoryView Inventory, AreaBarterFrame Frame)? _art;
     /// <summary>ARC-UI-1925: puts an item on the cursor (the occupant of a slot a wear move took out, as the own window's swap does).</summary>
     public void Hold(AreaInventoryHeld? held) => _area.Hold(held);
     public bool IsOpen => Visible;
@@ -78,9 +78,6 @@ public partial class AreaBarterPanel : CanvasLayer
         set { var was = _docked; _docked = value; if (value != was) _area?.SetKitBackdrop(value && ArtMode ? _shopKit : null); Layer = value ? 5 : 4; if (_close is not null) ApplyLook(); ResizePanel(); }
     }
     public AreaBarterView? View { get; private set; }
-
-    /// <summary>ARC-UI-4716: the look's frame the panel draws, for the self-test to redraw it as the follower's.</summary>
-    internal (AreaInventoryView Inventory, AreaBarterFrame Frame)? ArtForSelfTest => _art;
 
     /// <summary>ARC-UI-3033: how the window stands for the kit: the merchant's background art, and whether the frame lies in the window zone (the original look undocked; the diagnostic look and the opening shop's docked frame keep the pack's look (the Legacy art where the pack lacks it)).</summary>
     internal SteamwovenKitBarterState KitState => new(_art?.Frame.Background ?? AreaBarterArtLayout.BarterArt, IsOpen && ArtMode && !_docked);
