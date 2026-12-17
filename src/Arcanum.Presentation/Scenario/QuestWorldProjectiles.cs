@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -9,7 +10,7 @@ namespace Arcanum.Presentation.Scenario;
 /// <summary>
 /// ARC-DEV-4515 (viewer rules slice S3b): the kit's projectiles. The rules are <see cref="AreaProjectileFlights"/> (Arcanum.World), the viewer's own; this world is their host program: the NPCs' arrows and thrown items launch
 /// through them, the projectile host steps the flights in the frame step, and what a flight leaves for the screen (status line, drawn bodies, floaters) is not shown here. The hero's throws (<see cref="ThrowItem"/>) fly and strike
-/// through them too (ARC-DEV-4552); the hero's hit, armour and taking-damage scripts, the light (always full), a trap's shot, the item event of a shot's end (no cast host) and a weapon's flight pace (no weapon
+/// through them too (ARC-DEV-4552) and ask the shared hit, armour and taking-damage hooks and the guard witnesses (ARC-DEV-4751); the light (always full), a trap's shot, the item event of a shot's end (no cast host) and a weapon's flight pace (no weapon
 /// eye-candy list) are not hosted, and the kit starts no attack goal of the hero.
 /// </summary>
 public sealed partial class QuestWorld
@@ -59,6 +60,8 @@ public sealed partial class QuestWorld
         {
             NpcObjectStrikes.Add((shooter, target?.Entity, result.Object is { } hit ? hit.Damage - hit.DamageBefore : null));
             Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}"));
+            // The viewer's NpcObjectHit → FinishObjectHit: the guards near the object see or hear the attack.
+            if (target is not null) WitnessesOfObjectHit(_ai, target.Entity, row, result.Host, shooter);
         },
     };
 
@@ -136,14 +139,18 @@ public sealed partial class QuestWorld
         public void Log(string line) => world.Note(new("projectile", "-", line));
         public void FlightPace(int stepsPerTick) { }
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) => world.RunThrownScript(projectile, item, tile, point, target);
-        public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result) => world.Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}"));
+        public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result)
+        {
+            world.Note(new("npc-object-struck", shooter, $"{target?.Entity ?? "wall"} {result.Disposition}"));
+            if (target is not null) world.WitnessesOfObjectHit(world._ai, target.Entity, row, result.Host, shooter);
+        }
         public AreaInventoryHost? Inventory => world.Inventory;
         public IReadOnlyList<SessionGridMoveItem?>? KitGridMove => null;
         public IReadOnlyList<SessionWearableItem?>? KitWear => null;
         public IReadOnlyList<SessionWearItem?>? KitDurability => null;
-        public bool TakingDamageGoesOn(string victim, string? attacker) => true;
-        public Action<SessionHitScriptEvent>? HeroHitScripts(string victim) => null;
-        public Action<SessionArmourCriticalEvent>? HeroArmourScripts(string victim) => null;
+        public bool TakingDamageGoesOn(string victim, string? attacker) => world.ScriptHooks.TakingDamageGoesOn(victim, attacker);
+        public Action<SessionHitScriptEvent>? HeroHitScripts(string victim) => hit => world.ScriptHooks.HitScripts(SessionSpellCaster.Hero, hit.SelfHit ? SessionSpellCaster.Hero : victim, hit);
+        public Action<SessionArmourCriticalEvent>? HeroArmourScripts(string victim) => armour => world.ScriptHooks.ArmourScripts(SessionSpellCaster.Hero, victim, armour);
         public int CellLight(long worldX, long worldY) => AttackRules.MaxLightLevel;
         public AreaDropMap? DropMap() => world.DropMap();
         public ISessionItemTriggers? ItemTriggers() => world._spellsAsked ? world.SpellCaster.ItemTriggers : null;
@@ -158,7 +165,11 @@ public sealed partial class QuestWorld
             world.Note(new("hero-hit", target.Entity, $"{result.Disposition} {result.Resolution?.Outcome} {result.Life?.HitPointDamage}"));
         }
 
-        public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result) => world.Note(new("hero-object-hit", target.Entity, $"{result.Disposition} {result.Object?.Damage}"));
+        public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result)
+        {
+            world.Note(new("hero-object-hit", target.Entity, $"{result.Disposition} {result.Object?.Damage}"));
+            world.WitnessesOfObjectHit(world._ai, target.Entity, target.Row, result.Host, AiSchedulerRules.Pc);
+        }
         public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result) => world.Note(new("hero-object-hit", $"wall:{wall.Key.SourceIndex}", $"{result.Disposition}"));
         public void LocationThrowTurned(SessionAttackResult result) => world.Note(new("hero-hit", SessionSpellCaster.Hero, $"{result.Disposition} {result.Life?.HitPointDamage}"));
         public void InterruptForRound() { }
