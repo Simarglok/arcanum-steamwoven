@@ -3174,13 +3174,13 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     // ARC-SCRIPT-3208: the planned NPC-line step of a float line with an action string, or null when this host cannot run it: the string holds more
-    // than a reaction change, the speaker is no NPC of the shown map, no AI host is there, or the text is generated. A float over the hero changes
-    // no reaction (0x4C0DE0 takes an NPC only).
+    // than a reaction change, the speaker is no NPC of the shown map (the hero included: no installed use-host line floats one with a string), no AI
+    // host is there, or the text is generated.
     private (DialogConversation Conversation, string Text)? PrepareFloatReaction(ScrFloatLine line, DlgDocument document)
     {
         var speaker = line.Speaker;
         if (_world?.ScriptReaction is not { } react || !StandsHere(speaker) || Row(speaker) is not { } row) return null;
-        var ports = new AreaUseFloatPorts((value, set) => { if (!IsPc(speaker)) LastReaction = react(speaker.Code, value, set); });
+        var ports = new AreaUseFloatPorts((value, set) => LastReaction = react(speaker.Code, value, set));
         var participants = new DialogParticipants(new DialogId(line.Script), AreaConversationState.PcParticipant, AreaConversationState.Npc(0));
         var request = new DialogConversationRequest(new DialogNodeId(line.Line), participants, new DialogScriptLine(0), AreaConversationProfile.Diagnostic.Pc,
             AreaDialogNames.For(_session, AreaConversationProfile.Diagnostic.Names, AreaDialogNames.NpcName(NpcName, row)));

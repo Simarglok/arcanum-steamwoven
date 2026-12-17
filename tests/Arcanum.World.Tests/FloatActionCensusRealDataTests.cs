@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Dialog;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -55,5 +56,17 @@ public sealed class FloatActionCensusRealDataTests
         }
         CollectionAssert.AreEqual(new[] { "1352:380=lf qu", "1377:110=re", "1680:344=re" }, beyond.Select(p => $"{p.Key}={p.Value}").ToArray());
         Assert.AreNotEqual(0, computed, "the computed floats of scripts with such lines were checked");
+
+        // The production planner admits each of the three lines; the use-host one changes the reaction only.
+        foreach (var (script, line, reactionOnly) in new[] { (1352, 380, false), (1377, 110, true), (1680, 344, true) })
+        {
+            var ports = new AreaUseFloatPorts((_, _) => { });
+            var request = new DialogConversationRequest(new DialogNodeId(line),
+                new DialogParticipants(new DialogId(script), AreaConversationState.PcParticipant, AreaConversationState.Npc(0)),
+                new DialogScriptLine(0), AreaConversationProfile.Diagnostic.Pc, AreaConversationProfile.Diagnostic.Names);
+            var planned = DialogConversation.PrepareNpcLine(content.Dialog(script).Document!, request, new DialogConversationPorts(ports, ports, null, World: ports));
+            Assert.IsTrue(planned.NpcLinePrepared, $"script {script} line {line}: {planned.Frontier} {planned.Failure}");
+            Assert.AreEqual(reactionOnly, planned.NpcLineChangesReactionsOnly, $"script {script} line {line}");
+        }
     }
 }
