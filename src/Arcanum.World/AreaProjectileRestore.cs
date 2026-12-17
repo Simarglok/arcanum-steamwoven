@@ -22,13 +22,13 @@ public sealed partial class AreaProjectileFlights
             var launch = flight.Launch;
             // A projectile whose run is gone (dropped at the restore) would hang in the air: it is given up below like one whose rows are gone.
             var running = owner.QueryGoals().RunsOf(saved.Entity).Any(run => !run.Done);
-            var target = launch.Target is { } entity ? RestoredRow(owner, entity) ?? (owner.QueryTrapShot(flight.Shot) is not null ? live.TrapShotRow(entity) : null) : null;
+            var target = launch.Target is { } entity ? RestoredRow(owner, entity) ?? (owner.QueryTrapShot(flight.Shot) is not null ? live.CastMap?.Row(entity) : null) : null;
             AreaObjectRecord? shooter = null, thrower = null;
             var resolved = running && target is not null && saved.Map.RuntimeMap == live.Map
                 && (launch.Shooter is not { } s || (shooter = RestoredRow(owner, s)) is not null || owner.QueryTrapShot(flight.Shot) is not null)
                 && (launch.Thrower is not { } t || (thrower = RestoredRow(owner, t)) is not null);
             // ARC-TECHNOLOGY-1635: a trap's shot flies under the shooter object's row when the shown map has it, else under the stand-in (the cast ids are not entities of the inventory).
-            if (resolved && shooter is null && owner.QueryTrapShot(flight.Shot) is not null) shooter = launch.Shooter is { } trapShooter ? live.TrapShotRow(trapShooter) ?? TrapShooterStandIn : TrapShooterStandIn;
+            if (resolved && shooter is null && owner.QueryTrapShot(flight.Shot) is not null) shooter = launch.Shooter is { } trapShooter ? live.CastMap?.Row(trapShooter) ?? TrapShooterStandIn : TrapShooterStandIn;
             var critter = resolved && launch.Critter && live.Combat?.Target(owner, target!.Key) is { Build.Combat: not null } npc ? new HeroShotCritter(npc, null) : null;
             var obj = resolved && launch.Object ? live.ObjectTargets?.Target(owner, target!.Key, live.Trapped) : null;
             resolved &= (!launch.Critter || critter is not null) && (!launch.Object || obj is not null);
