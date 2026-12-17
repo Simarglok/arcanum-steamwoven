@@ -33,7 +33,16 @@ class RunTestsTests(unittest.TestCase):
         imports = re.compile(r"^\s*(?:import|from)\s+(?:numpy|scipy|PIL)\b", re.MULTILINE)
         found = {name for name in run_tests.modules()
                  if imports.search((run_tests.ROOT / f"{name.replace('.', '/')}.py").read_text(encoding="utf-8"))}
-        self.assertEqual(sorted(found - run_tests.VENV_MODULES), [])
+        self.assertEqual(sorted(found - run_tests.VENV_MODULES - run_tests.OWN_VENV_MODULES), [])
+
+    def test_every_tools_test_file_has_a_runner_or_a_manual_reason(self) -> None:
+        names = set(run_tests.modules())
+        found = [path for path in (run_tests.ROOT / "tools").rglob("test_*.py") if "node_modules" not in path.parts]
+        unlisted = [str(p.relative_to(run_tests.ROOT)) for p in found
+                    if ".".join(p.relative_to(run_tests.ROOT).with_suffix("").parts) not in names
+                    and str(p.relative_to(run_tests.ROOT)) not in run_tests.MANUAL_TESTS]
+        self.assertEqual(sorted(unlisted), [])
+        self.assertTrue(all(reason.strip() for reason in run_tests.MANUAL_TESTS.values()))
 
     def test_a_short_name_finds_its_folder(self) -> None:
         self.assertEqual(run_tests.resolve("test_fit"), "tools.steamwoven_ui.test_fit")
