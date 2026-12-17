@@ -13,7 +13,8 @@ public partial class ViewerToolsApp
 {
 
     // Native observation (ARC-UI-1114, -1888, -3928: the combat HUD is drawn) with --hero, after the cast stage. The game state of the turn-based round (ARC-COMBAT-020, -022: the setting, the right
-    // release, the round's subturns, the walk's and the attack's charges, the refusal, the end of the round and the fatigue recovery) is headless (QuestScenarioTurnBasedRealDataTests, ARC-DEV-4726).
+    // release, the round's subturns, the walk's and the attack's charges, the refusal, the end of the round and the fatigue recovery) is headless (QuestScenarioTurnBasedRealDataTests, ARC-DEV-4726),
+    // but for the viewer's own attack-start charge, read once here (ARC-DEV-4800).
     // Here: Space and R start a round; on the hero's subturn the lamps show its points and the list marks the hero; the hover over the next cell previews the walk's cost in the drawn lamps; the art
     // panel and the end-turn button stand at their places (ARC_AREA_WINDOW_ART also checks the arts in that interface mode); with the bar hidden the compact gauge replaces the panel; the end-turn
     // button passes the turn. ARC_AREA_HUD_CAPTURE saves readbacks. The setting and combat mode are restored for the later stages.
@@ -190,6 +191,16 @@ public partial class ViewerToolsApp
             if (plain) Tap(Key.E); else Require(EndTurnClickForSelfTest(), "ARC-UI-1888: the end-turn button is drawn");
             FramesUntil(() => HeroTurn() && Round().Turn > turn, 40);
             Require(Round().Turn == turn + 1 && HeroTurn(), $"the end-turn button passed the turn: round {Round().Turn}");
+            // ARC-COMBAT-020 (CT2): the viewer's own attack start charges the attack. A headless test cannot see that call: it is the viewer's animation code (AP alone is read here, so no walk to the NPC).
+            var foe = session.QueryMapInventory(new SessionMapId(map.RuntimeMap))!.Holders.Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead)
+                .Select(h => _combatHost.Target(session, h.Entity)).FirstOrDefault(t => t is { Dead: false, Build.Combat: not null });
+            Require(foe is not null, "an NPC to start an attack on");
+            var unpaid = Round().ActionPoints;
+            _attack = new(foe!, foe!.Build.Combat!, null);
+            var swing = HeroBeginAttack(_attack.Name);
+            var paid = unpaid - Round().ActionPoints;
+            CancelAreaAttack(null);
+            Require(swing is not null && paid == TurnBasedRules.AttackCost(session.QueryHeroAttack()!.WeaponSpeed), $"the attack's start charged its action points: {paid} of {unpaid}");
             Tap(Key.Space);
             RefreshCombatHud();
             Require(_combatHud is { ShownForSelfTest: false } && ActionPointPending == 0, "ARC-UI-1114: the HUD is hidden and the pending cost cleared once the round ends");
