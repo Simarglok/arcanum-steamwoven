@@ -487,7 +487,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         foreach (var place in _session.QueryNpcPlaces(new SessionMapId(_scene.RuntimeMap)))
         {
-            if ((only is not null && !only.Contains(place.Entity)) || !_npcs.TryGetValue(place.Entity, out var npc) || Gone(place.Entity)) continue;
+            // ARC-WORLD-1474: a switched-off NPC keeps its place too (the object keeps its location), so switched on again it stands there; while it is off
+            // the overlays hold no cell for its mover.
+            if ((only is not null && !only.Contains(place.Entity)) || !_npcs.TryGetValue(place.Entity, out var npc)) continue;
             // A place the shown map cannot hold (outside the chart, not admitted: a window moved since, or a damaged value) or the hero's own cell is
             // not restored: the NPC stands on its map data's cell, as before the place was state.
             // ARC-INPUT-1946: a body the hero pulled onto its own cell is restored there (only a dead NPC may lie on the hero's cell).
@@ -5226,9 +5228,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var moved = new List<AreaObjectKey>(Movers.Moved);
         var held = new List<CellCoord>();
         if (mover != Pc && target != Pc && Tile(Pc) is { } hero) held.Add(ToChart(hero));
-        // ARC-WORLD-4594: a dead mover holds no cell (a death is a session write, so OccupancyOnce's session stamp builds this again).
+        // ARC-WORLD-4594, ARC-WORLD-1474: a dead, switched-off or destroyed mover holds no cell (each is a session write, so OccupancyOnce's session stamp
+        // builds this again).
         foreach (var other in Movers.All)
-            if (other.Entity != mover && other.Entity != target && !MoverDead(other.Entity)) held.AddRange(new[] { other.Cell }.Concat(other.From is { } f ? [f] : []).Select(ToChart));
+            if (other.Entity != mover && other.Entity != target && !MoverDead(other.Entity) && !Gone(other.Entity)) held.AddRange(new[] { other.Cell }.Concat(other.From is { } f ? [f] : []).Select(ToChart));
         foreach (var (entity, key, cell) in companions)
         {
             moved.Add(key);
