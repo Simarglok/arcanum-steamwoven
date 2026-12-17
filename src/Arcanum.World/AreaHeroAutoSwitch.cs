@@ -1,0 +1,31 @@
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+
+namespace Arcanum.World;
+
+/// <summary>
+/// ARC-COMBAT-1720 (ledger PI5, OH3): when the hero's weapon wearing out wields the best weapon left. The original's weapon wear (0x4B5580) calls the re-wield
+/// (0x4B83E0) when the attacker's weapon drops below 1 hit point: for a PC, with the "auto switch" setting on (0x4B8330), it asks the best-item call
+/// (0x465170) for the weapon slot against the struck object. The wear itself is the session's; these are the host's decisions.
+/// </summary>
+public static class AreaHeroAutoSwitch
+{
+    /// <summary>The attack's wear broke (or deleted) the hero's weapon.</summary>
+    public static bool WornOut(bool enabled, SessionAttackWearResult? wear) => enabled && wear is not null
+        && wear.Steps.Any(step => step is { Kind: SessionWearStepKind.AttackerWeapon, Skip: SessionWearSkip.None, Item.Break: not Arcanum.Simulation.Items.ItemBreakStep.None });
+
+    /// <summary>ARC-COMBAT-1738 (OH3 case a, the attack dispatcher's no-ammunition branch): the ammunition check refused the hero's attack.</summary>
+    public static bool OutOfAmmunition(bool enabled, AttackRefusal? refusal) => enabled && refusal == AttackRefusal.OutOfAmmunition;
+
+    /// <summary>ARC-COMBAT-1738 (OH3 case c, the damage step's item-loss branches, messages 19, 22 and 23): a strike on the hero took its wielded weapon.</summary>
+    public static bool LostToStrike(bool enabled, SessionAttackResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return enabled && AreaHeroWeaponLoss.TookStruckWeapon(result.Recipient, result.Criticals, result.Wear);
+    }
+
+    /// <summary>The target of the choice: the cell distance is the Chebyshev one the attack reads; without a hero cell the choice has no target.</summary>
+    public static SessionWieldTarget? Target((long X, long Y)? hint, (long X, long Y)? hero, bool magneticInversion) =>
+        hint is { } at && hero is { } cell ? new(checked((int)Math.Max(Math.Abs(at.X - cell.X), Math.Abs(at.Y - cell.Y))), magneticInversion) : null;
+}

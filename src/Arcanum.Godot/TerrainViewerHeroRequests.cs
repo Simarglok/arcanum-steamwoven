@@ -66,7 +66,7 @@ public partial class TerrainViewerApp
         public bool StickHeld => app._stickHeld;
         public bool Attacking => app._attack is not null;
         public bool SpellGoal => app._spellGoal is not null;
-        public bool StepUnpaid { get => app._heroStepUnpaid; set => app._heroStepUnpaid = value; }
+        public bool StepUnpaid { get => app.HeroCombat.StepUnpaid; set => app.HeroCombat.StepUnpaid = value; }
         public HeroInputOptions Options() => new(app._alwaysRunOption, app._numLockRun, app._gameSettings.AutoAttack);
         public void Log(string line) => GD.Print(line);
 

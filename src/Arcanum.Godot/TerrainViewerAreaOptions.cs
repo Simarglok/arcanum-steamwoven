@@ -90,7 +90,7 @@ public partial class TerrainViewerApp
                 // a scene without a hero) the setting changes alone.
                 if (turnBased != _turnBasedSetting)
                 {
-                    if (_areaSession?.QueryHero() is not null && _combatHost is not null && _worldActor.Session is AreaGridSession) ToggleTurnBased();
+                    if (_areaSession?.QueryHero() is not null && _combatHost is not null && _worldActor.Session is AreaGridSession) HeroCombat.ToggleTurnBased();
                     else _turnBasedSetting = turnBased;
                 }
                 if (_turnBasedSetting != turnBased) refused = _turnBasedNotice;

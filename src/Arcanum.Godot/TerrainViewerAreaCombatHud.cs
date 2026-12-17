@@ -20,10 +20,9 @@ public partial class TerrainViewerApp
 {
     private protected AreaCombatHud? _combatHud;
     // The pending cost (the last action-point check's) and the session it belongs to; a new session or the end of a round resets it.
-    private protected int _apPending;
+    private protected int ActionPointPending => HeroCombat.PendingCost;
     private WeakReference<GameSessionOwner>? _apPendingSession;
     // The subturns the session had started when the pending cost was last kept: a subturn start runs the check with cost 0 (CH4, 0x4B75D0).
-    private long _apSeenSubturns = -1;
     private protected (GameSessionOwner? Session, int Turn, int Current, int Points, int Participants, int Pending, int Cue, bool Shown, bool InBars, bool Compact, string? List, Texture2D? Art, bool ButtonActive)? _combatHudStamp;
     // The running lights' clock: it advances only while another participant acts and starts at 0 with the round (CH5).
     private long _cueMs;
@@ -35,15 +34,6 @@ public partial class TerrainViewerApp
     // ARC-UI-2940: the turn-order list draws only in the original's text font, which an automated run does not read: a smoke gives a synthetic one.
     private protected AreaArtFontFace? _combatHudFontForSelfTest;
 
-    /// <summary>A subturn start clears the pending cost (the original's subturn start runs the action-point check with 0, CH4); called before any
-    /// read or write of the pending cost of <paramref name="round"/>.</summary>
-    private void NotePendingSubturn(SessionCombatRound round)
-    {
-        if (round.SubturnStarts == _apSeenSubturns) return;
-        _apSeenSubturns = round.SubturnStarts;
-        _apPending = 0;
-    }
-
     /// <summary>Per frame: the HUD while a round runs, else hidden. Cheap when nothing it reads has changed.</summary>
     private protected void RefreshCombatHud()
     {
@@ -54,10 +44,10 @@ public partial class TerrainViewerApp
         if (round is null || !sameSession)
         {
             // CH4: the end of a round and a replaced session start afresh (the original's load resets the pending cost, its build the lights).
-            _apPending = 0; _apSeenSubturns = -1; _cueMs = 0; _cueTick = now;
+            HeroCombat.ResetPendingCost(); _cueMs = 0; _cueTick = now;
             _apPendingSession = session is null ? null : new(session);
         }
-        if (round is not null) NotePendingSubturn(round);
+        if (round is not null) HeroCombat.NoteSubturn(round);
         var inBars = _gameBarPanel is { Visible: true };
         var compact = _interfaceWindows.Bar.Hidden;
         var shown = round is not null && _readyArea is not null && session!.QueryHero() is not null && _readyMode == TerrainViewerMode.Area
@@ -82,7 +72,7 @@ public partial class TerrainViewerApp
         // A window over the world owns the pointer: the end-turn button (above every window's layer) takes none then (the release is refused anyway, CT5).
         var buttonActive = !WorldModal;
         _combatHud?.SetEndTurnActive(buttonActive);
-        var stamp = (session, round?.Turn ?? 0, round?.Current ?? 0, round?.ActionPoints ?? 0, round?.Participants.Count ?? 0, _apPending, cue, shown, inBars, compact, listKey, art, buttonActive);
+        var stamp = (session, round?.Turn ?? 0, round?.Current ?? 0, round?.ActionPoints ?? 0, round?.Participants.Count ?? 0, ActionPointPending, cue, shown, inBars, compact, listKey, art, buttonActive);
         if (_combatHudStamp == stamp) return;
         _combatHudStamp = stamp;
         if (!shown) { _combatHud?.Show(null, null); return; }
@@ -96,8 +86,8 @@ public partial class TerrainViewerApp
         _combatHud.SetFont(_combatHudFontForSelfTest ?? TextFonts()?.Text);
         _combatHud.SetArt(_combatHudArtForSelfTest ?? (number => _gameBarPanel?.ArtFrames(number)));
         // CH4: the hero's subturn shows its points (A) against the pending cost (P); another participant's shows the running lights.
-        var lamps = heroTurn ? ActionPointRules.Lamps(round!.ActionPoints, _apPending) : ActionPointRules.CueLampStates(compact ? cue % ActionPointRules.LampCount : cue);
-        var gauge = !compact ? null : heroTurn ? ActionPointGaugeRules.OwnTurn(round!.ActionPoints, _apPending) : ActionPointGaugeRules.OtherTurn(cue);
+        var lamps = heroTurn ? ActionPointRules.Lamps(round!.ActionPoints, ActionPointPending) : ActionPointRules.CueLampStates(compact ? cue % ActionPointRules.LampCount : cue);
+        var gauge = !compact ? null : heroTurn ? ActionPointGaugeRules.OwnTurn(round!.ActionPoints, ActionPointPending) : ActionPointGaugeRules.OtherTurn(cue);
         _combatHud.Show(new AreaCombatHudView(lamps, heroTurn, round!.Turn, rows, hidden, gauge), inBars ? _gameBarPanel : null);
     }
 
@@ -126,7 +116,7 @@ public partial class TerrainViewerApp
     {
         if (!InTurnBasedRound || _areaSession is not { } session || session.QueryCombatRound() is not { Actor.IsHero: true } round
             || _worldActor.Session is not AreaGridSession grid) return;
-        NotePendingSubturn(round);
+        HeroCombat.NoteSubturn(round);
         var distance = 0;
         // A walk goes to the picked cell, even when the pointer is over an object that offers no action of its own.
         if (action != AreaHoverAction.Walk && key is { } hit && _hoverIndex is { } index && index.Contains(hit) && index.Row(hit) is { WorldX: not null, WorldY: not null } row)
@@ -145,9 +135,9 @@ public partial class TerrainViewerApp
         }
         var hero = session.QueryHeroAttack() is { Supported: true } attack ? attack : null;
         var cost = AreaActionPointPreview.Cost(action, distance, hero is null ? 0 : TurnBasedRules.AttackCost(hero.WeaponSpeed), hero?.Range ?? 0, _alwaysRunOption);
-        if (cost is { } value) _apPending = value;
+        if (cost is { } value) HeroCombat.StorePendingCost(round, value);
     }
 
     internal AreaCombatHud? CombatHudForSelfTest => _combatHud;
-    internal int ActionPointPendingForSelfTest => _apPending;
+    internal int ActionPointPendingForSelfTest => ActionPointPending;
 }

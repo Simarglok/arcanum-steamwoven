@@ -173,8 +173,8 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
     public void ArmLockpick(string item) { }
     public AreaItemScriptHost? ItemScripts() => world.Inventory.ItemScripts(world.Session);
     public void PostScriptLines(IEnumerable<SessionScriptMessage> lines) { }
-    public bool ChargeAction(int cost, string why) => true;
-    public bool InTurnBasedRound => false;
+    public bool ChargeAction(int cost, string why) => world.RoundHost?.ChargeAction(cost, why) ?? true;
+    public bool InTurnBasedRound => world.RoundHost?.InRound == true;
     public void SyncInventory() { }
     public void UsedItem(string item, AiItemUseStep step, string message) => LastUse = (item, step, message);
     public ISessionCombatWorld? CombatWorld => null;

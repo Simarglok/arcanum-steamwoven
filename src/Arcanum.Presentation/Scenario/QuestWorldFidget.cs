@@ -32,9 +32,16 @@ public sealed partial class QuestWorld
 
     private void WireFidgets()
     {
-        if (_fidgets is not { } chain) return;
-        Actions.Fidgets = () => _ai;
-        Driver.Frame.RealSteps = new AreaRealStepHost(() => null, () => null, () => chain.Run(Session, Session.QueryClockSnapshot().PauseDisposition.Paused, FireTimedFidget));
+        if (_fidgets is not null) Actions.Fidgets = () => _ai;
+        WireRealSteps();
+    }
+
+    // The frame's real-time events, both owners at once: the turn-based event of the round host and the timed fidget's chain (ARC-DEV-4726).
+    private void WireRealSteps()
+    {
+        if (_round is null && _fidgets is null) return;
+        Driver.Frame.RealSteps = new AreaRealStepHost(() => null, () => _round?.StepEvent(),
+            () => _fidgets is { } chain ? chain.Run(Session, Session.QueryClockSnapshot().PauseDisposition.Paused, FireTimedFidget) : null);
     }
 
     /// <summary>The results of the chain's events that listed critters.</summary>
@@ -97,6 +104,8 @@ public sealed partial class QuestWorld
     public AreaRightReleaseResult? RightRelease(CellCoord pointer)
     {
         var at = Chart.ToChart(new(pointer.X, pointer.Y));
+        // ARC-DEV-4726: with the combat round host started the release is its own, the viewer's composition with the round's toggle.
+        if (_round is { } round) return round.RightRelease(at);
         return AreaRightRelease.Apply(Session, Actions.Lying, HeroIdle(), Actions.Runs.FidgetRun is not null, _ => { },
             () => ToggleCombatMode(), () => Session.ToggleHeroConcealment(Session.Version), () => Actions.Requests.Apply(new StopRequest(at)));
     }
