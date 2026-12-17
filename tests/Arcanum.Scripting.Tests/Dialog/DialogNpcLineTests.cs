@@ -44,7 +44,7 @@ public sealed class DialogNpcLineTests
     [TestMethod]
     public void A_missing_record_or_an_operation_that_needs_a_conversation_is_refused_before_any_effect()
     {
-        foreach (var action in new[] { "lf 3 1, re 5", "lf 3 1, in 801", "lf 3 1, $$ 5", "lf 3 1, co", "lf 3 1, jo 0 30", "lf 3 1, qu 1 2", "lf 3 1, mm 5", "lf 3 1, nk" })
+        foreach (var action in new[] { "lf 3 1, in 801", "lf 3 1, $$ 5", "lf 3 1, co", "lf 3 1, jo 0 30", "lf 3 1, et 3", "lf 3 1, mm 5", "lf 3 1, nk" })
         {
             var ports = new Ports();
             var line = Prepare(Record("20", "x", action: action), ports);
