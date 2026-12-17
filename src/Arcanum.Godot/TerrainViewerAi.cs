@@ -252,13 +252,13 @@ public partial class TerrainViewerApp
             LaunchShotAtObject = AiLaunchShotAtObject,
             ObjectStruck = NpcObjectHit,
             // ARC-TECHNOLOGY-1619 (VB2-2 gap d): a trap's shooter object (an object that is no critter) as the attack event reads it.
-            ObjectFacts = AiObjectFacts,
+            ObjectFacts = AiObjects.Facts,
             // ARC-COMBAT-1776 (0x42A4E0): the door, window or container a pick-locks goal's target string names, as the session picks it, at the light of its cell.
             PickLockTarget = AiPickLockTarget,
             // ARC-AI-2625 (0x4C7160 case 7, target test 0x4BBDD0): the trap class of the object a spot-trap attempt names.
             TargetTrapClass = target => _spellCastMap?.Row(target) is { } trapRow && AreaTrapsNow() is { } areaTraps ? areaTraps.TargetClass(trapRow) : Arcanum.Simulation.Traps.TrapClass.None,
             // ARC-AI-1636: an NPC's attack on the object it holds as its focus is the session's object attack on the map row the cast id names.
-            ObjectAttackTarget = id => _areaSession is { } objectOwner && _spellCastMap?.Row(id) is { } objectRow && !IsAreaCompanion(objectRow.Key) ? ObjectTargets()?.Target(objectOwner, objectRow.Key, AreaTrapped) : null,
+            ObjectAttackTarget = AiObjects.AttackTarget,
             // ARC-DEV-261 (GT198): the victims' taking-damage scripts (point 0x17) of the NPCs' attacks, throws and knockback bumps.
             TakingDamage = TakingDamageGoesOn,
             // ARC-SCRIPT-1483: the combat-point scripts (hit, critter hits, critical hit) of the NPCs' hits.
@@ -343,39 +343,9 @@ public partial class TerrainViewerApp
     // ARC-WORLD-114: the NPCs a heartbeat script killed or switched off (the pre-made smoke counts them).
     private protected int _heartbeatKills, _heartbeatOffs;
 
-    /// <summary>
-    /// ARC-TECHNOLOGY-1619 (VB2-2 gap d): the facts of an object that is no critter (a trap's shooter: a wall, a portal, a scenery or a trap object) as the AI host's attack event and target validity read them, from the shown map's cast map
-    /// object flags; ARC-AI-1636: with the busted state (0x43F630, <see cref="AreaObjectTargets.IsBusted"/>), so an NPC drops a focus the object's break has made invalid. Null for the hero, a critter, an item or an id the cast map does not know.
-    /// </summary>
-    private protected AreaAiObjectFacts? AiObjectFacts(string id) =>
-        _spellCastMap?.Object(id) is { IsCritter: false, IsItem: false } found
-            ? new AreaAiObjectFacts(found.Type, new CellCoord(checked((int)found.Location.X), checked((int)found.Location.Y)))
-            {
-                Destroyed = (found.ObjectFlags & Arcanum.Simulation.Magic.SpellTargetObject.Destroyed) != 0, Off = (found.ObjectFlags & Arcanum.Simulation.Magic.SpellTargetObject.Off) != 0,
-                DontDraw = (found.ObjectFlags & Arcanum.Simulation.Magic.SpellTargetObject.DontDraw) != 0, Invulnerable = (found.ObjectFlags & Arcanum.Simulation.Magic.SpellTargetObject.Invulnerable) != 0,
-                Busted = AiObjectBusted(id),
-                // ARC-AI-1756 (0x42B9C0 node 5): the object's art and flags the attack animation reads.
-                Art = unchecked((uint)(_spellCastMap.Row(id)?.EffectiveFields.FirstOrDefault(field => field.Slot == 0 && field.Presence == AreaPresence.Value)?.Number ?? 0)),
-                Flags = unchecked((uint)found.ObjectFlags),
-            }
-            : null;
-
-    // ARC-AI-1636: the busted answers of one session revision and one map's targets (a fight asks the same object every pass); a revision or another map's targets start a new set.
-    private readonly Dictionary<string, bool> _aiBusted = new(StringComparer.Ordinal);
-    private GameSessionVersion _aiBustedVersion;
-    private AreaObjectTargets? _aiBustedTargets;
-
-    private bool AiObjectBusted(string id)
-    {
-        if (_areaSession is not { } session || _spellCastMap?.Row(id) is not { } row || ObjectTargets() is not { } targets) return false;
-        if (_aiBustedVersion != session.Version || !ReferenceEquals(_aiBustedTargets, targets))
-        {
-            _aiBusted.Clear();
-            (_aiBustedVersion, _aiBustedTargets) = (session.Version, targets);
-        }
-        if (_aiBusted.TryGetValue(id, out var known)) return known;
-        return _aiBusted[id] = targets.IsBusted(session, row.Key, AreaTrapped);
-    }
+    // ARC-DEV-4733: the shared AreaAiObjects (Arcanum.World), the kit's too.
+    private AreaAiObjects? _aiObjects;
+    private protected AreaAiObjects AiObjects => _aiObjects ??= new(() => _areaSession, () => _spellCastMap, ObjectTargets, AreaTrapped, IsAreaCompanion);
 
     /// <summary>ARC-WORLD-114: an NPC's first-heartbeat or heartbeat script through the shown map's use-script host (the shared <see cref="AreaScriptHooks.Heartbeat"/>, ARC-SCRIPT-4323), whose toggle state and
     /// kill reach the session; true lets the tick go on. A run that is refused or not applied goes on as without a script.</summary>

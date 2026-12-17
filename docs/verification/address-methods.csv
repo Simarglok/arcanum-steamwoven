@@ -39,7 +39,6 @@ src/Arcanum.Godot/TerrainCanvasArea.cs,AreaBodyRect,pending,
 src/Arcanum.Godot/TerrainViewerAi.cs,AiCaughtThief,exempt,host
 src/Arcanum.Godot/TerrainViewerAi.cs,AiCombatScript,exempt,host
 src/Arcanum.Godot/TerrainViewerAi.cs,AiItemUseScript,exempt,host
-src/Arcanum.Godot/TerrainViewerAi.cs,AiObjectFacts,exempt,reference
 src/Arcanum.Godot/TerrainViewerAi.cs,AiWillKos,exempt,host
 src/Arcanum.Godot/TerrainViewerAi.cs,CarryTransformVitals,exempt,host
 src/Arcanum.Godot/TerrainViewerAi.cs,RunArmourScripts,exempt,host

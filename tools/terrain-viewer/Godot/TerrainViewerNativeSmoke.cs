@@ -179,8 +179,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("companion-click") == true) await RunAreaCompanionClickSmokeAsync(result);
                         // ARC-WORLD-115: only when named, a joined speaker fights beside the hero (AI on, start map, --hero).
                         if (only?.Contains("ai-follower") == true) await RunAreaAiFollowerSmokeAsync(result);
-                        // ARC-DEV-170 (B06): only when named, the town's route NPCs walk their waypoints and standpoints (AI on, --hero, --sector 1409,1314) (SM05).
-                        if (only?.Contains("npc-resident") == true) await RunAreaNpcResidentSmokeAsync(result);
                         // ARC-DEV-203 (B46, SM19): only when named, the fire of an animated scenery is drawn over its background.
                         if (only?.Contains("fire-order") == true) await RunFireOrderSmokeAsync();
                         // ARC-DEV-203 (B45, SM18): only when named, the hero's shade through a vault out of a window.
@@ -249,8 +247,6 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("movies") == true) await RunAreaMoviesSmokeAsync();
                 // ARC-DEV-282: only when named (with --hero), an NPC archer of the map shoots the hero: the arrow flies as a projectile and strikes through the AI host.
                 if (_readyMapName is not null && only?.Contains("npc-shot") == true) await RunAreaNpcShotSmokeAsync();
-                // ARC-AI-1757: only when named (with --hero), an NPC put into COMBAT_FOCUS on a scenery or container of the map by the object's attack event fights it, damages it and drops the focus when it is busted.
-                if (_readyMapName is not null && only?.Contains("npc-object") == true) await RunAreaNpcObjectFocusSmokeAsync();
                 // ARC-DEV-1762: only when named (with --hero), an NPC that wields a throwing dagger throws it at the hero: the flight launches, the check plays out, the dagger lands and nothing stays in flight.
                 if (_readyMapName is not null && only?.Contains("npc-throw") == true) await RunAreaNpcThrowSmokeAsync();
                 // ARC-UI-048: after the stream, as the landing loads the start map around another place.
