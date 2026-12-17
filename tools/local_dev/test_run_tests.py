@@ -45,6 +45,18 @@ class RunTestsTests(unittest.TestCase):
         self.assertEqual(sorted(unlisted), [])
         self.assertTrue(all(reason.strip() for reason in run_tests.MANUAL_TESTS.values()))
 
+    def test_a_relative_venv_override_is_anchored_to_the_repository(self) -> None:
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"ARCANUM_HD_FONT_VENV": "local/shared", "ARCANUM_FONT_PILOT_VENV": "local/fp"}):
+            previous = os.getcwd()
+            os.chdir(run_tests.ROOT / "tools")  # another caller folder gives the same lock and interpreter paths
+            try:
+                self.assertEqual(run_tests.venv_path(run_tests.HD_FONT_MODULE), run_tests.ROOT / "local" / "shared")
+                self.assertEqual(run_tests.venv_path(run_tests.FONT_PILOT_MODULE), run_tests.ROOT / "local" / "fp")
+            finally:
+                os.chdir(previous)
+
     def test_a_short_name_finds_its_folder(self) -> None:
         self.assertEqual(run_tests.resolve("test_fit"), "tools.steamwoven_ui.test_fit")
         self.assertEqual(run_tests.resolve("test_menubar.py"), "tools.local_dev.test_menubar")

@@ -99,9 +99,9 @@ def font_pilot_venv() -> str:
 
 def venv_path(name: str) -> Path:
     """Where an own-venv module's venv lives (the same override variables as the tools themselves)."""
-    if name == HD_FONT_MODULE:
-        return Path(os.environ.get("ARCANUM_HD_FONT_VENV") or ROOT / "local" / "hd-font" / "venv")
-    return Path(os.environ.get("ARCANUM_FONT_PILOT_VENV") or ROOT / "local" / "font-pilot" / "runner-venv")
+    variable, default = (("ARCANUM_HD_FONT_VENV", "local/hd-font/venv") if name == HD_FONT_MODULE
+                         else ("ARCANUM_FONT_PILOT_VENV", "local/font-pilot/runner-venv"))
+    return ROOT / (os.environ.get(variable) or default)  # a relative override is anchored to the repository, not to the caller's folder
 
 
 @contextlib.contextmanager
@@ -130,7 +130,8 @@ def run_module(name: str, python: str) -> tuple[str, int, float, str]:
         if name == FONT_PILOT_MODULE:
             python = font_pilot_venv()
         command, cwd = command_for(name, python)
-        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        extra = {"ARCANUM_HD_FONT_VENV": str(venv_path(name))} if name == HD_FONT_MODULE else {}  # the child gets the same absolute path
+        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **extra})
     return name, done.returncode, time.monotonic() - started, done.stdout + done.stderr
 
 
