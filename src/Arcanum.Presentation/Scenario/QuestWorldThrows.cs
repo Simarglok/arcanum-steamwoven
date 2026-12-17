@@ -36,28 +36,68 @@ public sealed partial class QuestWorld
     /// <summary>Whether the location notification of <paramref name="entity"/> still waits for the frame to take it.</summary>
     public bool TileNoticePending(string entity) => _npcTiles.Pending.Any(notice => notice.Npc == entity);
 
-    /// <summary>The viewer's press of a held item on a tile (TT2): the hero's throw goal 37 starts, and <see cref="Frames"/> plays it (<paramref name="seed"/> sets the session's random stream at the action frame). False when the request was refused.</summary>
-    public bool ThrowItem(string item, CellCoord tile, ulong? seed = null)
+    private readonly AreaDefaultThrow _defaultThrow = new();
+    // The item on the kit's game cursor, from the press to the goal's action frame.
+    private string? _cursorItem;
+
+    /// <summary>ARC-DEV-4777: the default-throw weight a test lends the wielded weapon (the windowed smoke lent its bow one), overriding the pre-made hero's kit table.</summary>
+    public int? LentThrowWeight { get; set; }
+
+    /// <summary>ARC-DEV-4777: the item waiting on the kit's game cursor for its throw goal; null when none.</summary>
+    public string? CursorItem => _cursorItem;
+
+    private int? DefaultThrowWeight => LentThrowWeight ?? AreaDefaultThrow.KitWeight(Session, _premade?.KitThrowWeight);
+
+    private bool TakesDefaultThrow => AreaDefaultThrow.Takes(Session, DefaultThrowWeight);
+
+    // The viewer's TryDefaultThrowAt: the item on the cursor, then the tile pressed.
+    private bool TryDefaultThrow(AreaObjectRecord row, bool critter, bool starter)
     {
+        if (AreaDefaultThrow.Tile(HeroPorts, Session, row, critter) is not { } tile) return false;
+        return _defaultThrow.Try(Session, DefaultThrowWeight, starter, tile, _cursorItem, Actions.Runs.ThrowRun is not null,
+            (item, at) => ThrowItem(item, at), () => _cursorItem = null);
+    }
+
+    /// <summary>The steps per tick of the hero's flights since the world opened, in launch order.</summary>
+    public List<int> FlightPaces { get; } = [];
+
+    /// <summary>
+    /// The viewer's press of a held item on a tile (TT2, TT6): the hero's throw goal 37 starts, and <see cref="Frames"/> plays it (<paramref name="seed"/> sets the session's random stream at the action frame;
+    /// <paramref name="pressed"/> is the object under the press). False when the press was refused.
+    /// </summary>
+    public bool ThrowItem(string item, CellCoord tile, ulong? seed = null, AreaObjectKey? pressed = null)
+    {
+        if (Flights.ThrowStartRefusal(item, tile, pressed) is var refused && refused != AreaHeroThrowRefusal.None)
+        {
+            Note(new("hero-throw-refused", item, $"{tile.X},{tile.Y} {refused}"));
+            return false;
+        }
+        CancelAttack();
         Actions.ThrowSwing = new(ThrowSwingMs, ThrowSwingMs);
         Actions.ThrowAction = (thrown, at) =>
         {
             // The stream is set at the action frame (ARC-COMBAT-2435: the draws before it are not the scenario's to count).
             if (seed is { } from) Session.RestoreRandom(new SessionRandomState(from, 0));
-            return ThrowNow(thrown, at);
+            _cursorItem = null;
+            return ThrowNow(thrown, at, pressed);
         };
-        return Actions.Requests.Apply(new ThrowRequest(item, tile)).Outcome == HeroRequestOutcome.Done;
+        Actions.ThrowEnds = ended => { if (_defaultThrow.Ends(ended) && _cursorItem == ended) _cursorItem = null; };
+        _cursorItem = item;
+        var started = Actions.Requests.Apply(new ThrowRequest(item, tile)).Outcome == HeroRequestOutcome.Done;
+        if (!started) _cursorItem = null;
+        return started;
     }
 
     /// <summary>The goal's action frame (0x4B3C00): the session's throw, then the flights and the blows it resolves at once.</summary>
-    private bool ThrowNow(string item, CellCoord tile)
+    private bool ThrowNow(string item, CellCoord tile, AreaObjectKey? pressed)
     {
-        var ask = new AreaHeroThrow(item, tile);
+        var ask = new AreaHeroThrow(item, tile, Pressed: pressed);
+        var weapon = AreaProjectileFlights.ThrownWeaponPrototype(Session, item); // read while the item is still the hero's
         var thrown = Flights.ThrowHeroItem(ask);
         HeroThrows.Add(thrown);
         Note(new("hero-throw", item, $"{tile.X},{tile.Y} {thrown.Refusal} {thrown.Result?.Disposition} {thrown.Result?.Failure}"));
         if (thrown.Result is not { Disposition: GameSessionDisposition.Changed, Failure: GameSessionFailure.None, AmmunitionShort: false, ScriptDeclined: false }) return false;
-        Flights.LaunchHeroThrow(ask, thrown, null, true, null);
+        Flights.LaunchHeroThrow(ask, thrown, (uint?)LentMissileArt, true, weapon);
         Flights.ResolveHeroThrow(ask, thrown);
         return true;
     }

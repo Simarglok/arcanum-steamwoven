@@ -113,11 +113,7 @@ public partial class TerrainViewerApp
             LaunchTrapShot = Flights.LaunchTrapShot,
             Teleport = NewSpellTeleportHost(),
             // The hero's effect tables (effect.mes, the module's gameeffect.mes); a rule the session refuses is none.
-            EffectDefinitions = number =>
-            {
-                try { return _areaEffectRules?.Invoke(number) is { } rule ? SessionEffectDefinition.FromRule(rule) : null; }
-                catch (ArgumentException) { return null; }
-            },
+            EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_areaEffectRules, number),
             ItemScripts = () => _inventoryHost?.ItemScripts(owner),
             Summon = WireSummon,
         });

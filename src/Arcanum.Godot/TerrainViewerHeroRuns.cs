@@ -21,9 +21,8 @@ public partial class TerrainViewerApp
     /// </summary>
     private protected bool HeroActing(GameSessionOwner session) => !HeroLyingDown && (session.QueryHeroLife() is not { } life || life.Status.IsActive);
 
-    /// <summary>ARC-DEV-302: the hero lives, is conscious, stands and is not stunned, and only a paralysis or stone keeps it from acting.</summary>
-    private bool HeroOnlyHeld(GameSessionOwner session) => !HeroLyingDown && session.QueryHeroLife() is { } life && !life.Status.IsDead && !life.Status.IsUnconscious
-        && !life.Record.State.Conditions.HasFlag(Arcanum.Simulation.Combat.LifeConditions.Stunned) && HeroHolds() is var holds && (holds.Stoned || holds.Paralysed);
+    /// <summary>ARC-DEV-302: the hero lives, is conscious, stands and is not stunned, and only a paralysis or stone keeps it from acting (AreaSpellHolds, ARC-DEV-4766).</summary>
+    private bool HeroOnlyHeld(GameSessionOwner session) => AreaSpellHolds.HeroOnlyHeld(session, HeroLyingDown);
 
     private protected AreaHeroRunsHost? _heroRunsHost;
 
