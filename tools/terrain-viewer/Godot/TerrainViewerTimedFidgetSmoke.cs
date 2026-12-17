@@ -69,6 +69,22 @@ public partial class ViewerToolsApp
                 return false;
             }
 
+            // A Wine drinker hero: the stunned art. First, while nothing around the hero fights yet.
+            SpellCasterNow()!.CastByScript(null, TimedFidgetRules.WineSpell, SessionSpellCaster.Hero, free: true, unresistable: true);
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+            for (var i = 0; i < 60 && !Arcanum.Simulation.Magic.SpellRunRules.UnderInfluence(session.QuerySpellRuns(), AiSchedulerRules.Pc, TimedFidgetRules.WineSpell); i++) await Settle(1);
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+            for (var i = 0; i < 300 && Running(AiSchedulerRules.Pc); i++) await Settle(1);
+            var stunnedDrawn = false;
+            if (Pick(AiSchedulerRules.Pc))
+                // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
+                for (var i = 0; i < 100 && !stunnedDrawn; i++)
+                {
+                    await Settle(1);
+                    stunnedDrawn = _worldActor.DownPose is { Action: Arcanum.World.ActorDiagnosticAction.Stunned };
+                }
+            Require(stunnedDrawn, "the Wine drinker hero is drawn in the stunned pose");
+            await Shot("hero");
             // An NPC's play. Human stand arts have one frame, so the hero is put beside a living critter whose stand art animates (the monsters').
             var area = _readyArea!;
             var animated = host.Scene.Npcs.Where(n => !session.QueryNpcDead(n.Entity) && n.Row.WorldX is not null && FidgetStandClip(n.Entity) is { Frames: > 2 })
@@ -99,22 +115,6 @@ public partial class ViewerToolsApp
             }
             if (!npcDrawn) { GD.Print($"ARC-COMBAT-3979 native-smoke fidget NONE (no living critter with an animated stand art drew a stand frame; {animated.Length} on the window)"); return; }
 
-            // A Wine drinker hero: the stunned art.
-            SpellCasterNow()!.CastByScript(null, TimedFidgetRules.WineSpell, SessionSpellCaster.Hero, free: true, unresistable: true);
-            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
-            for (var i = 0; i < 60 && !Arcanum.Simulation.Magic.SpellRunRules.UnderInfluence(session.QuerySpellRuns(), AiSchedulerRules.Pc, TimedFidgetRules.WineSpell); i++) await Settle(1);
-            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
-            for (var i = 0; i < 300 && host.Scene.Npcs.Select(n => n.Entity).Append(AiSchedulerRules.Pc).Any(Running); i++) await Settle(1);
-            var stunnedDrawn = false;
-            if (Pick(AiSchedulerRules.Pc))
-                // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
-                for (var i = 0; i < 100 && !stunnedDrawn; i++)
-                {
-                    await Settle(1);
-                    stunnedDrawn = _worldActor.DownPose is { Action: Arcanum.World.ActorDiagnosticAction.Stunned };
-                }
-            Require(stunnedDrawn, "the Wine drinker hero is drawn in the stunned pose");
-            await Shot("hero");
             GD.Print($"ARC-COMBAT-3979 native-smoke fidget PASS drawn={_timedFidgetFrames.Count}");
         }
         finally
