@@ -28,9 +28,10 @@ from tools.steamwoven_ui import schematic  # noqa: E402
 
 TEST_FOLDERS = ("tools/local_dev", "tools/steamwoven_ui")
 EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
-# Modules that need the locked numpy/scipy/Pillow venv. A new one left out fails on its import; a test that skips without numpy must be here.
+# Modules that need the locked numpy/scipy/Pillow venv: every test file that imports one of them, as test_run_tests checks
+# (one that skips without them would otherwise pass under the host Python having run nothing).
 VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
-    "family_backdrop", "schematic", "schematic_surface", "sheet_backdrop", "tab_render_check"))
+    "family_backdrop", "schematic", "schematic_surface", "sheet_backdrop", "tab_fit", "tab_render_check"))
 # The slowest modules start first, so none of them is left to run alone at the end.
 SLOW_FIRST = ("tools.local_dev.test_run_queue", "tools.steamwoven_ui.test_sheet_parts", "tools.steamwoven_ui.test_tone_check",
               "tools.steamwoven_ui.test_ring_button_kit")

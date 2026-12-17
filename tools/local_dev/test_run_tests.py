@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import redirect_stdout
 import io
+import re
 import unittest
 
 from tools.local_dev import run_tests
@@ -27,6 +28,12 @@ class RunTestsTests(unittest.TestCase):
         self.assertEqual([], sorted(str(p) for p in files if ".".join(p.relative_to(run_tests.ROOT).with_suffix("").parts) not in names))
         self.assertIn("tools.research.audio_resource_probe_tests", names)
         self.assertLessEqual(run_tests.VENV_MODULES | set(run_tests.SLOW_FIRST), names)
+
+    def test_every_test_file_that_imports_the_venv_packages_runs_in_the_venv(self) -> None:
+        imports = re.compile(r"^\s*(?:import|from)\s+(?:numpy|scipy|PIL)\b", re.MULTILINE)
+        found = {name for name in run_tests.modules()
+                 if imports.search((run_tests.ROOT / f"{name.replace('.', '/')}.py").read_text(encoding="utf-8"))}
+        self.assertEqual(sorted(found - run_tests.VENV_MODULES), [])
 
     def test_a_short_name_finds_its_folder(self) -> None:
         self.assertEqual(run_tests.resolve("test_fit"), "tools.steamwoven_ui.test_fit")
