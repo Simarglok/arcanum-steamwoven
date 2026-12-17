@@ -50,7 +50,7 @@ public partial class ViewerToolsApp
         TerrainViewerArguments? started = null;
         (_launcherPathResolved, _launcherPath, _launcherStartForSelfTest) = (true, settingsPath, arguments => started = arguments);
         _launcherPlatformForSelfTest = new(GameFolderPlatformKind.MacOS, System.IO.Path.Combine(directory, "home"), System.IO.Path.Combine(directory, "Applications"), null, null, _ => null);
-        string[] Lines() => [.. _launcherPanel!.LinesForSelfTest];
+        string[] Lines() => [.. _launcherPanel!.LinesForSelfTest()];
         LauncherSettings Stored() => LauncherSettingsFile.Load(settingsPath).Settings;
         async Task Start(bool requested) { _launcherRead = null; started = null; await StartFromGameFolderAsync(requested); }
         // ARC-DEV-069: Play prepares the game data off the main thread before it starts; a synthetic folder holds no archives to build from, so
@@ -69,14 +69,14 @@ public partial class ViewerToolsApp
                 window.Size = size;
                 _launcherPanel!.ScrollForSelfTest(false);
                 for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                var (panel, content, view) = _launcherPanel.LayoutForSelfTest;
+                var (panel, content, view) = _launcherPanel.LayoutForSelfTest();
                 var at = $"{state} at {size.X}x{size.Y}: panel {panel}, lines {content}, shown {view}";
                 Require(new Rect2(Vector2.Zero, size).Encloses(panel), "the panel stays inside the viewport, " + at);
-                Require(!fits || size.Y < 800 || content.X <= view.X + 1 && content.Y <= view.Y + 1 && _launcherPanel.LastLineShownForSelfTest, "everything shows without scrolling, " + at);
-                Require(size.Y > 400 || content.Y > view.Y && !_launcherPanel.LastLineShownForSelfTest, "a low viewport has more lines than it shows, " + at);
+                Require(!fits || size.Y < 800 || content.X <= view.X + 1 && content.Y <= view.Y + 1 && _launcherPanel.LastLineShownForSelfTest(), "everything shows without scrolling, " + at);
+                Require(size.Y > 400 || content.Y > view.Y && !_launcherPanel.LastLineShownForSelfTest(), "a low viewport has more lines than it shows, " + at);
                 _launcherPanel.ScrollForSelfTest(true);
                 for (var frame = 0; frame < 2; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(_launcherPanel.LastLineShownForSelfTest, "scrolling reaches the end of the help text, " + at);
+                Require(_launcherPanel.LastLineShownForSelfTest(), "scrolling reaches the end of the help text, " + at);
             }
             window.Size = was;
             _launcherPanel!.ScrollForSelfTest(false);
@@ -246,7 +246,7 @@ public partial class ViewerToolsApp
         }
         Require(_launcher is { Busy: true, Preparing: true, CanPlay: false } && !_launcherPanel.PlayEnabledForSelfTest && started is null && _launcherPanel.IsOpen
                 && Lines()[5].StartsWith("Preparing the game data from your Arcanum.exe (first start only", StringComparison.Ordinal)
-                && Lines()[7] == "Installer: unpacking, install off, cancel shown" && _launcherPanel.CancelTextForSelfTest == "Cancel",
+                && Lines()[7] == "Installer: unpacking, install off, cancel shown" && _launcherPanel.CancelTextForSelfTest() == "Cancel",
             "while the game data is prepared the screen is busy with the progress and a Cancel: " + string.Join(" | ", Lines()));
         Require(!Lines()[5].Contains("run Arcanum.exe", StringComparison.OrdinalIgnoreCase) && !Lines()[5].Contains("start Arcanum.exe", StringComparison.OrdinalIgnoreCase),
             "the screen never tells the player to run the original");
@@ -302,7 +302,7 @@ public partial class ViewerToolsApp
         {
             string[] HdLines() => [.. Lines()[8..10]];
             await Start(true);
-            Require(HdLines().SequenceEqual(["HD: Off", "HD pack: Auto"]) && _launcherPanel.HdEnabledForSelfTest && Lines()[11] == "World zoom: hidden",
+            Require(HdLines().SequenceEqual(["HD: Off", "HD pack: Auto"]) && _launcherPanel.HdEnabledForSelfTest() && Lines()[11] == "World zoom: hidden",
                 "the HD lines default to Off, Auto and the world zoom row is hidden while HD is Off (an old visual profile line alone does not turn HD on): " + string.Join(" | ", HdLines()) + " | " + Lines()[11]);
             Require(Lines().Length == 16 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
@@ -352,7 +352,7 @@ public partial class ViewerToolsApp
             System.IO.File.AppendAllText(gameSettingsPath, "generated interface=1\n");
             Require(new GameSettingsStore(false).Load() is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder }, "an old generated interface line is read and ignored");
             // ARC-UI-3059: the world zoom row (Auto by default, read with HD On): 1x is always offered and is saved at once; a step that does not exist is refused; Auto clears it.
-            Require(Lines()[11] == "World zoom: Auto" && _launcherPanel.HdWorldZoomEnabledForSelfTest.Contains("Auto") && _launcherPanel.HdWorldZoomEnabledForSelfTest.Contains("1x"), "the zoom row shows Auto and offers 1x: " + Lines()[11]);
+            Require(Lines()[11] == "World zoom: Auto" && _launcherPanel.HdWorldZoomEnabledForSelfTest().Contains("Auto") && _launcherPanel.HdWorldZoomEnabledForSelfTest().Contains("1x"), "the zoom row shows Auto and offers 1x: " + Lines()[11]);
             _launcherPanel.HdWorldZoomForSelfTest(1);
             Require(Lines()[11] == "World zoom: 1x" && new GameSettingsStore(false).Load() is { WorldZoomStep: 1 }
                     && System.IO.File.ReadAllText(gameSettingsPath).Contains("world zoom=1", StringComparison.Ordinal), "1x is saved at once: " + Lines()[11]);
@@ -411,21 +411,21 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var panel = _launcherPanel!;
             Require(_launcher is { CanPlay: true, Folder: not null } && panel.IsOpen && panel.PlayEnabledForSelfTest,
-                "the launcher found a game folder: " + string.Join(" | ", panel.LinesForSelfTest));
+                "the launcher found a game folder: " + string.Join(" | ", panel.LinesForSelfTest()));
             var folder = _launcher!.Folder!.Path;
             panel.ChooseForSelfTest(empty);
-            Require(!panel.PlayEnabledForSelfTest && panel.LinesForSelfTest[5].StartsWith("Not a game folder", StringComparison.Ordinal), "an empty folder is refused");
+            Require(!panel.PlayEnabledForSelfTest && panel.LinesForSelfTest()[5].StartsWith("Not a game folder", StringComparison.Ordinal), "an empty folder is refused");
             panel.ChooseForSelfTest(folder);
             panel.RulesForSelfTest(RuleMode.Original);
             panel.ShowAtStartForSelfTest(true);
             panel.ShowAtStartForSelfTest(false);
-            var lines = panel.LinesForSelfTest.ToArray();
+            var lines = panel.LinesForSelfTest().ToArray();
             Require(panel.PlayEnabledForSelfTest && lines[3] == "Rules: Steamwoven [Original]" && lines[4] == "Show at every start: off", "choices: " + string.Join(" | ", lines));
             // ARC-UI-143, ARC-UI-2174: the HD lines are on the screen (their saved values are not touched in an automated run).
-            var hdLines = panel.LinesForSelfTest.Skip(8).Take(2).ToArray();
+            var hdLines = panel.LinesForSelfTest().Skip(8).Take(2).ToArray();
             Require(hdLines.Length == 2 && hdLines[0].StartsWith("HD: ", StringComparison.Ordinal) && hdLines[1].StartsWith("HD pack: ", StringComparison.Ordinal)
-                    && !panel.LinesForSelfTest.Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal))
-                    && !panel.LinesForSelfTest.Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
+                    && !panel.LinesForSelfTest().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal))
+                    && !panel.LinesForSelfTest().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the HD lines (one HD row, ARC-UI-2174; the row count is the layout check's, ARC-DEV-3054): " + string.Join(" | ", hdLines));
             // The screenshot of the launcher itself, when the run asks for one (the end of the smoke has its own).
             if (_nativeSmokeScreenshot is { } shot)

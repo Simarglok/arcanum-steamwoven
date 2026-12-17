@@ -16,17 +16,8 @@ public sealed record AreaBarCounterLook(Texture2D[]? Icon, string Counter3, stri
 /// </summary>
 public partial class AreaBarCounterView : Control
 {
-    private TextureRect _icon = null!;
-    private AreaBarNumber _counter3 = null!, _counter4 = null!;
-
-    internal Texture2D? IconForSelfTest => _icon.Visible ? _icon.Texture : null;
-    internal Vector2? IconPositionForSelfTest => _icon.Visible ? _icon.Position : null;
-    internal string? Counter3ForSelfTest => _counter3.Visible ? _counter3.Text : null;
-    internal string? Counter4ForSelfTest => _counter4.Visible ? _counter4.Text : null;
-    internal AreaArtFontFace? FontForSelfTest => _counter3.Face;
-    internal (int X, int Y)? Counter3PlacementForSelfTest => _counter3.Visible ? _counter3.PlacementForSelfTest : null;
-    internal Rect2? Counter3RectForSelfTest => _counter3.Visible ? new Rect2(_counter3.Position, _counter3.Size) : null;
-    internal Rect2? Counter4RectForSelfTest => _counter4.Visible ? new Rect2(_counter4.Position, _counter4.Size) : null;
+    internal TextureRect _icon = null!;
+    internal AreaBarNumber _counter3 = null!, _counter4 = null!;
 
     public override void _Ready()
     {

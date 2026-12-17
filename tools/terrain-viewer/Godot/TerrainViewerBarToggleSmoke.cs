@@ -23,7 +23,7 @@ public partial class ViewerToolsApp
                 $"{when}: bars shown {_gameBarPanel!.Visible}, hidden {_interfaceWindows.Bar.Hidden} (stack {StackText()})");
             Require((AreaGameBarPanel.TopInset > 0) == shown && (AreaGameBarPanel.BottomInset > 0) == shown,
                 $"{when}: insets {AreaGameBarPanel.TopInset}/{AreaGameBarPanel.BottomInset}");
-            Require(_heroGauges is { ShownForSelfTest: true } gauges && gauges.PlacementForSelfTest.InBars == shown || WorldModal,
+            Require(_heroGauges is { } gauges && gauges.ShownForSelfTest() && gauges.PlacementForSelfTest().InBars == shown || WorldModal,
                 $"{when}: the gauges are in {(shown ? "the vials" : "the compact panel")}");
         }
 
@@ -68,7 +68,7 @@ public partial class ViewerToolsApp
         await Tap(Key.F10);
         await CaptureHudAsync("f10-over-pane", frames);
         Bars(false, "F10 over the open spell pane");
-        Require(_spellPane is { Shown: true, DrawnForSelfTest: false }, "the spell pane stays open and is not drawn under F10");
+        Require(_spellPane is { Shown: true } openPane && !openPane.DrawnForSelfTest(), "the spell pane stays open and is not drawn under F10");
         await Tap(Key.M, unicode: 'm');
         Require(_spellPane is { Shown: false }, "M closed the unseen pane");
         Bars(false, "M closed the unseen pane");
@@ -100,7 +100,7 @@ public partial class ViewerToolsApp
         await Tap(Key.I, unicode: 'i');
         await Tap(Key.F10);
         Require(InventoryOpen && _interfaceWindows.Bar.Hidden && !_gameBarPanel!.Visible, "F10 hid the restored bar inside the inventory");
-        Require(_heroGauges is { ShownForSelfTest: true } compact && !compact.PlacementForSelfTest.InBars, "the compact gauges stay over a window F10 hid the bar in");
+        Require(_heroGauges is { } compact && compact.ShownForSelfTest() && !compact.PlacementForSelfTest().InBars, "the compact gauges stay over a window F10 hid the bar in");
         await CaptureHudAsync("f10-window-gauges", frames);
         await Tap(Key.I, unicode: 'i');
         Bars(false, "after the inventory the player hid the bar in");

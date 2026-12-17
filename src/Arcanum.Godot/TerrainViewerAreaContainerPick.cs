@@ -70,7 +70,6 @@ public partial class TerrainViewerApp
 
     /// <summary>The last container pick's session answer, for the smoke.</summary>
     private protected SessionPickLockResult? _lastContainerPick;
-    internal SessionPickLockResult? LastContainerPickForSelfTest => _lastContainerPick;
     /// <summary>The light the last container pick read at the container's cell (ARC-DEV-4556, for the item-aim stage).</summary>
     private protected int? _lastContainerPickLight;
 }

@@ -25,7 +25,7 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaInventoryGridArea : Control
 {
     private AreaInventoryView? _view;
-    private float _scale = 1;
+    internal float _scale = 1;
     private Func<float>? _deviceScale;
     private Vector2 _pointer;
     // ARC-UI-1740: an item is held over the bet box now, and what the gate said as it entered (art 344 passes, 346 refuses).
@@ -159,10 +159,7 @@ public partial class AreaInventoryGridArea : Control
     /// doll cover replace the window's where the kit has them; null: the frame draws its own art as before.</summary>
     internal AreaKitBackdrop? KitBackdrop => _kit;
     private AreaKitBackdrop? _kit;
-
-    /// <summary>ARC-UI-3033: what the last loot or barter draw did for the self-test: the frame's own background art (and the hero's inventory art) drawn, and the kit's doll view and doll cover drawn in place of the window's.</summary>
-    internal (bool Background, bool Pack, bool KitDoll, bool KitCover) KitDrawForSelfTest => _kitDraw;
-    private (bool Background, bool Pack, bool KitDoll, bool KitCover) _kitDraw;
+    internal (bool Background, bool Pack, bool KitDoll, bool KitCover) _kitDraw;
 
     public void SetKitBackdrop(AreaKitBackdrop? kit)
     {
@@ -478,26 +475,7 @@ public partial class AreaInventoryGridArea : Control
         AreaWindowButton.HeroDoll or AreaWindowButton.PartnerDoll => AreaLootArtLayout.DollButtonArt,
         _ => AreaLootArtLayout.BagButtonArt,
     };
-
-    /// <summary>ARC-UI-3370: the middle of a push button's art at its place in this window, in frame units (the self-test drives it).</summary>
-    internal Vector2 ButtonCentreForSelfTest(AreaWindowButton button)
-    {
-        (float X, float Y) at = button switch
-        {
-            AreaWindowButton.Arrange => (AreaInventoryArtLayout.ArrangeButton.X, AreaInventoryArtLayout.ArrangeButton.Y),
-            AreaWindowButton.TakeAll => (AreaLootArtLayout.TakeAll.X, AreaLootArtLayout.TakeAll.Y),
-            AreaWindowButton.CycleLeft => (AreaBarterArtLayout.CycleLeft.X, AreaBarterArtLayout.CycleLeft.Y),
-            AreaWindowButton.CycleRight => (AreaBarterArtLayout.CycleRight.X, AreaBarterArtLayout.CycleRight.Y),
-            AreaWindowButton.StatWeapon or AreaWindowButton.StatArmour => AreaStatHotSpots.ArtButton(LookMode, button == AreaWindowButton.StatWeapon),
-            _ => throw new ArgumentOutOfRangeException(nameof(button), button, "a push button"),
-        };
-        var art = Look!.Art[ArtOf(button)];
-        return new(at.X + art.GetWidth() / 2f, at.Y + art.GetHeight() / 2f);
-    }
-
-    /// <summary>ARC-UI-3370: the buttons the last redraw drew, each with the frame it took, for the self-test.</summary>
-    internal IReadOnlyDictionary<AreaWindowButton, int> ButtonsDrawnForSelfTest => _buttonsDrawn;
-    private readonly Dictionary<AreaWindowButton, int> _buttonsDrawn = [];
+    internal readonly Dictionary<AreaWindowButton, int> _buttonsDrawn = [];
 
     // ARC-UI-3370: a button at its place with the frame of its state: the kit's face for that frame, else the art's frame (the HD pack's redraw or the Legacy pixels).
     private void DrawButton(AreaInventoryArtLook look, AreaWindowButton button, float x, float y)
@@ -684,9 +662,6 @@ public partial class AreaInventoryGridArea : Control
     internal static Vector2 IconCentre(AreaInventoryIcon icon) => new(AreaInventoryDrag.IconX + AreaInventoryDrag.IconWidth / 2,
         (icon == AreaInventoryIcon.Drop ? AreaInventoryDrag.DropIconY : AreaInventoryDrag.UseIconY) + AreaInventoryDrag.IconHeight / 2);
 
-    /// <summary>A frame point on the screen (for the self-test).</summary>
-    internal Vector2 FrameToScreenForSelfTest(Vector2 frame) => GetGlobalTransformWithCanvas() * (frame * _scale);
-
     /// <summary>
     /// ARC-UI-2071 (ledger DH10, IW34, IS3): the left release of the dialog reply press that opened this window, a release no press of this window began. The original's window
     /// handler takes it as any release: the round view's square first (the window closes), else an item of the identify or repair window is quoted or paid for as a click on it.
@@ -799,9 +774,6 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>ARC-UI-1740: the bet box's art number now (for the self-test): 345 at rest, 344 or 346 with an item held over it.</summary>
     internal int GambleArtNow => AreaBarterArtLayout.GambleBoxArt(_overGamble && Held is not null, _gambleGate);
 
-    /// <summary>ARC-DEV-306: the screen point of a frame point (for the native smoke, which pushes real pointer events).</summary>
-    internal Vector2 ScreenPointForSelfTest(Vector2 frame) => GetGlobalTransformWithCanvas() * (frame * _scale);
-
     /// <summary>The frame point of a grid cell's centre or of a wear slot's centre (for the self-test).</summary>
     internal static Vector2 CellCentre(int cell) => new(AreaInventoryDrag.GridX + (cell % 10 + .5f) * AreaInventoryDrag.CellPixels,
         AreaInventoryDrag.GridY + (cell / 10 + .5f) * AreaInventoryDrag.CellPixels);
@@ -871,15 +843,12 @@ public partial class AreaInventoryGridArea : Control
     }
 
     // ARC-UI-3347: the small ringed buttons draw from the kit through the round-part layer (their cut and shadow); the item on the cursor then goes to a layer over it, so a button never covers it.
-    private readonly AreaKitRoundPartsLayer _rings = new();
+    internal readonly AreaKitRoundPartsLayer _rings = new();
     private readonly AreaKitLensRingView _lensRing = new();
     private readonly PaintLayer _heldLayer = new() { Name = "Held" };
     private readonly List<AreaKitRoundPartsLayer.Item> _ringItems = [];
     private readonly List<Action<CanvasItem>> _heldPaints = [];
     private bool _holding;
-
-    /// <summary>ARC-UI-3347: the buttons the last redraw drew from the kit, for the self-test.</summary>
-    internal IReadOnlyList<int> RingsShownForSelfTest => _rings.ShownForSelfTest;
 
     /// <summary>ARC-UI-3347: true when the button <paramref name="art"/> at (<paramref name="x"/>, <paramref name="y"/>) of the frame takes its kit face of the original frame <paramref name="frame"/> (ARC-UI-3370).</summary>
     private bool Ring(int art, float x, float y, int frame = 0)

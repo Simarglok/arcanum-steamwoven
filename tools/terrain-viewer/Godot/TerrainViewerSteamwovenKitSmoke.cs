@@ -171,19 +171,19 @@ public partial class ViewerToolsApp
     /// </summary>
     private async Task CheckKitSaveScreenAsync(string tag, SteamwovenFullScreenPlan plan, AreaSaveListArtView art, bool firstSize, string kitRoot, Func<int, Task> frames, Action<bool, string> require)
     {
-        AreaKitStandIns.ResetForSelfTest();
+        AreaKitStandInsProbes.ResetForSelfTest();
         art.Place(); art.QueueRedraw();
         await frames(3);
         var set = SteamwovenKitStore.SetFor(plan.Layout.Step);
         var composed = set is null ? null : SteamwovenKitComposer.Screen(plan, set, SteamwovenKitScreen.SaveLoad).Value;
         require(composed is not null, $"[{tag}] the synthetic set composes the save screen");
-        var drawn = art.KitScreenForSelfTest;
+        var drawn = art.KitScreenForSelfTest();
         require(drawn is not null && composed is not null && drawn.SequenceEqual(composed.AllDraws), $"[{tag}] the save window draws the composer's plan (got {(drawn is null ? "none" : string.Join(" ", drawn.Select(draw => draw.PartId + draw.Rect)))})");
-        require(art.OwnBackdropDrawnForSelfTest.Count == 0, $"[{tag}] over the kit the screen draws none of its own arts 336, 335 and 745 (drew {string.Join(",", art.OwnBackdropDrawnForSelfTest)})");
-        require(AreaKitStandIns.DrawnScreensForSelfTest.Contains(SteamwovenKitScreen.SaveLoad), $"[{tag}] the preview's stand-in field is drawn over the kit");
+        require(art._ownBackdropDrawn.Count == 0, $"[{tag}] over the kit the screen draws none of its own arts 336, 335 and 745 (drew {string.Join(",", art._ownBackdropDrawn)})");
+        require(AreaKitStandInsProbes.DrawnScreensForSelfTest().Contains(SteamwovenKitScreen.SaveLoad), $"[{tag}] the preview's stand-in field is drawn over the kit");
         if (composed is null || drawn is null) return;
         require(art.KitSampledNearestForSelfTest(1) == composed.Body.Exact, $"[{tag}] the body is sampled {(composed.Body.Exact ? "nearest" : "linear")} as its draw is {(composed.Body.Exact ? "exact" : "scaled")}");
-        require(SteamwovenKitStore.ResidentForSelfTest.Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 1, $"[{tag}] only the screen's body is resident");
+        require(SteamwovenKitStoreProbes.ResidentForSelfTest().Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 1, $"[{tag}] only the screen's body is resident");
         using (var image = GetViewport().GetTexture().GetImage())
         {
             var ratio = new Vector2(image.GetWidth(), image.GetHeight()) / GetViewport().GetVisibleRect().Size;
@@ -218,10 +218,10 @@ public partial class ViewerToolsApp
             SteamwovenKitStore.UseRoot(broken);
             art.QueueRedraw();
             await frames(3);
-            var ownArts = new[] { AreaSaveListArtLayout.TopStripArt, AreaSaveListArtLayout.BottomStripArt, AreaSaveListArtLayout.BackgroundArt }.Where(number => art.TexturesForSelfTest.ContainsKey(number)).ToArray();
-            require(art.KitScreenForSelfTest is null && art.OwnBackdropDrawnForSelfTest.SequenceEqual(ownArts) && ownArts.Length > 0,
-                $"[{tag}] a strip that does not load: the screen draws its own arts whole (kit {(art.KitScreenForSelfTest is null ? "none" : "drawn")}, own {string.Join(",", art.OwnBackdropDrawnForSelfTest)} of {string.Join(",", ownArts)})");
-            require(!SteamwovenKitStore.ResidentForSelfTest.Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)), $"[{tag}] a strip that does not load leaves no kit backdrop resident (the body was loaded first)");
+            var ownArts = new[] { AreaSaveListArtLayout.TopStripArt, AreaSaveListArtLayout.BottomStripArt, AreaSaveListArtLayout.BackgroundArt }.Where(number => art._art.ContainsKey(number)).ToArray();
+            require(art.KitScreenForSelfTest() is null && art._ownBackdropDrawn.SequenceEqual(ownArts) && ownArts.Length > 0,
+                $"[{tag}] a strip that does not load: the screen draws its own arts whole (kit {(art.KitScreenForSelfTest() is null ? "none" : "drawn")}, own {string.Join(",", art._ownBackdropDrawn)} of {string.Join(",", ownArts)})");
+            require(!SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)), $"[{tag}] a strip that does not load leaves no kit backdrop resident (the body was loaded first)");
         }
         finally
         {
@@ -230,17 +230,17 @@ public partial class ViewerToolsApp
         }
         art.QueueRedraw();
         await frames(3);
-        require(art.KitScreenForSelfTest is not null && art.OwnBackdropDrawnForSelfTest.Count == 0, $"[{tag}] the kit is back with a whole set");
+        require(art.KitScreenForSelfTest() is not null && art._ownBackdropDrawn.Count == 0, $"[{tag}] the kit is back with a whole set");
         // The HD option off (the Original look): nothing of the kit is read or drawn, the screen's own arts are the original's.
         var savedHd = _gameSettings.HdInterface;
         _gameSettings = _gameSettings with { HdInterface = false };
         SyncInterfaceHd();
         await frames(4);
-        require(art.KitScreenForSelfTest is null && !SteamwovenKitStore.ResidentForSelfTest.Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)), $"[{tag}] with the HD option off nothing of the kit is drawn or resident");
+        require(art.KitScreenForSelfTest() is null && !SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)), $"[{tag}] with the HD option off nothing of the kit is drawn or resident");
         _gameSettings = _gameSettings with { HdInterface = savedHd };
         SyncInterfaceHd();
         await frames(4);
-        require(art.KitScreenForSelfTest is not null, $"[{tag}] the kit screen is back with the HD option on");
+        require(art.KitScreenForSelfTest() is not null, $"[{tag}] the kit screen is back with the HD option on");
     }
 
     /// <summary>The view of a character-family two-strip screen the kit smoke probes: the pre-made browser (ARC-UI-3039) and the new character screen (ARC-UI-3040) expose the same self-test surface.</summary>
@@ -248,12 +248,12 @@ public partial class ViewerToolsApp
         Func<IReadOnlyList<int>> OwnDrawn, Func<int, bool> Nearest, Func<IReadOnlyDictionary<int, Texture2D[]>> Textures, int[] RingArts, Func<IReadOnlyList<int>> Rings);
 
     private static KitCharacterView KitPremadeView(AreaPremadeBrowserArtView art) => new("premade", SteamwovenKitScreen.PremadeBrowser, "backdrop.pregencharacterbase", KitPremadeBody,
-        [AreaPremadeBrowserArtLayout.TopStripArt, AreaPremadeBrowserArtLayout.BottomStripArt, AreaPremadeBrowserArtLayout.BackgroundArt], art.Place, art.QueueRedraw, () => art.KitScreenForSelfTest,
-        () => art.OwnBackdropDrawnForSelfTest, art.KitSampledNearestForSelfTest, () => art.TexturesForSelfTest, [], () => []);
+        [AreaPremadeBrowserArtLayout.TopStripArt, AreaPremadeBrowserArtLayout.BottomStripArt, AreaPremadeBrowserArtLayout.BackgroundArt], art.Place, art.QueueRedraw, () => art.KitScreenForSelfTest(),
+        () => art._ownBackdropDrawn, art.KitSampledNearestForSelfTest, () => art._art, [], () => []);
 
     private static KitCharacterView KitNewCharacterView(AreaNewCharacterArtView art) => new("newcharacter", SteamwovenKitScreen.NewCharacter, "backdrop.createcharacterbase", KitNewCharBody,
-        [AreaPremadeBrowserArtLayout.TopStripArt, AreaPremadeBrowserArtLayout.BottomStripArt, AreaNewCharacterArtLayout.BackgroundArt], art.Place, art.QueueRedraw, () => art.KitScreenForSelfTest,
-        () => art.OwnBackdropDrawnForSelfTest, art.KitSampledNearestForSelfTest, () => art.TexturesForSelfTest, [AreaBarterArtLayout.CycleLeftArt, AreaBarterArtLayout.CycleRightArt], () => art.RingsShownForSelfTest);
+        [AreaPremadeBrowserArtLayout.TopStripArt, AreaPremadeBrowserArtLayout.BottomStripArt, AreaNewCharacterArtLayout.BackgroundArt], art.Place, art.QueueRedraw, () => art.KitScreenForSelfTest(),
+        () => art._ownBackdropDrawn, art.KitSampledNearestForSelfTest, () => art._art, [AreaBarterArtLayout.CycleLeftArt, AreaBarterArtLayout.CycleRightArt], () => art.RingsShownForSelfTest());
 
     /// <summary>
     /// ARC-UI-3039, ARC-UI-3040 (census M07 and M08; ARC_STEAMWOVEN_KIT_SYNTHETIC=1 on the menu column pass, the "premade" and "newcharacter" screens): the real screen over the synthetic kit's three parts. At each size the view draws the composer's plan (the strips and the
@@ -264,7 +264,7 @@ public partial class ViewerToolsApp
     private async Task CheckKitCharacterScreenAsync(string tag, SteamwovenFullScreenPlan plan, KitCharacterView art, bool firstSize, string kitRoot, Func<int, Task> frames, Action<bool, string> require)
     {
         var bodyId = art.Body;
-        bool BodyResident() => SteamwovenKitStore.ResidentForSelfTest.Any(path => System.IO.Path.GetFileName(path).StartsWith(bodyId, StringComparison.Ordinal));
+        bool BodyResident() => SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith(bodyId, StringComparison.Ordinal));
         art.Place(); art.QueueRedraw();
         await frames(3);
         var set = SteamwovenKitStore.SetFor(plan.Layout.Step);
@@ -279,7 +279,7 @@ public partial class ViewerToolsApp
         // ARC-UI-3347: the screen's ringed buttons (the new character screen's cycle arrows) are the kit's.
         require(art.RingArts.All(number => art.Rings().Contains(number)), $"[{tag}] the {art.Name} screen's ringed buttons are the kit's (from the kit {string.Join(",", art.Rings())})");
         foreach (var other in SteamwovenKitTable.Screens.Values.Select(screen => screen.Body).OfType<string>().Where(other => other != bodyId))
-            require(!SteamwovenKitStore.ResidentForSelfTest.Any(path => System.IO.Path.GetFileName(path).StartsWith(other, StringComparison.Ordinal)), $"[{tag}] the body {other} of another screen is not resident");
+            require(!SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith(other, StringComparison.Ordinal)), $"[{tag}] the body {other} of another screen is not resident");
         using (var image = GetViewport().GetTexture().GetImage())
         {
             var ratio = new Vector2(image.GetWidth(), image.GetHeight()) / GetViewport().GetVisibleRect().Size;
@@ -342,16 +342,16 @@ public partial class ViewerToolsApp
         Action Place, Action QueueRedraw, Func<IReadOnlyList<SteamwovenKitDraw>?> Kit, Func<IReadOnlyList<int>> OwnDrawn, Func<int, bool> Nearest, Func<IReadOnlyDictionary<int, Texture2D[]>> Textures, Func<bool> FrameOwnArt, Action ResetFrame);
 
     private KitWindowScreenView KitEditorView() => new("editor", SteamwovenKitScreen.CharacterEditor, ["backdrop.char_maint"], [], () => [KitCharacter], [(4, 41 + 395)],
-        _mainMenuPanel!.ShopArtForSelfTest.Place, _mainMenuPanel.ShopArtForSelfTest.QueueRedraw, () => _mainMenuPanel.ShopArtForSelfTest.KitScreenForSelfTest, () => _mainMenuPanel.ShopArtForSelfTest.OwnBackdropDrawnForSelfTest,
-        _mainMenuPanel.ShopArtForSelfTest.KitSampledNearestForSelfTest, () => _mainMenuPanel.ShopArtForSelfTest.TexturesForSelfTest,
-        () => _editorPanel!.ArtViewForSelfTest!.OwnBackgroundDrawnForSelfTest,
-        () => { AreaKitStandIns.ResetForSelfTest(); _editorPanel!.ArtViewForSelfTest!.QueueRedraw(); });
+        _mainMenuPanel!._shopArt.Place, _mainMenuPanel._shopArt.QueueRedraw, () => _mainMenuPanel._shopArt.KitScreenForSelfTest(), () => _mainMenuPanel._shopArt._ownBackdropDrawn,
+        _mainMenuPanel._shopArt.KitSampledNearestForSelfTest, () => _mainMenuPanel._shopArt._art,
+        () => _editorPanel!._artView!.OwnBackgroundDrawnForSelfTest,
+        () => { AreaKitStandInsProbes.ResetForSelfTest(); _editorPanel!._artView!.QueueRedraw(); });
 
     private KitWindowScreenView KitShopView() => new("shop", SteamwovenKitScreen.OpeningShop, ["backdrop.barter", "backdrop.inventor"], [SteamwovenKitTable.BarterDoll.Part, SteamwovenKitTable.HeroDollCover.Part], () => [KitBarter, KitInventory],
-        [(1.5, 41 + 200), (796, 41 + 395)], _mainMenuPanel!.ShopArtForSelfTest.Place, _mainMenuPanel.ShopArtForSelfTest.QueueRedraw, () => _mainMenuPanel.ShopArtForSelfTest.KitScreenForSelfTest, () => _mainMenuPanel.ShopArtForSelfTest.OwnBackdropDrawnForSelfTest,
-        _mainMenuPanel.ShopArtForSelfTest.KitSampledNearestForSelfTest, () => _mainMenuPanel.ShopArtForSelfTest.TexturesForSelfTest,
-        () => _barterPanel!.GridAreaForSelfTest.KitDrawForSelfTest is { Background: true } or { Pack: true },
-        () => _barterPanel!.GridAreaForSelfTest.QueueRedraw());
+        [(1.5, 41 + 200), (796, 41 + 395)], _mainMenuPanel!._shopArt.Place, _mainMenuPanel._shopArt.QueueRedraw, () => _mainMenuPanel._shopArt.KitScreenForSelfTest(), () => _mainMenuPanel._shopArt._ownBackdropDrawn,
+        _mainMenuPanel._shopArt.KitSampledNearestForSelfTest, () => _mainMenuPanel._shopArt._art,
+        () => _barterPanel!._area._kitDraw is { Background: true } or { Pack: true },
+        () => _barterPanel!._area.QueueRedraw());
 
     /// <summary>
     /// ARC-UI-3041 (census M09 and M10; ARC_STEAMWOVEN_KIT_SYNTHETIC=1 on the editor's and the shop's column pass): the real creation editor and the real opening shop over the synthetic kit. At each size the strips view draws the composer's plan (the top
@@ -362,7 +362,7 @@ public partial class ViewerToolsApp
     /// </summary>
     private async Task CheckKitWindowScreenAsync(string tag, SteamwovenFullScreenPlan plan, KitWindowScreenView art, bool firstSize, string kitRoot, Func<int, Task> frames, Action<bool, string> require)
     {
-        IEnumerable<string> ResidentBackdrops() => SteamwovenKitStore.ResidentForSelfTest.Select(System.IO.Path.GetFileName).OfType<string>().Where(name => name.StartsWith("backdrop.", StringComparison.Ordinal)).Select(name => name[..^4]);
+        IEnumerable<string> ResidentBackdrops() => SteamwovenKitStoreProbes.ResidentForSelfTest().Select(System.IO.Path.GetFileName).OfType<string>().Where(name => name.StartsWith("backdrop.", StringComparison.Ordinal)).Select(name => name[..^4]);
         var expected = art.BodyParts.Concat(art.Overlays).Order().ToList();
         art.Place(); art.QueueRedraw(); art.ResetFrame();
         await frames(3);
@@ -375,7 +375,7 @@ public partial class ViewerToolsApp
         require(!art.FrameOwnArt(), $"[{tag}] the window over the {art.Name} body draws none of its own backdrop art");
         // ARC-UI-3296: the creation editor's body is the character surface, which carries no ring: the sheet over it shows the kit's ring part once.
         if (SteamwovenKitTable.Screens[art.Screen].BodyWindow == SteamwovenKitWindow.Character)
-            require(AreaKitLensRing.ShownForSelfTest.SequenceEqual([AreaKitLens.RingPart]), $"[{tag}] the creation editor's sheet shows the kit's ring once (got {string.Join(",", AreaKitLensRing.ShownForSelfTest)})");
+            require(AreaKitLensRingProbes.ShownForSelfTest().SequenceEqual([AreaKitLens.RingPart]), $"[{tag}] the creation editor's sheet shows the kit's ring once (got {string.Join(",", AreaKitLensRingProbes.ShownForSelfTest())})");
         if (composed is null || drawn is null) return;
         // ARC-UI-4401: the editor has no round view and nothing in the frame marks its lens: its ring against the lens centre computed from the body piece's rectangle.
         if (SteamwovenKitTable.Screens[art.Screen].BodyWindow == SteamwovenKitWindow.Character && !KitLookCapture)
@@ -493,27 +493,27 @@ public partial class ViewerToolsApp
     {
         var body = SteamwovenKitTable.Screens[art.Screen].BodyWindow!.Value;
         var editor = body == SteamwovenKitWindow.Character;
-        AreaKitFixtures.ResetForSelfTest();
+        AreaKitFixturesProbes.ResetForSelfTest();
         art.QueueRedraw(); art.ResetFrame();
         await frames(4);
         var expected = SteamwovenKitTable.PartsOf(body).Where(id => id != lackingFixture).Order().ToArray();
-        require(AreaKitFixtures.MenuShownForSelfTest.SequenceEqual(expected), $"[{tag}] the {art.Name} screen publishes the {body} window's fixtures the set holds (got {string.Join(", ", AreaKitFixtures.MenuShownForSelfTest)}, expected {expected.Length})");
-        var bar = AreaKitSheets.BarShownForSelfTest;
-        require(AreaKitFixtures.BarShownForSelfTest.Count == 0 && bar.Sheets.Count == 0 && bar.Rounds.Count == 0 && bar.Faces.Count == 0, $"[{tag}] nothing is published into the bar panel's statics from the {art.Name} screen");
+        require(AreaKitFixturesProbes.MenuShownForSelfTest().SequenceEqual(expected), $"[{tag}] the {art.Name} screen publishes the {body} window's fixtures the set holds (got {string.Join(", ", AreaKitFixturesProbes.MenuShownForSelfTest())}, expected {expected.Length})");
+        var bar = AreaKitSheetsProbes.BarShownForSelfTest();
+        require(AreaKitFixturesProbes.BarShownForSelfTest().Count == 0 && bar.Sheets.Count == 0 && bar.Rounds.Count == 0 && bar.Faces.Count == 0, $"[{tag}] nothing is published into the bar panel's statics from the {art.Name} screen");
         int[] sheetArts = editor && kitSheets ? [.. SteamwovenKitTable.Sheets.Keys.Order()] : [];
         int[] faceArts = editor ? [.. SteamwovenKitTable.WindowFaces.Where(pair => pair.Value.Window == body).Select(pair => pair.Key).Order()] : [];
-        require(AreaKitSheets.MenuShownForSelfTest.SequenceEqual(sheetArts), $"[{tag}] the {art.Name} screen publishes {(sheetArts.Length > 0 ? "the four page sheets" : "no page sheet")} (got {string.Join(",", AreaKitSheets.MenuShownForSelfTest)})");
-        require(AreaKitSheets.MenuFacesShownForSelfTest.SequenceEqual(faceArts), $"[{tag}] the {art.Name} screen publishes {(faceArts.Length > 0 ? "the schematics tab's kit face" : "no kit face")} (got {string.Join(",", AreaKitSheets.MenuFacesShownForSelfTest)})");
-        require(editor && kitRounds ? AreaKitSheets.MenuRoundShownForSelfTest.SequenceEqual(SteamwovenKitTable.RoundFaces.Keys.Order()) : AreaKitSheets.MenuRoundShownForSelfTest.Count == 0, $"[{tag}] the {art.Name} screen publishes the round buttons' faces only for the editor's sheet (got {AreaKitSheets.MenuRoundShownForSelfTest.Count})");
+        require(AreaKitSheetsProbes.MenuShownForSelfTest().SequenceEqual(sheetArts), $"[{tag}] the {art.Name} screen publishes {(sheetArts.Length > 0 ? "the four page sheets" : "no page sheet")} (got {string.Join(",", AreaKitSheetsProbes.MenuShownForSelfTest())})");
+        require(AreaKitSheetsProbes.MenuFacesShownForSelfTest().SequenceEqual(faceArts), $"[{tag}] the {art.Name} screen publishes {(faceArts.Length > 0 ? "the schematics tab's kit face" : "no kit face")} (got {string.Join(",", AreaKitSheetsProbes.MenuFacesShownForSelfTest())})");
+        require(editor && kitRounds ? AreaKitSheetsProbes.MenuRoundShownForSelfTest().SequenceEqual(SteamwovenKitTable.RoundFaces.Keys.Order()) : AreaKitSheetsProbes.MenuRoundShownForSelfTest().Count == 0, $"[{tag}] the {art.Name} screen publishes the round buttons' faces only for the editor's sheet (got {AreaKitSheetsProbes.MenuRoundShownForSelfTest().Count})");
         // The part files that came with the screen stay resident only while it is open (SWI-RUN-5): the sheets are the editor's alone.
-        require(SteamwovenKitStore.ResidentForSelfTest.Count(path => System.IO.Path.GetFileName(path).StartsWith("sheet.", StringComparison.Ordinal)) == sheetArts.Length, $"[{tag}] the {art.Name} screen holds {sheetArts.Length} kit sheet(s) in memory");
+        require(SteamwovenKitStoreProbes.ResidentForSelfTest().Count(path => System.IO.Path.GetFileName(path).StartsWith("sheet.", StringComparison.Ordinal)) == sheetArts.Length, $"[{tag}] the {art.Name} screen holds {sheetArts.Length} kit sheet(s) in memory");
         using var shot = GetViewport().GetTexture().GetImage();
         var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
         Color PixelAt(Vector2 point) => shot.GetPixel(Math.Clamp((int)(point.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(point.Y * ratio.Y), 0, shot.GetHeight() - 1));
         bool IsKit(Vector2 at, Color colour) => KitLookCapture || Near(PixelAt(at), colour);
         if (editor)
         {
-            var view = _editorPanel!.ArtViewForSelfTest!;
+            var view = _editorPanel!._artView!;
             // Fixtures: the place of each in the sheet's own units, a point inside the part's own area that the content draws nothing over.
             var probes = new (string What, string Id, float X, float Y, Color Colour)[] { ("health disc", "fixture.health_disc", 449, 164, KitFixture), ("fatigue disc", "fixture.fatigue_disc", 449, 236, KitFixture), ("alignment dial", "fixture.align_dial", 30, 170, KitFixture), ("magic-technology ruler", "fixture.mt_ruler", 783, 300, KitFixture) };
             foreach (var (what, id, wx, wy, colour) in probes)
@@ -522,18 +522,18 @@ public partial class ViewerToolsApp
                 var at = view.GetGlobalTransform() * new Vector2(wx, wy);
                 require(KitLookCapture || Near(PixelAt(at), colour) == kit, $"[{tag}] the editor sheet's {what} is {(kit ? "the kit part" : "its stand-in, not the kit part")} at ({wx}, {wy}) (got {PixelAt(at)})");
             }
-            require(AreaKitFixtures.DrawnForSelfTest.Contains("fixture.stat_oval") == (lackingFixture != "fixture.stat_oval"), $"[{tag}] the editor sheet drew the kit's stat ovals");
+            require(AreaKitFixturesProbes.DrawnForSelfTest().Contains("fixture.stat_oval") == (lackingFixture != "fixture.stat_oval"), $"[{tag}] the editor sheet drew the kit's stat ovals");
             // The schematics tab: the kit's face in the art's place, in every look.
             var tab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
             var tabMiddle = view.GetGlobalTransform() * new Vector2(tab.X + 16, tab.Y + 16);
-            require(view.KitFacesForSelfTest.Count(face => face.Art == tab.Art) == 1 && !view.OwnFaceArtsForSelfTest.Contains(tab.Art) && IsKit(tabMiddle, KitFace), $"[{tag}] the editor's schematics tab draws the kit's face (own {string.Join(",", view.OwnFaceArtsForSelfTest)}, pixel {PixelAt(tabMiddle)})");
+            require(view.KitFacesForSelfTest().Count(face => face.Art == tab.Art) == 1 && !view.OwnFaceArtsForSelfTest().Contains(tab.Art) && IsKit(tabMiddle, KitFace), $"[{tag}] the editor's schematics tab draws the kit's face (own {string.Join(",", view.OwnFaceArtsForSelfTest())}, pixel {PixelAt(tabMiddle)})");
             // The pages: the kit's sheet behind each one's own controls and text, or its own panel art with no sheet.
             var pages = new (AreaSheetTab Tab, string Name, Func<bool> Visible, Func<bool> Shown, Func<double, double, Vector2> Point, Color Colour)[]
             {
-                (AreaSheetTab.Skills, "skills", () => view.Pages.Visible, () => view.Pages.KitSheetShownForSelfTest, view.Pages.PointForSelfTest, KitSkillsSheet),
-                (AreaSheetTab.Tech, "tech", () => view.Pages.Visible, () => view.Pages.KitSheetShownForSelfTest, view.Pages.PointForSelfTest, KitTechSheet),
-                (AreaSheetTab.Spells, "spells", () => view.Spells.Visible, () => view.Spells.KitSheetShownForSelfTest, view.Spells.PointForSelfTest, KitSpellsSheet),
-                (AreaSheetTab.Schemes, "schemes", () => view.Schemes.Visible, () => view.Schemes.KitSheetShownForSelfTest, view.Schemes.PointForSelfTest, KitSchemesSheet),
+                (AreaSheetTab.Skills, "skills", () => view.Pages.Visible, () => view.Pages.KitSheetShownForSelfTest(), view.Pages.PointForSelfTest, KitSkillsSheet),
+                (AreaSheetTab.Tech, "tech", () => view.Pages.Visible, () => view.Pages.KitSheetShownForSelfTest(), view.Pages.PointForSelfTest, KitTechSheet),
+                (AreaSheetTab.Spells, "spells", () => view.Spells.Visible, () => view.Spells.KitSheetShownForSelfTest(), view.Spells.PointForSelfTest, KitSpellsSheet),
+                (AreaSheetTab.Schemes, "schemes", () => view.Schemes.Visible, () => view.Schemes.KitSheetShownForSelfTest(), view.Schemes.PointForSelfTest, KitSchemesSheet),
             };
             foreach (var page in pages)
             {
@@ -546,7 +546,7 @@ public partial class ViewerToolsApp
                 var probe = pageShot.GetPixel(Math.Clamp((int)(point.X * pageRatio.X), 0, pageShot.GetWidth() - 1), Math.Clamp((int)(point.Y * pageRatio.Y), 0, pageShot.GetHeight() - 1));
                 require(KitLookCapture || Near(probe, page.Colour) == kitSheets, $"[{tag}] the editor's {page.Name} page's pixels are {(kitSheets ? "" : "not ")}its kit sheet's colour (got {probe})");
                 if (page.Name == "skills")
-                    require(view.Pages.RoundPartsForSelfTest.ShownForSelfTest.SequenceEqual(kitSheets ? Enumerable.Range(AreaCharacterSheetPagesLayout.GroupTabArtBase, AreaCharacterSheetPagesLayout.Groups) : []), $"[{tag}] the editor's skills page draws its round buttons {(kitSheets ? "through the round-part layer" : "as they are")}");
+                    require(view.Pages._round._shown.SequenceEqual(kitSheets ? Enumerable.Range(AreaCharacterSheetPagesLayout.GroupTabArtBase, AreaCharacterSheetPagesLayout.Groups) : []), $"[{tag}] the editor's skills page draws its round buttons {(kitSheets ? "through the round-part layer" : "as they are")}");
             }
             _editorPanel.SelectTabForSelfTest(AreaSheetTab.Skills);
             await frames(3);
@@ -564,7 +564,7 @@ public partial class ViewerToolsApp
             }
             var barterDrawn = new[] { "grid.inventory_cells", "fixture.count_pit", "fixture.count_icons", "fixture.quote_field", "fixture.panel_divider", "fixture.panel_divider_shade" };
             RequireDividerPlaces(tag, "barter frame", require);
-            require(barterDrawn.All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)), $"[{tag}] the barter frame drew the kit's cell wells, count pits and signs, quote field and divider (drew {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
+            require(barterDrawn.All(id => AreaKitFixturesProbes.DrawnForSelfTest().Contains(id)), $"[{tag}] the barter frame drew the kit's cell wells, count pits and signs, quote field and divider (drew {string.Join(", ", AreaKitFixturesProbes.DrawnForSelfTest())})");
         }
     }
 
@@ -575,9 +575,9 @@ public partial class ViewerToolsApp
         var (expectedId, colour) = screen == "main" ? ("backdrop.mainmenuback", KitPlate) : ("backdrop.optionsmenuback", KitOptionsPlate);
         art.Place(); art.QueueRedraw();
         await frames(3);
-        require(art.KitPlateForSelfTest == expectedId, $"[{tag}] the {screen} window draws the kit plate {expectedId}, got {art.KitPlateForSelfTest}");
+        require(art.KitPlateForSelfTest() == expectedId, $"[{tag}] the {screen} window draws the kit plate {expectedId}, got {art.KitPlateForSelfTest()}");
         var exact = SteamwovenKitStore.SetFor(layout.Layout.Step) is { } set && set.TryGet(expectedId, out var part) && part.Width == layout.Zone.Width && part.Height == layout.Zone.Height;
-        require(art.KitPlateExactForSelfTest == exact && art.TextureFilter == CanvasItem.TextureFilterEnum.Linear, $"[{tag}] the plate's own sampling is {(exact ? "nearest" : "linear")} as its draw is {(exact ? "exact" : "scaled")} and the labels keep the view's linear filter");
+        require(art.KitPlateExactForSelfTest() == exact && art.TextureFilter == CanvasItem.TextureFilterEnum.Linear, $"[{tag}] the plate's own sampling is {(exact ? "nearest" : "linear")} as its draw is {(exact ? "exact" : "scaled")} and the labels keep the view's linear filter");
         using var image = GetViewport().GetTexture().GetImage();
         var ratio = new Vector2(image.GetWidth(), image.GetHeight()) / GetViewport().GetVisibleRect().Size;
         Color Pixel(int x, int y) => image.GetPixel(Math.Clamp((int)(x * ratio.X), 0, image.GetWidth() - 1), Math.Clamp((int)(y * ratio.Y), 0, image.GetHeight() - 1));
@@ -593,14 +593,14 @@ public partial class ViewerToolsApp
     private async Task CheckKitWorldMapAsync(string tag, SteamwovenHudPlan plan, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require, Action? withoutMap, Action restore)
     {
         OpenWorldMap(); await frames(4);
-        if (!WorldMapOpen || _worldMapPanel?.ArtViewForSelfTest is not { } view) { GD.Print($"ARC-UI-3036 steamwoven {tag} the world map did not open here (not checked)"); if (WorldMapOpen) CloseWorldMapByPlayer(); return; }
+        if (!WorldMapOpen || _worldMapPanel?._artView is not { } view) { GD.Print($"ARC-UI-3036 steamwoven {tag} the world map did not open here (not checked)"); if (WorldMapOpen) CloseWorldMapByPlayer(); return; }
         for (long until = 0; !view.KitBackgroundShown && SmokeWaiting(ref until);) await frames(1);
         await frames(2);
         var zone = SteamwovenWindowZone.ZoneOf(plan);
-        require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.WorldMap && panel.KitForSelfTest.Background.Count == 1 && view.KitBackgroundShown, $"[{tag}] the open world map takes the kit's map background (window {AreaGameBarPanel.KitBackgroundWindow}, pieces {panel.KitForSelfTest.Background.Count})");
+        require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.WorldMap && panel.KitForSelfTest().Background.Count == 1 && view.KitBackgroundShown, $"[{tag}] the open world map takes the kit's map background (window {AreaGameBarPanel.KitBackgroundWindow}, pieces {panel.KitForSelfTest().Background.Count})");
         require(AreaLensPlace.Unified, $"[{tag}] with the kit's map background published the lenses stand at the kit's common place (ARC-UI-2714, ARC-UI-3143)");
         RequireOneLensRing(tag, "world map", true, require);
-        var piece = panel.KitForSelfTest.Background.Single();
+        var piece = panel.KitForSelfTest().Background.Single();
         require(piece.Rect.X == zone.X && piece.Rect.Right == zone.Right && piece.Rect.Y == zone.Y && piece.Rect.Bottom == zone.Bottom, $"[{tag}] the map background tiles the zone {zone}, got {piece.Rect}");
         // Where each probe stands: a bare piece of the frame (left of the zoom button, clear of the buttons and the lens) is the kit's colour; the centre of the map view and of the lens are not (the view draws its own black and picture, the lens the game's view).
         foreach (var (kind, name) in new[] { (AreaWorldMapKind.Map, "map view"), (AreaWorldMapKind.Continent, "continent view"), (AreaWorldMapKind.Town, "town map") })
@@ -634,15 +634,15 @@ public partial class ViewerToolsApp
             else await CaptureHudAsync("steamwoven-" + tag + "-kit-town", frames);
         }
         view.ShowMapOrTown();
-        require(SteamwovenKitStore.ResidentForSelfTest.Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 1, $"[{tag}] only the map's piece is resident while the map is open");
+        require(SteamwovenKitStoreProbes.ResidentForSelfTest().Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 1, $"[{tag}] only the map's piece is resident while the map is open");
         CloseWorldMapByPlayer(); await frames(4);
-        require(!WorldMapOpen && AreaGameBarPanel.KitBackgroundWindow is null && !SteamwovenKitStore.ResidentForSelfTest.Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)), $"[{tag}] the map closed leaves no kit background resident");
+        require(!WorldMapOpen && AreaGameBarPanel.KitBackgroundWindow is null && !SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)), $"[{tag}] the map closed leaves no kit background resident");
         require(!AreaLensPlace.Unified, $"[{tag}] the map closed leaves the lenses at the windows' own places");
         if (withoutMap is null) return;
         // SWI-BDR-3: a set without the piece leaves the window's own (pack) art.
         withoutMap();
         panel.Relayout(); OpenWorldMap(); await frames(6);
-        require(WorldMapOpen && AreaGameBarPanel.KitBackgroundWindow is null && panel.KitForSelfTest.Background.Count == 0 && !view.KitBackgroundShown, $"[{tag}] with the map piece missing the window keeps its own art");
+        require(WorldMapOpen && AreaGameBarPanel.KitBackgroundWindow is null && panel.KitForSelfTest().Background.Count == 0 && !view.KitBackgroundShown, $"[{tag}] with the map piece missing the window keeps its own art");
         require(!AreaLensPlace.Unified, $"[{tag}] with the map piece missing the lens stays at the window's own place");
         CloseWorldMapByPlayer(); await frames(3);
         restore();
@@ -655,13 +655,13 @@ public partial class ViewerToolsApp
     /// </summary>
     private void RequireOneLensRing(string tag, string name, bool kitRing, Action<bool, string> require)
     {
-        var shown = AreaKitLensRing.ShownForSelfTest;
+        var shown = AreaKitLensRingProbes.ShownForSelfTest();
         if (!kitRing)
         {
-            require(shown.Count == 0 && AreaKitLensRing.ArtRingsForSelfTest > 0, $"[{tag}] the {name} window draws the old lens art's ring and no kit ring (kit rings {shown.Count}, art draws {AreaKitLensRing.ArtRingsForSelfTest})");
+            require(shown.Count == 0 && AreaKitLensRingProbes.ArtRingsForSelfTest() > 0, $"[{tag}] the {name} window draws the old lens art's ring and no kit ring (kit rings {shown.Count}, art draws {AreaKitLensRingProbes.ArtRingsForSelfTest()})");
             return;
         }
-        require(shown.SequenceEqual([AreaKitLens.RingPart]) && AreaKitLensRing.ArtRingsForSelfTest == 0, $"[{tag}] the {name} window shows one ring, the kit's part (kit rings {string.Join(",", shown)}, art draws {AreaKitLensRing.ArtRingsForSelfTest})");
+        require(shown.SequenceEqual([AreaKitLens.RingPart]) && AreaKitLensRingProbes.ArtRingsForSelfTest() == 0, $"[{tag}] the {name} window shows one ring, the kit's part (kit rings {string.Join(",", shown)}, art draws {AreaKitLensRingProbes.ArtRingsForSelfTest()})");
         var lenses = AreaRoundView.VisibleRects();
         if (KitLookCapture || lenses.Count != 1) return;
         using var image = GetViewport().GetTexture().GetImage();
@@ -710,7 +710,7 @@ public partial class ViewerToolsApp
         if (pile is null) { GD.Print($"ARC-UI-3358 legacy loot pile {tag} SKIP {skip}"); return; }
         OpenInventory(pile);
         await frames(4);
-        if (_inventoryPanel?.GridAreaForSelfTest is { LootLook: true } area) { area.SetBodyDoll(false); area.SetHeroDoll(false); area.QueueRedraw(); await frames(2); await CaptureHudAsync("steamwoven-" + tag + "-loot-pile", frames); }
+        if (_inventoryPanel?._area is { LootLook: true } area) { area.SetBodyDoll(false); area.SetHeroDoll(false); area.QueueRedraw(); await frames(2); await CaptureHudAsync("steamwoven-" + tag + "-loot-pile", frames); }
         EndInventory();
         await frames(3);
         ReturnGoldPile(pile);
@@ -734,14 +734,14 @@ public partial class ViewerToolsApp
             await frames(4);
             OpenInventory(pile);
             await frames(4);
-            if (_inventoryPanel?.GridAreaForSelfTest is { LootLook: true } plain)
+            if (_inventoryPanel?._area is { LootLook: true } plain)
             {
                 plain.QueueRedraw();
                 await frames(2);
                 var (plainBackgrounds, plainCovers) = plain.LootDrawForSelfTest;
                 require(AreaGameBarPanel.KitBackgroundWindow is null && !plain.KitBackgroundShown && plainBackgrounds.SequenceEqual([234, 221]) && plainCovers.Count == 0,
                     $"[{tag}] with no kit the loot window draws its own arts 234 and 221 and no kit cover (drew {string.Join(",", plainBackgrounds)}, kit covers {string.Join(",", plainCovers)})");
-                require(plain.RingsShownForSelfTest.Count == 0, $"[{tag}] with no kit the loot window draws its own buttons (from the kit {string.Join(",", plain.RingsShownForSelfTest)})");
+                require(plain.RingsShownForSelfTest().Count == 0, $"[{tag}] with no kit the loot window draws its own buttons (from the kit {string.Join(",", plain.RingsShownForSelfTest())})");
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-before", frames);
             }
             EndInventory();
@@ -751,7 +751,7 @@ public partial class ViewerToolsApp
             await frames(4);
             OpenInventory(pile);
             await frames(4);
-            var area = _inventoryPanel?.GridAreaForSelfTest;
+            var area = _inventoryPanel?._area;
             if (!InventoryOpen || area is null || !area.LootLook) skip = "the loot window did not open in its original look";
             else
             {
@@ -759,11 +759,11 @@ public partial class ViewerToolsApp
                 // ARC-UI-3358 (AC2): with both doll views off (the window as the player opens it) the real loot window draws the pack and holder pits, the two cell grids, the five count pits with their signs and the arrange legend:
                 // the kit's parts where the set has them, else their stand-ins; never bare background.
                 area.SetBodyDoll(false); area.SetHeroDoll(false);
-                AreaKitFixtures.ResetForSelfTest();
+                AreaKitFixturesProbes.ResetForSelfTest();
                 area.QueueRedraw();
                 await frames(2);
                 string[] lootFields = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"];
-                var lootDrawn = AreaKitFixtures.DrawnForSelfTest;
+                var lootDrawn = AreaKitFixturesProbes.DrawnForSelfTest();
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open-dolls-off", frames);
                 require(!area.BodyDoll && !area.HeroDoll && area.KitBackgroundShown && lootFields.All(lootDrawn.Contains),
                     $"[{tag}] over the kit background the real loot window, doll views off, draws the pits, grids, count pits and signs and the arrange legend (drew {string.Join(",", lootDrawn)})");
@@ -775,8 +775,8 @@ public partial class ViewerToolsApp
                 var (backgrounds, covers) = area.LootDrawForSelfTest;
                 require(area.KitBackgroundShown && backgrounds.Count == 0, $"[{tag}] over the kit background the loot window draws no background art of its own (drew {string.Join(",", backgrounds)})");
                 // ARC-UI-3347: the arrange button is the kit's in every loot window, the hero's doll and bag buttons where the window shows them.
-                require(area.RingsShownForSelfTest.Contains(340) && (!area.HeroTogglesShown || (area.RingsShownForSelfTest.Contains(338) && area.RingsShownForSelfTest.Contains(339))),
-                    $"[{tag}] the loot window's ringed buttons are the kit's (from the kit {string.Join(",", area.RingsShownForSelfTest)}, hero toggles {area.HeroTogglesShown})");
+                require(area.RingsShownForSelfTest().Contains(340) && (!area.HeroTogglesShown || (area.RingsShownForSelfTest().Contains(338) && area.RingsShownForSelfTest().Contains(339))),
+                    $"[{tag}] the loot window's ringed buttons are the kit's (from the kit {string.Join(",", area.RingsShownForSelfTest())}, hero toggles {area.HeroTogglesShown})");
                 // The hero's doll cover shows on a pile too (only the body's doll view needs a body), so it is asserted positively.
                 require(!area.HeroDoll || covers.Contains(341), $"[{tag}] the hero's doll cover is the kit's when its view is on (kit covers {string.Join(",", covers)})");
                 require(covers.Contains(349) == area.BodyDoll && covers.Contains(341) == area.HeroDoll, $"[{tag}] the doll covers it draws are the kit's (kit covers {string.Join(",", covers)}, body doll {area.BodyDoll}, hero doll {area.HeroDoll})");
@@ -800,19 +800,19 @@ public partial class ViewerToolsApp
     private async Task CheckKitSheetPagesAsync(AreaGameBarPanel panel, string tag, Func<int, Task> frames, Action<bool, string> require, bool kitSheets = true, bool kitRounds = true)
     {
         OpenSheet(); await frames(5);
-        require(SheetOpen && panel.KitForSelfTest.Background is [{ PartId: "backdrop.char_maint" }], $"[{tag}] the open sheet takes the kit's character backdrop (got {string.Join(",", panel.KitForSelfTest.Background.Select(draw => draw.PartId))})");
-        require(kitSheets ? AreaKitSheets.ShownForSelfTest.SequenceEqual([29, 30, 31, 567]) : AreaKitSheets.ShownForSelfTest.Count == 0, $"[{tag}] the page sheets are {(kitSheets ? "the kit's" : "left to the pages' own art")} (got {string.Join(",", AreaKitSheets.ShownForSelfTest)})");
+        require(SheetOpen && panel.KitForSelfTest().Background is [{ PartId: "backdrop.char_maint" }], $"[{tag}] the open sheet takes the kit's character backdrop (got {string.Join(",", panel.KitForSelfTest().Background.Select(draw => draw.PartId))})");
+        require(kitSheets ? AreaKitSheetsProbes.ShownForSelfTest().SequenceEqual([29, 30, 31, 567]) : AreaKitSheetsProbes.ShownForSelfTest().Count == 0, $"[{tag}] the page sheets are {(kitSheets ? "the kit's" : "left to the pages' own art")} (got {string.Join(",", AreaKitSheetsProbes.ShownForSelfTest())})");
         // ARC-UI-3320: the kit's round-button faces are published with the sheets while the set holds them: all 28 buttons, or none when the set has no plate for any.
-        require(kitRounds ? AreaKitSheets.RoundShownForSelfTest.SequenceEqual(SteamwovenKitTable.RoundFaces.Keys.Order()) : AreaKitSheets.RoundShownForSelfTest.Count == 0,
-            $"[{tag}] the round buttons' faces are {(kitRounds ? "the kit's, all 28" : "none (the set has no plate)")} (got {AreaKitSheets.RoundShownForSelfTest.Count})");
-        var view = _sheetPanel!.ArtViewForSelfTest!;
+        require(kitRounds ? AreaKitSheetsProbes.RoundShownForSelfTest().SequenceEqual(SteamwovenKitTable.RoundFaces.Keys.Order()) : AreaKitSheetsProbes.RoundShownForSelfTest().Count == 0,
+            $"[{tag}] the round buttons' faces are {(kitRounds ? "the kit's, all 28" : "none (the set has no plate)")} (got {AreaKitSheetsProbes.RoundShownForSelfTest().Count})");
+        var view = _sheetPanel!._artView!;
         // A corner of the page's rectangle holds no text or button: the probe reads the sheet colour of the page's kit part.
         var pages = new (AreaSheetTab Tab, string Name, Func<bool> Visible, Func<bool> Shown, Func<double, double, Vector2> Point, Color Colour)[]
         {
-            (AreaSheetTab.Skills, "skills", () => view.Pages.Visible, () => view.Pages.KitSheetShownForSelfTest, view.Pages.PointForSelfTest, KitSkillsSheet),
-            (AreaSheetTab.Tech, "tech", () => view.Pages.Visible, () => view.Pages.KitSheetShownForSelfTest, view.Pages.PointForSelfTest, KitTechSheet),
-            (AreaSheetTab.Spells, "spells", () => view.Spells.Visible, () => view.Spells.KitSheetShownForSelfTest, view.Spells.PointForSelfTest, KitSpellsSheet),
-            (AreaSheetTab.Schemes, "schemes", () => view.Schemes.Visible, () => view.Schemes.KitSheetShownForSelfTest, view.Schemes.PointForSelfTest, KitSchemesSheet),
+            (AreaSheetTab.Skills, "skills", () => view.Pages.Visible, () => view.Pages.KitSheetShownForSelfTest(), view.Pages.PointForSelfTest, KitSkillsSheet),
+            (AreaSheetTab.Tech, "tech", () => view.Pages.Visible, () => view.Pages.KitSheetShownForSelfTest(), view.Pages.PointForSelfTest, KitTechSheet),
+            (AreaSheetTab.Spells, "spells", () => view.Spells.Visible, () => view.Spells.KitSheetShownForSelfTest(), view.Spells.PointForSelfTest, KitSpellsSheet),
+            (AreaSheetTab.Schemes, "schemes", () => view.Schemes.Visible, () => view.Schemes.KitSheetShownForSelfTest(), view.Schemes.PointForSelfTest, KitSchemesSheet),
         };
         foreach (var page in pages)
         {
@@ -820,7 +820,7 @@ public partial class ViewerToolsApp
             await frames(4);
             require(page.Visible() && page.Shown() == kitSheets, $"[{tag}] the {page.Name} page shows and draws {(kitSheets ? "its kit sheet" : "its own panel art (no kit sheet)")}");
             // ARC-UI-3101: over the kit's sheet the page's round buttons go through the round-part layer (cut to their gold circle, with the generated shadow); on the page's own art none does.
-            var rounds = page.Name switch { "skills" => view.Pages.RoundPartsForSelfTest.ShownForSelfTest, "tech" => view.Pages.RoundPartsForSelfTest.ShownForSelfTest, "spells" => view.Spells.RoundPartsForSelfTest.ShownForSelfTest, _ => [] };
+            var rounds = page.Name switch { "skills" => view.Pages._round._shown, "tech" => view.Pages._round._shown, "spells" => view.Spells._round._shown, _ => [] };
             IReadOnlyList<int> expectedRounds = !kitSheets ? [] : page.Name switch
             {
                 "skills" => [.. Enumerable.Range(AreaCharacterSheetPagesLayout.GroupTabArtBase, AreaCharacterSheetPagesLayout.Groups)],
@@ -859,11 +859,11 @@ public partial class ViewerToolsApp
             }
             await CaptureHudAsync("steamwoven-" + tag + "-sheet-" + page.Name + (!kitSheets ? "-own" : kitRounds ? "" : "-roundless"), frames);
         }
-        require(SteamwovenKitStore.ResidentForSelfTest.Count(path => System.IO.Path.GetFileName(path).StartsWith("sheet.", StringComparison.Ordinal)) == (kitSheets ? 4 : 0), $"[{tag}] the open sheet holds {(kitSheets ? "its four kit sheets" : "no kit sheet")} in memory");
+        require(SteamwovenKitStoreProbes.ResidentForSelfTest().Count(path => System.IO.Path.GetFileName(path).StartsWith("sheet.", StringComparison.Ordinal)) == (kitSheets ? 4 : 0), $"[{tag}] the open sheet holds {(kitSheets ? "its four kit sheets" : "no kit sheet")} in memory");
         EndSheet(); await frames(3);
-        require(!SheetOpen && AreaKitSheets.ShownForSelfTest.Count == 0 && panel.KitForSelfTest.Background.Count == 0, $"[{tag}] the kit sheets go with the window");
+        require(!SheetOpen && AreaKitSheetsProbes.ShownForSelfTest().Count == 0 && panel.KitForSelfTest().Background.Count == 0, $"[{tag}] the kit sheets go with the window");
         // SWI-RUN-5: the open window's sheets are resident while it is open and released with it.
-        require(!SteamwovenKitStore.ResidentForSelfTest.Any(path => System.IO.Path.GetFileName(path).StartsWith("sheet.", StringComparison.Ordinal)), $"[{tag}] no kit sheet stays resident after the window closes");
+        require(!SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith("sheet.", StringComparison.Ordinal)), $"[{tag}] no kit sheet stays resident after the window closes");
     }
 
     /// <summary>
@@ -887,21 +887,21 @@ public partial class ViewerToolsApp
             await frames(3);
             // ARC-UI-3321: the character window is drawn from the kit whole or not at all: with a fixture or a sheet button layer missing it keeps its own art.
             var kitHere = kit && (!SteamwovenKitTable.NeedsEveryPart(window) || (fixtures && sheetComplete));
-            AreaKitStandIns.ResetForSelfTest();
-            AreaKitFixtures.ResetForSelfTest();
+            AreaKitStandInsProbes.ResetForSelfTest();
+            AreaKitFixturesProbes.ResetForSelfTest();
             open();
             await frames(6);
             require(isOpen(), $"[{tag}] the {name} window opens");
-            require(AreaGameBarPanel.KitBackgroundWindow == (kitHere ? window : null) && (panel.KitForSelfTest.Background.Count > 0) == kitHere, $"[{tag}] the {name} window is {(kitHere ? "published as standing over its kit background" : "left to its own art (no complete kit background)")} (got {AreaGameBarPanel.KitBackgroundWindow})");
+            require(AreaGameBarPanel.KitBackgroundWindow == (kitHere ? window : null) && (panel.KitForSelfTest().Background.Count > 0) == kitHere, $"[{tag}] the {name} window is {(kitHere ? "published as standing over its kit background" : "left to its own art (no complete kit background)")} (got {AreaGameBarPanel.KitBackgroundWindow})");
             require(AreaLensPlace.Unified == kitHere, $"[{tag}] the {name} window with {(kitHere ? "its kit background published" : "no kit background")} has the lens at {(kitHere ? "the kit's common place" : "its own place")} (Unified {AreaLensPlace.Unified})");
             await frames(3);
             // The window's own draw took the kit branch (it drew its stand-ins for the elements the old art held) exactly when the kit's background shows.
-            require(AreaKitStandIns.DrawnForSelfTest.Contains(window) == kitHere, $"[{tag}] the {name} window {(kitHere ? "drew its stand-in fields over the kit's background" : "drew its own art, no stand-in fields")}");
+            require(AreaKitStandInsProbes.DrawnForSelfTest().Contains(window) == kitHere, $"[{tag}] the {name} window {(kitHere ? "drew its stand-in fields over the kit's background" : "drew its own art, no stand-in fields")}");
             // ARC-UI-3098: the window's fixtures that the set holds are the ones published and drawn from the kit; with the set lacking them none is, and the stand-ins are (the pixel probes of the sheet below say which).
             var expectedFixtures = kitHere && fixtures ? SteamwovenKitTable.PartsOf(window).Order().ToArray() : [];
             if (name == "inventory" && kitHere && fixtures) RequireDividerPlaces(tag, "inventory window", require);
-            require(AreaKitFixtures.ShownForSelfTest.SequenceEqual(expectedFixtures), $"[{tag}] the {name} window shows {(expectedFixtures.Length > 0 ? "its fixtures" : "no fixture")} from the kit (got {string.Join(", ", AreaKitFixtures.ShownForSelfTest)})");
-            require(expectedFixtures.Where(id => !id.EndsWith("_hover", StringComparison.Ordinal) && !id.EndsWith("_pressed", StringComparison.Ordinal)).All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)) && (expectedFixtures.Length > 0 || AreaKitFixtures.DrawnForSelfTest.Count == 0), $"[{tag}] the {name} window draws every fixture the kit has (drawn {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
+            require(AreaKitFixturesProbes.ShownForSelfTest().SequenceEqual(expectedFixtures), $"[{tag}] the {name} window shows {(expectedFixtures.Length > 0 ? "its fixtures" : "no fixture")} from the kit (got {string.Join(", ", AreaKitFixturesProbes.ShownForSelfTest())})");
+            require(expectedFixtures.Where(id => !id.EndsWith("_hover", StringComparison.Ordinal) && !id.EndsWith("_pressed", StringComparison.Ordinal)).All(id => AreaKitFixturesProbes.DrawnForSelfTest().Contains(id)) && (expectedFixtures.Length > 0 || AreaKitFixturesProbes.DrawnForSelfTest().Count == 0), $"[{tag}] the {name} window draws every fixture the kit has (drawn {string.Join(", ", AreaKitFixturesProbes.DrawnForSelfTest())})");
             // ARC-UI-3101, ARC-UI-3296: a composed surface puts the lens at its own place; the lens is 89 units either way, and its ring is drawn once.
             require(AreaLensPlace.Surface == (kitHere ? AreaKitLens.CornerOf(window) : null), $"[{tag}] the {name} window's lens place is {(kitHere ? "the surface's" : "its own")} (got {AreaLensPlace.Surface})");
             var lensUnit = SteamwovenWindowZone.UnitScale(plan);
@@ -927,7 +927,7 @@ public partial class ViewerToolsApp
                 GD.Print($"ARC-UI-3037 {tag} {name} kit-colour share {share:F3}");
                 require(KitLookCapture || (kitHere ? share > 0.10 : share < 0.01), $"[{tag}] the {name} window's pixels are {(kitHere ? "mostly" : "not")} the kit's colours (share {share:F3}): its own background art is {(kitHere ? "not drawn" : "drawn")}");
                 // ARC-UI-3165 (method A condition 1): the words and numbers art 22 had baked in are the sheet's own text over the kit's background (the eight stat names, the dial's E and G, the ruler's seven divisions), none with the art's own background.
-                if (name == "sheet" && _sheetPanel?.ArtViewForSelfTest is { } labelView)
+                if (name == "sheet" && _sheetPanel?._artView is { } labelView)
                 {
                     var allLabels = AreaKitStandIns.SheetLabels().Select(label => label.Text).ToArray();
                     require(allLabels.Length == 17 && string.Join(" ", allLabels) == "ST IN CN WP DX PE BE CH E G 75 50 25 0 25 50 75", $"[{tag}] the baked-in text of art 22 the sheet owes is 8 stat names, E, G and 7 ruler divisions (got {string.Join(" ", allLabels)})");
@@ -941,7 +941,7 @@ public partial class ViewerToolsApp
                     require(kitHere ? labelView.KitLabelsDrawnForSelfTest.SequenceEqual(expectedLabels) : labelView.KitLabelsDrawnForSelfTest.Count == 0, $"[{tag}] the sheet {(kitHere ? "wrote its own stat names, dial letters and ruler divisions over the kit's background" : "wrote none of them over its own art")} (drew {string.Join(" ", labelView.KitLabelsDrawnForSelfTest)})");
                 }
                 // ARC-UI-3037, ARC-UI-3321: the sheet's gauges and two of its buttons are drawn from the kit (a point of each, in window units): the health heart, the fatigue cross, the alignment dial's face, the ruler, strength's − and health's + button.
-                if (kitHere && name == "sheet" && _sheetPanel?.ArtViewForSelfTest is { } sheetView && System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_FIXTURES") is not { Length: > 0 })
+                if (kitHere && name == "sheet" && _sheetPanel?._artView is { } sheetView && System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_FIXTURES") is not { Length: > 0 })
                     foreach (var (what, wx, wy, kitColour) in new (string, float, float, Color)[] { ("health heart", 449, 164, KitFixture), ("fatigue cross", 449, 236, KitFixture), ("alignment dial face", 30, 170, KitFixture), ("magic-technology ruler", 783, 300, KitFixture), ("strength minus button", 176, 123, KitSheetButton), ("health plus button", 472, 151, KitSheetButton) })
                     {
                         var at = sheetView.GetGlobalTransform() * new Vector2(wx, wy);
@@ -960,8 +960,8 @@ public partial class ViewerToolsApp
     // ARC-UI-4632, ARC-UI-4701 (AC2): the divider's line and its dark column lie at the original's places: the line on units 356 to 358, the column on 358 to 359, both the window's full height.
     private static void RequireDividerPlaces(string tag, string window, Action<bool, string> require)
     {
-        var line = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider");
-        var shade = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider_shade");
+        var line = AreaKitFixturesProbes.PlaceForSelfTest("fixture.panel_divider");
+        var shade = AreaKitFixturesProbes.PlaceForSelfTest("fixture.panel_divider_shade");
         require(line == new Rect2(356, 0, 2, 400) && shade == new Rect2(358, 0, 1, 400), $"[{tag}] the {window}'s divider line and dark column are at the original's places (line {line}, column {shade})");
     }
 
@@ -979,7 +979,7 @@ public partial class ViewerToolsApp
         OpenSchematics(); await frames(6);
         require(SchematicsOpen && _schematicsPanel?.View is not null, $"[{tag}] the schematic window opens for the layer check");
         if (!SchematicsOpen || _schematicsPanel?.View is not { } baseView) return;
-        var window = _schematicsPanel.ArtViewForSelfTest;
+        var window = _schematicsPanel._artView;
         const int Layered = 514;
         var Plain = KitLookCapture ? 520 : 515; // a record the set holds no picture of: 515 in the synthetic set (only 514's part), 520 (not built) in a look set
         Image Shot() => GetViewport().GetTexture().GetImage();
@@ -996,13 +996,13 @@ public partial class ViewerToolsApp
 
         window.Render(baseView with { RecordArt = Layered });
         await frames(4);
-        var (paper, ink, ruling) = window.SheetLayersForSelfTest;
+        var (paper, ink, ruling) = window.SheetLayersForSelfTest();
         // The structure reads are the synthetic set's; a look set (a real baked kit, which may hold no picture of art 514 at all) is only captured.
         if (!KitLookCapture)
         {
             require(paper.Select(piece => piece.Part).SequenceEqual([SteamwovenKitTable.SchematicPaper]) && ink.Select(piece => piece.Part).SequenceEqual([layers]) && ruling.Select(piece => piece.Part).SequenceEqual([SteamwovenKitTable.SchematicGrid]),
                 $"[{tag}] a record with a constructor layer lays the paper, its ink and the ruling (got {string.Join(",", paper.Select(piece => piece.Part))} | {string.Join(",", ink.Select(piece => piece.Part))} | {string.Join(",", ruling.Select(piece => piece.Part))})");
-            require(window.SheetBlendModesForSelfTest == (CanvasItemMaterial.BlendModeEnum.Mix, CanvasItemMaterial.BlendModeEnum.Mul, CanvasItemMaterial.BlendModeEnum.Sub), $"[{tag}] the paper mixes, the ink multiplies and the ruling subtracts (got {window.SheetBlendModesForSelfTest})");
+            require(window.SheetBlendModesForSelfTest() == (CanvasItemMaterial.BlendModeEnum.Mix, CanvasItemMaterial.BlendModeEnum.Mul, CanvasItemMaterial.BlendModeEnum.Sub), $"[{tag}] the paper mixes, the ink multiplies and the ruling subtracts (got {window.SheetBlendModesForSelfTest()})");
             var order = new[] { "SheetPaper", "RecordInk", "SheetRuling" }.Select(name => window.GetNode(name).GetIndex()).ToArray();
             require(order[0] < order[1] && order[1] < order[2] && ((AreaKitBlendLayer)window.GetNode("SheetPaper")).ShowBehindParent, $"[{tag}] the layers are children drawn behind the window's own draw, paper under ink under ruling (indices {string.Join(",", order)})");
             require(ink[0].Rect == new Rect2(240, 146, 295, 225) && paper[0].Rect == new Rect2(193, 6, 533, 381) && ruling[0].Rect == paper[0].Rect, $"[{tag}] the ink lies at the record's place (240, 146, 295 x 225) and the paper and ruling at the sheet's (193, 6, 533 x 381)");
@@ -1027,7 +1027,7 @@ public partial class ViewerToolsApp
         // AC2: a record with no part in the set is drawn from its original art; the paper and the ruling stand, no ink layer.
         window.Render(baseView with { RecordArt = Plain });
         await frames(4);
-        (paper, ink, ruling) = window.SheetLayersForSelfTest;
+        (paper, ink, ruling) = window.SheetLayersForSelfTest();
         require(!SteamwovenKitTable.SchematicRecords.TryGetValue(Plain, out var plainPart) || ink.Count == 0, $"[{tag}] a record the set holds no picture of ({plainPart}) is drawn from its original art, no ink layer (got {ink.Count})");
         require(paper.Count == 1 && ruling.Count == 1, $"[{tag}] the paper and the ruling stand under a record drawn from its art");
         if (!KitLookCapture)
@@ -1123,10 +1123,10 @@ public partial class ViewerToolsApp
             dialog?.Show("?", AreaDialogBoxKind.YesNo, (420, 20));
             int[] markers = [.. MapNoteEntry.Markers.Select(marker => marker.Art)];
             await frames(3);
-            require(pane.RingsShownForSelfTest.SequenceEqual([299]), $"[{tag}] the quantity pane's All button is the kit's (from the kit {string.Join(",", pane.RingsShownForSelfTest)})");
-            require(note.RingsShownForSelfTest.SequenceEqual(markers), $"[{tag}] the note entry's markers are the kit's (from the kit {string.Join(",", note.RingsShownForSelfTest)})");
-            require(dialog is null || dialog.RingsShownForSelfTest.Order().SequenceEqual([AreaDialogBoxLayout.AcceptArt, AreaDialogBoxLayout.CancelArt]),
-                $"[{tag}] the dialog box's accept and cancel buttons are the kit's (from the kit {string.Join(",", dialog?.RingsShownForSelfTest ?? [])})");
+            require(pane.RingsShownForSelfTest().SequenceEqual([299]), $"[{tag}] the quantity pane's All button is the kit's (from the kit {string.Join(",", pane.RingsShownForSelfTest())})");
+            require(note.RingsShownForSelfTest().SequenceEqual(markers), $"[{tag}] the note entry's markers are the kit's (from the kit {string.Join(",", note.RingsShownForSelfTest())})");
+            require(dialog is null || dialog.RingsShownForSelfTest().Order().SequenceEqual([AreaDialogBoxLayout.AcceptArt, AreaDialogBoxLayout.CancelArt]),
+                $"[{tag}] the dialog box's accept and cancel buttons are the kit's (from the kit {string.Join(",", dialog?.RingsShownForSelfTest() ?? [])})");
             await AllMiddleIs(KitRing, "idle");
             // AC1: every state. The pointer over the button, then held down on it, then gone.
             var allRect = pane.GetNode<TextureRect>("QuantityAll");
@@ -1143,16 +1143,16 @@ public partial class ViewerToolsApp
             note.SetState("", 0);
             dialog?.QueueRedraw();
             await frames(3);
-            require(pane.RingsShownForSelfTest.Count == 0 && note.RingsShownForSelfTest.Count == 0 && (dialog?.RingsShownForSelfTest.Count ?? 0) == 0, $"[{tag}] without their plates the ringed buttons draw their own frames");
+            require(pane.RingsShownForSelfTest().Count == 0 && note.RingsShownForSelfTest().Count == 0 && (dialog?.RingsShownForSelfTest().Count ?? 0) == 0, $"[{tag}] without their plates the ringed buttons draw their own frames");
             // The kit's faces back on every view, so the HD switch below has something to take away; the switch alone redraws them.
             SteamwovenKitStore.UseRoot(root);
             Draw();
             await frames(3);
-            require(pane.RingsShownForSelfTest.Count == 1 && note.RingsShownForSelfTest.Count == markers.Length && (dialog is null || dialog.RingsShownForSelfTest.Count == 2), $"[{tag}] with their plates back the ringed buttons are the kit's again");
+            require(pane.RingsShownForSelfTest().Count == 1 && note.RingsShownForSelfTest().Count == markers.Length && (dialog is null || dialog.RingsShownForSelfTest().Count == 2), $"[{tag}] with their plates back the ringed buttons are the kit's again");
             _gameSettings = _gameSettings with { HdInterface = false };
             SyncInterfaceHd();
             await frames(3);
-            require(pane.RingsShownForSelfTest.Count == 0 && note.RingsShownForSelfTest.Count == 0 && (dialog?.RingsShownForSelfTest.Count ?? 0) == 0, $"[{tag}] with the HD option off no ringed button is the kit's");
+            require(pane.RingsShownForSelfTest().Count == 0 && note.RingsShownForSelfTest().Count == 0 && (dialog?.RingsShownForSelfTest().Count ?? 0) == 0, $"[{tag}] with the HD option off no ringed button is the kit's");
             GD.Print($"ARC-UI-3347 kit-ring-views {tag} checked pane note dialog={(dialog is null ? "no art" : "yes")}");
         }
         finally
@@ -1230,31 +1230,31 @@ public partial class ViewerToolsApp
 
         OpenSheet(); await frames(6);
         int[] sheetFaces = kitFaces ? [568] : [];
-        require(SheetOpen && AreaKitSheets.FacesShownForSelfTest.SequenceEqual(sheetFaces), $"[{tag}] the open sheet publishes {(kitFaces ? "the schematics tab's kit face" : "no kit face")} (got {string.Join(",", AreaKitSheets.FacesShownForSelfTest)})");
-        var sheet = _sheetPanel!.ArtViewForSelfTest!;
+        require(SheetOpen && AreaKitSheetsProbes.FacesShownForSelfTest().SequenceEqual(sheetFaces), $"[{tag}] the open sheet publishes {(kitFaces ? "the schematics tab's kit face" : "no kit face")} (got {string.Join(",", AreaKitSheetsProbes.FacesShownForSelfTest())})");
+        var sheet = _sheetPanel!._artView!;
         var tab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
         var tabMiddle = sheet.GetGlobalTransform() * new Vector2(tab.X + 16, tab.Y + 16);
         var beside = sheet.GetGlobalTransform() * new Vector2(300, 200);
-        GuiRoutes("the schematics tab", sheet, () => sheet.PointerArtsForSelfTest, tab.Art, tabMiddle);
+        GuiRoutes("the schematics tab", sheet, () => sheet.PointerArtsForSelfTest(), tab.Art, tabMiddle);
         Move(sheet, beside);
         await Outlive();
-        Check("the schematics tab at rest", sheet.KitFacesForSelfTest, sheet.OwnFaceArtsForSelfTest, tab.Art, 0, tabMiddle, KitFace);
+        Check("the schematics tab at rest", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), tab.Art, 0, tabMiddle, KitFace);
         await CaptureHudAsync("steamwoven-" + tag + "-faces-tab-idle" + variant, frames);
         Move(sheet, tabMiddle);
         await Outlive();
-        Check("the hovered schematics tab", sheet.KitFacesForSelfTest, sheet.OwnFaceArtsForSelfTest, tab.Art, 2, tabMiddle, KitFaceHover);
+        Check("the hovered schematics tab", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), tab.Art, 2, tabMiddle, KitFaceHover);
         await CaptureHudAsync("steamwoven-" + tag + "-faces-tab-hover" + variant, frames);
         Button(sheet, tabMiddle, true);
         await Outlive();
-        Check("the pressed schematics tab", sheet.KitFacesForSelfTest, sheet.OwnFaceArtsForSelfTest, tab.Art, 1, tabMiddle, KitFacePressed);
+        Check("the pressed schematics tab", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), tab.Art, 1, tabMiddle, KitFacePressed);
         await CaptureHudAsync("steamwoven-" + tag + "-faces-tab-pressed" + variant, frames);
         Move(sheet, beside);
         Button(sheet, beside, false);
-        require(sheet.PointerArtsForSelfTest == (null, null), $"[{tag}] the release beside the schematics tab ends its press: {sheet.PointerArtsForSelfTest}");
+        require(sheet.PointerArtsForSelfTest() == (null, null), $"[{tag}] the release beside the schematics tab ends its press: {sheet.PointerArtsForSelfTest()}");
         _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Schemes); await frames(4);
-        Check("the shown schematics tab", sheet.KitFacesForSelfTest, sheet.OwnFaceArtsForSelfTest, tab.Art, 1, tabMiddle, KitFacePressed);
+        Check("the shown schematics tab", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), tab.Art, 1, tabMiddle, KitFacePressed);
         // ARC-UI-4488: the three tabs of the pages are the kit's domes with their one ring part (never the pack's frames) in every look.
-        require(sheet.KitTabsForSelfTest.SequenceEqual([34, 35, 36]), $"[{tag}] the sheet's three tabs are the kit's domes with the ring part, never the pack's frames (got {string.Join(",", sheet.KitTabsForSelfTest)})");
+        require(sheet.KitTabsForSelfTest().SequenceEqual([34, 35, 36]), $"[{tag}] the sheet's three tabs are the kit's domes with the ring part, never the pack's frames (got {string.Join(",", sheet.KitTabsForSelfTest())})");
         foreach (var art in new[] { 34, 35, 36 })
         {
             var (name, place) = (SteamwovenKitTable.SheetTabs[art], AreaCharacterSheetArtLayout.Tab((AreaSheetTab)(art - 34)));
@@ -1264,7 +1264,7 @@ public partial class ViewerToolsApp
             if (art == 34) await CaptureHudAsync("steamwoven-" + tag + "-faces-tabs-idle" + variant, frames);
             Move(sheet, middle);
             await Outlive();
-            require(sheet.PointerArtsForSelfTest.Hovered == art, $"[{tag}] the pointer on the {name} tab hovers it: {sheet.PointerArtsForSelfTest}");
+            require(sheet.PointerArtsForSelfTest().Hovered == art, $"[{tag}] the pointer on the {name} tab hovers it: {sheet.PointerArtsForSelfTest()}");
             await CaptureHudAsync("steamwoven-" + tag + "-faces-tab" + art + "-hover" + variant, frames);
             Button(sheet, middle, true);
             await Outlive();
@@ -1273,17 +1273,17 @@ public partial class ViewerToolsApp
             Button(sheet, beside, false);
             await Outlive();
         }
-        require(sheet.PointerArtsForSelfTest == (null, null), $"[{tag}] the releases beside the tabs end their presses: {sheet.PointerArtsForSelfTest}");
+        require(sheet.PointerArtsForSelfTest() == (null, null), $"[{tag}] the releases beside the tabs end their presses: {sheet.PointerArtsForSelfTest()}");
         // The page's own tab keeps the pressed look.
         _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Tech); await frames(4);
         await CaptureHudAsync("steamwoven-" + tag + "-faces-tabs-selected-tech" + variant, frames);
         EndSheet(); await frames(4);
-        require(!SheetOpen && AreaKitSheets.FacesShownForSelfTest.Count == 0, $"[{tag}] the tab's kit face goes with the sheet");
+        require(!SheetOpen && AreaKitSheetsProbes.FacesShownForSelfTest().Count == 0, $"[{tag}] the tab's kit face goes with the sheet");
 
         OpenSchematics(); await frames(6);
         int[] windowFaces = kitFaces ? [.. Enumerable.Range(0, AreaSchematicWindowLayout.Disciplines).Select(AreaSchematicWindowLayout.DisciplineArt).Order(), AreaSchematicWindowLayout.PreviousArt, AreaSchematicWindowLayout.NextArt] : [];
-        require(SchematicsOpen && AreaKitSheets.FacesShownForSelfTest.SequenceEqual(windowFaces), $"[{tag}] the open schematic window publishes {(kitFaces ? "its discipline tabs' and arrows' kit faces" : "no kit face")} (got {string.Join(",", AreaKitSheets.FacesShownForSelfTest)})");
-        var window = _schematicsPanel!.ArtViewForSelfTest;
+        require(SchematicsOpen && AreaKitSheetsProbes.FacesShownForSelfTest().SequenceEqual(windowFaces), $"[{tag}] the open schematic window publishes {(kitFaces ? "its discipline tabs' and arrows' kit faces" : "no kit face")} (got {string.Join(",", AreaKitSheetsProbes.FacesShownForSelfTest())})");
+        var window = _schematicsPanel!._artView;
         window.Render(_schematicsPanel.View! with { Page = 1, Pages = 3 });
         await frames(4);
         var away = window.PointForSelfTest(300, 200);
@@ -1291,25 +1291,25 @@ public partial class ViewerToolsApp
         {
             // The middle of the arrow's ink: the arrows are 18 x 22 units.
             var middle = window.PointForSelfTest(place.X + 9, place.Y + 11);
-            GuiRoutes($"the {name} arrow", window, () => window.PointerArtsForSelfTest, art, middle);
+            GuiRoutes($"the {name} arrow", window, () => window.PointerArtsForSelfTest(), art, middle);
             Move(window, away);
             await Outlive();
-            Check($"the {name} arrow at rest", window.KitFacesForSelfTest, window.OwnFaceArtsForSelfTest, art, 0, middle, KitFace);
+            Check($"the {name} arrow at rest", window.KitFacesForSelfTest(), window.OwnFaceArtsForSelfTest(), art, 0, middle, KitFace);
             await CaptureHudAsync("steamwoven-" + tag + "-faces-" + name + "-idle" + variant, frames);
             Move(window, middle);
             await Outlive();
-            Check($"the hovered {name} arrow", window.KitFacesForSelfTest, window.OwnFaceArtsForSelfTest, art, 2, middle, KitFaceHover);
+            Check($"the hovered {name} arrow", window.KitFacesForSelfTest(), window.OwnFaceArtsForSelfTest(), art, 2, middle, KitFaceHover);
             await CaptureHudAsync("steamwoven-" + tag + "-faces-" + name + "-hover" + variant, frames);
             Button(window, middle, true);
             await Outlive();
-            Check($"the pressed {name} arrow", window.KitFacesForSelfTest, window.OwnFaceArtsForSelfTest, art, 1, middle, KitFacePressed);
+            Check($"the pressed {name} arrow", window.KitFacesForSelfTest(), window.OwnFaceArtsForSelfTest(), art, 1, middle, KitFacePressed);
             await CaptureHudAsync("steamwoven-" + tag + "-faces-" + name + "-pressed" + variant, frames);
             Move(window, away);
             Button(window, away, false);
-            require(window.PointerArtsForSelfTest == (null, null), $"[{tag}] the release beside the {name} arrow ends its press: {window.PointerArtsForSelfTest}");
+            require(window.PointerArtsForSelfTest() == (null, null), $"[{tag}] the release beside the {name} arrow ends its press: {window.PointerArtsForSelfTest()}");
         }
         CloseSchematicsByPlayer(); await frames(4);
-        require(!SchematicsOpen && AreaKitSheets.FacesShownForSelfTest.Count == 0, $"[{tag}] the arrows' kit faces go with the window");
+        require(!SchematicsOpen && AreaKitSheetsProbes.FacesShownForSelfTest().Count == 0, $"[{tag}] the arrows' kit faces go with the window");
         GD.Print($"ARC-DEV-3749 steamwoven {tag} window faces{variant} checked: GUI routing, rest, hover, pressed");
     }
 
@@ -1355,12 +1355,12 @@ public partial class ViewerToolsApp
                 await WaitFramesResampledAsync(frames);
                 await frames(3);
                 var tag = $"kit-{size.X}x{size.Y}";
-                var plan = panel.PlanForSelfTest;
+                var plan = panel._plan;
                 require(plan is not null && plan.Layout == plan0.Layout, $"[{tag}] the panel is laid out by the column plan");
                 var column = plan!.Column;
                 // AC1 (SWI-LAY-4): the set of the step the layout chose is the one read; the plan's step is the smallest set at least f.
                 require(SteamwovenKitStore.SetFor(step) is { Step: var readStep } && readStep == step, $"[{tag}] the kit's {SteamwovenKitSet.FolderName(step)} set is read");
-                var (top, bottom, _, boards, caps) = panel.KitForSelfTest;
+                var (top, bottom, _, boards, caps) = panel.KitForSelfTest();
                 require(top is not null && bottom is not null, $"[{tag}] both strips are drawn from the kit");
                 require(top!.Board.Rect == column.TopStrip && bottom!.Board.Rect == column.BottomStrip, $"[{tag}] the strips' art is the plan's rectangles {column.TopStrip} and {column.BottomStrip}");
                 require(!panel.GetNode<CanvasItem>("TopStrip/Art").Visible && !panel.GetNode<CanvasItem>("BottomStrip/Art").Visible && boards.Visible, $"[{tag}] the pack's strip art gives way to the kit's");
@@ -1382,7 +1382,7 @@ public partial class ViewerToolsApp
                     require(KitLookCapture || Near(AtMaster(bRect, 1440, 3, 570), KitHardware), $"[{tag}] the bottom strip's wires are the hardware layer's colour (got {AtMaster(bRect, 1440, 3, 570)})");
                     require(top!.Layers.Count == SteamwovenKitTable.Strips[AreaBarStrip.Top].Layers.Count && bottom!.Layers.Count == SteamwovenKitTable.Strips[AreaBarStrip.Bottom].Layers.Count, $"[{tag}] every hardware layer of the table is composed ({top!.Layers.Count} on the top strip, {bottom!.Layers.Count} on the bottom)");
                     // The caps stand beside the strips on the world; at 4:3 there is no side and they are clipped away (SWI-LAY-3).
-                    foreach (var draw in caps.DrawsForSelfTest)
+                    foreach (var draw in caps.DrawsForSelfTest())
                     {
                         var clipped = draw.Clip.Width == 0;
                         var left = draw.PartId.EndsWith("_left", StringComparison.Ordinal);
@@ -1405,11 +1405,11 @@ public partial class ViewerToolsApp
                 // AC: the covered window's background, with no window over it: the pieces tile the zone and meet at the 1290 px split; the world beside is dimmed by the layer as with a window.
                 _smokeKitBackdrop = (SteamwovenBackdropFamily.Inventory, SteamwovenKitWindow.Inventory);
                 await frames(3);
-                var background = panel.KitForSelfTest.Background;
+                var background = panel.KitForSelfTest().Background;
                 var zone = SteamwovenWindowZone.ZoneOf(plan);
                 require(background.Count == 2 && background[0].Rect.X == zone.X && background[1].Rect.Right == zone.Right && background[0].Rect.Right == background[1].Rect.X
                     && background.All(piece => piece.Rect.Y == zone.Y && piece.Rect.Bottom == zone.Bottom), $"[{tag}] the inventory's kit background tiles the zone {zone} in two pieces, got {string.Join(" + ", background.Select(piece => piece.Rect))}");
-                var shown = panel.BackdropsForSelfTest;
+                var shown = panel.BackdropsForSelfTest();
                 require(shown[0].Visible && shown[1].Visible && !shown[2].Visible && !shown[3].Visible, $"[{tag}] two backdrop pieces show");
                 for (var i = 0; i < 2; i++)
                     require(shown[i].Position == new Vector2(background[i].Rect.X, background[i].Rect.Y) && shown[i].Size == new Vector2(background[i].Rect.Width, background[i].Rect.Height)
@@ -1425,15 +1425,15 @@ public partial class ViewerToolsApp
                     require(KitLookCapture || Near(Pixel(background[1].Rect.X - 1, y0), KitDoll) && Near(Pixel(background[1].Rect.X, y0), KitInventory), $"[{tag}] the pieces meet at the split with no gap");
                 }
                 // SWI-RUN-5: only the open window's background and only the step in use are in memory.
-                require(SteamwovenKitStore.ResidentForSelfTest.All(path => path.StartsWith(System.IO.Path.Combine(root, SteamwovenKitSet.FolderName(step)) + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal)), $"[{tag}] only the {SteamwovenKitSet.FolderName(step)} set is resident");
-                require(SteamwovenKitStore.ResidentForSelfTest.Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 2, $"[{tag}] only the two pieces of the open window are resident");
+                require(SteamwovenKitStoreProbes.ResidentForSelfTest().All(path => path.StartsWith(System.IO.Path.Combine(root, SteamwovenKitSet.FolderName(step)) + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal)), $"[{tag}] only the {SteamwovenKitSet.FolderName(step)} set is resident");
+                require(SteamwovenKitStoreProbes.ResidentForSelfTest().Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 2, $"[{tag}] only the two pieces of the open window are resident");
                 _smokeKitBackdrop = null;
                 await frames(3);
-                require(panel.KitForSelfTest.Background.Count == 0 && !SteamwovenKitStore.ResidentForSelfTest.Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)), $"[{tag}] the background goes with the window and is released");
+                require(panel.KitForSelfTest().Background.Count == 0 && !SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)), $"[{tag}] the background goes with the window and is released");
                 // ARC-UI-3032 (AC1): the loot, steal and See Contents windows' kit background, shown with no window over it: the loot part left, the inventory's part right, tiling the zone; the doll covers are resident with it.
                 _smokeKitBackdrop = (SteamwovenBackdropFamily.Inventory, SteamwovenKitWindow.Loot);
                 await frames(3);
-                var lootBackground = panel.KitForSelfTest.Background;
+                var lootBackground = panel.KitForSelfTest().Background;
                 require(lootBackground.Count == 2 && lootBackground.Select(piece => piece.PartId).SequenceEqual(["backdrop.loot", "backdrop.inventor"]) && lootBackground[0].Rect.X == zone.X && lootBackground[1].Rect.Right == zone.Right
                     && lootBackground[0].Rect.Right == lootBackground[1].Rect.X, $"[{tag}] the loot window's kit background is the loot part and the inventory's tiling the zone, got {string.Join(" + ", lootBackground.Select(piece => piece.PartId + piece.Rect))}");
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-window", frames);
@@ -1445,27 +1445,27 @@ public partial class ViewerToolsApp
                 }
                 require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Loot && AreaGameBarPanel.KitCover(349) is not null && AreaGameBarPanel.KitCover(341) is not null,
                     $"[{tag}] the loot window's kit background and both doll covers are published for the window over it");
-                require(SteamwovenKitStore.ResidentForSelfTest.Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 4, $"[{tag}] the loot window holds its two pieces and its two covers");
+                require(SteamwovenKitStoreProbes.ResidentForSelfTest().Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 4, $"[{tag}] the loot window holds its two pieces and its two covers");
                 await CheckKitLootWindowAsync(tag, panel, root, frames, require);
                 _smokeKitBackdrop = null;
                 await frames(3);
-                require(AreaGameBarPanel.KitBackgroundWindow is null && AreaGameBarPanel.KitCover(349) is null && !SteamwovenKitStore.ResidentForSelfTest.Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)),
+                require(AreaGameBarPanel.KitBackgroundWindow is null && AreaGameBarPanel.KitCover(349) is null && !SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)),
                     $"[{tag}] the loot window's kit background and covers go with it");
                 // The real window path: the inventory on the interface stack names the kit window through the host.
                 OpenInventory(); await frames(4);
-                require(InventoryOpen && panel.KitForSelfTest.Background.Count == 2, $"[{tag}] the open inventory takes its kit background (got {panel.KitForSelfTest.Background.Count} pieces)");
+                require(InventoryOpen && panel.KitForSelfTest().Background.Count == 2, $"[{tag}] the open inventory takes its kit background (got {panel.KitForSelfTest().Background.Count} pieces)");
                 EndInventory(); await frames(3);
                 // ARC-UI-3033: the real barter window of the map's trading NPC through the host: it takes the kit's background, its frame draws no background art of its own, and the rest of its content (grids, portrait, name,
                 // counters, buttons) is drawn over it as before; captured as PREFIX-hud-steamwoven-kit-WxH-barter-window.png.
                 for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
                 if (SteamwovenBarter() is { } barterModel)
                 {
-                    AreaKitFixtures.ResetForSelfTest();
+                    AreaKitFixturesProbes.ResetForSelfTest();
                     OpenBarterWindow(barterModel); await frames(6);
                     await WaitFramesResampledAsync(frames);
-                    var frame = _barterPanel?.GridAreaForSelfTest;
-                    require(BarterOpen && _barterPanel is { KitState.InZone: true } && frame is { KitBackdrop: not null, BarterLook: true } && frame.KitDrawForSelfTest is { Background: false, Pack: false }, $"[{tag}] the open barter window takes the kit background and its frame draws no background art (frame {frame?.KitDrawForSelfTest}, kit {frame?.KitBackdrop is not null})");
-                    require(panel.KitForSelfTest.Background.Count == 2 && panel.KitForSelfTest.Background[0].PartId is "backdrop.barter" or "backdrop.barter_follower", $"[{tag}] the barter window's kit background is the merchant piece and the inventory piece");
+                    var frame = _barterPanel?._area;
+                    require(BarterOpen && _barterPanel is { KitState.InZone: true } && frame is { KitBackdrop: not null, BarterLook: true } && frame._kitDraw is { Background: false, Pack: false }, $"[{tag}] the open barter window takes the kit background and its frame draws no background art (frame {frame?._kitDraw}, kit {frame?.KitBackdrop is not null})");
+                    require(panel.KitForSelfTest().Background.Count == 2 && panel.KitForSelfTest().Background[0].PartId is "backdrop.barter" or "backdrop.barter_follower", $"[{tag}] the barter window's kit background is the merchant piece and the inventory piece");
                     RequireOneLensRing(tag, "barter", true, require);
                     RequireDividerPlaces(tag, "barter window", require);
                     await CaptureHudAsync("steamwoven-" + tag + "-barter-window", frames);
@@ -1479,14 +1479,14 @@ public partial class ViewerToolsApp
                 {
                     _smokeKitBackdrop = (SteamwovenBackdropFamily.Inventory, kitWindow);
                     await frames(3);
-                    var pieces = panel.KitForSelfTest.Background;
+                    var pieces = panel.KitForSelfTest().Background;
                     require(pieces.Count == 2 && pieces[0].PartId == leftId && pieces[1].PartId == "backdrop.inventor" && pieces[0].Rect.X == zone.X && pieces[1].Rect.Right == zone.Right && pieces[0].Rect.Right == pieces[1].Rect.X
                         && pieces.All(piece => piece.Rect.Y == zone.Y && piece.Rect.Bottom == zone.Bottom), $"[{tag}] the {name} window's kit background is {leftId} + backdrop.inventor tiling the zone, got {string.Join(" + ", pieces.Select(piece => piece.PartId + piece.Rect))}");
                     require(panel.KitWindowBackdrop is { Doll: not null, HeroDollCover: not null } overlays && overlays.Doll.UnitWidth > 358 && overlays.Doll.UnitWidth < 359 && Math.Abs(overlays.HeroDollCover.UnitHeight - 400) < 1e-6,
                         $"[{tag}] the {name} window names the kit's doll view and doll cover for its frame");
-                    var barterBackdrops = panel.BackdropsForSelfTest;
+                    var barterBackdrops = panel.BackdropsForSelfTest();
                     require(barterBackdrops[0].Visible && barterBackdrops[1].Visible && !barterBackdrops[2].Visible && !barterBackdrops[3].Visible, $"[{tag}] two backdrop pieces show for the {name} window");
-                    require(SteamwovenKitStore.ResidentForSelfTest.Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 4, $"[{tag}] the {name} window holds its two pieces and its two overlays resident");
+                    require(SteamwovenKitStoreProbes.ResidentForSelfTest().Count(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)) == 4, $"[{tag}] the {name} window holds its two pieces and its two overlays resident");
                     if (kitWindow == SteamwovenKitWindow.Barter) await CaptureHudAsync("steamwoven-" + tag + "-barter", frames);
                     else
                     {
@@ -1498,7 +1498,7 @@ public partial class ViewerToolsApp
                 }
                 _smokeKitBackdrop = null;
                 await frames(3);
-                require(panel.KitWindowBackdrop is null && panel.KitForSelfTest.Background.Count == 0 && !SteamwovenKitStore.ResidentForSelfTest.Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)),
+                require(panel.KitWindowBackdrop is null && panel.KitForSelfTest().Background.Count == 0 && !SteamwovenKitStoreProbes.ResidentForSelfTest().Any(path => System.IO.Path.GetFileName(path).StartsWith("backdrop.", StringComparison.Ordinal)),
                     $"[{tag}] the barter window's background and overlays are released with it");
                 await CheckKitSheetPagesAsync(panel, tag, frames, require);
                 // AC2 (fallback): a set without the four sheets keeps the kit's background and every page's own panel art.
@@ -1578,13 +1578,13 @@ public partial class ViewerToolsApp
                     SteamwovenKitStore.UseRoot(fallbackRoot);
                     panel.Relayout();
                     await frames(4);
-                    var (fallbackTop, fallbackBottom, _, _, _) = panel.KitForSelfTest;
+                    var (fallbackTop, fallbackBottom, _, _, _) = panel.KitForSelfTest();
                     require(fallbackTop is null && fallbackBottom is not null, $"[{tag}] with a top cap missing the top strip is the pack's and the bottom strip the kit's");
                     require(panel.GetNode<CanvasItem>("TopStrip/Art").Visible && !panel.GetNode<CanvasItem>("BottomStrip/Art").Visible, $"[{tag}] the fallback shows the pack's top art and the kit's bottom art");
                     SteamwovenKitStore.UseRoot(null);
                     panel.Relayout();
                     await frames(4);
-                    require(panel.KitForSelfTest is { Top: null, Bottom: null }, $"[{tag}] with no kit folder both strips are the pack's art");
+                    require(panel.KitForSelfTest() is { Top: null, Bottom: null }, $"[{tag}] with no kit folder both strips are the pack's art");
                     SteamwovenKitStore.UseRoot(root);
                     panel.Relayout();
                     await frames(4);
@@ -1593,7 +1593,7 @@ public partial class ViewerToolsApp
                     SteamwovenKitStore.UseRoot(noGlyphRoot);
                     panel.Relayout();
                     await frames(4);
-                    require(panel.KitButtonForSelfTest(AreaBarButton.Character).Count == 0 && panel.KitForSelfTest is { Top: not null, Bottom: not null }, $"[{tag}] with the glyph missing the Character button is not the kit's plate and the strips still are");
+                    require(panel.KitButtonForSelfTest(AreaBarButton.Character).Count == 0 && panel.KitForSelfTest() is { Top: not null, Bottom: not null }, $"[{tag}] with the glyph missing the Character button is not the kit's plate and the strips still are");
                     SteamwovenKitStore.UseRoot(root);
                     panel.Relayout();
                     await frames(4);
@@ -1612,7 +1612,7 @@ public partial class ViewerToolsApp
             SyncInterfaceHd();
             panel.Relayout();
             await frames(4);
-            require(!AreaGameBarPanel.SteamwovenOn && panel.KitForSelfTest is { Top: null, Bottom: null } kitOff && kitOff.Background.Count == 0 && !kitOff.Boards.Visible && !kitOff.Caps.Visible
+            require(!AreaGameBarPanel.SteamwovenOn && panel.KitForSelfTest() is { Top: null, Bottom: null } kitOff && kitOff.Background.Count == 0 && !kitOff.Boards.Visible && !kitOff.Caps.Visible
                 && panel.GetNode<CanvasItem>("TopStrip/Art").Visible && panel.GetNode<CanvasItem>("BottomStrip/Art").Visible && panel.KitButtonForSelfTest(AreaBarButton.Character).Count == 0,
                 "[kit] with the HD option off nothing of the kit shows and the strips are the original's");
         }

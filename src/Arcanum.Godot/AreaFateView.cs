@@ -13,10 +13,10 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaFateView : Control
 {
-    private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
+    internal IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     private AreaArtFontFace? _font;
     private AreaFateTexts _texts = AreaFateTexts.Project("not set");
-    private readonly AreaFateButtons _buttons = new();
+    internal readonly AreaFateButtons _buttons = new();
     // ARC-UI-1200: the pack's frames and buttons are area-resampled at the window's own device scale (claimed at every draw).
     private AreaDeviceScale? _claim;
     private AreaDeviceScale Claim => _claim ??= new(this);
@@ -30,21 +30,8 @@ public partial class AreaFateView : Control
     public bool ArtSet => _font is not null && _art.ContainsKey(AreaFateLayout.BackgroundArt) && _art.ContainsKey(AreaFateLayout.ButtonArt);
     public bool IsShown => Visible;
     internal AreaFateButtons Buttons => _buttons;
-    internal int? HoveredForSelfTest => _buttons.Hovered;
-    internal bool DownForSelfTest(int kind) => _buttons.IsOn(kind);
-    internal Vector2 ButtonCentreForSelfTest(int kind)
-    {
-        var (x, y) = AreaFateLayout.ButtonAt(kind);
-        var (width, height) = ButtonSize();
-        return GetGlobalTransform() * new Vector2(x + width / 2f, y + height / 2f);
-    }
-    internal Rect2 WindowRectForSelfTest => new(GlobalPosition, Size * Scale);
-    internal string LineForSelfTest(int kind) => _texts.Line(kind);
-    internal int FrameForSelfTest(int kind) => AreaGameBarLayout.Frame(_buttons.Look(kind), ButtonFrames());
     /// <summary>ARC-UI-1200: the window's device scale (what its pack frames are resampled at) and its textures by art number, every frame (the native smoke).</summary>
     internal float DeviceScale() => Claim.Current();
-    internal IReadOnlyList<(int Art, HdInterfaceTexture Texture)> TexturesForSelfTest(IEnumerable<int> arts) =>
-        [.. arts.Where(_art.ContainsKey).SelectMany(number => _art[number].OfType<HdInterfaceTexture>().Select(texture => (number, texture)))];
 
     public override void _Ready()
     {
@@ -108,9 +95,9 @@ public partial class AreaFateView : Control
         if (!before.SequenceEqual(Enumerable.Range(0, AreaFateLayout.Kinds).Select(_buttons.IsOn))) QueueRedraw();
     }
 
-    private int ButtonFrames() => _art.TryGetValue(AreaFateLayout.ButtonArt, out var frames) ? Math.Max(1, frames.Length) : 1;
+    internal int ButtonFrames() => _art.TryGetValue(AreaFateLayout.ButtonArt, out var frames) ? Math.Max(1, frames.Length) : 1;
 
-    private (int Width, int Height) ButtonSize() =>
+    internal (int Width, int Height) ButtonSize() =>
         _art.TryGetValue(AreaFateLayout.ButtonArt, out var frames) && frames.Length > 0 ? (frames[0].GetWidth(), frames[0].GetHeight()) : (0, 0);
 
     private int? KindAt(Vector2 at)

@@ -38,8 +38,6 @@ public partial class AreaReadingArtView : Control
     public int Spreads => _view?.Subtype == WrittenSubtype.Book ? Math.Max(1, (_pages.Count + 1) / 2) : 1;
     public bool HasPrevious => _view?.Subtype == WrittenSubtype.Book && _spread > 0;
     public bool HasNext => _view?.Subtype == WrittenSubtype.Book && 2 * _spread + 2 < _pages.Count;
-    internal IReadOnlyList<AreaReadingLine> LinesForSelfTest => Lines();
-    internal Vector2 WindowPointForSelfTest(double x, double y) => GetGlobalTransform() * new Vector2((float)x, (float)y);
 
     /// <summary>The lens's rectangle on the screen (the window's rectangle scaled and moved): the round view's square.</summary>
     internal (Vector2 Origin, float Side) LensOnScreen
@@ -203,7 +201,7 @@ public partial class AreaReadingArtView : Control
 
     private Texture2D? Texture(int art, int frame = 0) => AreaCharacterArtDraw.Art(_art, art, frame);
 
-    private IReadOnlyList<AreaReadingLine> Lines() =>
+    internal IReadOnlyList<AreaReadingLine> Lines() =>
         _view?.Subtype == WrittenSubtype.Book ? _pages.Skip(2 * _spread).Take(2).SelectMany(page => page.Lines).ToArray() : _single;
 
     // The page buttons' frames: idle, lit under the pointer, down while held over it (GB3/GB4).

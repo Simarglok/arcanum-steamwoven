@@ -15,8 +15,8 @@ public sealed record AreaSkillBarLook(Texture2D? Background, IReadOnlyList<Textu
 /// </summary>
 public partial class AreaSkillBarView : Control
 {
-    private TextureRect _background = null!;
-    private readonly TextureRect[] _buttons = new TextureRect[SkillPaneRules.Buttons];
+    internal TextureRect _background = null!;
+    internal readonly TextureRect[] _buttons = new TextureRect[SkillPaneRules.Buttons];
     private AreaSkillBarLook? _look;
     // The button held down with the left button and the one under the pointer.
     private int? _held, _hovered;
@@ -28,11 +28,6 @@ public partial class AreaSkillBarView : Control
     public event Action<int>? ButtonRightPressed;
     /// <summary>The pointer entered button <c>n</c>.</summary>
     public event Action<int>? Entered;
-
-    internal Vector2? ButtonCentreForSelfTest(int button) => _buttons[button].Visible ? _buttons[button].GetGlobalRect().GetCenter() : null;
-    internal Texture2D? ButtonArtForSelfTest(int button) => _buttons[button].Visible ? _buttons[button].Texture : null;
-    internal Texture2D? BackgroundForSelfTest => _background.Visible ? _background.Texture : null;
-    internal int? HeldForSelfTest => _held;
 
     public override void _Ready()
     {

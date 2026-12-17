@@ -31,16 +31,16 @@ public partial class AreaMenuArtView : Control
     private Texture2D? _background;
     private HdPack? _widescreenPack;
     private Texture2D? _widescreenBackground;
-    private AreaArtFontFace? _font;
-    private IReadOnlyList<string> _labels = [];
-    private IReadOnlyList<(int X, int Y, int Width, int Height)> _buttons = [];
+    internal AreaArtFontFace? _font;
+    internal IReadOnlyList<string> _labels = [];
+    internal IReadOnlyList<(int X, int Y, int Width, int Height)> _buttons = [];
     private AreaMenuWindow? _window;
     // _hovered is the lit label, _pointer the label under the pointer (its entry plays the sound).
-    private int _focus = -1, _hovered = -1, _pointer = -1, _pressed = -1;
-    private AreaMenuControlArt? _controlArt;
-    private IReadOnlyList<AreaMenuControlView> _controls = [];
+    internal int _focus = -1, _hovered = -1, _pointer = -1, _pressed = -1;
+    internal AreaMenuControlArt? _controlArt;
+    internal IReadOnlyList<AreaMenuControlView> _controls = [];
     // An arrow is control × 2 + (0 less, 1 more); _arrowHovered is the arrow under the pointer, _arrowHeld the one pressed.
-    private IReadOnlyList<(int X, int Y, int Width, int Height)> _arrows = [];
+    internal IReadOnlyList<(int X, int Y, int Width, int Height)> _arrows = [];
     private int _controlFocus = -1, _arrowHovered = -1, _arrowHeld = -1;
 
     /// <summary>A label chosen (its index among the shown buttons).</summary>
@@ -49,28 +49,7 @@ public partial class AreaMenuArtView : Control
     public event Action<int>? SoundRequested;
     /// <summary>ARC-UI-061: an options control's arrow released over itself (the control's index among the shown, direction -1 or 1).</summary>
     public event Action<int, int>? ArrowPressed;
-
-    internal int HoveredForSelfTest => _hovered;
-    internal AreaArtFontFace? FontForSelfTest => _font;
-    internal IReadOnlyList<string> LabelsForSelfTest => Visible ? _labels : [];
-    internal IReadOnlyList<(int X, int Y, int Width, int Height)> ButtonsForSelfTest => Visible ? _buttons : [];
-    /// <summary>The window position of a label's centre, or null.</summary>
-    internal Vector2? ButtonCentreForSelfTest(int index) => Visible && index >= 0 && index < _buttons.Count
-        ? GetGlobalTransform() * new Vector2(_buttons[index].X + _buttons[index].Width / 2f, _buttons[index].Y + _buttons[index].Height / 2f) : null;
-
-    /// <summary>ARC-UI-061: the shown controls as "label: value" (a slider's value as value/top).</summary>
-    internal IReadOnlyList<string> ControlsForSelfTest => Visible
-        ? [.. _controls.Select(control => $"{control.Label}: {control.ValueText}")] : [];
-    /// <summary>ARC-UI-061: the points on the 800 × 600 screen where the last draw put the controls' backgrounds.</summary>
-    internal IReadOnlyList<(int X, int Y)> ControlPlacesForSelfTest => Visible ? _drawnPlaces : [];
-    private readonly List<(int X, int Y)> _drawnPlaces = [];
-    /// <summary>ARC-UI-061: an arrow's frame as drawn now (-1 none).</summary>
-    internal int ArrowFrameForSelfTest(int control, AreaOptionsArrow arrow) => Visible && _controlArt is { } art && control >= 0 && control < _controls.Count
-        ? ArrowFrame(control * 2 + (int)arrow, arrow == AreaOptionsArrow.Less ? art.Less.Count : art.More.Count) : -1;
-    /// <summary>ARC-UI-061: the window position of an arrow's centre, or null.</summary>
-    internal Vector2? ArrowCentreForSelfTest(int control, AreaOptionsArrow arrow) =>
-        Visible && control * 2 + (int)arrow is var index && index >= 0 && index < _arrows.Count
-            ? GetGlobalTransform() * new Vector2(_arrows[index].X + _arrows[index].Width / 2f, _arrows[index].Y + _arrows[index].Height / 2f) : null;
+    internal readonly List<(int X, int Y)> _drawnPlaces = [];
 
     public override void _Ready()
     {
@@ -160,10 +139,7 @@ public partial class AreaMenuArtView : Control
     private SteamwovenLayoutOptions? _planOptions;
     private bool _hadPlan;
 
-    /// <summary>ARC-UI-3483: true while the window shown draws the pack's 16:9 plate, for the smokes (no black beside the composition then).</summary>
-    internal bool WidePlateForSelfTest => WidescreenBackground() is not null;
-
-    private Texture2D? WidescreenBackground()
+    internal Texture2D? WidescreenBackground()
     {
         // ARC-UI-3483 (owner decision 2026-11-28): HD draws the 16:9 plate in every layout; the HD option off keeps the original's 4:3 art.
         if (_window is not { } window || !AreaMenuArtLayout.UsesWidescreenPlate(window) || !InterfaceHd.Enabled || InterfaceHd.Pack is not { } pack) return null;
@@ -275,14 +251,8 @@ public partial class AreaMenuArtView : Control
         return _plateTexture;
     }
 
-    /// <summary>ARC-UI-2461: true when the kit plate drawn now is sampled nearest (its baked pixels are the device pixels), for the self-test.</summary>
-    internal bool KitPlateExactForSelfTest => KitPlatePart() is { } kit && FullScreenPlan is { } plan && kit.Part.Width == plan.Zone.Width && kit.Part.Height == plan.Zone.Height;
-
-    /// <summary>ARC-UI-2461: the id of the kit plate this menu draws now, for the self-test (null: the pack's or the original's plate).</summary>
-    internal string? KitPlateForSelfTest => KitPlatePart()?.Part.Id;
-
     /// <summary>ARC-UI-2461: the kit set and the plate part this menu draws instead of its pack or original background (the Steamwoven layout on, the set holding that menu's plate at the composition's size); null for the pack's or the original's.</summary>
-    private (SteamwovenKitSet Set, SteamwovenKitPart Part)? KitPlatePart()
+    internal (SteamwovenKitSet Set, SteamwovenKitPart Part)? KitPlatePart()
     {
         if (FullScreenPlan is not { } plan || _window is not { } window || AreaMenuArtLayout.Background(window) is not { } art) return null;
         // ARC-UI-3483: the 16:9 plate wins over a kit plate of the table scene.
@@ -293,7 +263,7 @@ public partial class AreaMenuArtView : Control
 
     /// <summary>ARC-UI-061: the frame an arrow shows (GB4): down while held with the pointer over it, lit under the pointer when none is
     /// held, idle otherwise.</summary>
-    private int ArrowFrame(int arrow, int frames) => AreaGameBarLayout.Frame(
+    internal int ArrowFrame(int arrow, int frames) => AreaGameBarLayout.Frame(
         _arrowHeld == arrow && _arrowHovered == arrow ? AreaBarButtonLook.Down
         : _arrowHeld < 0 && _arrowHovered == arrow ? AreaBarButtonLook.Hovered : AreaBarButtonLook.Idle, frames);
 

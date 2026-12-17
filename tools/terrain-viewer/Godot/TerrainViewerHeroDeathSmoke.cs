@@ -102,23 +102,23 @@ public partial class ViewerToolsApp
             Require(slides.Loaded && _heroDeath.Queue.SequenceEqual([AreaHeroDeath.DefaultSlide]), "the installed slide table queues the default slide: " + slides.Detail);
             await Until(() => _heroDeath.Stage == AreaDeathStage.SlideIn, 4, "the slide's picture");
             var slide = _heroDeath.Slide;
-            Require(_heroDeathPanel!.PictureSizeForSelfTest == new Vector2I(800, 600) && _deathMusic is not null && slide is { Id: AreaHeroDeath.DefaultSlide },
-                $"the 800 × 600 death picture shows with the slides' music ({_heroDeathPanel.PictureSizeForSelfTest})");
+            Require(_heroDeathPanel!.PictureSizeForSelfTest() == new Vector2I(800, 600) && _deathMusic is not null && slide is { Id: AreaHeroDeath.DefaultSlide },
+                $"the 800 × 600 death picture shows with the slides' music ({_heroDeathPanel!.PictureSizeForSelfTest()})");
             await Until(() => _heroDeath.Stage == AreaDeathStage.Asking, 4, "the slide faded in and the box asks");
-            Require(_heroDeathPanel.Veil == 0, "clear after the fade in");
+            Require(_heroDeathPanel!.Veil == 0, "clear after the fade in");
             var voice = _deathVoice is { } handle && _audio?.Volume(handle) is not null;
             // ARC-WORLD-120: the original's dialog box asks over the shown slide at once, with the hero's own save.
             Require(_heroDeath.Stage == AreaDeathStage.Asking && _heroDeathPanel.AsksInArt && _heroDeathPanel.PictureShown && _deathMusic is not null
-                && _heroDeath.OfferedSave == saved && _heroDeathPanel.DialogForSelfTest.TextForSelfTest.StartsWith(AreaHeroDeath.LoadQuestion + "\n", StringComparison.Ordinal)
-                && _heroDeathPanel.DialogForSelfTest.LinesForSelfTest >= 2, $"the dialog box asks over the slide ({_heroDeath.Stage}, art {_dialogBoxContent?.Detail})");
+                && _heroDeath.OfferedSave == saved && _heroDeathPanel._dialog.TextForSelfTest().StartsWith(AreaHeroDeath.LoadQuestion + "\n", StringComparison.Ordinal)
+                && _heroDeathPanel._dialog.LinesForSelfTest() >= 2, $"the dialog box asks over the slide ({_heroDeath.Stage}, art {_dialogBoxContent?.Detail})");
             await Frames(2);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_DEATH_CAPTURE") is { Length: > 0 } capture)
                 GetViewport().GetTexture().GetImage().SavePng(capture);
             var yes = _heroDeathPanel.ButtonCentreForSelfTest(true)!.Value;
-            Require(_heroDeathPanel.DialogForSelfTest.ButtonFrameForSelfTest(true) == 0, "Yes idle");
+            Require(_heroDeathPanel._dialog.ButtonFrameForSelfTest(true) == 0, "Yes idle");
             // ARC-UI-3902: no frame between the motion and what it lights (see BarSmokePointer).
             GetViewport().PushInput(new InputEventMouseMotion { Position = yes, GlobalPosition = yes });
-            Require(_heroDeathPanel.DialogForSelfTest.ButtonFrameForSelfTest(true) == 2 && _heroDeathPanel.DialogForSelfTest.ButtonFrameForSelfTest(false) == 0,
+            Require(_heroDeathPanel._dialog.ButtonFrameForSelfTest(true) == 2 && _heroDeathPanel._dialog.ButtonFrameForSelfTest(false) == 0,
                 "the pointer over Yes lights it (frame 2)");
             Click(yes);
             await Frames(1);

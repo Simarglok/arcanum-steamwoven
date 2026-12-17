@@ -102,42 +102,42 @@ public partial class ViewerToolsApp
             _schematicSounds.Clear();
 
             InventoryKey(Key.T);
-            var first = _schematicsPanel?.ViewForSelfTest;
+            var first = _schematicsPanel?._view;
             Require(SchematicsOpen && WorldModal && WindowPanelsMatchStack && !_worldGate.IsOpen && first is { Tab: AreaSchematicTab.Learned, Discipline: 0, Page: 0, Pages: 2, Record: 2000,
                 Button: AssemblyButton.CanAssemble, Quantity: 2, Placeholder: false }, "T opened the learned tab at record 2000 (modal): " + first);
             Require(_schematicSounds.Last() == BookOpenSound, "open sound 3008");
-            Require(_schematicsPanel!.TextForSelfTest.Contains("Widget", StringComparison.Ordinal), "panel text: " + _schematicsPanel.TextForSelfTest);
+            Require(_schematicsPanel!.TextForSelfTest().Contains("Widget", StringComparison.Ordinal), "panel text: " + _schematicsPanel!.TextForSelfTest());
             Require(GetSelfTestSnapshot().Hud.Contains(" | schematics open: T closes", StringComparison.Ordinal), "HUD open status");
             // ARC-DEV-111: the sheet key is a global key (it replaces the open window); the logbook test covers the move.
 
             SelectSchematicDiscipline(1);
-            Require(_schematicsPanel.ViewForSelfTest is { Discipline: 1, Placeholder: true, Pages: 0 } empty && empty.Record == SchematicCatalog.PlaceholderNumber(1)
+            Require(_schematicsPanel!._view is { Discipline: 1, Placeholder: true, Pages: 0 } empty && empty.Record == SchematicCatalog.PlaceholderNumber(1)
                 && _schematicSounds.Last() == BookPageSound, "an empty discipline shows its placeholder (3010)");
             SelectSchematicDiscipline(0);
             TurnSchematicPage(1);
-            Require(_schematicsPanel.ViewForSelfTest is { Page: 1, Record: 2010, Button: AssemblyButton.ExpertiseLacking } && _schematicSounds.Last() == BookPageSound, "next page (3010)");
+            Require(_schematicsPanel._view is { Page: 1, Record: 2010, Button: AssemblyButton.ExpertiseLacking } && _schematicSounds.Last() == BookPageSound, "next page (3010)");
             var sounds = _schematicSounds.Count;
             TurnSchematicPage(1);
-            Require(_schematicsPanel.ViewForSelfTest!.Page == 1 && _schematicSounds.Count == sounds, "no page past the last, no sound");
+            Require(_schematicsPanel._view!.Page == 1 && _schematicSounds.Count == sounds, "no page past the last, no sound");
             InventoryKey(Key.Tab);
-            Require(_schematicsPanel.MessageForSelfTest == "Expertise" && _areaSession!.QueryMadeItems().Count == 0, "a refused button shows text 1 and changes nothing");
+            Require(_schematicsPanel.MessageForSelfTest() == "Expertise" && _areaSession!.QueryMadeItems().Count == 0, "a refused button shows text 1 and changes nothing");
             SelectSchematicTab(AreaSchematicTab.Found);
-            Require(_schematicsPanel.ViewForSelfTest is { Tab: AreaSchematicTab.Found, Placeholder: true } && _schematicSounds.Last() == BookSwitchSound, "found tab (3011)");
+            Require(_schematicsPanel._view is { Tab: AreaSchematicTab.Found, Placeholder: true } && _schematicSounds.Last() == BookSwitchSound, "found tab (3011)");
             sounds = _schematicSounds.Count;
             SelectSchematicTab(AreaSchematicTab.Found);
             Require(_schematicSounds.Count == sounds, "the shown tab's button does nothing");
             SelectSchematicTab(AreaSchematicTab.Learned);
-            Require(_schematicsPanel.ViewForSelfTest is { Tab: AreaSchematicTab.Learned, Page: 1 }, "each tab keeps its discipline and page");
+            Require(_schematicsPanel._view is { Tab: AreaSchematicTab.Learned, Page: 1 }, "each tab keeps its discipline and page");
             TurnSchematicPage(-1);
 
             InventoryKey(Key.Tab);
-            Require(_areaSession!.QueryMadeItems().Select(m => m.Entity).SequenceEqual(["made:1", "made:2"]) && _schematicsPanel.MessageForSelfTest == "Done"
+            Require(_areaSession!.QueryMadeItems().Select(m => m.Entity).SequenceEqual(["made:1", "made:2"]) && _schematicsPanel.MessageForSelfTest() == "Done"
                 && _schematicSounds.Last() == SchematicAssemblyRules.CompletedSoundBase, "Tab assembled: two products, text 2, 3018 + discipline 0");
-            Require(_schematicsPanel.ViewForSelfTest is { Button: AssemblyButton.ItemMissing }, "the parts are gone");
+            Require(_schematicsPanel._view is { Button: AssemblyButton.ItemMissing }, "the parts are gone");
             InventoryKey(Key.Tab);
-            Require(_schematicsPanel.MessageForSelfTest == "Missing", "text 0 for a missing item");
+            Require(_schematicsPanel.MessageForSelfTest() == "Missing", "text 0 for a missing item");
             TurnSchematicPage(1);
-            Require(_schematicsPanel.ViewForSelfTest is { Page: 1 }, "page 1 before closing");
+            Require(_schematicsPanel._view is { Page: 1 }, "page 1 before closing");
             InventoryKey(Key.Escape);
             Require(SchematicsOpen, "Escape does not close the schematic window");
             Require(MainMenuOpen, "Escape opened the menu"); InventoryKey(Key.Escape); Require(SchematicsOpen && !MainMenuOpen, "Escape continued play");
@@ -148,7 +148,7 @@ public partial class ViewerToolsApp
             TurnSchematicPage(-1);
             SelectSchematicTab(AreaSchematicTab.Found);
             InventoryKey(Key.T);
-            Require(_schematicsPanel.ViewForSelfTest is { Tab: AreaSchematicTab.Learned, Discipline: 0, Page: 1 }, "the controls act only while open; the position is kept");
+            Require(_schematicsPanel._view is { Tab: AreaSchematicTab.Learned, Discipline: 0, Page: 1 }, "the controls act only while open; the position is kept");
             static GamepadLab.Core.IntentFrame Pulse(bool confirm, bool cancel) =>
                 new(default, default, confirm, cancel, false, false, false, false, false, 0, 0, GamepadLab.Core.InputMethod.Gamepad, true, "ARC-TECHNOLOGY-005 self-test");
             HandleWorldPulse(Pulse(confirm: false, cancel: true), true);
@@ -210,16 +210,16 @@ public partial class ViewerToolsApp
             Require(!SchematicsOpen && _schematicTab == AreaSchematicTab.Found && SchematicPosition.Discipline == 2, "the hero's window closed on the found tab");
             _schematicScriptOpen = (owner, smith);
             TakeScriptSchematics();
-            Require(SchematicsOpen && _schematicsPanel.ViewForSelfTest is { Crafter: "smith", Tab: AreaSchematicTab.Learned, Pages: 1, Record: 2000, Button: AssemblyButton.CanAssemble },
-                "the NPC crafter's window opened, reset to the learned tab: " + _schematicsPanel.ViewForSelfTest);
+            Require(SchematicsOpen && _schematicsPanel._view is { Crafter: "smith", Tab: AreaSchematicTab.Learned, Pages: 1, Record: 2000, Button: AssemblyButton.CanAssemble },
+                "the NPC crafter's window opened, reset to the learned tab: " + _schematicsPanel._view);
             Require(_schematicTabState[0] == (0, 0) && _schematicTabState[1] == (0, 0), "both tabs' discipline and page were reset");
             SelectSchematicTab(AreaSchematicTab.Found);
-            Require(_schematicsPanel.ViewForSelfTest is { Tab: AreaSchematicTab.Found, Placeholder: true, Pages: 0 }, "an NPC crafter's found tab is empty");
+            Require(_schematicsPanel._view is { Tab: AreaSchematicTab.Found, Placeholder: true, Pages: 0 }, "an NPC crafter's found tab is empty");
             SelectSchematicTab(AreaSchematicTab.Learned);
             var heroMade = owner.QueryMadeItems().Count;
             InventoryKey(Key.Tab);
             Require(owner.QueryNpcInventory("smith").Count == 2 && owner.QueryMadeItems().Count == heroMade && owner.IsItemDestroyed("s1")
-                && _schematicsPanel.MessageForSelfTest == "Done" && _schematicSounds.Last() == SchematicAssemblyRules.CompletedSoundBase,
+                && _schematicsPanel.MessageForSelfTest() == "Done" && _schematicSounds.Last() == SchematicAssemblyRules.CompletedSoundBase,
                 "the NPC assembled from its own list into its own list (text 2, 3018)");
             CloseSchematicsByPlayer();
             Require(!SchematicsOpen, "the player's close closed the NPC crafter's window");
@@ -273,13 +273,13 @@ public partial class ViewerToolsApp
             if (!hero) Require(!SchematicsOpen && _schematicsStatus == "no hero (start with --hero)", "T without a hero: " + _schematicsStatus);
             else
             {
-                Require(SchematicsOpen && WorldModal && _schematicsPanel!.ViewForSelfTest is { Tab: AreaSchematicTab.Learned }, "T opened the window: " + _schematicsStatus);
-                var learned = _schematicsPanel!.ViewForSelfTest!;
+                Require(SchematicsOpen && WorldModal && _schematicsPanel!._view is { Tab: AreaSchematicTab.Learned }, "T opened the window: " + _schematicsStatus);
+                var learned = _schematicsPanel!._view!;
                 SelectSchematicDiscipline((learned.Discipline + 1) % AreaSchematics.Disciplines);
-                Require(_schematicsPanel.ViewForSelfTest!.Discipline == (learned.Discipline + 1) % AreaSchematics.Disciplines && _schematicsPanel.ViewForSelfTest.Page == 0, "discipline");
-                if (_schematicsPanel.ViewForSelfTest.Pages > 1) { TurnSchematicPage(1); Require(_schematicsPanel.ViewForSelfTest!.Page == 1, "next page"); }
+                Require(_schematicsPanel._view!.Discipline == (learned.Discipline + 1) % AreaSchematics.Disciplines && _schematicsPanel._view.Page == 0, "discipline");
+                if (_schematicsPanel._view.Pages > 1) { TurnSchematicPage(1); Require(_schematicsPanel._view!.Page == 1, "next page"); }
                 SelectSchematicTab(AreaSchematicTab.Found);
-                Require(_schematicsPanel.ViewForSelfTest!.Tab == AreaSchematicTab.Found, "found tab");
+                Require(_schematicsPanel._view!.Tab == AreaSchematicTab.Found, "found tab");
                 CloseSchematicsByPlayer();
                 Require(!SchematicsOpen && session.Version.Revision == revision, "the player's close closed it; the window changed nothing");
                 live = $"opened, learned pages {learned.Pages} in discipline {learned.Discipline}, expertise {learned.Expertise}";
@@ -387,8 +387,8 @@ public partial class ViewerToolsApp
             var revision = session.Version.Revision;
             QueueDialogSchematics(npc);
             TakeScriptSchematics();
-            Require(SchematicsOpen && _schematicsPanel!.ViewForSelfTest is { Crafter: { } crafter } && crafter == npc, "the window opened with the speaker as crafter: " + _schematicsStatus);
-            var view = _schematicsPanel!.ViewForSelfTest!;
+            Require(SchematicsOpen && _schematicsPanel!._view is { Crafter: { } crafter } && crafter == npc, "the window opened with the speaker as crafter: " + _schematicsStatus);
+            var view = _schematicsPanel!._view!;
             CloseSchematicsByPlayer();
             Require(!SchematicsOpen && session.Version.Revision == revision, "the player's close closed it; nothing changed");
 

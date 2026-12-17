@@ -16,18 +16,14 @@ public sealed record AreaMaintainBarLook(IReadOnlyList<AreaMaintainSlotLook> Slo
 /// </summary>
 public partial class AreaMaintainBarView : Control
 {
-    private readonly TextureRect[] _slots = new TextureRect[MaintainBarRules.Slots];
-    private readonly TextureRect[] _plugs = new TextureRect[MaintainBarRules.Slots];
+    internal readonly TextureRect[] _slots = new TextureRect[MaintainBarRules.Slots];
+    internal readonly TextureRect[] _plugs = new TextureRect[MaintainBarRules.Slots];
     private AreaMaintainBarLook? _look;
     private int? _held;
 
     public event Action<int>? SlotPressed;
     public event Action<int, bool>? SlotReleased;
     public event Action<int>? SlotEntered, SlotLeft;
-
-    internal Vector2 SlotCentreForSelfTest(int slot) => _slots[slot].GetGlobalRect().GetCenter();
-    internal Texture2D? SlotArtForSelfTest(int slot) => _slots[slot].Texture;
-    internal bool PluggedForSelfTest(int slot) => _plugs[slot].Visible && _plugs[slot].Texture is not null;
 
     public override void _Ready()
     {

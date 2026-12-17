@@ -41,14 +41,14 @@ public partial class ViewerToolsApp
         var bars = _gameBarPanel is { Visible: true };
         portraits.CloseMenu();
         Move(away);
-        Fact("the pointer off the portraits: no hover", portraits.HoveredForSelfTest is null && PortraitHoverKeyForSelfTest is null, $"{portraits.HoveredForSelfTest}/{PortraitHoverKeyForSelfTest}");
+        Fact("the pointer off the portraits: no hover", portraits._hovered is null && PortraitHoverKeyForSelfTest is null, $"{portraits._hovered}/{PortraitHoverKeyForSelfTest}");
 
         // 1. Entering the portrait runs the examine once.
         await SaveAsync("before");
         var before = PortraitHoversForSelfTest;
         Move(at);
-        Fact("entering the portrait hovers the follower", portraits.HoveredForSelfTest == follower && PortraitHoverKeyForSelfTest == companion.Key,
-            $"{portraits.HoveredForSelfTest} key {PortraitHoverKeyForSelfTest}");
+        Fact("entering the portrait hovers the follower", portraits._hovered == follower && PortraitHoverKeyForSelfTest == companion.Key,
+            $"{portraits._hovered} key {PortraitHoverKeyForSelfTest}");
         Fact("... and runs the examine once", PortraitHoversForSelfTest == before + 1, $"{PortraitHoversForSelfTest - before} run(s)");
         Move(at + new Vector2(1, 1));
         Fact("... the pointer moving inside the portrait runs nothing more", PortraitHoversForSelfTest == before + 1, $"{PortraitHoversForSelfTest - before} run(s)");
@@ -62,8 +62,8 @@ public partial class ViewerToolsApp
 
         // 2. Leaving clears.
         Move(away);
-        Fact("leaving the portrait clears the hover", portraits.HoveredForSelfTest is null && PortraitHoverKeyForSelfTest is null && HoverWindowForSelfTest is null,
-            $"{portraits.HoveredForSelfTest}/{PortraitHoverKeyForSelfTest}/{(HoverWindowForSelfTest is null ? "no window" : "window")}");
+        Fact("leaving the portrait clears the hover", portraits._hovered is null && PortraitHoverKeyForSelfTest is null && HoverWindowForSelfTest is null,
+            $"{portraits._hovered}/{PortraitHoverKeyForSelfTest}/{(HoverWindowForSelfTest is null ? "no window" : "window")}");
 
         // 3. With the order menu open, entering the portrait runs nothing.
         // The menu opens by the right release over the portrait (it stands right of the frame, not over it), then the pointer goes away and enters again.
@@ -74,8 +74,8 @@ public partial class ViewerToolsApp
         Move(away);
         before = PortraitHoversForSelfTest;
         Move(at);
-        Fact("entering with the order menu open runs nothing (the pointer is on the portrait)", portraits.HoveredForSelfTest == follower && PortraitHoversForSelfTest == before,
-            $"{portraits.HoveredForSelfTest} {PortraitHoversForSelfTest - before} run(s)");
+        Fact("entering with the order menu open runs nothing (the pointer is on the portrait)", portraits._hovered == follower && PortraitHoversForSelfTest == before,
+            $"{portraits._hovered} {PortraitHoversForSelfTest - before} run(s)");
         portraits.CloseMenu();
         Move(away);
 

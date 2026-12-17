@@ -14,5 +14,5 @@ public partial class ViewerToolsApp
     internal AreaMessageEntry? HoverWindowForSelfTest => HoverWindowShown ? _hoverWindowEntry : null;
 
     internal (int Health, string HealthText, int Fatigue, string FatigueText, bool Poisoned)? HoverWindowBarsForSelfTest =>
-        _hoverWindowBars is { } bars && IsInstanceValid(bars) ? bars.ValuesForSelfTest : null;
+        _hoverWindowBars is { } bars && IsInstanceValid(bars) ? bars.ValuesForSelfTest() : null;
 }

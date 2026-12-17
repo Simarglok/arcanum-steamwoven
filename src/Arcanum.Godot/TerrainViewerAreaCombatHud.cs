@@ -127,7 +127,4 @@ public partial class TerrainViewerApp
         }
         HeroCombat.PreviewHover(action, target, pointed, _alwaysRunOption);
     }
-
-    internal AreaCombatHud? CombatHudForSelfTest => _combatHud;
-    internal int ActionPointPendingForSelfTest => ActionPointPending;
 }

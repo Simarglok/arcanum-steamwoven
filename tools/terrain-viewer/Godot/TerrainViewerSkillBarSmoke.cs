@@ -29,15 +29,15 @@ public partial class ViewerToolsApp
         var view = _skillBarView;
         Require(_gameBar.IsOn(AreaBarButton.Skills) && !_gameBar.IsOn(AreaBarButton.Spells) && _messageLog.PaneMode && view is { Visible: true },
             $"K turned Skills down and the strip draws the skill pane: {_gameBarNotice}");
-        Require(view!.BackgroundForSelfTest == Art(SkillPaneRules.BackgroundArt)?[0], "the pane draws the background art 274");
+        Require(view!.BackgroundForSelfTest() == Art(SkillPaneRules.BackgroundArt)?[0], "the pane draws the background art 274");
         // ARC-UI-1200: the opt-in window-art part (ARC_AREA_WINDOW_ART): the pane's background draws as the mode under test says.
-        if (WindowArtSmokeRequested) { await PaneArtSmokeAsync("skill-pane", () => view.BackgroundForSelfTest, SkillPaneRules.BackgroundArt); await frames(3); }
+        if (WindowArtSmokeRequested) { await PaneArtSmokeAsync("skill-pane", () => view!.BackgroundForSelfTest(), SkillPaneRules.BackgroundArt); await frames(3); }
         Require(_spellBarView is not { Visible: true } && _spellPane?.Shown != true, "the spell pane is away");
         var buttons = Enumerable.Range(0, SkillPaneRules.Buttons).ToArray();
-        Require(buttons.All(b => view.ButtonArtForSelfTest(b) is { } art && Art(SkillPaneRules.ButtonArt(b)!.Value)!.Contains(art)), "every skill button draws its art");
+        Require(buttons.All(b => view!.ButtonArtForSelfTest(b) is { } art && Art(SkillPaneRules.ButtonArt(b)!.Value)!.Contains(art)), "every skill button draws its art");
 
         // The buttons lie 63 pixels apart in one row (records 0x5C6C68).
-        var centres = buttons.Select(b => view.ButtonCentreForSelfTest(b)!.Value).ToArray();
+        var centres = buttons.Select(b => view!.ButtonCentreForSelfTest(b)!.Value).ToArray();
         Require(centres.Zip(centres.Skip(1)).All(pair => Math.Abs(pair.Second.Y - pair.First.Y) < 0.5f && pair.Second.X > pair.First.X), "the four buttons stand in one row, left to right");
 
         // Entering a button names it in the mode's text area (from the strip's empty part below the buttons, so the pane keeps the window).
@@ -46,11 +46,11 @@ public partial class ViewerToolsApp
         foreach (var b in buttons)
         {
             hover(centres[b], centres[b] + new Vector2(0, 40));
-            Require(_messageLog.PaneMode && log.PaneNameForSelfTest == texts.SkillButtonName(b),
-                $"entering button {b} names it: '{log.PaneNameForSelfTest}' wanted '{texts.SkillButtonName(b)}'");
+            Require(_messageLog.PaneMode && log.PaneNameForSelfTest() == texts.SkillButtonName(b),
+                $"entering button {b} names it: '{log.PaneNameForSelfTest()}' wanted '{texts.SkillButtonName(b)}'");
         }
 
-        await CaptureSkillPaneAsync(view, centres[1], frames, hover);
+        await CaptureSkillPaneAsync(view!, centres[1], frames, hover);
 
         var outcomes = new List<string>();
         foreach (var b in new[] { (int)SkillBarButton.Prowling, (int)SkillBarButton.PickPocket, (int)SkillBarButton.DisarmTraps, (int)SkillBarButton.Repair })
@@ -84,7 +84,7 @@ public partial class ViewerToolsApp
                     break;
             }
             await frames(2);
-            Require(_gameBar.IsOn(AreaBarButton.Skills) && view.Visible, $"the pane stays after button {b}");
+            Require(_gameBar.IsOn(AreaBarButton.Skills) && view!.Visible, $"the pane stays after button {b}");
         }
 
         // A right drag from the disarm traps button puts it on slot 5.
@@ -98,24 +98,24 @@ public partial class ViewerToolsApp
         // The Spells pane takes the window back (Skills goes up and the skill pane is away), then K again.
         ShowSpellPane();
         await frames(3);
-        Require(!_gameBar.IsOn(AreaBarButton.Skills) && _gameBar.IsOn(AreaBarButton.Spells) && !view.Visible && log.PaneNameForSelfTest.Length == 0,
+        Require(!_gameBar.IsOn(AreaBarButton.Skills) && _gameBar.IsOn(AreaBarButton.Spells) && !view!.Visible && log.PaneNameForSelfTest().Length == 0,
             "the Spells pane took the window: Skills is up, the skill pane away and its name gone");
         _spellPane!.HidePane();
         await frames(2);
         HotkeyKey(Key.K);
         await frames(3);
-        Require(_gameBar.IsOn(AreaBarButton.Skills) && view.Visible, "K brought the skill pane back");
+        Require(_gameBar.IsOn(AreaBarButton.Skills) && view!.Visible, "K brought the skill pane back");
         // ARC-UI-1924 (IW46): an inventory window's stat hot spot in a pane mode: entering it (subtype 2) writes only the title into the pane's text area; a release over it brings the bar to the
         // message mode (0x5506C0 with 0: Skills goes up, the pane away) and shows the stat lines; then K brings the pane back for the steps below.
         if (_combatHost?.HeroDollRatings(session) is { Detail: not null } statRatings)
         {
             ShowStatLines(new(AreaStatTarget.HeroArmour, statRatings, Release: false));
             await frames(2);
-            Require(_messageLog.PaneMode && log.PaneNameForSelfTest == AreaStatLines.Title(texts.Text(AreaStatLines.ArmourTitleMessage), statRatings.Armour),
-                $"in a pane mode the pointer over the armour number writes only its title: '{log.PaneNameForSelfTest}'");
+            Require(_messageLog.PaneMode && log.PaneNameForSelfTest() == AreaStatLines.Title(texts.Text(AreaStatLines.ArmourTitleMessage), statRatings.Armour),
+                $"in a pane mode the pointer over the armour number writes only its title: '{log.PaneNameForSelfTest()}'");
             ShowStatLines(new(AreaStatTarget.HeroWeapon, statRatings, Release: true));
             await frames(3);
-            Require(!_messageLog.PaneMode && !_gameBar.IsOn(AreaBarButton.Skills) && !view.Visible && _messageLog.Shown is { Kind: AreaMessageKind.StatLines },
+            Require(!_messageLog.PaneMode && !_gameBar.IsOn(AreaBarButton.Skills) && !view!.Visible && _messageLog.Shown is { Kind: AreaMessageKind.StatLines },
                 "a release over the weapon number brought the message mode back and showed the stat lines");
             // ARC_AREA_STAT_CAPTURE=PREFIX saves the bottom strip as PREFIX-strip-before.png (the stat lines gone), -strip-weapon.png and -strip-armour.png for the graphics report; never committed.
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_STAT_CAPTURE") is { Length: > 0 } statCapture)
@@ -140,16 +140,16 @@ public partial class ViewerToolsApp
             }
             HotkeyKey(Key.K);
             await frames(3);
-            Require(_gameBar.IsOn(AreaBarButton.Skills) && view.Visible, "K brought the skill pane back after the stat lines");
+            Require(_gameBar.IsOn(AreaBarButton.Skills) && view!.Visible, "K brought the skill pane back after the stat lines");
             outcomes.Add("stat hot spots in a pane mode");
         }
         // The pointer above the strip gives the window to the log; the toggle stays down (ML8).
         hover(new Vector2(40, 120), null);
         await frames(1); // the strip's parts follow the log's mode at the next frame; no GUI hover is read here
-        Require(!_messageLog.PaneMode && !view.Visible && _gameBar.IsOn(AreaBarButton.Skills), "the pointer above the strip gave the window to the log; Skills stays down");
+        Require(!_messageLog.PaneMode && !view!.Visible && _gameBar.IsOn(AreaBarButton.Skills), "the pointer above the strip gave the window to the log; Skills stays down");
         HotkeyKey(Key.K);
         await frames(3);
-        Require(!_gameBar.IsOn(AreaBarButton.Skills) && !view.Visible && !_messageLog.PaneMode, "K a second time put the pane away");
+        Require(!_gameBar.IsOn(AreaBarButton.Skills) && !view!.Visible && !_messageLog.PaneMode, "K a second time put the pane away");
         GD.Print($"ARC-UI-1113 native-smoke skill-pane PASS {string.Join("; ", outcomes)}");
     }
 

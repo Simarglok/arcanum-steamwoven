@@ -110,7 +110,7 @@ public partial class ViewerToolsApp
                 BeginConversation(template!.Speaker);
                 AreaSmokeFramesUntilConversation(); Require(ConversationOpen, "JOIN_NO_CONVERSATION " + _conversationNotice);
                 Require(party.ForceJoinParty(party.Version, template.Entity).Disposition != GameSessionDisposition.Rejected, "JOIN_REJECTED");
-                for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+                for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!._leave.EmitSignal(BaseButton.SignalName.Pressed);
                 Require(!ConversationOpen && _areaCompanions?.Companions.SingleOrDefault(c => c.Entity == template.Entity) is { Standing: CompanionStanding.Following }, "JOIN_NOT_FOLLOWING");
             }
             // ARC-RENDER-1355 (opt-in ARC_AREA_STREAM_LANDING=x,y): the walk starts from a world-map landing on that cell, as a report's did.

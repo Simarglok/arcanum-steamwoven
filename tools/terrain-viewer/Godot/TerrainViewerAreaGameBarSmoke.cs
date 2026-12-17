@@ -21,7 +21,7 @@ public partial class ViewerToolsApp
         var strip = panel.StripRectForSelfTest(AreaBarStrip.Top);
         foreach (var (shown, name) in new[] { (false, "before"), (true, "after") })
         {
-            panel.ClockShownForSelfTest = shown;
+            panel.SetClockShownForSelfTest(shown);
             await frames(3);
             var path = System.IO.Path.GetFullPath(capture) + $"-clock-{name}.png";
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
@@ -30,7 +30,7 @@ public partial class ViewerToolsApp
             if (top is null || top.SavePng(path) != Error.Ok) throw new InvalidOperationException("ARC-UI-1111 clock capture not saved: " + path);
             GD.Print($"ARC-UI-1111 clock capture {name} {top.GetWidth()}x{top.GetHeight()}");
         }
-        panel.ClockShownForSelfTest = true;
+        panel.SetClockShownForSelfTest(true);
         await frames(2);
     }
 
@@ -240,11 +240,11 @@ public partial class ViewerToolsApp
             // hover entry (silently), leaving it clears the entry, and the window refreshes an hour of game time after its last refresh.
             {
                 var clockSession = _areaSession!;
-                var (clockSlices, clockNeedle, clockMoonArt) = panel.ClockForSelfTest;
+                var (clockSlices, clockNeedle, clockMoonArt) = panel.ClockForSelfTest();
                 var clockFace = _gameClock.Face;
                 Require(clockFace is not null && clockSlices.Count is >= 1 and <= 3 && clockSlices.Sum(slice => slice.Width) == AreaClockLayout.WindowWidth && clockNeedle && clockMoonArt == clockFace.Value.MoonArt,
                     $"the clock window draws {clockSlices.Count} sky slices and the needle: face {clockFace}");
-                var clockRect = panel.ClockRectForSelfTest;
+                var clockRect = panel.ClockRectForSelfTest();
                 Require(Math.Abs(clockRect.Size.X - AreaClockLayout.WindowWidth * panel.Factor) < 0.5f && Math.Abs(clockRect.Size.Y - AreaClockLayout.WindowHeight * panel.Factor) < 0.5f
                     && Math.Abs(clockRect.Position.X - (panel.StripRectForSelfTest(AreaBarStrip.Top).Position.X + AreaClockLayout.WindowX * panel.Factor)) < 0.5f,
                     $"the clock window stands at (648, 5) of the strip, 128 x 30: {clockRect}");
@@ -267,9 +267,9 @@ public partial class ViewerToolsApp
                 _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
                 ClockDateOrderForSelfTest = AreaClockDateOrder.DayMonthYear;
                 _gameBarSoundsForSelfTest.Clear();
-                var clockAt = panel.ClockCentreForSelfTest;
+                var clockAt = panel.ClockCentreForSelfTest();
                 Move(clockAt);
-                Require(_gameBar.Hovered == AreaBarButton.Clock && panel.HoverTextForSelfTest == "", $"the pointer over the clock writes no name: hovered {_gameBar.Hovered}, text '{panel.HoverTextForSelfTest}'");
+                Require(_gameBar.Hovered == AreaBarButton.Clock && panel.HoverTextForSelfTest() == "", $"the pointer over the clock writes no name: hovered {_gameBar.Hovered}, text '{panel.HoverTextForSelfTest()}'");
                 var clockBefore = clockSession.QueryClockSnapshot();
                 SendButton(clockAt, true);
                 Require(_gameBar.Held == AreaBarButton.Clock && ClockLineForSelfTest is null, $"a press on the clock holds it and writes nothing yet: held={_gameBar.Held} hovered={_gameBar.Hovered} line='{ClockLineForSelfTest}'");
@@ -280,11 +280,11 @@ public partial class ViewerToolsApp
                     .Select(second => AreaClockText.Line(clockTexts.Text(AreaClockLayout.TimeMessage), clockTexts.Text(AreaClockLayout.DateMessage), second * 1000L,
                         clockAfter.ProfileBinding.StartYear, AreaClockDateOrder.DayMonthYear)).ToList();
                 Require(ClockLineForSelfTest is { } clockLine && clockLines.Contains(clockLine), $"the click wrote the time and date: '{ClockLineForSelfTest}' (expected one of {clockLines.Count} lines such as '{clockLines[0]}')");
-                Require(panel.HoverTextForSelfTest == ClockLineForSelfTest, $"the message window shows it: '{panel.HoverTextForSelfTest}'");
+                Require(panel.HoverTextForSelfTest() == ClockLineForSelfTest, $"the message window shows it: '{panel.HoverTextForSelfTest()}'");
                 Require(_gameBarSoundsForSelfTest.Count == 0, "the clock button is silent: " + Sounds());
                 GD.Print($"ARC-UI-1111 clock smoke line='{ClockLineForSelfTest}' face={clockFace} slices={string.Join(",", clockSlices.Select(slice => $"{slice.Piece}@{slice.SourceX}+{slice.Width}"))}");
                 Move(new Vector2(clockAt.X, panel.StripRectForSelfTest(AreaBarStrip.Top).End.Y + 40));
-                Require(_gameBar.Hovered is null && panel.HoverTextForSelfTest == "", "leaving the clock takes the entry away: '" + panel.HoverTextForSelfTest + "'");
+                Require(_gameBar.Hovered is null && panel.HoverTextForSelfTest() == "", "leaving the clock takes the entry away: '" + panel.HoverTextForSelfTest() + "'");
                 ClockDateOrderForSelfTest = null;
                 // The checks after this block run an hour of game time on. An hour of game time later the Clock event is due and the window refreshes once (a missed period is not replayed).
                 var clockRefreshes = _gameClock.Refreshes;
@@ -292,7 +292,7 @@ public partial class ViewerToolsApp
                 Require(clockJumped.Disposition == Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, "an hour of game time passes");
                 await Frames(2);
                 Require(_gameClock.Refreshes == clockRefreshes + 1 && _gameClock.Face!.Value.RefreshedAtMs >= clockFace!.Value.RefreshedAtMs + AreaClockLayout.RefreshMs
-                    && panel.ClockForSelfTest.MoonArt == _gameClock.Face.Value.MoonArt, $"the clock refreshed once after an hour: refreshes {_gameClock.Refreshes} (was {clockRefreshes}), face {_gameClock.Face}");
+                    && panel.ClockForSelfTest().MoonArt == _gameClock.Face.Value.MoonArt, $"the clock refreshed once after an hour: refreshes {_gameClock.Refreshes} (was {clockRefreshes}), face {_gameClock.Face}");
                 await CaptureClockTimesAsync(panel, clockSession, Frames);
             }
 
@@ -302,7 +302,7 @@ public partial class ViewerToolsApp
                 var xpSession = _areaSession!;
                 async Task<Image> XpShotAsync(bool shown)
                 {
-                    panel.ExperienceShownForSelfTest = shown;
+                    panel.SetExperienceShownForSelfTest(shown);
                     await Frames(3);
                     var shot = GetViewport().GetTexture().GetImage();
                     Require(shot is not null, "the viewport can be read back");
@@ -325,7 +325,7 @@ public partial class ViewerToolsApp
                     var view = xpSession.QueryHeroExperience();
                     Require(view is { Progress: not null }, $"the hero's progress toward the next level is known ({when})");
                     var expected = AreaExperienceStripLayout.Pieces(view!.Progress);
-                    var drawn = panel.ExperienceForSelfTest;
+                    var drawn = panel.ExperienceForSelfTest();
                     Require(drawn.Count == expected.Count && drawn.Select(d => d.Piece).SequenceEqual(expected), $"the strip draws {string.Join(",", expected)} at progress {view.Progress} ({when}), drew {drawn.Count}");
                     foreach (var (piece, width) in drawn)
                     {
@@ -334,7 +334,7 @@ public partial class ViewerToolsApp
                     }
                     // ARC-UI-3060: the remainder piece (art 772, no pack frame) is drawn by code under the HD option (three rows, whole device pixels), by its art otherwise.
                     var remainderDrawn = drawn.Any(d => d.Piece.Art == AreaThinBarCode.ExperienceArt);
-                    Require((panel.ExperienceCodeRectsForSelfTest > 0) == (remainderDrawn && AreaThinBarDraw.Active) && panel.ExperienceCodeRectsForSelfTest <= AreaThinBarCode.Height, $"the remainder piece is {(AreaThinBarDraw.Active ? "drawn by code" : "the art")} ({when}): {panel.ExperienceCodeRectsForSelfTest} rectangles, remainder {remainderDrawn}, HD {verifyHd}");
+                    Require((panel.ExperienceCodeRectsForSelfTest() > 0) == (remainderDrawn && AreaThinBarDraw.Active) && panel.ExperienceCodeRectsForSelfTest() <= AreaThinBarCode.Height, $"the remainder piece is {(AreaThinBarDraw.Active ? "drawn by code" : "the art")} ({when}): {panel.ExperienceCodeRectsForSelfTest()} rectangles, remainder {remainderDrawn}, HD {verifyHd}");
                 }
                 var xpStart = xpSession.QueryHeroExperience();
                 Require(xpStart is { Progress: not null, ToNextLevel: > 20 }, $"the hero's progress is known with a next level ahead: {xpStart}");
@@ -343,7 +343,7 @@ public partial class ViewerToolsApp
                 var xpHiddenAtStart = await XpShotAsync(false);
                 var xpZero = await XpShotAsync(true);
                 // A hero that starts a level has nothing to draw; one that starts with experience is checked by XpCheck alone.
-                if (xpStart.Progress == 0) Require(panel.ExperienceForSelfTest.Count == 0 && XpChanged(xpHiddenAtStart, xpZero) == 0, "the strip adds nothing at progress 0");
+                if (xpStart.Progress == 0) Require(panel.ExperienceForSelfTest().Count == 0 && XpChanged(xpHiddenAtStart, xpZero) == 0, "the strip adds nothing at progress 0");
                 string? xpCapture = System.Environment.GetEnvironmentVariable("ARC_AREA_BAR_CAPTURE") is { Length: > 0 } c ? System.IO.Path.GetFullPath(c) : null;
                 void XpSave(Image image, string name)
                 {
@@ -377,8 +377,8 @@ public partial class ViewerToolsApp
                     XpCheck("late in the step");
                     XpSave(await XpShotAsync(true), $"after-{xpNear.Progress}");
                 }
-                GD.Print($"ARC-UI-1365 experience strip PASS step={xpStep} half={xpHalf.Progress} pieces={string.Join(",", panel.ExperienceForSelfTest.Select(d => $"{d.Piece.Art}x{d.Width}"))}");
-                panel.ExperienceShownForSelfTest = true;
+                GD.Print($"ARC-UI-1365 experience strip PASS step={xpStep} half={xpHalf.Progress} pieces={string.Join(",", panel.ExperienceForSelfTest().Select(d => $"{d.Piece.Art}x{d.Width}"))}");
+                panel.SetExperienceShownForSelfTest(true);
                 await Frames(2);
             }
 
@@ -388,8 +388,8 @@ public partial class ViewerToolsApp
             var character = panel.ButtonCentreForSelfTest(AreaBarButton.Character);
             // ARC-UI-3902: the motion's enter runs inside the push, so the hover is read at once (the frames the ARC-UI-3108 wait ran were where the engine took it away).
             Move(character);
-            Require(panel.HoverTextForSelfTest == "Character Editor" && panel.FrameForSelfTest(AreaBarButton.Character) == 2,
-                $"hover: '{panel.HoverTextForSelfTest}' frame {panel.FrameForSelfTest(AreaBarButton.Character)}");
+            Require(panel.HoverTextForSelfTest() == "Character Editor" && panel.FrameForSelfTest(AreaBarButton.Character) == 2,
+                $"hover: '{panel.HoverTextForSelfTest()}' frame {panel.FrameForSelfTest(AreaBarButton.Character)}");
             using (var pointer = new BarSmokePointer(this, panel, AreaBarButton.Character))
             {
                 _gameBarSoundsForSelfTest.Clear();
@@ -408,7 +408,7 @@ public partial class ViewerToolsApp
             async Task SheetOnHud(string at)
             {
                 await Frames(3);
-                var window = _sheetPanel!.ArtViewForSelfTest!;
+                var window = _sheetPanel!._artView!;
                 var bottom = panel.StripRectForSelfTest(AreaBarStrip.Bottom);
                 var top = panel.StripRectForSelfTest(AreaBarStrip.Top);
                 var scale = window.Scale.X;
@@ -516,14 +516,14 @@ public partial class ViewerToolsApp
             }
             // The logbook laid out in the part the bars leave free, and its own close button is pressed with the bars shown.
             await Click(AreaBarButton.Logbook);
-            var book = _logbookPanel!.PanelRectForSelfTest;
+            var book = _logbookPanel!.PanelRectForSelfTest();
             Require(book.Position.Y >= AreaGameBarPanel.TopInset && book.End.Y <= GetViewport().GetVisibleRect().Size.Y - AreaGameBarPanel.BottomInset,
                 $"the logbook {book} lies between the strips");
             Move(book.GetCenter()); await Tap(book.GetCenter());
             Require(LogbookOpen && _gameBar.Hovered is null, "a press inside the window is the window's");
             // ARC-UI-098 (LB23), through the real pointer route with the player's art: the lens shows the round view of the hero, a tab's hover writes
             // its own message of logbk_ui.mes to the message window and leaving takes it away, and a left release in the lens closes the window.
-            var bookView = _logbookPanel.ArtViewForSelfTest;
+            var bookView = _logbookPanel!._artView;
             Require(_logbookPanel.ArtMode && bookView.Visible, "the logbook shows the original's book with the player's art");
             await Frames(2);
             Require(_logbookPanel.RoundViewShown && bookView.LensCut, "the lens shows the round view of the hero");
@@ -547,7 +547,7 @@ public partial class ViewerToolsApp
             }
             var questsTab = bookView.WindowPointForSelfTest(AreaLogbookArtLayout.Tabs[1].X + 5, AreaLogbookArtLayout.Tabs[1].Y + 5);
             Move(questsTab);
-            var tabHint = _logbookPanel.ViewForSelfTest!.HintFor(AreaLogbookTab.Quests);
+            var tabHint = _logbookPanel._view!.HintFor(AreaLogbookTab.Quests);
             Require(tabHint.Length > 0 && _messageLog.Shown is { Kind: AreaMessageKind.Hover } shownHint && shownHint.Title == tabHint, $"the quests tab's hint '{tabHint}' is in the message window");
             Move(bookView.WindowPointForSelfTest(300, 200));
             Require(_messageLog.Shown is not { Kind: AreaMessageKind.Hover }, "leaving the tab took the hint away");
@@ -768,7 +768,7 @@ public partial class ViewerToolsApp
             var clock = topStripClock;
             var before = _worldRouteClick;
             Move(clock);
-            Require(panel.HoverTextForSelfTest == "", "leaving the buttons cleared the hover name");
+            Require(panel.HoverTextForSelfTest() == "", "leaving the buttons cleared the hover name");
             await Tap(clock);
             Require(ReferenceEquals(before, _worldRouteClick), "the world took no press from the strip: " + _worldRouteClick);
             Require(_gameBarSoundsForSelfTest.All(sound => sound.Started), "every bar sound started: " + Sounds());

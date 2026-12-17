@@ -17,15 +17,15 @@ public partial class AreaSchematicsPanel : CanvasLayer
 {
     private PanelContainer _panel = null!;
     private Label _header = null!;
-    private RichTextLabel _body = null!;
-    private Label _message = null!;
+    internal RichTextLabel _body = null!;
+    internal Label _message = null!;
     private Button _learned = null!, _found = null!, _previous = null!, _next = null!, _assemble = null!, _close = null!;
     private readonly Button[] _disciplines = new Button[AreaSchematics.Disciplines];
     private readonly ButtonGroup _tabs = new() { AllowUnpress = false };
     private readonly ButtonGroup _disciplineGroup = new() { AllowUnpress = false };
-    private AreaSchematicsView? _view;
+    internal AreaSchematicsView? _view;
     private Func<int, string>? _names;
-    private AreaSchematicWindowView _artView = null!;
+    internal AreaSchematicWindowView _artView = null!;
     private AreaRoundView _roundView = null!;
 
     public event Action? CloseRequested;
@@ -42,14 +42,10 @@ public partial class AreaSchematicsPanel : CanvasLayer
     public bool ArtMode => !DiagnosticLook && _artView.ArtSet;
     /// <summary>PROJECT: shows the diagnostic layout although the art has read (the smoke's before-and-after capture); set before the next render.</summary>
     public bool DiagnosticLook { get; set; }
-    internal AreaSchematicWindowView ArtViewForSelfTest => _artView;
     internal bool RoundViewShown => _roundView.Visible;
     public AreaSchematicWindowView ArtView => _artView;
     public bool IsOpen => Visible;
     public AreaSchematicsView? View => _view;
-    internal AreaSchematicsView? ViewForSelfTest => _view;
-    internal string TextForSelfTest => _body.GetParsedText();
-    internal string MessageForSelfTest => _message.Text;
 
     public override void _Ready()
     {

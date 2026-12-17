@@ -92,7 +92,7 @@ public partial class ViewerToolsApp
             var paneButton = _spellBarView!.SpellCentreForSelfTest(spell);
             Require(paneButton is not null && _spellPane!.SpellButtonCentreForSelfTest(spell) is null, $"the strip, not the diagnostic pane, shows spell {spell}");
             Button(paneButton!.Value, MouseButton.Right, true);
-            Require(_hotkeyDrag is { Kind: HotkeyDragSourceKind.Spell } && view.GhostShownForSelfTest, "a right press on the pane's spell starts a drag with its icon");
+            Require(_hotkeyDrag is { Kind: HotkeyDragSourceKind.Spell } && view.GhostShownForSelfTest(), "a right press on the pane's spell starts a drag with its icon");
             Button(view.SlotCentreForSelfTest(2), MouseButton.Right, false);
             Require(_hotkeyDrag is null && session.QueryHotkeys().Entries[2] == HotkeyEntry.ForSpell(spell), "the release over slot 2 put the spell there: " + _hotkeyNotice);
             await Frames(1);
@@ -102,23 +102,23 @@ public partial class ViewerToolsApp
 
             // ARC-UI-035: entering slot 2 shows the spell's hint (college icon, name, willpower and cost lines, description); leaving takes it away.
             Hover(view.SlotCentreForSelfTest(2));
-            Require(!_messageLog.PaneMode && log.ShownKindForSelfTest == AreaMessageKind.SpellHint && log.IconForSelfTest == Arcanum.Presentation.Hud.HotkeyBarRules.CollegeIcon(spell / 5)
-                && log.DrawnTextsForSelfTest >= 3, $"entering slot 2 shows the spell's hint: {log.ShownKindForSelfTest} texts={log.DrawnTextsForSelfTest}");
+            Require(!_messageLog.PaneMode && log.ShownKindForSelfTest() == AreaMessageKind.SpellHint && log.IconForSelfTest() == Arcanum.Presentation.Hud.HotkeyBarRules.CollegeIcon(spell / 5)
+                && log.DrawnTextsForSelfTest() >= 3, $"entering slot 2 shows the spell's hint: {log.ShownKindForSelfTest()} texts={log.DrawnTextsForSelfTest()}");
             // ARC-DEV-060: a system pointer move (one parsed as the system's, off the bar) never reaches an automated run's GUI.
             var dropped = AutomatedPointerGate.Dropped;
             Godot.Input.ParseInputEvent(new InputEventMouseMotion { Position = away, GlobalPosition = away });
             Godot.Input.FlushBufferedEvents();
-            Require(AutomatedPointerGate.Dropped > dropped && log.ShownKindForSelfTest == AreaMessageKind.SpellHint, "a system pointer move kept slot 2's hint");
-            hovers.Add($"spell texts={log.DrawnTextsForSelfTest}");
+            Require(AutomatedPointerGate.Dropped > dropped && log.ShownKindForSelfTest() == AreaMessageKind.SpellHint, "a system pointer move kept slot 2's hint");
+            hovers.Add($"spell texts={log.DrawnTextsForSelfTest()}");
             Hover(away);
-            Require(log.ShownKindForSelfTest != AreaMessageKind.SpellHint, "leaving slot 2 takes the hint away");
+            Require(log.ShownKindForSelfTest() != AreaMessageKind.SpellHint, "leaving slot 2 takes the hint away");
             // A skill-bar button's entry: its skill's hint; in the spells pane's mode only its name, in the pane's text area.
             Require(session.AssignHotkey(session.Version, 4, HotkeyEntry.ForSkill(SkillBarButton.Prowling)).Disposition == GameSessionDisposition.Changed, "prowling goes on entry 4");
             await Frames(2);
             Hover(view.SlotCentreForSelfTest(4));
-            Require(log.ShownKindForSelfTest == AreaMessageKind.SkillHint && log.DrawnTextsForSelfTest >= 1 && log.IconForSelfTest == 444,
-                $"entering slot 4 shows the skill's hint: {log.ShownKindForSelfTest} texts={log.DrawnTextsForSelfTest}");
-            hovers.Add($"skill texts={log.DrawnTextsForSelfTest}");
+            Require(log.ShownKindForSelfTest() == AreaMessageKind.SkillHint && log.DrawnTextsForSelfTest() >= 1 && log.IconForSelfTest() == 444,
+                $"entering slot 4 shows the skill's hint: {log.ShownKindForSelfTest()} texts={log.DrawnTextsForSelfTest()}");
+            hovers.Add($"skill texts={log.DrawnTextsForSelfTest()}");
             Hover(away);
             ShowSpellPane();
             await Frames(3);
@@ -126,15 +126,15 @@ public partial class ViewerToolsApp
             // From the gap between slots 4 and 5: a move above the strip would give the window back to the log (ML8).
             Hover(view.SlotCentreForSelfTest(4), (view.SlotCentreForSelfTest(4) + view.SlotCentreForSelfTest(5)) / 2);
             Require(_messageLog.PaneMode, "the pane still holds the window");
-            Require(log.PaneNameForSelfTest == _gameBarContent!.Texts.SkillButtonName(0) && log.ShownKindForSelfTest is null,
-                $"in the spells mode only the name is written: '{log.PaneNameForSelfTest}'");
+            Require(log.PaneNameForSelfTest() == _gameBarContent!.Texts.SkillButtonName(0) && log.ShownKindForSelfTest() is null,
+                $"in the spells mode only the name is written: '{log.PaneNameForSelfTest()}'");
             // Leaving to the gap (inside the strip) keeps the name (0x550720 acts in the message mode only); hiding the pane takes it.
             var gap = (view.SlotCentreForSelfTest(4) + view.SlotCentreForSelfTest(5)) / 2;
             GetViewport().PushInput(new InputEventMouseMotion { Position = gap, GlobalPosition = gap });
-            Require(_messageLog.PaneMode && log.PaneNameForSelfTest.Length > 0, "leaving the slot in the pane mode keeps the name");
+            Require(_messageLog.PaneMode && log.PaneNameForSelfTest().Length > 0, "leaving the slot in the pane mode keeps the name");
             _spellPane.HidePane();
             await Frames(3);
-            Require(!_messageLog.PaneMode && log.PaneNameForSelfTest.Length == 0, "the pane's name goes with the pane");
+            Require(!_messageLog.PaneMode && log.PaneNameForSelfTest().Length == 0, "the pane's name goes with the pane");
             Hover(away);
             session.ClearHotkey(session.Version, 4);
 
@@ -258,7 +258,7 @@ public partial class ViewerToolsApp
             await Frames(1);
             Require(view.IconForSelfTest(6) == SpellArt(spell) && view.IconForSelfTest(2) is null, "the icon moved with it");
             await Drag(view.SlotCentreForSelfTest(6), new Vector2(40, 120));
-            Require(session.QueryHotkeys().Entries[6].IsEmpty && !view.GhostShownForSelfTest, "the drag off the bar emptied slot 6: " + _hotkeyNotice);
+            Require(session.QueryHotkeys().Entries[6].IsEmpty && !view.GhostShownForSelfTest(), "the drag off the bar emptied slot 6: " + _hotkeyNotice);
 
             // An item entry: its name stands in for the icon (not ready) and its count is printed.
             // A hero whose kit is all worn lends a worn piece other than the weapon for the check and wears it again after.
@@ -304,15 +304,15 @@ public partial class ViewerToolsApp
                 itemIcon = shown.Detail;
                 // ARC-UI-035: entering the item's slot draws its item window (its type icon and its name).
                 Hover(view.SlotCentreForSelfTest(3));
-                Require(log.ShownKindForSelfTest == AreaMessageKind.Item && log.IconForSelfTest is not null && log.DrawnTextsForSelfTest == ItemWindowTextsForSelfTest && ItemWindowLinesForSelfTest is { Weight.Length: > 0 },
-                    $"entering slot 3 draws the item window: {log.ShownKindForSelfTest} icon={log.IconForSelfTest is not null} texts={log.DrawnTextsForSelfTest}");
-                hovers.Add($"item colour={log.FirstTextColourForSelfTest.ToHtml(false)}");
+                Require(log.ShownKindForSelfTest() == AreaMessageKind.Item && log.IconForSelfTest() is not null && log.DrawnTextsForSelfTest() == ItemWindowTextsForSelfTest && ItemWindowLinesForSelfTest is { Weight.Length: > 0 },
+                    $"entering slot 3 draws the item window: {log.ShownKindForSelfTest()} icon={log.IconForSelfTest() is not null} texts={log.DrawnTextsForSelfTest()}");
+                hovers.Add($"item colour={log.FirstTextColourForSelfTest().ToHtml(false)}");
                 Hover(away);
-                Require(log.ShownKindForSelfTest != AreaMessageKind.Item, "leaving slot 3 takes the item window away");
+                Require(log.ShownKindForSelfTest() != AreaMessageKind.Item, "leaving slot 3 takes the item window away");
                 // ARC-UI-087 (HK15, 0x573630): an item entry dragged off the bar leaves its item on the game cursor and the entry empty.
                 await Drag(view.SlotCentreForSelfTest(3), new Vector2(40, 120));
                 var heldOff = GameCursorItemForSelfTest == item;
-                Require(session.QueryHotkeys().Entries[3].IsEmpty && !view.GhostShownForSelfTest && (heldOff || (_hotkeyNotice ?? "").Contains("not thrown", StringComparison.Ordinal)),
+                Require(session.QueryHotkeys().Entries[3].IsEmpty && !view.GhostShownForSelfTest() && (heldOff || (_hotkeyNotice ?? "").Contains("not thrown", StringComparison.Ordinal)),
                     $"the item entry dragged off the bar emptied it and put {item} on the cursor: {_hotkeyNotice}");
                 if (heldOff) PutBackGameCursorItem("smoke");
                 GD.Print($"ARC-UI-087 native-smoke hotkey-lift PASS item={item} held={heldOff} notice={_hotkeyNotice}");
@@ -328,7 +328,7 @@ public partial class ViewerToolsApp
             Require(view.RecentArtForSelfTest(0) == SpellArt(latest.Index), "the recent-action button shows the spell's icon");
             // ARC-UI-035: entering the recent-action button shows its spell's hint.
             Hover(view.RecentCentreForSelfTest(0));
-            Require(log.ShownKindForSelfTest == AreaMessageKind.SpellHint, "entering the recent action shows its hint: " + log.ShownKindForSelfTest);
+            Require(log.ShownKindForSelfTest() == AreaMessageKind.SpellHint, "entering the recent action shows its hint: " + log.ShownKindForSelfTest());
             hovers.Add("recent spell");
             Hover(away);
             _gameBarSoundsForSelfTest.Clear();

@@ -15,12 +15,9 @@ public sealed record AreaOrderLineLook(Texture2D? Background, AreaArtFontFace Fo
 /// </summary>
 public partial class AreaOrderLineView : Control
 {
-    private TextureRect _background = null!;
-    private TextLayer _text = null!;
+    internal TextureRect _background = null!;
+    internal TextLayer _text = null!;
     private AreaOrderLineLook? _look;
-
-    internal Texture2D? BackgroundForSelfTest => _background.Visible ? _background.Texture : null;
-    internal string TextForSelfTest => _text.Shown;
 
     public override void _Ready()
     {
@@ -62,7 +59,7 @@ public partial class AreaOrderLineView : Control
         _text.Set(_look?.Font, _text.Shown);
     }
 
-    private sealed partial class TextLayer : Control
+    internal sealed partial class TextLayer : Control
     {
         private AreaArtFontFace? _face;
         private string _shown = " ";

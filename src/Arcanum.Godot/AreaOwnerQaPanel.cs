@@ -11,15 +11,15 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class AreaOwnerQaPanel : CanvasLayer
 {
-    private PanelContainer _panel = null!;
+    internal PanelContainer _panel = null!;
     private Label _header = null!;
     private Label _hint = null!;
-    private Button _open = null!, _section = null!, _all = null!, _answered = null!;
-    private ItemList _list = null!;
-    private Label _detail = null!;
-    private TextEdit _note = null!;
-    private Label _notice = null!;
-    private Button _same = null!, _differs = null!, _cannot = null!, _reopen = null!, _next = null!, _send = null!, _close = null!;
+    internal Button _open = null!, _section = null!, _all = null!, _answered = null!;
+    internal ItemList _list = null!;
+    internal Label _detail = null!;
+    internal TextEdit _note = null!;
+    internal Label _notice = null!;
+    internal Button _same = null!, _differs = null!, _cannot = null!, _reopen = null!, _next = null!, _send = null!, _close = null!;
     private OwnerQaSession? _session;
     private IReadOnlyList<OwnerQaStep> _rows = [];
     public event Action<string>? MarkRequested;
@@ -33,19 +33,6 @@ public partial class AreaOwnerQaPanel : CanvasLayer
     public string Note => _note.Text;
     /// <summary>ARC-DEV-3835: the saved note the box was last prefilled with, "" when it was not.</summary>
     public string PrefilledNote { get; private set; } = "";
-    internal int RowCountForSelfTest => _list.ItemCount;
-    internal string RowTextForSelfTest(int index) => _list.GetItemText(index);
-    internal string NoticeForSelfTest => _notice.Text;
-    internal string DetailForSelfTest => _detail.Text;
-    internal Rect2 PanelRectForSelfTest => _panel.GetRect();
-    internal void SetNoteForSelfTest(string text) => _note.Text = text;
-    internal void ChooseRowForSelfTest(int index) => _list.EmitSignal(ItemList.SignalName.ItemSelected, (long)index);
-    internal void PressForSelfTest(string name)
-    {
-        var button = name switch { "same" => _same, "differs" => _differs, "cannot-test" => _cannot, "next" => _next, "send" => _send, "close" => _close,
-            "open" => _open, "section" => _section, "answered" => _answered, "reopen" => _reopen, _ => _all };
-        button.EmitSignal(BaseButton.SignalName.Pressed);
-    }
 
     public override void _Ready()
     {
@@ -191,12 +178,9 @@ public partial class AreaOwnerQaPanel : CanvasLayer
 /// and draws no original art.</summary>
 public partial class AreaOwnerQaPlate : CanvasLayer
 {
-    private PanelContainer _panel = null!;
-    private Label _label = null!;
+    internal PanelContainer _panel = null!;
+    internal Label _label = null!;
     public bool IsShown => _panel.Visible;
-    internal string TextForSelfTest => _label.Text;
-    internal Rect2 RectForSelfTest => _panel.GetRect();
-    internal Control.MouseFilterEnum MouseFilterForSelfTest => _panel.MouseFilter;
 
     public override void _Ready()
     {

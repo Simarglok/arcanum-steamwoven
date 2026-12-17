@@ -27,7 +27,6 @@ public partial class TerrainViewerApp
     private ulong _heldThrowNoticeAt;
     private const ulong HeldThrowNoticeMs = 8000;
     private protected SessionHeroThrowResult? _lastHeldThrowForSelfTest;
-    internal SessionHeroThrowResult? LastHeldThrowForSelfTest => _lastHeldThrowForSelfTest;
 
     /// <summary>
     /// The map drop with flag 4 of a held item of the own window (IW18; the use icon's for <c>OIF_USE_IS_THROW</c>, IW6): the lift's

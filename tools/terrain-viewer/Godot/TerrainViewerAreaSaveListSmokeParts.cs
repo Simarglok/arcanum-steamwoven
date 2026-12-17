@@ -25,13 +25,13 @@ public partial class ViewerToolsApp
             await check();
             return;
         }
-        var art = _saveListPanel!.ArtForSelfTest;
+        var art = _saveListPanel!._art;
         var mode = _saveList!.Mode;
         await HdSmokeFrames(2);
         await HdInterfaceForSmoke("save list " + mode, () => (art.ScreenPointForSelfTest(0, 0), art.ScreenPointForSelfTest(800, 600)), async _ =>
         {
-            require(art.TexturesForSelfTest.Count > 0, "the window holds its art");
-            foreach (var (number, frames) in art.TexturesForSelfTest)
+            require(art._art.Count > 0, "the window holds its art");
+            foreach (var (number, frames) in art._art)
                 require(frames.Length > 0 && frames.All(frame => frame is HdInterfaceTexture { IsHd: true }),
                     $"ARC-UI-115: save/load art {number}, {frames.Length} frames resolve HD");
             await check();
@@ -54,8 +54,8 @@ public partial class ViewerToolsApp
             SaveListCommand(() => { list.Select(auto); return AreaSaveCommand.Nothing; });
             SaveListCommand(() => list.RequestDelete());
             await frames(2);
-            require(panel.ArtNoticeForSelfTest == "the auto-save cannot be deleted" && panel.NoticeArtForSelfTest.Items.Count > 0 && !panel.DialogForSelfTest.Visible,
-                "a refusal's notice is art text in the message box: " + panel.ArtNoticeForSelfTest);
+            require(panel.ArtNoticeForSelfTest() == "the auto-save cannot be deleted" && panel._noticeArt.Items.Count > 0 && !panel._dialog.Visible,
+                "a refusal's notice is art text in the message box: " + panel.ArtNoticeForSelfTest());
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } capture)
             {
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -65,21 +65,21 @@ public partial class ViewerToolsApp
         // A question to ask: an overwrite of a listed save in the save window, a delete of a listed save that is not the auto-save in the load window.
         var saving = list.Mode == AreaSaveListMode.Save;
         var askable = rows.ToList().FindIndex(row => row.Entry is { } entry && (saving || !entry.IsAuto));
-        GD.Print($"ARC-UI-2968 save list art texts mode={list.Mode} rows={rows.Count} auto={auto} askable={askable} dialogArt={panel.DialogForSelfTest.HasArt}");
+        GD.Print($"ARC-UI-2968 save list art texts mode={list.Mode} rows={rows.Count} auto={auto} askable={askable} dialogArt={panel._dialog.HasArt}");
         if (askable >= 0)
         {
             var (prompt, word) = saving ? (AreaSavePrompt.ConfirmOverwrite, "Overwrite") : (AreaSavePrompt.ConfirmDelete, "Delete");
             SaveListCommand(() => { list.Select(askable); return AreaSaveCommand.Nothing; });
             SaveListCommand(() => saving ? list.Confirm() : list.RequestDelete());
             await frames(2);
-            var asked = panel.DialogForSelfTest.TextForSelfTest;
-            require(list.Prompt == prompt && (panel.DialogForSelfTest.HasArt
-                ? panel.DialogForSelfTest.Visible && asked.StartsWith(word, StringComparison.Ordinal) && panel.NoticeArtForSelfTest.Text.Length == 0
-                : panel.NoticeArtForSelfTest.Text.StartsWith(word, StringComparison.Ordinal)),
+            var asked = panel._dialog.TextForSelfTest();
+            require(list.Prompt == prompt && (panel._dialog.HasArt
+                ? panel._dialog.Visible && asked.StartsWith(word, StringComparison.Ordinal) && panel._noticeArt.Text.Length == 0
+                : panel._noticeArt.Text.StartsWith(word, StringComparison.Ordinal)),
                 "the question is the original's dialog box: " + asked);
             SaveListCommand(() => list.Answer(false));
             await frames(2);
-            require(list.Prompt == AreaSavePrompt.None && !panel.DialogForSelfTest.Visible && panel.NoticeArtForSelfTest.Text.Length == 0, "No closes the question box");
+            require(list.Prompt == AreaSavePrompt.None && !panel._dialog.Visible && panel._noticeArt.Text.Length == 0, "No closes the question box");
         }
         if (kept >= 0) SaveListCommand(() => { list.Select(kept); return AreaSaveCommand.Nothing; });
         await frames(1);
@@ -96,18 +96,18 @@ public partial class ViewerToolsApp
             }
         }
         var panel = _saveListPanel!;
-        var art = panel.ArtForSelfTest;
+        var art = panel._art;
         var list = _saveList!;
         require(panel.ArtMode && _saveListArtContent is { ArtReady: true }, "the save window shows the game's art: " + _saveListArtContent?.Detail);
-        var shown = art.ShownRowsForSelfTest;
+        var shown = art.ShownRowsForSelfTest();
         var font = _saveListArtContent!.Font!;
-        var expected = list.Rows().Skip(art.TopForSelfTest).Take(AreaSaveListArtLayout.ShownRows)
+        var expected = list.Rows().Skip(art._top).Take(AreaSaveListArtLayout.ShownRows)
             .Select(row => AreaSaveListArtLayout.Fit(font, row.Entry?.DisplayDescription ?? panel.NewSaveRow(list.Description), AreaSaveListArtLayout.Row(0).Width)).ToArray();
         require(shown.Count > 0 && shown.SequenceEqual(expected), $"the rows show the descriptions: {string.Join(" | ", shown)}");
-        require(panel.HintForSelfTest.Length == 0, "ARC-UI-3503: the message box is blank with nothing under the pointer: " + panel.HintForSelfTest);
-        require(list.Selected < 0 || (list.Selected >= art.TopForSelfTest && list.Selected < art.TopForSelfTest + AreaSaveListArtLayout.ShownRows), "the selected row is shown");
+        require(panel.HintForSelfTest().Length == 0, "ARC-UI-3503: the message box is blank with nothing under the pointer: " + panel.HintForSelfTest());
+        require(list.Selected < 0 || (list.Selected >= art._top && list.Selected < art._top + AreaSaveListArtLayout.ShownRows), "the selected row is shown");
         await SaveListArtTextsForSmoke(require, Frames);
-        require(list.SelectedEntry is not null || art.InfoTextsForSelfTest.Count == 0, "ARC-UI-067: with no save selected the preview shows no info");
+        require(list.SelectedEntry is not null || art.InfoTextsForSelfTest().Count == 0, "ARC-UI-067: with no save selected the preview shows no info");
         await Frames(2);
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } capture)
         {
@@ -127,12 +127,12 @@ public partial class ViewerToolsApp
             "the pointer over the confirm button lights it: " + art.FrameForSelfTest(AreaSaveListArtButton.Confirm));
         // ARC-UI-3503 (MW33): and posts its hint under the title; the toggle's hint too.
         var hintTexts = SaveMessageTexts();
-        require(panel.HintForSelfTest == hintTexts.Original(AreaMainMenuTexts.ButtonHintTitle) + "\n" + hintTexts.Original(AreaSaveListArtLayout.Hint(AreaSaveListArtButton.Confirm, list.Mode)),
-            "ARC-UI-3503: the confirm button's hint: " + panel.HintForSelfTest.Replace('\n', '|'));
+        require(panel.HintForSelfTest() == hintTexts.Original(AreaMainMenuTexts.ButtonHintTitle) + "\n" + hintTexts.Original(AreaSaveListArtLayout.Hint(AreaSaveListArtButton.Confirm, list.Mode)),
+            "ARC-UI-3503: the confirm button's hint: " + panel.HintForSelfTest().Replace('\n', '|'));
         var toggleAt = art.ScreenPointForSelfTest(AreaSaveListArtLayout.Toggle.X + 16, AreaSaveListArtLayout.Toggle.Y + 16);
         Motion(toggleAt);
-        require(panel.HintForSelfTest.EndsWith("\n" + hintTexts.Original(AreaSaveListArtLayout.ToggleHint), StringComparison.Ordinal),
-            "ARC-UI-3503: the info toggle's hint: " + panel.HintForSelfTest.Replace('\n', '|'));
+        require(panel.HintForSelfTest().EndsWith("\n" + hintTexts.Original(AreaSaveListArtLayout.ToggleHint), StringComparison.Ordinal),
+            "ARC-UI-3503: the info toggle's hint: " + panel.HintForSelfTest().Replace('\n', '|'));
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is { Length: > 0 } hintCapture)
         {
             Motion(away);
@@ -187,7 +187,7 @@ public partial class ViewerToolsApp
         Motion(away);
         await Frames(1);
         GD.Print("ARC-UI-062 native-smoke save window art PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-            Mode = list.Mode.ToString(), _saveListArtContent!.Detail, Rows = shown, Top = art.TopForSelfTest, list.Selected }));
+            Mode = list.Mode.ToString(), _saveListArtContent!.Detail, Rows = shown, Top = art._top, list.Selected }));
     }
 
     /// <summary>ARC-UI-067: the smokes' info display part on a selected save with details: its texts at the exe's places (MW24) and
@@ -198,16 +198,16 @@ public partial class ViewerToolsApp
 
     private async Task SaveInfoForSmokeCore(Action<bool, string> require, Func<Vector2, Task> click)
     {
-        var art = _saveListPanel!.ArtForSelfTest;
+        var art = _saveListPanel!._art;
         var content = _saveListArtContent!;
         var entry = _saveList!.SelectedEntry;
         var info = entry is null ? null : AreaSaveListArtLayout.Info(entry, content.StoryTexts);
         require(info is not null, $"the selected save has details: {entry?.Name} {entry?.Details}");
         var order = AreaSaveListArtLayout.DateOrder(System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern);
         var expected = AreaSaveListArtLayout.InfoTexts(content.Font!, info!, content.Messages, order);
-        string Shown() => string.Join(" | ", art.InfoTextsForSelfTest.Select(text => $"{text.Text}@{text.X},{text.Y}"));
-        require(art.InfoShownForSelfTest && art.InfoTextsForSelfTest.SequenceEqual(expected), "the info texts show at the exe's places: " + Shown());
-        require(info!.Portrait > 0 && art.PortraitDrawnForSelfTest, $"the save's portrait {info.Portrait} is drawn");
+        string Shown() => string.Join(" | ", art.InfoTextsForSelfTest().Select(text => $"{text.Text}@{text.X},{text.Y}"));
+        require(art._infoShown && art.InfoTextsForSelfTest().SequenceEqual(expected), "the info texts show at the exe's places: " + Shown());
+        require(info!.Portrait > 0 && art.PortraitDrawnForSelfTest(), $"the save's portrait {info.Portrait} is drawn");
         for (var i = 0; i < 2; i++)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -219,11 +219,11 @@ public partial class ViewerToolsApp
         }
         var toggle = art.ScreenPointForSelfTest(AreaSaveListArtLayout.Toggle.X + 16, AreaSaveListArtLayout.Toggle.Y + 16);
         await click(toggle);
-        require(!art.InfoShownForSelfTest && art.ToggleFrameForSelfTest == 1 && art.InfoTextsForSelfTest.Count == 0,
-            $"a click on the toggle hid the info, the button down: frame {art.ToggleFrameForSelfTest} texts {Shown()}");
+        require(!art._infoShown && art.ToggleFrameForSelfTest() == 1 && art.InfoTextsForSelfTest().Count == 0,
+            $"a click on the toggle hid the info, the button down: frame {art.ToggleFrameForSelfTest()} texts {Shown()}");
         await click(toggle);
-        require(art.InfoShownForSelfTest && art.ToggleFrameForSelfTest == 0 && art.InfoTextsForSelfTest.SequenceEqual(expected),
-            $"the next click showed it again, the button up: frame {art.ToggleFrameForSelfTest}");
+        require(art._infoShown && art.ToggleFrameForSelfTest() == 0 && art.InfoTextsForSelfTest().SequenceEqual(expected),
+            $"the next click showed it again, the button up: frame {art.ToggleFrameForSelfTest()}");
         GD.Print("ARC-UI-067 native-smoke save info PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             entry!.Name, info.Portrait, Story = info.StoryText, Order = order.ToString(), Texts = expected.Select(text => $"{text.Text}@{text.X},{text.Y}") }));
     }

@@ -295,12 +295,12 @@ public static partial class TerrainViewerSelfTest
                     $"main-menu art covers opposite corners at {size}");
                 var centre = menu.ButtonCentreForSelfTest(0)!.Value;
                 viewport.PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre }, inLocalCoords: true);
-                require(menu.HoveredForSelfTest == 0, $"main-menu hover at {size}");
+                require(menu._hovered == 0, $"main-menu hover at {size}");
                 clicked = -1;
                 foreach (var down in new[] { true, false })
                     viewport.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down,
                         Position = centre, GlobalPosition = centre, ButtonMask = down ? MouseButtonMask.Left : 0 }, inLocalCoords: true);
-                require(clicked == 0 && menu.LabelsForSelfTest.SequenceEqual(["Back"]), $"main-menu click opens the sub-menu at {size}");
+                require(clicked == 0 && menu.LabelsForSelfTest().SequenceEqual(["Back"]), $"main-menu click opens the sub-menu at {size}");
                 // ARC-DEV-344: the single-player window, drawn after the click, takes the same wide plate on the same transform.
                 require(menu.Scale.IsEqualApprox(new(factor, factor)) && menu.Position.IsEqualApprox(expectedPosition),
                     $"single-player menu keeps the wide plate transform at {size}");
@@ -325,7 +325,7 @@ public static partial class TerrainViewerSelfTest
                     var plan = SteamwovenColumnMenu.Plan(size.X, size.Y, SteamwovenHud.Options);
                     require(plan is not null, $"the Steamwoven layout has a plan at {size}");
                     menu.Render(AreaMenuWindow.Main, ["One"], 0);
-                    require(menu.WidePlateForSelfTest && menu.Position.IsEqualApprox(new(plan!.Zone.X, plan.Zone.Y)) && Mathf.IsEqualApprox(menu.Scale.X, (float)plan.Factor),
+                    require(menu.WidePlateForSelfTest() && menu.Position.IsEqualApprox(new(plan!.Zone.X, plan.Zone.Y)) && Mathf.IsEqualApprox(menu.Scale.X, (float)plan.Factor),
                         $"Steamwoven main menu draws the wide plate on the plan's zone at {size}");
                     await host.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     using var layoutCapture = viewport.GetTexture().GetImage();
@@ -336,7 +336,7 @@ public static partial class TerrainViewerSelfTest
             }
             InterfaceHd.Configure(pack, false);
             menu.Render(AreaMenuWindow.Main, ["One"], 0);
-            require(!menu.WidePlateForSelfTest, "HD interface off keeps the original's 4:3 art");
+            require(!menu.WidePlateForSelfTest(), "HD interface off keeps the original's 4:3 art");
             require(menu.Scale == Vector2.One, "main menu keeps whole scale with HD interface off");
             menu.Render(AreaMenuWindow.SinglePlayer, ["One"], 0);
             require(menu.Scale == Vector2.One, "single-player menu keeps whole scale with HD interface off");

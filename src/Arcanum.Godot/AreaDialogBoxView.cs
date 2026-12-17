@@ -15,11 +15,11 @@ public sealed record AreaDialogBoxArt(Texture2D Background, IReadOnlyDictionary<
 /// </summary>
 public partial class AreaDialogBoxView : Control
 {
-    private AreaDialogBoxArt? _art;
+    internal AreaDialogBoxArt? _art;
     private AreaDialogBoxKind _kind = AreaDialogBoxKind.YesNo;
-    private string _text = "";
-    private IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>> _lines = [];
-    private IReadOnlyList<(int Art, bool Yes, int X, int Y)> _buttons = [];
+    internal string _text = "";
+    internal IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>> _lines = [];
+    internal IReadOnlyList<(int Art, bool Yes, int X, int Y)> _buttons = [];
     // _hovered is the button under the pointer, _pressed the one held (-1 none).
     private int _hovered = -1, _pressed = -1;
 
@@ -27,13 +27,6 @@ public partial class AreaDialogBoxView : Control
     public event Action<bool>? AnswerRequested;
 
     public bool HasArt => _art is not null;
-    internal string TextForSelfTest => Visible ? _text : "";
-    internal int LinesForSelfTest => Visible ? _lines.Count : 0;
-    /// <summary>The window position of a button's centre (true: yes), or null.</summary>
-    internal Vector2? ButtonCentreForSelfTest(bool yes) => Visible && _art is { } art && Index(yes) is var index and >= 0
-        ? GetGlobalTransform() * new Vector2(_buttons[index].X + ButtonSize(art, index).X / 2f, _buttons[index].Y + ButtonSize(art, index).Y / 2f) : null;
-    /// <summary>The frame a button shows now (-1 none).</summary>
-    internal int ButtonFrameForSelfTest(bool yes) => Visible && _art is { } art && Index(yes) is var index and >= 0 ? Frame(index, art.Buttons[_buttons[index].Art].Count) : -1;
 
     public override void _Ready()
     {
@@ -54,10 +47,7 @@ public partial class AreaDialogBoxView : Control
     }
 
     // ARC-UI-3347: the accept and cancel buttons of the kit, through the round-part layer.
-    private readonly AreaKitRoundPartsLayer _rings = new();
-
-    /// <summary>ARC-UI-3347: the buttons the last redraw drew from the kit, for the self-test.</summary>
-    internal IReadOnlyList<int> RingsShownForSelfTest => _rings.ShownForSelfTest;
+    internal readonly AreaKitRoundPartsLayer _rings = new();
 
     public void SetArt(AreaDialogBoxArt art)
     {
@@ -91,14 +81,6 @@ public partial class AreaDialogBoxView : Control
         if (IsVisibleInTree() && Math.Abs(DeviceScale() - _drawnScale) >= 0.0005f) QueueRedraw();
     }
 
-    /// <summary>ARC-UI-1819: the textures of the box (the background 822, then the frames of the buttons it shows) with their art numbers, for the native smoke.</summary>
-    internal IReadOnlyList<(int Art, HdInterfaceTexture Texture)> TexturesForSelfTest() => _art is not { } art ? [] :
-    [
-        .. new[] { (AreaDialogBoxLayout.BackgroundArt, art.Background) }.Concat(_buttons.Select(button => button.Art).Distinct()
-            .SelectMany(number => art.Buttons[number].Select(frame => (number, frame)))).Where(pair => pair.Item2 is HdInterfaceTexture)
-            .Select(pair => (pair.Item1, (HdInterfaceTexture)pair.Item2)),
-    ];
-
     /// <summary>Shows the box with <paramref name="text"/> (a line feed starts a new line) at its window point of the screen.</summary>
     public void Show(string text, AreaDialogBoxKind kind, (int X, int Y) point)
     {
@@ -115,16 +97,16 @@ public partial class AreaDialogBoxView : Control
 
     public void Close() { Visible = false; _hovered = -1; _pressed = -1; }
 
-    private int Index(bool yes)
+    internal int Index(bool yes)
     {
         for (var i = 0; i < _buttons.Count; i++) if (_buttons[i].Yes == yes) return i;
         return -1;
     }
 
-    private Vector2 ButtonSize(AreaDialogBoxArt art, int index) => art.Buttons[_buttons[index].Art][0].GetSize();
+    internal Vector2 ButtonSize(AreaDialogBoxArt art, int index) => art.Buttons[_buttons[index].Art][0].GetSize();
 
     /// <summary>GB4: down while held with the pointer over it, lit under the pointer when none is held, idle otherwise.</summary>
-    private int Frame(int index, int frames) => AreaGameBarLayout.Frame(
+    internal int Frame(int index, int frames) => AreaGameBarLayout.Frame(
         _pressed == index && _hovered == index ? AreaBarButtonLook.Down
         : _pressed < 0 && _hovered == index ? AreaBarButtonLook.Hovered : AreaBarButtonLook.Idle, frames);
 

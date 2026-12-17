@@ -76,14 +76,14 @@ public partial class ViewerToolsApp
             InventoryKey(Key.W);
             Require(WorldMapOpen && WorldModal && _worldMap is not null, "W opened the world map: " + _worldMapStatus);
             // ARC-DEV-050: the area list and Teleport exist only in debug mode.
-            Require(_worldMapPanel!.DebugControlsShownForSelfTest == DebugMode, $"area list and teleport shown={_worldMapPanel.DebugControlsShownForSelfTest} debugMode={DebugMode}");
+            Require(_worldMapPanel!.DebugControlsShownForSelfTest() == DebugMode, $"area list and teleport shown={_worldMapPanel!.DebugControlsShownForSelfTest()} debugMode={DebugMode}");
             var map = _worldMap!;
             // ARC-UI-073: with the game's art read (and no debug mode) the window shows the original look: centred on the party, scrolled by
             // the compass' and the arrows' steps, clamped to the picture.
             Require(DebugMode || artLook is not null, "the world-map art read from the installed game");
             if (!DebugMode && artLook is not null)
             {
-                var artView = _worldMapPanel.ArtView;
+                var artView = _worldMapPanel!.ArtView;
                 Require(_worldMapPanel.ArtMode && artView.Visible, "the window shows the original look");
                 // ARC-UI-2993: the checks below are the 1:1 window units' ones (the original look, HD off); the HD option's picture scale has its own step after them.
                 artView.SetPixelsPerUnitForSelfTest(1);
@@ -109,7 +109,7 @@ public partial class ViewerToolsApp
                     Require(artView.Offset == AreaWorldMapArtLayout.CentreOn(map.Position.X, map.Position.Y, scaledMax, scale), $"HD scale {scale}: Home centres on the party: {artView.Offset}");
                     var partyAt = AreaWorldMapArtLayout.ToWindow(map.Position.X, map.Position.Y, artView.Offset, scale);
                     artView.PointerForSelfTest(new Vector2((float)(partyAt.X + .5 / scale), (float)(partyAt.Y + .5 / scale)));
-                    Require(artView.ReadoutForSelfTest == AreaWorldMapArtLayout.Readouts(map.Position.X, map.Position.Y, data.Width, artLook!.Content.Offsets.Longitude, artLook.Content.Offsets.Latitude),
+                    Require(artView.ReadoutForSelfTest() == AreaWorldMapArtLayout.Readouts(map.Position.X, map.Position.Y, data.Width, artLook!.Content.Offsets.Longitude, artLook.Content.Offsets.Latitude),
                         $"HD scale {scale}: the pointer over the party's pixel reads its sector");
                     for (var i = 0; i < 200; i++) artView.ScrollBy(7, AreaWorldMapArtLayout.CompassStep);
                     Require(artView.Offset == (0, 0), $"HD scale {scale}: scrolling clamps at the north-west corner");
@@ -207,7 +207,7 @@ public partial class ViewerToolsApp
             // The farthest placed area: its straight route meets mountains or water it cannot pass around.
             var far = byDistance.Last(a => data.TravelAreas[a].Radius > 0 && data.TravelAreas[a].Location != default);
             WorldMapWaypoint(() => map.AddArea(far), $"area {far}");
-            Require(map.Waypoints.Count == 0 && _worldMapPanel!.MessageForSelfTest.Contains("601", StringComparison.Ordinal), $"far area {far} refused: {_worldMapPanel!.MessageForSelfTest}");
+            Require(map.Waypoints.Count == 0 && _worldMapPanel!.MessageForSelfTest().Contains("601", StringComparison.Ordinal), $"far area {far} refused: {_worldMapPanel!.MessageForSelfTest()}");
             var target = 0;
             // An area of negative radius is never discovered by travel (WT3): the target is one that can be. An unknown target is preferred (the journey then discovers it).
             // A click within 320 tiles of a KNOWN area snaps onto that area's location (WT4, 0x4CB2A0), and a segment whose end snaps back onto the start's own sector plans no route (601);
@@ -222,7 +222,7 @@ public partial class ViewerToolsApp
             }
             Require(target > 0, $"no area plans from here {map.Position}; known {string.Join(",", session.QueryKnownAreas())}; refused {string.Join(" ", refused.Take(12))}");
             RenderWorldMap(null);
-            if (!DebugMode && _worldMapPanel.ArtMode)
+            if (!DebugMode && _worldMapPanel!.ArtMode)
             {
             // ARC-UI-083: a marker for each known area; the pointer over one shows its description and the readouts; Z and the buttons switch the kind.
                 // A new game knows no area: one that is neither the target nor the far one is found now, as a journey's step finds one (WM11).
@@ -234,11 +234,11 @@ public partial class ViewerToolsApp
                 var known = knownAtOpen.Concat(Enumerable.Range(1, data.TravelAreas.Count - 1).Where(a => session.IsAreaKnown(a) && !knownAtOpen.Contains(a))).ToArray();
                 var artView = _worldMapPanel.ArtView;
                 var max = AreaWorldMapArtLayout.MaxOffset(data.Width, data.Width);
-                Require(artView.MarkersForSelfTest.SequenceEqual(known), $"a marker for each known area, the last first (then the later ones): {string.Join(",", artView.MarkersForSelfTest)} vs {string.Join(",", known)}");
+                Require(artView.MarkersForSelfTest().SequenceEqual(known), $"a marker for each known area, the last first (then the later ones): {string.Join(",", artView.MarkersForSelfTest())} vs {string.Join(",", known)}");
                 var descriptions = new List<string?>();
                 void Collect(string? text) => descriptions.Add(text);
                 _worldMapPanel.DescriptionRequested += Collect;
-                var marked = artView.MarkersForSelfTest[0];
+                var marked = artView.MarkersForSelfTest()[0];
                 var markedPixel = WorldTravelGeometry.Pixel(data.TravelAreas[marked].Location, data.Width);
                 artView.SetOffsetForSelfTest(AreaWorldMapArtLayout.CentreOn(markedPixel.X, markedPixel.Y, max));
                 var at = AreaWorldMapArtLayout.ToWindow(markedPixel.X, markedPixel.Y, artView.Offset);
@@ -248,11 +248,11 @@ public partial class ViewerToolsApp
                 void Written(string? text, string what)
                 {
                     var view = _gameBarPanel!.MessageLog;
-                    Require(view.ShownKindForSelfTest == AreaMessageKind.Name && view.ShownTextForSelfTest == text && view.DrawnTextsForSelfTest == 1
-                        && view.IconForSelfTest is null, $"{what}: {view.ShownKindForSelfTest} '{view.ShownTextForSelfTest}' icon {view.IconForSelfTest}");
+                    Require(view.ShownKindForSelfTest() == AreaMessageKind.Name && view.ShownTextForSelfTest() == text && view.DrawnTextsForSelfTest() == 1
+                        && view.IconForSelfTest() is null, $"{what}: {view.ShownKindForSelfTest()} '{view.ShownTextForSelfTest()}' icon {view.IconForSelfTest()}");
                 }
                 Written(descriptions[0], "the marker's description");
-                var (west, south) = artView.ReadoutForSelfTest!.Value;
+                var (west, south) = artView.ReadoutForSelfTest()!.Value;
                 var expectedReadouts = AreaWorldMapArtLayout.Readouts(markedPixel.X, markedPixel.Y, data.Width, artLook!.Content.Offsets.Longitude, artLook.Content.Offsets.Latitude);
                 Require((west, south) == expectedReadouts, $"the readouts name the sector: {west} / {south}");
                 artView.PointerForSelfTest(new Vector2(at.X + 60, at.Y + 60));
@@ -303,16 +303,16 @@ public partial class ViewerToolsApp
                 await Shot(shot is null ? null : System.IO.Path.ChangeExtension(shot, ".continent.png"));
                 _worldMapPanel.ToggleKind();
                 Require(artView.Kind == AreaWorldMapKind.Map && artView.Offset == mapOffset, "Z again shows the map view where it was left");
-                GD.Print("ARC-UI-083 native-smoke worldmap-names PASS probe=" + probe + " markers=" + artView.MarkersForSelfTest.Count);
+                GD.Print("ARC-UI-083 native-smoke worldmap-names PASS probe=" + probe + " markers=" + artView.MarkersForSelfTest().Count);
 
                 // ARC-UI-085: the waypoint list as the original handles it (WM95–WM104): a press on a waypoint selects it, disarms and starts the drag; the drag scrolls
                 // the view near its edge and never moves the waypoint; the left release re-arms; a right release removes the selected waypoint.
-                Require(map.Waypoints.Count == 1 && map.Selected == 0 && artView.ArmedForSelfTest && !artView.DraggingForSelfTest, $"one waypoint, selected, armed: {map.Waypoints.Count} {map.Selected}");
+                Require(map.Waypoints.Count == 1 && map.Selected == 0 && artView._armed && !artView._dragging, $"one waypoint, selected, armed: {map.Waypoints.Count} {map.Selected}");
                 var clicked = map.Waypoints[0].Pixel;
                 artView.SetOffsetForSelfTest(AreaWorldMapArtLayout.CentreOn(clicked.X, clicked.Y, max));
                 var pressAt = AreaWorldMapArtLayout.ToWindow(clicked.X, clicked.Y, artView.Offset);
                 artView.LeftForSelfTest(new Vector2(pressAt.X, pressAt.Y), true);
-                Require(map.Waypoints.Count == 1 && !artView.ArmedForSelfTest && artView.DraggingForSelfTest, "a press on the waypoint selects it, disarms and starts the drag");
+                Require(map.Waypoints.Count == 1 && !artView._armed && artView._dragging, "a press on the waypoint selects it, disarms and starts the drag");
                 artView.LeftForSelfTest(new Vector2(pressAt.X, pressAt.Y), true);
                 Require(map.Waypoints.Count == 1, "a second press while disarmed adds nothing");
                 var dragFrom = artView.Offset;
@@ -323,7 +323,7 @@ public partial class ViewerToolsApp
                 Require(artView.Offset.X == Math.Max(0, dragFrom.X - AreaWorldMapArtLayout.DragStep), "the middle of the view does not scroll");
                 Require(map.Waypoints[0].Pixel == clicked, "the drag does not move the waypoint");
                 artView.LeftForSelfTest(new Vector2(pressAt.X, pressAt.Y), false);
-                Require(artView.ArmedForSelfTest && !artView.DraggingForSelfTest && map.Waypoints.Count == 1, "the release re-arms and ends the drag");
+                Require(artView._armed && !artView._dragging && map.Waypoints.Count == 1, "the release re-arms and ends the drag");
                 artView.RightReleaseForSelfTest();
                 Require(map.Waypoints.Count == 0 && map.Selected == -1, "a right release removes the selected waypoint");
                 RenderWorldMap(null);
@@ -354,7 +354,7 @@ public partial class ViewerToolsApp
                                 : new Vector2(AreaWorldMapArtLayout.Zoomed.X + AreaWorldMapArtLayout.Zoomed.Width / 2 + dx, AreaWorldMapArtLayout.Zoomed.Y + AreaWorldMapArtLayout.Zoomed.Height / 2 + dy);
                             var pixel = kind == AreaWorldMapKind.Map ? AreaWorldMapArtLayout.ToPicture(point.X, point.Y, artView.Offset) : AreaWorldMapArtLayout.ZoomedToPicture(point.X, point.Y, data.Width);
                             if (pixel is not { } found) continue;
-                            var near = artView.MarkersForSelfTest.Any(area => WorldTravelGeometry.Pixel(data.TravelAreas[area].Location, data.Width) is var m
+                            var near = artView.MarkersForSelfTest().Any(area => WorldTravelGeometry.Pixel(data.TravelAreas[area].Location, data.Width) is var m
                                 && Math.Abs(m.X - found.X) <= half + 2 && Math.Abs(m.Y - found.Y) <= half + 2);
                             if (!near) return point;
                         }
@@ -370,10 +370,10 @@ public partial class ViewerToolsApp
                         Require(panel.QuillActive && map.Selected == -1 && map.Waypoints.Count == waypoints, $"{kind}: Q entered the quill, cleared the selection and kept the waypoints");
                         var spot = ClearPoint(kind);
                         artView.LeftForSelfTest(spot, true); artView.LeftForSelfTest(spot, false);
-                        Require(panel.EditingNote && artView.NoteEditIndexForSelfTest == -1 && map.Waypoints.Count == waypoints && artView.Kind == kind, $"{kind}: a quill press on empty ground opens a new note's text entry (no waypoint added, no zoom): available={panel.NoteEntryAvailable?.Invoke()} bars={_gameBarPanel is { Visible: true }} font={_worldMapArtLook?.Font is not null} art200={Art(MapNoteEntry.BackgroundArt) is { Length: > 0 }} message=\"{artView.MessageForSelfTest}\"");
+                        Require(panel.EditingNote && artView._editIndex == -1 && map.Waypoints.Count == waypoints && artView.Kind == kind, $"{kind}: a quill press on empty ground opens a new note's text entry (no waypoint added, no zoom): available={panel.NoteEntryAvailable?.Invoke()} bars={_gameBarPanel is { Visible: true }} font={_worldMapArtLook?.Font is not null} art200={Art(MapNoteEntry.BackgroundArt) is { Length: > 0 }} message=\"{artView._message}\"");
                         // ARC-UI-2306 (BM4): the entry runs on the bottom strip in bar mode 6: art 200, the three buttons and the marker radio group.
                         SyncMapNoteEntry();
-                        Require(MapNoteViewForSelfTest is { } strip && strip.BackgroundForSelfTest is not null && _mapNote.IsOpen && _mapNote.Text == ""
+                        Require(MapNoteViewForSelfTest is { } strip && strip.BackgroundForSelfTest() is not null && _mapNote.IsOpen && _mapNote.Text == ""
                             && MapNoteEntry.Buttons.All(b => strip.ButtonCentreForSelfTest(b.Action) is not null) && MapNoteEntry.Markers.All(m => strip.MarkerCentreForSelfTest(m.Type) is not null),
                             $"{kind}: the entry runs on the bottom strip (art 200, three buttons, three markers)");
                         // A native look (ARC_WORLDMAP_SMOKE_SHOT): the entry with a typed text and the skull chosen; original-derived, kept under the thread, never committed.
@@ -393,7 +393,7 @@ public partial class ViewerToolsApp
                         MapNoteButtonReleased(MapNoteAction.Cancel, true);
                         Require(_mapNote.IsOpen && _mapNote.Text == _mapNote.Saved && panel.EditingNote, $"{kind}: Cancel puts the opened text back and the entry stays open");
                         MapNoteMarkerReleased(2, true);
-                        Require(_mapNote.Marker == 2 && artView.NoteEditTypeForSelfTest == 0, $"{kind}: the marker chosen while the entry is open is for the next note, not this one");
+                        Require(_mapNote.Marker == 2 && artView._editType == 0, $"{kind}: the marker chosen while the entry is open is for the next note, not this one");
                         _mapNote.Select(0);
                         TypeMapNoteForSelfTest("Smoke quill note");
                         InventoryKey(Key.Enter);
@@ -404,7 +404,7 @@ public partial class ViewerToolsApp
                         Require(session.QueryMapNotes(sessionView) is { } kept && kept.Notes.Count == 1 && kept.Notes[0].Text == "Smoke quill note"
                             && session.QueryMapNotes(sessionView == SessionStoryLimits.MapNoteView ? SessionStoryLimits.ContinentNoteView : SessionStoryLimits.MapNoteView) is null, $"{kind}: the session keeps this view's note alone");
                         artView.LeftForSelfTest(spot, true); artView.LeftForSelfTest(spot, false);
-                        Require(panel.EditingNote && artView.NoteEditIndexForSelfTest == 0 && artView.NoteEditTextForSelfTest == "Smoke quill note", $"{kind}: a quill press on the note opens its text");
+                        Require(panel.EditingNote && artView._editIndex == 0 && artView.NoteEditTextForSelfTest() == "Smoke quill note", $"{kind}: a quill press on the note opens its text");
                         TypeMapNoteForSelfTest("Edited");
                         InventoryKey(Key.Escape);
                         Require(!panel.EditingNote && notes.Items[0].Text == "Edited" && !MainMenuOpen, $"{kind}: Escape leaves the entry, keeps the typed text of the note (0x564070) and opens no menu");
@@ -414,7 +414,7 @@ public partial class ViewerToolsApp
                         Require(notes.Items[0].Text == "Edited again" && session.QueryMapNotes(sessionView)!.Notes[0].Text == "Edited again", $"{kind}: Enter keeps the edited text");
                         // The quill's press leaves the hover off; with the quill off the note shows its text unless a marker lies under the pointer.
                         artView.PointerForSelfTest(spot);
-                        Require(artView.HoverWorldNoteForSelfTest == -1, $"{kind}: the hover is off with the quill");
+                        Require(artView._hoverNote == -1, $"{kind}: the hover is off with the quill");
                         artView.RightReleaseForSelfTest();
                         Require(!panel.QuillActive && map.Waypoints.Count == waypoints, $"{kind}: the right release only leaves the quill and removes no waypoint");
                         var texts = new List<string?>();
@@ -422,7 +422,7 @@ public partial class ViewerToolsApp
                         panel.DescriptionRequested += Collect;
                         artView.PointerForSelfTest(spot + new Vector2(0, 1));
                         panel.DescriptionRequested -= Collect;
-                        Require(artView.HoverWorldNoteForSelfTest == 0 && texts.Count > 0 && texts[^1] == "Edited again", $"{kind}: the pointer over the note asks for its text: {string.Join("|", texts)}");
+                        Require(artView._hoverNote == 0 && texts.Count > 0 && texts[^1] == "Edited again", $"{kind}: the pointer over the note asks for its text: {string.Join("|", texts)}");
                         InventoryKey(Key.Q);
                         artView.LeftForSelfTest(spot, true); artView.LeftForSelfTest(spot, false);
                         TypeMapNoteForSelfTest("  ");
@@ -501,7 +501,7 @@ public partial class ViewerToolsApp
                 GD.Print($"ARC-MAGIC-059 native-smoke worldmap-demaintain PASS spell={spell.Spell.Data.Number}");
             }
             // ARC-UI-134 (WM141): the journey turns the lens black (mode 2: a black square with art 198), the live view is off until it ends.
-            if (_worldMapPanel.ArtMode)
+            if (_worldMapPanel!.ArtMode)
             {
                 for (var f = 0; f < 3; f++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_worldMapPanel.ArtView.LensFrozen && !_worldMapPanel.RoundViewShown, $"the journey blackens the lens: frozen={_worldMapPanel.ArtView.LensFrozen} view={_worldMapPanel.RoundViewShown}");
@@ -661,10 +661,10 @@ public partial class ViewerToolsApp
                 }
             return (lit, dark);
         }
-        var plan = view.TownPlanForSelfTest!;
+        var plan = view.TownPlanForSelfTest()!;
         // The view as it opened: a whole map shows every tile; else the session's reveal decides (a town opened by a script has all bits; otherwise none).
         var (wholeLit, wholeDark) = await Sample(shot is null ? null : System.IO.Path.ChangeExtension(shot, ".town.png"));
-        Require(view.TownTexturesForSelfTest > 0 && view.TownTexturesForSelfTest <= 400, $"tiles read as drawn: {view.TownTexturesForSelfTest}");
+        Require(view.TownTexturesForSelfTest() > 0 && view.TownTexturesForSelfTest() <= 400, $"tiles read as drawn: {view.TownTexturesForSelfTest()}");
         // ARC-RENDER-3106: the tile textures keep the tile size of the plan whatever the HD setting (the grid, the party marker and the fog cell above are the original's); with the HD setting on and the pack
         // holding an entry for a tile that tile draws the redraw from the area copy of this window's device scale (the copies are made on a worker: wait for them), otherwise the original pixels.
         // ARC-DEV-3698: the pending count alone is not enough, a later draw may ask for a new scale: every tile must draw the copy of the scale claimed now.
@@ -684,7 +684,7 @@ public partial class ViewerToolsApp
             else if (detail == "HD") { townHdDrawing++; if (((HdInterfaceTexture)tileTexture).IsAreaResampled) townHdCopies++; }
         }
         Require(townHdProblems.Count == 0, "the town-map tiles keep their size and draw HD where the pack has an entry: " + string.Join("; ", townHdProblems.Take(4)));
-        GD.Print($"ARC-RENDER-3106 native-smoke worldmap-town-hd PASS tiles={view.TownTexturesForSelfTest} hd-capable={townHdTextures} drawing-hd={townHdDrawing} from-area-copy={townHdCopies} hd={InterfaceHd.Enabled} pack={(InterfaceHd.Pack?.Id ?? "-")} device-scale={view.DeviceScale():0.###}");
+        GD.Print($"ARC-RENDER-3106 native-smoke worldmap-town-hd PASS tiles={view.TownTexturesForSelfTest()} hd-capable={townHdTextures} drawing-hd={townHdDrawing} from-area-copy={townHdCopies} hd={InterfaceHd.Enabled} pack={(InterfaceHd.Pack?.Id ?? "-")} device-scale={view.DeviceScale():0.###}");
         if (plan.Entry.Whole) Require(wholeLit > wholeDark / 2, $"a whole map shows its tiles: {wholeLit} lit, {wholeDark} dark");
         // A fogged town (the whole flag off) with the session's real reveal: the tile under the hero plain, its neighbours fading, the rest black.
         view.TownRevealForSelfTest(false, index => session.IsTownMapCellRevealed(number, index));
@@ -694,7 +694,7 @@ public partial class ViewerToolsApp
         var (blackLit, _) = await Sample(null);
         Require(blackLit < fogLit || fogLit == 0, $"an unrevealed town without a whole flag is black: {blackLit} lit");
         // ARC-UI-103 (WM79, WM127, WM59): a note added as a marked scenery adds it (a second one near it is refused) is drawn on the open map and shows its text when hovered.
-        var notes = view.TownNotesForSelfTest!;
+        var notes = view.TownNotesForSelfTest()!;
         var noteCount = notes.Count;
         Require(notes.AddForObject(plan.Info, px, py, "Smoke Sign") && notes.Count == noteCount + 1, "a marked scenery adds a note at its tile");
         Require(!notes.AddForObject(plan.Info, px, py, "Smoke Sign Again") && notes.Count == noteCount + 1, "a note near an existing one is not added again");
@@ -703,9 +703,9 @@ public partial class ViewerToolsApp
             "the session keeps the town's notes");
         var noteAt = new Vector2(AreaWorldMapArtLayout.View.X + view.TownParty.X - view.TownOffset.X, AreaWorldMapArtLayout.View.Y + view.TownParty.Y - view.TownOffset.Y);
         view.PointerForSelfTest(noteAt);
-        Require(view.HoverNoteForSelfTest == notes.Count - 1, $"the pointer over the note hits it: {view.HoverNoteForSelfTest}");
+        Require(view.HoverNoteForSelfTest() == notes.Count - 1, $"the pointer over the note hits it: {view.HoverNoteForSelfTest()}");
         view.PointerForSelfTest(noteAt + new Vector2(60, 0));
-        Require(view.HoverNoteForSelfTest == -1, "the pointer away from the note leaves it");
+        Require(view.HoverNoteForSelfTest() == -1, "the pointer away from the note leaves it");
         // ARC-UI-106 (WM30, WM92; Steamwoven rules): Q enters the quill (cursor art 21), a press on empty ground starts a note whose text Enter keeps, a press on a
         // note edits it and an empty text deletes it; Escape cancels the entry; the right button leaves the quill; the session keeps every change.
         var panel = _worldMapPanel!;
@@ -713,7 +713,7 @@ public partial class ViewerToolsApp
         InventoryKey(Key.Q);
         Require(panel.QuillActive, "Q entered the quill");
         view.PointerForSelfTest(noteAt);
-        Require(view.HoverNoteForSelfTest == -1, "the marker hover is off with the quill (WM59)");
+        Require(view.HoverNoteForSelfTest() == -1, "the marker hover is off with the quill (WM59)");
         InventoryKey(Key.Q);
         Require(!panel.QuillActive, "Q left the quill");
         InventoryKey(Key.Q);
@@ -724,14 +724,14 @@ public partial class ViewerToolsApp
             view.LeftForSelfTest(noteAt + away, true); view.LeftForSelfTest(noteAt + away, false);
             if (panel.EditingNote) { placed = true; break; }
         }
-        Require(placed && view.NoteEditIndexForSelfTest == -1, $"a quill press on empty ground opens a new note's text entry: available={panel.NoteEntryAvailable?.Invoke()} bars={_gameBarPanel is { Visible: true }} font={_worldMapArtLook?.Font is not null} art200={Art(MapNoteEntry.BackgroundArt) is { Length: > 0 }} message=\"{view.MessageForSelfTest}\"");
+        Require(placed && view._editIndex == -1, $"a quill press on empty ground opens a new note's text entry: available={panel.NoteEntryAvailable?.Invoke()} bars={_gameBarPanel is { Visible: true }} font={_worldMapArtLook?.Font is not null} art200={Art(MapNoteEntry.BackgroundArt) is { Length: > 0 }} message=\"{view._message}\"");
         TypeMapNoteForSelfTest("Quill note");
         InventoryKey(Key.Enter);
         Require(!panel.EditingNote && notes.Count == before + 1 && notes.Items[^1].Text == "Quill note" && notes.Items[^1].Type == 0 && notes.Items[^1].Flags == AreaTownNotes.PlayerFlags, "Enter keeps the new note (marker 0, flags 0)");
         Require(session.QueryTownNotes(number) is { } kept2 && kept2.Notes.Count == notes.Count && kept2.Notes[^1].Text == "Quill note", "the session keeps the quill's note");
         var madeAt = new Vector2(AreaWorldMapArtLayout.View.X + notes.Items[^1].PixelX - view.TownOffset.X, AreaWorldMapArtLayout.View.Y + notes.Items[^1].PixelY - view.TownOffset.Y);
         view.LeftForSelfTest(madeAt, true); view.LeftForSelfTest(madeAt, false);
-        Require(panel.EditingNote && view.NoteEditIndexForSelfTest == notes.Count - 1 && view.NoteEditTextForSelfTest == "Quill note", "a quill press on a note opens its text");
+        Require(panel.EditingNote && view._editIndex == notes.Count - 1 && view.NoteEditTextForSelfTest() == "Quill note", "a quill press on a note opens its text");
         TypeMapNoteForSelfTest("Edited");
         InventoryKey(Key.Escape);
         Require(!panel.EditingNote && notes.Items[^1].Text == "Edited" && !MainMenuOpen, "Escape leaves the entry, keeps the typed text of the note (0x564070) and opens no menu");
@@ -764,7 +764,7 @@ public partial class ViewerToolsApp
         InventoryKey(Key.W);
         Require(WorldMapOpen && _worldMapPanel!.ArtView is { Kind: AreaWorldMapKind.Town, HasTown: true }, "W reopened the town map");
         var view = _worldMapPanel!.ArtView;
-        var info = view.TownPlanForSelfTest!.Info;
+        var info = view.TownPlanForSelfTest()!.Info;
         var pc = PcCell();
         Require(_townWaypoints.Count == 0, "no town waypoints yet");
         // The path test's own limits (WM118, WM119): the PC's own tile, and a tile 32 tiles away, have no path.

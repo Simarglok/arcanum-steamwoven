@@ -23,9 +23,9 @@ public sealed record AreaWeaponBarLook(Texture2D[]? Button, bool ButtonShown, Te
 public partial class AreaWeaponBarView : Control
 {
     private const int ButtonPlace = -1;
-    private TextureRect _button = null!, _background = null!;
-    private readonly TextureRect[] _slots = new TextureRect[MagickWeaponPaneRules.SlotButtonX.Count];
-    private AreaWeaponBarLook? _look;
+    internal TextureRect _button = null!, _background = null!;
+    internal readonly TextureRect[] _slots = new TextureRect[MagickWeaponPaneRules.SlotButtonX.Count];
+    internal AreaWeaponBarLook? _look;
     // The place held down with the left button and the one under the pointer (ButtonPlace the weapon button, else a slot).
     private int? _held, _hovered;
 
@@ -39,15 +39,6 @@ public partial class AreaWeaponBarView : Control
     public event Action<int>? SlotRightPressed;
     /// <summary>The pointer entered a slot's button (its slot).</summary>
     public event Action<int>? SlotEntered;
-
-    internal Vector2? ButtonCentreForSelfTest => _button.Visible ? _button.GetGlobalRect().GetCenter() : null;
-    internal Vector2? ButtonPositionForSelfTest => _button.Visible ? _button.Position : null;
-    internal Vector2? SlotCentreForSelfTest(int slot) => slot >= 0 && slot < _slots.Length && _slots[slot].Visible ? _slots[slot].GetGlobalRect().GetCenter() : null;
-    internal Vector2? SlotPositionForSelfTest(int slot) => slot >= 0 && slot < _slots.Length && _slots[slot].Visible ? _slots[slot].Position : null;
-    internal Texture2D? ButtonArtForSelfTest => _button.Visible ? _button.Texture : null;
-    internal Texture2D? BackgroundForSelfTest => _background.Visible ? _background.Texture : null;
-    internal Texture2D? SlotArtForSelfTest(int slot) => slot >= 0 && slot < _slots.Length && _slots[slot].Visible ? _slots[slot].Texture : null;
-    internal IReadOnlyList<int> ShownSlotsForSelfTest => _look is { PaneShown: true } look ? look.Slots.Select(slot => slot.Slot).ToArray() : [];
 
     public override void _Ready()
     {

@@ -13,20 +13,20 @@ public partial class ViewerToolsApp
     /// OpenGL stayed within two; the cause is not analysed), and the edges must hold partly covered pixels.</summary>
     private void MenuTextBlendForSmoke(Action<bool, string> require, AreaMenuArtView art)
     {
-        var face = art.FontForSelfTest ?? throw new InvalidOperationException("ARC-UI-070 smoke: no menu font");
+        var face = art._font ?? throw new InvalidOperationException("ARC-UI-070 smoke: no menu font");
         var background = _menuArtContent!.Art[AreaMenuArtLayout.MainArt].Frames[0];
         var (width, height) = (AreaMenuArtLayout.ScreenWidth, AreaMenuArtLayout.ScreenHeight);
         require(AreaArtTextDraw.Prepared(art) && background.Width == width && background.Height == height,
             "the menu's canvas draws art text in premultiplied alpha over an 800 × 600 background");
         var screen = (byte[])background.Rgba.Clone();
-        var (labels, places) = (art.LabelsForSelfTest, art.ButtonsForSelfTest);
+        var (labels, places) = (art.LabelsForSelfTest(), art.ButtonsForSelfTest());
         for (var i = 0; i < labels.Count; i++)
         {
             var passes = AreaMenuArtLayout.Passes;
             for (var pass = 0; pass < passes.Count; pass++)
             {
                 var (dx, dy, colour, blend) = passes[pass];
-                if (pass == passes.Count - 1 && i == art.HoveredForSelfTest) colour = AreaMenuArtLayout.HoverFace;
+                if (pass == passes.Count - 1 && i == art._hovered) colour = AreaMenuArtLayout.HoverFace;
                 AreaArtTextRules.Render(screen, width, face.Font, face.Frames, labels[i], places[i].X + dx, places[i].Y + dy, colour, blend);
             }
         }
@@ -67,10 +67,10 @@ public partial class ViewerToolsApp
             }
         }
         var panel = _mainMenuPanel!;
-        var art = panel.ArtForSelfTest;
+        var art = panel._art;
         require(panel.ArtMode && _menuArtContent is { ArtReady: true }, "the main window shows the game's menu art: " + _menuArtContent?.Detail);
-        var labels = art.LabelsForSelfTest;
-        var places = art.ButtonsForSelfTest;
+        var labels = art.LabelsForSelfTest();
+        var places = art.ButtonsForSelfTest();
         require(labels.SequenceEqual(_mainMenu!.Shown.Select(button => _mainMenu.Texts.Text(button.Message))) && places.Count == _mainMenu.Shown.Count
             && places.Select((place, slot) => place.Y == AreaMenuArtLayout.FirstButtonY + AreaMenuArtLayout.ButtonStep * slot
                 && place.X + place.Width / 2 == AreaMenuArtLayout.ButtonX && place.Width > 0 && place.Height == 33).All(ok => ok),
@@ -99,20 +99,20 @@ public partial class ViewerToolsApp
         // The focused first label is lit at a window's opening; frames have run since this one, so the window is opened again and read at once.
         MainMenuCommand(() => _mainMenu!.Activate(0));
         MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; });
-        require(_mainMenu!.Window == AreaMenuWindow.Main && art.HoveredForSelfTest == _mainMenu.Focus, "the focused label is lit at the opening: " + art.HoveredForSelfTest);
+        require(_mainMenu!.Window == AreaMenuWindow.Main && art._hovered == _mainMenu.Focus, "the focused label is lit at the opening: " + art._hovered);
         // The pointer off every label darkens it, over Single Player lights it again.
         var away = art.GetGlobalTransform() * new Vector2(8, 8);
         Motion(away);
-        require(art.HoveredForSelfTest == -1, "the pointer off the labels darkens them: " + art.HoveredForSelfTest);
+        require(art._hovered == -1, "the pointer off the labels darkens them: " + art._hovered);
         Motion(single);
-        require(art.HoveredForSelfTest == 0, "the pointer over Single Player lights it: " + art.HoveredForSelfTest);
+        require(art._hovered == 0, "the pointer over Single Player lights it: " + art._hovered);
         foreach (var pressed in new[] { true, false })
             GetViewport().PushInput(new InputEventMouseButton
             {
                 ButtonIndex = MouseButton.Left, Pressed = pressed, Position = single, GlobalPosition = single, ButtonMask = pressed ? MouseButtonMask.Left : 0,
             });
         await Frames(1);
-        require(_mainMenu!.Window == AreaMenuWindow.SinglePlayer && panel.ArtMode && art.LabelsForSelfTest.Count == _mainMenu.Shown.Count,
+        require(_mainMenu!.Window == AreaMenuWindow.SinglePlayer && panel.ArtMode && art.LabelsForSelfTest().Count == _mainMenu.Shown.Count,
             "the click opened Single Player in the original's look: " + _mainMenu.Window);
         // ARC-UI-2489 (M02): the single-player window beside the main one, as NAME-single.png (the pointer is off the labels first, so no label is lit by the hover).
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_MENU_CAPTURE") is { Length: > 0 } singleCapture)

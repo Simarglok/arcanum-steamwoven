@@ -37,13 +37,13 @@ public partial class ViewerToolsApp
         }
         var panel = _mainMenuPanel!;
         var editor = _editorPanel!;
-        require(editor.ArtMode && panel.ShopArtMode && !panel.PanelVisibleForSelfTest && !editor.PanelVisibleForSelfTest && _sheetArtContent is { ArtReady: true },
+        require(editor.ArtMode && panel.ShopArtMode && !panel.PanelVisibleForSelfTest() && !editor.PanelVisibleForSelfTest() && _sheetArtContent is { ArtReady: true },
             "the editor shows the sheet's original look with the shop's strips and buttons: " + _sheetArtContent?.Detail);
-        var art = editor.ArtViewForSelfTest!;
+        var art = editor._artView!;
         await Frames(2);
-        require(art.ViewForSelfTest is { UnspentPoints: 5 } && art.PortraitForSelfTest, $"the draft's sheet and portrait: {art.ViewForSelfTest?.UnspentPoints} portrait={art.PortraitForSelfTest}");
+        require(art.ViewForSelfTest() is { UnspentPoints: 5 } && art.PortraitForSelfTest(), $"the draft's sheet and portrait: {art.ViewForSelfTest()?.UnspentPoints} portrait={art.PortraitForSelfTest()}");
         var (wx, wy, _, _) = AreaShopArtLayout.Window;
-        require(art.PointForSelfTest(0, 0).DistanceTo(panel.ShopArtForSelfTest.ScreenPointForSelfTest(wx, wy)) < 1, "the sheet stands at the menu screen's (0, 41)");
+        require(art.PointForSelfTest(0, 0).DistanceTo(panel._shopArt.ScreenPointForSelfTest(wx, wy)) < 1, "the sheet stands at the menu screen's (0, 41)");
         if (ColumnMenuSmokeOn())
         {
             // ARC-UI-2924: in the column layout the editor stands in the fitted plate like the shop it shares its strips with: the screen's place, the black beside it, the strips' Accept and Back and the sheet's + − and tab hit where the plan draws them.
@@ -56,7 +56,7 @@ public partial class ViewerToolsApp
                 ($"Plus:7", plusX, plusY + wy), ($"Minus:3", minusX, minusY + wy), ($"Tab:{(int)AreaSheetTab.Spells}", tabSpells.X, tabSpells.Y + wy),
             ];
             await TwoStripScreenColumnForSmoke("editor", () => (art.Position - new Vector2(0, wy * art.Scale.X), art.Scale.X), () => art.PointForSelfTest(0, 0),
-                () => panel.ShopArtForSelfTest.HoveredForSelfTest is { } shopButton ? shopButton.ToString() : art.HoveredForSelfTest is { } hit ? $"{hit.Kind}:{hit.Index}" : null, spots, require, Frames, KitEditorView);
+                () => panel._shopArt._hovered is { } shopButton ? shopButton.ToString() : art.HoveredForSelfTest() is { } hit ? $"{hit.Kind}:{hit.Index}" : null, spots, require, Frames, KitEditorView);
         }
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } capture)
         {
@@ -68,11 +68,11 @@ public partial class ViewerToolsApp
         var (mx, my) = AreaCharacterSheetArtLayout.Minus(3);
         await Click(art.PointForSelfTest(mx + 5, my + 5));
         // ARC-UI-3120: the refusal is the original's type-4 message in the bottom message window (icon 442, ML4, ML5), not the note line at the top.
-        var (messageLog, messageView) = (panel.MessageLog, panel.MessageViewForSelfTest);
-        require(_mainMenu.Creation.Presses.Count == presses && _mainMenu.Notice is null && panel.ArtNoteForSelfTest.Length == 0 && panel.MessageWindowShownForSelfTest
-            && messageLog.Shown is { Kind: AreaMessageKind.Message, Title: { Length: > 0 } refusal } && messageView.ShownKindForSelfTest == AreaMessageKind.Message
-            && messageView.IconForSelfTest == AreaMessageLayout.Icon(AreaMessageKind.Message) && messageView.ShownTextForSelfTest.Length > 0 && refusal.StartsWith(messageView.ShownTextForSelfTest[..Math.Min(8, messageView.ShownTextForSelfTest.Length)], StringComparison.Ordinal),
-            $"a − at the start is refused with the original's text in the bottom message window: '{messageLog.Shown?.Title}' shown='{messageView.ShownTextForSelfTest}' icon={messageView.IconForSelfTest} note='{panel.ArtNoteForSelfTest}'");
+        var (messageLog, messageView) = (panel.MessageLog, panel._messageView);
+        require(_mainMenu.Creation.Presses.Count == presses && _mainMenu.Notice is null && panel.ArtNoteForSelfTest().Length == 0 && panel.MessageWindowShownForSelfTest
+            && messageLog.Shown is { Kind: AreaMessageKind.Message, Title: { Length: > 0 } refusal } && messageView.ShownKindForSelfTest() == AreaMessageKind.Message
+            && messageView.IconForSelfTest() == AreaMessageLayout.Icon(AreaMessageKind.Message) && messageView.ShownTextForSelfTest().Length > 0 && refusal.StartsWith(messageView.ShownTextForSelfTest()[..Math.Min(8, messageView.ShownTextForSelfTest().Length)], StringComparison.Ordinal),
+            $"a − at the start is refused with the original's text in the bottom message window: '{messageLog.Shown?.Title}' shown='{messageView.ShownTextForSelfTest()}' icon={messageView.IconForSelfTest()} note='{panel.ArtNoteForSelfTest()}'");
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } noteCapture)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -90,8 +90,8 @@ public partial class ViewerToolsApp
         var hoverMove = art.PointForSelfTest(41, 161);
         Motion(hoverMove);
         var alignmentText = art.Texts.Hint(102);
-        require(alignmentText is { Length: > 0 } && messageLog.Shown is { Kind: AreaMessageKind.Hover } hovered && hovered.Title == alignmentText && messageView.IconForSelfTest == AreaMessageLayout.Icon(AreaMessageKind.Hover)
-            && messageView.ShownTextForSelfTest.Length > 0, $"the alignment gauge's hover is written to the bottom message window: '{messageLog.Shown?.Title}' / '{messageView.ShownTextForSelfTest}'");
+        require(alignmentText is { Length: > 0 } && messageLog.Shown is { Kind: AreaMessageKind.Hover } hovered && hovered.Title == alignmentText && messageView.IconForSelfTest() == AreaMessageLayout.Icon(AreaMessageKind.Hover)
+            && messageView.ShownTextForSelfTest().Length > 0, $"the alignment gauge's hover is written to the bottom message window: '{messageLog.Shown?.Title}' / '{messageView.ShownTextForSelfTest()}'");
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } hoverCapture)
         {
             Motion(hoverMove);
@@ -100,15 +100,15 @@ public partial class ViewerToolsApp
             require(hoverImage.SavePng(System.IO.Path.ChangeExtension(hoverCapture, null) + "-hover.png") == Error.Ok, "the hover capture saved");
         }
         var (_, acceptX, acceptY) = AreaShopArtLayout.Button(AreaShopArtButton.Accept);
-        var acceptAt = panel.ShopArtForSelfTest.ScreenPointForSelfTest(acceptX + 15, acceptY + 15);
+        var acceptAt = panel._shopArt.ScreenPointForSelfTest(acceptX + 15, acceptY + 15);
         // The pointer comes onto Accept from the strip beside the buttons, so Accept is a real hover entry (it posts the hint).
-        var beside = panel.ShopArtForSelfTest.ScreenPointForSelfTest(AreaPremadeBrowserArtLayout.ScreenWidth / 2, 5);
+        var beside = panel._shopArt.ScreenPointForSelfTest(AreaPremadeBrowserArtLayout.ScreenWidth / 2, 5);
         void EnterAccept()
         {
             Motion(beside);
-            require(panel.ShopArtForSelfTest.HoveredForSelfTest is null, $"the strip beside the buttons lights none: {panel.ShopArtForSelfTest.HoveredForSelfTest}");
+            require(panel._shopArt._hovered is null, $"the strip beside the buttons lights none: {panel._shopArt._hovered}");
             Motion(acceptAt);
-            require(panel.ShopArtForSelfTest.HoveredForSelfTest == AreaShopArtButton.Accept, $"the pointer over Accept lights it: {panel.ShopArtForSelfTest.HoveredForSelfTest} at={acceptAt}");
+            require(panel._shopArt._hovered == AreaShopArtButton.Accept, $"the pointer over Accept lights it: {panel._shopArt._hovered} at={acceptAt}");
         }
         EnterAccept();
         var (hintTitle, hintBody) = (_mainMenu.Texts.Original(AreaMainMenuTexts.ButtonHintTitle), _mainMenu.Texts.Original(AreaShopArtLayout.AcceptHint));
@@ -133,7 +133,7 @@ public partial class ViewerToolsApp
         var spellsTab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Spells);
         await Click(art.PointForSelfTest(spellsTab.X + 5, spellsTab.Y + 5));
         await Frames(2);
-        require(art.Tab == AreaSheetTab.Spells && (!editor.SpellsReadyForSelfTest || art.Spells.Visible), $"the spells tab: {art.Tab} spells art={editor.SpellsReadyForSelfTest}");
+        require(art.Tab == AreaSheetTab.Spells && (!editor._spellsReady || art.Spells.Visible), $"the spells tab: {art.Tab} spells art={editor._spellsReady}");
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } capture2)
         {
             using var image = GetViewport().GetTexture().GetImage();
@@ -144,8 +144,8 @@ public partial class ViewerToolsApp
         // The + of willpower by the pointer: the draft changes, the press is recorded and the unspent points fall.
         var (px, py) = AreaCharacterSheetArtLayout.Plus(7);
         await Click(art.PointForSelfTest(px + 5, py + 5));
-        require(_mainMenu.Creation.Presses.Count == presses + 1 && editor.StatsForSelfTest is { UnspentPoints: 4 } && editor.StatsForSelfTest.Rows[7].Value == 9,
-            $"a + on willpower by the pointer: presses={_mainMenu.Creation.Presses.Count} {editor.StatsForSelfTest?.UnspentPoints}");
+        require(_mainMenu.Creation.Presses.Count == presses + 1 && editor._statsView is { UnspentPoints: 4 } && editor._statsView.Rows[7].Value == 9,
+            $"a + on willpower by the pointer: presses={_mainMenu.Creation.Presses.Count} {editor._statsView?.UnspentPoints}");
         // ARC-UI-1792: the schemes tab shows the scheme page in the editor too; a release on a row stores the scheme in the draft and in the character
         // (the start replays it), and the smoke puts the first scheme back for the stages after it.
         var schemesTab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
@@ -153,9 +153,9 @@ public partial class ViewerToolsApp
         await Frames(2);
         var schemes = art.Schemes;
         require(art.Tab == AreaSheetTab.Schemes, $"the schemes tab: {art.Tab}");
-        if (editor.SchemesReadyForSelfTest)
+        if (editor._schemesReady)
         {
-        require(schemes.Visible && schemes.ViewForSelfTest is { Entries.Count: > 0 },
+        require(schemes.Visible && schemes._view is { Entries.Count: > 0 },
             $"the schemes tab shows the scheme page in the editor: visible={schemes.Visible}");
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } capture3)
         {
@@ -163,14 +163,14 @@ public partial class ViewerToolsApp
             require(image.SavePng(System.IO.Path.ChangeExtension(capture3, null) + "-schemes.png") == Error.Ok, "the schemes page capture saved");
         }
         var startScheme = _mainMenu.Editor!.Draft.QueryHero()!.Advancement.AutoLevelScheme;
-        var pressedRow = schemes.ViewForSelfTest!.Entries[0].Number == startScheme ? 1 : 0;
-        var chosen = AreaCharacterSheetSchemesLayout.EntryAt(schemes.ViewForSelfTest, schemes.ScrollForSelfTest, pressedRow)!;
+        var pressedRow = schemes._view!.Entries[0].Number == startScheme ? 1 : 0;
+        var chosen = AreaCharacterSheetSchemesLayout.EntryAt(schemes._view, schemes._scroll, pressedRow)!;
         var (sx, sy, _, _) = AreaCharacterSheetSchemesLayout.Row(pressedRow);
         var beforeSchemePresses = _mainMenu.Creation.Presses.Count;
         await Click(schemes.PointForSelfTest(sx + 5, sy + 5));
         require(_mainMenu.Creation.Scheme == chosen.Number && _mainMenu.Editor.Draft.QueryHero()!.Advancement.AutoLevelScheme == chosen.Number
             && _mainMenu.Creation.Presses.Count == beforeSchemePresses, $"a release on a row stores its scheme in the draft and the character: {_mainMenu.Creation.Scheme} vs {chosen.Number}");
-        require(schemes.ViewForSelfTest?.Scheme == chosen.Number && schemes.ViewForSelfTest.SchemeName == chosen.Name, "the page names the chosen scheme at the top");
+        require(schemes._view?.Scheme == chosen.Number && schemes._view.SchemeName == chosen.Name, "the page names the chosen scheme at the top");
         _mainMenu.Editor.PressScheme(startScheme);
         }
         RenderMainMenu();

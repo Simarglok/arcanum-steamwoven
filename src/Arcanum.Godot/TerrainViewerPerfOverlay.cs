@@ -138,12 +138,9 @@ public partial class TerrainViewerApp
 public partial class PerfOverlayPanel : CanvasLayer
 {
     private const int Margin = 8;
-    private PanelContainer _panel = null!;
-    private Label _label = null!;
+    internal PanelContainer _panel = null!;
+    internal Label _label = null!;
     public bool IsShown => _panel.Visible;
-    internal string TextForSelfTest => _label.Text;
-    internal Rect2 RectForSelfTest => _panel.GetGlobalRect();
-    internal bool TakesNoPointerForSelfTest => _panel.MouseFilter == Control.MouseFilterEnum.Ignore && _label.MouseFilter == Control.MouseFilterEnum.Ignore;
 
     public override void _Ready() => Build();
 

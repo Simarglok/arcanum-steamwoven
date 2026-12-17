@@ -25,19 +25,19 @@ public partial class ViewerToolsApp
             }
         }
         var panel = _mainMenuPanel!;
-        var art = panel.ShopArtForSelfTest;
-        require(panel.ShopArtMode && !panel.PanelVisibleForSelfTest && _barterPanel is { ArtMode: true, Docked: true, RoundViewShown: false }
+        var art = panel._shopArt;
+        require(panel.ShopArtMode && !panel.PanelVisibleForSelfTest() && _barterPanel is { ArtMode: true, Docked: true, RoundViewShown: false }
             && _barterPanel.ArtView is { LootGrid.Count: > 0, Holder: not null },
             $"the shop shows its art with the barter window's original look: {_premadeArtContent?.Detail} wares={_barterPanel?.ArtView?.LootGrid.Count}");
         await Frames(2);
-        var corner = _barterPanel!.GridAreaForSelfTest.GetGlobalRect().Position;
+        var corner = _barterPanel!._area.GetGlobalRect().Position;
         var (wx, wy, _, _) = AreaShopArtLayout.Window;
         var expected = art.ScreenPointForSelfTest(wx, wy);
         require(corner.DistanceTo(expected) < 1, $"the barter window stands at the screen's (0, 41): {corner} (expected {expected})");
         // ARC-UI-2924: in the column layout the shop stands in the fitted plate: its place, the black beside it, the strips' buttons and the barter window at the screen's (0, 41), per size.
         if (ColumnMenuSmokeOn())
-            await TwoStripScreenColumnForSmoke("shop", () => (art.Position, art.Scale.X), () => _barterPanel!.GridAreaForSelfTest.GetGlobalRect().Position,
-                () => art.HoveredForSelfTest?.ToString(), ShopStripSpots(), require, Frames, KitShopView);
+            await TwoStripScreenColumnForSmoke("shop", () => (art.Position, art.Scale.X), () => _barterPanel!._area.GetGlobalRect().Position,
+                () => art._hovered?.ToString(), ShopStripSpots(), require, Frames, KitShopView);
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_SHOP_CAPTURE") is { Length: > 0 } capture)
         {
             using var image = GetViewport().GetTexture().GetImage();
@@ -65,14 +65,14 @@ public partial class ViewerToolsApp
         // strip beside the buttons, and its motion, what it lights and writes, and the click's press and release have no frame between them.
         void Motion(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
         Motion(art.ScreenPointForSelfTest(AreaPremadeBrowserArtLayout.ScreenWidth / 2, 5));
-        require(art.HoveredForSelfTest is null, $"the strip beside the buttons lights none: {art.HoveredForSelfTest}");
+        require(art._hovered is null, $"the strip beside the buttons lights none: {art._hovered}");
         Motion(over);
-        require(art.HoveredForSelfTest == AreaShopArtButton.Back && art.FrameForSelfTest(AreaShopArtButton.Accept) == 0,
-            $"the pointer over Back lights it (and darkens the focus): hovered={art.HoveredForSelfTest} back={art.FrameForSelfTest(AreaShopArtButton.Back)} accept={art.FrameForSelfTest(AreaShopArtButton.Accept)} at={over}");
+        require(art._hovered == AreaShopArtButton.Back && art.FrameForSelfTest(AreaShopArtButton.Accept) == 0,
+            $"the pointer over Back lights it (and darkens the focus): hovered={art._hovered} back={art.FrameForSelfTest(AreaShopArtButton.Back)} accept={art.FrameForSelfTest(AreaShopArtButton.Accept)} at={over}");
         // ARC-UI-3120: entering Back writes its hint (MainMenu.mes 6999, a new line, 7002) to the bottom message window; the shop's window is the editor's.
         var (shopTitle, shopBody) = (_mainMenu!.Texts.Original(AreaMainMenuTexts.ButtonHintTitle), _mainMenu.Texts.Original(AreaShopArtLayout.BackHint));
         require(panel.MessageWindowShownForSelfTest && (shopTitle is null || shopBody is null || panel.MessageLog.Shown is { Kind: AreaMessageKind.Hover } shopHint && shopHint.Title == shopTitle + "\n" + shopBody
-            && panel.MessageViewForSelfTest.IconForSelfTest == AreaMessageLayout.Icon(AreaMessageKind.Hover)),
+            && panel._messageView.IconForSelfTest() == AreaMessageLayout.Icon(AreaMessageKind.Hover)),
             $"the pointer on Back writes its hint to the bottom message window: '{panel.MessageLog.Shown?.Title}' (expected '{shopTitle}' + '{shopBody}')");
         if (back)
             foreach (var pressed in new[] { true, false })

@@ -18,25 +18,13 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
     private readonly Control _shadowHost = new() { Name = "Shadows", MouseFilter = MouseFilterEnum.Ignore };
     private readonly Control _partHost = new() { Name = "Parts", MouseFilter = MouseFilterEnum.Ignore };
     private readonly List<PartNode> _shadows = [], _parts = [];
-    private IReadOnlyList<int> _shown = [];
+    internal IReadOnlyList<int> _shown = [];
 
     internal AreaKitRoundPartsLayer()
     {
         Name = "KitRoundParts";
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(_shadowHost); AddChild(_partHost);
-    }
-
-    /// <summary>The arts the layer shows now, in order, for the self-test.</summary>
-    internal IReadOnlyList<int> ShownForSelfTest => _shown;
-
-    /// <summary>The cut and the shadow of a part for the self-test: the node's rectangle and its shader's disc, or null when the layer shows no such part.</summary>
-    internal (Rect2 Part, Rect2 Shadow, Vector3 Disc)? NodesForSelfTest(int art)
-    {
-        for (var i = 0; i < _shown.Count; i++)
-            if (_shown[i] == art)
-                return (_parts[i].Drawn, _shadows[i].Drawn, (Vector3)_parts[i].Material!.Get("shader_parameter/disc"));
-        return null;
     }
 
     /// <summary>True when the art has a round part (the view draws it through the layer while the kit shows) and <paramref name="texture"/> has the table's size.</summary>

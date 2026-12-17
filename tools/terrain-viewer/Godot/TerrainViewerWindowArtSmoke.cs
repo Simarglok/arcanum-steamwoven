@@ -110,7 +110,7 @@ public partial class ViewerToolsApp
             OpenLogbook();
             await Frames(3);
             if (!(LogbookOpen && _logbookPanel is { ArtMode: true } panel && _logbookArtTextures is { } art)) { Fail("the logbook shows the original's look"); return; }
-            var shown = panel.ViewForSelfTest!.Tab;
+            var shown = panel._view!.Tab;
             var numbers = new List<int> { AreaLogbookArtLayout.SideArt, AreaLogbookArtLayout.BookArt, AreaLogbookArtLayout.PageArt };
             var textures = numbers.Select(number => art[number][0]).ToList();
             for (var i = 0; i < AreaLogbookArtLayout.Tabs.Count; i++)

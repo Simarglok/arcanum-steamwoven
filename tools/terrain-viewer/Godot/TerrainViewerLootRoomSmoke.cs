@@ -80,7 +80,7 @@ public partial class ViewerToolsApp
             OpenInventory(body.Entity);
             Require(InventoryOpen && InventoryActive, "the window on the body opens");
             // ARC-UI-3370: with the game's art the body window's Take all (three frames) and arrange (two) buttons show the frame of their state; the walk releases away, so nothing is taken.
-            if (_inventoryPanel is { ArtMode: true, GridAreaForSelfTest: { LootLook: true } lootArea })
+            if (_inventoryPanel is { ArtMode: true } lootPanel && lootPanel._area is { LootLook: true } lootArea)
             {
                 var frames = await ButtonFrameStatesAsync(lootArea, AreaWindowButton.TakeAll, AreaWindowButton.Arrange);
                 Require(frames == "PASS arts=808:3,340:2", "the frame counts of the body window's buttons: " + frames);
@@ -89,8 +89,8 @@ public partial class ViewerToolsApp
             // ARC-UI-1194: with ARC_AREA_WINDOW_ART the body window's doll view (the loot doll 349 over the loot art) is checked in the window-art mode under test and captured.
             if (WindowArtSmokeRequested)
             {
-                Require(_inventoryPanel is { ArtMode: true } && _inventoryPanel.GridAreaForSelfTest is { TogglesShown: true }, "the body window shows the original's look with its doll toggles");
-                var bodyArea = _inventoryPanel!.GridAreaForSelfTest;
+                Require(_inventoryPanel is { ArtMode: true } && _inventoryPanel._area is { TogglesShown: true }, "the body window shows the original's look with its doll toggles");
+                var bodyArea = _inventoryPanel!._area;
                 bodyArea.SetBodyDoll(true);
                 // ARC-UI-1751: the body window's own buttons are drawn in both views: Take all and the doll and bag toggles.
                 await WindowArtSmokeAsync("loot-doll", bodyArea, [AreaLootArtLayout.LootArt, AreaLootArtLayout.DollViewArt, AreaInventoryHole.LootArt, AreaLootArtLayout.TakeAllArt, AreaLootArtLayout.DollButtonArt, AreaLootArtLayout.BagButtonArt]);
@@ -133,7 +133,7 @@ public partial class ViewerToolsApp
                 if (InventoryOpen) EndInventory();
                 OpenInventory();
                 Require(_inventoryPanel is { ArtMode: true }, "the own window shows the original's look");
-                await WindowArtSmokeAsync("inventory", _inventoryPanel!.GridAreaForSelfTest, [AreaInventoryArtLayout.PackArt, AreaInventoryArtLayout.DollArt, AreaInventoryHole.InventoryArt, AreaInventoryArtLayout.ArrangeArt]);
+                await WindowArtSmokeAsync("inventory", _inventoryPanel!._area, [AreaInventoryArtLayout.PackArt, AreaInventoryArtLayout.DollArt, AreaInventoryHole.InventoryArt, AreaInventoryArtLayout.ArrangeArt]);
                 // ARC-UI-1196: and the logbook (the opt-in bar smoke does not reach it: issue #1759).
                 await LogbookArtSmokeAsync();
             }

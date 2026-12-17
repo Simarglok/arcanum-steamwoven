@@ -51,16 +51,16 @@ public partial class ViewerToolsApp
             {
                 RefreshFollowerPortraits();
                 var life = AreaLife.From(session.QueryHeroLife()!);
-                Require(_heroGauges is { ShownForSelfTest: true }, when + ": the PC's gauges are shown");
-                var shown = _heroGauges!.ValuesForSelfTest;
-                var placed = _heroGauges.PlacementForSelfTest;
+                Require(_heroGauges is { } shownGauges && shownGauges.ShownForSelfTest(), when + ": the PC's gauges are shown");
+                var shown = _heroGauges!.ValuesForSelfTest();
+                var placed = _heroGauges!.PlacementForSelfTest();
                 if (placed.InBars)
                 {
                     Require(shown.Health == LifeBarRules.GaugeFill(life.Health, life.MaxHealth, LifeBarRules.GaugeHeight)
                         && shown.Fatigue == LifeBarRules.GaugeFill(life.Fatigue, life.MaxFatigue, LifeBarRules.GaugeHeight), $"{when}: gauge fills {shown}");
                     Require(shown.HealthText == LifeBarRules.GaugeNumber(life.Health) && shown.FatigueText == LifeBarRules.GaugeNumber(life.Fatigue), $"{when}: gauge numbers {shown}");
                     Require(shown.Poisoned == life.Poisoned && shown.PoisonText == (life.Poisoned ? LifeBarRules.GaugeNumber(life.Poison) : null), $"{when}: poison {shown}");
-                    var art = _heroGauges.VialArtForSelfTest;
+                    var art = _heroGauges!.VialArtForSelfTest();
                     Require(art == ((int?)(life.Poisoned ? AreaGameBarLayout.PoisonedVialArt : AreaGameBarLayout.HealthVialArt), (int?)AreaGameBarLayout.FatigueVialArt, true),
                         $"{when}: the vials draw the original's art {art} (bars art {_gameBarContent?.Detail})");
                     return;
@@ -68,8 +68,8 @@ public partial class ViewerToolsApp
                 var health = LifeBarRules.CompactFill(life.Health, life.MaxHealth, fatigue: false);
                 var fatigue = LifeBarRules.CompactFill(life.Fatigue, life.MaxFatigue, fatigue: true);
                 Require(shown.Health == health.Rows && shown.Fatigue == fatigue.Rows, $"{when}: compact columns {shown}");
-                Require(_heroGauges.CompactForSelfTest.ValuesForSelfTest.Health == health && _heroGauges.CompactForSelfTest.ValuesForSelfTest.Fatigue == fatigue,
-                    $"{when}: compact rows {_heroGauges.CompactForSelfTest.ValuesForSelfTest}");
+                Require(_heroGauges!._compact.ValuesForSelfTest().Health == health && _heroGauges._compact.ValuesForSelfTest().Fatigue == fatigue,
+                    $"{when}: compact rows {_heroGauges._compact.ValuesForSelfTest()}");
                 Require(shown.HealthText == LifeBarRules.CompactNumber(life.Health) && shown.FatigueText == LifeBarRules.CompactNumber(life.Fatigue), $"{when}: compact numbers {shown}");
                 Require(shown.Poisoned == life.Poisoned && shown.PoisonText == (life.Poisoned ? LifeBarRules.CompactNumber(life.Poison) : null), $"{when}: compact poison {shown}");
                 var view = GetViewport().GetVisibleRect().Size; var factor = AreaGameBarPanel.ScreenFactor(view);
@@ -97,7 +97,7 @@ public partial class ViewerToolsApp
             AreaSmokeFramesUntilConversation(); Require(ConversationOpen, "a conversation with the NPC opened: " + _conversationNotice);
             var joined = session.ForceJoinParty(session.Version, template.Entity);
             Require(joined.Disposition != GameSessionDisposition.Rejected, "joined: " + joined.Failure);
-            for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel!._leave.EmitSignal(BaseButton.SignalName.Pressed);
             Require(!ConversationOpen, "the conversation closed");
             var companion = _areaCompanions?.Companions.SingleOrDefault(c => c.Entity == template.Entity);
             Require(companion is { Standing: CompanionStanding.Following }, "the NPC is a following companion: " + _areaCompanions?.Status());
@@ -152,7 +152,7 @@ public partial class ViewerToolsApp
             var fatigueBefore = _followerPortraits!.BarsForSelfTest(companion.Entity)!.Value.Fatigue;
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             CheckPortrait("tired", true);
-            var fatigueAfter = _followerPortraits.BarsForSelfTest(companion.Entity)!.Value.Fatigue;
+            var fatigueAfter = _followerPortraits!.BarsForSelfTest(companion.Entity)!.Value.Fatigue;
             Require(fatigueAfter < fatigueBefore && fatigueAfter == LifeBarRules.PortraitFill(LifeBarRules.Percent(drained.Fatigue, drained.MaxFatigue), AreaFollowerPortraits.BarWidth),
                 $"the fatigue bar shrank with the fatigue damage ({fatigueBefore} -> {fatigueAfter} px for {rested.Fatigue} -> {drained.Fatigue} of {drained.MaxFatigue})");
             await Capture("follower-tired");
@@ -166,7 +166,7 @@ public partial class ViewerToolsApp
             Require(recovering.Fatigue > drained.Fatigue, $"the follower's fatigue recovers ({drained} -> {recovering})");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             CheckPortrait("recovering", true);
-            Require(_followerPortraits.BarsForSelfTest(companion.Entity)!.Value.Fatigue > fatigueAfter, "the fatigue bar rose with the recovery");
+            Require(_followerPortraits!.BarsForSelfTest(companion.Entity)!.Value.Fatigue > fatigueAfter, "the fatigue bar rose with the recovery");
             // The game-time jumps above let the hero's poison run on: it is put back for the vial checks that follow (the poisoned art).
             if (!AreaLife.From(session.QueryHeroLife()!).Poisoned)
             {
@@ -237,8 +237,8 @@ public partial class ViewerToolsApp
             var view = GetViewport().GetVisibleRect().Size; var factor = _gameBarPanel!.Factor;
             var origin = new Vector2(MathF.Round((view.X - AreaGameBarLayout.ScreenWidth * factor) / 2), view.Y - AreaGameBarLayout.ScreenHeight * factor);
             RefreshFollowerPortraits();
-            var placed = _heroGauges!.PlacementForSelfTest;
-            Require(placed.InBars && _heroGauges.ShownForSelfTest, "the gauges moved into the bars");
+            var placed = _heroGauges!.PlacementForSelfTest();
+            Require(placed.InBars && _heroGauges!.ShownForSelfTest(), "the gauges moved into the bars");
             Require(placed.Health.Position.IsEqualApprox(origin + new Vector2(14, 472) * factor) && placed.Health.Size.IsEqualApprox(new Vector2(28, 88) * factor)
                 && placed.Fatigue.Position.IsEqualApprox(origin + new Vector2(754, 473) * factor), $"vial places {placed} at factor {factor}");
             CheckGauges("in the bars");
@@ -251,7 +251,7 @@ public partial class ViewerToolsApp
             var barsPoint = ScreenPoint(companion.Speaker.Row.Key);
             Require(barsPoint is not null, "the follower is drawn on screen with the bars");
             HoverAtForSelfTest(barsPoint);
-            var messagePortrait = _gameBarPanel.HoverPortraitForSelfTest;
+            var messagePortrait = _gameBarPanel.HoverPortraitForSelfTest();
             var portraitShown = FollowerPortrait(companion) is not null;
             var window = HoverWindowForSelfTest;
             Require(portraitShown && messagePortrait.Image is not null && window is { Kind: AreaMessageKind.Object, Icon: null }
@@ -289,7 +289,7 @@ public partial class ViewerToolsApp
                 HoverAtForSelfTest(npcPoint);
                 var npcWindow = HoverWindowForSelfTest;
                 Require(npcWindow is { Kind: AreaMessageKind.Object, Icon: not null } && npcWindow.Title == _hoverIndex!.Name(hovered.Command.Identity!.Value)
-                    && _gameBarPanel.HoverPortraitForSelfTest.Image is null, $"the other NPC's image and name in the window: {npcWindow}");
+                    && _gameBarPanel.HoverPortraitForSelfTest().Image is null, $"the other NPC's image and name in the window: {npcWindow}");
                 CheckWindowBars(hovered.Life, pcSide: false, "other NPC in the window");
                 CheckSecondLine(hovered.Command.Identity!.Value, hovered.Life, "other NPC");
                 await Capture("bars-other");
@@ -305,14 +305,14 @@ public partial class ViewerToolsApp
                 var panelFacts = panelWindow?.CombatPanel;
                 Require(panelFacts is { Percent: >= 0 and <= 200 } && panelWindow!.Title == _hoverIndex!.Name(hovered.Command.Identity!.Value),
                     $"the combat panel of the other NPC: {panelWindow} {panelFacts}");
-                var panelArts = _gameBarPanel.MessageLog.PanelArtsForSelfTest;
+                var panelArts = _gameBarPanel.MessageLog.PanelArtsForSelfTest();
                 var panelDraw = AreaMessageLayout.Draw(panelWindow!);
                 Require(panelDraw.Icon is null && panelDraw.Arts is { Count: > 0 } && panelDraw.Arts[0].Art == AreaCombatPanelLayout.BackgroundArt
                     && panelDraw.Texts.Any(text => text.Font == AreaMessageFont.Number && text.Text == AreaCombatPanelLayout.PercentText(panelFacts!.Percent))
                     && (panelArts.Count == 0 || panelArts[0] == AreaCombatPanelLayout.BackgroundArt),
                     $"the panel's drawing: icon {panelDraw.Icon}, arts {panelDraw.Arts?.Count}, drawn {string.Join(",", panelArts)}");
                 CheckWindowBars(hovered.Life, pcSide: false, "other NPC in combat mode");
-                GD.Print($"ARC-UI-124 native-smoke hover combat-panel PASS percent={panelFacts!.Percent} flags=0x{panelFacts.Flags:X} arts=[{string.Join(",", panelArts)}] fonts={_gameBarPanel.MessageLog.ArtFontsForSelfTest}");
+                GD.Print($"ARC-UI-124 native-smoke hover combat-panel PASS percent={panelFacts!.Percent} flags=0x{panelFacts.Flags:X} arts=[{string.Join(",", panelArts)}] fonts={_gameBarPanel.MessageLog.ArtFontsForSelfTest()}");
                 await Capture("bars-other-combat");
                 HoverAtForSelfTest(null);
                 if (!combatWas) ToggleCombatMode();
@@ -321,7 +321,7 @@ public partial class ViewerToolsApp
                 Require(HoverWindowForSelfTest is { CombatPanel: null, Icon: not null }, $"out of combat mode the image stays: {HoverWindowForSelfTest}");
             }
             HoverReleaseForSelfTest(); HoverAtForSelfTest(null);
-            Require(_gameBarPanel.HoverPortraitForSelfTest.Image is null && HoverWindowForSelfTest is null && HoverWindowBarsForSelfTest is null
+            Require(_gameBarPanel.HoverPortraitForSelfTest().Image is null && HoverWindowForSelfTest is null && HoverWindowBarsForSelfTest is null
                 && _gameBarPanel.MessageLog.Visible, "no hover, no portrait, window or bars; the message log back");
             GD.Print("ARC-UI-057 native-smoke hover-window critter PASS");
             HoverReleaseForSelfTest();
@@ -334,7 +334,7 @@ public partial class ViewerToolsApp
             InventoryKey();
             for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             RefreshFollowerPortraits();
-            Require(InventoryOpen && _gameBarPanel is { Visible: true } && _heroGauges.ShownForSelfTest && _heroGauges.PlacementForSelfTest.InBars,
+            Require(InventoryOpen && _gameBarPanel is { Visible: true } && _heroGauges!.ShownForSelfTest() && _heroGauges!.PlacementForSelfTest().InBars,
                 $"with the inventory open the gauges stay in the vials (inventory {InventoryOpen}, bars {_gameBarPanel?.Visible})");
             InventoryKey();
             for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -343,20 +343,20 @@ public partial class ViewerToolsApp
             // frames: the game bar follows its switch at the next frame
             for (var i = 0; i < 120 && _gameBarPanel is { Visible: true }; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(!_heroGauges.PlacementForSelfTest.InBars && _heroGauges.ShownForSelfTest, "without the bars the gauges are in their panel again");
+            Require(!_heroGauges!.PlacementForSelfTest().InBars && _heroGauges!.ShownForSelfTest(), "without the bars the gauges are in their panel again");
             // A window hides the gauges.
             ToggleWorldSettings();
             RefreshFollowerPortraits();
-            Require(_heroGauges?.ShownForSelfTest == false, "an open window hides the PC's gauges");
+            Require(_heroGauges?.ShownForSelfTest() == false, "an open window hides the PC's gauges");
             ToggleWorldSettings();
             RefreshFollowerPortraits();
-            Require(_heroGauges?.ShownForSelfTest == true, "closing it shows them again");
+            Require(_heroGauges?.ShownForSelfTest() == true, "closing it shows them again");
             GD.Print("ARC-UI-020 native-smoke life PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Map = _readyMapName,
-                Hero = new { Before = heroBefore.ToString(), After = heroAfter.ToString(), Gauges = _heroGauges!.ValuesForSelfTest.ToString(), BarFactor = factor },
+                Hero = new { Before = heroBefore.ToString(), After = heroAfter.ToString(), Gauges = _heroGauges!.ValuesForSelfTest().ToString(), BarFactor = factor },
                 Follower = new { template.Speaker.ScriptId, Start = start.ToString(), Wounded = wounded.ToString(), Drained = drained.ToString(), Recovering = recovering.ToString(),
                     Portrait = _followerPortraits!.BarsForSelfTest(companion.Entity).ToString(), Hover = followerBars.ToString(),
-                    StoredPortrait = storedPortrait, PortraitDrawn = _followerPortraits.FrameForSelfTest(companion.Entity)?.Portrait is not null, MessagePortrait = portraitShown },
+                    StoredPortrait = storedPortrait, PortraitDrawn = _followerPortraits!.FrameForSelfTest(companion.Entity)?.Portrait is not null, MessagePortrait = portraitShown },
                 OtherNpc = other is { } o ? new { Life = o.Life.ToString(), Text = otherText } : null,
                 Art = new { Vials = _gameBarContent?.Detail, Frames = _portraitContent?.Detail },
                 Parity = "NOT_VERIFIED (original art drawn; no screenshot comparison with the original)" }));

@@ -47,7 +47,7 @@ public partial class ViewerToolsApp
                 target = Enumerable.Range(1, data.TravelAreas.Count - 1).Where(a => data.TravelAreas[a].Location != default)
                     .OrderBy(a => Arcanum.Simulation.Travel.WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)).Last();
                 _worldMapPanel!.TeleportForSelfTest(target);
-                Require(!WorldMapOpen && _mapHandoff is not null, "Teleport started the load: " + _worldMapPanel.MessageForSelfTest);
+                Require(!WorldMapOpen && _mapHandoff is not null, "Teleport started the load: " + _worldMapPanel!.MessageForSelfTest());
             }
             else
             {
@@ -96,7 +96,7 @@ public partial class ViewerToolsApp
                 }
                 Require(log == $"{SpellCastEventKind.TeleportMap}:4" && WorldMapOpen && _teleportMode is { Spell: 4 }, $"the cast opened the world map in its teleport mode: [{log}] {_worldMapStatus}");
                 Require(_worldMapPanel is { ArtMode: true }, "the original-look window is up for the Travel check");
-                Require(!(_worldMapPanel?.TravelShownForSelfTest ?? true), "the teleport mode's window has no Travel button (WM62, TP6)");
+                Require(!(_worldMapPanel?.TravelShownForSelfTest() ?? true), "the teleport mode's window has no Travel button (WM62, TP6)");
                 if (capture is { Length: > 0 }) await Shot("after");
                 Require(TeleportPick(data.TravelAreas[target].Location) && !WorldMapOpen && _mapHandoff is not null, "the pick started the landing: " + _worldMapStatus);
                 Require(_teleportsForSelfTest.Any(e => e.StartsWith($"area {target} landing", StringComparison.Ordinal)), "the pick landed on the target area: " + string.Join(";", _teleportsForSelfTest));

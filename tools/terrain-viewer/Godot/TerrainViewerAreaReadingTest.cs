@@ -95,30 +95,30 @@ public partial class ViewerToolsApp
 
             InventoryKey(Key.I);
             Require(InventoryOpen && _inventoryPanel!.ViewForSelfTest!.Pc.Count(line => line.Written) == 2
-                && _inventoryPanel.UseButtonsForSelfTest.Count(b => b.Text.StartsWith("Read: ", StringComparison.Ordinal)) == 2, "two Read buttons");
+                && _inventoryPanel.UseButtonsForSelfTest().Count(b => b.Text.StartsWith("Read: ", StringComparison.Ordinal)) == 2, "two Read buttons");
             var inventory = _inventoryPanel!;
             ReadItem(documentEntity);
             Require(InventoryOpen && !ReadingOpen && owner.QueryHeroFoundSchematics()!.Value.SequenceEqual([2000]) && owner.IsItemDestroyed(documentEntity)
-                && inventory.MessageForSelfTest == "[tech 89] schematic 2000", "the document registered 2000 and is gone: " + inventory.MessageForSelfTest);
+                && inventory.MessageForSelfTest() == "[tech 89] schematic 2000", "the document registered 2000 and is gone: " + inventory.MessageForSelfTest());
             ReadItem(documentEntity);
-            Require(inventory.MessageForSelfTest == "not read: not a written item the hero holds", "the gone document: " + inventory.MessageForSelfTest);
+            Require(inventory.MessageForSelfTest() == "not read: not a written item the hero holds", "the gone document: " + inventory.MessageForSelfTest());
             Require(_readingSounds.Count == 0, "no reading sound for a schematic document");
 
             ReadItem(bookEntity);
-            var first = _readingPanel?.ViewForSelfTest;
+            var first = _readingPanel?._view;
             Require(!InventoryOpen && ReadingOpen && WorldModal && !_worldGate.IsOpen && first is { Subtype: WrittenSubtype.Book, BackgroundArt: 477, Spread: 0, Spreads: > 1 },
                 "the book replaced the inventory (modal): " + first);
             Require(_readingSounds.Last() == BookOpenSound, "open sound 3008");
-            Require(_readingPanel!.TextForSelfTest.Contains("Line 100 words.", StringComparison.Ordinal), "the first page: " + _readingPanel.TextForSelfTest[..Math.Min(80, _readingPanel.TextForSelfTest.Length)]);
+            Require(_readingPanel!.TextForSelfTest().Contains("Line 100 words.", StringComparison.Ordinal), "the first page: " + _readingPanel!.TextForSelfTest()[..Math.Min(80, _readingPanel!.TextForSelfTest().Length)]);
             Require(GetSelfTestSnapshot().Hud.Contains(" | reading open", StringComparison.Ordinal), "HUD open status");
             InventoryKey(Key.Right);
-            Require(_readingPanel.ViewForSelfTest is { Spread: 1 } && _readingSounds.Last() == BookPageSound, "Right turned two pages (3010)");
+            Require(_readingPanel!._view is { Spread: 1 } && _readingSounds.Last() == BookPageSound, "Right turned two pages (3010)");
             InventoryKey(Key.Left);
             var sounds = _readingSounds.Count;
             InventoryKey(Key.Left);
-            Require(_readingPanel.ViewForSelfTest is { Spread: 0 } && _readingSounds.Count == sounds, "no spread before the first, no sound");
+            Require(_readingPanel._view is { Spread: 0 } && _readingSounds.Count == sounds, "no spread before the first, no sound");
             for (var i = 0; i < first!.Spreads + 1; i++) InventoryKey(Key.Pagedown);
-            Require(_readingPanel.ViewForSelfTest!.Spread == first.Spreads - 1 && !_readingPanel.ViewForSelfTest.HasNext, "Page Down stops at the last spread");
+            Require(_readingPanel._view!.Spread == first.Spreads - 1 && !_readingPanel._view.HasNext, "Page Down stops at the last spread");
             // ARC-DEV-111 (SA51): Escape opens the menu over the window, which stays; Continue returns to it, and the player's close shuts it.
             InventoryKey(Key.Escape);
             Require(ReadingOpen, "Escape does not close the reading window");
@@ -131,12 +131,12 @@ public partial class ViewerToolsApp
             // an unknown font takes 16, and the panel's other texts carry explicit sizes.
             _readingPanel!.Render(new AreaReadingView(WrittenSubtype.Newspaper, 487, ["Masthead", "Small line", "Other"], "", "", 0, 1, null, null, [485, 482, 999]), "synthetic");
             var readingFactor = AreaGameBarPanel.ScreenFactor(_readingPanel.GetViewport().GetVisibleRect().Size);
-            Require(_readingPanel.HeaderForSelfTest == "Masthead  ·  Small line  ·  Other"
-                && _readingPanel.HeaderSizesForSelfTest.SequenceEqual([AreaReadingText.HeaderLinePx(485, readingFactor), AreaReadingText.HeaderLinePx(482, readingFactor), AreaReadingText.HeaderLinePx(999, readingFactor)])
-                && (readingFactor != 1 || _readingPanel.HeaderSizesForSelfTest.SequenceEqual([20, 16, 16])), "masthead sizes: " + string.Join(",", _readingPanel.HeaderSizesForSelfTest));
+            Require(_readingPanel.HeaderForSelfTest() == "Masthead  ·  Small line  ·  Other"
+                && _readingPanel.HeaderSizesForSelfTest().SequenceEqual([AreaReadingText.HeaderLinePx(485, readingFactor), AreaReadingText.HeaderLinePx(482, readingFactor), AreaReadingText.HeaderLinePx(999, readingFactor)])
+                && (readingFactor != 1 || _readingPanel.HeaderSizesForSelfTest().SequenceEqual([20, 16, 16])), "masthead sizes: " + string.Join(",", _readingPanel.HeaderSizesForSelfTest()));
 
             // ARC-UI-2314: the window in the original's look is at the nearest whole number of the original's screen fit, and with the HD interface pack at the fractional scale that fits the display (the original's 800 × 600 screen fitted).
-            if (_readingPanel.ArtMode && _readingPanel.ArtViewForSelfTest is { Visible: true } artView)
+            if (_readingPanel.ArtMode && _readingPanel._artView is { Visible: true } artView)
             {
                 var viewSize = _readingPanel.GetViewport().GetVisibleRect().Size;
                 var hd = InterfaceHd.Enabled && InterfaceHd.Pack is not null;
@@ -153,8 +153,8 @@ public partial class ViewerToolsApp
             Require(!ReadingOpen, "the request waits while the palette owns input");
             ToggleWorldSettings();
             TakeScriptReadings();
-            Require(ReadingOpen && _readingPanel.ViewForSelfTest is { Subtype: WrittenSubtype.Plaque, BackgroundArt: 633 }
-                && _readingPanel.TextForSelfTest.Contains("Plaque text", StringComparison.Ordinal), "the plaque opened: " + _readingPanel.ViewForSelfTest);
+            Require(ReadingOpen && _readingPanel._view is { Subtype: WrittenSubtype.Plaque, BackgroundArt: 633 }
+                && _readingPanel.TextForSelfTest().Contains("Plaque text", StringComparison.Ordinal), "the plaque opened: " + _readingPanel._view);
             static GamepadLab.Core.IntentFrame Pulse(bool confirm, bool cancel) =>
                 new(default, default, confirm, cancel, false, false, false, false, false, 0, 0, GamepadLab.Core.InputMethod.Gamepad, true, "ARC-UI-049 self-test");
             HandleWorldPulse(Pulse(confirm: false, cancel: true), true);
@@ -180,7 +180,7 @@ public partial class ViewerToolsApp
             Require(ConversationOpen && !InventoryOpen && WindowPanelsMatchStack && StackText() == "Game>Dialog", "the talk goal's dialog replaced the inventory: " + StackText());
             BeginConversation(_selfTestStandInSpeaker, replaceWindows: true);
             Require(ConversationOpen && WindowPanelsMatchStack, "a dialog opened over a dialog is refused");
-            _conversationPanel!.LeaveForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            _conversationPanel!._leave.EmitSignal(BaseButton.SignalName.Pressed);
             Require(!ConversationOpen && !WorldModal, "the dialog closed");
             // ARC-SCRIPT-4143: a talk whose dialog script skipped default opens no window, even for the talk goal that replaces one; the open window stays.
             InventoryKey(Key.I);
@@ -286,12 +286,12 @@ public partial class ViewerToolsApp
 
             _readingSounds.Clear();
             OpenReading(used.Document!, "smoke");
-            var view = _readingPanel?.ViewForSelfTest;
+            var view = _readingPanel?._view;
             Require(ReadingOpen && WorldModal && WindowPanelsMatchStack && view is not null && _readingSounds.Last() == BookOpenSound, "the window opened (3008)");
             // ARC-UI-1877: with its art read the window opens in the original's look; the book turns its own spreads (by pixel height).
-            Require(_readingPanel!.ArtMode && _readingPanel.ArtViewForSelfTest.Visible && _readingPanel.ArtViewForSelfTest.LinesForSelfTest.Count > 0 == (used.Document!.Body.Count > 0),
+            Require(_readingPanel!.ArtMode && _readingPanel._artView.Visible && _readingPanel._artView.LinesForSelfTest().Count > 0 == (used.Document!.Body.Count > 0),
                 "the window opens in the original's look");
-            var shownLook = _readingPanel.ArtViewForSelfTest;
+            var shownLook = _readingPanel._artView;
             // ARC-UI-1462: the masthead's Garmond8 is drawn with Garmond9 at screen factor 1 (under 9 px) and untouched at 2 and up; the telegram's printed legend (Garmond6) always keeps its own glyphs.
             var textFactor = AreaGameBarPanel.ScreenFactor(_readingPanel.GetViewport().GetVisibleRect().Size);
             Require(shownLook.ShownFontNumber(482) == (textFactor == 1 ? AreaReadingText.SubstituteFont : 482) && shownLook.ShownFontNumber(481) == 481
@@ -457,7 +457,7 @@ public partial class ViewerToolsApp
                 var document = session.QueryWrittenDocument(fact, data.Texts);
                 OpenReading(document, "window-art", replaceWindows: true);
                 var panel = _readingPanel!;
-                var shown = panel.ArtViewForSelfTest;
+                var shown = panel._artView;
                 var arts = new List<int> { AreaReadingArtLayout.FrameArt, AreaReadingArtLayout.LensArt, document.BackgroundArt };
                 if (kind == WrittenSubtype.Book && shown.HasNext) arts.Add(AreaReadingArtLayout.NextArt);
                 if (kind == WrittenSubtype.Book && shown.SpreadIndex > 0) arts.Add(AreaReadingArtLayout.PreviousArt);

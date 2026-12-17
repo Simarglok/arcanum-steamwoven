@@ -54,7 +54,7 @@ public partial class ViewerToolsApp
                 for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 TickCarriedLight();
                 for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                return _canvas.AreaCarriedForSelfTest;
+                return _canvas.AreaCarriedForSelfTest();
             }
             var home = new CellCoord(checked((int)light.X), checked((int)light.Y));
             var lattice = (await WithAreaSmokeCameraHeld(() => Look(home)))?.CarriedLattice(pair);
@@ -114,7 +114,7 @@ public partial class ViewerToolsApp
                     _canvas.SetAreaMovingBodies(AreaMovingCommands());
                     for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     var expected = AreaCritterLights.Place(light, host.Movers.Poses(host.NowMs).Where(p => p.Key == npc.Row.Key).Select(p => (AreaCritterPose?)p).FirstOrDefault());
-                    var drawn = _canvas.AreaCarriedForSelfTest?.CarriedPlacements.Where(p => p.Light.Owner == light.Object && p.Light.Slot == light.Slot).ToArray() ?? [];
+                    var drawn = _canvas.AreaCarriedForSelfTest()?.CarriedPlacements.Where(p => p.Light.Owner == light.Object && p.Light.Slot == light.Slot).ToArray() ?? [];
                     return (expected.X, expected.Y) == (lit.X, lit.Y) && drawn.Length == 1 && (drawn[0].Light.X, drawn[0].Light.Y, drawn[0].Light.OffsetX, drawn[0].Light.OffsetY) == (expected.X, expected.Y, expected.OffsetX, expected.OffsetY);
                 }
                 Require(await StepTo(elsewhere, elsewhere), "the light follows the NPC's step with the camera held");

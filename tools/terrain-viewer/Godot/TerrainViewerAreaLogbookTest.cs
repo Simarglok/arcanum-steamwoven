@@ -174,11 +174,11 @@ public partial class ViewerToolsApp
             Require(!_logbookPanel.RoundViewShown && !book.LensCut, "without a holder there is no round view");
             // The diagnostic list has no lens at all.
             _logbookPanel.HolderView = () => (new Vector2(400, 300), 1f);
-            Require(!_logbookPanel.LookToggleForSelfTest.IsVisibleInTree(), "ARC-UI-2764: no Diagnostic view switch in play");
+            Require(!_logbookPanel.LookToggleForSelfTest().IsVisibleInTree(), "ARC-UI-2764: no Diagnostic view switch in play");
             _logbookPanel.DiagnosticSwitch = true;
-            _logbookPanel.LookToggleForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            _logbookPanel.LookToggleForSelfTest().EmitSignal(BaseButton.SignalName.Pressed);
             Require(!_logbookPanel.ArtMode && !_logbookPanel.RoundViewShown, "the diagnostic list shows no round view");
-            _logbookPanel.LookToggleForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
+            _logbookPanel.LookToggleForSelfTest().EmitSignal(BaseButton.SignalName.Pressed);
             Require(_logbookPanel.ArtMode && _logbookPanel.RoundViewShown, "the original look shows the round view again");
             _logbookPanel.DiagnosticSwitch = false;
             _logbookPanel.HolderView = null;
@@ -207,7 +207,7 @@ public partial class ViewerToolsApp
             var session = _areaSession;
             Require(session.QueryHero() is null, "the synthetic session starts without a hero");
             InventoryKey(Key.L);
-            Require(LogbookOpen && WorldModal && WindowPanelsMatchStack && !_worldGate.IsOpen && _logbookPanel!.ViewForSelfTest is { Tab: AreaLogbookTab.Rumors, Entries.Count: 0, LowIntelligence: false },
+            Require(LogbookOpen && WorldModal && WindowPanelsMatchStack && !_worldGate.IsOpen && _logbookPanel!._view is { Tab: AreaLogbookTab.Rumors, Entries.Count: 0, LowIntelligence: false },
                 "L opened an empty rumors tab without a hero (modal)");
             Require(_worldLastReserved?.Contains("Logbook") != true, "L is not reported as a reserved key");
             Require(GetSelfTestSnapshot().Hud.Contains(" | logbook open: L closes", StringComparison.Ordinal), "HUD open status");
@@ -225,22 +225,22 @@ public partial class ViewerToolsApp
             var revision = session.Version.Revision;
 
             InventoryKey(Key.L);
-            var rumors = _logbookPanel!.ViewForSelfTest!;
+            var rumors = _logbookPanel!._view!;
             Require(rumors.Tab == AreaLogbookTab.Rumors && rumors.Entries.Select(e => (e.Number, e.Style)).SequenceEqual([(1002, AreaLogbookStyle.Struck), (1001, AreaLogbookStyle.Plain)])
                 && rumors.Entries[0].Text == "The well is dry." && rumors.Note == "no hero: normal texts", "rumors in time order with their mark: " + string.Join(",", rumors.Entries));
-            Require(_logbookPanel.TextForSelfTest.Contains("The mill is haunted.", StringComparison.Ordinal), "panel text: " + _logbookPanel.TextForSelfTest);
+            Require(_logbookPanel.TextForSelfTest().Contains("The mill is haunted.", StringComparison.Ordinal), "panel text: " + _logbookPanel.TextForSelfTest());
             // ARC-DEV-111 (SA40): the Character sheet key is the original's global key; it replaces the open logbook (the moves are tested below).
             InventoryKey(Key.Tab);
-            var quests = _logbookPanel.ViewForSelfTest!;
+            var quests = _logbookPanel._view!;
             Require(quests.Tab == AreaLogbookTab.Quests && quests.Entries.Select(e => (e.Number, e.State, e.Style)).SequenceEqual(
                 [(1001, "completed", AreaLogbookStyle.Completed), (1000, "accepted", AreaLogbookStyle.Active)]) && quests.Entries[1].Text == "Find the [lost] gear.",
                 "Tab switched to the quests: " + string.Join(",", quests.Entries));
-            Require(_logbookPanel.TextForSelfTest.Contains("Find the [lost] gear.", StringComparison.Ordinal), "a bracket in the data is shown literally");
+            Require(_logbookPanel.TextForSelfTest().Contains("Find the [lost] gear.", StringComparison.Ordinal), "a bracket in the data is shown literally");
             // A session change rebuilds the open logbook.
             Require(session.SetQuestState(session.Version, 1000, SessionQuestState.Botched).Disposition == GameSessionDisposition.Changed, "botch quest 1000");
             revision = session.Version.Revision;
             SyncAreaLogbook();
-            Require(_logbookPanel.ViewForSelfTest!.Entries[^1] is { Number: 1000, State: "botched", Style: AreaLogbookStyle.Failed }, "rebuilt quests");
+            Require(_logbookPanel._view!.Entries[^1] is { Number: 1000, State: "botched", Style: AreaLogbookStyle.Failed }, "rebuilt quests");
             // ARC-DEV-111: Escape opens the menu over the logbook (it stays: only the inventory family closes), and Continue returns to it.
             InventoryKey(Key.Escape);
             Require(LogbookOpen && MainMenuOpen && WindowPanelsMatchStack, "Escape opened the menu over the logbook, which stays");
@@ -250,12 +250,12 @@ public partial class ViewerToolsApp
             Require(!LogbookOpen && !WorldModal && !_worldGate.IsOpen && session.Version.Revision == revision, "L closed it; the logbook changed nothing");
             // The tab is kept across close and open.
             InventoryKey(Key.L);
-            Require(_logbookPanel.ViewForSelfTest!.Tab == AreaLogbookTab.Quests, "the quests tab is kept");
+            Require(_logbookPanel._view!.Tab == AreaLogbookTab.Quests, "the quests tab is kept");
             // Controller pulses through the production pulse route: confirm switches the tab, cancel closes.
             static GamepadLab.Core.IntentFrame Pulse(bool confirm, bool cancel) =>
                 new(default, default, confirm, cancel, false, false, false, false, false, 0, 0, GamepadLab.Core.InputMethod.Gamepad, true, "ARC-UI-008 self-test");
             HandleWorldPulse(Pulse(confirm: true, cancel: false), true);
-            Require(LogbookOpen && _logbookPanel.ViewForSelfTest!.Tab == AreaLogbookTab.Reputation, "controller confirm switched the tab (to the next built one)");
+            Require(LogbookOpen && _logbookPanel._view!.Tab == AreaLogbookTab.Reputation, "controller confirm switched the tab (to the next built one)");
             HandleWorldPulse(Pulse(confirm: false, cancel: true), true);
             Require(!LogbookOpen && !PaletteOpen, "controller cancel closed the logbook without opening the palette");
 
@@ -267,10 +267,10 @@ public partial class ViewerToolsApp
                     Require(session.LearnRumor(session.Version, rumor).Disposition == GameSessionDisposition.Changed, "learn rumor " + rumor);
                 _logbookTab = AreaLogbookTab.Rumors;
                 InventoryKey(Key.L);
-                var book = _logbookPanel.ArtViewForSelfTest;
-                Require(LogbookOpen && _logbookPanel.ArtMode && book.Visible && !_logbookPanel.ListShownForSelfTest && book.Scale.X >= 1,
+                var book = _logbookPanel._artView;
+                Require(LogbookOpen && _logbookPanel.ArtMode && book.Visible && !_logbookPanel.ListShownForSelfTest() && book.Scale.X >= 1,
                     "the book is the shown look, the list is hidden");
-                Require(_logbookPanel.ViewForSelfTest is { Tab: AreaLogbookTab.Rumors, Entries.Count: 72 }, "72 rumors listed");
+                Require(_logbookPanel._view is { Tab: AreaLogbookTab.Rumors, Entries.Count: 72 }, "72 rumors listed");
                 var first = book.Spread;
                 Require(first.Start == 0 && first.Placed.Count > 8 && first.Placed[0] is { Column: 0, Y: 0 } && first.Placed.Any(p => p.Column == 1)
                     && book.HasNext && !book.HasPrevious && book.SpreadIndex == 0, "the first spread fills the left column, then the right: " + first.Placed.Count);
@@ -296,20 +296,20 @@ public partial class ViewerToolsApp
                 _logbookPanel.Turn(1);
                 var questsTab = new Vector2(AreaLogbookArtLayout.Tabs[1].X + 2, AreaLogbookArtLayout.Tabs[1].Y + 2);
                 book._GuiInput(Click(questsTab, true)); book._GuiInput(Click(questsTab, false));
-                Require(_logbookPanel.ViewForSelfTest!.Tab == AreaLogbookTab.Quests && book.SpreadIndex == 0, "the tab button switched the tab and the spread restarted");
+                Require(_logbookPanel._view!.Tab == AreaLogbookTab.Quests && book.SpreadIndex == 0, "the tab button switched the tab and the spread restarted");
                 // The kills and injuries tab button switches to its tab; a session of these checks has no hero, so the page is empty with a note.
                 book._GuiInput(Click(new Vector2(AreaLogbookArtLayout.Tabs[4].X + 2, AreaLogbookArtLayout.Tabs[4].Y + 2), true));
                 book._GuiInput(Click(new Vector2(AreaLogbookArtLayout.Tabs[4].X + 2, AreaLogbookArtLayout.Tabs[4].Y + 2), false));
-                Require(_logbookPanel.ViewForSelfTest is { Tab: AreaLogbookTab.KillsInjuries, Entries.Count: 0 } heroless && heroless.Note!.Contains("no hero", StringComparison.Ordinal)
+                Require(_logbookPanel._view is { Tab: AreaLogbookTab.KillsInjuries, Entries.Count: 0 } heroless && heroless.Note!.Contains("no hero", StringComparison.Ordinal)
                     && book.Spread.Placed.Count == 0, "the kills tab of a session without a hero is an empty page");
                 // Tab (the keyboard) goes on to the next tab; the diagnostic list is one click away and back.
                 InventoryKey(Key.Tab);
-                Require(_logbookPanel.ViewForSelfTest!.Tab == AreaLogbookTab.Background, "Tab goes on to the next tab");
+                Require(_logbookPanel._view!.Tab == AreaLogbookTab.Background, "Tab goes on to the next tab");
                 _logbookPanel.DiagnosticSwitch = true;
-                _logbookPanel.LookToggleForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
-                Require(!_logbookPanel.ArtMode && _logbookPanel.ListShownForSelfTest && !book.Visible && _logbookPanel.TextForSelfTest.Length > 0, "Diagnostic view shows the list");
-                _logbookPanel.LookToggleForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
-                Require(_logbookPanel.ArtMode && book.Visible && !_logbookPanel.ListShownForSelfTest, "Original look shows the book again");
+                _logbookPanel.LookToggleForSelfTest().EmitSignal(BaseButton.SignalName.Pressed);
+                Require(!_logbookPanel.ArtMode && _logbookPanel.ListShownForSelfTest() && !book.Visible && _logbookPanel.TextForSelfTest().Length > 0, "Diagnostic view shows the list");
+                _logbookPanel.LookToggleForSelfTest().EmitSignal(BaseButton.SignalName.Pressed);
+                Require(_logbookPanel.ArtMode && book.Visible && !_logbookPanel.ListShownForSelfTest(), "Original look shows the book again");
                 _logbookPanel.DiagnosticSwitch = false;
                 AssertLogbookLensAndHint(book, Click);
                 InventoryKey(Key.L);
@@ -317,7 +317,7 @@ public partial class ViewerToolsApp
             }
             finally { _logbookArtForSelfTest = null; if (LogbookOpen) EndLogbook(); }
             InventoryKey(Key.L);
-            Require(LogbookOpen && !_logbookPanel.ArtSet && _logbookPanel.ListShownForSelfTest, "without art the list is shown again");
+            Require(LogbookOpen && !_logbookPanel.ArtSet && _logbookPanel.ListShownForSelfTest(), "without art the list is shown again");
             InventoryKey(Key.L);
 
             // A synthetic hero session (invented values, intelligence 4) through the production replacement path, as a quick load
@@ -337,7 +337,7 @@ public partial class ViewerToolsApp
             Require(owner.QueryHeroDialogFacts()?.Intelligence == 4, "the synthetic hero's intelligence is 4");
             Require(owner.LearnRumor(owner.Version, 1001).Disposition == GameSessionDisposition.Changed, "the hero learns rumor 1001");
             InventoryKey(Key.L);
-            Require(_logbookPanel.ViewForSelfTest is { Tab: AreaLogbookTab.Rumors, LowIntelligence: true, Note: null } low && low.Entries.Single().Text == "Mill bad.",
+            Require(_logbookPanel._view is { Tab: AreaLogbookTab.Rumors, LowIntelligence: true, Note: null } low && low.Entries.Single().Text == "Mill bad.",
                 "a new session starts at the rumors; low-intelligence text");
 
             // A hero who dies while the logbook is open closes it; L is then refused, as the original refuses a dead PC.
@@ -379,10 +379,10 @@ public partial class ViewerToolsApp
         {
             var revision = session.Version.Revision;
             InventoryKey(Key.L);
-            Require(LogbookOpen && WorldModal && _logbookPanel!.ViewForSelfTest is not null, "L opened the logbook: " + _logbookStatus);
-            var first = _logbookPanel!.ViewForSelfTest!.Tab;
+            Require(LogbookOpen && WorldModal && _logbookPanel!._view is not null, "L opened the logbook: " + _logbookStatus);
+            var first = _logbookPanel!._view!.Tab;
             InventoryKey(Key.Tab);
-            Require(_logbookPanel.ViewForSelfTest!.Tab != first, "Tab switched the tab");
+            Require(_logbookPanel._view!.Tab != first, "Tab switched the tab");
             // ARC-DEV-111 (SA40): another window's key replaces the open window: its opener pops the logbook and pushes the inventory.
             InventoryKey(Key.I);
             Require(!LogbookOpen && InventoryOpen && WindowPanelsMatchStack && session.Version.Revision == revision, "the I key replaced the logbook");
@@ -391,7 +391,7 @@ public partial class ViewerToolsApp
             InventoryKey(Key.L);
             Require(!LogbookOpen && session.Version.Revision == revision, "L closed the logbook; the logbook changed nothing");
             InventoryKey(Key.L);
-            Require(LogbookOpen && _logbookPanel.ViewForSelfTest!.Tab != first, "the tab is kept");
+            Require(LogbookOpen && _logbookPanel._view!.Tab != first, "the tab is kept");
             InventoryKey(Key.L);
             Require(!LogbookOpen, "L closed the logbook");
 
@@ -457,7 +457,7 @@ public partial class ViewerToolsApp
             if (LogbookArtLook() is { } look)
             {
                 InventoryKey(Key.L);
-                Require(LogbookOpen && _logbookPanel!.ArtMode && _logbookPanel.ArtViewForSelfTest.Visible, "the book is the shown look");
+                Require(LogbookOpen && _logbookPanel!.ArtMode && _logbookPanel._artView.Visible, "the book is the shown look");
                 InventoryKey(Key.L);
                 var details = new List<string>();
                 var reputationView = AreaLogbook.Build(copy, texts, AreaLogbookTab.Reputation, AreaHoverIndex.TextProfile).View!;

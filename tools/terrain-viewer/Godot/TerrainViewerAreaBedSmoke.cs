@@ -87,7 +87,7 @@ public partial class ViewerToolsApp
         var hpBefore = HpDamage();
         OpenSleepForSelfTest(good.Item1);
         Require(SleepOpenForSelfTest && RestForSelfTest is { Wait: false }, $"the scripted bed (script {good.Item3}) opens the sleep window: {SleepStatusForSelfTest}");
-        Require(SleepPanelForSelfTest!.ButtonCountForSelfTest == 8, "the bed's window has eight buttons");
+        Require(SleepPanelForSelfTest!.ButtonCountForSelfTest() == 8, "the bed's window has eight buttons");
         Require(occupancy.Occupant(good.Item1) == Arcanum.World.AreaScriptHost.PcCode && _restBed == good.Item1, "the hero is the bed's occupant while the window is open");
         // ARC-WORLD-1162 slice 3 (SWB15): the occupied bed is drawn at the next frame of its ART (the plan holds every frame of a bed, whatever its scenery flags), and the empty one at its own.
         Require(area.Plan.SceneryFrames.TryGetValue(good.Item1, out var bedFrames) && bedFrames.Count > 1, $"the plan holds the other frames of a bed's ART: {(area.Plan.SceneryFrames.TryGetValue(good.Item1, out var f) ? f.Count : 0)}");

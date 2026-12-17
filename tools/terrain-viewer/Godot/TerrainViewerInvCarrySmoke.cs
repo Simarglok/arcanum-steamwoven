@@ -146,7 +146,7 @@ public partial class ViewerToolsApp
                 .OrderBy(a => Arcanum.Simulation.Travel.WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)).Last();
             var session = _areaSession!;
             _worldMapPanel!.TeleportForSelfTest(target);
-            Require(!WorldMapOpen && _mapHandoff is not null, "Teleport started the load: " + _worldMapPanel.MessageForSelfTest);
+            Require(!WorldMapOpen && _mapHandoff is not null, "Teleport started the load: " + _worldMapPanel!.MessageForSelfTest());
             for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && ReferenceEquals(_areaSession, session), "the far area loaded with the session carried");
             Settle();

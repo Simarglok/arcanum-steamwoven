@@ -98,7 +98,7 @@ public partial class ViewerToolsApp
         try
         {
             InventoryKey(Key.I);
-            Require(InventoryOpen && _inventoryPanel!.RepairButtonsForSelfTest.Count == 1, "one Repair button: " + _inventoryPanel?.RepairButtonsForSelfTest.Count);
+            Require(InventoryOpen && _inventoryPanel!.RepairButtonsForSelfTest().Count == 1, "one Repair button: " + _inventoryPanel?.RepairButtonsForSelfTest().Count);
             // The button's handler, called at once (its signal is deferred to the next frame, which this synchronous stage does not wait for).
             RepairItem(item.Entity);
             var repaired = session.QueryItemCondition(item.Entity, baseline)!.Value;
@@ -130,8 +130,8 @@ public partial class ViewerToolsApp
         AdoptSkillTexts();
         Require(_skillTexts is { Status: AreaSkillTextsStatus.Ready }, "skill texts " + _skillTexts?.Status + " " + _skillTexts?.Detail);
         // Texts that finished loading after C opened the sheet: render the page with them now.
-        _sheetPanel!.Render(_sheetPanel.ViewForSelfTest!, BuildSkillsPage(), BuildSpellsPage(), AreaStatsPage.Build(_areaSession!), AreaTechPage.Build(_areaSession!), BuildSchemesPage());
-        var page = _sheetPanel.SkillsForSelfTest!;
+        _sheetPanel!.Render(_sheetPanel._view!, BuildSkillsPage(), BuildSpellsPage(), AreaStatsPage.Build(_areaSession!), AreaTechPage.Build(_areaSession!), BuildSchemesPage());
+        var page = _sheetPanel._skillsView!;
         Require(session.HeroEditorOpen, "the open sheet opened the hero's editor");
         var described = page.Rows.Count(row => row.Description is not null);
         var original = page.Rows.Count(row => row.Name != AreaSkillsPage.Label(row.Skill));
@@ -140,30 +140,30 @@ public partial class ViewerToolsApp
         int? spentRow = null;
         for (var row = 0; row < page.Rows.Count && unspent > 0 && spentRow is null; row++)
         {
-            var points = _sheetPanel.SkillsForSelfTest!.Rows[row].Points;
+            var points = _sheetPanel._skillsView!.Rows[row].Points;
             _sheetPanel.SkillPlusForSelfTest(row).EmitSignal(BaseButton.SignalName.Pressed);
-            if (_sheetPanel.SkillsForSelfTest!.Rows[row].Points == points + 1) spentRow = row;
+            if (_sheetPanel._skillsView!.Rows[row].Points == points + 1) spentRow = row;
         }
         var refusedAtFloor = false;
         if (spentRow is { } spent)
         {
-            Require(_sheetPanel.SkillsForSelfTest!.UnspentPoints < unspent, "+ took unspent points");
+            Require(_sheetPanel._skillsView!.UnspentPoints < unspent, "+ took unspent points");
             _sheetPanel.SkillMinusForSelfTest(spent).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SkillsForSelfTest!.UnspentPoints == unspent, "− gave them back");
+            Require(_sheetPanel._skillsView!.UnspentPoints == unspent, "− gave them back");
             _sheetPanel.SkillMinusForSelfTest(spent).EmitSignal(BaseButton.SignalName.Pressed);
-            refusedAtFloor = _sheetPanel.SkillMessageForSelfTest == "refused: nothing bought since the sheet opened to refund";
-            Require(refusedAtFloor, "a second − at the floor: " + _sheetPanel.SkillMessageForSelfTest);
+            refusedAtFloor = _sheetPanel.SkillMessageForSelfTest() == "refused: nothing bought since the sheet opened to refund";
+            Require(refusedAtFloor, "a second − at the floor: " + _sheetPanel.SkillMessageForSelfTest());
         }
         else
         {
             var revision = session.Version.Revision;
             _sheetPanel.SkillPlusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SkillMessageForSelfTest == "refused: not enough unspent points" && session.Version.Revision == revision,
-                "+ without unspent points: " + _sheetPanel.SkillMessageForSelfTest);
+            Require(_sheetPanel.SkillMessageForSelfTest() == "refused: not enough unspent points" && session.Version.Revision == revision,
+                "+ without unspent points: " + _sheetPanel.SkillMessageForSelfTest());
             // The points of every row equal the editor's floor: − is refused there.
             _sheetPanel.SkillMinusForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-            refusedAtFloor = _sheetPanel.SkillMessageForSelfTest is "refused: nothing bought since the sheet opened to refund" or "refused: no points to refund";
-            Require(refusedAtFloor && session.Version.Revision == revision, "− at the floor: " + _sheetPanel.SkillMessageForSelfTest);
+            refusedAtFloor = _sheetPanel.SkillMessageForSelfTest() is "refused: nothing bought since the sheet opened to refund" or "refused: no points to refund";
+            Require(refusedAtFloor && session.Version.Revision == revision, "− at the floor: " + _sheetPanel.SkillMessageForSelfTest());
         }
         GD.Print("ARC-UI-009 native-smoke skills page PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             Rows = page.Rows.Count, OriginalNames = original, Described = described, Unspent = unspent, SpentRow = spentRow, RefusedAtFloor = refusedAtFloor }));
@@ -183,29 +183,29 @@ public partial class ViewerToolsApp
         for (var college = 0; college < AreaSpellsPage.Colleges; college++)
         {
             _sheetPanel!.CollegeTabForSelfTest(college).EmitSignal(BaseButton.SignalName.Pressed);
-            var shown = _sheetPanel.SpellsForSelfTest!;
+            var shown = _sheetPanel!._spellsView!;
             Require(shown.College == college && shown.EditorOpen, "college tab " + college);
             named += shown.Spells.Count(row => row.Name != AreaSpellsPage.SpellName(null, row.Spell));
             costed += shown.Spells.Count(row => row.Cost > 0);
             maintained += shown.Spells.Count(row => row.MaintainPeriod is > 0);
             described += shown.Spells.Count(row => row.Description is not null);
         }
-        var colleges = _sheetPanel!.SpellsForSelfTest!.Colleges.Count(tab => tab.Name != AreaSpellsPage.CollegeName(null, tab.College) && tab.Description is not null);
+        var colleges = _sheetPanel!._spellsView!.Colleges.Count(tab => tab.Name != AreaSpellsPage.CollegeName(null, tab.College) && tab.Description is not null);
         Require(named == 80 && described == 80 && colleges == 16, $"original texts named={named} costed={costed} described={described} colleges={colleges}");
         _sheetPanel.CollegeTabForSelfTest(0).EmitSignal(BaseButton.SignalName.Pressed);
-        var page = _sheetPanel.SpellsForSelfTest!;
+        var page = _sheetPanel._spellsView!;
         var revision = session.Version.Revision;
-        _sheetPanel.SpellPlusForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
-        var learned = _sheetPanel.SpellsForSelfTest!.Rank == page.Rank + 1;
-        var message = _sheetPanel.SkillMessageForSelfTest;
+        _sheetPanel._spellPlus.EmitSignal(BaseButton.SignalName.Pressed);
+        var learned = _sheetPanel._spellsView!.Rank == page.Rank + 1;
+        var message = _sheetPanel.SkillMessageForSelfTest();
         if (learned)
         {
-            Require(message.StartsWith("learned ", StringComparison.Ordinal) && _sheetPanel.SpellsForSelfTest.CanUnlearn, "+ learned: " + message);
-            _sheetPanel.SpellMinusForSelfTest.EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_sheetPanel.SpellsForSelfTest!.Rank == page.Rank && _sheetPanel.SpellMinusForSelfTest.Disabled, "− unlearned it: " + _sheetPanel.SkillMessageForSelfTest);
+            Require(message.StartsWith("learned ", StringComparison.Ordinal) && _sheetPanel._spellsView.CanUnlearn, "+ learned: " + message);
+            _sheetPanel._spellMinus.EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_sheetPanel._spellsView!.Rank == page.Rank && _sheetPanel._spellMinus.Disabled, "− unlearned it: " + _sheetPanel.SkillMessageForSelfTest());
         }
         else Require(message.StartsWith("refused: ", StringComparison.Ordinal) && session.Version.Revision == revision, "+ refused: " + message);
-        Require(_sheetPanel.SpellMinusForSelfTest.Disabled == !_sheetPanel.SpellsForSelfTest!.CanUnlearn, "− follows the floor");
+        Require(_sheetPanel._spellMinus.Disabled == !_sheetPanel._spellsView!.CanUnlearn, "− follows the floor");
         GD.Print("ARC-MAGIC-008 native-smoke spells page PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             Colleges = colleges, Named = named, Costed = costed, Maintained = maintained, Learned = learned, Refusal = learned ? null : message,
             Unspent = page.UnspentPoints }));
@@ -226,13 +226,13 @@ public partial class ViewerToolsApp
             Require(hero.Experience is not null && ReferenceEquals(session.Experience, hero.Experience), "the hero's experience data is the session's");
             var revision = session.Version.Revision;
             InventoryKey(Key.C);
-            Require(SheetOpen && WorldModal && _sheetPanel!.ViewForSelfTest is not null, "C opened the sheet: " + _sheetStatus);
+            Require(SheetOpen && WorldModal && _sheetPanel!._view is not null, "C opened the sheet: " + _sheetStatus);
             var state = session.QueryHeroLife()!.Record.State;
             var stats = session.QueryHeroStats(session.HeroStatContext(state.PoisonLevel, state.Conditions.HasFlag(Arcanum.Simulation.Combat.LifeConditions.CrippledLegsBoth)))!.Value.Snapshot!;
             Arcanum.Simulation.Character.CharacterStat[] order = [Arcanum.Simulation.Character.CharacterStat.Strength, Arcanum.Simulation.Character.CharacterStat.Constitution,
                 Arcanum.Simulation.Character.CharacterStat.Dexterity, Arcanum.Simulation.Character.CharacterStat.Beauty, Arcanum.Simulation.Character.CharacterStat.Intelligence,
                 Arcanum.Simulation.Character.CharacterStat.Willpower, Arcanum.Simulation.Character.CharacterStat.Perception, Arcanum.Simulation.Character.CharacterStat.Charisma];
-            var shown = _sheetPanel!.ViewForSelfTest!;
+            var shown = _sheetPanel!._view!;
             var experience = session.QueryHeroExperience()!;
             var life = session.QueryHeroLife()!.Status;
             // ARC-WORLD-101: the sheet names the session hero (its player name since the pre-made start sets one, ARC-UI-033).
@@ -240,7 +240,7 @@ public partial class ViewerToolsApp
                 && shown.UnspentPoints == experience.UnspentPoints && shown.MaxHitPoints == life.MaxHitPoints && shown.MaxFatigue == life.MaxFatigue
                 && shown.Stats.Count == 8 && shown.Secondary.Count == 8 && shown.Resistances.Count == 5
                 && shown.Stats.Select(v => v.Value).SequenceEqual(order.Select(stats.GetEffective)), "the sheet shows the session hero");
-            Require(_sheetPanel.TextForSelfTest.Split('\n').Length == AreaCharacterSheet.Lines(shown).Count, "sheet text rows");
+            Require(_sheetPanel.TextForSelfTest().Split('\n').Length == AreaCharacterSheet.Lines(shown).Count, "sheet text rows");
             var skills = RunAreaSkillsSmoke(session);
             var spells = RunAreaSpellsSmoke(session);
             revision = session.Version.Revision;

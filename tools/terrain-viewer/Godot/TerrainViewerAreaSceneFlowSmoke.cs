@@ -87,8 +87,8 @@ public partial class ViewerToolsApp
             // ARC-DEV-334: with the dialog box's art read the question is the original's dialog box (DB1–DB4) over the in-play window;
             // a release over No answers no (the window stays, the quit question gone), and the question comes back by its letter.
             await Frames(2);
-            Require(_dialogBoxContent is { ArtReady: true } && _mainMenuPanel!.QuitInArt && _mainMenuPanel.DialogForSelfTest.LinesForSelfTest >= 1
-                && _mainMenuPanel.DialogForSelfTest.TextForSelfTest == texts.Text(AreaMainMenuTexts.QuitQuestion),
+            Require(_dialogBoxContent is { ArtReady: true } && _mainMenuPanel!.QuitInArt && _mainMenuPanel._dialog.LinesForSelfTest() >= 1
+                && _mainMenuPanel._dialog.TextForSelfTest() == texts.Text(AreaMainMenuTexts.QuitQuestion),
                 $"the quit question is drawn in the original's dialog box ({_dialogBoxContent?.Detail})");
             // ARC-UI-2489 (M11): ARC_AREA_QUIT_CAPTURE=PATH.png saves a readback of the quit box (the menu's dialog box over the in-play window).
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_QUIT_CAPTURE") is { Length: > 0 } quitCapture)
@@ -99,8 +99,8 @@ public partial class ViewerToolsApp
             // ARC-UI-1819: with ARC_AREA_WINDOW_ART the box's background and the frames of its two buttons are checked in the window-art mode under test (the pack's frames or the Legacy art) at the box's own device scale.
             if (WindowArtSmokeRequested)
             {
-                var found = _mainMenuPanel!.DialogForSelfTest.TexturesForSelfTest();
-                await WindowArtSmokeAsync("dialog-box", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), _mainMenuPanel.DialogForSelfTest.DeviceScale,
+                var found = _mainMenuPanel!._dialog.TexturesForSelfTest();
+                await WindowArtSmokeAsync("dialog-box", () => found.Select(pair => pair.Texture).ToArray(), found.Select(pair => pair.Art).ToArray(), _mainMenuPanel._dialog.DeviceScale,
                     () => _mainMenuPanel.QuitInArt);
             }
             var no = _mainMenuPanel!.QuitButtonCentreForSelfTest(false) ?? throw new InvalidOperationException("ARC-UI-012 scene flow smoke: no quit box button");
@@ -111,10 +111,10 @@ public partial class ViewerToolsApp
                     ButtonIndex = MouseButton.Left, Pressed = pressed, Position = no, GlobalPosition = no, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                 });
             await Frames(1);
-            Require(MainMenuOpen && !_mainMenu!.QuitPending && !_mainMenuPanel.QuitInArt && _mainMenu.Window == AreaMenuWindow.InPlay,
+            Require(MainMenuOpen && !_mainMenu!.QuitPending && !_mainMenuPanel!.QuitInArt && _mainMenu.Window == AreaMenuWindow.InPlay,
                 "a release over No answered no: the dialog box closed and the in-play window stays");
             Choose(33);
-            Require(_mainMenu!.QuitPending && _mainMenuPanel.QuitInArt, "the quit box asks again");
+            Require(_mainMenu!.QuitPending && _mainMenuPanel!.QuitInArt, "the quit box asks again");
             Key(Godot.Key.Y, 'y');
             await SceneLoaded();
             Require(_readyMapName == start && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Main && _mainMenu.Reopened

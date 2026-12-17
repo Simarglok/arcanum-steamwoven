@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 // download) with its two folder dialogs. The steps take the help text's place while they are shown, so the screen keeps its height.
 public partial class LauncherPanel
 {
-    private VBoxContainer _steamGuide = null!;
+    internal VBoxContainer _steamGuide = null!;
     private Button _steam = null!;
     private Button _steamImport = null!;
     private Button _steamChooseSource = null!;

@@ -23,15 +23,15 @@ public partial class ViewerToolsApp
             }
         }
         var panel = _mainMenuPanel!;
-        var art = panel.PremadeArtForSelfTest;
+        var art = panel._premadeArt;
         require(panel.PremadeArtMode && _premadeArtContent is { ArtReady: true }, "the browser shows the game's art: " + _premadeArtContent?.Detail);
-        var first = art.ViewForSelfTest!;
+        var first = art.ViewForSelfTest()!;
         require(first.Index == 0 && first.Name.Length > 0 && first.BackgroundName.Length > 0 && first.DescriptionTitle is null && first.Description.Length > 100
             && first.Gender.Length > 0 && first.Race.Length > 0 && first.StatsTitle.Length > 0,
             $"the first hero's texts come from the game: {first.Name} | {first.Gender} | {first.Race} | {first.BackgroundName}");
         require(first.Stats.Count == AreaPremadeBrowserArtLayout.StatOrder.Count && first.Stats[0].StartsWith("ST: ", StringComparison.Ordinal),
             "fifteen stats with their short labels: " + string.Join(", ", first.Stats));
-        require(art.PortraitForSelfTest, "the hero's large portrait read: " + first.Portrait);
+        require(art.PortraitForSelfTest(), "the hero's large portrait read: " + first.Portrait);
         // The story's lines as the original breaks them (MW26) in the body font (art 229, ARC-UI-2267); the field shows as many as fit.
         // The smoke reports each hero's line count and how many of them the field holds (a story starts with an empty line).
         var content = _premadeArtContent!;
@@ -54,15 +54,15 @@ public partial class ViewerToolsApp
         {
             await HdInterfaceForSmoke("premade browser", () => (art.ScreenPointForSelfTest(0, 0), art.ScreenPointForSelfTest(800, 600)), async pack =>
             {
-                require(art.TexturesForSelfTest.Count > 0, "the browser holds its art");
-                foreach (var (number, frames) in art.TexturesForSelfTest)
+                require(art._art.Count > 0, "the browser holds its art");
+                foreach (var (number, frames) in art._art)
                     require(frames.Length > 0 && frames.All(frame => frame is HdInterfaceTexture { IsHd: true }),
                         $"ARC-DEV-2293: premade browser art {number}, {frames.Length} frames resolve HD");
-                var (portraitOk, portraitDetail) = PortraitHd.Check(art.PortraitTextureForSelfTest, pack, 128);
+                var (portraitOk, portraitDetail) = PortraitHd.Check(art._portrait, pack, 128);
                 require(portraitOk, "the browser's portrait at 128 x 128: " + portraitDetail);
                 await Frames(1);
                 if (premadeCapture is not null) SaveSmokeReadback(premadeCapture, require);
-                GD.Print($"ARC-DEV-2293 native-smoke premade browser HD PASS arts={art.TexturesForSelfTest.Count} portrait={portraitDetail}");
+                GD.Print($"ARC-DEV-2293 native-smoke premade browser HD PASS arts={art._art.Count} portrait={portraitDetail}");
             }, require);
         }
         else if (premadeCapture is not null) SaveSmokeReadback(premadeCapture, require);
@@ -73,10 +73,10 @@ public partial class ViewerToolsApp
         require(art.FrameForSelfTest(AreaPremadeBrowserButton.Next) == 2 && art.FrameForSelfTest(AreaPremadeBrowserButton.Previous) == 0,
             "the pointer over Next lights it: " + art.FrameForSelfTest(AreaPremadeBrowserButton.Next));
         await ClickPremadeForSmoke(AreaPremadeBrowserButton.Next);
-        var second = art.ViewForSelfTest;
+        var second = art.ViewForSelfTest();
         require(_mainMenu!.Hero == 1 && second is { Index: 1 } && second.Name != first.Name, $"a click on Next shows the second hero: {_mainMenu.Hero} {second?.Name}");
         await ClickPremadeForSmoke(AreaPremadeBrowserButton.Previous);
-        require(_mainMenu!.Hero == 0 && art.ViewForSelfTest?.Name == first.Name, "a click on Previous shows the first hero again: " + _mainMenu.Hero);
+        require(_mainMenu!.Hero == 0 && art.ViewForSelfTest()?.Name == first.Name, "a click on Previous shows the first hero again: " + _mainMenu.Hero);
         await ClickPremadeForSmoke(AreaPremadeBrowserButton.Back);
         require(_mainMenu!.Window == AreaMenuWindow.NewGame && !panel.PremadeArtMode, "a click on Back went back to the new-game window: " + _mainMenu.Window);
         var pick = _mainMenu.Shown.ToList().FindIndex(shown => shown.Message == 420);
@@ -95,7 +95,7 @@ public partial class ViewerToolsApp
     /// engine's hover drop can take it away.</summary>
     private async Task ClickPremadeForSmoke(AreaPremadeBrowserButton button)
     {
-        var art = _mainMenuPanel!.PremadeArtForSelfTest;
+        var art = _mainMenuPanel!._premadeArt;
         var (_, x, y) = AreaPremadeBrowserArtLayout.Button(button);
         var at = art.ScreenPointForSelfTest(x + 15, y + 15);
         foreach (var pressed in new[] { true, false })
@@ -126,12 +126,12 @@ public partial class ViewerToolsApp
         // ARC-UI-3888: as in the browser's part, no frame runs between a motion and what it lights, nor between a press and its release.
         void Move(double x, double y)
         {
-            var at = _mainMenuPanel!.NewCharacterArtForSelfTest.ScreenPointForSelfTest(x, y);
+            var at = _mainMenuPanel!._newCharacterArt.ScreenPointForSelfTest(x, y);
             GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
         }
         async Task Click(double x, double y)
         {
-            var at = _mainMenuPanel!.NewCharacterArtForSelfTest.ScreenPointForSelfTest(x, y);
+            var at = _mainMenuPanel!._newCharacterArt.ScreenPointForSelfTest(x, y);
             foreach (var pressed in new[] { true, false })
                 GetViewport().PushInput(new InputEventMouseButton
                 {
@@ -140,18 +140,18 @@ public partial class ViewerToolsApp
             await Frames(1);
         }
         var panel = _mainMenuPanel!;
-        var art = panel.NewCharacterArtForSelfTest;
+        var art = panel._newCharacterArt;
         var creation = _mainMenu!.Creation!;
-        require(panel.NewCharacterArtMode && _premadeArtContent is { NewCharacterArtReady: true } && art.ViewForSelfTest is not null,
+        require(panel.NewCharacterArtMode && _premadeArtContent is { NewCharacterArtReady: true } && art.ViewForSelfTest() is not null,
             "the new-character window shows the game's art: " + _premadeArtContent?.Detail);
-        var first = art.ViewForSelfTest!;
+        var first = art.ViewForSelfTest()!;
         var character = first.Character;
         var defaultName = System.Text.Encoding.Latin1.GetString(creation.DefaultName.AsSpan());
         require(character.Name == defaultName && !first.Typing && character.Gender.Length > 0 && character.Race.Length > 0 && character.BackgroundName.Length > 0
             && character.DescriptionTitle is { Length: > 0 } && character.Description.Length > 0 && first.GenderText.Length > 0
             && character.Stats.Count == AreaPremadeBrowserArtLayout.StatOrder.Count && character.Stats[0].EndsWith(": 8", StringComparison.Ordinal),
             $"the generic character's texts come from the game: {character.Name} | {character.Gender} | {character.Race} | {character.BackgroundName} | {string.Join(", ", character.Stats)}");
-        require(art.PortraitForSelfTest, "the character's large portrait read: " + character.Portrait);
+        require(art.PortraitForSelfTest(), "the character's large portrait read: " + character.Portrait);
         await Frames(2);
         // ARC-DEV-2271, ARC-DEV-2293: ARC_HD_PACK alone makes the profile HD but leaves the interface switch (the saved HD setting an automated run does not read)
         // Off. ARC_AREA_NEWCHAR_HD_VERIFY=1 (with ARC_HD_PACK) switches the HD interface on for this part only and saves ARC_AREA_NEWCHAR_CAPTURE from it.
@@ -162,12 +162,12 @@ public partial class ViewerToolsApp
             {
                 // ARC-UI-2865: the window's large portrait keeps its 128 x 128 size and, when the pack holds portraits, draws the pack's redraw (the premade browser
                 // reads the same large file through the same texture call).
-                require(art.TexturesForSelfTest.Count > 0, "the creation window holds its art");
-                foreach (var (number, frames) in art.TexturesForSelfTest)
+                require(art._art.Count > 0, "the creation window holds its art");
+                foreach (var (number, frames) in art._art)
                     require(frames.Length > 0 && frames.All(frame => frame is HdInterfaceTexture { IsHd: true }),
                         $"ARC-DEV-2293: new-character art {number}, {frames.Length} frames resolve HD");
                 var packPortraits = pack.Entries.Count(e => e.Kind == Arcanum.Data.Hd.HdEntryKind.Portrait);
-                var (portraitOk, portraitDetail) = PortraitHd.Check(art.PortraitTextureForSelfTest, pack, 128);
+                var (portraitOk, portraitDetail) = PortraitHd.Check(art._portrait, pack, 128);
                 require(portraitOk, "the creation window's portrait at 128 x 128: " + portraitDetail);
                 GD.Print($"ARC-UI-2865 native creation portrait HD PASS packPortraits={packPortraits} {portraitDetail}");
                 await Frames(1);
@@ -177,25 +177,25 @@ public partial class ViewerToolsApp
         else if (newCharacterCapture is not null) SaveSmokeReadback(newCharacterCapture, require);
         var gender = AreaNewCharacterArtLayout.GenderBand;
         Move(gender.X + gender.Width / 2, gender.Y + gender.Height / 2);
-        require(art.HoverForSelfTest == AreaNewCharacterHover.Gender && art.DescriptionForSelfTest is { Title: null } shownGender && shownGender.Text == first.GenderText,
-            "the pointer over the gender's band shows the gender's text: " + art.HoverForSelfTest);
+        require(art._hover == AreaNewCharacterHover.Gender && art.DescriptionForSelfTest() is { Title: null } shownGender && shownGender.Text == first.GenderText,
+            "the pointer over the gender's band shows the gender's text: " + art._hover);
         var race = AreaNewCharacterArtLayout.RaceBand;
         Move(race.X + race.Width / 2, race.Y + race.Height / 2);
-        require(art.HoverForSelfTest == AreaNewCharacterHover.Race && art.DescriptionForSelfTest?.Text == first.RaceText, "over the race's band the race's text");
+        require(art._hover == AreaNewCharacterHover.Race && art.DescriptionForSelfTest()?.Text == first.RaceText, "over the race's band the race's text");
         var (_, rx, ry) = AreaNewCharacterArtLayout.Button(AreaNewCharacterArtButton.RaceNext);
         Move(rx + 10, ry + 10);
         require(art.FrameForSelfTest(AreaNewCharacterArtButton.RaceNext) == 2, "the pointer over the race's right arrow lights it: " + art.FrameForSelfTest(AreaNewCharacterArtButton.RaceNext));
         await Click(rx + 10, ry + 10);
-        require(creation.Race == Arcanum.Simulation.Character.CharacterRace.Dwarf && art.ViewForSelfTest?.Character.Race != character.Race,
-            $"a click on the race's right arrow made a dwarf: {creation.Race} {art.ViewForSelfTest?.Character.Race}");
+        require(creation.Race == Arcanum.Simulation.Character.CharacterRace.Dwarf && art.ViewForSelfTest()?.Character.Race != character.Race,
+            $"a click on the race's right arrow made a dwarf: {creation.Race} {art.ViewForSelfTest()?.Character.Race}");
         var (_, lx, ly) = AreaNewCharacterArtLayout.Button(AreaNewCharacterArtButton.RacePrevious);
         await Click(lx + 10, ly + 10);
-        require(creation.Race == Arcanum.Simulation.Character.CharacterRace.Human && art.ViewForSelfTest?.Character.Race == character.Race, "the left arrow the human again");
+        require(creation.Race == Arcanum.Simulation.Character.CharacterRace.Human && art.ViewForSelfTest()?.Character.Race == character.Race, "the left arrow the human again");
         var name = AreaNewCharacterArtLayout.NameButton;
         await Click(name.X + name.Width / 2, name.Y + name.Height / 2);
-        require(creation.TypingName && art.ViewForSelfTest is { Typing: true, Character.Name: "" }, "a click on the name field started its typing");
+        require(creation.TypingName && art.ViewForSelfTest() is { Typing: true, Character.Name: "" }, "a click on the name field started its typing");
         await Click(400, 20);
-        require(!creation.TypingName && creation.NameText() == defaultName && art.ViewForSelfTest is { Typing: false } after && after.Character.Name == defaultName,
+        require(!creation.TypingName && creation.NameText() == defaultName && art.ViewForSelfTest() is { Typing: false } after && after.Character.Name == defaultName,
             "a press beside the field ended the typing with its old text: " + creation.NameText());
         Move(400, 20);
         GD.Print("ARC-UI-068 native-smoke new character art PASS " + System.Text.Json.JsonSerializer.Serialize(new {
