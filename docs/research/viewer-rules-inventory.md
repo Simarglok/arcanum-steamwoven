@@ -267,6 +267,15 @@ viewer and by `AreaRestFlowTests`. The three stages stay windowed whole: `sleep`
 over it; `bed` (0.2 s) the installed cave's bed scripts, the hover and click targets and the occupied bed's drawn frame; `bed-blow` (0.8 s) the Alt-click, the pick and the
 frames of the blow. No windowed time freed.
 
+**S8 status, slice S8b (ARC-DEV-4749, hover, floater, message and movie decisions).** The hover action and the press's pick sparing are
+`AreaHoverDecision` and `AreaPickSparing`, the order of the hero's message entries (encumbrance, blessings, refused items, level-ups)
+is `AreaHeroMessages` and the movie refusal `AreaMovieRules`, all in `Arcanum.World`; who floaters and bubbles are over and the order a
+frame makes them is `AreaFloaterDecisions` in `Arcanum.Presentation`. The viewer calls them through narrow `I…Live` interfaces and
+headless tests answer the same interfaces. No stage is retired, no windowed time freed: `hover` (1.2 s) proves the drawn-pixel pick,
+the tooltip, the cursor shape and the highlight; `floaters` (0.5 s) the drawn lines' places, fade and factor and the laid-out bubbles;
+`life` (1.2 s) is the drawn gauges and life bars, which none of these decisions touch; the level-up messages inside `map` the drawn
+message window and its sound.
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move
