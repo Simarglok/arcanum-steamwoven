@@ -196,6 +196,10 @@ public sealed partial class QuestWorld : IDisposable
             MapArea: () => _mapArea, StartMapAreaAt: cell => _worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(_worldMap.Data, Area.Snapshot.Sectors, cell),
             Companions: () => _bodies?.ScriptRows() ?? [],
             CreatedRow: entity => _created?.Row(new SessionMapId(MapNumber), entity), // ARC-SCRIPT-4626: the viewer's CreatedCrittersRow
+            // ARC-DEV-4758: a script's create and transform of a critter, as the viewer's: the prototype's row, the new critter's queued inventory and the transformed one handed to the AI host.
+            Critter: number => ScriptCritterRow(number) is not null,
+            CritterMade: entity => QueuedInventories.Add(entity),
+            TransformMade: _ => SyncCreatedCritters(),
             CritterCell: critter => CellOf(critter.Code),
             ScriptWalk: (npc, cell, run) =>
             {
