@@ -89,26 +89,37 @@ public partial class ViewerToolsApp
             await frames(6);
             await WaitFramesResampledAsync(frames);
             require(BarterOpen, $"[lens {tag}] the barter window opens");
+            require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Barter, $"[lens {tag}] the barter window stands over its plain kit background (got {AreaGameBarPanel.KitBackgroundWindow})");
             await MeasureLensRingAsync(tag, "barter", null, frames, require);
+            // The follower's window has a background of its own with its own hole (backdrop.barter_follower): the open window drawn with the follower's art, so the host itself names that background.
+            var shown = _barterPanel!.View!;
+            var followerFrame = _barterPanel.GridAreaForSelfTest.BarterFrame! with { Background = AreaBarterArtLayout.FollowerArt };
+            _barterPanel.Render(shown, null, (InventoryView(shown.Merchant.Container ?? shown.Merchant.Entity), followerFrame));
+            await frames(6);
+            await WaitFramesResampledAsync(frames);
+            bool FollowerShown() => AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.BarterFollower && panel.KitForSelfTest.Background is [{ PartId: "backdrop.barter_follower" }, _];
+            require(FollowerShown(), $"[lens {tag}] the follower's barter window stands over backdrop.barter_follower (got {string.Join(",", panel.KitForSelfTest.Background.Select(piece => piece.PartId))})");
+            await MeasureLensRingAsync(tag, "barter-follower", null, frames, require);
+            require(FollowerShown(), $"[lens {tag}] the follower's background stayed through the read");
             CloseBarterByPlayer();
             await frames(3);
         }
         require(_lensRingFailures.Count == 0, $"the lens ring is off the view circle by more than {LensRingLimit} unit: {string.Join("; ", _lensRingFailures)}");
     }
 
-    /// <summary>Reads the open window's ring against its view circle; with <paramref name="drawnLens"/> (the creation editor, which has no round view: canvas centre and pixels per window unit of the lens of its drawn body) the ring against that.</summary>
-    private async Task MeasureLensRingAsync(string tag, string name, (Vector2 Centre, double Unit)? drawnLens, Func<int, Task> frames, Action<bool, string> require)
+    /// <summary>Reads the open window's ring against its view circle; with <paramref name="computedLens"/> (the creation editor, which has no round view and whose synthetic body has no hole to read: canvas centre and pixels per window unit of the lens, computed from the body piece's rectangle) the ring against that.</summary>
+    private async Task MeasureLensRingAsync(string tag, string name, (Vector2 Centre, double Unit)? computedLens, Func<int, Task> frames, Action<bool, string> require)
     {
-        for (long until = 0; drawnLens is null && AreaRoundView.VisibleRects().Count != 1 && SmokeWaiting(ref until);) await frames(1);
+        for (long until = 0; computedLens is null && AreaRoundView.VisibleRects().Count != 1 && SmokeWaiting(ref until);) await frames(1);
         await frames(2);
         var rings = AreaKitLensRing.ViewsForSelfTest.Where(view => view.Part is not null && view.IsVisibleInTree()).ToList();
         require(rings.Count == 1, $"[lens {tag}] the {name} window shows one kit ring (got {rings.Count})");
         var ring = rings[0];
         var material = (ShaderMaterial)ring.Material;
         var lenses = AreaRoundView.VisibleRects();
-        require(drawnLens is not null || lenses.Count == 1, $"[lens {tag}] the {name} window shows one round view (got {lenses.Count})");
-        var unit = drawnLens?.Unit ?? lenses[0].Size.X / (double)AreaLensPlace.Side;
-        var lensCentre = drawnLens?.Centre ?? lenses[0].GetCenter();
+        require(computedLens is not null || lenses.Count == 1, $"[lens {tag}] the {name} window shows one round view (got {lenses.Count})");
+        var unit = computedLens?.Unit ?? lenses[0].Size.X / (double)AreaLensPlace.Side;
+        var lensCentre = computedLens?.Centre ?? lenses[0].GetCenter();
 
         // The probe is a material of its own with the view's shader and placement: a redraw of the window sets the part again on the view's own material.
         var drawnSide = material.GetShaderParameter("side").AsSingle();
@@ -122,7 +133,7 @@ public partial class ViewerToolsApp
 
         ShaderMaterial? view = null;
         Shader? viewShader = null;
-        if (drawnLens is null)
+        if (computedLens is null)
         {
             var layer = GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).OfType<AreaRoundView>().Single(layer => layer.Visible);
             view = (ShaderMaterial)layer.GetChild<ColorRect>(0).Material;
@@ -188,7 +199,7 @@ public partial class ViewerToolsApp
         var ringArea = ringRead.Area / (Math.PI * (177.0 * 177.0 - 159.0 * 159.0) * side * side);
         var discArea = disc is null ? (double?)null : disc.Area / (Math.PI * AreaLensPlace.Side * AreaLensPlace.Side / 4.0);
         static string Pair(Vector2 v) => FormattableString.Invariant($"x={v.X:+0.000;-0.000} y={v.Y:+0.000;-0.000}");
-        GD.Print(FormattableString.Invariant($"ARC-UI-4401 lens-ring {tag} {name}: ring-minus-{(disc is null ? "drawn-lens (no round view)" : "view-circle")} {Pair(offset)} units; ring-minus-lens-square {Pair((ringRead.Centre - lensCentre) / (float)unit)}; ") +
+        GD.Print(FormattableString.Invariant($"ARC-UI-4401 lens-ring {tag} {name}: ring-minus-{(disc is null ? "computed-lens (no round view)" : "view-circle")} {Pair(offset)} units; ring-minus-lens-square {Pair((ringRead.Centre - lensCentre) / (float)unit)}; ") +
             FormattableString.Invariant($"ring area {ringArea:P1}{(discArea is { } shown ? FormattableString.Invariant($", view area {shown:P1}") : "")}; planted x=+{LensPlantedShift:F3} y=-{LensPlantedShift:F3} read {Pair(planted)}; unit={unit:F3} px"));
         require(Math.Abs(planted.X - LensPlantedShift) <= LensReadTolerance && Math.Abs(planted.Y + LensPlantedShift) <= LensReadTolerance, $"[lens {tag}] the {name} read resolves a planted {LensPlantedShift} unit (read {Pair(planted)})");
         require(Math.Abs(ringArea - 1) <= 0.02 && (discArea is not { } area || Math.Abs(area - 1) <= 0.02), $"[lens {tag}] the {name} ring and view circle are whole (ring {ringArea:P1}, view {discArea:P1})");

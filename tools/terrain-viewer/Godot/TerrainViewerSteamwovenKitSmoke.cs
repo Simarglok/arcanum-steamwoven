@@ -377,7 +377,7 @@ public partial class ViewerToolsApp
         if (SteamwovenKitTable.Screens[art.Screen].BodyWindow == SteamwovenKitWindow.Character)
             require(AreaKitLensRing.ShownForSelfTest.SequenceEqual([AreaKitLens.RingPart]), $"[{tag}] the creation editor's sheet shows the kit's ring once (got {string.Join(",", AreaKitLensRing.ShownForSelfTest)})");
         if (composed is null || drawn is null) return;
-        // ARC-UI-4401: the editor has no round view; its ring against the lens circle of its drawn body piece.
+        // ARC-UI-4401: the editor has no round view and nothing in the frame marks its lens: its ring against the lens centre computed from the body piece's rectangle.
         if (SteamwovenKitTable.Screens[art.Screen].BodyWindow == SteamwovenKitWindow.Character && !KitLookCapture)
         {
             var body = composed.BodyPieces[0].Rect;
@@ -386,7 +386,7 @@ public partial class ViewerToolsApp
             var lens = new Vector2(body.X + (cornerX + half) * body.Width / (float)AreaShopArtLayout.Window.Width, body.Y + (cornerY + half) * body.Height / (float)AreaShopArtLayout.Window.Height);
             _lensRingFailures.Clear();
             await MeasureLensRingAsync(tag, "creation-editor", (lens, body.Width / (double)AreaShopArtLayout.Window.Width), frames, require);
-            require(_lensRingFailures.Count == 0, $"[{tag}] the editor's ring is on its drawn lens: {string.Join("; ", _lensRingFailures)}");
+            require(_lensRingFailures.Count == 0, $"[{tag}] the editor's ring is on its computed lens: {string.Join("; ", _lensRingFailures)}");
         }
         for (var i = 0; i < drawn.Count; i++)
             require(art.Nearest(i) == drawn[i].Exact, $"[{tag}] part {drawn[i].PartId} is sampled {(drawn[i].Exact ? "nearest" : "linear")} as its draw is {(drawn[i].Exact ? "exact" : "scaled")}");
