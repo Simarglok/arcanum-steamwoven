@@ -145,7 +145,7 @@ def fixture_part(fixture: fixtures.Fixture) -> dict:
 def schematic_page_parts() -> list[dict]:
     """ARC-UI-2933: layers 1 and 3 of the schematic record constructor, in the box of `fixture.schem_page`; the viewer draws them (ARC-UI-4230)."""
     rows = (("fixture.schem_paper", "fixture", "window", "codex",
-             "the unruled parchment sheet at 193, 6 with the two component boxes and the bracket: a Codex blank sheet, tone and outline by rule (schematic_surface.py, ARC-UI-2933)"),
+             "the unruled parchment sheet at 193, 6 with the two component boxes and the bracket: a Codex blank sheet, tone and outline by rule; no own shadow right of the tabs' rail (schematic_surface.py, ARC-UI-2933, ARC-UI-4352)"),
             ("grid.schematic", "grid", "zone", "rule",
              "the ruling of the sheet as its own SUBTRACTED layer in the sheet's box (RGB the levels taken away, alpha the coverage), by rule from art 365 (schematic_surface.py, ARC-UI-2933)"))
     parts = []
@@ -536,7 +536,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = hardware_kit.note_of(ident)
         if ident == "backdrop.schematic_base":  # ARC-UI-2933: the bare wood of the schematic window, no part in it
             part["status"], part["provenance"] = "master", f"codex:schematic_surface:{ident}"
-            part["note"] = "method A (batch BD-F): the Codex wood alone, tone fitted to art 365 by schematic_surface.py (ARC-UI-2933); no part and no page in it, the lens a plain stretch of wood the viewer opens"
+            part["note"] = "method A (batch BD-F): the Codex wood alone, tone fitted to art 365 by schematic_surface.py (ARC-UI-2933); no part and no page in it, the lens a plain stretch of wood the viewer opens; the discipline tabs' cast shadow baked in (ARC-UI-4352)"
         if ident in FAMILY_BACKDROPS:  # ARC-UI-2928 (BD-A): the inventory family's bare wood and its covers, crops of one generated wood (family_backdrop.py)
             part["status"], part["provenance"] = "master", f"codex:family_backdrop:{ident}"
             part["note"] = "method A (ARC-UI-2928): the family's one generated wood, tone fitted by family_backdrop.py; no kit part in it, the lens a plain stretch of wood the viewer opens"
