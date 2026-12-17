@@ -265,6 +265,14 @@ public partial class AreaSaveListArtView : Control
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMWindowFocusOut)
+        {
+            // ARC-UI-4794: the release never comes; the press goes, nothing is activated.
+            if (_pressed is null) return;
+            _pressed = null;
+            QueueRedraw();
+            return;
+        }
         if (what != NotificationMouseExit || (_hovered is null && !_overToggle)) return;
         (_hovered, _overToggle) = (null, false);
         QueueRedraw();

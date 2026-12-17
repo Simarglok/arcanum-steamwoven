@@ -259,6 +259,14 @@ public partial class AreaCharacterSheetPageView : Control
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMWindowFocusOut)
+        {
+            // ARC-UI-4794: the release never comes; the press goes, nothing is activated.
+            if (_pressed is null) return;
+            _pressed = null;
+            QueueRedraw();
+            return;
+        }
         if (what != NotificationMouseExit || _hovered is null) return;
         _hovered = null;
         HoverEntryRequested?.Invoke(null);

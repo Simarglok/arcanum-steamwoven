@@ -220,6 +220,8 @@ public static partial class TerrainViewerSelfTest
             await AssertAreaItemServiceAsync(host);
             Stage("AreaReading");
             await AssertAreaReadingAsync(host);
+            Stage("ArtFocusOut");
+            await AssertArtFocusOutAsync(host);
             Stage("ViewerAudio");
             await AssertViewerAudioAsync(host);
             Stage("VisualToggleApp");

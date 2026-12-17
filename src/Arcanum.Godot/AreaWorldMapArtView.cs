@@ -896,6 +896,16 @@ public partial class AreaWorldMapArtView : Control
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMWindowFocusOut)
+        {
+            // ARC-UI-4794: the release never comes; the press goes (the compass repeat stops with it), nothing is activated.
+            // The release's re-arming (WM86, WM100) stays: a town waypoint press disarmed the flag, and the next click must work.
+            (_pressed, _pressedInView, _compassDragged) = (null, false, false);
+            if (_town is not null) _townArmed = true;
+            if (_kind == AreaWorldMapKind.Map && _map is not null && !_dragging) _armed = _map.OnStartMap;
+            Redraw();
+            return;
+        }
         if (what != NotificationMouseExit) return;
         if (_hovered is not null) SetHovered(null);
         ClearDescription();
