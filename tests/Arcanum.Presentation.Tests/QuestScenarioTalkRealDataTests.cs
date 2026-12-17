@@ -165,12 +165,13 @@ public sealed class QuestScenarioTalkRealDataTests
             var goldBefore = session.QueryGold();
             var npcGoldBefore = session.QueryNpcGold(entity) ?? 0;
             var hpBefore = session.QueryHeroLife()!.Status.HitPoints;
-            Select(spell);
+            // The pick that starts the cast is followed by no frame, so the goal is read as started (a frame moves it on to its Attempt alias).
+            if (led) Now().Select(spell.Token); else Select(spell);
             if (!led)
             {
                 Assert.IsTrue(Now().Options.Count == 2 && Now().NpcLine!.Text.Any(char.IsAsciiDigit), $"[{pass}] the price screen quotes a price with a yes and a no");
                 goldBefore = session.QueryGold();
-                Select(Now().Options[0]);
+                Now().Select(Now().Options[0].Token);
                 var paid = goldBefore - session.QueryGold();
                 Assert.IsTrue(paid is > 0 and <= 300, $"[{pass}] the hero paid the quote ({paid})");
                 Assert.AreEqual(npcGoldBefore + paid, session.QueryNpcGold(entity) ?? 0, $"[{pass}] the coins went to the NPC");
@@ -183,10 +184,11 @@ public sealed class QuestScenarioTalkRealDataTests
             }
             var goldAfter = session.QueryGold();
             var run = ai.RunOf(entity) ?? throw new AssertFailedException($"[{pass}] no run after the pick: {ai.TraceOf(entity)?.Cast}");
-            Assert.IsTrue(run.Bottom.Goal is GoalType.CastSpell or GoalType.CastSpellWithAnimation or GoalType.AttemptSpell or GoalType.AttemptSpellWithAnimation && run.Bottom.Target == AiSchedulerRules.Pc, $"[{pass}] the run is the casting goal on the hero: {run.Bottom.Goal} {run.Bottom.Target}");
+            Assert.IsTrue(run.Bottom.Goal is GoalType.CastSpell or GoalType.CastSpellWithAnimation && run.Bottom.Target == AiSchedulerRules.Pc, $"[{pass}] the run is the casting goal on the hero: {run.Bottom.Goal} {run.Bottom.Target}");
             var spellRun = run.Bottom.SpellRun is { } id ? session.QuerySpellRuns()[id] : null;
             Assert.AreEqual(60, spellRun?.Spell, $"[{pass}] the run's spell");
             if (!led) Assert.IsTrue(world.CanSpeak.DialogStart(speaker) == CanSpeakRules.Busy && ReferenceEquals(ai.RunOf(entity), run), $"[{pass}] the priority-3 cast run answers can-speak 3 and stays");
+            Assert.AreEqual(Arcanum.Simulation.Ai.AiConversation.Pc, ai.Conversation(entity), $"[{pass}] the conversation is still the healer's while the cast plays");
             var free = spellRun!.Free;
             Assert.AreEqual(!led, free, $"[{pass}] the free flag is set exactly when no PC leads the NPC (HLR11)");
             Assert.IsNotNull(world.Dialog.Open, $"[{pass}] the conversation is open while the cast plays");
@@ -307,6 +309,7 @@ public sealed class QuestScenarioTalkRealDataTests
         if (deathSpeech == true)
         {
             Assert.IsNotNull(world.Dialog.Open, "the conversation with the corpse opened");
+            Assert.AreSame(speaker, flow.Speaker, "it is the corpse's");
             Assert.AreNotEqual(ScrStop.DeadWithoutSpeech, host.LastRun?.Stop);
             flow.EndConversation(world.Dialog.Open, resume: false);
         }
