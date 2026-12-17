@@ -198,8 +198,6 @@ src/Arcanum.Godot/TerrainViewerSpellCast.cs,SpellTargetClick,pending,
 src/Arcanum.Godot/TerrainViewerSpellCast.cs,ToggleWeaponPane,pending,
 src/Arcanum.Godot/TerrainViewerSpellCast.cs,TrackSpellModifiers,pending,
 src/Arcanum.Godot/TerrainViewerSpellCast.cs,WeaponPaneNow,pending,
-src/Arcanum.Godot/TerrainViewerSpellMissiles.cs,LaunchNpcSpellMissile,pending,
-src/Arcanum.Godot/TerrainViewerSpellMissiles.cs,LaunchSpellMissile,pending,
 src/Arcanum.Godot/TerrainViewerSpellMissiles.cs,SpellMissileArt,pending,
 src/Arcanum.Godot/TerrainViewerSpellMissiles.cs,TurnHeroForCast,pending,
 src/Arcanum.Godot/TerrainViewerSummon.cs,CritterSummonedHere,exempt,host
