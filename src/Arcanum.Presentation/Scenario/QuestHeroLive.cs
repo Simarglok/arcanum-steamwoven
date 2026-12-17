@@ -55,6 +55,15 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     /// <summary>ARC-DEV-4516: the hero's knockdown once a scenario asked for it (<see cref="QuestWorld.StartKnockdown"/>); without it the hero never lies.</summary>
     internal AreaHeroKnockdownHost? Knockdown { get; set; }
+    /// <summary>ARC-DEV-4421: the hero's casting goals once the scenario asked for spells; without them the hero has no casting goal.</summary>
+    internal AreaHeroCastGoals? Casts { get; set; }
+    public AiCastGoalStart HeroStartCast(int run) => Casts?.StartCast(run) ?? AiCastGoalStart.Refused;
+    public AiCastSwing HeroBeginCast(int run) => Casts?.BeginCast(run) ?? new(false);
+    public bool HeroCastActionFrame(int run) => Casts?.ActionFrame(run) == true;
+    public bool HeroReleaseCast(int run) => Casts?.ReleaseCast(run) == true;
+    public void HeroCastEnds(int run, HeroCastEnd how) => Casts?.Ends(run, how);
+    public void HeroCastInterrupted(int run, string why) => Casts?.Interrupted(run, why);
+
     /// <summary>The AI host's nodes that play the hero's stun (null without an AI host).</summary>
     internal Func<GoalRun, SessionGoalStepAnswer?>? HeroStun { get; set; }
 
@@ -142,11 +151,11 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void StopRouteOnly(string reason) => StopRoute(reason);
     public (AreaStepCell Goal, AreaStepCell Toward)? FarGoal { get; set; }
     public bool Acting => Knockdown is null || (!Knockdown.LyingDown && _session.QueryHeroLife() is not { Status.IsActive: false });
-    public bool OnlyHeld => false;
+    public bool OnlyHeld => AreaSpellHolds.HeroOnlyHeld(_session, Knockdown?.LyingDown == true);
     public bool Lying => Knockdown?.LyingDown == true;
     public bool AreaMode => true;
-    public bool Entangled => false;
-    public bool StepsHeld => false;
+    public bool Entangled => AreaSpellHolds.Hero(_session).Entangled;
+    public bool StepsHeld => AreaSpellHolds.HeroStepsHeld(_session);
     public bool StickHeld => false;
     public bool Attacking => false;
     public bool SpellGoal => false;
@@ -155,7 +164,16 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void Log(string line) { }
     public void CancelApproaches(string why) { }
     public void CancelOrdinary(string why) { }
-    public HeroClickFacts ClickFacts(string target, bool alt, bool shift) =>
+    public HeroClickFacts ClickFacts(string target, bool alt, bool shift)
+    {
+        // ARC-COMBAT-1943: the hero's Body of Air and polymorph spell flags go with every click's facts.
+        var (air, polymorphed) = AreaSpellHolds.HeroForms(_session);
+        return SpellFreeClickFacts(target, alt, shift) with { HeroBodyOfAir = air, HeroPolymorphed = polymorphed };
+    }
+
+    private HeroClickFacts SpellFreeClickFacts(string target, bool alt, bool shift) =>
+        // ARC-DEV-4761: the hero's attack goal names its target "atk:".
+        target.StartsWith("atk:", StringComparison.Ordinal) && AttackGoal?.Invoke() is { } attack ? AreaHeroClickFacts.Attack(true, attack, alt, shift) :
         _inventoryTarget?.Invoke(target) is { } found ? AreaHeroClickFacts.Inventory(true, false, found, SpokenWithDead, alt, shift)
         : _cellOf(target) is null ? new(true, false, false, false, false, HeroClickTarget.Other, Alt: alt, Shift: shift)
         : AreaHeroClickFacts.Speaker(true, false, !SilentDead(target), _session.QueryNpcDead(target), alt, shift);
@@ -178,6 +196,21 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     internal Func<string, CellCoord, bool>? ThrowAction { get; set; }
     Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginThrow(string item, CellCoord tile) => ThrowSwing;
     bool IHeroPorts.HeroThrowItem(string item, CellCoord tile) => ThrowAction?.Invoke(item, tile) ?? false;
+    internal Action<string>? ThrowEnds { get; set; }
+    void IHeroPorts.HeroThrowEnds(string item, Arcanum.Simulation.Ai.AiExecutorReason reason) => ThrowEnds?.Invoke(item);
+
+    // ---- IHeroPorts: the attack goals 18 and 19 (ARC-DEV-4761); null until the world asks for an attack ----
+    internal Func<AreaHeroAttackGoal?>? AttackGoal { get; set; }
+    internal IHeroPorts? AttackPorts { get; set; }
+    AiHeroAttackTarget? IHeroPorts.AttackTarget(string target) => AttackPorts?.AttackTarget(target);
+    bool IHeroPorts.AttackPossible(string target) => AttackPorts?.AttackPossible(target) ?? false;
+    bool IHeroPorts.InAttackReach(string target) => AttackPorts?.InAttackReach(target) ?? false;
+    CellCoord? IHeroPorts.AttackApproachTile(string target) => AttackPorts?.AttackApproachTile(target);
+    bool IHeroPorts.AttackWalkInReach(string target) => AttackPorts?.AttackWalkInReach(target) ?? false;
+    Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginAttack(string target) => AttackPorts?.HeroBeginAttack(target);
+    void IHeroPorts.HeroAttackHit(string target) => AttackPorts?.HeroAttackHit(target);
+    bool IHeroPorts.HeroAttackRepeats(string target) => AttackPorts?.HeroAttackRepeats(target) ?? false;
+    void IHeroPorts.AttackEnds(string target, AiExecutorReason reason) => AttackPorts?.AttackEnds(target, reason);
 
     // ---- IHeroPorts: the speakers ----
 

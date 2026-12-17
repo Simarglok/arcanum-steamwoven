@@ -188,6 +188,22 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
         return started;
     }
 
+    /// <summary>ARC-SCRIPT-2514: a scenery the session holds destroyed gets no loop on a host built for a window or map shown again (the original's lists do not hold a destroyed object, so no loop starts for it).</summary>
+    public void DropDestroyed(int map)
+    {
+        foreach (var loop in _animation.Loops.ToArray())
+            if (AreaUseScriptHost.Destroyed(_session, map, loop.Entity)
+                || _session.QueryObjectCondition(new SessionMapId(map), loop.Entity, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) == SessionObjectCondition.Destroyed)
+                ObjectDestroyed(loop.Entity);
+    }
+
+    /// <summary>ARC-SCRIPT-2646 (0x43F5F0 → 0x43D280 → 0x43F710): a scenery of <paramref name="map"/> a break switched off and the respawn switched on gets its loop back (<see cref="RestartBroken"/>).</summary>
+    public int RestartRespawned(int map)
+    {
+        var shown = new SessionMapId(map);
+        return RestartBroken(entity => _session.QueryObjectCondition(shown, entity, Arcanum.Simulation.Combat.DamageableObjectKind.Scenery) == SessionObjectCondition.Whole);
+    }
+
     private bool Burns(string entity) => _byEntity.TryGetValue(entity, out var loop) ? loop.Burning : _created.TryGetValue(entity, out var made) && made.Burning;
 
     // The entities whose loop run a break's interrupt ended and that have not started again.

@@ -53,6 +53,9 @@ public sealed partial class QuestWorld
     /// <summary>The module's item prototypes (the barter data's), for the facts of a healing kit.</summary>
     public AreaBarterData Barter => _barter ??= AreaBarterData.Load(_module).Data ?? throw new InvalidOperationException("QUEST_BARTER");
 
+    // ARC-DEV-4765: the combat host's prototype reader (the viewer's CombatPrototype): null when the barter data does not load.
+    internal Arcanum.Data.Combat.CombatFields? PrototypeFieldsOfCombat(int prototype) => (_barter ??= AreaBarterData.Load(_module).Data)?.Prototype(prototype);
+
     /// <summary>The set-up that gives the hero a made item of <paramref name="prototype"/> (the schematic data's kind unless <paramref name="kind"/> is given): created next to the hero as a script's create object does, and picked up.</summary>
     public string Give(int prototype, SessionItemKind? kind = null)
     {

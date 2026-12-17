@@ -5,6 +5,7 @@ using Arcanum.Simulation.ChangeOfPlace;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
+using Arcanum.Presentation;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -38,16 +39,10 @@ public partial class TerrainViewerApp
     private protected int _aiHostRebinds { get => _aiSlot.Rebinds; set => _aiSlot.Rebinds = value; }
     // The AI smoke stage turns the AI on in an automated run.
     private protected bool _aiForSmoke;
-    // ARC-WORLD-099: the fidgets the AI host reported (smoke stage ai).
-    private protected int _aiFidgets, _heroFidgets;
+    // ARC-DEV-272: the hero's fidgets the AI host reported.
+    private protected int _heroFidgets;
     // ARC-DEV-3845: the AI host's goal steps the frames took (the soak-moves stage reads that the host runs across the window moves).
     private protected long _aiStepsSeen;
-    // ARC-WORLD-109: the NPC skill attempts seen (the ai-skill smoke reads it).
-    private protected int _aiSkills;
-    // ARC-WORLD-102: the NPC casts the AI host played and released (smoke stage ai-cast).
-    private protected int _aiCasts, _aiCastReleases, _aiMissiles, _aiMissileArrivals;
-    // ARC-WORLD-108: the NPC item uses whose magic branch ran (smoke stage ai-cast).
-    private protected int _aiItemUses;
     private string? _aiNotice;
     // The line of fire the AI reads, rebuilt once per frame.
     private protected (ulong Frame, GameSessionOwner? Owner, AreaLineOfFire? Map)? _aiLineOfFire;
@@ -225,7 +220,7 @@ public partial class TerrainViewerApp
             HeroTurnBased = () => _turnBasedSetting,
             HeroAutoAttack = () => _gameSettings.AutoAttack,
             // ARC-DEV-287 (MIG13 tail T6): the hero is pushed by the knockback through its grid actor.
-            HeroPush = new ViewerHeroPush(this),
+            HeroPush = new AreaHeroPush(new ViewerHeroPush(this)),
             // ARC-DEV-126 (MIG12 S7): a dialog is no pause, so the NPC the hero talks with is the AI gate's conversation partner and stands still (TL: the gate's Conversation stop).
             ConversationPartner = ConversationPartnerEntity,
             ConversationEnded = npc => _conversationEndPending = npc,
@@ -583,7 +578,6 @@ public partial class TerrainViewerApp
                     redraw = true;
                     break;
                 case AreaAiNoticeKind.Cast:
-                    _aiCasts++;
                     _aiNotice = $"{AiName(notice.Npc)} casts spell {notice.Spell}";
                     GD.Print($"ARC-WORLD-102 ai-cast npc={notice.Npc} spell={notice.Spell} run={notice.Run} target={notice.Target} plays={notice.CastSwing.Plays}"
                         + $" action={notice.CastSwing.ActionFrameMs} rest={notice.CastSwing.RestMs}");
@@ -594,7 +588,6 @@ public partial class TerrainViewerApp
                     break;
                 case AreaAiNoticeKind.Missile:
                     // ARC-WORLD-105: the NPC's launched missile flies as the hero's (TerrainViewerSpellMissiles.cs).
-                    _aiMissiles++;
                     _aiNotice = $"{AiName(notice.Npc)} casts spell {notice.Spell}: a missile";
                     LaunchNpcSpellMissile(notice, WorldMilliseconds()); // the missile and its eye candy run on the world clock (ARC-DEV-125), not the AI host's
                     break;
@@ -603,7 +596,6 @@ public partial class TerrainViewerApp
                     break;
                 case AreaAiNoticeKind.ItemUse:
                     // ARC-WORLD-108: an NPC used an item (goal 39 or the chooser's use at once): its spells ran through the cast host.
-                    _aiItemUses++;
                     _aiNotice = $"{AiName(notice.Npc)} uses an item";
                     GD.Print($"ARC-WORLD-108 ai-item-use npc={notice.Npc} item={notice.Item} target={notice.Target} outcome={notice.ItemUse?.Outcome}"
                         + $" cast={notice.ItemUse?.Cast} fired={notice.ItemUse?.ItemUsed?.Spells.Count ?? 0} spent={notice.ItemUse?.Spent}");
@@ -637,7 +629,6 @@ public partial class TerrainViewerApp
                     break;
                 case AreaAiNoticeKind.Skill:
                     // ARC-WORLD-109: a skill attempt at its action frame; a heal changes a body's life and the healer's item.
-                    _aiSkills++;
                     _aiNotice = $"{AiName(notice.Npc)} uses skill {notice.Skill}" + (notice.Heal is { } heal
                         ? $": {(heal.Check?.Success == true ? $"heals {heal.Heal?.HitPoints}" : heal.Disposition == GameSessionDisposition.Changed ? "fails" : $"refused ({heal.Failure})")}" : "");
                     GD.Print($"ARC-WORLD-109 ai-skill npc={notice.Npc} skill={notice.Skill} target={notice.Target} disposition={notice.Heal?.Disposition.ToString() ?? "none"}"
@@ -663,7 +654,6 @@ public partial class TerrainViewerApp
                     // ARC-COMBAT-4061: a fidget run started (0x435BD0); its frames and its sound come from the run's own steps.
                     // ARC-DEV-272: the hero's fidget (after every done run of its in combat mode) is counted apart and not logged, a held stick ends a walk about four times a second.
                     if (notice.Npc == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) { _heroFidgets++; break; }
-                    _aiFidgets++;
                     GD.Print($"ARC-WORLD-099 ai-fidget npc={notice.Npc}");
                     break;
                 case AreaAiNoticeKind.FidgetSound:
@@ -805,7 +795,6 @@ public partial class TerrainViewerApp
     // the message window (its eye-candy components play on their targets), and its damage the bodies, the inventory and the status line.
     private void AiCastReleased(AreaAiNotice notice)
     {
-        if (notice.Released) _aiCastReleases++;
         GD.Print($"ARC-WORLD-102 ai-cast-release npc={notice.Npc} spell={notice.Spell} run={notice.Run} released={notice.Released}"
             + $" disposition={notice.SpellRun?.Disposition} failure={notice.SpellRun?.Failure} hero-hp={_areaSession?.QueryHeroLife()?.Status.HitPoints}");
         FlushSpellLog(notice.Released ? null : $"{AiName(notice.Npc)}'s spell found no target");

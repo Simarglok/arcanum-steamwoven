@@ -57,13 +57,14 @@ public sealed partial class QuestWorld
     /// <summary>How often the hero going down ended what it was doing.</summary>
     public int HeroStops => _knockdownLive?.Stops ?? 0;
 
-    // The viewer's NpcAnimationClip for the stun's two ARTs: the hero body's own, an NPC's read from its body's visual; null (the stun ends at once) before a knockdown was asked for.
+    // The viewer's NpcAnimationClip: the hero's stun from its body's ART (only after a knockdown was asked for), an NPC's poses read from its body's visual; null ends the goal at once.
     private AreaAiScene WithKnockdown(AreaAiScene scene) => scene with { AnimationClip = StunClip };
 
     private AiAnimationClip? StunClip(string entity, int animation)
     {
-        if (_knockdownLive is null || animation != AreaFallenPoses.Stunned) return null;
-        if (entity == AiSchedulerRules.Pc) return _knockdownLive.Profile.Stunned is { } own ? new(own.FramesPerGroup, own.RawFramesPerSecond) : null;
+        if (entity == AiSchedulerRules.Pc) return _knockdownLive is not null && animation == AreaFallenPoses.Stunned && _knockdownLive.Profile.Stunned is { } own ? new(own.FramesPerGroup, own.RawFramesPerSecond) : null;
+        // ARC-DEV-4742: an NPC's fall, get-up, stun and death poses time its knockdown as in the viewer (a critical miss can knock the attacker down).
+        if (animation is not (AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg))) return null;
         if (!Map.TryGetRow(entity, out var row) || Area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && c.Visual.Layer == Arcanum.Data.Area.AreaLayerKind.Body) is not { } command
             || Area.Snapshot.Visuals.FirstOrDefault(v => v.Key == command.Visual) is not { } visual) return null;
         var load = AreaFallenPoses.Load(visual, Area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation);

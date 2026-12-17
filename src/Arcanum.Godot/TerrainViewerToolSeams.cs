@@ -62,10 +62,8 @@ public partial class TerrainViewerApp
     // never committed (the report's images). Runs inside the smoke, so nothing else reads what it leaves.
     private protected bool _skillBarHiddenForCapture;
 
-    // ARC-COMBAT-015: the session's last attack result on an NPC and the walks stopped at a clear shot, for the ranged smoke.
+    // ARC-COMBAT-015: the session's last attack result on an NPC, for the ranged smoke.
     private protected SessionAttackResult? _lastCritterAttackForSelfTest;
-
-    private protected int _clearShotStops;
 
     private protected CancellationTokenSource? _walkPlanCancellation;
 

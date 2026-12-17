@@ -117,9 +117,7 @@ public partial class TerrainViewerApp
     {
         foreach (var outcome in result.Outcomes)
         {
-            if (outcome.Lines is not { } lines) continue;
-            var flagZero = outcome.Line is CompanionOrderLine.Cannot or CompanionOrderLine.FriendlyFarewell or CompanionOrderLine.HostileFarewell;
-            SayLine(outcome.Entity, lines, Arcanum.Simulation.Ai.AiSchedulerRules.Pc, refusesFightOrFlee: flagZero);
+            if (AreaFollowerSpeech.Acknowledgement(outcome) is { } bark) SayOrderBark(outcome.Entity, bark);
         }
     }
 
@@ -127,14 +125,13 @@ public partial class TerrainViewerApp
     /// ARC-UI-2085 (ledger TB28): the lines an order says inside its handler. The curse, after the unforced leave and before the attack event, makes the follower say a race line (group 1000,
     /// can-speak test with flag 0) to the hero; the move order says the acknowledgement when its please-move goal started and the refusal (flag 0) otherwise.
     /// </summary>
-    private void SayOrderSpeech(CompanionOrderOutcome outcome, AreaOrderSpeech speech)
+    private void SayOrderSpeech(CompanionOrderOutcome outcome, AreaOrderSpeech speech) => SayOrderBark(outcome.Entity, AreaFollowerSpeech.InOrder(speech));
+
+    private void SayOrderBark(string follower, AreaOrderBark bark)
     {
-        switch (speech)
-        {
-            case AreaOrderSpeech.CurseRace: SayRaceLine(outcome.Entity, 1000, Arcanum.Simulation.Ai.AiSchedulerRules.Pc, refusesFightOrFlee: true); break;
-            case AreaOrderSpeech.MoveAcknowledge: SayLine(outcome.Entity, CompanionOrderRules.Lines(CompanionOrderLine.Acknowledge), Arcanum.Simulation.Ai.AiSchedulerRules.Pc, refusesFightOrFlee: false); break;
-            default: SayLine(outcome.Entity, CompanionOrderRules.Lines(CompanionOrderLine.Cannot), Arcanum.Simulation.Ai.AiSchedulerRules.Pc, refusesFightOrFlee: true); break;
-        }
+        var pc = Arcanum.Simulation.Ai.AiSchedulerRules.Pc;
+        if (bark.RaceGroup is { } group) SayRaceLine(follower, group, pc, bark.RefusesFightOrFlee);
+        else SayLine(follower, bark.Lines!.Value, pc, bark.RefusesFightOrFlee);
     }
 
     /// <summary>The name the PC knows a companion by: its hover name on the shown map, else its dialog script.</summary>

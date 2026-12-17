@@ -30,7 +30,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x004AAE29,object,0x004AABE0,13,built,src/Arcanum.World/AreaScriptHooks.cs#DangerHook>RunDangerPoint,,danger setter
 0x004AAF32,object,0x004AABE0,14,built,src/Arcanum.World/AreaScriptHooks.cs#DangerHook>RunDangerPoint,,danger setter
 0x004AD2B2,object,0x004AD200,10,built,src/Arcanum.World/AreaScriptHooks.cs#Heartbeat>RunHeartbeat,,first tick after a wake-up
-0x004AD2E1,object,0x004AD200,19,built,src/Arcanum.World/AreaScriptHooks.cs#Heartbeat>RunHeartbeat;src/Arcanum.Presentation/Scenario/QuestWorld.cs#AddCompanion>RunHeartbeat,,real-time AI tick
+0x004AD2E1,object,0x004AD200,19,built,src/Arcanum.World/AreaScriptHooks.cs#Heartbeat>RunHeartbeat;src/Arcanum.Presentation/Scenario/QuestWorldFollowers.cs#SpendOpeningHeartbeat>RunHeartbeat,,real-time AI tick
 0x004AE179,object,0x004AE120,22,built,src/Arcanum.World/AreaScriptHooksCombat.cs#WillKos>RunWillKos,,
 0x004AEBC5,object,0x004AEB70,3,partial,src/Arcanum.World/AreaScriptHooks.cs#Unlock>RunUnlock,#2888,portal open attempts; the script condition that asks it is used by no installed script
 0x004AEDC4,object,0x004AED80,3,built,src/Arcanum.World/AreaContainerOpening.cs#UnlockScript>RunUnlock,,container open; the script condition that asks it is used by no installed script

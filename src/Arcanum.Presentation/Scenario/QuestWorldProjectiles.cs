@@ -10,8 +10,7 @@ namespace Arcanum.Presentation.Scenario;
 /// <summary>
 /// ARC-DEV-4515 (viewer rules slice S3b): the kit's projectiles. The rules are <see cref="AreaProjectileFlights"/> (Arcanum.World), the viewer's own; this world is their host program: the NPCs' arrows and thrown items launch
 /// through them, the projectile host steps the flights in the frame step, and what a flight leaves for the screen (status line, drawn bodies, floaters) is not shown here. The hero's throws (<see cref="ThrowItem"/>) fly and strike
-/// through them too (ARC-DEV-4552) and ask the shared hit, armour and taking-damage hooks and the guard witnesses (ARC-DEV-4751); the light (always full), a trap's shot, the item event of a shot's end (no cast host) and a weapon's flight pace (no weapon
-/// eye-candy list) are not hosted, and the kit starts no attack goal of the hero.
+/// through them too (ARC-DEV-4552) and ask the shared hit, armour and taking-damage hooks and the guard witnesses (ARC-DEV-4751); the light (always full) is not hosted; the hero's attack goal is <c>QuestWorldHeroAttack.cs</c>.
 /// </summary>
 public sealed partial class QuestWorld
 {
@@ -23,6 +22,12 @@ public sealed partial class QuestWorld
     /// <summary>The projectile rules over this world.</summary>
     public AreaProjectileFlights Flights => _flights ??= new(HeroPorts);
 
+    /// <summary>ARC-DEV-4762: the projectile art a test lends the hero's ranged weapon (the windowed smoke lends the same to its lent bow); null: a shot lands at once.</summary>
+    public int? LentMissileArt { get; set; }
+
+    /// <summary>ARC-DEV-4762: what the session answered the last attack of the hero on a critter (the viewer's recorded attack).</summary>
+    public SessionAttackResult? HeroAttackResult { get; private set; }
+
     /// <summary>ARC-DEV-4725: the kit's ports of the hero's own blows, for a test that asks the attack the viewer asks.</summary>
     public IProjectileLive HeroPorts => _heroPorts ??= new KitProjectileLive(this);
 
@@ -32,12 +37,21 @@ public sealed partial class QuestWorld
     /// <summary>The projectile host of this world's session (built on first use).</summary>
     public AreaProjectileHost ProjectileHostNow()
     {
-        if (_projectileHost is { } host && ReferenceEquals(host.Session, Session)) return host;
-        _projectileHost?.LoseAll("the session changed");
-        return _projectileHost = new(Session, Flights);
+        return _projectileHost = Flights.HostFor(_projectileHost, Session);
     }
 
     public AreaObjectTargets? ObjectTargetsNow() => _portals is null ? null : _objectTargets ??= AreaObjectTargets.From(Area.Snapshot, _portals, Map);
+
+    /// <summary>
+    /// ARC-DEV-4774: a native trap's shot (script 30002) fired through the cast host as a trap would (the scenario asks <see cref="UseSpells"/> first): its missile is the viewer's own
+    /// (<see cref="AreaProjectileFlights.LaunchTrapShot"/>), stepped by <see cref="Frames"/>.
+    /// </summary>
+    public SessionTrapVictim FireTrapShot(SessionTrapFiring firing)
+    {
+        var caster = SpellCaster;
+        caster.LaunchTrapShot = Flights.LaunchTrapShot;
+        return caster.ApplyTrapEffect(firing).Victims.Single();
+    }
 
     /// <summary>The viewer's line-of-fire ask (<c>AiLineOfFire</c>): the map as the line reads it now, built once a frame.</summary>
     public AreaLineOfFire? LineOfFireNow()
@@ -51,6 +65,8 @@ public sealed partial class QuestWorld
     /// <summary>The AI scene with the viewer's projectile ports: an NPC's arrow or thrown item flies as a projectile, and a blocker of its line of fire takes the shot.</summary>
     private AreaAiScene WithProjectiles(AreaAiScene scene) => scene with
     {
+        // As the viewer's settings: the auto attack of a returned boomerang's thrower (ARC-DEV-4774).
+        HeroAutoAttack = () => AutoAttack,
         LineOfFire = LineOfFireNow,
         LaunchThrown = Flights.AiLaunchThrown,
         LaunchShot = Flights.AiLaunchShot,
@@ -71,7 +87,7 @@ public sealed partial class QuestWorld
     private bool IsCompanionRow(AreaObjectKey key) => _bodies?.Group?.Companions.Any(c => c.Speaker.Row.Key == key) == true;
 
     /// <summary>The kit's side of the projectile rules: the world's session, map and hosts; the effects on a screen are not shown.</summary>
-    private sealed class KitProjectileLive(QuestWorld world) : IProjectileLive
+    private sealed class KitProjectileLive(QuestWorld world) : IHeroStrikeLive
     {
         public GameSessionOwner? Session => world.Session;
         public int Map => world.MapNumber;
@@ -110,25 +126,16 @@ public sealed partial class QuestWorld
 
         public bool CritterDead(GameSessionOwner owner, int map, AreaObjectRecord row) => AreaPcOverlay.CritterDead(world.Combat, owner, map, row.Key);
 
-        public CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row)
-        {
-            if (world._bodies?.Group is { } group && group.Companions.FirstOrDefault(c => c.Speaker.Row.Key == row.Key) is { } companion)
-            {
-                var (x, y) = group.WorldCell(companion.Speaker);
-                return new(checked((int)x), checked((int)y));
-            }
-            if (row.Key == AreaProjectileFlights.HeroRow.Key) return world.HeroCell;
-            if (world.ObjectTargetsNow()?.IsGone(owner, row.Key) == true) return null;
-            if (row.Type is 15 or 16 && row.WorldX is not null && row.WorldY is not null) return NpcCell(row);
-            return row.WorldX is { } wx && row.WorldY is { } wy ? new(checked((int)wx), checked((int)wy)) : null;
-        }
+        public CellCoord? LiveCell(GameSessionOwner owner, AreaObjectRecord row) =>
+            AreaProjectileFlights.LiveCellOf(row, world._bodies?.Group, () => world.HeroCell, () => world.ObjectTargetsNow()?.IsGone(owner, row.Key) == true, NpcCell);
 
-        // The kit has no cast host for a shot's end item event: an item with a spell at a flight's end fires nothing here.
-        public SessionSpellCaster? Caster => null;
+        // Without the spells of a scenario there is no cast host: a shot's end item event fires nothing and a trap fires no shot.
+        public SessionSpellCaster? Caster => world._spellsAsked ? world.SpellCaster : null;
+        public AreaSpellCastMap? CastMap => world._spellsAsked ? world.SpellCastMap : null;
         public AreaUseScriptHost? UseScripts => world.Use;
         public AreaScriptedUse EventRun(AreaUseScriptHost host, AreaScriptedUse ran) => ran; // no awards, printed lines or creations in the kit
         public string ScriptCodeOfCast(string castId) => castId;
-        public int WeaponFlightSteps(int? weaponPrototype) => ProjectileRules.DefaultStepsPerTick;
+        public int WeaponFlightSteps(int? weaponPrototype) => AreaProjectileFlights.FlightSteps(weaponPrototype, world._spellData?.WeaponEyeCandy);
         public uint? ItemArt(AreaObjectRecord itemRow) => itemRow.EffectiveFields.FirstOrDefault(f => f.Slot == 0 && f.Presence == AreaPresence.Value)?.Number is { } art ? unchecked((uint)art) : null;
         public AreaPrototypeItems? PrototypeItems() => null;
         public string? Notice { set { } }
@@ -137,7 +144,7 @@ public sealed partial class QuestWorld
         public void GroundChanged() { }
         public void AfterItemEvents() { }
         public void Log(string line) => world.Note(new("projectile", "-", line));
-        public void FlightPace(int stepsPerTick) { }
+        public void FlightPace(int stepsPerTick) => world.FlightPaces.Add(stepsPerTick);
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) => world.RunThrownScript(projectile, item, tile, point, target);
         public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result)
         {
@@ -145,9 +152,9 @@ public sealed partial class QuestWorld
             if (target is not null) world.WitnessesOfObjectHit(world._ai, target.Entity, row, result.Host, shooter);
         }
         public AreaInventoryHost? Inventory => world.Inventory;
-        public IReadOnlyList<SessionGridMoveItem?>? KitGridMove => null;
-        public IReadOnlyList<SessionWearableItem?>? KitWear => null;
-        public IReadOnlyList<SessionWearItem?>? KitDurability => null;
+        public IReadOnlyList<SessionGridMoveItem?>? KitGridMove => world._premade?.KitGridMove;
+        public IReadOnlyList<SessionWearableItem?>? KitWear => world._premade?.KitWear;
+        public IReadOnlyList<SessionWearItem?>? KitDurability => world._premade?.KitDurability;
         public bool TakingDamageGoesOn(string victim, string? attacker) => world.ScriptHooks.TakingDamageGoesOn(victim, attacker);
         public Action<SessionHitScriptEvent>? HeroHitScripts(string victim) => hit => world.ScriptHooks.HitScripts(SessionSpellCaster.Hero, hit.SelfHit ? SessionSpellCaster.Hero : victim, hit);
         public Action<SessionArmourCriticalEvent>? HeroArmourScripts(string victim) => armour => world.ScriptHooks.ArmourScripts(SessionSpellCaster.Hero, victim, armour);
@@ -173,8 +180,25 @@ public sealed partial class QuestWorld
         public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result) => world.Note(new("hero-object-hit", $"wall:{wall.Key.SourceIndex}", $"{result.Disposition}"));
         public void LocationThrowTurned(SessionAttackResult result) => world.Note(new("hero-hit", SessionSpellCaster.Hero, $"{result.Disposition} {result.Life?.HitPointDamage}"));
         public void InterruptForRound() { }
-        public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) => world.Note(new("hero-attacks-back", critter?.Entity ?? thing?.Entity ?? "-", "not hosted"));
-        public void WhileAiLent(Action respond) => respond();
-        public ProjectileCrossResult TrapShotEnd(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord? struck) => throw new InvalidOperationException("QUEST_TRAP_SHOT_NOT_HOSTED");
+        public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) => world.AttackBack(critter, thing);
+
+        // ---- IHeroStrikeLive (ARC-DEV-4761): the kit has missile art only where a test lends it, no weapon effect entries and no break steps of a struck object ----
+        public AreaProjectileFlights Flights => world.Flights;
+        public (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) => AreaHeroBlows.ShotFlight(hero, AreaDefaultThrow.MissileArt(owner: world.Session, lent: world.LentMissileArt, kit: null));
+        public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => AreaDefaultThrow.OfGoal(world.DefaultThrowWeight, goal);
+        public Arcanum.Simulation.Ai.Loudness WeaponNoise(GameSessionOwner owner) => world.Inventory?.HeroWeaponNoise(owner, world._premade?.KitDurability) ?? Arcanum.Simulation.Ai.Loudness.Normal;
+        public int? WeaponPrototype(GameSessionOwner owner, string? thrownItem) => null;
+        public void BeforeCritterStrike(GameSessionOwner owner) { }
+        public void Swung(AreaHeroAttackGoal goal, int? weaponPrototype) { }
+        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged) => ObjectHit(target, result);
+        public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result) { }
+        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine) => WallHit(wall, result);
+        public void ShotPending(SessionAttackResult? critter) { if (critter is not null) world.HeroAttackResult = critter; }
+        public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt)
+        {
+            world.HeroAttackResult = result;
+            CritterHit(struck.Target!, result, true, selfHitReachesTaunt, null);
+        }
+        public void LineStruck(string entity) => world.Note(new("hero-line-struck", entity));
     }
 }

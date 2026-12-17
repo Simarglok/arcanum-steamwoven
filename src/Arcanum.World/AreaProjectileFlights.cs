@@ -66,15 +66,14 @@ public interface IProjectileLive : IHeroAttackLive
     /// <summary>The item event of a shot's end ran through the cast host: its spell log is flushed and the status refreshed.</summary>
     void AfterItemEvents();
     void Log(string line);
+    /// <summary>ARC-DEV-4774: the cast map of the shown map (the cast host's): the rows a trap's shot names by its cast ids; null without a cast host.</summary>
+    AreaSpellCastMap? CastMap { get; }
     /// <summary>A flight launched with this many steps a tick (the smoke records it).</summary>
     void FlightPace(int stepsPerTick);
     /// <summary>The thrown item's script at its landing (the hero's throw's host).</summary>
     void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target);
     /// <summary>What follows an NPC's shot that struck an object or a wall (floaters, status line, the object's trap and BUST script, redraws).</summary>
     void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result);
-    /// <summary>Runs <paramref name="respond"/> with the AI host available (the ranged smoke lends one for a returned boomerang).</summary>
-    void WhileAiLent(Action respond);
-    ProjectileCrossResult TrapShotEnd(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord? struck);
 }
 
 /// <summary>
@@ -257,7 +256,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         projectile.State = crossed.Shot;
         if (!crossed.Ends) return ProjectileCrossResult.Flies;
         // ARC-TECHNOLOGY-1635 (TT15): a native trap's shot strikes through the cast host and ends there (no boomerang, no thrown item, no NPC shooter).
-        if (owner.QueryTrapShot(projectile.Shot) is not null) return live.TrapShotEnd(projectile, crossed.Strike, crossed.Struck);
+        if (owner.QueryTrapShot(projectile.Shot) is not null) return TrapShotEnd(projectile, crossed.Strike, crossed.Struck);
         // ARC-COMBAT-019: a returning boomerang leaving the tile it flies back to is back in the hero's hand.
         if (crossed.Strike == ProjectileStrikeKind.DestinationEnd && projectile.State.Returning)
         {
@@ -348,7 +347,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     /// </summary>
     public void BoomerangReturned(AreaProjectile projectile, bool goalEnd = false)
     {
-        live.WhileAiLent(() => RespondToReturn(projectile, goalEnd));
+        RespondToReturn(projectile, goalEnd);
     }
 
     // ARC-COMBAT-3848: the second end of an NPC's boomerang: its thrower responds to what the shot was fired at (the goal's target slot; none for the flight goal's own end or a wall) through the AI host
