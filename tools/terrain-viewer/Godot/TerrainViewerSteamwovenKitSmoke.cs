@@ -403,10 +403,11 @@ public partial class ViewerToolsApp
             require(KitLookCapture || Near(aboveBottom, colours[0]) && Near(belowBottom, KitSaveBottom), $"[{tag}] the body meets the bottom strip with no gap (above {aboveBottom}, below {belowBottom})");
             if (composed.BodyPieces.Count > 1)
             {
-                // The barter window's two pieces meet at their joint: the pixel row just below the strip's seam, one device pixel either side.
+                // The barter window's two pieces meet at their joint: the pixel row just below the strip's seam, either side of the divider's line and dark column (ARC-UI-4701: units 356 to 359 of the 800, drawn over the joint).
                 var joint = composed.BodyPieces[0].Rect.Right;
+                var unit = (joint - composed.Body.Rect.X) / 358.0;   // the merchant's piece is 358 units wide
                 var y = composed.Body.Rect.Y + 3;
-                var (leftOfJoint, rightOfJoint) = (Pixel(joint - 2, y), Pixel(joint + 1, y));
+                var (leftOfJoint, rightOfJoint) = (Pixel(joint - (int)Math.Ceiling(2.5 * unit) - 1, y), Pixel(joint + (int)Math.Ceiling(1.5 * unit) + 1, y));
                 require(KitLookCapture || Near(leftOfJoint, colours[0]) && Near(rightOfJoint, colours[1]), $"[{tag}] the merchant's side meets the inventory's piece with no gap (left {leftOfJoint}, right {rightOfJoint})");
             }
         }
@@ -550,8 +551,9 @@ public partial class ViewerToolsApp
                 var at = new Vector2((float)dx, (float)dy);
                 require(KitLookCapture || Near(PixelAt(at), KitFixture) == kit, $"[{tag}] the barter frame's {what} is {(kit ? "the kit part" : "its stand-in, not the kit part")} at ({wx}, {wy}) (got {PixelAt(at)})");
             }
-            var barterDrawn = new[] { "grid.inventory_cells", "fixture.count_pit", "fixture.count_icons", "fixture.quote_field" };
-            require(barterDrawn.All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)), $"[{tag}] the barter frame drew the kit's cell wells, count pits and signs and quote field (drew {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
+            var barterDrawn = new[] { "grid.inventory_cells", "fixture.count_pit", "fixture.count_icons", "fixture.quote_field", "fixture.panel_divider", "fixture.panel_divider_shade" };
+            RequireDividerPlaces(tag, "barter frame", require);
+            require(barterDrawn.All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)), $"[{tag}] the barter frame drew the kit's cell wells, count pits and signs, quote field and divider (drew {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
         }
     }
 
@@ -754,10 +756,7 @@ public partial class ViewerToolsApp
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open-dolls-off", frames);
                 require(!area.BodyDoll && !area.HeroDoll && area.KitBackgroundShown && lootFields.All(lootDrawn.Contains),
                     $"[{tag}] over the kit background the real loot window, doll views off, draws the pits, grids, count pits and signs and the arrange legend (drew {string.Join(",", lootDrawn)})");
-                // ARC-UI-4632 (AC2): the divider's line and its dark column lie at the original's places: the line on units 356 to 358, the column on 358 to 359, both the window's full height.
-                var line = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider");
-                var shade = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider_shade");
-                require(line == new Rect2(356, 0, 2, 400) && shade == new Rect2(358, 0, 1, 400), $"[{tag}] the divider's line and dark column are at the original's places (line {line}, column {shade})");
+                RequireDividerPlaces(tag, "loot window", require);
                 // Both doll views on (a pile has no body doll, so these show only where the object allows them): the covers drawn are the kit's.
                 area.SetBodyDoll(true); area.SetHeroDoll(true);
                 area.QueueRedraw();
@@ -889,6 +888,7 @@ public partial class ViewerToolsApp
             require(AreaKitStandIns.DrawnForSelfTest.Contains(window) == kitHere, $"[{tag}] the {name} window {(kitHere ? "drew its stand-in fields over the kit's background" : "drew its own art, no stand-in fields")}");
             // ARC-UI-3098: the window's fixtures that the set holds are the ones published and drawn from the kit; with the set lacking them none is, and the stand-ins are (the pixel probes of the sheet below say which).
             var expectedFixtures = kitHere && fixtures ? SteamwovenKitTable.PartsOf(window).Order().ToArray() : [];
+            if (name == "inventory" && kitHere && fixtures) RequireDividerPlaces(tag, "inventory window", require);
             require(AreaKitFixtures.ShownForSelfTest.SequenceEqual(expectedFixtures), $"[{tag}] the {name} window shows {(expectedFixtures.Length > 0 ? "its fixtures" : "no fixture")} from the kit (got {string.Join(", ", AreaKitFixtures.ShownForSelfTest)})");
             require(expectedFixtures.Where(id => !id.EndsWith("_hover", StringComparison.Ordinal) && !id.EndsWith("_pressed", StringComparison.Ordinal)).All(id => AreaKitFixtures.DrawnForSelfTest.Contains(id)) && (expectedFixtures.Length > 0 || AreaKitFixtures.DrawnForSelfTest.Count == 0), $"[{tag}] the {name} window draws every fixture the kit has (drawn {string.Join(", ", AreaKitFixtures.DrawnForSelfTest)})");
             // ARC-UI-3101, ARC-UI-3296: a composed surface puts the lens at its own place; the lens is 89 units either way, and its ring is drawn once.
@@ -944,6 +944,14 @@ public partial class ViewerToolsApp
             require(!isOpen() && AreaGameBarPanel.KitBackgroundWindow is null, $"[{tag}] the {name} window's kit background goes with it");
             require(!AreaLensPlace.Unified, $"[{tag}] the {name} window closed leaves the lenses at the windows' own places");
         }
+    }
+
+    // ARC-UI-4632, ARC-UI-4701 (AC2): the divider's line and its dark column lie at the original's places: the line on units 356 to 358, the column on 358 to 359, both the window's full height.
+    private static void RequireDividerPlaces(string tag, string window, Action<bool, string> require)
+    {
+        var line = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider");
+        var shade = AreaKitFixtures.PlaceForSelfTest("fixture.panel_divider_shade");
+        require(line == new Rect2(356, 0, 2, 400) && shade == new Rect2(358, 0, 1, 400), $"[{tag}] the {window}'s divider line and dark column are at the original's places (line {line}, column {shade})");
     }
 
     /// <summary>
@@ -1440,12 +1448,14 @@ public partial class ViewerToolsApp
                 for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
                 if (SteamwovenBarter() is { } barterModel)
                 {
+                    AreaKitFixtures.ResetForSelfTest();
                     OpenBarterWindow(barterModel); await frames(6);
                     await WaitFramesResampledAsync(frames);
                     var frame = _barterPanel?.GridAreaForSelfTest;
                     require(BarterOpen && _barterPanel is { KitState.InZone: true } && frame is { KitBackdrop: not null, BarterLook: true } && frame.KitDrawForSelfTest is { Background: false, Pack: false }, $"[{tag}] the open barter window takes the kit background and its frame draws no background art (frame {frame?.KitDrawForSelfTest}, kit {frame?.KitBackdrop is not null})");
                     require(panel.KitForSelfTest.Background.Count == 2 && panel.KitForSelfTest.Background[0].PartId is "backdrop.barter" or "backdrop.barter_follower", $"[{tag}] the barter window's kit background is the merchant piece and the inventory piece");
                     RequireOneLensRing(tag, "barter", true, require);
+                    RequireDividerPlaces(tag, "barter window", require);
                     await CaptureHudAsync("steamwoven-" + tag + "-barter-window", frames);
                     CloseBarterByPlayer(); await frames(3);
                     require(!BarterOpen && frame!.KitBackdrop is null, $"[{tag}] closing the barter window drops the kit background from its frame");
