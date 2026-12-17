@@ -392,7 +392,7 @@ public sealed class QuestScenarioTalkRealDataTests
         Assert.AreEqual(at, new CellCoord(made[0].Cell.X, made[0].Cell.Y), $"it is made on his tile (now {world.CellOf(made[0].Entity)})");
         Assert.IsTrue(AreaUseScriptHost.Destroyed(session, map, entity), "the old Kerghan is destroyed");
         Assert.IsTrue(world.Ai.Scene.Npcs.Any(n => n.Entity == made[0].Entity), "the AI host holds the made critter");
-        Assert.AreEqual(Arcanum.Session.RecordStatus.Found, world.Inventory.Resolver.Resolve(made[0].Entity, map).Status, "the made critter has its row");
+        Assert.AreEqual(RecordStatus.Found, world.Inventory.Resolver.Resolve(made[0].Entity, map).Status, "the made critter has its row");
         var call = session.QueryScriptCalls().Single(c => c.Call.Script == script);
         Assert.AreEqual(86, call.Call.Line);
         Assert.AreEqual(made[0].Entity, call.Call.Attachee?.Entity, "the deferred call names the made critter");
