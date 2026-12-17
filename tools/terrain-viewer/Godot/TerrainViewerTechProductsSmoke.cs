@@ -344,6 +344,12 @@ public partial class ViewerToolsApp
                 grenadeHurt = [.. SpellCasterNow()!.Log.Skip(grenadeLog).Where(e => e.Kind is SpellCastEventKind.Damaged or SpellCastEventKind.Resisted && e.Object is not null && caveNpcs.Contains(e.Object)).Select(e => e.Object!).Distinct()];
                 var landed = _thrownLandingsForSelfTest.Count > 0 ? _thrownLandingsForSelfTest[0].Tile : default;
                 GD.Print($"{TechProductsCode} tech-products grenade record={grenadeRecord} throw={grenades} events={grenadeEvents.Length} started={string.Join(",", grenadeEvents.Select(e => e.Started))} hurt={grenadeHurt.Length} landed={landed.X},{landed.Y} aimed={grenadeAim.X},{grenadeAim.Y}");
+                // ARC-COMBAT-2979: a critical miss ends on the hero's own tile with no item event: the grenade lies there unexploded and the next throw is judged.
+                if (_lastHeldThrowForSelfTest?.Attack?.Resolution?.Outcome == AttackOutcome.CriticalMiss)
+                {
+                    TechProductsRequire(grenadeEvents.Length == 0 && landed.Equals(throwFrom.Value) && !session.IsItemDestroyed(grenade), $"the critical miss left the grenade at the hero's feet (events {grenadeEvents.Length})");
+                    continue;
+                }
                 TechProductsRequire(grenadeEvents.Any(e => e.Started > 0), $"the grenade's item event started a spell run (events {grenadeEvents.Length})");
                 TechProductsRequire(!session.QueryPlacedItems().Any(p => p.Entity == grenade) && !session.QueryPcInventory().Any(i => i.Entity == grenade) && session.IsItemDestroyed(grenade), "the grenade is gone after the explosion");
                 if (grenadeHurt.Length == 0 && _thrownLandingsForSelfTest.Count > 0) grenadeAim = new CellCoord(aimedAt.X - (landed.X - grenadeAim.X), aimedAt.Y - (landed.Y - grenadeAim.Y));
