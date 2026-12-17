@@ -24,7 +24,7 @@ public sealed class QuestScenarioAiReactRealDataTests
 {
     private const string Map = QuestScenarioWindowWalkRealDataTests.Map;
     private static readonly AreaSectorCoordinate Town = new(1409, 1314);
-    private const int TrapPrototype = 15100;
+    internal const int TrapPrototype = 15100;
 
     private sealed record Npc(string Entity, AreaObjectRecord Row, SessionCritterCombatBuild Build);
 
