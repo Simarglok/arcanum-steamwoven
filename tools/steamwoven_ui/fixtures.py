@@ -67,6 +67,7 @@ FIXTURES: tuple[Fixture, ...] = (
     Fixture("fixture.holder_pit_loot", 354, 270, ("G02", "G04"), "the body's or container's grid pit with its scroll chain at 2, 130 (10 x 8 cells at 8, 136), old HD look", cut=True),
     Fixture("fixture.holder_frame_loot", 68, 68, ("G02", "G03", "G04", "M10"), "the holder's picture frame (flat brass band round the black picture box) at 181, 31, as in the original (ARC-UI-4613, ARC-UI-4716)", cut=True),
     Fixture("fixture.holder_dot_loot", 20, 20, ("G02", "G03", "G04", "M10"), "a brass stud with its shadow: six beside the loot picture at 163, 57 and five more, two beside the barter name at 140 and 274, 104 (ARC-UI-4613, 4716)", cut=True),
+    Fixture("fixture.follower_plate", 140, 80, ("G03",), "the follower barter's brass plate round the picture with its two socket lobes at 145, 26, no ring on it (art 825, ARC-UI-4716)", cut=True),
     Fixture("fixture.panel_divider", 2, 400, INV_FAMILY, "the thin light line where the loot piece meets the inventory piece, at 356, 0 (art 234's right edge), old HD look (ARC-UI-4613)", cut=True),
     Fixture("fixture.panel_divider_shade", 1, 400, INV_FAMILY, "the dark column right of the divider line, at 358, 0 (art 221's left edge): a translucent shade over the wood (ARC-UI-4632)", cut=True),
     Fixture("fixture.holder_pit_barter", 353, 236, ("G03", "M10"), "the merchant's grid pit with its scroll chain at 3, 163 (10 x 7 cells at 8, 168), old HD look", cut=True),

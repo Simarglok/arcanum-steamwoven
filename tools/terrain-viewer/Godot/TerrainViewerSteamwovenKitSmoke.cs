@@ -69,6 +69,8 @@ public partial class ViewerToolsApp
         ("backdrop.createcharacterbase", 2880, 1440, KitNewCharBody),
         // ARC-UI-3098: the fixtures, flat (a part the windows draw at its place is the one colour; ARC_STEAMWOVEN_KIT_FIXTURES=DIR takes the real ones of tools/steamwoven_ui/fixtures.py from a baked root for a look capture).
         .. SteamwovenKitTable.FixtureUnits.Select(pair => (pair.Key, SteamwovenKitTable.MasterOf(pair.Value.Width), SteamwovenKitTable.MasterOf(pair.Value.Height), KitFixture)),
+        // ARC-UI-4716: the follower barter's socket ring (the plate is one of the fixtures).
+        (SteamwovenKitTable.CycleRing, SteamwovenKitTable.MasterOf(SteamwovenKitTable.CycleRingUnits), SteamwovenKitTable.MasterOf(SteamwovenKitTable.CycleRingUnits), KitFixture),
         // ARC-UI-4230: a record's picture (art 514's), 295 x 225 units; with ARC_STEAMWOVEN_KIT_LOOK every record part the look folder holds.
         .. SteamwovenKitTable.SchematicRecords.Where(pair => pair.Key == 514 || KitLookCapture).Select(pair => pair.Value).Distinct()
             .Select(id => (id, SteamwovenKitTable.MasterOf(SteamwovenKitTable.SchematicRecordUnits.Width), SteamwovenKitTable.MasterOf(SteamwovenKitTable.SchematicRecordUnits.Height), KitInk)),
@@ -958,6 +960,13 @@ public partial class ViewerToolsApp
         static bool At(Rect2? place, float x, float y, float side) => place is { } at && Math.Abs(at.Position.X - x) < 1 && Math.Abs(at.Position.Y - y) < 1 && at.Size == new Vector2(side, side);
         require(At(dot, AreaKitStandIns.NameDotX[1], AreaKitStandIns.NameDotY, 20) && (follower ? frame is null : At(frame, 181, 31, 68)),
             $"[{tag}] the {window}'s name studs and picture frame are at the original's places (stud {dot}, frame {frame})");
+        // ARC-UI-4716: the follower's window draws its plate and one ring a socket (the last one kept: the right one), the plain window neither.
+        var plate = AreaKitFixtures.PlaceForSelfTest(SteamwovenKitTable.FollowerPlate);
+        var ring = AreaKitFixtures.PlaceForSelfTest(SteamwovenKitTable.CycleRing);
+        var right = AreaKitStandIns.CycleRingCorners().Last();
+        var side = SteamwovenKitTable.CycleRingUnits;
+        require(follower ? plate == new Rect2(SteamwovenKitTable.FollowerPlateX, SteamwovenKitTable.FollowerPlateY, 140, 80) && ring == new Rect2(right.X, right.Y, side, side) : plate is null && ring is null,
+            $"[{tag}] the {window}'s plate and socket rings ({(follower ? "drawn" : "not drawn")}: plate {plate}, ring {ring})");
     }
 
     private static void RequireDividerPlaces(string tag, string window, Action<bool, string> require)
@@ -1474,12 +1483,16 @@ public partial class ViewerToolsApp
                     // ARC-UI-4716: the follower's art 825 keeps the name's studs and takes no frame (its own plate stands there).
                     if (frame!.BarterFrame is { Background: AreaBarterArtLayout.BarterArt } plain)
                     {
+                        // The kit window is the follower's too (its parts are the ones resident), and the frame draws over it.
+                        _smokeKitBackdrop = (SteamwovenBackdropFamily.Inventory, SteamwovenKitWindow.BarterFollower);
+                        await frames(3);
                         AreaKitFixtures.ResetForSelfTest();
                         frame.SetBarter(plain with { Background = AreaBarterArtLayout.FollowerArt });
                         await frames(2);
                         RequireBarterHolderPlaces(tag, "follower barter window", follower: true, require);
+                        _smokeKitBackdrop = null;
                         frame.SetBarter(plain);
-                        await frames(2);
+                        await frames(3);
                     }
                     CloseBarterByPlayer(); await frames(3);
                     require(!BarterOpen && frame!.KitBackdrop is null, $"[{tag}] closing the barter window drops the kit background from its frame");

@@ -153,6 +153,25 @@ internal static class AreaKitStandIns
     /// <summary>ARC-UI-4613, ARC-UI-4716: the brass frame round the holder's (the merchant's) picture box, <paramref name="dy"/> units lower by a pixel snap correction.</summary>
     private static void PictureFrame(CanvasItem canvas, float scale, float dy = 0f) => AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 181f, 31f + dy);
 
+    /// <summary>ARC-UI-4716: the follower barter's brass plate round the picture and the ring of each cycle button's socket, centred where that button's face stands (<see cref="AreaKitRoundParts.SocketShift"/>); the plate and the ring together or neither.</summary>
+    private static void FollowerPlate(CanvasItem canvas, float scale)
+    {
+        if (!AreaKitFixtures.Has(SteamwovenKitTable.FollowerPlate) || !AreaKitFixtures.Has(SteamwovenKitTable.CycleRing)) return;
+        AreaKitFixtures.Draw(canvas, scale, SteamwovenKitTable.FollowerPlate, SteamwovenKitTable.FollowerPlateX, SteamwovenKitTable.FollowerPlateY);
+        foreach (var (x, y) in CycleRingCorners()) AreaKitFixtures.Draw(canvas, scale, SteamwovenKitTable.CycleRing, x, y);
+    }
+
+    /// <summary>The top left corners, in units, of the two cycle rings: each ring's centre on its button's socket centre.</summary>
+    internal static IEnumerable<(float X, float Y)> CycleRingCorners()
+    {
+        foreach (var (art, at) in new[] { (AreaBarterArtLayout.CycleLeftArt, AreaBarterArtLayout.CycleLeft), (AreaBarterArtLayout.CycleRightArt, AreaBarterArtLayout.CycleRight) })
+        {
+            var part = AreaKitRoundParts.Of(art)!.Value;
+            var (dx, dy) = AreaKitRoundParts.SocketShift(art, at.X, at.Y);
+            yield return (at.X + dx + part.Cx - SteamwovenKitTable.CycleRingUnits / 2f, at.Y + dy + part.Cy - SteamwovenKitTable.CycleRingUnits / 2f);
+        }
+    }
+
     /// <summary>The holder's pit and grid in the loot and steal windows (10 x 8 cells at 8, 136) or the barter window (10 x 7 at 8, 168), and the barter's quote field. <paramref name="follower"/>: the barter window stands on the follower's art 825, whose frame is its own plate with the cycle buttons' sockets.</summary>
     internal static void Holder(CanvasItem canvas, float scale, bool barter, bool follower = false)
     {
@@ -167,6 +186,7 @@ internal static class AreaKitStandIns
             AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", NameDotX[0] + snap.LeftX, NameDotY + snap.DotY);
             AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", NameDotX[1] + snap.RightX, NameDotY + snap.DotY);
             if (!follower) PictureFrame(canvas, scale, snap.FrameY);
+            else FollowerPlate(canvas, scale);
         }
         else
         {

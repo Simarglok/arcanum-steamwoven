@@ -87,13 +87,14 @@ public static class AreaKitRoundParts
     // lie up to 1.4 units elsewhere; a background that replaces one of these screens brings its own numbers here.
     private static readonly (float X, float Y) MarkerSocket = (11.61f, 11.18f);
 
-    /// <summary>The sockets of the cycle buttons by table position: the new character screen's gender, race and background (art 765), then the follower barter's (art 825), left and right.</summary>
+    /// <summary>The sockets of the cycle buttons by table position: the new character screen's gender, race and background (art 765), then the follower barter's (art 825, the original art's places), left and right.</summary>
     private static readonly Dictionary<(int X, int Y), (float X, float Y)> CycleSockets = new()
     {
         [(42, 281)] = (10.97f, 10.04f), [(255, 282)] = (10.96f, 9.2f),
         [(42, 331)] = (10.97f, 10.29f), [(255, 332)] = (10.96f, 9.53f),
         [(42, 381)] = (10.95f, 10.74f), [(255, 382)] = (10.93f, 9.75f),
-        [(155, 55)] = (10.97f, 11.1f), [(253, 55)] = (11.08f, 11.01f),
+        // ARC-UI-4716: the kit's own follower plate (fixture.follower_plate) puts the sockets where the original art has them (the dome's centre in art 825, ring_kit.ORIGINAL_DOME), not where the HD pack's frame did.
+        [(155, 55)] = (11.42f, 11.17f), [(253, 55)] = (11.42f, 11.17f),
     };
 
     /// <summary>
