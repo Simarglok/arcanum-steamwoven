@@ -216,7 +216,12 @@ public sealed partial class QuestWorld : IDisposable
                 var cast = HeroCast(spell, target, SpellLocation.None, byScript: true, free: free, unresistable: unresistable);
                 return cast.Started ? "cast" : $"not cast: {cast.Why}";
             }),
-            ScriptAttack: (attacker, victim) => _ai is { } ai ? $"{ai.ScriptAttack(attacker, victim)}" : "no AI host",
+            ScriptAttack: (attacker, victim) =>
+            {
+                if (_ai is not { } ai) return "no AI host";
+                SyncCreatedCritters(); // the viewer's: a critter this run created is synced first (the host holds the attacker only then)
+                return $"{ai.ScriptAttack(attacker, victim)}";
+            },
             ScriptReaction: aiHooks.Reaction,
             CanSee: aiHooks.CanSee, CanHear: aiHooks.CanHear, StandardReaction: aiHooks.StandardReaction);
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)

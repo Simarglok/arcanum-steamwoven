@@ -375,7 +375,8 @@ public sealed class QuestScenarioTalkRealDataTests
         var jumped = session.QueryClockSnapshot().GameTimestampMs - clockBefore;
         Assert.IsTrue(jumped is >= 10_800_000 and < 10_860_000, $"line 100 moves the game clock by three hours: {jumped} ms");
         CollectionAssert.AreEqual(new[] { 6 }, world.Talk.Scripts.TakeFades().Select(f => f.Movie).Where(m => m > 0).ToArray(), "movie 6 is asked for");
-        if (world.Dialog.Open is { } after) world.Dialog.Flow.EndConversation(after, resume: false);
+        Assert.AreEqual(DialogConversationPhase.AwaitingSelection, world.Dialog.Open?.Phase, "the dialog goes on with the node after line 100");
+        world.Dialog.Flow.EndConversation(world.Dialog.Open!, resume: false);
         Assert.IsNull(world.Dialog.Open);
 
         var madeBefore = session.QueryCreatedObjects(new SessionMapId(map)).Select(o => o.Entity).ToHashSet(StringComparer.Ordinal);
@@ -391,6 +392,7 @@ public sealed class QuestScenarioTalkRealDataTests
         Assert.AreEqual(at, new CellCoord(made[0].Cell.X, made[0].Cell.Y), $"it is made on his tile (now {world.CellOf(made[0].Entity)})");
         Assert.IsTrue(AreaUseScriptHost.Destroyed(session, map, entity), "the old Kerghan is destroyed");
         Assert.IsTrue(world.Ai.Scene.Npcs.Any(n => n.Entity == made[0].Entity), "the AI host holds the made critter");
+        Assert.AreEqual(Arcanum.Session.RecordStatus.Found, world.Inventory.Resolver.Resolve(made[0].Entity, map).Status, "the made critter has its row");
         var call = session.QueryScriptCalls().Single(c => c.Call.Script == script);
         Assert.AreEqual(86, call.Call.Line);
         Assert.AreEqual(made[0].Entity, call.Call.Attachee?.Entity, "the deferred call names the made critter");
