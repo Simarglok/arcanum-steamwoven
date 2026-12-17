@@ -109,10 +109,6 @@ public partial class ViewerToolsApp
                         if (only?.Contains("eye-light") == true) await RunAreaEyeLightSmokeAsync(result);
                         // ARC-SCRIPT-1592 (FR-SCRIPT-002): only when named, the installed void exit tile script 2549 plays script eye candy (action 120) on the hero: the use host keeps the request, the viewer starts the entry of the script list as an overlay run and draws it (--hero, the main map).
                         if (only?.Contains("script-eye-candy") == true) await RunAreaScriptEyeCandyStageAsync(result);
-                        // ARC-DEV-2816 (epic #2814): only when named, the trigger guard: the opening heartbeat and talk, the admitted tile scripts (hero and NPC) and the written items' use scripts must run, none refused (AI on, start map, --hero).
-                        if (only?.Contains("script-triggers") == true) await RunAreaScriptTriggersStageAsync(result);
-                        // ARC-SCRIPT-3929: only when named, the installed altar tile script 2151 kills the hero and its scheduled call raises it again before the death event (--hero).
-                        if (only?.Contains("script-kill-pc") == true) await RunAreaScriptKillPcStageAsync(result);
                         // ARC-SCRIPT-3930: only when named, a click on a scenery of the start map that has a use script and no transition walks the hero there, runs it and opens its conversation (--hero).
                         if (only?.Contains("scenery-use") == true) await RunAreaSceneryUseSmokeAsync();
                         // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).
@@ -215,8 +211,6 @@ public partial class ViewerToolsApp
                         if (Stage("hover")) await RunAreaHoverWindowSmokeAsync();
                         // ARC-DEV-051: the bug report alone (the map battery runs it last).
                         if (Stage("report")) { await RunAreaBugReportSmokeAsync(); await RunAreaOwnerQaSmokeAsync(); await RunAreaPerfOverlaySmokeAsync(); await RunAreaQuitSmokeAsync(); }
-                        // ARC-DEV-209 (MIG14 S3, GT49): only when named, an NPC the AI host walks across a closed door opens it first, and it runs last of the window stages because it leaves a door open (AI on, --hero, --sector 1409,1314).
-                        if (only?.Contains("npc-door") == true) await RunAreaNpcDoorSmokeAsync();
                         // ARC-WORLD-2792: only when named, the roof covers an AI-walked NPC by the tile it stands on now (main map, --sector 1450,1323).
                         if (only?.Contains("npc-roof") == true) await RunAreaNpcRoofSmokeAsync();
                     }

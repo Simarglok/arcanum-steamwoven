@@ -127,6 +127,11 @@ public static class WorldAssembly
         (listener, source) => ai()?.ScriptCanHear(listener, source),
         npc => ai()?.StandardReaction(npc));
 
+    /// <summary>ARC-DEV-241 (MIG13 S14f): who runs a script's cast: the PC's goes to <paramref name="hero"/> (the hero's casting goal is the caller's), an NPC's or companion's to the AI host.</summary>
+    public static Func<string?, string, int, bool, bool, string> ScriptCast(Func<AreaAiHost?> ai, Func<string, int, bool, bool, string> hero) =>
+        (caster, target, spell, free, unresistable) => caster == Arcanum.Simulation.Ai.AiSchedulerRules.Pc
+            ? hero(target, spell, free, unresistable) : ai()?.ScriptCast(caster, target, spell, free, unresistable) ?? "no AI host";
+
     /// <summary>What a load that moves the shown map's hosts to a restored session found: nothing wrong (<see cref="Refusal"/> None), the inventory seeds disagreeing with the save's taken items, or dialog state the host cannot read.</summary>
     public sealed record LoadedHosts(LoadRefusal Refusal, GameSessionFailure Inventory, AreaConversationHost? Talk);
 

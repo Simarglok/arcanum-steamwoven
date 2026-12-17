@@ -333,3 +333,14 @@ The objects an NPC can fight are read by the shared `AreaAiObjects` (object fact
 | --- | --- | --- |
 | `QuestScenarioNpcObjectRealDataTests` (town) | `npc-object` | the object's attack event gives a free NPC COMBAT_FOCUS on a scenery or container; its strikes damage it until it breaks; the focus and the attack goal on it are dropped; the hero is not struck |
 | `QuestScenarioNpcResidentRealDataTests` (town, `UseResidency`) | `npc-resident` | a route NPC starts a walk and moves three cells in 90 s of game time; after a quick save and load every recorded NPC stands on its saved cell |
+
+## Script stages and NPC doors (ARC-DEV-4734, viewer rules slice S4)
+
+| Retired stage | Scenario | Observation |
+| --- | --- | --- |
+| `npc-door` | `QuestScenarioNpcDoorRealDataTests` (town sector 1409,1314) | an NPC ordered across a closed openable door, then across a door locked to the hero: opener goals, the door's own run, open at the step, arrival, door open |
+| `script-triggers` | `QuestScenarioScriptTriggersRealDataTests` (start map) | admitted tile scripts for the hero and an NPC and admitted written items' use scripts run, none refused; the opening talk is `QuestScenarioOpeningTalkRealDataTests` |
+| `script-kill-pc` | `QuestScenarioScriptKillPcRealDataTests` (start map) | altar script 2151 kills the hero, its scheduled call raises and blesses it before the death event; no death cover |
+
+The kit wires what these need and the viewer shares: a script's cast (`WorldAssembly.ScriptCast`; the hero's goes to `HeroCast`, without the casting goal's timing) and add blessing / add curse (`AreaLogbook.BlessingEffect`).
+

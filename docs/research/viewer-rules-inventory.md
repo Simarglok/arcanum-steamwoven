@@ -247,6 +247,8 @@ orphan eye-candy callbacks), the missile launch (`AreaSpellLaunch`) and the choi
 **S4 status, second slice (ARC-DEV-4733, AI objects and route NPCs).** `npc-object` and `npc-resident` are headless now ([quest scenarios](../workflow/quest-scenarios.md)); the object facts and the object an NPC strikes moved into `AreaAiObjects` in `Arcanum.World`,
 and route NPCs needed no move (the AI host already decides). Medians 3.7 s and 2.4 s freed. `ai`, `ai-follower` (#4742) and `fidget` (#4743) are filed as follow-ups: they also check drawn frames and poses, so each keeps a windowed stub.
 
+**S4 status, third slice (ARC-DEV-4734, script stages and NPC doors).** `script-kill-pc`, `script-triggers` and `npc-door` are headless now ([quest scenarios](../workflow/quest-scenarios.md)); the door and use-script rules were already in `Arcanum.World`, and only the script-cast routing (`WorldAssembly.ScriptCast`) and the blessing effect (`AreaLogbook.BlessingEffect`) moved. The script hooks and damage, guard witnesses, scenery run ends and projectiles of 2.3 and 2.4 are still in the viewer (#4746, #4747).
+
 ## 5. ADR: where the game client lives (decided 2026-12-10)
 
 **Status: DECIDED by the owner on 2026-12-10** ([#4409](https://github.com/Simarglok/arcanum-steamwoven/issues/4409)): option B, move
