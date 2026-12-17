@@ -150,17 +150,8 @@ public partial class TerrainViewerApp
 
     /// <summary>Why the shown scene is not the start scene a new game starts on, or null. The original's new game puts the PC on the
     /// start map (runtime map 1) at its map-list location; the shown map must be it, with the session this scene's launch made.</summary>
-    private protected string? StartSceneRefusal()
-    {
-        if (_readyArea is null) return "no scene";
-        // The exterior mode shows the start map's Crash Site; map mode shows it when the map is runtime map 1.
-        if (InCave) return "the shown map is the Crash Site cave";
-        if (_readyMapName is { } map && CurrentAreaMap != 1) return $"the shown map is {map}";
-        if (_newGameRecipe is null) return "this scene's session came from a transfer or a load, not from its start";
-        // --sector opens the map around another sector, so the scene's start cell is not the map list's start.
-        if (_arguments?.AreaMapSector is not null) return "--sector moved the scene's start away from the map list's start";
-        return null;
-    }
+    private protected string? StartSceneRefusal() => AreaNewGameRules.StartSceneRefusal(new(_readyArea is not null, _readyArea is not null && InCave,
+        _readyArea is null ? null : _readyMapName, _readyArea is null ? 0 : CurrentAreaMap, _newGameRecipe is not null, _arguments?.AreaMapSector is not null));
 
     /// <summary>ARC-UI-012: the start scene as the launch makes it: the launch arguments on the start map (the exterior, or the map
     /// list's runtime map 1 in map mode), at its map-list start (no --sector, no arrival), without a hero (the menu picks it) and under
@@ -171,20 +162,17 @@ public partial class TerrainViewerApp
         if (_launchArguments is not { } launch) { why = "the launch arguments are not known"; return null; }
         launch = launch with { Hero = null, AreaMapArrival = null, AreaMapSector = null, DataRules = null };
         if (launch.AreaMapName is null) return launch;
-        if (CurrentAreaMap == 1 && _readyMapName is { } shown) return launch with { AreaMapName = shown };
-        if (_mapTransfers?.Destinations.TryGetValue(1, out var start) == true) return launch with { AreaMapName = start.Name };
-        why = "the map list's start map (runtime map 1) is not known on the shown map";
-        return null;
+        (var name, why) = AreaNewGameRules.StartMap(launch.AreaMapName, CurrentAreaMap, _readyMapName,
+            _mapTransfers?.Destinations.TryGetValue(1, out var start) == true ? start.Name : null);
+        return name is null ? null : launch with { AreaMapName = name };
     }
 
     /// <summary>ARC-UI-012: loads the start scene (the shown game ends with its scene; saves are not touched) and then runs
     /// <paramref name="kind"/> on it. Null when the load started, else why nothing changed.</summary>
     private string? BeginSceneFlow(SceneFlowKind kind, int hero, string reason, AreaNewCharacter? creation = null)
     {
-        if (_worldLifecycleSession is not null || _worldResetPending || _worldReloadPending) return "a reset or reload is in progress";
-        if (_mapHandoff is { Kind: not MapHandoffKind.Stream }) return "another map is loading";
-        // ARC-UI-026: a quit and a death (or two deaths) never load the start scene twice at once.
-        if (_sceneFlow is not null) return "the start scene is loading";
+        if (AreaNewGameRules.SceneFlowRefusal(_worldLifecycleSession is not null || _worldResetPending || _worldReloadPending,
+            _mapHandoff is { Kind: not MapHandoffKind.Stream }, _sceneFlow is not null) is { } busy) return busy;
         if (StartSceneArguments(out var why) is not { } next) return why;
         _sceneFlow = new(kind, hero, next.AreaMapName, creation);
         GD.Print("ARC-UI-012 scene flow " + System.Text.Json.JsonSerializer.Serialize(new {

@@ -242,6 +242,15 @@ changes in the same files.
 **S7 status, slice S7a (ARC-DEV-4423).** Medians of the last 15 passing runs are far under the plan's figures (`bar` 6.0 s, `saved-runs` 7.3, `menu` 3.9, `options` 1.0, `opening` 1.0, `save-resume` 0.4, `premade` 0.3: about 20 s, not 60).
 `saved-runs`, `save-resume` and `opening` are headless now ([quest scenarios](../workflow/quest-scenarios.md); the `opening` observation stays inside `script-triggers`), and the save-flow decisions (busy, held host work) are `AreaQuickSave.Busy` and `HostWaiting` in `Arcanum.World`. About 8.7 s freed per run of all three. `premade` stays windowed: it also proves the switched-off NPC is not drawn and the killed ones are drawn fallen, and takes 0.3 s. The bar, menu, options, new-game and interface-mode decisions are the next slice.
 
+**S7 status, slice S7b (ARC-DEV-4737).** The remaining decisions are in `Arcanum.Presentation`, called by the viewer and by
+the tables of `AreaViewerRulesTests`: `AreaGameBarRules` (bars played and shown, window, combat, skills, spells, fate and sleep
+buttons), `AreaInterfaceRules` (panels outside the stack, dropped targets, programmatic open, keys and right press over an open
+window), `AreaOptionChange` (range check and setter of an option change) and `AreaNewGameRules` (start scene, its map, scene-flow
+refusals). `bar` (6.0 s), `menu` (3.9 s) and `options` (1.0 s) stay windowed whole (owner-coordinator decision 2026-12-17): they
+prove drawing and input through the engine's GUI and keys (button frames and pixels, slider arrows, the menu's windows and the
+start scene behind new game, editor and shop), and cutting them to one drawing check would need large headless twins for at most
+8 s. No windowed time freed; `premade` stays as in S7a.
+
 **S4 status, first slice (ARC-DEV-4420, the AI cast group).** The stage reading found that `ai-cast-pass` and `ai-react` need a whole cast host, so the slice moves its wiring (`AreaSpellCasterHost`, with the placement of the cast map's rows and the
 orphan eye-candy callbacks), the missile launch (`AreaSpellLaunch`) and the choice of cast eye-candy clips (`AreaCastEyeCandy`) into `Arcanum.World`, gives the quest kit a cast host and replaces both stages with headless scenarios
 (median 50.3 s and 4.3 s of recorded runs freed, about 55 s). The hero's casting goal and its queue stay in the viewer (S5): the headless hero leg uses the cast host's entry points. The AI stages left (#4733) and the script and door part (#4734) are filed.
