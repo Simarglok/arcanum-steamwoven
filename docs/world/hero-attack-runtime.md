@@ -135,10 +135,10 @@ walls' pieces through `AreaWallPieces`, the session's doors and windows, the map
 what is destroyed or switched off, the companions on their live cells). When the hero's reach is above 1, the hit traces the line
 from the hero's tile to the target's; a blocker is struck instead (`ARC-COMBAT-012 line-of-fire strikes …`); since ARC-COMBAT-015
 a wall takes the shot ([below](#ranged-hero-attack-arc-combat-015)), and a companion or an NPC without combat values as blocker
-ends the goal without a hit (not ready). Native smoke
-`ARC-COMBAT-012 native-smoke line-of-fire PASS` (map mode): the hero stands next to an NPC or attackable object that
-stops the line to another NPC, attacks the farther NPC with a lent reach (no kit holds a reach weapon) and the hit goes to the
-nearer one (since ARC-COMBAT-015 the stage starts the animation itself: the goal's reach test admits only a clear line); on `arcanum1-024-fixed` a scenery five cells short of the target took it.
+ends the goal without a hit (not ready). The choice of what stops the line and what it is lives in `AreaHeroStrikes`
+(`Arcanum.World`). The opt-in `QuestScenarioHeroStrikeRealDataTests` (`DAT_ROOT`, ARC-DEV-4725): the hero stands next
+to an NPC or attackable object that stops the line to another NPC, and the blow on the farther NPC strikes the nearer one, the
+farther keeping its hit points.
 
 Limits:
 
@@ -190,11 +190,12 @@ view), walks when it fails (`walking to attack: no clear shot` when within range
 shot (`ARC-COMBAT-015 clear-shot stop`). The hit passes the line to the struck NPC as `LineOfFire`; a wall blocker is struck
 (`ARC-COMBAT-015 line-of-fire strikes wall=…`, `wall-hit`). The hero is drawn with the attack ART of its wielded weapon at that weapon slot's
 rate (since [ARC-RENDER-037](#weapon-art-arc-render-037)). Native smoke `ARC-COMBAT-015 native-smoke ranged PASS` (map mode after the
-line-of-fire stage, or alone with `ARC_AREA_MAP_SMOKE_ONLY=ranged`): no kit holds a bow, so the stage lends the wielded kit weapon a
+object attack, or alone with `ARC_AREA_MAP_SMOKE_ONLY=ranged`): no kit holds a bow, so the stage lends the wielded kit weapon a
 bow's values (range 10, no ammunition) and restores it; from a cell 3..6 tiles from an NPC with a clear shot the attack starts
 without a walk and the check carries the range penalty and the line's cost as cover; from a cell 12..16 tiles away under
 Steamwoven the walk stops at a clear shot (`clear-shot stop`) and the hit runs from 2..10 tiles. The stage `ranged` also runs the
-object-attack, critical and line-of-fire stages that follow the cast stage in the map battery. A wall struck on the line has no
+object-attack stage before it, as the map battery does after the cast stage (the critical hit and the line of fire are headless,
+`QuestScenarioHeroStrikeRealDataTests`). A wall struck on the line has no
 native observation: the goal's reach test admits only a clear line, so the viewer meets a wall blocker only when the line changed
 after it; the session tests cover the wall's shot.
 
@@ -403,13 +404,12 @@ cleared (TT2) does not arise: the session refuses before the item leaves.
   (`ClearStun`, the contract for an animation that could not start; `ARC-COMBAT-009 stun-ended`); a blow on the stunned hero does not cut its stun short (ARC-COMBAT-2172: the viewer's hero-down route stop leaves the stun goal's run alone); a critical knockout is drawn in
   the fallen pose like any knockout. `TargetCell` is the NPC's map-data cell (NPCs do not move in the viewer); the drop's map is
   `AreaDropMap` over the shown map (ARC-COMBAT-010), and each hit first places the session's actor on the walking hero's committed
-  cell (`PlaceActor`, as F7 does), so the hero's drops start from where it stands. The critical stage also logs
-  `ARC-COMBAT-010 native-smoke drop-paths PASS`: the drop's path from the NPC's tile to the tile two steps away for each direction
-  draw 0..8 (result/partial steps), and it checks that each item the NPC dropped lies on the ground at the reported cell. A dropped item is hidden from the NPC but not drawn on the ground (as a
-  spilled container's items).
-- Native smoke `ARC-COMBAT-009 native-smoke critical PASS` (map mode, after the far-click stage): a granted fate point arms the hero's critical
-  hit, the hero attacks the living NPC with the most hit points through the session as the viewer does (worn items, cell), and
-  the stage checks the critical hit and that the tables drew; in the Crash Site cave a rat (body type 1) took a doubled torso hit.
+  cell (`PlaceActor`, as F7 does), so the hero's drops start from where it stands. A dropped item is hidden from the NPC but not
+  drawn on the ground (as a spilled container's items).
+- `QuestScenarioHeroStrikeRealDataTests` (opt-in, `DAT_ROOT`): a granted fate point arms the hero's critical hit, the hero attacks
+  the living NPC with the most hit points with the viewer's attack request (worn items, cell), and the scenario checks the critical
+  hit, that the tables drew, the drop's path from the NPC's tile to the tile two steps away for each direction draw 0..8, and that
+  each item the NPC dropped lies on the ground at the reported cell.
 - Native smoke: `ARC-COMBAT-005 native-smoke attack PASS` (with `--hero`, after the combat-mode stage, on the exterior and in map
   mode): the living NPC with the fewest hit points is attacked from a few cells away until it dies; the stage checks the attack
   ART, the rolls, the death, the experience, the corpse being lootable, the fallen pose, the status line and that a corpse click

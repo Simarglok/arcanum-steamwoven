@@ -88,12 +88,8 @@ public sealed partial class AreaProjectileFlights
     }
 
     /// <summary>The line of fire from <paramref name="from"/> to <paramref name="target"/> as a shot reads it (its cost and whether another object blocks, ledger RA4); null without a line-of-fire map.</summary>
-    private SessionLineOfFire? HeroShotLine(GameSessionOwner owner, CellCoord from, AreaObjectRecord target)
-    {
-        if (target.WorldX is null || target.WorldY is null || live.HeroLineOfFire() is not { } map) return null;
-        var trace = LineOfFireRules.ReachTrace(from, 0, 0, live.NpcCell(target), map, owner.Rules.Combat);
-        return new SessionLineOfFire(Math.Min(trace.Cost, AttackResolver.MaxMagnitude), trace.Blocker is { } b && b.Key != target.Key);
-    }
+    private SessionLineOfFire? HeroShotLine(GameSessionOwner owner, CellCoord from, AreaObjectRecord target) =>
+        AreaHeroStrikes.ShotLine(AreaHeroStrikes.Trace(live, owner, from, target), target);
 
     /// <summary>
     /// What follows a throw the session took and did not refuse: the aimed critter's alert for a decided hit, the flight of each shot, and the reaction to a critical miss. <paramref name="art"/> is the thrown item's
