@@ -219,7 +219,7 @@ public partial class TerrainViewerApp
     private sealed class ClockLive(TerrainViewerApp app) : IAreaClockLive
     {
         // The driver the frame ticked: the events are its own, whatever the tick did to the shown map's.
-        private AreaFrameDriver? _ticked;
+        private AreaAmbientDriver? _ticked;
         public object? Ambient => app._areaAmbient;
         public bool MenuPaused => app._areaAmbient!.MenuPaused;
         public bool RestDark => app._restDark;
