@@ -3,6 +3,7 @@
     python3 -B tools/steamwoven_ui/sheet_tab_kit.py target --out TARGET.json [--local-root DIR]
     python3 -B tools/steamwoven_ui/sheet_tab_kit.py ring   --pre RING.png --target TARGET.json --out RING.png [--factor F] [--gap-darken D]
     python3 -B tools/steamwoven_ui/sheet_tab_kit.py plates --masters DIR --out DIR [--report]
+    python3 -B tools/steamwoven_ui/sheet_tab_kit.py pressed-rim --masters DIR --out DIR [--local-root DIR]
     python3 -B tools/steamwoven_ui/sheet_tab_kit.py measure --masters DIR
 
 The owner's rule of 2026-12-11 (#2929, playbook rule 7): a round button or tab in a brass-ringed socket has one ring, drawn by a separate hardware part as on the bottom strip (#4226); the background holds none and the
@@ -14,6 +15,9 @@ button part is a dome without a ring of its own.
 * `plates` makes the three tab plates ringless domes: the dome is made concentric with the plate's alpha circle (`plate_rim_even.py`, as the top strip's plates of #4390), the rim light is dipped to the original's dome rim
   (`ring_retone.darken_rim`, as the bottom strip's plates of #4226), and the plate's alpha is cut again to one smooth circle (`CUT_RADIUS` master px, an edge one pixel wide): the generated plate's own edge is ragged by 1.3 px. The
   hover and pressed overlays are resampled the same way beside the idle plate and clipped to it.
+* `pressed-rim` (ARC-UI-4404) dims the rim light that the pressed overlays leave on the dome: the original's pressed frame has no lit arc at all (its rim reads 26 luma at the upper left, the idle frame's 166), and the plate plus the overlay
+  read 66. The overlay's alpha in the rim zone is raised by a gain per radius and angle (`PRESSED_SECTORS` sectors, 1 unit bins from `PRESSED_FROM`) that brings the composite's mean luma to the original pressed frame's, never lightening; the idle
+  and hover looks already stand at the original's rim (157 against 166 at the upper left, 79 against 78 at the top, at the original's own sampling) and are not changed.
 * `measure` prints, for each master of the three tabs, the dome (`centring_check.visible_dome`) and the alpha circle, and for the ring the inner brass edge.
 
 Reads and writes local files only (`local/steamwoven-ui/`); no picture is in git. Standard library only; ImageMagick (`magick`) for `target`.
@@ -57,6 +61,10 @@ POLAR_FULL, POLAR_END = 25.2, 26.2   # units: the retone is full out to here and
 GAP_COLOUR = (6, 4, 2)          # the dark between the opening and the brass: the original's gap is 5 to 8 luma at its darkest
 RING_PRE = "hardware.hud_ring"  # the strips' ring before its retone (work/ARC-UI-4226/before-promotion)
 ART = "census/frames/22-char_maint/f0.png"
+PRESSED_FRAME = 1               # census frame of the pressed state (0 idle, 1 pressed, 2 hover)
+PRESSED_FROM, PRESSED_TO = 14.5, 18.5   # units: the radial bins (1 unit wide, centred 15 to 18) of the rim zone the pressed dimming reads
+PRESSED_SECTORS = 12            # angular sectors of 30 degrees, the first centred on the left, turning with the picture's y down
+ORIGINAL_CENTRE = (19.82, 19.76)   # the original's dome centre in its 39 x 39 px frames (the alpha circle's)
 
 
 class TabKitError(Exception):
@@ -192,6 +200,79 @@ def overlay(over: pngio.Image, idle: pngio.Image, plate: pngio.Image) -> pngio.I
     out = pngio.Image(moved.w, moved.h, bytearray(moved.data), moved.source_alpha)
     for i in range(3, len(out.data), 4):
         out.data[i] = out.data[i] * plate.data[i] // 255
+    return out
+
+
+def rim_table(image: pngio.Image, centre: tuple[float, float], per_unit: float) -> list[list[float]]:
+    """The mean luma of the opaque pixels (alpha 250 and more) by sector (`PRESSED_SECTORS`) and 1 unit radial bin (centred `PRESSED_FROM` + 0.5 up to `PRESSED_TO`) about `centre` px; a bin with no pixel reads -1."""
+    rings = int(round(PRESSED_TO - PRESSED_FROM))
+    sums = [[0.0] * rings for _ in range(PRESSED_SECTORS)]
+    counts = [[0] * rings for _ in range(PRESSED_SECTORS)]
+    for y in range(image.h):
+        for x in range(image.w):
+            r, g, b, a = image.pixel(x, y)
+            if a < 250:
+                continue
+            dx, dy = (x + 0.5 - centre[0]) / per_unit, (y + 0.5 - centre[1]) / per_unit
+            u = math.hypot(dx, dy)
+            if not PRESSED_FROM <= u < PRESSED_TO:
+                continue
+            sector = int(((math.degrees(math.atan2(dy, dx)) + 180.0 + 180.0 / PRESSED_SECTORS) % 360.0) // (360.0 / PRESSED_SECTORS))
+            k = int(u - PRESSED_FROM)
+            sums[sector][k] += (299 * r + 587 * g + 114 * b) / 1000.0
+            counts[sector][k] += 1
+    return [[sums[s][k] / counts[s][k] if counts[s][k] else -1.0 for k in range(rings)] for s in range(PRESSED_SECTORS)]
+
+
+def original_pressed_table(frames: Path) -> list[list[float]]:
+    """`rim_table` of the original's three pressed frames (39 x 39 px, 1 px a unit), averaged."""
+    tables = [rim_table(pngio.read(frames / folder / f"f{PRESSED_FRAME}.png"), ORIGINAL_CENTRE, 1.0) for folder in FRAMES]
+    return [[(lambda v: sum(v) / len(v) if v else -1.0)([t[s][k] for t in tables if t[s][k] >= 0]) for k in range(len(tables[0][0]))] for s in range(PRESSED_SECTORS)]
+
+
+def pressed_rim(overlay_in: pngio.Image, idle: pngio.Image, goal: list[list[float]]) -> pngio.Image:
+    """The pressed overlay with more alpha in the rim zone, so that the plate under it plus the overlay read `goal` (`original_pressed_table`) by sector and radius. A gain below 1 per (sector, bin) is the goal over the composite's own mean (sampled the
+    same way, bins of 1 unit), interpolated between bin centres and sectors and fading in over a unit from `PRESSED_FROM`; where the overlay colour is dark the alpha rises to `1 - gain (1 - alpha)` (the general form for any overlay colour is solved
+    on luma). The overlay never lightens and its colour is kept."""
+    per = idle.w / TAB_UNITS
+    centre = (idle.w / 2.0, idle.h / 2.0)
+    composite = pngio.Image(idle.w, idle.h, bytearray(idle.data), idle.source_alpha)
+    for i in range(0, len(composite.data), 4):
+        a = overlay_in.data[i + 3] / 255.0
+        for c in range(3):
+            composite.data[i + c] = int(round(overlay_in.data[i + c] * a + idle.data[i + c] * (1 - a)))
+    own = rim_table(composite, centre, per)
+    rings = len(own[0])
+    gain = [[1.0 if goal[s][k] < 0 or own[s][k] <= 0 else max(0.0, min(1.0, goal[s][k] / own[s][k])) for k in range(rings)] for s in range(PRESSED_SECTORS)]
+    out = pngio.Image(overlay_in.w, overlay_in.h, bytearray(overlay_in.data), overlay_in.source_alpha)
+    width = 360.0 / PRESSED_SECTORS
+    for y in range(out.h):
+        for x in range(out.w):
+            i = (y * out.w + x) * 4
+            if not idle.data[i + 3]:
+                continue
+            dx, dy = (x + 0.5 - centre[0]) / per, (y + 0.5 - centre[1]) / per
+            u = math.hypot(dx, dy)
+            if u < PRESSED_FROM:
+                continue
+            angle = (math.degrees(math.atan2(dy, dx)) + 180.0) / width    # sector centres at 0, 1, 2 ... (the first is the left)
+            s0 = int(math.floor(angle)) % PRESSED_SECTORS
+            s1, ts = (s0 + 1) % PRESSED_SECTORS, angle - math.floor(angle)
+            pos = min(max(u - PRESSED_FROM - 0.5, 0.0), rings - 1.0)
+            k0 = int(math.floor(pos))
+            k1, tk = min(k0 + 1, rings - 1), pos - math.floor(pos)
+            g = 0.0
+            for s, ws in ((s0, 1 - ts), (s1, ts)):
+                g += ws * (gain[s][k0] * (1 - tk) + gain[s][k1] * tk)
+            g = 1.0 + (g - 1.0) * min(1.0, u - PRESSED_FROM)
+            a = out.data[i + 3] / 255.0
+            li = (299 * idle.data[i] + 587 * idle.data[i + 1] + 114 * idle.data[i + 2]) / 1000.0
+            lc = (299 * out.data[i] + 587 * out.data[i + 1] + 114 * out.data[i + 2]) / 1000.0
+            if li - lc < 8.0:
+                continue
+            lcomp = li * (1 - a) + lc * a
+            want = (li - g * lcomp) / (li - lc)
+            out.data[i + 3] = int(round(255 * max(a, min(1.0, want))))
     return out
 
 
@@ -385,6 +466,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--report", action="store_true")
     p.add_argument("--local-root", type=Path, default=None)
+    q = sub.add_parser("pressed-rim")
+    q.add_argument("--masters", type=Path, required=True)
+    q.add_argument("--out", type=Path, required=True)
+    q.add_argument("--local-root", type=Path, default=None)
     m = sub.add_parser("measure")
     m.add_argument("--masters", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -406,6 +491,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"SHEET TAB plates written {args.out}")
             if args.report:
                 print("\n".join(measure(args.out)))
+        elif args.command == "pressed-rim":
+            local = args.local_root or prompt_library.default_local_root()
+            goal = original_pressed_table(local / "census" / "frames")
+            args.out.mkdir(parents=True, exist_ok=True)
+            for name in NAMES:
+                pngio.write(args.out / f"plate.{name}_pressed.png", pressed_rim(pngio.read(args.masters / f"plate.{name}_pressed.png"), pngio.read(args.masters / f"plate.{name}.png"), goal))
+            print(f"SHEET TAB pressed overlays written {args.out}")
         else:
             print("\n".join(measure(args.masters)))
     except (TabKitError, OSError, ValueError) as error:

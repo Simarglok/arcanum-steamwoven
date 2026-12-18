@@ -147,6 +147,16 @@ public partial class AreaCharacterSheetSchemesView : Control
 
     public override void _Notification(int what)
     {
+        // ARC-UI-4836 (as ARC-UI-4794): the release never comes after the window loses the focus; the press goes, nothing is activated and no sound plays.
+        if (what == NotificationWMWindowFocusOut)
+        {
+            var dragged = _bar is { Dragging: true };
+            if (dragged) { _bar!.EndDrag(); _dragOffset = 0; }
+            if (!dragged && _pressedPart == AreaSheetScrollBar.Part.None && _pressedRow < 0) return;
+            (_pressedPart, _pressedRow) = (AreaSheetScrollBar.Part.None, -1);
+            QueueRedraw();
+            return;
+        }
         if (what != NotificationMouseExit) return;
         if (_hoverRow < 0 && _hoverPart == AreaSheetScrollBar.Part.None) return;
         (_hoverRow, _hoverPart) = (-1, AreaSheetScrollBar.Part.None);
