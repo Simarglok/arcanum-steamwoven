@@ -111,8 +111,12 @@ public sealed partial class GameSessionOwner
     public bool TrapSpotRecorded(SessionTrapped trapped)
     {
         ThrowIfDisposed();
-        return _maps.Get(trapped.Map, MapChangeKey.ForEntity(trapped.Entity, TrapStateProperty)) is { } value && value >= 0
-            && (value & ((1L << TrapScriptShift) - 1)) is var bits && bits <= (TrapSpottedBit | TrapRemovedBit | TrapPlacedBit) && (bits & TrapSpottedBit) != 0;
+        if (_maps.Get(trapped.Map, MapChangeKey.ForEntity(trapped.Entity, TrapStateProperty)) is not { } value || value < 0) return false;
+        // The validity of RecordedTrap without a baseline: bits within the three, a script within the catalogue and none beside a record that is not a removal. (A removal of another script than the
+        // baseline's keeps the spotted bit, so the baseline's script does not change this answer.)
+        var bits = value & ((1L << TrapScriptShift) - 1); var script = value >> TrapScriptShift;
+        if (bits > (TrapSpottedBit | TrapRemovedBit | TrapPlacedBit) || script > Arcanum.Data.Scripts.ScrCatalogue.MaxScriptNumber || (bits & TrapRemovedBit) == 0 && script != 0) return false;
+        return (bits & TrapSpottedBit) != 0;
     }
 
     /// <summary>Whether the observer knows the object's trap (ledger TT2); false when it carries none.</summary>
