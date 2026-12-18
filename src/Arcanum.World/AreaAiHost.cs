@@ -2101,9 +2101,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (id == Pc) return false;
         // A map row or companion the host runs is told by its key; only an id that is none of those (and no created critter) can be an object of the scene, which the cast map answers at some cost.
-        if (Key(id) is { } key) return _scene.IsRemoved is { } one ? one(key) : _scene.Removed?.Invoke().Contains(key) == true;
-        return !id.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal) && _scene.ObjectFacts?.Invoke(id) is { } facts && (facts.Destroyed || facts.Off);
+        if (Key(id) is { } key) return RemovedKey(key);
+        var created = id.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal);
+        if (!created && _scene.ObjectFacts?.Invoke(id) is { } facts) return facts.Destroyed || facts.Off;
+        // ARC-AI-1369: an NPC or created critter the host does not hold (a window forgot it, or the session still holds a critter the host has not synced) is told by its row's key.
+        return _scene.Combat.RowKey(_scene.RuntimeMap, id) is { } row && RemovedKey(row);
     }
+
+    private bool RemovedKey(AreaObjectKey key) => _scene.IsRemoved is { } one ? one(key) : _scene.Removed?.Invoke().Contains(key) == true;
 
     /// <summary>ARC-AI-1636 (0x429450 and 0x4294F0 test the target's death only for a type 15 or 16): an object that is no critter is never dead; an id the host knows nothing of counts as dead, as before.</summary>
     public bool DeadCritter(string id) => Status(id) is { } status ? status.IsDead : _scene.ObjectFacts?.Invoke(id) is null;
@@ -4499,12 +4504,21 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ---- the hostility and morale world (IMoraleWorld) ----
 
     /// <summary>
-    /// ARC-AI-1317: whether the handle still names an object (<see cref="IHostilityWorld.Exists"/>): the hero always; an NPC of the shown map
-    /// until it is destroyed (<see cref="Gone"/>); a created critter until the session destroys it; any other object the host does not
-    /// hold (another map's) is kept, since only its own map can tell.
+    /// ARC-AI-1317, ARC-AI-1369: whether the handle still names an object (<see cref="IHostilityWorld.Exists"/>, the original's handle test, ledger VAG6): the hero always; an NPC or companion the host holds
+    /// until it is destroyed (<see cref="Gone"/>), and a forgotten NPC of the shown map by its row's key; a created critter while the session holds it on this map; an object the scene describes. A mobile
+    /// object (<c>oid:</c>) the shown map's data does not hold and no host list names is an object of another map, which the original has freed (ledger NLD9): it does not exist. A static object of another
+    /// map (<c>sector:</c>) is kept: its pool slot is not read.
     /// </summary>
-    public bool Exists(string id) =>
-        id == Pc || !Gone(id) && !(id.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal) && _session.QueryCreatedObject(id) is null);
+    public bool Exists(string id)
+    {
+        if (id == Pc) return true;
+        var created = id.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal);
+        var made = created ? _session.QueryCreatedObject(id) : null;
+        if (created && made is null || Gone(id)) return false;
+        if (TryNpc(id, out _)) return true;
+        if (created) return made!.Map.RuntimeMap == _scene.RuntimeMap;
+        return !id.StartsWith("oid:", StringComparison.Ordinal) || _scene.ObjectFacts?.Invoke(id) is not null || _scene.Combat.RowKey(_scene.RuntimeMap, id) is not null;
+    }
 
     // ARC-TECHNOLOGY-1619 (0x4A9650, 0x4AB990): an object that is no critter (a wall, a door, a container, a scenery, a trap object) as the hostility rules read it: its object flags and busted state; null for an id the scene names none for.
     private HostilityCritter? ObjectFound(string id) =>

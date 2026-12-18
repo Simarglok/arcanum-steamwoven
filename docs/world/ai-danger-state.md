@@ -42,7 +42,7 @@ stop attacking and the attack event's writes are session operations there.
   The network rule 0 does not apply (single player, CL3).
 - **Enemy list**: `SkipsEnemy` (0x4AF930) skips an entry whose PC leader (itself for a PC) is the
   owner's, or one already listed; `RemoveEnemy` (0x4AF9D0) removes every equal entry, the last entry
-  filling the hole, so the order is not kept. `PurgeEnemies` (ARC-AI-1317) is its null-handle form that the pick runs first: entries whose object no longer exists are dropped in the same scan order (session `PurgeDangerEnemies`, called by the AI host after the danger update's plan).
+  filling the hole, so the order is not kept. `PurgeEnemies` (ARC-AI-1317) is its null-handle form that the pick runs first: entries whose object no longer exists (ARC-AI-1369: a destroyed NPC the host forgot, a mobile object of another map) are dropped in the same scan order (session `PurgeDangerEnemies`, called by the AI host after the danger update's plan).
 
 ## Session (`GameSessionOwner`)
 
