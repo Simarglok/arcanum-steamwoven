@@ -28,13 +28,41 @@ Status: **Research result**, work item ARC-RENDER-3126 ([#3126](https://github.c
 
 - The map has **no animated lights** (`ARC-DEV-367 perf light-anim ... lights=0`; 42 stationary and 105 object lights). AI
   events fire in every phase (about 160 per second of window), so there is no truly quiet state to compare.
-- Click latency is about **28 ms plus 25-30 ms per 45-degree turn step**. A click that needs no turn starts the step in 2 frames; a
+- Click latency is about **28 ms plus 25-30 ms per 45-degree turn step**. A click that needs no turn starts the step in the first frame after the press (the 2 frames of the first series counted the injection frame; see [where the base latency goes](#where-the-base-latency-goes-step-1-2026-12-18)); a
   reversal waits for four turn steps (goal 53, `HeroInputRules.RotateStepMs` = 30 ms each, read from the executable in S10a/S10b-2a,
   GT102; the walk's node 6 pushes it, S10b-2b). This note does not claim the original does the same: that is #4843.
 - A click while the hero is mid-step waits for the step's end (ARC-DEV-163); not measured here.
 - The Windows build was not measured; the owner's feel check in both looks stays a human gate, so #3126 stays open.
 - An earlier series (series 1: same scenario, fixed click offsets, one trial) agreed in direction (Original click median 39-41 ms
   with mostly straight clicks, HD about 100 ms with reversals); its log was not kept, so none of its numbers is used above.
+
+## Where the base latency goes (step 1, 2026-12-18)
+
+The issue text describes a 2-3 frame pipeline with a 16 ms poll (`HeroRequests.Apply` -> `AreaHeroRunsHost` poll -> goal nodes 3/4/5/6 ->
+`GoalStepper` -> outbound). **The code does not work that way for a click that needs no turn: it is one frame** (at frame times above the 5 ms first-step delay; a much faster frame would put the step in the next one). `HeroRequests.Apply`
+starts the walk run (first step due 5 ms later, `FirstGoalStepDelayMs`); in the next frame `TickAreaClock` steps the table, and the
+nodes 3 (plan) -> 5 (step) run in one table step, because the step loop goes on until a node returns a delay; `ProcessWorld` of the
+same frame then begins the step on the hero's body. The 16 ms poll that applies, `ExecutorHeroWalkGoals.HeroRoutePollMs`, is only the wait of a step that finds the route
+still walking, not part of this path (`AreaHeroRunsHost.PollMs`, also 16, is unused). The hero's turn (goal 53) is the separate, faithful cost (GT228).
+
+Measured with the same scaffold on a later `origin/main` (bd7e2abfa) plus local spans (never pushed), release package, slot0014, night,
+one `--kind solo` run, 19 clicks with no turn. Medians in ms from the injected press (injected right after a frame, so it waits a whole
+idle frame; a real press lands anywhere in it and waits half on average):
+
+| Point in the frame after the press | ms (min-max) |
+| --- | --- |
+| frame start (the wait at the idle cap: `Engine.MaxFps` 60, corrected to about 87 by the pacing loop) | 23.9 (19.4-33.9) |
+| after `TickAreaClock` (goal table step: plan and step start) | 26.3 (20.3-38.1) |
+| before `ProcessWorld` | 26.5 |
+| after `ProcessWorld` (the body begins the step) | 30.5 (22.2-41.1) |
+| first frame whose phase is not `Settled` (as in the table above) | 32.8 (23.3-42.9) |
+
+- About 24 of the 33 ms are the wait for the next frame at the idle cap (the scaffold's worst case); about 9 ms are the rule path in the
+  frame: 2.4 ms in the clock tick (the first table step with the plan), 4 ms in `ProcessWorld` and about 2.5 ms of the rest of the frame up to the phase read, against about 0.6 ms for the original's
+  path (0x423560 / 0x423C80) by reading, not measured. A real press therefore waits about 12 + 9 = 21 ms.
+- No rule change removes the wait; only the idle frame cap does (above 60 while the window is focused), which is a frame-pacing policy and
+  an owner choice (idle load against latency). Not changed here. The rule path's 9 ms is a separate trim without rule changes ([#4861](https://github.com/Simarglok/arcanum-steamwoven/issues/4861)).
+- The base-latency part of #3126 is therefore measured and needs no code change; the owner's feel check in both looks remains the human gate.
 
 ## Method
 
