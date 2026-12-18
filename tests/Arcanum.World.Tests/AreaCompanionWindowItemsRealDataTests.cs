@@ -166,6 +166,10 @@ public sealed class AreaCompanionWindowItemsRealDataTests
         next.AttachFallenWindowHolders(loaded, 1);
         Assert.AreEqual(away, loaded.QueryMapInventory(new(1))!.Ground.Single(ground => ground.Item.Entity == worn.Entity).Cell);
         Assert.AreEqual(held.Items.Count - 1, loaded.QueryMapHolder(new(1), held.Entity)!.Items.Count);
+        // ARC-SCRIPT-4864: the dead NPC's own body (its stored row's key, which the home read draws it under) opens its list; a destroyed one leaves no body.
+        var target = next.Target(loaded, 1, own.Row(held.Entity).Key);
+        if (destroyed) Assert.IsNull(target);
+        else Assert.AreEqual((AreaInventoryTargetKind.DeadNpc, held.Entity), (target?.Kind ?? default, target?.Entity));
         Console.WriteLine($"ARC-SCRIPT-4131 dialog={Dialog} destroyed={destroyed} listed={held.Items.Count}");
     }
 }
