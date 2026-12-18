@@ -232,6 +232,7 @@ public static class AreaArtTextDraw
         var opacity = alpha / 255f;
         var tint = new Color(colour.R / 255f * opacity, colour.G / 255f * opacity, colour.B / 255f * opacity, opacity);
         var (unit, origin) = DeviceUnit(canvas, drawSetScale);
+        var held = Held(canvas);
         foreach (var (gx, glyph) in placed)
         {
             // ARC-RENDER-2939: below 0.4 of the HD frame (x1/3) the glyph is the area copy at the exact device size, drawn 1:1 at a whole device pixel (the position is snapped in device space from the node's own origin).
@@ -241,11 +242,48 @@ public static class AreaArtTextDraw
                 var shift = (glyph.OffsetX + glyph.Sub / (float)AreaArtGlyph.Fine) * scale;
                 var left = (MathF.Round(origin.X + (x + gx * scale + shift) * unit) - origin.X) / unit;
                 var top = (MathF.Round(origin.Y + y * unit) - origin.Y) / unit;
+                held.Add(copy.Texture);
                 canvas.DrawTextureRect(copy.Texture, new Rect2(left, top, copy.Width / unit, copy.Height / unit), false, tint);
             }
             else if (face.Texture(glyph.Frame, blend) is { } texture)
+            {
+                held.Add(texture);
                 canvas.DrawTextureRect(texture, new Rect2(x + (gx + glyph.OffsetX + glyph.Sub / (float)AreaArtGlyph.Fine) * scale, y, glyph.Width * scale, glyph.Height * scale), false, tint);
+            }
         }
+    }
+
+    // ARC-UI-4914: a canvas that draws once keeps only the textures' RIDs in its draw commands, so a glyph texture the face's caches let go (the area copies keep the last three scales) leaves a
+    // solid rectangle where the text was (the prompt strip's). The canvas holds the textures of its latest draw in a meta of its own: they are released with the canvas itself, natively, not with a
+    // collection of its wrapper. The set restarts with the first call of a new process frame (the counter advances in a hidden window too); the ids only deduplicate, they hold nothing.
+    private static readonly StringName HeldMeta = "art_text_held_textures";
+    private sealed class HeldIds { public long Frame = -1; public bool Stale; public WeakReference<Godot.Collections.Array<Texture2D>>? Array; public readonly HashSet<ulong> Seen = []; }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CanvasItem, HeldIds> _heldIds = new();
+
+    // The meta is read only when a texture is new to this frame's draw (once per distinct texture, not per glyph or per call), and no managed wrapper of the array is kept, so the canvas's free releases the textures.
+    private readonly record struct Hold(CanvasItem Canvas, HeldIds Ids)
+    {
+        public void Add(Texture2D texture)
+        {
+            if (!Ids.Seen.Add(texture.GetInstanceId())) return;
+            // The array's wrapper is cached per canvas weakly (no GetMeta and no new wrapper per texture while it lives, and no pin on the textures once the canvas is freed).
+            if (Ids.Array is null || !Ids.Array.TryGetTarget(out var textures))
+            {
+                if (Canvas.HasMeta(HeldMeta)) textures = Canvas.GetMeta(HeldMeta).As<Godot.Collections.Array<Texture2D>>();
+                else Canvas.SetMeta(HeldMeta, textures = []);
+                Ids.Array = new(textures);
+            }
+            if (Ids.Stale) { textures.Clear(); Ids.Stale = false; }
+            textures.Add(texture);
+        }
+    }
+
+    private static Hold Held(CanvasItem canvas)
+    {
+        var ids = _heldIds.GetOrCreateValue(canvas);
+        long frame = (long)Engine.GetProcessFrames();
+        if (ids.Frame != frame) { ids.Frame = frame; ids.Seen.Clear(); ids.Stale = true; }
+        return new(canvas, ids);
     }
 
     /// <summary>ARC-RENDER-2939: the device pixels per drawn unit of <paramref name="canvas"/> while the Steamwoven layout is on (its canvas and viewport scale, as the inventory area's DeviceScale, times

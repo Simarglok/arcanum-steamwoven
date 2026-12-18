@@ -39,8 +39,6 @@ public static class AreaPremadeBrowserArtLayout
     public const int StatLabelBase = 500;
     /// <summary>A background story is shown for a description number above 1000, the default text (0x544D36).</summary>
     public const int DefaultDescription = BackgroundTable.DefaultDescription;
-    /// <summary>A tab's advance (MW4).</summary>
-    public const int TabAdvance = 20;
 
     public static IReadOnlyList<int> ArtNumbers { get; } = [BackgroundArt, TopStripArt, BottomStripArt, StartArt, BackArt, PreviousArt, NextArt, TextFontArt, NameFontArt];
 
@@ -116,7 +114,7 @@ public static class AreaPremadeBrowserArtLayout
     /// last character counts its width, the others their advance) at the last space or after the last hyphen before it; the line
     /// holds its break character and the next starts after it. A line with no space or hyphen to break at ends its part. The text's
     /// parts are split at the two characters <c>\n</c>, each broken on its own, and <c>\t</c> are five spaces (0x5418A0, 0x541830,
-    /// MW21). PROJECT: a tab byte advances 20 with no width and draws nothing, another character without a glyph is skipped (the
+    /// MW21). a tab advances the last frame's centre x plus 20, counts that frame's width as the last character and draws nothing (MW26, ARC-UI-3493); PROJECT: another character without a glyph is skipped (the
     /// glyph lookup of 0x535D10 for them is not read).
     /// </summary>
     public static IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>> Wrap(AreaArtFont font, string text, int width) => Wrap(font, text, width, out _);
@@ -202,11 +200,11 @@ public static class AreaPremadeBrowserArtLayout
 
     // ARC-UI-4283: the wrap measures with the original's glyphs (also for the HD text font), so every text breaks where it does with HD off.
     private static (int Advance, int Width, AreaArtGlyph? Glyph) BreakMetrics(AreaArtFont font, char character) =>
-        character == '\t' ? (TabAdvance * AreaArtGlyph.Fine, 0, null) : font.Glyph(character, true) is { } glyph ? (glyph.AdvanceU, glyph.WidthU, glyph) : (0, 0, null);
+        character == '\t' ? (font.TabAdvanceU, font.TabWidthU, null) : font.Glyph(character, true) is { } glyph ? (glyph.AdvanceU, glyph.WidthU, glyph) : (0, 0, null);
 
     // ARC-UI-4283: advances and widths are in fine units (1/16 original pixel; an original glyph's are its pixels times 16).
     private static (int Advance, int Width, AreaArtGlyph? Glyph) Metrics(AreaArtFont font, char character) =>
-        character == '\t' ? (TabAdvance * AreaArtGlyph.Fine, 0, null) : font.Glyph(character) is { } glyph ? (glyph.AdvanceU, glyph.WidthU, glyph) : (0, 0, null);
+        character == '\t' ? (font.TabAdvanceU, font.TabWidthU, null) : font.Glyph(character) is { } glyph ? (glyph.AdvanceU, glyph.WidthU, glyph) : (0, 0, null);
 
     /// <summary>The effective stats of a hero definition at its start, in <see cref="StatOrder"/>: its stored stats under its race and
     /// gender effects (as the session's hero owner reads them, no context); null when the owner refuses them. ARC-UI-068: with the
