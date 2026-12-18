@@ -109,22 +109,29 @@ public sealed partial class GameSessionOwner
         if (!ValidOpenable(openable, baseline)) throw new ArgumentException("Invalid openable object or baseline.", nameof(openable));
         var (flags, _) = Current(openable, baseline);
         var keys = walker == OpenAttemptWalker.Player && HeroHoldsKeyRing ? _story.HeroKeys.ToArray()
-            : walker == OpenAttemptWalker.FreeNpc && walkerEntity is not null && (flags & LockRules.AlwaysLockedBit) != 0 ? FreeNpcKeys(walkerEntity) : Array.Empty<int>();
+            : walker == OpenAttemptWalker.FreeNpc && walkerEntity is not null && (flags & LockRules.AlwaysLockedBit) != 0 && baseline.LockKey != 0 ? FreeNpcKeys(walkerEntity, baseline.LockKey) : Array.Empty<int>();
         return LockRules.Attempt(new(baseline.Kind, flags, _clock.QueryClockSnapshot().Hour, walker, scriptRefused,
             baseline.LockKey, keys, leaving, baseline.JunkPile));
     }
 
     // ARC-AI-4171 (LK9): the holder is the walker's direct leader, else the walker; the keys are the key items of its list and of every follower of its tree (key rings are not listed).
-    private int[] FreeNpcKeys(string walker)
+    // The answer is the first key that fits the lock (a lock key of 0 never fits, so the caller skips it); none allocates nothing for a walker with no list.
+    private int[] FreeNpcKeys(string walker, int lockKey)
     {
         if (!SessionValidation.Entity(walker)) return Array.Empty<int>();
         var holder = LeaderOf(walker) ?? walker;
-        var keys = new List<int>();
-        foreach (var who in FollowerTreeOf(holder).Prepend(holder))
-            if (QueryHolderItems(who) is { } items)
-                foreach (var item in items)
-                    if (item.Facts.Kind.Type == SessionItemType.Key && item.Facts.KeyId is { } key) keys.Add(key);
-        return keys.ToArray();
+        if (FitsIn(holder, lockKey) is { } own) return [own];
+        foreach (var who in FollowerTreeOf(holder))
+            if (FitsIn(who, lockKey) is { } key) return [key];
+        return Array.Empty<int>();
+    }
+
+    private int? FitsIn(string holder, int lockKey)
+    {
+        if (QueryHolderItems(holder) is not { } items) return null;
+        foreach (var item in items)
+            if (item.Facts.Kind.Type == SessionItemType.Key && item.Facts.KeyId is { } key && LockRules.KeyFits(lockKey, key)) return key;
+        return null;
     }
 
     /// <summary>The ART id's frame bits (14..18) hold 0..31.</summary>

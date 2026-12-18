@@ -70,9 +70,43 @@ public sealed class AreaNpcDoorPassageTests
         Assert.AreEqual(opens ? AreaPortalPassage.Open : AreaPortalPassage.Blocked, portals.Passages(session, Free)[always.Key]);
         var host = new AreaDoorHost(session, portals, () => [], (_, _) => { });
         Assert.AreEqual(!opens, host.DoorRefusesOpen(Free, "oid:always"));
-        // The hero's party keys are the ring's: the follower does not use the free NPC's key, nor the key its own list would hold.
+        // The hero's party keys are the ring's: the follower does not use the free NPC's key, nor the key its own list holds (below).
         Assert.AreEqual(AreaPortalPassage.Blocked, portals.Passages(session, Follower)[always.Key]);
         Assert.IsTrue(host.DoorRefusesOpen(Follower, "oid:always"));
+    }
+
+    private static SessionMapInventorySeed KeysSeed(params (string Holder, int KeyId)[] keys) => new(
+        [.. keys.Select(k => new SessionSeedHolder(k.Holder, SessionHolderKind.Npc, false, false, [], ["oid:key-" + k.Holder]))],
+        [.. keys.Select(k => new SessionSeedItem("oid:key-" + k.Holder, new SessionItemFacts(new(SessionItemType.Key, 12000, 1, 30000), 0, 0, 0, null, []) { KeyId = k.KeyId }, null))]);
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void TheKeyHolderIsTheNpcLeaderAndItsFollowerTreeAndAHeroFollowerKeepsToTheRing(RuleMode mode)
+    {
+        // ARC-AI-4171 (LK9): holder = the walker's direct leader, else itself; then its follower tree (a sibling, a follower of a follower).
+        using var session = Session(mode);
+        void Join(string who, string leader) => Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, who, leader).Disposition);
+        const string Boss = "oid:boss", Sibling = "oid:sibling", Deep = "oid:deep", Other = "oid:other-free";
+        Join(Free, Boss); Join(Sibling, Boss); Join(Deep, Sibling);
+        var always = Portal("oid:always", 11, 0x11);
+        var portals = AreaPortals.Of(new(1), [always]);
+        AreaPortalPassage Free_() => portals.Passages(session, Free)[always.Key];
+        void Keys(params (string, int)[] keys) { Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), KeysSeed(keys)).Disposition); }
+        Keys((Boss, 7));
+        Assert.AreEqual(AreaPortalPassage.Open, Free_(), "the NPC leader's key");
+        Keys((Sibling, 7));
+        Assert.AreEqual(AreaPortalPassage.Open, Free_(), "a sibling in the leader's tree");
+        Keys((Deep, 7));
+        Assert.AreEqual(AreaPortalPassage.Open, Free_(), "a follower of a follower");
+        Keys((Deep, 8), (Boss, 9));
+        Assert.AreEqual(AreaPortalPassage.Blocked, Free_(), "no key of the tree fits");
+        Keys((Other, 7));
+        Assert.AreEqual(AreaPortalPassage.Blocked, Free_(), "an NPC outside the tree");
+        // The hero's follower asks the ring only: its own list's fitting key does not open the door.
+        Keys((Follower, 7));
+        Assert.AreEqual(AreaPortalPassage.Blocked, portals.Passages(session, Follower)[always.Key]);
+        Assert.IsTrue(new AreaDoorHost(session, portals, () => [], (_, _) => { }).DoorRefusesOpen(Follower, "oid:always"));
     }
 
     [TestMethod]
