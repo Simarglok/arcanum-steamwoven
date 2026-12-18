@@ -73,6 +73,7 @@ HEAVY_SECONDS = 90.0
 HEAVY, SHORT, EXPORT, SINGLE, SOLO = "heavy", "short", "export", "single", "solo"
 EXCLUSIVE_LANES = frozenset({EXPORT, SINGLE, SOLO})
 # ARC-DEV-400: a run that ended with one of these was stopped on purpose (SIGHUP, SIGINT, SIGTERM of its wrapper): not red.
+STOP_SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 STOPPED_EXITS = frozenset({128 + signal.SIGHUP, 128 + signal.SIGINT, 128 + signal.SIGTERM})
 KILL_GRACE_SECONDS = 10.0
 # ARC-DEV-3767: SIGKILL ends a process at once; this only bounds the wait for one the system cannot end (an
@@ -1114,7 +1115,9 @@ def _history(entry: dict[str, Any]) -> None:
 
 
 def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeout: float,
-             estimate: float) -> tuple[int, Path, dict[str, Any]]:
+             estimate: float, published: Callable[[], None] | None = None) -> tuple[int, Path, dict[str, Any]]:
+    """Publish a ticket. `published` (ARC-DEV-3762) is called at the moment the ticket becomes visible, with the stop
+    signals blocked, so a signal comes either before it (nothing to give up) or after it (recorded by the caller)."""
     with _QueueLock():
         base = _open_folder()
         counter = base / "counter"
@@ -1146,7 +1149,13 @@ def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeo
         fcntl.flock(fd, fcntl.LOCK_EX)
         _write(fd, ticket)
         path = base / f"t-{seq:012d}.json"
-        os.rename(hidden, path)  # visible only once it is locked and complete
+        blocked = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+        try:
+            os.rename(hidden, path)  # visible only once it is locked and complete
+            if published is not None:
+                published()
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
     return fd, path, ticket
 
 
@@ -1483,12 +1492,13 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         if code == 0 and hold is not None:
             hold()
         return code
-    # ARC-DEV-3762: the handlers are in place before the ticket is visible, so a stop at any time after that is recorded
-    # (history entry, exit 128+N, ticket removed); until the try below only recorded, never raised
+    # ARC-DEV-3762: the handlers are in place before the ticket is visible. Until it is, the wrapper holds nothing and a
+    # stop ends it at once; from then on a stop is only recorded, and the try below turns it into the history entry,
+    # exit 128+N and the removed ticket.
     child: subprocess.Popen[bytes] | None = None
     over = False  # the command ended by itself, or its supervision already stopped its group
     stopped: list[int] = []
-    critical = [True]  # while starting or stopping the command a signal is only recorded, never raised
+    critical = [False]  # while starting or stopping the command a signal is only recorded, never raised
 
     def stop(number: int, _frame: object) -> None:
         stopped.append(number)  # the command is signalled by _stop_group only, after the stop is in the ticket
@@ -1499,31 +1509,28 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     def mark() -> None:
         _record_stop(fd, ticket)
 
-    previous = {number: signal.signal(number, stop) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    def ticket_is_visible() -> None:
+        critical[0] = True
+
+    previous = {number: signal.signal(number, stop) for number in STOP_SIGNALS}
 
     def restore() -> None:
         for number, handler in previous.items():
-            signal.signal(number, handler)
+            signal.signal(number, signal.SIG_DFL if handler is None else handler)
 
     try:
-        fd, path, ticket = _enqueue(kind, label, command, priority, minutes, seconds)
+        fd, path, ticket = _enqueue(kind, label, command, priority, minutes, seconds, ticket_is_visible)
+    except KeyboardInterrupt:  # a stop before the ticket existed: nothing to give up
+        _release_queue_lock()
+        restore()
+        return 128 + (stopped[0] if stopped else signal.SIGINT)
     except BaseException:
         restore()
+        if stopped:
+            return 128 + stopped[0]
         raise
-    menubar.ensure_running()  # (never raises) ARC-DEV-1344: the menu-bar view of the queue starts with the first run it shows
     log = None
     reason: list[str] = []
-    if quiet:
-        try:
-            log = open_log(ticket["seq"], kind)
-        except BaseException:
-            path.unlink(missing_ok=True)
-            os.close(fd)
-            restore()
-            raise
-        say(f"log ticket={ticket['seq']} {log}")
-        if log_sink is not None:
-            log_sink(log)
     exit_code = 1
     environment: dict[str, str] = {}
     guard: str | None = None  # ARC-DEV-4491: how the focus guard was loaded (window and solo runs)
@@ -1532,8 +1539,14 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     watch: sleep_state.Watch | None = None
     slept: str | None = None
     try:
+        menubar.ensure_running()  # (never raises) ARC-DEV-1344: the menu-bar view of the queue starts with the first run it shows
+        if quiet:
+            log = open_log(ticket["seq"], kind)
+            say(f"log ticket={ticket['seq']} {log}")
+            if log_sink is not None:
+                log_sink(log)
         critical[0] = False
-        if stopped:  # a stop that came before this point
+        if stopped:  # a stop that was only recorded until now
             raise KeyboardInterrupt
         _wait_turn(fd, ticket, sleep)
         waited = ticket["startedAt"] - ticket["enqueuedAt"]
@@ -1592,6 +1605,10 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         if child is not None and not over:  # whether or not the command itself has ended on the signal already
             _stop_group(child, mark)
         exit_code = 128 + (stopped[0] if stopped else signal.SIGINT)
+    except Exception:
+        if not stopped:
+            raise
+        exit_code = 128 + stopped[0]  # a call that failed after a stop was recorded: the stop is the result
     finally:
         critical[0] = True
         # ARC-DEV-4079: before the place is given up, a group whose owner in this run ended without stopping it
@@ -1599,7 +1616,6 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             time.sleep(GROUP_POLL_SECONDS)
         if watch is not None:  # while a stop is still only recorded: a slept run reads the power log, which takes seconds
             slept = _judge_sleep(watch, ticket, log)
-        restore()
         if stopped:  # ARC-DEV-3767: also one that was only recorded while this run was ending: the caller's chain stops
             exit_code = 128 + stopped[0]
         ended = time.time()
@@ -1628,6 +1644,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         except FileNotFoundError:
             pass
         os.close(fd)
+        restore()  # last: until here a stop is only recorded
+        if stopped:
+            exit_code = 128 + stopped[0]
     if log is not None and ticket.get("startedAt"):
         lines = run_log.summary(log, exit_code, ended - ticket["startedAt"])
         if memory is not None:  # ARC-DEV-3681: the PASS/FAIL line says what the timings were measured with

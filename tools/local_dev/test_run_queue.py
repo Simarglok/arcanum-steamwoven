@@ -1776,14 +1776,80 @@ class QueueRunTests(unittest.TestCase):
             seen.append(len(self.runs()))
             signal.raise_signal(signal.SIGTERM)
 
+        originals = {number: signal.getsignal(number) for number in run_queue.STOP_SIGNALS}
         with patch.object(run_queue.menubar, "ensure_running", after_enqueue):
             code = run_queue.run("window", [sys.executable, "-c", "pass"])
+        self.assertEqual({number: signal.getsignal(number) for number in run_queue.STOP_SIGNALS}, originals)
         self.assertEqual((seen, code), ([1], 128 + signal.SIGTERM))  # the ticket was visible when the signal came
         self.assertEqual(self.runs(), [])
         entries = [json.loads(line) for line in (run_queue.folder() / "history.jsonl").read_text().splitlines()]
         self.assertEqual([item["exit"] for item in entries], [128 + signal.SIGTERM])
         self.assertIsNone(entries[0]["startedAt"])  # its command never started
-        self.assertNotEqual(getattr(signal.getsignal(signal.SIGTERM), "__name__", ""), "stop")
+
+    def handlers(self) -> dict[int, object]:
+        return {number: signal.getsignal(number) for number in run_queue.STOP_SIGNALS}
+
+    def test_a_stop_before_the_ticket_exists_does_not_wait_for_the_queue_lock(self) -> None:  # ARC-DEV-3762
+        held, release = threading.Event(), threading.Event()
+
+        def holder() -> None:  # another session keeps queue.lock
+            with run_queue._QueueLock():
+                held.set()
+                release.wait(HANG_GUARD_SECONDS)
+
+        thread = threading.Thread(target=holder)
+        thread.start()
+        self.assertTrue(held.wait(HANG_GUARD_SECONDS))
+        guard = threading.Timer(HANG_GUARD_SECONDS, release.set)  # only so a regression ends instead of hanging
+        guard.start()
+        def send_when_installed() -> None:  # the run's handlers, not the default action, must meet the signal
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
+            while getattr(signal.getsignal(signal.SIGTERM), "__name__", "") != "stop" and time.monotonic() < deadline:
+                release.wait(0.001)
+            os.kill(os.getpid(), signal.SIGTERM)
+
+        signaller = threading.Thread(target=send_when_installed)
+        originals = self.handlers()
+        try:
+            signaller.start()
+            code = run_queue.run("window", [sys.executable, "-c", "pass"])
+            self.assertTrue(not release.is_set(), "the stop waited for the lock")
+        finally:
+            release.set()
+            guard.cancel()
+            thread.join()
+            signaller.join()
+        self.assertEqual((code, self.handlers()), (128 + signal.SIGTERM, originals))
+        self.assertEqual(self.runs(), [])
+
+    def test_a_failing_log_sink_gives_the_place_up_and_restores_the_handlers(self) -> None:  # ARC-DEV-3762
+        originals = self.handlers()
+
+        def sink(_log: Path) -> None:
+            raise OSError("sink failed")
+
+        with self.assertRaises(OSError):
+            run_queue.run("window", [sys.executable, "-c", "pass"], quiet=True, log_sink=sink)
+        self.assertEqual((self.handlers(), self.runs()), (originals, []))
+
+    def test_a_failing_enqueue_restores_the_handlers(self) -> None:  # ARC-DEV-3762
+        originals = self.handlers()
+        with patch.object(run_queue, "_enqueue", side_effect=OSError("no queue")), self.assertRaises(OSError):
+            run_queue.run("window", [sys.executable, "-c", "pass"])
+        self.assertEqual(self.handlers(), originals)
+
+    def test_a_stop_recorded_before_a_failing_call_is_the_result(self) -> None:  # ARC-DEV-3762
+        originals = self.handlers()
+
+        def failing(_seq: int, _kind: str) -> Path:
+            signal.raise_signal(signal.SIGHUP)  # recorded only: the ticket exists
+            raise OSError("log failed")
+
+        with patch.object(run_queue, "open_log", failing):
+            code = run_queue.run("window", [sys.executable, "-c", "pass"], quiet=True)
+        self.assertEqual((code, self.handlers(), self.runs()), (128 + signal.SIGHUP, originals, []))
+        entries = [json.loads(line) for line in (run_queue.folder() / "history.jsonl").read_text().splitlines()]
+        self.assertEqual([item["exit"] for item in entries], [128 + signal.SIGHUP])
 
     def test_a_finished_run_gives_up_its_place_without_waiting(self) -> None:  # ARC-DEV-3764
         events: list[str] = []
