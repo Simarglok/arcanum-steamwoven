@@ -133,7 +133,7 @@ public sealed class AreaMessageLog
     }
 
     /// <summary>ARC-UI-3155: the window's text area is filled with black and nothing is drawn (0x550720); the history stays, so the next scroll
-    /// click or entry draws again. The character editor calls it after a successful + or − press (CHW8, ML10).</summary>
+    /// click or entry draws again. The character editor calls it after a successful + or − press (ledger ML10).</summary>
     public void Blank()
     {
         if (PaneMode) return;
