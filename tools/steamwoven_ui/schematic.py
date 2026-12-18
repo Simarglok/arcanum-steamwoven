@@ -2,6 +2,7 @@
 
     python3 -B tools/steamwoven_ui/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--note ART=TEXT ...]
     python3 -B tools/steamwoven_ui/schematic.py tab-shadow --masters DIR --out DIR
+    python3 -B tools/steamwoven_ui/schematic.py page-tail --masters DIR --out DIR
     python3 -B tools/steamwoven_ui/schematic.py surface --wood WOOD.png --paper PAPER.png [--tone original|accepted] [--out DIR] [--local-root DIR]
     python3 -B tools/steamwoven_ui/schematic.py self-test
 
@@ -129,6 +130,18 @@ def tab_shadow_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def page_tail_command(args: argparse.Namespace) -> int:
+    import schematic_surface
+    try:
+        out = checked_out_dir(Path(args.out))
+        record = schematic_surface.clear_page_tail(Path(args.masters), out)
+    except (ValueError, OSError, KeyError, schematic_surface.SurfaceError) as error:
+        print(f"schematic: {error}", file=sys.stderr)
+        return 2
+    print(f"schematic page-tail: wrote {out} {record['outputs']}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -152,6 +165,9 @@ def main(argv: list[str] | None = None) -> int:
     shadow = sub.add_parser("tab-shadow", help="the discipline tabs' cast shadow into accepted background and page masters (ARC-UI-4352)")
     shadow.add_argument("--masters", required=True, help="the folder with the accepted backdrop.schematic_base.png and fixture.schem_paper.png, not yet shaded")
     shadow.add_argument("--out", required=True, help="an ignored local folder")
+    tail = sub.add_parser("page-tail", help="the page's own shadow below the rail's lower end out of an already shaded page master (ARC-UI-4807)")
+    tail.add_argument("--masters", required=True, help="the folder with the fixture.schem_paper.png that tab-shadow shaded")
+    tail.add_argument("--out", required=True, help="an ignored local folder")
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
     ensure_venv(argv)
@@ -163,6 +179,8 @@ def main(argv: list[str] | None = None) -> int:
         return surface_command(args)
     if args.command == "tab-shadow":
         return tab_shadow_command(args)
+    if args.command == "page-tail":
+        return page_tail_command(args)
     import schematic_run
     try:
         local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
