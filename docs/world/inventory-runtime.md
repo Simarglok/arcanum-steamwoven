@@ -297,10 +297,10 @@ components and adds its products through the same rules.
 **What the hero gave a follower stays on it (ARC-WORLD-4186).** The owner's reports of 2026-12-06 (Virgil, Panarii temple level 1, "the equipment I gave
 Virgil vanished", then "it came back elsewhere") do not reproduce as a loss, on the package's commit (`4dbc2cd7e`) or on `main`. Both saves of the reports hold every
 item the hero gave Virgil under his entity, worn (an armour at slot 1006, a weapon at 1004) and carried (three notes). The opt-in
-`AreaFollowerItemsAcrossMapsRealDataTests` (`ARC_SAVE_4186` = a report's save slot, never committed) restores the save, stands the hero on the temple map, the main
-map and the temple map again (each a map change with a new inventory host), re-attaches Virgil's home map and asserts that his list is exactly the saved five items
+`AreaFollowerItemsAcrossMapsRealDataTests` (`ARC_SAVE_4186` = a report's save slot, never committed) restores the save, stands the hero on the temple map, on the main
+map and on the temple map (three separate map changes from the save's map, each on a fresh restore with a new inventory host), re-attaches Virgil's home map and asserts that his list is exactly the saved five items
 with exactly the saved two worn, and that the exchange window's model (`AreaBarter.View`, the hero on the temple map) puts the three carried items on the grid and the two
-worn on the doll. The same probe ran on `4dbc2cd7e` with the same result, so the state and its reading were intact in the reported build. The most likely cause of what the
+worn on the doll. The same probe ran on `4dbc2cd7e` with the same result (a local run, not committed evidence), so the state and its reading were intact in the reported build. The most likely cause of what the
 owner saw is the exchange window hiding worn items from the grid and the follower putting a received item on only after the window closed (the same package, ARC-WORLD-4183,
 fixed by #4180 and #4185): the gear left the grid and appeared on the doll later. Not shown: the viewer's own window drawing on the temple map (a human check, the owner's replay).
 The list is the follower's own at every map change (`CrossMapBarterStateTests`: the give, two `PlaceActor` moves and a save and load, the worn bow staying worn).

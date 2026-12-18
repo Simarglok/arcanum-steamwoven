@@ -1,8 +1,5 @@
 using Arcanum.Data;
-using Arcanum.Data.Content;
-using Arcanum.Data.Maps;
 using Arcanum.Scripting.GlobalFlags;
-using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -15,20 +12,11 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaFollowerItemsAcrossMapsRealDataTests
 {
-    private const int ScriptsField = 31, LocationField = 1, VirgilDialog = 1324;
-
     [TestMethod, TestCategory("RealData")]
     public void Virgil_keeps_the_items_the_hero_gave_him_on_another_map()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root || Environment.GetEnvironmentVariable("ARC_SAVE_4186") is not { Length: > 0 } savePath)
         { Assert.Inconclusive("DAT_ROOT and ARC_SAVE_4186 are required for the opt-in check; this is not a synthetic pass."); return; }
-        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var catalog = WorldCatalog.Open(stack);
-        var main = catalog.Maps.Single(map => map.Name.Equals("arcanum1-024-fixed", StringComparison.OrdinalIgnoreCase));
-        var found = main.SectorFiles.SelectMany(c => catalog.ReadSector(main, c).Sector?.Objects ?? []).Concat(catalog.ReadMobiles(main).Objects)
-            .First(placed => placed.Fields.TryGetValue(ScriptsField, out var scripts) && scripts.Elements.Any(e => e.Words.Count == 3 && e.Key == ScrPoint.Dialog && e.Words[2] == VirgilDialog));
-        var location = found.Fields[LocationField].Number!.Value;
-        var at = new CellCoord((int)(location & 0xFFFFFFFF), (int)(location >> 32));
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"),
             "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", "Arcanum1-024-fixed"]);
 
