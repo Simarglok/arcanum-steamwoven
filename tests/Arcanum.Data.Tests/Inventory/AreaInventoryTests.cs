@@ -243,6 +243,7 @@ public sealed class AreaInventoryTests
         Refused(AreaInventoryFailure.ParentMismatch, 11, With(1, Item(11, 2, Armor, 9, 2804)));
         Refused(AreaInventoryFailure.ParentMismatch, 11, With(1, Item(11, 2, Armor, null, 2804, flags: Inventory)));
         Refused(AreaInventoryFailure.GroundItemUnlocated, 30, With(5, Item(30, 5, Food, null, 3608, x: null)));
+        Refused(AreaInventoryFailure.GroundItemUnlocated, 30, With(5, Item(30, 5, Food, 1, 3608, flags: 0, x: null)));
         // A list element padding byte differs: a different raw ID, so it names no record. The control
         // with the same words unflipped lists the ring.
         List<AreaObjectRecord> Padded(bool flip)
