@@ -1,7 +1,9 @@
 """ARC-DEV-2225: run the tooling unit tests, one module per process, a few modules at a time.
 
-The modules are every `tools/local_dev/test_*.py`, every `tools/steamwoven_ui/test_*.py` and the audio probe test (ARC-DEV-3388).
-Those that need numpy, scipy and Pillow run in the private venv of `tools/steamwoven_ui/schematic.py`, made on first use.
+The modules are every `tools/local_dev/test_*.py`, every `tools/steamwoven_ui/test_*.py`, the audio probe test (ARC-DEV-3388) and the
+tests of hd_pack (with res095), hd_font, font_pilot and the hostfxr validator (ARC-DEV-4806).
+Those that need numpy, scipy and Pillow run in the private venv of `tools/steamwoven_ui/schematic.py`, made on first use; hd_font runs
+through its own `hd_font.py self-test` (its locked venv) and font_pilot in its own locked venv (the main checkout's `local/font-pilot/venvs/<lock hash>`), each made once.
 
 The root check "all launcher tests" (docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225): one serial
 `unittest discover` took about 250 s, the modules are independent (each builds its own temp folders), so a small pool runs them in
@@ -13,25 +15,43 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
+import hashlib
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
+import venv
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_JOBS = 4
 sys.path.insert(0, str(ROOT))
 
 import tools.local_dev  # noqa: E402,F401  ARC-DEV-3829: drops a caller's GIT_DIR before the test processes inherit it
-from tools.steamwoven_ui import schematic  # noqa: E402
+from tools.steamwoven_ui import prompt_library, schematic  # noqa: E402
+from tools.steamwoven_ui import venv_guard  # noqa: E402
 
-TEST_FOLDERS = ("tools/local_dev", "tools/steamwoven_ui")
+TEST_FOLDERS = ("tools/local_dev", "tools/steamwoven_ui", "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
 EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
+# ARC-DEV-4806: the hostfxr validator test lives in a folder that is no package ("terrain-viewer") and imports its script as a top-level module.
+HOSTFXR_TEST = "tools.terrain-viewer.Godot.tools.test_hostfxr_validate"
+HOSTFXR_DIR = "tools/terrain-viewer/Godot/tools"
+# Test files no batched check runs, each with the reason (test_run_tests fails for a tools test file with neither a runner nor a row here).
+MANUAL_TESTS: dict[str, str] = {
+    "tools/hd_pack/test_world_map_upscale.py": "all its tests need opencv-python-headless, which no locked venv holds (run it by hand in the res094 venv)",
+}
 # Modules that need the locked numpy/scipy/Pillow venv: every test file that imports one of them, as test_run_tests checks
 # (one that skips without them would otherwise pass under the host Python having run nothing).
 VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
-    "family_backdrop", "schematic", "schematic_surface", "sheet_backdrop", "tab_fit", "tab_render_check"))
+    "family_backdrop", "schematic", "schematic_surface", "sheet_backdrop", "tab_fit", "tab_render_check")) | frozenset((
+    "tools.hd_pack.test_town_render",
+    "tools.hd_pack.res095.test_fit_guard", "tools.hd_pack.res095.test_lens_ring"))
+# Modules that run in their own locked venv (not the schematic one): hd_font through its own self-test command, font_pilot in `font_pilot_venv`.
+HD_FONT_MODULE = "tools.hd_font.test_hd_font"
+FONT_PILOT_MODULE = "tools.font_pilot.test_font_pilot"
+OWN_VENV_MODULES = frozenset((HD_FONT_MODULE, FONT_PILOT_MODULE))
 # The slowest modules start first, so none of them is left to run alone at the end.
 SLOW_FIRST = ("tools.local_dev.test_run_queue", "tools.steamwoven_ui.test_sheet_parts", "tools.steamwoven_ui.test_tone_check",
               "tools.steamwoven_ui.test_ring_button_kit")
@@ -39,7 +59,8 @@ SLOW_FIRST = ("tools.local_dev.test_run_queue", "tools.steamwoven_ui.test_sheet_
 
 def modules() -> list[str]:
     found = [f"{folder.replace('/', '.')}.{path.stem}" for folder in TEST_FOLDERS for path in (ROOT / folder).glob("test_*.py")]
-    return sorted([*found, *EXTRA_MODULES])
+    manual = {path[:-3].replace("/", ".") for path in MANUAL_TESTS}
+    return sorted(name for name in [*found, *EXTRA_MODULES, HOSTFXR_TEST] if name not in manual)
 
 
 def resolve(name: str) -> str:
@@ -50,10 +71,41 @@ def resolve(name: str) -> str:
     return next((full for full in modules() if full.rsplit(".", 1)[1] == name), f"tools.local_dev.{name}")
 
 
+def font_pilot_venv() -> str:
+    """The interpreter of font_pilot's private venv (numpy, Pillow, fontTools from requirements.lock), made once per lock hash, atomically."""
+    data = (ROOT / "tools" / "font_pilot" / "requirements.lock").read_bytes()
+    return str(venv_guard.ensure_venv(venv_path(FONT_PILOT_MODULE, data), data, "run_tests", override=bool(os.environ.get("ARCANUM_FONT_PILOT_VENV"))))
+
+
+def venv_path(name: str, data: bytes | None = None) -> Path:
+    """Where an own-venv module's venv lives: the same override variables as the tools themselves (a relative one anchored to the repository),
+    else the main checkout's `local/`, one folder per lock hash, so no worktree keeps a venv of its own (ARC-DEV-4808)."""
+    if name == HD_FONT_MODULE:
+        variable, folder, lock = "ARCANUM_HD_FONT_VENV", "hd-font/venvs", ROOT / "tools" / "hd_font" / "requirements.lock"
+    else:
+        variable, folder, lock = "ARCANUM_FONT_PILOT_VENV", "font-pilot/venvs", ROOT / "tools" / "font_pilot" / "requirements.lock"
+    data = lock.read_bytes() if data is None else data
+    if os.environ.get(variable):
+        return ROOT / os.environ[variable]
+    return venv_guard.hashed_venv(prompt_library.main_checkout(ROOT) / "local" / folder, data)
+
+
+def command_for(name: str, python: str) -> tuple[list[str], Path]:
+    """The command and working folder of one module."""
+    if name == HD_FONT_MODULE:
+        return [sys.executable, "-B", "tools/hd_font/hd_font.py", "self-test"], ROOT  # makes and enters its own locked venv
+    if name == HOSTFXR_TEST:
+        return [python, "-B", "-m", "unittest", "test_hostfxr_validate"], ROOT / HOSTFXR_DIR
+    return [python, "-B", "-m", "unittest", name], ROOT
+
+
 def run_module(name: str, python: str) -> tuple[str, int, float, str]:
     started = time.monotonic()
-    done = subprocess.run([python, "-B", "-m", "unittest", name], cwd=ROOT, capture_output=True, text=True,
-                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    # a hashed venv is immutable once made and made under its own lock by ensure_venv, so no lock is held through the tests
+    if name == FONT_PILOT_MODULE:
+        python = font_pilot_venv()
+    command, cwd = command_for(name, python)
+    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})  # hd_font picks its venv from its own lock read and the inherited override
     return name, done.returncode, time.monotonic() - started, done.stdout + done.stderr
 
 
@@ -66,9 +118,10 @@ def main(argv: list[str] | None = None) -> int:
     started = time.monotonic()
     failed: list[str] = []
     venv_python = str(schematic.venv_python()) if VENV_MODULES.intersection(names) else ""  # once, before the pool
+    python_of = lambda n: venv_python if n in VENV_MODULES else sys.executable  # noqa: E731
     names.sort(key=lambda n: SLOW_FIRST.index(n) if n in SLOW_FIRST else len(SLOW_FIRST))
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
-        for name, code, seconds, output in pool.map(lambda n: run_module(n, venv_python if n in VENV_MODULES else sys.executable), names):
+        for name, code, seconds, output in pool.map(lambda n: run_module(n, python_of(n)), names):
             tail = output.strip().splitlines()[-1] if output.strip() else ""
             print(f"{'ok  ' if code == 0 else 'FAIL'} {name} {seconds:.1f}s {tail if code == 0 else ''}".rstrip(), flush=True)
             if code != 0:

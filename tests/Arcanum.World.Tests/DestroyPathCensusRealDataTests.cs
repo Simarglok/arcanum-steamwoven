@@ -138,6 +138,8 @@ public sealed class DestroyPathCensusRealDataTests
         report.Add($"destroys inside the destroy point scripts: {string.Join(' ', pointDestroys)}");
         var refused = carrierScripts.Order().Where(n => content.Script(n) is not { Program: { } p } || !ScrAdmission.Admit(p, AreaUseScriptHost.Admission).IsAdmitted).ToArray();
         report.Add($"destroy point scripts {carrierScripts.Count}, refused: {string.Join(',', refused)}");
+        // ARC-SCRIPT-3918 (TZ90): no point script asks for a queue slide, which only a slide run applies.
+        Assert.IsFalse(carrierScripts.Any(n => content.Script(n).Program!.Lines.Any(l => l.OnTrue.Type == ScrCatalogue.Action.QueueSlide || l.OnFalse.Type == ScrCatalogue.Action.QueueSlide)));
         var components = destroying.Order().SelectMany(n => spells.Data!.Records[n].Components.Where(c => c.Type == SpellComponentType.Destroy)
             .Select(c => (Spell: n, c.Action, c.Area.Targets, c.ApplyTargets, spells.Data.Records[n].IsTechnology))).ToArray();
         report.AddRange(components.Select(c => $"spell {c.Spell} {c.Action} destroy: area 0x{c.Targets:X} apply 0x{c.ApplyTargets:X} technology {c.IsTechnology}"));

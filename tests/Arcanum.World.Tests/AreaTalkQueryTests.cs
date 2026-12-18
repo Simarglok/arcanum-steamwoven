@@ -114,12 +114,12 @@ public sealed class AreaTalkQueryTests
                 Do(new(ScrCatalogue.Action.FloatLine, N(2), (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             Write("dlg/00791acting.dlg", Encoding.Latin1.GetBytes("{1}{Plain.}{}{}{}{}{}\n{2}{Acted.}{}{}{}{}{lf 3 1, gf 5 1}\n"));
-            // 797: sets global flag 100, then floats line 2, whose action string has a reaction change (needs an open conversation: the run stays unapplied).
+            // 797: sets global flag 100, then floats line 2, whose action string marks an area (no installed float line does: the run stays unapplied).
             Write("scr/00797refused.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
                 Do(new(ScrCatalogue.Action.FloatLine, N(2), (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
-            Write("dlg/00797refused.dlg", Encoding.Latin1.GetBytes("{1}{Plain.}{}{}{}{}{}\n{2}{Acted.}{}{}{}{}{lf 3 1, re 5}\n"));
+            Write("dlg/00797refused.dlg", Encoding.Latin1.GetBytes("{1}{Plain.}{}{}{}{}{}\n{2}{Acted.}{}{}{}{}{lf 3 1, mm 5}\n"));
             // 799 (ARC-SCRIPT-2965): sets global flag 100, then floats line 2, whose string clears global flag 100: the string runs after the run's other effects.
             Write("scr/00799order.scr", Program(
                 Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag))),
@@ -132,6 +132,11 @@ public sealed class AreaTalkQueryTests
                 Do(new(ScrCatalogue.Action.FloatLine, N(2), (Attachee, -1))),
                 Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             Write("dlg/00798clobber.dlg", Encoding.Latin1.GetBytes("{1}{Plain.}{}{}{}{}{}\n{2}{Acted.}{}{}{}{}{lf 3 1}\n"));
+            // 800 (ARC-SCRIPT-3208): floats line 2, whose string changes the speaker's reaction and sets a quest state.
+            Write("scr/00800reacting.scr", Program(
+                Do(new(ScrCatalogue.Action.FloatLine, N(2), (Attachee, -1))),
+                Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
+            Write("dlg/00800reacting.dlg", Encoding.Latin1.GetBytes("{1}{Plain.}{}{}{}{}{}\n{2}{Acted.}{}{}{}{}{re -5, qu1016 2}\n"));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -327,7 +332,22 @@ public sealed class AreaTalkQueryTests
     }
 
     [TestMethod]
-    public void A_floated_line_whose_string_needs_an_open_conversation_leaves_the_run_unapplied_with_no_effect_of_the_string()
+    public void A_floated_strings_reaction_change_and_quest_state_apply_to_the_speaker()
+    {
+        // ARC-SCRIPT-3208 (FL7): re and qu run on the float path with no dialog open.
+        WithContent(content =>
+        {
+            using var talk = Create(content, 800, (7, false));
+            var before = talk.Host.ReactionOf(talk.Host.Object(talk.Speaker), talk.Host.Pc);
+            Assert.IsTrue(talk.Host.Apply(talk.Run().Effects));
+            Assert.AreEqual(before - 5, talk.Host.ReactionOf(talk.Host.Object(talk.Speaker), talk.Host.Pc));
+            Assert.AreEqual(SessionQuestState.Accepted, talk.Session.QueryQuest(1016)!.Value.State);
+            Assert.AreEqual("Acted.", talk.Host.TakeFloats().Single().Text);
+        });
+    }
+
+    [TestMethod]
+    public void A_floated_line_whose_string_holds_an_operation_no_float_line_reaches_leaves_the_run_unapplied_with_no_effect_of_the_string()
     {
         WithContent(content =>
         {

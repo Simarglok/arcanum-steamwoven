@@ -129,8 +129,43 @@ internal static class AreaKitStandIns
     /// <summary>ARC-UI-4613: at 1.5 to 2 device pixels a unit (1920 x 1080) the studs stand one whole pixel higher (measured at 1920x1080): no single y lands on the original's rows there and at 2560 x 1440 and 1024 x 768 after the pixel snap.</summary>
     private static float HolderDotY(float y, float scale) => scale is > 1.5f and < 2f ? y - (y < 40 ? 0.25f : y < 60 ? 0.3f : 0.06f) : y;
 
-    /// <summary>The holder's pit and grid in the loot and steal windows (10 x 8 cells at 8, 136) or the barter window (10 x 7 at 8, 168), and the barter's quote field.</summary>
-    internal static void Holder(CanvasItem canvas, float scale, bool barter)
+    /// <summary>ARC-UI-4716: the left corners of the two studs beside the barter merchant's name (arts 235 and 825, in units): their light spots stand at x 147.8 and 281.8, y 111.9 in the original, 4 units in and down from a box at x 140 and 274, y 104.</summary>
+    internal static readonly float[] NameDotX = [140f, 274f];
+
+    internal const float NameDotY = 104.2f;
+
+    /// <summary>ARC-UI-4716: pixel snap corrections, in units, of the barter window's name studs (left x, right x, y) and picture frame (y), measured on renders: at 1.8 px a unit (1920 x 1080) and 1.28 (1024 x 768) the plain places land a pixel off the original's rows. What is left (under a pixel) no single place closes: at 1.8 px the right stud's next pixel is further off; at 1.28 px the frame's opening is a pixel taller than the picture's (a black row under it), and every lower frame that avoids that stands half a unit high.</summary>
+    internal static (float LeftX, float RightX, float DotY, float FrameY) BarterSnap(float scale) => scale switch
+    {
+        > 1.5f and < 2f => (0f, 0f, -0.57f, 0f),
+        > 1.1f and <= 1.5f => (-0.1f, 0.2f, 0.1f, 0.5f),
+        _ => (0f, 0f, 0f, 0f),
+    };
+
+    /// <summary>ARC-UI-4613, ARC-UI-4716: the brass frame round the holder's (the merchant's) picture box, <paramref name="dy"/> units lower by a pixel snap correction.</summary>
+    private static void PictureFrame(CanvasItem canvas, float scale, float dy = 0f) => AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 181f, 31f + dy);
+
+    /// <summary>ARC-UI-4716: the follower barter's brass plate round the picture and the ring of each cycle button's socket, centred where that button's face stands (<see cref="AreaKitRoundParts.SocketShift"/>); the plate and the ring together or neither.</summary>
+    private static void FollowerPlate(CanvasItem canvas, float scale)
+    {
+        if (!AreaKitFixtures.Has(SteamwovenKitTable.FollowerPlate) || !AreaKitFixtures.Has(SteamwovenKitTable.CycleRing)) return;
+        AreaKitFixtures.Draw(canvas, scale, SteamwovenKitTable.FollowerPlate, SteamwovenKitTable.FollowerPlateX, SteamwovenKitTable.FollowerPlateY);
+        foreach (var (x, y) in CycleRingCorners()) AreaKitFixtures.Draw(canvas, scale, SteamwovenKitTable.CycleRing, x, y);
+    }
+
+    /// <summary>The top left corners, in units, of the two cycle rings: each ring's centre on its button's socket centre.</summary>
+    internal static IEnumerable<(float X, float Y)> CycleRingCorners()
+    {
+        foreach (var (art, at) in new[] { (AreaBarterArtLayout.CycleLeftArt, AreaBarterArtLayout.CycleLeft), (AreaBarterArtLayout.CycleRightArt, AreaBarterArtLayout.CycleRight) })
+        {
+            var part = AreaKitRoundParts.Of(art)!.Value;
+            var (dx, dy) = AreaKitRoundParts.SocketShift(art, at.X, at.Y);
+            yield return (at.X + dx + part.Cx - SteamwovenKitTable.CycleRingUnits / 2f, at.Y + dy + part.Cy - SteamwovenKitTable.CycleRingUnits / 2f);
+        }
+    }
+
+    /// <summary>The holder's pit and grid in the loot and steal windows (10 x 8 cells at 8, 136) or the barter window (10 x 7 at 8, 168), and the barter's quote field. <paramref name="follower"/>: the barter window stands on the follower's art 825, whose frame is its own plate with the cycle buttons' sockets.</summary>
+    internal static void Holder(CanvasItem canvas, float scale, bool barter, bool follower = false)
     {
         if (barter)
         {
@@ -138,6 +173,12 @@ internal static class AreaKitStandIns
             Cells(canvas, scale, 8, 168, 10, 7);
             Part(canvas, scale, "fixture.quote_field", 79, 122, () => Field(canvas, scale, 82, 125, 267, 36));
             ArrangeLegend(canvas, scale);
+            // ARC-UI-4716: arts 235 and 825 painted a stud on each side of the merchant's name, and 235 the same brass frame round the picture as the loot window's (825 paints its own plate there, which the flat frame would not stand for).
+            var snap = BarterSnap(scale);
+            AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", NameDotX[0] + snap.LeftX, NameDotY + snap.DotY);
+            AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", NameDotX[1] + snap.RightX, NameDotY + snap.DotY);
+            if (!follower) PictureFrame(canvas, scale, snap.FrameY);
+            else FollowerPlate(canvas, scale);
         }
         else
         {
@@ -145,7 +186,7 @@ internal static class AreaKitStandIns
             Cells(canvas, scale, 8, 136, 10, 8);
             // ARC-UI-4613: art 234 also held the brass frame with six dots round the holder's picture and the thin line where the loot piece meets the inventory piece (art 221 adds a dark column beside it); the kit's parts where the set has them (no stand-in: the picture and the join are the window's own).
             foreach (var (dx, dy) in HolderDotCorners) AreaKitFixtures.Draw(canvas, scale, "fixture.holder_dot_loot", dx, HolderDotY(dy, scale));
-            AreaKitFixtures.Draw(canvas, scale, "fixture.holder_frame_loot", 181f, 31f); // over the studs: their shadows end under the rim
+            PictureFrame(canvas, scale); // over the studs: their shadows end under the rim
         }
     }
 

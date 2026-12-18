@@ -170,7 +170,7 @@ public static class SteamwovenKitTable
     /// </summary>
     public static IReadOnlyDictionary<string, (int Width, int Height)> FixtureUnits { get; } = new Dictionary<string, (int, int)>
     {
-        ["grid.inventory_cells"] = (32, 32), ["fixture.pack_pit"] = (332, 396), ["fixture.doll_pit"] = (350, 299), ["fixture.holder_pit_loot"] = (354, 270), ["fixture.holder_frame_loot"] = (68, 68), ["fixture.holder_dot_loot"] = (20, 20), ["fixture.panel_divider"] = (2, 400), ["fixture.panel_divider_shade"] = (1, 400), ["fixture.holder_pit_barter"] = (353, 236),
+        ["grid.inventory_cells"] = (32, 32), ["fixture.pack_pit"] = (332, 396), ["fixture.follower_plate"] = (140, 80), ["fixture.doll_pit"] = (350, 299), ["fixture.holder_pit_loot"] = (354, 270), ["fixture.holder_frame_loot"] = (68, 68), ["fixture.holder_dot_loot"] = (20, 20), ["fixture.panel_divider"] = (2, 400), ["fixture.panel_divider_shade"] = (1, 400), ["fixture.holder_pit_barter"] = (353, 236),
         ["fixture.name_pit"] = (245, 66), ["fixture.quote_field"] = (272, 43), ["fixture.count_pit"] = (64, 20), ["fixture.count_icons"] = (38, 118), ["fixture.weapon_frame"] = (101, 89),
         ["fixture.shield_frame"] = (101, 89), ["fixture.arrange_legend"] = (68, 34), ["fixture.sheet_name_box"] = (390, 102), ["fixture.sheet_derived_box"] = (488, 128), ["fixture.align_needle"] = (245, 105), ["fixture.stat_oval"] = (80, 44),
         ["fixture.align_dial"] = (109, 111), ["fixture.health_disc"] = (87, 68), ["fixture.fatigue_disc"] = (87, 67), ["fixture.mt_ruler"] = (60, 332), ["fixture.sheet_stat_names_l"] = (50, 160), ["fixture.sheet_stat_names_r"] = (55, 160), ["fixture.sheet_dial_letters"] = (65, 25), ["fixture.schem_page"] = (533, 381),
@@ -267,7 +267,7 @@ public static class SteamwovenKitTable
 
     private static readonly string[] InventoryFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.doll_pit", "fixture.name_pit", "fixture.count_pit", "fixture.count_icons", "fixture.weapon_frame", "fixture.shield_frame", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade"],
         LootFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend"],
-        BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade"],
+        BarterFixtures = ["grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_barter", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.quote_field", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend", "fixture.panel_divider", "fixture.panel_divider_shade"],
         CharacterFixtures = ["fixture.sheet_name_box", "fixture.sheet_derived_box", "fixture.stat_oval", "fixture.align_dial", "fixture.align_needle", "fixture.health_disc", "fixture.fatigue_disc", "fixture.mt_ruler", "fixture.sheet_stat_names_l", "fixture.sheet_stat_names_r", "fixture.sheet_dial_letters"],
         SchematicFixtures = [SchematicPaper, SchematicGrid, "fixture.schem_channel", "fixture.gear_hat", "fixture.gear_scroll"];
 
@@ -364,14 +364,15 @@ public static class SteamwovenKitTable
     /// Every part a window draws over its kit background besides the sheets, covers and round faces: its fixtures and, for the character window, the sheet buttons' layers. The character window needs all of them (ARC-UI-3321):
     /// with one missing it keeps its old art whole.
     /// </summary>
-    public static IReadOnlyList<string> PartsOf(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character ? [.. CharacterFixtures, .. SheetButtonParts.Keys, SheetTabRing] : FixturesOf(window);
+    public static IReadOnlyList<string> PartsOf(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character ? [.. CharacterFixtures, .. SheetButtonParts.Keys, SheetTabRing]
+        : window == SteamwovenKitWindow.BarterFollower ? [.. FixturesOf(window), CycleRing] : FixturesOf(window);
 
     /// <summary>Whether a window keeps its old art whole when one of <see cref="PartsOf"/> is missing (the others draw a plain stand-in for a missing fixture).</summary>
     public static bool NeedsEveryPart(SteamwovenKitWindow window) => window == SteamwovenKitWindow.Character;
 
     /// <summary>The size in original units of a part of <see cref="PartsOf"/>, or null for an unknown id.</summary>
     public static (int Width, int Height)? PartUnits(string id) =>
-        FixtureUnits.TryGetValue(id, out var units) ? units : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
+        FixtureUnits.TryGetValue(id, out var units) ? units : SheetButtonParts.TryGetValue(id, out var side) ? (side, side) : id == SheetTabRing ? (SheetTabRingWidth, SheetTabRingHeight) : id == CycleRing ? (CycleRingUnits, CycleRingUnits) : SchematicRecordIds.Contains(id) ? SchematicRecordUnits : null;
 
     private static readonly HashSet<string> SchematicRecordIds = [.. SchematicRecords.Values];
 
@@ -380,11 +381,17 @@ public static class SteamwovenKitTable
     {
         SteamwovenKitWindow.Inventory => InventoryFixtures,
         SteamwovenKitWindow.Loot => LootFixtures,
-        SteamwovenKitWindow.Barter or SteamwovenKitWindow.BarterFollower => BarterFixtures,
+        SteamwovenKitWindow.Barter => BarterFixtures,
+        SteamwovenKitWindow.BarterFollower => [.. BarterFixtures, FollowerPlate],
         SteamwovenKitWindow.Character => CharacterFixtures,
         SteamwovenKitWindow.Schematic => SchematicFixtures,
         _ => [],
     };
+
+    /// <summary>ARC-UI-4716: the follower barter's brass plate (art 825), at its corner in the window's units, and the one ring of each of its two cycle-button sockets, a hardware part of its own (owner rule 2026-12-11) centred on the button's socket.</summary>
+    public const string FollowerPlate = "fixture.follower_plate", CycleRing = "hardware.cycle_ring";
+
+    public const int FollowerPlateX = 145, FollowerPlateY = 26, CycleRingUnits = 30;
 
     /// <summary>The master pixels of one original unit in the window zone (2880 over the 800-unit frame, SWI-BDR-2).</summary>
     public const double MasterPerUnit = CompositionMasterWidth / 800.0;

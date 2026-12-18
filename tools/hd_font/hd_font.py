@@ -29,6 +29,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 LOCK = HERE / "requirements.lock"
+sys.path.insert(0, str(REPO / "tools" / "steamwoven_ui"))
+import prompt_library  # noqa: E402  (main_checkout: the shared home of the venv)
+import venv_guard  # noqa: E402
 IN_VENV = "ARCANUM_HD_FONT_IN_VENV"
 TOOL_VERSION = 2
 DEFAULT_GAME_DIR = "/Applications/Arcanum"
@@ -36,7 +39,6 @@ DEFAULT_MODULE = "Arcanum"
 ALPHA_MAX_DEFAULT, LEVEL_CAP_DEFAULT, OPT_TOLERANCE_DEFAULT = 0.6, 0.42, 0.2  # the tracer's constants (outline.py; a test keeps them equal)
 DEFAULT_ARTS = (27, 229, 171, 327, 840)  # morph15font, Flare12Font, Cloister18Font, Morph30Font, NewTimes16Font
 OUT_ROOT_NAME = "hd-font"
-VENV_MARKER = ".hd-font-venv"
 
 
 def log(message: str) -> None:
@@ -44,11 +46,6 @@ def log(message: str) -> None:
 
 
 # --- private venv ----------------------------------------------------------------------------------------------------
-
-def replaceable_venv(environment: Path) -> bool:
-    """Only an absent folder or a venv this tool created (it carries the marker) may be (re)created with clear=True."""
-    return not environment.exists() and not environment.is_symlink() or (environment / VENV_MARKER).is_file()
-
 
 def _deps_ready() -> bool:
     try:
@@ -65,24 +62,10 @@ def ensure_venv(argv: list[str]) -> None:
         if _deps_ready():
             return
         raise SystemExit(f"hd_font: the locked dependencies are not importable in {sys.prefix}")
-    environment = Path(os.environ.get("ARCANUM_HD_FONT_VENV") or REPO / "local" / "hd-font" / "venv")
-    python = environment / "bin" / "python3"
-    stamp = environment / "lock.sha256"
-    lock_sha = hashlib.sha256(LOCK.read_bytes()).hexdigest()
-    if not python.exists() or not stamp.exists() or stamp.read_text().strip() != lock_sha:
-        if not replaceable_venv(environment):
-            raise SystemExit(f"hd_font: {environment} exists and was not created by this tool (no {VENV_MARKER}); refusing to replace it")
-        log(f"hd_font: installing the locked dependencies from {LOCK.relative_to(REPO)} into {environment}")
-        if environment.exists():
-            shutil.rmtree(environment)  # only a folder with this tool's marker gets here (replaceable_venv)
-        environment.mkdir(parents=True)
-        (environment / VENV_MARKER).write_text("created by tools/hd_font/hd_font.py\n")  # first, so an interrupted install stays replaceable
-        venv.EnvBuilder(clear=False, with_pip=True).create(environment)
-        install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input",
-                   "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(LOCK)]
-        if subprocess.call(install) != 0:
-            raise SystemExit("hd_font: installing the locked dependencies failed (network or an unsupported platform; the lock holds macOS wheels)")
-        stamp.write_text(lock_sha + "\n")
+    data = LOCK.read_bytes()  # once: the folder, the stamp and the installed packages all come from these bytes (ARC-DEV-4808)
+    override = os.environ.get("ARCANUM_HD_FONT_VENV")
+    environment = REPO / override if override else venv_guard.hashed_venv(prompt_library.default_local_root().parents[0] / "hd-font" / "venvs", data)
+    python = venv_guard.ensure_venv(environment, data, "hd_font", override=bool(override))
     os.execve(str(python), [str(python), "-B", str(Path(__file__).resolve()), *argv], dict(os.environ, **{IN_VENV: "1"}))
 
 
