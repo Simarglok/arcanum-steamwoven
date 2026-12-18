@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Terrain;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
@@ -59,6 +60,24 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     /// <summary>The templates the shown map's rules see: those a companion stands for here (<see cref="AreaCompanionPlacement.Included"/>) whose speaker is not a corpse (ARC-WORLD-037, ARC-WORLD-049: a dead NPC is a corpse where it lies, never a moving companion).</summary>
     public static IReadOnlyList<AreaCompanionTemplate> Included(GameSessionOwner session, IEnumerable<AreaCompanionTemplate> templates, Func<AreaSpeaker, bool> speakerDead) =>
         templates.Where(t => AreaCompanionPlacement.Included(session, t) && !speakerDead(t.Speaker)).ToArray();
+
+    /// <summary>
+    /// ARC-SCRIPT-4864: the stand body of <paramref name="template"/> moved from its home cell to <paramref name="world"/> on <paramref name="chart"/>, by the shift the companion group gives a moving body
+    /// (<see cref="AreaCompanionGroup.Commands"/>: charts share one projection), with the visual it draws; null for a template without a drawn body.
+    /// </summary>
+    public static (AreaDrawCommand Command, AreaVisualRecord Visual)? PlacedBody(AreaCompanionTemplate template, AreaChart chart, CellCoord world)
+    {
+        ArgumentNullException.ThrowIfNull(template); ArgumentNullException.ThrowIfNull(chart);
+        if (template.Commands.FirstOrDefault(c => c.Identity == template.Key) is not { } command || !template.Visuals.TryGetValue(command.Visual, out var visual)) return null;
+        var at = chart.ToChart(new AreaStepCell(world.X, world.Y));
+        double du = at.X - template.HomeOrigin.X, dv = at.Y - template.HomeOrigin.Y;
+        int px = (int)Math.Round(40 * (dv - du), MidpointRounding.AwayFromZero), py = (int)Math.Round(20 * (du + dv), MidpointRounding.AwayFromZero);
+        return (command with
+        {
+            Destination = new TerrainRect(checked(command.Destination.X + px), checked(command.Destination.Y + py), command.Destination.Width, command.Destination.Height),
+            MapX = world.X, MapY = world.Y,
+        }, visual);
+    }
 
     /// <summary>One visiting companion's body, or why it could not be read (the lines are the caller's log).</summary>
     public sealed record VisitorBodies(IReadOnlyList<AreaCompanionTemplate> Bodies, IReadOnlyDictionary<string, IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame>> Frames,
