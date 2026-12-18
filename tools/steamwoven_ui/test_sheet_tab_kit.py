@@ -129,6 +129,26 @@ class PolarRetoneTests(unittest.TestCase):
         self.assertLess(step[16][0], step[18][0])
         self.assertGreater(step[18][0], 40.0)
 
+    def test_the_pressed_rim_is_dimmed_to_the_goal_and_never_lightened(self) -> None:
+        """ARC-UI-4404: a bright rim under a black overlay reads the goal after the dimming; where the goal is brighter nothing changes; the colour is kept."""
+        idle = plate(size=70)
+        over = pngio.Image.blank(70, 70)
+        for i in range(0, len(over.data), 4):
+            over.data[i:i + 4] = bytes((0, 0, 0, 40))
+        rings, sectors = 4, stk.PRESSED_SECTORS
+        goal = [[30.0] * rings for _ in range(sectors)]
+        made = stk.pressed_rim(over, idle, goal)
+        composite = pngio.Image(70, 70, bytearray(idle.data), True)
+        for i in range(0, len(composite.data), 4):
+            a = made.data[i + 3] / 255.0
+            composite.data[i:i + 3] = bytes(int(round(idle.data[i + k] * (1 - a))) for k in range(3))
+        own = stk.rim_table(composite, (35.0, 35.0), 70 / stk.TAB_UNITS)
+        self.assertTrue(all(own[s][k] <= 36.0 for s in range(sectors) for k in range(rings) if own[s][k] >= 0))
+        self.assertTrue(all(made.data[i + 3] >= over.data[i + 3] for i in range(0, len(made.data), 4)))
+        self.assertTrue(all(made.data[i:i + 3] == over.data[i:i + 3] for i in range(0, len(made.data), 4)))
+        bright = stk.pressed_rim(over, idle, [[500.0] * rings for _ in range(sectors)])
+        self.assertEqual(bytes(over.data), bytes(bright.data))
+
 
 if __name__ == "__main__":
     unittest.main()
