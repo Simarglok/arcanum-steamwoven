@@ -21,7 +21,7 @@ public sealed partial class GameSessionOwner
     /// (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), an item that is the source of a spell run or a worn item with the item
     /// spells mark without <paramref name="triggers"/> (<see cref="GameSessionFailure.ItemEffectUnsupported"/>), the revision. A worn
     /// item's facts are the session's own worn record's (its no-drop flag and script points); <paramref name="item"/> gives a listed
-    /// item's. With <paramref name="triggers"/>, after the move (not before the points, as the unwield's: [#4286]) a worn item's unwear executor runs (0x4CBFC0), then the removal's spell
+    /// item's. With <paramref name="triggers"/>, a worn item's unwear executor runs (0x4CBFC0) before the move and its points 25 and 28 (ARC-SCRIPT-4286, ledger BTO4), then the removal's spell
     /// steps (<see cref="ISessionItemTriggers.Remove"/>: its runs ended, the drop withdrawal; ledger IU9). One revision for the move.
     /// The caller places the actor on the hero's current tile first.
     /// </summary>
@@ -32,27 +32,29 @@ public sealed partial class GameSessionOwner
     public InventoryMutationResult DropHeroItem(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts = null,
         ISessionItemTriggers? triggers = null)
     {
-        var wornBefore = SessionValidation.Entity(entity) && _equipment.SlotOf(entity) is not null;
-        var result = DropHero(expected, entity, item, scripts, triggers);
+        var result = DropHero(expected, entity, item, scripts, triggers, out var unwear);
+        // ARC-SCRIPT-4286 (BTO4, PI2): the unwear executor ran inside the move, before points 25 and 28; a drop refused after it still reports what the executor did.
+        if (unwear is not null && result.Disposition != GameSessionDisposition.Changed) return result with { ItemSpells = [unwear], Version = Version };
         if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.Item is null || _durability.Destroyed.Contains(entity)) return result;
         var spells = new List<SessionItemTriggerResult>();
-        if (wornBefore) spells.Add(triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, SessionEventKinds.PlayerEntity));
+        if (unwear is not null) spells.Add(unwear);
         spells.Add(triggers.Remove(entity, SessionSpellCaster.Hero));
         return result with { ItemSpells = spells.AsReadOnly(), Version = Version };
     }
 
     private InventoryMutationResult DropHero(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts,
-        ISessionItemTriggers? triggers)
+        ISessionItemTriggers? triggers, out SessionItemTriggerResult? unwear)
     {
-        var result = DropHeroMove(expected, entity, item, scripts, triggers, out var gate);
+        var result = DropHeroMove(expected, entity, item, scripts, triggers, out var gate, out unwear);
         // ARC-SCRIPT-4396 (IE1): a drop script that ran at its line keeps its effects when the drop is refused after it.
         return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : result;
     }
 
     private InventoryMutationResult DropHeroMove(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts,
-        ISessionItemTriggers? triggers, out ItemScriptRuns? gateAtLine)
+        ISessionItemTriggers? triggers, out ItemScriptRuns? gateAtLine, out SessionItemTriggerResult? unwear)
     {
         gateAtLine = null;
+        unwear = null;
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(item);
         if (!SessionValidation.Entity(entity) || item.ScriptPoints is null || !Enum.IsDefined(item.Kind.Type) ||
@@ -100,6 +102,17 @@ public sealed partial class GameSessionOwner
         if (item.NoDrop || worn?.Item.NoDrop == true) return RejectItem(GameSessionFailure.ItemNotDroppable) with { Scripts = runs?.Runs ?? [] };
         var cell = _actor.Cell;
         if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit) with { Scripts = runs?.Runs ?? [] };
+        // ARC-SCRIPT-4286 (ledger BTO4, PI2): the removal runs the unwear executor (0x4CBFC0) before the wield-off point 25, as the take-off's does (ARC-SCRIPT-4273). The executor acts at once,
+        // so the move is checked again after it: the item must still be the hero's worn item of the same slot.
+        if (triggers is not null && slot is { } wornSlot)
+        {
+            if (_revision >= long.MaxValue - ExecutorRevisions) return RejectItem(GameSessionFailure.RevisionExhausted) with { Scripts = runs?.Runs ?? [] };
+            unwear = triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, SessionEventKinds.PlayerEntity);
+            ThrowIfDisposed();
+            if (_actor.Map != map || HeldKind(entity) != kind || _equipment.SlotOf(entity) != wornSlot || _durability.Destroyed.Contains(entity))
+                return RejectItem(GameSessionFailure.ItemNotAvailable) with { Scripts = runs?.Runs ?? [] };
+            if (_revision >= long.MaxValue - TransferMoveRevisions) return RejectItem(GameSessionFailure.RevisionExhausted) with { Scripts = runs?.Runs ?? [] };
+        }
         if (atLine)
         {
             // The original's order (0x461AB0, 0x466E00 → 0x467860): the item leaves the hero and lies on the tile, then wield off 25 (a worn place) and remove item 28 run at their lines.

@@ -48,9 +48,11 @@ and saves the charges the spells spend. The other events are later slices (see [
   fixed without a switch).
 - **Equipment.** `Equip` and `Unequip` take an optional `ISessionItemTriggers` of the same session. Without one, as before
   ARC-MAGIC-020, an item with item spells is refused (`ItemEffectUnsupported`), and so is a move of an item that is the source of a
-  run in the table or (ARC-MAGIC-022) that carries the item spells mark. With one, an item with spells moves when the host supports it; after the move (and its item event scripts) come, in order, the unwear of the item when it
-  left another slot, the unwear of the occupant it displaced, and the item's wear (`EquipmentMutationResult.ItemSpells`); `Unequip`
-  runs the unwear. A move that rolled back fires nothing.
+  run in the table or (ARC-MAGIC-022) that carries the item spells mark. With one, an item with spells moves when the host supports it; the unwear of the item when it
+  left another slot and the unwear of the occupant it displaced run inside the removals, each before its wield-off point 25
+  (ARC-SCRIPT-4286, ledger BTO9; also when the occupant's insert check refuses and the move rolls back), then after the move (and its item event
+  scripts) the item's wear (`EquipmentMutationResult.ItemSpells`); `Unequip` and the drops of a worn item run the unwear before points 25 and 28.
+  A rolled back move fires no wear.
 
 ## Saved state (ARC-MAGIC-022)
 
