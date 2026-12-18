@@ -3153,7 +3153,10 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   font 229 too. Without a game folder the viewer's font stands in.
 - **Scrolling.** The window's upper half (210, 504, 382 × 41) shows the next older entry, as far back as the log holds, and its
   lower half (210, 545) the next newer one; both are invisible push areas with no sound that act on a release over the area
-  pressed.
+  pressed. ARC-UI-4192 (ledger ML9, CU6): the arrows of the original are the mouse cursor, not drawn art: over the upper area the
+  pointer shows art 498 (`Cursor_UP`), over the lower art 499 (`Cursor_DWN`), at every history position, in place of the gauntlet or
+  battle cursor and not while an item is held. No wheel or key scrolls it. The history is emptied by a load (open: #4870) and survives
+  a map change. Owner look check: the arrows in a play session (separate, not a gate).
 - **Button names.** The pointer entering a bar button and every move while it is there write the button's name
   (`mes\intgame.mes` 1000–1009) as a hover entry with icon 444, which is never stored and shows only in the message mode and when
   no entry was stored in the last 3 s (real time). Leaving the button takes the name away.
