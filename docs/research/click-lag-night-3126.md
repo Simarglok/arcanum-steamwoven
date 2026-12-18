@@ -39,11 +39,11 @@ Status: **Research result**, work item ARC-RENDER-3126 ([#3126](https://github.c
 ## Where the base latency goes (step 1, 2026-12-18)
 
 The issue text describes a 2-3 frame pipeline with a 16 ms poll (`HeroRequests.Apply` -> `AreaHeroRunsHost` poll -> goal nodes 3/4/5/6 ->
-`GoalStepper` -> outbound). **The code does not work that way for a click that needs no turn: it is one frame.** `HeroRequests.Apply`
+`GoalStepper` -> outbound). **The code does not work that way for a click that needs no turn: it is one frame** (at frame times above the 5 ms first-step delay; a much faster frame would put the step in the next one). `HeroRequests.Apply`
 starts the walk run (first step due 5 ms later, `FirstGoalStepDelayMs`); in the next frame `TickAreaClock` steps the table, and the
 nodes 3 (plan) -> 5 (step) run in one table step, because the step loop goes on until a node returns a delay; `ProcessWorld` of the
-same frame then begins the step on the hero's body. `AreaHeroRunsHost.PollMs` (16 ms) is only the wait of a step that finds the route
-still walking, not part of this path. The hero's turn (goal 53) is the separate, faithful cost (GT228).
+same frame then begins the step on the hero's body. The 16 ms poll that applies, `ExecutorHeroWalkGoals.HeroRoutePollMs`, is only the wait of a step that finds the route
+still walking, not part of this path (`AreaHeroRunsHost.PollMs`, also 16, is unused). The hero's turn (goal 53) is the separate, faithful cost (GT228).
 
 Measured with the same scaffold on a later `origin/main` (bd7e2abfa) plus local spans (never pushed), release package, slot0014, night,
 one `--kind solo` run, 19 clicks with no turn. Medians in ms from the injected press (injected right after a frame, so it waits a whole
@@ -58,7 +58,7 @@ idle frame; a real press lands anywhere in it and waits half on average):
 | first frame whose phase is not `Settled` (as in the table above) | 32.8 (23.3-42.9) |
 
 - About 24 of the 33 ms are the wait for the next frame at the idle cap (the scaffold's worst case); about 9 ms are the rule path in the
-  frame: 2.4 ms in the clock tick (the first table step with the plan) and 4 ms in `ProcessWorld`, against about 0.6 ms for the original's
+  frame: 2.4 ms in the clock tick (the first table step with the plan), 4 ms in `ProcessWorld` and about 2.5 ms of the rest of the frame up to the phase read, against about 0.6 ms for the original's
   path (0x423560 / 0x423C80) by reading, not measured. A real press therefore waits about 12 + 9 = 21 ms.
 - No rule change removes the wait; only the idle frame cap does (above 60 while the window is focused), which is a frame-pacing policy and
   an owner choice (idle load against latency). Not changed here. The rule path's 9 ms is a separate trim without rule changes ([#4861](https://github.com/Simarglok/arcanum-steamwoven/issues/4861)).
