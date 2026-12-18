@@ -53,6 +53,7 @@ public partial class TerrainViewerApp
             grid.Timing is null ? null : GaitTiming.HumanFixed,
             // ARC-SCRIPT-4131: a dead or destroyed NPC of another window of the shown map number is no companion, its list is attached again all the same (first, so the companions' windows are read last).
             () => _inventoryHost?.AttachFallenWindowHolders(session, CurrentAreaMap));
+        NoteLivingCompanions();
         if (_readyMapName is not null) AdoptVisitorFrames(group);
         foreach (var skipped in group.Skipped) GD.Print("ARC-WORLD-016 companion skipped " + skipped);
         // ARC-WORLD-047: a waiting follower whose map data this run can read now gets the level steps it missed.
@@ -73,10 +74,19 @@ public partial class TerrainViewerApp
     private void NoteFallenCompanions()
     {
         if (_areaCompanions is not { } group || _areaSession is not { } session) return;
-        bool Fallen(AreaCompanion c) => _combatHost?.Build(session, c.Entity).Combat is { } combat && session.QueryLife(combat.Target).View is { } life && life.Status.IsDead;
-        foreach (var companion in group.Companions) if (!Fallen(companion)) _livingBeforeRebind.Add(companion.Entity);
-        var failure = group.RecordFallen(session, Fallen);
+        NoteLivingCompanions();
+        var failure = group.RecordFallen(session, c => CompanionFallen(session, c));
         if (failure != GameSessionFailure.None) GD.Print($"ARC-SCRIPT-4924 fallen companion cells not recorded failure={failure}");
+    }
+
+    private bool CompanionFallen(GameSessionOwner session, AreaCompanion c) =>
+        _combatHost?.Build(session, c.Entity).Combat is { } combat && session.QueryLife(combat.Target).View is { } life && life.Status.IsDead;
+
+    /// <summary>ARC-SCRIPT-4924: the living companions of the group as it stands are remembered (after a group is bound, and when a map and session are first shown).</summary>
+    private protected void NoteLivingCompanions()
+    {
+        if (_areaCompanions is not { } group || _areaSession is not { } session) return;
+        foreach (var companion in group.Companions) if (!CompanionFallen(session, companion)) _livingBeforeRebind.Add(companion.Entity);
     }
 
     private void UnbindAreaCompanions()

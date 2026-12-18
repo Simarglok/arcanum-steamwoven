@@ -153,7 +153,12 @@ public partial class ViewerToolsApp
                 "the death cell was recorded for the body");
             var lyingKey = (_readyArea!.Snapshot.RuntimeMap, who);
             Require(_lyingShows.TryGetValue(lyingKey, out var inView) && inView.StartMs is not null, "a death in view plays the fall");
-            _lyingBaseline = null; _fallenStamp = null; _livingBeforeRebind.Clear();
+            // A body that appears with no show of its own, for a companion not known alive in the group (it was dead before this scene), lies at once.
+            _lyingShows.Remove(lyingKey); _livingBeforeRebind.Clear(); _fallenStamp = null;
+            SyncAreaCombatBodies();
+            Require(_lyingShows.TryGetValue(lyingKey, out var late) && late.StartMs is null, "a body of a companion dead before the scene lies in its last frame at once");
+            // A load or a window move shows the map and session as new: every body held, none falls.
+            _lyingShows.Remove(lyingKey); _lyingBaseline = null; _fallenStamp = null;
             BindAreaCompanions();
             SyncAreaCombatBodies();
             Require(_lyingShows.TryGetValue(lyingKey, out var reloaded) && reloaded.StartMs is null, "a body shown after a window move or a load lies in its last frame at once");

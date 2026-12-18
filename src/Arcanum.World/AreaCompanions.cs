@@ -646,7 +646,7 @@ public sealed class AreaCompanionGroup
 
     /// <summary>
     /// ARC-SCRIPT-4924 (ledger CW11): records the committed cell and facing of the companions <paramref name="fallen"/> says are dead, before the group is built again without them. The original
-    /// never moves a corpse (0x45DA20 writes no location), so the cell a companion stood on when it died is where its body lies; the cell recorded last (<c>npc.cell</c>) is older when it walked after that record.
+    /// never moves a corpse (the kill writes no location), so the cell a companion stood on when it died is where its body lies; the cell recorded last (<c>npc.cell</c>) is older when it walked after that record.
     /// </summary>
     public GameSessionFailure RecordFallen(GameSessionOwner session, Func<AreaCompanion, bool> fallen)
     {
