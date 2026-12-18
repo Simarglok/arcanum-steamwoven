@@ -254,16 +254,29 @@ public static class AreaArtTextDraw
     }
 
     // ARC-UI-4914: a canvas that draws once keeps only the textures' RIDs in its draw commands, so a glyph texture the face's caches let go (the area copies keep the last three scales) leaves a
-    // solid rectangle where the text was (the prompt strip's). The canvas holds the textures of its latest draw; the set restarts with the first call of a new rendered frame.
-    private sealed class HeldTextures { public long Frame = -1; public readonly HashSet<Texture2D> Set = []; }
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CanvasItem, HeldTextures> _held = new();
+    // solid rectangle where the text was (the prompt strip's). The canvas holds the textures of its latest draw in a meta of its own: they are released with the canvas itself, natively, not with a
+    // collection of its wrapper. The set restarts with the first call of a new process frame (the counter advances in a hidden window too); the ids only deduplicate, they hold nothing.
+    private static readonly StringName HeldMeta = "art_text_held_textures";
+    private sealed class HeldIds { public long Frame = -1; public readonly HashSet<ulong> Seen = []; }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CanvasItem, HeldIds> _heldIds = new();
 
-    private static HashSet<Texture2D> Held(CanvasItem canvas)
+    private readonly record struct Hold(Godot.Collections.Array<Texture2D> Textures, HashSet<ulong> Seen)
     {
-        var held = _held.GetOrCreateValue(canvas);
-        long frame = Engine.GetFramesDrawn();
-        if (held.Frame != frame) { held.Frame = frame; held.Set.Clear(); }
-        return held.Set;
+        public void Add(Texture2D texture)
+        {
+            if (Seen.Add(texture.GetInstanceId())) Textures.Add(texture);
+        }
+    }
+
+    private static Hold Held(CanvasItem canvas)
+    {
+        var ids = _heldIds.GetOrCreateValue(canvas);
+        Godot.Collections.Array<Texture2D> textures;
+        if (canvas.HasMeta(HeldMeta)) textures = canvas.GetMeta(HeldMeta).As<Godot.Collections.Array<Texture2D>>();
+        else canvas.SetMeta(HeldMeta, textures = []);
+        long frame = (long)Engine.GetProcessFrames();
+        if (ids.Frame != frame) { ids.Frame = frame; ids.Seen.Clear(); textures.Clear(); }
+        return new(textures, ids.Seen);
     }
 
     /// <summary>ARC-RENDER-2939: the device pixels per drawn unit of <paramref name="canvas"/> while the Steamwoven layout is on (its canvas and viewport scale, as the inventory area's DeviceScale, times

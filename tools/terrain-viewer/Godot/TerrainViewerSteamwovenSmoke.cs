@@ -664,6 +664,17 @@ public partial class ViewerToolsApp
                 await frames(2);
                 require(_promptPanel is { Visible: true } && MessageWindow().Encloses(_promptPanel.GetGlobalRect()) && _promptPanel.Modulate.A == (asks ? 0 : 1),
                     $"[{tag}] the controller line lies inside the message window {MessageWindow()}, {(asks ? "unseen under the question" : "shown")}: {_promptPanel?.GetGlobalRect()} (\"{PromptStripForSelfTest}\")");
+                // ARC-UI-4914: the line's text art is drawn (not a plain rectangle: the glyph textures its draw uses stay alive while other views draw at other scales).
+                if (!asks && _promptPanel is not null)
+                {
+                    using var shot = GetViewport().GetTexture().GetImage();
+                    var box = _promptPanel.GetGlobalRect().Grow(-6); // inside the panel's own edge
+                    var (x0, y0) = (Math.Max(0, (int)box.Position.X), Math.Max(0, (int)box.Position.Y));
+                    var (x1, y1) = (Math.Min(shot.GetWidth(), (int)box.End.X), Math.Min(shot.GetHeight(), (int)box.End.Y));
+                    var colours = new HashSet<uint>();
+                    for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) colours.Add(shot.GetPixel(x, y).ToRgba32());
+                    require(colours.Count >= 16, $"[{tag}] the {name} window's controller line shows its text art, not a plain rectangle: {colours.Count} colours in {box}");
+                }
             }
             if (asks)
             {
