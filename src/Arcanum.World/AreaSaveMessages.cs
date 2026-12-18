@@ -1,3 +1,4 @@
+using Arcanum.Session;
 using Arcanum.Simulation;
 
 namespace Arcanum.World;
@@ -66,6 +67,18 @@ public static class AreaSaveMessages
     /// <summary>A load's result: the success or failure message.</summary>
     [OriginalFunction(0x5432B0, OriginalFunctionScope.Partial)]
     public static AreaMessageEntry LoadResult(AreaMainMenuTexts texts, bool loaded) => Result(texts, loaded ? LoadDone : LoadFailed);
+
+    /// <summary>
+    /// ARC-UI-4870 (ledger SL10, ML9): a save that does not read empties the message history before 5001 is posted (the original runs its
+    /// interface reset on that path, 0x541710 → ring reset 0x54AA30); an unsupported version posts 5001 at once with no reset. A missing
+    /// file, a viewer refusal (busy, placement, inventory or dialog state) and a successful read are no such failure: they keep the log.
+    /// </summary>
+    public static bool LoadFailureEmptiesHistory(SaveSlotReadResult? read) => read is { Snapshot: null } && read.Failure switch
+    {
+        SaveSlotFailure.TooLarge or SaveSlotFailure.ReadFailed or SaveSlotFailure.NotUtf8 => true,
+        SaveSlotFailure.Corrupt => read.DecodeFailure != SnapshotDecodeFailure.UnsupportedSchema,
+        _ => false,
+    };
 }
 
 /// <summary>Which of the original's messages a save asks for (ARC-DEV-168): none (a smoke, a death reload), F7's notes, or the save window's result.</summary>
