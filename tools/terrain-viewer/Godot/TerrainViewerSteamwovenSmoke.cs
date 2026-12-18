@@ -594,6 +594,7 @@ public partial class ViewerToolsApp
                 GD.Print($"ARC-UI-2575 steamwoven window [{tag}] {name} origin=({origin.X:F1},{origin.Y:F1}) scale={scale:F4} zone={plan.WindowZone}");
             }
             await CaptureHudAsync("steamwoven-" + tag + "-" + name, frames);
+            if (name == "barter") await CaptureBarterCycleStatesAsync(tag, frames, require); // ARC-UI-4801
             if (plan is not null) CheckBackdrop(tag, name, window.Family, plan, panel, require);
             if (name is "inventory" or "loot" or "barter" or "identify" or "repair") await CheckWindowRowsAsync(tag, name, panel, frames, waitPainted, require);
             // ARC-UI-2694: the lens of the sheet and the map window is a close spot (a mouse-up in its square closes the window): a click on its centre, at the zone place, closes it.

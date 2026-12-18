@@ -221,7 +221,7 @@ public sealed class AreaPortals
                 case true: return AreaPortalUse.ScriptRefused;
                 case null: return AreaPortalUse.ScriptGuarded;
             }
-        return session.AttemptOpen(openable, portal.Baseline, scriptRefused: false, leaving, WalkerKind(session, opener)) switch
+        return session.AttemptOpen(openable, portal.Baseline, scriptRefused: false, leaving, WalkerKind(session, opener), opener) switch
         {
             OpenAttempt.Opens => null,
             OpenAttempt.Locked => AreaPortalUse.Locked,
@@ -259,7 +259,7 @@ public sealed class AreaPortals
                 case true: return AreaPortalPassage.Blocked;
                 case null: return AreaPortalPassage.Unresolved;
             }
-        return session.AttemptOpen(Openable(portal), portal.Baseline, scriptRefused: false, walker: WalkerKind(session, walker)) switch
+        return session.AttemptOpen(Openable(portal), portal.Baseline, scriptRefused: false, walker: WalkerKind(session, walker), walkerEntity: walker) switch
         {
             OpenAttempt.Opens => AreaPortalPassage.Open,
             OpenAttempt.Locked => (state.Flags & LockRules.AlwaysLockedBit) != 0 ? AreaPortalPassage.Blocked : AreaPortalPassage.LeavingOnly,
