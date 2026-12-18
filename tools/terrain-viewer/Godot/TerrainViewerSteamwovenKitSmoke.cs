@@ -1229,9 +1229,11 @@ public partial class ViewerToolsApp
         void Move(Control view, Vector2 at) => view._GuiInput(Motion(view.GetGlobalTransform().AffineInverse() * at));
         void Button(Control view, Vector2 at, bool pressed) => view._GuiInput(Click(view.GetGlobalTransform().AffineInverse() * at, pressed));
         // Outside events during such a look: the window's focus-out notification and the engine dropping its GUI hover.
-        async Task Outlive()
+        // ARC-UI-4836: a window that loses the focus lets a held press go (the release never comes), so a look with a press held (pressed = true) gets the hover drop only; the focus-out letting go is
+        // probed by `focusOutLetsGo` below and by TerrainViewerArtFocusOutTest.
+        async Task Outlive(bool pressed = false)
         {
-            GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
+            if (!pressed) GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
             GetViewport().GuiDisableInput = true;
             GetViewport().GuiDisableInput = false;
             await frames(3);
@@ -1266,9 +1268,11 @@ public partial class ViewerToolsApp
         Check("the hovered schematics tab", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), tab.Art, 2, tabMiddle, KitFaceHover);
         await CaptureHudAsync("steamwoven-" + tag + "-faces-tab-hover" + variant, frames);
         Button(sheet, tabMiddle, true);
-        await Outlive();
+        await Outlive(true);
         Check("the pressed schematics tab", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), tab.Art, 1, tabMiddle, KitFacePressed);
         await CaptureHudAsync("steamwoven-" + tag + "-faces-tab-pressed" + variant, frames);
+        GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
+        require(sheet.PointerArtsForSelfTest().Held == null, $"[{tag}] the window losing the focus lets the press on the schematics tab go: {sheet.PointerArtsForSelfTest()}");
         Move(sheet, beside);
         Button(sheet, beside, false);
         require(sheet.PointerArtsForSelfTest() == (null, null), $"[{tag}] the release beside the schematics tab ends its press: {sheet.PointerArtsForSelfTest()}");
@@ -1288,7 +1292,7 @@ public partial class ViewerToolsApp
             require(sheet.PointerArtsForSelfTest().Hovered == art, $"[{tag}] the pointer on the {name} tab hovers it: {sheet.PointerArtsForSelfTest()}");
             await CaptureHudAsync("steamwoven-" + tag + "-faces-tab" + art + "-hover" + variant, frames);
             Button(sheet, middle, true);
-            await Outlive();
+            await Outlive(true);
             await CaptureHudAsync("steamwoven-" + tag + "-faces-tab" + art + "-pressed" + variant, frames);
             Move(sheet, beside);
             Button(sheet, beside, false);
@@ -1322,9 +1326,11 @@ public partial class ViewerToolsApp
             Check($"the hovered {name} arrow", window.KitFacesForSelfTest(), window.OwnFaceArtsForSelfTest(), art, 2, middle, KitFaceHover);
             await CaptureHudAsync("steamwoven-" + tag + "-faces-" + name + "-hover" + variant, frames);
             Button(window, middle, true);
-            await Outlive();
+            await Outlive(true);
             Check($"the pressed {name} arrow", window.KitFacesForSelfTest(), window.OwnFaceArtsForSelfTest(), art, 1, middle, KitFacePressed);
             await CaptureHudAsync("steamwoven-" + tag + "-faces-" + name + "-pressed" + variant, frames);
+            GetWindow().PropagateNotification((int)NotificationWMWindowFocusOut);
+            require(window.PointerArtsForSelfTest().Held == null, $"[{tag}] the window losing the focus lets the press on the {name} arrow go: {window.PointerArtsForSelfTest()}");
             Move(window, away);
             Button(window, away, false);
             require(window.PointerArtsForSelfTest() == (null, null), $"[{tag}] the release beside the {name} arrow ends its press: {window.PointerArtsForSelfTest()}");
