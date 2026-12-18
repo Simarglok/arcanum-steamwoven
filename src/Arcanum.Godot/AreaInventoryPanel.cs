@@ -601,13 +601,13 @@ public partial class AreaInventoryPanel : CanvasLayer
         var bottom = top + size.Y;
         top = Math.Max(top, _debugBlock.TopReserve);
         var width = Math.Max(1, Math.Min(960, size.X - 48));
-        // ARC-UI-3353: the art grid takes what the rest of the window leaves (down to half its size, the list gives way first), so the help text under it stays above the bottom strip.
-        const float gridLeast = .5f;
+        // ARC-UI-3353: the art grid takes what the rest of the window leaves (down to .4 of its size, the list gives way first), so the help text under it stays above the bottom strip.
+        const float gridLeast = .4f;
         _area.Fit(AreaInventoryDrag.FrameWidth * gridLeast, gridLeast);
-        _scroll.CustomMinimumSize = new(0, 20);
+        _scroll.CustomMinimumSize = new(0, 60);
         _panel.Size = new(width, 0);
-        var fixedHeight = Math.Max(0, _panel.GetCombinedMinimumSize().Y - 20 - _area.CustomMinimumSize.Y);
-        var budget = Math.Max(0, bottom - top - 8 - fixedHeight - 20);
+        var fixedHeight = Math.Max(0, _panel.GetCombinedMinimumSize().Y - 60 - _area.CustomMinimumSize.Y);
+        var budget = Math.Max(0, bottom - top - 8 - fixedHeight - 60);
         _area.Fit(Math.Min(width - 32, budget * AreaInventoryDrag.FrameWidth / AreaInventoryDrag.FrameHeight), gridLeast);
         AreaDebugBlock.PlaceDiagnostic(_panel, _scroll, _body.GetCombinedMinimumSize().Y, width, AreaGameBarPanel.FreeLeft + (size.X - width) / 2, top, bottom, atTop: false);
     }

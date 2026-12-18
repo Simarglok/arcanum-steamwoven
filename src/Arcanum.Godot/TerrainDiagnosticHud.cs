@@ -161,7 +161,14 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         if (_failure is not null) _failure.OffsetTop = 16 + _topInset;
     }
     // ARC-UI-3353: a debug-mode diagnostic window (inventory, barter, service) lies over this panel: the panel (palette button, status lines) is made transparent while it shows, its own state kept; the failure line stays.
-    private void YieldToWindow(bool open) { if (_panel is not null) _panel.Modulate = open ? new Color(1, 1, 1, 0) : Colors.White; }
+    private void YieldToWindow(bool open)
+    {
+        if (_panel is null) return;
+        _panel.Modulate = open ? new Color(1, 1, 1, 0) : Colors.White;
+        // Unseen means untouchable too: no pointer, no focus on the palette button.
+        _panel.MouseFilter = open ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
+        if (_settings is not null) _settings.FocusMode = open ? Control.FocusModeEnum.None : Control.FocusModeEnum.All;
+    }
 
     public override void _ExitTree()
     {

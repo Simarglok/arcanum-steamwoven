@@ -54,7 +54,7 @@ public partial class AreaDebugBlock : VBoxContainer
     /// the window never runs past <paramref name="bottom"/> while the rest of it fits; it stands at the top (<paramref name="atTop"/>) or centred.</summary>
     internal static void PlaceDiagnostic(PanelContainer panel, ScrollContainer scroll, float listWanted, float width, float left, float top, float bottom, bool atTop)
     {
-        const float listLeast = 20, gap = 4;
+        const float listLeast = 60, gap = 4;
         scroll.CustomMinimumSize = new(0, listLeast);
         panel.Size = new(width, 0);
         var others = Math.Max(0, panel.GetCombinedMinimumSize().Y - listLeast);
