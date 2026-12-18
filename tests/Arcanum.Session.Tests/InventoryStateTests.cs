@@ -320,7 +320,7 @@ public sealed class InventoryStateTests
             "{\"entity\":\"ring\",\"map\":79,\"type\":\"Armor\",\"prototype\":3804,\"name\":2804,\"description\":32804}," +
             "{\"entity\":\"apple\",\"map\":79,\"type\":\"Food\",\"prototype\":4600,\"name\":3600,\"description\":33600}],\"made\":[],\"npcs\":[],\"placed\":[],\"ammo\":[],\"given\":[],\"piles\":[],\"scriptSlots\":[]," +
             // ARC-WORLD-085: each taken item keeps its seed's weight facts.
-            "\"weights\":[{\"entity\":\"apple\",\"weight\":5,\"magicWeight\":0,\"complexity\":0},{\"entity\":\"ring\",\"weight\":5,\"magicWeight\":0,\"complexity\":0}],\"identified\":[],\"lastDiscardedMade\":0," +
+            "\"weights\":[{\"entity\":\"apple\",\"weight\":5,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0},{\"entity\":\"ring\",\"weight\":5,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0}],\"identified\":[],\"lastDiscardedMade\":0," +
             // ARC-UI-019: each taken item takes the next free grid slot.
             "\"grid\":[{\"entity\":\"ring\",\"slot\":0,\"width\":1,\"height\":1},{\"entity\":\"apple\",\"slot\":1,\"width\":1,\"height\":1}],\"generated\":[],\"npcWorn\":[],\"itemFields\":[],\"holderSlots\":[],\"lastDrops\":[]},\"objects\":{\"junkPiles\":[],\"bloodPools\":[],\"lastJunkNumber\":0,\"lastPoolNumber\":0,\"state\":[],\"links\":[],\"created\":[],\"lastCreatedNumber\":0}" +
             NoEquipment + NoDurability + NoSchematics + NoEffects + NoExperience + NoAdvancement + FreshRandom + NoLife + NoReactions + NoCombat + NoCombatMode + NoConcealment +
