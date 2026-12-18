@@ -196,6 +196,10 @@ public partial class AreaSaveListPanel : CanvasLayer
     /// <summary>ARC-UI-2968: the original's dialog box art for the overwrite and delete questions; without it the question is a line of the box and the keys answer.</summary>
     public void SetDialogArt(AreaDialogBoxArt art) => _dialog.SetArt(art);
 
+    /// <summary>ARC-UI-3137 (smoke): the Yes/No row's screen rectangle when shown, the panel's, and the bottom edge of the question text drawn in the box.</summary>
+    internal (Rect2? Row, Rect2 Panel, float TextBottom) QuestionLayoutForSelfTest() =>
+        (_question.IsVisibleInTree() ? _question.GetGlobalRect() : null, _panel.GetGlobalRect(), _noticeArt.GetGlobalRect().Position.Y + _noticeArt.Size.Y);
+
     /// <summary>ARC-UI-3137: a module switch whose game folder has no dialog art drops the previous module's art.</summary>
     public void ClearDialogArt() => _dialog.ClearArt();
 
@@ -299,6 +303,8 @@ public partial class AreaSaveListPanel : CanvasLayer
         _notice.Modulate = new Color(.45f, .1f, .05f);
         // The field keeps the keyboard in the original's look but is not seen: its text is drawn in the new-save row.
         _description.Modulate = art ? new Color(1, 1, 1, 0) : Colors.White;
+        // ARC-UI-3137: the unseen field takes the free height so the Yes/No row (shown when the dialog art is missing) sits at the panel's foot, under the question text.
+        _description.SizeFlagsVertical = art ? Control.SizeFlags.ExpandFill : Control.SizeFlags.ShrinkBegin;
         _description.MouseFilter = art ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
         if (art) _description.AddThemeFontSizeOverride("font_size", 1); // ui-text-scale: hidden (a transparent keyboard field, not read text)
         else _description.RemoveThemeFontSizeOverride("font_size");
