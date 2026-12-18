@@ -193,6 +193,15 @@ public sealed class AreaCarriedCompanionScriptTests
             // ARC-SCRIPT-4140: the viewer draws the dropped item from the row the host added (the shown scene has none for it) and picks it under its own key.
             Assert.AreEqual(Row('d').Key, host.AddedRow(item)!.Key);
             Assert.IsNull(host.AddedRow("oid:" + new string('0', 64)));
+            // ARC-SCRIPT-4864: a click on the dead NPC's own body (its row's key) opens its list; a key of no added NPC is no target.
+            var body = host.Target(session, Home.RuntimeMap, companion.Key);
+            if (destroyed) Assert.IsNull(body, "a destroyed NPC leaves no body to loot");
+            else
+            {
+                Assert.AreEqual((AreaInventoryTargetKind.DeadNpc, template.Entity), (body?.Kind ?? default, body?.Entity));
+                Assert.IsTrue(host.IsDeadNpc(session, Home.RuntimeMap, companion.Key));
+            }
+            Assert.IsNull(host.Target(session, Home.RuntimeMap, Row('e').Key));
         }
 
         // A window move (a new host over the shown window), then a quick load.
