@@ -96,6 +96,8 @@ public sealed record SessionEventPassResult(GameSessionFailure Failure, GameEven
 public sealed record SessionDecayFiring(GameEvent Event, SessionMapId Map, string Entity, Arcanum.Simulation.Items.ItemDecayStep Step)
 {
     public bool Postponed { get; init; }
+    /// <summary>ARC-SCRIPT-2759: the item's destroy point (2) answered 0 (or its run did not apply), so the item was not destroyed and no decay event follows.</summary>
+    public bool Kept { get; init; }
 }
 
 /// <summary>
