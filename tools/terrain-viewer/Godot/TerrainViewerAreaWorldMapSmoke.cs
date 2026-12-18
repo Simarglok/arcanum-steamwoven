@@ -386,6 +386,18 @@ public partial class ViewerToolsApp
                             image.SavePng(System.IO.Path.ChangeExtension(noteShot, ".note-entry.png"));
                             _mapNote.Select(0); SyncMapNoteEntry();
                         }
+                        // ARC-UI-4919: with the note entry focused, H is the letter: it types "h", the HD value does not move and the entry stays open.
+                        {
+                            var hGeneration = _canvas!.VisualGeneration; var hSaved = _gameSettings.HdInterface; var before = _mapNote.Text;
+                            foreach (var down in new[] { true, false })
+                            {
+                                using var h = new InputEventKey { Keycode = Key.H, PhysicalKeycode = Key.H, Unicode = 'h', Pressed = down };
+                                _Input(h);
+                            }
+                            Require(_canvas.VisualGeneration == hGeneration && _gameSettings.HdInterface == hSaved && panel.EditingNote && _mapNote.Text == before + "h",
+                                $"{kind}: H in the note entry typed a letter and did not toggle (text \"{_mapNote.Text}\", generation {hGeneration} -> {_canvas.VisualGeneration})");
+                            GD.Print($"ARC-UI-4919 H in the {kind} note entry: typed, no toggle");
+                        }
                         TypeMapNoteForSelfTest("abc");
                         MapNoteButtonReleased(MapNoteAction.Clear, true);
                         Require(_mapNote.IsOpen && _mapNote.Text == "" && panel.EditingNote, $"{kind}: Clear empties the text and the entry stays open");

@@ -115,6 +115,9 @@ public partial class ViewerToolsApp
             await Frames(2);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_DEATH_CAPTURE") is { Length: > 0 } capture)
                 GetViewport().GetTexture().GetImage().SavePng(capture);
+            // ARC-UI-4919: H over the death screen (the box asking over the slide) toggles HD and back; the screen stays at its stage.
+            await AssertHBothWaysOverAsync("death screen", () => _heroDeath.Stage == AreaDeathStage.Asking && _heroDeathPanel!.IsOpen,
+                () => $"{_heroDeath.Stage}|{_heroDeathPanel!.Veil}|{_heroDeathPanel.PictureShown}|{_heroDeath.OfferedSave}");
             var yes = _heroDeathPanel.ButtonCentreForSelfTest(true)!.Value;
             Require(_heroDeathPanel._dialog.ButtonFrameForSelfTest(true) == 0, "Yes idle");
             // ARC-UI-3902: no frame between the motion and what it lights (see BarSmokePointer).
