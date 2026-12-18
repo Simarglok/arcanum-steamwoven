@@ -65,9 +65,9 @@ public sealed class AreaCompanionWindowItemFieldsRealDataTests
             }
         }
         Console.WriteLine($"ARC-SCRIPT-4151 joinable={npcs} items={items} worn={worn} differ={differ} wornDiffer={wornDiffer} noPrototype={noPrototype} refused={refused} differing-parts={string.Join(",", parts)}");
-        Assert.AreEqual(13, npcs);
-        Assert.AreEqual(4, refused, "the windows around four joinable NPCs read no view (#3761)");
-        Assert.AreEqual((32, 14, 0), (items, worn, noPrototype));
-        Assert.AreEqual((32, 14), (differ, wornDiffer), "every listed item's own row differs from its prototype's fields");
+        Assert.AreEqual(17, npcs);
+        Assert.AreEqual(0, refused, "every joinable NPC's window reads a view (ARC-DATA-3761; before it four were refused)");
+        Assert.AreEqual((42, 21, 0), (items, worn, noPrototype));
+        Assert.AreEqual((42, 21), (differ, wornDiffer), "every listed item's own row differs from its prototype's fields");
     }
 }

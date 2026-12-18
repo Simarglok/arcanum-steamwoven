@@ -106,16 +106,17 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 3; i++) AreaSmokeFrame();
             DeferredQuickLoadForSelfTest(Require, "F8 with a damaged slot"); // ARC-UI-1504: the refusal clears the screen and keeps the game
             Require(_quickSaveStatus?.StartsWith("F8 quick load FAILED: the save file is damaged", StringComparison.Ordinal) == true, "damaged slot reported: " + _quickSaveStatus);
-            Require(_messageLog.Count == 2 && _messageLog.Shown is { Kind: AreaMessageKind.Message } failedLoad && failedLoad.Title == messages.Text(AreaSaveMessages.LoadFailed),
+            // ARC-UI-4870: a save that does not read empties the history first, so only the failure line stays.
+            Require(_messageLog.Count == 1 && _messageLog.Shown is { Kind: AreaMessageKind.Message } failedLoad && failedLoad.Title == messages.Text(AreaSaveMessages.LoadFailed),
                 "F8 says the load failed: " + _messageLog.Shown?.Title);
             Require(ReferenceEquals(running, _areaSession) && _areaSession.Version.Revision == revision && _areaTransitions.CurrentMap == 1
                 && ((AreaGridSession)_worldActor.Session!).State.CommittedCell == savedCell, "a failed load changed nothing");
             // ARC-DEV-168: with no save listed F8 stores no result (the original returns before its load function; only the notes are posted).
             System.IO.File.Delete(slot.Path);
-            var lastEntry = _messageLog.Shown;
+            var lastEntry = _messageLog.Shown; var lastCount = _messageLog.Count; // ARC-UI-4870: a missing file keeps the log (the failed load above left one line)
             for (var i = 0; i < 3; i++) AreaSmokeFrame();
             QuickKey(Key.F8);
-            Require(_messageLog.Count == 2 && ReferenceEquals(_messageLog.Shown, lastEntry), "F8 with no save stored no result: " + _messageLog.Shown?.Title + " " + _messageLog.Count);
+            Require(lastCount == 1 && _messageLog.Count == lastCount && ReferenceEquals(_messageLog.Shown, lastEntry), "F8 with no save stored no result: " + _messageLog.Shown?.Title + " " + _messageLog.Count);
             GD.Print("ARC-WORLD-011 native-smoke quicksave PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Saved = new { Map = 1, Cell = savedWorld }, SavedBytes = savedBytes.Length, PcItems = savedItems.Length, PaletteIgnored = true, LoadedFromCave = true,
                 DamagedRefused = true, Messages = new { Saved = true, Loaded = true, Failed = true }, Session = _areaSession.Version.Revision }));

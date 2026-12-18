@@ -1655,9 +1655,13 @@ glyph without an entry, 254 against 199 on a black canvas at 1:1; the pixel chec
 
 - **Toggle.** `H` (no modifier; Cmd+H stays the system's) or the palette action **Visual Legacy/HD
   (H)** requests the other value than the **saved** HD value (ARC-UI-2221: not the other than the canvas profile, which can differ from it after a pack-problem
-  fallback to Legacy or under `ARC_VISUAL_PROFILE`; the first press changes the saved value even where the canvas has nothing to change). `H` acts on a fresh press while the world owns input; under the
-  palette or UI focus it is ignored and the HUD says so, and an open dialog or inventory window owns
-  every key (the switch itself is safe then too: the native smoke requests it during a dialog).
+  fallback to Legacy or under `ARC_VISUAL_PROFILE`; the first press changes the saved value even where the canvas has nothing to change). `H` acts on a fresh press in every interface (ARC-UI-4869, owner 2026-12-18): it is taken at the app's input entry
+  (`TerrainViewerApp._Input` → `RouteGlobalVisualKey`) before any window, screen or the world sees the key, so windows, menus, the
+  palette, dialog and barter all pass it; the movie and the HD-pack problem box take H as the toggle too (any other key still ends a movie). The one exception is an editable text field with focus (a
+  `LineEdit` or `TextEdit` outside a number box, the new-character name entry, the world map's note entry): there `H` is the letter.
+  Open windows stay open with their state and redraw in the new look; the native smoke presses `H` over each window and checks the
+  window state and the Session snapshot (ARC-UI-4919 adds the quit question and the death screen, in their own smoke stages because the HD toggle smoke sits behind the known
+  Crash Site failure #4913; the launcher screen in the launcher self-test, where the HD line follows; and the world map note entry, where `H` types and does not toggle).
   A request during a pending switch toggles back to the active profile, which cancels the switch.
 - **Timed commit.** The active profile keeps drawing while the requested one is prepared for the
   visible set (decodes off the main thread, at most 64 uploads per submission). The switch commits
@@ -3097,6 +3101,18 @@ pixels, and a second award of three tenths of the remainder draws more pieces wi
 `ARC_AREA_BAR_CAPTURE=PREFIX` also saves the bottom strip before the strip and at the two progress values for a graphics report (local
 files, never committed).
 
+### Top bar fate point counter (ARC-UI-4193)
+
+The top bar shows the hero's fate points in slot 2 of the table 0x5C63F8, rectangle (190, 17, 24 × 12) of the 800 × 600 screen, beside the Fate Points
+button (157, 9). Read from the 1.0.7.4 executable: the bar refresh 0x551160 and the load 0x54A220 call the digit writer 0x54AD00 with the hero's stat 20
+(fate points, getter 0x4B0490) and **two digits** (the `PUSH 2` under the getter's arguments is the writer's third argument; the decompiler hides it), so the
+text is `%02d`: 0 is "00", 1 "01", 9 "09", 10 "10", 99 "99". The stat is held at 0..100 by its setter, so the upper limit draws "100" (a longer number is not cut).
+The writer has no zero test and fills the slot black first (height + 1), so the original shows "00" without fate points; without a hero it is not called.
+Verdict: in the original, no reconstruction slip. Open (F2): the width of "100" in the bar font (art 171) against the 24 px slot and what 0x51E190 draws for a
+wrapped zero-height box, which would need the function oracle. Steamwoven draws it the same way in the classic and the Steamwoven interface:
+`BarCounterRules.FateCounterText`, `AreaFateCounterView` (an `AreaBarNumber`), `TerrainViewerFateCounter.cs` (follows the session revision, nothing per frame
+while it is unchanged); the smoke step of the `bar` stage checks the "00" at zero.
+
 ### Fate Point window (ARC-UI-1112)
 
 The window the Fate Points button and the key `F` open, as the 1.0.7.4 executable builds and answers it (ledger
@@ -3123,7 +3139,7 @@ the session calls and the key). The rules and the session calls exist since ARC-
 - **Technical bug, fixed (FW3).** The original makes an already armed kind's button without the toggle flag, so it works as a push button that
   cannot stay armed until the window is opened again. Every button toggles here, in both rule modes (the technical bug rule).
 - **Not modelled.** The multiplayer network messages of the buttons (FT3, FT4); a button takes the pointer on its art's rectangle, not its opaque
-  pixels; the controller has no focus row in the window; the fate points left are not shown (the original window shows no count either).
+  pixels; the controller has no focus row in the window; the fate points left are not shown in the window (the original window shows no count either; the top bar shows them, see [fate counter](#top-bar-fate-point-counter-arc-ui-4193)).
 
 Tests `AreaFateWindowTests` (layout, hit areas, the lines, the toggle sounds and looks, the buttons following the armed kinds and the rules' answers,
 the open decision). Native smoke, a step of `ARC_AREA_MAP_SMOKE_ONLY=bar` (prints `ARC-UI-1112 native-smoke fate PASS`): after a new game the button
@@ -3153,7 +3169,10 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   font 229 too. Without a game folder the viewer's font stands in.
 - **Scrolling.** The window's upper half (210, 504, 382 × 41) shows the next older entry, as far back as the log holds, and its
   lower half (210, 545) the next newer one; both are invisible push areas with no sound that act on a release over the area
-  pressed.
+  pressed. ARC-UI-4192 (ledger ML9, CU6): the arrows of the original are the mouse cursor, not drawn art: over the upper area the
+  pointer shows art 498 (`Cursor_UP`), over the lower art 499 (`Cursor_DWN`), at every history position, in place of the gauntlet or
+  battle cursor and not while an item is held. No wheel or key scrolls it. The history is emptied by a load (open: #4870) and survives
+  a map change. Owner look check: the arrows in a play session (separate, not a gate).
 - **Button names.** The pointer entering a bar button and every move while it is there write the button's name
   (`mes\intgame.mes` 1000–1009) as a hover entry with icon 444, which is never stored and shows only in the message mode and when
   no entry was stored in the last 3 s (real time). Leaving the button takes the name away.

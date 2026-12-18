@@ -500,7 +500,7 @@ class CutOutTest(unittest.TestCase):
         self.block(sheet, 100, 200, 700, 800, (30, 5, 0))
         with tempfile.TemporaryDirectory() as tmp:
             self.frames(Path(tmp), b, lambda state: self.block(flat_frame(18, 22, (170, 150, 110)), 2, 3, 16, 20, (120, 85, 30) if state == "idle" else (30, 5, 0)))
-            parts = sk.ink_parts(Path(tmp), sheet, b, None)
+            parts = sk.ink_parts(Path(tmp), sheet, b, None, shifts={b.name: {"idle": (0.0, 0.0), "hot": (0.0, 0.0)}})  # the same shift: the growth alone (the shifts have their own test)
         idle, pressed = parts[f"plate.{b.name}"], parts[f"plate.{b.name}_pressed"]
         self.assertEqual(pressed.data, parts[f"plate.{b.name}_hover"].data)
         self.assertTrue(all(p >= i for i, p in zip(idle.data[3::4], pressed.data[3::4])), "the hot ink covers the rest ink (ARC-UI-4386)")
@@ -508,6 +508,39 @@ class CutOutTest(unittest.TestCase):
         self.assertEqual(idle.pixel(33, 39)[:3], sk.INK_REST, "the rest colour, not the original's lighter ink cells (ARC-UI-4330)")
         self.assertEqual(pressed.pixel(33, 39)[:3], sk.INK_HOT)
         self.assertEqual(idle.pixel(1, 1)[3], 0)
+
+    def test_each_state_of_an_arrow_takes_its_own_shift(self):
+        """ARC-UI-4842: the rest ink and the hot ink are placed by their own measured shifts (idle against the original's idle frame, hover and pressed against its pressed frame)."""
+        b = sk.button_named("schm_larrow")
+        sheet = flat_frame(1600, 980, (255, 255, 255))
+        self.block(sheet, 100, 200, 700, 800, (30, 5, 0))
+        with tempfile.TemporaryDirectory() as tmp:
+            self.frames(Path(tmp), b, lambda state: self.block(flat_frame(18, 22, (170, 150, 110)), 2, 3, 16, 20, (120, 85, 30) if state == "idle" else (30, 5, 0)))
+            base = {"idle": (0.0, 0.0), "hot": (0.0, 0.0)}
+            shifted = {"idle": (0.0, 1.0), "hot": (0.0, 0.0)}
+            still = sk.ink_parts(Path(tmp), sheet, b, None, shifts={b.name: base})
+            moved = sk.ink_parts(Path(tmp), sheet, b, None, shifts={b.name: shifted})
+        rows = lambda part: [y for y in range(part.h) if any(part.pixel(x, y)[3] for x in range(part.w))]
+        self.assertIn(rows(moved[f"plate.{b.name}"])[0] - rows(still[f"plate.{b.name}"])[0], (3, 4), "the rest ink moved by its own shift (one unit is 3.5 master px)")
+        self.assertEqual(moved[f"plate.{b.name}_hover"].data, still[f"plate.{b.name}_hover"].data, "the hot ink did not")
+
+    def test_a_shift_may_clip_a_little_ink_but_not_a_lot(self):
+        image = sk.Image.blank(10, 10)
+        for y in range(10):
+            for x in range(10):
+                image.data[(y * 10 + x) * 4 + 3] = 255
+        sk.moved(image, 0, 0.15, (0, 0, 0), loss=0.02)
+        with self.assertRaises(sk.SmallError):
+            sk.moved(image, 0, 0.15, (0, 0, 0))
+        with self.assertRaises(sk.SmallError):
+            sk.moved(image, 0, 2.0, (0, 0, 0), loss=0.02)
+
+    def test_the_shifts_of_every_arrow_state_are_small(self):
+        for name, states in sk.INK_SHIFT.items():
+            self.assertEqual(set(states), {"idle", "hot"}, name)
+            for state, (dx, dy) in states.items():
+                self.assertLess(abs(dx), 1.0, f"{name} {state}")
+                self.assertLess(abs(dy), 1.5, f"{name} {state}")
 
     def test_grown_ink_widens_alike_on_every_side_and_the_canvas_cuts_it(self):
         image = sk.Image.blank(9, 9)

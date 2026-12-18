@@ -39,8 +39,7 @@ core and context, ordered by aggregate source index:
 Any of these refuses the whole view with a typed `AreaInventoryFailure` and the offending source index:
 a snapshot that is not strictly published; a list that is not dense or whose element is not a six-word
 ID; a declared count that differs from the list length; an element that names no mobile record, or a
-record that is not an item; an item listed twice; a listed item whose parent field names another object; a ground item with a
-parent or without a location;
+record that is not an item; an item listed twice; a listed item whose parent field names another object; a ground item without a location;
 an item or holder from a sector file (not admitted); a key ring with keys (not modelled); a missing
 mandatory field; duplicate mobile IDs or source indices; more than 2,048 items or holders or 512 list elements.
 
@@ -58,8 +57,8 @@ Two data facts of the main map's city windows refused the whole view, and with i
 - **A gold handle outside the holder's own list.** In Ashbury five NPCs (source indices 1162, 3030, 3377, 4068 and 6955 in the aggregate; in Tarant one, 1461) have a
   gold handle (`OBJ_F_CRITTER_GOLD`) that does not name a gold item of their own list. NPC 1162 (prototype 17146) names a gold stack that NPC 5664 (the same prototype)
   lists and whose parent is 5664. The handle is kept as `AreaInventoryHolder.StaleGoldHandle` (with the source index of the named record when it is in the area) and the
-  holder has no `GoldItem`; the holder's own list is read as it stands. Nothing reads the field: the seed and the hosts find gold through the list. How the original
-  reads a shared handle (GT164 reads a victim's gold through it) is not modelled here; [#2088](https://github.com/Simarglok/arcanum-steamwoven/issues/2088) holds it. The viewer's `inventory-seed` line adds `N gold handles outside their holder's list (stale)`.
+  holder has no `GoldItem`; the holder's own list is read as it stands. Nothing reads the field: the seed and the hosts find gold through the list. What the original does with such a handle
+  is read in [ledger rows GH1..GH8](../research/ledger/items.md#a-critters-gold-handle-that-names-another-stack-arc-res-2088): every amount, pay and receive path goes through the handle, so the two NPCs share one stack there (a data fault of the module that the original never repairs). Steamwoven keeps the own-list reading (no shared stack); the Original-mode sharing is a separate slice, not modelled here. The viewer's `inventory-seed` line adds `N gold handles outside their holder's list (stale)`.
 - **A listed item whose own location lies outside the window.** A held item keeps the location it had when it was made or picked up, not its holder's, and a window keeps
   the mobile records that stand in its sectors, so a holder inside the window could list an item the window did not hold (Tarant: in the window at sector 969,1026 NPC 599 lists an item whose own location is in another sector, one such item; the window at 970,1026 has seven). A **window** plan now also admits every mobile item (types 5..14) whose parent field names a mobile
   object admitted by location, wherever the item lies: `AreaDataOwner` builds it after the located rows as a **context** row (no body, disposition `ContextOnly`, its own
@@ -87,7 +86,7 @@ not read one by one). An item whose parent lies **outside** the loaded area is a
 map but outside the window, may name it, and the item is left out of this view's items (a limit that stays: MIG6e, ARC-DEV-087, moves an item out of an NPC's list on an attached map to the hero, it does not read a parent outside a window). Such an item still needs its
 inventory location field (a missing one is `FieldUnresolved`, as for every item).
 
-Every other reconciliation rule is unchanged: a listed item still needs its parent (not its flag: one without OF_INVENTORY is held and listed in `UnflaggedListed`, ARC-DATA-4019; the original's load never tests it), a ground item still no parent and a location.
+Every other reconciliation rule is unchanged: a listed item still needs its parent (not its flag: one without OF_INVENTORY is held and listed in `UnflaggedListed`, ARC-DATA-4019; the original's load never tests it), a ground item still a location. A ground item (unlisted, no OF_INVENTORY) whose parent field names an object is a ground item all the same and is listed in `GroundParented` (ARC-DATA-3761: the original's load never reads the parent, 0x40F4E0; the fold 0x4F1CD0 lists it in its sector at its own location; the parent query 0x4612A0 reports held only with OF_INVENTORY; F0, not run).
 
 ## Original data (opt-in `RealData` tests)
 

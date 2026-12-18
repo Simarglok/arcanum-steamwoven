@@ -1557,6 +1557,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-RENDER-3126: true exactly when Find answers (its guards), without reading the critter's whole record: every AI tick asks. ARC-SCRIPT-3941: but false for a removed created critter, whose cached row Find answers until the next sync.
     public bool Knows(string npc) => npc == Pc ? _session.QueryHeroLife() is not null
         : CreatedGone(npc) ? false
+        // ARC-COMBAT-4136: a hero follower outside the group is a live critter to the others, but its own pass is none of this host's (it still stops at the pass's first test, as it did when it counted as gone).
+        : _ledOut.Contains(npc) && !_npcs.ContainsKey(npc) && !_followers.ContainsKey(npc) ? false
         : !_npcs.ContainsKey(npc) && CompanionCell(npc) is null ? ObjectFound(npc) is not null
         : Fields(npc) is { Critter: not null, Npc: not null } && Build(npc) is not null;
 
@@ -1948,8 +1950,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     // An NPC that joined the hero since the host was built is the companions' (it counts as gone here); ARC-WORLD-115: a companion the
     // host runs is its own.
+    // ARC-COMBAT-4136: a hero follower outside the companion group (the scene's LedOut) is a live critter of the map, as in the original, so another NPC's run reads it as it is.
     public SessionLifeTarget? AiLifeTarget(string entity) =>
-        !_followers.ContainsKey(entity) && _session.QueryCompanion(entity).LedByPc ? null : RawBuild(entity)?.Target;
+        !_followers.ContainsKey(entity) && !_ledOut.Contains(entity) && _session.QueryCompanion(entity).LedByPc ? null : RawBuild(entity)?.Target;
 
     // ARC-DEV-135 (MIG13 S5): an interrupt of every run of the NPC at a level (0x424070, GS17; the first refusal stops the walk) with the end nodes of each run it ended. True: it
     // freed a run (or marked the stepped one done); Succeeded is the original's answer (no run, a no-interrupt goal left running and a run that ended all succeed; a refusal, or the
@@ -2083,8 +2086,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (id == Pc) return _scene.HeroCell();
         // ARC-AI-1309: an item an NPC's pickup goal walks to lies on a cell of the shown map (its own, or its junk pile's). ARC-TECHNOLOGY-1619: an object that is no critter (a trap's shooter) stands on its own tile.
-        return _npcs.TryGetValue(id, out var npc) ? Movers.CellOf(id, npc.Origin) : CompanionCell(id) ?? PickupCell(id) ?? _scene.ObjectFacts?.Invoke(id)?.Cell;
+        return _npcs.TryGetValue(id, out var npc) ? Movers.CellOf(id, npc.Origin) : CompanionCell(id) ?? LedOutCell(id) ?? PickupCell(id) ?? _scene.ObjectFacts?.Invoke(id)?.Cell;
     }
+
+    // ARC-COMBAT-4136: where a hero follower outside the companion group stands: where the host walked it, else the row it was taken out with.
+    private CellCoord? LedOutCell(string id) =>
+        !_ledOut.Contains(id) ? null : Movers.Of(id)?.Cell ?? (_ledOutRows.TryGetValue(id, out var row) ? Movers.CellOf(id, row.Origin) : null);
 
     /// <summary>ARC-WORLD-1158: where a critter of this host's map lies now (its body's cell for the Decay Dead Bodies event); null for another map or a critter the host does not hold.</summary>
     public CellCoord? BodyCell(SessionMapId map, string entity) => map.RuntimeMap == _scene.RuntimeMap && entity != Pc ? Tile(entity) : null;
@@ -2094,9 +2101,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (id == Pc) return false;
         // A map row or companion the host runs is told by its key; only an id that is none of those (and no created critter) can be an object of the scene, which the cast map answers at some cost.
-        if (Key(id) is { } key) return _scene.IsRemoved is { } one ? one(key) : _scene.Removed?.Invoke().Contains(key) == true;
-        return !id.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal) && _scene.ObjectFacts?.Invoke(id) is { } facts && (facts.Destroyed || facts.Off);
+        if (Key(id) is { } key) return RemovedKey(key);
+        var created = id.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal);
+        if (!created && _scene.ObjectFacts?.Invoke(id) is { } facts) return facts.Destroyed || facts.Off;
+        // ARC-AI-1369: an NPC or created critter the host does not hold (a window forgot it, or the session still holds a critter the host has not synced) is told by its row's key.
+        return _scene.Combat.RowKey(_scene.RuntimeMap, id) is { } row && RemovedKey(row);
     }
+
+    private bool RemovedKey(AreaObjectKey key) => _scene.IsRemoved is { } one ? one(key) : _scene.Removed?.Invoke().Contains(key) == true;
 
     /// <summary>ARC-AI-1636 (0x429450 and 0x4294F0 test the target's death only for a type 15 or 16): an object that is no critter is never dead; an id the host knows nothing of counts as dead, as before.</summary>
     public bool DeadCritter(string id) => Status(id) is { } status ? status.IsDead : _scene.ObjectFacts?.Invoke(id) is null;
@@ -4492,12 +4504,21 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ---- the hostility and morale world (IMoraleWorld) ----
 
     /// <summary>
-    /// ARC-AI-1317: whether the handle still names an object (<see cref="IHostilityWorld.Exists"/>): the hero always; an NPC of the shown map
-    /// until it is destroyed (<see cref="Gone"/>); a created critter until the session destroys it; any other object the host does not
-    /// hold (another map's) is kept, since only its own map can tell.
+    /// ARC-AI-1317, ARC-AI-1369: whether the handle still names an object (<see cref="IHostilityWorld.Exists"/>, the original's handle test, ledger VAG6): the hero always; an NPC or companion the host holds
+    /// until it is destroyed (<see cref="Gone"/>), and a forgotten NPC of the shown map by its row's key; a created critter while the session holds it on this map; an object the scene describes. A mobile
+    /// object (<c>oid:</c>) that the shown map's data, the host's NPCs, followers and led-out followers and the scene's object facts all do not name is an object of another map, which the original has freed (ledger NLD9): it does not exist. A static object of another
+    /// map (<c>sector:</c>) is kept: its pool slot is not read.
     /// </summary>
-    public bool Exists(string id) =>
-        id == Pc || !Gone(id) && !(id.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal) && _session.QueryCreatedObject(id) is null);
+    public bool Exists(string id)
+    {
+        if (id == Pc) return true;
+        var created = id.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal);
+        var made = created ? _session.QueryCreatedObject(id) : null;
+        if (created && made is null || Gone(id)) return false;
+        if (TryNpc(id, out _) || _ledOut.Contains(id)) return true;
+        if (created) return made!.Map.RuntimeMap == _scene.RuntimeMap;
+        return !id.StartsWith("oid:", StringComparison.Ordinal) || _scene.ObjectFacts?.Invoke(id) is not null || _scene.Combat.RowKey(_scene.RuntimeMap, id) is not null;
+    }
 
     // ARC-TECHNOLOGY-1619 (0x4A9650, 0x4AB990): an object that is no critter (a wall, a door, a container, a scenery, a trap object) as the hostility rules read it: its object flags and busted state; null for an id the scene names none for.
     private HostilityCritter? ObjectFound(string id) =>

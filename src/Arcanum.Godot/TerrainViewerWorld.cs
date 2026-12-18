@@ -439,6 +439,7 @@ public partial class TerrainViewerApp
         WorldObservation(() =>
         {
             _worldFocused = focused;
+            ResetPressGuard(); // ARC-INPUT-1400: a release may be lost with the focus
             if (!focused) { CancelPendingOrder("the window lost focus"); _orderKeyArmed = null; _gameMenuEscapeArmed = false; _optionsKeyArmed = false; _movieSkipKey = Key.None; CancelArmedLockpicks("the window lost focus"); }
             _worldReducer.FocusChanged(focused); QuarantineWorld(); RefreshReadyStatus();
             TraceWorldInput("NativeFocus:transition");
@@ -1063,6 +1064,7 @@ public partial class TerrainViewerApp
         // ARC-INPUT-1938: a left release clears the held flag at once (the frame poll is the backstop), whichever window took it.
         if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }) NoteLeftRelease();
         TraceMousePress(input, MousePressTrace.Stage.Input);
+        if (IsDuplicateMouseEvent(input)) { GetViewport().SetInputAsHandled(); return; } // ARC-INPUT-1400
         // ARC-UI-2071 (DH10): the release of the click that chose a dialog reply reaches the window the reply opened (Original).
         if (TrackReplyRelease(input)) { GetViewport().SetInputAsHandled(); return; }
         if (_worldInputTraceForSelfTest is not null) TraceWorldInput($"Callback:entry type={input.GetClass()}" + (input is InputEventKey tracedKey ? $" key={tracedKey.Keycode} pressed={tracedKey.Pressed} echo={tracedKey.Echo}" : ""));

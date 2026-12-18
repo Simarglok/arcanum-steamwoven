@@ -80,7 +80,7 @@ public partial class ViewerToolsApp
             Require(game.SelectRules(RuleMode.Steamwoven) != GameSessionDisposition.Rejected, "Steamwoven selected");
             var saved = SaveGame(GameSaveLibrary.AutoName, GameSaveLibrary.AutoDescription, null, "smoke ");
             Require(saved is not null && SaveLibrary.Latest()?.Name == saved && DeadHeroSave() == saved, "the new game saved and is the hero's own save: " + _quickSaveStatus);
-            _heroDeathForSelfTest = true;
+            _heroDeathForSelfTest = true; HeroDeathFadeSnap = null;
             await Frames(2);
             Require(_heroDeath.Stage == AreaDeathStage.Watching, "a living hero starts nothing");
             Require(game.Kill(game.Version, SessionLifeTarget.Hero).Disposition == GameSessionDisposition.Changed, "kill the hero");
@@ -105,7 +105,8 @@ public partial class ViewerToolsApp
             Require(_heroDeathPanel!.PictureSizeForSelfTest() == new Vector2I(800, 600) && _deathMusic is not null && slide is { Id: AreaHeroDeath.DefaultSlide },
                 $"the 800 × 600 death picture shows with the slides' music ({_heroDeathPanel!.PictureSizeForSelfTest()})");
             await Until(() => _heroDeath.Stage == AreaDeathStage.Asking, 4, "the slide faded in and the box asks");
-            Require(_heroDeathPanel!.Veil == 0, "clear after the fade in");
+            Require(HeroDeathFadeSnap is null, "the screen's fade and the death's timer agree: " + HeroDeathFadeSnap);
+            Require(_heroDeathPanel!.Veil == 0, $"clear after the fade in (veil {_heroDeathPanel!.Veil:R}, stage {_heroDeath.Stage})");
             var voice = _deathVoice is { } handle && _audio?.Volume(handle) is not null;
             // ARC-WORLD-120: the original's dialog box asks over the shown slide at once, with the hero's own save.
             Require(_heroDeath.Stage == AreaDeathStage.Asking && _heroDeathPanel.AsksInArt && _heroDeathPanel.PictureShown && _deathMusic is not null
@@ -114,6 +115,9 @@ public partial class ViewerToolsApp
             await Frames(2);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_DEATH_CAPTURE") is { Length: > 0 } capture)
                 GetViewport().GetTexture().GetImage().SavePng(capture);
+            // ARC-UI-4919: H over the death screen (the box asking over the slide) toggles HD and back; the screen stays at its stage.
+            await AssertHBothWaysOverAsync("death screen", () => _heroDeath.Stage == AreaDeathStage.Asking && _heroDeathPanel!.IsOpen,
+                () => $"{_heroDeath.Stage}|{_heroDeathPanel!.Veil}|{_heroDeathPanel.PictureShown}|{_heroDeath.OfferedSave}");
             var yes = _heroDeathPanel.ButtonCentreForSelfTest(true)!.Value;
             Require(_heroDeathPanel._dialog.ButtonFrameForSelfTest(true) == 0, "Yes idle");
             // ARC-UI-3902: no frame between the motion and what it lights (see BarSmokePointer).
@@ -128,6 +132,7 @@ public partial class ViewerToolsApp
             Require(!ReferenceEquals(game, loaded) && loaded.QueryHeroLife()?.Status.IsDead == false && !MainMenuOpen && !_heroDeathPanel.IsOpen && !WorldModal
                 && _readyMapName == start, "the save loaded with its living hero and play goes on: " + _quickSaveStatus);
 
+            Require(HeroDeathFadeSnap is null, "the screen's fade and the death's timer agreed to the end: " + HeroDeathFadeSnap);
             GD.Print("ARC-UI-026 native-smoke death PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Start = start, Waited = waited, Slides = slides.Detail, Slide = slide!.Image, slide.Voice, VoiceStarted = voice, Box = _dialogBoxContent?.Detail,
                 LoadedSave = saved, Revision = _areaSession!.Version.Revision }));

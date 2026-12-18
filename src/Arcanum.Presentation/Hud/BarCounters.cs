@@ -60,4 +60,15 @@ public static class BarCounterRules
         if (value < 0) return new(value == -1 ? '-' : '?', digits);
         return value.ToString("D" + digits, System.Globalization.CultureInfo.InvariantCulture);
     }
+
+    /// <summary>
+    /// ARC-UI-4193: the top bar's fate point counter, slot 2 of the table 0x5C63F8 at (190, 17, 24 × 12) in the 800 × 600 screen. The bar refresh 0x551160 and the load
+    /// 0x54A220 call the digit writer 0x54AD00 with the hero's stat 20 (fate points, read by 0x4B0490) and two digits (the `PUSH 2` under the getter's arguments is the
+    /// writer's third argument), so the text is C's <c>%02d</c>: 0 draws "00", 9 "09", 99 "99"; the stat is held at 0..100 by its setter, so 100 draws "100" (a longer number
+    /// is not cut). The writer has no zero test and fills the slot black first; it is not called without a hero.
+    /// </summary>
+    public static (int X, int Y, int Width, int Height) FateCounterRect { get; } = (190, 17, 24, 12);
+    public const int FateCounterDigits = 2, FateCounterMaximum = 100;
+
+    public static string FateCounterText(int points) => Text(Math.Clamp(points, 0, FateCounterMaximum), FateCounterDigits);
 }
