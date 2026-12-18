@@ -162,6 +162,26 @@ public sealed class AreaHeroRunsHostTests
     // ARC-DEV-290 (MIG14 S9a): the hero's walk saved in its step. The save writes it with its replan flag; the body's step under way is not saved, and the loaded walk plans again from wherever the loaded
     // hero stands. Here the hero stands on the cell the step left (the hard case: the step goal alone would find the hero behind its last step and end the walk); the cell the session wrote at the step's start
     // (its target) plans from there the same way.
+    // ARC-WORLD-4875 (run flag 0x80000 of 0x4305D0): the town travel's follow is a flag of the hero's walk run: set by the town route, absent on an ordinary walk, kept by a save, gone with the run.
+    [TestMethod]
+    public void TheTownTravelFollowIsAFlagOfTheWalkRunAndGoesWithIt()
+    {
+        using var f = new Fixture(ConversationSessionFixture.CreateWithHero());
+        Assert.IsFalse(f.Host.MarkTravelFollow(), "no walk run, nothing to mark");
+        f.Host.Walk(new CellCoord(105, 100), false);
+        Assert.IsFalse(f.Host.TravelFollowing, "an ordinary walk does not follow");
+        Assert.IsTrue(f.Host.MarkTravelFollow());
+        Assert.IsTrue(f.Host.TravelFollowing && AreaHeroRunsHost.TravelFollows(f.Session));
+        using var g = new Fixture(ConversationSessionFixture.SaveAndLoad(f.Session));
+        Assert.IsTrue(g.Host.TravelFollowing, "the loaded walk run keeps the follow");
+        Assert.IsTrue(g.Host.EndHeldWalk("test"));
+        Assert.IsFalse(g.Host.TravelFollowing, "the follow ends with the run");
+        f.Host.Walk(new CellCoord(105, 101), true);
+        f.Host.EndHeldWalk("test");
+        f.Host.Walk(new CellCoord(105, 102), false);
+        Assert.IsFalse(f.Host.TravelFollowing, "a new walk after the ended one starts without the flag");
+    }
+
     [TestMethod]
     public void AWalkSavedInItsStepPlansAgainFromTheSavedCellAfterTheLoadAndArrives()
     {

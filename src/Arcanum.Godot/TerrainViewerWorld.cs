@@ -560,7 +560,7 @@ public partial class TerrainViewerApp
                 .Any(raw => InputStateReducer.EffectiveTrigger(raw.LeftTrigger) > 0 || InputStateReducer.EffectiveTrigger(raw.RightTrigger) > 0);
             // Zoom-only is neither pan nor a neutral opportunity to arm Manual
             // return. Actor/pan behavior otherwise keeps the existing contract.
-            if (_camera!.TravelFollow && !HeroWalking) _camera.TravelFollow = false;
+            if (_camera!.TravelFollow && HeroRunsHost()?.TravelFollowing != true) _camera.TravelFollow = false; // ARC-WORLD-4875: the follow lives with the flagged walk run, so another run or the walk's end ends it
             if (actorActive || cameraActive || !triggerHeld)
                 _camera!.UpdateWorld(WorldAnchor, actor, pan, actorActive, cameraActive, WorldViewport);
             var drive = intents.Sum(intent => intent.ZoomDrive);
