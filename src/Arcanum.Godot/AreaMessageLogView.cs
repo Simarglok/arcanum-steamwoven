@@ -119,6 +119,12 @@ public partial class AreaMessageLogView : Control
         if (IsNodeReady()) Render();
     }
 
+    /// <summary>ARC-UI-4836 (as ARC-UI-4794): the release never comes after the window loses the focus; the press goes and the log is not paged.</summary>
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMWindowFocusOut) _pressed = null;
+    }
+
     private void AreaInput(Control area, InputEvent input)
     {
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } click) return;

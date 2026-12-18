@@ -502,7 +502,7 @@ PAPER_SLAB = "plate-schem-slab"        # the mottled stone of the button, bare
 SYMBOL_CORE = 0.5      # the symbolness from which a pixel belongs to the symbol's body
 SYMBOL_GROW = 2        # px of the sheet round the body that keep their soft edge
 INK_SHEET = "glyph-schem-arrows"       # left the left arrow, right the right arrow, dark ink on white
-INK_DARK = 70          # an original cell darker than this is ink of the dark state; both states take their colour from those cells
+INK_DARK = 70          # an original cell darker than this is ink of the dark state; those cells give the arrow its box
 # the generator copied a one-cell stair of the original at both arrow heads: along the head's slanting edge (x from, x to, a point of the edge, its slope; px of the sheet) the ink is cut to that line and the notch under it filled.
 # The lines are measured on one sheet, so only that file is accepted: a new generation needs new lines.
 INK_SHEET_SHA256 = "b5537d5ed85b421766ac6aabce41d434da0b89428275e14f418586f127e699ab"
@@ -511,6 +511,11 @@ INK_NOTCH = 80         # px: the deepest notch under the line that is filled
 # ARC-UI-4330: the arrow at rest is drawn darker than the original's ink cells (mean about (117, 82, 31) and (124, 90, 33)): over the schematic sheet's parchment tone A that mean reads
 # 2.1 to 2.4 : 1 and this colour 3.1 : 1 (WCAG, paper 167,149,111 round the arrow). Hover and pressed keep the original's dark ink.
 INK_REST = (100, 66, 24)
+# ARC-UI-4386: pointed at or pressed, the original's one-cell black stroke reads stronger than the thin outline: over tone A the outline in the original's mean dark-cell colour read 0.83 to 0.96 of the original's
+# contrast. The hot ink is black, grown by INK_HOT_GROW master px on every side and its alpha raised by INK_HOT_GAIN; the game captures at 2560 x 1440, 1920 x 1080 and 1024 x 768 then read at least the original's.
+INK_HOT = (0, 0, 0)
+INK_HOT_GROW = 0.4
+INK_HOT_GAIN = 1.25
 # ARC-UI-4330: the arrows' place, in units of the art's box. Fitted in the game: the arrow's rendered alpha against the original art's frame drawn in the same capture (the window view's pixel snap is common to both), normalised correlation of ink darkness over
 # pixel offsets with a parabolic refinement, idle, hover and pressed, at 2560 x 1440, 1920 x 1080 and 1024 x 768. The box-placed ink stood 0.8 to 0.9 above (left) and 0.33 left of and 0.2 above (right) the original's; after the shift the residuals are 0.1 and under
 # for the left arrow and 0.2 and under for the right one (the fit's noise between states is 0.1). The left arrow's tip touches the canvas edge, so its x stays.
@@ -765,17 +770,39 @@ def moved(image: Image, dx: float, dy: float, colour: tuple[int, int, int]) -> I
     return out
 
 
+def grown(image: Image, radius: float, gain: float, colour: tuple[int, int, int]) -> Image:
+    """The layer's ink `radius` px wider on every side (the largest alpha within that distance, linear between pixels), its alpha times `gain`, in the one `colour`. The canvas cuts what grows past it."""
+    w, h = image.w, image.h
+    ring = [(0.0, 0.0)] + [(r * math.cos(t * math.pi / 16), r * math.sin(t * math.pi / 16)) for r in (radius / 2, radius) for t in range(32)]
+
+    def alpha(x: int, y: int) -> float:
+        return image.data[(y * w + x) * 4 + 3] if 0 <= x < w and 0 <= y < h else 0.0
+
+    def sample(x: float, y: float) -> float:
+        ix, iy = math.floor(x), math.floor(y)
+        fx, fy = x - ix, y - iy
+        return (1 - fx) * (1 - fy) * alpha(ix, iy) + fx * (1 - fy) * alpha(ix + 1, iy) + (1 - fx) * fy * alpha(ix, iy + 1) + fx * fy * alpha(ix + 1, iy + 1)
+
+    out = Image.blank(w, h)
+    for y in range(h):
+        for x in range(w):
+            a = round(min(255.0, gain * max(sample(x + dx, y + dy) for dx, dy in ring)))
+            if a > 0:
+                out.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((*colour, a))
+    return out
+
+
 def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tuple[int, int, int] = INK_REST) -> dict[str, Image]:
-    """A page arrow as ink alone, an outline with alpha and no paper: one shape from the sheet in the place of the original's ink, in `rest` (INK_REST, ARC-UI-4330) in the idle state and dark when pointed at or pressed (the colour of the original's own dark ink cells)."""
-    idle, pressed = (read_frame(frames, b, b.frames[s]) for s in ("idle", "pressed"))
-    cells = [(x, y) for y in range(pressed.h) for x in range(pressed.w) if luminance(pressed.pixel(x, y)) < INK_DARK]
+    """A page arrow as ink alone, an outline with alpha and no paper: one shape from the sheet in the place of the original's ink, in `rest` (INK_REST, ARC-UI-4330) in the idle state, and black and a little wider when pointed at or pressed (ARC-UI-4386)."""
+    pressed = read_frame(frames, b, b.frames["pressed"])
     box = cells_box(pressed, lambda p: luminance(p) < INK_DARK)
     right = b.name == "schm_rarrow"
     cell = (trimmed(sheet, trim) if trim else sheet).crop(sheet.w - sheet.w // 2 if right else 0, 0, sheet.w // 2, sheet.h)
     parts = {}
-    for state, number in b.frames.items():
-        colour = rest if state == "idle" else mean_colour(read_frame(frames, b, number), cells)
-        parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = moved(placed(ink_alpha(cell, colour), box, b.units, b.master), *(INK_SHIFT[b.name][k] * b.master[k] / b.units[k] for k in (0, 1)), colour)
+    for state in b.frames:
+        colour = rest if state == "idle" else INK_HOT
+        ink = moved(placed(ink_alpha(cell, colour), box, b.units, b.master), *(INK_SHIFT[b.name][k] * b.master[k] / b.units[k] for k in (0, 1)), colour)
+        parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = ink if state == "idle" else grown(ink, INK_HOT_GROW, INK_HOT_GAIN, colour)
     parts[f"glyph.{b.name}"] = Image.blank(*b.master)
     return parts
 
