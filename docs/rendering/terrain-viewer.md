@@ -1655,9 +1655,12 @@ glyph without an entry, 254 against 199 on a black canvas at 1:1; the pixel chec
 
 - **Toggle.** `H` (no modifier; Cmd+H stays the system's) or the palette action **Visual Legacy/HD
   (H)** requests the other value than the **saved** HD value (ARC-UI-2221: not the other than the canvas profile, which can differ from it after a pack-problem
-  fallback to Legacy or under `ARC_VISUAL_PROFILE`; the first press changes the saved value even where the canvas has nothing to change). `H` acts on a fresh press while the world owns input; under the
-  palette or UI focus it is ignored and the HUD says so, and an open dialog or inventory window owns
-  every key (the switch itself is safe then too: the native smoke requests it during a dialog).
+  fallback to Legacy or under `ARC_VISUAL_PROFILE`; the first press changes the saved value even where the canvas has nothing to change). `H` acts on a fresh press in every interface (ARC-UI-4869, owner 2026-12-18): it is taken at the app's input entry
+  (`TerrainViewerApp._Input` → `RouteGlobalVisualKey`) before any window, screen or the world sees the key, so windows, menus, the
+  palette, dialog, barter, the death screen and the launcher all pass it. The one exception is an editable text field with focus (a
+  `LineEdit` or `TextEdit` outside a number box, the new-character name entry, the world map's note entry): there `H` is the letter.
+  Open windows stay open with their state and redraw in the new look; the native smoke presses `H` over each window and checks the
+  window state and the Session snapshot.
   A request during a pending switch toggles back to the active profile, which cancels the switch.
 - **Timed commit.** The active profile keeps drawing while the requested one is prepared for the
   visible set (decodes off the main thread, at most 64 uploads per submission). The switch commits

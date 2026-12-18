@@ -189,6 +189,7 @@ public partial class TerrainViewerApp
         }
         GD.Print($"ARC-UI-006 visual request via={via} target={target} outcome={outcome} generation={_canvas.VisualGeneration} active={_canvas.VisualProfile} saved={_visualNotice ?? "yes"}");
         BindVisualPalette();
+        if (_launcherPanel is not null) LauncherHdShow(); // ARC-UI-4869: the launcher's HD line follows an H press
         RefreshReadyStatus();
         return outcome;
     }
@@ -198,16 +199,32 @@ public partial class TerrainViewerApp
     private bool RouteVisualKey(WorldKeyDecision decision, WorldKeyModifiers modifiers)
     {
         if (decision.Key != WorldKey.H || modifiers != WorldKeyModifiers.None) return false;
+        if (TextFieldHasFocus()) return false; // ARC-UI-4869: the letter belongs to the field
         if (!decision.Pressed || decision.Echo) return true;
-        if (!_worldFocused || WorldModal || WorldUiFocus)
-        {
-            _visualKeyNotice = "H ignored: palette or UI focus owns input";
-            BindVisualPalette(); RefreshReadyStatus();
-            return true;
-        }
+        // ARC-UI-4869: H toggles in every interface; the app's input entry takes it first (RouteGlobalVisualKey), this is the chord path's backstop.
         RequestVisualToggle("key");
         return true;
     }
+
+    /// <summary>ARC-UI-4869: the one place H is taken, at the app's input entry before any window, screen or the world sees the key: a fresh press
+    /// with no modifier (Cmd+H stays the system's) toggles the visual profile whatever is open. The one exception is a text field with focus
+    /// (save or hero name, search, note, palette entry, report), where H is the letter. Returns true when the event was taken.</summary>
+    private protected bool RouteGlobalVisualKey(InputEvent input)
+    {
+        if (input is not InputEventKey key || _canvas is null) return false;
+        var code = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
+        if (code != Key.H || KeyModifiers(key) != WorldKeyModifiers.None) return false;
+        if (TextFieldHasFocus()) return false;
+        if (key.Pressed && !key.Echo) RequestVisualToggle("key");
+        GetViewport().SetInputAsHandled();
+        return true;
+    }
+
+    /// <summary>ARC-UI-4869: an editable text field owns the keyboard.</summary>
+    internal bool TextFieldHasFocus() => GetViewport().GuiGetFocusOwner() is LineEdit { Editable: true } edit && edit.GetParent() is not SpinBox // a number box takes digits only: H is no letter there
+        || GetViewport().GuiGetFocusOwner() is TextEdit { Editable: true }
+        || _mainMenu?.Creation is { TypingName: true } // the new-character name entry (a drawn field, typed through the menu's own keys)
+        || WorldMapOpen && _worldMapPanel is { EditingNote: true }; // the world map's note entry
 
     private void PaletteVisualToggle() => RequestVisualToggle("palette");
 
