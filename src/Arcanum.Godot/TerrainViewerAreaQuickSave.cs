@@ -204,7 +204,7 @@ public partial class TerrainViewerApp
     private protected AreaMainMenuTexts SaveMessageTexts() => MainMenuTexts(_arguments ?? _launchArguments!);
 
     /// <summary>ARC-DEV-168 (B35): a load's messages (<see cref="AreaSaveMessages"/>): its result, then for F8 the completion note.
-    /// A load that read hands the message window to the loaded session first, so the replaced session's entries go and the result stays.</summary>
+    /// A load that read hands the message window to the loaded session first, so the replaced session's entries go and the result stays; a failed one empties the window first only when <paramref name="emptyHistory"/> (a save that does not read, ARC-UI-4870), which also drops the running session's queued level-up entries.</summary>
     private void PostLoadMessages(bool loaded, AreaLoadMessageRoute route, bool emptyHistory = false)
     {
         if (route == AreaLoadMessageRoute.None) return;

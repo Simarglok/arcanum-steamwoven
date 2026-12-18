@@ -71,7 +71,7 @@ public static class AreaSaveMessages
     /// <summary>
     /// ARC-UI-4870 (ledger SL10, ML9): a save that does not read empties the message history before 5001 is posted (the original runs its
     /// interface reset on that path); an unsupported version posts 5001 at once with no reset. A missing
-    /// file, a viewer refusal (busy, placement, inventory or dialog state) and a successful read are no such failure: they keep the log.
+    /// file, a viewer refusal (busy, placement, inventory or dialog state), a decoded save the session restore rejects (the file read, so the original's does-not-read path is not reached) and a successful read are no such failure: they keep the log.
     /// </summary>
     public static bool LoadFailureEmptiesHistory(SaveSlotReadResult? read) => read is { Snapshot: null } && read.Failure switch
     {
