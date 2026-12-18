@@ -201,11 +201,12 @@ public partial class AreaHotkeyBarView : Control
         if (_ghost.Visible) FollowPointer();
     }
 
-    /// <summary>ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; the recent-action button's press goes, nothing is raised.
-    /// The slot's click arm is not drawn and the next left press clears it; an item drag in progress belongs to the app (<see cref="SetDrag"/>), not to this view.</summary>
+    /// <summary>ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; the recent-action button's press and the slot's click arm go, nothing is raised.
+    /// An item drag in progress belongs to the app (<see cref="SetDrag"/>), not to this view.</summary>
     public override void _Notification(int what)
     {
         if (what != NotificationWMWindowFocusOut) return;
+        _leftOnSlot = null;
         if (_recentHeld is null) return;
         _recentHeld = null;
         Render();

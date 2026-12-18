@@ -172,6 +172,10 @@ public static partial class TerrainViewerSelfTest
                 view._Notification(FocusOut);
                 Require(third == 0, $"{view.GetType().Name} raised nothing on the focus-out ({field})");
             }
+            SetField(hotkeys, "_leftOnSlot", 2);
+            hotkeys._Notification(FocusOut);
+            Require(GetField(hotkeys, "_leftOnSlot") is null, "the hotkey bar lets the slot press go");
+            Require(third == 0, "the slot press focus-out raised nothing");
             // The logbook holds a tab press and a page press; the combat HUD's end-turn button holds a bool that its release reads.
             layer.AddChild(logbook); layer.AddChild(combatHud);
             SetField(logbook, "_pressedTab", 1);
