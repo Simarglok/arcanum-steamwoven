@@ -64,6 +64,7 @@ public sealed class RenderThreadRestartTests
             RenderThreadRestart.Arguments(consumed, [], projectPath: null));
         CollectionAssert.AreEqual(new[] { "--log-file", "/l.txt", "--audio-driver", "Dummy" },
             RenderThreadRestart.Consumed(real, ["--print-fps", "--remote-debug"]), "reported ones are not doubled");
+        CollectionAssert.AreEqual(new[] { "--disable-vsync", "--max-fps", "30" }, RenderThreadRestart.Consumed(["--disable-vsync", "--max-fps", "30", "++", "--print-fps"], []), "stops at the user separators");
         Assert.AreEqual(0, RenderThreadRestart.Consumed(["--log-file"], []).Length, "a value option without a value is dropped");
     }
 

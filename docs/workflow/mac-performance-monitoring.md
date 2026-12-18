@@ -215,7 +215,7 @@ and, in another, the game:
 The same command works with the launcher's separate rendering thread setting on or off (ARC-DEV-3479). With it on (and not
 ignored, which on macOS Metal it is, [#4696](https://github.com/Simarglok/arcanum-steamwoven/issues/4696)) the game restarts
 once, and the restart carries over the engine options the engine consumes itself and does not report: `--remote-debug`,
-`--log-file`, `--audio-driver` and `--print-fps`. Checked 2026-12-18 from sources (`gl_compatibility`/`opengl3`, setting on): a
+`--log-file`, `--audio-driver`, `--max-fps`, `--print-fps`, `--disable-vsync`, `--gpu-profile` and `--verbose`. Checked 2026-12-18 from sources (`gl_compatibility`/`opengl3`, setting on): a
 test listener on 6007 accepted two connections, the first process and the restarted one, and the log line
 `ARC-RENDER-3420 restarting ... arguments=[...]` names `--remote-debug`. The game reads its own real command line
 (`sysctl KERN_PROCARGS2`) for this; a restart on another platform keeps only the options the engine reports.

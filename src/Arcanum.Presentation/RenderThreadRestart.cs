@@ -47,11 +47,12 @@ public static class RenderThreadRestart
     }
 
     /// <summary>ARC-DEV-3479: engine options the engine consumes itself and leaves out of the arguments it reports, so the restart must carry
-    /// them over: <c>--remote-debug</c>, <c>--log-file</c> and <c>--audio-driver</c> take a value, <c>--print-fps</c> none.
+    /// them over: <c>--remote-debug</c>, <c>--log-file</c>, <c>--audio-driver</c> and <c>--max-fps</c> take a value, the profiling flags <c>--print-fps</c>, <c>--disable-vsync</c>, <c>--gpu-profile</c> and <c>--verbose</c> none (checked in a headless probe: the engine reports none of them).
     /// (<c>--rendering-method</c>, <c>--rendering-driver</c> and <c>--path</c> are rebuilt by <see cref="Child"/>; <c>--headless</c> never restarts.)</summary>
     private static readonly IReadOnlyDictionary<string, bool> ConsumedOptions = new Dictionary<string, bool>
     {
-        ["--remote-debug"] = true, ["--log-file"] = true, ["--audio-driver"] = true, ["--print-fps"] = false,
+        ["--remote-debug"] = true, ["--log-file"] = true, ["--audio-driver"] = true, ["--max-fps"] = true,
+        ["--print-fps"] = false, ["--disable-vsync"] = false, ["--gpu-profile"] = false, ["--verbose"] = false,
     };
 
     /// <summary>The consumed engine options of this process's real command line <paramref name="processArguments"/> (the engine part, before
@@ -63,7 +64,7 @@ public static class RenderThreadRestart
         ArgumentNullException.ThrowIfNull(reported);
         var held = new HashSet<string>(reported);
         var found = new List<string>();
-        var list = processArguments.TakeWhile(argument => argument != "--").ToList();
+        var list = processArguments.TakeWhile(argument => argument is not ("--" or "++")).ToList();
         for (var i = 0; i < list.Count; i++)
         {
             if (!ConsumedOptions.TryGetValue(list[i], out var takesValue) || held.Contains(list[i])) continue;
