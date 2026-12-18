@@ -1,7 +1,6 @@
 """ARC-UI-2929: tests of sheet_backdrop.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/sheet_backdrop.py self-test` (private venv of schematic.py)."""
 import json
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
