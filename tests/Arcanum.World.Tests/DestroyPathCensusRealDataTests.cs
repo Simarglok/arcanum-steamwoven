@@ -155,7 +155,7 @@ public sealed class DestroyPathCensusRealDataTests
                 (13, 2159, 1), (13, 2240, 1), (14, 1720, 5), (14, 1808, 1), (14, 2167, 1), (14, 2391, 1), (14, 2519, 1), (NpcType, 1257, 1), (NpcType, 1807, 1), (NpcType, 2687, 4),
             },
             carriers.GroupBy(c => (c.Object.Type, c.Script)).OrderBy(g => g.Key.Type).ThenBy(g => g.Key.Script).Select(g => (g.Key.Type, g.Key.Script, g.Count())).ToArray());
-        // ARC-SCRIPT-2759 (DY2): the item carriers by type and place: weapon and armour and written held (by an NPC or a container), generic five loose on the main map and four held. Every one can be dropped and so decay.
+        // ARC-SCRIPT-2759 (IDD2): the item carriers by type and place: weapon and armour and written held (by an NPC or a container), generic five loose on the main map and four held. Every one can be dropped and so decay.
         CollectionAssert.AreEqual(new[] { (5, true, 1), (7, true, 3), (13, true, 2), (14, false, 5), (14, true, 4) },
             carriers.Where(c => c.Object.Type is >= FirstItemType and <= LastItemType).GroupBy(c => (c.Object.Type, Held: Field(c.Object, ParentField)?.Fingerprint is not null))
                 .OrderBy(g => g.Key.Type).ThenBy(g => g.Key.Held).Select(g => (g.Key.Type, g.Key.Held, g.Count())).ToArray());

@@ -84,7 +84,7 @@ public sealed partial class GameSessionOwner
             if (_revision == long.MaxValue) return GameEventHandlerOutcome.Refused;
             // ARC-WORLD-063: an item destroyed in a junk pile leaves it first, and with no container shown in the loot window the pile
             // dissolves when one item or none is left (0x43CCA0 → 0x467860 → 0x463540, ledger JP4, JP7): the one destroy does both.
-            // ARC-SCRIPT-2759 (ledger BS3g, ID3, DY1): the object destroy (0x43CCA0) runs the item's destroy point (2) first; an answer 0, or a run that did not
+            // ARC-SCRIPT-2759 (ledger BS3g, ID3, IDD1): the object destroy (0x43CCA0) runs the item's destroy point (2) first; an answer 0, or a run that did not
             // apply, keeps the item where it lies. The handler does nothing after the destroy and the fired event is gone (the original schedules no other), so a kept
             // item lies on with no decay event, as it does after a move that scheduled none (ID9). The point may itself have deleted the item (its nested destroy wrote the state).
             if (_itemDestroyGate is { } gate && !_durability.Destroyed.Contains(entity.Code))

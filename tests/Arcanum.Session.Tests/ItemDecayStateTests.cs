@@ -60,7 +60,7 @@ public sealed class ItemDecayStateTests
         Assert.AreEqual("apple", owner.QueryPcInventory().Single().Entity, "the apple the PC holds stays");
     }
 
-    // ARC-SCRIPT-2759 (ledger BS3g, DY1): the decay's destroy (0x43CCA0) runs the item's destroy point first; an answer 0 keeps the item lying, with no event left.
+    // ARC-SCRIPT-2759 (ledger BS3g, IDD1): the decay's destroy (0x43CCA0) runs the item's destroy point first; an answer 0 keeps the item lying, with no event left.
     [TestMethod]
     public void ADecayAsksTheDestroyPointAndAnAnswerOfZeroKeepsTheItemLying()
     {
