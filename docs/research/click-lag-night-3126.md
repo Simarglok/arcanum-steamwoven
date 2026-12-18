@@ -43,7 +43,7 @@ The issue text describes a 2-3 frame pipeline with a 16 ms poll (`HeroRequests.A
 starts the walk run (first step due 5 ms later, `FirstGoalStepDelayMs`); in the next frame `TickAreaClock` steps the table, and the
 nodes 3 (plan) -> 5 (step) run in one table step, because the step loop goes on until a node returns a delay; `ProcessWorld` of the
 same frame then begins the step on the hero's body. The 16 ms poll that applies, `ExecutorHeroWalkGoals.HeroRoutePollMs`, is only the wait of a step that finds the route
-still walking, not part of this path (`AreaHeroRunsHost.PollMs`, also 16, is unused). The hero's turn (goal 53) is the separate, faithful cost (GT228).
+still walking, not part of this path (`AreaHeroRunsHost.PollMs`, also 16, was unused and is removed, #4861). The hero's turn (goal 53) is the separate, faithful cost (GT228).
 
 Measured with the same scaffold on a later `origin/main` (bd7e2abfa) plus local spans (never pushed), release package, slot0014, night,
 one `--kind solo` run, 19 clicks with no turn. Medians in ms from the injected press (injected right after a frame, so it waits a whole
@@ -63,6 +63,44 @@ idle frame; a real press lands anywhere in it and waits half on average):
 - No rule change removes the wait; only the idle frame cap does (above 60 while the window is focused), which is a frame-pacing policy and
   an owner choice (idle load against latency). Not changed here. The rule path's 9 ms is a separate trim without rule changes ([#4861](https://github.com/Simarglok/arcanum-steamwoven/issues/4861)).
 - The base-latency part of #3126 is therefore measured and needs no code change; the owner's feel check in both looks remains the human gate.
+
+## The rule path's 9 ms, spans and trim (#4861)
+
+Measured as above (release package of `origin/main` 86186510d plus the local scaffold and finer temporary spans, never pushed; slot0014,
+night, one `--kind solo` run per row, 40 clicks with no turn, medians in ms). Two details differ from the table above: the scaffold's window
+cannot be focused from this session's shell, so the scaffold forces the focus flag (the spans inside the frame do not depend on it), and the
+span totals are a frame's own work, not the wait at the idle cap. Run to run the same row moved by about 0.5 ms (three runs before: ProcessWorld
+2.9-3.05, clock tick 1.75-2.15).
+
+What the frame is made of before the trim:
+
+| Part | ms |
+| --- | --- |
+| clock tick (`TickAreaClock`) | 1.75-2.15 |
+| of it the table's pass (`ProcessEvents`: every due event and run of the scene, not only the hero's) | 1.1 |
+| of it the hero's walk node: plan 0.1 (`RouteFollower.PlanWalk`), path to tiles ~0, first step given ~0, table bookkeeping | 0.4 |
+| `ProcessWorld` | 2.9-3.05 |
+| of it `PublishWorldSelection` (the moved hero and bodies handed to the canvas) | 1.1 (bodies 0.6, traits and moving 0.2, canvas ~0) |
+| of it the area status line (`RefreshReadyStatus`, rebuilt at the click because the idle refresh interval of 1 s falls to 0.1 s) | 0.8-0.9 |
+| of it the AI pass 0.3, companions 0.3, input and camera ~0.2 | 0.8 |
+
+So the 2.4 ms of the clock tick are not the route: planning is 0.1 ms and the first step costs nothing measurable; the rest is the table
+pass every frame pays. The route object allocation is below the clock's resolution (0.1 ms). In `ProcessWorld` one part is pure cost: the
+area status line is a long diagnostic text built from about thirty status functions (0.9 ms a build, built at every event-driven refresh and
+every 0.1 s while the hero is active, about four builds in the click's window), which only the diagnostic panel shows, and the panel is
+hidden by default.
+
+Trim: the area status line is not built while the panel is hidden in a non-automated run; the panel's opening rebuilds it
+(`TerrainDiagnosticHud.PanelOpened`). Automated runs and the self-test show the panel, so they build it as before. No rule, node order or
+test change.
+
+| Median over 40 clicks | before | after |
+| --- | --- | --- |
+| `ProcessWorld` of the click frame | 2.9-3.05 | 2.35 |
+| the whole frame from its start to the end of `ProcessWorld` | 5.0-5.5 | 4.55 |
+
+Nothing else in the path is pure cost: the remaining parts are the per-frame table pass, the canvas publication of the moved hero and the
+AI pass, which every frame pays. The clock tick was left as it is.
 
 ## Method
 
