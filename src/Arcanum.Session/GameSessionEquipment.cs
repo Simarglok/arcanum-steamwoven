@@ -322,11 +322,18 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         // ARC-SCRIPT-4286 (ledger BTO4, IU9, PI2): the unwear executors of the item (when it was worn) and of the occupant ran inside the move, each before its removal's point 25, even when the
         // insert check refused afterwards (the original has run both removals by then); the wear executor follows the move.
-        var unwears = new List<SessionItemTriggerResult>();
+        var unwears = new List<(string Entity, SessionItemTriggerResult Result)>();
         var result = EquipMove(expected, entity!, slot, item, artCheck, insertCheck, scripts, triggers, unwears);
-        if (unwears.Count > 0 && (result.Disposition != GameSessionDisposition.Changed || result.RolledBack)) return result with { ItemSpells = unwears.AsReadOnly(), Version = Version };
+        if (unwears.Count > 0 && (result.Disposition != GameSessionDisposition.Changed || result.RolledBack))
+        {
+            // A refused or rolled back swap has run the removals' executors; the original puts both items back worn with the wear executor (0x4CB7D0), so each that is worn again is fired again.
+            var again = unwears.Select(unwear => unwear.Result).ToList();
+            foreach (var (back, _) in unwears)
+                if (_equipment.SlotOf(back) is not null) again.Add(triggers!.Fire(ItemSpellTriggerRules.Wear, back, SessionEventKinds.PlayerEntity));
+            return result with { ItemSpells = again.AsReadOnly(), Version = Version };
+        }
         if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.RolledBack) return result;
-        var spells = new List<SessionItemTriggerResult>(unwears);
+        var spells = new List<SessionItemTriggerResult>(unwears.Select(unwear => unwear.Result));
         spells.Add(triggers.Fire(ItemSpellTriggerRules.Wear, entity!, SessionEventKinds.PlayerEntity));
         return result with { ItemSpells = spells.AsReadOnly(), Version = Version };
     }
@@ -343,7 +350,7 @@ public sealed partial class GameSessionOwner
     }
 
     private EquipmentMutationResult EquipMove(GameSessionVersion expected, string entity, EquipmentSlot slot, SessionWearableItem item,
-        SessionWearArtCheck artCheck, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts, ISessionItemTriggers? triggers, List<SessionItemTriggerResult> unwears)
+        SessionWearArtCheck artCheck, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts, ISessionItemTriggers? triggers, List<(string Entity, SessionItemTriggerResult Result)> unwears)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(artCheck);
@@ -400,8 +407,8 @@ public sealed partial class GameSessionOwner
         {
             if (_revision >= long.MaxValue - ExecutorRevisions) return RejectWear(GameSessionFailure.RevisionExhausted);
             var previousSlot = _equipment.SlotOf(entity);
-            if (previousSlot is not null) unwears.Add(triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, SessionEventKinds.PlayerEntity));
-            if (current is not null) unwears.Add(triggers.Withdraw(ItemSpellTriggerRules.Unwear, current.Entity, SessionEventKinds.PlayerEntity));
+            if (previousSlot is not null) unwears.Add((entity, triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, SessionEventKinds.PlayerEntity)));
+            if (current is not null) unwears.Add((current.Entity, triggers.Withdraw(ItemSpellTriggerRules.Unwear, current.Entity, SessionEventKinds.PlayerEntity)));
             ThrowIfDisposed();
             revision = _revision;
             if (_equipment.SlotOf(entity) != previousSlot || HeldKind(entity) is null || current is not null && (!_equipment.Worn.TryGetValue(slot, out var still) || still.Entity != current.Entity))
@@ -430,7 +437,7 @@ public sealed partial class GameSessionOwner
     // first (worn again when it was worn) and then the occupant, and their scripts run again (ledger IE6). A script never undoes a move and a run refused after lines applied keeps them (IAD4): the move stands and the result names the failure. The checks that
     // the original makes before any move were made by the caller.
     private EquipmentMutationResult EquipAtLine(string entity, EquipmentSlot slot, SessionWearableItem item, IReadOnlyList<int> points,
-        SessionWornItem? current, SessionInsertCheck insertCheck, ISessionItemScriptHost scripts, bool itemSpells, ISessionItemTriggers? triggers, List<SessionItemTriggerResult> unwears)
+        SessionWornItem? current, SessionInsertCheck insertCheck, ISessionItemScriptHost scripts, bool itemSpells, ISessionItemTriggers? triggers, List<(string Entity, SessionItemTriggerResult Result)> unwears)
     {
         if (_revision >= long.MaxValue - EquipmentMoveRevisions - (triggers is null ? 0 : 2 * ExecutorRevisions)) return RejectWear(GameSessionFailure.RevisionExhausted);
         var previous = _equipment.SlotOf(entity);
@@ -455,7 +462,7 @@ public sealed partial class GameSessionOwner
         // The item out of the slot it was worn in (a ring leaves with the points it was worn with), then the occupant out of the target slot.
         if (previous is { } leaving) { _equipment.Worn.Remove(leaving); Revise(); }
         // ARC-SCRIPT-4286 (ledger BTO4, PI2): the unwear executor of a worn item comes before its wield-off point 25.
-        if (triggers is not null && previousRecord is not null) { unwears.Add(triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, SessionEventKinds.PlayerEntity)); ThrowIfDisposed(); }
+        if (triggers is not null && previousRecord is not null) { unwears.Add((entity, triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, SessionEventKinds.PlayerEntity))); ThrowIfDisposed(); }
         RemovalRuns(runs, entity, previousRecord?.ScriptPoints ?? points, previousRecord is not null);
         if (!Held(entity))
         {
@@ -466,7 +473,7 @@ public sealed partial class GameSessionOwner
         {
             _equipment.Worn.Remove(slot);
             Revise();
-            if (triggers is not null && Held(current.Entity)) { unwears.Add(triggers.Withdraw(ItemSpellTriggerRules.Unwear, current.Entity, SessionEventKinds.PlayerEntity)); ThrowIfDisposed(); }
+            if (triggers is not null && Held(current.Entity)) { unwears.Add((current.Entity, triggers.Withdraw(ItemSpellTriggerRules.Unwear, current.Entity, SessionEventKinds.PlayerEntity))); ThrowIfDisposed(); }
             RemovalRuns(runs, current.Entity, current.ScriptPoints, worn: true);
             ThrowIfDisposed();
             if (!Held(entity))

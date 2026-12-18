@@ -35,7 +35,9 @@ public sealed partial class GameSessionOwner
         var result = DropHero(expected, entity, item, scripts, triggers, out var unwear);
         // ARC-SCRIPT-4286 (BTO4, PI2): the unwear executor ran inside the move, before points 25 and 28; a drop refused after it still reports what the executor did.
         if (unwear is not null && result.Disposition != GameSessionDisposition.Changed) return result with { ItemSpells = [unwear], Version = Version };
-        if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.Item is null || _durability.Destroyed.Contains(entity)) return result;
+        if (triggers is null || result.Disposition != GameSessionDisposition.Changed) return result;
+        // A line that destroyed the item or took it back leaves no removal's spell steps, but the executor's result is still reported.
+        if (result.Item is null || _durability.Destroyed.Contains(entity)) return unwear is null ? result : result with { ItemSpells = [unwear], Version = Version };
         var spells = new List<SessionItemTriggerResult>();
         if (unwear is not null) spells.Add(unwear);
         spells.Add(triggers.Remove(entity, SessionSpellCaster.Hero));

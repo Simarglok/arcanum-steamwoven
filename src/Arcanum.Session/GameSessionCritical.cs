@@ -262,6 +262,8 @@ public sealed partial class GameSessionOwner
 
         if (!DropCellFits(landed)) { Skip(SessionCriticalStepOutcome.HeroCellUnfit); return side; }
         // ARC-SCRIPT-4286 (ledger BTO4, PI2): the removal's unwear executor (0x4CBFC0) comes after the checks and before points 25 and 28; the caller's step says whether the item is still there after it.
+        // A session-added NPC item (no seed) skips below, before its removal: nothing has run for it yet.
+        if (beforeRemoval is not null && !hero && NpcItemSeed(side.Life.Entity!, item.Entity) is null) { Skip(SessionCriticalStepOutcome.NotSeedItem, landed); return side; }
         if (beforeRemoval is not null && !beforeRemoval()) { Skip(SessionCriticalStepOutcome.NoItem); return side; }
         if (hero)
         {
