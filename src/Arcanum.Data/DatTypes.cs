@@ -111,6 +111,8 @@ internal sealed class DatDirectory
     internal static string Key(string content, long length, long stamp, DatReaderOptions o) =>
         $"{content}|{length}|{stamp}|{o.MaxArchiveBytes}/{o.MaxIndexBytes}/{o.MaxEntryCount}/{o.MaxNameBytes}/{o.MaxTotalNameBytes}/{o.MaxStoredEntryBytes}/{o.MaxDecodedEntryBytes}";
 
+    internal static void Forget() { lock (Gate) { Slots.Clear(); Order.Clear(); } }
+
     internal static Slot Shared(string key)
     {
         lock (Gate)

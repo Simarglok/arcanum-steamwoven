@@ -186,7 +186,7 @@ public partial class ViewerToolsApp
         // reload's read counters (ReadReserved/ReadActual: 969790599 at the first load, 16567076 after) would differ; the memo starts empty here as well.
         static void ForgetResidentStores()
         {
-            AreaResidentFrames.Shared.Clear(); AreaResidentVisuals.Shared.Clear(); AreaResidentEditorRecords.Shared.Clear(); VerifiedFileMemo.Reset();
+            AreaResidentFrames.Shared.Clear(); AreaResidentVisuals.Shared.Clear(); AreaResidentEditorRecords.Shared.Clear(); Arcanum.Data.DatArchive.ForgetSharedDirectories(); VerifiedFileMemo.Reset();
         }
         ForgetResidentStores();
         var baselineSamples = await ManagedSamples();

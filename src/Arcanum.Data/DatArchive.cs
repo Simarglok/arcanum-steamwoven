@@ -65,6 +65,9 @@ public sealed class DatArchive : IDisposable
         catch { stream.Dispose(); throw; }
     }
 
+    /// <summary>Drops every shared directory, so the next open parses again (a smoke that compares a cold load with a reload; a host that changed what is mounted).</summary>
+    public static void ForgetSharedDirectories() => DatDirectory.Forget();
+
     /// <summary>The same for a stream whose whole content the caller has authenticated: <paramref name="contentKey"/> names that content
     /// (for instance its SHA-256 and role), and the limits are part of the key.</summary>
     internal static DatArchive OpenKnown(Stream stream, DatReaderOptions options, bool leaveOpen, string contentKey)
