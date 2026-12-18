@@ -1149,8 +1149,9 @@ def _enqueue(kind: str, label: str, command: Sequence[str], priority: int, timeo
         fcntl.flock(fd, fcntl.LOCK_EX)
         _write(fd, ticket)
         path = base / f"t-{seq:012d}.json"
-        blocked = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
+        blocked = signal.pthread_sigmask(signal.SIG_BLOCK, [])  # the old mask first: this call changes nothing
         try:
+            signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGNALS)
             os.rename(hidden, path)  # visible only once it is locked and complete
             if published is not None:
                 published()
@@ -1498,7 +1499,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     child: subprocess.Popen[bytes] | None = None
     over = False  # the command ended by itself, or its supervision already stopped its group
     stopped: list[int] = []
-    critical = [False]  # while starting or stopping the command a signal is only recorded, never raised
+    critical = [True]  # while starting or stopping the command a signal is only recorded, never raised
 
     def stop(number: int, _frame: object) -> None:
         stopped.append(number)  # the command is signalled by _stop_group only, after the stop is in the ticket
@@ -1519,6 +1520,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             signal.signal(number, signal.SIG_DFL if handler is None else handler)
 
     try:
+        critical[0] = False  # the ticket does not exist yet: a stop ends the wrapper at once
+        if stopped:  # one that was only recorded while the handlers were installed
+            raise KeyboardInterrupt
         fd, path, ticket = _enqueue(kind, label, command, priority, minutes, seconds, ticket_is_visible)
     except KeyboardInterrupt:  # a stop before the ticket existed: nothing to give up
         _release_queue_lock()
@@ -1609,6 +1613,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         if not stopped:
             raise
         exit_code = 128 + stopped[0]  # a call that failed after a stop was recorded: the stop is the result
+        if child is not None and not over:
+            _stop_group(child, mark)
     finally:
         critical[0] = True
         # ARC-DEV-4079: before the place is given up, a group whose owner in this run ended without stopping it
@@ -1636,15 +1642,17 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             entry["memory"] = memory.describe()
         if slept is not None:
             entry["sleep"] = slept
-        _history(entry)
-        if log is not None:
-            run_log.touch_log(log)  # while the ticket still protects it (ARC-DEV-3818)
         try:
-            path.unlink()
-        except FileNotFoundError:
-            pass
-        os.close(fd)
-        restore()  # last: until here a stop is only recorded
+            _history(entry)
+            if log is not None:
+                run_log.touch_log(log)  # while the ticket still protects it (ARC-DEV-3818)
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                pass
+            os.close(fd)
+        finally:
+            restore()  # last, and whatever went wrong above: until here a stop is only recorded
         if stopped:
             exit_code = 128 + stopped[0]
     if log is not None and ticket.get("startedAt"):

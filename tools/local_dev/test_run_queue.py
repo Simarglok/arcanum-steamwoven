@@ -1806,7 +1806,7 @@ class QueueRunTests(unittest.TestCase):
             deadline = time.monotonic() + HANG_GUARD_SECONDS
             while getattr(signal.getsignal(signal.SIGTERM), "__name__", "") != "stop" and time.monotonic() < deadline:
                 release.wait(0.001)
-            os.kill(os.getpid(), signal.SIGTERM)
+            signal.pthread_kill(threading.main_thread().ident, signal.SIGTERM)  # the thread that waits in flock
 
         signaller = threading.Thread(target=send_when_installed)
         originals = self.handlers()
@@ -1831,6 +1831,23 @@ class QueueRunTests(unittest.TestCase):
         with self.assertRaises(OSError):
             run_queue.run("window", [sys.executable, "-c", "pass"], quiet=True, log_sink=sink)
         self.assertEqual((self.handlers(), self.runs()), (originals, []))
+
+    def test_a_stop_recorded_before_a_failing_supervision_ends_the_command(self) -> None:  # ARC-DEV-3762
+        pidfile = self.root / "child.pid"
+        code_text = f"import os,time; open({str(pidfile)!r}, 'w').write(str(os.getpid())); time.sleep(600)"
+
+        def failing(*_args, **_kwargs) -> int:
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
+            while not (pidfile.exists() and pidfile.read_text()) and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            signal.raise_signal(signal.SIGHUP)  # recorded only: the command is started
+            raise OSError("supervision failed")
+
+        with patch.object(run_queue, "_supervise", failing):
+            code = run_queue.run("window", [sys.executable, "-c", code_text])
+        self.assertEqual((code, self.runs()), (128 + signal.SIGHUP, []))
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(pidfile.read_text()), 0)  # its group was stopped, not left running
 
     def test_a_failing_enqueue_restores_the_handlers(self) -> None:  # ARC-DEV-3762
         originals = self.handlers()
