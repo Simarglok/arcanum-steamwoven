@@ -140,6 +140,8 @@ public enum GoalRunFlags
     NearOccupied = 0x4000,
     /// <summary>0x8000: the run was killed (GS21): its end nodes do nothing.</summary>
     Killed = 0x8000,
+    /// <summary>0x80000 (ARC-WORLD-4875, 0x4305D0): the hero's walk is a town-map route travel; the view follows it by jumps. Set only by the town travel (0x5618B0 through 0x436D20); the run carries it into a save.</summary>
+    TravelFollow = 0x80000,
 }
 
 /// <summary>The run's path-block flags (+0xC00).</summary>

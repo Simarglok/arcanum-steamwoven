@@ -310,6 +310,17 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// <summary>The hero's walk run on the table now, or null.</summary>
     public GoalRun? WalkRun => _session.QueryGoals().RunsOf(Hero).FirstOrDefault(IsHeroWalk);
 
+    /// <summary>ARC-WORLD-4875 (0x4305D0, run flag 0x80000): whether the hero's walk run is a town-map route travel, whose view follow the run carries (a save keeps it).</summary>
+    public bool TravelFollowing => TravelFollows(_session);
+
+    /// <summary>ARC-WORLD-4875: the same answer read from a session's table, without a host (a loaded session has none yet).</summary>
+    public static bool TravelFollows(GameSessionOwner session) =>
+        session.QueryGoals().RunsOf(Hero).FirstOrDefault(IsHeroWalk) is { } run && (run.Flags & GoalRunFlags.TravelFollow) != 0;
+
+    /// <summary>ARC-WORLD-4875 (0x5618B0 through 0x436D20): marks the hero's walk run as a town-map route travel (run flag 0x80000). False without a walk run.</summary>
+    public bool MarkTravelFollow() =>
+        WalkRun is { } run && (_session.TurnOnRunFlags(run.Handle, GoalRunFlags.TravelFollow) == SessionGoalFailure.None);
+
     /// <summary>The destination the hero's walk run goes to, or null without one.</summary>
     public CellCoord? WalkDestination => WalkRun?.Bottom.Tile;
 

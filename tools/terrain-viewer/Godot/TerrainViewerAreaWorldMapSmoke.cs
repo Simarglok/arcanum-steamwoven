@@ -58,6 +58,7 @@ public partial class ViewerToolsApp
             if (!DebugMode && artLook is not null && PcTownMapNumber() > 0)
             {
                 await RunWorldMapTownSmokeAsync(data);
+                session = _areaSession!; // ARC-WORLD-4875: the town travel check quick-loads, so the session is a new one
                 _worldMapTownGateOffForSmoke = true;
             }
             else GD.Print($"ARC-UI-084 native-smoke worldmap-town SKIP (debugMode={DebugMode}, art {(artLook is null ? "not read" : "read")}, town map {PcTownMapNumber()})");
@@ -860,6 +861,15 @@ public partial class ViewerToolsApp
         Require(click == HeroRequestOutcome.Done, $"the click to a neighbouring tile changes the walk: {click}");
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // one frame: the per-frame check of the world loop runs
         Require(HeroWalking && _camera is { TravelFollow: true }, "a click during town travel keeps the follow while the hero walks");
+        // ARC-WORLD-4875: the follow is a flag of the hero's walk run (0x80000), so a quick save made mid-route and loaded again restores it with the run.
+        Require(HeroRunsHost()?.TravelFollowing == true, "the town travel's walk run carries the follow flag");
+        _camera!.TravelFollow = false; // the loaded view must take it from the run, not keep the camera's old value
+        var sessionBefore = _areaSession;
+        QuickSave();
+        QuickLoad();
+        for (var frame = 0; frame < 4 && ReferenceEquals(_areaSession, sessionBefore); frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Require(!ReferenceEquals(_areaSession, sessionBefore), "the quick load gave a new session");
+        Require(HeroRunsHost()?.TravelFollowing == true && _camera is { TravelFollow: true }, "a quick load made mid-route restores the travel follow with the run");
         // The walk the check started must not outlive it (the journey checks that follow expect a standing hero).
         HeroRunsHost()?.EndHeldWalk("ARC-DEV-322 smoke");
         Require(HeroRunsHost()?.WalkRun is null, "the interrupt ended the whole route run");
