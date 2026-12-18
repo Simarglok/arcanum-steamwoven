@@ -304,6 +304,17 @@ public partial class ViewerToolsApp
             await Start(true);
             Require(HdLines().SequenceEqual(["HD: Off", "HD pack: Auto"]) && _launcherPanel.HdEnabledForSelfTest() && Lines()[11] == "World zoom: hidden",
                 "the HD lines default to Off, Auto and the world zoom row is hidden while HD is Off (an old visual profile line alone does not turn HD on): " + string.Join(" | ", HdLines()) + " | " + Lines()[11]);
+            // ARC-UI-4919: H over the launcher screen toggles HD (the HD line follows, the saved value moves), the screen stays open and its other lines keep their text; H again comes back.
+            {
+                var open = Lines()[..8]; var generation = _canvas!.VisualGeneration;
+                PressH();
+                Require(_launcherPanel.IsOpen && _canvas.VisualGeneration == generation + 1 && _gameSettings.HdInterface && HdLines()[0] == "HD: On" && Lines()[..8].SequenceEqual(open),
+                    "H over the launcher turned HD On, kept it open and its lines: " + string.Join(" | ", Lines()));
+                PressH();
+                Require(_launcherPanel.IsOpen && _canvas.VisualGeneration == generation + 2 && !_gameSettings.HdInterface && HdLines()[0] == "HD: Off" && Lines()[..8].SequenceEqual(open),
+                    "the second H over the launcher came back: " + string.Join(" | ", Lines()));
+                GD.Print("ARC-UI-4919 H over the launcher: toggled both ways, open, lines unchanged");
+            }
             Require(Lines().Length == 16 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
             Require(Lines()[15] == "HD text font: hidden", "the HD text font row is hidden while HD is Off: " + Lines()[15]);
