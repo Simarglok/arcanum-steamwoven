@@ -38,7 +38,9 @@ public partial class AreaSaveListPanel : CanvasLayer
     internal AreaDialogBoxView _dialog = null!;
     private AreaTextFonts? _fonts;
     private static readonly (byte R, byte G, byte B) NoticeColour = (255, 153, 102);
-    private const int BoxLeft = 208, BoxTop = AreaSaveListArtLayout.BottomStripTop + 49, BoxWidth = 384, BoxHeight = AreaSaveListArtLayout.ScreenHeight - BoxTop - 3;
+    // ARC-UI-4926: the text starts TextInset px below the frame's top edge, and the fallback Yes/No row ends RowInset px above its bottom edge.
+    private const int TextInset = 9, RowInset = 14;
+    private const int BoxLeft = 208, BoxTop = AreaSaveListArtLayout.BottomStripTop + 49 + TextInset, BoxWidth = 384, BoxHeight = AreaSaveListArtLayout.ScreenHeight - BoxTop - 3;
     private HBoxContainer _buttons = null!;
     private Control _body = null!;
     private Control _contents = null!;
@@ -196,9 +198,9 @@ public partial class AreaSaveListPanel : CanvasLayer
     /// <summary>ARC-UI-2968: the original's dialog box art for the overwrite and delete questions; without it the question is a line of the box and the keys answer.</summary>
     public void SetDialogArt(AreaDialogBoxArt art) => _dialog.SetArt(art);
 
-    /// <summary>ARC-UI-3137 (smoke): the Yes/No row's screen rectangle when shown, the panel's, and the bottom edge of the question text drawn in the box.</summary>
-    internal (Rect2? Row, Rect2 Panel, float TextBottom) QuestionLayoutForSelfTest() =>
-        (_question.IsVisibleInTree() ? _question.GetGlobalRect() : null, _panel.GetGlobalRect(), _noticeArt.GetGlobalRect().Position.Y + _noticeArt.Size.Y);
+    /// <summary>ARC-UI-3137 (smoke): the Yes/No row's screen rectangle when shown, the panel's, the bottom and top edges of the question text drawn in the box.</summary>
+    internal (Rect2? Row, Rect2 Panel, float TextBottom, float TextTop) QuestionLayoutForSelfTest() =>
+        (_question.IsVisibleInTree() ? _question.GetGlobalRect() : null, _panel.GetGlobalRect(), _noticeArt.GetGlobalRect().Position.Y + _noticeArt.Size.Y, _noticeArt.GetGlobalRect().Position.Y);
 
     /// <summary>ARC-UI-3137: a module switch whose game folder has no dialog art drops the previous module's art.</summary>
     public void ClearDialogArt() => _dialog.ClearArt();
@@ -296,7 +298,7 @@ public partial class AreaSaveListPanel : CanvasLayer
         if (!art) _art.CloseView();
         foreach (var control in new Control[] { _header, _body, _buttons, _hint }) control.Visible = !art;
         _panelStyle.BgColor = art ? new Color(0, 0, 0, 0) : new Color(232 / 255f, 222 / 255f, 196 / 255f, .97f);
-        (_panelStyle.ContentMarginLeft, _panelStyle.ContentMarginRight, _panelStyle.ContentMarginTop, _panelStyle.ContentMarginBottom) = art ? (14, 14, 6, 4) : (16, 16, 12, 12);
+        (_panelStyle.ContentMarginLeft, _panelStyle.ContentMarginRight, _panelStyle.ContentMarginTop, _panelStyle.ContentMarginBottom) = art ? (14, 14, 6, RowInset) : (16, 16, 12, 12);
         _panel.ClipContents = art;
         _contents.MouseFilter = art ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Pass;
         _notice.Visible = !art;
