@@ -37,6 +37,7 @@ public partial class TerrainViewerApp
     {
         // ARC-WORLD-051: the portals are bound with the same session and grid.
         BindAreaPortals();
+        NoteFallenCompanions();
         CompanionBodies.Unbind(); ForgetWornCompanions(); _unreadVisitors = [];
         CancelPendingOrder("the companions were rebuilt");
         RefreshFollowerPortraits();
@@ -52,6 +53,7 @@ public partial class TerrainViewerApp
             grid.Timing is null ? null : GaitTiming.HumanFixed,
             // ARC-SCRIPT-4131: a dead or destroyed NPC of another window of the shown map number is no companion, its list is attached again all the same (first, so the companions' windows are read last).
             () => _inventoryHost?.AttachFallenWindowHolders(session, CurrentAreaMap));
+        NoteLivingCompanions();
         if (_readyMapName is not null) AdoptVisitorFrames(group);
         foreach (var skipped in group.Skipped) GD.Print("ARC-WORLD-016 companion skipped " + skipped);
         // ARC-WORLD-047: a waiting follower whose map data this run can read now gets the level steps it missed.
@@ -60,6 +62,31 @@ public partial class TerrainViewerApp
         GD.Print("ARC-WORLD-016 companions bound " + System.Text.Json.JsonSerializer.Serialize(group.Companions.Select(c => new {
             c.Speaker.ScriptId, Standing = c.Standing.ToString(), Cell = grid.Chart.ToWorld(c.Grid.State.CommittedCell), Visiting = c.Template.Home.RuntimeMap != CurrentAreaMap }).ToArray())
             + " map=" + CurrentAreaMap + " absent=" + group.Absent.Count);
+    }
+
+    // ARC-SCRIPT-4924: the companions of the group that were alive when it was last built or left (a visitor body of one of them that appears now died in view and falls; any other lies at once).
+    private protected readonly HashSet<string> _livingBeforeRebind = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// ARC-SCRIPT-4924 (CW11, CW14): before the group is built again, the dead companions of the old one are recorded on the cell they died on (the group no longer holds them afterwards), and the living ones
+    /// are remembered, so a body that appears for one of them afterwards falls and one that was dead already lies.
+    /// </summary>
+    private void NoteFallenCompanions()
+    {
+        if (_areaCompanions is not { } group || _areaSession is not { } session) return;
+        NoteLivingCompanions();
+        var failure = group.RecordFallen(session, c => CompanionFallen(session, c));
+        if (failure != GameSessionFailure.None) GD.Print($"ARC-SCRIPT-4924 fallen companion cells not recorded failure={failure}");
+    }
+
+    private bool CompanionFallen(GameSessionOwner session, AreaCompanion c) =>
+        _combatHost?.Build(session, c.Entity).Combat is { } combat && session.QueryLife(combat.Target).View is { } life && life.Status.IsDead;
+
+    /// <summary>ARC-SCRIPT-4924: the living companions of the group as it stands are remembered (after a group is bound, and when a map and session are first shown).</summary>
+    private protected void NoteLivingCompanions()
+    {
+        if (_areaCompanions is not { } group || _areaSession is not { } session) return;
+        foreach (var companion in group.Companions) if (!CompanionFallen(session, companion)) _livingBeforeRebind.Add(companion.Entity);
     }
 
     private void UnbindAreaCompanions()
