@@ -177,9 +177,6 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// <summary>ARC-DEV-189: the milliseconds between the steps of a knock-down or a get-up run waiting for the viewer's animation.</summary>
     public const int DownStepMs = 50;
 
-    /// <summary>The wait of a step that found the route still walking: a frame (the host's steps are one a frame).</summary>
-    public const long PollMs = 16;
-
     private readonly GameSessionOwner _session;
     private readonly IAreaHeroRunsViewer _viewer;
     private readonly StartPorts _ports;
