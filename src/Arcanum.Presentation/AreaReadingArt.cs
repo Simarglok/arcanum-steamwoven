@@ -133,11 +133,11 @@ public static class AreaReadingFlow
 
     // ARC-UI-4283: breaks are the original's (original glyph metrics), as the premade browser's.
     private static (int Advance, int Width) BreakMetrics(AreaArtFont font, char character) =>
-        character == '\t' ? (AreaPremadeBrowserArtLayout.TabAdvance * AreaArtGlyph.Fine, 0) : font.Glyph(character, true) is { } glyph ? (glyph.AdvanceU, glyph.WidthU) : (0, 0);
+        character == '\t' ? (font.TabAdvanceU, font.TabWidthU) : font.Glyph(character, true) is { } glyph ? (glyph.AdvanceU, glyph.WidthU) : (0, 0);
 
-    // PROJECT (as the premade browser's, MW26): a tab byte advances 20 with no width; a character without a glyph is skipped.
+    // MW26 (ARC-UI-3493): a tab advances the last frame's centre x plus 20 and draws nothing; a character without a glyph is skipped (PROJECT).
     private static (int Advance, int Width) Metrics(AreaArtFont font, char character) =>
-        character == '\t' ? (AreaPremadeBrowserArtLayout.TabAdvance * AreaArtGlyph.Fine, 0) : font.Glyph(character) is { } glyph ? (glyph.AdvanceU, glyph.WidthU) : (0, 0);
+        character == '\t' ? (font.TabAdvanceU, font.TabWidthU) : font.Glyph(character) is { } glyph ? (glyph.AdvanceU, glyph.WidthU) : (0, 0);
 
     /// <summary>0x535390 with a width: the height of the text broken at <paramref name="width"/>, its lines at the font's line height; a text that ends in a line feed counts one more (empty) line;
     /// an empty text, a font with no line height or a word wider than the width gives 0.</summary>
@@ -178,7 +178,7 @@ public static class AreaReadingFlow
             var x = 0;
             for (var i = start; i <= end && i < text.Length; i++)
             {
-                if (text[i] == '\t') { x += AreaPremadeBrowserArtLayout.TabAdvance * AreaArtGlyph.Fine; continue; }
+                if (text[i] == '\t') { x += font.TabAdvanceU; continue; }
                 if (font.Glyph(text[i]) is not { } glyph) continue;
                 fine.Add((x, glyph));
                 x += glyph.AdvanceU;
