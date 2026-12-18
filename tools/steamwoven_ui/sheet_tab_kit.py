@@ -69,6 +69,7 @@ ORIGINAL_CENTRE = (19.82, 19.76)   # the original's dome centre in its 39 x 39 p
 RIM_POLAR_FROM, RIM_POLAR_STEP, RIM_POLAR_BINS = 16.0, 0.25, 12     # units: 0.25 unit bins from 16.0 to 19.0 about the dome's centre
 RIM_POLAR_SECTORS = 24          # sectors of 15 degrees, the first from the left (as `POLAR_SECTORS`)
 RIM_POLAR_GAIN_FROM, RIM_POLAR_GAIN_FULL = 16.0, 16.5   # units: the gain is 1 inside and full from here (the plates hold no symbol; the original's key of tab 34 reaches 16.4 at the right, so the three tabs' bins are combined by their median)
+RIM_POLAR_BOOST = 1.07          # the lit ridge's own luma over the table's mean (bins of 0.25 unit by 15 degrees): the render's scaling takes 5 to 10 % off its peak (the upper left read 147 against 155 at 2560 x 1440 and 135 against 144 at 1024 x 768 with the table as it is); the boost fades in between 60 and 120 luma, so the dim sectors keep the table
 RIM_POLAR_PASSES = 2            # the gain is smoothed and interpolated, so one pass leaves a tenth of the goal's step; a second one closes most of it
 RIM_POLAR_CLAMP = (0.3, 3.0)    # the scale of a pixel's colour by the rim match
 CUT_RADIUS_SHIFTED = 68.3       # master px (19.3 units): the cut of a plate that is moved (ARC-UI-4944 A) stays beyond the ring's opening (18.6 units) on every side after the move of up to 0.3 unit
@@ -257,6 +258,7 @@ def match_rim_polar(plate: pngio.Image, goal: list[list[float]]) -> pngio.Image:
 
 
 def _rim_pass(plate: pngio.Image, goal: list[list[float]]) -> pngio.Image:
+    goal = [[g * (1.0 + (RIM_POLAR_BOOST - 1.0) * max(0.0, min(1.0, (g - 60.0) / 60.0))) if g > 0 else g for g in row] for row in goal]
     have = plate_rim_table(plate)
     gain = [[min(RIM_POLAR_CLAMP[1], max(RIM_POLAR_CLAMP[0], goal[k][j] / have[k][j])) if goal[k][j] > 0 and have[k][j] > 0.5 else 1.0 for j in range(RIM_POLAR_SECTORS)] for k in range(RIM_POLAR_BINS)]
     gain = [[(row[(j - 1) % RIM_POLAR_SECTORS] + 2 * row[j] + row[(j + 1) % RIM_POLAR_SECTORS]) / 4.0 for j in range(RIM_POLAR_SECTORS)] for row in gain]
