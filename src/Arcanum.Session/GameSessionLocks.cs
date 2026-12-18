@@ -94,22 +94,44 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// The open attempt for the object (ledger LK7, LK8) with its current flags at the session's hour, as the player asks it unless
     /// <paramref name="walker"/> says otherwise (ARC-AI-4169: <see cref="OpenAttemptWalker.FreeNpc"/> passes every portal that is not
-    /// always locked, and the party's keys are not its own; an always locked one it would open with a key of its own, which is not read).
+    /// always locked, and the party's keys are not its own; ARC-AI-4171: an always locked one it opens with a key of its own, see <paramref name="walkerEntity"/>).
     /// <paramref name="scriptRefused"/> is the host's result of the object's unlock script (SAP 3); <paramref name="leaving"/>
     /// whether a portal step leaves a building as both of the original's attempts see it (ledger LV5). ARC-WORLD-123: the party's keys
     /// are the hero's key list (<see cref="QueryHeroKeys"/>, ledger LK9); a key item the original's PC carries loose and the keys of
-    /// followers are not modelled.
+    /// followers are not modelled. ARC-AI-4171 (ledger LK9, KY5): a free NPC's keys are the key items in the lists of its holder (its NPC
+    /// leader, else itself) and that holder's follower tree; <paramref name="walkerEntity"/> names the walker for it (null reads none).
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x463370, Arcanum.Simulation.OriginalFunctionScope.Partial)]
     public OpenAttempt AttemptOpen(SessionOpenable openable, SessionOpenableBaseline baseline, bool scriptRefused, bool leaving = false,
-        OpenAttemptWalker walker = OpenAttemptWalker.Player)
+        OpenAttemptWalker walker = OpenAttemptWalker.Player, string? walkerEntity = null)
     {
         ThrowIfDisposed();
         if (!ValidOpenable(openable, baseline)) throw new ArgumentException("Invalid openable object or baseline.", nameof(openable));
         var (flags, _) = Current(openable, baseline);
-        var keys = walker == OpenAttemptWalker.Player && HeroHoldsKeyRing ? _story.HeroKeys.ToArray() : Array.Empty<int>();
+        var keys = walker == OpenAttemptWalker.Player && HeroHoldsKeyRing ? _story.HeroKeys.ToArray()
+            : walker == OpenAttemptWalker.FreeNpc && walkerEntity is not null && (flags & LockRules.AlwaysLockedBit) != 0 && baseline.LockKey != 0 ? FreeNpcKeys(walkerEntity, baseline.LockKey) : Array.Empty<int>();
         return LockRules.Attempt(new(baseline.Kind, flags, _clock.QueryClockSnapshot().Hour, walker, scriptRefused,
             baseline.LockKey, keys, leaving, baseline.JunkPile));
+    }
+
+    // ARC-AI-4171 (LK9): the holder is the walker's direct leader, else the walker; the keys are the key items of its list and of every follower of its tree (key rings are not listed).
+    // The answer is the first key that fits the lock (a lock key of 0 never fits, so the caller skips it); none allocates nothing for a walker with no list.
+    private int[] FreeNpcKeys(string walker, int lockKey)
+    {
+        if (!SessionValidation.Entity(walker)) return Array.Empty<int>();
+        var holder = LeaderOf(walker) ?? walker;
+        if (FitsIn(holder, lockKey) is { } own) return [own];
+        foreach (var who in FollowerTreeOf(holder))
+            if (FitsIn(who, lockKey) is { } key) return [key];
+        return Array.Empty<int>();
+    }
+
+    private int? FitsIn(string holder, int lockKey)
+    {
+        if (QueryHolderItems(holder) is not { } items) return null;
+        foreach (var item in items)
+            if (item.Facts.Kind.Type == SessionItemType.Key && item.Facts.KeyId is { } key && LockRules.KeyFits(lockKey, key)) return key;
+        return null;
     }
 
     /// <summary>The ART id's frame bits (14..18) hold 0..31.</summary>
