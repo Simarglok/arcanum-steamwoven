@@ -209,6 +209,17 @@ public sealed class AreaInventoryTests
     }
 
     [TestMethod]
+    public void A_listed_item_without_the_inventory_flag_is_an_item_of_its_holder()
+    {
+        // ARC-DATA-4019: installed main map, an armour listed by an NPC with its parent set and OF_INVENTORY clear; the original's load never tests the flag.
+        var inventory = Read(With(1, Item(11, 2, Armor, 1, 2804, flags: 0)));
+        CollectionAssert.AreEqual(new[] { 11 }, inventory.UnflaggedListed.ToArray());
+        var item = inventory.Items.Single(i => i.SourceIndex == 11);
+        Assert.AreEqual(0u, item.ObjectFlags & 0x1000u);
+        Assert.AreEqual(0, Read(World()).UnflaggedListed.Count);
+    }
+
+    [TestMethod]
     public void List_graph_violations_are_typed_refusals()
     {
         Refused(AreaInventoryFailure.SnapshotNotStrict, null, World(), strict: false);
@@ -219,7 +230,6 @@ public sealed class AreaInventoryTests
         Refused(AreaInventoryFailure.ItemListedTwice, 11, With(4, Chest(20, 9, [2])));
         Refused(AreaInventoryFailure.ParentMismatch, 11, With(1, Item(11, 2, Armor, 9, 2804)));
         Refused(AreaInventoryFailure.ParentMismatch, 11, With(1, Item(11, 2, Armor, null, 2804, flags: Inventory)));
-        Refused(AreaInventoryFailure.InventoryFlagMismatch, 11, With(1, Item(11, 2, Armor, 1, 2804, flags: 0)));
         Refused(AreaInventoryFailure.GroundItemParented, 30, With(5, Item(30, 5, Food, 1, 3608, flags: 0)));
         Refused(AreaInventoryFailure.GroundItemUnlocated, 30, With(5, Item(30, 5, Food, null, 3608, x: null)));
         // A list element padding byte differs: a different raw ID, so it names no record. The control
