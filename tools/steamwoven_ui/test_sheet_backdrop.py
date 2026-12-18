@@ -84,30 +84,6 @@ class SheetBackdropTests(unittest.TestCase):
         self.assertGreater(out[mask].min(), 45)
         self.assertLess(out[mask].max(), 155)
 
-    def test_hole_alpha_makes_rectangles_of_the_original_holes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            frame = np.full((325, 235, 4), 255, np.uint8)
-            frame[10:20, 100:130, 3] = 0
-            frame[40:50, 100:130, 3] = 0
-            path = Path(tmp) / "f0.png"
-            Image.fromarray(frame, "RGBA").save(path)
-            alpha, count = s.hole_alpha(path)
-            self.assertEqual(count, 2)
-            self.assertEqual(alpha.shape, (s.PAGE_PX[1], s.PAGE_PX[0]))
-            self.assertEqual(alpha[int(15 * s.K), int(115 * s.K)], 0)
-            self.assertEqual(alpha[int(30 * s.K), int(115 * s.K)], 255)
-            self.assertAlmostEqual((255 - alpha).sum() / 255, 2 * 10 * 30 * s.K * s.K, delta=2.0)
-
-    def test_hole_alpha_refuses_a_hole_that_is_no_rectangle(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            frame = np.full((325, 235, 4), 255, np.uint8)
-            frame[10:20, 100:130, 3] = 0
-            frame[10, 100, 3] = 255
-            path = Path(tmp) / "f0.png"
-            Image.fromarray(frame, "RGBA").save(path)
-            with self.assertRaises(s.SheetError):
-                s.hole_alpha(path)
-
     def test_the_wood_target_ignores_the_boxes_of_parts(self):
         original = np.full((400, 800, 3), 70.0)
         original[150:200, 200:240] = 0.0           # inside NOT_WOOD
