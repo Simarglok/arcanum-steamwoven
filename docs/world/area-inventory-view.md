@@ -39,8 +39,7 @@ core and context, ordered by aggregate source index:
 Any of these refuses the whole view with a typed `AreaInventoryFailure` and the offending source index:
 a snapshot that is not strictly published; a list that is not dense or whose element is not a six-word
 ID; a declared count that differs from the list length; an element that names no mobile record, or a
-record that is not an item; an item listed twice; a listed item whose parent field names another object; a ground item with a
-parent or without a location;
+record that is not an item; an item listed twice; a listed item whose parent field names another object; a ground item without a location;
 an item or holder from a sector file (not admitted); a key ring with keys (not modelled); a missing
 mandatory field; duplicate mobile IDs or source indices; more than 2,048 items or holders or 512 list elements.
 
@@ -87,7 +86,7 @@ not read one by one). An item whose parent lies **outside** the loaded area is a
 map but outside the window, may name it, and the item is left out of this view's items (a limit that stays: MIG6e, ARC-DEV-087, moves an item out of an NPC's list on an attached map to the hero, it does not read a parent outside a window). Such an item still needs its
 inventory location field (a missing one is `FieldUnresolved`, as for every item).
 
-Every other reconciliation rule is unchanged: a listed item still needs its parent (not its flag: one without OF_INVENTORY is held and listed in `UnflaggedListed`, ARC-DATA-4019; the original's load never tests it), a ground item still no parent and a location.
+Every other reconciliation rule is unchanged: a listed item still needs its parent (not its flag: one without OF_INVENTORY is held and listed in `UnflaggedListed`, ARC-DATA-4019; the original's load never tests it), a ground item still a location. A ground item (unlisted, no OF_INVENTORY) whose parent field names an object is a ground item all the same and is listed in `GroundParented` (ARC-DATA-3761: the original's load never reads the parent, 0x40F4E0; the fold 0x4F1CD0 lists it in its sector at its own location; the parent query 0x4612A0 reports held only with OF_INVENTORY; F0, not run).
 
 ## Original data (opt-in `RealData` tests)
 

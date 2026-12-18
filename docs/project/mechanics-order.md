@@ -119,7 +119,7 @@ Lane C, in work order:
 | 6 | [#2541](https://github.com/Simarglok/arcanum-steamwoven/issues/2541) | Transform (script action 40) of a follower of the PC that is a carried companion of another map | none |
 | 7 | [#4186](https://github.com/Simarglok/arcanum-steamwoven/issues/4186) | Items given to Virgil vanish on a map change and come back elsewhere | none |
 | 8 | [#2098](https://github.com/Simarglok/arcanum-steamwoven/issues/2098) | Window plan: held items without a location, and unit tests for the plan's held-item counting | none |
-| 9 | [#3761](https://github.com/Simarglok/arcanum-steamwoven/issues/3761) | AREA inventory view refuses two installed windows with a parented ground item | none |
+| 9 | [#3761](https://github.com/Simarglok/arcanum-steamwoven/issues/3761) | AREA inventory view refuses two installed windows with a parented ground item (done: ARC-DATA-3761, all 241 main-map windows build) | none |
 | 10 | [#4019](https://github.com/Simarglok/arcanum-steamwoven/issues/4019) | AREA inventory view refuses an installed main-map window with InventoryFlagMismatch | none |
 
 ## Layer 2: character values
