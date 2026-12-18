@@ -840,9 +840,12 @@ public partial class ViewerToolsApp
         Require(routeRun is not null, "the PC walks to the first waypoint");
         var legs = routeRun!.Frames.Count(f => f.Goal == Arcanum.Simulation.Goals.GoalType.MoveToTile);
         Require(legs == routeTiles.Count, $"one run holds every waypoint as a walk: {legs} of {routeTiles.Count}");
+        // ARC-INPUT-3455 (0x5618B0 sets run flag 0x80000): town travel makes the view follow the hero by jumps; the flag is held on the camera for the length of the walk.
+        Require(_camera is { TravelFollow: true }, "town travel sets the view follow (run flag 0x80000)");
         // The walk the check started must not outlive it (the journey checks that follow expect a standing hero).
         HeroRunsHost()?.EndHeldWalk("ARC-DEV-322 smoke");
         Require(HeroRunsHost()?.WalkRun is null, "the interrupt ended the whole route run");
+        if (_camera is not null) _camera.TravelFollow = false; // the per-frame check clears it when the walk is over; the smoke's journey checks expect none
         GD.Print($"ARC-UI-092 native-smoke worldmap-town-waypoints PASS number={number} added={added} {capNote} left={waypoints}");
         await Task.CompletedTask;
     }

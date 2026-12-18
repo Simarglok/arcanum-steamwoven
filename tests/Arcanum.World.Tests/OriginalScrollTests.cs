@@ -177,4 +177,17 @@ public sealed class OriginalScrollTests
         Assert.AreEqual(new ScrollLimitResult(false, 0, 0, -12), OriginalScroll.Limit(1, 450 + 80, 420, 80, 420, 80, 5));
         Assert.AreEqual(new ScrollLimitResult(true, 2, 0, 0), OriginalScroll.Limit(2, 390 + 80, 420, 80, 420, 80, 5));
     }
+
+    [TestMethod]
+    public void The_travel_follow_jumps_only_past_360_by_180_pixels()
+    {
+        // 0x4305D0 (doubles 0x596038 and 0x596030, strict comparison): exactly 360 or 180 off centre stays, one pixel more jumps.
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1360, 680));
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 640, 320));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1361, 500));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1000, 681));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 639, 500));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1000, 319));
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1000, 500));
+    }
 }

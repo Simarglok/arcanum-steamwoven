@@ -559,6 +559,7 @@ public partial class TerrainViewerApp
                 .Any(raw => InputStateReducer.EffectiveTrigger(raw.LeftTrigger) > 0 || InputStateReducer.EffectiveTrigger(raw.RightTrigger) > 0);
             // Zoom-only is neither pan nor a neutral opportunity to arm Manual
             // return. Actor/pan behavior otherwise keeps the existing contract.
+            if (_camera!.TravelFollow && !HeroWalking) _camera.TravelFollow = false;
             if (actorActive || cameraActive || !triggerHeld)
                 _camera!.UpdateWorld(WorldAnchor, actor, pan, actorActive, cameraActive, WorldViewport);
             var drive = intents.Sum(intent => intent.ZoomDrive);

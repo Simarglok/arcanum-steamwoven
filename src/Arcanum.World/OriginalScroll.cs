@@ -109,6 +109,14 @@ public static class OriginalScroll
     [OriginalFunction(0x40E8B0, OriginalFunctionScope.Partial)]
     public static int LimitDistance(int perception) => perception / 2 + 3;
 
+    /// <summary>The offsets of the travel follow (the goal step 0x4305D0, doubles at 0x596038 and 0x596030): a hero walk whose run carries flag 0x80000 (only the town-map route travel sets it, 0x5618B0 through 0x436D20)
+    /// recentres the view on the hero's new tile (0x4B8CE0, a jump) when the view would have to move by more than 360 pixels horizontally or 180 vertically (strictly more).</summary>
+    public const double TravelFollowX = 360, TravelFollowY = 180;
+
+    /// <summary>Whether the travel follow jumps the view: the offset from the view's centre to the hero is over <see cref="TravelFollowX"/> or <see cref="TravelFollowY"/> (R: 0x4305D0 via 0x4B8940).</summary>
+    public static bool TravelFollowRecentres(double centerX, double centerY, double heroX, double heroY) =>
+        Math.Abs(heroX - centerX) > TravelFollowX || Math.Abs(heroY - centerY) > TravelFollowY;
+
     /// <summary>The half extents of the free box around the player per tile of distance: the tile's width and height (0x40E274 and 0x40E28A).</summary>
     public const int BoxHalfWidthPerTile = 80, BoxHalfHeightPerTile = 40;
 
