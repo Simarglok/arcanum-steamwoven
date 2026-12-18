@@ -293,6 +293,8 @@ public partial class AreaSaveListArtView : Control
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel
                 when AreaSaveListArtLayout.Contains(AreaSaveListArtLayout.WheelArea, wheel.Position.X, wheel.Position.Y):
+                // ARC-UI-3137: an open question holds the list still.
+                if (_blocked) { AcceptEvent(); break; }
                 var top = Math.Clamp(_top + (wheel.ButtonIndex == MouseButton.WheelUp ? -1 : 1), 0, AreaSaveListArtLayout.MaxScrollTop(_rows.Count));
                 if (top != _top) { _top = top; QueueRedraw(); }
                 AcceptEvent();
