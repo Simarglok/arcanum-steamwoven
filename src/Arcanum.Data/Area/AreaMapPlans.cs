@@ -195,13 +195,12 @@ public static class AreaMapPlans
             if (item.PrototypeNumber is { } number) prototypes.Add(number);
         }
         // ARC-WORLD-2036: the builder also admits, as context rows, the held items (types 5..14) whose parent is a mobile object standing in the window, wherever they
-        // lie; they are counted here, with their prototypes, as the builder will meet them.
+        // lie; they are counted here, with their prototypes, as the builder will meet them (ARC-DATA-4019: an upper bound, since the builder admits only those a holder's list names).
         if (windowSectors is not null)
             foreach (var item in mobiles.Objects)
             {
                 if (item.Location is { } location && windowSectors.Contains(WorldSectorCoordinate.Containing(location))) continue;
-                if (item.Location is null || item.Type is < 5 or > 14 || !item.Fields.TryGetValue(AreaDataOwner.ItemParentSlot, out var parent) || parent.Fingerprint is not { } parentId || !standing.Contains(parentId) ||
-                    !item.Fields.TryGetValue(AreaDataOwner.ObjectFlagsSlot, out var flags) || flags.Number is not { } flagsValue || (flagsValue & AreaDataOwner.InventoryObjectFlag) == 0) continue;
+                if (item.Location is null || item.Type is < 5 or > 14 || !item.Fields.TryGetValue(AreaDataOwner.ItemParentSlot, out var parent) || parent.Fingerprint is not { } parentId || !standing.Contains(parentId)) continue;
                 objects++;
                 if (item.PrototypeNumber is { } number) prototypes.Add(number);
             }
