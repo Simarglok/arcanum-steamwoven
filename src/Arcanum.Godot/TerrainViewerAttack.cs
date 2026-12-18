@@ -982,7 +982,8 @@ public partial class TerrainViewerApp
         if ((_fallenBodies.Count == 0 && _portalBodies.Count == 0 && _groundBodies.Count == 0 && _projectileBodies.Count == 0 && _eyeCandyBodies.Count == 0
             && _spellMissileBodies.Count == 0 && _sceneryBodies.Count == 0 && _traitBodies.Count == 0 && _wornBodies.Count == 0)
             || _readyArea is null || _areaOverlay?.Area != _readyArea) return companions;
-        var moving = companions?.ToList() ?? [];
+        // ARC-RENDER-4181: a knocked-out companion's fallen body wins over its standing command.
+        var moving = companions?.Where(c => !_fallenBodies.ContainsKey(c.Identity!.Value)).ToList() ?? [];
         var taken = moving.Select(c => c.Identity).ToHashSet();
         moving.AddRange(_fallenBodies.Values.Where(c => !taken.Contains(c.Identity)));
         // ARC-DEV-370: a fallen created critter hides its standing body (kept among the ground bodies).
@@ -1037,8 +1038,10 @@ public partial class TerrainViewerApp
         var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
         // ARC-RENDER-4167: first the bodies redressed for what their NPCs wear now, which the fallen poses are read from.
         SyncWornBodies(area, session, holders);
-        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
+        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => !GroupHolds(h.Holder.Entity)).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
             // ARC-SCRIPT-4864: the dead or knocked-out NPCs of another main-map window stand here with a body of their home map's data (the shown scene has none): the fallen pose is drawn at the cell they were recorded on.
+            // ARC-RENDER-4181: a companion the group still holds (knocked out) lies at the cell it stands on, in the body it is drawn with now, not at its T0 cell.
+            .Concat(GroupFallenCompanions().Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)))
             .Concat(FallenVisitors(area, session, map0).Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)));
         foreach (var (runtimeMap, entity, row, dead, visitor) in poses)
         {
@@ -1077,6 +1080,19 @@ public partial class TerrainViewerApp
         _lyingFramesDrawn = LyingFramesStamp(now);
         _fallenStamp = (area, session, session.Version.Revision, _lyingFramesDrawn);
         _fallenBodies = fallen;
+    }
+
+    /// <summary>ARC-RENDER-4181: the companions of the shown group with their current body command (live cell, worn art): a knocked-out one is posed from it, so its fallen body wins over its standing command.</summary>
+    private IEnumerable<FallenVisitor> GroupFallenCompanions()
+    {
+        if (_areaCompanions is not { } group || group.Companions.Count == 0) yield break;
+        var commands = group.Commands();
+        foreach (var companion in group.Companions)
+        {
+            if (commands.FirstOrDefault(c => c.Identity == companion.Key && companion.Template.Visuals.ContainsKey(c.Visual)) is not { } listed) continue;
+            var (command, visual) = DressedCompanion(companion, listed, companion.Template.Visuals[listed.Visual]) ?? (listed, companion.Template.Visuals[listed.Visual]);
+            yield return new(companion.Entity, companion.Template, command, visual);
+        }
     }
 
     /// <summary>ARC-SCRIPT-4864: a dead or knocked-out NPC of another main-map window standing here with a body of its home map's data: its template, and its stand body at the cell the session recorded it on.</summary>
