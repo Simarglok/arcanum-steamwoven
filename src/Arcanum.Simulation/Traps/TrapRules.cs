@@ -112,6 +112,10 @@ public static class TrapRules
     public static int SpotItemModifier(int shieldName, int charges, int aptitude) =>
         shieldName == PoweredShieldName && charges > 0 && aptitude <= 0 ? aptitude : 0;
 
+    /// <summary>ARC-RENDER-4881 (the spot mark, ledger TT4): the entry of the trap eye-candy list (<c>Rules\TrapEyeCandy.mes</c>, three entries per script) a non-trap carrier of a native script plays when it is spotted, <c>3 * (script - 30000) + 2</c>;
+    /// null for a script outside the native range.</summary>
+    public static int? SpottedEyeCandyEntry(int script) => IsNativeScript(script) ? 3 * (script - FirstNativeScript) + 2 : null;
+
     public static bool IsNativeScript(int script) => script is >= FirstNativeScript and <= LastNativeScript;
 
     /// <summary>The trap test of an object's use script (slot 1): no script, or a header without either trap flag, is no

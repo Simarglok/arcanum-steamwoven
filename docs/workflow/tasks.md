@@ -605,9 +605,9 @@ committed files. Do not copy the game or the full vault into each worktree.
   PASS` (the smoke the diff requires, [PR floor](#smoke-scope)); on a FAIL run the
   named smoke, never a narrower one, and run the check again. A docs-only PR is
   exempt.
-- A diff that touches `src/Arcanum.World`, `src/Arcanum.Session`,
-  `src/Arcanum.Presentation`, `src/Arcanum.Godot`, `tools/terrain-viewer` or the World, Presentation or
-  TerrainViewer test project also needs `./arcanum smoke viewer-tests` (about 2 min) passed
+- A diff that touches a project the viewer test projects reference (derived from
+  their project references, transitively, ARC-DEV-4306), `src/Arcanum.Godot`,
+  `tools/terrain-viewer` or one of those test projects also needs `./arcanum smoke viewer-tests` (about 2 min) passed
   on the current files: `smoke verify-pr` fails without it
   ([viewer tests gate](toolchain.md#viewer-tests-gate-arc-dev-4303), ARC-DEV-4303).
 - An agent merge uses a merge commit for the exact reviewed head, for example

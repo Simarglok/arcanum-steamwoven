@@ -94,5 +94,5 @@ executable's object form (0x4BC2E0) and tile form (0x4BC480) do ([ledger IA13](.
 - The player gets lines 2 and 3 of `mes\trap.mes` in the viewer's status text, not in a message window, and no sound is read (IA13).
 - The tile check counts the shown map's trap objects (the rows of its data) and the session's script trap markers that still stand (a disarmed or self-removed one is gone); the timed-bomb markers of
   ARC-WORLD-124 (prototypes 4047 and 4049) are not counted, because their object type is not read here (the original counts only objects of type 17); a trap object of another map is not asked (the hero uses a device where the hero stands).
-- The spotted eye candy a native script plays on its object (TT4) and the object's drawing are not part of the placement.
+- The spotted eye candy a native script plays on its object (TT4) and the object's drawing are not part of the placement (they are ARC-RENDER-4881, [trap state](trap-state-runtime.md)).
 - An NPC's use of a device stays NOT READY (no installed AI item entry is a trap device, IA15).

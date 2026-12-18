@@ -185,4 +185,15 @@ public sealed class TrapRulesTests
         Assert.AreEqual(0, SpotItemModifier(TrapRules.PoweredShieldName, 0, -7), "no charges");
         Assert.AreEqual(0, SpotItemModifier(TrapRules.PoweredShieldName, -1, -7));
     }
+
+    [TestMethod]
+    public void The_spotted_eye_candy_entry_is_the_third_of_the_scripts_trap_list_group()
+    {
+        // ARC-RENDER-4881 (0x4BC090): entry 3 * (script - 30000) + 2 for a native script, none outside.
+        Assert.AreEqual(2, TrapRules.SpottedEyeCandyEntry(30000));
+        Assert.AreEqual(5, TrapRules.SpottedEyeCandyEntry(30001));
+        Assert.AreEqual(23, TrapRules.SpottedEyeCandyEntry(30007));
+        Assert.IsNull(TrapRules.SpottedEyeCandyEntry(29999));
+        Assert.IsNull(TrapRules.SpottedEyeCandyEntry(30008));
+    }
 }

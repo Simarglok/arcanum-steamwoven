@@ -178,7 +178,7 @@ public partial class TerrainViewerApp
             var shown = _inventoryHidden;
             var current = AreaMapInventoryNow(_areaSession, CurrentAreaMap);
             // ARC-DEV-4456: the taken, destroyed or switched off (ARC-COMBAT-008) and piled (ARC-WORLD-063) objects are the host's one decision, which the headless scenarios call too.
-            _inventoryHidden = _inventoryHost!.Hidden(_areaSession, CurrentAreaMap, current, ObjectTargets()?.Gone(_areaSession));
+            _inventoryHidden = _inventoryHost!.Hidden(_areaSession, CurrentAreaMap, current, ObjectTargets()?.Undrawn(_areaSession));
             // ARC-RENDER-3126: the session's revision moves with every AI tick; an unchanged hidden set keeps its reference, so the canvas does not submit the view again for it.
             if (shown is not null && shown.SetEquals(_inventoryHidden)) _inventoryHidden = shown;
         }
@@ -212,7 +212,7 @@ public partial class TerrainViewerApp
             _goneOnlyStamp = stamp;
             if (_goneOnlyTargets is not { } held || !ReferenceEquals(held.Area, area))
                 _goneOnlyTargets = held = (area, new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null));
-            _goneOnlyHidden = held.Targets.Gone(session) is { Count: > 0 } gone ? gone : null;
+            _goneOnlyHidden = held.Targets.Undrawn(session) is { Count: > 0 } gone ? gone : null;
         }
         if (!ReferenceEquals(_canvas.AreaHidden, _goneOnlyHidden)) _canvas.SetAreaHidden(_goneOnlyHidden);
     }

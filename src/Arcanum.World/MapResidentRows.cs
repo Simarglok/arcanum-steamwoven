@@ -69,7 +69,9 @@ public static class MapResidentRows
             if (kind is SessionResidentKind.Wall or SessionResidentKind.Portal or SessionResidentKind.Scenery or SessionResidentKind.Trap && !dynamic) { statics++; continue; }
             CellCoord? cell = null;
             string? holder = null;
-            if ((flags & InventoryFlag) != 0) holder = holderOf.GetValueOrDefault(entity);
+            // ARC-DATA-4019: a listed item is held whatever its flag (the original's load reads the list, not OF_INVENTORY), as WholeMapMobileRows does.
+            if (holderOf.TryGetValue(entity, out var listedBy)) holder = listedBy;
+            else if ((flags & InventoryFlag) != 0) { /* held by nothing the map lists: detached, no place */ }
             else if (row.WorldX is { } x && row.WorldY is { } y && x is >= 0 and < SessionNpcPlacement.Axis && y is >= 0 and < SessionNpcPlacement.Axis) cell = new((int)x, (int)y);
             else return Refused(entity, "on the ground with no location the session holds");
             rows.Add(new(entity, kind, cell, holder) { Dynamic = dynamic, Off = (flags & OffFlag) != 0, Destroyed = (flags & DestroyedFlag) != 0 });

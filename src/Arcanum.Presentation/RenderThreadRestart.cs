@@ -46,6 +46,63 @@ public static class RenderThreadRestart
         return Arguments(engine, user, projectPath);
     }
 
+    /// <summary>ARC-DEV-3479: engine options the engine consumes itself and leaves out of the arguments it reports, so the restart must carry
+    /// them over: <c>--remote-debug</c>, <c>--log-file</c>, <c>--audio-driver</c> and <c>--max-fps</c> take a value, the profiling flags <c>--print-fps</c>, <c>--disable-vsync</c>, <c>--gpu-profile</c> and <c>--verbose</c> none (checked in a headless probe: the engine reports none of them).
+    /// (<c>--rendering-method</c>, <c>--rendering-driver</c> and <c>--path</c> are rebuilt by <see cref="Child"/>; <c>--headless</c> never restarts.)</summary>
+    private static readonly IReadOnlyDictionary<string, bool> ConsumedOptions = new Dictionary<string, bool>
+    {
+        ["--remote-debug"] = true, ["--log-file"] = true, ["--audio-driver"] = true, ["--max-fps"] = true,
+        ["--print-fps"] = false, ["--disable-vsync"] = false, ["--gpu-profile"] = false, ["--verbose"] = false,
+    };
+
+    /// <summary>The consumed engine options of this process's real command line <paramref name="processArguments"/> (the engine part, before
+    /// the first <c>--</c>) that <paramref name="reported"/> does not already hold, as arguments in command-line order. A value-taking option
+    /// at the very end has no value and is dropped.</summary>
+    public static string[] Consumed(IEnumerable<string> processArguments, IEnumerable<string> reported)
+    {
+        ArgumentNullException.ThrowIfNull(processArguments);
+        ArgumentNullException.ThrowIfNull(reported);
+        var held = new HashSet<string>(reported);
+        var found = new List<string>();
+        var list = processArguments.TakeWhile(argument => argument is not ("--" or "++")).ToList();
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (!ConsumedOptions.TryGetValue(list[i], out var takesValue) || held.Contains(list[i])) continue;
+            if (!takesValue) { found.Add(list[i]); continue; }
+            if (i + 1 >= list.Count) break;
+            found.Add(list[i]);
+            found.Add(list[++i]);
+        }
+        return found.ToArray();
+    }
+
+    /// <summary>The argument list of a macOS <c>KERN_PROCARGS2</c> buffer (argc, executable path, padding, then the arguments, each ending in
+    /// NUL; the environment follows and is ignored), without the program name; empty for a buffer that is too short or inconsistent.</summary>
+    public static string[] ParseProcArgs(byte[] buffer)
+    {
+        if (buffer.Length < 4) return [];
+        var argc = BitConverter.ToInt32(buffer, 0);
+        var at = 4;
+        string? Next()
+        {
+            if (at >= buffer.Length) return null;
+            var end = Array.IndexOf(buffer, (byte)0, at);
+            if (end < 0) return null;
+            var text = System.Text.Encoding.UTF8.GetString(buffer, at, end - at);
+            at = end + 1;
+            return text;
+        }
+        if (Next() is null) return [];
+        while (at < buffer.Length && buffer[at] == 0) at++;
+        var result = new List<string>();
+        for (var i = 0; i < argc; i++)
+        {
+            if (Next() is not { } argument) return [];
+            if (i > 0) result.Add(argument);
+        }
+        return result.ToArray();
+    }
+
     /// <summary>The restarted process's command line: the engine option, the engine arguments the engine reports for this start (it leaves
     /// out those it consumed itself, such as <c>--audio-driver</c>), then the user arguments
     /// (without <c>--launcher</c>, whose screen the first process showed) and <see cref="Flag"/>. <paramref name="projectPath"/> is the project folder of a start from sources (the engine consumes its own

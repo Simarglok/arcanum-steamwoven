@@ -573,8 +573,7 @@ searches 0x41F840, 0x41F9F0 and 0x43FDC0 were not read again.
 Ours before ARC-AI-4169 (reconstruction slip): every NPC asked a lock as the hero does, so a free NPC could not pass its own locked room door (the
 Shrouded Hills townsmen at their night standpoints); the follower's walk kept the doors' rules of the map data, so a door locked by night held a
 follower outside by day (the bank robbery, the shops) and opened none; the opener's push asked the map data's rules too; slot 16 was read by nothing.
-Since ARC-AI-4169 both rule modes follow DN1-DN3. Not modelled: a free NPC's own keys for an always locked portal, the leaving case in the hero's own
-door click, and a follower's own walk as a goal run (its door is used and opened as the step starts, no action points outside a round).
+Since ARC-AI-4169 both rule modes follow DN1-DN3. Not modelled: a free NPC's own keys for an always locked portal (the leaving case in the hero's own door click is modelled since ARC-AI-4170: ledger LV2, LV4), and a follower's own walk as a goal run (its door is used and opened as the step starts, no action points outside a round).
 
 ## Light scheme of an old-version sector (ARC-RENDER-4653)
 

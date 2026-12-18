@@ -168,14 +168,20 @@ public sealed class AreaWholeMapTests
     }
 
     [TestMethod]
-    public void A_hidden_trap_needs_no_visual_on_a_whole_map()
+    public void A_dont_draw_trap_keeps_its_body_for_the_consumers_to_hide_until_it_is_spotted()
     {
+        // ARC-RENDER-4881: every installed trap is stored don't-draw (0x100), which the spot mark clears; the area data keeps its body, a destroyed or off trap has none.
         using var f = new Fixture([(Start, [TypedRecord(17)])], extraPrototype: HiddenTrapPrototype(), resourceEntries: Resources(),
-            selection: AreaSectorSelection.AllSectors);
+            mappingRoles: [AreaMappingRole.Tile, AreaMappingRole.Facade, AreaMappingRole.Scenery], selection: AreaSectorSelection.AllSectors);
         var snapshot = Complete(f);
         var trap = snapshot.Objects.Single(o => o.Type == 17);
-        Assert.AreEqual(AreaDisposition.BodySuppressedBySerializedState, trap.Disposition);
-        Assert.IsFalse(snapshot.Visuals.Any(v => v.Key.Object == trap.Key));
+        Assert.AreEqual(AreaDisposition.BodyEligibleConditionally, trap.Disposition);
+        Assert.IsTrue(snapshot.Visuals.Any(v => v.Key.Object == trap.Key));
+        using var destroyed = new Fixture([(Start, [TypedRecord(17)])], extraPrototype: HiddenTrapPrototype(0x101), resourceEntries: Resources(),
+            mappingRoles: [AreaMappingRole.Tile, AreaMappingRole.Facade, AreaMappingRole.Scenery], selection: AreaSectorSelection.AllSectors);
+        var gone = Complete(destroyed);
+        Assert.AreEqual(AreaDisposition.BodySuppressedBySerializedState, gone.Objects.Single(o => o.Type == 17).Disposition);
+        Assert.IsFalse(gone.Visuals.Any(v => v.Key.Object?.Equals(gone.Objects.Single(o => o.Type == 17).Key) == true));
     }
 
     private static AreaSnapshot Complete(Fixture fixture)
@@ -189,7 +195,7 @@ public sealed class AreaWholeMapTests
     private static byte[] PortalPrototype(uint aid) => TypedPrototype(1, 44, [1, 5, 6, 7, 15, 16, 17, 30, 31, 34, 35, 42, 43], aid, flags: 0);
     /// <summary>A type-17 trap prototype (36 common slots, short group of three numbers and two
     /// arrays) whose object flags hide it: don't-draw (0x100) by default, as every installed trap.</summary>
-    private static byte[] HiddenTrapPrototype(uint flags = 0x100) => TypedPrototype(17, 41, [1, 5, 6, 7, 15, 16, 17, 30, 31, 34, 35, 39, 40], 0xE0000000, flags);
+    private static byte[] HiddenTrapPrototype(uint flags = 0x100) => TypedPrototype(17, 41, [1, 5, 6, 7, 15, 16, 17, 30, 31, 34, 35, 39, 40], 0x40000000, flags);
     /// <summary>A type-10 scroll prototype: 36 common slots, the item group (23) and the short
     /// group (5), four mask words. Item ART 0x60000000 is item_ground key 0.</summary>
     private static byte[] ScrollPrototype() => TypedPrototype(10, 64, [1, 5, 6, 7, 15, 16, 17, 30, 31, 34, 35, 37, 57, 58, 62, 63], 0x60000000, flags: 0, maskWords: 4);

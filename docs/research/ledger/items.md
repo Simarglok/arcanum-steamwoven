@@ -259,8 +259,8 @@ maps with an inventory view hold 438 containers, 139 with a source, 116 with fla
 257 of 2141 NPCs have a source; 42 of 2430 items are persistent. The earlier pins (434 containers, 2026-11-06; 2120 NPCs and 2362 items, 2026-11-07)
 left out `ruins of szabo` (4, 21 and 68), whose view was then refused for an NPC gold handle outside its holder's list
 (`GoldHandleMismatch`) and reads since ARC-WORLD-2036 ([stale gold handles](../../world/area-inventory-view.md#stale-gold-handles-and-held-items-outside-a-window-arc-world-2036)).
-Four maps still have no view (`GroundItemParented`, [#3761](https://github.com/Simarglok/arcanum-steamwoven/issues/3761)) and are
-not in the totals. The eight merchants (wheel clan 3, shopmap 1, qintarra 4) have no source of their own; their containers have
+Four maps (castle s'nel n'fa, scienticians underground lev 2, temple of the derian ka, tulla interior) had no view (`GroundItemParented`) until ARC-DATA-3761 ([#3761](https://github.com/Simarglok/arcanum-steamwoven/issues/3761)): an unlisted item without OF_INVENTORY lies on the ground whatever its parent field says (exe 0x40F4E0 never reads it); the totals above
+include them since the pins were rewritten. The eight merchants (wheel clan 3, shopmap 1, qintarra 4) have no source of their own; their containers have
 neither 0x200 nor 0x400, so in the original they regenerate only off screen through their living merchant (RK3).
 
 ARC-WORLD-096 schedules and hosts the event in the AREA viewer ([barter runtime](../../world/barter-runtime.md#restock-in-the-viewer-arc-world-096)) after the RK9 reading.

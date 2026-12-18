@@ -39,6 +39,20 @@ public sealed class AreaHeroGroundTests
     }
 
     [TestMethod]
+    public void A_tile_whose_name_carries_the_s_flag_is_water()
+    {
+        // ARC-SKILLS-4006 (0x4EBB30): flag 0x2 is the letter s after the slash; an indoor not-flippable position 0 named wood/s.
+        var tiles = TileSoundTable.Parse(new Dictionary<int, string> { [0] = "stone/s", [1] = "grass/", [100] = "road/", [200] = "floor/", [300] = "wood/s", [400] = "end/" }).Table!;
+        var art = new Dictionary<(long X, long Y), uint> { [(0, 0)] = Tile(true, true, 0), [(1, 0)] = Tile(true, true, 1), [(2, 0)] = Tile(false, false, 0) };
+        var none = new Dictionary<(long X, long Y), int>();
+        Assert.IsTrue(AreaHeroGround.Resolve(new(0, 0), none, art, tiles).WaterTile, "outdoor tile named stone/s");
+        Assert.IsFalse(AreaHeroGround.Resolve(new(1, 0), none, art, tiles).WaterTile, "grass/ has no s");
+        Assert.IsTrue(AreaHeroGround.Resolve(new(2, 0), none, art, tiles).WaterTile, "indoor tile named wood/s");
+        Assert.IsFalse(AreaHeroGround.Resolve(new(0, 0), none, art, null).WaterTile, "no tile-name table: never water");
+        Assert.IsFalse(AreaHeroGround.Resolve(new(9, 9), none, art, tiles).WaterTile, "no tile: not water");
+    }
+
+    [TestMethod]
     public void The_shown_snapshot_is_indexed_and_a_hero_without_a_cell_or_area_has_the_neutral_ground()
     {
         using var fixture = new AreaOwnerFixture();

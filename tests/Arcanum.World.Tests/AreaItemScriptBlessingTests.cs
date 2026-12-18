@@ -373,10 +373,8 @@ public sealed class AreaItemScriptBlessingTests
             var snapshot = result.Area!.Snapshot;
             var build = AreaInventoryMap.Build(snapshot, result.AreaStepSnapshot!);
             var row = snapshot.Objects.Single(o => o.WorldX == altar.X && o.WorldY == altar.Y && AreaUseScriptHost.LoadedSlot(o, SessionScriptPoint.Transfer)?.Script == altar.Script);
-            // The temple window has no inventory view yet (#3761, GroundItemParented): its altar's holder is made from the row here.
-            if (altar.Map == "temple of the derian ka") Assert.IsNull(build.Map, "#3761 is done: take the holder from the view");
-            var holder = build.Map is null ? new SessionSeedHolder(AreaUseScriptHost.EntityId(row), SessionHolderKind.Container, false, false, [SessionScriptPoint.Transfer], [])
-                : build.Map.Seed.Holders.Single(h => h.Entity == AreaUseScriptHost.EntityId(row));
+            Assert.IsNotNull(build.Map, "ARC-DATA-3761: every window builds its inventory view");
+            var holder = build.Map.Seed.Holders.Single(h => h.Entity == AreaUseScriptHost.EntityId(row));
             Assert.AreEqual(SessionHolderKind.Container, holder.Kind);
             CollectionAssert.Contains(holder.ScriptPoints.ToArray(), SessionScriptPoint.Transfer);
             var program = content.Script(altar.Script).Program!;

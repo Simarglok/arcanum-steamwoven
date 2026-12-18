@@ -221,6 +221,12 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     [OriginalFunction(0x456E60, OriginalFunctionScope.Partial)]
     public ScriptEyeCandyPlay PlaySpellSounded(string owner, int number) => PlaySounded(owner, EyeCandyEntryRef.Make(EyeCandyList.Spell, SpellEntryOf(number)), 0);
 
+    /// <summary>
+    /// ARC-RENDER-4881 (the spot mark, ledger TT4): the spotted eye candy of a trapped carrier: entry <paramref name="entry"/> of the trap list (<see cref="Arcanum.Simulation.Traps.TrapRules.SpottedEyeCandyEntry"/>) on the carrier, with the play
+    /// flags 0, no duration and no art modifier (the art is not turned); the sound is as <see cref="PlayScriptSounded"/>'s. It stays until the trap is removed (the removal stops the same entry).
+    /// </summary>
+    public ScriptEyeCandyPlay PlayTrapSounded(string owner, int entry) => PlaySounded(owner, EyeCandyEntryRef.Make(EyeCandyList.Trap, entry), 0);
+
     /// <summary>The spell-table entry a play spell eye candy number names: number % 10 + number / 10 × 6, signed (a last digit of 6 to 9 runs into the next spell's entries).</summary>
     public static int SpellEntryOf(int number) => number % 10 + number / 10 * SpellEyeCandyTable.PerSpell;
 

@@ -301,11 +301,41 @@ public partial class TerrainViewerApp
         // A start from sources runs on the editor binary, which needs its project folder again.
         var project = OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://") : null;
         if (RenderThreadRestart.Child(_renderThreadWanted, _renderThreadRestarted, ViewerAutomatedStorage.Automated, OperatingSystem.IsMacOS(),
-                RenderingServer.GetCurrentRenderingMethod(), driver, OS.GetCmdlineArgs(), OS.GetCmdlineUserArgs(), project) is not { } arguments) return false;
+                RenderingServer.GetCurrentRenderingMethod(), driver, EngineArgumentsForRestart(), OS.GetCmdlineUserArgs(), project) is not { } arguments) return false;
         GD.Print($"ARC-RENDER-3420 restarting for the separate rendering thread arguments=[{string.Join(' ', arguments)}]");
         OS.SetRestartOnExit(true, arguments);
         GetTree().Quit();
         return true;
+    }
+
+    /// <summary>ARC-DEV-3479: the engine arguments for the restarted process: those the engine reports plus the options it consumed itself
+    /// (<c>--remote-debug</c> among them, without which the restarted game holds no connection to the editor's debugger), read from the
+    /// process's real command line. On macOS that line comes from <c>sysctl KERN_PROCARGS2</c>; elsewhere it is not read.</summary>
+    private static string[] EngineArgumentsForRestart()
+    {
+        var reported = OS.GetCmdlineArgs();
+        var real = OperatingSystem.IsMacOS() ? ProcessArgumentsMac() : [];
+        return reported.Concat(RenderThreadRestart.Consumed(real, reported)).ToArray();
+    }
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "sysctl", SetLastError = true)]
+    private static extern int SysctlSize(int[] name, uint namelen, IntPtr oldp, ref nuint oldlenp, IntPtr newp, nuint newlen);
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "sysctl", SetLastError = true)]
+    private static extern int SysctlRead(int[] name, uint namelen, byte[] oldp, ref nuint oldlenp, IntPtr newp, nuint newlen);
+
+    private static string[] ProcessArgumentsMac()
+    {
+        try
+        {
+            int[] mib = [1, 49, System.Environment.ProcessId];
+            nuint size = 0;
+            if (SysctlSize(mib, 3, IntPtr.Zero, ref size, IntPtr.Zero, 0) != 0 || size == 0 || size > 1 << 20) return [];
+            var buffer = new byte[size];
+            if (SysctlRead(mib, 3, buffer, ref size, IntPtr.Zero, 0) != 0) return [];
+            return RenderThreadRestart.ParseProcArgs(buffer[..(int)size]);
+        }
+        catch (Exception) { return []; }
     }
 
     /// <summary>ARC-DEV-069: the folder where the prepared game data lives: beside the launcher settings (an automated run without a test path uses

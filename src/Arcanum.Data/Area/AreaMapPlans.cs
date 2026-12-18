@@ -97,6 +97,8 @@ public static class AreaMapPlans
         (AreaMappingRole.Portal, "art/portal/portal.mes"),
         (AreaMappingRole.Roof, "art/roof/roofname.mes"),
         (AreaMappingRole.RoofShade, "art/roof/roofshade.mes"),
+        // ARC-RENDER-4881: the eye candy names, for the class 14 body art of the installed traps.
+        (AreaMappingRole.EyeCandy, "art/eye_candy/eye_candy.mes"),
     ];
 
     /// <param name="data">The data-fix rules the map opens under (ARC-DATA-037: the <c>map.patch</c> switch MP7); null reads the
@@ -193,13 +195,12 @@ public static class AreaMapPlans
             if (item.PrototypeNumber is { } number) prototypes.Add(number);
         }
         // ARC-WORLD-2036: the builder also admits, as context rows, the held items (types 5..14) whose parent is a mobile object standing in the window, wherever they
-        // lie; they are counted here, with their prototypes, as the builder will meet them.
+        // lie; they are counted here, with their prototypes, as the builder will meet them (ARC-DATA-4019: an upper bound, since the builder admits only those a holder's list names).
         if (windowSectors is not null)
             foreach (var item in mobiles.Objects)
             {
                 if (item.Location is { } location && windowSectors.Contains(WorldSectorCoordinate.Containing(location))) continue;
-                if (item.Location is null || item.Type is < 5 or > 14 || !item.Fields.TryGetValue(AreaDataOwner.ItemParentSlot, out var parent) || parent.Fingerprint is not { } parentId || !standing.Contains(parentId) ||
-                    !item.Fields.TryGetValue(AreaDataOwner.ObjectFlagsSlot, out var flags) || flags.Number is not { } flagsValue || (flagsValue & AreaDataOwner.InventoryObjectFlag) == 0) continue;
+                if (item.Location is null || item.Type is < 5 or > 14 || !item.Fields.TryGetValue(AreaDataOwner.ItemParentSlot, out var parent) || parent.Fingerprint is not { } parentId || !standing.Contains(parentId)) continue;
                 objects++;
                 if (item.PrototypeNumber is { } number) prototypes.Add(number);
             }
@@ -281,8 +282,8 @@ public static class AreaMapPlans
             if (winner is null)
             {
                 // Without a mask file the original rebuilds the masks (N3), as the owner does. Without the two roof
-                // tables no roof is read (ARC-RENDER-021), as before them; their read phase is assumed, not exe-checked.
-                if (role is AreaMappingRole.MissingPolicy or AreaMappingRole.Roof or AreaMappingRole.RoofShade) continue;
+                // tables no roof is read (ARC-RENDER-021), as before them; without the eye candy names a body with an eye candy art has no name to resolve (ARC-RENDER-4881: the installed traps); their read phase is assumed, not exe-checked.
+                if (role is AreaMappingRole.MissingPolicy or AreaMappingRole.Roof or AreaMappingRole.RoofShade or AreaMappingRole.EyeCandy) continue;
                 return new(AreaMapPlanStatus.MissingSource, null, path);
             }
             AreaInputKey key;

@@ -108,6 +108,33 @@ public sealed class AreaCombatRecordTests
         Assert.AreEqual(expected.NormalResistance, actual.NormalResistance);
     }
 
+    // ARC-SCRIPT-4151: the shown window of map 1 lists none of Virgil's; another window of map 1 does, with his item.
+    private static AreaInventoryMap ShownWindowOfHome() => new(1, new SessionMapInventorySeed([], []) { Window = true }, new Dictionary<string, AreaObjectRecord>());
+
+    private static AreaInventoryMap VirgilsWindow() => new(1,
+        new SessionMapInventorySeed(
+            [new SessionSeedHolder(Entity(1, 0), SessionHolderKind.Npc, false, false, [], [Entity(1, 2)])],
+            [new SessionSeedItem(Entity(1, 2), new(Healing, 1, 0, 0, null, []), null)]) { Window = true },
+        new Dictionary<string, AreaObjectRecord> { [Entity(1, 0)] = Npc(1, 0, 30, 5), [Entity(1, 2)] = Item(1, 2) });
+
+    [TestMethod]
+    public void An_item_listed_by_another_window_of_a_held_map_number_answers_with_its_own_row_not_its_prototype()
+    {
+        var own = Arcanum.Data.Combat.CombatFieldReader.Read(Item(1, 2)).Fields!;
+        var prototype = own with { Item = own.Item! with { Worth = own.Item.Worth + 77 } };
+        var source = new Source { Around = VirgilsWindow() };
+        var inventory = new AreaInventoryHost([ShownWindowOfHome()], records: source);
+        var combat = new AreaCombatHost(inventory, _ => prototype);
+        var item = new SessionInventoryItem(Entity(1, 2), new(Healing, 1, 0, 0, null, []));
+        var shown = inventory.Resolver.Held(1)!;
+
+        Assert.AreEqual(prototype.Item!.Worth, combat.ItemFields(shown, item)!.Item!.Worth, "before the window is read, the prototype answers");
+        Assert.AreEqual(RecordStatus.Found, inventory.Resolver.Resolve(Entity(1, 0), 1).Status);
+        Assert.IsNotNull(inventory.Resolver.Window(Entity(1, 2)));
+        Assert.AreEqual(own.Item!.Worth, combat.ItemFields(shown, item)!.Item!.Worth, "the window's row answers");
+        Assert.AreNotEqual(prototype.Item.Worth, own.Item.Worth);
+    }
+
     [TestMethod]
     public void A_companion_of_a_map_this_run_never_loaded_resolves_as_it_does_on_its_home_map()
     {

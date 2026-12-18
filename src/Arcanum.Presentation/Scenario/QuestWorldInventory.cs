@@ -16,7 +16,7 @@ public sealed partial class QuestWorld
     public SessionMapInventory? MapInventory() => Session.QueryMapInventory(new SessionMapId(MapNumber));
 
     /// <summary>The objects of the shown window that are not drawn and are no pickup target now (taken, destroyed, switched off, piled).</summary>
-    public IReadOnlySet<AreaObjectKey> Hidden() => Inventory.Hidden(Session, MapNumber, MapInventory(), Targets()?.Gone(Session));
+    public IReadOnlySet<AreaObjectKey> Hidden() => Inventory.Hidden(Session, MapNumber, MapInventory(), Targets()?.Undrawn(Session));
 
     /// <summary>The shown map as a drop reads it now (the hero's, the companions' and the created critters' cells are live).</summary>
     public AreaDropMap DropMap() => AreaDropMap.Now((AreaGridSession)Hero.Session!, Area.Snapshot.Objects, Session, MapNumber, PcOverlay.Pc() ?? AreaOccupancy.None,
