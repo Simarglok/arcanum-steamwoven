@@ -2117,11 +2117,12 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// </summary>
     public AreaScriptedUse RunCombatPassPoint(int point, string npc, ScrObjectRef? triggerer, ScrRuleProfile rules)
     {
-        using var _host = ScrRefusalRecord.ForHost("use-script RunCombatPassPoint");
         ArgumentNullException.ThrowIfNull(npc); ArgumentNullException.ThrowIfNull(rules);
         if (point is not (ScrPoint.StartCombat or ScrPoint.EndCombat)) throw new ArgumentOutOfRangeException(nameof(point), "Not a start-combat or end-combat point.");
         var attachee = new ScrObjectRef(_shownMap, npc);
+        // ARC-SCRIPT-2852: the slot test is the pass's one early-out (it runs on every AI pass of an NPC in combat mode), so it comes before the refusal record opens.
         if (Row(attachee) is not { } row || Slot(attachee, point) is not { Script: > 0 }) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        using var _host = ScrRefusalRecord.ForHost("use-script RunCombatPassPoint");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content");
         using var nested = _nesting.Enter(point, npc);
         if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "combat pass");
