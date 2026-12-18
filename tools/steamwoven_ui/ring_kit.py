@@ -428,7 +428,7 @@ GLOW_CENTRE_X, GLOW_CENTRE_DY = 11.45, -0.2
 # 1920 x 1080 and 1024 x 768 as the brightest 1 unit square of the arc: 165 to 199 in idle and hover, 48 to 54 in pressed, of 255), so the pressed button looks pushed in. The generated dome's arc is weaker than the
 # original's (136 to 164) and the same in every state, so it is scaled per state: `scale_reflection` lifts what the dome holds above its own round shading by these factors, set so that the rendered arc reaches
 # the original's peak in each state on all three screens.
-REFLECTION_GAIN = {"idle": 1.5, "hover": 1.5, "pressed": 0.24}
+REFLECTION_GAIN = {"idle": 1.35, "hover": 1.35, "pressed": 0.24}
 
 
 def reflection_excess(face: Image, ring: Ring) -> list[tuple[int, tuple[float, float, float]]]:
