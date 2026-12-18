@@ -32,31 +32,46 @@ public sealed class AreaFollowerItemsAcrossMapsRealDataTests
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"),
             "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", "Arcanum1-024-fixed"]);
 
-        var snapshot = GameSessionSnapshotCodec.TryDecode(File.ReadAllText(savePath)).Snapshot!;
-        var restored = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid())));
-        Assert.AreEqual(GameSessionFailure.None, restored.Failure);
-        using var session = restored.Owner!;
-        var virgil = session.QueryParty().Followers.Single().Entity;
-        var viewerStyle = new AreaMapRecords(launch, near: map => AreaVisitors.HomeWindow(session, map), nearEntity: (map, entity) => AreaCompanionPlacement.HomeCell(session, new(map), entity));
-        Console.WriteLine($"ARC-WORLD-4186 homeCell={AreaCompanionPlacement.HomeCell(session, new(1), virgil)} homeWindow={AreaVisitors.HomeWindow(session, 1)} data-cell={at}");
-        var inventory = new AreaInventoryHost([], records: viewerStyle);
-        Console.WriteLine($"ARC-WORLD-4186 actor-map={session.QueryActor().Map.RuntimeMap} attach={inventory.Attach(session)}");
-        Console.WriteLine($"ARC-WORLD-4186 before holder={(session.QueryNpcHolder(virgil) is { } b ? b.Holder.Items.Count.ToString() : "none")}");
-        inventory.AttachCompanionHome(session, virgil, 1);
-        var holder = session.QueryNpcHolder(virgil);
-        Console.WriteLine($"ARC-WORLD-4186 after map={holder?.Map.RuntimeMap} items={holder?.Holder.Items.Count} worn={holder?.Holder.Items.Count(i => i.Facts.Worn)}");
-        foreach (var item in holder?.Holder.Items ?? []) Console.WriteLine($"ARC-WORLD-4186 item={item.Entity[..Math.Min(14, item.Entity.Length)]} worn={item.Facts.Worn} kind={item.Facts.Kind.Type}");
-        // What the save says Virgil holds and wears is what his home map's holder lists now, wherever the hero stands.
+        // What the save says each follower holds and wears.
         using var saved = System.Text.Json.JsonDocument.Parse(File.ReadAllText(savePath));
-        var inventory4186 = saved.RootElement.GetProperty("inventory");
-        var held = inventory4186.GetProperty("npcs").EnumerateArray().Where(n => n.GetProperty("npc").GetString() == virgil)
-            .SelectMany(n => n.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("entity").GetString()!)).ToArray();
-        var wornSaved = inventory4186.GetProperty("npcWorn").EnumerateArray().Where(n => n.GetProperty("npc").GetString() == virgil)
-            .SelectMany(n => n.GetProperty("worn").EnumerateArray().Select(w => w.GetProperty("item").GetString()!)).ToArray();
-        Assert.IsTrue(held.Length > 0, "the save holds items for Virgil");
-        var listed = holder!.Value.Holder.Items.ToDictionary(item => item.Entity, item => item.Facts.Worn);
-        foreach (var entity in held) Assert.IsTrue(listed.ContainsKey(entity), $"{entity} is on Virgil");
-        foreach (var entity in wornSaved) Assert.IsTrue(listed.GetValueOrDefault(entity), $"{entity} is worn by Virgil");
-        Console.WriteLine($"ARC-WORLD-4186 saved-items={held.Length} saved-worn={wornSaved.Length} listed={listed.Count} actor-map={session.QueryActor().Map.RuntimeMap}");
+        var savedInventory = saved.RootElement.GetProperty("inventory");
+        string[] Held(string npc) => [.. savedInventory.GetProperty("npcs").EnumerateArray().Where(n => n.GetProperty("npc").GetString() == npc)
+            .SelectMany(n => n.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("entity").GetString()!))];
+        string[] WornOf(string npc) => [.. savedInventory.GetProperty("npcWorn").EnumerateArray().Where(n => n.GetProperty("npc").GetString() == npc)
+            .SelectMany(n => n.GetProperty("worn").EnumerateArray().Select(w => w.GetProperty("item").GetString()!))];
+        var snapshot0 = GameSessionSnapshotCodec.TryDecode(File.ReadAllText(savePath)).Snapshot!;
+        var followers = snapshot0.Party.Followers.Select(f => f.Entity).Where(entity => Held(entity).Length > 0).ToArray();
+        Assert.IsTrue(followers.Length > 0, "the save holds a follower with items");
+        var data = AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat")).Data!;
+
+        // The hero stands on the map the save is on, on the other map of the reports and on the first again: each stand is a map change, so a new host reads the follower's home map again.
+        foreach (var virgil in followers)
+        foreach (var stand in new int?[] { null, 18, 1, 18 })
+        {
+            var snapshot = GameSessionSnapshotCodec.TryDecode(File.ReadAllText(savePath)).Snapshot!;
+            var restored = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid())));
+            Assert.AreEqual(GameSessionFailure.None, restored.Failure);
+            using var session = restored.Owner!;
+            if (stand is { } map && map != session.QueryActor().Map.RuntimeMap)
+                Assert.AreEqual(GameSessionDisposition.Changed, session.PlaceActor(session.Version, session.QueryActor() with { Map = new SessionMapId(map) }).Disposition);
+            var records = new AreaMapRecords(launch, near: m => AreaVisitors.HomeWindow(session, m), nearEntity: (m, entity) => AreaCompanionPlacement.HomeCell(session, new(m), entity));
+            var inventory = new AreaInventoryHost([], records: records);
+            Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+            inventory.AttachCompanionHome(session, virgil, 1);
+            var holder = session.QueryNpcHolder(virgil);
+            Assert.IsNotNull(holder, "his home map's holder is attached");
+            var held = Held(virgil);
+            var worn = WornOf(virgil);
+            var listed = holder.Value.Holder.Items.ToDictionary(item => item.Entity, item => item.Facts.Worn);
+            CollectionAssert.AreEquivalent(held, listed.Keys.ToArray(), $"his list, hero on map {session.QueryActor().Map.RuntimeMap}");
+            CollectionAssert.AreEquivalent(worn, listed.Where(pair => pair.Value).Select(pair => pair.Key).ToArray(), "what he wears");
+
+            // What the exchange window shows for him: his carried items on the grid, his worn items on the doll, none lost.
+            var merchant = new AreaBarterMerchant(virgil, "Virgil", 100, false, false, data.BuyList(1), true);
+            var view = new AreaBarter(session, inventory, data, merchant, () => 50, _ => true, (entity, _) => entity).View();
+            CollectionAssert.AreEquivalent(held.Except(worn).ToArray(), view.Wares.Select(line => line.Entity).ToArray(), "the grid");
+            CollectionAssert.AreEquivalent(worn, view.WornWares.Select(line => line.Entity).ToArray(), "the doll");
+            Console.WriteLine($"ARC-WORLD-4186 hero-map={session.QueryActor().Map.RuntimeMap} items={held.Length} worn={worn.Length} grid={view.Wares.Count} doll={view.WornWares.Count}");
+        }
     }
 }

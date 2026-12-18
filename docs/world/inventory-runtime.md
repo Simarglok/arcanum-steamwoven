@@ -295,13 +295,15 @@ them. The NPC schematic crafter (ARC-TECHNOLOGY-006, [assembly](schematic-assemb
 components and adds its products through the same rules.
 
 **What the hero gave a follower stays on it (ARC-WORLD-4186).** The owner's reports of 2026-12-06 (Virgil, Panarii temple level 1, "the equipment I gave
-Virgil vanished", then "it came back elsewhere") are not a loss of state: both saves of the reports hold every item the hero gave Virgil, worn (an armour at
-slot 1006, a weapon at 1004) and carried (three notes), under his entity, and a probe on the package's own commit (`4dbc2cd7e`) and on current `main` reads the
-same five items, two worn, from his home map's holder with the hero on the temple map and on the main map (the opt-in
-`AreaFollowerItemsAcrossMapsRealDataTests`, `ARC_SAVE_4186` = a report's save slot, never committed). What the owner saw was the exchange window hiding worn items
-from the grid and the follower putting a received item on only after the window closed (the same package, ARC-WORLD-4183, fixed by #4180 and #4185), so the gear left
-the grid and appeared on the doll later. The list is the follower's own at every map change and window move (`CrossMapBarterStateTests`, the give, two
-`PlaceActor` moves, a save and load).
+Virgil vanished", then "it came back elsewhere") do not reproduce as a loss, on the package's commit (`4dbc2cd7e`) or on `main`. Both saves of the reports hold every
+item the hero gave Virgil under his entity, worn (an armour at slot 1006, a weapon at 1004) and carried (three notes). The opt-in
+`AreaFollowerItemsAcrossMapsRealDataTests` (`ARC_SAVE_4186` = a report's save slot, never committed) restores the save, stands the hero on the temple map, the main
+map and the temple map again (each a map change with a new inventory host), re-attaches Virgil's home map and asserts that his list is exactly the saved five items
+with exactly the saved two worn, and that the exchange window's model (`AreaBarter.View`, the hero on the temple map) puts the three carried items on the grid and the two
+worn on the doll. The same probe ran on `4dbc2cd7e` with the same result, so the state and its reading were intact in the reported build. The most likely cause of what the
+owner saw is the exchange window hiding worn items from the grid and the follower putting a received item on only after the window closed (the same package, ARC-WORLD-4183,
+fixed by #4180 and #4185): the gear left the grid and appeared on the doll later. Not shown: the viewer's own window drawing on the temple map (a human check, the owner's replay).
+The list is the follower's own at every map change (`CrossMapBarterStateTests`: the give, two `PlaceActor` moves and a save and load, the worn bow staying worn).
 
 The NPC must be known to the session: an NPC holder of an attached seed, a party record, or an NPC that already holds added items
 (else `UnknownHolder`). Refusals, before any effect: `InvalidItem` (an invalid id, a `made:` id as the NPC, an undefined type),
