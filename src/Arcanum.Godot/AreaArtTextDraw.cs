@@ -232,6 +232,7 @@ public static class AreaArtTextDraw
         var opacity = alpha / 255f;
         var tint = new Color(colour.R / 255f * opacity, colour.G / 255f * opacity, colour.B / 255f * opacity, opacity);
         var (unit, origin) = DeviceUnit(canvas, drawSetScale);
+        var held = Held(canvas);
         foreach (var (gx, glyph) in placed)
         {
             // ARC-RENDER-2939: below 0.4 of the HD frame (x1/3) the glyph is the area copy at the exact device size, drawn 1:1 at a whole device pixel (the position is snapped in device space from the node's own origin).
@@ -241,11 +242,28 @@ public static class AreaArtTextDraw
                 var shift = (glyph.OffsetX + glyph.Sub / (float)AreaArtGlyph.Fine) * scale;
                 var left = (MathF.Round(origin.X + (x + gx * scale + shift) * unit) - origin.X) / unit;
                 var top = (MathF.Round(origin.Y + y * unit) - origin.Y) / unit;
+                held.Add(copy.Texture);
                 canvas.DrawTextureRect(copy.Texture, new Rect2(left, top, copy.Width / unit, copy.Height / unit), false, tint);
             }
             else if (face.Texture(glyph.Frame, blend) is { } texture)
+            {
+                held.Add(texture);
                 canvas.DrawTextureRect(texture, new Rect2(x + (gx + glyph.OffsetX + glyph.Sub / (float)AreaArtGlyph.Fine) * scale, y, glyph.Width * scale, glyph.Height * scale), false, tint);
+            }
         }
+    }
+
+    // ARC-UI-4914: a canvas that draws once keeps only the textures' RIDs in its draw commands, so a glyph texture the face's caches let go (the area copies keep the last three scales) leaves a
+    // solid rectangle where the text was (the prompt strip's). The canvas holds the textures of its latest draw; the set restarts with the first call of a new rendered frame.
+    private sealed class HeldTextures { public long Frame = -1; public readonly HashSet<Texture2D> Set = []; }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CanvasItem, HeldTextures> _held = new();
+
+    private static HashSet<Texture2D> Held(CanvasItem canvas)
+    {
+        var held = _held.GetOrCreateValue(canvas);
+        long frame = Engine.GetFramesDrawn();
+        if (held.Frame != frame) { held.Frame = frame; held.Set.Clear(); }
+        return held.Set;
     }
 
     /// <summary>ARC-RENDER-2939: the device pixels per drawn unit of <paramref name="canvas"/> while the Steamwoven layout is on (its canvas and viewport scale, as the inventory area's DeviceScale, times
