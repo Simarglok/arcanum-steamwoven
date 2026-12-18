@@ -81,40 +81,52 @@ class FolderTests(unittest.TestCase):
         folder.mkdir(parents=True, exist_ok=True)
         pngio.write(folder / f"{name}.png", image)
 
+    def pair(self, root: Path, where: str, size: int = 126, shift: tuple[float, float] = (0.0, 0.0)) -> None:
+        self.make(root, where, "hardware.lens_ring", ring(size=size, shift=shift, shadow=False))
+        self.make(root, where, "hardware.lens_ring_filled", ring(size=size, shift=shift, filled=True, shadow=False))
+
     def test_masters_step_folders_and_baked_steps_are_all_read(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            good = ring(size=126)
-            self.make(root, "masters", "hardware.lens_ring", ring(size=126))
-            self.make(root, "masters/steps/x1-3", "hardware.lens_ring", good)
-            self.make(root, "masters/steps/x2-3", "hardware.lens_ring_filled", ring(size=126, filled=True, shift=(0.9, 0.0)))
+            self.pair(root, "masters")
+            self.pair(root, "masters/steps/x1-3")
+            self.pair(root, "masters/steps/x2-3", shift=(0.9, 0.0))
             self.make(root, "baked/x1-3", "hardware.lens_ring_filled", ring(size=126, filled=True, shift=(0.0, 0.9)))
-            self.make(root, "baked/x1-3", "plate.other", good)
+            self.make(root, "baked/x1-3", "plate.other", ring(size=126))
             report = ring_centre.check_masters(root / "masters")
-        self.assertEqual(report.pictures, 4)
+        self.assertEqual(report.pictures, 7)
         self.assertEqual(sorted((f.where, f.part) for f in report.findings),
-                         [("baked/x1-3", "hardware.lens_ring_filled"), ("masters/steps/x2-3", "hardware.lens_ring_filled")])
+                         [("baked/x1-3", "hardware.lens_ring"), ("baked/x1-3", "hardware.lens_ring_filled"),
+                          ("masters/steps/x2-3", "hardware.lens_ring"), ("masters/steps/x2-3", "hardware.lens_ring_filled")])
+
+    def test_a_folder_with_one_ring_of_the_pair_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.make(root, "masters", "hardware.lens_ring", ring(size=126, shadow=False))
+            found = ring_centre.check_masters(root / "masters").findings
+        self.assertEqual([(f.part, f.where) for f in found], [("hardware.lens_ring_filled", "masters")])
+        self.assertIn("is missing", found[0].detail)
 
     def test_main_exit_codes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as out:
             root = Path(tmp)
             (root / "masters").mkdir()
             self.assertEqual(ring_centre.main(["--root", str(root)]), 2)
-            self.make(root, "masters", "hardware.lens_ring", ring(size=126))
+            self.pair(root, "masters")
             self.assertEqual(ring_centre.main(["--root", str(root)]), 0)
-            self.make(root, "baked/x1-3", "hardware.lens_ring", ring(size=126, shift=(0.9, 0.0)))
+            self.pair(root, "baked/x1-3", shift=(0.9, 0.0))
             self.assertEqual(ring_centre.main(["--root", str(root)]), 1)
         self.assertIn("RING CENTRE FAIL", out.getvalue())
 
     def test_kit_check_fails_on_a_baked_ring_and_names_it(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as out:
             root = Path(tmp)
-            self.make(root, "masters", "hardware.lens_ring", ring(size=126, shadow=False))
+            self.pair(root, "masters")
             self.assertEqual(kit_check.main(["--no-census", "--masters", str(root / "masters")]), 0, out.getvalue())
-            self.make(root, "baked/x1-3", "hardware.lens_ring_filled", ring(size=126, filled=True, shift=(0.0, 0.9)))
+            self.pair(root, "baked/x1-3", shift=(0.0, 0.9))
             self.assertEqual(kit_check.main(["--no-census", "--masters", str(root / "masters")]), 1)
         self.assertIn("hardware.lens_ring_filled (baked/x1-3): the painted ring is 0.", out.getvalue())
-        self.assertIn("KIT CHECK FAIL: 1 lens ring picture(s) not centred", out.getvalue())
+        self.assertIn("KIT CHECK FAIL: 2 lens ring picture(s) not centred", out.getvalue())
 
 
 if __name__ == "__main__":

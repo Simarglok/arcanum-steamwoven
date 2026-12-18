@@ -10,7 +10,7 @@ Exit 0 = pass, 1 = a ring is off centre or unreadable, 2 = nothing to look at.
 from the picture's middle the alpha-weighted luma is cut at half of its peak (the band's outer and inner edge, a shadow under the brass or a dark fill inside it is too dark to count),
 the midpoint of the two cuts is a point of the painted circle, and the circle through the 360 points (least squares) is the one compared with the picture's middle. The distance, in
 original units (the ring master draws at `AreaKitLens.RingSide`, 3.6 px a unit, whatever the size of the step picture), is at most `CENTRE_LIMIT` = 0.05, the bound of SWI-VER-8.
-A ray whose band does not show (peak below `MIN_PEAK` luma) or touches the end of the search window is an input finding: a ring that is missing or off by a band's width is not "centred".
+A folder that holds only one of the two rings fails. Baked steps are looked for only as `baked/` beside the masters folder. A ray whose band does not show (peak below `MIN_PEAK` luma) or touches the end of the search window is an input finding: a ring that is missing or off by a band's width is not "centred".
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ if str(ROOT) not in sys.path:
 from tools.steamwoven_ui import hardware_kit, pngio  # noqa: E402
 
 RINGS = ("hardware.lens_ring", "hardware.lens_ring_filled")
-CENTRE_LIMIT = 0.05      # original units, as SWI-VER-8
+CENTRE_LIMIT = 0.05      # original units, as SWI-VER-8 (the 126 px step resolves about 0.03 units, measured 2026-12-18: a smaller error is not seen there, a new resampler may need a look)
 RAYS = 360
 WINDOW = (0.34, 0.50)    # the search along a ray, in shares of the picture's width (the band lies at 0.42 to 0.46)
 STEP = 1 / 756           # share of the width between two samples (half a pixel of the 378 px master)
@@ -159,9 +159,12 @@ def check_folders(items: list[tuple[str, Path]], report_all: list[str] | None = 
     findings: list[Finding] = []
     pictures = 0
     for where, folder in items:
+        held = [part for part in RINGS if (folder / f"{part}.png").is_file()]
         for part in RINGS:
             path = folder / f"{part}.png"
             if not path.is_file():
+                if held:   # one ring of the pair is there and the other is gone: not a pass
+                    findings.append(Finding(where, part, f"{path.name} is missing though {held[0]}.png is in the folder", 0.0))
                 continue
             pictures += 1
             try:
