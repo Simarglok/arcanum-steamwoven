@@ -843,7 +843,10 @@ public partial class ViewerToolsApp
         // ARC-INPUT-3455 (0x5618B0 sets run flag 0x80000): town travel makes the view follow the hero by jumps; the flag is held on the camera for the length of the walk.
         Require(_camera is { TravelFollow: true }, "town travel sets the view follow (run flag 0x80000)");
         // A click during the travel retargets the hero's walk and the follow stays (the original's click keeps flag 0x80000 on the run it reuses): the hero still walks, so the per-frame check keeps the flag.
-        HeroRequests.Apply(new WalkRequest(((AreaGridSession)_worldActor.Session!).Chart.ToChart(new(routeTiles[0].X, routeTiles[0].Y)), Ctrl: false));
+        var clickTile = ((AreaGridSession)_worldActor.Session!).Chart.ToChart(new(routeTiles[0].X + 1, routeTiles[0].Y));
+        var click = HeroRequests.Apply(new WalkRequest(clickTile, Ctrl: false)).Outcome;
+        Require(click == HeroRequestOutcome.Done, $"the click to a neighbouring tile changes the walk: {click}");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // one frame: the per-frame check of the world loop runs
         Require(HeroWalking && _camera is { TravelFollow: true }, "a click during town travel keeps the follow while the hero walks");
         // The walk the check started must not outlive it (the journey checks that follow expect a standing hero).
         HeroRunsHost()?.EndHeldWalk("ARC-DEV-322 smoke");
