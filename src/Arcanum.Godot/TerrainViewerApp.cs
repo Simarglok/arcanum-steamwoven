@@ -75,6 +75,7 @@ public partial class TerrainViewerApp : Node
         GetViewport().SizeChanged += HandleViewportSizeChanged;
         _hud = new TerrainDiagnosticHud { Name = "Hud" };
         AddChild(_hud);
+        _hud.PanelOpened += RefreshReadyStatus;
         _hud.SetDiagnosticText("Editor diagnostic order | loading", automatedTestMode: false);
 
         SyncFallbackLook();
@@ -430,7 +431,10 @@ public partial class TerrainViewerApp : Node
     {
         if (_readySourceId is null || _camera is null) return;
         if (PaletteOpen) BindVisualPalette(); // a switch commits between frames (ARC-UI-006)
-        if (_readyArea is not null) { RefreshAreaStatus(); return; }
+        // ARC-DEV-4861: the area's status line is a long diagnostic text (about 0.9 ms to build, rebuilt every 0.1 s while the hero is active and at
+        // every event). A hidden panel (the player's default) does not show it, so it is not built; the panel's opening rebuilds it (PanelOpened).
+        // Automated runs and the self-test keep the panel shown, so they build it as before.
+        if (_readyArea is not null) { if (!PacingAutomated && _hud is { PanelShown: false }) return; RefreshAreaStatus(); return; }
         ShowStatus($"Diagnostic mode {ModeName(_readyMode)} | terrain 4096/3033/1063 | static census {_readyStaticCensus}/admitted {_readyStaticAdmittedCount}/outside-scope {_readyStaticOutsideScope} | source-id {_readySourceId} | zoom {FormatZoom(_camera.State.Zoom)} | terrain decoded {_readyDecodedCount} | static decoded {_readyStaticDecodedCount} | cache {_cache.Count} | {_readyElapsedMilliseconds}ms{WorldStatus()}");
     }
 

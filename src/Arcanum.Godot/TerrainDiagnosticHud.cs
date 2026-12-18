@@ -85,6 +85,8 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         _failure.OffsetLeft = 16;
         _failure.OffsetRight = -16;
         AddChild(_failure);
+        // ARC-DEV-4861: a hidden panel's text is not rebuilt (the app skips it); it is rebuilt at the moment the panel is shown.
+        _panel.VisibilityChanged += () => { if (_panel.Visible) PanelOpened?.Invoke(); };
         GetViewport().SizeChanged += ResizeForViewport;
         AreaDebugBlock.DiagnosticOpenChanged += YieldToWindow;
         YieldToWindow(AreaDebugBlock.DiagnosticOpen);
@@ -179,6 +181,9 @@ public partial class TerrainDiagnosticHud : CanvasLayer
     /// <summary>ARC-DEV-050: the panel is shown (ARC-DEV-052: it starts hidden; <see cref="ShowPanel"/> and
     /// <see cref="TogglePanel"/> show it).</summary>
     internal bool PanelShown => _panel?.Visible == true;
+
+    /// <summary>ARC-DEV-4861: the panel became visible: the app rebuilds the status text it skipped while the panel was hidden.</summary>
+    internal event Action? PanelOpened;
 
     /// <summary>ARC-DEV-052: the failure line is on screen (a failure detail while the panel is hidden).</summary>
     internal bool FailureLineShown => _failure?.Visible == true;
