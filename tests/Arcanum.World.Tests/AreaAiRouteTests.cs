@@ -870,6 +870,25 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(NpcCell, Cell(hero), "the hero's cell is not taken");
     }
 
+    // ARC-SCRIPT-3721: the homecoming waiting in the host's queue is in no save either; the settle makes it first.
+    [TestMethod]
+    public void A_homecoming_waiting_for_the_next_frame_counts_as_held_work_and_is_made_before_a_save()
+    {
+        var scene = Open(Npc(Day | Night, [(20, 20)], 0, (1, 1), (1, 1), teleportMap: 9), mapListed: map => map is Map or 9);
+        Assert.IsTrue(scene.Host.RunWaypoints(scene.Npc));
+        Assert.IsTrue(scene.Host.NpcChangeOfPlaceWaits, "the queued request is held work");
+        Assert.IsNull(AreaQuickSave.SettleHeldWork(scene.Session, () =>
+        {
+            if (scene.Host.NpcChangeOfPlaceWaits)
+            {
+                scene.Host.FlushHomecomings();
+                Assert.AreEqual(ChangeOfPlaceRunStatus.Completed, scene.Session.ProcessChangeOfPlace(new SameMapPing()).Status);
+            }
+        }, () => scene.Host.NpcChangeOfPlaceWaits ? AreaQuickSave.NpcTeleportWaiting : null));
+        Assert.AreEqual(0, scene.Host.PendingHomecomings.Count);
+        Assert.IsFalse(scene.Host.NpcChangeOfPlaceWaits);
+    }
+
     [TestMethod]
     public void A_teleport_map_of_another_map_asks_for_the_npcs_change_of_place_and_leaves_it_standing_until_the_ping()
     {
