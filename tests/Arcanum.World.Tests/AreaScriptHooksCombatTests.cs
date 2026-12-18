@@ -6,6 +6,7 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -68,7 +69,8 @@ public sealed class AreaScriptHooksCombatTests
         public AreaUseScriptHost? Use => host;
         public AreaObjectRecord? RowOf(string npc) => MapRowOf(npc);
         public AreaObjectRecord? MapRowOf(string entity) => shown.FirstOrDefault(r => Id(r) == entity);
-        public AreaScriptedUse Taken(AreaUseScriptHost use, AreaScriptedUse ran) => ran;
+        public int Takes;
+        public AreaScriptedUse Taken(AreaUseScriptHost use, AreaScriptedUse ran) { Takes++; return ran; }
         public AreaScriptedUse Awarded(AreaUseScriptHost use, AreaScriptedUse ran) => ran;
         public AreaDialogFlow Flow => null!;
         public bool ConversationOpen => false;
@@ -116,6 +118,25 @@ public sealed class AreaScriptHooksCombatTests
             test(new AreaScriptHooks(live), live, flag => session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true);
         }
         finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    public void The_start_and_end_combat_hook_runs_the_slot_once_for_every_triggerer_and_takes_nothing_for_an_npc_without_one()
+    {
+        var scripted = Row(1, Npc, (ScrPoint.StartCombat, Default(1)), (ScrPoint.EndCombat, Skip(2)));
+        var bare = Row(2, Npc);
+        With([scripted, bare], (hooks, live, flag) =>
+        {
+            hooks.CombatScript(AiScriptPoint.StartCombat, Id(bare), "pc");
+            hooks.CombatScript(AiScriptPoint.EndCombat, "oid:nobody", null);
+            Assert.AreEqual(0, live.Takes, "no slot: one early-out, nothing taken");
+            hooks.CombatScript(AiScriptPoint.StartCombat, Id(scripted), "pc");
+            Assert.IsTrue(flag(FlagOf(1, false)), "the hero as the triggerer");
+            hooks.CombatScript(AiScriptPoint.EndCombat, Id(scripted), Id(bare));
+            Assert.IsTrue(flag(FlagOf(2, true)), "an NPC as the triggerer");
+            hooks.CombatScript(AiScriptPoint.StartCombat, Id(scripted), null);
+            Assert.AreEqual(3, live.Takes);
+        });
     }
 
     [TestMethod]
