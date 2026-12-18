@@ -56,7 +56,8 @@ LUMA = np.array([0.299, 0.587, 0.114])
 TAB_AT = (707, 17, 45)                         # the first tab's corner and the pitch, window units (AreaSchematicWindowLayout.DisciplineTab)
 TAB_SHADOW = (8.0, 6.0, 1.0, 0.25)             # dx, dy, sigma, strength
 RAIL_END = TAB_AT[0] + tab_kit.LEFT_STRIP_U    # x, units: the tab part paints the page's rail up to here; beyond it the wood shows
-PAGE_FADE = (14, 17, 377, 380)                 # y, units: the page's own cast shadow beyond the rail gives way to the tabs' shadow over this column
+PAGE_FADE = (14, 17, 386, 389)                 # y, units: the page's own cast shadow beyond the rail gives way to the tabs' shadow over this column (ARC-UI-4807: down to y 386, the shadow's own end below the page's corner)
+PAGE_FADE_4352 = (14, 17, 377, 380)            # the column's rows before ARC-UI-4807: masters shaded then keep a dark column right of the rail's lower end, below y 380
 FIELD = 8                                      # samples per unit of the shadow field
 FIELD_X = (680, 770)
 
@@ -100,13 +101,13 @@ def sample(field: np.ndarray, shape: tuple[int, int], at: tuple[int, int] = (0, 
     return ndi.map_coordinates(field, [rows, columns], order=1, mode="constant")
 
 
-def sheet_shadow(sheet: np.ndarray) -> np.ndarray:
-    """How much of each sheet pixel `tab_shadow` clears, 0..1: the dark pixels right of the rail, over the rows of `PAGE_FADE`."""
+def sheet_shadow(sheet: np.ndarray, fade: tuple[int, int, int, int] = PAGE_FADE) -> np.ndarray:
+    """How much of each sheet pixel `tab_shadow` clears, 0..1: the dark pixels right of the rail, over the rows of `fade` (`PAGE_FADE`)."""
     height, width = sheet.shape[:2]
     x = PAGE_AT[0] + (np.arange(width) + 0.5) / K
     y = PAGE_AT[1] + (np.arange(height) + 0.5) / K
     wx = np.clip((x - (RAIL_END - 0.5)) / 0.5, 0, 1)
-    wy = np.clip(np.minimum((y - PAGE_FADE[0]) / (PAGE_FADE[1] - PAGE_FADE[0]), (PAGE_FADE[3] - y) / (PAGE_FADE[3] - PAGE_FADE[2])), 0, 1)
+    wy = np.clip(np.minimum((y - fade[0]) / (fade[1] - fade[0]), (fade[3] - y) / (fade[3] - fade[2])), 0, 1)
     return (sheet[..., :3] @ LUMA < 60) * wx[None, :] * wy[:, None]
 
 
@@ -133,7 +134,7 @@ def shade_masters(masters: Path, out: Path) -> dict:
     if out.resolve() == masters.resolve():
         raise SurfaceError("the output folder must not be the masters folder")
     arrays = [np.asarray(Image.open(path).convert("RGBA"), float) for path in paths]
-    if not np.any((sheet_shadow(arrays[1]) >= 1) & (arrays[1][..., 3] > 0)):
+    if not np.any((sheet_shadow(arrays[1], PAGE_FADE_4352) >= 1) & (arrays[1][..., 3] > 0)):
         raise SurfaceError(f"{paths[1]} already carries the tabs' shadow")
     results = tab_shadow(*arrays)
     out.mkdir(parents=True, exist_ok=True)
@@ -142,6 +143,30 @@ def shade_masters(masters: Path, out: Path) -> dict:
     record = {"schema": "steamwoven-schematic-tab-shadow/1", "shadow": list(TAB_SHADOW), "inputs": {p.name: sha256(p) for p in paths},
               "outputs": {name: sha256(out / name) for name in names}}
     (out / "tab_shadow.json").write_text(json.dumps(record, indent=1) + "\n")
+    return record
+
+
+def clear_page_tail(masters: Path, out: Path) -> dict:
+    """ARC-UI-4807: the page's own cast shadow below y 380, right of the rail's end, in a sheet that `shade_masters` (ARC-UI-4352) already shaded. Only the sheet changes (the
+    background's shadow is in it already and stays): the dark pixels there go as `PAGE_FADE` says, the ones of the first pass's fade-out (y 377 to 380) the rest of the way.
+    A sheet whose tail is clear already is refused."""
+    path = masters / "fixture.schem_paper.png"
+    if not path.is_file():
+        raise SurfaceError(f"{path} not found")
+    if out.resolve() == masters.resolve():
+        raise SurfaceError("the output folder must not be the masters folder")
+    sheet = np.asarray(Image.open(path).convert("RGBA"), float)
+    old, new = sheet_shadow(sheet, PAGE_FADE_4352), sheet_shadow(sheet)
+    if np.any((old >= 1) & (sheet[..., 3] > 0)):
+        raise SurfaceError(f"{path} is not shaded by the first pass (tab-shadow) yet")
+    if not np.any((new >= 1) & (old < 1) & (sheet[..., 3] > 0)):
+        raise SurfaceError(f"{path} has no shadow left below the rail's lower end to clear")
+    page = sheet.copy()
+    page[..., 3] = np.rint(sheet[..., 3] * np.where(old < 1, (1 - new) / np.maximum(1 - old, 1e-6), 1.0))
+    out.mkdir(parents=True, exist_ok=True)
+    save(page, out / path.name)
+    record = {"schema": "steamwoven-schematic-page-tail/1", "fade": list(PAGE_FADE), "inputs": {path.name: sha256(path)}, "outputs": {path.name: sha256(out / path.name)}}
+    (out / "page_tail.json").write_text(json.dumps(record, indent=1) + "\n")
     return record
 
 
