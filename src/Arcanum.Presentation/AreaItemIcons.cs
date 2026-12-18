@@ -76,10 +76,10 @@ public sealed class AreaItemIcons : IDisposable
 
     /// <summary>The icon of an item of <paramref name="kind"/>: from <paramref name="rowFields"/> (its object row's, when a map holds it),
     /// else its prototype's; <paramref name="identifiedMark"/> is the session's identification mark.</summary>
-    public AreaItemIcon Icon(SessionItemKind kind, CombatFields? rowFields, bool identifiedMark)
+    public AreaItemIcon Icon(SessionItemKind kind, CombatFields? rowFields, bool identifiedMark, SessionItemWeight? tracked = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if ((rowFields ?? Prototype(kind.Prototype)) is not { Item: { } item } fields) return new(AreaItemIconStatus.NoIcon, null, null, $"prototype {kind.Prototype}: no item fields");
+        if ((rowFields ?? Tracked(Prototype(kind.Prototype), tracked)) is not { Item: { } item } fields) return new(AreaItemIconStatus.NoIcon, null, null, $"prototype {kind.Prototype}: no item fields");
         var (frame, detail) = InventoryArt(item.InventoryArt);
         if (frame is not null && HotkeyBarRules.ItemShowsInventoryArt(frame.Width, frame.Height)) return new(AreaItemIconStatus.InventoryArt, frame, null, detail);
         return HotkeyBarRules.ItemTypeIcon(Facts(fields, identifiedMark)) is { } icon
@@ -110,11 +110,11 @@ public sealed class AreaItemIcons : IDisposable
     /// <paramref name="row"/> is the item's object row when a map holds it, else its prototype is read. A name that does not resolve
     /// falls back to <paramref name="fallbackName"/>.</summary>
     public AreaItemDescription Describe(SessionItemKind kind, AreaObjectRecord? row, bool identifiedMark, ObjectDescriptionCatalog? catalog, string fallbackName,
-        AreaItemWindowContext? window = null)
+        AreaItemWindowContext? window = null, SessionItemWeight? tracked = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(fallbackName);
-        var fields = row is not null ? CombatFieldReader.Read(row).Fields : Prototype(kind.Prototype);
+        var fields = row is not null ? CombatFieldReader.Read(row).Fields : Tracked(Prototype(kind.Prototype), tracked);
         if (fields is not { Item: { } item }) return new(null, fallbackName, AreaMessageColour.White);
         var facts = Facts(fields, identifiedMark);
         var colour = NameColour(facts);
@@ -128,7 +128,7 @@ public sealed class AreaItemIcons : IDisposable
                     ObjectDisplayName.ItemFlagsSlot => unchecked((int)item.Flags),
                     ObjectDisplayName.ItemComplexitySlot => item.MagickTechComplexity,
                     ObjectDisplayName.DescriptionSlot => kind.Description,
-                    ObjectDisplayName.ItemUnknownDescriptionSlot => UnknownDescription(kind.Prototype),
+                    ObjectDisplayName.ItemUnknownDescriptionSlot => tracked is { UnknownDescription: > 0 } own ? own.UnknownDescription : UnknownDescription(kind.Prototype),
                     _ => null,
                 };
             ObjectFieldReader marked = slot => slot == ObjectDisplayName.ItemFlagsSlot && identifiedMark && read(slot) is { } flags
@@ -241,6 +241,17 @@ public sealed class AreaItemIcons : IDisposable
             item.MagickTechComplexity <= 0 || (item.Flags & IdentifiedFlag) != 0 || identifiedMark, (item.Flags & HexedFlag) != 0,
             CombatItemArt.Subtype(item.UseArtFragment), CombatItemArt.Coverage(item.InventoryArt), fields.Ammo?.AmmoType ?? 0,
             fields.Written?.Subtype ?? 0, item.Discipline);
+    }
+
+    /// <summary>ARC-WORLD-4191: an item with no map row of its own, read from its prototype's fields, over what the session kept of the map instance it came from (<see cref="SessionItemWeight"/>):
+    /// its complexity (field 0x60) and hexed mark (item flag 0x40), which a map record may set apart from its prototype (the Hexed Dagger of Bessie Toone's mine is a plain dagger prototype), so that the
+    /// item still shows as magickal and not identified after it left the map that held its row. The unknown description is read by <see cref="Describe"/>.</summary>
+    public static CombatFields? Tracked(CombatFields? fields, SessionItemWeight? tracked)
+    {
+        if (fields?.Item is not { } item || tracked is not { } own) return fields;
+        var complexity = own.Complexity != 0 ? own.Complexity : item.MagickTechComplexity;
+        var flags = own.Hexed ? item.Flags | HexedFlag : item.Flags;
+        return complexity == item.MagickTechComplexity && flags == item.Flags ? fields : fields with { Item = item with { MagickTechComplexity = complexity, Flags = flags } };
     }
 
     // A prototype's unknown description (field 0x62), read once, within the same prototype limit.
