@@ -367,6 +367,8 @@ public partial class TerrainViewerApp
         var ground = new AreaHeroGround(() => _readyArea is { } area && area.Snapshot.RuntimeMap == session.QueryActor().Map.RuntimeMap ? area.Snapshot : null,
             () => _worldActor.Session is AreaGridSession grid ? (grid.Chart, grid.State.CommittedCell) : null, () => CueContent().Tiles);
         session.HeroGround = ground.Read;
+        // ARC-SKILLS-4006: the light at the hero's cell, asked only for a hero with background 68, when its stats are read.
+        session.HeroLight = () => _worldActor.Session is AreaGridSession grid && AreaHeroGround.WorldCell(grid.Chart, grid.State.CommittedCell) is { } at ? AreaCellLightLevel(at.X, at.Y) : Arcanum.Simulation.Combat.AttackRules.MaxLightLevel;
     }
 
     /// <summary>ARC-DEV-312: hands the shown session the dying-script question (<see cref="GameSessionOwner.DyingScript"/>); called wherever the viewer takes a session (created, carried over a map change, loaded).</summary>
