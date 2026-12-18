@@ -193,7 +193,7 @@ public static class AreaMapPlans
             if (item.PrototypeNumber is { } number) prototypes.Add(number);
         }
         // ARC-WORLD-2036: the builder also admits, as context rows, the held items (types 5..14) whose parent is a mobile object standing in the window, wherever they
-        // lie; they are counted here, with their prototypes, as the builder will meet them.
+        // lie; they are counted here, with their prototypes, as the builder will meet them (ARC-DATA-4019: an upper bound, since the builder admits only those a holder's list names).
         if (windowSectors is not null)
             foreach (var item in mobiles.Objects)
             {
