@@ -480,7 +480,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
 
     /// <summary>
     /// ARC-WORLD-106: an item's combat fields: its object row's on the map, else on another covered map (a taken item the hero gave
-    /// away), else (an item the session made, an item a regeneration created, a hero kit item given away) its prototype's stored fields
+    /// away), else in an extra window of a main-map number the resolver keeps (ARC-SCRIPT-4151: a companion's item of another window), else (an item the session made, an item a regeneration created, a hero kit item given away) its prototype's stored fields
     /// from <c>prototypes</c> (the item's kind names the prototype), as the regeneration's wielder reads such an item; null without any.
     /// </summary>
     public CombatFields? ItemFields(AreaInventoryMap map, SessionInventoryItem item)
@@ -495,6 +495,8 @@ public sealed class AreaCombatHost : IAreaEventObjects
         if (RowFields(map, item.Entity, out fields)) return true;
         foreach (var other in _resolver.Maps)
             if (!ReferenceEquals(other, map) && RowFields(other, item.Entity, out fields)) return true;
+        // ARC-SCRIPT-4151: an item of a companion followed into another window of the main map is listed by that window's rows, which the resolver keeps beside its maps.
+        if (_resolver.Window(item.Entity) is { } window && !ReferenceEquals(window, map) && RowFields(window, item.Entity, out fields)) return true;
         fields = _prototypes?.Invoke(item.Facts.Kind.Prototype);
         return fields is not null;
     }
