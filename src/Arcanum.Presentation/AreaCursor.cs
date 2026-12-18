@@ -4,6 +4,9 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation;
 
+/// <summary>ARC-UI-4192: the message window scroll area under the pointer (the upper shows an older entry, the lower a newer one).</summary>
+public enum AreaMessageScroll { None, Older, Newer }
+
 /// <summary>ARC-UI-056: the interface mode on top of the original's mode stack, as far as it picks the cursor (ledger CU1): the
 /// game (mode 0), the spell targeting cursor (mode 1), the skill targeting cursor (mode 2), or any other mode (a window).</summary>
 public enum AreaCursorMode { Game, SpellTarget, SkillTarget, Window, Quill }
@@ -18,7 +21,16 @@ public static class AreaCursorArt
     /// <c>skillcur.art</c>, <c>battlecur.art</c> and the called-shot cursors <c>Cursor-Called-Head/Leg/Arm.ART</c>.</summary>
     public const int Gauntlet = 0, Spell = 21, Skill = 352, Battle = 353, CalledHead = 818, CalledLeg = 819, CalledArm = 820;
 
-    public static IReadOnlyList<int> ArtNumbers { get; } = [Gauntlet, Spell, Skill, Battle, CalledHead, CalledLeg, CalledArm];
+    /// <summary>ARC-UI-4192 (CU6, ML7): <c>Cursor_UP.ART</c> and <c>Cursor_DWN.ART</c>, the cursors over the message window's two scroll areas.</summary>
+    public const int ScrollUp = 498, ScrollDown = 499;
+
+    public static IReadOnlyList<int> ArtNumbers { get; } = [Gauntlet, Spell, Skill, Battle, CalledHead, CalledLeg, CalledArm, ScrollUp, ScrollDown];
+
+    /// <summary>ARC-UI-4192 (ledger CU6, ML9): the arrow the pointer over a message window scroll area
+    /// puts on the cursor in place of <paramref name="art"/>. Only the gauntlet and the battle cursor change, and not while an item is held;
+    /// the arrow shows at every history position (the click is what stops at the ends).</summary>
+    public static int WithScroll(int art, AreaMessageScroll over, bool itemHeld) =>
+        itemHeld || art is not (Gauntlet or Battle) ? art : over switch { AreaMessageScroll.Older => ScrollUp, AreaMessageScroll.Newer => ScrollDown, _ => art };
 
     /// <summary>
     /// The art of the cursor refresh (0x553990, CU1–CU3): the mode table at 0x5C7178 gives the spell (mode 1) and skill (mode 2)

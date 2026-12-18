@@ -573,7 +573,18 @@ searches 0x41F840, 0x41F9F0 and 0x43FDC0 were not read again.
 Ours before ARC-AI-4169 (reconstruction slip): every NPC asked a lock as the hero does, so a free NPC could not pass its own locked room door (the
 Shrouded Hills townsmen at their night standpoints); the follower's walk kept the doors' rules of the map data, so a door locked by night held a
 follower outside by day (the bank robbery, the shops) and opened none; the opener's push asked the map data's rules too; slot 16 was read by nothing.
-Since ARC-AI-4169 both rule modes follow DN1-DN3. Not modelled: a free NPC's own keys for an always locked portal (the leaving case in the hero's own door click is modelled since ARC-AI-4170: ledger LV2, LV4), and a follower's own walk as a goal run (its door is used and opened as the step starts, no action points outside a round).
+Since ARC-AI-4169 both rule modes follow DN1-DN3. A free NPC's own keys for an always locked portal are read since ARC-AI-4171 (below); the leaving case in the hero's own door click is modelled since ARC-AI-4170 (ledger LV2, LV4). Not modelled: a follower's own walk as a goal run (its door is used and opened as the step starts, no action points outside a round).
+
+### A free NPC's keys at an always locked portal (ARC-AI-4171)
+
+Rule: LK7 and LK9 (0x4AEB70, 0x463370): for an always locked portal the NPC without a PC leader skips its free pass and the party-key search runs
+with the holder = its direct NPC leader, else itself, plus that holder's follower tree. Ours since ARC-AI-4171 (both rule modes, original behaviour,
+no gameplay switch): the key items (field 0xBA) in the session lists of those holders, `GameSessionOwner.AttemptOpen(..., walkerEntity)`; key rings are
+not listed (the census found none on an NPC). Before: a free NPC had no keys (reconstruction slip).
+
+Census (`--lock-key-census`, opt-in local, retail module, numbers only, starting placement, one reader F1): 81 maps, 2107 placed portals, 108 always
+locked on 13 maps (32 with a key id, 19 distinct ids); 3792 NPCs, 64 hold a key item (65 items, 0 rings), all free; 11 free NPCs hold a key that fits an
+always locked portal (13 portals of the same map have a key some NPC holds). No generated (inventory source) key. Not seen: inventories changed at run time.
 
 ## Light scheme of an old-version sector (ARC-RENDER-4653)
 

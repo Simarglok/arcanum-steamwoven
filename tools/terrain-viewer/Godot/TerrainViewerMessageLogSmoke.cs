@@ -62,6 +62,15 @@ public partial class ViewerToolsApp
         await Click(view.NewerCentreForSelfTest());
         Require(view.ShownTextForSelfTest() == Line(2) && (_audio is null || _interfaceSoundsPlayed == played + 4), "the lower half showed the newer entry, silently");
 
+        // ARC-UI-4192 (CU6): the pointer over the upper area shows the up arrow cursor, over the lower the down arrow, elsewhere none.
+        view.PointerForSelfTest = view.OlderCentreForSelfTest();
+        Require(GameBarScrollUnderPointer() == AreaMessageScroll.Older && AreaCursorArt.WithScroll(AreaCursorArt.Gauntlet, GameBarScrollUnderPointer(), false) == AreaCursorArt.ScrollUp, "the upper area shows the up arrow cursor");
+        view.PointerForSelfTest = view.NewerCentreForSelfTest();
+        Require(GameBarScrollUnderPointer() == AreaMessageScroll.Newer && AreaCursorArt.WithScroll(AreaCursorArt.Battle, GameBarScrollUnderPointer(), false) == AreaCursorArt.ScrollDown, "the lower area shows the down arrow cursor");
+        view.PointerForSelfTest = new Vector2(-50, -50);
+        Require(GameBarScrollUnderPointer() == AreaMessageScroll.None, "elsewhere no arrow");
+        view.PointerForSelfTest = null;
+
         // A bar button's name: not within 3 s of the last entry, then shown with the hover icon; leaving shows the entry again.
         var character = panel.ButtonCentreForSelfTest(AreaBarButton.Character);
         Move(character);

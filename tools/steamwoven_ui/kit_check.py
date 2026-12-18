@@ -13,6 +13,8 @@ ground (magenta: red and blue both above 100 and the smaller of them 90 above gr
 masters are local files); a folder that does not exist skips the check and says so.
 
 Socketed parts (ARC-DEV-4214, `socket_check.py`): in the same folder every face that stands in a socket must have its alpha centred on that socket and no light or dark fringe on its alpha edge; each failing face is a line with its id, state and number.
+
+Lens rings (ARC-UI-4795, `ring_centre.py`, TRD SWI-VER-11): the painted circle of `hardware.lens_ring` and `hardware.lens_ring_filled` is centred in the picture, in the masters, `masters/steps/<step>/` and the baked steps.
 """
 from __future__ import annotations
 
@@ -439,6 +441,12 @@ def check_sockets(manifest: dict, masters: Path):
     return socket_check.check_folder(masters, {part["id"] for part in manifest["parts"]})
 
 
+def check_lens_rings(masters: Path):
+    """ARC-UI-4795: the painted lens rings of the masters, their step folders and the baked steps (`ring_centre.Report`)."""
+    from tools.steamwoven_ui import ring_centre  # noqa: PLC0415
+    return ring_centre.check_masters(masters)
+
+
 def load_manifest(path: Path = MANIFEST) -> object:
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
@@ -480,16 +488,22 @@ def main(argv: list[str] | None = None) -> int:
             sockets = check_sockets(manifest, masters)
             for finding in sockets.findings:
                 print(finding.line())
+            rings = check_lens_rings(masters)
+            for finding in rings.findings:
+                print(finding.line())
             failed = []
             if problems:
                 failed.append(f"{len(problems)} master(s) with a leaked ground colour" + (" (first 60 shown)" if len(problems) > 60 else ""))
             if sockets.findings:
                 failed.append(f"{len(sockets.findings)} centring or edge finding(s) on {len({f.part for f in sockets.findings})} socketed part(s)")
+            if rings.findings:
+                failed.append(f"{len(rings.findings)} lens ring picture(s) not centred")
             if failed:
                 print("KIT CHECK FAIL: " + "; ".join(failed))
                 return 1
             note = (f", masters {checked} looked at for ground colour ({absent} not on disk), "
-                    f"{sockets.parts} socketed parts ({sockets.faces} faces) centred with clean edges")
+                    f"{sockets.parts} socketed parts ({sockets.faces} faces) centred with clean edges, "
+                    f"{rings.pictures} lens ring pictures centred")
         else:
             note = f", masters folder {masters} not found: ground colour not checked, centring and edges not checked"
     parts = manifest["parts"]
