@@ -411,7 +411,12 @@ public sealed class AreaInventoryHost
         if (map is null || !map.TryGetEntity(key, out entity!))
         {
             map = _resolver.CreatedMapsOn(runtimeMap).FirstOrDefault(created => created.TryGetEntity(key, out _));
-            if (map is null || !map.TryGetEntity(key, out entity!)) return null;
+            if (map is null || !map.TryGetEntity(key, out entity!))
+            {
+                // ARC-SCRIPT-4864 (CW7): the body of a dead NPC of another window is picked under its own row's key; its list was added to the session by the attach.
+                if (AddedDeadNpc(session, runtimeMap, key) is not { } fallen) return null;
+                return new(AreaInventoryTargetKind.DeadNpc, fallen.Entity, fallen.Row);
+            }
         }
         if (session.QueryMapInventory(new(runtimeMap)) is not { } current) return null;
         // ARC-SCRIPT-2386 (IV15, screen pick 0x43D9F0): a switched-off item lying on the ground (a script's toggle, a thrown one in flight) is not picked.
@@ -425,6 +430,14 @@ public sealed class AreaInventoryHost
         };
     }
 
+    /// <summary>ARC-SCRIPT-4864: the dead NPC of another window of the shown map number (<see cref="AttachFallenWindowHolders"/>) whose row has <paramref name="key"/>, with its row; null for any other key.</summary>
+    private (string Entity, AreaObjectRecord Row)? AddedDeadNpc(GameSessionOwner session, int runtimeMap, AreaObjectKey key)
+    {
+        foreach (var (entity, row) in _added)
+            if (row.Key == key && session.QueryMapHolder(new(runtimeMap), entity) is { Kind: SessionHolderKind.Npc, Dead: true }) return (entity, row);
+        return null;
+    }
+
     /// <summary>ARC-RENDER-3362: whether <see cref="Target"/> answers a dead NPC for <paramref name="key"/>, read from its one holder. A frame asks this of every speaker of the map, and
     /// <see cref="Target"/> makes the whole map's inventory each time.</summary>
     public bool IsDeadNpc(GameSessionOwner session, int runtimeMap, AreaObjectKey key)
@@ -435,7 +448,7 @@ public sealed class AreaInventoryHost
         if (map is null || !map.TryGetEntity(key, out entity!))
         {
             map = _resolver.CreatedMapsOn(runtimeMap).FirstOrDefault(created => created.TryGetEntity(key, out _));
-            if (map is null || !map.TryGetEntity(key, out entity!)) return false;
+            if (map is null || !map.TryGetEntity(key, out entity!)) return AddedDeadNpc(session, runtimeMap, key) is not null;
         }
         return session.QueryMapHolder(new(runtimeMap), entity) is { Kind: SessionHolderKind.Npc, Dead: true };
     }

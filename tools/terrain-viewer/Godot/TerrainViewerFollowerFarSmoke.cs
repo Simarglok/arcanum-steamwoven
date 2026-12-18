@@ -106,13 +106,48 @@ public partial class ViewerToolsApp
             Require(session.QueryActor().Map.RuntimeMap == data.StartRuntime, "the hero is on the main map");
             var there = await FollowerNearHeroAsync(entity, "after the window moved");
             // ARC-DEV-4527: the led NPC, the follow distance, the life values, the fatigue of the cast and the quick load at the far area are headless (QuestScenarioCompanionCarryRealDataTests); here the body and the bars are drawn.
+            // ARC-SCRIPT-4864: the companion dies on this window; its body lies where it stood and its click opens its list.
+            var dead = await DeadVisitorBodyAsync(entity, session);
             GD.Print((viaSpell ? "ARC-MAGIC-1147 native-smoke teleport-follow PASS " : "ARC-DEV-170 native-smoke follower-far PASS ")
-                + System.Text.Json.JsonSerializer.Serialize(new { From = fromMap, Target = target, Entity = entity, AfterMove = there }));
+                + System.Text.Json.JsonSerializer.Serialize(new { From = fromMap, Target = target, Entity = entity, AfterMove = there, Dead = dead }));
         }
         finally
         {
             if (WorldMapOpen) EndWorldMap();
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
+        }
+
+        // ARC-SCRIPT-4864 (ledger CW7): the companion of another window dies here; it leaves the group, its fallen body is drawn from its home read at the cell it stood on, and a click on it targets its list.
+        // ARC_AREA_DEADVISITOR_CAPTURE=PREFIX saves the window before the death (PREFIX-alive.png) and after it (PREFIX-dead.png) for the owner's side-by-side look.
+        async Task<object> DeadVisitorBodyAsync(string who, GameSessionOwner owner)
+        {
+            var companion = _areaCompanions?.Companions.SingleOrDefault(c => c.Entity == who);
+            Require(companion is not null, "the group holds the companion before it dies");
+            var key = companion!.Key;
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_DEADVISITOR_CAPTURE") is { Length: > 0 } alive)
+            {
+                using var image = GetViewport().GetTexture().GetImage();
+                Require(image.SavePng($"{alive}-alive.png") == Error.Ok, "the capture is saved");
+            }
+            var cell = ((AreaGridSession)_worldActor.Session!).Chart.ToWorld(companion.Grid.State.CommittedCell);
+            Require(owner.Kill(owner.Version, SessionLifeTarget.Critter(who, new Arcanum.Simulation.Combat.LifeFacts(), Arcanum.Simulation.Combat.LifeState.Unharmed)).Disposition == GameSessionDisposition.Changed, "the companion was killed");
+            BindAreaCompanions();
+            SyncAreaCombatBodies();
+            _canvas!.SetAreaMovingBodies(AreaMovingCommands());
+            for (var frame = 0; frame < 3; frame++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            }
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_DEADVISITOR_CAPTURE") is { Length: > 0 } capture)
+            {
+                using var image = GetViewport().GetTexture().GetImage();
+                Require(image.SavePng($"{capture}-dead.png") == Error.Ok, "the capture is saved");
+            }
+            Require(_areaCompanions?.Companions.All(c => c.Entity != who) == true, "the dead companion left the group");
+            Require(_fallenBodies.TryGetValue(key, out var body), "the dead companion's body is drawn in a fallen pose");
+            Require(AreaInventoryTargetOf(key) is { Kind: AreaInventoryTargetKind.DeadNpc } target && target.Entity == who, "a click on the body targets its list");
+            return new { Cell = cell, Fallen = body!.Frame.Frame, Ground = _canvas.AreaVisibleCommands.Any(c => c.Identity == key) };
         }
 
         // The companion is bound to the shown map and drawn after ten seconds of frames (a hundred frames of a tenth of a second), with its portrait's bars.
