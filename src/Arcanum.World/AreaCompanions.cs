@@ -644,6 +644,19 @@ public sealed class AreaCompanionGroup
         return result.Disposition == GameSessionDisposition.Rejected ? result.Failure : GameSessionFailure.None;
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4924 (ledger CW11): records the committed cell and facing of the companions <paramref name="fallen"/> says are dead, before the group is built again without them. The original
+    /// never moves a corpse (0x45DA20 writes no location), so the cell a companion stood on when it died is where its body lies; the cell recorded last (<c>npc.cell</c>) is older when it walked after that record.
+    /// </summary>
+    public GameSessionFailure RecordFallen(GameSessionOwner session, Func<AreaCompanion, bool> fallen)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(fallen);
+        var edits = _companions.Where(c => !Destroyed(session, c) && fallen(c)).SelectMany(Stay).ToArray();
+        if (edits.Length == 0) return GameSessionFailure.None;
+        var result = session.ApplyChanges(session.Version, null, edits);
+        return result.Disposition == GameSessionDisposition.Rejected ? result.Failure : GameSessionFailure.None;
+    }
+
     /// <summary>ARC-SCRIPT-4119: whether a script destroyed one of the group's companions since it was built, so the host builds the group again.</summary>
     public bool HoldsDestroyed(GameSessionOwner session)
     {

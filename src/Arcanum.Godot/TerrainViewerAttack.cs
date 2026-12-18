@@ -951,7 +951,7 @@ public partial class TerrainViewerApp
     private readonly Dictionary<(int Map, string Entity, int Animation), AreaFallenLoad> _fallenPoses = [];
     private protected readonly Dictionary<(int Map, string Entity), int> _deathAnimations = [];
     private protected (AreaLoadResult Area, AreaFrameOverlay Frames, Dictionary<AreaObjectKey, AreaDrawCommand> Bodies, Dictionary<AreaVisualKey, AreaVisualRecord> Visuals)? _areaOverlay;
-    private object? _fallenStamp;
+    private protected object? _fallenStamp;
 
     /// <summary>The shown map's frames with the fallen poses read so far (one instance per published map).</summary>
     private protected IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFrames()
@@ -1031,7 +1031,7 @@ public partial class TerrainViewerApp
         _fallenVisitorVisuals.Clear();
         // ARC-RENDER-040: the bodies lying when the map and session are first seen hold their last frame; the ones that stood up go.
         var firstSight = !Equals((area, session), _lyingBaseline);
-        if (firstSight) { _lyingBaseline = (area, session); _lyingShows.Clear(); _dyingBarked.Clear(); }
+        if (firstSight) { _lyingBaseline = (area, session); _lyingShows.Clear(); _dyingBarked.Clear(); _livingBeforeRebind.Clear(); }
         var lying = new HashSet<(int Map, string Entity)>();
         // ARC-DEV-370: the critters the session created on this map lie fallen like a map NPC (each has a one-row map of its own).
         var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
@@ -1061,7 +1061,9 @@ public partial class TerrainViewerApp
             }
             if (load.Pose is null) continue;
             var deathMs = session.QueryLifeRecord(entity)?.DeathTimeMs;
-            var show = ObserveLying((runtimeMap, entity), anim, life.Status.IsDead, deathMs, load, now, firstSight,
+            // ARC-SCRIPT-4924 (CW14, CW16): a visitor body that shows for the first time lies at once unless its companion was alive in the group before (it died in view).
+            var holdsBody = firstSight || (visitor is not null && !_lyingShows.ContainsKey((runtimeMap, entity)) && !_livingBeforeRebind.Contains(entity));
+            var show = ObserveLying((runtimeMap, entity), anim, life.Status.IsDead, deathMs, load, now, holdsBody,
                 () => PlayDyingBark(entity, row, anim, deathMs));
             lying.Add((runtimeMap, entity));
             // The frame the goal's step shows; a body no goal sets the art of keeps the show's own clock (a body first seen, a pose the goal's animation has left).

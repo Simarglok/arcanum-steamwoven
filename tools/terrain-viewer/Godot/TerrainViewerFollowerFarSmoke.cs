@@ -1,6 +1,7 @@
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Magic;
+using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Godot;
@@ -147,6 +148,16 @@ public partial class ViewerToolsApp
             Require(_areaCompanions?.Companions.All(c => c.Entity != who) == true, "the dead companion left the group");
             Require(_fallenBodies.TryGetValue(key, out var body), "the dead companion's body is drawn in a fallen pose");
             Require(AreaInventoryTargetOf(key) is { Kind: AreaInventoryTargetKind.DeadNpc } target && target.Entity == who, "a click on the body targets its list");
+            // ARC-SCRIPT-4924 (CW11, CW14): the body lies on the cell it died on and its fall plays, since it died in view; a rebuilt window or a load shows it lying at once (the last frame held, no start time).
+            Require(owner.QueryMapChange(new(CurrentAreaMap), AreaCompanionPlacement.Key(who)) is { } recorded && AreaCompanionPlacement.Decode(recorded) is { } placed && placed.World == new CellCoord((int)cell.X, (int)cell.Y),
+                "the death cell was recorded for the body");
+            var lyingKey = (_readyArea!.Snapshot.RuntimeMap, who);
+            Require(_lyingShows.TryGetValue(lyingKey, out var inView) && inView.StartMs is not null, "a death in view plays the fall");
+            _lyingBaseline = null; _fallenStamp = null; _livingBeforeRebind.Clear();
+            BindAreaCompanions();
+            SyncAreaCombatBodies();
+            Require(_lyingShows.TryGetValue(lyingKey, out var reloaded) && reloaded.StartMs is null, "a body shown after a window move or a load lies in its last frame at once");
+            Require(_fallenBodies.ContainsKey(key), "the held body is drawn in its fallen pose");
             return new { Cell = cell, Fallen = body!.Frame.Frame, Ground = _canvas.AreaVisibleCommands.Any(c => c.Identity == key) };
         }
 
