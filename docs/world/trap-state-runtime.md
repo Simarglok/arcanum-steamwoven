@@ -286,6 +286,10 @@ The hero's disarm traps press (E6-a second half; ledger [SP3](../research/ledger
 - Trap devices placed by the player (ARC-TECHNOLOGY-011/012, ledger TP1–TP8) and the
   multiplayer per-player lists.
 
+## Census of Bessie Toone's mine (ARC-WORLD-4190)
+
+`MineTrapCensusRealDataTests` (opt-in, `DAT_ROOT`) reads the mine's map through the quest kit's world and lists every trap by type, prototype, script, class, placed, armed and spotted. Result on the retail data: 722 objects, 6 trap objects (type 17) and 1 trapped chest (use script 30002), **all placed on a world cell**; 5 are armed (scripts 30001, 30002 three times, 30006); 2 carry script 30007, whose file has no trap class, so the host reads no trap there (0x4BBE00 answers 0 and 0x4BCB70 leaves the script to the interpreter, as in the original); they are the **shooters** of the three 30002 traps (the search of TT12 needs use script 30007 and the same tag, third counters byte): all three traps and both shooters carry tag 0 and each trap has a shooter within 10 cells. None is spotted at the start. The owner's report log shows NPC walkers setting traps off in the mine. What a player misses is the **drawing of a spotted trap**: every trap object is stored don't-draw and gets no body, so a spotted one is never shown (issue #4881). No missing trap was found; no native script is left unbuilt (30000..30007 are all in `TrapRules.NativeRun`).
+
 ## Tests
 
 - `tests/Arcanum.Simulation.Tests/Traps/TrapRulesTests.cs`: every rule above.
