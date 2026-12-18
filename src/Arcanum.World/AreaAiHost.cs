@@ -4506,7 +4506,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>
     /// ARC-AI-1317, ARC-AI-1369: whether the handle still names an object (<see cref="IHostilityWorld.Exists"/>, the original's handle test, ledger VAG6): the hero always; an NPC or companion the host holds
     /// until it is destroyed (<see cref="Gone"/>), and a forgotten NPC of the shown map by its row's key; a created critter while the session holds it on this map; an object the scene describes. A mobile
-    /// object (<c>oid:</c>) the shown map's data does not hold and no host list names is an object of another map, which the original has freed (ledger NLD9): it does not exist. A static object of another
+    /// object (<c>oid:</c>) that the shown map's data, the host's NPCs, followers and led-out followers and the scene's object facts all do not name is an object of another map, which the original has freed (ledger NLD9): it does not exist. A static object of another
     /// map (<c>sector:</c>) is kept: its pool slot is not read.
     /// </summary>
     public bool Exists(string id)
@@ -4515,7 +4515,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var created = id.StartsWith(SessionCreatedObject.CritterPrefix, StringComparison.Ordinal);
         var made = created ? _session.QueryCreatedObject(id) : null;
         if (created && made is null || Gone(id)) return false;
-        if (TryNpc(id, out _)) return true;
+        if (TryNpc(id, out _) || _ledOut.Contains(id)) return true;
         if (created) return made!.Map.RuntimeMap == _scene.RuntimeMap;
         return !id.StartsWith("oid:", StringComparison.Ordinal) || _scene.ObjectFacts?.Invoke(id) is not null || _scene.Combat.RowKey(_scene.RuntimeMap, id) is not null;
     }
