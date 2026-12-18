@@ -64,6 +64,7 @@ public static class ObjectLightReader
         OverlayArtSlot = 16, OverlayColorSlot = 17, ObjectFlagsSlot = 18, TypeFlagsSlot = 36;
     public const int OverlaySlots = 4;
     private const uint ObjectOffFlag = 0x2, InventoryFlag = 0x1000, NocturnalFlag = 0x4;
+    private const int ItemParentSlot = 37;
     private const int SceneryType = 3;
     /// <summary>The object type of an NPC (critter), the one that carries a light of its worn items.</summary>
     public const int CritterType = 16;
@@ -125,6 +126,8 @@ public static class ObjectLightReader
                     && array.Elements.Any(e => e.Key is < 0 or >= OverlaySlots || e.Words.Count != 1)) return LightingFailure.LightRecordMalformed;
             var objectFlags = (uint)(Number(ObjectFlagsSlot) ?? 0);
             if ((objectFlags & InventoryFlag) != 0) continue;
+            // ARC-DATA-4019: an item that names a holder is held (its location is stale), flag or not.
+            if (o.Type is >= 5 and <= 14 && fields.TryGetValue(ItemParentSlot, out var heldBy) && heldBy.Presence == AreaPresence.Value && heldBy.Fingerprint is not null) continue;
             var nocturnal = o.Type == SceneryType && ((uint)(Number(TypeFlagsSlot) ?? 0) & NocturnalFlag) != 0;
             // LT4: the ART flag of the tile under the object (0x5038C0: bit 8 of a tile ART, bit 25 of a facade), an outdoor tile.
             var outdoor = tiles.TryGetValue((x, y), out var tileArt) && OutdoorArt(tileArt);

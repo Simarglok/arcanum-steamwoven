@@ -91,7 +91,7 @@ public sealed class AreaWindowTests
     {
         // ARC-WORLD-2036: a held item keeps the location it had when it was made or picked up. The holder (an NPC at tile 70,80, core sector 1,1) lists two items located
         // in sector 10,1; they enter as context rows, so the inventory view finds every list element. An outside item of a holder the window does not hold, one
-        // with no parent and one with a parent but no inventory flag (a ground item), stay out.
+        // with no parent, stay out; one with the holder as parent but no inventory flag is held too (ARC-DATA-4019: the original reads the list and the parent, not OF_INVENTORY).
         const int Holder = 41, Held = 42, HeldToo = 43, Stranger = 44, Loose = 45, Ground = 46;
         var window = new AreaWindow([new(new(1, 1), AreaScope.Core, null)]);
         byte[][] aggregate =
@@ -105,8 +105,8 @@ public sealed class AreaWindowTests
         Assert.IsTrue(report.IsComplete, string.Join(',', report.Issues));
         var snapshot = report.Snapshot!;
         var mobiles = snapshot.Objects.Where(o => o.Key.Kind == AreaSourceKind.Mobile).OrderBy(o => o.Key.SourceIndex).ToArray();
-        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, mobiles.Select(o => o.Key.SourceIndex).ToArray(), "the holder, then its two items, in record order");
-        CollectionAssert.AreEqual(new[] { AreaScope.Core, AreaScope.Context, AreaScope.Context }, mobiles.Select(o => o.Scope).ToArray());
+        CollectionAssert.AreEqual(new[] { 0, 1, 2, 5 }, mobiles.Select(o => o.Key.SourceIndex).ToArray(), "the holder, then its three items, in record order");
+        CollectionAssert.AreEqual(new[] { AreaScope.Core, AreaScope.Context, AreaScope.Context, AreaScope.Context }, mobiles.Select(o => o.Scope).ToArray());
         Assert.IsTrue(mobiles.Skip(1).All(o => o.Disposition == AreaDisposition.ContextOnly && o.WorldX >= 700), "the item keeps its own location and has no body");
         Assert.AreEqual(0, snapshot.Visuals.Count(v => v.Key.Object is { } key && key.SourceIndex > 0), "no body for the held items");
         // The reconciliation still counts by serialized location: the five items lie outside.

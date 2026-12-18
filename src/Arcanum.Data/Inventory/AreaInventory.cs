@@ -34,7 +34,9 @@ public enum AreaInventoryFailure
     ItemListedTwice,
     /// <summary>A listed item's parent field does not name its listing holder.</summary>
     ParentMismatch,
-    /// <summary>A listed item without the inventory object flag.</summary>
+    /// <summary>Retired by ARC-DATA-4019: a listed item without the inventory object flag is no longer a refusal (the original's map load never tests the flag, exe 0x40F4E0);
+    /// it is listed in <see cref="AreaInventory.UnflaggedListed"/>. The value stays so the numbering of the others does not move.</summary>
+    InventoryFlagMismatch,
     /// <summary>Retired by ARC-DEV-085 (MIG6b): an item with the inventory object flag that no holder lists is no longer a refusal; it is a
     /// <see cref="AreaInventory.Detached"/> item. The value stays so the numbering of the others does not move.</summary>
     UnlistedInventoryItem,
