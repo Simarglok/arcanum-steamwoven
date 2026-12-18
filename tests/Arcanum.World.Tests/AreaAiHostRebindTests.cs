@@ -220,6 +220,26 @@ public sealed class AreaAiHostRebindTests
         Assert.AreEqual(new CellCoord(40, 40), host.Tile(f.A), "the freed NPC is the host's again, where it stands");
     }
 
+    // ARC-COMBAT-4136: a hero follower outside the companion group is a live critter of the map to another NPC's AI.
+    [TestMethod]
+    public void A_follower_outside_the_group_reads_as_alive_on_its_cell_to_another_npc()
+    {
+        using var f = Open(standpointA: (40, 40));
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f), NpcB(f)]));
+        host.RunStandpoints(f.A);
+        Assert.IsNotNull(host.AiLifeTarget(f.A), "an NPC of the host");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        Assert.IsNull(host.AiLifeTarget(f.A), "led, not yet told to the host: the companions' ");
+        host.Reroster([NpcB(f)], [f.A]);
+        host.ObserveLeaves();
+        Assert.IsNull(host.Scene.Npcs.FirstOrDefault(n => n.Entity == f.A), "taken out of the NPCs");
+        var life = host.AiLifeTarget(f.A);
+        Assert.IsNotNull(life, "alive to another NPC");
+        Assert.AreEqual(new CellCoord(40, 40), host.Tile(f.A), "on the cell where it stands");
+        host.PerformAttack(f.B, f.A);
+        Assert.IsNotNull(host.RunOf(f.B), host.TraceOf(f.B)?.Perform);
+    }
+
     [TestMethod]
     public void A_follower_outside_the_group_keeps_a_run_that_outlived_its_join_until_the_run_is_over()
     {

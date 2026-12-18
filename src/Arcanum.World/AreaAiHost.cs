@@ -1948,8 +1948,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     // An NPC that joined the hero since the host was built is the companions' (it counts as gone here); ARC-WORLD-115: a companion the
     // host runs is its own.
+    // ARC-COMBAT-4136: a hero follower outside the companion group (the scene's LedOut) is a live critter of the map, as in the original, so another NPC's run reads it as it is.
     public SessionLifeTarget? AiLifeTarget(string entity) =>
-        !_followers.ContainsKey(entity) && _session.QueryCompanion(entity).LedByPc ? null : RawBuild(entity)?.Target;
+        !_followers.ContainsKey(entity) && !_ledOut.Contains(entity) && _session.QueryCompanion(entity).LedByPc ? null : RawBuild(entity)?.Target;
 
     // ARC-DEV-135 (MIG13 S5): an interrupt of every run of the NPC at a level (0x424070, GS17; the first refusal stops the walk) with the end nodes of each run it ended. True: it
     // freed a run (or marked the stepped one done); Succeeded is the original's answer (no run, a no-interrupt goal left running and a run that ended all succeed; a refusal, or the
@@ -2083,8 +2084,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         if (id == Pc) return _scene.HeroCell();
         // ARC-AI-1309: an item an NPC's pickup goal walks to lies on a cell of the shown map (its own, or its junk pile's). ARC-TECHNOLOGY-1619: an object that is no critter (a trap's shooter) stands on its own tile.
-        return _npcs.TryGetValue(id, out var npc) ? Movers.CellOf(id, npc.Origin) : CompanionCell(id) ?? PickupCell(id) ?? _scene.ObjectFacts?.Invoke(id)?.Cell;
+        return _npcs.TryGetValue(id, out var npc) ? Movers.CellOf(id, npc.Origin) : CompanionCell(id) ?? LedOutCell(id) ?? PickupCell(id) ?? _scene.ObjectFacts?.Invoke(id)?.Cell;
     }
+
+    // ARC-COMBAT-4136: where a hero follower outside the companion group stands: where the host walked it, else the row it was taken out with.
+    private CellCoord? LedOutCell(string id) =>
+        !_ledOut.Contains(id) ? null : Movers.Of(id)?.Cell ?? (_ledOutRows.TryGetValue(id, out var row) ? Movers.CellOf(id, row.Origin) : null);
 
     /// <summary>ARC-WORLD-1158: where a critter of this host's map lies now (its body's cell for the Decay Dead Bodies event); null for another map or a critter the host does not hold.</summary>
     public CellCoord? BodyCell(SessionMapId map, string entity) => map.RuntimeMap == _scene.RuntimeMap && entity != Pc ? Tile(entity) : null;
