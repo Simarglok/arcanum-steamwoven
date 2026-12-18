@@ -4,6 +4,7 @@
     python3 -B tools/steamwoven_ui/sheet_tab_kit.py ring   --pre RING.png --target TARGET.json --out RING.png [--factor F] [--gap-darken D]
     python3 -B tools/steamwoven_ui/sheet_tab_kit.py plates --masters DIR --out DIR [--report]
     python3 -B tools/steamwoven_ui/sheet_tab_kit.py pressed-rim --masters DIR --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/sheet_tab_kit.py to-socket --masters DIR --out DIR
     python3 -B tools/steamwoven_ui/sheet_tab_kit.py measure --masters DIR
 
 The owner's rule of 2026-12-11 (#2929, playbook rule 7): a round button or tab in a brass-ringed socket has one ring, drawn by a separate hardware part as on the bottom strip (#4226); the background holds none and the
@@ -18,6 +19,7 @@ button part is a dome without a ring of its own.
 * `pressed-rim` (ARC-UI-4404) dims the rim light that the pressed overlays leave on the dome: the original's pressed frame has no lit arc at all (its rim reads 26 luma at the upper left, the idle frame's 166), and the plate plus the overlay
   read 66. The overlay's alpha in the rim zone is raised by a gain per radius and angle (`PRESSED_SECTORS` sectors, 1 unit bins from `PRESSED_FROM`) that brings the composite's mean luma to the original pressed frame's, never lightening; the idle
   and hover looks already stand at the original's rim (157 against 166 at the upper left, 79 against 78 at the top, at the original's own sampling) and are not changed.
+* `to-socket` (ARC-UI-4944, option A) moves the nine plate masters so that the visible dome (`centring_check.visible_dome`) stands on the canvas' middle, where the game lays the socket; the plates then come from `plates --cut-wide`.
 * `measure` prints, for each master of the three tabs, the dome (`centring_check.visible_dome`) and the alpha circle, and for the ring the inner brass edge.
 
 Reads and writes local files only (`local/steamwoven-ui/`); no picture is in git. Standard library only; ImageMagick (`magick`) for `target`.
