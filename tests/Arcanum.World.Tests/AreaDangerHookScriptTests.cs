@@ -78,6 +78,8 @@ public sealed class AreaDangerHookScriptTests
             Write("scr/00912exit.scr", Program(Do(new(ScrCatalogue.Action.Assign, (GlobalFlag, ExitFlag), N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             // 913 (ARC-AI-1634): an exit-combat script that stops its triggerer attacking, which reaches the danger setter again while this run's effects are applied.
             Write("scr/00913stop.scr", Program(Do(new(ScrCatalogue.Action.StopAttacking, (Triggerer, 0))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 914 (ARC-SCRIPT-2852): removes itself, then sets the exit flag: the slot writeback of a combat point.
+            Write("scr/00914once.scr", Program(Do(new(ScrCatalogue.Action.RemoveThisScript)), Do(new(ScrCatalogue.Action.Assign, (GlobalFlag, ExitFlag), N(1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -113,6 +115,33 @@ public sealed class AreaDangerHookScriptTests
             Assert.IsTrue(Flag(session, PcTargetFlag), "the hero is the triggerer");
             host.RunDangerPoint(ScrPoint.ExitCombat, id, null, rules);
             Assert.IsTrue(Flag(session, ExitFlag));
+        });
+    }
+
+    [TestMethod]
+    public void A_combat_point_script_writes_its_slot_back_and_runs_nothing_without_content()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var start = Row(1, (ScrPoint.StartCombat, 914));
+            var end = Row(2, (ScrPoint.EndCombat, 914));
+            var host = Host(session, content, start, end);
+            var rules = session.Rules.Scripts;
+            foreach (var (row, point) in new[] { (start, ScrPoint.StartCombat), (end, ScrPoint.EndCombat) })
+            {
+                var id = AreaUseScriptHost.EntityId(row);
+                Assert.AreEqual(914, host.Slot(new(1, id), point)!.Value.Script);
+                Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunCombatPassPoint(point, id, host.Pc, rules).Outcome, $"point {point}");
+                Assert.AreEqual(0, host.Slot(new(1, id), point)!.Value.Script, $"point {point}: the script removed itself");
+                Assert.IsNull(host.RunCombatPassPoint(point, id, host.Pc, rules).Run, $"point {point}: the next pass finds no script");
+            }
+            // The slot test comes first: a host without content answers "no script" for an NPC without one and "unavailable" only for one that has a script.
+            var withScript = Row(3, (ScrPoint.StartCombat, 914));
+            var bare = Row(4);
+            var empty = Host(session, null!, withScript, bare);
+            Assert.AreEqual(AreaScriptedUseOutcome.ContentUnavailable, empty.RunCombatPassPoint(ScrPoint.StartCombat, AreaUseScriptHost.EntityId(withScript), null, rules).Outcome);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, empty.RunCombatPassPoint(ScrPoint.StartCombat, AreaUseScriptHost.EntityId(bare), null, rules).Outcome);
         });
     }
 

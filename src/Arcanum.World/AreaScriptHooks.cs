@@ -127,9 +127,11 @@ public sealed partial class AreaScriptHooks(IScriptHooksLive live)
         if (live.Session is not { } session || live.Use is not { } host) return;
         var map = live.Map;
         int scrPoint = point == AiScriptPoint.StartCombat ? ScrPoint.StartCombat : ScrPoint.EndCombat;
-        if (host.Slot(new(map, npc), scrPoint) is not { Script: > 0 }) return;
         ScrObjectRef? who = triggerer is null ? null : triggerer == AiSchedulerRules.Pc ? host.Pc : new(map, triggerer);
-        var ran = live.Taken(host, host.RunCombatPassPoint(scrPoint, npc, who, session.Rules.Scripts));
+        // ARC-SCRIPT-2852: the host's own slot check is the one early-out of the pass; a run that never began (no script, the nesting guard) has nothing to take.
+        var ran = host.RunCombatPassPoint(scrPoint, npc, who, session.Rules.Scripts);
+        if (ran.Outcome == AreaScriptedUseOutcome.NoTeleport && ran.Run is null) return;
+        ran = live.Taken(host, ran);
         if (ran.Outcome == AreaScriptedUseOutcome.NoTeleport && ran.Run is not null) live.CombatScriptRan(npc, scrPoint, ran);
     }
 
