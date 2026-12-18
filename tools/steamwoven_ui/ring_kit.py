@@ -419,11 +419,69 @@ def fit_wedge(frame: Image) -> Wedge:
     return Wedge(first if left else last + 1, last + 1 if left else first, (min(rows) + max(rows) + 1) / 2.0, len(cells) / (last + 1 - first), colour)  # type: ignore[arg-type]
 
 
-def wedge_face(local_root: Path, ring: Ring, frame: Image) -> Image:
+# The lit frames of the cycle arrows (ARC-UI-4801; measured on arts 757 and 758, frames 1 and 2): the red cells are not flat but glow from the middle of the button: the green and blue channels follow a round bump
+# G = B = GLOW_PEAK * exp(-d^2 / (2 GLOW_SIGMA^2)) of the distance d from the glow's centre (rms error 2 of 255 over the 36 cells), the red stays full (255); the idle frame is flat dark red. The glow's centre lies on the
+# art's middle column (GLOW_CENTRE_X, the original's cell units) and a fifth of a unit above the arrow's axis, in both arrows and both lit frames.
+GLOW_PEAK, GLOW_SIGMA = 150.0, 2.2
+GLOW_CENTRE_X, GLOW_CENTRE_DY = 11.45, -0.2
+# The dome's reflection (the pale arc along its upper left rim): the original's idle and hover frames carry the same arc, the pressed frame has it all but gone (ARC-UI-4801; measured on the screen at 2560 x 1440,
+# 1920 x 1080 and 1024 x 768 as the brightest 1 unit square of the arc: 165 to 199 in idle and hover, 48 to 54 in pressed, of 255), so the pressed button looks pushed in. The generated dome's arc is weaker than the
+# original's (136 to 164) and the same in every state, so it is scaled per state: `scale_reflection` lifts what the dome holds above its own round shading by these factors, set so that the rendered arc reaches
+# the original's peak in each state on all three screens.
+REFLECTION_GAIN = {"idle": 1.5, "hover": 1.5, "pressed": 0.24}
+
+
+def reflection_excess(face: Image, ring: Ring) -> list[tuple[int, tuple[float, float, float]]]:
+    """The pixels of a dome that stand above its round shading in the upper left quarter (pixel index, excess of each channel): the shading is the median of a ring of equal radius, so the arc, a small part of the ring, does not count in it."""
+    c = ring.circle
+    ux, uy = face.w / c.width, face.h / c.height
+    mx, my = c.cx * ux, c.cy * uy
+    bins: dict[int, list[tuple[int, int, int]]] = {}
+    where: dict[int, int] = {}
+    for y in range(face.h):
+        for x in range(face.w):
+            o = (y * face.w + x) * 4
+            if face.data[o + 3] < 250:
+                continue
+            key = int(round(math.hypot(x + 0.5 - mx, y + 0.5 - my) * 2))
+            bins.setdefault(key, []).append((face.data[o], face.data[o + 1], face.data[o + 2]))
+            where[y * face.w + x] = key
+    shading = {key: tuple(sorted(p[k] for p in px)[len(px) // 2] for k in range(3)) for key, px in bins.items()}
+    out = []
+    for index, key in where.items():
+        x, y = index % face.w, index // face.w
+        if x + 0.5 - mx > ux or y + 0.5 - my > uy:
+            continue
+        o = index * 4
+        excess = tuple(max(0.0, face.data[o + k] - shading[key][k]) for k in range(3))
+        if any(excess):
+            out.append((o, excess))
+    return out  # type: ignore[return-value]
+
+
+def scale_reflection(face: Image, ring: Ring, gain: float) -> None:
+    """Scale the dome's reflection by `gain` (1.0 changes nothing); the dome's shading and everything outside the upper left quarter stay."""
+    if gain == 1.0:
+        return
+    for o, excess in reflection_excess(face, ring):
+        for k in range(3):
+            face.data[o + k] = max(0, min(255, int(round(face.data[o + k] + (gain - 1.0) * excess[k]))))
+
+
+def glow_colour(wedge_axis: float, x: float, y: float) -> tuple[int, int, int]:
+    """The colour of a lit arrow's cell at (x, y) in the original's cell units: full red, the other channels the glow."""
+    d2 = (x - GLOW_CENTRE_X) ** 2 + (y - (wedge_axis + GLOW_CENTRE_DY)) ** 2
+    g = int(round(GLOW_PEAK * math.exp(-d2 / (2 * GLOW_SIGMA ** 2))))
+    return 255, g, g
+
+
+def wedge_face(local_root: Path, ring: Ring, frame: Image, state: str = "idle") -> Image:
     wedge = fit_wedge(frame)
     face = dome_plate(local_root, ring)
+    scale_reflection(face, ring, REFLECTION_GAIN[state])
     dx, dy = symbol_shift(ring)
-    over(face, drawn(ring, lambda x, y: wedge.colour if wedge.holds(x - dx, y - dy) else None))
+    lit = state != "idle"
+    over(face, drawn(ring, lambda x, y: (glow_colour(wedge.axis, x - dx, y - dy) if lit else wedge.colour) if wedge.holds(x - dx, y - dy) else None))
     return face
 
 
@@ -565,7 +623,7 @@ def face_of(local_root: Path, frames: Path, ring: Ring, state: str) -> Image:
         return marker_face(local_root, ring, state)
     frame = original_frame(frames, ring, state)
     if ring.method == "wedge":
-        return wedge_face(local_root, ring, frame)
+        return wedge_face(local_root, ring, frame, state)
     return arrow_face(local_root, ring, frame, original_frame(frames, ring, "idle"), state != "idle")
 
 
