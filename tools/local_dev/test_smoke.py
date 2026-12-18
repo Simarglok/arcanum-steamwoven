@@ -866,7 +866,7 @@ class ExecuteTests(unittest.TestCase):
         entries = smoke.parse_known_failures(json.loads(smoke.KNOWN_FAILURES.read_text(encoding="utf-8")))
         self.assertEqual(entries, smoke.load_known_failures())
         for entry in entries:
-            self.assertIn(entry.stage, smoke.STAGE_PASS)
+            self.assertTrue(entry.stage == "crash-site" or entry.stage in smoke.STAGE_PASS)  # the parser admits the Crash Site smoke
         for bad in ({"stage": "nope", "symptom": "x", "task": "unassigned", "since": "2026-11-11"},
                     {"stage": "ranged", "symptom": "x", "task": "COMBAT-26", "since": "2026-11-11"},
                     {"stage": "ranged", "symptom": "x", "task": "unassigned", "since": "yesterday"},

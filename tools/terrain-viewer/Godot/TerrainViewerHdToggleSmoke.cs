@@ -175,6 +175,33 @@ public partial class ViewerToolsApp
             // Start next to Virgil where he stands now (an earlier phase may have moved him).
             var virgil = _areaCompanions?.Companions.SingleOrDefault()?.Grid.State.CommittedCell ?? map.Chart.ToChart(new(speaker.WorldX, speaker.WorldY));
             AreaSmokePlace(map, AreaSmokeStandable(map, virgil, 2));
+            // ARC-UI-4869 (AC2): H over each window of the real game, Session snapshot and window state unchanged.
+            AssertHTypesInTextField();
+            var barter = SteamwovenBarter();
+            var nativeCovered = await AssertHOverWindowsAsync(
+            [
+                ("inventory", () => OpenInventory(), () => InventoryOpen, EndInventory, () => $"{_inventoryStatus}"),
+                ("character sheet", OpenSheet, () => SheetOpen, EndSheet, () => $"{SheetOpen}"),
+                ("logbook", OpenLogbook, () => LogbookOpen, CloseLogbookByPlayer, () => $"{_logbookStatus}"),
+                ("schematics", () => OpenSchematics(), () => SchematicsOpen, CloseSchematicsByPlayer, () => $"{_schematicsStatus}"),
+                ("barter", () => { if (barter is not null) OpenBarterWindow(barter); }, () => BarterOpen, EndBarter, () => $"{BarterOpen}"),
+                ("dialog", () => BeginConversation(speaker), () => ConversationOpen, EndConversation, () => _conversationPanel?.Conversation?.Phase.ToString() + "|" + _conversationPanel?.Conversation?.Options.Count),
+                ("save list", () => OpenSaveList(AreaSaveListMode.Save), () => SaveListOpen, () => EndSaveList(), () => $"{_saveListStatus}"),
+                ("main menu", () => OpenMainMenu(AreaMainMenuTexts.Project("smoke")), () => MainMenuOpen, () => EndMainMenu("H smoke"), () => $"{_mainMenu?.Window}|{_mainMenu?.Notice}"),
+                ("options", () => { OpenMainMenu(AreaMainMenuTexts.Project("smoke")); MenuLetters("o"); }, () => MainMenuOpen && _mainMenu?.Window == AreaMenuWindow.Options, () => EndMainMenu("H smoke"), () => $"{_mainMenu?.Window}"),
+                ("new character", () => { OpenMainMenu(AreaMainMenuTexts.Project("smoke")); MenuLetters("snn"); }, () => MainMenuOpen && _mainMenu?.Window == AreaMenuWindow.NewCharacter, () => EndMainMenu("H smoke"), () => $"{_mainMenu?.Window}|{_mainMenu?.Creation?.NameText()}"),
+                ("character editor", () => { OpenMainMenu(AreaMainMenuTexts.Project("smoke")); MenuLetters("snn"); _mainMenuPanel!.NameClickForSelfTest(); MenuLetters("dain"); InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true }); InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false }); _mainMenuPanel.AcceptForSelfTest(); },
+                    () => MainMenuOpen && _mainMenu?.Window == AreaMenuWindow.CharacterEditor && CharacterEditorShown, () => EndMainMenu("H smoke"), () => $"{_mainMenu?.Window}|{_mainMenu?.Creation?.NameText()}"),
+            ], required: 11);
+            // ARC-UI-4869 (AC3): while the hero's name is typed, H is the letter: no toggle, and the name takes it.
+            OpenMainMenu(AreaMainMenuTexts.Project("smoke")); MenuLetters("snn"); _mainMenuPanel!.NameClickForSelfTest();
+            var typingGeneration = _canvas!.VisualGeneration;
+            static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-4869: " + why); }
+            Require(_mainMenu?.Creation is { TypingName: true }, "the name field is being typed in");
+            PressH(); MenuLetters("h");
+            Require(_canvas.VisualGeneration == typingGeneration, "H toggled while the hero's name was typed");
+            EndMainMenu("H smoke typing");
+            GD.Print("ARC-UI-4869 native windows covered: " + string.Join(", ", nativeCovered));
             var host = 1_000_000L;
             var steps = new VisualScenarioStep[]
             {
@@ -253,14 +280,19 @@ public partial class ViewerToolsApp
             await SettleVisualAsync(); RefreshReadyStatus();
             Require(_canvas.VisualProfile == VisualProfile.Hd && _canvas.AreaHdStats.Hd > 0, "HD committed: " + _canvas.HdStatusText());
             Require(GetSelfTestSnapshot().Hud.Contains("H visual Legacy/HD: HD; pack ui006-nearest-4x 4x", StringComparison.Ordinal), "HUD names the profile and pack");
-            // Modifiers and the palette: Ctrl+H is not the toggle; under the palette H is ignored; the palette action toggles.
+            // Modifiers and the palette: Ctrl+H is not the toggle; under the palette H toggles (ARC-UI-4869); the palette action toggles.
             QuickKey(Key.H, ctrl: true);
             Require(_canvas.VisualGeneration == generation + 1, "Ctrl+H toggled");
             ToggleWorldSettings();
             Require(WorldModal, "palette opened");
-            QuickKey(Key.H);
-            Require(_canvas.VisualGeneration == generation + 1 && _visualKeyNotice?.StartsWith("H ignored", StringComparison.Ordinal) == true
-                && ((Label)_worldPanel!.FindChild("PaletteVisual", true, false)!).Text.Contains("H ignored", StringComparison.Ordinal), "H under the palette was not ignored");
+            // ARC-UI-4869: H toggles under the palette too (the palette is no exception), and again to come back.
+            var beforePalette = _canvas.VisualGeneration;
+            PressH();
+            Require(_canvas.VisualGeneration == beforePalette + 1 && WorldModal, $"H under the palette toggled and left it open (generation {beforePalette} -> {_canvas.VisualGeneration}, modal {WorldModal}, field focus {TextFieldHasFocus()} {GetViewport().GuiGetFocusOwner()?.GetPath()})");
+            PressH();
+            Require(_canvas.VisualGeneration == beforePalette + 2 && WorldModal, "the second H under the palette toggled back");
+            await SettleVisualAsync();
+            Require(_canvas.VisualProfile == VisualProfile.Hd && System.IO.File.ReadAllText(path) == "hd=1\n", "two H presses left HD saved");
             var visual = (Label)_worldPanel!.FindChild("PaletteVisual", true, false)!;
             var action = _worldPanel.FindChildren("*", "Button", true, false).OfType<Button>().Single(b => b.Text == "HD Off/On (H)");
             action.EmitSignal(BaseButton.SignalName.Pressed);
@@ -302,6 +334,18 @@ public partial class ViewerToolsApp
             }
             finally { _canvas.SetVisualProfile(VisualProfile.Legacy, source, HdDeviceBudget.Ceiling(4)); pendingSource.Dispose(); }
 
+            // ARC-UI-4869 (AC2, AC3, AC4): H over each window through the app's input entry. The synthetic session has no hero and no trader, so the
+            // windows that need one are covered by the native smoke (RunAreaVisualToggleSmokeAsync); at least these three must open here.
+            AssertHTypesInTextField();
+            var covered = await AssertHOverWindowsAsync(
+            [
+                ("inventory", () => OpenInventory(), () => InventoryOpen, EndInventory, () => $"{_inventoryStatus}"),
+                ("character sheet", OpenSheet, () => SheetOpen, EndSheet, () => $"{SheetOpen}"),
+                ("logbook", OpenLogbook, () => LogbookOpen, CloseLogbookByPlayer, () => $"{_logbookStatus}"),
+                ("schematics", () => OpenSchematics(), () => SchematicsOpen, CloseSchematicsByPlayer, () => $"{_schematicsStatus}"),
+                ("main menu", () => OpenMainMenu(AreaMainMenuTexts.Project("self-test")), () => MainMenuOpen, () => EndMainMenu("H smoke"), () => $"{_mainMenu?.Window}|{_mainMenu?.Notice}"),
+            ], required: 3);
+            GD.Print("ARC-UI-4869 synthetic windows covered: " + string.Join(", ", covered));
             AreaSmokePlace(map, ((AreaGridSession)_worldActor.Session!).State.CommittedCell);
             var steps = new VisualScenarioStep[]
             {
@@ -322,5 +366,80 @@ public partial class ViewerToolsApp
             source?.Dispose();
             System.IO.Directory.Delete(root, true);
         }
+    }
+
+    /// <summary>ARC-UI-4869: the production input entry (<c>_Input</c>), a fresh H press and its release.</summary>
+    private void PressH(bool ctrl = false)
+    {
+        using (var press = new InputEventKey { Keycode = Key.H, PhysicalKeycode = Key.H, Pressed = true, CtrlPressed = ctrl }) _Input(press);
+        using (var release = new InputEventKey { Keycode = Key.H, PhysicalKeycode = Key.H, Pressed = false, CtrlPressed = ctrl }) _Input(release);
+    }
+
+    /// <summary>ARC-UI-4869 (AC2, AC4): with <paramref name="name"/> open, H through the app's input entry toggles (generation and saved value move),
+    /// the window is still open, its <paramref name="state"/> text and the Session snapshot are unchanged, and the view settles in the new look.</summary>
+    internal async Task AssertHOverWindowAsync(string name, Func<bool> isOpen, Func<string> state)
+    {
+        var canvas = _canvas!;
+        if (canvas.PendingVisualProfile is not null) await SettleVisualAsync();
+        var snapshot = GameSessionSnapshotCodec.Encode(_areaSession!.Capture()); var before = state();
+        var generation = canvas.VisualGeneration; var saved = _gameSettings.HdInterface;
+        PressH();
+        if (canvas.VisualGeneration != generation + 1 || _gameSettings.HdInterface == saved) throw new InvalidOperationException($"ARC-UI-4869: H over the {name} did not toggle (generation {generation} -> {canvas.VisualGeneration}, saved {saved} -> {_gameSettings.HdInterface})");
+        await SettleVisualAsync(); await NextFrameAsync();
+        if (!isOpen()) throw new InvalidOperationException($"ARC-UI-4869: the {name} closed on H");
+        if (state() != before) throw new InvalidOperationException($"ARC-UI-4869: the {name} state changed on H: [{before}] -> [{state()}]");
+        if (GameSessionSnapshotCodec.Encode(_areaSession!.Capture()) != snapshot) throw new InvalidOperationException($"ARC-UI-4869: the Session snapshot changed on H over the {name}");
+        GD.Print($"ARC-UI-4869 H over {name}: toggled, open, state and snapshot unchanged");
+    }
+
+    /// <summary>ARC-UI-4869: runs <see cref="AssertHOverWindowAsync"/> over every window of <paramref name="windows"/> that opens; fewer than
+    /// <paramref name="required"/> opened is a failure. Returns the names covered.</summary>
+    internal async Task<IReadOnlyList<string>> AssertHOverWindowsAsync((string Name, Action Open, Func<bool> IsOpen, Action Close, Func<string> State)[] windows, int required)
+    {
+        var covered = new List<string>();
+        foreach (var (name, open, isOpen, close, state) in windows)
+        {
+            open(); await NextFrameAsync(); await NextFrameAsync();
+            if (!isOpen()) { GD.Print($"ARC-UI-4869 {name}: did not open here, not covered"); continue; }
+            await AssertHOverWindowAsync(name, isOpen, state);
+            close(); await NextFrameAsync();
+            covered.Add(name);
+        }
+        if (covered.Count < required) throw new InvalidOperationException($"ARC-UI-4869: only {covered.Count} of the required {required} windows opened ({string.Join(", ", covered)})");
+        return covered;
+    }
+
+    /// <summary>ARC-UI-4869: the menu's own letters (a window is reached by them), through the world's key route.</summary>
+    private void MenuLetters(string letters)
+    {
+        foreach (var letter in letters)
+        {
+            var key = (Key)char.ToUpperInvariant(letter);
+            InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = true });
+            InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = false });
+        }
+    }
+
+    /// <summary>ARC-UI-4869 (AC3): a text field with focus takes H as its letter and nothing toggles.</summary>
+    internal void AssertHTypesInTextField()
+    {
+        var generation = _canvas!.VisualGeneration; var saved = _gameSettings.HdInterface;
+        // The order line (bar mode 7) types every printable key: H is its letter while it is open.
+        _orderLine.Open();
+        try
+        {
+            PressH();
+            if (_canvas.VisualGeneration != generation || _gameSettings.HdInterface != saved) throw new InvalidOperationException("ARC-UI-4869: H toggled while the order line was open");
+        }
+        finally { _orderLine.Close(); }
+        var field = new LineEdit { Editable = true }; AddChild(field); field.GrabFocus();
+        try
+        {
+            if (!ReferenceEquals(GetViewport().GuiGetFocusOwner(), field)) throw new InvalidOperationException("ARC-UI-4869: the test field took no focus");
+            PressH();
+            if (_canvas.VisualGeneration != generation || _gameSettings.HdInterface != saved) throw new InvalidOperationException("ARC-UI-4869: H toggled while a text field had focus");
+            if (!TextFieldHasFocus()) throw new InvalidOperationException("ARC-UI-4869: the focused text field was not seen");
+        }
+        finally { field.ReleaseFocus(); field.QueueFree(); }
     }
 }
