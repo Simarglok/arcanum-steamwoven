@@ -6,6 +6,7 @@ using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Traps;
 
 namespace Arcanum.World;
 
@@ -41,6 +42,7 @@ public sealed class AreaObjectTargets
     private readonly Dictionary<AreaObjectKey, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind)> _objects = [];
     // ARC-RENDER-3126: the sceneries the map data stores off (object flag 0x2), read once: the data does not change, and the removed-object test runs for every row.
     private readonly HashSet<AreaObjectKey> _dataOff = [];
+    private readonly List<AreaObjectKey> _dontDrawTraps = [];
     // ARC-WORLD-114: the NPC rows by key, with their session entity, which a script can switch off.
     // ARC-SCRIPT-1360: with the map data's object flags, since a toggle state switches an NPC the data stores off on.
     private readonly Dictionary<AreaObjectKey, (string Entity, long Flags, CellCoord Cell)> _npcs = [];
@@ -87,6 +89,7 @@ public sealed class AreaObjectTargets
             else entity = k == DamageableObjectKind.Container && inventory?.TryGetEntity(row.Key, out var holder) == true ? holder : AreaUseScriptHost.EntityId(row);
             _objects[row.Key] = (row, entity, k);
             if (k == DamageableObjectKind.Scenery && DataOff(row)) _dataOff.Add(row.Key); else _dataOff.Remove(row.Key);
+            if (k == DamageableObjectKind.Trap && DataFlag(row, TrapRules.DontDrawFlag)) _dontDrawTraps.Add(row.Key);
         }
     }
 
@@ -172,6 +175,9 @@ public sealed class AreaObjectTargets
         return result;
     }
 
+    private static bool DataFlag(AreaObjectRecord row, int bit) =>
+        row.EffectiveFields.FirstOrDefault(f => f.Slot == ObjectFlagsSlot) is { Presence: AreaPresence.Value, Number: { } flags and >= int.MinValue and <= uint.MaxValue } && (flags & bit) != 0;
+
     /// <summary>ARC-SCRIPT-2324: the object flag "off" (0x2) of a row's map data.</summary>
     internal static bool DataOff(AreaObjectRecord row) =>
         row.EffectiveFields.FirstOrDefault(f => f.Slot == ObjectFlagsSlot) is { Presence: AreaPresence.Value, Number: { } flags and >= int.MinValue and <= uint.MaxValue } && (flags & AreaUseScriptHost.OffObjectFlagBit) != 0;
@@ -190,6 +196,28 @@ public sealed class AreaObjectTargets
         // An unchanged set keeps its reference, so overlays cached on it stay valid across unrelated revisions.
         IReadOnlySet<AreaObjectKey> result = _gone is { } previous && previous.Keys.SetEquals(keys) ? previous.Keys : keys;
         _gone = (stamp, result);
+        return result;
+    }
+
+    private (SessionObjectStateStamp Stamp, IReadOnlySet<AreaObjectKey> Keys, IReadOnlySet<AreaObjectKey> Gone)? _undrawn;
+
+    /// <summary>
+    /// ARC-RENDER-4881: the objects the view draws no body for: <see cref="Gone"/> and the trap objects the map data stores don't-draw (flag 0x100) that no spot mark was recorded on
+    /// (<see cref="GameSessionOwner.TrapSpotRecorded"/>; the mark clears the flag, ledger TT4). The area data keeps those traps' bodies, so a spotted trap appears at once and after a
+    /// save and load. Computed again only when the recorded object state changes (the same set while nothing changed); a map without a don't-draw trap returns <see cref="Gone"/> itself.
+    /// </summary>
+    public IReadOnlySet<AreaObjectKey> Undrawn(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var gone = Gone(session);
+        if (_dontDrawTraps.Count == 0) return gone;
+        var stamp = session.ObjectStateStamp;
+        if (_undrawn is { } known && known.Stamp == stamp && ReferenceEquals(known.Gone, gone)) return known.Keys;
+        var keys = new HashSet<AreaObjectKey>(gone);
+        foreach (var key in _dontDrawTraps)
+            if (!session.TrapSpotRecorded(new(_map, _objects[key].Entity))) keys.Add(key);
+        IReadOnlySet<AreaObjectKey> result = _undrawn is { } previous && previous.Keys.SetEquals(keys) ? previous.Keys : keys;
+        _undrawn = (stamp, result, gone);
         return result;
     }
 

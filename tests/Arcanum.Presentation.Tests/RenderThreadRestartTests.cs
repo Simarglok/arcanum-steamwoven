@@ -53,6 +53,34 @@ public sealed class RenderThreadRestartTests
     }
 
     [TestMethod]
+    public void The_restart_carries_the_engine_options_the_engine_consumed()
+    {
+        var real = new[] { "--headless", "--remote-debug", "tcp://127.0.0.1:6007", "--print-fps", "--log-file", "/l.txt", "--audio-driver", "Dummy", "--", "--remote-debug", "x" };
+        var consumed = RenderThreadRestart.Consumed(real, ["--scene", "Main.tscn"]);
+        CollectionAssert.AreEqual(
+            new[] { "--remote-debug", "tcp://127.0.0.1:6007", "--print-fps", "--log-file", "/l.txt", "--audio-driver", "Dummy" }, consumed);
+        CollectionAssert.AreEqual(
+            new[] { "--render-thread", "separate", "--remote-debug", "tcp://127.0.0.1:6007", "--print-fps", "--log-file", "/l.txt", "--audio-driver", "Dummy", "--", RenderThreadRestart.Flag },
+            RenderThreadRestart.Arguments(consumed, [], projectPath: null));
+        CollectionAssert.AreEqual(new[] { "--log-file", "/l.txt", "--audio-driver", "Dummy" },
+            RenderThreadRestart.Consumed(real, ["--print-fps", "--remote-debug"]), "reported ones are not doubled");
+        CollectionAssert.AreEqual(new[] { "--disable-vsync", "--max-fps", "30" }, RenderThreadRestart.Consumed(["--disable-vsync", "--max-fps", "30", "++", "--print-fps"], []), "stops at the user separators");
+        Assert.AreEqual(0, RenderThreadRestart.Consumed(["--log-file"], []).Length, "a value option without a value is dropped");
+    }
+
+    [TestMethod]
+    public void The_macOS_process_argument_buffer_is_read_without_the_program_name()
+    {
+        static byte[] Buffer(int argc, params string[] parts)
+            => BitConverter.GetBytes(argc).Concat(parts.SelectMany(part => System.Text.Encoding.UTF8.GetBytes(part).Append((byte)0))).ToArray();
+        // argc, executable path, padding NULs, arguments, environment.
+        var buffer = Buffer(3, "/App/Godot", "\0\0", "/App/Godot", "--remote-debug", "tcp://h:1", "HOME=/x");
+        CollectionAssert.AreEqual(new[] { "--remote-debug", "tcp://h:1" }, RenderThreadRestart.ParseProcArgs(buffer));
+        Assert.AreEqual(0, RenderThreadRestart.ParseProcArgs(Buffer(5, "/App/Godot", "a")).Length, "fewer arguments than argc");
+        Assert.AreEqual(0, RenderThreadRestart.ParseProcArgs([1, 0]).Length);
+    }
+
+    [TestMethod]
     public void The_mark_is_taken_from_the_arguments()
     {
         var args = new List<string> { RenderThreadRestart.Flag };

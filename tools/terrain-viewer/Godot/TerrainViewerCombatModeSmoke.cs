@@ -160,6 +160,43 @@ public partial class ViewerToolsApp
         }
     }
 
+    /// <summary>ARC-COMBAT-4892 (ledger IV59): the area portal's same-map landing keeps the hero in combat mode. It runs after the resources stage's reload comparison (a landing replaces the first load that stage measures against).</summary>
+    private async Task RunAreaPortalCombatSmokeAsync()
+    {
+        if (_areaSession is not { } session || session.QueryHero() is null) return;
+        static void Require(bool value, string why)
+        {
+            if (value) return;
+            GD.Print("ARC-COMBAT-4892 portal combat smoke FAIL: " + why);
+            throw new InvalidOperationException("AREA_PORTAL_COMBAT_SMOKE_FAILED");
+        }
+        void PressR()
+        {
+            InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = true });
+            InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = false });
+        }
+        var focused = _worldFocused; _worldFocused = true;
+        try
+        {
+            // ARC-COMBAT-4892 (ledger IV59): the area portal's same-map landing keeps combat mode (the other-map preparation leaves it, the same-map one does not).
+            if (_worldMapData?.Data is not { } portalData) GD.Print("ARC-COMBAT-4892 same-map portal step skipped: this smoke run loads no world-map data (the Crash Site run)");
+            else if (CurrentAreaMap == portalData.StartRuntime && _worldActor.Session is AreaGridSession portalGrid)
+            {
+                var here = portalGrid.Chart.ToWorld(portalGrid.State.CommittedCell);
+                PressR();
+                Require(HeroInCombatMode, "R entered combat mode before the portal");
+                PortalTeleport(SessionSpellCaster.Hero, new(here.X, here.Y));
+                await (_lastLoad ?? Task.CompletedTask);
+                for (var frame = 0; frame < 5; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(HeroInCombatMode, "a same-map area-portal landing keeps combat mode");
+                PressR();
+                Require(!HeroInCombatMode, "R leaves combat mode after the portal");
+            }
+            else Require(false, "the same-map portal step needs the start map exterior");
+        }
+        finally { _worldFocused = focused; }
+    }
+
     /// <summary>
     /// ARC-COMBAT-1935 (ledger VC58, VC59, VC60): with an active NPC near the hero in the combat-focus state with the hero as its focus, the hero in combat mode stays in it for the R key, the
     /// right release and a dialog start (the exit gate's refusal, intgame message 24, no dialog) and the world map's opener (message 600, no map, ARC-UI-1940); once the NPC is calm the same R leaves it. The NPC's fight is put back afterwards.

@@ -177,7 +177,7 @@ public sealed partial class AreaDataOwner
         }
         _budget.BeginPhase(AreaBudgetPhase.I4);
         var partitions = new int[4]; var aggregate = new Dictionary<string, Correspondence>(StringComparer.Ordinal);
-        List<(int Offset, int Index, string Parent)>? heldOutside = null;
+        List<(int Offset, int Index, string Parent, string Id)>? heldOutside = null;
         // ARC-DATA-028: the original applies map.patch to the map's mobile objects as they are loaded, before any sector.
         MapPatchFile? patch = null;
         if (_plan.MapPatch is not null)
@@ -216,9 +216,8 @@ public sealed partial class AreaDataOwner
                 else if (scope == AreaScope.Unknown) issues.Add(new(AreaErrorCode.UnknownLocation, AreaStage.Aggregate, offset, index));
                 // ARC-WORLD-2036: a held item (types 5..14, parent field 37 names its holder) keeps the location it had when it was made or picked up, not its
                 // holder's, so in a window it can lie outside while its holder is admitted; its record is looked at again once every holder is known.
-                else if (_plan.Window is not null && record.Type is >= 5 and <= 14 && record.Fields.TryGetValue(ItemParentSlot, out var parentField) && parentField.Fingerprint is { } parentId &&
-                         record.Fields.TryGetValue(ObjectFlagsSlot, out var flagsField) && flagsField.Number is { } flagsValue && (flagsValue & InventoryObjectFlag) != 0)
-                    (heldOutside ??= []).Add((offset, index, parentId));
+                else if (_plan.Window is not null && record.Type is >= 5 and <= 14 && record.Fields.TryGetValue(ItemParentSlot, out var parentField) && parentField.Fingerprint is { } parentId)
+                    (heldOutside ??= []).Add((offset, index, parentId, record.Own.Sha256));
                 offset = checked(offset + record.Length); index++;
             }
             // ARC-WORLD-2036: the items an admitted holder lists travel with it, whatever location they carry (the original keeps a holder's items with the holder;
@@ -227,10 +226,13 @@ public sealed partial class AreaDataOwner
             if (heldOutside is not null)
             {
                 var holders = objects.Where(o => o.Key.Kind == AreaSourceKind.Mobile).Select(o => o.Key.ObjectIdSha256).ToHashSet(StringComparer.Ordinal);
-                foreach (var (heldOffset, heldIndex, parentId) in heldOutside)
+                var listed = ListedIds(objects);
+                foreach (var (heldOffset, heldIndex, parentId, heldId) in heldOutside)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (!holders.Contains(parentId)) continue;
+                    // ARC-DATA-4019: held means listed by an admitted holder whose id is the item's parent (the original reads the list and the parent, not OF_INVENTORY). An unlisted
+                    // item that merely names a parent (a ground item, #3761) stays outside.
+                    if (!holders.Contains(parentId) || !listed.Contains(heldId)) continue;
                     using var wire = new AreaOwnership(_budget);
                     var record = ReadWire(bytes.AsSpan(heldOffset), AreaStage.Aggregate, heldOffset, heldIndex, ownership: wire);
                     construction.Allocate(512);
@@ -346,7 +348,7 @@ public sealed partial class AreaDataOwner
                 (flags & SuppressingFlags(record.Type)) != 0 ? AreaDisposition.BodySuppressedBySerializedState : AreaDisposition.BodyEligibleConditionally;
             if (!x.HasValue || !y.HasValue) throw Fail(AreaErrorCode.UnknownLocation, AreaStage.Appearance, offset, ordinal);
             // No body its serialized state hides at T0 is resolved (destroyed 0x1, off 0x2 or
-            // don't-draw 0x100; every trap is don't-draw), whatever its type but an NPC stored off (see
+            // don't-draw 0x100, but a trap's: ARC-RENDER-4881, every trap is stored don't-draw and keeps its body, which the consumers hide until the spot mark), whatever its type but an NPC stored off (see
             // SuppressingFlags): consumers draw no such body. The original still draws a don't-draw object's overlays, so their
             // admission check below still applies unless the object is destroyed or off.
             var hidden = disposition == AreaDisposition.BodySuppressedBySerializedState;
@@ -357,7 +359,7 @@ public sealed partial class AreaDataOwner
                     // Walls (type 0) only where the plan binds both wall-name tables, doors and windows
                     // (type 1) only where it binds the portal names. Scrolls, keys and key rings (types
                     // 10-12) are drawn too: their ground ART is the same item class as every admitted item type.
-                    if (record.Type is not 2 and not 3 and not 5 and not 6 and not 7 and not 8 and not 9 and not 10 and not 11 and not 12 and not 13 and not 14 and not 16 &&
+                    if (record.Type is not 2 and not 3 and not 5 and not 6 and not 7 and not 8 and not 9 and not 10 and not 11 and not 12 and not 13 and not 14 and not 16 and not 17 &&
                         !(record.Type == 0 && WallsAdmitted) && !(record.Type == 1 && PortalsAdmitted))
                         throw Fail(AreaErrorCode.UnsupportedVersionOrSchema, AreaStage.Appearance, offset, ordinal);
                     var aid = unchecked((uint)Number(effective, 0)); var ox = checked((int)Number(effective, 2)); var oy = checked((int)Number(effective, 3)); var scale = checked((int)Number(effective, 11));
@@ -424,11 +426,11 @@ public sealed partial class AreaDataOwner
         return _longest;
     }
     /// <summary>
-    /// The serialized object flags that suppress a body at T0: destroyed 0x1, off 0x2 and don't-draw 0x100. ARC-SCRIPT-1360: an NPC (type 16) the data stores off keeps its body resolved, since its heartbeat script
+    /// The serialized object flags that suppress a body at T0: destroyed 0x1, off 0x2 and don't-draw 0x100 (not for a trap object, type 17, ARC-RENDER-4881: it is stored don't-draw until spotted, keeps its body, and the consumers hide it while the flag stands, <c>AreaObjectTargets.Undrawn</c>). ARC-SCRIPT-1360: an NPC (type 16) the data stores off keeps its body resolved, since its heartbeat script
     /// flips the flag when the story reaches it (the quest NPCs: the original's toggle state is a plain flag flip); the consumers hide it while the flag stands
     /// (the scene plan does not suppress it, the session's removed set does, <c>AreaObjectTargets.Gone</c>).
     /// </summary>
-    public static uint SuppressingFlags(int type) => type == 16 ? 0x101u : 0x103u;
+    public static uint SuppressingFlags(int type) => type switch { 16 => 0x101u, 17 => 0x3u, _ => 0x103u };
 
     private static readonly (int Slot, uint Bit, int Size)[] OverlayLayers = [(5, 0x8000U, 7), (6, 0x8000U, 7), (7, 0x10000U, 4)];
     // ARC-DEV-383: the snapshot's copy of a field's sparse elements, made once per wire value of a build. A prototype's fields are the same
@@ -472,8 +474,26 @@ public sealed partial class AreaDataOwner
     private const int SceneryFlagsSlot = 36;
     /// <summary>ARC-WORLD-2036: <c>OBJ_F_ITEM_PARENT</c>, the first-group slot of an item that names its holder (the inventory view reads the same slot).</summary>
     internal const int ItemParentSlot = 37, ObjectFlagsSlot = 18;
-    /// <summary>OF_INVENTORY: an item a holder carries; only such an item travels with its holder into a window (an unflagged one with a parent is a ground item and stays where it lies).</summary>
-    internal const long InventoryObjectFlag = 0x1000;
+    private const int ContainerListSlot = 40, CritterListSlot = 56;
+    /// <summary>ARC-DATA-4019: the ids that the admitted holders (containers, PC, NPC) list, from their list fields (the inventory reader's own slots and id digest).</summary>
+    internal static HashSet<string> ListedIds(IEnumerable<AreaObjectRecord> objects)
+    {
+        var listed = new HashSet<string>(StringComparer.Ordinal);
+        Span<byte> raw = stackalloc byte[24];
+        foreach (var holder in objects)
+        {
+            if (holder.Key.Kind != AreaSourceKind.Mobile || holder.Type is not (2 or 15 or 16)) continue;
+            var slot = holder.Type == 2 ? ContainerListSlot : CritterListSlot;
+            if (holder.EffectiveFields.FirstOrDefault(f => f.Slot == slot) is not { Presence: AreaPresence.Array } list) continue;
+            foreach (var element in list.Elements)
+            {
+                if (element.Words.Count != 6 || element.Words.Any(w => w is < 0 or > uint.MaxValue)) continue;
+                for (var w = 0; w < 6; w++) System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(raw[(w * 4)..], (uint)element.Words[w]);
+                listed.Add(ObjectWireReader.Hash(raw));
+            }
+        }
+        return listed;
+    }
     private static long Optional(IReadOnlyDictionary<int, ObjectWireValue> fields, int slot) =>
         fields.TryGetValue(slot, out var value) && value.Presence == ObjectWirePresence.Value && value.Number is { } number ? number : 0;
     private static long Number(IReadOnlyDictionary<int, ObjectWireValue> fields, int slot) => fields.TryGetValue(slot, out var value) && value.Presence == ObjectWirePresence.Value && value.Number.HasValue ? value.Number.Value : throw Fail(AreaErrorCode.UnsupportedVersionOrSchema, AreaStage.Appearance);

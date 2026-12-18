@@ -449,8 +449,8 @@ public partial class TerrainViewerApp
         _mapTransfers.Clear();
         // ARC-SCRIPT-3603 (IV59-IV61): the interface's part of the change of place, while the old host, session and companions are still the windows' own.
         if (transfer.ByTalkScript) { LeaveInterfaceForHeroTeleport(transfer.SameMap); NoteTeleportUnderSaveList(); }
-        // A map change leaves combat mode, as the source's teleport does (ARC-COMBAT-004).
-        LeaveCombatModeForMapChange();
+        // A change of map leaves combat mode (ARC-COMBAT-004); a same-map teleport does not: the original's other-map preparation 0x4D3E20 does it, the same-map one 0x4D3D60 does not (ARC-COMBAT-3632, ledger IV59).
+        if (!transfer.SameMap) LeaveCombatModeForMapChange();
         // ARC-DEV-113 (MIG11 S2): with a session the transfer is the session's change of place, requested and run by this frame's ping.
         if (_areaSession is { } owner) return RequestMapChange(owner, transfer, session);
         if (transfer.SameMap) { MoveOnThisMap(transfer, session); return true; }

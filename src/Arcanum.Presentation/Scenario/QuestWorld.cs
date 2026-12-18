@@ -372,7 +372,7 @@ public sealed partial class QuestWorld : IDisposable
         return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
 
-    private AreaAiHostStamp AiStamp() => AreaAiHostStamp.Of(Session, MapNumber, Area, string.Join(",", _bodies.Group?.Companions.Select(c => c.Entity) ?? []));
+    private AreaAiHostStamp AiStamp() => AreaAiHostStamp.Of(Session, MapNumber, Area);
 
     private void WireAi(AreaAiHost host)
     {

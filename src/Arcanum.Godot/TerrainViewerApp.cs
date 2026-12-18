@@ -402,6 +402,8 @@ public partial class TerrainViewerApp : Node
         if (IgnoredHostPadEvent(@event)) { GetViewport().SetInputAsHandled(); return; }
         NotePacingActivity();
         ObserveControllerInput(@event);
+        // ARC-INPUT-1400: every mouse button event updates the press guard's button state, whatever return below it takes; outside the world it forgets the state.
+        if (@event is InputEventMouseButton) { if (IsWorld) IsDuplicateMouseEvent(@event); else ResetPressGuard(); }
         // ARC-DEV-2270: while the quit question asks, the game behind it takes no event (its panel answers keys and clicks).
         if (QuitAsking) return;
         // ARC-UI-2936 (SWI-ORG-5): in the Original look the black sides are not part of the picture; a press there (the window delivers it with a position outside the virtual screen) is dropped, so it never
