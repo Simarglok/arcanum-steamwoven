@@ -26,13 +26,13 @@ public sealed class MapResidentRowsTests
         new(Key(index, kind), 0, type, 1, "p", "p", "r", "s", AreaScope.Core, null, x, y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
             [new AreaFieldValue(18, AreaPresence.Value, AreaValueOrigin.Instance, flags, [], null)], true, true, true);
 
-    // An NPC (0) holding a sword (1), a container (2) holding nothing, a ground apple (3), an off and destroyed stone (4), a dynamic scenery (5),
+    // An NPC (0) holding a sword (1; ARC-DATA-4019: without OF_INVENTORY, held all the same because the NPC lists it), a container (2) holding nothing, a ground apple (3), an off and destroyed stone (4), a dynamic scenery (5),
     // a detached ring (6, flagged held, no list) and a static wall read from a mobile file (7, OF_DYNAMIC clear).
     private static (AreaInventoryMap Inventory, AreaObjectRecord[] Objects) Fixture(bool window = false)
     {
         var objects = new[]
         {
-            Row(0, 16, 0, 10, 20), Row(1, 5, Inventory, 10, 20), Row(2, 2, 0, 70, 20), Row(3, 9, 0, 90, 200), Row(4, 14, Off | Destroyed, 91, 200),
+            Row(0, 16, 0, 10, 20), Row(1, 5, 0, 10, 20), Row(2, 2, 0, 70, 20), Row(3, 9, 0, 90, 200), Row(4, 14, Off | Destroyed, 91, 200),
             Row(5, 3, Dynamic, 12, 22), Row(6, 14, Inventory, null, null), Row(7, 0, 0, 1, 1),
         };
         var item = new SessionItemFacts(new(SessionItemType.Weapon, 1, 0, 0), 1, 0, -1, 1, []);
