@@ -3433,6 +3433,16 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             // ARC-SCRIPT-4119: a companion carried from another map is destroyed on the map that keeps its record, its items dropped where it stands.
             var kept = new SessionMapId(StateMap(request.Object));
             var away = CarriedFromAway(request.Object);
+            // ARC-SCRIPT-2963 (0x43CCA0 at 0x43CD0E, TD2, CC1): the NPC's destroy point (2) runs before the leave and the drop; an answer 0 keeps the NPC, a run that did not apply destroys nothing on a guess. A companion's point runs too (the disband comes after it).
+            if (!away && !_nesting.IsRunning(ScrPoint.Destroy, request.Object.Code))
+            {
+                switch (RunDestroyPointGate(request.Object, false))
+                {
+                    case DestroyPointFate.Failed: return false;
+                    case DestroyPointFate.Kept: return true;
+                }
+                if (AlreadyDestroyed(request.Object)) return true;
+            }
             var destroyed = Place(request.Object) is { } cell
                 ? NotedRemoval(_session.DestroyMapNpc(_session.Version, kept, request.Object.Code, cell, scripts: ItemScripts, dropMap: DropMapOfCarried(request.Object)))
                 : _session.ApplyChanges(_session.Version, null,
@@ -4097,7 +4107,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 // ARC-SCRIPT-1842: the map change does not reach the session's destroy (which unlinks, 0x45E180), so a leader or follower of an NPC is left as it is.
                 if (_session.QueryLeader(request.Object.Code) is { } leader && leader != SessionEventKinds.PlayerEntity || _session.QueryFollowers(request.Object.Code).Count > 0)
                     return $"destroy of {request.Object.Code}, which leads or follows an NPC, is not modelled";
-                if (LoadedSlot(npc, ScrPoint.Destroy) is { Script: not 0 } own) return $"destroy of {request.Object.Code} runs its destroy script {own.Script}, which is not modelled";
+                // ARC-SCRIPT-2963 (TD2, CC1): the destroy point (2) of a placed NPC of the shown map runs first (the apply below); one carried from another map has no row here to run it on.
+                if (carriedHere && LoadedSlot(npc, ScrPoint.Destroy) is { Script: not 0 } own) return $"destroy of {request.Object.Code} runs its destroy script {own.Script}, which is not modelled";
+                if (!carriedHere && DestroyPointRefusal(request.Object) is { } npcPointWhy) return npcPointWhy;
                 continue;
             }
             if (request.Change == ScrObjectStateChange.PerformAnimation)
