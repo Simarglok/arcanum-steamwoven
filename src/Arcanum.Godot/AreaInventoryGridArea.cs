@@ -407,6 +407,14 @@ public partial class AreaInventoryGridArea : Control
 
     public override void _Notification(int what)
     {
+        // ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; every pressed button goes and none acts (a held item stays on the cursor).
+        if (what == NotificationWMWindowFocusOut)
+        {
+            if (!AnyButtonHeld && !_statArtDown) return;
+            _arrangeDown = false; _cycleDown = null; _heroToggleDown = null; _statDown = null; _statArtDown = false; _takeAllDown = false; _toggleDown = null;
+            QueueRedraw();
+            return;
+        }
         // ARC-UI-3370: the pointer left the frame (for another control or off the window), or the window was hidden: no button is under it.
         if (what != NotificationMouseExit && (what != NotificationVisibilityChanged || IsVisibleInTree())) return;
         if (!_pointerOver) return;

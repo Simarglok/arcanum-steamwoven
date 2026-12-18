@@ -814,6 +814,56 @@ class SplashTests(unittest.TestCase):
             self.assertEqual(self.splash()[0], 2)
         self.assertEqual(tree(self.inst), before)
 
+    def test_bad_chunk_crc_or_data_after_iend_is_refused(self):
+        """ARC-DEV-3509: the game's HdPng refuses both; pngio alone would accept them."""
+        good = solid_png(16, 9)
+        i = good.index(b"IDAT") + 8
+        flipped = good[:i] + bytes((good[i] ^ 1,)) + good[i + 1:]  # IDAT data changed, CRC now wrong
+        bad_crc = good[:-5] + bytes((good[-5] ^ 1,)) + good[-4:]  # IEND CRC wrong
+        for bad, why in ((flipped, "bad CRC"), (bad_crc, "bad CRC"), (good + b"\0", "data after IEND")):
+            (self.pictures / "splash1-16x9.png").write_bytes(bad)
+            rc, _, err = self.splash()
+            self.assertEqual(rc, 2)
+            self.assertIn(why, err)
+        (self.pictures / "splash1-16x9.png").write_bytes(good)
+        self.assertEqual(self.splash()[0], 0)
+
+    def test_other_framing_the_game_refuses_is_refused(self):
+        """ARC-DEV-3509: critical/second chunks, split IDATs, bad chunk types, zlib framing (all with valid CRCs)."""
+        def chunk(tag: bytes, data: bytes) -> bytes:
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+        good = solid_png(16, 9)
+        sig, rest = good[:8], good[8:]
+        ihdr, rest = rest[:25], rest[25:]
+        idat_len = struct.unpack(">I", rest[:4])[0]
+        z = rest[8:8 + idat_len]
+        iend = chunk(b"IEND", b"")
+        half = len(z) // 2
+
+        def build(*parts: bytes) -> bytes:
+            return sig + ihdr + b"".join(parts)
+
+        cases = {
+            "second IHDR": build(ihdr, chunk(b"IDAT", z), iend),
+            "critical chunk PLTE": build(chunk(b"PLTE", b"\0\0\0"), chunk(b"IDAT", z), iend),
+            "IDAT chunks not consecutive": build(chunk(b"IDAT", z[:half]), chunk(b"tEXt", b"a\0b"), chunk(b"IDAT", z[half:]), iend),
+            "chunk type": build(chunk(b"ID4T", b""), chunk(b"IDAT", z), iend),
+            "IEND is not empty": build(chunk(b"IDAT", z), chunk(b"IEND", b"\0")),
+            "no IDAT": build(iend),
+            "zlib header": build(chunk(b"IDAT", b"\x00" + z[1:]), iend),
+            "zlib checksum": build(chunk(b"IDAT", z[:-1] + bytes((z[-1] ^ 1,))), iend),
+            "trailing bytes": build(chunk(b"IDAT", z[:-4] + b"\0\0" + z[-4:]), iend),
+        }
+        for why, bad in cases.items():
+            (self.pictures / "splash1-16x9.png").write_bytes(bad)
+            rc, _, err = self.splash()
+            self.assertEqual(rc, 2, why)
+            self.assertIn(why.split(" ", 1)[-1] if why.startswith("critical") else why, err)
+        ok = build(chunk(b"tEXt", b"a\0b"), chunk(b"IDAT", z), chunk(b"tEXt", b"c\0d"), iend)  # ancillary chunks are fine
+        (self.pictures / "splash1-16x9.png").write_bytes(ok)
+        self.assertEqual(self.splash()[0], 0)
+
 
 class PackUsersTests(unittest.TestCase):
     def test_both_packaged_apps_count_as_readers_of_a_pack(self):

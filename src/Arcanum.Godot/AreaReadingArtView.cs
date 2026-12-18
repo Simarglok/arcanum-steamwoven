@@ -253,6 +253,8 @@ public partial class AreaReadingArtView : Control
 
     public override void _Notification(int what)
     {
+        // ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; the press goes, no page is turned.
+        if (what == NotificationWMWindowFocusOut && _pressedPage > -2) { _pressedPage = -2; QueueRedraw(); return; }
         if (what != NotificationMouseExit || _hoverPage == -2) return;
         _hoverPage = -2;
         QueueRedraw();

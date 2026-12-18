@@ -225,7 +225,7 @@ public partial class ViewerToolsApp
                 // ARC-DEV-1762: only when named (with --hero), an NPC that wields a throwing dagger throws it at the hero: the flight launches, the check plays out, the dagger lands and nothing stays in flight.
                 if (_readyMapName is not null && only?.Contains("npc-throw") == true) await RunAreaNpcThrowSmokeAsync();
                 // ARC-UI-048: after the stream, as the landing loads the start map around another place.
-                if (_readyMapName is not null && Stage("worldmap")) await RunAreaWorldMapSmokeAsync();
+                if (_readyMapName is not null && Stage("worldmap")) { await RunAreaWorldMapSmokeAsync(); await RunAreaPortalCombatSmokeAsync(); }
                 // ARC-DEV-050: only when named (with --debug-mode), the debug teleport from this map to a far area.
                 if (_readyMapName is not null && only?.Contains("debug-travel") == true) await RunAreaDebugTravelSmokeAsync();
                 // ARC-DEV-170 (B05): only when named (with --debug-mode and --hero), a joined speaker, the window moved to a far area and a quick load there (SM01).

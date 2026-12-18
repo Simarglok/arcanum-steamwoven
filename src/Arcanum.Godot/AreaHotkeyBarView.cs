@@ -201,6 +201,17 @@ public partial class AreaHotkeyBarView : Control
         if (_ghost.Visible) FollowPointer();
     }
 
+    /// <summary>ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; the recent-action button's press and the slot's click arm go, nothing is raised.
+    /// An item drag in progress belongs to the app (<see cref="SetDrag"/>), not to this view.</summary>
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMWindowFocusOut) return;
+        _leftOnSlot = null;
+        if (_recentHeld is null) return;
+        _recentHeld = null;
+        Render();
+    }
+
     public override void _Process(double delta)
     {
         if (_ghost.Visible) FollowPointer();
@@ -214,8 +225,12 @@ public partial class AreaHotkeyBarView : Control
         _ghost.Position = GetLocalMousePosition() - size / 2;
     }
 
+    /// <summary>ARC-INPUT-1400: asks the viewer whether a mouse button event repeats its button's state (the platform's duplicate); the bar's own _Input runs before the app's.</summary>
+    public Func<InputEvent, bool>? DuplicateMouseEvent { get; set; }
+
     public override void _Input(InputEvent input)
     {
+        if (DuplicateMouseEvent?.Invoke(input) == true) return;
         // ARC-DEV-306: a left press anywhere clears a slot press that never got its release (the slot's own input, which runs later, sets it again).
         if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _leftOnSlot = null;
         if (input is not InputEventMouseButton { Pressed: false } release || !IsVisibleInTree()) return;

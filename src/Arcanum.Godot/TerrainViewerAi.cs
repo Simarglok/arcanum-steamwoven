@@ -31,6 +31,7 @@ public partial class TerrainViewerApp
     private protected AreaAiHostStamp? _aiHostStamp { get => _aiSlot.Stamp; set => _aiSlot.Stamp = value; }
     // ARC-COMBAT-4127: the hero's followers outside the group the host was last told of.
     private string _aiHostLedOut = "";
+    private string _aiHostGroup = "";
     private protected AreaLoadResult? _aiHostArea => _aiSlot.Area;
     // True while a window move publishes the next window of the same session: the unbinding it runs keeps the host (its casting runs end).
     private bool _aiKeepAcrossWindowMove;
@@ -93,29 +94,32 @@ public partial class TerrainViewerApp
         var ledOut = AiLedOut(session, map, companions);
         var ledOutNow = string.Join(",", ledOut);
         var windowed = area.Snapshot.Window is not null;
-        var stamp = AreaAiHostStamp.Of(session, CurrentAreaMap, area,
-            string.Join(",", _areaCompanions?.Companions.Select(c => c.Entity) ?? []));
+        var stamp = AreaAiHostStamp.Of(session, CurrentAreaMap, area);
+        var groupNow = string.Join(",", _areaCompanions?.Companions.Select(c => c.Entity) ?? []);
         var step = _aiSlot.Decide(stamp, area);
         if (step != AreaAiHostStep.Build)
         {
             var kept = _aiHost!;
             if (step == AreaAiHostStep.Keep)
             {
-                if (ledOutNow != _aiHostLedOut)
+                if (ledOutNow != _aiHostLedOut || groupNow != _aiHostGroup)
                 {
-                    _aiHostLedOut = ledOutNow;
+                    var regrouped = groupNow != _aiHostGroup;
+                    _aiHostLedOut = ledOutNow; _aiHostGroup = groupNow;
                     var now = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
-                    var back = kept.Reroster(now.Npcs, now.LedOut);
+                    // ARC-COMBAT-4135: a follower entering or leaving the companion group changes who the host runs, and ends no run of another critter.
+                    var back = regrouped ? kept.Regroup(now) : kept.Reroster(now.Npcs, now.LedOut);
                     _pcOverlay = null; _aiLineOfFire = null;
                     var asked = back > 0 ? kept.ScheduleTicks() : 0;
-                    GD.Print($"ARC-COMBAT-4127 ai-host reroster map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} led-out={now.LedOut.Count} back={back} ticks-refused={asked}");
+                    GD.Print($"{(regrouped ? "ARC-COMBAT-4135 ai-host regroup" : "ARC-COMBAT-4127 ai-host reroster")} map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} led-out={now.LedOut.Count} back={back} ticks-refused={asked}");
                 }
                 SyncCreatedCritters(session, kept); return kept;
             }
             // ARC-DEV-119: the map's window moved; the host goes on over the scene the new window gives.
             var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
+            if (groupNow != _aiHostGroup) kept.Regroup(rebound); // ARC-COMBAT-4135: the joiner's mover and rows go before the window's scene
             _aiSlot.Rebound(rebound, area);
-            _aiHostLedOut = ledOutNow; _pcOverlay = null; _aiLineOfFire = null;
+            _aiHostLedOut = ledOutNow; _aiHostGroup = groupNow; _pcOverlay = null; _aiLineOfFire = null;
             if (windowed) StartSectorChart(session, CurrentAreaMap, area, grid);
             var late = kept.ScheduleTicks();
             GD.Print($"ARC-DEV-119 ai-host rebound map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} window-npcs={rebound.Npcs.Count} companions={kept.RunCompanions.Count} ticks-refused={late}");
@@ -127,7 +131,7 @@ public partial class TerrainViewerApp
         var mapNumber = CurrentAreaMap;
         // ARC-SCRIPT-4323: the host and its death notice are the shared build (Arcanum.World); the viewer's ends and its residency follow, then the first ticks.
         var host = AreaAiAssembly.Host(session, scene, AreaEvents, AreaCombatWorldNow(), mapNumber);
-        _aiSlot.Built(host, stamp, area); _aiHostLedOut = ledOutNow; _pcOverlay = null;
+        _aiSlot.Built(host, stamp, area); _aiHostLedOut = ledOutNow; _aiHostGroup = groupNow; _pcOverlay = null;
         host.ViolenceFilter = _gameSettings.ViolenceFilter; // ARC-UI-1737: the dying goal's art node reads it
         host.DoorEnds = DoorRunEnded;
         host.MissileEnds = MissileRunEnded;
@@ -355,6 +359,9 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-MAGIC-031: hands the shown session the ground under the hero (<see cref="GameSessionOwner.HeroGround"/>: the sector's aptitude adjustment and the tile facts the mage backgrounds read) from the shown
     /// area's snapshot, the hero's committed cell and the module's tile-name table; called wherever the viewer takes a session, with <see cref="AttachAreaDyingScript"/>.</summary>
+    private (GameSessionOwner?, int, int, Arcanum.Data.Lighting.CarriedLightSize, long) _heroLightKey;
+    private int _heroLightLevel;
+
     private void AttachAreaHeroGround()
     {
         if (_areaSession is not { } session) return;
@@ -363,6 +370,15 @@ public partial class TerrainViewerApp
         var ground = new AreaHeroGround(() => _readyArea is { } area && area.Snapshot.RuntimeMap == session.QueryActor().Map.RuntimeMap ? area.Snapshot : null,
             () => _worldActor.Session is AreaGridSession grid ? (grid.Chart, grid.State.CommittedCell) : null, () => CueContent().Tiles);
         session.HeroGround = ground.Read;
+        // ARC-SKILLS-4006: the light at the hero's cell, asked only for a hero with background 68, when its stats are read. The edge scroll reads the stats at every step, so the answer is kept
+        // per hero cell, carried-light size and half second of game time (the ambient follows the hour, the lights are posed by time) and recomputed only when one of them changes.
+        session.HeroLight = () =>
+        {
+            if (_worldActor.Session is not AreaGridSession grid || AreaHeroGround.WorldCell(grid.Chart, grid.State.CommittedCell) is not { } at) return Arcanum.Simulation.Combat.AttackRules.MaxLightLevel;
+            var key = (session, at.X, at.Y, HeroCarriedSize(), session.QueryClockSnapshot().GameTimestampMs / 500);
+            if (_heroLightKey != key) { _heroLightKey = key; _heroLightLevel = AreaCellLightLevel(at.X, at.Y); }
+            return _heroLightLevel;
+        };
     }
 
     /// <summary>ARC-DEV-312: hands the shown session the dying-script question (<see cref="GameSessionOwner.DyingScript"/>); called wherever the viewer takes a session (created, carried over a map change, loaded).</summary>

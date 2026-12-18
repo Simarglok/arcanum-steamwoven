@@ -20,6 +20,9 @@ public sealed class TerrainCameraController
     /// <summary>ARC-DEV-287 (MIG13 tail T6): the view stays where it is while the actor is not walking: a knocked-back hero is not followed (the original's push calls no view-centring function, Tail T6). Held by
     /// <see cref="HoldWorld"/>, let go by <see cref="ReleaseWorld"/> (the hero's next step), a manual pan or a reset.</summary>
     public bool Held { get; private set; }
+    /// <summary>ARC-INPUT-3455 (0x4305D0, run flag 0x80000): the hero walks a town-map route; each frame the view jumps to the hero when it is off centre by more than 360 × 180 pixels
+    /// (<see cref="OriginalScroll.TravelFollowRecentres"/>). Set when the route starts, cleared by the viewer when the walk ends. Ordinary walks never set it: the original does not follow them.</summary>
+    public bool TravelFollow { get; set; }
     public void HoldWorld() => Held = true;
     public void ReleaseWorld() => Held = false;
 
@@ -131,9 +134,20 @@ public sealed class TerrainCameraController
             }
             Held = false;
         }
+        if (TravelFollow && !manualActive && TravelFollowDue(actor, viewport))
+        {
+            WantedCenter = actor; _center = Bounds(viewport).ClampCenter(actor); ApplyWorld();
+            return;
+        }
         var step = _follow.Update(_followState, actor, _center, actorIntent, pan, Bounds(viewport), actorActive, manualActive);
         WantedCenter = step.State.Mode == CameraMode.Follow && step.State.TrackingActor ? actor : _center - pan;
         _followState = step.State; _center = step.Center; ApplyWorld();
+    }
+    private bool TravelFollowDue(Vec2 actor, Vector2 viewport)
+    {
+        var zoom = Math.Max(_state.Zoom * ZoomScale, .001);
+        var height = PlayHeight > 0 ? PlayHeight : viewport.Y;
+        return OriginalScroll.TravelFollowRecentres(_center.X, _center.Y, actor.X, actor.Y, viewport.X / zoom / 2, height / zoom / 2);
     }
     public void ResizeWorld(Vec2 actor, Vector2 viewport)
     {

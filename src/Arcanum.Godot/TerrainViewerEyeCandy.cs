@@ -55,6 +55,7 @@ public partial class TerrainViewerApp
         EyeCandyList.Anim => _spellData?.AnimEyeCandy?.At(EyeCandyEntryRef.IndexOf(entry)),
         // ARC-RENDER-1990: the weapon list (0x5DE610), a weapon's own hit effect.
         EyeCandyList.Weapon => _spellData?.WeaponEyeCandy?.At(EyeCandyEntryRef.IndexOf(entry)),
+        EyeCandyList.Trap => _spellData?.TrapEyeCandy?.At(EyeCandyEntryRef.IndexOf(entry)),
         _ => null,
     };
     /// <summary>
@@ -272,6 +273,7 @@ public partial class TerrainViewerApp
                     var percent = variant == EyeCandyVariant.Underlay ? 100 : EyeCandyArt.DrawScales[EyeCandyArt.Scale(aid)];
                     var translucent = EyeCandyArt.Translucent(aid);
                     var at = command.Destination;
+                    if (EyeCandyObjectOffset(shown.Object, cell) is { } offset) at = new(at.X + offset.X, at.Y + offset.Y, at.Width, at.Height);
                     var anchorX = at.X + art.Visual.HotX; var anchorY = at.Y + art.Visual.HotY;
                     var destination = percent == 100 ? at : new Arcanum.Data.Terrain.TerrainRect(anchorX - art.Visual.HotX * percent / 100,
                         anchorY - art.Visual.HotY * percent / 100, Math.Max(1, art.Visual.Width * percent / 100), Math.Max(1, art.Visual.Height * percent / 100));
@@ -286,12 +288,23 @@ public partial class TerrainViewerApp
         _canvas?.SetAreaMovingBodies(AreaMovingCommands());
     }
 
+    /// <summary>
+    /// ARC-RENDER-4881 (EC9 for map rows): an eye candy sits at its object's own art offsets (slots 2 and 3), as the body does. Only a static container, scenery or trap row standing on its map cell is moved by them (a critter's
+    /// and the hero's stay as before); null otherwise.
+    /// </summary>
+    private (int X, int Y)? EyeCandyObjectOffset(string obj, CellCoord cell)
+    {
+        if (obj == SessionSpellCaster.Hero || _spellCastMap?.Row(obj) is not { Type: 2 or 3 or 17 } row || row.WorldX != cell.X || row.WorldY != cell.Y) return null;
+        long Field(int slot) => row.EffectiveFields.FirstOrDefault(f => f.Slot == slot && f.Presence == AreaPresence.Value)?.Number ?? 0;
+        return (checked((int)Field(2)), checked((int)Field(3)));
+    }
+
     /// <summary>The object's place in the upright order: an NPC's T0 body (its own offset ranks) while it stands at its map cell,
     /// else the cell with the ranks of no offset (the hero stands still on its cell while it casts).</summary>
     private (int MapX, int MapY, int First, int Second) EyeCandyOrder(AreaLoadResult area, string obj, CellCoord cell)
     {
         if (obj != SessionSpellCaster.Hero && _spellCastMap?.Row(obj) is { } row && row.WorldX == cell.X && row.WorldY == cell.Y
-            && area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && c.Phase == 4) is { } body)
+            && area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && (c.Phase == 4 || row.Type is 2 or 3 or 17)) is { } body)
             return (body.MapX, body.MapY, body.FirstRank, body.SecondRank);
         var ranks = AreaScenePlan.SameCellRanks(0, 0);
         return (cell.X, cell.Y, ranks.First, ranks.Second);

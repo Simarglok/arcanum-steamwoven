@@ -60,11 +60,11 @@ public partial class TerrainViewerApp
     /// </summary>
     private void RequestWorldMapLanding(GameSessionOwner owner, AreaGridSession grid, TerrainViewerArguments origin, TerrainViewerArguments next,
         string target, int startRuntime, CellCoord landing, bool sameMap, ChangeOfPlaceCaller caller = ChangeOfPlaceCaller.WorldMapLanding,
-        ChangeOfPlaceFlags flags = AreaChangeOfPlace.LandingFlags)
+        ChangeOfPlaceFlags flags = AreaChangeOfPlace.LandingFlags, bool keepCombatMode = false)
     {
         // ARC-MAGIC-038 (CP10, ledger TP4): the area portal is a teleport spell's request (flags 0x120: no wait orders, blank screen), the world map's landing the blank screen alone.
         // ARC-DEV-4527: the request, the ping and the followers' split are Arcanum.World's AreaMapChange.Land (the quest kit lands by the same call).
-        var landed = AreaMapChange.Land(owner, caller, flags, startRuntime, landing, grid.State.Facing, MapLive(), LeaveFollowersCombatMode,
+        var landed = AreaMapChange.Land(owner, caller, flags, startRuntime, landing, grid.State.Facing, MapLive(), keepCombatMode ? _ => { } : LeaveFollowersCombatMode,
             effects =>
             {
                 // ARC-DEV-204 (B16, CP1): the landing's request blanks the screen at once; the ping or the load's end gives the draw back.

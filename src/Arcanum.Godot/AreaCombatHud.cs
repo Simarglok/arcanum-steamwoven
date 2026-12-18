@@ -108,6 +108,14 @@ public partial class AreaCombatHud : CanvasLayer
 
     private bool ArtReady => AreaCombatLampLayout.ArtNumbers.All(number => ArtFrame(number) is not null);
 
+    /// <summary>ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; the press goes, no release is raised, so nothing is activated.</summary>
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMWindowFocusOut || !_endTurnHeld) return;
+        _endTurnHeld = false;
+        ShowEndTurnFrame(AreaBarButtonLook.Idle);
+    }
+
     internal void EndTurnInput(InputEvent input)
     {
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } click) return;

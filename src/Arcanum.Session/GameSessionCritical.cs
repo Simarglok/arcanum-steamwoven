@@ -209,7 +209,7 @@ public sealed partial class GameSessionOwner
     // cell and nothing is drawn. The hero's item joins its placed items (ARC-WORLD-059), an NPC's seed item goes to the ground as a
     // map change.
     private SessionWearSide Drop(SessionCriticalStepKind kind, DamageRecipient whose, SessionWearSide side, EquipmentSlot slot, CellCoord? cell,
-        IDropMap? dropMap, List<SessionCriticalStep> steps, ref GameSessionFailure failure)
+        IDropMap? dropMap, List<SessionCriticalStep> steps, ref GameSessionFailure failure, Func<bool>? beforeRemoval = null)
     {
         var item = side.Worn![slot];
         var hero = side.Life!.IsHero;
@@ -261,6 +261,10 @@ public sealed partial class GameSessionOwner
         if (_revision != revision) { failure = GameSessionFailure.StaleVersion; Skip(SessionCriticalStepOutcome.Unknown); return side; }
 
         if (!DropCellFits(landed)) { Skip(SessionCriticalStepOutcome.HeroCellUnfit); return side; }
+        // ARC-SCRIPT-4286 (ledger BTO4, PI2): the removal's unwear executor (0x4CBFC0) comes after the checks and before points 25 and 28; the caller's step says whether the item is still there after it.
+        // A session-added NPC item (no seed) skips below, before its removal: nothing has run for it yet.
+        if (beforeRemoval is not null && !hero && NpcItemSeed(side.Life.Entity!, item.Entity) is null) { Skip(SessionCriticalStepOutcome.NotSeedItem, landed); return side; }
+        if (beforeRemoval is not null && !beforeRemoval()) { Skip(SessionCriticalStepOutcome.NoItem); return side; }
         if (hero)
         {
             // ARC-SCRIPT-2886 (PI2, VP11, TQ20; 0x461AB0 → 0x466E00 → 0x467860): the removal runs the wield-off script (25) of the worn item and its remove-item script (28) with the hero as the triggerer, planned here and applied with the drop (as the hero's own drop does).

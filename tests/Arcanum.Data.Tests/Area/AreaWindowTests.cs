@@ -91,13 +91,14 @@ public sealed class AreaWindowTests
     {
         // ARC-WORLD-2036: a held item keeps the location it had when it was made or picked up. The holder (an NPC at tile 70,80, core sector 1,1) lists two items located
         // in sector 10,1; they enter as context rows, so the inventory view finds every list element. An outside item of a holder the window does not hold, one
-        // with no parent and one with a parent but no inventory flag (a ground item), stay out.
-        const int Holder = 41, Held = 42, HeldToo = 43, Stranger = 44, Loose = 45, Ground = 46;
+        // with no parent, and one with a parent the holder does not list (a ground item, #3761), stay out; one the holder lists with the holder as parent but no inventory flag is held too (ARC-DATA-4019: the original reads the list and the parent, not OF_INVENTORY).
+        const int Holder = 41, Held = 42, HeldToo = 43, Stranger = 44, Loose = 45, Ground = 46, Unflagged = 47;
         var window = new AreaWindow([new(new(1, 1), AreaScope.Core, null)]);
         byte[][] aggregate =
         [
-            Critter(Holder, 70L | (80L << 32)), Item(Held, 700L | (80L << 32), Holder), Item(HeldToo, 705L | (81L << 32), Holder),
+            Critter(Holder, 70L | (80L << 32), Held, HeldToo, Unflagged), Item(Held, 700L | (80L << 32), Holder), Item(HeldToo, 705L | (81L << 32), Holder),
             Item(Stranger, 710L | (80L << 32), 999), Item(Loose, 720L | (80L << 32), null), Item(Ground, 730L | (80L << 32), Holder, flagged: false),
+            Item(Unflagged, 740L | (80L << 32), Holder, flagged: false),
         ];
         using var f = new Fixture([(Own, [])], aggregate, selection: AreaSectorSelection.Window, window: window, resourceEntries: Resources(),
             prototype: TypedPrototype(7001, 16), extraPrototype: TypedPrototype(7002, 5));
@@ -105,12 +106,12 @@ public sealed class AreaWindowTests
         Assert.IsTrue(report.IsComplete, string.Join(',', report.Issues));
         var snapshot = report.Snapshot!;
         var mobiles = snapshot.Objects.Where(o => o.Key.Kind == AreaSourceKind.Mobile).OrderBy(o => o.Key.SourceIndex).ToArray();
-        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, mobiles.Select(o => o.Key.SourceIndex).ToArray(), "the holder, then its two items, in record order");
-        CollectionAssert.AreEqual(new[] { AreaScope.Core, AreaScope.Context, AreaScope.Context }, mobiles.Select(o => o.Scope).ToArray());
+        CollectionAssert.AreEqual(new[] { 0, 1, 2, 6 }, mobiles.Select(o => o.Key.SourceIndex).ToArray(), "the holder, then its three listed items, in record order");
+        CollectionAssert.AreEqual(new[] { AreaScope.Core, AreaScope.Context, AreaScope.Context, AreaScope.Context }, mobiles.Select(o => o.Scope).ToArray());
         Assert.IsTrue(mobiles.Skip(1).All(o => o.Disposition == AreaDisposition.ContextOnly && o.WorldX >= 700), "the item keeps its own location and has no body");
         Assert.AreEqual(0, snapshot.Visuals.Count(v => v.Key.Object is { } key && key.SourceIndex > 0), "no body for the held items");
         // The reconciliation still counts by serialized location: the five items lie outside.
-        Assert.AreEqual((6, 1, 0, 5, 0), (snapshot.Reconciliation.Aggregate, snapshot.Reconciliation.CoreMobiles, snapshot.Reconciliation.ContextMobiles, snapshot.Reconciliation.OutsideMobiles, snapshot.Reconciliation.UnknownMobiles));
+        Assert.AreEqual((7, 1, 0, 6, 0), (snapshot.Reconciliation.Aggregate, snapshot.Reconciliation.CoreMobiles, snapshot.Reconciliation.ContextMobiles, snapshot.Reconciliation.OutsideMobiles, snapshot.Reconciliation.UnknownMobiles));
     }
 
     /// <summary>A prototype of <paramref name="type"/> whose every integer field is 0 (the art id: none, so no body is drawn) and every other field null.</summary>
@@ -127,11 +128,19 @@ public sealed class AreaWindowTests
         return s.ToArray();
     }
 
-    private static byte[] Critter(int own, long location)
+    private static byte[] Critter(int own, long location, params int[] listed)
     {
         using var s = new MemoryStream(); I32(s, 119); s.Write(Id(1, 7001)); s.Write(Id(1, own)); I32(s, 16);
-        s.Write(new byte[] { 1, 0 }); I32(s, 2); I32(s, 0); I32(s, 0); I32(s, 0); I32(s, 0);
-        s.WriteByte(1); I64(s, location); return s.ToArray();
+        // Mask words 0..4: the location (slot 1) and, when it lists items, the critter's inventory list (slot 56: word 2, bit 20).
+        s.Write(new byte[] { (byte)(listed.Length > 0 ? 2 : 1), 0 }); I32(s, 2); I32(s, 0); I32(s, listed.Length > 0 ? 1 << 20 : 0); I32(s, 0); I32(s, 0);
+        s.WriteByte(1); I64(s, location);
+        if (listed.Length > 0)
+        {
+            s.WriteByte(1); I32(s, 24); I32(s, listed.Length); I32(s, 0);
+            foreach (var item in listed) s.Write(Id(1, item));
+            I32(s, 1); I32(s, (1 << listed.Length) - 1);
+        }
+        return s.ToArray();
     }
 
     /// <summary>An item (type 5) with a location, the inventory object flag when <paramref name="flagged"/> and, when <paramref name="holder"/> is given, a parent handle (slot 37) naming that object.</summary>

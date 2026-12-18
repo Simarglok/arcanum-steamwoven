@@ -20,7 +20,7 @@ caladon-mafia underground|containers=4 source=0 once=0 onceSource=0 alone=0 alon
 caladon-panarrii temple|containers=6 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=15 npcSource=0 items=45 persistent=1 staleGold=0
 caladon-panarrii temple-basement|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=20 npcSource=20 items=23 persistent=0 staleGold=0
 caladons sewers|containers=13 source=13 once=13 onceSource=13 alone=0 aloneSource=0 npcs=159 npcSource=19 items=37 persistent=2 staleGold=0
-castle s'nel n'fa|no inventory view: GroundItemParented
+castle s'nel n'fa|containers=2 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=9 npcSource=0 items=4 persistent=0 staleGold=0
 cave of the bangellian scourge|containers=6 source=5 once=3 onceSource=3 alone=0 aloneSource=0 npcs=31 npcSource=0 items=53 persistent=7 staleGold=0
 crash site cave|containers=4 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=7 npcSource=0 items=28 persistent=0 staleGold=0
 crematorium-lev 1|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=8 npcSource=0 items=0 persistent=0 staleGold=0
@@ -45,7 +45,7 @@ qintarra-queens chambers|containers=0 source=0 once=0 onceSource=0 alone=0 alone
 roseborough inn2|containers=17 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=15 npcSource=0 items=145 persistent=0 staleGold=0
 ruins of szabo|containers=4 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=21 npcSource=19 items=68 persistent=0 staleGold=14
 scienticians underground lev 1|containers=4 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=4 npcSource=0 items=0 persistent=0 staleGold=0
-scienticians underground lev 2|no inventory view: GroundItemParented
+scienticians underground lev 2|containers=5 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=7 npcSource=0 items=1 persistent=0 staleGold=0
 shopmap|containers=1 source=1 once=0 onceSource=0 alone=0 aloneSource=0 npcs=1 npcSource=0 items=39 persistent=0 staleGold=0
 shrouded hills-panarii temple lev 1|containers=3 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=9 npcSource=0 items=10 persistent=0 staleGold=0
 stillwater giants cave|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=1 npcSource=0 items=0 persistent=0 staleGold=0
@@ -54,11 +54,11 @@ t'sen-ang|containers=1 source=1 once=0 onceSource=0 alone=0 aloneSource=0 npcs=2
 tarant sewers-01|containers=10 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=25 npcSource=0 items=17 persistent=1 staleGold=0
 tarant sewers-02|containers=21 source=14 once=14 onceSource=14 alone=0 aloneSource=0 npcs=232 npcSource=0 items=16 persistent=1 staleGold=0
 tarant-city hall downstairs|containers=5 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=5 npcSource=0 items=9 persistent=0 staleGold=0
-temple of the derian ka|no inventory view: GroundItemParented
+temple of the derian ka|containers=7 source=4 once=3 onceSource=3 alone=0 aloneSource=0 npcs=45 npcSource=21 items=71 persistent=3 staleGold=0
 the lair of bellerogrim|containers=8 source=4 once=4 onceSource=4 alone=0 aloneSource=0 npcs=49 npcSource=0 items=29 persistent=1 staleGold=0
 the pit-fixed|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=7 npcSource=0 items=6 persistent=0 staleGold=0
 thieves cave|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=4 npcSource=0 items=9 persistent=0 staleGold=0
-tulla interior|no inventory view: GroundItemParented
+tulla interior|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=34 npcSource=0 items=109 persistent=0 staleGold=0
 tulla interior - battle - air|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=11 npcSource=11 items=36 persistent=0 staleGold=0
 tulla interior - battle - conveyance|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=4 npcSource=0 items=0 persistent=0 staleGold=0
 tulla interior - battle - divination|containers=0 source=0 once=0 onceSource=0 alone=0 aloneSource=0 npcs=6 npcSource=0 items=0 persistent=0 staleGold=0
@@ -84,4 +84,4 @@ void-kerghans castle|containers=7 source=7 once=7 onceSource=7 alone=0 aloneSour
 vollingers basement|containers=2 source=2 once=2 onceSource=2 alone=0 aloneSource=0 npcs=3 npcSource=0 items=9 persistent=0 staleGold=0
 wheel clan|containers=51 source=33 once=30 onceSource=30 alone=0 aloneSource=0 npcs=178 npcSource=0 items=227 persistent=6 staleGold=0
 wolf-cave|containers=6 source=2 once=2 onceSource=2 alone=0 aloneSource=0 npcs=18 npcSource=0 items=19 persistent=0 staleGold=0
-total|containers=438 source=139 once=116 onceSource=116 alone=0 aloneSource=0 npcs=2141 npcSource=257 items=2430 persistent=42 staleGold=14
+total|containers=452 source=143 once=119 onceSource=119 alone=0 aloneSource=0 npcs=2236 npcSource=278 items=2615 persistent=45 staleGold=14
