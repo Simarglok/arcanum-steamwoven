@@ -48,7 +48,7 @@ public sealed class BreakTakeOffTests
         public bool IsPc(ScrObjectRef critter) => critter.Code == SessionEventKinds.PlayerEntity;
         public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, Numbered ? $"line {script - 900}" : "line", "test");
         public bool Supports(string item) => true;
-        public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null) => SessionItemTriggerResult.None;
+        public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null) { log.Add($"wear {item}"); return SessionItemTriggerResult.None; }
         public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) { log.Add($"unwear {item} {holder} {eventMask == ItemSpellTriggerRules.Unwear}"); return SessionItemTriggerResult.None; }
         public SessionItemTriggerResult Remove(string item, string holder) { log.Add($"removal spells {item}"); return SessionItemTriggerResult.None; }
     }
@@ -145,6 +145,68 @@ public sealed class BreakTakeOffTests
         CollectionAssert.AreEqual(new[] { "unwear kit:2 " + SessionEventKinds.PlayerEntity + " True", "removal spells kit:2", "bust" }, log, "no insert-item run on the drop");
     }
 
+    // ARC-SCRIPT-4286 (ledger BTO4, PI2): the drop of a worn item runs the unwear executor before the wield-off and remove-item points, then the removal's spell steps.
+    [TestMethod]
+    public void TheHerosDropOfAWornItemRunsTheUnwearExecutorBeforeItsPoints()
+    {
+        var log = new List<string>();
+        using var owner = Wearing(log, out var host);
+        var dropped = owner.DropHeroItem(owner.Version, "kit:2", new SessionGridMoveItem(Kit[1].Kind, false, Points), host, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, dropped.Disposition);
+        CollectionAssert.AreEqual(new[]
+        {
+            "unwear kit:2 PLAYER True", $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", "removal spells kit:2",
+        }.Select(line => line.Replace("PLAYER", SessionEventKinds.PlayerEntity)).ToArray(), log);
+        Assert.AreEqual(2, dropped.ItemSpells.Count, "the executor's and the removal's results are reported with the move");
+        Assert.AreEqual(owner.Version, dropped.Version);
+        Assert.AreEqual("kit:2", owner.QueryPlacedItems().Single().Entity);
+    }
+
+    // ARC-SCRIPT-4286 (ledger BTO4, PI2): the swap of a worn item runs the occupant's unwear executor before the occupant's wield-off point 25 (and the report names it).
+    [TestMethod]
+    public void TheWearSwapRunsTheOccupantsUnwearExecutorBeforeItsPoints()
+    {
+        var log = new List<string>();
+        using var owner = Wearing(log, out var host);
+        var swap = owner.Equip(owner.Version, "kit:3", EquipmentSlot.Armor, Wearable(3, Mail, Points, spells: true), Drawn, Accept, host, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, swap.Disposition);
+        var unwear = log.IndexOf("unwear kit:2 " + SessionEventKinds.PlayerEntity + " True");
+        Assert.IsTrue(unwear >= 0, string.Join(",", log));
+        Assert.AreEqual($"point {SessionScriptPoint.WieldOff}", log[unwear + 1], "point 25 follows the executor at once");
+        Assert.IsTrue(swap.ItemSpells.Count >= 1);
+    }
+
+    // ARC-SCRIPT-4286: a swap whose occupant check refuses has run the removals' executors; the items stay worn and their wear executors fire again (the original's rollback re-wears both).
+    [TestMethod]
+    public void ARefusedWearSwapRunsTheUnwearExecutorsAndWearsBothAgain()
+    {
+        var log = new List<string>();
+        using var owner = Wearing(log, out var host);
+        var refused = owner.Equip(owner.Version, "kit:3", EquipmentSlot.Armor, Wearable(3, Mail, Points, spells: true), Drawn, _ => SessionInsertVerdict.NoRoom, host, host);
+        Assert.IsFalse(refused.Disposition == GameSessionDisposition.Changed && !refused.RolledBack, "the swap is refused");
+        var unwear = log.IndexOf("unwear kit:2 " + SessionEventKinds.PlayerEntity + " True");
+        Assert.IsTrue(unwear >= 0 && log[unwear + 1] == $"point {SessionScriptPoint.WieldOff}", string.Join(",", log));
+        Assert.IsTrue(log.Contains("wear kit:2"), "the occupant is worn again with its wear executor: " + string.Join(",", log));
+        Assert.AreEqual("kit:2", owner.QueryEquipment().Worn.Single().Entity);
+        Assert.IsTrue(refused.ItemSpells.Count >= 2);
+    }
+
+    // The same without item scripts: the executors still run before the insert check.
+    [TestMethod]
+    public void ARefusedWearSwapWithoutPointsRunsTheUnwearExecutorToo()
+    {
+        var log = new List<string>();
+        var owner = CreateWith(HalfElf());
+        using var _ = owner;
+        var host = new Host(log);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Equip(owner.Version, "kit:2", EquipmentSlot.Armor, Wearable(2, Mail, null, spells: true), Drawn, Accept, null, host).Disposition);
+        log.Clear();
+        var refused = owner.Equip(owner.Version, "kit:3", EquipmentSlot.Armor, Wearable(3, Mail, null, spells: true), Drawn, _ => SessionInsertVerdict.NoRoom, null, host);
+        Assert.AreEqual(GameSessionDisposition.Rejected, refused.Disposition);
+        CollectionAssert.AreEqual(new[] { "unwear kit:2 " + SessionEventKinds.PlayerEntity + " True", "wear kit:2" }, log);
+        Assert.AreEqual("kit:2", owner.QueryEquipment().Worn.Single().Entity);
+    }
+
     // ARC-SCRIPT-4694: the lines the scripts of the take-off print reach the host, in the order of the runs.
     [TestMethod]
     public void TheHerosBrokenWornItemsTakeOffLinesReachTheHost()
@@ -225,7 +287,8 @@ public sealed class BreakTakeOffTests
         owner.AttachHolderCells(holder => holder == Golem ? cell : null);
         Break(owner, side);
         Assert.AreEqual(cell, owner.QueryDroppedItem(Vest)?.Cell);
-        CollectionAssert.AreEqual(new[] { $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"unwear {Vest} {Golem} True", $"removal spells {Vest}", "bust" }, log);
+        // ARC-SCRIPT-4286 (BTO4): the unwear executor comes before points 25 and 28 in the drop too.
+        CollectionAssert.AreEqual(new[] { $"unwear {Vest} {Golem} True", $"point {SessionScriptPoint.WieldOff}", $"point {SessionScriptPoint.RemoveItem}", $"removal spells {Vest}", "bust" }, log);
         Assert.AreEqual(Arcanum.Simulation.Ai.DangerFlags.LookForArmor, owner.QueryDanger(Golem).Flags & Arcanum.Simulation.Ai.DangerFlags.LookForArmor);
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         var facts = InventoryStateTests.Facts(SessionItemType.Armor, 2900, (int)EquipmentSlot.Armor, 0, null, Points) with { Weight = 30_000 };
