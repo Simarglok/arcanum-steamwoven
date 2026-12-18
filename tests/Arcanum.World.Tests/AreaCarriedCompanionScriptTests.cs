@@ -190,6 +190,9 @@ public sealed class AreaCarriedCompanionScriptTests
             Assert.AreEqual((item, stands), view.Ground.Select(ground => (ground.Item.Entity, ground.Cell)).Single());
             CollectionAssert.AreEqual(new[] { kept }, view.Holders.Single(holder => holder.Entity == template.Entity).Items.Select(listed => listed.Entity).ToArray());
             Assert.IsNotNull(host.KnownRow(item), "the item's row names it");
+            // ARC-SCRIPT-4140: the viewer draws the dropped item from the row the host added (the shown scene has none for it) and picks it under its own key.
+            Assert.AreEqual(Row('d').Key, host.AddedRow(item)!.Key);
+            Assert.IsNull(host.AddedRow("oid:" + new string('0', 64)));
         }
 
         // A window move (a new host over the shown window), then a quick load.

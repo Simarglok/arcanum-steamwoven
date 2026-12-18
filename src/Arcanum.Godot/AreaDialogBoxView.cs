@@ -140,6 +140,8 @@ public partial class AreaDialogBoxView : Control
 
     public override void _Notification(int what)
     {
+        // ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; the press goes and no answer is raised.
+        if (what == NotificationWMWindowFocusOut && _pressed >= 0) { _pressed = -1; QueueRedraw(); return; }
         if (what != NotificationMouseExit || _hovered < 0) return;
         _hovered = -1;
         QueueRedraw();
