@@ -263,6 +263,27 @@ public sealed partial class GameSessionOwner
     /// (<see cref="TrapRules.SpottedEyeCandyEntry"/>) on; the list is not part of the saved state.</summary>
     public bool HasSpottedCarriers => _spottedCarriers.Count > 0;
 
+    /// <summary>
+    /// ARC-RENDER-4885 (the spotted mark lasts until the trap is removed): queues, as a fresh spot mark does, the carriers among <paramref name="candidates"/> (a map's rows with their baselines) whose
+    /// trap is recorded spotted and not removed, for a view that opens the map or loads a save (its eye candy runs are gone then). A trap object, a carrier of a script outside the native range and one already queued are left
+    /// out. The candidates are not read when the map holds no recorded trap state at all. No revision; returns the number queued.
+    /// </summary>
+    public int RecallSpottedCarriers(SessionMapId map, IEnumerable<(SessionTrapped Trapped, SessionTrapBaseline Baseline)> candidates)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(candidates);
+        if (!QueryMapChanges(map).Any(change => change.Key.Scope == MapChangeScope.Entity && change.Key.Property == TrapStateProperty)) return 0;
+        var queued = 0;
+        foreach (var (trapped, baseline) in candidates)
+        {
+            if (trapped.Map != map || !IsSpotMarkCarrier(baseline)) continue;
+            if (TrapState(trapped, baseline) is not { Trapped: true, Spotted: true } || _spottedCarriers.Any(c => c.Trapped == trapped)) continue;
+            _spottedCarriers.Add((trapped, baseline.Script));
+            queued++;
+        }
+        return queued;
+    }
+
     /// <summary>The carriers <see cref="HasSpottedCarriers"/> counts, taken (the list is empty after).</summary>
     public IReadOnlyList<(SessionTrapped Trapped, int Script)> TakeSpottedCarriers()
     {
@@ -287,7 +308,7 @@ public sealed partial class GameSessionOwner
         if (!mark.Marked || state.Spotted) return NoChange();
         var result = ApplyChanges(expected, null, TrapEdits(trapped, baseline, RecordedTrap(trapped, baseline) | TrapSpottedBit));
         // ARC-RENDER-4881 (0x4BC090): a spotted carrier that is no trap object plays the eye candy of its native script's group (the view takes it with TakeSpottedCarriers).
-        if (result.Disposition == GameSessionDisposition.Changed && baseline.Carrier != TrapCarrier.TrapObject && baseline.Script is >= TrapRules.FirstNativeScript and < TrapRules.LastNativeScript)
+        if (result.Disposition == GameSessionDisposition.Changed && IsSpotMarkCarrier(baseline))
             _spottedCarriers.Add((trapped, baseline.Script));
         return result;
     }
@@ -459,9 +480,35 @@ public sealed partial class GameSessionOwner
     // The removal (0x4BC220, and the entry point's write-back of a cleared number, E3): the removed bit with the script it
     // cleared; a trap object is destroyed. The spotted bit stays.
     [Arcanum.Simulation.OriginalFunction(0x4BC220, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    private GameSessionMutationResult Remove(GameSessionVersion expected, SessionTrapped trapped, SessionTrapBaseline baseline, SessionTrapState state) =>
-        ApplyChanges(expected, null, TrapEdits(trapped, baseline,
+    private GameSessionMutationResult Remove(GameSessionVersion expected, SessionTrapped trapped, SessionTrapBaseline baseline, SessionTrapState state)
+    {
+        var result = ApplyChanges(expected, null, TrapEdits(trapped, baseline,
             (state.Spotted ? TrapSpottedBit : 0) | (RecordedTrap(trapped, baseline) & TrapPlacedBit) | TrapRemovedBit | (long)baseline.Script << TrapScriptShift));
+        // ARC-RENDER-4885 (the removal stops the spotted entry the mark played): the view takes the carrier with TakeUnspottedCarriers.
+        if (result.Disposition == GameSessionDisposition.Changed && state.Spotted && IsSpotMarkCarrier(baseline))
+        {
+            _spottedCarriers.RemoveAll(c => c.Trapped == trapped);
+            _unspottedCarriers.Add((trapped, baseline.Script));
+        }
+        return result;
+    }
+
+    private static bool IsSpotMarkCarrier(SessionTrapBaseline baseline) =>
+        baseline.Carrier != TrapCarrier.TrapObject && baseline.Script is >= TrapRules.FirstNativeScript and < TrapRules.LastNativeScript;
+
+    private readonly List<(SessionTrapped Trapped, int Script)> _unspottedCarriers = [];
+
+    /// <summary>ARC-RENDER-4885: the spotted carriers whose trap was removed since the last call, for the view to stop the spotted eye candy on; not saved state.</summary>
+    public bool HasUnspottedCarriers => _unspottedCarriers.Count > 0;
+
+    /// <summary>The carriers <see cref="HasUnspottedCarriers"/> counts, taken.</summary>
+    public IReadOnlyList<(SessionTrapped Trapped, int Script)> TakeUnspottedCarriers()
+    {
+        ThrowIfDisposed();
+        var taken = _unspottedCarriers.ToArray();
+        _unspottedCarriers.Clear();
+        return taken;
+    }
 
     private SessionTrapResult TrapRejected(GameSessionFailure failure) => TrapRejected(Reject(failure));
 

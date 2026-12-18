@@ -206,6 +206,52 @@ public sealed class SpotTrapItemAndNpcTests
     }
 
     [TestMethod]
+    public void A_recorded_spot_mark_is_recalled_after_a_load_for_a_standing_trap_only()
+    {
+        // ARC-RENDER-4885: a load or a map open lost the eye candy runs; the carriers whose spot mark is recorded and whose trap stands are queued again, a removed one, a trap object and 30007 are not.
+        using var owner = NpcOwner(false, false);
+        var plate = new SessionTrapped(Chest.Map, "sector:1:9");
+        var plateBase = new SessionTrapBaseline(TrapCarrier.TrapObject, 30001, TrapRules.NonmagicalFlag, 0, TrapRules.DontDrawFlag);
+        var removed = new SessionTrapped(Chest.Map, "oid:removed");
+        var unspotted = new SessionTrapped(Chest.Map, "oid:unspotted");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.MarkTrapSpotted(owner.Version, Chest, TrappedChest, TrapObserver.Player).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.MarkTrapSpotted(owner.Version, plate, plateBase, TrapObserver.Player).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.MarkTrapSpotted(owner.Version, removed, TrappedChest, TrapObserver.Player).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DisarmTrap(owner.Version, removed, TrappedChest with { ObjectFlags = TrapRules.SpottedFlag }, TrapObserver.Player, true, false, 3).Mutation.Disposition);
+        Assert.IsTrue(owner.QueryTrap(removed, TrappedChest).Removed);
+        owner.TakeSpottedCarriers();
+        using var loaded = Restore(GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(owner.Capture())).Snapshot!);
+        Assert.AreEqual(0, loaded.TakeSpottedCarriers().Count, "a load queues nothing by itself");
+        (SessionTrapped, SessionTrapBaseline)[] rows = [(Chest, TrappedChest), (plate, plateBase), (removed, TrappedChest), (unspotted, TrappedChest),
+            (new(Chest.Map, "oid:shooter"), TrappedChest with { Script = 30007 }), (new(new SessionMapId(Chest.Map.RuntimeMap + 1), "oid:chest"), TrappedChest)];
+        Assert.AreEqual(1, loaded.RecallSpottedCarriers(Chest.Map, rows));
+        Assert.AreEqual(0, loaded.RecallSpottedCarriers(Chest.Map, rows), "queued once");
+        var taken = loaded.TakeSpottedCarriers();
+        Assert.AreEqual(1, taken.Count);
+        Assert.AreEqual((Chest, 30001), taken[0]);
+        // A map with no recorded trap state does not read its candidates.
+        Assert.AreEqual(0, loaded.RecallSpottedCarriers(new SessionMapId(Chest.Map.RuntimeMap + 5), new ThrowingRows()));
+    }
+
+    [TestMethod]
+    public void Removing_a_spotted_carriers_trap_queues_it_for_the_view_to_stop_its_mark()
+    {
+        using var owner = NpcOwner(false, false);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.MarkTrapSpotted(owner.Version, Chest, TrappedChest, TrapObserver.Player).Disposition);
+        Assert.AreEqual(1, owner.TakeSpottedCarriers().Count);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DisarmTrap(owner.Version, Chest, TrappedChest with { ObjectFlags = TrapRules.SpottedFlag }, TrapObserver.Player, true, false, 3).Mutation.Disposition);
+        Assert.IsTrue(owner.HasUnspottedCarriers);
+        Assert.AreEqual((Chest, 30001), owner.TakeUnspottedCarriers().Single());
+        Assert.IsFalse(owner.HasUnspottedCarriers);
+    }
+
+    private sealed class ThrowingRows : IEnumerable<(SessionTrapped, SessionTrapBaseline)>
+    {
+        public IEnumerator<(SessionTrapped, SessionTrapBaseline)> GetEnumerator() => throw new InvalidOperationException("read");
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [TestMethod]
     public void A_companion_that_spots_marks_the_trap_for_the_player_and_a_free_npc_marks_nothing()
     {
         using var owner = NpcOwner(false, false);

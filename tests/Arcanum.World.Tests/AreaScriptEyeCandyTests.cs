@@ -214,6 +214,26 @@ public sealed class AreaScriptEyeCandyTests
         Assert.AreEqual(-1, f.Host.PlayScriptSounded(Hero, 9).Sound, "and no sound");
     }
 
+    // ARC-RENDER-4885: the spotted mark stays on its carrier once (a mark a save restored is not played again) and the removal of the trap stops exactly that entry.
+    [TestMethod]
+    public void A_spotted_mark_plays_once_per_carrier_and_the_trap_removal_stops_it()
+    {
+        using var f = new Fixture();
+        var mark = EyeCandyEntryRef.Make(EyeCandyList.Trap, 2)!.Value;
+        var other = EyeCandyEntryRef.Make(EyeCandyList.Trap, 5)!.Value;
+        const SpellEyeCandyFlags run = SpellEyeCandyFlags.Foreground | SpellEyeCandyFlags.Animates | SpellEyeCandyFlags.Forever;
+        f.Entries[mark] = new(0x1000, run, -1, null, (0, 0, 0), 0);
+        f.Entries[other] = new(0x2000, run, -1, null, (0, 0, 0), 0);
+        Assert.IsTrue(f.Host.PlayTrapSounded(Hero, 2).Started);
+        Assert.IsFalse(f.Host.PlayTrapSounded(Hero, 2).Started, "already marked: no second run");
+        Assert.AreEqual(1, f.Session.QueryGoals().RunsOf(Hero).Count(r => !r.Done));
+        Assert.IsTrue(f.Host.PlayTrapSounded(Hero, 5).Started, "another carrier's entry is its own");
+        Assert.AreEqual(1, f.Host.StopTrap(Hero, 2));
+        Assert.AreEqual(1, f.Session.QueryGoals().RunsOf(Hero).Count(r => !r.Done), "the other entry stays");
+        Assert.AreEqual(0, f.Host.StopTrap(Hero, 2));
+        Assert.IsTrue(f.Host.PlayTrapSounded(Hero, 2).Started, "a removed mark can be played again");
+    }
+
     // ARC-SCRIPT-3901 (WE11, WE14): play spell eye candy (104) takes the spell table's entry number % 10 + number / 10 × 6, unturned, with no tag, and sounds as a script-list play does.
     [TestMethod]
     public void A_spell_play_runs_the_spell_tables_entry_unturned_with_its_sound()
