@@ -602,7 +602,7 @@ public partial class AreaInventoryPanel : CanvasLayer
         _scroll.CustomMinimumSize = new(0, 20);
         _panel.Size = new(width, 0);
         var fixedHeight = Math.Max(0, _panel.GetCombinedMinimumSize().Y - 20 - _area.CustomMinimumSize.Y);
-        var budget = Math.Max(0, bottom - top - 8 - fixedHeight - 20);
+        var budget = Math.Max(0, bottom - top - 8 - fixedHeight - 80);
         _area.Fit(Math.Min(width - 32, budget * AreaInventoryDrag.FrameWidth / AreaInventoryDrag.FrameHeight), gridLeast);
         AreaDebugBlock.PlaceDiagnostic(_panel, _scroll, _columns.GetCombinedMinimumSize().Y, width, AreaGameBarPanel.FreeLeft + (size.X - width) / 2, top, bottom, atTop: false);
     }
