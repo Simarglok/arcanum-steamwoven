@@ -111,7 +111,13 @@ public partial class AreaMessageLogView : Control
     internal AreaMessageScroll ScrollUnderPointer()
     {
         if (!IsInsideTree() || !_older.IsVisibleInTree()) return AreaMessageScroll.None;
-        var pointer = PointerForSelfTest ?? GetViewport().GetMousePosition();
+        // The real pointer counts only where the area takes the click: a window or dialog over the bar hides it from the pointer.
+        if (PointerForSelfTest is null)
+        {
+            var hovered = GetViewport().GuiGetHoveredControl();
+            return ReferenceEquals(hovered, _older) ? AreaMessageScroll.Older : ReferenceEquals(hovered, _newer) ? AreaMessageScroll.Newer : AreaMessageScroll.None;
+        }
+        var pointer = PointerForSelfTest.Value;
         if (_older.GetGlobalRect().HasPoint(pointer)) return AreaMessageScroll.Older;
         return _newer.GetGlobalRect().HasPoint(pointer) ? AreaMessageScroll.Newer : AreaMessageScroll.None;
     }

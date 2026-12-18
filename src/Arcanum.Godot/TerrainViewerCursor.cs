@@ -72,7 +72,7 @@ public partial class TerrainViewerApp
         var art = AreaCursorArt.Art(CursorMode, HeroInCombatMode, HeroInCombatMode ? HeldAim() : null,
             _areaSession?.Rules.Interface.CalledShotCursorsSwapped == true);
         // ARC-UI-4192 (CU6): the message window's scroll areas show the up and down arrows on the gauntlet and battle cursors.
-        art = AreaCursorArt.WithScroll(art, GameBarScrollUnderPointer(), _gameCursorItem?.Item is not null);
+        art = AreaCursorArt.WithScroll(art, GameBarScrollUnderPointer(), _gameCursorItem?.Item is not null || HotkeyItemHeld);
         var now = CursorClock;
         if (art != _cursorArt)
         {
