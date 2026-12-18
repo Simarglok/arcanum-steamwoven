@@ -36,7 +36,7 @@ public partial class TerrainViewerApp
 
     private protected readonly List<string> _teleportsForSelfTest = [];
 
-    private void PortalTeleport(string target, TravelLocation landing)
+    private protected void PortalTeleport(string target, TravelLocation landing)
     {
         if (target != SessionSpellCaster.Hero)
         {

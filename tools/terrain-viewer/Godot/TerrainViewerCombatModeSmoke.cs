@@ -145,6 +145,20 @@ public partial class ViewerToolsApp
             var left = session.QueryHeroLife()!.Record.State.FatigueDamage - before;
             var healed = left > 0 ? session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = left }) : null;
             Require((healed is null || healed.Disposition != GameSessionDisposition.Rejected) && session.QueryHeroLife()!.Record.State.FatigueDamage <= before, "fatigue healed back");
+            // ARC-COMBAT-4892 (ledger IV59): the area portal's same-map landing keeps combat mode (the other-map preparation leaves it, the same-map one does not).
+            if (_worldMapData?.Data is { } portalData && CurrentAreaMap == portalData.StartRuntime && _worldActor.Session is AreaGridSession portalGrid)
+            {
+                var here = portalGrid.Chart.ToWorld(portalGrid.State.CommittedCell);
+                PressR();
+                Require(HeroInCombatMode, "R entered combat mode before the portal");
+                PortalTeleport(SessionSpellCaster.Hero, new(here.X, here.Y));
+                await (_lastLoad ?? Task.CompletedTask);
+                for (var frame = 0; frame < 5; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(HeroInCombatMode, "a same-map area-portal landing keeps combat mode");
+                PressR();
+                Require(!HeroInCombatMode, "R leaves combat mode after the portal");
+            }
+            else GD.Print("ARC-COMBAT-4892 same-map portal step not run: the stage is not on the start map exterior");
             GD.Print("ARC-COMBAT-004 native-smoke combat-mode PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Start = map.Chart.ToWorld(start), Goal = map.Chart.ToWorld(far.Value), RunSteps = runSteps, StickRunSteps = stickSteps, Charged = charged,
                 Parity = "NOT_VERIFIED (rules checked in the original executable; no original-runtime run)" }));
