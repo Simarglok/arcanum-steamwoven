@@ -51,6 +51,41 @@ public sealed class AreaNpcDoorPassageTests
         CollectionAssert.AreEqual(new[] { open, leaving, open, leaving, wall, wall, wall }, Of(AreaHeroRunsHost.Hero));
     }
 
+    private static SessionMapInventorySeed KeySeed(string holder, int keyId) => new(
+        [new SessionSeedHolder(holder, SessionHolderKind.Npc, false, false, [], ["oid:key"])],
+        [new SessionSeedItem("oid:key", new SessionItemFacts(new(SessionItemType.Key, 12000, 1, 30000), 0, 0, 0, null, []) { KeyId = keyId }, null)]);
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, 7, true)]
+    [DataRow(RuleMode.Original, 7, true)]
+    [DataRow(RuleMode.Steamwoven, 8, false)]
+    [DataRow(RuleMode.Original, 8, false)]
+    public void AFreeNpcOpensAnAlwaysLockedDoorWithAKeyItOwnsAndNotWithAnother(RuleMode mode, int keyId, bool opens)
+    {
+        // ARC-AI-4171 (ledger LK7, LK9): the lock's key is 7; the free NPC's own list holds a key item.
+        using var session = Session(mode);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), KeySeed(Free, keyId)).Disposition);
+        var always = Portal("oid:always", 11, 0x11);
+        var portals = AreaPortals.Of(new(1), [always, Portal("oid:other", 12, 0x1)]);
+        Assert.AreEqual(opens ? AreaPortalPassage.Open : AreaPortalPassage.Blocked, portals.Passages(session, Free)[always.Key]);
+        var host = new AreaDoorHost(session, portals, () => [], (_, _) => { });
+        Assert.AreEqual(!opens, host.DoorRefusesOpen(Free, "oid:always"));
+        // The hero's party keys are the ring's: the follower does not use the free NPC's key, nor the key its own list would hold.
+        Assert.AreEqual(AreaPortalPassage.Blocked, portals.Passages(session, Follower)[always.Key]);
+        Assert.IsTrue(host.DoorRefusesOpen(Follower, "oid:always"));
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void AKeyOfAnotherNpcDoesNotOpenAFreeNpcsAlwaysLockedDoor(RuleMode mode)
+    {
+        using var session = Session(mode);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AttachMapInventory(new(1), KeySeed("oid:other-npc", 7)).Disposition);
+        var always = Portal("oid:always", 11, 0x11);
+        Assert.AreEqual(AreaPortalPassage.Blocked, AreaPortals.Of(new(1), [always]).Passages(session, Free)[always.Key]);
+    }
+
     [TestMethod]
     [DataRow(RuleMode.Steamwoven)]
     [DataRow(RuleMode.Original)]
