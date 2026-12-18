@@ -59,4 +59,29 @@ public sealed class MineTrapCensusRealDataTests
         Assert.AreEqual(2, lines.Count(l => l.Contains("script=30007 class=None armed=False", StringComparison.Ordinal)));
         Assert.IsFalse(lines.Any(l => l.Contains("spotted=True", StringComparison.Ordinal)));
     }
+
+    /// <summary>
+    /// ARC-RENDER-4881 (opt-in <c>DAT_ROOT</c>): each of the mine's six trap objects (stored don't-draw) has its prototype body in the area data, the view hides it until the spot mark is recorded, and shows it at once after
+    /// the mark and after a save and load of the session.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_six_trap_objects_have_bodies_and_appear_when_spotted()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        QuestWorld world; try { world = QuestWorld.Open(root, Mine, QuestWorld.MapStart(root, Mine)); } catch (Arcanum.Data.Area.AreaIncompleteException e) { Assert.Fail(string.Join(" | ", e.Report.Issues)); return; }
+        var traps = world.Area.Snapshot.Objects.Where(r => r.Type == 17).ToArray();
+        Assert.AreEqual(6, traps.Length);
+        foreach (var trap in traps) Assert.IsTrue(world.Area.Snapshot.Visuals.Any(v => v.Key.Object == trap.Key), "a body for the trap at " + trap.WorldX + "," + trap.WorldY);
+        var session = world.Session;
+        var targets = world.ObjectTargetsNow()!;
+        Assert.AreEqual(6, traps.Count(t => targets.Undrawn(session).Contains(t.Key)), "unspotted: all six undrawn");
+        var first = traps.First(t => world.Use.TrapState(t) is { Trapped: true });
+        var baseline = world.Use.TrapBaseline(first)!.Value;
+        Assert.AreEqual(Arcanum.Session.GameSessionDisposition.Changed,
+            session.MarkTrapSpotted(session.Version, AreaUseScriptHost.Trapped(first), baseline, Arcanum.Simulation.Traps.TrapObserver.Player).Disposition);
+        var drawn = targets.Undrawn(session);
+        Assert.IsFalse(drawn.Contains(first.Key), "spotted: drawn");
+        Assert.AreEqual(5, traps.Count(t => drawn.Contains(t.Key)), "the other five stay undrawn");
+        Assert.IsFalse(world.ObjectTargetsNow()!.Undrawn(session).Contains(first.Key), "and the mark holds");
+    }
 }

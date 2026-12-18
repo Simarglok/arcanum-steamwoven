@@ -69,6 +69,25 @@ public sealed class AreaObjectTargetsTests
     }
 
     [TestMethod]
+    public void AStoredDontDrawTrapIsUndrawnUntilItsSpotMarkIsRecorded()
+    {
+        // ARC-RENDER-4881: the area data keeps every trap's body; the hidden set of the view holds a don't-draw trap until the spot mark (ledger TT4).
+        using var session = ConversationSessionFixture.Create();
+        var hidden = Row(0, 17, objectFlags: 0x100);
+        var drawn = Row(1, 17, objectFlags: 0);
+        var chest = Row(2, 2, objectFlags: 0x100);
+        var targets = Targets(hidden, drawn, chest);
+        var first = targets.Undrawn(session);
+        CollectionAssert.AreEquivalent(new[] { hidden.Key }, first.ToArray(), "an unspotted don't-draw trap only: a trap object stored drawn and any other object are not named");
+        Assert.AreSame(first, targets.Undrawn(session), "nothing changed: the same set");
+        var baseline = new SessionTrapBaseline(Arcanum.Simulation.Traps.TrapCarrier.TrapObject, 30001, 1, 0, 0x100);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.MarkTrapSpotted(session.Version, AreaUseScriptHost.Trapped(hidden), baseline, Arcanum.Simulation.Traps.TrapObserver.Player).Disposition);
+        Assert.AreEqual(0, targets.Undrawn(session).Count, "the spotted trap is drawn at once");
+        Assert.IsTrue(session.TrapSpotRecorded(AreaUseScriptHost.Trapped(hidden)));
+        Assert.IsFalse(session.TrapSpotRecorded(AreaUseScriptHost.Trapped(drawn)));
+    }
+
+    [TestMethod]
     public void TheCallerSaysWhichUseScriptIsATrap()
     {
         // ARC-COMBAT-011: the baseline carries the caller's trap answer for its row; without one no object is trapped.
