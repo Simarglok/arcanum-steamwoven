@@ -53,6 +53,14 @@ public partial class AreaMaintainBarView : Control
         if (IsNodeReady()) Render();
     }
 
+    /// <summary>ARC-UI-4836 (as ARC-UI-4794): the release never comes after the window loses the focus; the press goes, no release is raised, so no spell stops.</summary>
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMWindowFocusOut || _held is null) return;
+        _held = null;
+        Render();
+    }
+
     private void SlotInput(int slot, Control rect, InputEvent input)
     {
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } click) return;
