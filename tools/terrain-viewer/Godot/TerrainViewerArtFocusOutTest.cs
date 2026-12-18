@@ -118,7 +118,9 @@ public static partial class TerrainViewerSelfTest
                 layer.AddChild(view);
                 Hold(view, field);
                 Require(!Equals(Held(view, field), none), $"{view.GetType().Name} holds the press before the focus-out");
+                var made = Held(view, field) as Node;
                 view._Notification(FocusOut);
+                made?.Free();
                 Require(Equals(Held(view, field), none), $"{view.GetType().Name} holds nothing after the focus-out");
                 view._Notification(FocusOut);
                 Require(more == 0, $"{view.GetType().Name} raised nothing on the focus-out");
@@ -128,6 +130,13 @@ public static partial class TerrainViewerSelfTest
             partField.SetValue(schemes, Enum.GetValues(partField.FieldType).Cast<object>().First(v => v.ToString() == "Up"));
             schemes._Notification(FocusOut);
             Require(partField.GetValue(schemes)!.ToString() == "None", "the schemes view lets the pressed arrow go");
+            // A scroll-bar thumb drag alone (no arrow or row press) ends too.
+            schemes._bar = new Arcanum.Presentation.AreaSheetScrollBar(0, 0, 10, 100, 0, 10, 1, 0, new Arcanum.Presentation.AreaScrollArrows(10, 10, 10, 10), (0, 0, 0, 0));
+            schemes._bar.BeginDrag(15);
+            Require(schemes._bar.Dragging, "the scroll thumb drag started");
+            schemes._Notification(FocusOut);
+            Require(!schemes._bar.Dragging, "the focus-out ends the thumb drag");
+            schemes._bar = null;
             var nameField = typeof(AreaNewCharacterArtView).GetField("_pressedName", BindingFlags.Instance | BindingFlags.NonPublic)!;
             nameField.SetValue(created, true);
             created._Notification(FocusOut);
