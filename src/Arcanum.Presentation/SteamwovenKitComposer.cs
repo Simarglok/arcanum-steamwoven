@@ -311,13 +311,13 @@ public static class SteamwovenKitTable
     /// ARC-UI-4944 (option A): the plates are moved in their canvas so that the dome the eye sees (the dark disc with its lit rim, <c>centring_check.visible_dome</c>) stands on the middle of the canvas, where the socket is laid; the plate's alpha circle
     /// (the cut) is then this far from the middle, in original units (<c>sheet_tab_kit.py to-socket</c> prints the move).
     /// </summary>
-    public const double SheetTabPlateMoveX = -0.14, SheetTabPlateMoveY = -0.25;
+    public const double SheetTabPlateMoveX = -0.16, SheetTabPlateMoveY = -0.25;
 
     /// <summary>
     /// The glyph's shift from the face's corner, in original units. The plates' alpha circle stands at the middle of the canvas (19.5 units) plus <see cref="SheetTabPlateMoveX"/>, the original's dome stands at 19.83 by 19.78 in its 39-unit art, and the glyph
     /// layers keep the art's own places: drawn with the plate they would lie where the original has them against the dome plus the plate's move. The shift puts the glyph where the original has it against the dome (the plate's alpha circle).
     /// </summary>
-    public const double SheetTabGlyphShiftX = -0.47, SheetTabGlyphShiftY = -0.53;
+    public const double SheetTabGlyphShiftX = -0.49, SheetTabGlyphShiftY = -0.53;
 
     public const double SheetTabRingOpeningX = 98.62, SheetTabRingOpeningY = 96.41;
 
