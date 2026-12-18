@@ -294,6 +294,15 @@ from the session's life records), a living NPC's are not. The AREA viewer's loot
 them. The NPC schematic crafter (ARC-TECHNOLOGY-006, [assembly](schematic-assembly-runtime.md#npc-crafter-arc-technology-006)) deletes its
 components and adds its products through the same rules.
 
+**What the hero gave a follower stays on it (ARC-WORLD-4186).** The owner's reports of 2026-12-06 (Virgil, Panarii temple level 1, "the equipment I gave
+Virgil vanished", then "it came back elsewhere") are not a loss of state: both saves of the reports hold every item the hero gave Virgil, worn (an armour at
+slot 1006, a weapon at 1004) and carried (three notes), under his entity, and a probe on the package's own commit (`4dbc2cd7e`) and on current `main` reads the
+same five items, two worn, from his home map's holder with the hero on the temple map and on the main map (the opt-in
+`AreaFollowerItemsAcrossMapsRealDataTests`, `ARC_SAVE_4186` = a report's save slot, never committed). What the owner saw was the exchange window hiding worn items
+from the grid and the follower putting a received item on only after the window closed (the same package, ARC-WORLD-4183, fixed by #4180 and #4185), so the gear left
+the grid and appeared on the doll later. The list is the follower's own at every map change and window move (`CrossMapBarterStateTests`, the give, two
+`PlaceActor` moves, a save and load).
+
 The NPC must be known to the session: an NPC holder of an attached seed, a party record, or an NPC that already holds added items
 (else `UnknownHolder`). Refusals, before any effect: `InvalidItem` (an invalid id, a `made:` id as the NPC, an undefined type),
 `StaleVersion`, `UnknownHolder`, then for an addition `ItemTypeUnsupported` (gold, keys and key rings, as for the PC; ammunition since

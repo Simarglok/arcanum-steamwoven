@@ -114,4 +114,25 @@ public sealed class CrossMapBarterStateTests
         var silent = owner.GiveItemToNpc(owner.Version, "pal", "kit:1", Accept, scripts: new HolderTransferScriptTests.Host(owner));
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.HolderScriptUnsupported, 0L), (silent.Disposition, silent.Failure, owner.Version.Revision));
     }
+
+    // ARC-WORLD-4186: what the hero gave a companion stays on it (worn or carried) across the hero's map changes and a save and load; the list is the companion's, not a map's.
+    [TestMethod]
+    public void AnItemGivenToACarriedCompanionStaysOnItAcrossMapChangesAndASaveLoad()
+    {
+        using var owner = Both();
+        var given = owner.GiveItemToNpc(owner.Version, "pal", "kit:1", Accept);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (given.Disposition, given.Failure));
+        var expected = new[] { "locket", "bow", "locket-2", "kit:1" };
+        CollectionAssert.AreEqual(expected, PalList(owner));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, Start with { Map = Cave }).Disposition);
+        CollectionAssert.AreEqual(expected, PalList(owner), "on its home map");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PlaceActor(owner.Version, Start).Disposition);
+        CollectionAssert.AreEqual(expected, PalList(owner), "back on the other map");
+
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.AreEqual(GameSessionFailure.None, restored.AttachMapInventory(Exterior, Seed()).Failure);
+        Assert.AreEqual(GameSessionFailure.None, restored.AttachMapInventory(Cave, HomeSeed()).Failure);
+        CollectionAssert.AreEqual(expected, PalList(restored), "after a save and load");
+        Assert.AreEqual(owner.QueryGivenItems().Count, restored.QueryGivenItems().Count);
+    }
 }
