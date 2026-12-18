@@ -1483,24 +1483,12 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         if code == 0 and hold is not None:
             hold()
         return code
-    fd, path, ticket = _enqueue(kind, label, command, priority, minutes, seconds)
-    menubar.ensure_running()  # (never raises) ARC-DEV-1344: the menu-bar view of the queue starts with the first run it shows
-    log = None
-    reason: list[str] = []
-    if quiet:
-        try:
-            log = open_log(ticket["seq"], kind)
-        except BaseException:
-            path.unlink(missing_ok=True)
-            os.close(fd)
-            raise
-        say(f"log ticket={ticket['seq']} {log}")
-        if log_sink is not None:
-            log_sink(log)
+    # ARC-DEV-3762: the handlers are in place before the ticket is visible, so a stop at any time after that is recorded
+    # (history entry, exit 128+N, ticket removed); until the try below only recorded, never raised
     child: subprocess.Popen[bytes] | None = None
     over = False  # the command ended by itself, or its supervision already stopped its group
     stopped: list[int] = []
-    critical = [False]  # while starting or stopping the command a signal is only recorded, never raised
+    critical = [True]  # while starting or stopping the command a signal is only recorded, never raised
 
     def stop(number: int, _frame: object) -> None:
         stopped.append(number)  # the command is signalled by _stop_group only, after the stop is in the ticket
@@ -1512,6 +1500,30 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         _record_stop(fd, ticket)
 
     previous = {number: signal.signal(number, stop) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+
+    def restore() -> None:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+
+    try:
+        fd, path, ticket = _enqueue(kind, label, command, priority, minutes, seconds)
+    except BaseException:
+        restore()
+        raise
+    menubar.ensure_running()  # (never raises) ARC-DEV-1344: the menu-bar view of the queue starts with the first run it shows
+    log = None
+    reason: list[str] = []
+    if quiet:
+        try:
+            log = open_log(ticket["seq"], kind)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            os.close(fd)
+            restore()
+            raise
+        say(f"log ticket={ticket['seq']} {log}")
+        if log_sink is not None:
+            log_sink(log)
     exit_code = 1
     environment: dict[str, str] = {}
     guard: str | None = None  # ARC-DEV-4491: how the focus guard was loaded (window and solo runs)
@@ -1520,6 +1532,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     watch: sleep_state.Watch | None = None
     slept: str | None = None
     try:
+        critical[0] = False
+        if stopped:  # a stop that came before this point
+            raise KeyboardInterrupt
         _wait_turn(fd, ticket, sleep)
         waited = ticket["startedAt"] - ticket["enqueuedAt"]
         say(f"start ticket={ticket['seq']} kind={kind} waited={waited:.0f}s")
@@ -1584,8 +1599,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
             time.sleep(GROUP_POLL_SECONDS)
         if watch is not None:  # while a stop is still only recorded: a slept run reads the power log, which takes seconds
             slept = _judge_sleep(watch, ticket, log)
-        for number, handler in previous.items():
-            signal.signal(number, handler)
+        restore()
         if stopped:  # ARC-DEV-3767: also one that was only recorded while this run was ending: the caller's chain stops
             exit_code = 128 + stopped[0]
         ended = time.time()

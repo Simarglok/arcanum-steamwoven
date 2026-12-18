@@ -1769,6 +1769,46 @@ class QueueRunTests(unittest.TestCase):
         self.assertEqual((len(landed), code), (1, 128 + signal.SIGTERM))
         self.assertEqual(self.runs(), [])
 
+    def test_a_stop_right_after_the_ticket_appears_is_recorded(self) -> None:  # ARC-DEV-3762
+        seen: list[int] = []
+
+        def after_enqueue() -> None:  # the first thing run does once its ticket is visible
+            seen.append(len(self.runs()))
+            signal.raise_signal(signal.SIGTERM)
+
+        with patch.object(run_queue.menubar, "ensure_running", after_enqueue):
+            code = run_queue.run("window", [sys.executable, "-c", "pass"])
+        self.assertEqual((seen, code), ([1], 128 + signal.SIGTERM))  # the ticket was visible when the signal came
+        self.assertEqual(self.runs(), [])
+        entries = [json.loads(line) for line in (run_queue.folder() / "history.jsonl").read_text().splitlines()]
+        self.assertEqual([item["exit"] for item in entries], [128 + signal.SIGTERM])
+        self.assertIsNone(entries[0]["startedAt"])  # its command never started
+        self.assertNotEqual(getattr(signal.getsignal(signal.SIGTERM), "__name__", ""), "stop")
+
+    def test_a_finished_run_gives_up_its_place_without_waiting(self) -> None:  # ARC-DEV-3764
+        events: list[str] = []
+        real_supervise, real_unlink = run_queue._supervise, Path.unlink
+
+        def supervise(*args, **kwargs):
+            code = real_supervise(*args, **kwargs)
+            events.append("command ended")
+            return code
+
+        def unlink(path: Path, *args, **kwargs):
+            if path.name.startswith("t-"):
+                events.append("ticket removed")
+            return real_unlink(path, *args, **kwargs)
+
+        def slept(seconds: float) -> None:
+            events.append(f"sleep {seconds}")
+
+        with patch.object(run_queue, "_supervise", supervise), patch.object(Path, "unlink", unlink), \
+                patch.object(run_queue.time, "sleep", slept):
+            code = run_queue.run("window", [sys.executable, "-c", "pass"], sleep=slept)
+        self.assertEqual(code, 0)
+        self.assertEqual(events[events.index("command ended"):], ["command ended", "ticket removed"])  # no wait between
+        self.assertEqual(self.runs(), [])
+
     def test_a_stop_that_lands_inside_the_queue_lock_ends_the_wrapper(self) -> None:  # ARC-DEV-3824
         # not through self.wrapper: that looks at the queue, under the lock a deadlocked wrapper holds
         argv = [sys.executable, "-B", "-c", SIGNAL_IN_QUEUE_LOCK, str(REPO), str(ARCANUM), "run", "--kind", "window",
