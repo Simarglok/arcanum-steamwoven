@@ -13,6 +13,25 @@ public partial class ViewerToolsApp
     // window button is hovered (its name and hover frame), pressed (down frame, 3000) and released (3001), opening its window, and a
     // second press closes it; Inventory over the open sheet switches to it. Combat and Spells toggle the hero's combat mode and the
     // spell pane, Fate Points says it is not built, and a press on the strip between buttons never reaches the world.
+    // ARC-UI-4193: with ARC_AREA_BAR_CAPTURE=PREFIX saves the screen at zero fate points as PREFIX-fatecounter-before.png (the counter not drawn, as it was) and
+    // PREFIX-fatecounter-after.png ("00") for the graphics report (ignored local files, original-derived, never committed).
+    private async Task CaptureFateCounterAsync(AreaGameBarPanel panel, Func<int, Task> frames)
+    {
+        if (System.Environment.GetEnvironmentVariable("ARC_AREA_BAR_CAPTURE") is not { Length: > 0 } capture) return;
+        var strip = panel.StripRectForSelfTest(AreaBarStrip.Top);
+        foreach (var (shown, name) in new[] { (false, "fatecounter-before"), (true, "fatecounter-after") })
+        {
+            _fateCounterOffForSelfTest = !shown;
+            await frames(3);
+            var fatePath = System.IO.Path.GetFullPath(capture) + $"-{name}.png";
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(fatePath)!);
+            using var fateImage = GetViewport().GetTexture().GetImage();
+            using var fateTop = fateImage?.GetRegion(new Rect2I((int)strip.Position.X, (int)strip.Position.Y, (int)strip.Size.X, (int)strip.Size.Y));
+            if (fateTop is null || fateTop.SavePng(fatePath) != Error.Ok) throw new InvalidOperationException("ARC-UI-4193 fate capture not saved: " + fatePath);
+        }
+        _fateCounterOffForSelfTest = false;
+    }
+
     // ARC-UI-1111: with ARC_AREA_BAR_CAPTURE=PREFIX saves the top strip as PREFIX-clock-before.png (the clock window hidden: the strip's art as
     // it was) and PREFIX-clock-after.png (ignored local files, original-derived, for the graphics report; never committed).
     private async Task CaptureClockAsync(AreaGameBarPanel panel, Func<int, Task> frames)
@@ -681,6 +700,15 @@ public partial class ViewerToolsApp
             if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await Frames(2); }
             for (long until = 0; !FateArtReadyForSelfTest && SmokeWaiting(ref until);) await Frames(1);
             Require(FateArtReadyForSelfTest, "the Fate Point window's art read: " + _fateContent?.Detail);
+            // ARC-UI-4193: the top bar's fate point counter is drawn at zero fate points as "00" (slot 2 of 0x5C63F8), not left empty.
+            var heroFateState = _areaSession?.QueryHeroFate();
+            Require(heroFateState is not null, "the fate counter step has a hero with fate state");
+            // At zero points the capture is the graphics report's before/after; at any other count the text still follows the rule.
+            var heroFate = heroFateState!.Value;
+            if (heroFate.Points == 0) await CaptureFateCounterAsync(panel, Frames);
+            GD.Print("ARC-UI-4193 fate counter at " + heroFate.Points + ": '" + _fateCounterView?.TextForSelfTest() + "'");
+            Require(_fateCounterView is { Visible: true } counter && counter.TextForSelfTest() == Arcanum.Presentation.Hud.BarCounterRules.FateCounterText(heroFate.Points)
+                && counter.RectForSelfTest() == new Rect2(190, 17, 24, 12), "the fate counter draws " + Arcanum.Presentation.Hud.BarCounterRules.FateCounterText(heroFate.Points) + " (00 at zero): '" + _fateCounterView?.TextForSelfTest() + "'");
             var topStrip = panel.StripRectForSelfTest(AreaBarStrip.Top);
             var topStripClock = topStrip.Position + new Vector2(720, 20) * panel.Factor;
             foreach (var (button, notice) in new (AreaBarButton, string?)[]

@@ -9,6 +9,18 @@ namespace Arcanum.Presentation.Tests;
 public sealed class BarCountersTests
 {
     [TestMethod]
+    public void The_fate_counter_is_two_zero_padded_digits_up_to_the_hundred_cap()
+    {
+        Assert.AreEqual((190, 17, 24, 12), BarCounterRules.FateCounterRect);
+        Assert.AreEqual("00", BarCounterRules.FateCounterText(0), "zero draws 00, not nothing");
+        Assert.AreEqual("01", BarCounterRules.FateCounterText(1));
+        Assert.AreEqual("09", BarCounterRules.FateCounterText(9));
+        Assert.AreEqual("10", BarCounterRules.FateCounterText(10));
+        Assert.AreEqual("99", BarCounterRules.FateCounterText(99));
+        Assert.AreEqual("100", BarCounterRules.FateCounterText(BarCounterRules.FateCounterMaximum), "the upper limit: the writer cuts nothing");
+    }
+
+    [TestMethod]
     public void The_slots_stand_where_the_table_puts_them()
     {
         Assert.AreEqual((104, 512, 50, 20), BarCounterRules.Counter3Rect);
