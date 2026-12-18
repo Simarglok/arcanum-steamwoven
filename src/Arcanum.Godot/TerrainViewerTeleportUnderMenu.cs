@@ -78,7 +78,7 @@ public partial class TerrainViewerApp
         if (list && _saveList is { } saves && _saveListPanel is { } listPanel)
         {
             AttachSaveListArt(listPanel);
-            if (DialogBoxArt() is { } dialogArt) listPanel.SetDialogArt(dialogArt);
+            if (DialogBoxArt() is { } dialogArt) listPanel.SetDialogArt(dialogArt); else listPanel.ClearDialogArt();
             MoveChild(listPanel, GetChildCount() - 1);
             listPanel.SetLensBlack(false);
             // MT6: the rows listed before are not read again.

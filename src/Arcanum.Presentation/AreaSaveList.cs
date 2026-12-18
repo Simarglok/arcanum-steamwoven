@@ -120,9 +120,15 @@ public sealed class AreaSaveList
             return SelectedEntry is { } load ? new(AreaSaveCommandKind.Load, load.Name, "") : AreaSaveCommand.Nothing;
         if (SelectedEntry is null) return new(AreaSaveCommandKind.SaveNew, null, TypedDescription);
         Prompt = AreaSavePrompt.ConfirmOverwrite;
-        Notice = $"Overwrite \"{SelectedEntry.DisplayDescription}\"? Return or Yes overwrites, Escape or No keeps it";
+        Notice = $"Overwrite \"{Quoted(SelectedEntry.DisplayDescription)}\"? Return or Yes overwrites, Escape or No keeps it";
         return AreaSaveCommand.Nothing;
     }
+
+    /// <summary>ARC-UI-3137: most characters of a description quoted in a question; the dialog box shows four lines, so a longer one is cut
+    /// (with "...") to keep the question mark and the key hint in view.</summary>
+    public const int QuotedLimit = 36;
+
+    internal static string Quoted(string description) => description.Length <= QuotedLimit ? description : description[..(QuotedLimit - 3)].TrimEnd() + "...";
 
     /// <summary>Delete or Backspace (outside the description field) or the Delete button: asks first; the auto slot is refused.</summary>
     public AreaSaveCommand RequestDelete()
@@ -130,7 +136,7 @@ public sealed class AreaSaveList
         if (Prompt != AreaSavePrompt.None || SelectedEntry is not { } entry) return AreaSaveCommand.Nothing;
         if (entry.IsAuto) { Notice = "the auto-save cannot be deleted"; return AreaSaveCommand.Nothing; }
         Prompt = AreaSavePrompt.ConfirmDelete;
-        Notice = $"Delete \"{entry.DisplayDescription}\"? Return or Yes deletes, Escape or No keeps it";
+        Notice = $"Delete \"{Quoted(entry.DisplayDescription)}\"? Return or Yes deletes, Escape or No keeps it";
         return AreaSaveCommand.Nothing;
     }
 

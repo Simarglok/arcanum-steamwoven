@@ -196,6 +196,9 @@ public partial class AreaSaveListPanel : CanvasLayer
     /// <summary>ARC-UI-2968: the original's dialog box art for the overwrite and delete questions; without it the question is a line of the box and the keys answer.</summary>
     public void SetDialogArt(AreaDialogBoxArt art) => _dialog.SetArt(art);
 
+    /// <summary>ARC-UI-3137: a module switch whose game folder has no dialog art drops the previous module's art.</summary>
+    public void ClearDialogArt() => _dialog.ClearArt();
+
     public void CloseView()
     {
         Hide(); _preview.Texture = null; _previewOf = null; _art.CloseView(); _sides.Clear(); _dialog.Close();
@@ -227,7 +230,8 @@ public partial class AreaSaveListPanel : CanvasLayer
         _detail.Text = entry is null ? save ? "A new numbered save of the game as it is now." : "" : AreaSaveList.Detail(entry);
         _delete.Disabled = entry is null || entry.IsAuto;
         var asking = list.Prompt != AreaSavePrompt.None;
-        _question.Visible = asking && !_art.ArtSet;
+        // ARC-UI-3137: without the dialog art the question has no buttons of its own, so the Yes/No row answers it for the mouse.
+        _question.Visible = asking && (!_art.ArtSet || !_dialog.HasArt);
         _confirm.Disabled = list.Prompt != AreaSavePrompt.None || (!save && entry is null);
         _notice.Text = list.Notice ?? "";
         ShowPreview(entry is null ? null : (entry.Name, entry.SavedAtUtc), preview);
