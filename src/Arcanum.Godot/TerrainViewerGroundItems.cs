@@ -267,7 +267,8 @@ public partial class TerrainViewerApp
     /// <summary>The light of a body drawn from extra art: at its cell with its art's channel (null for any other body).</summary>
     private AreaLitColors? GroundLight(AreaDrawCommand command, AmbientPair pair, AreaLocalLighting? local)
     {
-        if (!_extraVisuals.TryGetValue(command.Visual, out var visual)) return null;
+        // ARC-SCRIPT-4864: the fallen body of a dead NPC of another window is lit by its own visual too.
+        if (!_extraVisuals.TryGetValue(command.Visual, out var visual) && !_fallenVisitorVisuals.TryGetValue(command.Visual, out visual)) return null;
         var channel = command.Unlit ? AreaAmbientChannel.Unlit : AreaAmbientPolicy.Channel(visual.RawArt);
         if (local is not null) return local.Body(command, visual, channel, pair);
         var color = AreaLocalLighting.Ambient(channel, pair);

@@ -204,12 +204,13 @@ public partial class TerrainViewerApp
     private protected AreaMainMenuTexts SaveMessageTexts() => MainMenuTexts(_arguments ?? _launchArguments!);
 
     /// <summary>ARC-DEV-168 (B35): a load's messages (<see cref="AreaSaveMessages"/>): its result, then for F8 the completion note.
-    /// A load that read hands the message window to the loaded session first, so the replaced session's entries go and the result stays.</summary>
-    private void PostLoadMessages(bool loaded, AreaLoadMessageRoute route)
+    /// A load that read hands the message window to the loaded session first, so the replaced session's entries go and the result stays; a failed one empties the window first only when <paramref name="emptyHistory"/> (a save that does not read, ARC-UI-4870), which also drops the running session's queued level-up entries.</summary>
+    private void PostLoadMessages(bool loaded, AreaLoadMessageRoute route, bool emptyHistory = false)
     {
         if (route == AreaLoadMessageRoute.None) return;
         var texts = SaveMessageTexts();
         if (loaded) SyncLevelMessageSession();
+        else if (emptyHistory && route != AreaLoadMessageRoute.NotesOnly) ClearLevelMessages(); // ARC-UI-4870: a save that does not read empties the history first
         if (route != AreaLoadMessageRoute.NotesOnly) PostMessage(AreaSaveMessages.LoadResult(texts, loaded), "load result");
         if (route is AreaLoadMessageRoute.QuickKey or AreaLoadMessageRoute.NotesOnly) PostMessage(AreaSaveMessages.Note(texts, AreaSaveMessages.LoadCompleted), "load note");
     }
@@ -352,7 +353,7 @@ public partial class TerrainViewerApp
         GD.Print("ARC-WORLD-011 quick-load " + System.Text.Json.JsonSerializer.Serialize(new {
             Slot = System.IO.Path.GetFileName(slot.Path), Loaded = result.Owner is not null, Read = result.Read?.Failure.ToString(), Decode = result.Read?.DecodeFailure.ToString(),
             result.Read?.DecodePath, Restore = result.RestoreFailure.ToString() }));
-        if (result.Owner is null) { SetQuickStatus(prefix + result.Status); PostLoadMessages(false, messages); return false; }
+        if (result.Owner is null) { SetQuickStatus(prefix + result.Status); PostLoadMessages(false, messages, AreaSaveMessages.LoadFailureEmptiesHistory(result.Read)); return false; }
         // ARC-UI-004: the loaded maps' inventory seeds are attached to the restored session before anything changes; a
         // save whose taken items disagree with them is refused (the item would be lost or duplicated).
         // ARC-SCRIPT-006: the dialog host reads its state from the session, so it moves to the loaded one; a session whose dialog values it cannot read is refused here, before anything changes.
