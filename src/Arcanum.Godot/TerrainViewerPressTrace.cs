@@ -10,6 +10,14 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private readonly MousePressTrace _pressTrace = new();
+    private readonly MousePressDebounce _pressDebounce = new();
+
+    // The owner's logs show the platform sending several distinct press events 0.1 to 20 ms apart (a spell cursor cast twice): the
+    // later ones are dropped (a left or right or middle press only; the wheel and automated runs are untouched). One check per press, none per frame.
+    private bool IsDuplicateMousePress(InputEvent input)
+        => !AutomatedVisualRun && input is InputEventMouseButton { Pressed: true } press
+           && press.ButtonIndex is MouseButton.Left or MouseButton.Right or MouseButton.Middle
+           && _pressDebounce.IsDuplicate(press.ButtonIndex.ToString(), (long)Time.GetTicksUsec());
 
     private void TraceMousePress(InputEvent input, MousePressTrace.Stage stage)
     {

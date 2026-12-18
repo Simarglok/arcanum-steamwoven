@@ -1083,6 +1083,8 @@ The viewer now writes one `ARC-INPUT-1400 press` line per mouse button press the
 
 How to read it: two lines of `stage=Input` with different `id=` (hex) and the same position are two events from the system; the same `id=` twice is one event delivered twice (the viewer or the engine); `stage=Input` once and `stage=Unhandled` twice means the handler runs twice for one event.
 
+**Result (2026-12-18, read from the Ctrl+B and run logs of 2026-11-15..12-13, about 2600 presses):** the duplicates are several platform events, not one event handled twice: no `id=` repeats within a stage, every press id shows once at `Input` and once at `Unhandled`, and about 85 pairs of distinct ids (own event ids, 0.1 to 20 ms apart, mostly one frame) occur; the only double cast in the logs (2026-12-13 07:51:15, spell 60) is two such events 7.6 ms apart. A guard is therefore justified: `MousePressDebounce` drops a left, right or middle press within 20 ms of the previous accepted press of that button (a real double click is 60 ms or more; the wheel and automated runs are untouched). The original has none (a Windows mouse never sent the pair).
+
 ## ARC-MAGIC-1399 — queued casts when the target dies (2026-11-12)
 
 Answered by the executable ([QC7](../research/ledger/spell-runs.md)): no deviation, nothing changed in the rules. The original charges each queued cast's cost when the target dies; the report's four payments are consistent with a killing cast plus three queued casts, not verified against the report itself (see also the duplicate presses of [ARC-MAGIC-1361](#arc-magic-1361--harm-damage-and-the-difficulty-share-2026-11-12)).
