@@ -409,6 +409,14 @@ public partial class ViewerToolsApp
         return covered;
     }
 
+    /// <summary>ARC-UI-4919: H twice over a screen of a stage that runs without the HD toggle smoke (which the known Crash Site failure #4913 keeps from
+    /// running): the first toggles, the second comes back, each leaving the screen open with the same state and the Session snapshot equal.</summary>
+    internal async Task AssertHBothWaysOverAsync(string name, Func<bool> isOpen, Func<string> state)
+    {
+        await AssertHOverWindowAsync(name, isOpen, state);
+        await AssertHOverWindowAsync(name + " (back)", isOpen, state);
+    }
+
     /// <summary>ARC-UI-4869: the menu's own letters (a window is reached by them), through the world's key route.</summary>
     private void MenuLetters(string letters)
     {

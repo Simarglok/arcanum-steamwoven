@@ -1660,7 +1660,8 @@ glyph without an entry, 254 against 199 on a black canvas at 1:1; the pixel chec
   palette, dialog and barter all pass it; the movie and the HD-pack problem box take H as the toggle too (any other key still ends a movie). The one exception is an editable text field with focus (a
   `LineEdit` or `TextEdit` outside a number box, the new-character name entry, the world map's note entry): there `H` is the letter.
   Open windows stay open with their state and redraw in the new look; the native smoke presses `H` over each window and checks the
-  window state and the Session snapshot.
+  window state and the Session snapshot (ARC-UI-4919 adds the quit question and the death screen, in their own smoke stages because the HD toggle smoke sits behind the known
+  Crash Site failure #4913; the launcher screen in the launcher self-test, where the HD line follows; and the world map note entry, where `H` types and does not toggle).
   A request during a pending switch toggles back to the active profile, which cancels the switch.
 - **Timed commit.** The active profile keeps drawing while the requested one is prepared for the
   visible set (decodes off the main thread, at most 64 uploads per submission). The switch commits
