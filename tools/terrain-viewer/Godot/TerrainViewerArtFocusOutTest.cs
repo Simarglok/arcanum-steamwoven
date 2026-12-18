@@ -5,7 +5,7 @@ namespace Arcanum.TerrainViewer;
 
 public static partial class TerrainViewerSelfTest
 {
-    /// <summary>ARC-UI-4794 (as ARC-UI-3690): a window that loses the focus during a press gets no release through <c>gui_input</c>, so each art view with its own
+    /// <summary>ARC-UI-4794, ARC-UI-4836 (as ARC-UI-3690): a window that loses the focus during a press gets no release through <c>gui_input</c>, so each art view with its own
     /// press state lets the press go on the focus-out notification and activates nothing; a release after it acts on nothing.
     /// The weapon bar and the quantity pane are pressed through their controls' GUI input; the other four (their art is not needed for the notification) hold a press set
     /// in the state field itself.</summary>
@@ -95,6 +95,44 @@ public static partial class TerrainViewerSelfTest
             menuView._Notification(FocusOut);
             Require((int)Held(menuView, "_arrowHeld")! == -1, "the menu holds no arrow after the focus-out");
             Require(activity == 0, "the menu activated nothing on the arrow's focus-out");
+
+            // ARC-UI-4836: the other art views that keep a press in a state field; every event they raise is counted, and none fires.
+            var more = 0;
+            var sheet = new AreaCharacterSheetArtView(); sheet.StatPressed += (_, _) => more++; sheet.TabSelected += _ => more++; sheet.CloseRequested += () => more++; sheet.SoundRequested += _ => more++;
+            var schemes = new AreaCharacterSheetSchemesView(); schemes.SchemeChosen += _ => more++; schemes.SoundRequested += _ => more++;
+            var spells = new AreaCharacterSheetSpellsView(); spells.CollegeSelected += _ => more++; spells.SpellPressed += (_, _) => more++; spells.SoundRequested += _ => more++;
+            var maintain = new AreaMaintainBarView(); maintain.SlotPressed += _ => more++; maintain.SlotReleased += (_, _) => more++;
+            var log = new AreaMessageLogView();
+            var created = new AreaNewCharacterArtView(); created.ButtonPressed += _ => more++; created.NameClicked += () => more++; created.SoundRequested += _ => more++;
+            var premade = new AreaPremadeBrowserArtView(); premade.ButtonPressed += _ => more++; premade.SoundRequested += _ => more++;
+            var schematic = new AreaSchematicWindowView(); schematic.TabRequested += _ => more++; schematic.DisciplineRequested += _ => more++; schematic.PageRequested += _ => more++;
+            schematic.AssembleRequested += () => more++; schematic.CloseRequested += () => more++; schematic.SoundRequested += _ => more++;
+            var shop = new AreaShopArtView(); shop.ButtonPressed += _ => more++; shop.SoundRequested += _ => more++;
+            var skills = new AreaSkillBarView(); skills.ButtonPressed += _ => more++; skills.ButtonReleased += (_, _) => more++;
+            foreach (var (view, field, none) in new (Control, string, object?)[]
+            {
+                (sheet, "_pressed", null), (schemes, "_pressedRow", -1), (spells, "_pressed", null), (maintain, "_held", null), (log, "_pressed", null),
+                (created, "_pressed", null), (premade, "_pressed", null), (schematic, "_pressed", null), (shop, "_pressed", null), (skills, "_held", null),
+            })
+            {
+                layer.AddChild(view);
+                Hold(view, field);
+                Require(!Equals(Held(view, field), none), $"{view.GetType().Name} holds the press before the focus-out");
+                view._Notification(FocusOut);
+                Require(Equals(Held(view, field), none), $"{view.GetType().Name} holds nothing after the focus-out");
+                view._Notification(FocusOut);
+                Require(more == 0, $"{view.GetType().Name} raised nothing on the focus-out");
+            }
+            // The fields that are not a nullable press: the scroll bar's pressed arrow and the new-character name button.
+            var partField = typeof(AreaCharacterSheetSchemesView).GetField("_pressedPart", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            partField.SetValue(schemes, Enum.GetValues(partField.FieldType).Cast<object>().First(v => v.ToString() == "Up"));
+            schemes._Notification(FocusOut);
+            Require(partField.GetValue(schemes)!.ToString() == "None", "the schemes view lets the pressed arrow go");
+            var nameField = typeof(AreaNewCharacterArtView).GetField("_pressedName", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            nameField.SetValue(created, true);
+            created._Notification(FocusOut);
+            Require(!(bool)nameField.GetValue(created)!, "the new-character view lets the name press go");
+            Require(more == 0, "the arrow and name focus-outs raised nothing");
         }
         finally { layer.QueueFree(); }
     }

@@ -54,6 +54,14 @@ public partial class AreaSkillBarView : Control
     /// <summary>The strip is the bottom one (origin 0, 441): screen coordinates become the strip's own.</summary>
     private static Vector2 Local(int x, int y) => new(x, y - AreaGameBarLayout.BottomTop);
 
+    /// <summary>ARC-UI-4836 (as ARC-UI-4794): the release never comes after the window loses the focus; the press goes, no release is raised, so no skill is used.</summary>
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMWindowFocusOut || _held is null) return;
+        _held = null;
+        Render();
+    }
+
     private void ButtonInput(Control rect, InputEvent input, int button)
     {
         if (input is not InputEventMouseButton click) return;
