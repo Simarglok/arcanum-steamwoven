@@ -109,13 +109,16 @@ public sealed class AreaReadingArtTests
     [TestMethod]
     public void A_tab_advances_the_last_frames_centre_x_plus_20_and_breaks_with_it()
     {
-        var font = Font();
-        // ARC-UI-3493 (MW26, 0x535D10/0x535D73): the test font's last frame has centre x 6, so a tab is 26 (the owner's screenshot of letter 1160).
-        Assert.AreEqual((26 * AreaArtGlyph.Fine, 5 * AreaArtGlyph.Fine), (font.TabAdvanceU, font.TabWidthU));
+        // ARC-UI-3493 (MW26, 0x535D10/0x535D73): every frame has centre x 6 and width 5 but the last (centre x 9, width 7), so a tab is 29 wide as an advance and 7 as the last character.
+        var font = new AreaArtFont([.. Enumerable.Range(0, 224).Select(_ => new AreaInterfaceFrame(5, 10, new byte[5 * 10 * 4], 6)), new AreaInterfaceFrame(7, 10, new byte[7 * 10 * 4], 9)]);
+        Assert.AreEqual((29 * AreaArtGlyph.Fine, 7 * AreaArtGlyph.Fine), (font.TabAdvanceU, font.TabWidthU));
         var one = AreaReadingFlow.Draw(font, 481, "\ta", new(0, 0, 100, 100), false);
-        Assert.AreEqual(26, one[0].Glyphs[0].X, "the tab draws no glyph and moves the pen 26");
-        // Width 40: tab 26 + 'a' 6 + space 6 = 38, then 'b' (the last character, width 5) would end at 43: the line breaks after the space (a flat 20 kept it whole).
+        Assert.AreEqual(29, one[0].Glyphs[0].X, "the tab draws no glyph and moves the pen 29");
+        // Width 40: tab 29 + 'a' 6 = 35, space 6 = 41 > 40 only for the break: the line ends at the space candidate ("a" fits, the space is the last mark); a flat 20 kept "\ta b" whole (20+6+6+5 = 37).
         Assert.AreEqual(2, AreaReadingFlow.Draw(font, 481, "\ta b", new(0, 0, 40, 100), false).Count);
+        // A tab as the text's last character counts its width 7, not 29: 'aaaa' (24) + 7 = 31 fits 31, with the advance (24 + 29) it would not.
+        Assert.AreEqual(1, AreaReadingFlow.Draw(font, 481, "aaaa\t", new(0, 0, 31, 100), false).Count);
+        Assert.AreEqual(0, AreaReadingFlow.Draw(font, 481, "aaaa\tb", new(0, 0, 31, 100), false).Count, "a tab inside the text counts its advance, and with no mark the scan returns -1");
     }
 
     [TestMethod]

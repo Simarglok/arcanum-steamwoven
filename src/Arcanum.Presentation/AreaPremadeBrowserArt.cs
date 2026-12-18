@@ -114,7 +114,7 @@ public static class AreaPremadeBrowserArtLayout
     /// last character counts its width, the others their advance) at the last space or after the last hyphen before it; the line
     /// holds its break character and the next starts after it. A line with no space or hyphen to break at ends its part. The text's
     /// parts are split at the two characters <c>\n</c>, each broken on its own, and <c>\t</c> are five spaces (0x5418A0, 0x541830,
-    /// MW21). PROJECT: a tab byte advances 20 with no width and draws nothing, another character without a glyph is skipped (the
+    /// MW21). a tab advances the last frame's centre x plus 20, counts that frame's width as the last character and draws nothing (MW26, ARC-UI-3493); PROJECT: another character without a glyph is skipped (the
     /// glyph lookup of 0x535D10 for them is not read).
     /// </summary>
     public static IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>> Wrap(AreaArtFont font, string text, int width) => Wrap(font, text, width, out _);
