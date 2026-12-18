@@ -190,6 +190,10 @@ public partial class ViewerToolsApp
         }
         ForgetResidentStores();
         var baselineSamples = await ManagedSamples();
+        // ARC-DEV-3332: the two descriptors that opened lazily between the baseline and the reload (handles 99/101 or 100/102) are the
+        // runtime's own System.ComponentModel.dll facade, which the CLR opens twice (file + mapping) on its first load, not the Metal
+        // driver (lsof -p of the viewer). Load it before the baseline so the count starts after it.
+        _ = System.Reflection.Assembly.Load("System.ComponentModel");
         var baseline = (Managed: baselineSamples.Min(), Resident: Resident(), Handles: Handles());
         // ARC-DEV-1426 (#1426): a full scene clear must retire the map's AI host, which holds the map's AreaLoadResult through its scene and its _aiHostArea (no world session
         // means no area frame, so no later AreaAiHostNow to do it; every load begins with a clear). Today ClearReadyMetrics does it through StopAreaTransitions ->
@@ -243,9 +247,7 @@ public partial class ViewerToolsApp
         // may not grow by half a repository (map mode: see the floors below). Resident size is recorded only:
         // freed runtime/driver pages need not return to the system.
         Require(!retiredAlive, "RETIRED_GENERATION_ALIVE");
-        // ARC-DEV-3145: on macOS (Metal driver) two descriptors may open lazily between the baseline and here (handles=99/101 once in
-        // four runs, 101/101 otherwise; cause open, #3332), so the slack is two there and none elsewhere.
-        Require(after.Handles <= baseline.Handles + (OS.HasFeature("macos") ? 2 : 0), "HANDLE_GROWTH");
+        Require(after.Handles <= baseline.Handles, "HANDLE_GROWTH");
         // A small whole map's repository (the cave's is 1.5 MB) is below the heap's ordinary noise, so map mode bounds the
         // growth by at least 8 MiB, and on a large map (tarant sewers-02: 64 sectors, about 540 MB live heap, up to +26 MB in one uncompacted sample)
         // by at least 4 % of the heap before the reload (ARC-RENDER-018); the retired generation itself is proven
