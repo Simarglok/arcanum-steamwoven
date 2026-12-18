@@ -9,7 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-2963 opt-in census (<c>DAT_ROOT</c>, the game folder; ledger TZ96–TZ99): what the installed destroy (68) actions can name. Numbers only: script numbers, focus kinds, name numbers and object types.
+/// ARC-SCRIPT-2963 opt-in census (<c>DAT_ROOT</c>, the game folder; ledger TZ98–TZ101): what the installed destroy (68) actions can name. Numbers only: script numbers, focus kinds, name numbers and object types.
 /// No destroy names the player or a party, follower or vicinity kind of critters; the named triggerer of the tile scripts is an NPC; the one NPC with a destroy point that a script destroys is the placed one whose
 /// dialog script (2532) calls script 2932 (destroy of its own attachee).
 /// </summary>
