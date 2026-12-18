@@ -65,7 +65,11 @@ public sealed class AreaNpcDoorPassageTests
         host.Leaving = (opener, _) => opener == Follower;
         Assert.IsFalse(host.DoorRefusesOpen(Follower, "oid:locked"), "LV4: from inside the building the lock does not hold it");
         Assert.IsTrue(host.DoorRefusesOpen(Follower, "oid:always"), "an always locked door has no leaving pass");
-        Assert.IsTrue(host.DoorRefusesOpen(AreaHeroRunsHost.Hero, "oid:locked"), "the hero's own attempt is unchanged");
+        Assert.IsTrue(host.DoorRefusesOpen(AreaHeroRunsHost.Hero, "oid:locked"), "the hero is not leaving where only the follower is");
+        host.Leaving = (opener, _) => opener == AreaHeroRunsHost.Hero;
+        Assert.IsFalse(host.DoorRefusesOpen(AreaHeroRunsHost.Hero, "oid:locked"), "ARC-AI-4170, LV2: the hero inside the building passes a locked door");
+        Assert.IsTrue(host.DoorRefusesOpen(AreaHeroRunsHost.Hero, "oid:always"), "an always locked door has no leaving pass for the hero either");
+        Assert.IsTrue(host.DoorRefusesOpen(Follower, "oid:locked"));
         Assert.IsTrue(host.DoorOpenerCapable(Free));
         portals.WalkerHandlesPortals = walker => walker != Free;
         Assert.IsFalse(host.DoorOpenerCapable(Free));

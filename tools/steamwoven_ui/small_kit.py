@@ -519,7 +519,9 @@ INK_HOT_GAIN = 1.25
 # ARC-UI-4330: the arrows' place, in units of the art's box. Fitted in the game: the arrow's rendered alpha against the original art's frame drawn in the same capture (the window view's pixel snap is common to both), normalised correlation of ink darkness over
 # pixel offsets with a parabolic refinement, idle, hover and pressed, at 2560 x 1440, 1920 x 1080 and 1024 x 768. The box-placed ink stood 0.8 to 0.9 above (left) and 0.33 left of and 0.2 above (right) the original's; after the shift the residuals are 0.1 and under
 # for the left arrow and 0.2 and under for the right one (the fit's noise between states is 0.1). The left arrow's tip touches the canvas edge, so its x stays.
-INK_SHIFT = {"schm_larrow": (0.0, 0.93), "schm_rarrow": (0.45, 0.2)}
+# ARC-UI-4842: the shifts are per state, "idle" and "hot" (hover and pressed share one master), refitted on kit-drawn captures with the snap removed; the left idle x stays open, its master fills the whole box (#4882).
+INK_MOVE_LOSS = 0.02    # the share of the ink a shift may push past the canvas edge: the arrows' ink reaches the art's box edge, as the original's does
+INK_SHIFT = {"schm_larrow": {"idle": (0.0, 1.07), "hot": (0.081, 0.853)}, "schm_rarrow": {"idle": (0.524, 0.108), "hot": (0.484, 0.139)}}
 
 
 def cells_box(frame: Image, keep) -> tuple[int, int, int, int]:
@@ -749,8 +751,8 @@ def trimmed(sheet: Image, trim: tuple) -> Image:
     return out
 
 
-def moved(image: Image, dx: float, dy: float, colour: tuple[int, int, int]) -> Image:
-    """The layer's alpha moved by (dx, dy) px with linear weights, in the one `colour`; ink that would leave the canvas is an error."""
+def moved(image: Image, dx: float, dy: float, colour: tuple[int, int, int], loss: float = 0.005) -> Image:
+    """The layer's alpha moved by (dx, dy) px with linear weights, in the one `colour`; more than the share `loss` of the ink leaving the canvas is an error."""
     out = Image.blank(image.w, image.h)
     ix, iy = math.floor(dx), math.floor(dy)
     fx, fy = dx - ix, dy - iy
@@ -765,7 +767,7 @@ def moved(image: Image, dx: float, dy: float, colour: tuple[int, int, int]) -> I
             a = (1 - fx) * (1 - fy) * alpha(sx, sy) + fx * (1 - fy) * alpha(sx - 1, sy) + (1 - fx) * fy * alpha(sx, sy - 1) + fx * fy * alpha(sx - 1, sy - 1)
             if a >= 0.5:
                 out.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((*colour, round(a)))
-    if sum(out.data[3::4]) < 0.995 * sum(image.data[3::4]):
+    if sum(out.data[3::4]) < (1.0 - loss) * sum(image.data[3::4]):
         raise SmallError("the moved ink leaves its canvas")
     return out
 
@@ -792,7 +794,7 @@ def grown(image: Image, radius: float, gain: float, colour: tuple[int, int, int]
     return out
 
 
-def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tuple[int, int, int] = INK_REST) -> dict[str, Image]:
+def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tuple[int, int, int] = INK_REST, shifts: dict | None = None) -> dict[str, Image]:
     """A page arrow as ink alone, an outline with alpha and no paper: one shape from the sheet in the place of the original's ink, in `rest` (INK_REST, ARC-UI-4330) in the idle state, and black and a little wider when pointed at or pressed (ARC-UI-4386)."""
     pressed = read_frame(frames, b, b.frames["pressed"])
     box = cells_box(pressed, lambda p: luminance(p) < INK_DARK)
@@ -801,7 +803,8 @@ def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tu
     parts = {}
     for state in b.frames:
         colour = rest if state == "idle" else INK_HOT
-        ink = moved(placed(ink_alpha(cell, colour), box, b.units, b.master), *(INK_SHIFT[b.name][k] * b.master[k] / b.units[k] for k in (0, 1)), colour)
+        shift = (shifts or INK_SHIFT)[b.name]["idle" if state == "idle" else "hot"]
+        ink = moved(placed(ink_alpha(cell, colour), box, b.units, b.master), *(shift[k] * b.master[k] / b.units[k] for k in (0, 1)), colour, INK_MOVE_LOSS)
         parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = ink if state == "idle" else grown(ink, INK_HOT_GROW, INK_HOT_GAIN, colour)
     parts[f"glyph.{b.name}"] = Image.blank(*b.master)
     return parts
