@@ -309,6 +309,8 @@ public partial class AreaLogbookArtView : Control
 
     public override void _Notification(int what)
     {
+        // ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; the press goes, nothing is requested or turned.
+        if (what == NotificationWMWindowFocusOut && (_pressedTab >= 0 || _pressedPage > -2)) { (_pressedTab, _pressedPage) = (-1, -2); QueueRedraw(); return; }
         if (what != NotificationMouseExit || (_hoverTab < 0 && _hoverPage == -2)) return;
         SetHover(-1, -2);
         QueueRedraw();
