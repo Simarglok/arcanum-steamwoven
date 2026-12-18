@@ -233,7 +233,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         return PlaySounded(owner, reference, 0);
     }
 
-    /// <summary>ARC-RENDER-4885 (the trap removal 0x4BC220 stops the spotted entry): the carrier's runs of trap-list entry <paramref name="entry"/> end. Returns how many.</summary>
+    /// <summary>ARC-RENDER-4885 (the trap removal stops the spotted entry): the carrier's runs of trap-list entry <paramref name="entry"/> end. Returns how many.</summary>
     public int StopTrap(string owner, int entry) =>
         EyeCandyEntryRef.Make(EyeCandyList.Trap, entry) is { } index ? RemoveRuns(owner, index, -1, anyTag: true, firstOnly: false) : 0;
 
