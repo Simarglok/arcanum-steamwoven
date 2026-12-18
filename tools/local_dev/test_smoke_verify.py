@@ -168,14 +168,14 @@ class RunTests(unittest.TestCase):
         return code, output.getvalue()
 
     def test_a_missing_stage_fails_with_exit_1_and_says_what_to_run(self) -> None:
-        code, text = self.go(["src/Arcanum.Simulation/X.cs"], [entry(1, "map")])
+        code, text = self.go(["tools/local_dev/smoke_zones.py"], [entry(1, "map")])
         self.assertEqual(code, 1)
         self.assertIn("MISSING resources", text)
         self.assertIn("SMOKE verify-pr FAIL: 3 of 4 required units", text)
         self.assertIn("./arcanum smoke pr --auto", text)
 
     def test_a_covered_diff_passes_and_a_document_diff_requires_nothing(self) -> None:
-        code, text = self.go(["src/Arcanum.Simulation/X.cs"], [entry(1, "map", "resources", "cast", "ai")])
+        code, text = self.go(["tools/local_dev/smoke_zones.py"], [entry(1, "map", "resources", "cast", "ai")])
         self.assertEqual(code, 0)
         self.assertIn("SMOKE verify-pr PASS: 4 required units", text)
         code, text = self.go(["NOTES.md"], [])

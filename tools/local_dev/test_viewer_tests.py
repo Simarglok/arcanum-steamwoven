@@ -32,6 +32,25 @@ class GateTests(unittest.TestCase):
         for name in ("Data", "Simulation", "Scripting", "Session", "Input", "World", "Presentation"):  # ARC-DEV-4306
             self.assertEqual(len(viewer_tests.gated_files([f"src/Arcanum.{name}/A.cs"])), 1, name)
 
+    def test_the_real_derived_set_and_the_shared_build_inputs(self) -> None:
+        self.assertEqual(viewer_tests.UNRESOLVED, [])
+        for path in ("tools/terrain-viewer/Core/A.cs", "global.json", "Directory.Packages.props", "Directory.Build.props",
+                     "tests/Arcanum.World.Tests/packages.lock.json", "src/Arcanum.Data/packages.lock.json"):
+            self.assertEqual(viewer_tests.gated_files([path]), (path,), path)
+
+    def test_an_unresolved_reference_fails_closed(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "t").mkdir()
+            (root / "t" / "X.csproj").write_text('<Project><ProjectReference Include="../gone/Y.csproj" /></Project>', encoding="utf-8")
+            broken: list[str] = []
+            folders = viewer_tests.project_folders(["t"], root, broken)
+            self.assertEqual(broken, ["t/X.csproj -> ../gone/Y.csproj"])
+            hit = viewer_tests.gated_files(["docs/a.md"], folders, broken)
+            self.assertIn("unresolved ProjectReference t/X.csproj", hit[0])
+            self.assertEqual(viewer_tests.gated_files([], folders, broken), ())
+
     def test_the_trigger_follows_synthetic_project_references_transitively(self) -> None:
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
