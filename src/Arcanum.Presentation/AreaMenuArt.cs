@@ -211,6 +211,17 @@ public sealed class AreaArtFont
 
     private const int SpaceFrame = 1;
 
+    /// <summary>ARC-UI-3493 (ledger MW26, 0x535D10, 0x535D73, 0x502C40): a tab byte (31 above the frame) is a negative frame, which the frame setter turns
+    /// into the art's last frame; its advance is that frame's centre x plus 20 and its width (the last-character rule) that frame's width. Always the
+    /// original's metrics, also for the HD text font (as the wrap's); a tab draws no ink. Fine units.</summary>
+    public const int TabExtra = 20;
+
+    /// <summary>The tab's advance in fine units.</summary>
+    public int TabAdvanceU => (_frames.Count == 0 ? TabExtra : _frames[^1].HotX + TabExtra) * AreaArtGlyph.Fine;
+
+    /// <summary>The tab's width in fine units (the last-character rule).</summary>
+    public int TabWidthU => _frames.Count == 0 ? 0 : _frames[^1].Width * AreaArtGlyph.Fine;
+
     /// <summary>The glyphs of a text with their x from its left edge (a glyph of the HD text font at a fraction of a pixel has it in <see cref="AreaArtGlyph.Sub"/>).</summary>
     public IReadOnlyList<(int X, AreaArtGlyph Glyph)> Layout(string text) => Layout(text, 0);
 

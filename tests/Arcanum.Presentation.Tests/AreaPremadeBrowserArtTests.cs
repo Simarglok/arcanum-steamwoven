@@ -108,7 +108,7 @@ public sealed class AreaPremadeBrowserArtTests
         var lines = AreaPremadeBrowserArtLayout.Wrap(font, "Name\r\n\r\n\tStory", 395);
         Assert.AreEqual(3, lines.Count, "two line feeds: a blank line between");
         Assert.AreEqual(0, lines[1].Count, "a carriage return has no glyph");
-        Assert.AreEqual(20, lines[2][0].X, "a tab advances 20 (MW4)");
+        Assert.AreEqual(24, lines[2][0].X, "a tab advances the last frame's centre x (4) plus 20 (MW26, 0x535D73)");
         Assert.AreEqual(0, AreaPremadeBrowserArtLayout.Wrap(font, "", 10).Count, "an empty text has no line");
         Assert.AreEqual(1, AreaPremadeBrowserArtLayout.Wrap(font, "ab\n", 10).Count, "a closing line feed starts no line");
         var escaped = AreaPremadeBrowserArtLayout.Wrap(font, @"a\nb\tc", 395);
