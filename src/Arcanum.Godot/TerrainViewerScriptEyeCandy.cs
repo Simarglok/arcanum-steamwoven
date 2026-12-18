@@ -35,6 +35,7 @@ public partial class TerrainViewerApp
     private void SyncScriptEyeCandies()
     {
         StopEndedScriptEyeCandyVoices();
+        PlaySpottedCarrierEyeCandies();
         var requests = new List<AreaScriptEyeCandy>();
         if (_conversationHost?.Scripts is { } talk) requests.AddRange(talk.TakeEyeCandies());
         if (_useScriptHost is { } use) requests.AddRange(use.Host.TakeEyeCandies());
@@ -68,6 +69,27 @@ public partial class TerrainViewerApp
             }
             PlayScriptEyeCandySound(play, cell);
             GD.Print($"{(request.Spell ? "ARC-SCRIPT-3901 script-spell-eye-candy" : "ARC-SCRIPT-1592 script-eye-candy")} object={owner} number={request.Number} played={play.Started} rotation={rotation} sound={play.Sound}{(play.Loops ? " loop" : "")}");
+        }
+    }
+
+    /// <summary>
+    /// ARC-RENDER-4881 (the spot mark, ledger TT4): the trapped carriers (a chest, not a trap object) a spot mark reached since the last frame play the trap list's spotted entry on themselves, the sound at their cell. Costs one empty-list check
+    /// per frame while nothing was spotted. A carrier of another map, or one with no cell to draw on, plays nothing.
+    /// </summary>
+    private void PlaySpottedCarrierEyeCandies()
+    {
+        if (_areaSession is not { } session || _readyMode != TerrainViewerMode.Area || _readyArea is null) return;
+        if (!session.HasSpottedCarriers || SpellCasterNow() is null) return; // the caster builds the cast list the object ids come from; a carrier waits for it
+        var spotted = session.TakeSpottedCarriers();
+        foreach (var (trapped, script) in spotted)
+        {
+            if (trapped.Map.RuntimeMap != CurrentAreaMap || Arcanum.Simulation.Traps.TrapRules.SpottedEyeCandyEntry(script) is not { } entry) continue;
+            // The run's owner is the object's id on the shown map's cast list (a script's object handle names it the same way).
+            if (ObjectTargets()?.KeyOfEntity(trapped.Entity) is not { } key || _spellCastMap?.IdOf(key) is not { } owner) continue;
+            if (EyeCandyCell(session, owner) is not { } cell || EyeCandyHostNow() is not { } host) continue;
+            var play = host.PlayTrapSounded(owner, entry);
+            PlayScriptEyeCandySound(play, cell);
+            GD.Print($"ARC-RENDER-4881 spotted-eye-candy object={owner} script={script} entry={entry} played={play.Started} sound={play.Sound} art={EyeCandyEntryOf(EyeCandyEntryRef.Make(EyeCandyList.Trap, entry)!.Value)?.Art:x} flags={EyeCandyEntryOf(EyeCandyEntryRef.Make(EyeCandyList.Trap, entry)!.Value)?.Flags}");
         }
     }
 

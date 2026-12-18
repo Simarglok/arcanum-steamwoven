@@ -187,6 +187,25 @@ public sealed class SpotTrapItemAndNpcTests
     }
 
     [TestMethod]
+    public void A_spotted_trapped_carrier_is_queued_for_the_spotted_eye_candy_once_and_a_trap_object_is_not()
+    {
+        // ARC-RENDER-4881 (0x4BC090): a carrier of a native script plays its spotted entry; a trap object only loses don't-draw; script 30007 plays none.
+        using var owner = NpcOwner(false, false);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.MarkTrapSpotted(owner.Version, Chest, TrappedChest, TrapObserver.Player).Disposition);
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.MarkTrapSpotted(owner.Version, Chest, TrappedChest, TrapObserver.Player).Disposition);
+        var taken = owner.TakeSpottedCarriers();
+        Assert.AreEqual(1, taken.Count);
+        Assert.AreEqual((Chest, 30001), taken[0]);
+        Assert.AreEqual(0, owner.TakeSpottedCarriers().Count, "taken once");
+        var plate = new SessionTrapped(Chest.Map, "sector:1:9");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.MarkTrapSpotted(owner.Version, plate, new(TrapCarrier.TrapObject, 30001, TrapRules.NonmagicalFlag, 0, TrapRules.DontDrawFlag), TrapObserver.Player).Disposition);
+        var shooter = new SessionTrapped(Chest.Map, "sector:1:10");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.MarkTrapSpotted(owner.Version, shooter, new(TrapCarrier.TrappedObject, 30007, TrapRules.NonmagicalFlag, 0, 0), TrapObserver.Player).Disposition);
+        Assert.AreEqual(0, owner.TakeSpottedCarriers().Count);
+        Assert.IsTrue(owner.TrapSpotRecorded(plate));
+    }
+
+    [TestMethod]
     public void A_companion_that_spots_marks_the_trap_for_the_player_and_a_free_npc_marks_nothing()
     {
         using var owner = NpcOwner(false, false);

@@ -288,6 +288,33 @@ public sealed class AreaWholeMapStepTests
         Assert.AreEqual((46, 4), (jumps, jumpMaps), "directed window-jump steps out of the reachable cells, and the interiors that have them");
     }
 
+    /// <summary>ARC-RENDER-4881 (opt-in <c>DAT_ROOT</c>): every installed interior still loads strictly with the trap objects' bodies admitted, and every trap object (type 17) of every map has a body. Counts only.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Every_interior_trap_object_has_a_body()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in trap census; this is not a synthetic pass.");
+        var opened = ContentStack.Open(ContentMountPlan.Discover(root).Plan!);
+        Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
+        using var stack = opened.Stack!;
+        var catalog = WorldCatalog.Open(stack);
+        int maps = 0, mapsWithTraps = 0, traps = 0, withBody = 0;
+        foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
+        {
+            using var owner = AreaMapPlans.Create(stack, catalog, map.Name).Plan!.Open();
+            var inspection = owner.Inspect();
+            Assert.IsTrue(inspection.IsComplete, $"{map.Name}: {string.Join("; ", inspection.Issues.Take(3))}");
+            maps++;
+            var rows = inspection.Snapshot!.Objects.Where(o => o.Type == 17).ToArray();
+            if (rows.Length == 0) continue;
+            var bodies = rows.Count(r => inspection.Snapshot.Visuals.Any(v => v.Key.Object == r.Key));
+            mapsWithTraps++; traps += rows.Length; withBody += bodies;
+            Console.WriteLine($"ARC-RENDER-4881 trap census {map.Name}: trap objects {rows.Length}, with a body {bodies}");
+        }
+        Console.WriteLine($"ARC-RENDER-4881 trap census maps={maps} mapsWithTraps={mapsWithTraps} traps={traps} withBody={withBody}");
+        Assert.AreEqual(traps, withBody, "every trap object keeps its body for the view to hide");
+    }
+
     // Cells reachable from the origin, and the directed Open window-jump steps out of every reached cell.
     private static (int Cells, int WindowJumps) Reach(AreaStepSnapshot steps, AreaStepCell origin)
     {

@@ -64,7 +64,8 @@ public sealed partial class AreaDataOwner
         var cls = aid >> 28; var frame = cls == 6 ? 0 : (int)((aid >> 14) & 31); var nominal = cls == 6 ? 0 : (int)((aid >> 11) & 7);
         var palette = (int)((aid >> 4) & 3); var mirror = cls is 2 or 12 or 13 && nominal is 1 or 2 or 3; var group = mirror ? 8 - nominal : nominal;
         string path; var lookup = aid;
-        if (cls is 4 or 6 or 7)
+        // ARC-RENDER-4881: class 14 (eye candy art) is the body art of the installed traps.
+        if (cls is 4 or 6 or 7 or 14)
         {
             // ARC-RENDER-033: the same rules, shared with the viewer's art of bodies not drawn at T0.
             var resolved = AreaObjectArt.Resolve(aid, (role, key) => maps.TryGetValue(role, out var table) && table.TryGetValue(key, out var value) ? value : null);
@@ -76,6 +77,8 @@ public sealed partial class AreaDataOwner
                 _ => throw Fail(AreaErrorCode.MissingSource, AreaStage.Mapping),
             };
             path = selection.Path; lookup = selection.Lookup;
+            // An eye-candy art id (class 14) keeps its frame in bits 12..18 and its rotation in bits 9..11, which the class-4 layout above misreads.
+            if (cls == 14) { nominal = selection.Nominal; group = selection.Group; frame = selection.Frame; palette = selection.Palette; }
         }
         else if (cls is 2 or 12 or 13)
         {

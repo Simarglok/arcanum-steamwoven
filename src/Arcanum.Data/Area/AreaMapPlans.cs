@@ -97,6 +97,8 @@ public static class AreaMapPlans
         (AreaMappingRole.Portal, "art/portal/portal.mes"),
         (AreaMappingRole.Roof, "art/roof/roofname.mes"),
         (AreaMappingRole.RoofShade, "art/roof/roofshade.mes"),
+        // ARC-RENDER-4881: the eye candy names, for the class 14 body art of the installed traps.
+        (AreaMappingRole.EyeCandy, "art/eye_candy/eye_candy.mes"),
     ];
 
     /// <param name="data">The data-fix rules the map opens under (ARC-DATA-037: the <c>map.patch</c> switch MP7); null reads the
@@ -281,8 +283,8 @@ public static class AreaMapPlans
             if (winner is null)
             {
                 // Without a mask file the original rebuilds the masks (N3), as the owner does. Without the two roof
-                // tables no roof is read (ARC-RENDER-021), as before them; their read phase is assumed, not exe-checked.
-                if (role is AreaMappingRole.MissingPolicy or AreaMappingRole.Roof or AreaMappingRole.RoofShade) continue;
+                // tables no roof is read (ARC-RENDER-021), as before them; without the eye candy names a body with an eye candy art has no name to resolve (ARC-RENDER-4881: the installed traps); their read phase is assumed, not exe-checked.
+                if (role is AreaMappingRole.MissingPolicy or AreaMappingRole.Roof or AreaMappingRole.RoofShade or AreaMappingRole.EyeCandy) continue;
                 return new(AreaMapPlanStatus.MissingSource, null, path);
             }
             AreaInputKey key;
