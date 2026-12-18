@@ -3101,6 +3101,18 @@ pixels, and a second award of three tenths of the remainder draws more pieces wi
 `ARC_AREA_BAR_CAPTURE=PREFIX` also saves the bottom strip before the strip and at the two progress values for a graphics report (local
 files, never committed).
 
+### Top bar fate point counter (ARC-UI-4193)
+
+The top bar shows the hero's fate points in slot 2 of the table 0x5C63F8, rectangle (190, 17, 24 × 12) of the 800 × 600 screen, beside the Fate Points
+button (157, 9). Read from the 1.0.7.4 executable: the bar refresh 0x551160 and the load 0x54A220 call the digit writer 0x54AD00 with the hero's stat 20
+(fate points, getter 0x4B0490) and **two digits** (the `PUSH 2` under the getter's arguments is the writer's third argument; the decompiler hides it), so the
+text is `%02d`: 0 is "00", 1 "01", 9 "09", 10 "10", 99 "99". The stat is held at 0..100 by its setter, so the upper limit draws "100" (a longer number is not cut).
+The writer has no zero test and fills the slot black first (height + 1), so the original shows "00" without fate points; without a hero it is not called.
+Verdict: in the original, no reconstruction slip. Open (F2): the width of "100" in the bar font (art 171) against the 24 px slot and what 0x51E190 draws for a
+wrapped zero-height box, which would need the function oracle. Steamwoven draws it the same way in the classic and the Steamwoven interface:
+`BarCounterRules.FateCounterText`, `AreaFateCounterView` (an `AreaBarNumber`), `TerrainViewerFateCounter.cs` (follows the session revision, nothing per frame
+while it is unchanged); the smoke step of the `bar` stage checks the "00" at zero.
+
 ### Fate Point window (ARC-UI-1112)
 
 The window the Fate Points button and the key `F` open, as the 1.0.7.4 executable builds and answers it (ledger
@@ -3127,7 +3139,7 @@ the session calls and the key). The rules and the session calls exist since ARC-
 - **Technical bug, fixed (FW3).** The original makes an already armed kind's button without the toggle flag, so it works as a push button that
   cannot stay armed until the window is opened again. Every button toggles here, in both rule modes (the technical bug rule).
 - **Not modelled.** The multiplayer network messages of the buttons (FT3, FT4); a button takes the pointer on its art's rectangle, not its opaque
-  pixels; the controller has no focus row in the window; the fate points left are not shown (the original window shows no count either).
+  pixels; the controller has no focus row in the window; the fate points left are not shown in the window (the original window shows no count either; the top bar shows them, see [fate counter](#top-bar-fate-point-counter-arc-ui-4193)).
 
 Tests `AreaFateWindowTests` (layout, hit areas, the lines, the toggle sounds and looks, the buttons following the armed kinds and the rules' answers,
 the open decision). Native smoke, a step of `ARC_AREA_MAP_SMOKE_ONLY=bar` (prints `ARC-UI-1112 native-smoke fate PASS`): after a new game the button

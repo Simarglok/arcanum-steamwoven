@@ -77,6 +77,11 @@ public sealed class AreaCombatHost : IAreaEventObjects
     public string? Entity(int runtimeMap, AreaObjectKey key) =>
         Held(runtimeMap, out var map) && map.TryGetEntity(key, out var entity) ? entity : null;
 
+    /// <summary>ARC-AI-1369: the key of the row the session entity names on that map's data, or of a created critter's one-row map; null for an entity of neither.</summary>
+    public AreaObjectKey? RowKey(int runtimeMap, string entity) =>
+        Held(runtimeMap, out var map) && map.TryGetRow(entity, out var row) ? row.Key
+        : _resolver.CreatedMap(entity) is { } made && made.TryGetRow(entity, out var created) ? created.Key : null;
+
     /// <summary>ARC-WORLD-039: whether an object of the map's T0 data has this session entity id (a deferred call's role).</summary>
     public bool HasObject(int runtimeMap, string entity) => Held(runtimeMap, out var map) && map.TryGetRow(entity, out _);
 
