@@ -4051,7 +4051,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
             {
                 if (flying.HasDestroyScript) return $"destroy of {request.Object.Code}, the thrown item, runs its destroy script, which is not modelled";
-                // ARC-SCRIPT-4077: a full durability budget refuses the run before any effect applies (the destroy itself would fail after an earlier effect, such as a cast, had applied).
+                // ARC-SCRIPT-4077: a full durability budget refuses the run before any collected effect applies (the destroy itself would fail after an earlier collected effect, such as a cast, had applied; one applied at its line stays, IAD4).
                 if (_session.LyingItemDestructionRefusal(request.Object.Code) is { } full) return $"destroy of {request.Object.Code}, the thrown item, is refused by the session ({full})";
                 continue;
             }
