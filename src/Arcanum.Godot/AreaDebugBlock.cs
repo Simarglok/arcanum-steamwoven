@@ -39,6 +39,7 @@ public partial class AreaDebugBlock : VBoxContainer
     // through them. Counted per block; the panel hides its layer when the count is above 0 and the event fires only when it changes between 0 and more.
     private static int _diagnosticOpen;
     internal static event Action<bool>? DiagnosticOpenChanged;
+    internal static bool DiagnosticOpen => _diagnosticOpen > 0;
     private bool _diagnosticShown;
     private void SetDiagnosticShown(bool shown)
     {

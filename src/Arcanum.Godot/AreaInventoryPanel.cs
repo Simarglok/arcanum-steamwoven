@@ -35,6 +35,7 @@ public partial class AreaInventoryPanel : CanvasLayer
     private VBoxContainer _loot = null!;
     internal Label _message = null!;
     private Label _hint = null!;
+    private VBoxContainer _body = null!;
     internal Button _takeAll = null!;
     private Button _close = null!;
     private ScrollContainer _scroll = null!;
@@ -211,6 +212,10 @@ public partial class AreaInventoryPanel : CanvasLayer
         _close = new Button { Name = "Close", Text = "Close", Alignment = HorizontalAlignment.Left, FocusMode = Control.FocusModeEnum.All };
         _close.Pressed += () => CloseRequested?.Invoke();
         _hint = new Label { Modulate = new Color(.55f, .6f, .65f), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        // ARC-UI-3353: the hint text scrolls with the lists, so the window's fixed part (and the drawing) stays small between the strips.
+        _scroll.RemoveChild(columns);
+        _body = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _body.AddChild(columns); _body.AddChild(_hint); _scroll.AddChild(_body);
         _area = new AreaInventoryGridArea { Name = "DollAndGrid" };
         _area.DropRequested += drop => DropRequested?.Invoke(drop);
         _area.UseRequested += held => UseRequested?.Invoke(held.Entity);
@@ -240,7 +245,7 @@ public partial class AreaInventoryPanel : CanvasLayer
         }
         _lookToggle = new Button { Name = "LookToggle", Flat = true, FocusMode = Control.FocusModeEnum.All, Alignment = HorizontalAlignment.Left, Visible = false };
         _lookToggle.Pressed += () => Callable.From(ToggleLook).CallDeferred();
-        foreach (var control in new Control[] { _header, _quantity, _area, _scroll, _message, _close, _hint, _lookToggle }) contents.AddChild(control);
+        foreach (var control in new Control[] { _header, _quantity, _area, _scroll, _message, _close, _lookToggle }) contents.AddChild(control);
         _roundView = new AreaRoundView(); AddChild(_roundView);
         _debugBlock = AreaDebugBlock.For(DescribeDebug, () => Callable.From(ToggleLook).CallDeferred()); AddChild(_debugBlock);
         GetViewport().SizeChanged += ResizePanel;
@@ -596,15 +601,15 @@ public partial class AreaInventoryPanel : CanvasLayer
         var bottom = top + size.Y;
         top = Math.Max(top, _debugBlock.TopReserve);
         var width = Math.Max(1, Math.Min(960, size.X - 48));
-        // ARC-UI-3353: the art grid takes what the rest of the window leaves (down to a tenth of its size), so the help text under it stays above the bottom strip.
-        const float gridLeast = .1f;
+        // ARC-UI-3353: the art grid takes what the rest of the window leaves (down to half its size, the list gives way first), so the help text under it stays above the bottom strip.
+        const float gridLeast = .5f;
         _area.Fit(AreaInventoryDrag.FrameWidth * gridLeast, gridLeast);
         _scroll.CustomMinimumSize = new(0, 20);
         _panel.Size = new(width, 0);
         var fixedHeight = Math.Max(0, _panel.GetCombinedMinimumSize().Y - 20 - _area.CustomMinimumSize.Y);
-        var budget = Math.Max(0, bottom - top - 8 - fixedHeight - 80);
+        var budget = Math.Max(0, bottom - top - 8 - fixedHeight - 20);
         _area.Fit(Math.Min(width - 32, budget * AreaInventoryDrag.FrameWidth / AreaInventoryDrag.FrameHeight), gridLeast);
-        AreaDebugBlock.PlaceDiagnostic(_panel, _scroll, _columns.GetCombinedMinimumSize().Y, width, AreaGameBarPanel.FreeLeft + (size.X - width) / 2, top, bottom, atTop: false);
+        AreaDebugBlock.PlaceDiagnostic(_panel, _scroll, _body.GetCombinedMinimumSize().Y, width, AreaGameBarPanel.FreeLeft + (size.X - width) / 2, top, bottom, atTop: false);
     }
 
     public override void _Process(double delta)
