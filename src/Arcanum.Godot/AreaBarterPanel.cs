@@ -123,7 +123,7 @@ public partial class AreaBarterPanel : CanvasLayer
         _panel = new PanelContainer { Name = "AreaBarter", MouseFilter = Control.MouseFilterEnum.Stop };
         _diagnosticStyle = new StyleBoxFlat
         {
-            BgColor = new Color(14 / 255f, 16 / 255f, 22 / 255f, .96f),
+            BgColor = new Color(14 / 255f, 16 / 255f, 22 / 255f, 1f), // ARC-UI-3353: opaque, the test-mode panel under the window does not show through
             ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 12, ContentMarginBottom = 12,
         };
         _panel.AddThemeStyleboxOverride("panel", _diagnosticStyle);
@@ -352,12 +352,11 @@ public partial class AreaBarterPanel : CanvasLayer
         var width = Math.Max(1, Math.Min(1040, size.X - 48));
         var reserve = _docked ? DockReserve : 0;
         // ARC-UI-2615: the debug block at the top left (no margin beside the window) is not covered.
-        var above = _debugBlock.TopReserve;
-        _scroll.CustomMinimumSize = new(0, Math.Max(40, Math.Min(_columns.GetCombinedMinimumSize().Y, size.Y - 260 - reserve - above)));
-        _panel.Size = new(width, 0);
-        var height = Math.Min(_panel.GetCombinedMinimumSize().Y, Math.Max(1, size.Y - 48 - reserve - above));
-        _panel.Size = new(width, height);
-        _panel.Position = new((size.X - width) / 2, _docked ? 24 : Math.Max(Math.Max(24, above), (size.Y - height) / 2));
+        // ARC-UI-3353: the diagnostic window lies between the strips (the list scrolls) and below the block.
+        var (stripTop, _) = AreaGameBarPanel.FreeArea(size);
+        var windowTop = _docked ? 24 : Math.Max(Math.Max(24, stripTop), _debugBlock.TopReserve);
+        var bottom = _docked ? size.Y - reserve - 16 : size.Y - Math.Max(24, AreaGameBarPanel.BottomInset);
+        AreaDebugBlock.PlaceDiagnostic(_panel, _scroll, _columns.GetCombinedMinimumSize().Y, width, (size.X - width) / 2, windowTop, bottom, atTop: _docked);
     }
 
     public override void _Process(double delta)

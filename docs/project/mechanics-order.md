@@ -95,7 +95,7 @@ from the shown map's own rows or from a prototype:
 Work held for a later frame (#3720, #3721) is lost across a map change or a save. Every layer above reads objects through these
 hosts: character values read the NPC's rows, AI targets and enemy lists ask whether an object exists, scripts name objects by
 identity, and item moves need the holder's real list. A fix on an upper layer made first would repeat the same narrowing inside
-itself. #2145 is first because its exe reading of whether another map's objects stay live also decides case 2 of #1369.
+itself. #2145 was first because its exe reading of whether another map's objects stay live also decided case 2 of #1369; it is answered (ledger NLD9, NLD10, PR #4847) and #2145 itself is parked in #4718.
 #4186 (Virgil's items vanish) is a symptom whose cause is not known yet. Its reproduction is run after #4151 and #4140 and
 starts from what they changed. #2098, #3761 and #4019 are refusals of the window reader in `Arcanum.Data` and close the layer.
 
@@ -163,7 +163,7 @@ Lane A, in work order:
 | 1 | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) | A companion entering the viewer's group retires the AI host, dropping every run | none |
 | 2 | [#4136](https://github.com/Simarglok/arcanum-steamwoven/issues/4136) | A hero follower outside the viewer's group reads as dead to the other NPCs' AI | none |
 | 3 | [#3722](https://github.com/Simarglok/arcanum-steamwoven/issues/3722) | An AI host rebuild drops the tile notices of created critters | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) |
-| 4 | [#1369](https://github.com/Simarglok/arcanum-steamwoven/issues/1369) | Enemy-list purge: host existence test misses forgotten, other-map and viewer-removed objects | [#2145](https://github.com/Simarglok/arcanum-steamwoven/issues/2145) (L1, lane C) |
+| 4 | [#1369](https://github.com/Simarglok/arcanum-steamwoven/issues/1369) | Enemy-list purge: host existence test misses forgotten, other-map and viewer-removed objects | none (#2145 answered, parked in #4718) |
 | 5 | [#2542](https://github.com/Simarglok/arcanum-steamwoven/issues/2542) | Destroyed NPC: flee-from field (0xE6) and followers of a destroyed leader (leader field 0x11... | none |
 
 ## Layer 4: script run order
@@ -372,7 +372,6 @@ Each row is a GitHub "blocked by" relation on the first issue. The graph has no 
 
 | Issue | Blocked by | Reason |
 | --- | --- | --- |
-| [#1369](https://github.com/Simarglok/arcanum-steamwoven/issues/1369) | [#2145](https://github.com/Simarglok/arcanum-steamwoven/issues/2145) | case 2 of the existence test (an object of another map) is the question #2145 settles from the exe |
 | [#3722](https://github.com/Simarglok/arcanum-steamwoven/issues/3722) | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) | #4135 decides which companion-group changes still rebuild the AI host; #3722 keeps notices across exactly that rebuild |
 | [#1423](https://github.com/Simarglok/arcanum-steamwoven/issues/1423) | [#4135](https://github.com/Simarglok/arcanum-steamwoven/issues/4135) | part 2 needs the host to admit a follower who joins after it was built, which #4135 builds instead of a host rebuild |
 | [#3972](https://github.com/Simarglok/arcanum-steamwoven/issues/3972) | [#4362](https://github.com/Simarglok/arcanum-steamwoven/issues/4362) | #4362 makes one ordered list of a run's lines; the blessing/level-up message order is fixed on that list |
