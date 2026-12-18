@@ -447,6 +447,7 @@ public partial class TerrainViewerApp
         RebindAreaMapAmbient();
         RebindAreaSound();
         _worldFitView = false; _camera.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
+        _camera.TravelFollow = AreaHeroRunsHost.TravelFollows(loaded); // ARC-WORLD-4875: the loaded walk run carries the town travel's follow (0x80000)
         PublishWorldSelection();
         if (_areaTransitions is not null)
             _areaUseStatus = InCave ? "in the cave: click the exit within 2 cells to return" : "cave: click the entrance within 2 cells";
