@@ -21,6 +21,18 @@ public partial class ViewerToolsApp
             var texts = MainMenuTexts(_arguments ?? _launchArguments!);
             var results = new List<string>();
 
+            // ARC-COMBAT-3632 (ledger IV59): a same-map hero teleport keeps combat mode; only a change of map leaves it.
+            require(!HeroInCombatMode, "the hero starts out of combat mode");
+            InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = true });
+            InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = false });
+            require(HeroInCombatMode, "R entered combat mode");
+            await ApplyScriptTeleportAsync(NearbyTeleport(), require);
+            require(HeroInCombatMode, "a same-map teleport keeps combat mode");
+            InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = true });
+            InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = false });
+            require(!HeroInCombatMode, "R left combat mode again");
+            results.Add("same-map teleport keeps combat mode");
+
             // The Esc menu: the same map.
             OpenMainMenu(texts, AreaMenuWindow.InPlay);
             require(MainMenuOpen && WorldMenuPause, "the Esc menu is open");
