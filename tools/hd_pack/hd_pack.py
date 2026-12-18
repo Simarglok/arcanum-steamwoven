@@ -917,23 +917,59 @@ def png_header(path: Path) -> tuple[int, int, int, int, int]:
 
 def png_chunks_strict(blob: bytes) -> None:
     """The game's HdPng framing rules that tools/steamwoven_ui/pngio.py does not check (it stays lenient for the kit tools):
-    every chunk CRC matches, IEND is empty and the last thing in the file."""
-    pos = 8
+    letter-only chunk types, every CRC, no second IHDR, no critical chunk besides IHDR/IDAT/IEND, consecutive IDATs,
+    IEND empty and last, and a zlib stream with a valid header, one deflate stream and a matching Adler-32."""
+    pos, first, idat, state = 8, True, bytearray(), 0  # state: 0 before, 1 inside, 2 after the IDAT run
     while pos + 12 <= len(blob):
-        length, kind = struct.unpack(">I4s", blob[pos:pos + 8])
+        length, name = struct.unpack(">I4s", blob[pos:pos + 8])
         end = pos + 8 + length
         if end + 4 > len(blob):
             raise PackError("truncated chunk")
+        if not all(65 <= c <= 90 or 97 <= c <= 122 for c in name):
+            raise PackError("chunk type")
+        kind = name.decode("ascii")
         if struct.unpack(">I", blob[end:end + 4])[0] != zlib.crc32(blob[pos + 4:end]):
-            raise PackError(f"bad CRC in the {kind.decode('latin-1')} chunk")
+            raise PackError(f"bad CRC in the {kind} chunk")
+        data = blob[pos + 8:end]
         pos = end + 4
-        if kind == b"IEND":
+        if first:
+            first = False  # IHDR, already read by png_header
+            continue
+        if kind == "IHDR":
+            raise PackError("second IHDR")
+        if kind == "IDAT":
+            if state == 2:
+                raise PackError("IDAT chunks not consecutive")
+            state = 1
+            idat += data
+        elif kind == "IEND":
             if length:
                 raise PackError("IEND is not empty")
             if pos != len(blob):
                 raise PackError("data after IEND")
+            if state == 0:
+                raise PackError("no IDAT")
+            _zlib_strict(bytes(idat))
             return
+        elif "A" <= kind[0] <= "Z":
+            raise PackError(f"critical chunk {kind}")
+        if kind != "IDAT" and state == 1:
+            state = 2
     raise PackError("no IEND chunk")
+
+
+def _zlib_strict(z: bytes) -> None:
+    if len(z) < 6 or (z[0] & 0x0F) != 8 or z[0] >> 4 > 7 or (z[0] << 8 | z[1]) % 31 != 0 or z[1] & 0x20:
+        raise PackError("zlib header")
+    d = zlib.decompressobj(-15)
+    try:
+        raw = d.decompress(z[2:-4])
+    except zlib.error as e:
+        raise PackError("deflate stream") from e
+    if not d.eof or d.unused_data:
+        raise PackError("deflate stream is cut or has trailing bytes")
+    if struct.unpack(">I", z[-4:])[0] != zlib.adler32(raw):
+        raise PackError("zlib checksum")
 
 
 STARTUP_STEMS = ("splash1", "splash2", "splash3")
