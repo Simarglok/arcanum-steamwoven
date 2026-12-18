@@ -40,7 +40,8 @@ public enum AreaInventoryFailure
     /// <summary>Retired by ARC-DEV-085 (MIG6b): an item with the inventory object flag that no holder lists is no longer a refusal; it is a
     /// <see cref="AreaInventory.Detached"/> item. The value stays so the numbering of the others does not move.</summary>
     UnlistedInventoryItem,
-    /// <summary>A ground (unlisted) item whose parent field names an object.</summary>
+    /// <summary>Retired by ARC-DATA-3761: an unlisted, unflagged item whose parent field names an object is no longer a refusal; it is a ground item at its own location (exe 0x40F4E0 load
+    /// never reads the parent, 0x4F1CD0 folds it into its sector, 0x4612A0 reports held only with OF_INVENTORY) and is listed in <see cref="AreaInventory.GroundParented"/>. The value stays so the numbering of the others does not move.</summary>
     GroundItemParented,
     /// <summary>A ground item without a serialized world location.</summary>
     GroundItemUnlocated,
@@ -110,13 +111,14 @@ public sealed class AreaInventory
     private readonly IReadOnlyDictionary<int, AreaInventoryHolder> _holders;
 
     internal AreaInventory(AreaSnapshot snapshot, IEnumerable<AreaInventoryHolder> holders, IEnumerable<AreaInventoryItem> items,
-        IEnumerable<AreaInventoryDetachedItem>? detached = null, IEnumerable<int>? unflagged = null)
+        IEnumerable<AreaInventoryDetachedItem>? detached = null, IEnumerable<int>? unflagged = null, IEnumerable<int>? groundParented = null)
     {
         CatalogueMap = snapshot.CatalogueMap; RuntimeMap = snapshot.RuntimeMap; Profile = snapshot.Profile;
         Holders = Array.AsReadOnly(holders.OrderBy(h => h.SourceIndex).ToArray());
         Items = Array.AsReadOnly(items.OrderBy(i => i.SourceIndex).ToArray());
         Detached = Array.AsReadOnly((detached ?? []).OrderBy(i => i.SourceIndex).ToArray());
         UnflaggedListed = Array.AsReadOnly((unflagged ?? []).Order().ToArray());
+        GroundParented = Array.AsReadOnly((groundParented ?? []).Order().ToArray());
         // Source indices are unique: the reader refuses duplicates before construction.
         _holders = new ReadOnlyDictionary<int, AreaInventoryHolder>(Holders.ToDictionary(h => h.SourceIndex));
         _items = new ReadOnlyDictionary<int, AreaInventoryItem>(Items.ToDictionary(i => i.SourceIndex));
@@ -136,6 +138,9 @@ public sealed class AreaInventory
     /// The original's map load never tests the flag and reads the list and the parent (exe 0x40F4E0 load, 0x4417A0 insert is the only setter), so they are inventory items here too and stay in
     /// <see cref="Items"/> with their own flag value. The original would also fold such an item into the sector list of its stale location (0x4F1CD0): a run-time quirk not built here.</summary>
     public IReadOnlyList<int> UnflaggedListed { get; }
+    /// <summary>ARC-DATA-3761: the source indices of ground items (no OF_INVENTORY, listed by no holder) whose parent field still names an object (a stale value; the original's load never reads it).
+    /// They stay in <see cref="Items"/> as ground items at their own location.</summary>
+    public IReadOnlyList<int> GroundParented { get; }
 
     public bool TryGetHolder(int sourceIndex, out AreaInventoryHolder holder) => _holders.TryGetValue(sourceIndex, out holder!);
 
@@ -228,7 +233,7 @@ public static class AreaInventoryReader
 
         var items = new List<AreaInventoryItem>(itemRows.Length);
         var detached = new List<AreaInventoryDetachedItem>();
-        var unflagged = new List<int>();
+        var unflagged = new List<int>(); var groundParented = new List<int>();
         foreach (var o in itemRows)
         {
             token.ThrowIfCancellationRequested();
@@ -252,7 +257,7 @@ public static class AreaInventoryReader
                         parent is null ? null : new(parent, byId.TryGetValue(parent, out var parentRow) ? parentRow.Key.SourceIndex : null)));
                     continue;
                 }
-                if (parent is not null) throw new Refusal(AreaInventoryFailure.GroundItemParented, o.Key.SourceIndex);
+                if (parent is not null) groundParented.Add(o.Key.SourceIndex);
                 if (o.WorldX is null || o.WorldY is null) throw new Refusal(AreaInventoryFailure.GroundItemUnlocated, o.Key.SourceIndex);
             }
             var type = (AreaItemType)o.Type;
@@ -290,7 +295,7 @@ public static class AreaInventoryReader
                 container ? (uint)Number(o, ContainerFlagsSlot) : null, container ? Number(o, ContainerKeySlot) : null, gold,
                 o.Type == NpcType ? Resolve(NpcLeaderSlot) : null, o.Type == NpcType ? Resolve(NpcSubstituteSlot) : null) { StaleGoldHandle = staleGold });
         }
-        return new AreaInventory(snapshot, holders, items, detached, unflagged);
+        return new AreaInventory(snapshot, holders, items, detached, unflagged, groundParented);
     }
 
     private static AreaFieldValue? Field(AreaObjectRecord o, int slot) => o.EffectiveFields.FirstOrDefault(f => f.Slot == slot);
