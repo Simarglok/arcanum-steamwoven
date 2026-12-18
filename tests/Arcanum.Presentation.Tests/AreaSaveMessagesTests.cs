@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -84,5 +85,36 @@ public sealed class AreaSaveMessagesTests
         Assert.IsFalse(completed.Shown || completed.Stored, "the note after a stored result is held back");
         Assert.AreEqual(AreaSaveMessages.ProjectText[AreaSaveMessages.LoadDone], log.Shown?.Title, "the result stays in the window");
         Assert.AreEqual(1, log.Count);
+    }
+
+    private static SaveSlotReadResult Read(SaveSlotFailure failure, SnapshotDecodeFailure decode = SnapshotDecodeFailure.None) =>
+        new(null, failure, decode, null, null);
+
+    [TestMethod]
+    public void A_save_that_does_not_read_empties_the_history_but_a_version_or_a_refusal_does_not()
+    {
+        foreach (var failure in new[] { SaveSlotFailure.TooLarge, SaveSlotFailure.ReadFailed, SaveSlotFailure.NotUtf8 })
+            Assert.IsTrue(AreaSaveMessages.LoadFailureEmptiesHistory(Read(failure)), failure.ToString());
+        Assert.IsTrue(AreaSaveMessages.LoadFailureEmptiesHistory(Read(SaveSlotFailure.Corrupt, SnapshotDecodeFailure.MalformedJson)));
+        Assert.IsFalse(AreaSaveMessages.LoadFailureEmptiesHistory(Read(SaveSlotFailure.Corrupt, SnapshotDecodeFailure.UnsupportedSchema)), "the version check posts at once");
+        Assert.IsFalse(AreaSaveMessages.LoadFailureEmptiesHistory(Read(SaveSlotFailure.NoSave)));
+        Assert.IsFalse(AreaSaveMessages.LoadFailureEmptiesHistory(null), "a refusal that never read");
+    }
+
+    [TestMethod]
+    public void After_a_load_only_the_loaded_line_remains_and_after_a_failed_read_only_the_failed_line()
+    {
+        var log = new AreaMessageLog();
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "older line 1"), 0);
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "older line 2"), 1000);
+        Assert.AreEqual(2, log.Count);
+        log.Clear();
+        log.Post(AreaSaveMessages.LoadResult(Project, true), 2000);
+        Assert.AreEqual(1, log.Count);
+        Assert.AreEqual(AreaSaveMessages.ProjectText[AreaSaveMessages.LoadDone], log.Shown?.Title);
+        log.Clear();
+        log.Post(AreaSaveMessages.LoadResult(Project, false), 3000);
+        Assert.AreEqual(1, log.Count);
+        Assert.AreEqual(AreaSaveMessages.ProjectText[AreaSaveMessages.LoadFailed], log.Shown?.Title);
     }
 }
