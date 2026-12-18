@@ -158,7 +158,7 @@ public partial class ViewerToolsApp
                 PressR();
                 Require(!HeroInCombatMode, "R leaves combat mode after the portal");
             }
-            else GD.Print("ARC-COMBAT-4892 same-map portal step not run: the stage is not on the start map exterior");
+            else Require(false, "the same-map portal step needs the start map exterior with world-map data");
             GD.Print("ARC-COMBAT-004 native-smoke combat-mode PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Start = map.Chart.ToWorld(start), Goal = map.Chart.ToWorld(far.Value), RunSteps = runSteps, StickRunSteps = stickSteps, Charged = charged,
                 Parity = "NOT_VERIFIED (rules checked in the original executable; no original-runtime run)" }));
