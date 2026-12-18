@@ -802,8 +802,8 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 	amocnt_bullets	90x56	1	gauge	B-GAUGES			no window row (kind proposed by name and size)	no		
 	amocnt_charges	90x56	1	gauge	B-GAUGES			no window row (kind proposed by name and size)	no		
 	amocnt_fuel	90x56	1	gauge	B-GAUGES			no window row (kind proposed by name and size)	no		
-	char_skill_comm	235x325	1	sheet	BD-B			no window row (kind proposed by name and size)	no		
-	char_skill_tech	235x325	1	sheet	BD-B			no window row (kind proposed by name and size)	no		
+	char_skill_comm	235x325	1	sheet				unused	no		shipped but unreferenced: no interface.mes number, no exe reference (#4492, #4857)
+	char_skill_tech	235x325	1	sheet				unused	no		shipped but unreferenced: no interface.mes number, no exe reference (#4492, #4857)
 	cursor-identify-item	22x23	1	cursor	B-CURSORS			no window row (kind proposed by name and size)	no		
 	followerframe_poison	34x3	1	gauge	B-GAUGES			no window row (kind proposed by name and size)	no		
 	hovercompass	114x78	15	picture	B-ICONS			no window row (kind proposed by name and size)	no		
