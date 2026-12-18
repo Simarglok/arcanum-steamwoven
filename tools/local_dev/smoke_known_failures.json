@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "stage": "crash-site",
+    "symptom": "frontier-fault .*RunAreaQuickSaveSmokeAsync",
+    "task": "ARC-DEV-4913",
+    "since": "2026-12-18"
+  }
+]
