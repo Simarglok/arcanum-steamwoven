@@ -136,7 +136,7 @@ public partial class TerrainViewerApp
         bodies.AddRange(led);
         IReadOnlyList<AreaCompanionTemplate> next = [.. _ownCompanionTemplates, .. bodies];
         if (next.SequenceEqual(_companionTemplates, ReferenceEqualityComparer.Instance)) return;
-        _companionTemplates = next; _hoverIndex = null; _hoverIndexArea = null;
+        _companionTemplates = next; _hoverIndex = null; _hoverIndexArea = null; _fallenStamp = null;
     }
 
     /// <summary>Adds the frames of the visiting companions' bodies (read from their home maps) to the shown map's frame repository.</summary>
