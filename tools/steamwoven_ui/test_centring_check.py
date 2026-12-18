@@ -483,6 +483,75 @@ class CycleRingTest(unittest.TestCase):
                     self.assertEqual([passed], [r.passed for r in rows], (art, off, rows))
 
 
+class SheetTabPlateTest(unittest.TestCase):
+    """ARC-UI-4853: the character sheet's tab plates are measured against the socket of the ring (half a unit right of the art's middle), by the dome the eye sees."""
+
+    SIDE = 156                       # 4 px a unit
+    TAB = next(p for p in socket_check.socketed() if p.name == "plate.char_tech_skills")
+
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._temp.cleanup)
+        self.root = Path(self._temp.name)
+        (self.root / "baked" / "x1").mkdir(parents=True)
+        (self.root / "captures").mkdir()
+
+    def dome_face(self, dx: float = 0.0, glow: bool = False, dome: bool = True) -> pngio.Image:
+        """A round plate whose alpha is centred and whose dark dome (radius 60 px) stands `dx` px right of the middle, a brass crescent beyond it."""
+        size = self.SIDE
+        image = pngio.Image(size, size, bytearray(size * size * 4))
+        for y in range(size):
+            for x in range(size):
+                r = math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2)
+                if r >= 70:
+                    continue
+                inside = math.hypot(x + 0.5 - size / 2 - dx, y + 0.5 - size / 2) < 60 and dome
+                colour = (30, 28, 12) if inside else (190, 140, 60)
+                if glow and not inside and r < 66:
+                    colour = (30, 28, 12)           # a hover or pressed layer that darkens the crescent on one side only
+                image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((*colour, 255))
+        return image
+
+    def run_rows(self, face: pngio.Image, kit_dx_units: float, scale: float = 2.4):
+        folder = self.root / "baked" / "x1"
+        pngio.write(folder / "plate.char_tech_skills.png", face)
+        empty = pngio.Image(face.w, face.h, bytearray(face.w * face.h * 4))
+        for state in ("hover", "pressed"):
+            pngio.write(folder / f"plate.char_tech_skills_{state}.png", empty)
+        side = 39 * scale
+        art = {"label": "art 35", "x": 100.0, "y": 50.0, "w": side, "h": side}
+        kit = {"label": "plate.char_tech_skills", "x": 100.0 + kit_dx_units * scale, "y": 50.0, "w": side, "h": side, "shift": [0, 0]}
+        (self.root / "captures" / "sheet-skills-2560x1440.json").write_text(json.dumps({"schema": 1, "window": "sheet-skills", "size": [2560, 1440], "step": "x1", "kit": [kit], "art": [art]}))
+        rows, _, _ = centring_check.check(self.root / "captures", self.root / "baked")
+        return {row.state: row for row in rows if row.part == self.TAB.name}
+
+    def test_the_socket_shift_is_the_sheet_tab_kits(self):
+        from tools.steamwoven_ui import sheet_tab_kit
+        self.assertEqual(centring_check.TAB_SOCKET_SHIFT, sheet_tab_kit.socket_offset())
+        self.assertLessEqual(centring_check.TAB_PLATES, centring_check.DARK_DISC_PLATES)
+
+    def test_a_dome_on_the_socket_passes_in_every_state_and_one_on_the_art_middle_fails(self):
+        on = self.run_rows(self.dome_face(), kit_dx_units=0.5)
+        self.assertEqual({"idle", "hover", "pressed"}, set(on))
+        for row in on.values():
+            self.assertTrue(row.passed, row)
+            self.assertLess(row.distance, 0.05)
+        for row in self.run_rows(self.dome_face(), kit_dx_units=0.0).values():
+            self.assertFalse(row.passed)
+            self.assertAlmostEqual(0.5, row.distance, delta=0.05)
+
+    def test_the_dome_the_eye_sees_is_measured_not_the_alpha_circle(self):
+        """The alpha is centred; a dome 2 px (0.5 unit) right of it is the offset."""
+        for row in self.run_rows(self.dome_face(dx=2.0), kit_dx_units=0.5).values():
+            self.assertAlmostEqual(0.5, row.offset[0], delta=0.1)
+            self.assertFalse(row.passed)
+
+    def test_a_face_with_no_dome_fails_with_a_note(self):
+        for row in self.run_rows(self.dome_face(dome=False), kit_dx_units=0.5).values():
+            self.assertFalse(row.passed)
+            self.assertIn("dome unreadable", row.note)
+
+
 class SheetTabRingTest(unittest.TestCase):
     """ARC-UI-4488: the sheet tabs' ring is read by the half rise of each ray's brightness (its lower right brass is dark), no fallback to the pocket."""
 

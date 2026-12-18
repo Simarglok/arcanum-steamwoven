@@ -18,6 +18,9 @@ in the layer's draw rectangle and compared with the centre of the button the ori
 in device px. A layer is whole device pixels, so a ring is failed when its offset is above `LIMIT` units AND above half a device pixel (plus `GRID_SLACK_PX`) on either axis (`GRID_PX`; the recorded exception of TRD SWI-VER-10, ARC-UI-4226): inside half a pixel the row
 reads `grid`. Lens rings (`LENS_RINGS`) have no button; the table counts them. A ring with no button in reach is failed.
 
+The character sheet's tab plates (`TAB_PLATES`, arts 34 to 36, ARC-UI-4853) are measured against the socket of the ring in art 22 (the art's middle plus `TAB_SOCKET_SHIFT`), by the dome the eye sees: the idle face's `visible_dome` in every state (the dark disc rule;
+the hover and pressed layers only add a glow). Three sizes are read (`SIZES`).
+
 A part is failed when the offset's length is above `socket_check.CENTRE_LIMIT`. A drawn part with no original art to measure against is failed too (`no reference`), and so is a socketed art drawn with no kit
 where no kit part stood over the kit (state `missing`; `UNWIRED` names the known ones), so nothing is left out. A run also fails when a window of `WINDOWS` is not captured at both `SIZES`.
 """
@@ -46,7 +49,7 @@ CORNER_REFERENCE = {770: (23, (19, 19)), 771: (24, (19, 19))}
 
 # What a whole run holds: the windows the two smoke runs capture and the two sizes. A capture that is missing fails the run.
 WINDOWS = ("play", "inventory", "loot", "barter", "sheet-skills", "sheet-tech", "sheet-spells", "sheet-schemes", "logbook", "schematics", "quantity-note", "dialog-box", "new-character")
-SIZES = ("2560x1440", "1920x1080")
+SIZES = ("2560x1440", "1920x1080", "1024x768")
 
 # Socketed arts the viewer is known to draw from the original although the kit holds a part, each with its issue.
 UNWIRED: dict[int, str] = {}   # none now: the three skill-group tabs (34, 35, 36) are wired since #4488
@@ -72,7 +75,11 @@ OPAQUE = 128           # alpha below this is transparent when the pocket is foun
 DARK_LUMA, LIT_LUMA = 45, 100   # a plate's dome: dark (mean of R, G, B below the first) or a lit rim (above the second)
 DOME_BRASS_R, DOME_BRASS_RB = 110, 50   # the brass crescent beyond the dome's rim
 # Plates whose dome is judged by its visible edge: the top strip's round button has a lit rim at the upper left and a dark rim and brass crescent at the lower right inside its alpha, so its visible dome stands 0.60 unit left and 0.20 up of the alpha circle (#4390). The bottom strip's olive plates (luma 55 to 65) are not such plates: their alpha circle is the dome.
-DARK_DISC_PLATES = frozenset({"plate.lilgrnbut"})
+# The character sheet's three tab plates (arts 34 to 36, ARC-UI-4853): domes the kit stands on the socket of art 22's ring, which is half a unit right of the tab art's middle (`sheet_tab_kit.socket_offset`). The rows measure them against that socket, and
+# the dome the eye sees (`visible_dome` of the idle face; the hover and pressed layers only add a glow, as in the ring rows) is the one that is placed.
+TAB_PLATES = frozenset({"plate.char_common_skills", "plate.char_tech_skills", "plate.char_spells_skills"})
+TAB_SOCKET_SHIFT = (0.5, 0.0)   # units: the socket's centre minus the middle of the tab's art; a test holds it equal to `sheet_tab_kit.socket_offset()`
+DARK_DISC_PLATES = frozenset({"plate.lilgrnbut"}) | TAB_PLATES
 BRASS_R, BRASS_RB = 80, 35   # the brass of a ring: red at least this, and red minus blue at least that (the edge fit of #4390 gives the same centre from 80/35 to 140/60 on the top ring)
 
 
@@ -171,11 +178,17 @@ def _expected(circle: school_kit.Circle | None, size: tuple[int, int]) -> tuple[
     return x / size[0], y / size[1]
 
 
-def measure(part: socket_check.Socketed, image: pngio.Image, kit: Rect, original: Rect, shift: tuple[float, float]) -> tuple[tuple[float, float], tuple[float, float]] | None:
-    """(offset, placement) in original units, None for an empty face."""
-    found = socket_check.centroid(image.data[3::4], image.w)
+def socket_shift(part: socket_check.Socketed, shift: tuple[float, float]) -> tuple[float, float]:
+    """The capture's shift plus the socket's own stand off the art's middle (the tab plates')."""
+    return (shift[0] + TAB_SOCKET_SHIFT[0], shift[1] + TAB_SOCKET_SHIFT[1]) if part.name in TAB_PLATES else shift
+
+
+def measure(part: socket_check.Socketed, image: pngio.Image, kit: Rect, original: Rect, shift: tuple[float, float], dome: tuple[float, float] | None = None) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    """(offset, placement) in original units, None for an empty face. `dome` (px of the face) replaces the alpha's centre as the drawn centre (the dark disc rule)."""
+    found = dome or socket_check.centroid(image.data[3::4], image.w)
     if found is None:
         return None
+    shift = socket_shift(part, shift)
     ex, ey = _expected(part.circle, (image.w, image.h))
     units = CORNER_REFERENCE[part.art][1] if part.art in CORNER_REFERENCE else part.units
     ppu = original.w / units[0], original.h / units[1]
@@ -421,7 +434,7 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
                     state = "dome"
                 if plate is not None:
                     ex, ey = _expected(plate.circle, (100, 100))
-                    shift = next((tuple(e.get("shift", (0, 0))) for e in capture["kit"] if e["label"] == plate.name and reference(art_of, _rect(e), capture["art"]) == button), (0.0, 0.0))
+                    shift = socket_shift(plate, next((tuple(e.get("shift", (0, 0))) for e in capture["kit"] if e["label"] == plate.name and reference(art_of, _rect(e), capture["art"]) == button), (0.0, 0.0)))
                     target = button.x + (ex * plate.units[0] + shift[0]) * ppu[0], button.y + (ey * plate.units[1] + shift[1]) * ppu[1]
                     socket = (centre[0] - target[0]) / ppu[0], (centre[1] - target[1]) / ppu[1]
                 row = RingRow(window, name, art_of, size, (px[0] / ppu[0], px[1] / ppu[1]), px, socket, state=state)
@@ -500,12 +513,20 @@ def rows_of(capture: dict, kit_root: Path, parts: dict[str, socket_check.Sockete
         original = reference(art, kit, capture["art"])
         if original is not None:
             used.add(original)
+        dome = None
+        if part.name in TAB_PLATES:
+            # The dark disc rule (ARC-UI-4853): the dome the eye sees, of the idle face, in every state (a glow layer moves none).
+            idle = next((image for state, image in states if state == "idle" and not isinstance(image, str)), None)
+            fit = _face_fit(capture["step"], part.name, "idle", idle) if idle is not None else None
+            dome = fit and (fit[0], fit[1])
         for state, image in states:
             if isinstance(image, str):
                 keep(Row(window, part.name, state, size, None, None, image))
             elif original is None:
                 keep(Row(window, part.name, state, size, None, None, f"no reference: art {art} is not drawn at its place without the kit"))
-            elif (found := measure(part, image, kit, original, tuple(element.get("shift", (0, 0))))) is None:
+            elif part.name in TAB_PLATES and dome is None:
+                keep(Row(window, part.name, state, size, None, None, "dome unreadable: the idle face's visible dome cannot be fitted"))
+            elif (found := measure(part, image, kit, original, tuple(element.get("shift", (0, 0))), dome)) is None:
                 keep(Row(window, part.name, state, size, None, None, "the face has no visible pixel"))
             else:
                 keep(Row(window, part.name, state, size, *found))
