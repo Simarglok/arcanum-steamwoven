@@ -145,6 +145,39 @@ public partial class ViewerToolsApp
             var left = session.QueryHeroLife()!.Record.State.FatigueDamage - before;
             var healed = left > 0 ? session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = left }) : null;
             Require((healed is null || healed.Disposition != GameSessionDisposition.Rejected) && session.QueryHeroLife()!.Record.State.FatigueDamage <= before, "fatigue healed back");
+            GD.Print("ARC-COMBAT-004 native-smoke combat-mode PASS " + System.Text.Json.JsonSerializer.Serialize(new {
+                Start = map.Chart.ToWorld(start), Goal = map.Chart.ToWorld(far.Value), RunSteps = runSteps, StickRunSteps = stickSteps, Charged = charged,
+                Parity = "NOT_VERIFIED (rules checked in the original executable; no original-runtime run)" }));
+        }
+        finally
+        {
+            _worldAdvanceObserverForSelfTest = null;
+            _areaSmokeTime = (_areaSmokeTime + 9) / 10;
+            _numLockRun = numLock; _alwaysRunOption = option; _worldGait = MovementGait.Walk;
+            _attackAimForSelfTest = null; session.SelectRules(priorRules);
+            ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
+            _worldFocused = focused; RestoreWorldTestTime(testTime);
+        }
+    }
+
+    /// <summary>ARC-COMBAT-4892 (ledger IV59): the area portal's same-map landing keeps the hero in combat mode. It runs after the resources stage's reload comparison (a landing replaces the first load that stage measures against).</summary>
+    private async Task RunAreaPortalCombatSmokeAsync()
+    {
+        if (_areaSession is not { } session || session.QueryHero() is null) return;
+        static void Require(bool value, string why)
+        {
+            if (value) return;
+            GD.Print("ARC-COMBAT-4892 portal combat smoke FAIL: " + why);
+            throw new InvalidOperationException("AREA_PORTAL_COMBAT_SMOKE_FAILED");
+        }
+        void PressR()
+        {
+            InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = true });
+            InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = false });
+        }
+        var focused = _worldFocused; _worldFocused = true;
+        try
+        {
             // ARC-COMBAT-4892 (ledger IV59): the area portal's same-map landing keeps combat mode (the other-map preparation leaves it, the same-map one does not).
             if (_worldMapData?.Data is not { } portalData) GD.Print("ARC-COMBAT-4892 same-map portal step skipped: this smoke run loads no world-map data (the Crash Site run)");
             else if (CurrentAreaMap == portalData.StartRuntime && _worldActor.Session is AreaGridSession portalGrid)
@@ -160,19 +193,8 @@ public partial class ViewerToolsApp
                 Require(!HeroInCombatMode, "R leaves combat mode after the portal");
             }
             else Require(false, "the same-map portal step needs the start map exterior");
-            GD.Print("ARC-COMBAT-004 native-smoke combat-mode PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Start = map.Chart.ToWorld(start), Goal = map.Chart.ToWorld(far.Value), RunSteps = runSteps, StickRunSteps = stickSteps, Charged = charged,
-                Parity = "NOT_VERIFIED (rules checked in the original executable; no original-runtime run)" }));
         }
-        finally
-        {
-            _worldAdvanceObserverForSelfTest = null;
-            _areaSmokeTime = (_areaSmokeTime + 9) / 10;
-            _numLockRun = numLock; _alwaysRunOption = option; _worldGait = MovementGait.Walk;
-            _attackAimForSelfTest = null; session.SelectRules(priorRules);
-            ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
-            _worldFocused = focused; RestoreWorldTestTime(testTime);
-        }
+        finally { _worldFocused = focused; }
     }
 
     /// <summary>
