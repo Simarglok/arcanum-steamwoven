@@ -94,7 +94,7 @@ public partial class TerrainViewerApp
         panel.RenderMessageWindow();
     }
 
-    /// <summary>ARC-UI-3155 (ledger ML10): a successful + or − press of the editor blanks the menu's message window as the original does after the editor's refresh (0x550720); the history stays.</summary>
+    /// <summary>ARC-UI-3155 (ledger ML10): a successful + or − press of the editor blanks the menu's message window as the original does after the editor's refresh (the original's clear); the history stays.</summary>
     private void MenuBlank()
     {
         if (_mainMenuPanel is not { MessageWindowShownForSelfTest: true } panel) return;
