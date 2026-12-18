@@ -225,7 +225,17 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     /// ARC-RENDER-4881 (the spot mark, ledger TT4): the spotted eye candy of a trapped carrier: entry <paramref name="entry"/> of the trap list (<see cref="Arcanum.Simulation.Traps.TrapRules.SpottedEyeCandyEntry"/>) on the carrier, with the play
     /// flags 0, no duration and no art modifier (the art is not turned); the sound is as <see cref="PlayScriptSounded"/>'s. It stays until the trap is removed (the removal stops the same entry).
     /// </summary>
-    public ScriptEyeCandyPlay PlayTrapSounded(string owner, int entry) => PlaySounded(owner, EyeCandyEntryRef.Make(EyeCandyList.Trap, entry), 0);
+    public ScriptEyeCandyPlay PlayTrapSounded(string owner, int entry)
+    {
+        var reference = EyeCandyEntryRef.Make(EyeCandyList.Trap, entry);
+        // ARC-RENDER-4885: the mark a save restored (or an earlier spot) still plays on the carrier: not played twice.
+        if (reference is { } index && _session.QueryGoals().RunsOf(owner).Any(r => !r.Done && r.Bottom.Goal == GoalType.EyeCandy && r.Top.EyeCandy is { } e && e.Entry == index)) return new(false, null, -1, false);
+        return PlaySounded(owner, reference, 0);
+    }
+
+    /// <summary>ARC-RENDER-4885 (the trap removal 0x4BC220 stops the spotted entry): the carrier's runs of trap-list entry <paramref name="entry"/> end. Returns how many.</summary>
+    public int StopTrap(string owner, int entry) =>
+        EyeCandyEntryRef.Make(EyeCandyList.Trap, entry) is { } index ? RemoveRuns(owner, index, -1, anyTag: true, firstOnly: false) : 0;
 
     /// <summary>The spell-table entry a play spell eye candy number names: number % 10 + number / 10 × 6, signed (a last digit of 6 to 9 runs into the next spell's entries).</summary>
     public static int SpellEntryOf(int number) => number % 10 + number / 10 * SpellEyeCandyTable.PerSpell;

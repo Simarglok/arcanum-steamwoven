@@ -87,12 +87,24 @@ public partial class TerrainViewerApp
         if (queued > 0) GD.Print($"ARC-RENDER-4885 spotted-carriers-recalled map={map.RuntimeMap} count={queued}");
     }
 
+    private void StopUnspottedCarrierEyeCandies(GameSessionOwner session)
+    {
+        foreach (var (trapped, script) in session.TakeUnspottedCarriers())
+        {
+            if (trapped.Map.RuntimeMap != CurrentAreaMap || Arcanum.Simulation.Traps.TrapRules.SpottedEyeCandyEntry(script) is not { } entry) continue;
+            if (ObjectTargets()?.KeyOfEntity(trapped.Entity) is not { } key || _spellCastMap?.IdOf(key) is not { } owner) continue;
+            var stopped = ShownEyeCandyHost?.StopTrap(owner, entry) ?? 0;
+            if (stopped > 0) GD.Print($"ARC-RENDER-4885 spotted-eye-candy-stop object={owner} script={script} entry={entry} stopped={stopped}");
+        }
+    }
+
     private void PlaySpottedCarrierEyeCandies()
     {
         if (_areaSession is not { } session || _readyMode != TerrainViewerMode.Area || _readyArea is null) return;
         if (SpellCasterNow() is null) return;
         // ARC-RENDER-4885: a cast host built anew (map open, load) has lost the runs, so the carriers whose mark is recorded play again, once per host: a reference compare per frame.
         if (!ReferenceEquals(_spottedRecalledFor, _spellCastMap)) { _spottedRecalledFor = _spellCastMap; RecallSpottedCarriers(session); }
+        if (session.HasUnspottedCarriers) StopUnspottedCarrierEyeCandies(session);
         if (!session.HasSpottedCarriers) return; // the caster builds the cast list the object ids come from; a carrier waits for it
         var spotted = session.TakeSpottedCarriers();
         foreach (var (trapped, script) in spotted)

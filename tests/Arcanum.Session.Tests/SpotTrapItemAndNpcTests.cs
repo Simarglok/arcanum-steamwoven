@@ -233,6 +233,18 @@ public sealed class SpotTrapItemAndNpcTests
         Assert.AreEqual(0, loaded.RecallSpottedCarriers(new SessionMapId(Chest.Map.RuntimeMap + 5), new ThrowingRows()));
     }
 
+    [TestMethod]
+    public void Removing_a_spotted_carriers_trap_queues_it_for_the_view_to_stop_its_mark()
+    {
+        using var owner = NpcOwner(false, false);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.MarkTrapSpotted(owner.Version, Chest, TrappedChest, TrapObserver.Player).Disposition);
+        Assert.AreEqual(1, owner.TakeSpottedCarriers().Count);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DisarmTrap(owner.Version, Chest, TrappedChest with { ObjectFlags = TrapRules.SpottedFlag }, TrapObserver.Player, true, false, 3).Mutation.Disposition);
+        Assert.IsTrue(owner.HasUnspottedCarriers);
+        Assert.AreEqual((Chest, 30001), owner.TakeUnspottedCarriers().Single());
+        Assert.IsFalse(owner.HasUnspottedCarriers);
+    }
+
     private sealed class ThrowingRows : IEnumerable<(SessionTrapped, SessionTrapBaseline)>
     {
         public IEnumerator<(SessionTrapped, SessionTrapBaseline)> GetEnumerator() => throw new InvalidOperationException("read");
