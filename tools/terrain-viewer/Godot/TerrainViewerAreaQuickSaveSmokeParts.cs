@@ -106,7 +106,8 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 3; i++) AreaSmokeFrame();
             DeferredQuickLoadForSelfTest(Require, "F8 with a damaged slot"); // ARC-UI-1504: the refusal clears the screen and keeps the game
             Require(_quickSaveStatus?.StartsWith("F8 quick load FAILED: the save file is damaged", StringComparison.Ordinal) == true, "damaged slot reported: " + _quickSaveStatus);
-            Require(_messageLog.Count == 2 && _messageLog.Shown is { Kind: AreaMessageKind.Message } failedLoad && failedLoad.Title == messages.Text(AreaSaveMessages.LoadFailed),
+            // ARC-UI-4870: a save that does not read empties the history first, so only the failure line stays.
+            Require(_messageLog.Count == 1 && _messageLog.Shown is { Kind: AreaMessageKind.Message } failedLoad && failedLoad.Title == messages.Text(AreaSaveMessages.LoadFailed),
                 "F8 says the load failed: " + _messageLog.Shown?.Title);
             Require(ReferenceEquals(running, _areaSession) && _areaSession.Version.Revision == revision && _areaTransitions.CurrentMap == 1
                 && ((AreaGridSession)_worldActor.Session!).State.CommittedCell == savedCell, "a failed load changed nothing");
