@@ -191,7 +191,7 @@ public partial class ViewerToolsApp
         ForgetResidentStores();
         var baselineSamples = await ManagedSamples();
         // ARC-DEV-3332: the two descriptors that opened lazily between the baseline and the reload (handles 99/101 or 100/102) are the
-        // runtime's own System.ComponentModel.dll facade, which the CLR opens twice (file + mapping) on its first load, not the Metal
+        // runtime's own System.ComponentModel.dll facade (two descriptors for it, first load), not the Metal
         // driver (lsof -p of the viewer). Load it before the baseline so the count starts after it.
         _ = System.Reflection.Assembly.Load("System.ComponentModel");
         var baseline = (Managed: baselineSamples.Min(), Resident: Resident(), Handles: Handles());
