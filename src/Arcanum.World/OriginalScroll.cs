@@ -113,7 +113,7 @@ public static class OriginalScroll
     /// recentres the view on the hero's new tile (0x4B8CE0, a jump) when the view would have to move by more than 360 pixels horizontally or 180 vertically (strictly more).</summary>
     public const double TravelFollowX = 360, TravelFollowY = 180;
 
-    /// <summary>Whether the travel follow jumps the view: the offset from the view's centre to the hero is over <see cref="TravelFollowX"/> or <see cref="TravelFollowY"/> (R: 0x4305D0 via 0x4B8940).</summary>
+    /// <summary>Whether the travel follow jumps the view: the offset from the view's centre to the hero is over <see cref="TravelFollowX"/> or <see cref="TravelFollowY"/>, see the offsets above.</summary>
     public static bool TravelFollowRecentres(double centerX, double centerY, double heroX, double heroY) =>
         Math.Abs(heroX - centerX) > TravelFollowX || Math.Abs(heroY - centerY) > TravelFollowY;
 
