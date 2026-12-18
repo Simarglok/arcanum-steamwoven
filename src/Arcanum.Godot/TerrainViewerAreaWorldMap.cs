@@ -568,7 +568,9 @@ public partial class TerrainViewerApp
         if (target is null || startRuntime is not { } startRuntimeMap) return;
         // A refused request (the slot already holds a local-player request: unlikely while the modal map was open) leaves the panel closed and
         // the hero out of combat mode; the old path could not refuse.
-        LeaveCombatModeForMapChange();
+        // ARC-COMBAT-4892 (ledger IV59): the area portal's same-map landing keeps combat mode (the original's same-map preparation 0x4D3D60 does not leave it; only another map does, 0x4D3E20 -> 0x4B3F20).
+        var keepCombatMode = onStart && caller == ChangeOfPlaceCaller.TeleportSpell;
+        if (!keepCombatMode) LeaveCombatModeForMapChange();
         var origin = _arguments;
         var next = teleport
             ? origin with { AreaMapName = target, AreaMapArrival = null, AreaMapSector = new Arcanum.Data.Area.AreaSectorCoordinate(landing.X >> 6, landing.Y >> 6) }
@@ -577,7 +579,7 @@ public partial class TerrainViewerApp
         GD.Print("ARC-UI-048 landing " + System.Text.Json.JsonSerializer.Serialize(new { Why = why, landing.X, landing.Y, Steps = steps, Hours = hours,
             Known = _areaSession?.QueryKnownAreas().ToArray() }));
         RefreshAreaStatus();
-        RequestWorldMapLanding(owner, session, origin, next, target, startRuntimeMap, new(checked((int)landing.X), checked((int)landing.Y)), sameMap: onStart, caller, flags);
+        RequestWorldMapLanding(owner, session, origin, next, target, startRuntimeMap, new(checked((int)landing.X), checked((int)landing.Y)), sameMap: onStart, caller, flags, keepCombatMode);
     }
 
     // W, a controller cancel or the button (Escape is the menu's key, not this window's): before the journey the panel closes; during it the PC lands where it stands (WT12).
