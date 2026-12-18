@@ -110,6 +110,7 @@ public static class ObjectLightReader
     {
         var tiles = new Dictionary<(long, long), uint>();
         foreach (var tile in snapshot.Terrain) tiles[(tile.WorldX, tile.WorldY)] = tile.RawArt;
+        var listed = AreaDataOwner.ListedIds(snapshot.Objects);
         foreach (var o in snapshot.Objects)
         {
             token.ThrowIfCancellationRequested();
@@ -125,6 +126,8 @@ public static class ObjectLightReader
                     && array.Elements.Any(e => e.Key is < 0 or >= OverlaySlots || e.Words.Count != 1)) return LightingFailure.LightRecordMalformed;
             var objectFlags = (uint)(Number(ObjectFlagsSlot) ?? 0);
             if ((objectFlags & InventoryFlag) != 0) continue;
+            // ARC-DATA-4019: an item that a holder lists is held (its location is stale), flag or not; the original's fold tests only the flag, so a parented item that nobody lists stays on the ground.
+            if (o.Type is >= 5 and <= 14 && listed.Contains(o.Key.ObjectIdSha256)) continue;
             var nocturnal = o.Type == SceneryType && ((uint)(Number(TypeFlagsSlot) ?? 0) & NocturnalFlag) != 0;
             // LT4: the ART flag of the tile under the object (0x5038C0: bit 8 of a tile ART, bit 25 of a facade), an outdoor tile.
             var outdoor = tiles.TryGetValue((x, y), out var tileArt) && OutdoorArt(tileArt);
