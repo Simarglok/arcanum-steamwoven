@@ -1,6 +1,7 @@
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Magic;
+using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Godot;
@@ -118,7 +119,7 @@ public partial class ViewerToolsApp
         }
 
         // ARC-SCRIPT-4864 (ledger CW10): the companion of another window dies here; it leaves the group, its fallen body is drawn from its home read at the cell it stood on, and a click on it targets its list.
-        // ARC_AREA_DEADVISITOR_CAPTURE=PREFIX saves the window before the death (PREFIX-alive.png) and after it (PREFIX-dead.png) for the owner's side-by-side look.
+        // ARC_AREA_DEADVISITOR_CAPTURE=PREFIX saves the window before the death (PREFIX-alive.png), after it with the fall playing (PREFIX-dead.png) and rebuilt as after a load or window move (PREFIX-held.png) for the owner's side-by-side look.
         async Task<object> DeadVisitorBodyAsync(string who, GameSessionOwner owner)
         {
             var companion = _areaCompanions?.Companions.SingleOrDefault(c => c.Entity == who);
@@ -147,6 +148,32 @@ public partial class ViewerToolsApp
             Require(_areaCompanions?.Companions.All(c => c.Entity != who) == true, "the dead companion left the group");
             Require(_fallenBodies.TryGetValue(key, out var body), "the dead companion's body is drawn in a fallen pose");
             Require(AreaInventoryTargetOf(key) is { Kind: AreaInventoryTargetKind.DeadNpc } target && target.Entity == who, "a click on the body targets its list");
+            // ARC-SCRIPT-4924 (CW11, CW14): the body lies on the cell it died on and its fall plays, since it died in view; a rebuilt window or a load shows it lying at once (the last frame held, no start time).
+            Require(owner.QueryMapChange(new(CurrentAreaMap), AreaCompanionPlacement.Key(who)) is { } recorded && AreaCompanionPlacement.Decode(recorded) is { } placed && placed.World == new CellCoord((int)cell.X, (int)cell.Y),
+                "the death cell was recorded for the body");
+            var lyingKey = (_readyArea!.Snapshot.RuntimeMap, who);
+            Require(_lyingShows.TryGetValue(lyingKey, out var inView) && inView.StartMs is not null, "a death in view plays the fall");
+            // A body that appears with no show of its own, for a companion not known alive in the group (it was dead before this scene), lies at once.
+            _lyingShows.Remove(lyingKey); _livingBeforeRebind.Clear(); _fallenStamp = null;
+            SyncAreaCombatBodies();
+            Require(_lyingShows.TryGetValue(lyingKey, out var late) && late.StartMs is null, "a body of a companion dead before the scene lies in its last frame at once");
+            // A load or a window move shows the map and session as new: every body held, none falls.
+            _lyingShows.Remove(lyingKey); _lyingBaseline = null; _fallenStamp = null;
+            BindAreaCompanions();
+            SyncAreaCombatBodies();
+            Require(_lyingShows.TryGetValue(lyingKey, out var reloaded) && reloaded.StartMs is null, "a body shown after a window move or a load lies in its last frame at once");
+            _canvas!.SetAreaMovingBodies(AreaMovingCommands());
+            for (var frame = 0; frame < 3; frame++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            }
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_DEADVISITOR_CAPTURE") is { Length: > 0 } held)
+            {
+                using var image = GetViewport().GetTexture().GetImage();
+                Require(image.SavePng($"{held}-held.png") == Error.Ok, "the capture is saved");
+            }
+            Require(_fallenBodies.ContainsKey(key), "the held body is drawn in its fallen pose");
             return new { Cell = cell, Fallen = body!.Frame.Frame, Ground = _canvas.AreaVisibleCommands.Any(c => c.Identity == key) };
         }
 

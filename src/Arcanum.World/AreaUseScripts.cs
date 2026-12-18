@@ -4051,6 +4051,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (request.Change == ScrObjectStateChange.Destroy && _thrown is { } flying && flying.Item == request.Object)
             {
                 if (flying.HasDestroyScript) return $"destroy of {request.Object.Code}, the thrown item, runs its destroy script, which is not modelled";
+                // ARC-SCRIPT-4077: a full durability budget refuses the run before any collected effect applies (the destroy itself would fail after an earlier collected effect, such as a cast, had applied; one applied at its line stays, IAD4).
+                if (_session.LyingItemDestructionRefusal(request.Object.Code) is { } full) return $"destroy of {request.Object.Code}, the thrown item, is refused by the session ({full})";
                 continue;
             }
             if (request.Change == ScrObjectStateChange.Destroy)
@@ -4066,6 +4068,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 if (LyingScriptItem(request.Object))
                 {
                     if (Slot(request.Object, ScrPoint.Destroy) is { Script: > 0 }) return $"destroy of {request.Object.Code}, an item on the ground, runs its destroy script, which is not modelled";
+                    // ARC-SCRIPT-4077: likewise a full durability budget.
+                    if (_session.LyingItemDestructionRefusal(request.Object.Code) is { } full) return $"destroy of {request.Object.Code}, an item on the ground, is refused by the session ({full})";
                     continue;
                 }
                 // ARC-SCRIPT-2501 (BS3): a scenery of the shown map is destroyed by DestroyScenery, its destroy point run first; ARC-WORLD-2502: so is a container, whose invulnerable items the session's budgets may refuse to lay down.

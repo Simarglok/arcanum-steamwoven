@@ -20,7 +20,7 @@ public partial class TerrainViewerApp
     }
 
     private protected readonly Dictionary<(int Map, string Entity), LyingShow> _lyingShows = [];
-    private object? _lyingBaseline;
+    private protected object? _lyingBaseline;
     private string? _lyingFramesDrawn;
 
     /// <summary>
