@@ -27,6 +27,34 @@ public sealed partial class AreaAiHost
         return back.Count;
     }
 
+    /// <summary>
+    /// ARC-COMBAT-4135: the companion group's list changed (a free speaker's first join in map mode, a mind-controlled NPC once its body is built, a leave). The host goes on and no run of any other
+    /// critter is touched (the original ends none at a join, ledger ATB37): a joiner leaves the host's NPCs (its own runs were interrupted by its join's concealment call) and its mover goes, since
+    /// the group draws its body; one that left the group is an NPC of the host again on its recorded place. <paramref name="now"/> is the scene of the moment. Returns the NPCs that came back (the caller schedules their ticks).
+    /// </summary>
+    public int Regroup(AreaAiScene now)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        var followers = (now.Followers?.Npcs ?? []).ToDictionary(n => n.Entity, StringComparer.Ordinal);
+        var back = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entity in followers.Keys.Where(e => !_followers.ContainsKey(e)).ToArray())
+        {
+            if (_npcs.Remove(entity)) { EndHeldFidget(entity, GoalInterruptRules.MaxLevel); _inserted.Remove(entity); }
+            _npcLeaders.Remove(entity); _ledOutRows.Remove(entity); Movers.Remove(entity);
+        }
+        var left = _followers.Keys.Where(e => !followers.ContainsKey(e)).ToArray();
+        _followers.Clear();
+        foreach (var (entity, npc) in followers) _followers[entity] = npc;
+        _led.RemoveWhere(entity => !_followers.ContainsKey(entity));
+        foreach (var entity in left)
+            if (now.Npcs.FirstOrDefault(n => n.Entity == entity) is { } row && !_ledOut.Contains(entity) && !now.LedOut.Contains(entity) && _npcs.TryAdd(entity, row)) back.Add(entity);
+        RosterChanged();
+        back.UnionWith(TakeLedOut(now.Npcs, now.LedOut));
+        _scene = _scene with { LedOut = now.LedOut, Followers = now.Followers };
+        if (back.Count > 0) RestorePlaces(back);
+        return back.Count;
+    }
+
     private HashSet<string> TakeLedOut(IReadOnlyList<AreaAiNpc> rows, IReadOnlyCollection<string> ledOut)
     {
         var was = _ledOut.ToHashSet(StringComparer.Ordinal);

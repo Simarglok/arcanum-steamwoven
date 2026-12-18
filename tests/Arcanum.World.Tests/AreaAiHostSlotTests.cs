@@ -19,7 +19,7 @@ public sealed class AreaAiHostSlotTests
     [TestMethod]
     public void A_dropped_slot_keeps_no_stamp_that_would_hold_a_replaced_session()
     {
-        var slot = new AreaAiHostSlot { Stamp = new AreaAiHostStamp(null!, 1, null, "") };
+        var slot = new AreaAiHostSlot { Stamp = new AreaAiHostStamp(null!, 1, null) };
         slot.Drop();
         Assert.IsNull(slot.Stamp);
     }

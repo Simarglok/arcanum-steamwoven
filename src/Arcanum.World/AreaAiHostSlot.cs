@@ -13,11 +13,11 @@ public enum AreaAiHostStep
     Keep
 }
 
-/// <summary>What a host is built for. A map shown as windows carries no area (a window move keeps the host, ARC-DEV-119); a whole map is built again when its area is.</summary>
-public readonly record struct AreaAiHostStamp(GameSessionOwner Session, int Map, AreaLoadResult? Area, string Companions)
+/// <summary>What a host is built for (ARC-COMBAT-4135: not the companion group's list; a join or a leave there is <see cref="AreaAiHost.Regroup"/>). A map shown as windows carries no area (a window move keeps the host, ARC-DEV-119); a whole map is built again when its area is.</summary>
+public readonly record struct AreaAiHostStamp(GameSessionOwner Session, int Map, AreaLoadResult? Area)
 {
-    public static AreaAiHostStamp Of(GameSessionOwner session, int map, AreaLoadResult area, string companions) =>
-        new(session, map, area.Snapshot.Window is not null ? null : area, companions);
+    public static AreaAiHostStamp Of(GameSessionOwner session, int map, AreaLoadResult area) =>
+        new(session, map, area.Snapshot.Window is not null ? null : area);
 }
 
 /// <summary>
