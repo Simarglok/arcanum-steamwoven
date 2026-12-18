@@ -63,6 +63,23 @@ public sealed class SavedGoalRunTests
         Assert.AreEqual(GoalFrameFlags.ScriptWalk, restored.QueryGoals()[handle.Slot]!.Bottom.Flags);
     }
 
+    // ARC-WORLD-4875 (0x4305D0, run flag 0x80000): the town travel's follow is a flag of the walk run, so a save made mid-route keeps it (no schema step: one more run flag bit);
+    // a walk without it (an ordinary walk) stays without it.
+    [TestMethod]
+    public void The_town_travel_follow_flag_survives_a_save_and_a_load_and_an_ordinary_walk_has_none()
+    {
+        using var owner = Create();
+        var travel = Started(owner, A, new GoalFrame(GoalType.MoveToTile, tile: new CellCoord(110, 205)));
+        Assert.AreEqual(SessionGoalFailure.None, owner.TurnOnRunFlags(travel, GoalRunFlags.TravelFollow));
+        using var restored = Reload(owner);
+        Assert.AreEqual(GoalRunFlags.TravelFollow, restored.QueryGoals()[travel.Slot]!.Flags & GoalRunFlags.TravelFollow);
+
+        using var plain = Create();
+        var walk = Started(plain, A, new GoalFrame(GoalType.MoveToTile, tile: new CellCoord(110, 205)));
+        using var reloaded = Reload(plain);
+        Assert.AreEqual(GoalRunFlags.None, reloaded.QueryGoals()[walk.Slot]!.Flags & GoalRunFlags.TravelFollow);
+    }
+
     [TestMethod]
     public void A_run_with_its_goal_stack_survives_a_save_and_a_load_and_its_step_returns_at_the_saved_due_time()
     {

@@ -212,11 +212,11 @@ public partial class ViewerToolsApp
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             }
-            var (row, panel, textBottom) = _saveListPanel.QuestionLayoutForSelfTest();
+            var (row, panel, textBottom, textTop) = _saveListPanel.QuestionLayoutForSelfTest();
             if (art) require(row is null && _saveListPanel._dialog.Visible, "with the dialog art the box answers and no Yes/No row shows");
             else
-                require(row is { } r && panel.Encloses(r) && r.Position.Y >= textBottom - 0.5f,
-                    $"without the dialog art the Yes/No row lies inside the panel under the question text: row {row} panel {panel} text bottom {textBottom}");
+                require(row is { } r && panel.Encloses(r) && r.Position.Y >= textBottom - 0.5f && textTop >= panel.Position.Y + 4 && r.End.Y <= panel.End.Y - 4,
+                    $"without the dialog art the text starts below the frame's top and the Yes/No row lies inside the panel under it, with a margin: row {row} panel {panel} text {textTop}..{textBottom}");
             if (prefix is { Length: > 0 })
             {
                 using var shot = GetViewport().GetTexture().GetImage();
