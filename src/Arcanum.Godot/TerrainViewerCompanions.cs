@@ -81,6 +81,7 @@ public partial class TerrainViewerApp
 
     private (GameSessionOwner Session, long Revision)? _companionDeathChecked;
     private bool _rebuildingOnDeath;
+    private readonly HashSet<string> _rebuiltForDeath = new(StringComparer.Ordinal);
 
     /// <summary>
     /// ARC-SCRIPT-4934: a companion of the group that died in combat (the kill takes it out of the leader's followers, CW12) is left to the group only until the next rebuild; nothing else rebuilds it
@@ -93,7 +94,11 @@ public partial class TerrainViewerApp
         var stamp = (session, session.Version.Revision);
         if (_companionDeathChecked == stamp) return;
         _companionDeathChecked = stamp;
-        if (!group.Companions.Any(c => CompanionFallen(session, c))) return;
+        // A dead companion the rebuilt group still holds (a group kept without the dead filter) is rebuilt for once, not at every revision.
+        var fallen = group.Companions.Where(c => CompanionFallen(session, c)).Select(c => c.Entity).ToHashSet(StringComparer.Ordinal);
+        _rebuiltForDeath.IntersectWith(fallen);
+        if (fallen.All(_rebuiltForDeath.Contains)) return;
+        _rebuiltForDeath.UnionWith(fallen);
         _rebuildingOnDeath = true;
         try { BindAreaCompanions(); }
         finally { _rebuildingOnDeath = false; }
