@@ -182,7 +182,7 @@ public partial class AreaInventoryPanel : CanvasLayer
         _panel = new PanelContainer { Name = "AreaInventory", MouseFilter = Control.MouseFilterEnum.Stop };
         _diagnosticStyle = new StyleBoxFlat
         {
-            BgColor = new Color(14 / 255f, 16 / 255f, 22 / 255f, .96f),
+            BgColor = new Color(14 / 255f, 16 / 255f, 22 / 255f, 1f), // ARC-UI-3353: opaque, the test-mode panel under the window does not show through
             ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 12, ContentMarginBottom = 12,
         };
         _panel.AddThemeStyleboxOverride("panel", _diagnosticStyle);
@@ -592,15 +592,19 @@ public partial class AreaInventoryPanel : CanvasLayer
             return;
         }
         // ARC-UI-2615: the debug block at the top left (no margin beside the window) is not covered.
-        var above = Math.Max(0, _debugBlock.TopReserve - top);
-        top += above; size.Y -= above;
+        // ARC-UI-3353: the diagnostic window lies between the strips (the list scrolls) and below the block.
+        var bottom = top + size.Y;
+        top = Math.Max(top, _debugBlock.TopReserve);
         var width = Math.Max(1, Math.Min(960, size.X - 48));
-        _area.Fit(Math.Min(width - 32, (size.Y - 300) * AreaInventoryDrag.FrameWidth / AreaInventoryDrag.FrameHeight));
-        _scroll.CustomMinimumSize = new(0, Math.Max(40, Math.Min(_columns.GetCombinedMinimumSize().Y, size.Y - 260 - _area.CustomMinimumSize.Y)));
+        // ARC-UI-3353: the art grid takes what the rest of the window leaves (down to a tenth of its size), so the help text under it stays above the bottom strip.
+        const float gridLeast = .1f;
+        _area.Fit(AreaInventoryDrag.FrameWidth * gridLeast, gridLeast);
+        _scroll.CustomMinimumSize = new(0, 20);
         _panel.Size = new(width, 0);
-        var height = Math.Min(_panel.GetCombinedMinimumSize().Y, Math.Max(1, size.Y - 48));
-        _panel.Size = new(width, height);
-        _panel.Position = new(AreaGameBarPanel.FreeLeft + (size.X - width) / 2, top + Math.Max(24, (size.Y - height) / 2));
+        var fixedHeight = Math.Max(0, _panel.GetCombinedMinimumSize().Y - 20 - _area.CustomMinimumSize.Y);
+        var budget = Math.Max(0, bottom - top - 8 - fixedHeight - 20);
+        _area.Fit(Math.Min(width - 32, budget * AreaInventoryDrag.FrameWidth / AreaInventoryDrag.FrameHeight), gridLeast);
+        AreaDebugBlock.PlaceDiagnostic(_panel, _scroll, _columns.GetCombinedMinimumSize().Y, width, AreaGameBarPanel.FreeLeft + (size.X - width) / 2, top, bottom, atTop: false);
     }
 
     public override void _Process(double delta)

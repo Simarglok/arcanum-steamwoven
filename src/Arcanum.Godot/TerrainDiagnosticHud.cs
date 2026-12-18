@@ -86,6 +86,7 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         _failure.OffsetRight = -16;
         AddChild(_failure);
         GetViewport().SizeChanged += ResizeForViewport;
+        AreaDebugBlock.DiagnosticOpenChanged += YieldToWindow;
         ResizeForViewport();
     }
 
@@ -158,7 +159,14 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         _panel.OffsetBottom = 16 + _topInset + boundedHeight;
         if (_failure is not null) _failure.OffsetTop = 16 + _topInset;
     }
-    public override void _ExitTree() => GetViewport().SizeChanged -= ResizeForViewport;
+    // ARC-UI-3353: a debug-mode diagnostic window (inventory, barter, service) lies over this panel: the layer waits while it shows, the panel's own state kept.
+    private void YieldToWindow(bool open) => Visible = !open;
+
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= ResizeForViewport;
+        AreaDebugBlock.DiagnosticOpenChanged -= YieldToWindow;
+    }
 
     /// <summary>ARC-DEV-050: the panel is shown (ARC-DEV-052: it starts hidden; <see cref="ShowPanel"/> and
     /// <see cref="TogglePanel"/> show it).</summary>

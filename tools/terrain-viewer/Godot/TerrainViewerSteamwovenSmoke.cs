@@ -696,6 +696,9 @@ public partial class ViewerToolsApp
             var bounds = block.GetGlobalTransform() * new Rect2(Vector2.Zero, block.Size);
             var visible = GetViewport().GetVisibleRect().Size;
             var beside = block.TopReserve == 0;
+            // ARC-UI-3353: the diagnostic window lies between the strips and clear of the debug block; the test-mode panel yields to it (no text through the window).
+            require(Window().Position.Y >= AreaGameBarPanel.TopInset - 1 && Window().End.Y <= visible.Y - AreaGameBarPanel.BottomInset + 1 && !bounds.Intersects(Window()),
+                $"[{tag}] the {name} diagnostic window lies between the strips: {Window()} (strips {AreaGameBarPanel.TopInset}..{visible.Y - AreaGameBarPanel.BottomInset})");
             GD.Print($"ARC-UI-2615 steamwoven debug block [{tag}] {name} rect={bounds} window={Window()} beside={beside}");
             require(!bounds.Intersects(Window()) && bounds.Position.X >= 0 && bounds.Position.Y >= AreaGameBarPanel.TopInset && bounds.End.Y <= visible.Y - AreaGameBarPanel.BottomInset + 1
                 && (beside ? bounds.End.X <= Window().Position.X + 1 : bounds.Position.Y <= AreaGameBarPanel.TopInset + 8 * block.Scale.Y),

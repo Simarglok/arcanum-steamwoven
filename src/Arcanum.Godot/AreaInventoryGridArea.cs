@@ -235,9 +235,9 @@ public partial class AreaInventoryGridArea : Control
     }
 
     /// <summary>Scales the frame to the width available.</summary>
-    public void Fit(float width)
+    public void Fit(float width, float least = .5f)
     {
-        var scale = Math.Clamp(width / AreaInventoryDrag.FrameWidth, .5f, 1.25f);
+        var scale = Math.Clamp(width / AreaInventoryDrag.FrameWidth, least, 1.25f);
         if (scale == _scale && CustomMinimumSize != Vector2.Zero) return;
         _scale = scale;
         CustomMinimumSize = new(AreaInventoryDrag.FrameWidth * _scale, AreaInventoryDrag.FrameHeight * _scale);
