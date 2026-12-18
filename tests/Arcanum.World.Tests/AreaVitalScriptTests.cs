@@ -342,9 +342,9 @@ public sealed class AreaVitalScriptTests
     }
 
     [TestMethod]
-    public void An_npcs_use_then_the_heros_use_on_one_host_leave_each_foods_own_list()
+    public void An_npcs_use_then_the_heros_use_on_one_host_leave_each_foods_own_list_with_no_stale_npc_user()
     {
-        // ARC-SCRIPT-2537: RunItemUse sets the item user for an NPC's run and clears it afterwards, so the hero's use that follows destroys the hero's food, not an NPC's.
+        // ARC-SCRIPT-2537: RunItemUse assigns the item user on every entry (the hero's run has none), so the hero's use that follows an NPC's destroys the hero's food, not an NPC's. A stale NPC user would make the destroy go to an NPC list and refuse.
         WithContent(content =>
         {
             using var session = ConversationSessionFixture.CreateWithHero();
