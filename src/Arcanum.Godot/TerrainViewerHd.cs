@@ -224,6 +224,7 @@ public partial class TerrainViewerApp
     internal bool TextFieldHasFocus() => GetViewport().GuiGetFocusOwner() is LineEdit { Editable: true } edit && edit.GetParent() is not SpinBox // a number box takes digits only: H is no letter there
         || GetViewport().GuiGetFocusOwner() is TextEdit { Editable: true }
         || _mainMenu?.Creation is { TypingName: true } // the new-character name entry (a drawn field, typed through the menu's own keys)
+        || _orderLine.IsOpen // the order line (bar mode 7) types every printable key
         || WorldMapOpen && _worldMapPanel is { EditingNote: true }; // the world map's note entry
 
     private void PaletteVisualToggle() => RequestVisualToggle("palette");

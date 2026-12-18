@@ -424,6 +424,14 @@ public partial class ViewerToolsApp
     internal void AssertHTypesInTextField()
     {
         var generation = _canvas!.VisualGeneration; var saved = _gameSettings.HdInterface;
+        // The order line (bar mode 7) types every printable key: H is its letter while it is open.
+        _orderLine.Open();
+        try
+        {
+            PressH();
+            if (_canvas.VisualGeneration != generation || _gameSettings.HdInterface != saved) throw new InvalidOperationException("ARC-UI-4869: H toggled while the order line was open");
+        }
+        finally { _orderLine.Close(); }
         var field = new LineEdit { Editable = true }; AddChild(field); field.GrabFocus();
         try
         {

@@ -1657,7 +1657,7 @@ glyph without an entry, 254 against 199 on a black canvas at 1:1; the pixel chec
   (H)** requests the other value than the **saved** HD value (ARC-UI-2221: not the other than the canvas profile, which can differ from it after a pack-problem
   fallback to Legacy or under `ARC_VISUAL_PROFILE`; the first press changes the saved value even where the canvas has nothing to change). `H` acts on a fresh press in every interface (ARC-UI-4869, owner 2026-12-18): it is taken at the app's input entry
   (`TerrainViewerApp._Input` → `RouteGlobalVisualKey`) before any window, screen or the world sees the key, so windows, menus, the
-  palette, dialog, barter, the death screen and the launcher all pass it. The one exception is an editable text field with focus (a
+  palette, dialog and barter all pass it; the movie and the HD-pack problem box take H as the toggle too (any other key still ends a movie). The one exception is an editable text field with focus (a
   `LineEdit` or `TextEdit` outside a number box, the new-character name entry, the world map's note entry): there `H` is the letter.
   Open windows stay open with their state and redraw in the new look; the native smoke presses `H` over each window and checks the
   window state and the Session snapshot.
