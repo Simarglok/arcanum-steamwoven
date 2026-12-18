@@ -1557,6 +1557,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-RENDER-3126: true exactly when Find answers (its guards), without reading the critter's whole record: every AI tick asks. ARC-SCRIPT-3941: but false for a removed created critter, whose cached row Find answers until the next sync.
     public bool Knows(string npc) => npc == Pc ? _session.QueryHeroLife() is not null
         : CreatedGone(npc) ? false
+        // ARC-COMBAT-4136: a hero follower outside the group is a live critter to the others, but its own pass is none of this host's (it still stops at the pass's first test, as it did when it counted as gone).
+        : _ledOut.Contains(npc) && !_npcs.ContainsKey(npc) && !_followers.ContainsKey(npc) ? false
         : !_npcs.ContainsKey(npc) && CompanionCell(npc) is null ? ObjectFound(npc) is not null
         : Fields(npc) is { Critter: not null, Npc: not null } && Build(npc) is not null;
 

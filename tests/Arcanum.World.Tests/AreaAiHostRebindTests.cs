@@ -229,15 +229,18 @@ public sealed class AreaAiHostRebindTests
         host.RunStandpoints(f.A);
         Assert.IsNotNull(host.AiLifeTarget(f.A), "an NPC of the host");
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
-        Assert.IsNull(host.AiLifeTarget(f.A), "led, not yet told to the host: the companions' ");
+        Assert.IsNull(host.AiLifeTarget(f.A), "led, not yet told to the host: the companions'");
         host.Reroster([NpcB(f)], [f.A]);
         host.ObserveLeaves();
         Assert.IsNull(host.Scene.Npcs.FirstOrDefault(n => n.Entity == f.A), "taken out of the NPCs");
         var life = host.AiLifeTarget(f.A);
         Assert.IsNotNull(life, "alive to another NPC");
         Assert.AreEqual(new CellCoord(40, 40), host.Tile(f.A), "on the cell where it stands");
+        Assert.IsFalse(host.Knows(f.A), "its own pass is none of the host's");
         host.PerformAttack(f.B, f.A);
-        Assert.IsNotNull(host.RunOf(f.B), host.TraceOf(f.B)?.Perform);
+        var run = host.RunOf(f.B);
+        Assert.IsNotNull(run, host.TraceOf(f.B)?.Perform);
+        Assert.AreEqual(f.A, run.Bottom.Target, "the run's target is the follower");
     }
 
     [TestMethod]
