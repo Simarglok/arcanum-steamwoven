@@ -216,6 +216,44 @@ class PartTests(unittest.TestCase):
         with self.assertRaises(rk.RingError):
             rk.fit_wedge(original(rk.ring_named("mpcyclerightbutton"), {}))
 
+    def test_a_lit_arrow_glows_from_the_middle_and_the_idle_one_is_flat(self):
+        # ARC-UI-4801: the original's hover and pressed arrows are full red with the other channels a round bump (peak GLOW_PEAK) round the middle of the button; idle is flat dark red.
+        self.assertEqual(rk.glow_colour(11.5, rk.GLOW_CENTRE_X, 11.5 + rk.GLOW_CENTRE_DY), (255, round(rk.GLOW_PEAK), round(rk.GLOW_PEAK)))
+        near, far = rk.glow_colour(11.5, 11.5, 11.5), rk.glow_colour(11.5, 8.5, 5.5)
+        self.assertGreater(near[1], 130)
+        self.assertLess(far[1], 25)
+        self.assertEqual((near[0], far[0]), (255, 255))
+        dark = (138, 0, 0)
+        cells = {k: dark for k in WEDGE_CELLS}
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            ring = rk.ring_named("mpcycleleftbutton")
+            frame = original(ring, {(23 - x - 1, y): dark for (x, y) in cells})   # points left
+            idle, lit = rk.wedge_face(root, ring, frame, "idle"), rk.wedge_face(root, ring, frame, "hover")
+            middle = at(ring, lit, rk.GLOW_CENTRE_X, 11.5 + rk.GLOW_CENTRE_DY)
+            self.assertGreater(middle[1], 110)
+            self.assertEqual(at(ring, idle, rk.GLOW_CENTRE_X, 11.5 + rk.GLOW_CENTRE_DY)[:3], dark)
+
+    def test_the_reflection_is_scaled_in_the_upper_left_only(self):
+        ring = rk.ring_named("mpcycleleftbutton")
+        c = ring.circle
+        k = 84 / c.width
+        face = pngio.Image(84, 84, bytearray(bytes((40, 40, 40, 255)) * (84 * 84)))
+        for y in range(84):
+            for x in range(84):
+                if math.hypot(x + 0.5 - c.cx * k, y + 0.5 - c.cy * k) > c.cut * k:
+                    face.data[(y * 84 + x) * 4 + 3] = 0
+        for corner in ((14, 14), (62, 62)):   # an equal bright patch in the upper left and in the lower right
+            box(face, corner[0], corner[1], corner[0] + 5, corner[1] + 5, (100, 100, 100))
+        for gain, upper in ((1.0, 100), (2.0, 160), (0.0, 40)):
+            copy = pngio.Image(84, 84, bytearray(face.data))
+            rk.scale_reflection(copy, ring, gain)
+            self.assertEqual(pixel(copy, 16, 16)[0], upper, gain)
+            self.assertEqual(pixel(copy, 64, 64)[0], 100, gain)            # the lower right is not the reflection
+            self.assertEqual(pixel(copy, 42, 42)[0], 40, gain)
+        self.assertEqual(rk.REFLECTION_GAIN.keys(), {"idle", "hover", "pressed"})
+        self.assertGreater(rk.REFLECTION_GAIN["hover"], rk.REFLECTION_GAIN["pressed"])   # hover shines brighter than pressed, as the original's does
+
     def test_an_arrow_is_a_shaft_and_a_head(self):
         arrow = rk.fit_arrow(ARROW_CELLS)
         self.assertEqual((arrow.left, arrow.neck), (7, 12))
