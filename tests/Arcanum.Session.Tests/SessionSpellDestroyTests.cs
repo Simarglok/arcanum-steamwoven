@@ -126,4 +126,20 @@ public sealed class SessionSpellDestroyTests
         Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.DestroyLyingItem(owner.Version, Grenade).Failure);
         Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.DestroyLyingItem(owner.Version, "made:9").Failure);
     }
+
+    // ARC-SCRIPT-4077: the pre-check of a script's destroy of a lying or thrown item asks the durability budget before any effect of the run applies.
+    [TestMethod]
+    public void The_destruction_pre_check_refuses_a_full_durability_budget_as_the_destroy_does()
+    {
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf(), new GameSessionLimits(maxDurabilityRecords: 1));
+        string Make(int x) => owner.CreateGroundItem(owner.Version, GrenadeKind, SessionFixtures.Exterior, new CellCoord(x, 5), new OpenDrop()).Item!;
+        var first = Make(6);
+        var second = Make(7);
+        Assert.IsNull(owner.LyingItemDestructionRefusal(first), "room in the budget");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyLyingItem(owner.Version, first).Disposition);
+        Assert.AreEqual(GameSessionFailure.BudgetExceeded, owner.LyingItemDestructionRefusal(second));
+        Assert.AreEqual(GameSessionFailure.BudgetExceeded, owner.DestroyLyingItem(owner.Version, second).Failure, "the destroy itself agrees with the pre-check");
+        Assert.IsNull(owner.LyingItemDestructionRefusal(first), "an item already destroyed is left as it is");
+        Assert.AreEqual(GameSessionFailure.InvalidItem, owner.LyingItemDestructionRefusal(""));
+    }
 }

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
+using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Locks;
@@ -98,6 +99,7 @@ public sealed class AreaNpcStateScriptTests
             Write("scr/00827art9.scr", Program(Do(new(ScrCatalogue.Action.ChangeArtNumber, (Attachee, -1), N(9))), Do(Run)));
             Write("scr/00829art25.scr", Program(Do(new(ScrCatalogue.Action.ChangeArtNumber, (Attachee, -1), N(25))), Do(Run)));
             Write("scr/00830extra.scr", Program(Do(new(ScrCatalogue.Action.ChangeArtNumber, (Extra, -1), N(25))), Do(Run)));
+            Write("scr/00831artthendestroy.scr", Program(Do(new(ScrCatalogue.Action.PlaySoundScheme, N(0))), Do(new(ScrCatalogue.Action.ToggleSectorBlocked, N(2), N(3))), Do(new(ScrCatalogue.Action.Destroy, (Extra, -1))), Do(Run)));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -475,6 +477,50 @@ public sealed class AreaNpcStateScriptTests
             Assert.IsNull(session.QueryObjectArt(new SessionMapId(2), made), "the record of a deleted item is dropped");
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, RunOnExtra(Host2(null), session, user, made).Outcome);
             Assert.IsNull(session.QueryObjectArt(new SessionMapId(2), made));
+        });
+    }
+
+    [TestMethod]
+    public void A_script_destroy_of_a_lying_item_with_a_full_durability_budget_refuses_the_run_before_any_effect_applies()
+    {
+        WithContent(content =>
+        {
+            var cell = AreaGridSession.Cell(AreaGridSession.Spawn);
+            var flags = AreaStartingHero.NewGameFlags(new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid())), new OwnerEpoch(Guid.NewGuid()), null);
+            using var session = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, flags, new(new(1), new(checked((int)cell.X), checked((int)cell.Y)),
+                Arcanum.Simulation.Movement.NeighborDirection.XPlus), Limits: new GameSessionLimits(maxDurabilityRecords: 1))).Owner!;
+            var user = Scenery(1, 831, SceneryArt(9));
+            var map = new SessionMapId(2);
+            string Lying(int x) { var made = session.CreateGroundItem(session.Version, GenericKind, map, new(x, 10), new OpenMap()); Assert.AreEqual(GameSessionDisposition.Changed, made.Disposition, made.Failure.ToString()); return made.Item!; }
+            var first = Lying(10);
+            var second = Lying(11);
+            AreaUseScriptHost Host() => new(session, 2, [user], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true));
+            // The one durability record the budget holds is taken by another destroyed item.
+            Assert.AreEqual(GameSessionDisposition.Changed, session.DestroyLyingItem(session.Version, first).Disposition);
+            Assert.AreEqual(GameSessionFailure.BudgetExceeded, session.LyingItemDestructionRefusal(second));
+            var host = Host();
+            var ran = RunOnExtra(host, session, user, second);
+            Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
+            Assert.IsFalse(session.QuerySectorBlocked(new SessionMapId(2), 2, 3), ran.Detail + " no effect of the run applied: the sector toggle before the destroy stayed unwritten");
+            Assert.IsFalse(session.IsItemDestroyed(second));
+            Assert.IsNull(session.LyingItemDestructionRefusal(first), "an item already destroyed is left as it is");
+        });
+    }
+
+    [TestMethod]
+    public void A_script_destroy_of_a_lying_item_with_room_in_the_budget_applies_the_earlier_effect_and_the_destroy()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var user = Scenery(1, 831, SceneryArt(9));
+            var made = session.CreateGroundItem(session.Version, GenericKind, new SessionMapId(2), new(10, 10), new OpenMap()).Item!;
+            Assert.IsNull(session.LyingItemDestructionRefusal(made));
+            var host = new AreaUseScriptHost(session, 2, [user], [], content, new AreaScriptWorld(() => null, _ => false, _ => null, () => null, ArtExists: _ => true));
+            var ran = RunOnExtra(host, session, user, made);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.IsTrue(session.IsItemDestroyed(made));
+            Assert.IsTrue(session.QuerySectorBlocked(new SessionMapId(2), 2, 3));
         });
     }
 
