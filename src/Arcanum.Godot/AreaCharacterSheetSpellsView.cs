@@ -166,6 +166,14 @@ public partial class AreaCharacterSheetSpellsView : Control
 
     public override void _Notification(int what)
     {
+        // ARC-UI-4836 (as ARC-UI-4794): the release never comes after the window loses the focus; the press goes, nothing is activated and no sound plays.
+        if (what == NotificationWMWindowFocusOut)
+        {
+            if (_pressed is null) return;
+            _pressed = null;
+            QueueRedraw();
+            return;
+        }
         if (what != NotificationMouseExit || _hovered is null) return;
         _hovered = null;
         HoverEntryRequested?.Invoke(null);

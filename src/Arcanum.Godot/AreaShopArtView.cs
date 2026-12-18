@@ -191,6 +191,14 @@ public partial class AreaShopArtView : Control
     {
         // ARC-UI-3041 (SWI-RUN-5): a view hidden by any route lets the kit's body go.
         if (what == NotificationVisibilityChanged && !IsVisibleInTree()) ReleaseKit();
+        // ARC-UI-4836 (as ARC-UI-4794): the release never comes after the window loses the focus; the press goes, nothing is activated and no sound plays.
+        if (what == NotificationWMWindowFocusOut)
+        {
+            if (_pressed is null) return;
+            _pressed = null;
+            QueueRedraw();
+            return;
+        }
         if (what != NotificationMouseExit || _hovered is null) return;
         _hovered = null;
         HoverChanged?.Invoke(null);
