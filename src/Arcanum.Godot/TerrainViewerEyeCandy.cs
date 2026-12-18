@@ -304,7 +304,7 @@ public partial class TerrainViewerApp
     private (int MapX, int MapY, int First, int Second) EyeCandyOrder(AreaLoadResult area, string obj, CellCoord cell)
     {
         if (obj != SessionSpellCaster.Hero && _spellCastMap?.Row(obj) is { } row && row.WorldX == cell.X && row.WorldY == cell.Y
-            && area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && c.Phase == 4) is { } body)
+            && area.Plan.Commands.FirstOrDefault(c => c.Identity == row.Key && (c.Phase == 4 || row.Type is 2 or 3 or 17)) is { } body)
             return (body.MapX, body.MapY, body.FirstRank, body.SecondRank);
         var ranks = AreaScenePlan.SameCellRanks(0, 0);
         return (cell.X, cell.Y, ranks.First, ranks.Second);
