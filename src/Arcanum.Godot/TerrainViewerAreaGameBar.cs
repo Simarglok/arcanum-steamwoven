@@ -139,6 +139,7 @@ public partial class TerrainViewerApp
         SyncSpellBar();
         SyncWeaponBar();
         SyncBarCounters();
+        SyncFateCounter();
         SyncSkillBar();
         SyncQuantityPane();
         SyncOrderLine();
