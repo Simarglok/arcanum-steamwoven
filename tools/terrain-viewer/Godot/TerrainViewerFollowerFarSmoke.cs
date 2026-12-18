@@ -151,6 +151,20 @@ public partial class ViewerToolsApp
                 Require(image.SavePng($"{knockedCapture}-knocked.png") == Error.Ok, "the capture is saved");
             }
             Require(inGroup && _fallenBodies.TryGetValue(key, out var knockedBody) && ReferenceEquals(shownNow, knockedBody), "a knocked-out companion is drawn in its fallen pose, not as its standing command");
+            // The fall ends where the companion stands: the settled pose is on its live cell and holds; woken, it stands again.
+            for (var frame = 0; frame < 150; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_DEADVISITOR_CAPTURE") is { Length: > 0 } settledCapture)
+            {
+                using var image = GetViewport().GetTexture().GetImage();
+                Require(image.SavePng($"{settledCapture}-settled.png") == Error.Ok, "the capture is saved");
+            }
+            var liveCommand = _areaCompanions!.Commands().First(c => c.Identity == key);
+            Require(_fallenBodies.TryGetValue(key, out var settledBody) && settledBody.MapX == liveCommand.MapX && settledBody.MapY == liveCommand.MapY, "the settled lying pose is on the live cell of the companion");
+            var wokenResult = owner.Heal(owner.Version, SessionLifeTarget.Critter(who, new Arcanum.Simulation.Combat.LifeFacts(), Arcanum.Simulation.Combat.LifeState.Unharmed), new Arcanum.Simulation.Combat.LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+            Require(wokenResult.Disposition != GameSessionDisposition.Rejected, "the companion is woken: " + wokenResult.Failure);
+            SyncAreaCombatBodies();
+            Require(!_fallenBodies.ContainsKey(key) && AreaMovingCommands()?.FirstOrDefault(c => c.Identity == key) is not null, "a woken companion is drawn standing again");
+            owner.ApplyDamage(owner.Version, SessionLifeTarget.Critter(who, new Arcanum.Simulation.Combat.LifeFacts(), Arcanum.Simulation.Combat.LifeState.Unharmed), new Arcanum.Simulation.Combat.LifeDamage { Fatigue = 1000 });
             companion = _areaCompanions!.Companions.Single(c => c.Entity == who); cell = ((AreaGridSession)_worldActor.Session!).Chart.ToWorld(companion.Grid.State.CommittedCell);
             Require(owner.Kill(owner.Version, SessionLifeTarget.Critter(who, new Arcanum.Simulation.Combat.LifeFacts(), Arcanum.Simulation.Combat.LifeState.Unharmed)).Disposition == GameSessionDisposition.Changed, "the companion was killed");
             BindAreaCompanions();

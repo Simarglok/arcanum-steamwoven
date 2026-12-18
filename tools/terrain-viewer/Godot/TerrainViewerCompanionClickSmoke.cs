@@ -412,9 +412,18 @@ public partial class ViewerToolsApp
                 var shown = AreaMovingCommands()?.FirstOrDefault(c => c.Identity == knockedKey);
                 await Capture("knocked");
                 Require(_fallenBodies.TryGetValue(knockedKey, out var fallenBody) && ReferenceEquals(shown, fallenBody), "a knocked-out companion of the shown window is drawn in its fallen pose, not as its standing command");
+                // The fall ends where the companion stands: the settled pose is on its live cell and holds.
+                for (var frame = 0; frame < 150; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await Capture("settled");
+                var live = _areaCompanions!.Companions.Single(c => c.Entity == follower);
+                var liveCommand = _areaCompanions.Commands().First(c => c.Identity == knockedKey);
+                Require(_fallenBodies.TryGetValue(knockedKey, out var settledBody) && settledBody.MapX == liveCommand.MapX && settledBody.MapY == liveCommand.MapY
+                    && ReferenceEquals(AreaMovingCommands()?.FirstOrDefault(c => c.Identity == knockedKey), settledBody), "the settled lying pose is on the live cell of the companion");
                 var woken = session.Heal(session.Version, target, new Arcanum.Simulation.Combat.LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
                 Require(woken.Disposition != GameSessionDisposition.Rejected, "the companion is woken: " + woken.Failure);
                 SyncAreaCombatBodies();
+                Require(!_fallenBodies.ContainsKey(knockedKey) && AreaMovingCommands()?.FirstOrDefault(c => c.Identity == knockedKey) is { } stood && !ReferenceEquals(stood, fallenBody),
+                    "a woken companion is drawn standing again: no fallen body, its own command");
             }
             GD.Print("ARC-DEV-263 native-smoke companion-click PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 map.RuntimeMap, Script = template.Speaker.ScriptId, Facts = facts.Count,
