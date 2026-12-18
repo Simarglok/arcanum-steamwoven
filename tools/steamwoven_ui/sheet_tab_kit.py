@@ -398,11 +398,15 @@ def plates(masters: Path, target: dict[float, float] | None = None, polar: list[
     return out
 
 
-def to_socket(masters: Path) -> tuple[dict[str, pngio.Image], tuple[float, float]]:
+DOME_TRIM = (0.0103, 0.0287)    # units: what the game's render reads beyond the master's visible dome (the baked step is resampled and the dome is fitted on its rays again): the mean of the render's residual after a move by the master's offset at 2560 x 1440, 1920 x 1080 and 1024 x 768 (+0.004, +0.014 and +0.024, +0.050 twice)
+
+
+def to_socket(masters: Path, trim: tuple[float, float] = (0.0, 0.0)) -> tuple[dict[str, pngio.Image], tuple[float, float]]:
     """ARC-UI-4944, option A: the nine plate masters (idle, hover, pressed of the three tabs) moved so that the visible dome of the idle plates (`dome_offset`, the same for the three) stands on the canvas middle, where the game lays the socket. The mean of the
-    three tabs' offsets is the move, so the tabs stay alike; the plates need `CUT_RADIUS_SHIFTED` so that no edge is left inside the ring's opening (`plates --cut-wide`); the game moves the glyph the same way (`SheetTabGlyphShiftX/Y`). Returns the images and the move (px)."""
+    three tabs' offsets (plus `trim`, units, `DOME_TRIM` from the CLI) is the move, so the tabs stay alike; the plates need `CUT_RADIUS_SHIFTED` so that no edge is left inside the ring's opening (`plates --cut-wide`); the game moves the glyph the same way (`SheetTabGlyphShiftX/Y`). Returns the images and the move (px)."""
     offsets = [dome_offset(pngio.read(masters / f"plate.{name}.png")) for name in NAMES]
-    move = (sum(o[0] for o in offsets) / len(offsets), sum(o[1] for o in offsets) / len(offsets))
+    per = TAB_MASTER / TAB_UNITS
+    move = (sum(o[0] for o in offsets) / len(offsets) + trim[0] * per, sum(o[1] for o in offsets) / len(offsets) + trim[1] * per)   # `trim` is in units
     out = {}
     for name in NAMES:
         for suffix in ("", "_hover", "_pressed"):
@@ -669,7 +673,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.report:
                 print("\n".join(measure(args.out)))
         elif args.command == "to-socket":
-            moved, move = to_socket(args.masters)
+            moved, move = to_socket(args.masters, DOME_TRIM)
             args.out.mkdir(parents=True, exist_ok=True)
             for ident, image in moved.items():
                 pngio.write(args.out / f"{ident}.png", image)

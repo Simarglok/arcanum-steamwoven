@@ -24,7 +24,7 @@ from scipy import ndimage as ndi
 TABS = {34: ("char_common_skills", 527.0, 11.0), 35: ("char_tech_skills", 595.0, 11.0), 36: ("char_spells_skills", 663.0, 11.0)}
 SOCKET_SHIFT = (0.5, 0.0)          # the dome's centre minus the art's middle, original units (SteamwovenKitTable.SheetTabRings)
 TAB_UNITS = 39.0
-GLYPH_SHIFT = (-0.46, -0.50)       # units: the glyph's shift from the face's corner (SteamwovenKitTable.SheetTabGlyphShiftX/Y)
+GLYPH_SHIFT = (-0.47, -0.53)       # units: the glyph's shift from the face's corner (SteamwovenKitTable.SheetTabGlyphShiftX/Y)
 RING_UNITS = (55.0, 53.0)
 RING_OPENING = (98.62, 96.41)      # master px in the 198 x 192 ring (SteamwovenKitTable.SheetTabRingOpeningX/Y)
 RING_MASTER = (198, 192)
