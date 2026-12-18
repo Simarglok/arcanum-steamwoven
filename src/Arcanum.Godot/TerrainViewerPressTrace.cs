@@ -16,6 +16,9 @@ public partial class TerrainViewerApp
     // a held button and a release of a released one are dropped (left, right, middle; not the wheel, not automated runs). No time window,
     // so a real click always passes. One array lookup per mouse button event, none per frame. Every node whose own _Input reads mouse buttons
     // asks this too (AreaHotkeyBarView.DuplicateMouseEvent), because Godot runs a child's _Input before the app's; the verdict is per event.
+    // A lost release (focus out, a mode switch) would leave a button "down" and drop the next real press: the state is forgotten then.
+    internal void ResetPressGuard() => _pressDebounce.Reset();
+
     internal bool IsDuplicateMouseEvent(InputEvent input)
     {
         if (AutomatedVisualRun || input is not InputEventMouseButton button) return false;

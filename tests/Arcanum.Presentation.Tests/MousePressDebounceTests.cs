@@ -48,4 +48,25 @@ public sealed class MousePressDebounceTests
         Assert.IsFalse(d.IsDuplicate(Middle, false, 4));
         Assert.IsFalse(d.IsDuplicate(Middle, false, 4), "a passed event stays passed when asked again");
     }
+
+    [TestMethod]
+    public void Reset_forgets_a_held_button_so_a_press_after_a_lost_release_passes()
+    {
+        var d = new MousePressDebounce();
+        Assert.IsFalse(d.IsDuplicate(Left, true, 1));
+        d.Reset();
+        Assert.IsFalse(d.IsDuplicate(Left, true, 2));
+        Assert.IsTrue(d.IsDuplicate(Left, true, 3));
+    }
+
+    [TestMethod]
+    public void Releases_of_left_and_right_are_independent_and_event_id_zero_is_never_cached()
+    {
+        var d = new MousePressDebounce();
+        Assert.IsFalse(d.IsDuplicate(Left, false, 1));
+        Assert.IsFalse(d.IsDuplicate(Right, false, 2));
+        Assert.IsTrue(d.IsDuplicate(Left, false, 3));
+        Assert.IsFalse(d.IsDuplicate(Middle, true, 0));
+        Assert.IsTrue(d.IsDuplicate(Middle, true, 0), "id 0 asks again each time: the state decides");
+    }
 }

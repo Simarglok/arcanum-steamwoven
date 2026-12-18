@@ -18,6 +18,9 @@ public sealed class MousePressDebounce
     private ulong _lastEvent;
     private bool _lastDuplicate;
 
+    /// <summary>Forgets every button's state (window focus lost, leaving the world): a release may have been lost, and an unknown state admits the next event.</summary>
+    public void Reset() { Array.Clear(_down); _lastEvent = 0; }
+
     /// <summary>True when the event repeats the state of its button (a press of a held button, a release of a released one) and must be dropped.</summary>
     /// <param name="button">0 left, 1 right, 2 middle.</param>
     /// <param name="pressed">True for a press, false for a release.</param>
