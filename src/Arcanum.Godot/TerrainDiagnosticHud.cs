@@ -86,6 +86,8 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         _failure.OffsetRight = -16;
         AddChild(_failure);
         GetViewport().SizeChanged += ResizeForViewport;
+        AreaDebugBlock.DiagnosticOpenChanged += YieldToWindow;
+        YieldToWindow(AreaDebugBlock.DiagnosticOpen);
         ResizeForViewport();
     }
 
@@ -158,7 +160,21 @@ public partial class TerrainDiagnosticHud : CanvasLayer
         _panel.OffsetBottom = 16 + _topInset + boundedHeight;
         if (_failure is not null) _failure.OffsetTop = 16 + _topInset;
     }
-    public override void _ExitTree() => GetViewport().SizeChanged -= ResizeForViewport;
+    // ARC-UI-3353: a debug-mode diagnostic window (inventory, barter, service) lies over this panel: the panel (palette button, status lines) is made transparent while it shows, its own state kept; the failure line stays.
+    private void YieldToWindow(bool open)
+    {
+        if (_panel is null) return;
+        _panel.Modulate = open ? new Color(1, 1, 1, 0) : Colors.White;
+        // Unseen means untouchable too: no pointer, no focus on the palette button.
+        _panel.MouseFilter = open ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
+        if (_settings is not null) _settings.FocusMode = open ? Control.FocusModeEnum.None : Control.FocusModeEnum.All;
+    }
+
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= ResizeForViewport;
+        AreaDebugBlock.DiagnosticOpenChanged -= YieldToWindow;
+    }
 
     /// <summary>ARC-DEV-050: the panel is shown (ARC-DEV-052: it starts hidden; <see cref="ShowPanel"/> and
     /// <see cref="TogglePanel"/> show it).</summary>

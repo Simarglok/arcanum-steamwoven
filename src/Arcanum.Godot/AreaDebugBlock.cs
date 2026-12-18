@@ -35,6 +35,37 @@ public partial class AreaDebugBlock : VBoxContainer
     /// <summary>How far down from the screen's top the block reaches where it stands at the top left (the window starts below it); 0 otherwise.</summary>
     internal float TopReserve { get; private set; }
 
+    // ARC-UI-3353: while a debug-mode diagnostic window shows, the test-mode diagnostic panel (palette button, status lines) yields to it: windows and block stand over it, so it would run
+    // through them. Counted per block; the panel hides its layer when the count is above 0 and the event fires only when it changes between 0 and more.
+    private static int _diagnosticOpen;
+    internal static event Action<bool>? DiagnosticOpenChanged;
+    internal static bool DiagnosticOpen => _diagnosticOpen > 0;
+    private bool _diagnosticShown;
+    private void SetDiagnosticShown(bool shown)
+    {
+        if (_diagnosticShown == shown) return;
+        _diagnosticShown = shown;
+        _diagnosticOpen += shown ? 1 : -1;
+        if (shown ? _diagnosticOpen == 1 : _diagnosticOpen == 0) DiagnosticOpenChanged?.Invoke(shown);
+    }
+    public override void _ExitTree() => SetDiagnosticShown(false);
+
+    /// <summary>ARC-UI-3353: places a diagnostic window between <paramref name="top"/> and <paramref name="bottom"/> (the strips and the debug block): the list gives way (it scrolls) and
+    /// the window never runs past <paramref name="bottom"/> while the rest of it fits; it stands at the top (<paramref name="atTop"/>) or centred.</summary>
+    internal static void PlaceDiagnostic(PanelContainer panel, ScrollContainer scroll, float listWanted, float width, float left, float top, float bottom, bool atTop)
+    {
+        const float listLeast = 60, gap = 4;
+        scroll.CustomMinimumSize = new(0, listLeast);
+        panel.Size = new(width, 0);
+        var others = Math.Max(0, panel.GetCombinedMinimumSize().Y - listLeast);
+        var room = Math.Max(1, bottom - top - 2 * gap);
+        scroll.CustomMinimumSize = new(0, Math.Max(listLeast, Math.Min(listWanted, room - others)));
+        panel.Size = new(width, 0);
+        var height = Math.Min(panel.GetCombinedMinimumSize().Y, room);
+        panel.Size = new(width, height);
+        panel.Position = new(left, top + gap + (atTop ? 0 : Math.Max(0, (room - height) / 2)));
+    }
+
     internal static AreaDebugBlock For(Func<AreaDebugNote?> describe, Action toggle)
     {
         var block = new AreaDebugBlock { Name = "DebugBlock", MouseFilter = MouseFilterEnum.Ignore, Visible = false, _describe = describe, _toggle = toggle };
@@ -56,6 +87,7 @@ public partial class AreaDebugBlock : VBoxContainer
     public override void _Process(double delta)
     {
         var note = _describe() is { Diagnostic: true } shown ? shown : null;
+        SetDiagnosticShown(note is not null);
         _key.Text = $"{KeyName}: original look";
         _key.Visible = KeyHint;
         _message.Text = note?.Message ?? string.Empty;
