@@ -187,10 +187,13 @@ public partial class TerrainViewerApp
                 if (map?.TryGetRow(entity, out var own) == true) row = own;
                 else if (placedItems.GetValueOrDefault(entity) is { Origin: { } origin }
                     && _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == origin.RuntimeMap) is { } home && home.TryGetRow(entity, out var taken)) row = taken;
+                // ARC-SCRIPT-4140 (CW9): an item of an NPC of another window (it dropped it, or it lay in its list) has its row among the rows the host added; the shown scene has no body for it,
+                // so it is drawn from that row's art and picked under its own key, whatever map number the other window has.
+                var foreign = row is null && _inventoryHost?.AddedRow(entity) is { } added && (row = added) is not null;
                 // ARC-SCRIPT-1779 (ledger AN10): the ground art a script's change art number wrote for the item (object field 1, kept by the item's identity, so it follows the item from map to map and from holder to ground).
                 var written = session.QueryObjectArt(new SessionMapId(CurrentAreaMap), entity);
                 // A T0 body standing on the item's own cell already draws it, from the new art where a script changed it.
-                if (row is not null && row.Key.RuntimeMap == area.Snapshot.RuntimeMap && overlay.Bodies.TryGetValue(row.Key, out var itemBody)
+                if (!foreign && row is not null && row.Key.RuntimeMap == area.Snapshot.RuntimeMap && overlay.Bodies.TryGetValue(row.Key, out var itemBody)
                     && row.WorldX == ground.Cell.X && row.WorldY == ground.Cell.Y)
                 {
                     if (written is { } newArt && overlay.Visuals.TryGetValue(itemBody.Visual, out var itemVisual) && newArt != itemVisual.RawArt && Frame(newArt, "object-art") is { } newFrame)
@@ -211,7 +214,7 @@ public partial class TerrainViewerApp
                     continue;
                 }
                 if (Frame(art, "ground") is not { } frame) continue;
-                var key = row?.Key is { } rowKey && rowKey.RuntimeMap == area.Snapshot.RuntimeMap ? rowKey : PlacedKey(area.Snapshot.RuntimeMap, entity);
+                var key = !foreign && row?.Key is { } rowKey && rowKey.RuntimeMap == area.Snapshot.RuntimeMap ? rowKey : PlacedKey(area.Snapshot.RuntimeMap, entity);
                 // An item lies flat when its flags say so (OF_FLAT); the hero's kit items carry no map flags and stand upright.
                 var flat = row is not null && Number(row, FlagsSlot) is { } flags && (flags & 0x4) != 0;
                 bodies[key] = AreaScenePlan.Place(area.Plan.Chart, key, frame.Visual, ground.Cell.X, ground.Cell.Y, flat);

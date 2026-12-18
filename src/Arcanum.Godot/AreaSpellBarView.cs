@@ -68,6 +68,14 @@ public partial class AreaSpellBarView : Control
         return rect;
     }
 
+    /// <summary>ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; the press goes, no release is raised, so nothing is activated.</summary>
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMWindowFocusOut || _held is null) return;
+        _held = null;
+        Render();
+    }
+
     private void ButtonInput(Control button, InputEvent input, bool college, int number)
     {
         if (number < 0 || input is not InputEventMouseButton click) return;

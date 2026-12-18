@@ -613,6 +613,13 @@ public sealed class AreaInventoryHost
         return _held.TryGetValue(entity, out var held) ? held.Row : _added.GetValueOrDefault(entity);
     }
 
+    /// <summary>
+    /// ARC-SCRIPT-4140 (ledger CW6, CW9): the row of an NPC of another window of the shown map number that this host added to the session's seed (<see cref="AttachHolderMap"/>,
+    /// <see cref="AttachFallenWindowHolders"/>), or of an item such an NPC lists or dropped; null for any other entity. The shown scene has no body for it, so the viewer draws what lies
+    /// on the ground from this row's art and picks it under its own key.
+    /// </summary>
+    public AreaObjectRecord? AddedRow(string entity) => _added.GetValueOrDefault(entity ?? throw new ArgumentNullException(nameof(entity)));
+
     // ARC-SCRIPT-4121: the rows of the NPCs of another window this host added to the session's seed, and of their items, so their windows name them.
     private readonly Dictionary<string, AreaObjectRecord> _added = new(StringComparer.Ordinal);
 

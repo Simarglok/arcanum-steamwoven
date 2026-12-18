@@ -92,6 +92,14 @@ public partial class AreaMapNoteEntryView : Control
     /// <summary>The strip is the bottom one (origin 0, 441): screen coordinates become the strip's own.</summary>
     private static Vector2 Local(int x, int y) => new(x, y - AreaGameBarLayout.BottomTop);
 
+    /// <summary>ARC-UI-4844 (as ARC-UI-4836): the release never comes after the window loses the focus; the press goes, no release is raised, so nothing is activated.</summary>
+    public override void _Notification(int what)
+    {
+        if (what != NotificationWMWindowFocusOut || _held is null) return;
+        _held = null;
+        Render();
+    }
+
     private void ButtonInput(Control rect, InputEvent input, bool marker, int index)
     {
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } click) return;
