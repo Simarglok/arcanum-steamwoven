@@ -500,7 +500,7 @@ class CutOutTest(unittest.TestCase):
         self.block(sheet, 100, 200, 700, 800, (30, 5, 0))
         with tempfile.TemporaryDirectory() as tmp:
             self.frames(Path(tmp), b, lambda state: self.block(flat_frame(18, 22, (170, 150, 110)), 2, 3, 16, 20, (120, 85, 30) if state == "idle" else (30, 5, 0)))
-            parts = sk.ink_parts(Path(tmp), sheet, b, None)
+            parts = sk.ink_parts(Path(tmp), sheet, b, None, shifts={b.name: {"idle": (0.0, 0.0), "hot": (0.0, 0.0)}})  # the same shift: the growth alone (the shifts have their own test)
         idle, pressed = parts[f"plate.{b.name}"], parts[f"plate.{b.name}_pressed"]
         self.assertEqual(pressed.data, parts[f"plate.{b.name}_hover"].data)
         self.assertTrue(all(p >= i for i, p in zip(idle.data[3::4], pressed.data[3::4])), "the hot ink covers the rest ink (ARC-UI-4386)")

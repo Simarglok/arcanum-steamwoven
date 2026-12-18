@@ -520,7 +520,7 @@ INK_HOT_GAIN = 1.25
 # pixel offsets with a parabolic refinement, idle, hover and pressed, at 2560 x 1440, 1920 x 1080 and 1024 x 768. The box-placed ink stood 0.8 to 0.9 above (left) and 0.33 left of and 0.2 above (right) the original's; after the shift the residuals are 0.1 and under
 # for the left arrow and 0.2 and under for the right one (the fit's noise between states is 0.1). The left arrow's tip touches the canvas edge, so its x stays.
 INK_MOVE_LOSS = 0.02    # the share of the ink a shift may push past the canvas edge: the arrows' ink reaches the art's box edge, as the original's does
-INK_SHIFT = {"schm_larrow": {"idle": (0.076, 0.899), "hot": (0.071, 0.823)}, "schm_rarrow": {"idle": (0.524, 0.045), "hot": (0.404, 0.152)}}
+INK_SHIFT = {"schm_larrow": {"idle": (0.0, 1.07), "hot": (0.081, 0.853)}, "schm_rarrow": {"idle": (0.524, 0.108), "hot": (0.484, 0.139)}}
 
 
 def cells_box(frame: Image, keep) -> tuple[int, int, int, int]:
