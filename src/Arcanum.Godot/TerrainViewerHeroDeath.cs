@@ -46,10 +46,10 @@ public partial class TerrainViewerApp
     private AreaDialogBoxArt? _dialogBoxArt;
     private string? _dialogBoxModule;
 
-    /// <summary>The death screen covers the game: it owns the input and the world stands still under it.</summary>
     /// <summary>ARC-UI-4793: the last time the screen's fade was still running when its stage ended (null: never); the death smoke fails on it.</summary>
     private protected string? HeroDeathFadeSnap;
 
+    /// <summary>The death screen covers the game: it owns the input and the world stands still under it.</summary>
     private protected bool HeroDeathCovering => _heroDeath.Covering;
 
     /// <summary>Per frame: follows the session's hero and moves the death on by the frame's real time.</summary>

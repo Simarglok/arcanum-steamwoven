@@ -129,6 +129,7 @@ public partial class ViewerToolsApp
             Require(!ReferenceEquals(game, loaded) && loaded.QueryHeroLife()?.Status.IsDead == false && !MainMenuOpen && !_heroDeathPanel.IsOpen && !WorldModal
                 && _readyMapName == start, "the save loaded with its living hero and play goes on: " + _quickSaveStatus);
 
+            Require(HeroDeathFadeSnap is null, "the screen's fade and the death's timer agreed to the end: " + HeroDeathFadeSnap);
             GD.Print("ARC-UI-026 native-smoke death PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Start = start, Waited = waited, Slides = slides.Detail, Slide = slide!.Image, slide.Voice, VoiceStarted = voice, Box = _dialogBoxContent?.Detail,
                 LoadedSave = saved, Revision = _areaSession!.Version.Revision }));
