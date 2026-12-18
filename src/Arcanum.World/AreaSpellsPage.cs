@@ -24,6 +24,8 @@ public sealed record AreaSpellDataLoad(AreaSpellDataStatus Status, SpellData? Da
     /// <summary>ARC-RENDER-1990: the weapon eye-candy list (<c>rules\WeaponEyeCandy.mes</c>, the same init 0x421B00), the table of a weapon's own hit effect (0x4377C0); null when the file does not read (no weapon then has an effect of its own).</summary>
     public SpellEyeCandyTable? WeaponEyeCandy { get; init; }
     public string? WeaponEyeCandyDetail { get; init; }
+    /// <summary>ARC-RENDER-4881: the trap eye-candy list (<c>rules\TrapEyeCandy.mes</c>, the trap module's init 0x4BBD00), the table of a spotted trapped object's eye candy (<see cref="Arcanum.Simulation.Traps.TrapRules.SpottedEyeCandyEntry"/>).</summary>
+    public SpellEyeCandyTable? TrapEyeCandy { get; init; }
 }
 
 /// <summary>How a rank of the shown college looks: known (full colour), the next to learn, or above it (greyed).</summary>
@@ -100,6 +102,8 @@ public static class AreaSpellsPage
         var animEyeCandy = SpellEyeCandyTable.OpenAnim(stack);
         // ARC-RENDER-1990: and rules\WeaponEyeCandy.mes, the list of a weapon's own effects (the same init).
         var weaponEyeCandy = SpellEyeCandyTable.OpenWeapon(stack);
+        // ARC-RENDER-4881: and rules\TrapEyeCandy.mes, the trap module's list.
+        var trapEyeCandy = SpellEyeCandyTable.OpenTrap(stack);
         return new(AreaSpellDataStatus.Ready, loaded.Data, "spell data loaded")
         {
             EyeCandy = eyeCandy.Table,
@@ -108,6 +112,7 @@ public static class AreaSpellsPage
             AnimEyeCandy = animEyeCandy.Table,
             AnimEyeCandyDetail = animEyeCandy.Table is { } anim ? $"anim eye candy {anim.Entries.Count} entries" : $"anim eye candy {animEyeCandy.Status} {animEyeCandy.Refusal}",
             WeaponEyeCandy = weaponEyeCandy.Table,
+            TrapEyeCandy = trapEyeCandy.Table,
             WeaponEyeCandyDetail = weaponEyeCandy.Table is { } weapon ? $"weapon eye candy {weapon.Entries.Count} entries" : $"weapon eye candy {weaponEyeCandy.Status} {weaponEyeCandy.Refusal}",
             ScriptEyeCandyDetail = scriptEyeCandy.Table is { } script ? $"script eye candy {script.Entries.Count} entries" : $"script eye candy {scriptEyeCandy.Status} {scriptEyeCandy.Refusal}",
         };

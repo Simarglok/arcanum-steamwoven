@@ -418,6 +418,21 @@ class SoloKindTests(unittest.TestCase):
             path.unlink()
             os.close(fd)
 
+    def test_a_rewrite_never_shrinks_the_ticket_file(self) -> None:
+        # ARC-DEV-3449: a lock-free reader (the menu-bar app) must never see a cut or short file
+        fd, path, mine = run_queue._enqueue("solo", "m", ["true"], run_queue.NORMAL, 60.0, 180.0)
+        try:
+            before = path.stat().st_size
+            run_queue._write(fd, {**mine, "kind": "window", "lane": run_queue.SHORT})
+            self.assertGreaterEqual(path.stat().st_size, before)
+            self.assertEqual(json.loads(path.read_text())["lane"], run_queue.SHORT)
+            run_queue._write(fd, mine)
+            self.assertGreaterEqual(path.stat().st_size, before)
+            self.assertEqual(json.loads(path.read_text())["kind"], "export")
+        finally:
+            path.unlink()
+            os.close(fd)
+
     def test_it_covers_every_nested_run(self) -> None:
         fd, path, mine = run_queue._enqueue("solo", "m", ["true"], run_queue.NORMAL, 60.0, 180.0)
         try:

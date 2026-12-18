@@ -183,6 +183,17 @@ public sealed class SpellEyeCandyTableTests
     }
 
     [TestMethod]
+    public void The_trap_list_has_three_entries_per_group_and_a_group_every_ten_messages()
+    {
+        // ARC-RENDER-4881: the trap module's list (0x4BBD00): entry 3g + k is message 10g + k, so a script's spotted entry 3 * (script - 30000) + 2 is message 10 * (script - 30000) + 2.
+        var read = SpellEyeCandyTable.Read(Mes("{0}{Art: 3}\n{1}{Art: 4}\n{2}{Art: 5, Flags: overlay_f | animates}\n{10}{Art: 6}\n{12}{Art: 7, Flags: overlay_f | animates}\n"), AllLoad, EyeCandyListShape.Trap);
+        Assert.AreEqual(SpellDataStatus.Read, read.Status);
+        Assert.AreEqual(5, EyeCandyArt.Number(read.Table!.At(2).Art!.Value), "entry 2 of group 0");
+        Assert.AreEqual(7, EyeCandyArt.Number(read.Table.At(5).Art!.Value), "entry 5 = message 12 = the spotted entry of script 30001");
+        Assert.AreEqual(6, EyeCandyArt.Number(read.Table.At(3).Art!.Value));
+    }
+
+    [TestMethod]
     public void The_script_list_has_one_entry_per_message_in_a_row_and_names_its_own_file_in_a_refusal()
     {
         // ARC-SCRIPT-1592: entry n of rules\ScriptEyeCandy.mes is message n (the loader's defaults, 0x4CDB30: one entry per group, stride 1) up to the first missing message; a script's play action names that number.

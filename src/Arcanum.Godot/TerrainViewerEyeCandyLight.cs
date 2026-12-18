@@ -55,7 +55,12 @@ public partial class TerrainViewerApp
                     var (cx, cy, ox, oy) = AreaCritterLights.Stand(baseX, baseY, 0, 0, pose);
                     stood = AreaEyeCandyLights.ToLight(lit, cx, cy, ox, oy, row.Key);
                 }
-                else if (EyeCandyCell(session, lit.Owner) is { } live) stood = AreaEyeCandyLights.ToLight(lit, live.X, live.Y, 0, 0, row.Key);
+                else if (EyeCandyCell(session, lit.Owner) is { } live)
+                {
+                    // ARC-RENDER-4881 (EC9 for map rows): the light sits at the row's art offsets like the art.
+                    var (lightX, lightY) = EyeCandyObjectOffset(lit.Owner, live) ?? (0, 0);
+                    stood = AreaEyeCandyLights.ToLight(lit, live.X, live.Y, lightX, lightY, row.Key);
+                }
             }
             else if (EyeCandyCell(session, lit.Owner) is { } made) stood = AreaEyeCandyLights.ToLight(lit, made.X, made.Y, 0, 0, null);
             if (stood is not { } light || !near(light.X, light.Y, light.OffsetX, light.OffsetY)) continue;
