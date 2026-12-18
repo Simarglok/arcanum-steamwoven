@@ -38,6 +38,34 @@ public sealed class HeroStatContextTests
     }
 
     [TestMethod]
+    public void The_water_tile_and_the_light_below_128_reach_the_context_and_the_light_is_read_only_for_background_68()
+    {
+        // ARC-SKILLS-4006 (ledger BG6): 67 reads the water flag of the ground, 68 the light level at the hero (dark below 128).
+        using var water = Owner(67);
+        water.HeroGround = () => new(0, false, false, true);
+        Assert.IsTrue(water.HeroStatContext().WaterTile);
+        Assert.AreEqual(10, Stat(water, CharacterStat.Strength, new(0)) + 2, "the plain context changes nothing: 8 + 2");
+        Assert.AreEqual(Stat(water, CharacterStat.Strength, new(0)) + 2, Stat(water, CharacterStat.Strength, water.HeroStatContext()), "on water strength rises by 2");
+
+        var reads = 0;
+        using var dark = Owner(68);
+        dark.HeroLight = () => { reads++; return 127; };
+        Assert.IsTrue(dark.HeroStatContext().DarkLight);
+        dark.HeroLight = () => { reads++; return 128; };
+        Assert.IsFalse(dark.HeroStatContext().DarkLight, "128 is not dark");
+        Assert.AreEqual(2, reads);
+
+        foreach (var background in new[] { 0, 62, 66, 67 })
+        {
+            using var other = Owner(background);
+            other.HeroLight = () => { reads++; return 0; };
+            Assert.IsFalse(other.HeroStatContext().DarkLight);
+        }
+        Assert.AreEqual(2, reads, "no other background asks for the light");
+        Assert.IsFalse(Owner(68).HeroStatContext().DarkLight, "no light source: full light");
+    }
+
+    [TestMethod]
     public void The_sector_adjustment_moves_aptitude_and_the_mage_backgrounds_move_magick_points_by_four()
     {
         using var plain = Owner();

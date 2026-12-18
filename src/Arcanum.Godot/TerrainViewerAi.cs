@@ -359,6 +359,9 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-MAGIC-031: hands the shown session the ground under the hero (<see cref="GameSessionOwner.HeroGround"/>: the sector's aptitude adjustment and the tile facts the mage backgrounds read) from the shown
     /// area's snapshot, the hero's committed cell and the module's tile-name table; called wherever the viewer takes a session, with <see cref="AttachAreaDyingScript"/>.</summary>
+    private (GameSessionOwner?, int, int, Arcanum.Data.Lighting.CarriedLightSize, long) _heroLightKey;
+    private int _heroLightLevel;
+
     private void AttachAreaHeroGround()
     {
         if (_areaSession is not { } session) return;
@@ -367,6 +370,15 @@ public partial class TerrainViewerApp
         var ground = new AreaHeroGround(() => _readyArea is { } area && area.Snapshot.RuntimeMap == session.QueryActor().Map.RuntimeMap ? area.Snapshot : null,
             () => _worldActor.Session is AreaGridSession grid ? (grid.Chart, grid.State.CommittedCell) : null, () => CueContent().Tiles);
         session.HeroGround = ground.Read;
+        // ARC-SKILLS-4006: the light at the hero's cell, asked only for a hero with background 68, when its stats are read. The edge scroll reads the stats at every step, so the answer is kept
+        // per hero cell, carried-light size and half second of game time (the ambient follows the hour, the lights are posed by time) and recomputed only when one of them changes.
+        session.HeroLight = () =>
+        {
+            if (_worldActor.Session is not AreaGridSession grid || AreaHeroGround.WorldCell(grid.Chart, grid.State.CommittedCell) is not { } at) return Arcanum.Simulation.Combat.AttackRules.MaxLightLevel;
+            var key = (session, at.X, at.Y, HeroCarriedSize(), session.QueryClockSnapshot().GameTimestampMs / 500);
+            if (_heroLightKey != key) { _heroLightKey = key; _heroLightLevel = AreaCellLightLevel(at.X, at.Y); }
+            return _heroLightLevel;
+        };
     }
 
     /// <summary>ARC-DEV-312: hands the shown session the dying-script question (<see cref="GameSessionOwner.DyingScript"/>); called wherever the viewer takes a session (created, carried over a map change, loaded).</summary>

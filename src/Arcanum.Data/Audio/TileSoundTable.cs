@@ -38,6 +38,9 @@ public sealed class TileSoundTable
     /// <c>b</c> 1, <c>s</c> 2, <c>f</c> 5, <c>i</c> 8 and <c>p</c> 0x20; no other consumer is modelled yet.</summary>
     public const int NatureFlag = 0x10;
 
+    /// <summary>ARC-SKILLS-4006: the name flag the Water background (67) reads under the critter (0x4EBB30: the flag word masked with 0x2).</summary>
+    public const int WaterFlag = 0x2;
+
     private readonly int[][] _classes;
     private readonly int[][] _flags;
 
@@ -111,6 +114,10 @@ public sealed class TileSoundTable
     [OriginalFunction(0x4EBBA0, OriginalFunctionScope.Partial)]
     public (bool Outdoor, bool Nature) MageGround(uint? tileArt) =>
         tileArt is not { } art || art == uint.MaxValue ? (false, false) : (IsOutdoor(art), ((NameFlags(art) ?? 0) & NatureFlag) != 0);
+
+    /// <summary>ARC-SKILLS-4006: whether the tile's name carries <see cref="WaterFlag"/> (0x4EBB30); false for a null art id, art id -1 and a position beyond its category.</summary>
+    [OriginalFunction(0x4EBB30, OriginalFunctionScope.Partial)]
+    public bool IsWater(uint? tileArt) => tileArt is { } art && art != uint.MaxValue && ((NameFlags(art) ?? 0) & WaterFlag) != 0;
 
     /// <summary>Whether a tile slot's art id is outdoor: a tile (type 0) by bit 8, a facade (type 11) by bit 25, any other art
     /// type not (0x5038C0).</summary>
