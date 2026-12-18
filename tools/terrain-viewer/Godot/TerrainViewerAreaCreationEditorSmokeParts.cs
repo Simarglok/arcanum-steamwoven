@@ -80,7 +80,7 @@ public partial class ViewerToolsApp
             require(noteImage.SavePng(System.IO.Path.ChangeExtension(noteCapture, null) + "-note.png") == Error.Ok, "the note capture saved to " + noteCapture);
         }
         // ARC-UI-3120: a hover is dropped for 3 s after the refusal (0x552770); then the pointer on the alignment gauge (region 102) writes its charedit.mes text (type 6, icon 444), on Accept the
-        // button's hint (MainMenu.mes 6999, a new line, 7003), and leaving the buttons or the gauge shows the scroll position's entry again (ML7); the type-12 stat text carries no cost.
+        // button's hint (MainMenu.mes 6999, a new line, 7003), and leaving the buttons or the gauge blanks the window, the history staying (ML10); the type-12 stat text carries no cost.
         // ARC-DEV-3858: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer), so each motion and what it lights and
         // writes have no frame between them; a capture's frames come after the checks, with the pointer brought on again.
         void Motion(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
@@ -116,7 +116,13 @@ public partial class ViewerToolsApp
             $"the pointer on Accept writes its hint: '{messageLog.Shown?.Title}' (expected '{hintTitle}' + '{hintBody}')");
         var leaveAt = art.PointForSelfTest(400, 5);
         Motion(leaveAt);
-        require(messageLog.Shown is { Kind: AreaMessageKind.Message }, $"leaving the button shows the stored entry again: {messageLog.Shown?.Kind}");
+        require(messageLog.Shown is null && messageView.ShownTextForSelfTest().Length == 0 && messageLog.Viewed is { Kind: AreaMessageKind.Message }, $"leaving the button blanks the window and keeps the history: {messageLog.Shown?.Kind} viewed={messageLog.Viewed?.Kind}");
+        if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } leaveCapture)
+        {
+            await Frames(2);
+            using var leaveImage = GetViewport().GetTexture().GetImage();
+            require(leaveImage.SavePng(System.IO.Path.ChangeExtension(leaveCapture, null) + "-leave.png") == Error.Ok, "the window after the leave capture saved");
+        }
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } hintCapture)
         {
             EnterAccept();

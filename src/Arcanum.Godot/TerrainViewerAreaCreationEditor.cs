@@ -102,12 +102,12 @@ public partial class TerrainViewerApp
         panel.RenderMessageWindow();
     }
 
-    /// <summary>ARC-UI-3120: a hover text or entry written to the menu's message window; null: the pointer left it (Steamwoven shows the scroll position's entry again, ML7).</summary>
+    /// <summary>ARC-UI-3120: a hover text or entry written to the menu's message window; null: the pointer left the button, so the text area goes black and the history stays (ARC-UI-3155, ML10).</summary>
     private void MenuHover(AreaMessageEntry? entry)
     {
         if (entry is not null) { MenuPost(entry, "menu hover"); return; }
         if (_mainMenuPanel is not { MessageWindowShownForSelfTest: true } panel) return;
-        panel.MessageLog.ClearHover();
+        panel.MessageLog.Blank();
         panel.RenderMessageWindow();
     }
 
