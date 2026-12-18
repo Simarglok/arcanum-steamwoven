@@ -18,14 +18,20 @@ public sealed class DatArchive : IDisposable
     private readonly object _readGate = new();
     private bool _disposed;
 
-    private DatArchive(Stream stream, bool ownsStream, DatReaderOptions options, DatFooter footer, List<DatEntry> entries)
+    private readonly DatDirectory _directory;
+
+    private DatArchive(Stream stream, bool ownsStream, DatReaderOptions options, DatDirectory directory)
     {
         _stream = stream;
         _ownsStream = ownsStream;
         _options = options;
-        Footer = footer;
-        Entries = entries.AsReadOnly();
+        _directory = directory;
+        Footer = directory.Footer;
+        Entries = directory.Entries;
     }
+
+    /// <summary>The parsed directory this archive reads through; archives opened from the same unchanged file may share it (ARC-WORLD-3459).</summary>
+    internal DatDirectory Directory => _directory;
 
     public DatFooter Footer { get; }
     public IReadOnlyList<DatEntry> Entries { get; }
@@ -36,13 +42,39 @@ public sealed class DatArchive : IDisposable
         var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
-            return OpenCore(stream, true, options ?? new DatReaderOptions());
+            return OpenCore(stream, true, options ?? new DatReaderOptions(), null);
         }
         catch
         {
             stream.Dispose();
             throw;
         }
+    }
+
+    /// <summary>ARC-WORLD-3459: opens a file like <see cref="Open(string, DatReaderOptions?)"/>, but a file whose length and last write time
+    /// are the ones of an earlier shared open (same limits) reuses that open's parsed directory instead of parsing the index again; the
+    /// entries are immutable and the payload is still read from this archive's own handle. A changed file is parsed afresh.</summary>
+    public static DatArchive OpenShared(string path, DatReaderOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        options ??= new DatReaderOptions();
+        var info = new FileInfo(path);
+        var key = DatDirectory.Key(Path.GetFullPath(path), info.Length, info.LastWriteTimeUtc.Ticks, options);
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        try { return OpenCore(stream, true, options, DatDirectory.Shared(key)); }
+        catch { stream.Dispose(); throw; }
+    }
+
+    /// <summary>The same for a stream whose whole content the caller has authenticated: <paramref name="contentKey"/> names that content
+    /// (for instance its SHA-256 and role), and the limits are part of the key.</summary>
+    internal static DatArchive OpenKnown(Stream stream, DatReaderOptions options, bool leaveOpen, string contentKey)
+    {
+        try
+        {
+            if (!stream.CanRead || !stream.CanSeek) throw new ArgumentException("The DAT stream must be readable and seekable.", nameof(stream));
+            return OpenCore(stream, !leaveOpen, options, DatDirectory.Shared(DatDirectory.Key(contentKey, stream.Length, 0, options)));
+        }
+        catch { if (!leaveOpen) stream.Dispose(); throw; }
     }
 
     public static DatArchive Open(Stream stream, DatReaderOptions? options = null, bool leaveOpen = false)
@@ -54,7 +86,7 @@ public sealed class DatArchive : IDisposable
             {
                 throw new ArgumentException("The DAT stream must be readable and seekable.", nameof(stream));
             }
-            return OpenCore(stream, !leaveOpen, options ?? new DatReaderOptions());
+            return OpenCore(stream, !leaveOpen, options ?? new DatReaderOptions(), null);
         }
         catch
         {
@@ -78,7 +110,7 @@ public sealed class DatArchive : IDisposable
             token.ThrowIfCancellationRequested();
             ThrowIfDisposed();
             ArgumentNullException.ThrowIfNull(entry);
-            if (!ReferenceEquals(entry.Owner, this))
+            if (!ReferenceEquals(entry.Owner, _directory))
             {
                 throw new ArgumentException("The entry belongs to a different archive.", nameof(entry));
             }
@@ -136,9 +168,18 @@ public sealed class DatArchive : IDisposable
         }
     }
 
-    private static DatArchive OpenCore(Stream stream, bool ownsStream, DatReaderOptions options)
+    // A shared slot holds the directory once some open has parsed it; a later open of the same file takes it without reading the index.
+    private static DatArchive OpenCore(Stream stream, bool ownsStream, DatReaderOptions options, DatDirectory.Slot? slot)
     {
         options.Validate();
+        if (slot?.Directory is { } known && known.FileLength == stream.Length) return new(stream, ownsStream, options, known);
+        var directory = ParseDirectory(stream, options);
+        if (slot is not null) slot.Directory = directory;
+        return new(stream, ownsStream, options, directory);
+    }
+
+    private static DatDirectory ParseDirectory(Stream stream, DatReaderOptions options)
+    {
         var fileLength = stream.Length;
         if (fileLength < FooterSize)
         {
@@ -241,12 +282,12 @@ public sealed class DatArchive : IDisposable
             throw new DatFormatException("DAT index has trailing bytes.");
         }
 
-        var archive = new DatArchive(stream, ownsStream, options, footer, entries);
+        var directory = new DatDirectory(footer, entries.AsReadOnly(), fileLength);
         foreach (var entry in entries)
         {
-            entry.Owner = archive;
+            entry.Owner = directory;
         }
-        return archive;
+        return directory;
     }
 
     // ARC-DEV-383: one inflater per archive, reset for each entry. A new Inflater allocates its 32 KiB window and code tables (about 90 KiB

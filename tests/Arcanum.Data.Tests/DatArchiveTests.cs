@@ -14,6 +14,31 @@ namespace Arcanum.Data.Tests;
 public sealed class DatArchiveTests
 {
     [TestMethod]
+    public void OpenShared_reuses_the_directory_of_an_unchanged_file_and_parses_a_changed_one_afresh()
+    {
+        // ARC-WORLD-3459: two opens of the same unchanged file share the parsed entries; each archive still reads through its own handle.
+        var path = Path.Combine(Path.GetTempPath(), "arc3459-" + Guid.NewGuid().ToString("N") + ".dat");
+        try
+        {
+            File.WriteAllBytes(path, Fixture.Create((new byte[] { (byte)'A', 0 }, 1u, 1u, new byte[] { 7 }, new byte[] { 1, 2, 3, 4 })));
+            using var first = DatArchive.OpenShared(path);
+            using var second = DatArchive.OpenShared(path);
+            Assert.AreSame(first.Directory, second.Directory);
+            Assert.AreSame(first.Entries[0], second.Entries[0]);
+            CollectionAssert.AreEqual(first.ReadEntry(first.Entries[0]), second.ReadEntry(second.Entries[0]));
+            second.Dispose();
+            CollectionAssert.AreEqual(new byte[] { 7 }, first.ReadEntry(first.Entries[0]));
+            // A different file at the same path (another length) is parsed again.
+            File.WriteAllBytes(path, Fixture.Create((new byte[] { (byte)'A', 0 }, 1u, 1u, new byte[] { 7 }, new byte[] { 1, 2, 3, 4 }),
+                (new byte[] { (byte)'B', 0 }, 1u, 1u, new byte[] { 8 }, new byte[] { 5, 6, 7, 8 })));
+            using var changed = DatArchive.OpenShared(path);
+            Assert.AreNotSame(first.Directory, changed.Directory);
+            Assert.AreEqual(2, changed.Entries.Count);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [TestMethod]
     public void Open_preserves_order_duplicates_and_raw_metadata()
     {
         var archiveBytes = Fixture.Create(

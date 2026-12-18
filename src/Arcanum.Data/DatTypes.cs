@@ -68,7 +68,7 @@ public sealed class DatFooter
 
 public sealed class DatEntry
 {
-    internal DatEntry(DatArchive? owner, int ordinal, byte[] rawNameBytes, byte[] opaqueBytes, uint flags, uint declaredOutputSize, uint storedSize, uint offset)
+    internal DatEntry(DatDirectory? owner, int ordinal, byte[] rawNameBytes, byte[] opaqueBytes, uint flags, uint declaredOutputSize, uint storedSize, uint offset)
     {
         Owner = owner;
         Ordinal = ordinal;
@@ -80,7 +80,7 @@ public sealed class DatEntry
         Offset = offset;
     }
 
-    internal DatArchive? Owner { get; set; }
+    internal DatDirectory? Owner { get; set; }
     public int Ordinal { get; }
     public IReadOnlyList<byte> RawNameBytes { get; }
     public IReadOnlyList<byte> OpaqueBytes { get; }
@@ -88,4 +88,37 @@ public sealed class DatEntry
     public uint DeclaredOutputSize { get; }
     public uint StoredSize { get; }
     public uint Offset { get; }
+}
+
+/// <summary>The parsed index of one archive file: immutable entries shared by every <see cref="DatArchive"/> opened from the same unchanged
+/// file through <see cref="DatArchive.OpenShared"/> (ARC-WORLD-3459). A bounded process-wide table keeps the latest directories; what
+/// callers derive from a directory (name indexes, entry identities) hangs on <see cref="Derived"/> and goes with it.</summary>
+internal sealed class DatDirectory
+{
+    internal sealed class Slot { public volatile DatDirectory? Directory; }
+    private const int MaxShared = 16;
+    private static readonly object Gate = new();
+    private static readonly Dictionary<string, Slot> Slots = [];
+    private static readonly Queue<string> Order = new();
+
+    internal DatDirectory(DatFooter footer, IReadOnlyList<DatEntry> entries, long fileLength) { Footer = footer; Entries = entries; FileLength = fileLength; }
+    public DatFooter Footer { get; }
+    public IReadOnlyList<DatEntry> Entries { get; }
+    public long FileLength { get; }
+    /// <summary>Values other layers derived from this directory, by their own key.</summary>
+    internal System.Collections.Concurrent.ConcurrentDictionary<object, object> Derived { get; } = new();
+
+    internal static string Key(string content, long length, long stamp, DatReaderOptions o) =>
+        $"{content}|{length}|{stamp}|{o.MaxArchiveBytes}/{o.MaxIndexBytes}/{o.MaxEntryCount}/{o.MaxNameBytes}/{o.MaxTotalNameBytes}/{o.MaxStoredEntryBytes}/{o.MaxDecodedEntryBytes}";
+
+    internal static Slot Shared(string key)
+    {
+        lock (Gate)
+        {
+            if (Slots.TryGetValue(key, out var slot)) return slot;
+            if (Order.Count >= MaxShared) Slots.Remove(Order.Dequeue());
+            Slots[key] = slot = new(); Order.Enqueue(key);
+            return slot;
+        }
+    }
 }
