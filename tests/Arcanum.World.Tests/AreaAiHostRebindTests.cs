@@ -292,6 +292,16 @@ public sealed class AreaAiHostRebindTests
     }
 
     [TestMethod]
+    public void A_companion_that_leaves_the_group_with_no_row_in_the_scene_keeps_its_own_row()
+    {
+        using var f = Open(standpointA: (40, 40));
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcB(f)]) with { Followers = new Group(NpcA(f)) });
+        CollectionAssert.AreEqual(new[] { f.A }, host.RunCompanions.ToArray());
+        Assert.AreEqual(1, host.Regroup(f.Scene(0, Sector(0, 0), [NpcB(f)])));
+        CollectionAssert.AreEquivalent(new[] { f.A, f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
+    }
+
+    [TestMethod]
     public void A_host_serves_one_map()
     {
         using var f = Open();

@@ -42,12 +42,13 @@ public sealed partial class AreaAiHost
             if (_npcs.Remove(entity)) { EndHeldFidget(entity, GoalInterruptRules.MaxLevel); _inserted.Remove(entity); }
             _npcLeaders.Remove(entity); _ledOutRows.Remove(entity); Movers.Remove(entity);
         }
-        var left = _followers.Keys.Where(e => !followers.ContainsKey(e)).ToArray();
+        var left = _followers.Where(f => !followers.ContainsKey(f.Key)).ToArray();
         _followers.Clear();
         foreach (var (entity, npc) in followers) _followers[entity] = npc;
         _led.RemoveWhere(entity => !_followers.ContainsKey(entity));
-        foreach (var entity in left)
-            if (now.Npcs.FirstOrDefault(n => n.Entity == entity) is { } row && !_ledOut.Contains(entity) && !now.LedOut.Contains(entity) && _npcs.TryAdd(entity, row)) back.Add(entity);
+        // A leaver outside the scene's window keeps the row it had as a follower.
+        foreach (var (entity, held) in left)
+            if (!now.LedOut.Contains(entity) && _npcs.TryAdd(entity, now.Npcs.FirstOrDefault(n => n.Entity == entity) ?? held)) back.Add(entity);
         RosterChanged();
         back.UnionWith(TakeLedOut(now.Npcs, now.LedOut));
         _scene = _scene with { LedOut = now.LedOut, Followers = now.Followers };

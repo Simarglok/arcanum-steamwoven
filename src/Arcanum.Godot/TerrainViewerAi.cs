@@ -111,12 +111,13 @@ public partial class TerrainViewerApp
                     var back = regrouped ? kept.Regroup(now) : kept.Reroster(now.Npcs, now.LedOut);
                     _pcOverlay = null; _aiLineOfFire = null;
                     var asked = back > 0 ? kept.ScheduleTicks() : 0;
-                    GD.Print($"ARC-COMBAT-4127 ai-host reroster map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} led-out={now.LedOut.Count} back={back} ticks-refused={asked}");
+                    GD.Print($"{(regrouped ? "ARC-COMBAT-4135 ai-host regroup" : "ARC-COMBAT-4127 ai-host reroster")} map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} led-out={now.LedOut.Count} back={back} ticks-refused={asked}");
                 }
                 SyncCreatedCritters(session, kept); return kept;
             }
             // ARC-DEV-119: the map's window moved; the host goes on over the scene the new window gives.
             var rebound = BuildAiScene(session, area, grid, map, combat, companions, ledOut, () => _aiHost);
+            if (groupNow != _aiHostGroup) kept.Regroup(rebound); // ARC-COMBAT-4135: the joiner's mover and rows go before the window's scene
             _aiSlot.Rebound(rebound, area);
             _aiHostLedOut = ledOutNow; _aiHostGroup = groupNow; _pcOverlay = null; _aiLineOfFire = null;
             if (windowed) StartSectorChart(session, CurrentAreaMap, area, grid);
