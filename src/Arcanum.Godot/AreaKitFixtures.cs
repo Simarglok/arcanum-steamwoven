@@ -30,6 +30,17 @@ internal static class AreaKitFixtures
 
     internal static readonly Dictionary<string, Rect2> DrawnAt = [];
 
+    /// <summary>ARC-UI-4716: every place a part drawn more than once was laid. Distinct places only, so it stays small in play.</summary>
+    internal static readonly Dictionary<string, HashSet<Rect2>> DrawnPlaces = [];
+
+    private static void Keep(string id, Rect2 place)
+    {
+        Drawn.Add(id);
+        DrawnAt[id] = place;
+        if (!DrawnPlaces.TryGetValue(id, out var places)) DrawnPlaces[id] = places = [];
+        places.Add(place);
+    }
+
     internal static bool Has(string id) => Held.ContainsKey(id) || HeldMenu.ContainsKey(id);
 
     /// <summary>ARC-UI-4230: a layer of the window (not drawn by <see cref="Draw"/>) laid the part <paramref name="id"/>; the self-test counts it as drawn.</summary>
@@ -68,8 +79,7 @@ internal static class AreaKitFixtures
         if (canvas.Material is CanvasItemMaterial { BlendMode: CanvasItemMaterial.BlendModeEnum.PremultAlpha }) texture = Premultiplied(id, texture);
         canvas.DrawTextureRect(texture, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), false);
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), id);
-        Drawn.Add(id);
-        DrawnAt[id] = new Rect2(x, y, units.Width, units.Height);
+        Keep(id, new Rect2(x, y, units.Width, units.Height));
         return true;
     }
 
@@ -81,8 +91,7 @@ internal static class AreaKitFixtures
             canvas.DrawTextureRect(texture, new Rect2(pixel, y * scale, 1, units.Height * scale), false, new Color(1, 1, 1, cover));
         var place = new Rect2(x, y, units.Width, units.Height);
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), id);
-        Drawn.Add(id);
-        DrawnAt[id] = place;
+        Keep(id, place);
         return true;
     }
 

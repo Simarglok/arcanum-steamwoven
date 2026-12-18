@@ -168,14 +168,17 @@ public static class AreaMapChange
         host.FlushHomecomings();
         if (owner.ChangeOfPlaceInProgress || owner.QueryChangeOfPlace() is not { IsPlayerCharacter: false } request) return new(NpcChangeKind.Idle, null, false, null, null);
         // ARC-SCRIPT-4225: whether the mover is a companion body of the shown group (a disbanded one that a script teleports): its departure is the group's, and the group is bound again after it.
-        var body = live.Group?.Companions.Any(c => c.Entity == request.Entity) == true;
+        // ARC-SCRIPT-4281: the followers a script's teleport takes along are read before the run (the move list's own).
+        var followers = request.Caller == ChangeOfPlaceCaller.Script ? host.ScriptFollowerTree(request.Entity) : [];
+        var body = live.Group?.Companions.Any(c => c.Entity == request.Entity || followers.Contains(c.Entity)) == true;
         var run = owner.ProcessChangeOfPlace(new HomecomingHost(live, listed));
         log(run);
         if (run.Status != ChangeOfPlaceRunStatus.Completed) return new(NpcChangeKind.NotDone, request, body, null, run);
         // ARC-WORLD-1837 (TT20): a script's teleport of an NPC alone to a cell of the shown map: the session's payload wrote nothing for the body, so the AI host stands it on the cell now.
         // ARC-WORLD-2039 (FM1): an NPC that left the shown scene: the session's payload recorded its place on the other map and its away change.
         if (request.Caller == ChangeOfPlaceCaller.Script && request.DestinationMap != live.CurrentMap) return new(NpcChangeKind.DepartedByScript, request, body, null, run);
-        if (request.Caller == ChangeOfPlaceCaller.Script) return new(NpcChangeKind.PlacedByScript, request, body, host.PlaceTeleported(request.Entity, request.Destination), run);
+        if (request.Caller == ChangeOfPlaceCaller.Script)
+            return new(NpcChangeKind.PlacedByScript, request, body, string.Join("; ", new[] { request.Entity }.Concat(followers).Select(npc => host.PlaceTeleported(npc, request.Destination))), run);
         return new(NpcChangeKind.Homecoming, request, body, null, run);
     }
 
@@ -330,11 +333,24 @@ public static class AreaMapChange
         {
             // ARC-WORLD-1837: a script's teleport of a free NPC to a cell of the shown map has no body edits for the session (the AI host places it once the change ran).
             if (request.Caller == ChangeOfPlaceCaller.Script && request.DestinationMap == live.CurrentMap) return new(request.Destination, NeighborDirection.XPlus, []);
-            // ARC-WORLD-2039 (FM1, FM3): a script's teleport of a free NPC to another map moves its record alone: the placement, away change and teleported mark the follower's trip writes.
+            // ARC-WORLD-2039 (FM1, FM3): a script's teleport of a free NPC to another map moves its record: the placement, away change and teleported mark the follower's trip writes.
             // ARC-SCRIPT-4225: a companion body (disbanded) is no map row of the host: it moves as the group's body does, below.
+            // ARC-SCRIPT-4281 (STF1, FM1): the followers the move list holds go to the same cell, each by its own kind of edits.
             var companion = live.Group?.Companions.FirstOrDefault(c => c.Entity == request.Entity);
-            if (request.Caller == ChangeOfPlaceCaller.Script && companion is null)
-                return new(request.Destination, NeighborDirection.XPlus, live.Ai?.ScriptDepartureEdits(request.Entity, destination, request.Destination)?.ToArray()!);
+            if (request.Caller == ChangeOfPlaceCaller.Script && (companion is null || moveList.Travelling.Count > 1))
+            {
+                var edits = new List<MapChangeEdit>();
+                foreach (var traveller in moveList.Travelling.Count > 0 ? moveList.Travelling : [request.Entity])
+                {
+                    var body = live.Group?.Companions.FirstOrDefault(c => c.Entity == traveller);
+                    var own = body is not null
+                        ? AreaCompanionGroup.Arrive(body.Template, new(live.CurrentMap), destination, request.Destination, body.Grid.State.Facing).ToArray()
+                        : live.Ai?.ScriptDepartureEdits(traveller, destination, request.Destination)?.ToArray();
+                    if (own is null) return new(request.Destination, NeighborDirection.XPlus, null!);
+                    edits.AddRange(own);
+                }
+                return new(request.Destination, companion?.Grid.State.Facing ?? NeighborDirection.XPlus, edits);
+            }
             // A mover the shown group does not hold has no body edits to write: the change stops (no placement is guessed).
             if (companion is null) return new(request.Destination, NeighborDirection.XPlus, null!);
             return new(request.Destination, companion.Grid.State.Facing,

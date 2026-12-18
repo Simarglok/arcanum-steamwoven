@@ -1222,7 +1222,11 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(ids.Count, ids.Distinct().Count(), window + " lists a fixture twice");
             Assert.IsTrue(ids.All(SteamwovenKitTable.FixtureUnits.ContainsKey), window + " names a fixture the table does not size");
         }
-        CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Barter).ToArray(), SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.BarterFollower).ToArray());
+        // ARC-UI-4716: the follower's window draws the merchant's fixtures and its brass plate, and holds the sockets' ring beside them.
+        CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Barter).Append(SteamwovenKitTable.FollowerPlate).ToArray(), SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.BarterFollower).ToArray());
+        CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.BarterFollower).Append(SteamwovenKitTable.CycleRing).ToArray(), SteamwovenKitTable.PartsOf(SteamwovenKitWindow.BarterFollower).ToArray());
+        Assert.AreEqual((SteamwovenKitTable.CycleRingUnits, SteamwovenKitTable.CycleRingUnits), SteamwovenKitTable.PartUnits(SteamwovenKitTable.CycleRing));
+        Assert.IsTrue(KitManifest().GetProperty("parts").EnumerateArray().Any(part => part.GetProperty("id").GetString() == SteamwovenKitTable.CycleRing), "the ring is a row of kit.json");
         Assert.AreEqual(0, SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Logbook).Count);
         // ARC-UI-3358: the loot, steal and See Contents windows draw the pack and holder pits, the cell wells, the count pits and signs and the arrange legend over their kit background.
         CollectionAssert.IsSubsetOf(new[] { "grid.inventory_cells", "fixture.pack_pit", "fixture.holder_pit_loot", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.panel_divider", "fixture.panel_divider_shade", "fixture.count_pit", "fixture.count_icons", "fixture.arrange_legend" }, SteamwovenKitTable.FixturesOf(SteamwovenKitWindow.Loot).ToArray());
@@ -1433,7 +1437,7 @@ public sealed class SteamwovenKitTests
         foreach (var window in Enum.GetValues<SteamwovenKitWindow>())
         {
             Assert.AreEqual(window == SteamwovenKitWindow.Character, SteamwovenKitTable.NeedsEveryPart(window), window.ToString());
-            if (window != SteamwovenKitWindow.Character) CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(window).ToArray(), SteamwovenKitTable.PartsOf(window).ToArray(), window.ToString());
+            if (window is not (SteamwovenKitWindow.Character or SteamwovenKitWindow.BarterFollower)) CollectionAssert.AreEqual(SteamwovenKitTable.FixturesOf(window).ToArray(), SteamwovenKitTable.PartsOf(window).ToArray(), window.ToString());
         }
         var step = SteamwovenStep.Half;
         int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);

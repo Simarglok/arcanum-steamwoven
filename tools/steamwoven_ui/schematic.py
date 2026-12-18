@@ -1,6 +1,7 @@
 """ARC-UI-4229: the schematic record constructor (TRD "Schematic record constructor (ARC-UI-3152)").
 
     python3 -B tools/steamwoven_ui/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--note ART=TEXT ...]
+    python3 -B tools/steamwoven_ui/schematic.py tab-shadow --masters DIR --out DIR
     python3 -B tools/steamwoven_ui/schematic.py surface --wood WOOD.png --paper PAPER.png [--tone original|accepted] [--out DIR] [--local-root DIR]
     python3 -B tools/steamwoven_ui/schematic.py self-test
 
@@ -26,16 +27,11 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 LOCK = HERE / "schematic.requirements.lock"
 IN_VENV = "ARCANUM_SCHEMATIC_IN_VENV"
-VENV_MARKER = ".schematic-venv"
 
 sys.path.insert(0, str(HERE))
 import prompt_library  # noqa: E402
+import venv_guard  # noqa: E402
 import schematic_context  # noqa: E402
-
-
-def replaceable_venv(environment: Path) -> bool:
-    """Only an absent folder or a venv this tool made (it carries the marker) may be (re)created."""
-    return not environment.exists() and not environment.is_symlink() or (environment / VENV_MARKER).is_file()
 
 
 def _deps_ready() -> bool:
@@ -46,27 +42,19 @@ def _deps_ready() -> bool:
     return True
 
 
+def venv_path(data: bytes | None = None) -> Path:
+    """The venv of the lock `data`: `ARCANUM_SCHEMATIC_VENV` (a relative one anchored to the repository, so every caller sees one path), else
+    `<main checkout>/local/steamwoven-ui/schematic-venvs/<lock hash>` (ARC-DEV-4808)."""
+    override = os.environ.get("ARCANUM_SCHEMATIC_VENV")
+    if override:
+        return REPO / override  # an absolute override stays itself
+    return venv_guard.hashed_venv(prompt_library.default_local_root() / "schematic-venvs", LOCK.read_bytes() if data is None else data)
+
+
 def venv_python() -> Path:
-    """The interpreter of the private venv, made from the lock when it is absent or older than the lock."""
-    environment = Path(os.environ.get("ARCANUM_SCHEMATIC_VENV") or prompt_library.default_local_root() / "schematic-venv")
-    python = environment / "bin" / "python3"
-    stamp = environment / "lock.sha256"
-    lock_sha = hashlib.sha256(LOCK.read_bytes()).hexdigest()
-    if not python.exists() or not stamp.exists() or stamp.read_text().strip() != lock_sha:
-        if not replaceable_venv(environment):
-            raise SystemExit(f"schematic: {environment} exists and was not made by this tool (no {VENV_MARKER}); refusing to replace it")
-        print(f"schematic: installing the locked dependencies into {environment}", flush=True)
-        if environment.exists():
-            shutil.rmtree(environment)  # only a folder with this tool's marker gets here
-        environment.mkdir(parents=True)
-        (environment / VENV_MARKER).write_text("made by tools/steamwoven_ui/schematic.py\n")  # first, so an interrupted install stays replaceable
-        venv.EnvBuilder(clear=False, with_pip=True).create(environment)
-        install = [str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-input",
-                   "--require-hashes", "--only-binary=:all:", "--no-deps", "-r", str(LOCK)]
-        if subprocess.call(install) != 0:
-            raise SystemExit("schematic: installing the locked dependencies failed (network or an unsupported platform)")
-        stamp.write_text(lock_sha + "\n")
-    return python
+    """The interpreter of the private venv, made from the lock when absent (atomically, under the venv's lock file; never replaced)."""
+    data = LOCK.read_bytes()  # once: the path, the stamp and the installed packages all come from these bytes
+    return venv_guard.ensure_venv(venv_path(data), data, "schematic", override=bool(os.environ.get("ARCANUM_SCHEMATIC_VENV")))
 
 
 def ensure_venv(argv: list[str]) -> None:
@@ -129,6 +117,18 @@ def surface_command(args: argparse.Namespace) -> int:
     return 0 if record["wood"]["seams_pass"] else 1
 
 
+def tab_shadow_command(args: argparse.Namespace) -> int:
+    import schematic_surface
+    try:
+        out = checked_out_dir(Path(args.out))
+        record = schematic_surface.shade_masters(Path(args.masters), out)
+    except (ValueError, OSError, KeyError, schematic_surface.SurfaceError) as error:
+        print(f"schematic: {error}", file=sys.stderr)
+        return 2
+    print(f"schematic tab-shadow: wrote {out} {record['outputs']}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -149,6 +149,9 @@ def main(argv: list[str] | None = None) -> int:
     surface.add_argument("--tone", choices=("original", "accepted"), default="original", help="the sheet's tone: the original page (default) or the accepted fixture.schem_page")
     surface.add_argument("--out", help="default: <local root>/work/schematic-surface")
     surface.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
+    shadow = sub.add_parser("tab-shadow", help="the discipline tabs' cast shadow into accepted background and page masters (ARC-UI-4352)")
+    shadow.add_argument("--masters", required=True, help="the folder with the accepted backdrop.schematic_base.png and fixture.schem_paper.png, not yet shaded")
+    shadow.add_argument("--out", required=True, help="an ignored local folder")
     sub.add_parser("self-test")
     args = parser.parse_args(argv)
     ensure_venv(argv)
@@ -158,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if result.wasSuccessful() and result.testsRun else 1
     if args.command == "surface":
         return surface_command(args)
+    if args.command == "tab-shadow":
+        return tab_shadow_command(args)
     import schematic_run
     try:
         local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()

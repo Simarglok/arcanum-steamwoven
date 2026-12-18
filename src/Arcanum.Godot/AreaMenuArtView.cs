@@ -310,6 +310,14 @@ public partial class AreaMenuArtView : Control
     // The pointer leaving the screen's control (into the margin or out of the window) is the original's event 3: the label goes dark.
     public override void _Notification(int what)
     {
+        if (what == NotificationWMWindowFocusOut)
+        {
+            // ARC-UI-4794: the release never comes; the press and the held arrow go, nothing is activated.
+            if (_pressed < 0 && _arrowHeld < 0) return;
+            (_pressed, _arrowHeld) = (-1, -1);
+            QueueRedraw();
+            return;
+        }
         if (what != NotificationMouseExit) return;
         _pointer = -1;
         if (_hovered < 0 && _arrowHovered < 0) return;
