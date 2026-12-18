@@ -25,8 +25,51 @@ class GateTests(unittest.TestCase):
                      "tests/Arcanum.TerrainViewer.Tests/D.cs", "src/Arcanum.Presentation/E.cs", "tests/Arcanum.World.Tests/F.cs",
                      "tests/Arcanum.Presentation.Tests/G.cs"):
             self.assertEqual(viewer_tests.gated_files([path]), (path,), path)
-        for path in ("NOTES-x.txt", "src/Arcanum.Data/A.cs", "src/Arcanum.WorldX/A.cs", "tests/Arcanum.Data.Tests/A.cs"):
+        for path in ("NOTES-x.txt", "src/Arcanum.WorldX/A.cs", "tests/Arcanum.Data.Tests/A.cs", "tools/local_dev/a.py"):
             self.assertEqual(viewer_tests.gated_files([path]), (), path)
+
+    def test_every_project_the_real_tests_reference_gates(self) -> None:
+        for name in ("Data", "Simulation", "Scripting", "Session", "Input", "World", "Presentation"):  # ARC-DEV-4306
+            self.assertEqual(len(viewer_tests.gated_files([f"src/Arcanum.{name}/A.cs"])), 1, name)
+
+    def test_the_real_derived_set_and_the_shared_build_inputs(self) -> None:
+        self.assertEqual(viewer_tests.UNRESOLVED, [])
+        for path in ("tools/terrain-viewer/Core/A.cs", "global.json", "Directory.Packages.props", "Directory.Build.props",
+                     "tests/Arcanum.World.Tests/packages.lock.json", "src/Arcanum.Data/packages.lock.json"):
+            self.assertEqual(viewer_tests.gated_files([path]), (path,), path)
+
+    def test_an_unresolved_reference_fails_closed(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "t").mkdir()
+            (root / "t" / "X.csproj").write_text('<Project><ProjectReference Include="../gone/Y.csproj" /></Project>', encoding="utf-8")
+            broken: list[str] = []
+            folders = viewer_tests.project_folders(["t"], root, broken)
+            self.assertEqual(broken, ["t/X.csproj -> ../gone/Y.csproj"])
+            hit = viewer_tests.gated_files(["NOTES-x.txt"], folders, broken)
+            self.assertIn("unresolved ProjectReference t/X.csproj", hit[0])
+            self.assertEqual(viewer_tests.gated_files([], folders, broken), ())
+
+    def test_the_trigger_follows_synthetic_project_references_transitively(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def project(folder: str, *refs: str) -> None:
+                (root / folder).mkdir(parents=True, exist_ok=True)
+                items = "".join(f'<ProjectReference Include="{ref}" />' for ref in refs)
+                (root / folder / "X.csproj").write_text(f"<Project>{items}</Project>", encoding="utf-8")
+
+            project("t/Tests", "../../src/A/X.csproj")
+            project("src/A", "..\\B/X.csproj", "../Missing/X.csproj")
+            project("src/B", "../C/X.csproj")
+            project("src/C")
+            project("src/Unrelated")
+            folders = viewer_tests.project_folders(["t/Tests"], root)
+            self.assertEqual(folders, ("src/A/", "src/B/", "src/C/", "t/Tests/"))
+            prefixes = folders
+            self.assertEqual(viewer_tests.gated_files(["src/C/a.cs", "src/Unrelated/a.cs", "t/Tests/b.cs"], prefixes), ("src/C/a.cs", "t/Tests/b.cs"))
 
     def test_the_command_runs_the_projects_without_real_data(self) -> None:
         command = viewer_tests.command()
@@ -67,7 +110,7 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(self.status(report), "ok")
 
     def test_a_diff_that_touches_no_gated_path_does_not_need_it(self) -> None:
-        report = self.verify(["src/Arcanum.Simulation/X.cs"], [SMOKE_RUN])
+        report = self.verify(["tools/local_dev/x.py"], [SMOKE_RUN])
         self.assertTrue(report.ok)
         self.assertNotIn("viewer-tests", {r.need.name for r in report.results})
 
