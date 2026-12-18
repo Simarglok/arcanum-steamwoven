@@ -177,4 +177,32 @@ public sealed class OriginalScrollTests
         Assert.AreEqual(new ScrollLimitResult(false, 0, 0, -12), OriginalScroll.Limit(1, 450 + 80, 420, 80, 420, 80, 5));
         Assert.AreEqual(new ScrollLimitResult(true, 2, 0, 0), OriginalScroll.Limit(2, 390 + 80, 420, 80, 420, 80, 5));
     }
+
+    [TestMethod]
+    public void The_travel_follow_jumps_only_past_360_by_180_pixels()
+    {
+        // 0x4305D0 (doubles 0x596038 and 0x596030, strict comparison): exactly 360 or 180 off centre stays, one pixel more jumps.
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1360, 680));
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 640, 320));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1361, 500));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1000, 681));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 639, 500));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1000, 319));
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1000, 500));
+    }
+
+    [TestMethod]
+    public void The_travel_follow_never_waits_longer_than_the_visible_part_allows()
+    {
+        // The original's 800 x 400 view (half 400 x 200): the original offsets apply (0.9 of the half is 360 and 180).
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1360, 680, 400, 200));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1361, 500, 400, 200));
+        // A closer zoom (half 252 x 163): the hero would be off screen long before 360 px; the jump comes at 0.9 of the half.
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1000 + 228, 500, 252, 163));
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1000 + 226, 500, 252, 163));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1000, 500 + 147, 252, 163));
+        // A wider view than the original's keeps the original offsets.
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1360, 500, 1200, 600));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1361, 500, 1200, 600));
+    }
 }
