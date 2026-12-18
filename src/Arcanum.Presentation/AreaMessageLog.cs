@@ -132,6 +132,14 @@ public sealed class AreaMessageLog
         return Redraw(sound: false).Shown;
     }
 
+    /// <summary>ARC-UI-3155: the window's text area is filled with black and nothing is drawn (0x550720); the history stays, so the next scroll
+    /// click or entry draws again. The character editor calls it after a successful + or − press (CHW8, ML10).</summary>
+    public void Blank()
+    {
+        if (PaneMode) return;
+        Shown = null;
+    }
+
     /// <summary>The pointer left a bar button: its hover text goes. The original blanks the window (0x550720); Steamwoven shows the
     /// scroll position's entry again (ML7).</summary>
     public void ClearHover()

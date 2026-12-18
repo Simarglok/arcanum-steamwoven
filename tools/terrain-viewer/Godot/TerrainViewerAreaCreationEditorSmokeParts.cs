@@ -146,6 +146,15 @@ public partial class ViewerToolsApp
         await Click(art.PointForSelfTest(px + 5, py + 5));
         require(_mainMenu.Creation.Presses.Count == presses + 1 && editor._statsView is { UnspentPoints: 4 } && editor._statsView.Rows[7].Value == 9,
             $"a + on willpower by the pointer: presses={_mainMenu.Creation.Presses.Count} {editor._statsView?.UnspentPoints}");
+        // ARC-UI-3155 (ML10): the successful press blanked the message window (0x550720): nothing drawn, the stored refusal stays in the history.
+        require(messageLog.Shown is null && messageView.ShownTextForSelfTest().Length == 0 && messageLog.Viewed is { Kind: AreaMessageKind.Message },
+            $"a successful + blanks the bottom message window and keeps the history: shown={messageLog.Shown?.Kind} text='{messageView.ShownTextForSelfTest()}' viewed={messageLog.Viewed?.Kind}");
+        if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } blankCapture)
+        {
+            await Frames(2);
+            using var blankImage = GetViewport().GetTexture().GetImage();
+            require(blankImage.SavePng(System.IO.Path.ChangeExtension(blankCapture, null) + "-blank.png") == Error.Ok, "the blanked window capture saved");
+        }
         // ARC-UI-1792: the schemes tab shows the scheme page in the editor too; a release on a row stores the scheme in the draft and in the character
         // (the start replays it), and the smoke puts the first scheme back for the stages after it.
         var schemesTab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
