@@ -308,10 +308,11 @@ public sealed partial class GameSessionOwner
     /// (<see cref="EquipmentMutationResult.RolledBack"/>). Without a host, an item or occupant with item event scripts is refused
     /// (<see cref="GameSessionFailure.ItemScriptUnsupported"/>). A run the session cannot apply refuses the move with nothing changed.
     /// ARC-MAGIC-020: an item with item spells needs <paramref name="triggers"/> that support it, and an occupant whose spells run (a
-    /// run with it as source) needs a host, else <see cref="GameSessionFailure.ItemEffectUnsupported"/>. After the move the host's
-    /// executors run (<see cref="EquipmentMutationResult.ItemSpells"/>): the unwear (0x4CBFC0) of the item when it left another slot and
-    /// of the occupant, then the item's wear (0x4CB7D0), the hero as holder. In the original they run inside the wield and unwield
-    /// (0x4677B0, 0x467CB0), before the light recalculation and the wield scripts; here they follow the move and its scripts.
+    /// run with it as source) needs a host, else <see cref="GameSessionFailure.ItemEffectUnsupported"/>. The host's
+    /// executors report in <see cref="EquipmentMutationResult.ItemSpells"/>: the unwear (0x4CBFC0) of the item when it leaves another slot and
+    /// of the occupant run inside the removals, each before its wield-off point 25 and, as the original's removals have run by then, also
+    /// when the occupant's insert check refuses (ARC-SCRIPT-4286, ledger BTO4); then the item's wear (0x4CB7D0), the hero as holder, which
+    /// still follows the move and its scripts (the original runs it before the wield-on point 24).
     /// </summary>
     [OriginalFunction(0x464AE0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x4677B0, OriginalFunctionScope.Partial)]
@@ -319,12 +320,20 @@ public sealed partial class GameSessionOwner
         SessionWearArtCheck artCheck, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts = null, ISessionItemTriggers? triggers = null)
     {
         ThrowIfDisposed();
-        var wasWorn = entity is not null && _equipment.SlotOf(entity) is not null;
-        var result = EquipMove(expected, entity!, slot, item, artCheck, insertCheck, scripts, triggers);
+        // ARC-SCRIPT-4286 (ledger BTO4, IU9, PI2): the unwear executors of the item (when it was worn) and of the occupant ran inside the move, each before its removal's point 25, even when the
+        // insert check refused afterwards (the original has run both removals by then); the wear executor follows the move.
+        var unwears = new List<(string Entity, SessionItemTriggerResult Result)>();
+        var result = EquipMove(expected, entity!, slot, item, artCheck, insertCheck, scripts, triggers, unwears);
+        if (unwears.Count > 0 && (result.Disposition != GameSessionDisposition.Changed || result.RolledBack))
+        {
+            // A refused or rolled back swap has run the removals' executors; the original puts both items back worn with the wear executor (0x4CB7D0), so each that is worn again is fired again.
+            var again = unwears.Select(unwear => unwear.Result).ToList();
+            foreach (var (back, _) in unwears)
+                if (_equipment.SlotOf(back) is not null) again.Add(triggers!.Fire(ItemSpellTriggerRules.Wear, back, SessionEventKinds.PlayerEntity));
+            return result with { ItemSpells = again.AsReadOnly(), Version = Version };
+        }
         if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.RolledBack) return result;
-        var spells = new List<SessionItemTriggerResult>();
-        if (wasWorn) spells.Add(triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity!, SessionEventKinds.PlayerEntity));
-        if (result.Displaced is { } displaced) spells.Add(triggers.Withdraw(ItemSpellTriggerRules.Unwear, displaced, SessionEventKinds.PlayerEntity));
+        var spells = new List<SessionItemTriggerResult>(unwears.Select(unwear => unwear.Result));
         spells.Add(triggers.Fire(ItemSpellTriggerRules.Wear, entity!, SessionEventKinds.PlayerEntity));
         return result with { ItemSpells = spells.AsReadOnly(), Version = Version };
     }
@@ -341,7 +350,7 @@ public sealed partial class GameSessionOwner
     }
 
     private EquipmentMutationResult EquipMove(GameSessionVersion expected, string entity, EquipmentSlot slot, SessionWearableItem item,
-        SessionWearArtCheck artCheck, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts, ISessionItemTriggers? triggers)
+        SessionWearArtCheck artCheck, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts, ISessionItemTriggers? triggers, List<(string Entity, SessionItemTriggerResult Result)> unwears)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(artCheck);
@@ -392,7 +401,20 @@ public sealed partial class GameSessionOwner
             if (moved != SessionInsertVerdict.Accepted) return RejectWear(GameSessionFailure.InsertRefused, verdict: moved);
         }
         if (scripts is not null && (points.Count > 0 || current?.ScriptPoints.Count > 0))
-            return EquipAtLine(entity, slot, item, points, current, insertCheck, scripts, item.HasItemSpells && triggers is not null);
+            return EquipAtLine(entity, slot, item, points, current, insertCheck, scripts, item.HasItemSpells && triggers is not null, triggers, unwears);
+        // ARC-SCRIPT-4286 (BTO4): the removals' unwear executors (0x4CBFC0) come before the insert check, as the original's removals have run by then. What they ran could have moved an item.
+        if (triggers is not null)
+        {
+            if (_revision >= long.MaxValue - ExecutorRevisions) return RejectWear(GameSessionFailure.RevisionExhausted);
+            var previousSlot = _equipment.SlotOf(entity);
+            if (previousSlot is not null) unwears.Add((entity, triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, SessionEventKinds.PlayerEntity)));
+            if (current is not null) unwears.Add((current.Entity, triggers.Withdraw(ItemSpellTriggerRules.Unwear, current.Entity, SessionEventKinds.PlayerEntity)));
+            ThrowIfDisposed();
+            revision = _revision;
+            if (_equipment.SlotOf(entity) != previousSlot || HeldKind(entity) is null || current is not null && (!_equipment.Worn.TryGetValue(slot, out var still) || still.Entity != current.Entity))
+                return RejectWear(GameSessionFailure.StaleVersion);
+            if (_revision == long.MaxValue) return RejectWear(GameSessionFailure.RevisionExhausted);
+        }
         SessionInsertVerdict? verdict = null;
         if (current is not null)
         {
@@ -415,9 +437,9 @@ public sealed partial class GameSessionOwner
     // first (worn again when it was worn) and then the occupant, and their scripts run again (ledger IE6). A script never undoes a move and a run refused after lines applied keeps them (IAD4): the move stands and the result names the failure. The checks that
     // the original makes before any move were made by the caller.
     private EquipmentMutationResult EquipAtLine(string entity, EquipmentSlot slot, SessionWearableItem item, IReadOnlyList<int> points,
-        SessionWornItem? current, SessionInsertCheck insertCheck, ISessionItemScriptHost scripts, bool itemSpells)
+        SessionWornItem? current, SessionInsertCheck insertCheck, ISessionItemScriptHost scripts, bool itemSpells, ISessionItemTriggers? triggers, List<(string Entity, SessionItemTriggerResult Result)> unwears)
     {
-        if (_revision >= long.MaxValue - EquipmentMoveRevisions) return RejectWear(GameSessionFailure.RevisionExhausted);
+        if (_revision >= long.MaxValue - EquipmentMoveRevisions - (triggers is null ? 0 : 2 * ExecutorRevisions)) return RejectWear(GameSessionFailure.RevisionExhausted);
         var previous = _equipment.SlotOf(entity);
         var previousRecord = previous is { } wornIn ? _equipment.Worn[wornIn] : null;
         var items = new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = item.Item.MagickTechComplexity };
@@ -439,6 +461,8 @@ public sealed partial class GameSessionOwner
 
         // The item out of the slot it was worn in (a ring leaves with the points it was worn with), then the occupant out of the target slot.
         if (previous is { } leaving) { _equipment.Worn.Remove(leaving); Revise(); }
+        // ARC-SCRIPT-4286 (ledger BTO4, PI2): the unwear executor of a worn item comes before its wield-off point 25.
+        if (triggers is not null && previousRecord is not null) { unwears.Add((entity, triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, SessionEventKinds.PlayerEntity))); ThrowIfDisposed(); }
         RemovalRuns(runs, entity, previousRecord?.ScriptPoints ?? points, previousRecord is not null);
         if (!Held(entity))
         {
@@ -449,6 +473,7 @@ public sealed partial class GameSessionOwner
         {
             _equipment.Worn.Remove(slot);
             Revise();
+            if (triggers is not null && Held(current.Entity)) { unwears.Add((current.Entity, triggers.Withdraw(ItemSpellTriggerRules.Unwear, current.Entity, SessionEventKinds.PlayerEntity))); ThrowIfDisposed(); }
             RemovalRuns(runs, current.Entity, current.ScriptPoints, worn: true);
             ThrowIfDisposed();
             if (!Held(entity))

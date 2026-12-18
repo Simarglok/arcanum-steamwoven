@@ -125,13 +125,18 @@ public sealed partial class GameSessionOwner
             };
             var steps = new List<SessionCriticalStep>();
             var failure = GameSessionFailure.None;
-            Drop(SessionCriticalStepKind.DropWeapon, DamageRecipient.Target, side, slot, _holderCells?.Invoke(holder), null, steps, ref failure);
-            if (steps.Any(step => step.Outcome == SessionCriticalStepOutcome.Dropped))
+            // ARC-SCRIPT-4286 (BTO4): the unwear executor runs inside the drop, before points 25 and 28; what it ran could have moved the item, which must still be the NPC's worn item.
+            bool Unwear()
             {
-                // The removal's spell steps, as the hero's drop makes them.
-                triggers?.Withdraw(ItemSpellTriggerRules.Unwear, entity, holder);
-                triggers?.Remove(entity, holder);
+                if (triggers is null) return true;
+                if (_revision >= long.MaxValue - 64) return false;
+                triggers.Withdraw(ItemSpellTriggerRules.Unwear, entity, holder);
+                ThrowIfDisposed();
+                return QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == entity) is { Facts.Worn: true };
             }
+            Drop(SessionCriticalStepKind.DropWeapon, DamageRecipient.Target, side, slot, _holderCells?.Invoke(holder), null, steps, ref failure, Unwear);
+            // The removal's spell steps, as the hero's drop makes them.
+            if (steps.Any(step => step.Outcome == SessionCriticalStepOutcome.Dropped)) triggers?.Remove(entity, holder);
             // A drop refused (point 5, the no-drop flag) or one the session cannot make leaves the item with the NPC.
             return;
         }

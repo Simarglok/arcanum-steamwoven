@@ -258,6 +258,49 @@ public sealed class AreaAiHostRebindTests
         Assert.AreEqual(new CellCoord(40, 40), host.Tile(f.A), "the window holds no row of it: the host kept the one it had");
     }
 
+    private sealed class Group(params AreaAiNpc[] members) : IAreaAiFollowers
+    {
+        public IReadOnlyList<AreaAiNpc> Npcs { get; } = members;
+        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) => true;
+        public void Face(string entity, CellCoord toward) { }
+    }
+
+    // ARC-COMBAT-4135: a join into the companion group ends no run of another critter and leaves no host mover beside the companion's body; a leave gives the NPC back.
+    [TestMethod]
+    public void A_follower_entering_the_companion_group_ends_no_other_run_and_leaves_no_host_mover()
+    {
+        using var f = Open(standpointA: (40, 40));
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f), NpcB(f)]));
+        host.RunStandpoints(f.A);
+        host.PerformAttack(f.B, AiSchedulerRules.Pc);
+        var run = host.RunOf(f.B);
+        Assert.IsNotNull(run, host.TraceOf(f.B)?.Perform);
+        Assert.IsNotNull(host.Movers.Of(f.A));
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        Assert.AreEqual(0, host.Regroup(f.Scene(0, Sector(0, 0), [NpcB(f)]) with { Followers = new Group(NpcA(f)) }));
+        CollectionAssert.AreEqual(new[] { f.A }, host.RunCompanions.ToArray());
+        CollectionAssert.AreEqual(new[] { f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
+        Assert.IsNull(host.Movers.Of(f.A), "the group draws its body");
+        Assert.AreSame(run, host.RunOf(f.B), "no other run ends at a join");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.LeaveParty(f.Session.Version, f.A, new PartyLeave(Force: true)).Disposition);
+        Assert.AreEqual(1, host.Regroup(f.Scene(0, Sector(0, 0), [NpcA(f), NpcB(f)])));
+        Assert.AreEqual(0, host.RunCompanions.Count);
+        CollectionAssert.AreEquivalent(new[] { f.A, f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
+        Assert.AreSame(run, host.RunOf(f.B), "no other run ends at a leave");
+    }
+
+    [TestMethod]
+    public void A_companion_that_leaves_the_group_with_no_row_in_the_scene_keeps_its_own_row()
+    {
+        using var f = Open(standpointA: (40, 40));
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcB(f)]) with { Followers = new Group(NpcA(f)) });
+        CollectionAssert.AreEqual(new[] { f.A }, host.RunCompanions.ToArray());
+        Assert.AreEqual(1, host.Regroup(f.Scene(0, Sector(0, 0), [NpcB(f)])));
+        CollectionAssert.AreEquivalent(new[] { f.A, f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
+    }
+
     [TestMethod]
     public void A_host_serves_one_map()
     {
