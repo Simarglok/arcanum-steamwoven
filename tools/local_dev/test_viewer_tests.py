@@ -47,7 +47,7 @@ class GateTests(unittest.TestCase):
             broken: list[str] = []
             folders = viewer_tests.project_folders(["t"], root, broken)
             self.assertEqual(broken, ["t/X.csproj -> ../gone/Y.csproj"])
-            hit = viewer_tests.gated_files(["docs/a.md"], folders, broken)
+            hit = viewer_tests.gated_files(["NOTES-x.txt"], folders, broken)
             self.assertIn("unresolved ProjectReference t/X.csproj", hit[0])
             self.assertEqual(viewer_tests.gated_files([], folders, broken), ())
 
