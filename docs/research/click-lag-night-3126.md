@@ -96,8 +96,13 @@ test change.
 
 | Median over 40 clicks | before | after |
 | --- | --- | --- |
-| `ProcessWorld` of the click frame | 2.9-3.05 | 2.35 |
-| the whole frame from its start to the end of `ProcessWorld` | 5.0-5.5 | 4.55 |
+| `ProcessWorld` of the click frame | 2.9-3.05 (3 runs) | 2.1-2.35 (3 runs) |
+| the whole frame from its start to the end of `ProcessWorld` | 5.0-5.5 | 4.25-4.55 |
+| clock tick (unchanged) | 1.75-2.15 | 1.9-2.05 |
+
+Before and after: the same scaffold and package build kind, slot0014, night, the diagnostic panel hidden (the player's default), one `--kind solo`
+run each (the two further after runs in one queue run). The measured saving is about 0.6-0.8 ms of `ProcessWorld` and about 0.6-1.0 ms of the frame
+(below the 0.9 ms of one build; the run-to-run spread is about 0.5 ms).
 
 Nothing else in the path is pure cost: the remaining parts are the per-frame table pass, the canvas publication of the moved hero and the
 AI pass, which every frame pays. The clock tick was left as it is.
