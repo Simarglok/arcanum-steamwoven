@@ -23,7 +23,21 @@ public partial class ViewerToolsApp
         { GD.Print($"ARC-DEV-116 native-smoke follower-home NONE (no visitor here: map {_readyMapName}, hero {_areaSession?.QueryHero() is not null})"); return; }
         // ARC-DEV-4418: the homecoming and the return trip of the follower (the marks, the notices, the forced pass, the ping, the place on its home map) are the headless QuestScenarioMapChangeRealDataTests
         // (A_released_follower_carried_to_another_map_goes_home_by_the_frames_ping, which also takes the hero back and checks the notice); the windowed stage keeps the visitor's barter window.
+        CheckVisitorBubbleSmoke(entity, Require);
         CheckVisitorBarterSmoke(entity, session, Require);
+    }
+
+    // ARC-UI-2241 (TB29): a dialog line over the carried companion (a visitor of another home map) draws over it: the companion has a cell on the shown map, from the group that holds its body.
+    private void CheckVisitorBubbleSmoke(string entity, Action<bool, string> require)
+    {
+        if (_floaters is not { } layer) { GD.Print("ARC-UI-2241 native-smoke visitor-bubble NONE (no floater layer)"); return; }
+        var cell = FloaterCell(entity);
+        require(cell is not null && FloaterAnchor(entity) is not null, "the carried companion has a cell and a screen point on the shown map");
+        layer.Bubbles.Clear();
+        require(Bubble(entity, "Carried speaker", dialogLine: true, persistent: true), "a dialog line bubble over the carried companion");
+        require(layer.LayOutBubbles().Any(b => b.Owner == entity), "the bubble is laid out, so it is drawn over the carried companion");
+        layer.Bubbles.Clear();
+        GD.Print($"ARC-UI-2241 native-smoke visitor-bubble PASS visitor={entity} map={CurrentAreaMap} cell={cell!.Value.X},{cell.Value.Y}");
     }
 
     // ARC-WORLD-3118 native observation (inside the follower-home stage, while the companion the carry brought is still the hero's follower): the visitor's
