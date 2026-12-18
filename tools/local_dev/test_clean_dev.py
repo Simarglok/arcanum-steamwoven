@@ -296,11 +296,13 @@ class CleanDevTests(unittest.TestCase):
         for name in ("orca-merged", "orca-dirty"):
             git("worktree", "add", "-q", "-b", name, str(outside / name))
         (outside / "orca-dirty/new").write_text("x")
-        found = {Path(item["path"]).name: item["class"] for item in clean.worktrees(checkout)}
+        with mock.patch.object(clean, "_squash_merged", return_value=False):  # never the real gh
+            found = {Path(item["path"]).name: item["class"] for item in clean.worktrees(checkout)}
         self.assertEqual(found, {"merged": "removable", "dirty": "keep", "ahead": "keep", "stray": "keep", "t_1": "keep",
                                  "orca-merged": "removable", "orca-dirty": "keep"})  # the main checkout is not listed
         self.assertTrue((outside / "orca-merged/f").is_file())
-        from_linked = {Path(item["path"]).name: item["class"] for item in clean.worktrees(outside / "orca-merged")}
+        with mock.patch.object(clean, "_squash_merged", return_value=False):
+            from_linked = {Path(item["path"]).name: item["class"] for item in clean.worktrees(outside / "orca-merged")}
         self.assertEqual(from_linked, found)  # a linked checkout passed in still keeps the main checkout's .worktrees
 
     def test_worktree_rule_ignores_uid_venv_and_asks_about_squash_merges(self) -> None:
@@ -338,7 +340,7 @@ class CleanDevTests(unittest.TestCase):
         folder = self.root
         def ran(output: str) -> mock.Mock:
             return mock.Mock(stdout=output)
-        listing = json.dumps([{"headRefOid": "abc", "mergedAt": "2026-12-01T00:00:00Z"}])
+        listing = json.dumps([{"headRefOid": "abc", "mergedAt": "2026-12-01T00:00:00Z", "baseRefName": "main"}])
         with mock.patch.object(clean.subprocess, "run", return_value=ran(listing)):
             self.assertTrue(clean._squash_merged(folder, "b", "abc"))
             self.assertFalse(clean._squash_merged(folder, "b", "def"))  # the PR ended elsewhere: later commits are unmerged
@@ -346,10 +348,65 @@ class CleanDevTests(unittest.TestCase):
         with mock.patch.object(clean.subprocess, "run", return_value=ran("[]")):
             self.assertFalse(clean._squash_merged(folder, "b", "abc"))
         with mock.patch.object(clean.subprocess, "run", return_value=ran("not json")):
-            self.assertFalse(clean._squash_merged(folder, "b", "abc"))
+            self.assertIsNone(clean._squash_merged(folder, "b", "abc"))
         for error in (FileNotFoundError("gh"), subprocess.CalledProcessError(1, "gh"), subprocess.TimeoutExpired("gh", 1)):
             with mock.patch.object(clean.subprocess, "run", side_effect=error):
-                self.assertFalse(clean._squash_merged(folder, "b", "abc"))
+                self.assertIsNone(clean._squash_merged(folder, "b", "abc"))
+
+    def test_squash_merged_wants_main_as_the_base(self) -> None:
+        listing = json.dumps([{"headRefOid": "abc", "mergedAt": "2026-12-01T00:00:00Z", "baseRefName": "other-feature"}])
+        with mock.patch.object(clean.subprocess, "run", return_value=mock.Mock(stdout=listing)) as run:
+            self.assertFalse(clean._squash_merged(self.root, "b", "abc"))  # merged into a branch that never reached main
+        self.assertIn("--base", run.call_args.args[0])
+        with mock.patch.object(clean.subprocess, "run", side_effect=FileNotFoundError("gh")):
+            self.assertIsNone(clean._squash_merged(self.root, "b", "abc"))  # unknown, not "no"
+
+    def test_local_folder_that_cannot_be_judged_is_extra(self) -> None:
+        tree = self.root / "tree"
+        (tree / "local/original-oracle/venv").mkdir(parents=True)
+        self.assertFalse(clean._local_extras(tree))
+        (tree / "local/sub").mkdir(); (tree / "local/sub/f").write_text("x")
+        self.assertTrue(clean._local_extras(tree))
+        (tree / "local/sub/f").unlink(); (tree / "local/sub").chmod(0)
+        try:
+            self.assertTrue(clean._local_extras(tree))  # unreadable: skipped by os.walk's default, so must be KEEP
+        finally:
+            (tree / "local/sub").chmod(0o755)
+        other = self.root / "other"; other.mkdir(); (other / "local").write_text("a file named local")
+        self.assertTrue(clean._local_extras(other))
+        linked = self.root / "linked"; (linked / "local/original-oracle").mkdir(parents=True)
+        (linked / "local/original-oracle/venv").symlink_to(self.root)  # the skipped folder itself is a link out
+        (linked / "local/link").symlink_to(self.root)
+        self.assertTrue(clean._local_extras(linked))
+        symlinked = self.root / "symlinked"; symlinked.mkdir(); (symlinked / "local").symlink_to(self.root)
+        self.assertTrue(clean._local_extras(symlinked))
+
+    def test_untracked_uid_folders_must_hold_only_uids(self) -> None:
+        folder = self.root / "new"; folder.mkdir()
+        (folder / "A.cs.uid").write_text("u")
+        self.assertTrue(clean._only_uids(folder))
+        (folder / "A.cs").write_text("x")
+        self.assertFalse(clean._only_uids(folder))  # mixed with real work
+        (folder / "A.cs").unlink(); (folder / "uid").write_text("x"); (folder / "A.cs.uid").unlink()
+        self.assertFalse(clean._only_uids(folder))  # a file that only looks like one
+        link = self.root / "L.cs.uid"; link.symlink_to(folder)
+        self.assertFalse(clean._only_uids(link))
+
+    def test_gh_is_asked_last_and_not_again_after_a_failure(self) -> None:
+        checkout = self.root / "checkout"; checkout.mkdir()
+        environment = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        def git(*arguments: str, cwd: Path = checkout) -> None:
+            subprocess.run(["git", *arguments], cwd=cwd, check=True, capture_output=True, env=environment)
+        git("init", "-q", "-b", "main"); (checkout / "f").write_text("x"); git("add", "f"); git("commit", "-qm", "c")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        for name in ("a", "b", "dirty"):
+            tree = self.root / "t" / name
+            git("worktree", "add", "-q", "-b", name, str(tree)); (tree / "g").write_text(name); git("add", "g", cwd=tree); git("commit", "-qm", "g", cwd=tree)
+        (self.root / "t/dirty/new").write_text("x")
+        with mock.patch.object(clean, "_squash_merged", return_value=None) as asked:
+            found = {Path(item["path"]).name: item["class"] for item in clean.worktrees(checkout)}
+        self.assertEqual(found, {"a": "keep", "b": "keep", "dirty": "keep"})
+        self.assertEqual(asked.call_count, 1)  # not for the dirty one, and not again after the first failure
 
 
 if __name__ == "__main__":

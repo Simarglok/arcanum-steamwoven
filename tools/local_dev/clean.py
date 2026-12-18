@@ -402,13 +402,20 @@ GH_TIMEOUT_SECONDS = 20
 
 def _local_extras(path: Path) -> bool:
     """True when the ignored local/ of a worktree holds anything besides the rebuildable folders (a venv is not data)."""
-    if (path / "local").is_symlink():
+    local = path / "local"
+    if local.is_symlink() or not local.is_dir():
         return True
-    skip = {(path / item).resolve() for item in LOCAL_REBUILDABLE}
-    for folder, names, files in os.walk(path / "local"):
-        names[:] = [name for name in names if (Path(folder) / name).resolve() not in skip]
-        if files or any((Path(folder) / name).is_symlink() for name in names):
-            return True
+    skip = {path / item for item in LOCAL_REBUILDABLE}  # compared as spelled: a link must not match through resolve()
+
+    def unreadable(error: OSError) -> None:
+        raise error
+    try:
+        for folder, names, files in os.walk(local, onerror=unreadable):
+            if files or any((Path(folder) / name).is_symlink() for name in names):
+                return True
+            names[:] = [name for name in names if Path(folder) / name not in skip]
+    except OSError:
+        return True  # a folder that cannot be read is not known to be empty
     return False
 
 
@@ -426,18 +433,20 @@ def _only_uids(entry: Path) -> bool:
     return found
 
 
-def _squash_merged(path: Path, branch: str, head: str) -> bool:
-    """True only when GitHub says a merged PR from this branch ended exactly at HEAD (a squash merge leaves the branch tip
-    outside origin/main). Without gh, offline, on an error or on any doubt the answer is False, so the worktree stays KEEP."""
+def _squash_merged(path: Path, branch: str, head: str) -> bool | None:
+    """True only when GitHub says a PR from this branch was merged into main and ended exactly at HEAD (a squash merge
+    leaves the branch tip outside origin/main). False: no such PR. None: gh could not answer (missing, offline, error,
+    timeout, unreadable answer). Both False and None keep the worktree KEEP."""
     if branch == "detached" or not head:
         return False
     try:
-        answer = subprocess.run(["gh", "pr", "list", "--head", branch, "--state", "merged", "--limit", "10",
-                                 "--json", "headRefOid,mergedAt"], cwd=path, check=True, capture_output=True, text=True,
-                                timeout=GH_TIMEOUT_SECONDS).stdout
-        return any(item.get("headRefOid") == head and item.get("mergedAt") for item in json.loads(answer))
+        answer = subprocess.run(["gh", "pr", "list", "--head", branch, "--base", "main", "--state", "merged", "--limit", "10",
+                                 "--json", "headRefOid,mergedAt,baseRefName"], cwd=path, check=True, capture_output=True,
+                                text=True, timeout=GH_TIMEOUT_SECONDS).stdout
+        return any(item.get("headRefOid") == head and item.get("mergedAt") and item.get("baseRefName") == "main"
+                   for item in json.loads(answer))
     except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
-        return False
+        return None
 
 
 def worktrees(checkout: Path) -> list[dict[str, Any]]:
@@ -447,6 +456,7 @@ def worktrees(checkout: Path) -> list[dict[str, Any]]:
               for block in listing.strip().split("\n\n")]
     main = Path(blocks[0].get("worktree", ""))  # git lists the main checkout first, whatever checkout was passed
     results = []
+    gh_failed = False  # after one failed or timed-out question gh is not asked again in this report
     for fields in blocks[1:]:
         path = Path(fields.get("worktree", ""))
         if path.parent == main / ".worktrees":
@@ -468,7 +478,9 @@ def worktrees(checkout: Path) -> list[dict[str, Any]]:
                      and not (name == "local" and not _local_extras(path))]
             if "locked" in fields:
                 reason, kind = "locked worktree", "keep"
-            elif not merged and not _squash_merged(path, branch, (_git("-C", str(path), "rev-parse", "HEAD") or "").strip()):
+            elif not merged and (changed or extra or gh_failed or not (
+                    answer := _squash_merged(path, branch, (_git("-C", str(path), "rev-parse", "HEAD") or "").strip()))):
+                gh_failed = gh_failed or (not (changed or extra) and answer is None)  # asked last: only a worktree otherwise clean
                 reason, kind = f"branch {branch} is not in origin/main (as of the last fetch)", "keep"
             elif changed:
                 reason, kind = f"{len(changed)} uncommitted or untracked paths", "keep"
