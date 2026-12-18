@@ -263,6 +263,27 @@ public sealed partial class GameSessionOwner
     /// (<see cref="TrapRules.SpottedEyeCandyEntry"/>) on; the list is not part of the saved state.</summary>
     public bool HasSpottedCarriers => _spottedCarriers.Count > 0;
 
+    /// <summary>
+    /// ARC-RENDER-4885 (0x4BC090 kept until the trap is removed, 0x4BC220): queues, as a fresh spot mark does, the carriers among <paramref name="candidates"/> (a map's rows with their baselines) whose
+    /// trap is recorded spotted and not removed, for a view that opens the map or loads a save (its eye candy runs are gone then). A trap object, a carrier of a script outside the native range and one already queued are left
+    /// out. The candidates are not read when the map holds no recorded trap state at all. No revision; returns the number queued.
+    /// </summary>
+    public int RecallSpottedCarriers(SessionMapId map, IEnumerable<(SessionTrapped Trapped, SessionTrapBaseline Baseline)> candidates)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(candidates);
+        if (!QueryMapChanges(map).Any(change => change.Key.Scope == MapChangeScope.Entity && change.Key.Property == TrapStateProperty)) return 0;
+        var queued = 0;
+        foreach (var (trapped, baseline) in candidates)
+        {
+            if (trapped.Map != map || baseline.Carrier == TrapCarrier.TrapObject || !TrapRules.IsNativeScript(baseline.Script) || baseline.Script >= TrapRules.LastNativeScript) continue;
+            if (TrapState(trapped, baseline) is not { Trapped: true, Spotted: true } || _spottedCarriers.Any(c => c.Trapped == trapped)) continue;
+            _spottedCarriers.Add((trapped, baseline.Script));
+            queued++;
+        }
+        return queued;
+    }
+
     /// <summary>The carriers <see cref="HasSpottedCarriers"/> counts, taken (the list is empty after).</summary>
     public IReadOnlyList<(SessionTrapped Trapped, int Script)> TakeSpottedCarriers()
     {

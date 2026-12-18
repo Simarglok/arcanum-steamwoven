@@ -76,10 +76,24 @@ public partial class TerrainViewerApp
     /// ARC-RENDER-4881 (the spot mark, ledger TT4): the trapped carriers (a chest, not a trap object) a spot mark reached since the last frame play the trap list's spotted entry on themselves, the sound at their cell. Costs one empty-list check
     /// per frame while nothing was spotted. A carrier of another map, or one with no cell to draw on, plays nothing.
     /// </summary>
+    private AreaSpellCastMap? _spottedRecalledFor;
+
+    private void RecallSpottedCarriers(GameSessionOwner session)
+    {
+        if (_readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host) return;
+        var map = new SessionMapId(area.Snapshot.RuntimeMap);
+        var queued = session.RecallSpottedCarriers(map, area.Snapshot.Objects.Select(row => (Trapped: AreaUseScriptHost.Trapped(row), Baseline: host.TrapBaseline(row)))
+            .Where(c => c.Baseline is not null).Select(c => (c.Trapped, c.Baseline!.Value)));
+        if (queued > 0) GD.Print($"ARC-RENDER-4885 spotted-carriers-recalled map={map.RuntimeMap} count={queued}");
+    }
+
     private void PlaySpottedCarrierEyeCandies()
     {
         if (_areaSession is not { } session || _readyMode != TerrainViewerMode.Area || _readyArea is null) return;
-        if (!session.HasSpottedCarriers || SpellCasterNow() is null) return; // the caster builds the cast list the object ids come from; a carrier waits for it
+        if (SpellCasterNow() is null) return;
+        // ARC-RENDER-4885: a cast host built anew (map open, load) has lost the runs, so the carriers whose mark is recorded play again, once per host: a reference compare per frame.
+        if (!ReferenceEquals(_spottedRecalledFor, _spellCastMap)) { _spottedRecalledFor = _spellCastMap; RecallSpottedCarriers(session); }
+        if (!session.HasSpottedCarriers) return; // the caster builds the cast list the object ids come from; a carrier waits for it
         var spotted = session.TakeSpottedCarriers();
         foreach (var (trapped, script) in spotted)
         {
