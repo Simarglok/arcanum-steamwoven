@@ -14,6 +14,9 @@ internal static class CharacterStatRules
     public const int MaxPoisonLevel = 1000;
     /// <summary>The mage backgrounds' block numbers (stat getter 0x4B0490, ledger BG6) and the magick points they move.</summary>
     public const int DayMageBackground = 62, NightMageBackground = 63, SkyMageBackground = 64, NatureMageBackground = 65, MageBackgroundPoints = 4;
+
+    /// <summary>ARC-SKILLS-4006 (ledger BG6): the backgrounds 66 (outdoors), 67 (on water) and 68 (light below 128) and the size of their change.</summary>
+    public const int OutdoorsmanBackground = 66, WaterBackground = 67, DarkBackground = 68, SituationalBackgroundPoints = 2;
     /// <summary>The first hour of the original's day and the first hour of its night (0x45ACF0: from 6 up to but not including 18).</summary>
     public const int DayStartHour = 6, NightStartHour = 18;
 
@@ -134,16 +137,36 @@ internal static class CharacterStatRules
     /// Part of the original's situational adjustment of a base value before effects: poison lowers strength and dexterity by
     /// <c>min(3, poison / 100)</c>, crippled legs lower speed by 5, and the four mage backgrounds move magick points by 4
     /// (<see cref="MageBackgroundAdjustment"/>) (the stat getter 0x4B0490, ledger IF12, BG6, XR6; Tempus Fugit is the context's
-    /// <see cref="CharacterStatContext.SpeedShift"/>; the follower bonus and the other backgrounds' adjustments (66, 67, 68) are not modelled).
+    /// <see cref="CharacterStatContext.SpeedShift"/>; the follower bonus and the other backgrounds' adjustments (66, 67, 68) are modelled by <see cref="PrimaryBackgroundAdjustment"/>).
     /// </summary>
     [OriginalFunction(0x4B0490, OriginalFunctionScope.Partial)]
     public static int Situational(CharacterStat stat, CharacterStatContext context) => stat switch
     {
-        CharacterStat.Strength or CharacterStat.Dexterity => -Math.Min(3, context.PoisonLevel / 100),
+        CharacterStat.Strength or CharacterStat.Dexterity => -Math.Min(3, context.PoisonLevel / 100) + PrimaryBackgroundAdjustment(stat, context),
+        CharacterStat.Intelligence or CharacterStat.Willpower => PrimaryBackgroundAdjustment(stat, context),
         CharacterStat.Speed => context.SpeedShift + (context.CrippledLegs ? -5 : 0),
         CharacterStat.MagickPoints => MageBackgroundAdjustment(context),
         _ => 0,
     };
+
+    /// <summary>
+    /// ARC-SKILLS-4006 (ledger BG6; part of the situational adjustment of <see cref="Situational"/>): the backgrounds 66, 67 and 68 move strength, dexterity, intelligence and willpower by 2 while their condition holds:
+    /// 66 outdoors (the tile test of the Sky Mage), 67 on water (flag 0x2 of the tile's name), 68 light below 128 (the critter's light level). Holding: strength +2, the other three -2.
+    /// 66 elsewhere raises intelligence by 2 (nothing else); 67 and 68 otherwise change nothing. Any other background, and every NPC, adds nothing.
+    /// </summary>
+    public static int PrimaryBackgroundAdjustment(CharacterStat stat, CharacterStatContext context)
+    {
+        var holds = context.Background switch
+        {
+            OutdoorsmanBackground => context.OutdoorTile,
+            WaterBackground => context.WaterTile,
+            DarkBackground => context.DarkLight,
+            _ => (bool?)null,
+        };
+        if (holds is not { } on) return 0;
+        if (!on) return context.Background == OutdoorsmanBackground && stat == CharacterStat.Intelligence ? SituationalBackgroundPoints : 0;
+        return stat == CharacterStat.Strength ? SituationalBackgroundPoints : -SituationalBackgroundPoints;
+    }
 
     /// <summary>The speed change of Tempus Fugit that holders gain and every other critter loses (stat getter 0x4B0490, ledger XR6).</summary>
     public const int TempusFugitSpeed = 10;
