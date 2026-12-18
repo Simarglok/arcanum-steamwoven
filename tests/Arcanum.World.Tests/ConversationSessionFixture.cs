@@ -18,6 +18,16 @@ internal static class ConversationSessionFixture
         return created.Owner ?? throw new InvalidOperationException("SESSION_" + created.Failure);
     }
 
+    /// <summary>ARC-SCRIPT-4077: <see cref="Create(int)"/>'s session with the given limits (a full durability budget of one record, say).</summary>
+    internal static GameSessionOwner Create(int runtimeMap, GameSessionLimits limits)
+    {
+        var flags = AreaStartingHero.NewGameFlags(new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid())), new OwnerEpoch(Guid.NewGuid()), null);
+        var cell = AreaGridSession.Cell(AreaGridSession.Spawn);
+        var created = GameSessionOwner.Create(new(Clock, flags, new(new(runtimeMap), new(checked((int)cell.X), checked((int)cell.Y)),
+            Arcanum.Simulation.Movement.NeighborDirection.XPlus), Limits: limits));
+        return created.Owner ?? throw new InvalidOperationException("SESSION_" + created.Failure);
+    }
+
     /// <summary>ARC-WORLD-4665: <see cref="Create"/>'s session (no hero, the same start cell) in a given rule mode.</summary>
     internal static GameSessionOwner Create(int runtimeMap, RuleMode rules)
     {

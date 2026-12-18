@@ -438,10 +438,10 @@ POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice
 HARDWARE_RULE_PARTS = frozenset(p.ident for p in hardware_kit.PARTS if p.art)  # the parts made from census arts (the whole lens rings are new parts)
 # ARC-UI-2928 (BD-A): the eight window backgrounds and covers of the inventory family; family_backdrop.PIECES holds their places (that module needs numpy, so the ids are repeated here and a test pins them)
 FAMILY_BACKDROPS = frozenset({"backdrop.pdoll", "backdrop.loot", "backdrop.barter", "backdrop.barter_follower", "backdrop.inventor", "backdrop.barter_pd", "backdrop.loot_pd", "backdrop.pd_cover4inven"})
-# ARC-UI-2929 (BD-B): the character sheet's window background (wood and black sockets, no part) and its six right-hand pages (the HD pack's frames without the round buttons the game draws over them);
+# ARC-UI-2929 (BD-B): the character sheet's window background (wood and black sockets, no part) and its four right-hand pages (the HD pack's frames without the round buttons the game draws over them);
 # sheet_backdrop.py holds the places (that module needs numpy, so the ids are repeated here and a test pins them)
 SHEET_BACKDROP = "backdrop.char_maint"
-SHEET_PAGES = frozenset({"sheet.skills_window", "sheet.disciplines_window", "sheet.char_spells", "sheet.scheme_rot", "sheet.char_skill_comm", "sheet.char_skill_tech"})
+SHEET_PAGES = frozenset({"sheet.skills_window", "sheet.disciplines_window", "sheet.char_spells", "sheet.scheme_rot"})
 
 
 def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindow]) -> dict:

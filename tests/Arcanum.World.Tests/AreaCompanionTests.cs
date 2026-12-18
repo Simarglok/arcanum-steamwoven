@@ -405,6 +405,29 @@ public sealed class AreaCompanionTests
     }
 
     [TestMethod]
+    public void ADeadCompanionsCellIsRecordedWhereItStoodBeforeTheGroupDropsIt()
+    {
+        // ARC-SCRIPT-4924 (CW11): the body lies where the companion died, not on the cell recorded before it walked there; only the fallen ones are written.
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var group = AreaCompanionGroup.Create(Templates(f), f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, group.Companions[0].Entity).Disposition);
+        var pc = new AreaGridSession(f.Steps, SimulationTime.At(0), Step, start: new(40, 20)) { Occupancy = group.OccupancyForPc };
+        for (var i = 1; i <= 8; i++) { pc.Advance(SimulationTime.At(i, 4), []); group.Drive(session, pc.State, SimulationTime.At(i, 4)); }
+        var companion = group.Companions[0];
+        var key = AreaCompanionPlacement.Key(companion.Entity);
+        Assert.IsNull(session.QueryMapChange(new(1), key), "nothing recorded yet: the companion walked after the last record");
+        var before = session.Version;
+        Assert.AreEqual(GameSessionFailure.None, group.RecordFallen(session, _ => false));
+        Assert.AreEqual(before, session.Version, "a living companion is not written");
+        Assert.AreEqual(GameSessionFailure.None, group.RecordFallen(session, c => c == companion));
+        var world = AreaChart.Exterior.ToWorld(companion.Grid.State.CommittedCell);
+        Assert.AreEqual(AreaCompanionPlacement.Encode(new((int)world.X, (int)world.Y), companion.Grid.State.Facing), session.QueryMapChange(new(1), key));
+        using var loaded = ConversationSessionFixture.SaveAndLoad(session);
+        Assert.AreEqual(session.QueryMapChange(new(1), key), loaded.QueryMapChange(new(1), key), "the death cell survives a load");
+    }
+
+    [TestMethod]
     public void ThePlacementIsSessionStateThatSurvivesASaveAndRestoresTheCompanion()
     {
         var f = Load();
