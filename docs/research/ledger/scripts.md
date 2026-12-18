@@ -2204,6 +2204,23 @@ Source: issue [#4208](https://github.com/Simarglok/arcanum-steamwoven/issues/420
 
 Installed item destroy scripts that set quest states are therefore reached, if at all, by the other callers of 0x43CCA0 on items: the break and wear paths (built) and those of [#2759](https://github.com/Simarglok/arcanum-steamwoven/issues/2759).
 
+## Item destroy point at the other callers of the object destroy (ARC-SCRIPT-2759)
+
+Source: issue [#2759](https://github.com/Simarglok/arcanum-steamwoven/issues/2759). Read 2026-12-18 by an Opus reader from the exports (F1, no executable run); the census is the pin added to `DestroyPathCensusRealDataTests` (`DAT_ROOT`, numbers only).
+
+| ID | What | Finding | Level |
+| --- | --- | --- | --- |
+| IDD1 | the keep-branch of every caller | The destroy 0x43CCA0 takes an item out of its holder (0x466E00) only after point 2 answered non-zero, and returns nothing: **no caller tests whether the item survived**. A kept item is left exactly as the caller left it. | Original (F1) |
+| IDD2 | what the installed carriers are (census) | The 15 placed item carriers are one weapon, three armours and two written items, all held by an NPC or a container, and nine generic items (five loose on the main map, four held). None is food, a scroll, ammunition or gold. Every one can be dropped, so it can decay. | Data |
+| IDD3 | item decay 0x467FC0 (ID3), **built** | After the destroy nothing schedules the event again: a kept item lies on with no decay event until a move or a drop schedules one (ID9). Built: `FireItemDecay` asks the attached item destroy gate (the item's point 2 at the shown map, as the break's, `ItemMayDestroy`) before the deletion; an answer 0 or a run that did not apply keeps the item lying, the firing reports `Kept`, no event follows; a point that deleted the item itself leaves nothing more to destroy. The point's lines and awards are shown by the frame pump (`ShowDestroyPointRuns`), as the wear paths' are. | Original (F1) |
+| IDD4 | item use-up 0x462CC0 | Only food (type 9, potions included) and scroll (10) reach the destroy, as its last call after the use point, the spell or 4 AP and message 201; a kept one keeps its applied effect and can be used again. **Not reached**: no installed carrier is food or a scroll. | Data |
+| IDD5 | ammunition and gold merge and unit use 0x4658E0, 0x464830, insert merge 0x466640 | Only ammunition (6) and gold (8). A stack destroyed whole is not written down first, so a kept one is duplicated (merge) or never spent. **Not reached**: no carrier is ammunition or gold. | Data |
+| IDD6 | junk pile dissolve 0x463540 | The destroyed object is the pile (description 3023, a container), never an item; no prototype has point 2 (DPP1). **Not reached**. | Data |
+| IDD7 | projectile end 0x4B2690 | Every destroy is of the projectile object (type 4), created at run time and carrying no point. **Not an item path.** | Data |
+| IDD8 | inventory clear 0x463B30, drop-all 0x463860, schematic assembly 0x56E720 | Any item type can be destroyed here (assembly: the two components found by description; the clear and the drop-all take the item out of its holder first, so a kept item is left in no list: F2). Reachable in principle for held carriers (an NPC's destroy, a new character's kit clear) and for a carrier named as a component. **Not built**: the kept item's place is open (F2) and whether an installed schematic names a carrier is not counted; follow-up [#4906](https://github.com/Simarglok/arcanum-steamwoven/issues/4906). | Original (F1) / open |
+| IDD9 | items with no row the host reads (held by an NPC with no origin map, made and kit items) | A made or kit item takes its scripts from its prototype slot (VT8), and no prototype carries point 2 (DPP1, `prototypeCarriers` = 0), so none has a point to run. An item held by an NPC with no origin map is one of the placed carriers only by its own row, which the host reads by identity (`CarriedItemRow`, ARC-SCRIPT-2749). **Not reached**. | Data |
+
+
 ## Script actions on a carried companion body (ARC-SCRIPT-4250)
 
 | ID | Subject | Fact | Verdict |

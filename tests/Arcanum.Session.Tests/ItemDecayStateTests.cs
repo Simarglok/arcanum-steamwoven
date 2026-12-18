@@ -60,6 +60,39 @@ public sealed class ItemDecayStateTests
         Assert.AreEqual("apple", owner.QueryPcInventory().Single().Entity, "the apple the PC holds stays");
     }
 
+    // ARC-SCRIPT-2759 (ledger BS3g, IDD1): the decay's destroy (0x43CCA0) runs the item's destroy point first; an answer 0 keeps the item lying, with no event left.
+    [TestMethod]
+    public void ADecayAsksTheDestroyPointAndAnAnswerOfZeroKeepsTheItemLying()
+    {
+        foreach (var answer in new[] { false, true })
+        {
+            using var owner = Owner();
+            var asked = new List<string>();
+            owner.AttachItemDestroyGate(entity => { asked.Add(entity); return answer; });
+            owner.PlaceHeroItem("kit:2", There);
+            Advance(owner, ItemDecayRules.DelayMs);
+            var fired = owner.ProcessEvents(new World()).Decays.Single();
+            CollectionAssert.AreEqual(new[] { "kit:2" }, asked, $"asked once (answer {answer})");
+            Assert.AreEqual(answer, owner.IsItemDestroyed("kit:2"));
+            Assert.AreEqual(!answer, fired.Kept);
+            Assert.AreEqual(0, owner.QueryItemDecays().Count, "no other decay event follows");
+            Assert.AreEqual(answer ? 0 : 1, owner.QueryPlacedItems().Count);
+        }
+    }
+
+    // A point that deleted the item itself (its nested destroy wrote the state) leaves nothing more to destroy.
+    [TestMethod]
+    public void ADecayWhosePointDeletedTheItemDestroysNothingMore()
+    {
+        using var owner = Owner();
+        owner.AttachItemDestroyGate(entity => { owner.DestroyObject(entity); return true; });
+        owner.PlaceHeroItem("kit:2", There);
+        Advance(owner, ItemDecayRules.DelayMs);
+        var fired = owner.ProcessEvents(new World()).Decays.Single();
+        Assert.IsFalse(fired.Kept);
+        Assert.IsTrue(owner.IsItemDestroyed("kit:2"));
+    }
+
     [TestMethod]
     public void ADropAgainRestartsTheTwoDays()
     {
