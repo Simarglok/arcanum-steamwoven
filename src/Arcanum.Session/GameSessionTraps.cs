@@ -264,7 +264,7 @@ public sealed partial class GameSessionOwner
     public bool HasSpottedCarriers => _spottedCarriers.Count > 0;
 
     /// <summary>
-    /// ARC-RENDER-4885 (0x4BC090 kept until the trap is removed, 0x4BC220): queues, as a fresh spot mark does, the carriers among <paramref name="candidates"/> (a map's rows with their baselines) whose
+    /// ARC-RENDER-4885 (the spotted mark lasts until the trap is removed): queues, as a fresh spot mark does, the carriers among <paramref name="candidates"/> (a map's rows with their baselines) whose
     /// trap is recorded spotted and not removed, for a view that opens the map or loads a save (its eye candy runs are gone then). A trap object, a carrier of a script outside the native range and one already queued are left
     /// out. The candidates are not read when the map holds no recorded trap state at all. No revision; returns the number queued.
     /// </summary>
