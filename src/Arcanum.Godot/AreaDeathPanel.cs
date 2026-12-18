@@ -24,7 +24,7 @@ public partial class AreaDeathPanel : CanvasLayer
     private Control _screen = null!;
     internal AreaDialogBoxView _dialog = null!;
     private float _from, _to;
-    private double _fade, _elapsed;
+    private double _fade, _elapsed, _fade0;
 
     public bool IsOpen => Visible;
     /// <summary>The veil's opacity: 1 black, 0 clear.</summary>
@@ -151,7 +151,7 @@ public partial class AreaDeathPanel : CanvasLayer
     public void Fade(bool toBlack, int milliseconds)
     {
         _from = _veil.Color.A; _to = toBlack ? 1 : 0;
-        _fade = Math.Max(1, milliseconds); _elapsed = 0;
+        _fade = _fade0 = Math.Max(1, milliseconds); _elapsed = 0;
         // A fade in without a picture is the main menu's after the reset: the back lets the new scene through under the veil.
         if (!toBlack && _picture.Texture is null) _back.Visible = false;
     }
@@ -170,6 +170,22 @@ public partial class AreaDeathPanel : CanvasLayer
         // Once black the game is not shown again until the main menu: the black back stays under the pictures.
         if (_to >= 1) _back.Visible = true;
     }
+
+    /// <summary>ARC-UI-4793: ends a fade still running at once (veil at its target). Returns what was left (null when none ran or it was done within
+    /// <see cref="SnapEpsilonMilliseconds"/>), so a caller that expects the fade to be over can report a real divergence instead of hiding it.</summary>
+    public string? Finish()
+    {
+        if (_fade <= 0) return null;
+        var left = _fade - _elapsed;
+        var before = _veil.Color.A;
+        SetVeil(_to);
+        _fade = 0;
+        if (_to >= 1) _back.Visible = true;
+        return left > SnapEpsilonMilliseconds ? $"veil {before:R} -> {_to:R}, elapsed {_elapsed:R} of {_fade0:R} ms ({left:R} ms left)" : null;
+    }
+
+    /// <summary>Rounding noise of the fade's and the death timer's millisecond sums; more left than this is a real divergence.</summary>
+    public const double SnapEpsilonMilliseconds = 1e-6;
 
     private void SetVeil(float alpha) => _veil.Color = new Color(0, 0, 0, Math.Clamp(alpha, 0, 1));
 }

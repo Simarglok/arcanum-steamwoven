@@ -46,6 +46,9 @@ public partial class TerrainViewerApp
     private AreaDialogBoxArt? _dialogBoxArt;
     private string? _dialogBoxModule;
 
+    /// <summary>ARC-UI-4793: the last time the screen's fade was still running when its stage ended (null: never); the death smoke fails on it.</summary>
+    private protected string? HeroDeathFadeSnap;
+
     /// <summary>The death screen covers the game: it owns the input and the world stands still under it.</summary>
     private protected bool HeroDeathCovering => _heroDeath.Covering;
 
@@ -69,6 +72,14 @@ public partial class TerrainViewerApp
         // The panel's fade moves first: a fade the death starts in this tick begins at its end, as the death's own time does.
         _heroDeathPanel?.Advance(milliseconds);
         var before = _heroDeath.Stage;
+        // ARC-UI-4793: the screen's fade and the death's timer share one clock, so the fade is over when the stage that waits for it ends. Made so
+        // by construction: a fade left over at that moment is finished here, and logged, because it would be a real divergence of the two clocks.
+        if (before is AreaDeathStage.FadeOut or AreaDeathStage.SlideIn or AreaDeathStage.SlideOut or AreaDeathStage.MenuFadeIn
+            && _heroDeath.Remaining - milliseconds <= 0 && _heroDeathPanel?.Finish() is { } left)
+        {
+            HeroDeathFadeSnap = $"stage {before}: {left}";
+            GD.Print("ARC-UI-4793 death fade snapped " + HeroDeathFadeSnap);
+        }
         _heroDeath.Tick(milliseconds, _heroDeathHost);
         if (_heroDeath.Stage != before)
         {
