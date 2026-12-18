@@ -696,7 +696,12 @@ public partial class ViewerToolsApp
             await CaptureHudAsync("steamwoven-" + tag + "-" + name + "-diag", frames);
             var bounds = block.GetGlobalTransform() * new Rect2(Vector2.Zero, block.Size);
             var visible = GetViewport().GetVisibleRect().Size;
+            // ARC-UI-3353: the list gives way, not the drawing: the diagnostic grid keeps at least .4 of its size.
+            if (name is "inventory" or "loot") require(Frame().FrameScale >= .4f - .002f, $"[{tag}] the {name} diagnostic grid keeps .4 of its size: {Frame().FrameScale:F3}");
             var beside = block.TopReserve == 0;
+            // ARC-UI-3353: the diagnostic window lies between the strips and clear of the debug block; the test-mode panel yields to it (no text through the window).
+            require(Window().Position.Y >= AreaGameBarPanel.TopInset - 1 && Window().End.Y <= visible.Y - AreaGameBarPanel.BottomInset + 1 && !bounds.Intersects(Window()),
+                $"[{tag}] the {name} diagnostic window lies between the strips: {Window()} (strips {AreaGameBarPanel.TopInset}..{visible.Y - AreaGameBarPanel.BottomInset})");
             GD.Print($"ARC-UI-2615 steamwoven debug block [{tag}] {name} rect={bounds} window={Window()} beside={beside}");
             require(!bounds.Intersects(Window()) && bounds.Position.X >= 0 && bounds.Position.Y >= AreaGameBarPanel.TopInset && bounds.End.Y <= visible.Y - AreaGameBarPanel.BottomInset + 1
                 && (beside ? bounds.End.X <= Window().Position.X + 1 : bounds.Position.Y <= AreaGameBarPanel.TopInset + 8 * block.Scale.Y),
