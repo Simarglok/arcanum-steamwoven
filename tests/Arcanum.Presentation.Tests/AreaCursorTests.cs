@@ -12,6 +12,21 @@ namespace Arcanum.Presentation.Tests;
 public sealed class AreaCursorTests
 {
     [TestMethod]
+    public void The_message_window_scroll_areas_show_the_arrow_cursors_ARC_UI_4192()
+    {
+        foreach (var art in new[] { AreaCursorArt.Gauntlet, AreaCursorArt.Battle })
+        {
+            Assert.AreEqual(AreaCursorArt.ScrollUp, AreaCursorArt.WithScroll(art, AreaMessageScroll.Older, false));
+            Assert.AreEqual(AreaCursorArt.ScrollDown, AreaCursorArt.WithScroll(art, AreaMessageScroll.Newer, false));
+            Assert.AreEqual(art, AreaCursorArt.WithScroll(art, AreaMessageScroll.None, false));
+            Assert.AreEqual(art, AreaCursorArt.WithScroll(art, AreaMessageScroll.Older, true), "no arrow while an item is held");
+        }
+        foreach (var art in new[] { AreaCursorArt.Spell, AreaCursorArt.Skill, AreaCursorArt.CalledHead, AreaCursorArt.CalledLeg, AreaCursorArt.CalledArm })
+            Assert.AreEqual(art, AreaCursorArt.WithScroll(art, AreaMessageScroll.Newer, false), "spell, skill and called-shot cursors stay");
+        CollectionAssert.IsSubsetOf(new[] { AreaCursorArt.ScrollUp, AreaCursorArt.ScrollDown }, AreaCursorArt.ArtNumbers.ToArray());
+    }
+
+    [TestMethod]
     public void The_mode_picks_the_cursor_and_the_target_never_does()
     {
         foreach (var combat in new[] { false, true })

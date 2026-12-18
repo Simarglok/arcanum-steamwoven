@@ -71,6 +71,8 @@ public partial class TerrainViewerApp
         }
         var art = AreaCursorArt.Art(CursorMode, HeroInCombatMode, HeroInCombatMode ? HeldAim() : null,
             _areaSession?.Rules.Interface.CalledShotCursorsSwapped == true);
+        // ARC-UI-4192 (CU6): the message window's scroll areas show the up and down arrows on the gauntlet and battle cursors.
+        art = AreaCursorArt.WithScroll(art, GameBarScrollUnderPointer(), _gameCursorItem?.Item is not null);
         var now = CursorClock;
         if (art != _cursorArt)
         {
@@ -130,6 +132,9 @@ public partial class TerrainViewerApp
         _heldCursorImage = (item, art, frame, content, texture, hot);
         return (item, texture, hot);
     }
+
+    /// <summary>The message window's scroll area under the pointer on the game bar (none without the bar).</summary>
+    internal AreaMessageScroll GameBarScrollUnderPointer() => GameBarActive && _gameBarPanel?.MessageLog is { } log ? log.ScrollUnderPointer() : AreaMessageScroll.None;
 
     /// <summary>The cursor art of this module, read once a run (the self-test gets none unless it injects its own).</summary>
     private protected AreaCursorContent? CursorContent()
