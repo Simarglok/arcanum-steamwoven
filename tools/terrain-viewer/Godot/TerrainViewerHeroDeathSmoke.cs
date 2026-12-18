@@ -80,7 +80,7 @@ public partial class ViewerToolsApp
             Require(game.SelectRules(RuleMode.Steamwoven) != GameSessionDisposition.Rejected, "Steamwoven selected");
             var saved = SaveGame(GameSaveLibrary.AutoName, GameSaveLibrary.AutoDescription, null, "smoke ");
             Require(saved is not null && SaveLibrary.Latest()?.Name == saved && DeadHeroSave() == saved, "the new game saved and is the hero's own save: " + _quickSaveStatus);
-            _heroDeathForSelfTest = true;
+            _heroDeathForSelfTest = true; HeroDeathFadeSnap = null;
             await Frames(2);
             Require(_heroDeath.Stage == AreaDeathStage.Watching, "a living hero starts nothing");
             Require(game.Kill(game.Version, SessionLifeTarget.Hero).Disposition == GameSessionDisposition.Changed, "kill the hero");
@@ -105,7 +105,8 @@ public partial class ViewerToolsApp
             Require(_heroDeathPanel!.PictureSizeForSelfTest() == new Vector2I(800, 600) && _deathMusic is not null && slide is { Id: AreaHeroDeath.DefaultSlide },
                 $"the 800 × 600 death picture shows with the slides' music ({_heroDeathPanel!.PictureSizeForSelfTest()})");
             await Until(() => _heroDeath.Stage == AreaDeathStage.Asking, 4, "the slide faded in and the box asks");
-            Require(_heroDeathPanel!.Veil == 0, "clear after the fade in");
+            Require(HeroDeathFadeSnap is null, "the screen's fade and the death's timer agree: " + HeroDeathFadeSnap);
+            Require(_heroDeathPanel!.Veil == 0, $"clear after the fade in (veil {_heroDeathPanel!.Veil:R}, stage {_heroDeath.Stage})");
             var voice = _deathVoice is { } handle && _audio?.Volume(handle) is not null;
             // ARC-WORLD-120: the original's dialog box asks over the shown slide at once, with the hero's own save.
             Require(_heroDeath.Stage == AreaDeathStage.Asking && _heroDeathPanel.AsksInArt && _heroDeathPanel.PictureShown && _deathMusic is not null
