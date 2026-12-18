@@ -1,4 +1,4 @@
-"""ARC-UI-2929 (batch BD-B): the character sheet's window background and its six right-hand pages, with no kit part in them.
+"""ARC-UI-2929 (batch BD-B): the character sheet's window background and its four right-hand pages, with no kit part in them.
 
     python3 -B tools/steamwoven_ui/sheet_backdrop.py build [--out DIR] [--local-root DIR] [--pack DIR] [--wood WOOD.png]
     python3 -B tools/steamwoven_ui/sheet_backdrop.py self-test
@@ -11,8 +11,8 @@ Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only
   fields, the dial and ruler number pits, the page pit, the schemes tab well) at the centres of the original's. No oval, disc, dial, needle, ruler, name plate, label, tab face or lens ring is
   in it, and no ring shadow (the lens ring part casts its own, #4388). The lens carries the original's Celtic knot (ARC-UI-4573): the sheet's round view covers it in the game, the creation editor shows it
   through the lens ring part.
-- the six pages of 235 x 325 units (846 x 1170 px): `sheet.skills_window` (art 29), `.disciplines_window` (30), `.char_spells` (31), `.scheme_rot` (567), `.char_skill_comm` and `.char_skill_tech`
-  (the creation editor's skill pages): the HD pack's frame (pack first, #3206) with the round buttons the game draws over it taken out: the eight + and - discs of the skills page and the sixteen
+- the four pages of 235 x 325 units (846 x 1170 px): `sheet.skills_window` (art 29), `.disciplines_window` (30), `.char_spells` (31) and `.scheme_rot` (567); the creation editor draws the skill and
+  discipline pages (arts 29 and 30) from the kit too (the original has no other skill pages: `char_skill_comm` and `char_skill_tech` are shipped but unreferenced, #4857): the HD pack's frame (pack first, #3206) with the round buttons the game draws over it taken out: the eight + and - discs of the skills page and the sixteen
   college rings of the spells page are inpainted from their surround and replaced by a black socket at the original's centre. Everything else of the frame (iron, the row frames with their
   tubes, the wells, the slots, the name plate of the schemes page) stays as the pack has it.
 
@@ -45,8 +45,6 @@ PAGE_FILES = {
     "sheet.disciplines_window": "disciplines_window",
     "sheet.char_spells": "char_spells",
     "sheet.scheme_rot": "scheme_rot",            # lives in interface/schematics/buttons
-    "sheet.char_skill_comm": "char_skill_comm",
-    "sheet.char_skill_tech": "char_skill_tech",
 }
 PAGE_DIR = {"scheme_rot": "interface/schematics/buttons"}
 BACKDROP = "backdrop.char_maint"
@@ -376,23 +374,7 @@ def spells_page(page: np.ndarray) -> tuple[np.ndarray, dict]:
     return page, centres
 
 
-HOLE_FRAMES = {"sheet.char_skill_comm": "x-char_skill_comm", "sheet.char_skill_tech": "x-char_skill_tech"}
-
-
-def hole_alpha(frame: Path) -> tuple[np.ndarray, int]:
-    """The alpha (0..255, 846 x 1170) of a page whose original has see-through cells (the creation editor's skill pages: the cells the game fills itself lie over the black of the window): each hole of the
-    original (a rectangle of whole units) is a rectangle of the master, edges anti-aliased by area (the pack's own alpha is not used, rule P)."""
-    original = np.asarray(Image.open(frame).convert("RGBA"))[..., 3] < 128
-    labels, count = ndi.label(original)
-    cover = np.zeros((PAGE_PX[1], PAGE_PX[0]))
-    for i, box in enumerate(ndi.find_objects(labels)):
-        if (labels[box] == i + 1).sum() != (box[0].stop - box[0].start) * (box[1].stop - box[1].start):
-            raise SheetError(f"{frame}: hole {i} is not a rectangle")
-        cover = np.maximum(cover, cov_rect(cover.shape, (box[1].start, box[0].start, box[1].stop, box[0].stop)))
-    return np.rint(255 * (1 - cover)), count
-
-
-def pages(pack_dir: Path, census: Path) -> dict[str, tuple[np.ndarray, dict]]:
+def pages(pack_dir: Path) -> dict[str, tuple[np.ndarray, dict]]:
     out = {}
     for ident, stem in PAGE_FILES.items():
         path = pack_dir / PAGE_DIR.get(stem, PACK_PANELS) / f"{stem}-f000.png"
@@ -406,13 +388,7 @@ def pages(pack_dir: Path, census: Path) -> dict[str, tuple[np.ndarray, dict]]:
         rgb = np.clip(np.rint(resize_area(page, PAGE_PX)), 0, 255)
         if ident == "sheet.skills_window":
             rgb = np.clip(np.rint(skills_tab_halo(rgb)), 0, 255)
-        if ident in HOLE_FRAMES:
-            alpha, count = hole_alpha(census / HOLE_FRAMES[ident] / "f0.png")
-            rgb = rgb * (alpha[..., None] / 255)
-            info = {"holes": count}
-            out[ident] = (np.dstack([rgb, alpha]), info)
-        else:
-            out[ident] = (np.dstack([rgb, np.full(rgb.shape[:2], 255.0)]), info)
+        out[ident] = (np.dstack([rgb, np.full(rgb.shape[:2], 255.0)]), info)
     return out
 
 
@@ -438,7 +414,7 @@ def build(local_root: Path, pack_dir: Path, wood: Path, out: Path) -> dict:
     save_rgba(image, out / f"{BACKDROP}.png")
     files = {BACKDROP: hashlib.sha256((out / f"{BACKDROP}.png").read_bytes()).hexdigest()}
     centres = {}
-    for ident, (page, info) in pages(pack_dir, census).items():
+    for ident, (page, info) in pages(pack_dir).items():
         save_rgba(page, out / f"{ident}.png")
         files[ident] = hashlib.sha256((out / f"{ident}.png").read_bytes()).hexdigest()
         if info:
