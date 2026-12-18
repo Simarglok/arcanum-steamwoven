@@ -106,6 +106,15 @@ public sealed partial class GameSessionOwner
         return TrapState(trapped, baseline);
     }
 
+    /// <summary>ARC-RENDER-4881: whether a spot mark of the player's side is recorded on the object (the spotted bit of its trap state, which survives a removal); false for a record outside the
+    /// trap bits. A trap object's mark also clears its don't-draw flag (<see cref="TrapRules.MarkSpotted"/>), so a host draws a stored don't-draw trap once this holds.</summary>
+    public bool TrapSpotRecorded(SessionTrapped trapped)
+    {
+        ThrowIfDisposed();
+        return _maps.Get(trapped.Map, MapChangeKey.ForEntity(trapped.Entity, TrapStateProperty)) is { } value && value >= 0
+            && (value & ((1L << TrapScriptShift) - 1)) is var bits && bits <= (TrapSpottedBit | TrapRemovedBit | TrapPlacedBit) && (bits & TrapSpottedBit) != 0;
+    }
+
     /// <summary>Whether the observer knows the object's trap (ledger TT2); false when it carries none.</summary>
     public bool TrapKnownTo(SessionTrapped trapped, SessionTrapBaseline baseline, TrapObserver observer)
     {
@@ -244,6 +253,22 @@ public sealed partial class GameSessionOwner
 
     private SessionSpotRoll RejectSpot(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, null, false, false, Version);
 
+    private readonly List<(SessionTrapped Trapped, int Script)> _spottedCarriers = [];
+
+    /// <summary>ARC-RENDER-4881: the carriers (not trap objects) of a native trap script 30000..30006 that (30007 plays an entry the data lacks, a no-op) a spot mark reached since the last call, with their scripts, for the view to play the spotted eye candy
+    /// (<see cref="TrapRules.SpottedEyeCandyEntry"/>) on; the list is not part of the saved state.</summary>
+    public bool HasSpottedCarriers => _spottedCarriers.Count > 0;
+
+    /// <summary>The carriers <see cref="HasSpottedCarriers"/> counts, taken (the list is empty after).</summary>
+    public IReadOnlyList<(SessionTrapped Trapped, int Script)> TakeSpottedCarriers()
+    {
+        ThrowIfDisposed();
+        if (_spottedCarriers.Count == 0) return [];
+        var taken = _spottedCarriers.ToArray();
+        _spottedCarriers.Clear();
+        return taken;
+    }
+
     /// <summary>Marks the trap spotted by the observer (ledger TT4): only the player or an NPC led by a PC marks it. One
     /// revision; NoChange when the object carries no trap, is marked already or the observer marks nothing.</summary>
     public GameSessionMutationResult MarkTrapSpotted(GameSessionVersion expected, SessionTrapped trapped, SessionTrapBaseline baseline,
@@ -256,7 +281,11 @@ public sealed partial class GameSessionOwner
         if (!state.Trapped) return NoChange();
         var mark = TrapRules.MarkSpotted(observer, baseline.Carrier, state.ObjectFlags);
         if (!mark.Marked || state.Spotted) return NoChange();
-        return ApplyChanges(expected, null, TrapEdits(trapped, baseline, RecordedTrap(trapped, baseline) | TrapSpottedBit));
+        var result = ApplyChanges(expected, null, TrapEdits(trapped, baseline, RecordedTrap(trapped, baseline) | TrapSpottedBit));
+        // ARC-RENDER-4881 (0x4BC090): a spotted carrier that is no trap object plays the eye candy of its native script's group (the view takes it with TakeSpottedCarriers).
+        if (result.Disposition == GameSessionDisposition.Changed && baseline.Carrier != TrapCarrier.TrapObject && baseline.Script is >= TrapRules.FirstNativeScript and < TrapRules.LastNativeScript)
+            _spottedCarriers.Add((trapped, baseline.Script));
+        return result;
     }
 
     /// <summary>

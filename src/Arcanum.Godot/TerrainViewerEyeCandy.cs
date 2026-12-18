@@ -55,6 +55,7 @@ public partial class TerrainViewerApp
         EyeCandyList.Anim => _spellData?.AnimEyeCandy?.At(EyeCandyEntryRef.IndexOf(entry)),
         // ARC-RENDER-1990: the weapon list (0x5DE610), a weapon's own hit effect.
         EyeCandyList.Weapon => _spellData?.WeaponEyeCandy?.At(EyeCandyEntryRef.IndexOf(entry)),
+        EyeCandyList.Trap => _spellData?.TrapEyeCandy?.At(EyeCandyEntryRef.IndexOf(entry)),
         _ => null,
     };
     /// <summary>
