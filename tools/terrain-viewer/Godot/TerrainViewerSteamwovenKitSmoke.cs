@@ -1491,6 +1491,7 @@ public partial class ViewerToolsApp
                     RequireDividerPlaces(tag, "barter window", require);
                     RequireBarterHolderPlaces(tag, "barter window", follower: AreaBarterArtLayout.CycleShown(frame!.BarterFrame?.Background ?? AreaBarterArtLayout.BarterArt), require);
                     await CaptureHudAsync("steamwoven-" + tag + "-barter-window", frames);
+                    await CaptureBarterCycleStatesAsync(tag, frames, require); // ARC-UI-4801
                     // ARC-UI-4716: the follower's art 825 keeps the name's studs, takes no flat frame and draws its own plate with the two socket rings. The window is drawn again as the follower's, so the kit window and its parts follow.
                     if (_barterPanel!.ArtForSelfTest() is { Frame.Background: AreaBarterArtLayout.BarterArt } plain && _barterPanel!.View is { } barterShown)
                     {
