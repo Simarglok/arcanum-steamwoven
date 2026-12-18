@@ -31,12 +31,15 @@ public partial class ViewerToolsApp
     private void CheckVisitorBubbleSmoke(string entity, Action<bool, string> require)
     {
         if (_floaters is not { } layer) { GD.Print("ARC-UI-2241 native-smoke visitor-bubble NONE (no floater layer)"); return; }
+        _floaterCells.Remove(entity);
         var cell = FloaterCell(entity);
+        require(_areaCompanions is { } held && held.Map.RuntimeMap == CurrentAreaMap && held.Companions.FirstOrDefault(c => c.Entity == entity) is { } body
+            && cell == held.WorldCell(body.Speaker), "the cell is the companion group's live cell, not a kept one");
         require(cell is not null && FloaterAnchor(entity) is not null, "the carried companion has a cell and a screen point on the shown map");
         layer.Bubbles.Clear();
         require(Bubble(entity, "Carried speaker", dialogLine: true, persistent: true), "a dialog line bubble over the carried companion");
         require(layer.LayOutBubbles().Any(b => b.Owner == entity), "the bubble is laid out, so it is drawn over the carried companion");
-        layer.Bubbles.Clear();
+        layer.Bubbles.Clear(); _floaterCells.Remove(entity);
         GD.Print($"ARC-UI-2241 native-smoke visitor-bubble PASS visitor={entity} map={CurrentAreaMap} cell={cell!.Value.X},{cell.Value.Y}");
     }
 
