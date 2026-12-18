@@ -1251,6 +1251,8 @@ wrote is committed (`GameSessionOwner.ConcealmentNotice`), and the host answers 
 marks that run, which ends when the step closes. The host's frame only dresses an NPC that left the concealed set without a call (the followers of a destroyed leader). A wait that runs out and a
 refused unwait make no leave (ATB38).
 
+Built (ARC-COMBAT-4135, ATB37): a follower entering or leaving the viewer's companion group no longer retires the host: the stamp holds no group list, and the host takes the change as `AreaAiHost.Regroup` (a joiner leaves the host's NPCs and its mover; one that left is an NPC again on its recorded place). No run of another critter ends at a join or a leave. Nothing run; the original read is the one of ATB37.
+
 Built (ARC-COMBAT-4116, ATB37; one reading, F1, 2026-12-05, the decompiled export; nothing run): the reading is confirmed for a PC leader — the wait takes the forced leave and the removal
 whatever the leader is, and restoring the handle makes no concealment call. The wait of a hero's follower now interrupts the waiter at level 5 and ends a concealed waiter's
 concealment with its follower tree, the change of place's wait order (FM2) included. A save that holds a concealed waiting NPC still restores.
