@@ -251,7 +251,9 @@ package, start it with `DOTNET_gcServer`, `DOTNET_GCHeapCount` or `DOTNET_GCHigh
 or of Ctrl+B reports, marks the windows with a long frame, says when such a window had no gen1 or gen2 collection, and
 flags the invalid Metal texture counter (#3333). The method of a controlled run (a local scaffold that times each frame's
 sections, collections and route plans) and its findings for the Shrouded Hills stalls are in
-[the correlation study](../research/perf-correlation-4597.md).
+[the correlation study](../research/perf-correlation-4597.md). The night click-to-step latency (the hero's turn, not
+rendering) and the standing, walking and limiter-off frame times at 2560x1440 in both looks are in
+[the click lag note](../research/click-lag-night-3126.md).
 
 ## Native memory growth (ARC-DEV-4590)
 
