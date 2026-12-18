@@ -117,7 +117,7 @@ public partial class ViewerToolsApp
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
         }
 
-        // ARC-SCRIPT-4864 (ledger CW7): the companion of another window dies here; it leaves the group, its fallen body is drawn from its home read at the cell it stood on, and a click on it targets its list.
+        // ARC-SCRIPT-4864 (ledger CW10): the companion of another window dies here; it leaves the group, its fallen body is drawn from its home read at the cell it stood on, and a click on it targets its list.
         // ARC_AREA_DEADVISITOR_CAPTURE=PREFIX saves the window before the death (PREFIX-alive.png) and after it (PREFIX-dead.png) for the owner's side-by-side look.
         async Task<object> DeadVisitorBodyAsync(string who, GameSessionOwner owner)
         {

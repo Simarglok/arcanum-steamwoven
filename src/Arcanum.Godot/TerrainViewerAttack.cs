@@ -1028,6 +1028,7 @@ public partial class TerrainViewerApp
         _fallenStamp = stamp;
         _lyingFramesDrawn = framesStamp;
         var fallen = new Dictionary<AreaObjectKey, AreaDrawCommand>();
+        _fallenVisitorVisuals.Clear();
         // ARC-RENDER-040: the bodies lying when the map and session are first seen hold their last frame; the ones that stood up go.
         var firstSight = !Equals((area, session), _lyingBaseline);
         if (firstSight) { _lyingBaseline = (area, session); _lyingShows.Clear(); _dyingBarked.Clear(); }
@@ -1036,7 +1037,7 @@ public partial class TerrainViewerApp
         var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
         // ARC-RENDER-4167: first the bodies redressed for what their NPCs wear now, which the fallen poses are read from.
         SyncWornBodies(area, session, holders);
-        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
+        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
             // ARC-SCRIPT-4864: the dead or knocked-out NPCs of another main-map window stand here with a body of their home map's data (the shown scene has none): the fallen pose is drawn at the cell they were recorded on.
             .Concat(FallenVisitors(area, session, map0).Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)));
         foreach (var (runtimeMap, entity, row, dead, visitor) in poses)
@@ -1083,7 +1084,7 @@ public partial class TerrainViewerApp
     private protected sealed record FallenVisitor(string Entity, AreaCompanionTemplate Template, AreaDrawCommand Command, AreaVisualRecord Visual);
 
     /// <summary>
-    /// ARC-SCRIPT-4864 (ledger CW7): the templates of the shown map that the companion group does not hold (a dead companion is left out of it) and whose list the inventory host added
+    /// ARC-SCRIPT-4864 (ledger CW10): the templates of the shown map that the companion group does not hold (a dead companion is left out of it) and whose list the inventory host added
     /// (<see cref="AreaInventoryHost.AttachFallenWindowHolders"/>), each with its body placed on the cell the session recorded it on (<see cref="AreaCompanionBodies.PlacedBody"/>).
     /// </summary>
     private IEnumerable<FallenVisitor> FallenVisitors(AreaLoadResult area, GameSessionOwner session, AreaInventoryMap shown)
@@ -1092,7 +1093,7 @@ public partial class TerrainViewerApp
         foreach (var template in _companionTemplates)
         {
             var entity = template.Entity;
-            if (template.Created || GroupHolds(entity) || shown.TryGetRow(entity, out _) || _inventoryHost.AddedRow(entity) is null) continue;
+            if (template.Created || GroupHolds(entity) || AreaUseScriptHost.Destroyed(session, CurrentAreaMap, entity) || shown.TryGetRow(entity, out _) || _inventoryHost.AddedRow(entity) is null) continue;
             if (session.QueryMapChange(new(CurrentAreaMap), AreaCompanionPlacement.Key(entity)) is not { } value || AreaCompanionPlacement.Decode(value) is not { } placed) continue;
             if (AreaCompanionBodies.PlacedBody(template, area.Plan.Chart, placed.World) is { } body) yield return new(entity, template, body.Command, body.Visual);
         }
