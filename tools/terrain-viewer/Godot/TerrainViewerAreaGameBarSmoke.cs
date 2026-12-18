@@ -701,13 +701,14 @@ public partial class ViewerToolsApp
             for (long until = 0; !FateArtReadyForSelfTest && SmokeWaiting(ref until);) await Frames(1);
             Require(FateArtReadyForSelfTest, "the Fate Point window's art read: " + _fateContent?.Detail);
             // ARC-UI-4193: the top bar's fate point counter is drawn at zero fate points as "00" (slot 2 of 0x5C63F8), not left empty.
-            if (_areaSession?.QueryHeroFate() is { Points: 0 })
-            {
-                await CaptureFateCounterAsync(panel, Frames);
-                GD.Print("ARC-UI-4193 fate counter at zero: '" + _fateCounterView?.TextForSelfTest() + "'");
-                Require(_fateCounterView is { Visible: true } counter && counter.TextForSelfTest() == "00"
-                    && counter.RectForSelfTest() == new Rect2(190, 17, 24, 12), "the fate counter draws 00 at zero fate points: '" + _fateCounterView?.TextForSelfTest() + "'");
-            }
+            var heroFateState = _areaSession?.QueryHeroFate();
+            Require(heroFateState is not null, "the fate counter step has a hero with fate state");
+            // At zero points the capture is the graphics report's before/after; at any other count the text still follows the rule.
+            var heroFate = heroFateState!.Value;
+            if (heroFate.Points == 0) await CaptureFateCounterAsync(panel, Frames);
+            GD.Print("ARC-UI-4193 fate counter at " + heroFate.Points + ": '" + _fateCounterView?.TextForSelfTest() + "'");
+            Require(_fateCounterView is { Visible: true } counter && counter.TextForSelfTest() == Arcanum.Presentation.Hud.BarCounterRules.FateCounterText(heroFate.Points)
+                && counter.RectForSelfTest() == new Rect2(190, 17, 24, 12), "the fate counter draws " + Arcanum.Presentation.Hud.BarCounterRules.FateCounterText(heroFate.Points) + " (00 at zero): '" + _fateCounterView?.TextForSelfTest() + "'");
             var topStrip = panel.StripRectForSelfTest(AreaBarStrip.Top);
             var topStripClock = topStrip.Position + new Vector2(720, 20) * panel.Factor;
             foreach (var (button, notice) in new (AreaBarButton, string?)[]
