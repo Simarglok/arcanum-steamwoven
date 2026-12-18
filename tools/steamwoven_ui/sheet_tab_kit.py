@@ -65,6 +65,13 @@ PRESSED_FRAME = 1               # census frame of the pressed state (0 idle, 1 p
 PRESSED_FROM, PRESSED_TO = 14.5, 18.5   # units: the radial bins (1 unit wide, centred 15 to 18) of the rim zone the pressed dimming reads
 PRESSED_SECTORS = 12            # angular sectors of 30 degrees, the first centred on the left, turning with the picture's y down
 ORIGINAL_CENTRE = (19.82, 19.76)   # the original's dome centre in its 39 x 39 px frames (the alpha circle's)
+# ARC-UI-4851: the dome's rim light by radius AND angle (the original's is a thin bright ridge at the upper left, a dim one at the top and none at the lower right; the mean by radius of #4488 made it even all round: top sector 84 against 67 luma).
+RIM_POLAR_FROM, RIM_POLAR_STEP, RIM_POLAR_BINS = 16.0, 0.25, 12     # units: 0.25 unit bins from 16.0 to 19.0 about the dome's centre
+RIM_POLAR_SECTORS = 24          # sectors of 15 degrees, the first from the left (as `POLAR_SECTORS`)
+RIM_POLAR_GAIN_FROM, RIM_POLAR_GAIN_FULL = 16.0, 16.5   # units: the gain is 1 inside and full from here (the plates hold no symbol; the original's key of tab 34 reaches 16.4 at the right, so the three tabs' bins are combined by their median)
+RIM_POLAR_PASSES = 2            # the gain is smoothed and interpolated, so one pass leaves a tenth of the goal's step; a second one closes most of it
+RIM_POLAR_CLAMP = (0.3, 3.0)    # the scale of a pixel's colour by the rim match
+CUT_RADIUS_SHIFTED = 68.3       # master px (19.3 units): the cut of a plate that is moved (ARC-UI-4944 A) stays beyond the ring's opening (18.6 units) on every side after the move of up to 0.3 unit
 
 
 class TabKitError(Exception):
@@ -187,11 +194,102 @@ def match_rim(plate: pngio.Image, target: dict[float, float]) -> pngio.Image:
     return out
 
 
-def dome_plate(idle: pngio.Image, target: dict[float, float] | None = None) -> pngio.Image:
-    """The ringless idle dome: concentric dome (`plate_rim_even`), scaled by `RIM_SHRINK` so that its rim light stands at the original's radius, the rim brought to the original's brightness by radius (`match_rim`; the strips' plain `ring_retone.darken_rim`
-    when no target is given) and one smooth circle (`CUT_RADIUS`: the generated plate's ragged edge, 67.6 to 68.9 px, is gone)."""
+def _bilinear_luma(image: pngio.Image, x: float, y: float) -> tuple[float, float]:
+    """(luma, alpha 0..1) of the picture at the point (x, y) in px (pixel centres at +0.5), bilinear, the way the game draws a frame scaled up."""
+    sx, sy = x - 0.5, y - 0.5
+    x0, y0 = math.floor(sx), math.floor(sy)
+    fx, fy = sx - x0, sy - y0
+    luma = alpha = 0.0
+    for i, j, k in ((x0, y0, (1 - fx) * (1 - fy)), (x0 + 1, y0, fx * (1 - fy)), (x0, y0 + 1, (1 - fx) * fy), (x0 + 1, y0 + 1, fx * fy)):
+        if 0 <= i < image.w and 0 <= j < image.h:
+            r, g, b, a = image.pixel(i, j)
+            luma += k * a * (299 * r + 587 * g + 114 * b) / 1000.0
+            alpha += k * a
+    return (luma / alpha if alpha > 0 else 0.0), alpha / 255.0
+
+
+def original_rim_polar(frames: Path) -> list[list[float]]:
+    """ARC-UI-4851: the mean luma of the original's three idle tab frames (39 x 39 px, 1 px a unit, read bilinear as the game draws them) by radius (`RIM_POLAR_STEP` bins from `RIM_POLAR_FROM`) and angle (`RIM_POLAR_SECTORS`, the first from the
+    left, turning with the picture's y down) about the dome's centre (`ORIGINAL_CENTRE`). A bin is sampled on a 0.05 unit by 1.5 degree grid, a sample with less than half alpha is left out, and the three tabs' bins are combined by their median (a symbol that reaches the rim is in one tab only). A bin with no sample reads -1."""
+    width = 360.0 / RIM_POLAR_SECTORS
+    tabs = []
+    for folder in FRAMES:
+        image = pngio.read(frames / folder / "f0.png")
+        sums = [[[0.0, 0] for _ in range(RIM_POLAR_SECTORS)] for _ in range(RIM_POLAR_BINS)]
+        for k in range(RIM_POLAR_BINS):
+            for sub in range(5):
+                radius = RIM_POLAR_FROM + (k + (sub + 0.5) / 5) * RIM_POLAR_STEP
+                for n in range(240):
+                    angle = (n + 0.5) * 1.5 - 180.0
+                    luma, alpha = _bilinear_luma(image, ORIGINAL_CENTRE[0] + radius * math.cos(math.radians(angle)), ORIGINAL_CENTRE[1] + radius * math.sin(math.radians(angle)))
+                    if alpha >= 0.5:
+                        cell = sums[k][int((angle + 180.0) // width) % RIM_POLAR_SECTORS]
+                        cell[0] += luma
+                        cell[1] += 1
+        tabs.append([[cell[0] / cell[1] if cell[1] else -1.0 for cell in row] for row in sums])
+    return [[sorted(t[k][j] for t in tabs)[len(tabs) // 2] for j in range(RIM_POLAR_SECTORS)] for k in range(RIM_POLAR_BINS)]
+
+
+def plate_rim_table(plate: pngio.Image) -> list[list[float]]:
+    """The mean luma of the plate's opaque pixels (alpha 250 and more) by the same radius and angle bins about its middle; a bin with no pixel reads -1."""
+    per = plate.w / TAB_UNITS
+    sums = [[[0.0, 0] for _ in range(RIM_POLAR_SECTORS)] for _ in range(RIM_POLAR_BINS)]
+    for y in range(plate.h):
+        for x in range(plate.w):
+            r, g, b, a = plate.pixel(x, y)
+            if a < 250:
+                continue
+            dx, dy = (x + 0.5 - plate.w / 2.0) / per, (y + 0.5 - plate.h / 2.0) / per
+            k = int((math.hypot(dx, dy) - RIM_POLAR_FROM) / RIM_POLAR_STEP)
+            if 0 <= k < RIM_POLAR_BINS:
+                cell = sums[k][int((math.atan2(dy, dx) + math.pi) / (2 * math.pi) * RIM_POLAR_SECTORS) % RIM_POLAR_SECTORS]
+                cell[0] += (299 * r + 587 * g + 114 * b) / 1000.0
+                cell[1] += 1
+    return [[cell[0] / cell[1] if cell[1] else -1.0 for cell in row] for row in sums]
+
+
+def match_rim_polar(plate: pngio.Image, goal: list[list[float]]) -> pngio.Image:
+    """ARC-UI-4851: the plate's rim light brought to `goal` (`original_rim_polar`) by radius and angle: a gain per bin (goal over the plate's own mean, `RIM_POLAR_CLAMP`, smoothed 1 2 1 round the angle), interpolated between bin centres and sectors,
+    1 inside `RIM_POLAR_GAIN_FROM` and full from `RIM_POLAR_GAIN_FULL`, held beyond the last bin. Alpha untouched."""
+    for _ in range(RIM_POLAR_PASSES):
+        plate = _rim_pass(plate, goal)
+    return plate
+
+
+def _rim_pass(plate: pngio.Image, goal: list[list[float]]) -> pngio.Image:
+    have = plate_rim_table(plate)
+    gain = [[min(RIM_POLAR_CLAMP[1], max(RIM_POLAR_CLAMP[0], goal[k][j] / have[k][j])) if goal[k][j] > 0 and have[k][j] > 0.5 else 1.0 for j in range(RIM_POLAR_SECTORS)] for k in range(RIM_POLAR_BINS)]
+    gain = [[(row[(j - 1) % RIM_POLAR_SECTORS] + 2 * row[j] + row[(j + 1) % RIM_POLAR_SECTORS]) / 4.0 for j in range(RIM_POLAR_SECTORS)] for row in gain]
+    per = plate.w / TAB_UNITS
+    out = pngio.Image(plate.w, plate.h, bytearray(plate.data), plate.source_alpha)
+    for y in range(plate.h):
+        for x in range(plate.w):
+            i = (y * plate.w + x) * 4
+            if not plate.data[i + 3]:
+                continue
+            dx, dy = (x + 0.5 - plate.w / 2.0) / per, (y + 0.5 - plate.h / 2.0) / per
+            u = math.hypot(dx, dy)
+            if u < RIM_POLAR_GAIN_FROM:
+                continue
+            fk = (u - RIM_POLAR_FROM) / RIM_POLAR_STEP - 0.5
+            k0 = max(0, min(RIM_POLAR_BINS - 2, int(math.floor(fk))))
+            tk = max(0.0, min(1.0, fk - k0))
+            fj = (math.atan2(dy, dx) + math.pi) / (2 * math.pi) * RIM_POLAR_SECTORS - 0.5
+            j0 = int(math.floor(fj))
+            tj = fj - j0
+            row = [gain[k0 + a][(j0 + b) % RIM_POLAR_SECTORS] for a in (0, 1) for b in (0, 1)]
+            g = (row[0] * (1 - tj) + row[1] * tj) * (1 - tk) + (row[2] * (1 - tj) + row[3] * tj) * tk
+            g = 1.0 + (g - 1.0) * min(1.0, (u - RIM_POLAR_GAIN_FROM) / (RIM_POLAR_GAIN_FULL - RIM_POLAR_GAIN_FROM))
+            out.data[i:i + 3] = bytes(max(0, min(255, round(v * g))) for v in plate.data[i:i + 3])
+    return out
+
+
+def dome_plate(idle: pngio.Image, target: dict[float, float] | None = None, polar: list[list[float]] | None = None, cut: float | None = None) -> pngio.Image:
+    """The ringless idle dome: concentric dome (`plate_rim_even`), scaled by `RIM_SHRINK` so that its rim light stands at the original's radius, the rim brought to the original's brightness by radius and angle (`match_rim_polar`, ARC-UI-4851; else by
+    radius alone, `match_rim`; else the strips' plain `ring_retone.darken_rim`) and one smooth circle (`CUT_RADIUS`, or `cut`: the generated plate's ragged edge, 67.6 to 68.9 px, is gone)."""
     moved = shrink(plate_rim_even.even_plate(idle), RIM_SHRINK, extend=EDGE_VALID)
-    return clip_circle(match_rim(moved, target) if target else ring_retone.darken_rim(moved))
+    matched = match_rim_polar(moved, polar) if polar else match_rim(moved, target) if target else ring_retone.darken_rim(moved)
+    return clip_circle(matched, cut)
 
 
 def overlay(over: pngio.Image, idle: pngio.Image, plate: pngio.Image) -> pngio.Image:
@@ -276,16 +374,36 @@ def pressed_rim(overlay_in: pngio.Image, idle: pngio.Image, goal: list[list[floa
     return out
 
 
-def plates(masters: Path, target: dict[float, float] | None = None) -> dict[str, pngio.Image]:
-    """The new plate and overlays of the three tabs by part id."""
+def dome_offset(plate: pngio.Image) -> tuple[float, float]:
+    """The visible dome's centre (`centring_check.visible_dome`, the dark disc the eye reads) minus the plate's middle, in the plate's px."""
+    dome = centring_check.visible_dome(plate)
+    if dome is None:
+        raise TabKitError("the plate's visible dome cannot be read")
+    return dome[0] - plate.w / 2.0, dome[1] - plate.h / 2.0
+
+
+def plates(masters: Path, target: dict[float, float] | None = None, polar: list[list[float]] | None = None, cut: float | None = None) -> dict[str, pngio.Image]:
+    """The new plate and overlays of the three tabs by part id (`cut`: the plate's cut radius in master px, `CUT_RADIUS` when none)."""
     out: dict[str, pngio.Image] = {}
     for name in NAMES:
         idle = pngio.read(masters / f"plate.{name}.png")
-        new = dome_plate(idle, target)
+        new = dome_plate(idle, target, polar, cut)
         out[f"plate.{name}"] = new
         for state in ("hover", "pressed"):
             out[f"plate.{name}_{state}"] = overlay(pngio.read(masters / f"plate.{name}_{state}.png"), idle, new)
     return out
+
+
+def to_socket(masters: Path) -> tuple[dict[str, pngio.Image], tuple[float, float]]:
+    """ARC-UI-4944, option A: the nine plate masters (idle, hover, pressed of the three tabs) moved so that the visible dome of the idle plates (`dome_offset`, the same for the three) stands on the canvas middle, where the game lays the socket. The mean of the
+    three tabs' offsets is the move, so the tabs stay alike; the plates need `CUT_RADIUS_SHIFTED` so that no edge is left inside the ring's opening (`plates --cut-wide`); the game moves the glyph the same way (`SheetTabGlyphShiftX/Y`). Returns the images and the move (px)."""
+    offsets = [dome_offset(pngio.read(masters / f"plate.{name}.png")) for name in NAMES]
+    move = (sum(o[0] for o in offsets) / len(offsets), sum(o[1] for o in offsets) / len(offsets))
+    out = {}
+    for name in NAMES:
+        for suffix in ("", "_hover", "_pressed"):
+            out[f"plate.{name}{suffix}"] = round_kit.translated(pngio.read(masters / f"plate.{name}{suffix}.png"), -move[0], -move[1])
+    return out, move
 
 
 def concentric(image: pngio.Image) -> pngio.Image:
@@ -316,7 +434,7 @@ def concentric(image: pngio.Image) -> pngio.Image:
     return out
 
 
-def polar_target(local: Path) -> list[list[float]]:
+def polar_target(local: Path, channel: int | None = None, power: float = 0.0) -> list[list[float]]:
     """The mean luma of the original's three socket rings by radius (`POLAR_STEP` bins from `POLAR_R0`) and angle (`POLAR_SECTORS` sectors, from the left, turning with the picture's y down) about each ring's centre (fitted by its dark gap), art 22 at 3.6 px a unit by the nearest pixel, as the game draws it (its thin lines are as wide as a pixel there)."""
     if shutil.which("magick") is None:
         raise TabKitError("ImageMagick `magick` is not installed")
@@ -327,7 +445,7 @@ def polar_target(local: Path) -> list[list[float]]:
         big = Path(tmp) / "art22.png"
         subprocess.run(["magick", str(art), "-filter", "point", "-resize", "2880x1440!", str(big)], check=True)
         strip = pngio.read(big)
-    sums = [[[0.0, 0] for _ in range(POLAR_SECTORS)] for _ in range(POLAR_RINGS)]
+    sums = [[[0.0, 0.0] for _ in range(POLAR_SECTORS)] for _ in range(POLAR_RINGS)]
     reach = int((POLAR_R0 + POLAR_RINGS * POLAR_STEP) * ring_retone.PER_UNIT) + 2
     for ux, uy in SOCKETS:
         cx, cy = ring_retone.fit_centre(strip, ux * ring_retone.PER_UNIT, uy * ring_retone.PER_UNIT)
@@ -341,8 +459,9 @@ def polar_target(local: Path) -> list[list[float]]:
                 if 0 <= k < POLAR_RINGS:
                     r, g, b, _ = strip.pixel(x, y)
                     cell = sums[k][int((math.atan2(dy, dx) + math.pi) / (2 * math.pi) * POLAR_SECTORS) % POLAR_SECTORS]
-                    cell[0] += ring_retone.luma(r, g, b)
-                    cell[1] += 1
+                    weight = ring_retone.luma(r, g, b) ** power if power else 1.0
+                    cell[0] += (ring_retone.luma(r, g, b) if channel is None else (r, g, b)[channel]) * weight
+                    cell[1] += weight
     return soften([[cell[0] / cell[1] if cell[1] else 0.0 for cell in row] for row in sums])
 
 
@@ -354,7 +473,7 @@ def soften(table: list[list[float]]) -> list[list[float]]:
     return [[(along[k][(j - 1) % m] + 2 * along[k][j] + along[k][(j + 1) % m]) / 4.0 for j in range(m)] for k in range(n)]
 
 
-def polar_mean(image: pngio.Image) -> list[list[float]]:
+def polar_mean(image: pngio.Image, channel: int | None = None) -> list[list[float]]:
     """The mean luma of the ring's opaque pixels by radius and angle about its opening, the same bins as `polar_target` (0 where a bin holds none)."""
     sums = [[[0.0, 0] for _ in range(POLAR_SECTORS)] for _ in range(POLAR_RINGS)]
     for y in range(image.h):
@@ -366,7 +485,7 @@ def polar_mean(image: pngio.Image) -> list[list[float]]:
             k = int((math.hypot(dx, dy) / ring_retone.PER_UNIT - POLAR_R0) / POLAR_STEP)
             if 0 <= k < POLAR_RINGS:
                 cell = sums[k][int((math.atan2(dy, dx) + math.pi) / (2 * math.pi) * POLAR_SECTORS) % POLAR_SECTORS]
-                cell[0] += ring_retone.luma(r, g, b)
+                cell[0] += ring_retone.luma(r, g, b) if channel is None else (r, g, b)[channel]
                 cell[1] += 1
     return [[cell[0] / cell[1] if cell[1] else 0.0 for cell in row] for row in sums]
 
@@ -400,16 +519,59 @@ def angular(image: pngio.Image, target_table: list[list[float]]) -> pngio.Image:
     return out
 
 
+ARC_FROM, ARC_FULL = 120.0, 180.0   # luma of the target's bin: below the first the ring keeps its own colour, from the second the white arc's colour is the target's (ARC-UI-4852)
+ARC_WHITEN = 0.5                    # share of the way each colour ratio is moved to 1 (neutral): the table's bins average three sockets whose centres are fitted to a pixel and a jagged one-pixel line, which mixes the brass beside the line into the colour (blue 0.87 of the luma against the render's 0.93); calibrated on the render at 2560 x 1440
+COLOUR_POWER = 2.0                  # the colour table of the arc is the mean of the original's pixels weighted by luma squared: the line's own colour, not the brass beside it that the plain mean of a bin mixes in
+ARC_BOOST = 1.0                    # the arc's luma over the target's mean by bin: the table's bins are 0.25 unit by 15 degrees of a jagged one-pixel line, so its mean reads 5 to 10 % under the pixels' own value and the render's scaling takes a little more
+
+
+def chroma(image: pngio.Image, tables: list[list[list[float]]], boost: float = ARC_BOOST) -> pngio.Image:
+    """ARC-UI-4852: the white arc's colour and strength. The ring's highlight is orange where the original's is a warm white (240, 208, 140 against 235, 232, 201 in the render) and a tenth dimmer. Where the target's bin is bright (`ARC_FROM` to `ARC_FULL`
+    luma) each pixel takes the colour ratio of the target's bin (`tables`: `polar_target` with `channel` 0, 1, 2 and `COLOUR_POWER`) at its own luma times `boost` (blended in over the two limits); elsewhere the ring is untouched."""
+    out = pngio.Image(image.w, image.h, bytearray(image.data), image.source_alpha)
+    for y in range(image.h):
+        for x in range(image.w):
+            i = (y * image.w + x) * 4
+            if image.data[i + 3] == 0:
+                continue
+            dx, dy = x + 0.5 - ring_retone.OPENING[0], y + 0.5 - ring_retone.OPENING[1]
+            u = math.hypot(dx, dy) / ring_retone.PER_UNIT
+            if u < POLAR_R0 or u >= POLAR_R0 + POLAR_RINGS * POLAR_STEP:
+                continue
+            fk = (u - POLAR_R0) / POLAR_STEP - 0.5
+            k0 = max(0, min(POLAR_RINGS - 2, int(math.floor(fk))))
+            tk = max(0.0, min(1.0, fk - k0))
+            fj = (math.atan2(dy, dx) + math.pi) / (2 * math.pi) * POLAR_SECTORS - 0.5
+            j0 = int(math.floor(fj))
+            tj = fj - j0
+            target = []
+            for c in range(3):
+                row = [tables[c][k0 + a][(j0 + b) % POLAR_SECTORS] for a in (0, 1) for b in (0, 1)]
+                target.append((row[0] * (1 - tj) + row[1] * tj) * (1 - tk) + (row[2] * (1 - tj) + row[3] * tj) * tk)
+            luma = ring_retone.luma(*target)
+            w = max(0.0, min(1.0, (luma - ARC_FROM) / (ARC_FULL - ARC_FROM)))
+            if w == 0.0 or luma <= 0:
+                continue
+            own = ring_retone.luma(image.data[i], image.data[i + 1], image.data[i + 2])
+            fade = 1.0 if u <= POLAR_FULL else max(0.0, (POLAR_END - u) / (POLAR_END - POLAR_FULL))
+            w *= fade
+            for c in range(3):
+                want = own * boost * (target[c] / luma + ARC_WHITEN * (1.0 - target[c] / luma))
+                out.data[i + c] = max(0, min(255, int(round(image.data[i + c] * (1 - w) + want * w))))
+    return out
+
+
 def soften_angle(table: list[list[float]]) -> list[list[float]]:
     m = len(table[0])
     return [[(row[(j - 1) % m] + 2 * row[j] + row[(j + 1) % m]) / 4.0 if row[j] > 0 else 0.0 for j in range(m)] for row in table]
 
 
-def ring(pre: pngio.Image, tgt: dict[str, float], factor: float = 0.86, gap_darken: float = 0.7, polar: list[list[float]] | None = None) -> pngio.Image:
+def ring(pre: pngio.Image, tgt: dict[str, float], factor: float = 0.86, gap_darken: float = 0.7, polar: list[list[float]] | None = None, colour: list[list[list[float]]] | None = None, boost: float | None = None) -> pngio.Image:
     """The strips' retone (`ring_retone.retone`), the brass edge and the opening brought to one centre, and the radial brightness brought to the target again about that centre."""
     first = ring_retone.retone(pre, tgt, factor, gap_darken, ring_retone.BLUR)
     out = ring_retone.retone(concentric(first), tgt, 1.0, 0.0, 0.0)
-    return angular(out, polar) if polar else out
+    out = angular(out, polar) if polar else out
+    return (chroma(out, colour) if boost is None else chroma(out, colour, boost)) if colour else out
 
 
 def brass_opening(image: pngio.Image) -> tuple[float, float, float] | None:
@@ -454,6 +616,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--out", type=Path, required=True)
     t.add_argument("--local-root", type=Path, default=None)
     t.add_argument("--polar-out", type=Path, default=None)
+    t.add_argument("--colour-out", type=Path, default=None, help="the polar table of each colour channel (ARC-UI-4852)")
     r = sub.add_parser("ring")
     r.add_argument("--pre", type=Path, required=True)
     r.add_argument("--target", type=Path, required=True)
@@ -461,11 +624,18 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--factor", type=float, default=0.86)
     r.add_argument("--gap-darken", type=float, default=0.7)
     r.add_argument("--polar", type=Path, default=None)
+    r.add_argument("--arc-boost", type=float, default=None, help=f"the white arc's luma over the target's (default {ARC_BOOST})")
+    r.add_argument("--colour", type=Path, default=None, help="the polar tables of red, green and blue from `target --colour-out`")
     p = sub.add_parser("plates")
     p.add_argument("--masters", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--report", action="store_true")
     p.add_argument("--local-root", type=Path, default=None)
+    p.add_argument("--rim", choices=("polar", "radial"), default="polar", help="the rim light by radius and angle (ARC-UI-4851) or by radius alone (ARC-UI-4488)")
+    p.add_argument("--cut-wide", action="store_true", help="the cut of a plate that is moved after (ARC-UI-4944 A)")
+    q0 = sub.add_parser("to-socket")
+    q0.add_argument("--masters", type=Path, required=True)
+    q0.add_argument("--out", type=Path, required=True)
     q = sub.add_parser("pressed-rim")
     q.add_argument("--masters", type=Path, required=True)
     q.add_argument("--out", type=Path, required=True)
@@ -479,18 +649,27 @@ def main(argv: list[str] | None = None) -> int:
             args.out.write_text(json.dumps(target(local)))
             if args.polar_out:
                 args.polar_out.write_text(json.dumps(polar_target(local)))
+            if args.colour_out:
+                args.colour_out.write_text(json.dumps([polar_target(local, c, COLOUR_POWER) for c in range(3)]))
             print(f"SHEET TAB target written {args.out}")
         elif args.command == "ring":
-            pngio.write(args.out, ring(pngio.read(args.pre), json.loads(args.target.read_text()), args.factor, args.gap_darken, json.loads(args.polar.read_text()) if args.polar else None))
+            pngio.write(args.out, ring(pngio.read(args.pre), json.loads(args.target.read_text()), args.factor, args.gap_darken, json.loads(args.polar.read_text()) if args.polar else None, json.loads(args.colour.read_text()) if args.colour else None, args.arc_boost))
             print(f"SHEET TAB ring written {args.out}")
         elif args.command == "plates":
             local = args.local_root or prompt_library.default_local_root()
             args.out.mkdir(parents=True, exist_ok=True)
-            for ident, image in plates(args.masters, original_rim(local / "census" / "frames")).items():
+            frames = local / "census" / "frames"
+            for ident, image in plates(args.masters, None if args.rim == "polar" else original_rim(frames), original_rim_polar(frames) if args.rim == "polar" else None, CUT_RADIUS_SHIFTED if args.cut_wide else None).items():
                 pngio.write(args.out / f"{ident}.png", image)
             print(f"SHEET TAB plates written {args.out}")
             if args.report:
                 print("\n".join(measure(args.out)))
+        elif args.command == "to-socket":
+            moved, move = to_socket(args.masters)
+            args.out.mkdir(parents=True, exist_ok=True)
+            for ident, image in moved.items():
+                pngio.write(args.out / f"{ident}.png", image)
+            print(f"SHEET TAB plates moved by {-move[0]:+.3f}, {-move[1]:+.3f} px ({-move[0] / (138 / TAB_UNITS):+.3f}, {-move[1] / (138 / TAB_UNITS):+.3f} units) written {args.out}")
         elif args.command == "pressed-rim":
             local = args.local_root or prompt_library.default_local_root()
             goal = original_pressed_table(local / "census" / "frames")
