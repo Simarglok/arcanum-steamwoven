@@ -717,7 +717,8 @@ public sealed class AreaCombatHost : IAreaEventObjects
         // ARC-MAGIC-1295: the base stats and resistances a spell wrote into the NPC lie over its stored fields (and name the cached build).
         var written = session.QueryCritterIndexedWrites(entity);
         fields = written.Apply(fields);
-        var key = string.Join('|', worn.Select(item => $"{(int)item.Slot}:{item.Entity}:{item.Fields.Object.Prototype}")) + (written.IsEmpty ? "" : "#" + written.Signature);
+        // ARC-SCRIPT-4151: the fields' identity names the source an item's fields came from (its row, a window's row or its prototype), so a build made from one source is not served for another.
+        var key = string.Join('|', worn.Select(item => $"{(int)item.Slot}:{item.Entity}:{item.Fields.Object.Prototype}:{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(item.Fields)}")) + (written.IsEmpty ? "" : "#" + written.Signature);
         if (_wornBuilds.TryGetValue((map.RuntimeMap, entity), out var cached) && cached.Worn == key) return cached.Build;
         var build = SessionCritterCombat.FromWorn(entity, fields, worn.Select(item => KeyValuePair.Create(item.Slot, item.Fields)));
         _wornBuilds[(map.RuntimeMap, entity)] = (key, build);
