@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Arcanum.Data.Area;
+using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
@@ -334,8 +335,36 @@ public sealed class AreaVitalScriptTests
             var ran = host.RunItemUse(1, Entity(6), session.Rules.Scripts, Entity(1), new(1, Entity(1)));
             Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrOutcome.SkipDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);
             Assert.IsTrue(session.IsItemDestroyed(Entity(6)), "the food left the NPC's list");
+            Assert.IsFalse(session.QueryHolderItems(Entity(1))!.Any(item => item.Entity == Entity(6)), "ARC-SCRIPT-2537: the NPC's own item list lost the food");
             CollectionAssert.AreEqual(new[] { (Entity(1), 4) }, hp);
             CollectionAssert.AreEqual(new[] { (Entity(1), 0, 7) }, healed);
+        });
+    }
+
+    [TestMethod]
+    public void An_npcs_use_then_the_heros_use_on_one_host_leave_each_foods_own_list()
+    {
+        // ARC-SCRIPT-2537: RunItemUse sets the item user for an NPC's run and clears it afterwards, so the hero's use that follows destroys the hero's food, not an NPC's.
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.CreateWithHero();
+            var npc = Row(1, 16, ReadScript);
+            var map = new AreaInventoryMap(1, new([new SessionSeedHolder(Entity(1), SessionHolderKind.Npc, false, false, [], [Entity(6)])],
+                [new SessionSeedItem(Entity(6), new(new(SessionItemType.Food, 4060, 60, 160), 1, 0, 0, null, []), null),
+                 new SessionSeedItem(Entity(7), new(new(SessionItemType.Food, 4060, 60, 160), 1, 0, 0, null, []), new CellCoord(16, 20))]),
+                new[] { npc, Row(6, 9, EatScript), Row(7, 9, EatScript) }.ToDictionary(row => Entity(row.Key.SourceIndex)));
+            var inventory = new AreaInventoryHost([map]);
+            Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+            Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, Entity(7)).Disposition);
+            var world = new AreaScriptWorld(() => null, _ => false, _ => null, () => null, Vitals: code => code == Entity(1) ? new AreaScriptVitals(4, 9, 2, 7, 11) : null,
+                ScriptHeal: (_, _) => "healed", ScriptHealLife: (_, _, _) => "healed");
+            var host = new AreaUseScriptHost(session, 1, [npc], [map], content, world);
+            Assert.AreEqual(ScrOutcome.SkipDefault, host.RunItemUse(1, Entity(6), session.Rules.Scripts, Entity(1), new(1, Entity(1))).Run!.Outcome);
+            Assert.IsFalse(session.QueryHolderItems(Entity(1))!.Any(item => item.Entity == Entity(6)), "the NPC's food left its own list");
+            Assert.IsFalse(session.IsItemDestroyed(Entity(7)), "the hero's food is still there");
+            var ran = host.RunItemUse(1, Entity(7), session.Rules.Scripts, target: AreaScriptHost.PcCode);
+            Assert.AreEqual((AreaScriptedUseOutcome.NoTeleport, ScrOutcome.SkipDefault), (ran.Outcome, ran.Run!.Outcome), ran.Detail);
+            Assert.IsTrue(session.IsItemDestroyed(Entity(7)), "the hero's use destroyed the hero's food: the NPC user was reset");
         });
     }
 
@@ -425,6 +454,30 @@ public sealed class AreaVitalScriptTests
             CollectionAssert.AreEqual(new[] { (npcCode, 4) }, hp);
             CollectionAssert.AreEqual(new[] { (npcCode, 0, 7) }, healed);
         });
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    public void No_installed_food_or_scroll_prototype_has_both_a_use_script_and_item_spells()
+    {
+        // ARC-SCRIPT-2537 (ledger VT11): the only way a use script that destroys its item could leave a spell run's source behind is a food or scroll whose default use (the spell cast and the spend) goes on after the destroy. No prototype has both a use script and spells.
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in prototype census; this is not a synthetic pass.");
+        var discovery = ContentMountPlan.Discover(root);
+        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
+        var opened = ContentStack.Open(discovery.Plan!);
+        Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
+        var protos = ContentPrototypes.Open(opened.Stack!);
+        int withScript = 0, withBoth = 0;
+        foreach (var number in protos.Numbers)
+        {
+            if (CombatFieldReader.ReadPrototype(protos.Read, number).Fields is not { } fields || fields.Object.Type is not (9 or 10)) continue;
+            var script = fields.Object.ScriptAttachments.Any(a => a.Point == ScrPoint.Use && a.Script > 0);
+            var spells = fields.Item is { } item && item.Spells.Any(spell => spell != 10000);
+            if (script) withScript++;
+            if (script && spells) withBoth++;
+        }
+        Assert.AreEqual(7, withScript, "food prototypes with a use script (30282 on six, 2545 on one); no scroll has one");
+        Assert.AreEqual(0, withBoth);
     }
 
     [TestMethod, TestCategory("RealData")]

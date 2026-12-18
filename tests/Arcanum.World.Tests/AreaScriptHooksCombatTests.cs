@@ -265,4 +265,21 @@ public sealed class AreaScriptHooksCombatTests
             Assert.IsTrue(flag(FlagOf(2, true)));
         });
     }
+
+    [TestMethod]
+    public void An_npc_item_use_is_traced_when_the_run_applied_and_goes_on_without_a_script_when_the_run_is_refused()
+    {
+        // ARC-SCRIPT-2537 (the viewer's AiItemUseScript is this call): a refused run is a gap of the model, so the use goes on and nothing is traced; an applied run is traced once.
+        var user = Row(1, Npc);
+        var food = Row(2, WeaponType, (ScrPoint.Use, Skip(2)));
+        var plain = Row(3, WeaponType, (ScrPoint.Use, Default(3)));
+        With([user, food, plain], (hooks, live, flag) =>
+        {
+            Assert.IsTrue(hooks.NpcItemUse(Id(user), "oid:" + new string('f', 64), "pc"), "an item the host does not know: the use goes on");
+            Assert.AreEqual(0, live.Traces.Count, "a refused run leaves no item-use trace");
+            Assert.IsTrue(hooks.NpcItemUse(Id(user), Id(plain), "pc"), "run default: the use goes on");
+            Assert.IsFalse(hooks.NpcItemUse(Id(user), Id(food), "pc"), "skip default: the use stops");
+            Assert.AreEqual(2, live.Traces.Count(t => t.Contains("ARC-SCRIPT-1590 item-use npc=")), string.Join("|", live.Traces));
+        });
+    }
 }
