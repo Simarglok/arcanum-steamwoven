@@ -103,6 +103,25 @@ public partial class AreaMessageLogView : Control
         return area;
     }
 
+    /// <summary>The pointer's position for the self-test (null: the viewport's real pointer).</summary>
+    internal Vector2? PointerForSelfTest { get; set; }
+
+    /// <summary>ARC-UI-4192 (CU6, ML7): the scroll area the pointer is over, none while the areas are not there (a pane mode, the popup,
+    /// a hidden window). The original shows the arrow cursor at every history position; the caller decides the held item and the cursor kind.</summary>
+    internal AreaMessageScroll ScrollUnderPointer()
+    {
+        if (!IsInsideTree() || !_older.IsVisibleInTree()) return AreaMessageScroll.None;
+        // The real pointer counts only where the area takes the click: a window or dialog over the bar hides it from the pointer.
+        if (PointerForSelfTest is null)
+        {
+            var hovered = GetViewport().GuiGetHoveredControl();
+            return ReferenceEquals(hovered, _older) ? AreaMessageScroll.Older : ReferenceEquals(hovered, _newer) ? AreaMessageScroll.Newer : AreaMessageScroll.None;
+        }
+        var pointer = PointerForSelfTest.Value;
+        if (_older.GetGlobalRect().HasPoint(pointer)) return AreaMessageScroll.Older;
+        return _newer.GetGlobalRect().HasPoint(pointer) ? AreaMessageScroll.Newer : AreaMessageScroll.None;
+    }
+
     /// <summary>The log the window draws and the interface art by number (each art's frames).</summary>
     public void Bind(AreaMessageLog log, IReadOnlyDictionary<int, Texture2D[]> art)
     {
