@@ -1088,9 +1088,11 @@ def _describe(ticket: dict[str, Any]) -> str:
 
 
 def _write(fd: int, ticket: dict[str, Any]) -> None:
-    # Write over the old text first and cut it after: a ticket only grows (null becomes a number), so the file holds
-    # complete JSON at every moment, even if this process is killed between the two calls.
+    # Write over the old text first, padded with spaces to the old length: a ticket never shrinks (a held solo run goes
+    # from lane `solo` to `short` and back, a byte each way), so the file holds complete JSON at every moment, also for
+    # a reader without the queue lock (the menu-bar app) and if this process is killed between the two calls.
     data = json.dumps(ticket, sort_keys=True).encode()
+    data = data.ljust(os.fstat(fd).st_size)
     os.pwrite(fd, data, 0)
     os.ftruncate(fd, len(data))
 
@@ -1201,7 +1203,7 @@ def _wait_turn(fd: int, ticket: dict[str, Any], sleep: Callable[[float], None]) 
                 # a wrapper that cannot see the mode (before ARC-DEV-2291) counts one short place, not the whole slot.
                 held = any(is_playing(item) for item in live)
                 shape = ("window", SHORT) if held else (ticket["kind"], ticket["lane"])
-                if shape != published:  # the file may shrink by a byte: readers of the queue hold its lock
+                if shape != published:  # the lane text changes length; _write pads, so a lock-free reader never sees a cut file
                     _write(fd, {**ticket, "kind": shape[0], "lane": shape[1]})
                     published = shape
             waiting_for = blocker(ticket, live)
