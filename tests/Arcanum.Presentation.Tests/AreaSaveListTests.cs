@@ -37,6 +37,19 @@ public sealed class AreaSaveListTests
             new(description, "Hero", 2, "Crash Site", 1, new(1885, 3, 14, 9, 5)), false);
 
     [TestMethod]
+    public void ALongDescriptionIsCutInTheQuestionSoTheKeyHintStaysWhole()
+    {
+        var list = new AreaSaveList(AreaSaveListMode.Save, [Entry("slot0001", new string('x', 120))]);
+        list.Select(1);
+        list.Confirm();
+        Assert.IsTrue(list.Notice!.EndsWith("\"? Return or Yes overwrites, Escape or No keeps it", StringComparison.Ordinal), list.Notice);
+        Assert.IsTrue(list.Notice.Length < 36 + 70, list.Notice);
+        list.Answer(false);
+        list.RequestDelete();
+        Assert.IsTrue(list.Notice!.EndsWith("\"? Return or Yes deletes, Escape or No keeps it", StringComparison.Ordinal), list.Notice);
+    }
+
+    [TestMethod]
     public void SaveModeListsANewSaveFirstAndAsksBeforeOverwriting()
     {
         var list = new AreaSaveList(AreaSaveListMode.Save, [Entry("quicksave"), Entry("slot0001", "Gate"), Entry("slot0000", "Start")]);

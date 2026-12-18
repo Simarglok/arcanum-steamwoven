@@ -92,7 +92,7 @@ public partial class TerrainViewerApp
         }
         AttachSaveListArt(_saveListPanel);
         // ARC-UI-2968: the overwrite and delete questions are the original's dialog box.
-        if (DialogBoxArt() is { } dialogArt) _saveListPanel.SetDialogArt(dialogArt);
+        if (DialogBoxArt() is { } dialogArt) _saveListPanel.SetDialogArt(dialogArt); else _saveListPanel.ClearDialogArt();
         // A quick key held across the window must not act on its release afterwards (its press predates the window).
         QuarantineWorld(); _quickKeys.Reset();
         StopWorldRoute("SAVE_LIST");
