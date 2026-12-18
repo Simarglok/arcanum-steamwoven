@@ -842,6 +842,9 @@ public partial class ViewerToolsApp
         Require(legs == routeTiles.Count, $"one run holds every waypoint as a walk: {legs} of {routeTiles.Count}");
         // ARC-INPUT-3455 (0x5618B0 sets run flag 0x80000): town travel makes the view follow the hero by jumps; the flag is held on the camera for the length of the walk.
         Require(_camera is { TravelFollow: true }, "town travel sets the view follow (run flag 0x80000)");
+        // A click during the travel retargets the hero's walk and the follow stays (the original's click keeps flag 0x80000 on the run it reuses): the hero still walks, so the per-frame check keeps the flag.
+        HeroRequests.Apply(new WalkRequest(((AreaGridSession)_worldActor.Session!).Chart.ToChart(new(routeTiles[0].X, routeTiles[0].Y)), Ctrl: false));
+        Require(HeroWalking && _camera is { TravelFollow: true }, "a click during town travel keeps the follow while the hero walks");
         // The walk the check started must not outlive it (the journey checks that follow expect a standing hero).
         HeroRunsHost()?.EndHeldWalk("ARC-DEV-322 smoke");
         Require(HeroRunsHost()?.WalkRun is null, "the interrupt ended the whole route run");

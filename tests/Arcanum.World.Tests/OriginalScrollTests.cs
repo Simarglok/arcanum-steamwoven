@@ -190,4 +190,19 @@ public sealed class OriginalScrollTests
         Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1000, 319));
         Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1000, 500));
     }
+
+    [TestMethod]
+    public void The_travel_follow_never_waits_longer_than_the_visible_part_allows()
+    {
+        // The original's 800 x 400 view (half 400 x 200): the original offsets apply (0.9 of the half is 360 and 180).
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1360, 680, 400, 200));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1361, 500, 400, 200));
+        // A closer zoom (half 252 x 163): the hero would be off screen long before 360 px; the jump comes at 0.9 of the half.
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1000 + 228, 500, 252, 163));
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1000 + 226, 500, 252, 163));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1000, 500 + 147, 252, 163));
+        // A wider view than the original's keeps the original offsets.
+        Assert.IsFalse(OriginalScroll.TravelFollowRecentres(1000, 500, 1360, 500, 1200, 600));
+        Assert.IsTrue(OriginalScroll.TravelFollowRecentres(1000, 500, 1361, 500, 1200, 600));
+    }
 }

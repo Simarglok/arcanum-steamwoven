@@ -134,7 +134,7 @@ public sealed class TerrainCameraController
             }
             Held = false;
         }
-        if (TravelFollow && !manualActive && OriginalScroll.TravelFollowRecentres(_center.X, _center.Y, actor.X, actor.Y))
+        if (TravelFollow && !manualActive && TravelFollowDue(actor, viewport))
         {
             WantedCenter = actor; _center = Bounds(viewport).ClampCenter(actor); ApplyWorld();
             return;
@@ -142,6 +142,12 @@ public sealed class TerrainCameraController
         var step = _follow.Update(_followState, actor, _center, actorIntent, pan, Bounds(viewport), actorActive, manualActive);
         WantedCenter = step.State.Mode == CameraMode.Follow && step.State.TrackingActor ? actor : _center - pan;
         _followState = step.State; _center = step.Center; ApplyWorld();
+    }
+    private bool TravelFollowDue(Vec2 actor, Vector2 viewport)
+    {
+        var zoom = Math.Max(_state.Zoom * ZoomScale, .001);
+        var height = PlayHeight > 0 ? PlayHeight : viewport.Y;
+        return OriginalScroll.TravelFollowRecentres(_center.X, _center.Y, actor.X, actor.Y, viewport.X / zoom / 2, height / zoom / 2);
     }
     public void ResizeWorld(Vec2 actor, Vector2 viewport)
     {

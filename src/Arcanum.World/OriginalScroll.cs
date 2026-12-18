@@ -113,9 +113,16 @@ public static class OriginalScroll
     /// recentres the view on the hero's new tile (0x4B8CE0, a jump) when the view would have to move by more than 360 pixels horizontally or 180 vertically (strictly more).</summary>
     public const double TravelFollowX = 360, TravelFollowY = 180;
 
-    /// <summary>Whether the travel follow jumps the view: the offset from the view's centre to the hero is over <see cref="TravelFollowX"/> or <see cref="TravelFollowY"/>, see the offsets above.</summary>
-    public static bool TravelFollowRecentres(double centerX, double centerY, double heroX, double heroY) =>
-        Math.Abs(heroX - centerX) > TravelFollowX || Math.Abs(heroY - centerY) > TravelFollowY;
+    /// <summary>Whether the travel follow jumps the view: the offset from the view's centre to the hero is over <see cref="TravelFollowX"/> or <see cref="TravelFollowY"/>. The original's view is a fixed 800 × 400 (half 400 × 200),
+    /// so its offsets keep the hero on screen; the viewer's view has any zoom, so each offset is also capped at 0.9 of the visible half extent (<paramref name="halfWidth"/>, <paramref name="halfHeight"/>, world pixels):
+    /// at the original's zoom the original's values apply, at a closer zoom the hero stays in view (Steamwoven adaptation of the same intent).</summary>
+    public static bool TravelFollowRecentres(double centerX, double centerY, double heroX, double heroY,
+        double halfWidth = double.PositiveInfinity, double halfHeight = double.PositiveInfinity) =>
+        Math.Abs(heroX - centerX) > Math.Min(TravelFollowX, TravelFollowVisible * halfWidth)
+        || Math.Abs(heroY - centerY) > Math.Min(TravelFollowY, TravelFollowVisible * halfHeight);
+
+    /// <summary>The share of the visible half extent that caps the travel follow's offsets.</summary>
+    public const double TravelFollowVisible = 0.9;
 
     /// <summary>The half extents of the free box around the player per tile of distance: the tile's width and height (0x40E274 and 0x40E28A).</summary>
     public const int BoxHalfWidthPerTile = 80, BoxHalfHeightPerTile = 40;
