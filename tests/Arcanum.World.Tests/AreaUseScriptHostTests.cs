@@ -921,7 +921,7 @@ public sealed class AreaUseScriptHostTests
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, host.RunPlaced(tile with { Tile = 74, Script = 751 }, session.Rules.Scripts, null, npc).Outcome);
             Assert.AreEqual(version, session.Version);
 
-            // The PC is not destroyed (not modelled), nor an NPC with a destroy-point script (the destroy event is not run): nothing applies.
+            // The PC is not destroyed (not modelled), nor an NPC whose destroy point cannot apply (ARC-SCRIPT-2963: script 760 teleports the PC, which the point run refuses; nothing is destroyed on a guess): nothing applies.
             var held = session.Version;
             var pc = host.RunPlaced(tile with { Tile = 75, Script = 751 }, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, pc.Outcome, pc.Detail);
@@ -931,7 +931,7 @@ public sealed class AreaUseScriptHostTests
             var guarded = new AreaUseScriptHost(session, 1, [Gate(0), scripted], [Inventory()], content, world)
                 .RunPlaced(tile with { Tile = 76 }, session.Rules.Scripts, null, new ScrObjectRef(1, Entity(10)));
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, guarded.Outcome, guarded.Detail);
-            StringAssert.Contains(guarded.Detail, "destroy script 760");
+            StringAssert.Contains(guarded.Detail, "Destroy of " + Entity(10) + " failed at its line");
             Assert.AreEqual(held, session.Version);
             Assert.IsFalse(AreaUseScriptHost.Destroyed(session, 1, Entity(10)));
         });
