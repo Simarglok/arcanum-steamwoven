@@ -295,6 +295,26 @@ public partial class AreaInventoryPanel : CanvasLayer
         _view = view;
         _area.Render(view);
         ApplyLook();
+        // ARC-UI-3422: the original look hides every diagnostic text and button, so they are built only when the diagnostic window shows (or a self-test reads them).
+        _diagnosticBuilt = !ArtMode;
+        if (_diagnosticBuilt) BuildDiagnostic(view);
+        var looting = view.Holder is not null;
+        _lootHeader.Visible = looting; _loot.Visible = looting; _takeAll.Visible = looting && !view.Steal && !view.Contents;
+        if (looting) _takeAll.Disabled = view.Loot.Count == 0;
+        _message.Text = message ?? string.Empty;
+        if (_bar is not null) SetOthersDisabled(true);
+        ShowMessageLine();
+        // ARC-UI-051: in the original look only the switch takes focus, so a pad or the keyboard can reach the diagnostic buttons.
+        var enabled = Focusable();
+        if (enabled.Count > 0) enabled[Math.Clamp(focus < 0 ? 0 : focus, 0, enabled.Count - 1)].GrabFocus();
+        ResizePanel(); UpdateRoundView();
+    }
+
+    private bool _diagnosticBuilt;
+
+    /// <summary>ARC-UI-3422: the diagnostic window's texts and buttons for <paramref name="view"/> (the Render parts the original look hides).</summary>
+    private void BuildDiagnostic(AreaInventoryView view)
+    {
         _header.Text = $"Inventory | PC items {view.Pc.Count} | gold {view.Gold} | {AmmoText(view.Ammo)}" + (view.Carry is { } carry ? " | " + CarryText(carry) : string.Empty)
             + (view.Holder is null ? string.Empty : view.Contents ? " | contents of a container (See Contents)" : view.Steal ? " | picking a pocket" : " | looting a dead NPC");
         _doll.Text = view.Doll.Count == 0 ? "(no hero: nothing can be worn)"
@@ -380,7 +400,6 @@ public partial class AreaInventoryPanel : CanvasLayer
             _use.AddChild(repair); _repairButtons.Add(repair);
         }
         var looting = view.Holder is not null;
-        _lootHeader.Visible = looting; _loot.Visible = looting; _takeAll.Visible = looting && !view.Steal && !view.Contents;
         if (looting)
         {
             _lootHeader.Text = view.Contents ? $"{view.HolderTitle} (contents): {(view.Loot.Count == 0 ? "empty" : $"{view.Loot.Count} items")}"
@@ -411,9 +430,7 @@ public partial class AreaInventoryPanel : CanvasLayer
                     plant.Pressed += () => Callable.From(() => PlantRequested?.Invoke(entity)).CallDeferred();
                     _loot.AddChild(plant); _buttons.Add(plant);
                 }
-            _takeAll.Disabled = view.Loot.Count == 0;
         }
-        _message.Text = message ?? string.Empty;
         _hint.Text = (view.Contents ? "See Contents: the items are only shown, nothing in this window can be picked, moved or taken (ledger XR16) | "
                 : view.Steal ? "Steal or Plant is one pick-pocket attempt (4 action points in a turn-based round); a caught thief's window closes | "
                 : looting ? "Click an item to take it (controller: D-pad, confirm) | " : string.Empty)
@@ -427,15 +444,17 @@ public partial class AreaInventoryPanel : CanvasLayer
             + " | a gold or ammunition stack asks how many units move (keypad digits, Backspace, Enter; Escape cancels)"
             + " | I, Escape or cancel closes | PROJECT diagnostic window: no throw from the map; original UI parity NOT_VERIFIED";
         // ARC-UI-029: a re-render while the quantity window is up keeps the rest of the window inert.
-        if (_bar is not null) SetOthersDisabled(true);
         // ARC-RES-1327 (XR16): the See Contents window moves nothing: every action button is inert, only the close stays.
         if (view.Contents)
             foreach (var button in _useButtons.Concat(_pickButtons).Concat(_repairButtons).Concat(_buttons).Concat(_takeOffButtons).Concat(_wearButtons).Concat(_dropButtons)) button.Disabled = true;
-        ShowMessageLine();
-        // ARC-UI-051: in the original look only the switch takes focus, so a pad or the keyboard can reach the diagnostic buttons.
-        var enabled = Focusable();
-        if (enabled.Count > 0) enabled[Math.Clamp(focus < 0 ? 0 : focus, 0, enabled.Count - 1)].GrabFocus();
-        ResizePanel(); UpdateRoundView();
+    }
+
+    /// <summary>ARC-UI-3422: a self-test reads the diagnostic buttons of a window in the original look: they are built then, as Render would have.</summary>
+    internal void EnsureDiagnosticForSelfTest()
+    {
+        if (_diagnosticBuilt || _view is not { } view) return;
+        _diagnosticBuilt = true; BuildDiagnostic(view);
+        if (_bar is not null) SetOthersDisabled(true);
     }
 
     /// <summary>ARC-UI-2615: the original look has no message line in the window (the original prints none there); in the debug mode's diagnostic
