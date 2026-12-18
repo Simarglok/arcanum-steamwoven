@@ -366,6 +366,8 @@ public partial class TerrainViewerApp
         var outcome = StartTownWalk(tiles[0]);
         // ARC-DEV-311, ARC-DEV-322 (WM108, WM133; D9, no switch): the other waypoints are goal-3 walks stacked in the same run of the table, in both settings.
         var appended = AppendTownRoute(tiles);
+        // ARC-INPUT-3455 (0x5618B0 sets run flag 0x80000 through 0x436D20; 0x4305D0 follows with it): the view follows this walk by jumps while the hero is off centre; ordinary walks do not follow.
+        if (_camera is not null && HeroWalking) _camera.TravelFollow = true;
         GD.Print($"ARC-DEV-311 town travel waypoints={tiles.Count} first={tiles[0]} outcome={outcome} run={appended}");
     }
 
