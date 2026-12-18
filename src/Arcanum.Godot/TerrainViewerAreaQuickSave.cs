@@ -169,9 +169,10 @@ public partial class TerrainViewerApp
     // What the viewer and its AI host still hold for a later frame, or null.
     private string? HostHeldScriptWork(GameSessionOwner session) => AreaQuickSave.HostWaiting(
         createdInventory: _createdInventoryPending.Count > 0,
-        npcTeleport: _scriptTeleportQueue is { } teleports && ReferenceEquals(teleports.Session, session) && teleports.Map == CurrentAreaMap && teleports.Queue.Count > 0,
+        npcTeleport: (_scriptTeleportQueue is { } teleports && ReferenceEquals(teleports.Session, session) && teleports.Map == CurrentAreaMap && teleports.Queue.Count > 0)
+            || (_homecomingQueue is { } homecomings && ReferenceEquals(homecomings.Session, session) && homecomings.Map == CurrentAreaMap && homecomings.Queue.Count > 0), // ARC-SCRIPT-3721
         // An automated run without its AI never runs the notices.
-        tileScript: AiEnabled && (_npcTilePending.Pending.Any(n => n.Held) || (_aiHost is { } host && ReferenceEquals(host.Session, session) && host.HasEnteredNotices)));
+        tileScript: AiEnabled && (_npcTilePending.Pending.Any(n => n.Held) || (_arrivalTilePending.Count > 0 && _mapTransfers is not null) || (_aiHost is { } host && ReferenceEquals(host.Session, session) && host.HasEnteredNotices)));
 
     // One NPC change of place per request, as the frames' pings make them (a teleport's seconds advance the clocks the same way).
     private void SettleNpcTeleportsForSave()
@@ -188,6 +189,12 @@ public partial class TerrainViewerApp
         if (AreaAiHostNow() is { } host)
             foreach (var notice in host.TakeEnteredNotices())
                 if (notice.Cell is { } cell && _mapTransfers is not null) QueueNpcTileNotice(notice.Npc, CompanionHomeMap(notice.Npc), new(cell.X, cell.Y), held: true);
+        // ARC-SCRIPT-3721: the notices of the objects the map's open marked wait for the first AI frame, which a save may come before; they run here as that frame would (no load marks them again).
+        if (_mapTransfers is not null)
+        {
+            foreach (var (entity, homeMap, cell) in _arrivalTilePending) _npcTilePending.Queue(entity, homeMap, cell, held: true);
+            _arrivalTilePending.Clear();
+        }
         if (_npcTilePending.Count == 0 || !RunNpcTilePending()) return;
         _canvas?.SetAreaMovingBodies(AreaMovingCommands());
         RefreshAreaStatus();
