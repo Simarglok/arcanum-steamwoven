@@ -94,12 +94,20 @@ public partial class TerrainViewerApp
         panel.RenderMessageWindow();
     }
 
-    /// <summary>ARC-UI-3120: a hover text or entry written to the menu's message window; null: the pointer left it (Steamwoven shows the scroll position's entry again, ML7).</summary>
+    /// <summary>ARC-UI-3155 (ledger ML10): a successful + or − press of the editor blanks the menu's message window as the original does after the editor's refresh (the original's clear); the history stays.</summary>
+    private void MenuBlank()
+    {
+        if (_mainMenuPanel is not { MessageWindowShownForSelfTest: true } panel) return;
+        panel.MessageLog.Blank();
+        panel.RenderMessageWindow();
+    }
+
+    /// <summary>ARC-UI-3120: a hover text or entry written to the menu's message window; null: the pointer left the button, so the text area goes black and the history stays (ARC-UI-3155, ML10).</summary>
     private void MenuHover(AreaMessageEntry? entry)
     {
         if (entry is not null) { MenuPost(entry, "menu hover"); return; }
         if (_mainMenuPanel is not { MessageWindowShownForSelfTest: true } panel) return;
-        panel.MessageLog.ClearHover();
+        panel.MessageLog.Blank();
         panel.RenderMessageWindow();
     }
 
@@ -121,9 +129,12 @@ public partial class TerrainViewerApp
     /// <summary>The project's words of a press and the text the art look shows for it: the original's <c>charedit.mes</c> refusal (ARC-UI-078, as
     /// the in-game sheet's) or nothing for a success or a silent refusal; the diagnostic panel keeps the project's words.</summary>
     private (string Project, string? Art) EditorPress(string message, Arcanum.Session.SessionPointResult result, AreaSheetPage page, bool spend,
-        Arcanum.Simulation.Character.CharacterStat? pressed = null) =>
-        (message, _editorPanel is { ArtMode: true } && _sheetArtContent is { ArtReady: true } content
+        Arcanum.Simulation.Character.CharacterStat? pressed = null)
+    {
+        _editorPressChanged = result.Disposition == GameSessionDisposition.Changed;
+        return (message, _editorPanel is { ArtMode: true } && _sheetArtContent is { ArtReady: true } content
             ? AreaSheetRefusals.Message(content.Texts, page, spend, result, message, pressed) ?? string.Empty : null);
+    }
 
     private (string, string?) EditorPress(AreaStatPress p, AreaSheetPage page, bool spend, Arcanum.Simulation.Character.CharacterStat? pressed) => EditorPress(p.Message, p.Result, page, spend, pressed);
     private (string, string?) EditorPress(AreaSkillPress p, AreaSheetPage page, bool spend) => EditorPress(p.Message, p.Result, page, spend);
@@ -146,11 +157,16 @@ public partial class TerrainViewerApp
     private void PressEditor(Func<AreaCreationEditor, (string Project, string? Art)> press, string what)
     {
         if (_mainMenu is not { Window: AreaMenuWindow.CharacterEditor, QuitPending: false, Editor: { Disposed: false } editor }) return;
+        _editorPressChanged = false;
         var (message, art) = press(editor);
         _mainMenu.Notice = null;
         GD.Print($"ARC-UI-034 editor {what}: {message} presses={editor.Creation.Presses.Count} unspent={editor.Draft.QueryHeroExperience()?.UnspentPoints}");
         // The art look re-renders the menu (its note line goes); the refusal is posted after the redraw, so the redraw's hover text does not take its place; the project's words stay on the panel (the self-tests').
         if (_editorPanel!.ArtMode) RenderMainMenu(); else RenderCharacterEditor();
         _editorPanel!.ShowSkillMessage(message, art);
+        if (_editorPressChanged && _editorPanel.ArtMode) MenuBlank();
     }
+
+    /// <summary>ARC-UI-3155: the last press changed the draft (a success, not a refusal); read by <see cref="PressEditor"/> after the press.</summary>
+    private bool _editorPressChanged;
 }
