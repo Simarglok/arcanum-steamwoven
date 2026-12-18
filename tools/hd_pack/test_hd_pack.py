@@ -814,6 +814,20 @@ class SplashTests(unittest.TestCase):
             self.assertEqual(self.splash()[0], 2)
         self.assertEqual(tree(self.inst), before)
 
+    def test_bad_chunk_crc_or_data_after_iend_is_refused(self):
+        """ARC-DEV-3509: the game's HdPng refuses both; pngio alone would accept them."""
+        good = solid_png(16, 9)
+        i = good.index(b"IDAT") + 8
+        flipped = good[:i] + bytes((good[i] ^ 1,)) + good[i + 1:]  # IDAT data changed, CRC now wrong
+        bad_crc = good[:-5] + bytes((good[-5] ^ 1,)) + good[-4:]  # IEND CRC wrong
+        for bad, why in ((flipped, "bad CRC"), (bad_crc, "bad CRC"), (good + b"\0", "data after IEND")):
+            (self.pictures / "splash1-16x9.png").write_bytes(bad)
+            rc, _, err = self.splash()
+            self.assertEqual(rc, 2)
+            self.assertIn(why, err)
+        (self.pictures / "splash1-16x9.png").write_bytes(good)
+        self.assertEqual(self.splash()[0], 0)
+
 
 class PackUsersTests(unittest.TestCase):
     def test_both_packaged_apps_count_as_readers_of_a_pack(self):

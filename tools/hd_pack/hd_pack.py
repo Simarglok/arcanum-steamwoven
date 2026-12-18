@@ -29,6 +29,7 @@ import re
 from pathlib import Path
 import shutil
 import struct
+import zlib
 import subprocess
 import sys
 import time
@@ -914,6 +915,27 @@ def png_header(path: Path) -> tuple[int, int, int, int, int]:
     return w, h, depth, ctype, interlace
 
 
+def png_chunks_strict(blob: bytes) -> None:
+    """The game's HdPng framing rules that tools/steamwoven_ui/pngio.py does not check (it stays lenient for the kit tools):
+    every chunk CRC matches, IEND is empty and the last thing in the file."""
+    pos = 8
+    while pos + 12 <= len(blob):
+        length, kind = struct.unpack(">I4s", blob[pos:pos + 8])
+        end = pos + 8 + length
+        if end + 4 > len(blob):
+            raise PackError("truncated chunk")
+        if struct.unpack(">I", blob[end:end + 4])[0] != zlib.crc32(blob[pos + 4:end]):
+            raise PackError(f"bad CRC in the {kind.decode('latin-1')} chunk")
+        pos = end + 4
+        if kind == b"IEND":
+            if length:
+                raise PackError("IEND is not empty")
+            if pos != len(blob):
+                raise PackError("data after IEND")
+            return
+    raise PackError("no IEND chunk")
+
+
 STARTUP_STEMS = ("splash1", "splash2", "splash3")
 
 
@@ -929,8 +951,12 @@ def startup_picture(path: Path) -> None:
         raise PackError(f"{path} is not a non-interlaced 8-bit RGBA PNG")
     if w > 3840 or w * 9 != h * 16:
         raise PackError(f"{path} is {w} x {h}; it must be 16:9 and at most 3840 wide")
+    blob = path.read_bytes()
     try:
-        image = pngio.read(path)
+        png_chunks_strict(blob)
+        image = pngio.decode(blob)
+    except PackError as e:
+        raise PackError(f"{path} is refused by the game's PNG rules: {e}") from e
     except (pngio.PngError, struct.error) as e:
         raise PackError(f"{path} does not decode: {e}") from e
     if image.data[3::4].count(255) != w * h:
