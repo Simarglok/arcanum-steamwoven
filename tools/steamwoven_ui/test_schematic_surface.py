@@ -86,6 +86,30 @@ class SchematicSurfaceTests(unittest.TestCase):
             with self.assertRaisesRegex(s.SurfaceError, "already carries"):
                 s.shade_masters(out, Path(tmp) / "again")
 
+    def test_page_tail_clears_the_dark_pixels_below_the_rail_end_once(self):
+        px = lambda x, y: (int((y - s.PAGE_AT[1]) * s.K), int((x - s.PAGE_AT[0]) * s.K))
+        with tempfile.TemporaryDirectory() as tmp:
+            masters, out = Path(tmp) / "masters", Path(tmp) / "out"
+            masters.mkdir()
+            sheet = np.zeros((1374, 1920, 4))
+            sheet[..., 3] = 128
+            s.save(sheet, masters / "fixture.schem_paper.png")
+            with self.assertRaisesRegex(s.SurfaceError, "not shaded"):
+                s.clear_page_tail(masters, out)
+            first = Path(tmp) / "first"
+            first.mkdir()
+            old = sheet.copy()                                                    # a sheet as the first pass (ARC-UI-4352) left it
+            old[..., 3] = np.rint(sheet[..., 3] * (1 - s.sheet_shadow(sheet, s.PAGE_FADE_4352)))
+            s.save(old, first / "fixture.schem_paper.png")
+            s.clear_page_tail(first, out)
+            page = np.asarray(s.Image.open(out / "fixture.schem_paper.png"), float)
+            self.assertEqual(page[px(714, 383) + (3,)], 0)                        # the column below y 380 right of the rail
+            self.assertEqual(page[px(714, 378) + (3,)], 0)
+            self.assertEqual(page[px(706, 383) + (3,)], 128)                      # the page's shadow left of the rail's end stays
+            self.assertTrue(0 < page[px(714, 387.5) + (3,)] < 128)                # the fade-out of the clearing, the sheet's last rows
+            with self.assertRaisesRegex(s.SurfaceError, "no shadow left"):
+                s.clear_page_tail(out, Path(tmp) / "again")
+
     def test_lowpass_uses_only_masked_samples(self):
         values = np.zeros((30, 30, 3))
         values[:, :15] = 200
