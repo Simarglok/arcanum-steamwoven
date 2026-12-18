@@ -193,6 +193,43 @@ public partial class ViewerToolsApp
     /// <summary>ARC-UI-067: the smokes' info display part on a selected save with details: its texts at the exe's places (MW24) and
     /// its portrait; a click on the toggle hides them with the button down and the next shows them again (MW25).
     /// ARC_AREA_SAVE_CAPTURE adds "-info" before the extension.</summary>
+    // ARC-UI-3137: the question of a long description with the dialog art and with it dropped; saved as PREFIX-question-dialog.png and -noart.png when a prefix is given.
+    private async Task CaptureSaveQuestionAsync(Action<bool, string> require, string? prefix)
+    {
+        var shown = _saveList!.SelectedEntry!;
+        var longEntry = shown with { Summary = shown.Summary! with { Description = "Crossing the bridge at dawn before the long march to the northern gate of Tarant, where the caravan master waits with the letters for the harbour and the old clockmaker of the lower quarter" } };
+        var list = new AreaSaveList(AreaSaveListMode.Save, [longEntry]);
+        list.Select(1);
+        list.Confirm();
+        require(list.Prompt == AreaSavePrompt.ConfirmOverwrite, "the long-description question opened");
+        foreach (var (name, art) in new[] { ("dialog", true), ("noart", false) })
+        {
+            var saved = _saveListPanel!._dialog._art;
+            if (!art) _saveListPanel._dialog._art = null;
+            _saveListPanel.Render(list, null);
+            for (var i = 0; i < 3; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            }
+            var (row, panel, textBottom) = _saveListPanel.QuestionLayoutForSelfTest();
+            if (art) require(row is null && _saveListPanel._dialog.Visible, "with the dialog art the box answers and no Yes/No row shows");
+            else
+                require(row is { } r && panel.Encloses(r) && r.Position.Y >= textBottom - 0.5f,
+                    $"without the dialog art the Yes/No row lies inside the panel under the question text: row {row} panel {panel} text bottom {textBottom}");
+            if (prefix is { Length: > 0 })
+            {
+                using var shot = GetViewport().GetTexture().GetImage();
+                var path = System.IO.Path.GetFullPath(prefix) + $"-question-{name}.png";
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+                require(shot.SavePng(path) == Error.Ok, "question capture saved " + path);
+            }
+            _saveListPanel!._dialog._art = saved;
+        }
+        list.Cancel();
+        _saveListPanel!.Render(_saveList, null);
+    }
+
     private Task SaveInfoForSmoke(Action<bool, string> require, Func<Vector2, Task> click) =>
         SaveWindowHdForSmoke("info", () => SaveInfoForSmokeCore(require, click), require);
 

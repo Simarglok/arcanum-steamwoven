@@ -131,6 +131,8 @@ public partial class ViewerToolsApp
             Choose(10); Choose(51);
             Require(SaveListOpen && _saveList!.Mode == AreaSaveListMode.Load && _saveList.Entries.Count == 1, "Load Game opened the load window with the auto-save");
             await SaveListArtForSmoke(Require);
+            // ARC-UI-3137: the overwrite question of a long description with the dialog art and without it (checked; ARC_SAVE_QUESTION_CAPTURE=PREFIX also saves both).
+            await CaptureSaveQuestionAsync(Require, System.Environment.GetEnvironmentVariable("ARC_SAVE_QUESTION_CAPTURE"));
             var saveArt = _saveListPanel!._art;
             // ARC-UI-3888: no press is left held across a frame, where the engine's hover drop can take it away.
             async Task Click(Vector2 at)
