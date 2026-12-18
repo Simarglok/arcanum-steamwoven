@@ -524,6 +524,17 @@ class CutOutTest(unittest.TestCase):
         self.assertIn(rows(moved[f"plate.{b.name}"])[0] - rows(still[f"plate.{b.name}"])[0], (3, 4), "the rest ink moved by its own shift (one unit is 3.5 master px)")
         self.assertEqual(moved[f"plate.{b.name}_hover"].data, still[f"plate.{b.name}_hover"].data, "the hot ink did not")
 
+    def test_a_shift_may_clip_a_little_ink_but_not_a_lot(self):
+        image = sk.Image.blank(10, 10)
+        for y in range(10):
+            for x in range(10):
+                image.data[(y * 10 + x) * 4 + 3] = 255
+        sk.moved(image, 0, 0.15, (0, 0, 0), loss=0.02)
+        with self.assertRaises(sk.SmallError):
+            sk.moved(image, 0, 0.15, (0, 0, 0))
+        with self.assertRaises(sk.SmallError):
+            sk.moved(image, 0, 2.0, (0, 0, 0), loss=0.02)
+
     def test_the_shifts_of_every_arrow_state_are_small(self):
         for name, states in sk.INK_SHIFT.items():
             self.assertEqual(set(states), {"idle", "hot"}, name)

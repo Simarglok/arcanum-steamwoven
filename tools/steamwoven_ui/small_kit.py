@@ -519,6 +519,7 @@ INK_HOT_GAIN = 1.25
 # ARC-UI-4330: the arrows' place, in units of the art's box. Fitted in the game: the arrow's rendered alpha against the original art's frame drawn in the same capture (the window view's pixel snap is common to both), normalised correlation of ink darkness over
 # pixel offsets with a parabolic refinement, idle, hover and pressed, at 2560 x 1440, 1920 x 1080 and 1024 x 768. The box-placed ink stood 0.8 to 0.9 above (left) and 0.33 left of and 0.2 above (right) the original's; after the shift the residuals are 0.1 and under
 # for the left arrow and 0.2 and under for the right one (the fit's noise between states is 0.1). The left arrow's tip touches the canvas edge, so its x stays.
+# ARC-UI-4842: the shifts are per state, "idle" and "hot" (hover and pressed share one master), refitted on kit-drawn captures with the snap removed; the left idle x stays open, its master fills the whole box (#4882).
 INK_MOVE_LOSS = 0.02    # the share of the ink a shift may push past the canvas edge: the arrows' ink reaches the art's box edge, as the original's does
 INK_SHIFT = {"schm_larrow": {"idle": (0.0, 1.07), "hot": (0.081, 0.853)}, "schm_rarrow": {"idle": (0.524, 0.108), "hot": (0.484, 0.139)}}
 
