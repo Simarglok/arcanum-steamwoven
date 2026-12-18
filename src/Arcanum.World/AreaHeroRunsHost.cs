@@ -317,7 +317,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public static bool TravelFollows(GameSessionOwner session) =>
         session.QueryGoals().RunsOf(Hero).FirstOrDefault(IsHeroWalk) is { } run && (run.Flags & GoalRunFlags.TravelFollow) != 0;
 
-    /// <summary>ARC-WORLD-4875 (0x5618B0 through 0x436D20): marks the hero's walk run as a town-map route travel (run flag 0x80000). False without a walk run.</summary>
+    /// <summary>ARC-WORLD-4875: marks the hero's walk run as a town-map route travel (run flag 0x80000). False without a walk run.</summary>
     public bool MarkTravelFollow() =>
         WalkRun is { } run && (_session.TurnOnRunFlags(run.Handle, GoalRunFlags.TravelFollow) == SessionGoalFailure.None);
 

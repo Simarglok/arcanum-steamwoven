@@ -867,7 +867,7 @@ public partial class ViewerToolsApp
         var sessionBefore = _areaSession;
         QuickSave();
         QuickLoad();
-        for (var frame = 0; frame < 4 && ReferenceEquals(_areaSession, sessionBefore); frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // the quick load is synchronous: one frame lets the world loop run on the new session
         Require(!ReferenceEquals(_areaSession, sessionBefore), "the quick load gave a new session");
         Require(HeroRunsHost()?.TravelFollowing == true && _camera is { TravelFollow: true }, "a quick load made mid-route restores the travel follow with the run");
         // The walk the check started must not outlive it (the journey checks that follow expect a standing hero).
