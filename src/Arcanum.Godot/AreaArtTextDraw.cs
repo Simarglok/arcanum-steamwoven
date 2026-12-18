@@ -257,7 +257,7 @@ public static class AreaArtTextDraw
     // solid rectangle where the text was (the prompt strip's). The canvas holds the textures of its latest draw in a meta of its own: they are released with the canvas itself, natively, not with a
     // collection of its wrapper. The set restarts with the first call of a new process frame (the counter advances in a hidden window too); the ids only deduplicate, they hold nothing.
     private static readonly StringName HeldMeta = "art_text_held_textures";
-    private sealed class HeldIds { public long Frame = -1; public bool Stale; public readonly HashSet<ulong> Seen = []; }
+    private sealed class HeldIds { public long Frame = -1; public bool Stale; public WeakReference<Godot.Collections.Array<Texture2D>>? Array; public readonly HashSet<ulong> Seen = []; }
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CanvasItem, HeldIds> _heldIds = new();
 
     // The meta is read only when a texture is new to this frame's draw (once per distinct texture, not per glyph or per call), and no managed wrapper of the array is kept, so the canvas's free releases the textures.
@@ -266,9 +266,13 @@ public static class AreaArtTextDraw
         public void Add(Texture2D texture)
         {
             if (!Ids.Seen.Add(texture.GetInstanceId())) return;
-            Godot.Collections.Array<Texture2D> textures;
-            if (Canvas.HasMeta(HeldMeta)) textures = Canvas.GetMeta(HeldMeta).As<Godot.Collections.Array<Texture2D>>();
-            else Canvas.SetMeta(HeldMeta, textures = []);
+            // The array's wrapper is cached per canvas weakly (no GetMeta and no new wrapper per texture while it lives, and no pin on the textures once the canvas is freed).
+            if (Ids.Array is null || !Ids.Array.TryGetTarget(out var textures))
+            {
+                if (Canvas.HasMeta(HeldMeta)) textures = Canvas.GetMeta(HeldMeta).As<Godot.Collections.Array<Texture2D>>();
+                else Canvas.SetMeta(HeldMeta, textures = []);
+                Ids.Array = new(textures);
+            }
             if (Ids.Stale) { textures.Clear(); Ids.Stale = false; }
             textures.Add(texture);
         }
