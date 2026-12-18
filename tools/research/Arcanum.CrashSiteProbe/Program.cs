@@ -79,6 +79,8 @@ internal static partial class Program
             if (args.SequenceEqual(["--script-census-self-test"])) { ScriptCensusSelfTest(); return 0; }
             if (args.FirstOrDefault() == "--script-refusal-census") return ProbeScriptRefusalCensus(args[1..]);
             if (args.SequenceEqual(["--script-refusal-census-self-test"])) { ScriptRefusalCensusSelfTest(); return 0; }
+            if (args.FirstOrDefault() == "--lock-key-census") return ProbeLockKeyCensus(args[1..]);
+            if (args.SequenceEqual(["--lock-key-census-self-test"])) { LockKeyCensusSelfTest(); return 0; }
             if (args.FirstOrDefault() == "--door-use-census") return ProbeDoorUseCensus(args[1..]);
             if (args.SequenceEqual(["--door-use-census-self-test"])) { DoorUseCensusSelfTest(); return 0; }
             if (args.FirstOrDefault() == "--wall-script-census") return ProbeWallScriptCensus(args[1..]);
@@ -136,6 +138,8 @@ internal static partial class Program
                 ? $"crash-site-probe: FAIL: {exception.GetType().Name}: {(exception.Message.StartsWith("SCRIPT_CENSUS_", StringComparison.Ordinal) || exception.Message.StartsWith("script-census self-test failed: ", StringComparison.Ordinal) ? exception.Message : "SCRIPT_CENSUS_INVOCATION_FAILED")}"
                 : args.Any(a => a.StartsWith("--script-refusal-census", StringComparison.Ordinal))
                 ? $"crash-site-probe: FAIL: {exception.GetType().Name}: {(exception.Message.StartsWith("SCRIPT_REFUSAL_CENSUS_", StringComparison.Ordinal) || exception.Message.StartsWith("script-refusal-census self-test failed: ", StringComparison.Ordinal) ? exception.Message : "SCRIPT_REFUSAL_CENSUS_INVOCATION_FAILED")}"
+                : args.Any(a => a.StartsWith("--lock-key-census", StringComparison.Ordinal))
+                ? $"crash-site-probe: FAIL: {exception.GetType().Name}: {(exception.Message.StartsWith("LOCK_KEY_", StringComparison.Ordinal) || exception.Message.StartsWith("lock-key-census self-test failed: ", StringComparison.Ordinal) ? exception.Message : "LOCK_KEY_INVOCATION_FAILED")}"
                 : args.Any(a => a.StartsWith("--door-use-census", StringComparison.Ordinal))
                 ? $"crash-site-probe: FAIL: {exception.GetType().Name}: {(exception.Message.StartsWith("DOOR_USE_", StringComparison.Ordinal) || exception.Message.StartsWith("door-use-census self-test failed: ", StringComparison.Ordinal) ? exception.Message : "DOOR_USE_INVOCATION_FAILED")}"
                 : args.Any(a => a.StartsWith("--wall-script-census", StringComparison.Ordinal))
