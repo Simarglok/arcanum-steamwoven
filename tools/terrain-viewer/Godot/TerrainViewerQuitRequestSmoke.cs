@@ -41,6 +41,9 @@ public partial class ViewerToolsApp
             HandleCloseRequest();
             await Frames(2);
             Require(QuitAsking && WorldModal && WorldMenuPause && ends.Count == 0, "a close request asks the question, makes the game modal and freezes it, and ends nothing");
+            // ARC-UI-4919: H over the question toggles HD and back, the question stays asked with its text and nothing ends.
+            await AssertHBothWaysOverAsync("quit question", () => QuitAsking, () => $"{QuitAsking}|{_quitPanel!.QuestionForSelfTest()}");
+            Require(QuitAsking && ends.Count == 0, "H over the quit question left it asked and ended nothing");
             Require(_quitPanel!.QuestionForSelfTest() == question, "the question is message 5100: " + _quitPanel!.QuestionForSelfTest());
             Require(_quitPanel!.InArt == _quitPanel._dialog.HasArt, "the original's dialog box asks when its art is read");
             // A second request while asking is not an answer; another key is swallowed.
