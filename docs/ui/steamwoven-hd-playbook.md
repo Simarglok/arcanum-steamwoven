@@ -142,7 +142,7 @@ A composite without (a) and (b) is not shown to the owner, and the look reviewer
 
 Before a composite run `python3 -B tools/steamwoven_ui/socket_check.py --masters <the candidate masters>`
 (ARC-DEV-4214, [TRD SWI-VER-8 and 9](steamwoven-interface-trd.md#verification)); it measures the faces of
-socketed parts only, so (a) for other layers (a `round_kit` overlay among them) and (b) stay by hand.
+socketed parts only (the two lens rings' painted circle, in the masters, step folders and baked steps, is `ring_centre.py`, TRD SWI-VER-11, run by `kit_check.py`), so (a) for other layers (a `round_kit` overlay among them) and (b) stay by hand.
 
 ## Judge only kit parts, with the overlay
 
