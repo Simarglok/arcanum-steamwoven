@@ -46,8 +46,14 @@ public partial class ViewerToolsApp
             return;
         }
         var reset = new List<string>();
-        // ARC-DEV-4097: a conversation a stage left open owns the mouse (WorldModal), so the next stage's hover finds no pick; it closes as the player's Leave does.
-        if (ConversationOpen) { EndConversation(); reset.Add(ConversationOpen ? "conversation(STILL OPEN)" : "conversation(closed)"); }
+        // ARC-DEV-4097: a conversation a stage left open owns the mouse (WorldModal), so the next stage's hover finds no pick; it ends without a resume (a map change's way).
+        // A stage closes its own (wreck does); this is the safety net, and one that cannot close it is a failure of the run.
+        if (ConversationOpen)
+        {
+            EndConversation();
+            if (ConversationOpen) throw new InvalidOperationException($"SMOKE_STAGE_RESET_CONVERSATION_STILL_OPEN after {previous ?? "-"}");
+            reset.Add("conversation(closed)");
+        }
         var baselineCell = new CellCoord(checked((int)baseline.Hero.X), checked((int)baseline.Hero.Y));
         var onShownMap = CurrentAreaMap == baseline.Map
             && AreaQuickSave.InShownSectors(_readyArea.Snapshot.Sectors.Where(s => s.Scope == Arcanum.Data.Area.AreaScope.Core && s.Present).Select(s => s.Coordinate), baselineCell);
