@@ -379,6 +379,10 @@ public readonly record struct InventoryMutationResult(GameSessionDisposition Dis
     /// Changed only when that run wrote global flags.</summary>
     public int? DeclinedBy { get; init; }
 
+    /// <summary>ARC-SCRIPT-3232 (ledger NT1, NT2): the move made a new pile or stack that its recipient refused (the get script skipped the default, <see cref="DeclinedBy"/>, or the insert check answered <see cref="Verdict"/>) and left on the tile where it was made (the hero's for the hero's
+    /// stack); the call still reports success (<see cref="Item"/> names it, the source is changed, a payment stands).</summary>
+    public bool OnTile { get; init; }
+
     /// <summary>ARC-WORLD-1283 (ledger NT2, VP5): the item message number the original shows to the PC when a transfer refuses at the item's remove check
     /// (0x466DA0: the no-drop flag, code 11; the message is item.mes 100 + code, <see cref="GameSessionOwner.NoDropMessage"/>, through 0x4673F0), set on that refusal
     /// whether the hero is the source or the recipient. A dialog <c>IN -name</c> that ends this way is <see cref="GameSessionDisposition.Changed"/> (the item laid at the PC's
