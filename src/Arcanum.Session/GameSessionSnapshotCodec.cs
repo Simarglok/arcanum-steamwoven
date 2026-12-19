@@ -102,7 +102,7 @@ public static partial class GameSessionSnapshotCodec
     private static readonly string[] NpcWearFields = ["npc", "worn"];
     private static readonly string[] NpcWornItemFields = ["slot", "item"];
     private static readonly string[] ScriptSlotFields = ["entity", "point", "script", "localFlags", "counters"];
-    private static readonly string[] WeightFields = ["entity", "weight", "magicWeight", "complexity"];
+    private static readonly string[] WeightFields = ["entity", "weight", "magicWeight", "complexity", "hexed", "unknownDescription"];
     private static readonly string[] JunkPileFields = ["entity", "map", "x", "y", "items"];
     private static readonly string[] JunkPileItemFields = ["entity", "slot", "width", "height"];
     private static readonly string[] AmmoFields = ["entity", "ammoType", "units"];
@@ -592,6 +592,8 @@ public static partial class GameSessionSnapshotCodec
                 w.WriteNumber("weight", row.Facts.Weight);
                 w.WriteNumber("magicWeight", row.Facts.MagicWeight);
                 w.WriteNumber("complexity", row.Facts.Complexity);
+                w.WriteBoolean("hexed", row.Facts.Hexed);
+                w.WriteNumber("unknownDescription", row.Facts.UnknownDescription);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -2225,7 +2227,7 @@ public static partial class GameSessionSnapshotCodec
             lastWeight = entity;
             weights[i] = new(entity, new(Int(row["weight"], path + ".weight", -Arcanum.Simulation.Items.CarryLimits.MaxWeight, Arcanum.Simulation.Items.CarryLimits.MaxWeight),
                 Int(row["magicWeight"], path + ".magicWeight", -Arcanum.Simulation.Items.CarryLimits.MaxWeight, Arcanum.Simulation.Items.CarryLimits.MaxWeight),
-                Complexity(row, path)));
+                Complexity(row, path), Bool(row["hexed"], path + ".hexed"), Int(row["unknownDescription"], path + ".unknownDescription", 0, int.MaxValue)));
         }
         // ARC-WORLD-090: the identified items by entity in strictly ascending ordinal order.
         var identifiedRows = Array(f["identified"], p + ".identified", SessionInventoryState.MaxIdentified);

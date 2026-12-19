@@ -2893,12 +2893,12 @@ public sealed partial class GameSessionOwner : IDisposable
         foreach (var (entity, kind) in tracked)
             if ((kind.Type == SessionItemType.Ammo) != inventory.Ammo.ContainsKey(entity)) return GameSessionFailure.InvalidSnapshot;
         // ARC-WORLD-085: the weight rows by entity in ordinal order, each of an object the inventory holds (the hero's, a placed one or
-        // one in an NPC's added list) with valid facts and a non-zero weight or adjustment.
+        // one in an NPC's added list) with valid facts and a non-zero weight or adjustment (or, ARC-WORLD-4191, the item traits of a hexed or magickal item).
         string? lastWeight = null;
         foreach (var row in saved.Weights)
         {
             if (!SessionValidation.Entity(row.Entity) || lastWeight is not null && string.CompareOrdinal(lastWeight, row.Entity) >= 0 || !row.Facts.IsValid ||
-                row.Facts.Weight == 0 && row.Facts.MagicWeight == 0 || destroyed.Contains(row.Entity) || !inventory.Hero.InPack(row.Entity) &&
+                row.Facts.Weight == 0 && row.Facts.MagicWeight == 0 && !row.Facts.HasItemTraits || destroyed.Contains(row.Entity) || !inventory.Hero.InPack(row.Entity) &&
                 inventory.PlacedItem(row.Entity) is null && inventory.NpcOf(row.Entity) is null)
                 return GameSessionFailure.InvalidSnapshot;
             lastWeight = row.Entity;

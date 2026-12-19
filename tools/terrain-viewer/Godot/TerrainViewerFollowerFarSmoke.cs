@@ -167,7 +167,7 @@ public partial class ViewerToolsApp
             owner.ApplyDamage(owner.Version, SessionLifeTarget.Critter(who, new Arcanum.Simulation.Combat.LifeFacts(), Arcanum.Simulation.Combat.LifeState.Unharmed), new Arcanum.Simulation.Combat.LifeDamage { Fatigue = 1000 });
             companion = _areaCompanions!.Companions.Single(c => c.Entity == who); cell = ((AreaGridSession)_worldActor.Session!).Chart.ToWorld(companion.Grid.State.CommittedCell);
             Require(owner.Kill(owner.Version, SessionLifeTarget.Critter(who, new Arcanum.Simulation.Combat.LifeFacts(), Arcanum.Simulation.Combat.LifeState.Unharmed)).Disposition == GameSessionDisposition.Changed, "the companion was killed");
-            BindAreaCompanions();
+            // ARC-SCRIPT-4934: no rebuild is called here; the sync after the death builds the group again itself.
             SyncAreaCombatBodies();
             _canvas!.SetAreaMovingBodies(AreaMovingCommands());
             for (var frame = 0; frame < 3; frame++)

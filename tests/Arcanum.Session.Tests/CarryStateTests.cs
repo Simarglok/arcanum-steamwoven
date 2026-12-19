@@ -32,6 +32,8 @@ public sealed class CarryStateTests
             new("gadget", Item(SessionItemType.Generic, 5004, 5_000, 0, -30), new CellCoord(104, 200)),
             new("cells", Item(SessionItemType.Ammo, 7060, 8, units: 100), new CellCoord(105, 200)),
             new("widget", Item(SessionItemType.Generic, 5005, 10, 0, -30), new CellCoord(106, 200)),
+            // ARC-WORLD-4191: a plain prototype whose map instance is hexed, magickal and has its own unknown description.
+            new("hexed", Item(SessionItemType.Weapon, 6049, 20, 0, 20) with { Hexed = true, UnknownDescription = 30688 }, new CellCoord(107, 200)),
         ]);
 
     private static GameSessionOwner Hero(SessionHeroDefinition? hero = null)
@@ -96,9 +98,9 @@ public sealed class CarryStateTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "cells", Accept).Disposition);
 
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        StringAssert.Contains(text, ",\"weights\":[{\"entity\":\"cells\",\"weight\":8,\"magicWeight\":0,\"complexity\":0}," +
-            "{\"entity\":\"charm\",\"weight\":100,\"magicWeight\":-40,\"complexity\":50}," +
-            "{\"entity\":\"kit:1\",\"weight\":1000,\"magicWeight\":0,\"complexity\":0},{\"entity\":\"kit:2\",\"weight\":500,\"magicWeight\":0,\"complexity\":0}],\"identified\":[],\"lastDiscardedMade\":0,\"grid\":[");
+        StringAssert.Contains(text, ",\"weights\":[{\"entity\":\"cells\",\"weight\":8,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0}," +
+            "{\"entity\":\"charm\",\"weight\":100,\"magicWeight\":-40,\"complexity\":50,\"hexed\":false,\"unknownDescription\":0}," +
+            "{\"entity\":\"kit:1\",\"weight\":1000,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0},{\"entity\":\"kit:2\",\"weight\":500,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0}],\"identified\":[],\"lastDiscardedMade\":0,\"grid\":[");
         using var restored = Restore(Decode(text));
         Assert.AreEqual(owner.QueryHeroCarry(), restored.QueryHeroCarry());
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
@@ -110,6 +112,30 @@ public sealed class CarryStateTests
         Refused("\"weight\":100,\"magicWeight\":-40", "\"weight\":0,\"magicWeight\":0");
         Assert.AreEqual(SnapshotDecodeFailure.OutOfRange, GameSessionSnapshotCodec.TryDecode(text.Replace("\"weight\":100,", "\"weight\":1000001,")).Failure,
             "a weight out of range");
+    }
+
+    [TestMethod]
+    public void A_hexed_items_traits_are_kept_with_its_row_saved_and_read_from_an_older_save()
+    {
+        using var owner = Hero();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "hexed", Accept).Disposition);
+        var traits = new SessionItemWeight(20, 0, 20, true, 30688);
+        Assert.AreEqual(traits, owner.QueryItemWeight("hexed"));
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        StringAssert.Contains(text, "{\"entity\":\"hexed\",\"weight\":20,\"magicWeight\":0,\"complexity\":20,\"hexed\":true,\"unknownDescription\":30688}");
+        using var restored = Restore(Decode(text));
+        Assert.AreEqual(traits, restored.QueryItemWeight("hexed"));
+        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
+        // Schema 108 had neither field: an older save reads as an item that is not hexed, with no unknown description of its own.
+        var old = text.Replace(",\"hexed\":true,\"unknownDescription\":30688", "").Replace(",\"hexed\":false,\"unknownDescription\":0", "")
+            .Replace("\"schemaVersion\":110", "\"schemaVersion\":108", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal);
+        using var upgraded = Restore(Decode(old));
+        Assert.AreEqual(new SessionItemWeight(20, 0, 20), upgraded.QueryItemWeight("hexed"));
+        Assert.AreEqual(new SessionItemWeight(100, -40, 50), upgraded.QueryItemWeight("charm") ?? new(100, -40, 50), "a row of no traits is as it was");
+        // Facts the rules refuse: a negative unknown description number.
+        Assert.AreEqual(SnapshotDecodeFailure.OutOfRange, GameSessionSnapshotCodec.TryDecode(text.Replace("\"unknownDescription\":30688", "\"unknownDescription\":-1")).Failure);
+        // A weightless row stays refused unless it carries the traits of a hexed or magickal item.
+        Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(text.Replace("\"weight\":20,\"magicWeight\":0,\"complexity\":20,\"hexed\":true", "\"weight\":0,\"magicWeight\":0,\"complexity\":0,\"hexed\":false")), RestoreOptions()).Failure);
     }
 
     [TestMethod]

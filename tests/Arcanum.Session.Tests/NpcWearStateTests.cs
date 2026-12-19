@@ -273,7 +273,7 @@ public sealed class NpcWearStateTests
         const string Saved = "\"npcWorn\":[{\"npc\":\"guard\",\"worn\":[{\"slot\":1000,\"item\":\"helmet\"},{\"slot\":1001,\"item\":\"ring\"}," +
             "{\"slot\":1004,\"item\":\"made:2\"},{\"slot\":1006,\"item\":\"made:3\"}]}]";
         StringAssert.Contains(text, ",\"generated\":[]," + Saved + ",\"itemFields\":[],\"holderSlots\":[],\"lastDrops\":[],\"npcBodyArt\":[\"guard\"]},\"objects\":{\"junkPiles\":[],\"bloodPools\":[],\"lastJunkNumber\":0,\"lastPoolNumber\":0,\"state\":[],\"links\":[],\"created\":[],\"lastCreatedNumber\":0}");
-        StringAssert.Contains(text, "\"schemaVersion\":109");
+        StringAssert.Contains(text, "\"schemaVersion\":110");
         using (var restored = Restore(Decode(text)))
         {
             Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
@@ -284,11 +284,11 @@ public sealed class NpcWearStateTests
         // ARC-RENDER-4176: the dressing changed the guard's body-armour slot, so its body art is the hooks' result; the mark is saved and restored.
         CollectionAssert.AreEqual(new[] { "guard" }, owner.Capture().Inventory.NpcBodyArt.ToArray());
         using (var restored = Restore(Decode(text))) CollectionAssert.AreEqual(new[] { "guard" }, restored.Capture().Inventory.NpcBodyArt.ToArray());
-        // A save of schema 108 holds no mark (the map art stood): it loads with none and writes the field.
-        var older = text.Replace("\"schemaVersion\":109", "\"schemaVersion\":108", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[\"guard\"]", "", StringComparison.Ordinal);
+        // A save of schema 109 holds no mark (the map art stood): it loads with none and writes the field.
+        var older = text.Replace("\"schemaVersion\":110", "\"schemaVersion\":109", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[\"guard\"]", "", StringComparison.Ordinal);
         Assert.AreEqual(0, Decode(older).Inventory.NpcBodyArt.Count);
         Assert.AreEqual(text.Replace(",\"npcBodyArt\":[\"guard\"]", ",\"npcBodyArt\":[]", StringComparison.Ordinal), GameSessionSnapshotCodec.Encode(Decode(older)));
-        // Marks out of order, repeated or naming no holder are refused.
+        // Marks repeated or naming no holder are refused.
         Assert.AreEqual(SnapshotDecodeFailure.NotCanonical, GameSessionSnapshotCodec.TryDecode(text.Replace("[\"guard\"]", "[\"guard\",\"guard\"]", StringComparison.Ordinal)).Failure);
         Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(text.Replace("[\"guard\"]}", "[\"made:7\"]}", StringComparison.Ordinal)), RestoreOptions()).Failure);
         // Slots out of order or outside 1000..1008, an item worn twice, an NPC that is no map object, NPCs out of order.
