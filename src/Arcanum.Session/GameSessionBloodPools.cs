@@ -1,3 +1,4 @@
+using Arcanum.Simulation;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 
@@ -95,6 +96,18 @@ public sealed partial class GameSessionOwner
             inventory.Objects.AddPool(pool);
         }
         return GameSessionFailure.None;
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-3984 (BP10; the raise 0x4B58C0 calls 0x4B5E90 on the target's tile, which destroys the first scenery of the pool's art there
+    /// and cancels its decay event): the pool its latest recorded death left is destroyed (an earlier death's pool, kept when that raise came before the dying goal ended, is not) when the critter is raised. Limits: the session knows the
+    /// pool by its critter, not by tile, so a pool another critter left on the same tile is not taken, and a dying goal still playing at the
+    /// raise leaves its pool afterwards (the original's goal 31 is not interrupted by the raise, exe read; run-time order not oracle-checked).
+    /// </summary>
+    [OriginalFunction(0x4B5E90, OriginalFunctionScope.Partial)]
+    private void RemoveRaisedPool(string critter, long? deathTimeMs)
+    {
+        foreach (var pool in _inventory.Objects.Pools.Where(pool => pool.Critter == critter && pool.DeathTimeMs == deathTimeMs).Select(pool => pool.Entity).ToArray()) DestroyObject(pool);
     }
 
     /// <summary>ARC-RENDER-041: the pools of blood lying on <paramref name="map"/> now (not decayed), in the order they were left.</summary>

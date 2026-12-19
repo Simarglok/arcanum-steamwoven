@@ -139,7 +139,7 @@ Registered rows are not repeated. `Size` is in bytes (the census), `B` the basis
 | 0x4B3F50 | 48 | R | implemented, unmarked | enter combat mode (calls the toggle when clear), AreaAiHost |
 | 0x4B3F80 | 928 | S | implemented, unmarked | combat mode toggle (928 bytes), GameSessionCombatMode and WeaponArtRules |
 | 0x4B5520 | 96 | S | not yet read (F0 row) | walks a two-entry callback table of the critical effects; not yet read |
-| 0x4B5E90 | 160 | S | not yet read (F0 row) | destroys a combat object (160 bytes); not yet read |
+| 0x4B5E90 | 160 | S | read, row marked | removes the first pool of blood on the raised critter's tile (ARC-COMBAT-3984, combat ledger BP10) |
 | 0x4B5F30 | 16 | R | not relevant: table or constant accessor | callback by index from a two-entry table |
 | 0x4B65A0 | 48 | R | row added and marked | hit location roll: AttackRules.HitLocationFromRoll |
 | 0x4B65D0 | 176 | R | implemented, unmarked | ranged attack ammunition gate, spread over AttackTypes, CriticalEffects and GameSessionAttack |
