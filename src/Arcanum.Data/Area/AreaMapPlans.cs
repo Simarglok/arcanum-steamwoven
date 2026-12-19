@@ -200,7 +200,8 @@ public static class AreaMapPlans
             foreach (var item in mobiles.Objects)
             {
                 if (item.Location is { } location && windowSectors.Contains(WorldSectorCoordinate.Containing(location))) continue;
-                if (item.Location is null || item.Type is < 5 or > 14 || !item.Fields.TryGetValue(AreaDataOwner.ItemParentSlot, out var parent) || parent.Fingerprint is not { } parentId || !standing.Contains(parentId)) continue;
+                // ARC-WORLD-2098: a location that reads negative as a 32-bit tile (bit 31 of either half) is Unknown to the builder and never admitted, so it is no held item here either.
+                if (item.Location is null || item.Location.Value.X >= 1L << 31 || item.Location.Value.Y >= 1L << 31 || item.Type is < 5 or > 14 || !item.Fields.TryGetValue(AreaDataOwner.ItemParentSlot, out var parent) || parent.Fingerprint is not { } parentId || !standing.Contains(parentId)) continue;
                 objects++;
                 if (item.PrototypeNumber is { } number) prototypes.Add(number);
             }

@@ -84,6 +84,24 @@ public sealed class AreaBarterTests
         Assert.AreEqual(TradeRefusal.NotDealt, Barter(session, Data(), [], set: 2).View().Hero.Single().Quote.Refusal, "a set without a buy line");
     }
 
+    // ARC-SCRIPT-3232: a bought stack of units the hero refused lies on the tile; the trade stands (paid) and its text says where the stack is.
+    [TestMethod]
+    public void A_purchase_whose_new_stack_lies_on_the_tile_is_still_a_trade_and_says_so()
+    {
+        using var session = Session();
+        var barter = Barter(session, Data(), []);
+        var line = new AreaBarterLine("arrows", "arrows ×10", 10, new TradeQuote(3, TradeRefusal.None), 3, new SessionItemKind(SessionItemType.Ammo, 7059, 3301, 33301));
+        var version = session.Version;
+        var left = new InventoryMutationResult(GameSessionDisposition.Changed, GameSessionFailure.None, "made:1", SessionInsertVerdict.NoRoom, version) { OnTile = true };
+        var trade = barter.Settle(TradeDirection.PcBuys, line, left);
+        Assert.IsTrue(trade.Moved);
+        Assert.AreEqual("bought arrows ×10 for 30 — no free room in the grid: it lies on the ground", trade.Text);
+        var skipped = barter.Settle(TradeDirection.PcBuys, line, left with { Verdict = null, DeclinedBy = Arcanum.Session.SessionScriptPoint.Get });
+        Assert.AreEqual("bought arrows ×10 for 30 — the item's get script declined it: it lies on the ground", skipped.Text);
+        Assert.AreEqual("bought arrows ×10 for 30", barter.Settle(TradeDirection.PcBuys, line, left with { OnTile = false, Verdict = SessionInsertVerdict.Accepted }).Text, "an accepted stack adds no note");
+        Assert.AreEqual(" — the recipient cannot take it: it lies on the ground", AreaInventoryHost.OnTileNote(left, recipientHero: false));
+    }
+
     [TestMethod]
     public void Trades_move_items_and_coins_and_a_follower_trades_for_nothing()
     {

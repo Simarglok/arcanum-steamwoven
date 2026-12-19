@@ -358,7 +358,7 @@ public static partial class AiExecutorRules
     private const int BlockedNode = 10;
 
     private readonly record struct Transition(Move Move, int Node = 0, GoalFrame? Frame = null, int Delay = 0,
-        AiExecutorReason Reason = AiExecutorReason.None, GoalFrame? Top = null, GoalRunFlags? Flags = null);
+        AiExecutorReason Reason = AiExecutorReason.None, GoalFrame? Top = null, GoalRunFlags? Flags = null, GoalPathFlags? PathFlags = null);
 
     private static Transition Next(int node, int delay = 0) => new(Move.Next, node, Delay: delay);
     private static Transition End(AiExecutorReason reason) => new(Move.End, Reason: reason);
@@ -382,6 +382,7 @@ public static partial class AiExecutorRules
         ArgumentNullException.ThrowIfNull(profile);
         var frames = run.Frames.ToBuilder();
         var flags = run.Flags;
+        var pathFlags = run.PathFlags;
         var reason = carried;
         for (var nodes = 1; ; nodes++)
         {
@@ -391,9 +392,10 @@ public static partial class AiExecutorRules
                 return new(null, 0, AiRunEnd.NodeLimit, nodes - 1, reason);
             }
             var top = frames[^1];
-            var t = Node(run.Owner, top, frames, flags, world, rolls, profile);
+            var t = Node(run.Owner, top, frames, flags, pathFlags, world, rolls, profile);
             if (t.Reason != AiExecutorReason.None) reason = t.Reason;
             if (t.Flags is { } f) flags = f;
+            if (t.PathFlags is { } pf) pathFlags = pf;
             if (t.Top is { } changed) frames[^1] = top = changed;
             switch (t.Move)
             {
@@ -423,7 +425,7 @@ public static partial class AiExecutorRules
                 case Move.Restart:
                 case Move.Wait:
                     frames[^1] = top with { Node = t.Move == Move.Restart ? 1 : t.Node };
-                    return new(run.WithFrames(frames.ToImmutable()) with { Flags = flags }, Math.Max(t.Delay, 0), AiRunEnd.Running, nodes, reason);
+                    return new(run.WithFrames(frames.ToImmutable()) with { Flags = flags, PathFlags = pathFlags }, Math.Max(t.Delay, 0), AiRunEnd.Running, nodes, reason);
                 case Move.End:
                     if (profile.EndStepRechargesPendingCost && world.PendingCost > 0 && !world.Mover(run.Owner).Pc) Consume(world, run.Owner, world.PendingCost);
                     // Then the end node of every goal of the run (0x4239F9), the top first.
@@ -432,17 +434,17 @@ public static partial class AiExecutorRules
                 default:
                     return new(null, 0, AiRunEnd.Killed, nodes, reason);
             }
-            if (t.Delay > 0) return new(run.WithFrames(frames.ToImmutable()) with { Flags = flags }, t.Delay, AiRunEnd.Running, nodes, reason);
+            if (t.Delay > 0) return new(run.WithFrames(frames.ToImmutable()) with { Flags = flags, PathFlags = pathFlags }, t.Delay, AiRunEnd.Running, nodes, reason);
         }
     }
 
-    private static Transition Node(string owner, GoalFrame top, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags,
+    private static Transition Node(string owner, GoalFrame top, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags, GoalPathFlags pathFlags,
         IAiGoalWorld world, IAiRollSource rolls, CombatAnomalyProfile profile) => top.Goal switch
     {
         GoalType.Attack => AttackNode(owner, top, world),
         GoalType.AttemptAttack => AttemptAttackNode(owner, top, world),
         GoalType.CombatApproach => CombatApproachNode(owner, top, flags, world),
-        GoalType.MeleeApproach or GoalType.RangedApproach or GoalType.AttemptMove => WalkNode(owner, top, frames, flags, world, rolls, profile),
+        GoalType.MeleeApproach or GoalType.RangedApproach or GoalType.AttemptMove => WalkNode(owner, top, frames, flags, pathFlags, world, rolls, profile),
         GoalType.Flee => FleeNode(owner, top, flags, world),
         GoalType.MoveAway => MoveAwayNode(owner, top, frames, flags, world, profile),
         GoalType.RunToTile or GoalType.MoveNearTile or GoalType.RunNearTile => RunToTileNode(owner, top, flags, world),
@@ -607,7 +609,8 @@ public static partial class AiExecutorRules
 
     // ---- the walk goals (5, 61, 80) ----
 
-    private static Transition WalkNode(string owner, GoalFrame goal, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags,
+    [OriginalFunction(0x425430, OriginalFunctionScope.Partial)]
+    private static Transition WalkNode(string owner, GoalFrame goal, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags, GoalPathFlags pathFlags,
         IAiGoalWorld world, IAiRollSource rolls, CombatAnomalyProfile profile)
     {
         var target = goal.Target;
@@ -616,6 +619,16 @@ public static partial class AiExecutorRules
             // Node 10: 2 action points; the plain walk and the ranged approach end the run, the melee approach re-plans (EX20).
             ChargeSmall(world, owner);
             return goal.Goal == GoalType.MeleeApproach ? new(Move.Pop, Reason: AiExecutorReason.StepBlocked) : End(AiExecutorReason.StepBlocked);
+        }
+        // ARC-WORLD-4162 (0x425430, goal 5 node 5; the hero's step node shares it): a retarget in place (GS14) set the run's replan flag; the step under way has ended (the walk reaches this node
+        // only between steps), so the walk charges one step's cost (0x430FC0, in a round for the critter whose turn it is; a refusal kills the run as an unpaid step does), clears the flag,
+        // drops the rest of the segment and pops to the plan goal (3, 4, 7, 55), which plans again from the tile the walker stands on. No wait. The charge is read in F1 only (ledger RW1).
+        if (goal.Goal == GoalType.AttemptMove && (pathFlags & GoalPathFlags.Replan) != 0)
+        {
+            var replanCost = TurnBasedRules.StepCost(Running(world, owner, flags), world.Mover(owner).Fatigue);
+            if (!Check(world, owner, replanCost)) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+            Consume(world, owner, replanCost);
+            return new(Move.Pop, PathFlags: pathFlags & ~GoalPathFlags.Replan);
         }
         if (goal.Goal == GoalType.MeleeApproach && target is not null && world.Tile(target) != goal.PlannedTargetTile) return new(Move.Pop);
         if (goal.Goal == GoalType.RangedApproach && target is not null)

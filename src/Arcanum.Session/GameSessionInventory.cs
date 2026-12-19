@@ -75,7 +75,13 @@ public sealed record SessionItemFacts(SessionItemKind Kind, int Weight, int Comp
     public int MagicWeight { get; init; }
 
     /// <summary>ARC-WORLD-085: the weight facts the session keeps for the item once it tracks it.</summary>
-    public SessionItemWeight WeightFacts => new(Weight, MagicWeight, Complexity);
+    public SessionItemWeight WeightFacts => new(Weight, MagicWeight, Complexity, Hexed, UnknownDescription);
+
+    /// <summary>ARC-WORLD-4191: item flag 0x40 (hexed) of the item's map record, kept with its weight facts so the pack still knows it away from the map.</summary>
+    public bool Hexed { get; init; }
+
+    /// <summary>ARC-WORLD-4191: the item's unknown description number (field 0x62) as its map record holds it (0 when the host does not say); the name of the item while it is magickal and not identified.</summary>
+    public int UnknownDescription { get; init; }
 
     /// <summary>ARC-WORLD-063: the item's size in inventory cells (its inventory art's frame in 32-pixel cells, 0x461780), which decides
     /// whether a junk pile has room for it; 1 × 1 when the host does not know it (the original's size when the art does not read).</summary>
@@ -372,6 +378,10 @@ public readonly record struct InventoryMutationResult(GameSessionDisposition Dis
     /// <see cref="SessionScriptPoint.Transfer"/>), so the item did not move; <see cref="Item"/> is null then, and the disposition is
     /// Changed only when that run wrote global flags.</summary>
     public int? DeclinedBy { get; init; }
+
+    /// <summary>ARC-SCRIPT-3232 (ledger NT1, NT2): the move made a new pile or stack that its recipient refused (the get script skipped the default, <see cref="DeclinedBy"/>, or the insert check answered <see cref="Verdict"/>) and left on the tile where it was made (the hero's for the hero's
+    /// stack); the call still reports success (<see cref="Item"/> names it, the source is changed, a payment stands).</summary>
+    public bool OnTile { get; init; }
 
     /// <summary>ARC-WORLD-1283 (ledger NT2, VP5): the item message number the original shows to the PC when a transfer refuses at the item's remove check
     /// (0x466DA0: the no-drop flag, code 11; the message is item.mes 100 + code, <see cref="GameSessionOwner.NoDropMessage"/>, through 0x4673F0), set on that refusal
@@ -794,7 +804,7 @@ internal sealed class InventoryDomain
     /// <summary>Keeps an object's weight facts: a row only for a non-zero weight or adjustment.</summary>
     internal void SetWeight(string entity, SessionItemWeight facts)
     {
-        if (facts.Weight != 0 || facts.MagicWeight != 0) Weights[entity] = facts;
+        if (facts.Weight != 0 || facts.MagicWeight != 0 || facts.HasItemTraits) Weights[entity] = facts;
         else Weights.Remove(entity);
     }
 
