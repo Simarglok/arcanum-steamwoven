@@ -873,6 +873,33 @@ public sealed class AreaInventoryHost
             ? WeaponNoise(session, wielded, kitDurability) : Arcanum.Simulation.Ai.Loudness.Normal;
     }
 
+    /// <summary>
+    /// ARC-COMBAT-2547 (ledger VCG24): the stored weight of the hero's wielded weapon when it "default throws" (weapon flag 0x200, ledger RH2), for a kit item from <paramref name="kitThrowWeight"/> (the hero
+    /// load's, by kit number) and for a taken item or a made one from its stored fields (the same readers as <see cref="Wearable"/>); null for a weapon that stays in the hand, nothing wielded or an item that
+    /// does not read.
+    /// </summary>
+    public int? WieldedThrowWeight(GameSessionOwner session, IReadOnlyList<int?>? kitThrowWeight)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (session.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon) is not { Entity: { } wielded } || session.IsItemDestroyed(wielded)) return null;
+        if (AreaDefaultThrow.WieldedKitNumber(session) is { } number) return kitThrowWeight is not null && number <= kitThrowWeight.Count ? kitThrowWeight[number - 1] : null;
+        CombatFields? fields = MadeFacts(session, wielded) is { } made ? made.Fields
+            : session.QueryPcInventory().Any(item => item.Entity == wielded) && TakenRow(session, wielded) is { } row ? CombatFieldReader.Read(row).Fields : null;
+        return DefaultThrowWeightOf(fields);
+    }
+
+    /// <summary>ARC-COMBAT-2547: the stored weight of an item whose weapon block carries the "default throws" flag (0x200); null for any other item or no fields.</summary>
+    public static int? DefaultThrowWeightOf(CombatFields? fields) =>
+        fields is { Weapon: { } weapon, Item: { } stored } && weapon.Flags.HasFlag(CombatWeaponFlags.DefaultThrows) ? stored.Weight : null;
+
+    /// <summary>ARC-COMBAT-2547 (ledger VCG24): the script points of a spare the hero holds that is not a kit item (a taken or made one), for <see cref="SessionThrow.SpareScripts"/>: those of its stored fields,
+    /// none when they do not read.</summary>
+    public Func<string, IReadOnlyList<int>> SpareScripts(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return entity => Wearable(session, entity, null)?.ScriptPoints ?? [];
+    }
+
     public SessionWearableItem? Wearable(GameSessionOwner session, string entity, IReadOnlyList<SessionWearableItem?>? kitWear)
     {
         ArgumentNullException.ThrowIfNull(session);
