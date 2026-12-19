@@ -408,7 +408,7 @@ different paths.
 Left open with a comment:
 
 - #3281: the behaviour was built by ARC-SCRIPT-4627; only its test is open, so it is on layer 6.
-- #2241: its blocker, the visitor model, is gone, but the gap remains.
+- #2241: its blocker, the visitor model, is gone; the carried companion already had a cell on the shown map, so ARC-UI-2241 only pinned it in the follower-home smoke.
 - #1191: its summon-death blocker is merged.
 - #3642: its blocker #3630 is merged.
 - #2088: its blocker #2036 is closed.

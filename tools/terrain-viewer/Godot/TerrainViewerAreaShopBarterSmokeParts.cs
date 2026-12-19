@@ -13,7 +13,7 @@ public partial class ViewerToolsApp
     /// barter window's original look docked at the screen's (0, 41) with the merchant's wares in its grid, no round view (IW33); the pointer
     /// over Back lights it, and with <paramref name="back"/> a click on it (pressed and released over itself) goes back to the editor. The
     /// stage runs on the game's data, so the art is required (without it the shop's diagnostic window is the self-test's).
-    /// ARC_AREA_SHOP_CAPTURE saves an in-app readback of the window to the caller's ignored path.</summary>
+    /// ARC_AREA_SHOP_CAPTURE saves an in-app readback of the window to the caller's ignored path (and the same window with a ware's item window as PATH-item.png, ARC-UI-3230).</summary>
     private async Task ShopArtForSmoke(Action<bool, string> require, bool back)
     {
         async Task Frames(int count)
@@ -74,6 +74,22 @@ public partial class ViewerToolsApp
         require(panel.MessageWindowShownForSelfTest && (shopTitle is null || shopBody is null || panel.MessageLog.Shown is { Kind: AreaMessageKind.Hover } shopHint && shopHint.Title == shopTitle + "\n" + shopBody
             && panel._messageView.IconForSelfTest() == AreaMessageLayout.Icon(AreaMessageKind.Hover)),
             $"the pointer on Back writes its hint to the bottom message window: '{panel.MessageLog.Shown?.Title}' (expected '{shopTitle}' + '{shopBody}')");
+        // ARC-UI-3230 (MW32 F1): the pointer resting on a ware writes the item window (its type icon and name) to the same window; leaving it clears nothing (0x573850 has no clear).
+        if (_barterPanel.ArtView.LootGrid.FirstOrDefault() is { } ware)
+        {
+            BarterPointerStill(ware.Entity);
+            require(panel.MessageLog.Shown is { Kind: AreaMessageKind.Item } itemWindow && itemWindow.Title.Length > 0,
+                $"the pointer on a ware writes the item window to the bottom message window: {panel.MessageLog.Shown?.Kind} '{panel.MessageLog.Shown?.Title}'");
+            await Frames(2);
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_SHOP_CAPTURE") is { Length: > 0 } itemCapture)
+            {
+                using var image = GetViewport().GetTexture().GetImage();
+                require(image.SavePng(System.IO.Path.ChangeExtension(itemCapture, null) + "-item.png") == Error.Ok, "the item hover capture saved next to " + itemCapture);
+            }
+            var shownItem = panel.MessageLog.Shown;
+            BarterPointerStill(null);
+            require(ReferenceEquals(panel.MessageLog.Shown, shownItem), "leaving the ware leaves its item window in place");
+        }
         if (back)
             foreach (var pressed in new[] { true, false })
                 GetViewport().PushInput(new InputEventMouseButton
