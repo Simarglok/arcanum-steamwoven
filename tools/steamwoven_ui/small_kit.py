@@ -519,9 +519,52 @@ INK_HOT_GAIN = 1.25
 # ARC-UI-4330: the arrows' place, in units of the art's box. Fitted in the game: the arrow's rendered alpha against the original art's frame drawn in the same capture (the window view's pixel snap is common to both), normalised correlation of ink darkness over
 # pixel offsets with a parabolic refinement, idle, hover and pressed, at 2560 x 1440, 1920 x 1080 and 1024 x 768. The box-placed ink stood 0.8 to 0.9 above (left) and 0.33 left of and 0.2 above (right) the original's; after the shift the residuals are 0.1 and under
 # for the left arrow and 0.2 and under for the right one (the fit's noise between states is 0.1). The left arrow's tip touches the canvas edge, so its x stays.
-# ARC-UI-4842: the shifts are per state, "idle" and "hot" (hover and pressed share one master), refitted on kit-drawn captures with the snap removed; the left idle x stays open, its master fills the whole box (#4882).
+# ARC-UI-4842: the shifts are per state, "idle" and "hot" (hover and pressed share one master), refitted on kit-drawn captures with the snap removed; the left idle x stays open, its master filled the whole box (closed by #4882: the left arrow is drawn by rule, INK_PATH, and its shifts are refitted in the game on that drawing: idle 0.16 / 0.15 and hot 0.11 / 0.06 units, the part of the reading the path's own fit at master level does not carry).
 INK_MOVE_LOSS = 0.02    # the share of the ink a shift may push past the canvas edge: the arrows' ink reaches the art's box edge, as the original's does
-INK_SHIFT = {"schm_larrow": {"idle": (0.0, 1.07), "hot": (0.081, 0.853)}, "schm_rarrow": {"idle": (0.524, 0.108), "hot": (0.484, 0.139)}}
+# ARC-UI-4882: the left arrow's sheet drawing differs from the original's in proportion (its head bar sat a unit above the original's while its ribbon reached the art box's bottom edge), so no shift could place all of it and
+# a warp of the drawing thinned its strokes. The left arrow is drawn by rule instead (simple geometry, the playbook's rule 2): one closed outline of vertical, horizontal and 45 degree lines and the bar of its head, stroked at
+# INK_PATH_WIDTH, fitted once on the original's hover and idle frames (blurred ink correlation, sigma 0.7 unit, the footprint kept inside the box). Values in the art's units: a the head's left stem x, b the ribbon's left edge x,
+# c its right edge x, step the y of the apex stem's foot, bar the y of the head's bar, drop the diagonal x - y of the head's upper right edge, up the x + y of its upper left edge, down the y - x of its lower left edge,
+# foot the y of the ribbon's lower corners, notch how far the foot's notch rises above them (2.6, a little less than the ribbon's half width: the original's V is flatter than 45 degrees, measured at 8x in the game).
+INK_PATH_WIDTH = 1.0
+INK_PATH = {"schm_larrow": {"a": 7.206, "b": 11.445, "c": 17.3, "step": 5.115, "bar": 10.883, "drop": 4.675, "up": 8.343, "down": 7.029, "foot": 20.5, "notch": 2.6}}
+INK_PATH_SUPER = 4      # samples per master px side for the stroke's coverage
+INK_SHIFT = {"schm_larrow": {"idle": (0.16, 0.15), "hot": (0.11, 0.06)}, "schm_rarrow": {"idle": (0.524, 0.108), "hot": (0.484, 0.139)}}
+
+
+def path_vertices(q: dict) -> tuple[list[tuple[float, float]], tuple[tuple[float, float], tuple[float, float]]]:
+    """The closed outline of the left arrow (apex, down its stem, the step, the head's upper right edge, the ribbon's right edge, the ribbon's notched foot, its left edge, the head's bar and lower left edge, the tip) and the
+    bar's right half, from the `INK_PATH` values."""
+    a, b, c, y1, yb, d = q["a"], q["b"], q["c"], q["step"], q["bar"], q["drop"]
+    up, down, foot = q["up"], q["down"], q["foot"]
+    outline = [(a, up - a), (a, y1), (y1 + d, y1), (c, c - d), (c, foot), ((b + c) / 2, foot - q["notch"]), (b, foot), (b, yb), (a, yb), (a, a + down), ((up - down) / 2, (up + down) / 2)]
+    return outline, ((b, yb), (yb + d, yb))
+
+
+def path_alpha(q: dict, units: tuple[int, int], master: tuple[int, int], colour: tuple[int, int, int], width: float = INK_PATH_WIDTH) -> Image:
+    """The stroked `INK_PATH` outline as a layer of one colour: each master px takes the share of its samples within half the width of the path (round joins and ends)."""
+    outline, bar = path_vertices(q)
+    segments = [(outline[i], outline[(i + 1) % len(outline)]) for i in range(len(outline))] + [bar]
+    kx, ky = master[0] / units[0], master[1] / units[1]
+    n = INK_PATH_SUPER
+    half2 = (width / 2) ** 2
+    out = Image.blank(*master)
+    for y in range(master[1]):
+        for x in range(master[0]):
+            hit = 0
+            for j in range(n):
+                py = (y + (j + 0.5) / n) / ky
+                for i in range(n):
+                    px = (x + (i + 0.5) / n) / kx
+                    for (ax, ay), (bx, by) in segments:
+                        dx, dy = bx - ax, by - ay
+                        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+                        if (px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2 <= half2:
+                            hit += 1
+                            break
+            if hit:
+                out.data[(y * master[0] + x) * 4:(y * master[0] + x) * 4 + 4] = bytes((*colour, round(255 * hit / (n * n))))
+    return out
 
 
 def cells_box(frame: Image, keep) -> tuple[int, int, int, int]:
@@ -804,7 +847,8 @@ def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tu
     for state in b.frames:
         colour = rest if state == "idle" else INK_HOT
         shift = (shifts or INK_SHIFT)[b.name]["idle" if state == "idle" else "hot"]
-        ink = moved(placed(ink_alpha(cell, colour), box, b.units, b.master), *(shift[k] * b.master[k] / b.units[k] for k in (0, 1)), colour, INK_MOVE_LOSS)
+        shape = path_alpha(INK_PATH[b.name], b.units, b.master, colour) if b.name in INK_PATH else placed(ink_alpha(cell, colour), box, b.units, b.master)
+        ink = moved(shape, *(shift[k] * b.master[k] / b.units[k] for k in (0, 1)), colour, INK_MOVE_LOSS)
         parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = ink if state == "idle" else grown(ink, INK_HOT_GROW, INK_HOT_GAIN, colour)
     parts[f"glyph.{b.name}"] = Image.blank(*b.master)
     return parts
