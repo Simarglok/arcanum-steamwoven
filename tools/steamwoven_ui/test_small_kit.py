@@ -546,9 +546,9 @@ class CutOutTest(unittest.TestCase):
         cols = [x for x in range(part.w) if any(part.pixel(x, y)[3] for y in range(part.h))]
         self.assertLessEqual(max(rows) + 1, round(21.5 * b.master[1] / b.units[1]), "the ribbon's foot is above the box's bottom edge")
         self.assertLessEqual(max(cols) + 1, b.master[0])
-        centre = sk.path_alpha(sk.INK_PATH[b.name], b.units, b.master, sk.INK_REST).pixel(round(11.445 * 66 / 18), round(15.0 * 78 / 22))
+        centre = part.pixel(round(11.445 * 66 / 18), round(15.0 * 78 / 22))
         self.assertGreater(centre[3], 200, "the ribbon's left edge runs through its x")
-        inside = sk.path_alpha(sk.INK_PATH[b.name], b.units, b.master, sk.INK_REST).pixel(round(5.0 * 66 / 18), round(8.5 * 78 / 22))
+        inside = part.pixel(round(5.0 * 66 / 18), round(8.5 * 78 / 22))
         self.assertEqual(inside[3], 0, "the head is hollow")
 
     def test_the_shifts_of_every_arrow_state_are_small(self):
