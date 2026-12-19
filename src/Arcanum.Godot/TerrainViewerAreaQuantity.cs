@@ -134,7 +134,7 @@ public partial class TerrainViewerApp
                 : session.TakeAmmoFromNpc(session.Version, npc, move.Item, count, move.Kind, _inventoryHost!.InsertCheck, _inventoryHost.ItemScripts(session));
             message = result.Value.Disposition switch
             {
-                GameSessionDisposition.Changed => $"took {count} of {move.Name}{AreaInventoryHost.Printed(result.Value)}",
+                GameSessionDisposition.Changed => $"took {count} of {move.Name}{AreaInventoryHost.OnTileNote(result.Value)}{AreaInventoryHost.Printed(result.Value)}",
                 GameSessionDisposition.NoChange => $"took nothing: 0 of {move.Name}",
                 _ => $"not taken: {AreaInventoryHost.Refusal(result.Value.Failure, result.Value.Verdict)}",
             };
