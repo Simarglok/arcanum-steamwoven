@@ -33,10 +33,10 @@ public static class AreaActionPointPreview
     {
         ArgumentOutOfRangeException.ThrowIfNegative(distance);
         ArgumentOutOfRangeException.ThrowIfNegative(attackCost);
-        // The path request returns at most 8 steps: a farther target counts as 8 (a move next to the target drops the last, so 7).
+        // The steps to a cell next to the target: none when already adjacent or on it. The path request drops the last step (flag 0x1)
+        // and then returns at most 8 steps, so a farther target counts as 8 on both counts.
+        var adjacentSteps = Math.Min(PathRequestMaxSteps, (int)Math.Min(Math.Max(0L, (long)distance - 1), int.MaxValue));
         distance = Math.Min(distance, PathRequestMaxSteps);
-        // The steps to a cell next to the target: none when already adjacent or on it.
-        var adjacentSteps = Math.Max(0, distance - 1);
         return action switch
         {
             AreaHoverAction.Walk => TurnBasedRules.MoveCost(distance, alwaysRun),

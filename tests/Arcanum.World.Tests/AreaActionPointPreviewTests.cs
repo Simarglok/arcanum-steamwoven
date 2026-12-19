@@ -57,9 +57,10 @@ public sealed class AreaActionPointPreviewTests
         Assert.AreEqual(16, AreaActionPointPreview.Cost(AreaHoverAction.Walk, int.MaxValue, 3, 1, false), "the path request's 8 steps of 2");
         Assert.AreEqual(8, AreaActionPointPreview.Cost(AreaHoverAction.Walk, 30, 3, 1, true), "8 steps running");
         Assert.AreEqual(16, AreaActionPointPreview.Cost(AreaHoverAction.Walk, 8, 3, 1, false), "8 steps exactly");
-        Assert.AreEqual(2 + 14, AreaActionPointPreview.Cost(AreaHoverAction.WalkToUse, 30, 3, 1, false), "next to the target the last step is dropped: 7");
+        Assert.AreEqual(2 + 16, AreaActionPointPreview.Cost(AreaHoverAction.WalkToUse, 30, 3, 1, false), "the path request drops the last step, then returns at most 8");
+        Assert.AreEqual(2 + 14, AreaActionPointPreview.Cost(AreaHoverAction.WalkToUse, 8, 3, 1, false), "7 steps next to a target 8 away");
         Assert.AreEqual(1 + 16, AreaActionPointPreview.Cost(AreaHoverAction.WalkToPickUp, 30, 3, 1, false), "pick up: 8 steps to the tile");
-        Assert.AreEqual(3 + 14, AreaActionPointPreview.Cost(AreaHoverAction.WalkToAttack, 30, 3, 1, false), "attack 3 plus 7 steps");
+        Assert.AreEqual(3 + 16, AreaActionPointPreview.Cost(AreaHoverAction.WalkToAttack, 30, 3, 1, false), "attack 3 plus 8 steps");
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AreaActionPointPreview.Cost(AreaHoverAction.Walk, -1, 3, 1, false));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AreaActionPointPreview.Cost(AreaHoverAction.Attack, 1, -1, 1, false));
     }
