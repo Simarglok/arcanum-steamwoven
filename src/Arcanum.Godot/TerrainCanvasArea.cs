@@ -423,6 +423,8 @@ public partial class TerrainCanvas
         };
         return new Color(color.R / 255f, color.G / 255f, color.B / 255f);
     }
+    /// <summary>ARC-RENDER-4188 smoke seam: the colour the last submission lights a body command with (left end).</summary>
+    internal Color AreaBodyColorForSmoke(AreaDrawCommand command) { EnsureAreaView(); return AreaItemLight(command, false).Left; }
     public override void _Process(double delta)
     {
         _areaViewFrame = Engine.GetProcessFrames();
