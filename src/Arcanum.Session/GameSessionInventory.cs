@@ -75,7 +75,13 @@ public sealed record SessionItemFacts(SessionItemKind Kind, int Weight, int Comp
     public int MagicWeight { get; init; }
 
     /// <summary>ARC-WORLD-085: the weight facts the session keeps for the item once it tracks it.</summary>
-    public SessionItemWeight WeightFacts => new(Weight, MagicWeight, Complexity);
+    public SessionItemWeight WeightFacts => new(Weight, MagicWeight, Complexity, Hexed, UnknownDescription);
+
+    /// <summary>ARC-WORLD-4191: item flag 0x40 (hexed) of the item's map record, kept with its weight facts so the pack still knows it away from the map.</summary>
+    public bool Hexed { get; init; }
+
+    /// <summary>ARC-WORLD-4191: the item's unknown description number (field 0x62) as its map record holds it (0 when the host does not say); the name of the item while it is magickal and not identified.</summary>
+    public int UnknownDescription { get; init; }
 
     /// <summary>ARC-WORLD-063: the item's size in inventory cells (its inventory art's frame in 32-pixel cells, 0x461780), which decides
     /// whether a junk pile has room for it; 1 × 1 when the host does not know it (the original's size when the art does not read).</summary>
@@ -794,7 +800,7 @@ internal sealed class InventoryDomain
     /// <summary>Keeps an object's weight facts: a row only for a non-zero weight or adjustment.</summary>
     internal void SetWeight(string entity, SessionItemWeight facts)
     {
-        if (facts.Weight != 0 || facts.MagicWeight != 0) Weights[entity] = facts;
+        if (facts.Weight != 0 || facts.MagicWeight != 0 || facts.HasItemTraits) Weights[entity] = facts;
         else Weights.Remove(entity);
     }
 

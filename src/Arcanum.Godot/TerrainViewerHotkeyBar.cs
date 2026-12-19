@@ -196,7 +196,7 @@ public partial class TerrainViewerApp
         CombatFields? row = null;
         foreach (var map in _inventoryHost?.Maps ?? [])
             if (map.TryGetRow(item, out var found)) { row = CombatFieldReader.Read(found).Fields; break; }
-        var icon = icons.Icon(kind, row, identified);
+        var icon = icons.Icon(kind, row, identified, session.QueryItemWeight(item));
         (Texture2D[]? Icon, string Detail) shown = icon.Status switch
         {
             AreaItemIconStatus.InventoryArt => ([HotkeyTexture(icon.Art!)], icon.Detail),

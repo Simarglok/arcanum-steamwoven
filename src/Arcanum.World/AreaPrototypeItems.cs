@@ -69,7 +69,7 @@ public sealed class AreaPrototypeItems : IDisposable
         AreaPrototypeItem? item = null;
         if (Fields(prototype) is { Item: { } facts } fields && Enum.IsDefined((SessionItemType)fields.Object.Type))
             item = new(new((SessionItemType)fields.Object.Type, prototype, fields.Object.Name, fields.Object.Description), fields.Object.CurrentArt,
-                new(facts.Weight, facts.MagicWeight, facts.MagickTechComplexity))
+                new(facts.Weight, facts.MagicWeight, facts.MagickTechComplexity, (facts.Flags & 0x40) != 0))
             {
                 Scripts = Array.AsReadOnly(fields.Object.ScriptAttachments.Select(a => new SessionPrototypeScript(a.Point, a.Script, a.LocalFlags, a.Counters)).ToArray()),
                 NoDrop = (facts.Flags & AreaPrototypeItem.NoDropFlag) != 0,
