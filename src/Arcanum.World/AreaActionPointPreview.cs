@@ -8,11 +8,17 @@ namespace Arcanum.World;
 /// turn-based round the original's hover handler (0x557370) runs the action-point check of the action the cursor would start,
 /// which stores its cost as the pending one the lamps show: moving to a tile (0x4B7830), using an object (0x4B79A0), picking an
 /// item up (0x4B7A20), attacking a critter (0x4B78D0), casting (0x4B7AA0). The viewer's hover actions stand for the original's
-/// pointer, object-type and key tests. Distances are straight-line cells (the original asks its pathfinder for the steps of an
-/// approach: the preview here does not search, the charge of each step stays exact).
+/// pointer, object-type and key tests. Distances are straight-line cells capped at the path request's 8 steps (the original asks its pathfinder and adds 0 for a
+/// failed path: the preview here does not search, the charge of each step stays exact).
 /// </summary>
 public static class AreaActionPointPreview
 {
+    /// <summary>
+    /// ARC-UI-1950 (VC51 to VC54): the most steps the original's path request (0x41F3C0) returns, so the most the preview's move part
+    /// counts for a far target (16 points walking, 8 running). The failed-path 0 is not mirrored: no search runs here.
+    /// </summary>
+    public const int PathRequestMaxSteps = 8;
+
     /// <summary>
     /// The cost the action under the pointer previews, or null when it runs no action-point check (nothing under the pointer, no
     /// route, a talk).
@@ -27,8 +33,8 @@ public static class AreaActionPointPreview
     {
         ArgumentOutOfRangeException.ThrowIfNegative(distance);
         ArgumentOutOfRangeException.ThrowIfNegative(attackCost);
-        // A bigger map than the path estimate's bound counts as the bound.
-        distance = Math.Min(distance, TurnBasedRules.MaxPathSteps);
+        // The path request returns at most 8 steps: a farther target counts as 8 (a move next to the target drops the last, so 7).
+        distance = Math.Min(distance, PathRequestMaxSteps);
         // The steps to a cell next to the target: none when already adjacent or on it.
         var adjacentSteps = Math.Max(0, distance - 1);
         return action switch
