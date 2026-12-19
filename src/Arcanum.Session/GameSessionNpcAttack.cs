@@ -687,6 +687,8 @@ public sealed partial class GameSessionOwner
             npc = npc.WithInvulnerable((written.Object(npc.Facts.Traits.HasFlag(LifeTraits.Invulnerable) ? InvulnerableObjectFlag : 0) & InvulnerableObjectFlag) != 0);
         // ARC-MAGIC-056 (MA-9): the speed change of Tempus Fugit, from the spell flags held now.
         npc = npc.WithSpeedShift(TempusFugitShiftOf(npc.Entity, npc.DataSpellFlags));
+        // ARC-WORLD-3975 (AQ3, AQ5): the aptitude adjustment of the sector it stands in.
+        npc = npc.WithSectorAptitude(NpcSectorAptitude?.Invoke(npc.Entity) ?? 0);
         // No session list and no host rules for the loaded one: its entries have no changes, nothing to apply (the common case, kept cheap).
         if (!_effects.Critters.ContainsKey(npc.Entity) && NpcEffectRules is null) return npc;
         if (QueryNpcEffects(npc.Target) is not { Entries.Count: > 0 } view) return npc;
@@ -704,6 +706,12 @@ public sealed partial class GameSessionOwner
         var holds = (QueryObjectFlags(entity).Spell(dataSpellFlags) & TempusFugitSpell) != 0;
         return CharacterStatRules.TempusFugitShift(holds, AnyHoldsTempusFugit());
     }
+
+    /// <summary>
+    /// ARC-WORLD-3975 (AQ3, AQ5): the viewer's answer for the aptitude adjustment of the sector an NPC of the shown map stands in now (0: unknown place); null (the default) is 0 for all. Not saved: the viewer attaches it
+    /// wherever it takes a session, as <see cref="HeroGround"/>.
+    /// </summary>
+    public Func<string, int>? NpcSectorAptitude { get; set; }
 
     /// <summary>ARC-MAGIC-056: the speed change of Tempus Fugit for the hero (<see cref="TempusFugitShiftOf"/> for the hero's written flags; the hero has no stored spell flags).</summary>
     public int HeroTempusFugitShift() => TempusFugitShiftOf(SessionSpellCaster.Hero, 0);
