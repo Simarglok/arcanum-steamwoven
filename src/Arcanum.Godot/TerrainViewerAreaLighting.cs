@@ -300,7 +300,7 @@ public partial class TerrainViewerApp
 
     // ARC-RENDER-4188: the map's cached body colour is sampled at each NPC's T0 cell, so an NPC that walked out of a house (an indoor-class tile) into the open kept the
     // indoor colour. A walked NPC (a moving command of an NPC row, only read when the view is rebuilt) takes the colour at its present cell, by the same rule.
-    private protected AreaLitColors? WalkedNpcLight(AreaDrawCommand command, AmbientPair pair, AreaLocalLighting? local, IReadOnlyDictionary<AreaVisualKey, AreaAmbientChannel> channels)
+    private AreaLitColors? WalkedNpcLight(AreaDrawCommand command, AmbientPair pair, AreaLocalLighting? local, IReadOnlyDictionary<AreaVisualKey, AreaAmbientChannel> channels)
     {
         if (local is null || command.Identity is not { } key || !channels.TryGetValue(command.Visual, out var channel)) return null;
         if (HoverIndex() is not { } index || !index.Contains(key) || index.Row(key).Type != AreaHoverIndex.NpcType) return null;

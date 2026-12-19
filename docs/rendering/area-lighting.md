@@ -529,9 +529,25 @@ Not read in the executable yet (from the lights-on-all-maps research, ARC-RES-06
 
 ## NPCs the AI walked are lit where they stand (ARC-RENDER-4188)
 
-Owner reports of 2026-12-06 (package 4dbc2cd7e, main map, hour 09): an NPC near the hero looked shaded in open daylight. Cause (code
-reading, the owner's saves were not replayed in a window): the map's cached body colours (`AreaLocalLightView.Bodies`) are sampled at each
-body's T0 cell, and only companions and ground bodies were re-sampled when moved. An NPC the AI walked out of a house kept the colour of
-its indoor-class T0 tile. Fix: `TerrainViewerApp.WalkedNpcLight` re-samples a walked NPC at its present cell with the same body rule
-(`AreaLocalLighting.Body`, tile-class ambient plus the lights at the anchor); it runs only when the view is rebuilt. The stage
-`critter-light` checks it (its walked-npc-tint part, on the main map by day: an NPC whose T0 cell is darker than a cell near it is stood on that cell and the colour the canvas lights it with must equal the body rule at the cell; on main it FAILS, on this branch it PASSES; `ARC_WALKED_TINT_CAPTURE` keeps the two frames). The owner's saves reloaded on current main do NOT show shaded NPCs (most likely the unlit-sector bug fixed by ARC-RENDER-4653, as in ARC-RENDER-4189), so this fixes the walked-NPC tint found by code reading and proven by the stage, not the report itself. Cost: one body-rule sample per walked NPC when the view is rebuilt, about 0.03 ms per rebuild, the same on base and branch. NOT DONE: the rule itself was not re-read in the executable.
+Owner reports of 2026-12-06 (package 4dbc2cd7e, main map, hour 09): an NPC near the hero looked shaded in open daylight. **The report does not
+reproduce on current main**: both saves, reloaded in a window at the report's view (hero centred, daylight), show the NPCs in the same daylight
+tone as the ground (the captures stay in the local archive under `ARC-RENDER-4188`; their zoom differs from the report's). The likely cause of the
+reports is the unlit-sector bug fixed by ARC-RENDER-4653 (as for ARC-RENDER-4189), after that package.
+
+A different defect was found by code reading and is fixed here: the map's cached body colours (`AreaLocalLightView.Bodies`) are sampled at each body's
+T0 cell, and only companions and ground bodies were re-sampled when moved. An NPC the AI walked kept the colour of its T0 cell (a house floor or a
+shaded cell stayed dark in the open). `TerrainViewerApp.WalkedNpcLight` re-samples a walked NPC at its present cell with the same body rule
+(`AreaLocalLighting.Body`, tile-class ambient plus the lights at the anchor); it runs when the view is rebuilt, one sample per walked NPC (about
+0.03 ms per rebuild, the same on base and branch, a smoke window run). With carried lights in the view the relit look's weight is the same body
+without them (`AreaItemLight`, ARC-RENDER-2298), as for the cached bodies.
+
+Original rule (source reading, F1, no code recorded): the object-colour function 0x4DC210 reads the object's location (field 2) and offsets (fields
+3 and 4) when it is called, takes the tile class under that cell (0x5038C0) plus the lights at the anchor (0x4D89E0); its caller 0x442520 is in the
+object-draw path. So the original lights an object at its present cell at draw time, and this fix goes the same way. NOT VERIFIED: that 0x442520 runs
+every frame. A remaining difference (also for companions): `AreaLocalLighting.Body` anchors at the visual's T0 object offsets, not the mover's
+current pixel shift, so mid-step the sample point can be off by up to a tile (matters near a light edge only).
+
+Check: stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell
+near it is stood on that cell; the colour the canvas draws must equal the body rule there, be lighter than the cached T0 colour, and carry the
+carried-light-free weight. On main it fails, on this branch it passes. `ARC_WALKED_TINT_CAPTURE` keeps the two frames, `ARC_WALKED_TINT_TIMING=1` the
+timing.

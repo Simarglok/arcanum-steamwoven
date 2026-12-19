@@ -23,10 +23,11 @@ public partial class ViewerToolsApp
         var wasEnabled = driver.Enabled;
         var capture = OS.GetEnvironment("ARC_WALKED_TINT_CAPTURE");
         var hudWas = _hud is not null && _hud.Visible;
+        var advanced = 0;
         try
         {
             driver.Enabled = true;
-            for (var hours = 0; hours < 24 && Math.Max(driver.Effective.Outdoor.R, Math.Max(driver.Effective.Outdoor.G, driver.Effective.Outdoor.B)) < 200; hours++)
+            for (; advanced < 24 && Math.Max(driver.Effective.Outdoor.R, Math.Max(driver.Effective.Outdoor.G, driver.Effective.Outdoor.B)) < 200; advanced++)
             { driver.AdvanceHours(1, AmbientSector()); LogAreaEvents(driver); }
             PushAreaAmbient();
             var pair = driver.Effective;
@@ -48,10 +49,10 @@ public partial class ViewerToolsApp
                     }
                 if (found is not null) break;
             }
-            if (found is not { } pick) { GD.Print("ARC-RENDER-4188 native-smoke walked-npc-tint NONE (no NPC with a darker T0 cell than a cell near it)"); return; }
+            if (found is not { } pick) { GD.Print("ARC-RENDER-4188 walked-npc-tint smoke FAIL: no NPC with a darker T0 cell than a cell near it"); throw new InvalidOperationException("AREA_WALKED_TINT_SMOKE_FAILED"); }
             var (target, home, away) = (pick.Npc, pick.Dark, pick.Lit);
             var before = host.Movers.Of(target.Entity);
-            async Task<(AreaDrawCommand? Command, Color Drawn)> StandAt(CellCoord cell, string name)
+            async Task<(AreaDrawCommand? Command, (Color Left, Color? Weight) Drawn)> StandAt(CellCoord cell, string name)
             {
                 host.Movers.Restore(target.Entity, target.Row.Key, target.Origin, cell, host.Movers.FacingOf(target.Entity, NeighborDirection.XPlus));
                 var tile = TerrainGeometry.Project(checked((int)(cell.X - all.Chart.OriginX)), checked((int)(cell.Y - all.Chart.OriginY)));
@@ -75,11 +76,26 @@ public partial class ViewerToolsApp
                 var (moved, drawn) = await StandAt(away, "lit");
                 if (moved is null || !lighting.Channels.TryGetValue(moved.Visual, out var channel))
                 { GD.Print("ARC-RENDER-4188 walked-npc-tint smoke FAIL: no moving command"); throw new InvalidOperationException("AREA_WALKED_TINT_SMOKE_FAILED"); }
-                var expected = (_canvas._areaCarriedNow ?? LightsNow(all, driver) ?? all).Body(moved, channel, pair).Left;
-                var want = new Color(expected.R / 255f, expected.G / 255f, expected.B / 255f);
-                var close = Math.Abs(drawn.R - want.R) < 0.01f && Math.Abs(drawn.G - want.G) < 0.01f && Math.Abs(drawn.B - want.B) < 0.01f;
-                GD.Print($"ARC-RENDER-4188 walked-npc-tint drawn=({drawn.R:0.000},{drawn.G:0.000},{drawn.B:0.000}) presentCell=({want.R:0.000},{want.G:0.000},{want.B:0.000}) darkLevel={all.LightLevel(home.X, home.Y, pair)} litLevel={all.LightLevel(away.X, away.Y, pair)}");
-                if (!close && OS.GetEnvironment("ARC_WALKED_TINT_TIMING") != "1") { GD.Print("ARC-RENDER-4188 walked-npc-tint smoke FAIL: the walked NPC is lit by its T0 cell, not the cell it stands on"); throw new InvalidOperationException("AREA_WALKED_TINT_SMOKE_FAILED"); }
+                var carriedNow = _canvas._areaCarriedNow;
+                var basis = LightsNow(all, driver) ?? all;
+                var drawnLeft = drawn.Left;
+                // The cached body colour of the map is sampled at the T0 cell: what the canvas drew before this change. The walked NPC must be lighter than it by day, and must be the body rule at the cell it stands on.
+                var cachedLeft = all.View(area.Plan, lighting.Channels, pair).Bodies[moved.Visual].Left;
+                static float Grey(float r, float g, float b) => 0.299f * r + 0.587f * g + 0.114f * b;
+                var cachedGrey = Grey(cachedLeft.R / 255f, cachedLeft.G / 255f, cachedLeft.B / 255f);
+                var drawnGrey = Grey(drawnLeft.R, drawnLeft.G, drawnLeft.B);
+                var expected = (carriedNow ?? basis).Body(moved, channel, pair).Left;
+                var close = Math.Abs(drawnLeft.R - expected.R / 255f) < 0.01f && Math.Abs(drawnLeft.G - expected.G / 255f) < 0.01f && Math.Abs(drawnLeft.B - expected.B / 255f) < 0.01f;
+                // ARC-RENDER-2298: with carried lights in the view the relit weight is the body without them (carried-light-free), never missing.
+                var weightPlain = basis.Body(moved, channel, pair).Left;
+                var weightOk = carriedNow is null ? drawn.Weight is null
+                    : drawn.Weight is { } w && Math.Abs(w.R - weightPlain.R / 255f) < 0.01f && Math.Abs(w.G - weightPlain.G / 255f) < 0.01f && Math.Abs(w.B - weightPlain.B / 255f) < 0.01f;
+                GD.Print($"ARC-RENDER-4188 walked-npc-tint drawnGrey={drawnGrey:0.000} t0CachedGrey={cachedGrey:0.000} darkLevel={all.LightLevel(home.X, home.Y, pair)} litLevel={all.LightLevel(away.X, away.Y, pair)} carried={carriedNow is not null} weightOk={weightOk}");
+                var timing = OS.GetEnvironment("ARC_WALKED_TINT_TIMING") == "1";
+                string? fail = timing ? null : (!close ? "the walked NPC is not lit by the cell it stands on"
+                    : drawnGrey < cachedGrey + 0.02f ? "the walked NPC is not lighter than its T0 cell's cached colour"
+                    : !weightOk ? "the relit weight of a walked NPC is not the carried-light-free colour" : null);
+                if (fail is not null) { GD.Print("ARC-RENDER-4188 walked-npc-tint smoke FAIL: " + fail); throw new InvalidOperationException("AREA_WALKED_TINT_SMOKE_FAILED"); }
                 return true;
             });
             // ARC-RENDER-4188 (with ARC_WALKED_TINT_TIMING=1, in a --kind solo run): the cost of one rebuild of the view with a walking NPC, 1500 steps along a row of cells.
@@ -105,6 +121,7 @@ public partial class ViewerToolsApp
         finally
         {
             if (_hud is not null) _hud.Visible = hudWas;
+            if (advanced is > 0 and < 24) { driver.AdvanceHours(24 - advanced, AmbientSector()); LogAreaEvents(driver); }
             driver.Enabled = wasEnabled; PushAreaAmbient();
             _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
             _worldFitView = false; _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); PublishWorldSelection();

@@ -91,12 +91,6 @@ public partial class ViewerToolsApp
             host.Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, elsewhere, host.Movers.FacingOf(npc.Entity, NeighborDirection.XPlus));
             var moved = (await WithAreaSmokeCameraHeld(() => Look(elsewhere)))?.CarriedLattice(pair);
             Require(moved is not null && Holds(moved, elsewhere), "the carried lattice holds the NPC's light where the mover stands it");
-            // ARC-RENDER-4188: the walked NPC's body colour is read at the cell it stands on, not the cached colour of its T0 cell.
-            if (AiMoverCommands().FirstOrDefault(c => c.Identity == npc.Row.Key) is { } walkedBody && lighting.Channels.TryGetValue(walkedBody.Visual, out var walkedChannel))
-            {
-                var walkedColor = WalkedNpcLight(walkedBody, driver.Effective, all, lighting.Channels);
-                Require(walkedColor is { } && walkedColor.Equals(all.Body(walkedBody, walkedChannel, driver.Effective)), "a walked NPC is lit by its present cell");
-            }
             host.Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, npc.Origin, host.Movers.FacingOf(npc.Entity, NeighborDirection.XPlus));
             var here = (await WithAreaSmokeCameraHeld(() => Look(home)))?.CarriedLattice(pair);
             Require(here is not null && Holds(here, home), "and back at its place when the mover stands it there");
