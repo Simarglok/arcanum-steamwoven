@@ -500,7 +500,7 @@ public sealed class AreaBarter
             if (change != 0 && !_adjustReaction(change)) change = 0;
         }
         var verb = direction == TradeDirection.PcBuys ? "bought" : "sold";
-        return new(result, line.Count, total, change, $"{verb} {line.Text} for {total}" + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
+        return new(result, line.Count, total, change, $"{verb} {line.Text} for {total}" + AreaInventoryHost.OnTileNote(result, direction == TradeDirection.PcBuys) + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
     }
 
     private AreaBarterTrade Refused(string text) =>

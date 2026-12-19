@@ -33,6 +33,22 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 3; i++) { ScanSceneryArtNow(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); ProcessAreaSceneryAnimation(); SyncAreaInventory(); }
         }
         await Settle();
+        // ARC-RENDER-4176 (graphics report): ARC_AREA_WORN_ART_IDS=BASE,HEAD (hex critter art ids, the NPC body art QueryNpcBodyArmorChange gave on the base commit and on the head after a body armour was worn and removed;
+        // the unit test A_worn_and_removed_body_armour_leaves_the_hooks_art_not_the_map_art prints both) and ARC_AREA_WORN_ART_CAPTURE=PREFIX save the stand frame of each as PREFIX-base.png and PREFIX-head.png
+        // (never committed), read through the same loader that draws a redressed body (AreaCreatedCritterArt).
+        if (System.Environment.GetEnvironmentVariable("ARC_AREA_WORN_ART_IDS") is { Length: > 0 } wornIds && System.Environment.GetEnvironmentVariable("ARC_AREA_WORN_ART_CAPTURE") is { Length: > 0 } wornCapture)
+        {
+            var pair = wornIds.Split(',');
+            Require(pair.Length == 2, "ARC_AREA_WORN_ART_IDS is BASE,HEAD");
+            foreach (var (name, text) in new[] { ("base", pair[0]), ("head", pair[1]) })
+            {
+                var load = AreaCreatedCritterArt.Load(Convert.ToUInt32(text.Replace("0x", "", StringComparison.OrdinalIgnoreCase), 16), area.ArtSources, art.MappedName);
+                Require(load.Pose is { } shown, $"the art {text} reads ({load.Status}: {load.Detail})");
+                using var worn = Image.CreateFromData(load.Pose!.Frame.Width, load.Pose.Frame.Height, false, Image.Format.Rgba8, load.Pose.Frame.Rgba);
+                if (worn.SavePng($"{wornCapture}-{name}.png") != Error.Ok) throw new InvalidOperationException("AREA_WORN_ART_CAPTURE_FAILED");
+                GD.Print($"ARC-RENDER-4176 worn-art capture {name} art={text} {load.Pose.Frame.Width}x{load.Pose.Frame.Height}");
+            }
+        }
         Require(ShownSceneryHost is not null, "the scenery host belongs to the shown session (the stage drives the scenery step itself)");
         var runtimeMap = area.Snapshot.RuntimeMap;
         var map = new SessionMapId(runtimeMap);

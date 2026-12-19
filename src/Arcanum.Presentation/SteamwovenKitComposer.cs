@@ -308,10 +308,16 @@ public static class SteamwovenKitTable
 
     /// <summary>The centre of the ring's opening in the part's master px: the circle fitted to the inner edge of its brass (<c>tools/steamwoven_ui/sheet_tab_kit.py measure</c>: the half rise of each ray's brightness, 73.9 px = 20.5 units in radius). The generated ring's inner shadow was thick at the lower right; <c>sheet_tab_kit.py ring</c> makes the brass edge and the opening concentric, so the circle stands within 0.2 px of the enclosed pocket's centre (98.75, 95.94).</summary>
     /// <summary>
-    /// The glyph's shift from the face's corner, in original units. The plates were made concentric (their dome in the middle of the canvas, 19.5 units), the original's dome stands at 19.83 by 19.78 in its 39-unit art, and the glyph
-    /// layers keep the art's own places: drawn with the plate they would lie 0.33 right and 0.28 below where the original has them against the dome. The shift puts the glyph where the original has it against the dome.
+    /// ARC-UI-4944 (option A): the plates are moved in their canvas so that the dome the eye sees (the dark disc with its lit rim, <c>centring_check.visible_dome</c>) stands on the middle of the canvas, where the socket is laid; the plate's alpha circle
+    /// (the cut) is then this far from the middle, in original units (<c>sheet_tab_kit.py to-socket</c> prints the move).
     /// </summary>
-    public const double SheetTabGlyphShiftX = -0.33, SheetTabGlyphShiftY = -0.28;
+    public const double SheetTabPlateMoveX = -0.16, SheetTabPlateMoveY = -0.25;
+
+    /// <summary>
+    /// The glyph's shift from the face's corner, in original units. The plates' alpha circle stands at the middle of the canvas (19.5 units) plus <see cref="SheetTabPlateMoveX"/>, the original's dome stands at 19.83 by 19.78 in its 39-unit art, and the glyph
+    /// layers keep the art's own places: drawn with the plate they would lie where the original has them against the dome plus the plate's move. The shift puts the glyph where the original has it against the dome (the plate's alpha circle).
+    /// </summary>
+    public const double SheetTabGlyphShiftX = -0.49, SheetTabGlyphShiftY = -0.53;
 
     public const double SheetTabRingOpeningX = 98.62, SheetTabRingOpeningY = 96.41;
 

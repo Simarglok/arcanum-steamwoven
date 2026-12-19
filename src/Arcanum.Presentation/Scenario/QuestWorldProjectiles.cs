@@ -162,7 +162,7 @@ public sealed partial class QuestWorld
         public AreaCombatTarget? TargetOf(AreaObjectKey key) => world.Combat?.Target(world.Session, key)
             ?? (world._bodies?.Group?.Companions.FirstOrDefault(c => c.Key == key) is { } visitor ? world.Combat?.Target(world.Session, visitor.Entity) : null);
 
-        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, string? thrownItem)
+        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon)
         {
             if (AreaAiHost.VictimReached(result)) world._ai?.Struck(target.Entity);
             world.Note(new("hero-hit", target.Entity, $"{result.Disposition} {result.Resolution?.Outcome} {result.Life?.HitPointDamage}"));

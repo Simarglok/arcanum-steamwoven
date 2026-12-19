@@ -189,8 +189,20 @@ def worst_fringe(image: pngio.Image, ground: tuple[int, int, int] | None = None)
 
 # --- a part, a folder -------------------------------------------------------------------------------------------------------------
 
-def check_face(part: Socketed, state: str, image: pngio.Image, ground: tuple[int, int, int] | None = None) -> list[Finding]:
-    offset = centre_offset(part, image)
+# ARC-UI-4944 (option A): the character sheet's tab plates are moved in their canvas so that the dome the eye sees (the dark disc, `centring_check.visible_dome`) stands on the socket, which the game lays on the canvas' middle; their alpha circle is
+# then off the socket on purpose, so these are judged by the idle face's visible dome against the middle, in every state (the hover and pressed layers only add a glow, `centring_check`).
+DOME_PLATES = frozenset({"plate.char_common_skills", "plate.char_tech_skills", "plate.char_spells_skills"})
+
+
+def dome_offset(part: Socketed, idle: pngio.Image) -> tuple[float, float] | None:
+    """(dx, dy) in original units from the canvas' middle to the visible dome of the idle face, None when it cannot be fitted."""
+    from tools.steamwoven_ui import centring_check  # noqa: PLC0415  (it imports this module)
+    fit = centring_check.visible_dome(idle)
+    return None if fit is None else ((fit[0] - idle.w / 2.0) * part.units[0] / idle.w, (fit[1] - idle.h / 2.0) * part.units[1] / idle.h)
+
+
+def check_face(part: Socketed, state: str, image: pngio.Image, ground: tuple[int, int, int] | None = None, centre: tuple[float, float] | None = None) -> list[Finding]:
+    offset = centre if centre is not None else centre_offset(part, image)
     if offset is None:
         return [Finding(part.name, state, "input", 0.0, "the face has no visible pixel")]
     found = []
@@ -248,12 +260,18 @@ def check_folder(folder: Path, ids: set[str] | None = None, ground: tuple[int, i
             absent += 1
             continue
         parts += 1
+        centre = None
+        if part.name in DOME_PLATES:
+            idle = next((image for state, image in states if state == "idle" and not isinstance(image, str)), None)
+            centre = dome_offset(part, idle) if idle is not None else None
+            if centre is None:
+                findings.append(Finding(part.name, "idle", "input", 0.0, "the idle face's visible dome cannot be fitted"))
         for state, image in states:
             if isinstance(image, str):
                 findings.append(Finding(part.name, state, "input", 0.0, image))
                 continue
             seen += 1
-            findings += check_face(part, state, image, ground)
+            findings += check_face(part, state, image, ground, centre)
     return Report(findings, parts, seen, absent)
 
 

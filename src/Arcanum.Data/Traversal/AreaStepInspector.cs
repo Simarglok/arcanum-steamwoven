@@ -72,7 +72,7 @@ public static class AreaStepInspector
                 var read = stack.Read(winner);
                 mobile = read.Status == ContentReadStatus.Read ? read.Bytes! : throw Fail(AreaStepInvocationCode.InputUnavailable, AreaStepInvocationStage.Selection);
             }
-            using var moduleArchive = DatArchive.Open(module.Path);
+            using var moduleArchive = DatArchive.OpenShared(module.Path);
             var archives = new Dictionary<string, DatArchive>(StringComparer.Ordinal);
             try
             {
@@ -93,7 +93,7 @@ public static class AreaStepInspector
                             _ => throw Fail(AreaStepInvocationCode.InputUnavailable, AreaStepInvocationStage.Terrain),
                         };
                     }
-                    if (!archives.TryGetValue(winner.Source.Path, out var archive)) archives.Add(winner.Source.Path, archive = DatArchive.Open(winner.Source.Path));
+                    if (!archives.TryGetValue(winner.Source.Path, out var archive)) archives.Add(winner.Source.Path, archive = DatArchive.OpenShared(winner.Source.Path));
                     var entry = archive.Entries[member.Ordinal];
                     Unique(archive, entry);
                     return new(archive.ReadEntry(entry), Encoding.ASCII.GetString(entry.RawNameBytes.ToArray()).TrimEnd('\0'), entry.Ordinal,
@@ -129,10 +129,10 @@ public static class AreaStepInspector
                 ?? throw Fail(AreaStepInvocationCode.InvalidSelection, AreaStepInvocationStage.Selection);
             if (new FileInfo(mobilePath).Length != mobileInput.Length) throw Fail(AreaStepInvocationCode.FingerprintMismatch, AreaStepInvocationStage.Fingerprint);
             var mobile = File.ReadAllBytes(mobilePath);
-            using var module = DatArchive.Open(modulePath);
-            using var names = DatArchive.Open(tileNameResourcePath);
-            using var effects = DatArchive.Open(effectResourcePath);
-            using var patch = DatArchive.Open(patchArchivePath);
+            using var module = DatArchive.OpenShared(modulePath);
+            using var names = DatArchive.OpenShared(tileNameResourcePath);
+            using var effects = DatArchive.OpenShared(effectResourcePath);
+            using var patch = DatArchive.OpenShared(patchArchivePath);
             var snapshot = Build(stage, AreaStepInputKind.AuthenticatedOriginal, area, module, ArchiveRules(module, names, effects, patch, null), mobile, evidenceEpoch);
             foreach (var (path, pin) in OriginalPayloads)
                 if (!snapshot.InputIdentity.Sources.Any(s => s.Role == path && s.Length == pin.Length && s.Sha256 == pin.Sha256))
