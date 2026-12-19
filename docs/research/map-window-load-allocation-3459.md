@@ -48,7 +48,7 @@ Same files admitted and verified: every input is still authenticated (path stamp
 The table keeps the directories and their derived indexes after a window is gone, which the old code did not. Measured on the first (cold)
 open of a run, with a forced collection before and after: the heap grows by about 145 MiB, and that figure is the owner's own structures too
 (the shown window holds the same objects), so the table's extra retention while a window is shown is a share of it and after the window
-is released it is at most that. It is paid once per process instead of once per window. The resources smoke forgets the table before its cold
+is released it is at most that. The independent review's estimate (not measured) is about 550-600 B per entry, so about 50-55 MiB for the 94k entries of one game folder and about 300 MiB at most with the table full; the 145 MiB above is the whole cold open and only bounds it from above. It is paid once per process instead of once per window. The resources smoke forgets the table before its cold
 baseline and after the reload. The table is not released at session end; `DatArchive.ForgetSharedDirectories()` does it.
 
 ## Left (not done, larger or riskier)
