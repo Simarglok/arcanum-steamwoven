@@ -286,7 +286,8 @@ public sealed partial class GameSessionOwner
             : stack ? TakeAmmoFromNpc(Version, npc, item, count, newStackKind, heroInsert, scripts)
                 : TakeItemFromNpc(Version, npc, item, heroInsert, scripts, unwield: wornItem, npcWearer: npcWearer);
         // A recipient's transfer script that declined the item (DeclinedBy, ARC-SCRIPT-2827) leaves it with the hero: no payment.
-        if (moved.Disposition != GameSessionDisposition.Changed || moved.DeclinedBy is not null || total == 0) return moved;
+        // ARC-SCRIPT-3232: a new stack refused by the hero's get script or insert check and left on the tile is a success of the move (0x4658E0 reports it), so it is paid for.
+        if (moved.Disposition != GameSessionDisposition.Changed || moved.DeclinedBy is not null && !moved.OnTile || total == 0) return moved;
         var paid = GiveGoldToNpc(Version, npc, (int)total, pileKind, npcInsert, scripts);
         return paid.Disposition == GameSessionDisposition.Changed ? moved with { Version = Version, Scripts = [.. moved.Scripts, .. paid.Scripts], Messages = [.. moved.Messages, .. paid.Messages] }
             : paid with { Item = moved.Item, Version = Version };

@@ -1146,6 +1146,11 @@ public sealed class AreaInventoryHost
     public static string Printed(InventoryMutationResult result) =>
         result.Messages.Count == 0 ? string.Empty : " — " + string.Join(" ", result.Messages.Select(message => message.Text.Trim()));
 
+    /// <summary>ARC-SCRIPT-3232: the note after a move whose new stack the recipient refused and the session left on the tile where it was made (<see cref="InventoryMutationResult.OnTile"/>): the move stands, so the text still says it moved,
+    /// and names why the stack is not in the grid (the original shows the insert check's refusal for a PC, ledger NT2); empty for any other result. <paramref name="recipientHero"/> false names an NPC or a container as the recipient.</summary>
+    public static string OnTileNote(InventoryMutationResult result, bool recipientHero = true) => !result.OnTile ? string.Empty
+        : $" — {(!recipientHero ? "the recipient cannot take it" : result.DeclinedBy == SessionScriptPoint.Get ? "the item's get script declined it" : result.Failure != GameSessionFailure.None ? Refusal(result.Failure) : Refusal(GameSessionFailure.InsertRefused, result.Verdict))}: it lies on the ground";
+
     /// <summary>ARC-SCRIPT-041: whether the transfer moved the item (a gate script's skip default leaves it, maybe with flag writes).</summary>
     public static bool Moved(InventoryMutationResult result) => result.Disposition == GameSessionDisposition.Changed && result.Item is not null;
 

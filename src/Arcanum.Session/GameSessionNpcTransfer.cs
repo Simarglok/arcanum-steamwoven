@@ -754,7 +754,7 @@ public sealed partial class GameSessionOwner
         /// <summary>The result with the created object's script runs, lines and answer added after its own.</summary>
         internal InventoryMutationResult Apply(InventoryMutationResult result)
         {
-            if (OnGround) result = result with { Verdict = RefusedVerdict, DeclinedBy = Declined ? SessionScriptPoint.Get : result.DeclinedBy };
+            if (OnGround) result = result with { Verdict = RefusedVerdict, DeclinedBy = Declined ? SessionScriptPoint.Get : result.DeclinedBy, OnTile = true };
             if (Failure != GameSessionFailure.None && result.Failure == GameSessionFailure.None) result = result with { Failure = Failure };
             return Runs.Count == 0 ? result
                 : result with { Scripts = [.. result.Scripts, .. Runs], Messages = [.. result.Messages, .. Messages], InsertScript = result.InsertScript ?? Insert };
@@ -909,6 +909,8 @@ public sealed partial class GameSessionOwner
                 : CreateMadeItem(new(entity, kind, holder == SessionHolderKind.Container ? SessionCreatePlace.ContainerList : SessionCreatePlace.NpcList, weight, Holder: npc));
             if (!hero && !merging && lying is null) StoreInsertPlace(npc, made.Entity, container: holder == SessionHolderKind.Container);
             if (lying is not null) { report.OnGround = true; report.Declined = declined; report.RefusedVerdict = refusedVerdict; }
+            // ARC-SCRIPT-3232 (ledger CIM2, NT2): the hero refused at the insert check is shown the original's message (0x4673F0), as for the hero's created item and gold pile; a get script's skip default shows none.
+            if (lying is not null && hero && !declined && refusedVerdict is { } shown) NoteItemRefused(shown);
             if (runs is not null)
             {
                 // The object is listed (or lies on the tile) with its quantity: the caller's records are written, then the insert-item script of a listed object runs at its line, and a merged object is destroyed after it.
