@@ -412,7 +412,7 @@ public static class AreaMapPlans
     /// indexed once per open.</summary>
     internal static byte[] ReadMember(Dictionary<string, DatArchive> archives, string archivePath, int ordinal)
     {
-        if (!archives.TryGetValue(archivePath, out var archive)) archives.Add(archivePath, archive = DatArchive.Open(archivePath));
+        if (!archives.TryGetValue(archivePath, out var archive)) archives.Add(archivePath, archive = DatArchive.OpenShared(archivePath));
         if (ordinal < 0 || ordinal >= archive.Entries.Count) throw new AreaException(new(AreaErrorCode.MissingSource, AreaStage.Input));
         return archive.ReadEntry(archive.Entries[ordinal]);
     }

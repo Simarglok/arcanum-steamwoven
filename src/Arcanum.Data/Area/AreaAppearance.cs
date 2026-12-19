@@ -171,7 +171,7 @@ public sealed partial class AreaDataOwner
         {
             var key = new AreaInputKey(role);
             if (!_indexes.TryGetValue(key, out var index) || !index.TryGetValue(path.Replace('\\', '/').ToLowerInvariant(), out var entries)) continue;
-            matches.AddRange(entries.Select(e => _entryIdentities[(key, e.Ordinal)]));
+            matches.AddRange(entries.Select(e => ArchiveIdentity(key, e.Ordinal)!));
         }
         if (matches.Count != 1) throw Fail(matches.Count == 0 ? AreaErrorCode.MissingSource : AreaErrorCode.AmbiguousSource, AreaStage.Appearance);
         return matches[0];
@@ -194,7 +194,7 @@ public sealed partial class AreaDataOwner
             if (!_indexes.TryGetValue(source.Key, out var index) || !index.TryGetValue(normalized, out var entries)) continue;
             var files = entries.Where(e => (e.Flags & (DirectoryRecord | IgnoredRecord)) == 0).ToArray();
             if (files.Length > 1) throw Fail(AreaErrorCode.AmbiguousSource, AreaStage.Appearance);
-            if (files.Length == 1) return _entryIdentities[(source.Key, files[0].Ordinal)];
+            if (files.Length == 1) return ArchiveIdentity(source.Key, files[0].Ordinal)!;
         }
         throw Fail(AreaErrorCode.MissingSource, AreaStage.Appearance);
     }

@@ -529,3 +529,9 @@ bytes can include test-retained snapshots/oracle/serialized strings; they are no
 owner-only retained heap. Root, affected standalone consumers and separate frozen
 terrain/static/traversal regressions remain required. No graphical/export check is
 implied by this data-only API or these observations.
+
+## Parsed archive directories shared across map loads (ARC-WORLD-3459)
+
+A window load no longer parses the module and resource archives' directories and name indexes again: `DatArchive.OpenShared` and the area
+owner keep them per unchanged file and authenticated input. Allocation per load fell from 700 to 565 MiB; numbers and what is left:
+[map window load allocation](../research/map-window-load-allocation-3459.md).

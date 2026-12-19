@@ -575,7 +575,7 @@ public sealed partial class AreaDataOwner
         var matches = _indexes.TryGetValue(source, out var index) && index.TryGetValue(normalized, out var found) ? found : [];
         if (matches.Length == 0) throw Fail(AreaErrorCode.MissingSource, AreaStage.Mapping);
         if (matches.Length != 1) throw Fail(AreaErrorCode.AmbiguousSource, AreaStage.Mapping);
-        return _entryIdentities[(source, matches[0].Ordinal)];
+        return ArchiveIdentity(source, matches[0].Ordinal)!;
     }
     /// <summary>ARC-RENDER-021: the roof list of one core sector of a whole map (256 roof art words after the list's own
     /// word, sector slot <c>x/4 + 16·(y/4)</c>; <c>0xFFFFFFFF</c> is no roof). A roof art is class 10 with the number in
