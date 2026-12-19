@@ -62,7 +62,7 @@ public sealed class HeroRefusedStackPathTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void A_containers_stack_refused_by_the_hero_lies_on_the_tile(bool getSkips)
+    public void A_containers_stack_bought_and_refused_by_the_hero_lies_on_the_tile(bool getSkips)
     {
         using var owner = Hero();
         var host = new Host(owner);
@@ -97,7 +97,7 @@ public sealed class HeroRefusedStackPathTests
         // Two stacks of the hero's and a gold pile make a junk pile on the tile; the hero then holds no stack.
         var stack = owner.TakeAmmoFromNpc(owner.Version, "archer", "arrows", 30, Bullets, Accept, host).Item!;
         var dropped = owner.DropHeroAmmo(owner.Version, stack, 10, Bullets).Item!;
-        Assert.AreEqual("", owner.DropHeroGold(owner.Version, 40, Coins).Failure == GameSessionFailure.None ? "" : "gold drop failed");
+        Assert.AreEqual(GameSessionFailure.None, owner.DropHeroGold(owner.Version, 40, Coins).Failure);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.DropHeroAmmo(owner.Version, stack, 20, Bullets).Disposition);
         var pile = owner.QueryJunkPiles().Single().Entity;
         if (getSkips) SkipGet(host);
