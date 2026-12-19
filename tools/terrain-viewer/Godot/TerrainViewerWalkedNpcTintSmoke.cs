@@ -105,11 +105,11 @@ public partial class ViewerToolsApp
                 for (var i = 0; i < laps.Length; i++)
                 {
                     var cell = new CellCoord(away.X + (i % 10), away.Y);
-                    var start = Time.GetTicksUsec();
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
                     host.Movers.Restore(target.Entity, target.Row.Key, target.Origin, cell, host.Movers.FacingOf(target.Entity, NeighborDirection.XPlus));
                     _canvas.SetAreaMovingBodies(AreaMovingCommands());
                     if (AiMoverCommands().FirstOrDefault(c => c.Identity == target.Row.Key) is { } stepped) _canvas.AreaBodyColorForSmoke(stepped);
-                    laps[i] = (Time.GetTicksUsec() - start) / 1000.0;
+                    laps[i] = watch.Elapsed.TotalMilliseconds;
                     if (i % 25 == 24) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
                 Array.Sort(laps);
