@@ -30,6 +30,31 @@ public sealed class BloodPoolStateTests
     private static SessionBloodPoolResult Leave(GameSessionOwner owner, string critter, BloodPoolFacts facts = default) =>
         owner.LeaveBloodPool(owner.Version, critter, Map, new(105, 200), 12, -7, facts);
 
+    // ARC-COMBAT-3984 (BP10): the raise (0x4B58C0) removes the pool of blood on the raised critter's tile (0x4B5E90).
+    [TestMethod]
+    public void ARaisedCritterLosesItsPool()
+    {
+        using var owner = Owner();
+        var facts = new LifeFacts();
+        Kill(owner, Wolf);
+        Kill(owner, "oid:bear");
+        Assert.AreEqual(GameSessionDisposition.Changed, Leave(owner, Wolf).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, Leave(owner, "oid:bear").Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Heal(owner.Version, SessionLifeTarget.Critter(Wolf, facts, default), new LifeHeal { Full = true, Resurrect = true }).Disposition);
+        CollectionAssert.AreEqual(new[] { "oid:bear" }, owner.QueryBloodPools(Map).Select(pool => pool.Critter).ToArray(), "only the raised critter's pool goes");
+    }
+
+    [TestMethod]
+    public void ARaisedHeroLosesItsPool()
+    {
+        using var owner = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Hero).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, Leave(owner, SessionEventKinds.PlayerEntity).Disposition);
+        Assert.AreEqual(1, owner.QueryBloodPools(Map).Count);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Heal(owner.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Resurrect = true }).Disposition);
+        Assert.AreEqual(0, owner.QueryBloodPools(Map).Count);
+    }
+
     [TestMethod]
     public void ADeadCritterLeavesOnePoolPerDeath()
     {

@@ -3027,6 +3027,8 @@ public sealed partial class GameSessionOwner : IDisposable
         if (npcDied) ScheduleBodyDecay(target.Entity!, map, now, facts!);
         // ARC-MAGIC-1146 (0x45EC80, the callers of the cancel): a body healed back to life no longer decays, so its pending Decay Dead Bodies event goes.
         if (outcome.Events.HasFlag(LifeEvents.Resurrected) && !target.IsHero) CancelBodyDecay(target.Entity!);
+        // ARC-COMBAT-3984 (BP10, 0x4B58C0 → 0x4B5E90): the raise removes the pool of blood on the raised critter's tile.
+        if (outcome.Events.HasFlag(LifeEvents.Resurrected)) RemoveRaisedPool(target.IsHero ? SessionEventKinds.PlayerEntity : target.Entity!);
         Revise();
         if (npcDied && KillNotice is { } notice)
         {
