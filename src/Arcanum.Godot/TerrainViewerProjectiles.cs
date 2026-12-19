@@ -57,7 +57,7 @@ public partial class TerrainViewerApp
     private SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => AreaDefaultThrow.OfGoal(HeroDefaultThrowWeight(), goal, HeroSpareScripts());
 
     /// <summary>ARC-COMBAT-2547: the script points of a taken or made spare of the wielded weapon's prototype (<see cref="SessionThrow.SpareScripts"/>).</summary>
-    private Func<string, IReadOnlyList<int>>? HeroSpareScripts() => _areaSession is { } owner ? _inventoryHost?.SpareScripts(owner) : null;
+    private Func<string, IReadOnlyList<int>?>? HeroSpareScripts() => _areaSession is { } owner ? _inventoryHost?.SpareScripts(owner) : null;
 
     /// <summary>ARC-COMBAT-2524: the stored weight of the wielded weapon when it "default throws" (the wielded kit item's); null for a weapon that stays in the hand.</summary>
     private int? HeroDefaultThrowWeight() => _areaSession is { } owner ? _inventoryHost?.WieldedThrowWeight(owner, _areaKitThrowWeight) ?? AreaDefaultThrow.KitWeight(owner, _areaKitThrowWeight) : null;

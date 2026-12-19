@@ -893,11 +893,11 @@ public sealed class AreaInventoryHost
         fields is { Weapon: { } weapon, Item: { } stored } && weapon.Flags.HasFlag(CombatWeaponFlags.DefaultThrows) ? stored.Weight : null;
 
     /// <summary>ARC-COMBAT-2547 (ledger VCG24): the script points of a spare the hero holds that is not a kit item (a taken or made one), for <see cref="SessionThrow.SpareScripts"/>: those of its stored fields,
-    /// none when they do not read.</summary>
-    public Func<string, IReadOnlyList<int>> SpareScripts(GameSessionOwner session)
+    /// null when the spare's facts do not read (the session then throws the wielded weapon, as it cannot judge the spare).</summary>
+    public Func<string, IReadOnlyList<int>?> SpareScripts(GameSessionOwner session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return entity => Wearable(session, entity, null)?.ScriptPoints ?? [];
+        return entity => Wearable(session, entity, null)?.ScriptPoints;
     }
 
     public SessionWearableItem? Wearable(GameSessionOwner session, string entity, IReadOnlyList<SessionWearableItem?>? kitWear)

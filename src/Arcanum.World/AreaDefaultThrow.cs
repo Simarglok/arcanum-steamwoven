@@ -34,7 +34,7 @@ public sealed class AreaDefaultThrow
 
     /// <summary>ARC-COMBAT-017, ARC-COMBAT-018 (ledger TW1, RH2): the throw of a shot of a weapon that "default throws", with its stored weight (<paramref name="weight"/>) and the goal target's tile, from which a
     /// missed throw scatters; null for a weapon that stays in the hand.</summary>
-    public static SessionThrow? OfGoal(int? weight, AreaHeroAttackGoal goal, Func<string, IReadOnlyList<int>>? spareScripts = null)
+    public static SessionThrow? OfGoal(int? weight, AreaHeroAttackGoal goal, Func<string, IReadOnlyList<int>?>? spareScripts = null)
     {
         ArgumentNullException.ThrowIfNull(goal);
         return weight is { } w ? new(w) { Target = goal.Tile, SpareScripts = spareScripts } : null;
@@ -52,7 +52,7 @@ public sealed class AreaDefaultThrow
     /// false when there was nothing to start.
     /// </summary>
     public bool Try(GameSessionOwner owner, int? weight, bool starter, CellCoord tile, string? cursorItem, bool throwRunning, Func<string, CellCoord, bool> press, Action release,
-        Func<string, IReadOnlyList<int>>? spareScripts = null)
+        Func<string, IReadOnlyList<int>?>? spareScripts = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(press);

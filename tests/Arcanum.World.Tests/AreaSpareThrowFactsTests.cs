@@ -70,8 +70,10 @@ public sealed class AreaSpareThrowFactsTests
     {
         using var session = HeroWithDaggerAndMadeSpare();
         var host = new AreaInventoryHost([], prototypeFields: DaggerFields);
-        Assert.AreEqual(0, host.SpareScripts(session)("made:1").Count, "the made spare reads its script points from its prototype");
+        Assert.AreEqual(0, host.SpareScripts(session)("made:1")!.Count, "the made spare reads its script points from its prototype");
         Assert.AreEqual("made:1", session.QueryDefaultThrowItem(new(15) { SpareScripts = host.SpareScripts(session) }), "the spare leaves the pack");
+        Assert.IsNull(new AreaInventoryHost([], prototypeFields: DaggerFields).SpareScripts(session)("made:7"), "a spare the session does not hold does not read");
+        Assert.AreEqual("kit:1", session.QueryDefaultThrowItem(new(15) { SpareScripts = _ => null }), "a spare whose facts do not read is not judged: the wielded weapon");
         Assert.AreEqual("kit:1", session.QueryDefaultThrowItem(new(15)), "without the host's script points a spare that is not a kit item is not judged");
         Assert.AreEqual("kit:1", session.QueryAttackStartThrowItem(new(15) { SpareScripts = host.SpareScripts(session) }), "the attack starter throws the wielded one");
         Assert.AreEqual(15, AreaInventoryHost.DefaultThrowWeightOf(DaggerFields(DaggerPrototype)));
