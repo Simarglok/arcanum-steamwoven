@@ -1,3 +1,4 @@
+using Arcanum.Session;
 using Arcanum.Data.Combat;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
@@ -32,6 +33,28 @@ public sealed class AreaItemIconsTests
         Assert.AreEqual(AreaMessageColour.Magick, AreaItemIcons.NameColour(AreaItemIcons.Facts(Item(5, 5, 0), false)));
         Assert.AreEqual(AreaMessageColour.Hexed, AreaItemIcons.NameColour(AreaItemIcons.Facts(Item(5, -5, 0x40), false)), "a technological item counts as identified");
         Assert.AreEqual(AreaMessageColour.White, AreaItemIcons.NameColour(AreaItemIcons.Facts(Item(5, -5, 0), false)));
+    }
+
+    [TestMethod]
+    public void A_plain_prototype_reads_as_the_hexed_magickal_item_the_session_kept_for_it()
+    {
+        // ARC-WORLD-4191: the Hexed Dagger is a plain dagger prototype (complexity 0, no flags) whose map instance is magickal and hexed; away from the map the session's row says so.
+        var plain = Item(5, 0, 0);
+        Assert.IsTrue(AreaItemIcons.Facts(plain, false).Identified, "the bare prototype reads as an ordinary item");
+        var kept = new SessionItemWeight(20, 0, 20, true, 30688);
+        var shown = AreaItemIcons.Tracked(plain, kept)!;
+        var notIdentified = AreaItemIcons.Facts(shown, false);
+        Assert.IsFalse(notIdentified.Identified);
+        Assert.IsTrue(notIdentified.Hexed);
+        Assert.AreEqual(AreaMessageColour.Magick, AreaItemIcons.NameColour(notIdentified), "blue until identified");
+        Assert.AreEqual(392, HotkeyBarRules.ItemTypeIcon(notIdentified));
+        var identified = AreaItemIcons.Facts(shown, true);
+        Assert.AreEqual(AreaMessageColour.Hexed, AreaItemIcons.NameColour(identified), "orange once identified");
+        Assert.AreEqual(HotkeyBarRules.HexedIcon, HotkeyBarRules.ItemTypeIcon(identified));
+        // A row that says nothing of the item, or no row, leaves the prototype as it is.
+        Assert.AreSame(plain, AreaItemIcons.Tracked(plain, new SessionItemWeight(20)));
+        Assert.AreSame(plain, AreaItemIcons.Tracked(plain, null));
+        Assert.IsNull(AreaItemIcons.Tracked(null, kept));
     }
 
     [TestMethod]
