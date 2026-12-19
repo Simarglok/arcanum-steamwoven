@@ -461,6 +461,44 @@ Reproduce: `DAT_ROOT=<game folder> ./arcanum run --kind dotnet -- dotnet test te
 save, walk west to x=79088, wait for the window to load, walk back to x=79113; the building stays darker than the
 street (images in the local archive under `ARC-RENDER-4653`).
 
+## Bessie Toone's mine: ambient and the space beyond the walls (ARC-RENDER-4189)
+
+Owner reports of 2026-12-06 (package 4dbc2cd7e, map `bessietoonesmine-fixed`, runtime map 2, hours 09): the mine lit like
+day and the space beyond the walls grey stone instead of black. **Verdict: reconstruction slip, already fixed by
+ARC-RENDER-4653** ([#4653](https://github.com/Simarglok/arcanum-steamwoven/issues/4653), merged 2026-12-16, after that
+package); this task found no further difference. Confidence: high for the rule and for the current picture (captured on
+`origin/main` 2026-12-19), medium for the cause of the reports (the mechanism fits and the package predates the fix; the
+owner's save was not replayed in a window, it needs the viewer's F8).
+
+Original rule (source reading, F1 for 0x4A7DD0, 0x4A7EB0, 0x4A8060, 0x4115D0, 0x4DE0B0, 0x5038C0; 0x4F2330 for the scheme
+branch only): every map has an hourly scheme and no "dark" or "no daylight" flag exists. 0x4115D0 reads the map's
+`LightScheme:` key, 0x4A7DA0 keeps it as the map default when it is 1 or more, sector entry 0x4F2330 takes the sector's
+word 0 as the map default, 0x4A7DD0 and 0x4A8060 load the scheme's 24 hour keys (empty hours are filled by linear steps),
+0x4A7EB0 applies the hour and 0x57D6C0 repeats it each game hour. The colour callback 0x4DE0B0 gives a tile or facade
+whose outdoor bit is 0 (0x5038C0) the indoor colour; walls, critters, portals, scenery, containers, roofs, ground items
+and outdoor tiles get the outdoor colour; lights and eye candy are not tinted.
+
+What the mine holds (installed data): `LightScheme:2`, the catalogue's "Lighting Dungeon", whose only keys (hours 0 and 23)
+read outdoor (0,0,0) and indoor (74,80,98), so every hour is the same; all nine sectors carry scheme word 0 (map default).
+Of its tiles 26,541 are the Solid Rock tile and 8,229 the Black tile, both outdoor class, 604 outdoor dirt and 1,490 an
+indoor floor tile in one sector. So the outdoor ambient is black at every hour and nearly everything, rock, walls and
+objects included, is black without a light. **Beyond the walls the original draws tile art** (the Solid Rock and Black
+tiles), not the clear colour and not a void tile; the rock is pure black because its ambient is black, and grey stone shows
+only where a lantern's light reaches. That is the original's own behaviour and ours matches it: `AreaAmbientPolicy`,
+`LightSchemeParser` and `TryResolveScheme` use the same channels and the same fill of empty hours.
+
+Why the reports looked wrong: the mine's map (as the main map window in ARC-RENDER-4585) held a sector of an old version
+(no scheme word); before ARC-RENDER-4653 `AreaLightingReader` refused it, the whole map was drawn unlit and every tile
+showed its source pixels, which is the grey rock and the day-bright floor of the screenshots. `area-map-mode.md` already
+listed this map as drawn unlit for sectors without the metadata section.
+
+Current picture (`./arcanum smoke map bessietoonesmine-fixed --stages relight` and the shots mode at cell (95,119), hour
+09, hero present): the floor is dim, only the objects and the lantern-reached ground show, the rock beyond the walls and
+the Black tiles are pure black. Images stay in the local archive under `ARC-RENDER-4189`.
+
+NOT READ: the light-add function 0x4DE900, the tile draw routine and what is drawn outside the map's 192x192 limits;
+whether a 0,0,0 ambient buffer gives exactly black pixels follows from the multiply but its combine step is unread.
+
 ## Open reads (F0)
 
 Not read in the executable yet (from the lights-on-all-maps research, ARC-RES-069, now ledger LT1-LT15): the lighter and darker buffers and their arithmetic (0x4DE900, which stay as the [time and lighting contract](../world/time-lighting-contract.md) reads them); what `OF_DONTLIGHT` (object flag 0x100000, carried by 3,152 sector objects) does in the object renderer; the shadow builder (0x4D9B20) and `art\light\shadowmap.bmp` (0x4DE5D0), read by the slice that draws shadows; whether a light listed twice (A2) is drawn twice; the light ART loading time.
