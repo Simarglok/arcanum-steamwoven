@@ -1035,6 +1035,7 @@ public partial class TerrainViewerApp
             if (_fallenBodies.Count > 0) _fallenBodies = [];
             return;
         }
+        RebuildGroupOnCompanionDeath(session);
         var frames = (AreaFrameOverlay)AreaFrames();
         var now = WorldMilliseconds();
         var framesStamp = LyingFramesStamp(now);
