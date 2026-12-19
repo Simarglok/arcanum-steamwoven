@@ -14,38 +14,41 @@ W, H = 800, 600        # 1 px a unit: the square is one pixel, the cell grid is 
 SIZE = "800x600"
 
 
-def frame(side: str = "left", dy: int = 0, dx: int = 0, arc: int = 180, dome_dx: int = 0) -> pngio.Image:
-    """A frame of the follower's barter window: brass round a dark dome (radius 11 px), a notch in the brass (so a match is unambiguous), and the arc, a 2 px wide pale curve 8 px from the dome's centre in its upper left."""
-    image = pngio.Image(W, H, bytearray(b"\xdc\xdc\xdc\xff" * W * H))
-    cx = rm.CORNER[side][0] + rm.DOME[0] + dx
-    cy = rm.CORNER[side][1] + rm.DOME[1] + dy
-    for y in range(int(cy) - 16, int(cy) + 16):
-        for x in range(int(cx) - 16, int(cx) + 16):
-            u, v = x + 0.5 - cx, y + 0.5 - cy
+def frame(side: str = "left", dy: int = 0, dx: int = 0, arc: int = 180, dome_dx: int = 0, dome_dy: int = 0, w: int = W, h: int = H) -> pngio.Image:
+    """A frame of the follower's barter window at `w` x `h`: brass round a dark dome (radius 11 units), brass that varies round the ring (so a match is unambiguous), and the arc, a pale curve 8 units from the dome's centre in its upper left.
+    `dome_dx` and `dome_dy` px move the dome alone off its ring."""
+    s, ox, oy = rm.geom(w, h)
+    image = pngio.Image(w, h, bytearray(b"\xdc\xdc\xdc\xff" * w * h))
+    cx = ox + (rm.CORNER[side][0] + rm.DOME[0]) * s + dx
+    cy = oy + (rm.CORNER[side][1] + rm.DOME[1]) * s + dy
+    reach = int(16 * s)
+    dome = []
+    for y in range(int(cy) - reach, int(cy) + reach):
+        for x in range(int(cx) - reach, int(cx) + reach):
+            u, v = (x + 0.5 - cx) / s, (y + 0.5 - cy) / s
             r = math.hypot(u, v)
             if r <= 11:
-                colour = (30, 30, 30)
-                if u < 0 and v < 0 and 7.5 <= r <= 8.5 and abs(abs(u) - abs(v)) < 4:
-                    colour = (arc, arc, arc)
-                x2 = x + dome_dx
+                colour = (arc,) * 3 if u < 0 and v < 0 and 7.5 <= r <= 8.5 and abs(abs(u) - abs(v)) < 4 else (30, 30, 30)
+                dome.append((x + dome_dx, y + dome_dy, colour))
+                continue
             elif r <= 15 and not (u > 9 and abs(v) < 2):
-                colour, x2 = (200, 160, 60), x
+                colour = (150 + int(70 * math.sin(3 * math.atan2(v, u) + r)), 150, 60)      # the brass varies with the angle: a plain ring would match at any turn
             else:
                 continue
-            if r <= 11:
-                x2 = x + dome_dx
-            else:
-                x2 = x
-            i = (y * W + x2) * 4
+            i = (y * w + x) * 4
             image.data[i:i + 4] = bytes((*colour, 255))
+    for x, y, colour in dome:                  # the dome last: it lies over the brass wherever it stands
+        i = (y * w + x) * 4
+        image.data[i:i + 4] = bytes((*colour, 255))
     return image
 
 
-def write_set(folder: Path, original: dict, kit: dict) -> None:
+def write_set(folder: Path, original: dict, kit: dict, size: str = SIZE, kit_right: dict | None = None) -> None:
+    w, h = map(int, size.split("x"))
     for tag, args in (("legacy", original), ("kit", kit)):
         for side in rm.SIDES:
             for state in rm.STATES:
-                pngio.write(rm.frame_path(folder, "c", tag, SIZE, side, state), frame(side, **args))
+                pngio.write(rm.frame_path(folder, "c", tag, size, side, state), frame(side, w=w, h=h, **(kit_right if kit_right is not None and tag == "kit" and side == "right" else args)))
 
 
 class ReflectionMeterTest(unittest.TestCase):
@@ -87,6 +90,22 @@ class ReflectionMeterTest(unittest.TestCase):
             self.assertEqual(code, 0 if ok else 1, kit_arc)
             self.assertIn("0 outside" if ok else "6 outside", out.getvalue())
 
+    def test_a_frame_at_a_real_scale_is_read_with_its_two_pixel_square(self):
+        size = "1440x1080"                 # 1.8 px a unit: the square is 2 x 2 px
+        with tempfile.TemporaryDirectory() as temp:
+            write_set(Path(temp), {"arc": 180}, {"arc": 176, "dy": 11}, size)
+            rows = rm.measure(Path(temp), "c", (size,))
+        self.assertEqual(rm.square_side(1440, 1080), 2)
+        for row in rows:
+            self.assertAlmostEqual(row["original"], 180.0, delta=12.0)
+            self.assertAlmostEqual(row["delta"], -4.0, delta=3.0)
+
+    def test_frames_that_do_not_match_are_refused_not_read_at_a_wrong_place(self):
+        with self.assertRaises(rm.MeterError):
+            rm.window_shift(frame(), frame(dy=-9), "left")        # a window higher than the original's
+        with self.assertRaises(rm.MeterError):
+            rm.window_shift(frame(), frame(dx=7), "left")         # more than SHIFT_X sideways
+
     def test_a_missing_frame_is_an_input_error(self):
         with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(rm.main(["--frames", temp, "--sizes", SIZE]), 2)
@@ -110,6 +129,28 @@ class CycleCentringTest(unittest.TestCase):
         self.assertTrue(all(not r.passed for r in rows))
         self.assertAlmostEqual(rows[0].pixels[0], 3.0, delta=0.51)
         self.assertAlmostEqual(rows[0].pixels[1], 0.0, delta=0.51)
+
+    def test_a_dome_off_its_ring_downwards_on_the_right_arrow_fails_too(self):
+        with tempfile.TemporaryDirectory() as temp:
+            write_set(Path(temp), {}, {"dy": 30}, kit_right={"dy": 30, "dome_dy": -3})
+            rows = [r for r in centring_check.cycle_rows(Path(temp), "c", (SIZE,)) if r.part.endswith("rightbutton")]
+        self.assertTrue(all(not r.passed for r in rows))
+        self.assertAlmostEqual(rows[0].pixels[1], -3.0, delta=0.51)
+
+    def test_two_arrows_whose_windows_disagree_both_fail(self):
+        with tempfile.TemporaryDirectory() as temp:
+            write_set(Path(temp), {}, {"dy": 30}, kit_right={"dy": 34})
+            rows = centring_check.cycle_rows(Path(temp), "c", (SIZE,))
+        self.assertTrue(all(not r.passed and "disagree" in r.note for r in rows))
+
+    def test_the_command_line_fails_on_a_cycle_row_and_writes_the_table(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            write_set(folder, {}, {"dy": 30, "dome_dx": 3})
+            rows = centring_check.cycle_rows(folder, "c", (SIZE,))
+            table = centring_check.cycle_table(rows)
+        self.assertIn("window shift x, y (px)", table)
+        self.assertIn("| FAIL |", table)
 
     def test_half_a_pixel_is_the_pixel_grid_and_passes(self):
         row = centring_check.CycleRow("plate.mpcycleleftbutton", "idle", SIZE, (0.5, 0.0), (0.5, 0.0))

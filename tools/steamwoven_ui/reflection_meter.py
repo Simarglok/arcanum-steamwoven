@@ -29,6 +29,9 @@ LIMIT = 8.0                                   # luma: |kit - original| of the br
 SIZES = ("2560x1440", "1920x1080", "1024x768")
 SIDES = ("left", "right")
 RING_IN, RING_OUT = 11.2, 13.5                 # units from the dome's centre: the brass band round the dome, which `window_shift` matches (no dome pixel: the dome's own offset must not hide in the match)
+MATCH_LIMIT = 30.0                            # luma: the mean difference of the band at the best shift; a worse match is no match (real kit and original frames at the best shift: 20.1 to 21.3, the two windows' brass differs a little)
+SHIFT_X = 3                                   # px: how far sideways the kit window may stand
+LIT = 40                                      # luma: the band's pixels in a match are above this in both frames: the near-black dome and ring outline are left out, so a dome that stands off its ring does not drag the match along
 STATES = ("idle", "hover", "pressed")
 CORNER = {"left": (155.0, 55.0), "right": (253.0, 55.0)}   # the art's top left in the 800 x 600 window (`AreaBarterArtLayout.CycleLeft` and `CycleRight`)
 DOME = ring_kit.ORIGINAL_DOME[757]
@@ -76,10 +79,10 @@ def peak(luma: list[list[float]], w: int, h: int, side: str, dy: float = 0.0) ->
 def window_shift(original: pngio.Image, kit: pngio.Image, side: str) -> tuple[int, int]:
     """(dx, dy) px: how far the kit frame's window stands right and down of the original's, found by matching the brass band round the dome (`RING_IN` to `RING_OUT` units out) of the two idle frames; ARC-UI-4905's script matched 8.5 to 12 units, which takes dome pixels in and read the left arrow 1 px high at 2560x1440."""
     w, h = original.w, original.h
-    s, ox, _ = geom(w, h)
+    s, ox, oy = geom(w, h)
     a, b = luma_plane(original), luma_plane(kit)
     cx = round(ox + (CORNER[side][0] + DOME[0]) * s)
-    cy = round((CORNER[side][1] + DOME[1]) * s)
+    cy = round(oy + (CORNER[side][1] + DOME[1]) * s)
     r = int(RING_OUT * s)
     ring = [(x, y) for y in range(-r, r) for x in range(-r, r) if RING_IN * s <= math.hypot(x + 0.5, y + 0.5) <= RING_OUT * s and (x + y) % 2 == 0]
     ref = [a[cy + y][cx + x] for x, y in ring]
@@ -87,12 +90,17 @@ def window_shift(original: pngio.Image, kit: pngio.Image, side: str) -> tuple[in
     for dy in range(0, int(120 * s)):
         if cy + dy + r > h:
             break
-        for dx in range(-3, 4):
-            score = sum(abs(p - b[cy + dy + y][cx + dx + x]) for p, (x, y) in zip(ref, ring)) / len(ring)
+        for dx in range(-SHIFT_X, SHIFT_X + 1):
+            diffs = [abs(p - q) for p, q in ((p, b[cy + dy + y][cx + dx + x]) for p, (x, y) in zip(ref, ring)) if p >= LIT and q >= LIT]
+            if len(diffs) < len(ring) / 2:
+                continue
+            score = sum(diffs) / len(diffs)
             if best is None or score < best[0]:
                 best = score, dx, dy
     if best is None:
         raise MeterError("the frame is too small to match the window")
+    if best[0] > MATCH_LIMIT:
+        raise MeterError(f"the two frames' brass band does not match (mean luma difference {best[0]:.1f} at best, limit {MATCH_LIMIT:g}): the kit window is higher than the original's, more than {SHIFT_X} px sideways, or not the same window")
     return best[1], best[2]
 
 
