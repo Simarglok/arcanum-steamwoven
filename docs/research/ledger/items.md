@@ -858,3 +858,12 @@ The gold stack's quantity is field 0xA5, its parent field 0x58, the gold prototy
 | GH6 | steal coins | Script action 115 reads the victim's field 0xE8 directly and starts 0x4350F0 only when that stack holds at least 100; the transfer in 0x4C7160 requires the stack's parent (0x4612A0) to be the victim, so a shared stack steals nothing. | Original |
 | GH7 | load | The load check 0x405280 (map open 0x40FC70) repairs the list (null entries, bad handles, non-items) but never reads field 0xE8 or the parent field: the stale handle is never repaired. Death and loot touch the field only through the insert and removal above. | Original |
 | GH8 | decision | The two NPCs share one stack for every amount, pay and receive path in the original (a fault of the shipped data). Steamwoven keeps reading each NPC's own list (the seed is right as it stands; the case is a gameplay quirk fixed in Steamwoven, owner rule 2026-10-28); sharing in Original mode is the slice [#4901](https://github.com/Simarglok/arcanum-steamwoven/issues/4901). Open (F0): a handle naming a stack that was destroyed or is not loaded, whether 0x43CCA0 clears the parent's handle, the outcome of the failed steal. | Decision |
+
+## Held items without a usable location in a window (ARC-WORLD-2098)
+
+Census by the plan's own reader (`WorldCatalog.ReadMobiles`, one throwaway opt-in run on the installed data, counts only): every installed map's mobile objects, items of types 5..14.
+
+| ID | Topic | Rule | Original / other |
+| --- | --- | --- | --- |
+| HW1 | installed data | In all 81 installed maps (main map 7399 objects, 5380 of them items) no item lacks the location field or carries a location with bit 31 of either half set (no item has a negative tile). A window therefore never meets a listed item without a usable location; the main map's windows that did refuse (Ashbury, Tarant) refused for items with a valid location outside the window (ARC-WORLD-2036). | Steamwoven (data fact) |
+| HW2 | decision | Such an item is not admitted: the builder files it as `UnknownLocation` and the plan counts none, as for a whole map. No repair is built for a case the installed data does not reach (owner rule 2026-12-02). | Steamwoven |
