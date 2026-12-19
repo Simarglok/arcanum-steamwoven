@@ -286,7 +286,8 @@ public sealed partial class GameSessionOwner
             : stack ? TakeAmmoFromNpc(Version, npc, item, count, newStackKind, heroInsert, scripts)
                 : TakeItemFromNpc(Version, npc, item, heroInsert, scripts, unwield: wornItem, npcWearer: npcWearer);
         // A recipient's transfer script that declined the item (DeclinedBy, ARC-SCRIPT-2827) leaves it with the hero: no payment.
-        if (moved.Disposition != GameSessionDisposition.Changed || moved.DeclinedBy is not null || total == 0) return moved;
+        // ARC-SCRIPT-3232: a new stack refused by the hero's get script or insert check and left on the tile is a success of the move (0x4658E0 reports it), so it is paid for.
+        if (moved.Disposition != GameSessionDisposition.Changed || moved.DeclinedBy is not null && !moved.OnTile || total == 0) return moved;
         var paid = GiveGoldToNpc(Version, npc, (int)total, pileKind, npcInsert, scripts);
         return paid.Disposition == GameSessionDisposition.Changed ? moved with { Version = Version, Scripts = [.. moved.Scripts, .. paid.Scripts], Messages = [.. moved.Messages, .. paid.Messages] }
             : paid with { Item = moved.Item, Version = Version };
@@ -406,7 +407,8 @@ public sealed partial class GameSessionOwner
         var had = _inventory.NpcWorn.TryGetValue(npc, out var before);
         if (!had && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return RejectItem(GameSessionFailure.BudgetExceeded);
         record[slot] = item;
-        _inventory.NpcWorn[npc] = record;
+        var hadBodyArt = _inventory.NpcBodyArt.Contains(npc);
+        SetNpcWorn(npc, record);
         var written = new SortedDictionary<EquipmentSlot, string>(record);
         InventoryMutationResult result;
         try
@@ -417,7 +419,7 @@ public sealed partial class GameSessionOwner
         catch
         {
             // A host callback that throws leaves the item with the hero: the record is as it was.
-            if (had) _inventory.NpcWorn[npc] = before!; else _inventory.NpcWorn.Remove(npc);
+            { if (had) _inventory.NpcWorn[npc] = before!; else _inventory.NpcWorn.Remove(npc); if (!hadBodyArt) _inventory.NpcBodyArt.Remove(npc); }
             throw;
         }
         // The item reached the NPC's list (a sale, or a payment that failed after the move): it stays on the slot; else the record is as it was. A record the merchant's runs changed at their lines (ARC-SCRIPT-4094: one that destroyed the sold item) keeps
@@ -426,7 +428,7 @@ public sealed partial class GameSessionOwner
         {
             if (now.SequenceEqual(written))
             {
-                if (had) _inventory.NpcWorn[npc] = before!; else _inventory.NpcWorn.Remove(npc);
+                { if (had) _inventory.NpcWorn[npc] = before!; else _inventory.NpcWorn.Remove(npc); if (!hadBodyArt) _inventory.NpcBodyArt.Remove(npc); }
             }
             else if (now.TryGetValue(slot, out var worn) && worn == item)
             {

@@ -2852,6 +2852,16 @@ public sealed partial class GameSessionOwner : IDisposable
                     !record.TryAdd(worn.Slot, worn.Item) || record.Keys.Last() != worn.Slot) return GameSessionFailure.InvalidSnapshot;
             inventory.NpcWorn.Add(npc.Npc, record);
         }
+        // ARC-RENDER-4176: the NPCs whose body art the hooks wrote name a holder, in ascending order, within the dressed NPCs' bound.
+        if (saved.NpcBodyArt.Count > SessionInventoryState.MaxNpcWorn) return GameSessionFailure.BudgetExceeded;
+        string? lastBodyArt = null;
+        foreach (var npc in saved.NpcBodyArt)
+        {
+            // The session marks only an NPC it holds a worn record for (the record can be empty), so a mark without one is no save of this session.
+            if (!SessionEventKinds.RestockHolder(npc) || !inventory.NpcWorn.ContainsKey(npc) || lastBodyArt is not null && string.CompareOrdinal(lastBodyArt, npc) >= 0) return GameSessionFailure.InvalidSnapshot;
+            lastBodyArt = npc;
+            inventory.NpcBodyArt.Add(npc);
+        }
         // ARC-SCRIPT-042: the kept item script slots by entity in ordinal order and then by point, within the bound; a slot of an object
         // point (not the dialog-override one) of an item that was not deleted, with a script number 0..99999.
         if (saved.ScriptSlots.Count > SessionItemScripts.MaxStoredSlots) return GameSessionFailure.BudgetExceeded;
@@ -3027,6 +3037,8 @@ public sealed partial class GameSessionOwner : IDisposable
         if (npcDied) ScheduleBodyDecay(target.Entity!, map, now, facts!);
         // ARC-MAGIC-1146 (0x45EC80, the callers of the cancel): a body healed back to life no longer decays, so its pending Decay Dead Bodies event goes.
         if (outcome.Events.HasFlag(LifeEvents.Resurrected) && !target.IsHero) CancelBodyDecay(target.Entity!);
+        // ARC-COMBAT-3984 (BP10, 0x4B58C0 → 0x4B5E90): the raise removes the pool of blood on the raised critter's tile.
+        if (outcome.Events.HasFlag(LifeEvents.Resurrected)) RemoveRaisedPool(target.IsHero ? SessionEventKinds.PlayerEntity : target.Entity!, record.DeathTimeMs);
         Revise();
         if (npcDied && KillNotice is { } notice)
         {

@@ -71,7 +71,7 @@ public sealed class AreaAiThrowTests
             Field(59, genericFlags), Field(60, 0), Field(61, 1),
         ], true, true, true);
 
-    private sealed record Scene(GameSessionOwner Session, AreaAiHost Host, string Npc, string Item);
+    private sealed record Scene(GameSessionOwner Session, AreaAiHost Host, string Npc, string Item) { public AreaCombatHost? Combat { get; init; } }
 
     // ARC-COMBAT-2425: a line-of-fire map whose only object is the victim NPC standing on the line from the thrower to the hero's tile: the original names the critter a throw is launched at only as the line's
     // blocker on an earlier tile (TW10), never the critter on the target tile.
@@ -114,7 +114,7 @@ public sealed class AreaAiThrowTests
             NpcSheet = entity => combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null,
         };
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null, itemScripts: () => itemScripts), new AreaCombatWorld(1, () => [], _ => null));
-        return new(session, host, Entity(0), Entity(1));
+        return new(session, host, Entity(0), Entity(1)) { Combat = combat };
     }
 
     // Steps the host frame by frame (50 ms) until the NPC's run ends; the notices it gave.
@@ -343,6 +343,35 @@ public sealed class AreaAiThrowTests
         Assert.IsTrue(session.QueryItemInFlight(dagger), "the struck throw waits for the landing (LandShot does not end it)");
         Assert.AreEqual(GameSessionDisposition.Changed, session.LandThrownItem(session.Version, shot, VictimCell).Disposition);
         Assert.AreEqual(0, session.QueryShotsInFlight().Count);
+    }
+
+    // ARC-RENDER-2013 (ledger RH8, exe 0x4B2210): the weapon the strike asks for its own hit effect is the one the shot was made with, not what the thrower wields at the strike.
+    [TestMethod]
+    public void A_flying_throws_strike_asks_the_thrown_weapon_and_a_non_weapon_asks_none()
+    {
+        var (_, host, npc, dagger) = OpenThrowing(hit: true, (_, _, _, _) => true);
+        Assert.IsTrue(host.ThrowItem(npc, dagger, HeroCell), host.TraceOf(npc)?.Throw);
+        var shot = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw).Throw!.Shots.Single();
+        Assert.AreEqual(DaggerPrototype, host.ShotWeapon(npc, shot), "the thrown dagger, though the thrower wields nothing at the strike");
+        var (_, grenadeHost, grenadier, _) = OpenGrenadeThrow(outcome => outcome == AttackOutcome.Miss, (_, _, _, _) => true);
+        Assert.IsTrue(grenadeHost.ThrowItem(grenadier, Entity(2), HeroCell), grenadeHost.TraceOf(grenadier)?.Throw);
+        var generic = grenadeHost.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw).Throw!.Shots.Single();
+        Assert.IsNull(grenadeHost.ShotWeapon(grenadier, generic), "a thrown item that is no weapon object (type 5) asks no weapon");
+    }
+
+    // ARC-COMBAT-2725 (ledger PF15, exe 0x4B2870, 0x4B2210, 0x4B4390, 0x45DA20): the original's stray strike never asks whether the thrower lives, and a death does not end its flights.
+    [TestMethod]
+    public void A_flight_whose_thrower_died_in_the_air_still_strikes_the_critter_it_meets()
+    {
+        var scene = OpenThrowing(hit: true, (_, _, _, _) => true);
+        var (session, host, npc) = (scene.Session, scene.Host, scene.Npc);
+        Assert.IsTrue(host.ThrowItem(npc, scene.Item, HeroCell), host.TraceOf(npc)?.Throw);
+        var shot = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw).Throw!.Shots.Single();
+        var thrower = scene.Combat!.Build(session, npc).Combat?.Target ?? throw new AssertFailedException("the thrower has no combat build");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, thrower, new LifeDamage { HitPoints = 1000 }).Disposition);
+        Assert.IsTrue(session.QueryLife(thrower).View!.Status.IsDead, "the thrower died while its dagger flies");
+        var landed = host.LandShot(npc, shot, Entity(3));
+        Assert.AreEqual((GameSessionDisposition.Changed, true), (landed?.Disposition, landed?.Life is not null), "the dead thrower's flight still strikes (PF15: no life test in the original)");
     }
 
     // ARC-COMBAT-2693: the throw of a grenade at the hero's tile for the first seed whose location roll gives the wanted outcome; the scene it opened.
