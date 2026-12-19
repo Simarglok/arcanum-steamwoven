@@ -526,3 +526,12 @@ the original draws outside the map's own cells is unread, so "ours matches" hold
 ## Open reads (F0)
 
 Not read in the executable yet (from the lights-on-all-maps research, ARC-RES-069, now ledger LT1-LT15): the lighter and darker buffers and their arithmetic (0x4DE900, which stay as the [time and lighting contract](../world/time-lighting-contract.md) reads them); what `OF_DONTLIGHT` (object flag 0x100000, carried by 3,152 sector objects) does in the object renderer; the shadow builder (0x4D9B20) and `art\light\shadowmap.bmp` (0x4DE5D0), read by the slice that draws shadows; whether a light listed twice (A2) is drawn twice; the light ART loading time.
+
+## NPCs the AI walked are lit where they stand (ARC-RENDER-4188)
+
+Owner reports of 2026-12-06 (package 4dbc2cd7e, main map, hour 09): an NPC near the hero looked shaded in open daylight. Cause (code
+reading, the owner's saves were not replayed in a window): the map's cached body colours (`AreaLocalLightView.Bodies`) are sampled at each
+body's T0 cell, and only companions and ground bodies were re-sampled when moved. An NPC the AI walked out of a house kept the colour of
+its indoor-class T0 tile. Fix: `TerrainViewerApp.WalkedNpcLight` re-samples a walked NPC at its present cell with the same body rule
+(`AreaLocalLighting.Body`, tile-class ambient plus the lights at the anchor); it runs only when the view is rebuilt. The stage
+`critter-light` checks it. NOT DONE: a same-view before/after capture from the saves; the rule itself was not re-read in the executable.
