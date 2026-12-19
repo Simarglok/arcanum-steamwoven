@@ -17,7 +17,7 @@ button part is a dome without a ring of its own.
   (`ring_retone.darken_rim`, as the bottom strip's plates of #4226), and the plate's alpha is cut again to one smooth circle (`CUT_RADIUS` master px, an edge one pixel wide): the generated plate's own edge is ragged by 1.3 px. The
   hover and pressed overlays are resampled the same way beside the idle plate and clipped to it.
 * `pressed-rim` (ARC-UI-4404) dims the rim light that the pressed overlays leave on the dome: the original's pressed frame has no lit arc at all (its rim reads 26 luma at the upper left, the idle frame's 166), and the plate plus the overlay
-  read 66. The overlay's alpha in the rim zone is raised by a gain per radius and angle (`PRESSED_SECTORS` sectors, 1 unit bins from `PRESSED_FROM`) that brings the composite's mean luma to the original pressed frame's, never lightening; the idle
+  read 66. The overlay's alpha in the rim zone is raised by a gain per radius and angle (`PRESSED_SECTORS` sectors of 15 degrees, `PRESSED_STEP` unit bins from `PRESSED_FROM`; the 12 by 1 unit bins of #4404 left the plate's narrow ridge 25 % over, #4956) that brings the composite's mean luma to the original pressed frame's, never lightening; the idle
   and hover looks already stand at the original's rim (157 against 166 at the upper left, 79 against 78 at the top, at the original's own sampling) and are not changed.
 * `to-socket` (ARC-UI-4944, option A) moves the nine plate masters so that the visible dome (`centring_check.visible_dome`) stands on the canvas' middle, where the game lays the socket; the plates then come from `plates --cut-wide`.
 * `measure` prints, for each master of the three tabs, the dome (`centring_check.visible_dome`) and the alpha circle, and for the ring the inner brass edge.
@@ -64,8 +64,10 @@ GAP_COLOUR = (6, 4, 2)          # the dark between the opening and the brass: th
 RING_PRE = "hardware.hud_ring"  # the strips' ring before its retone (work/ARC-UI-4226/before-promotion)
 ART = "census/frames/22-char_maint/f0.png"
 PRESSED_FRAME = 1               # census frame of the pressed state (0 idle, 1 pressed, 2 hover)
-PRESSED_FROM, PRESSED_TO = 14.5, 18.5   # units: the radial bins (1 unit wide, centred 15 to 18) of the rim zone the pressed dimming reads
-PRESSED_SECTORS = 12            # angular sectors of 30 degrees, the first centred on the left, turning with the picture's y down
+PRESSED_FROM, PRESSED_TO = 14.5, 19.0   # units: the radial zone the pressed dimming reads (the ring's opening hides it from 18.6)
+PRESSED_GOAL_SCALE = 0.97       # the goal is met 3 % under in the master: the render read +4 to +5 % over the original's 25.1 luma at the upper left (26.4 against 25.2) with the goal as it is (ARC-UI-4956)
+PRESSED_STEP = 0.25             # units: the radial bin (ARC-UI-4956: the 1 unit bins of #4404 matched each bin's mean and left the plate's narrow ridge at 18.0 to 18.5 units 25 % over the original's, 31 against 25 luma)
+PRESSED_SECTORS = 24            # angular sectors of 15 degrees (ARC-UI-4956: 30 degrees put the metric's upper-left and top directions on sector borders), the first centred on the left, turning with the picture's y down
 ORIGINAL_CENTRE = (19.82, 19.76)   # the original's dome centre in its 39 x 39 px frames (the alpha circle's)
 # ARC-UI-4851: the dome's rim light by radius AND angle (the original's is a thin bright ridge at the upper left, a dim one at the top and none at the lower right; the mean by radius of #4488 made it even all round: top sector 84 against 67 luma).
 RIM_POLAR_FROM, RIM_POLAR_STEP, RIM_POLAR_BINS = 16.0, 0.25, 12     # units: 0.25 unit bins from 16.0 to 19.0 about the dome's centre
@@ -306,8 +308,8 @@ def overlay(over: pngio.Image, idle: pngio.Image, plate: pngio.Image) -> pngio.I
 
 
 def rim_table(image: pngio.Image, centre: tuple[float, float], per_unit: float) -> list[list[float]]:
-    """The mean luma of the opaque pixels (alpha 250 and more) by sector (`PRESSED_SECTORS`) and 1 unit radial bin (centred `PRESSED_FROM` + 0.5 up to `PRESSED_TO`) about `centre` px; a bin with no pixel reads -1."""
-    rings = int(round(PRESSED_TO - PRESSED_FROM))
+    """The mean luma of the opaque pixels (alpha 250 and more) by sector (`PRESSED_SECTORS`) and radial bin (`PRESSED_STEP` from `PRESSED_FROM` up to `PRESSED_TO`) about `centre` px; a bin with no pixel reads -1."""
+    rings = int(round((PRESSED_TO - PRESSED_FROM) / PRESSED_STEP))
     sums = [[0.0] * rings for _ in range(PRESSED_SECTORS)]
     counts = [[0] * rings for _ in range(PRESSED_SECTORS)]
     for y in range(image.h):
@@ -320,21 +322,38 @@ def rim_table(image: pngio.Image, centre: tuple[float, float], per_unit: float) 
             if not PRESSED_FROM <= u < PRESSED_TO:
                 continue
             sector = int(((math.degrees(math.atan2(dy, dx)) + 180.0 + 180.0 / PRESSED_SECTORS) % 360.0) // (360.0 / PRESSED_SECTORS))
-            k = int(u - PRESSED_FROM)
+            k = min(rings - 1, int((u - PRESSED_FROM) / PRESSED_STEP))
             sums[sector][k] += (299 * r + 587 * g + 114 * b) / 1000.0
             counts[sector][k] += 1
     return [[sums[s][k] / counts[s][k] if counts[s][k] else -1.0 for k in range(rings)] for s in range(PRESSED_SECTORS)]
 
 
 def original_pressed_table(frames: Path) -> list[list[float]]:
-    """`rim_table` of the original's three pressed frames (39 x 39 px, 1 px a unit), averaged."""
-    tables = [rim_table(pngio.read(frames / folder / f"f{PRESSED_FRAME}.png"), ORIGINAL_CENTRE, 1.0) for folder in FRAMES]
-    return [[(lambda v: sum(v) / len(v) if v else -1.0)([t[s][k] for t in tables if t[s][k] >= 0]) for k in range(len(tables[0][0]))] for s in range(PRESSED_SECTORS)]
+    """The original's three pressed frames (39 x 39 px, 1 px a unit, read bilinear as the game draws them) by sector and radial bin (`PRESSED_STEP`) about `ORIGINAL_CENTRE`, averaged over the three tabs. A bin is sampled on 5 radii by 0.5 degrees;
+    a sample with less than half alpha is left out; a bin with no sample reads -1."""
+    rings = int(round((PRESSED_TO - PRESSED_FROM) / PRESSED_STEP))
+    width = 360.0 / PRESSED_SECTORS
+    tabs = []
+    for folder in FRAMES:
+        image = pngio.read(frames / folder / f"f{PRESSED_FRAME}.png")
+        sums = [[[0.0, 0] for _ in range(rings)] for _ in range(PRESSED_SECTORS)]
+        for k in range(rings):
+            for sub in range(5):
+                radius = PRESSED_FROM + (k + (sub + 0.5) / 5) * PRESSED_STEP
+                for n in range(720):
+                    angle = (n + 0.5) * 0.5 - 180.0
+                    luma, alpha = _bilinear_luma(image, ORIGINAL_CENTRE[0] + radius * math.cos(math.radians(angle)), ORIGINAL_CENTRE[1] + radius * math.sin(math.radians(angle)))
+                    if alpha >= 0.5:
+                        cell = sums[int(((angle + 180.0 + width / 2.0) % 360.0) // width)][k]
+                        cell[0] += luma
+                        cell[1] += 1
+        tabs.append([[cell[0] / cell[1] if cell[1] else -1.0 for cell in row] for row in sums])
+    return [[(lambda v: sum(v) / len(v) if v else -1.0)([t[s][k] for t in tabs if t[s][k] >= 0]) for k in range(rings)] for s in range(PRESSED_SECTORS)]
 
 
 def pressed_rim(overlay_in: pngio.Image, idle: pngio.Image, goal: list[list[float]]) -> pngio.Image:
     """The pressed overlay with more alpha in the rim zone, so that the plate under it plus the overlay read `goal` (`original_pressed_table`) by sector and radius. A gain below 1 per (sector, bin) is the goal over the composite's own mean (sampled the
-    same way, bins of 1 unit), interpolated between bin centres and sectors and fading in over a unit from `PRESSED_FROM`; where the overlay colour is dark the alpha rises to `1 - gain (1 - alpha)` (the general form for any overlay colour is solved
+    same way, bins of `PRESSED_STEP`), interpolated between bin centres and sectors and fading in over a unit from `PRESSED_FROM`; where the overlay colour is dark the alpha rises to `1 - gain (1 - alpha)` (the general form for any overlay colour is solved
     on luma). The overlay never lightens and its colour is kept."""
     per = idle.w / TAB_UNITS
     centre = (idle.w / 2.0, idle.h / 2.0)
@@ -345,7 +364,7 @@ def pressed_rim(overlay_in: pngio.Image, idle: pngio.Image, goal: list[list[floa
             composite.data[i + c] = int(round(overlay_in.data[i + c] * a + idle.data[i + c] * (1 - a)))
     own = rim_table(composite, centre, per)
     rings = len(own[0])
-    gain = [[1.0 if goal[s][k] < 0 or own[s][k] <= 0 else max(0.0, min(1.0, goal[s][k] / own[s][k])) for k in range(rings)] for s in range(PRESSED_SECTORS)]
+    gain = [[1.0 if goal[s][k] < 0 or own[s][k] <= 0 else max(0.0, min(1.0, goal[s][k] * PRESSED_GOAL_SCALE / own[s][k])) for k in range(rings)] for s in range(PRESSED_SECTORS)]
     out = pngio.Image(overlay_in.w, overlay_in.h, bytearray(overlay_in.data), overlay_in.source_alpha)
     width = 360.0 / PRESSED_SECTORS
     for y in range(out.h):
@@ -360,7 +379,7 @@ def pressed_rim(overlay_in: pngio.Image, idle: pngio.Image, goal: list[list[floa
             angle = (math.degrees(math.atan2(dy, dx)) + 180.0) / width    # sector centres at 0, 1, 2 ... (the first is the left)
             s0 = int(math.floor(angle)) % PRESSED_SECTORS
             s1, ts = (s0 + 1) % PRESSED_SECTORS, angle - math.floor(angle)
-            pos = min(max(u - PRESSED_FROM - 0.5, 0.0), rings - 1.0)
+            pos = min(max((u - PRESSED_FROM) / PRESSED_STEP - 0.5, 0.0), rings - 1.0)
             k0 = int(math.floor(pos))
             k1, tk = min(k0 + 1, rings - 1), pos - math.floor(pos)
             g = 0.0
@@ -442,8 +461,8 @@ def concentric(image: pngio.Image) -> pngio.Image:
     return out
 
 
-def polar_target(local: Path, channel: int | None = None, power: float = 0.0) -> list[list[float]]:
-    """The mean luma of the original's three socket rings by radius (`POLAR_STEP` bins from `POLAR_R0`) and angle (`POLAR_SECTORS` sectors, from the left, turning with the picture's y down) about each ring's centre (fitted by its dark gap), art 22 at 3.6 px a unit by the nearest pixel, as the game draws it (its thin lines are as wide as a pixel there)."""
+def polar_target(local: Path, channel: int | None = None, power: float = 0.0, sectors: int = POLAR_SECTORS) -> list[list[float]]:
+    """The mean luma of the original's three socket rings by radius (`POLAR_STEP` bins from `POLAR_R0`) and angle (`sectors`, `POLAR_SECTORS` unless given, from the left, turning with the picture's y down) about each ring's centre (fitted by its dark gap), art 22 at 3.6 px a unit by the nearest pixel, as the game draws it (its thin lines are as wide as a pixel there)."""
     if shutil.which("magick") is None:
         raise TabKitError("ImageMagick `magick` is not installed")
     art = local / ART
@@ -453,7 +472,7 @@ def polar_target(local: Path, channel: int | None = None, power: float = 0.0) ->
         big = Path(tmp) / "art22.png"
         subprocess.run(["magick", str(art), "-filter", "point", "-resize", "2880x1440!", str(big)], check=True)
         strip = pngio.read(big)
-    sums = [[[0.0, 0.0] for _ in range(POLAR_SECTORS)] for _ in range(POLAR_RINGS)]
+    sums = [[[0.0, 0.0] for _ in range(sectors)] for _ in range(POLAR_RINGS)]
     reach = int((POLAR_R0 + POLAR_RINGS * POLAR_STEP) * ring_retone.PER_UNIT) + 2
     for ux, uy in SOCKETS:
         cx, cy = ring_retone.fit_centre(strip, ux * ring_retone.PER_UNIT, uy * ring_retone.PER_UNIT)
@@ -466,7 +485,7 @@ def polar_target(local: Path, channel: int | None = None, power: float = 0.0) ->
                 k = int((u - POLAR_R0) / POLAR_STEP)
                 if 0 <= k < POLAR_RINGS:
                     r, g, b, _ = strip.pixel(x, y)
-                    cell = sums[k][int((math.atan2(dy, dx) + math.pi) / (2 * math.pi) * POLAR_SECTORS) % POLAR_SECTORS]
+                    cell = sums[k][int((math.atan2(dy, dx) + math.pi) / (2 * math.pi) * sectors) % sectors]
                     weight = ring_retone.luma(r, g, b) ** power if power else 1.0
                     cell[0] += (ring_retone.luma(r, g, b) if channel is None else (r, g, b)[channel]) * weight
                     cell[1] += weight
@@ -528,14 +547,18 @@ def angular(image: pngio.Image, target_table: list[list[float]]) -> pngio.Image:
 
 
 ARC_FROM, ARC_FULL = 120.0, 180.0   # luma of the target's bin: below the first the ring keeps its own colour, from the second the white arc's colour is the target's (ARC-UI-4852)
-ARC_WHITEN = 0.5                    # share of the way each colour ratio is moved to 1 (neutral): the table's bins average three sockets whose centres are fitted to a pixel and a jagged one-pixel line, which mixes the brass beside the line into the colour (blue 0.87 of the luma against the render's 0.93); calibrated on the render at 2560 x 1440
+ARC_WHITEN = 0.25                    # share of the way each colour ratio is moved to 1 (neutral): the table's bins average three sockets whose centres are fitted to a pixel and a jagged one-pixel line, which mixes the brass beside the line into the colour (blue 0.87 of the luma against the render's 0.93); calibrated on the render at 2560 x 1440
 COLOUR_POWER = 2.0                  # the colour table of the arc is the mean of the original's pixels weighted by luma squared: the line's own colour, not the brass beside it that the plain mean of a bin mixes in
+ARC_LOW_FROM, ARC_LOW_FULL = 70.0, 100.0   # luma of the target's bin (ARC-UI-4956): the brass top arc (luma 111 in the original, below `ARC_FROM`) takes the target's colour from `ARC_LOW_FULL`, blended in from `ARC_LOW_FROM`; its bins are broad (4 units), so the colour ratio is kept as the table has it (no `ARC_WHITEN`): blue 57 in the original against 72 before
+WHITEN_FULL = 1.0               # the white's weight (0 to 1) at which the whitening is full
+ARC_LOW_SATURATE = 1.1          # the brass's colour ratios are moved this much farther from neutral than the table has them: the table's luma squared weighting of a bin mixes in the white arc's pixels (blue 62 against 57 with 1.0, calibrated on the render)
 ARC_BOOST = 1.0                    # the arc's luma over the target's mean by bin: the table's bins are 0.25 unit by 15 degrees of a jagged one-pixel line, so its mean reads 5 to 10 % under the pixels' own value and the render's scaling takes a little more
 
 
 def chroma(image: pngio.Image, tables: list[list[list[float]]], boost: float = ARC_BOOST) -> pngio.Image:
     """ARC-UI-4852: the white arc's colour and strength. The ring's highlight is orange where the original's is a warm white (240, 208, 140 against 235, 232, 201 in the render) and a tenth dimmer. Where the target's bin is bright (`ARC_FROM` to `ARC_FULL`
     luma) each pixel takes the colour ratio of the target's bin (`tables`: `polar_target` with `channel` 0, 1, 2 and `COLOUR_POWER`) at its own luma times `boost` (blended in over the two limits); elsewhere the ring is untouched."""
+    sectors = len(tables[0][0])    # the colour tables may be finer round the angle than the luma table (`target --colour-sectors`)
     out = pngio.Image(image.w, image.h, bytearray(image.data), image.source_alpha)
     for y in range(image.h):
         for x in range(image.w):
@@ -549,23 +572,27 @@ def chroma(image: pngio.Image, tables: list[list[list[float]]], boost: float = A
             fk = (u - POLAR_R0) / POLAR_STEP - 0.5
             k0 = max(0, min(POLAR_RINGS - 2, int(math.floor(fk))))
             tk = max(0.0, min(1.0, fk - k0))
-            fj = (math.atan2(dy, dx) + math.pi) / (2 * math.pi) * POLAR_SECTORS - 0.5
+            fj = (math.atan2(dy, dx) + math.pi) / (2 * math.pi) * sectors - 0.5
             j0 = int(math.floor(fj))
             tj = fj - j0
             target = []
             for c in range(3):
-                row = [tables[c][k0 + a][(j0 + b) % POLAR_SECTORS] for a in (0, 1) for b in (0, 1)]
+                row = [tables[c][k0 + a][(j0 + b) % sectors] for a in (0, 1) for b in (0, 1)]
                 target.append((row[0] * (1 - tj) + row[1] * tj) * (1 - tk) + (row[2] * (1 - tj) + row[3] * tj) * tk)
             luma = ring_retone.luma(*target)
             w = max(0.0, min(1.0, (luma - ARC_FROM) / (ARC_FULL - ARC_FROM)))
-            if w == 0.0 or luma <= 0:
+            low = max(0.0, min(1.0, (luma - ARC_LOW_FROM) / (ARC_LOW_FULL - ARC_LOW_FROM))) * (1.0 - w)
+            if (w == 0.0 and low == 0.0) or luma <= 0:
                 continue
             own = ring_retone.luma(image.data[i], image.data[i + 1], image.data[i + 2])
             fade = 1.0 if u <= POLAR_FULL else max(0.0, (POLAR_END - u) / (POLAR_END - POLAR_FULL))
+            whiten = min(1.0, w / WHITEN_FULL)    # ARC-UI-4956: the neutral pull grows with the white's weight, so the warm brass beside the white arc keeps its blue
             w *= fade
+            low *= fade
             for c in range(3):
-                want = own * boost * (target[c] / luma + ARC_WHITEN * (1.0 - target[c] / luma))
-                out.data[i + c] = max(0, min(255, int(round(image.data[i + c] * (1 - w) + want * w))))
+                want = own * boost * (target[c] / luma + ARC_WHITEN * whiten * (1.0 - target[c] / luma))
+                want_low = own * (1.0 + (target[c] / luma - 1.0) * ARC_LOW_SATURATE)
+                out.data[i + c] = max(0, min(255, int(round(image.data[i + c] * (1 - w - low) + want * w + want_low * low))))
     return out
 
 
@@ -625,6 +652,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--local-root", type=Path, default=None)
     t.add_argument("--polar-out", type=Path, default=None)
     t.add_argument("--colour-out", type=Path, default=None, help="the polar table of each colour channel (ARC-UI-4852)")
+    t.add_argument("--colour-sectors", type=int, default=POLAR_SECTORS, help="the angular sectors of the colour tables (ARC-UI-4956: 72, 5 degrees, so the brass beside the white arc is not mixed with it)")
     r = sub.add_parser("ring")
     r.add_argument("--pre", type=Path, required=True)
     r.add_argument("--target", type=Path, required=True)
@@ -658,7 +686,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.polar_out:
                 args.polar_out.write_text(json.dumps(polar_target(local)))
             if args.colour_out:
-                args.colour_out.write_text(json.dumps([polar_target(local, c, COLOUR_POWER) for c in range(3)]))
+                args.colour_out.write_text(json.dumps([polar_target(local, c, COLOUR_POWER, args.colour_sectors) for c in range(3)]))
             print(f"SHEET TAB target written {args.out}")
         elif args.command == "ring":
             pngio.write(args.out, ring(pngio.read(args.pre), json.loads(args.target.read_text()), args.factor, args.gap_darken, json.loads(args.polar.read_text()) if args.polar else None, json.loads(args.colour.read_text()) if args.colour else None, args.arc_boost))

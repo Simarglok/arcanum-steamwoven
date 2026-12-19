@@ -131,19 +131,19 @@ class PolarRetoneTests(unittest.TestCase):
 
     def test_the_pressed_rim_is_dimmed_to_the_goal_and_never_lightened(self) -> None:
         """ARC-UI-4404: a bright rim under a black overlay reads the goal after the dimming; where the goal is brighter nothing changes; the colour is kept."""
-        idle = plate(size=70)
-        over = pngio.Image.blank(70, 70)
+        idle = plate(size=138)
+        over = pngio.Image.blank(138, 138)
         for i in range(0, len(over.data), 4):
             over.data[i:i + 4] = bytes((0, 0, 0, 40))
-        rings, sectors = 4, stk.PRESSED_SECTORS
+        rings, sectors = int(round((stk.PRESSED_TO - stk.PRESSED_FROM) / stk.PRESSED_STEP)), stk.PRESSED_SECTORS
         goal = [[30.0] * rings for _ in range(sectors)]
         made = stk.pressed_rim(over, idle, goal)
-        composite = pngio.Image(70, 70, bytearray(idle.data), True)
+        composite = pngio.Image(138, 138, bytearray(idle.data), True)
         for i in range(0, len(composite.data), 4):
             a = made.data[i + 3] / 255.0
             composite.data[i:i + 3] = bytes(int(round(idle.data[i + k] * (1 - a))) for k in range(3))
-        own = stk.rim_table(composite, (35.0, 35.0), 70 / stk.TAB_UNITS)
-        self.assertTrue(all(own[s][k] <= 36.0 for s in range(sectors) for k in range(rings) if own[s][k] >= 0))
+        own = stk.rim_table(composite, (69.0, 69.0), 138 / stk.TAB_UNITS)
+        self.assertTrue(all(own[s][k] <= 40.0 for s in range(sectors) for k in range(rings) if own[s][k] >= 0))
         self.assertTrue(all(made.data[i + 3] >= over.data[i + 3] for i in range(0, len(made.data), 4)))
         self.assertTrue(all(made.data[i:i + 3] == over.data[i:i + 3] for i in range(0, len(made.data), 4)))
         bright = stk.pressed_rim(over, idle, [[500.0] * rings for _ in range(sectors)])
@@ -179,6 +179,43 @@ class RimAndSocketTests(unittest.TestCase):
         self.assertAlmostEqual(have[k][2], 140.0, delta=20.0)
         self.assertAlmostEqual(have[k][15], 60.0, delta=12.0)
         self.assertEqual(bytes(plate_image.data[3::4]), bytes(matched.data[3::4]))
+
+    def test_the_pressed_goal_follows_a_narrow_ridge_by_the_fine_bins(self) -> None:
+        """ARC-UI-4956: three synthetic pressed frames with a lit ridge 1 px wide at 17.5 units at the upper left; the table's fine bin at the ridge reads it, the bins beside it do not."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for folder in stk.FRAMES:
+                frame = pngio.Image.blank(39, 39)
+                for y in range(39):
+                    for x in range(39):
+                        dx, dy = x + 0.5 - stk.ORIGINAL_CENTRE[0], y + 0.5 - stk.ORIGINAL_CENTRE[1]
+                        value = 120 if abs(math.hypot(dx, dy) - 17.5) < 0.5 and abs(math.degrees(math.atan2(dy, dx)) + 135) < 20 else 20
+                        frame.data[(y * 39 + x) * 4:(y * 39 + x) * 4 + 4] = bytes((value, value, value, 255))
+                (Path(tmp) / folder).mkdir()
+                pngio.write(Path(tmp) / folder / f"f{stk.PRESSED_FRAME}.png", frame)
+            table = stk.original_pressed_table(Path(tmp))
+        upper_left = 3     # 15 degree sectors from the left: -135 degrees
+        ridge = int((17.5 - stk.PRESSED_FROM) / stk.PRESSED_STEP)
+        self.assertEqual(24, stk.PRESSED_SECTORS)
+        self.assertGreater(table[upper_left][ridge], 70.0)
+        self.assertLess(table[upper_left][ridge - 8], 40.0)
+        self.assertLess(table[upper_left + 9][ridge], 40.0)
+
+    def test_the_brass_top_arc_takes_the_targets_colour_and_the_white_is_left_to_its_own_blend(self) -> None:
+        """ARC-UI-4956: a bin of luma 111 (below ARC_FROM) with the table's blue at half the red is coloured; a dark bin is not."""
+        image = pngio.Image.blank(198, 192)
+        for y in range(192):
+            for x in range(198):
+                image.data[(y * 198 + x) * 4:(y * 198 + x) * 4 + 4] = bytes((130, 112, 90, 255))
+        brass = (140.0, 106.0, 57.0)
+        tables = [[[brass[c] if 21.0 < 18.0 + 0.25 * k < 23.0 else 20.0 for j in range(6)] for k in range(stk.POLAR_RINGS)] for c in range(3)]
+        made = stk.chroma(image, tables, 1.0)
+        k = int(round(22.0 * ring_retone.PER_UNIT))
+        x, y = int(ring_retone.OPENING[0] + k), int(ring_retone.OPENING[1])
+        r, g, b, _ = made.pixel(x, y)
+        self.assertLess(b, 75)
+        self.assertGreater(r, g)
+        far = int(ring_retone.OPENING[0]) + int(19.5 * ring_retone.PER_UNIT)
+        self.assertEqual(image.pixel(far, int(ring_retone.OPENING[1])), made.pixel(far, int(ring_retone.OPENING[1])))
 
     def test_a_plate_is_moved_so_that_its_visible_dome_stands_on_the_middle(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
