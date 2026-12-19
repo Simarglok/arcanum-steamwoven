@@ -23,7 +23,7 @@ public partial class ViewerToolsApp
         var wasEnabled = driver.Enabled;
         var capture = OS.GetEnvironment("ARC_WALKED_TINT_CAPTURE");
         var hudWas = _hud is not null && _hud.Visible;
-        var advanced = 0;
+        var advanced = 0; // hours the ambient clock moved to reach daylight
         try
         {
             driver.Enabled = true;
@@ -121,7 +121,7 @@ public partial class ViewerToolsApp
         finally
         {
             if (_hud is not null) _hud.Visible = hudWas;
-            if (advanced is > 0 and < 24) { driver.AdvanceHours(24 - advanced, AmbientSector()); LogAreaEvents(driver); }
+            // The ambient clock is not put back: there is no direct setter, and advancing the rest of the day would fire a day of hour events. The stage leaves it up to 23 hours ahead (as critter-light does), so it runs last in its stage.
             driver.Enabled = wasEnabled; PushAreaAmbient();
             _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
             _worldFitView = false; _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); PublishWorldSelection();
