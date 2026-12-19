@@ -502,7 +502,7 @@ control B (ambient on, stationary lights removed) and AFTER (ambient on, lights 
 - Control A reproduces BEFORE: bright floor, grey stone beyond the walls, the same speckle at the shaft supports. So the
   report's picture is the unlit picture.
 - Control B is black except the sprites' own edges: the outdoor ambient (0,0,0) leaves every tile black, floor included;
-  the indoor floor colour (74,80,98) applies to a single sector's indoor tiles, none of them in this view.
+  the indoor floor colour (74,80,98) applies only to the indoor-class tiles (one sector's floor), and the floor here is black, so it is outdoor class.
 - AFTER shows the pools of the three lanterns that fall in the frame (BEFORE shows a fourth at its left edge, just outside
   our frame) on floor, rock faces and objects, and pure black elsewhere, rock beyond the walls included. The dim floor in
   AFTER is therefore light, not the indoor colour.
