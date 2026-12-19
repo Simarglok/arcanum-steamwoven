@@ -495,17 +495,18 @@ showed its source pixels, which is the grey rock and the day-bright floor of the
 listed this map as drawn unlit for sectors without the metadata section.
 
 Current picture, same view as the owner's report (hero at cell (95,119), hour 09, window 2560 wide, camera set so the report's
-lanterns and mine-cart row fall on the same pixels, within about 60 px; `./arcanum smoke map bessietoonesmine-fixed --stages
+lanterns and mine-cart row fall on the same pixels, within about 30 px horizontally and 70 px vertically; `./arcanum smoke map bessietoonesmine-fixed --stages
 relight` in the shots mode with a temporary camera and window-size hook that is not committed). Four frames, in the local
-archive under `ARC-RENDER-4189/final/composite2.png`: BEFORE (the report), control A (ambient switched off, today's code),
+archive under `ARC-RENDER-4189/final/composite3.png`: BEFORE (the report), control A (ambient switched off, today's code),
 control B (ambient on, stationary lights removed) and AFTER (ambient on, lights on).
 - Control A reproduces BEFORE: bright floor, grey stone beyond the walls, the same speckle at the shaft supports. So the
   report's picture is the unlit picture.
-- Control B is black except the sprites' own edges: the outdoor ambient (0,0,0) leaves every tile black, floor included;
-  the indoor floor colour (74,80,98) applies only to the indoor-class tiles (one sector's floor), and the floor here is black, so it is outdoor class.
+- Control B shows only the indoor-class floor strip, dim and uniform (patch mean about 13 of 255, no fall-off; its colour
+  ratios against control A match the indoor colour (74,80,98)); walls, rock faces, figures and objects are black, as the outdoor
+  ambient (0,0,0) predicts. So the walkable floor in this view is indoor class and takes the indoor ambient.
 - AFTER shows the pools of the three lanterns that fall in the frame (BEFORE shows a fourth at its left edge, just outside
-  our frame) on floor, rock faces and objects, and pure black elsewhere, rock beyond the walls included. The dim floor in
-  AFTER is therefore light, not the indoor colour.
+  our frame) on floor, rock faces and objects, and pure black elsewhere, rock beyond the walls included. The floor in AFTER is
+  the indoor ambient plus the lantern light; walls, rock and objects get light only from the lanterns.
 
 The grain-like speckle round the shaft supports (the dust-like dots at the right of the frame) is in all four frames,
 BEFORE and control A included, so it is neither lighting nor this task's picture: it is the shaft sprites' own dithered
