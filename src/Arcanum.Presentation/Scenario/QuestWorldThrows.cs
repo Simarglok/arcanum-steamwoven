@@ -98,7 +98,7 @@ public sealed partial class QuestWorld
         Note(new("hero-throw", item, $"{tile.X},{tile.Y} {thrown.Refusal} {thrown.Result?.Disposition} {thrown.Result?.Failure}"));
         if (thrown.Result is not { Disposition: GameSessionDisposition.Changed, Failure: GameSessionFailure.None, AmmunitionShort: false, ScriptDeclined: false }) return false;
         Flights.LaunchHeroThrow(ask, thrown, (uint?)LentMissileArt, true, weapon);
-        Flights.ResolveHeroThrow(ask, thrown);
+        Flights.ResolveHeroThrow(ask, thrown, weapon);
         return true;
     }
 

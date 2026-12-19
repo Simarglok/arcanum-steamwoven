@@ -37,6 +37,8 @@ public sealed class AreaProjectile
     public required ProjectileShot State { get; set; }
     /// <summary>ARC-COMBAT-017: the thrown item the projectile carries, which lands where it ends; null for a weapon kept in the hand.</summary>
     public SessionThrownShot? Thrown { get; init; }
+    /// <summary>ARC-RENDER-2013 (ledger RH8): the context's weapon of the hero's shot, fixed at the shot (the original's projectile field 0x50): the prototype number of the launcher, or of the thrown item when it is a weapon object, null for none. A null record (a flight restored from a save, which does not keep it) reads the wielded weapon at the strike.</summary>
+    public ValueTuple<int?>? Weapon { get; init; }
     /// <summary>ARC-COMBAT-018: a missed throw's scatter cleared its target: it flies free to its scattered tile and ends leaving it.</summary>
     public bool Targetless { get; init; }
     /// <summary>ARC-COMBAT-019: a boomerang's projectile, which turns back to the hero at its first end (flag 0x1000).</summary>
