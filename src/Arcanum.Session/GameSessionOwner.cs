@@ -2857,7 +2857,8 @@ public sealed partial class GameSessionOwner : IDisposable
         string? lastBodyArt = null;
         foreach (var npc in saved.NpcBodyArt)
         {
-            if (!SessionEventKinds.RestockHolder(npc) || lastBodyArt is not null && string.CompareOrdinal(lastBodyArt, npc) >= 0) return GameSessionFailure.InvalidSnapshot;
+            // The session marks only an NPC it holds a worn record for (the record can be empty), so a mark without one is no save of this session.
+            if (!SessionEventKinds.RestockHolder(npc) || !inventory.NpcWorn.ContainsKey(npc) || lastBodyArt is not null && string.CompareOrdinal(lastBodyArt, npc) >= 0) return GameSessionFailure.InvalidSnapshot;
             lastBodyArt = npc;
             inventory.NpcBodyArt.Add(npc);
         }

@@ -298,7 +298,7 @@ public sealed class SessionInventoryState
     /// <summary>ARC-SCRIPT-2594 (schema 105, ledger IV8): the tile of each item the session put on the ground and a pickup took up again, by entity in ordinal order (its location field in the original).</summary>
     public IReadOnlyList<SessionItemDrop> LastDrops { get; init; } = [];
 
-    /// <summary>ARC-RENDER-4176 (schema 109, ledger BA1, BA2, BA10): the NPCs whose body-armour slot the session changed (a record gave it another item than it held), by entity in ordinal
+    /// <summary>ARC-RENDER-4176 (schema 110, ledger BA1, BA2, BA10): the NPCs whose body-armour slot the session changed (a record gave it another item than it held), by entity in ordinal
     /// order: the wield hooks wrote their body art then, so it stays what the worn item (or none) gives even once the slot holds again what the map data lists. An older save holds none.</summary>
     public IReadOnlyList<string> NpcBodyArt { get; init; } = [];
 

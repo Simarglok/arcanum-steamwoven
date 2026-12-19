@@ -22,6 +22,7 @@ public sealed class AreaBodyArmorArtDisagreementCensusTests
         int maps = 0, npcs = 0, agree = 0, noHolder = 0, unreadUse = 0, refused = 0;
         int armourDisagree = 0, bareDisagree = 0;
         var ids = new List<string>();
+        var sample = "";
         foreach (var map in WorldCatalog.Open(stack).Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
             Arcanum.Data.Area.AreaSnapshot snapshot;
@@ -51,9 +52,11 @@ public sealed class AreaBodyArmorArtDisagreementCensusTests
                 if (ArmorPart(hooks.Value) == ArmorPart(stored)) { agree++; continue; }
                 if (listed) armourDisagree++; else bareDisagree++;
                 ids.Add($"{map.Name}#{row.Key.SourceIndex}");
+                if (ids.Count == 1) sample = $"{map.Name}#{row.Key.SourceIndex} stored=0x{stored:X8} base=0x{baseArt:X8}";
             }
         }
         Console.WriteLine($"ARC-RENDER-4176 maps={maps} npc rows={npcs} (no holder {noHolder}, unread use art {unreadUse}, hooks refuse part {refused}): agree {agree}, disagree with listed armour {armourDisagree}, disagree bare {bareDisagree}");
+        Console.WriteLine("ARC-RENDER-4176 first row: " + sample);
         Console.WriteLine("ARC-RENDER-4176 rows: " + string.Join(", ", ids));
         // First observation 2026-12-19 (installed 1.0.7.4 data): 80 maps, 2236 NPC rows; 53 with an armour part and no body armour listed, none with a listed armour whose part differs.
         Assert.AreEqual((80, 2236, 0, 1), (maps, npcs, unreadUse, refused), "the installed data's NPC rows changed");

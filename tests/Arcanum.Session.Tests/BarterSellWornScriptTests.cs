@@ -62,6 +62,32 @@ public sealed class BarterSellWornScriptTests
         CollectionAssert.AreEqual(new[] { (EquipmentSlot.Ring1, "kit:3") }, owner.QueryNpcWorn(Merchant)!.Worn.Select(worn => (worn.Slot, worn.Item)).ToArray());
     }
 
+    // ARC-RENDER-4176: a sale onto the body-armour slot notes the merchant (its body art is the hooks' result then); a ring, or a sale that is refused, notes nothing.
+    [TestMethod]
+    public void A_sold_body_armour_notes_the_merchants_body_art_and_a_ring_or_a_refused_sale_does_not()
+    {
+        using var owner = Open();
+        var torso = new SessionWearableItem(Kit[2].Kind, [], false, new() { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, AcAdjustment = 1 } });
+        var refused = owner.BarterSellWorn(owner.Version, Merchant, "kit:3", EquipmentSlot.Armor, torso, 0, default, _ => SessionInsertVerdict.TooHeavy);
+        Assert.AreEqual(GameSessionFailure.InsertRefused, refused.Failure);
+        Assert.AreEqual(0, owner.Capture().Inventory.NpcBodyArt.Count, "a refused sale leaves no note");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.BarterSellWorn(owner.Version, Merchant, "kit:3", EquipmentSlot.Ring1, Ring(), 0, default, Accept).Disposition);
+        Assert.AreEqual(0, owner.Capture().Inventory.NpcBodyArt.Count, "a ring is no body armour");
+    }
+
+    [TestMethod]
+    public void A_sold_body_armour_is_noted_and_the_note_is_saved()
+    {
+        using var owner = Open();
+        var torso = new SessionWearableItem(Kit[2].Kind, [], false, new() { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, AcAdjustment = 1 } });
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.BarterSellWorn(owner.Version, Merchant, "kit:3", EquipmentSlot.Armor, torso, 0, default, Accept).Disposition);
+        CollectionAssert.AreEqual(new[] { Merchant }, owner.Capture().Inventory.NpcBodyArt.ToArray());
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        StringAssert.Contains(text, "\"npcBodyArt\":[\"" + Merchant + "\"]");
+        using var restored = Restore(Decode(text));
+        CollectionAssert.AreEqual(new[] { Merchant }, restored.Capture().Inventory.NpcBodyArt.ToArray());
+    }
+
     [TestMethod]
     public void Wield_on_and_insert_item_run_for_the_merchant_in_that_order_and_the_insert_run_is_reported()
     {

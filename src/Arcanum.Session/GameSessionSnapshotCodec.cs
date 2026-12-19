@@ -683,7 +683,7 @@ public static partial class GameSessionSnapshotCodec
                 w.WriteEndObject();
             }
             w.WriteEndArray();
-            // ARC-RENDER-4176 (schema 109): the NPCs whose body-armour slot the session changed, in ordinal order.
+            // ARC-RENDER-4176 (schema 110): the NPCs whose body-armour slot the session changed, in ordinal order.
             w.WriteStartArray("npcBodyArt");
             foreach (var npc in snapshot.Inventory.NpcBodyArt) w.WriteStringValue(npc);
             w.WriteEndArray();

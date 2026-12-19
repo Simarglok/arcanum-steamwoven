@@ -200,6 +200,19 @@ public sealed class NpcWearStateTests
         CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helmet"), (EquipmentSlot.Ring1, "ring") }, Worn(owner));
     }
 
+    // ARC-RENDER-4176: a wield that puts nothing in the body-armour slot runs no hook for it: the NPC is dressed (a record) but not noted.
+    [TestMethod]
+    public void A_wield_that_leaves_the_body_armour_slot_alone_notes_no_body_art()
+    {
+        using var owner = Owner();
+        var world = new World();
+        world.Sets[GuardSource] = new(SessionRestockSetStatus.Read, new(0, 0, [new(100, 3)]));
+        Assert.AreEqual(GameSessionFailure.None, Fire(owner, world).Regenerations.Single().Wield!.Failure);
+        Assert.IsTrue(Worn(owner).Any(worn => worn.Item1 == EquipmentSlot.Weapon), "the bow is wielded");
+        Assert.AreEqual(0, owner.Capture().Inventory.NpcBodyArt.Count);
+        Assert.IsNull(owner.QueryNpcBodyArmorChange("guard"), "the map art stands");
+    }
+
     [TestMethod]
     public void The_heros_take_and_the_crafters_components_see_the_worn_view()
     {
@@ -288,6 +301,8 @@ public sealed class NpcWearStateTests
         var older = text.Replace("\"schemaVersion\":110", "\"schemaVersion\":109", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[\"guard\"]", "", StringComparison.Ordinal);
         Assert.AreEqual(0, Decode(older).Inventory.NpcBodyArt.Count);
         Assert.AreEqual(text.Replace(",\"npcBodyArt\":[\"guard\"]", ",\"npcBodyArt\":[]", StringComparison.Ordinal), GameSessionSnapshotCodec.Encode(Decode(older)));
+        // A mark of an NPC the session holds no worn record for is no save of this session: refused.
+        Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(text.Replace("[\"guard\"]}", "[\"chest\"]}", StringComparison.Ordinal)), RestoreOptions()).Failure);
         // Marks repeated or naming no holder are refused.
         Assert.AreEqual(SnapshotDecodeFailure.NotCanonical, GameSessionSnapshotCodec.TryDecode(text.Replace("[\"guard\"]", "[\"guard\",\"guard\"]", StringComparison.Ordinal)).Failure);
         Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(text.Replace("[\"guard\"]}", "[\"made:7\"]}", StringComparison.Ordinal)), RestoreOptions()).Failure);

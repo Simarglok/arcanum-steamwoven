@@ -166,7 +166,9 @@ public sealed class AreaNpcSessionWearTests
         public RestockHolder? RestockFacts(SessionMapId map, string entity) => entity == Entity(0) ? new(RestockHolderKind.Npc, Source, false, false, 0, false) : null;
         public string? RestockMerchant(SessionMapId map, string container) => null;
         public bool Persistent(SessionMapId map, string item) => false;
-        public SessionRestockSet RestockSet(int source) => new(SessionRestockSetStatus.Read, new(0, 0, [new(100, 1)]));
+        // ARC-RENDER-4176: Cleared = the set is unreachable, so the regeneration clears what the NPC wore and generates nothing.
+        public bool Cleared { get; init; }
+        public SessionRestockSet RestockSet(int source) => Cleared ? new(SessionRestockSetStatus.Unreachable, null) : new(SessionRestockSetStatus.Read, new(0, 0, [new(100, 1)]));
         public SessionRestockItem? RestockItem(int basicPrototype) => basicPrototype == 1 ? new(ArmourKind) : null;
         public SessionItemKind RestockPileKind => Pile;
         public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => _ => SessionInsertVerdict.Accepted;
@@ -336,6 +338,51 @@ public sealed class AreaNpcSessionWearTests
         var (_, again) = Host(null);
         Assert.AreEqual(GameSessionFailure.None, again.Attach(restored));
         Assert.AreEqual(bare, AreaNpcWornArt.Changed(row, follower, restored, Use), "derived again after a load");
+    }
+
+    // ARC-RENDER-4176 (BA1, BA2, BA10): an NPC whose data lists no body armour and whose stored art shows an armour part (the 53 installed rows) is dressed with a body armour and then cleared bare again: the slot
+    // equals the data's (none) once more, yet the hooks wrote the bare art, which stays, also after a save and load. ARC_WORN_ART_STORED=0x... gives the stored art of an installed row for the graphics report;
+    // the line it prints holds the two art ids the composite draws (the map art that stands without the note, the hooks' art with it).
+    [TestMethod]
+    public void A_worn_and_removed_body_armour_leaves_the_hooks_art_not_the_map_art()
+    {
+        var stored = Environment.GetEnvironmentVariable("ARC_WORN_ART_STORED") is { Length: > 0 } text ? Convert.ToUInt32(text.Replace("0x", "", StringComparison.OrdinalIgnoreCase), 16) : (2u << 28) | (3u << 20);
+        var prototypes = new Dictionary<int, CombatFields> { [TorchPrototype] = CombatFieldReader.Read(Item(9, 0, spell: 171)).Fields!, [8114] = CombatFieldReader.Read(Armour(9)).Fields! };
+        var row = Npc(0);
+        row = row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == 0 ? f with { Number = stored } : f)] };
+        using var session = ConversationSessionFixture.Create();
+        var (host, inventory) = Host(number => prototypes.GetValueOrDefault(number), armour: false);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        var guard = Entity(0);
+        uint? Use(string item) => (6u << 28) | (2u << 6);
+        Assert.IsNull(session.QueryNpcBodyArmorChange(guard), "the data lists no body armour and nothing changed");
+
+        void Regenerate(ISessionRestockWorld world)
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleRestock(session.Version, guard, hasSource: true).Disposition);
+            Assert.AreEqual(ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, RestockRules.MaxDelayMs).Disposition);
+            Assert.AreEqual(GameSessionFailure.None, session.ProcessEvents(world).Restocks.Single().Regenerations.Single().Wield!.Failure);
+        }
+        Regenerate(new ArmourWorld());
+        Assert.AreEqual(EquipmentSlot.Armor, session.QueryNpcWorn(guard)!.Worn.Single().Slot, "the NPC wears the made armour");
+        Regenerate(new ArmourWorld { Cleared = true });
+        Assert.AreEqual(0, session.QueryNpcWorn(guard)!.Worn.Count, "the clear took it off: the slot holds what the data lists again (none)");
+
+        var change = session.QueryNpcBodyArmorChange(guard);
+        var art = AreaNpcWornArt.Changed(row, guard, session, Use);
+        Console.WriteLine($"ARC-RENDER-4176 worn-art stored=0x{stored:X8} change={(change is null ? "none" : "item " + (change.Item ?? "bare"))} art={(art is { } a ? $"0x{a:X8}" : "none")}");
+        Assert.IsNotNull(change, "the hooks ran: the slot's change is derived although it equals the data's");
+        Assert.IsNull(change.Item);
+        Assert.AreEqual(BodyArmorArtRules.WornArt(stored, stored, null)!.Value, art);
+        Assert.AreNotEqual(stored, art, "the art is no longer the map art");
+
+        var decoded = GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(session.Capture()));
+        var snapshot = decoded.Snapshot!;
+        using var restored = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner!;
+        var (_, again) = Host(null, armour: false);
+        Assert.AreEqual(GameSessionFailure.None, again.Attach(restored));
+        Assert.IsNull(restored.QueryNpcBodyArmorChange(guard)!.Item, "the loaded session still derives the change although the slot equals the data's");
+        Assert.AreEqual(art, AreaNpcWornArt.Changed(row, guard, restored, Use), "derived again after a load");
     }
 
     // ARC-SCRIPT-2351 (AR8): get armor of an NPC the session never dressed whose map-data body armour was taken off since. The removal's wield-off hook sets the art's armour part to 0 (AR2), so the stored part no longer stands;
