@@ -976,12 +976,15 @@ public partial class TerrainViewerApp
     private protected IReadOnlyList<AreaDrawCommand>? AreaMovingCommands()
     {
         var companions = AreaCompanionCommands();
+        // ARC-RENDER-4181: a knocked-out companion's fallen body (posed at its live cell) wins over its standing command; the walked NPCs below keep theirs.
+        if (companions is { Count: > 0 } && _fallenBodies.Count > 0 && FallenOf(companions) is { } standing) companions = standing;
         // ARC-WORLD-092: the NPCs the AI walked, after the companions (a fallen body where it stands).
         if (AiMoverCommands() is { Count: > 0 } walked)
             companions = [.. companions ?? [], .. walked.Where(c => companions?.Any(o => o.Identity == c.Identity) != true)];
         if ((_fallenBodies.Count == 0 && _portalBodies.Count == 0 && _groundBodies.Count == 0 && _projectileBodies.Count == 0 && _eyeCandyBodies.Count == 0
             && _spellMissileBodies.Count == 0 && _sceneryBodies.Count == 0 && _traitBodies.Count == 0 && _wornBodies.Count == 0)
             || _readyArea is null || _areaOverlay?.Area != _readyArea) return companions;
+        // ARC-RENDER-4181: a knocked-out companion's fallen body wins over its standing command.
         var moving = companions?.ToList() ?? [];
         var taken = moving.Select(c => c.Identity).ToHashSet();
         moving.AddRange(_fallenBodies.Values.Where(c => !taken.Contains(c.Identity)));
@@ -1006,6 +1009,18 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-018: spell missiles in flight.
         moving.AddRange(_spellMissileBodies.Values);
         return moving;
+    }
+
+    /// <summary>ARC-RENDER-4181: the commands without those of the bodies drawn fallen (null when none is dropped).</summary>
+    private List<AreaDrawCommand>? FallenOf(IReadOnlyList<AreaDrawCommand> commands)
+    {
+        List<AreaDrawCommand>? kept = null;
+        for (var i = 0; i < commands.Count; i++)
+        {
+            if (commands[i].Identity is { } id && _fallenBodies.ContainsKey(id)) { kept ??= [.. commands.Take(i)]; continue; }
+            kept?.Add(commands[i]);
+        }
+        return kept;
     }
 
     /// <summary>The NPCs of the shown map the session killed or knocked out are drawn fallen: the dying animation the kill chose (the
@@ -1037,8 +1052,11 @@ public partial class TerrainViewerApp
         var holders = map0.Seed.Holders.Select(h => (Map: map0, Holder: h)).Concat(CreatedCritterMaps().SelectMany(m => m.Seed.Holders.Select(h => (Map: m, Holder: h)))).ToArray();
         // ARC-RENDER-4167: first the bodies redressed for what their NPCs wear now, which the fallen poses are read from.
         SyncWornBodies(area, session, holders);
-        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
+        var grouped = _areaCompanions?.Companions.Select(c => c.Entity).ToHashSet() ?? [];
+        var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => !grouped.Contains(h.Holder.Entity)).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
             // ARC-SCRIPT-4864: the dead or knocked-out NPCs of another main-map window stand here with a body of their home map's data (the shown scene has none): the fallen pose is drawn at the cell they were recorded on.
+            // ARC-RENDER-4181: a companion the group still holds (knocked out) lies at the cell it stands on, in the body it is drawn with now, not at its T0 cell.
+            .Concat(GroupFallenCompanions().Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)))
             .Concat(FallenVisitors(area, session, map0).Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)));
         foreach (var (runtimeMap, entity, row, dead, visitor) in poses)
         {
@@ -1077,6 +1095,20 @@ public partial class TerrainViewerApp
         _lyingFramesDrawn = LyingFramesStamp(now);
         _fallenStamp = (area, session, session.Version.Revision, _lyingFramesDrawn);
         _fallenBodies = fallen;
+    }
+
+    /// <summary>ARC-RENDER-4181: the companions of the shown group with their current body command (live cell, worn art): a knocked-out one is posed from it, so its fallen body wins over its standing command.</summary>
+    private IEnumerable<FallenVisitor> GroupFallenCompanions()
+    {
+        if (_areaCompanions is not { } group || group.Companions.Count == 0) yield break;
+        var live = new Dictionary<AreaObjectKey, AreaDrawCommand>();
+        foreach (var command in group.Commands()) if (command.Identity is { } id) live.TryAdd(id, command);
+        foreach (var companion in group.Companions)
+        {
+            if (!live.TryGetValue(companion.Key, out var listed) || !companion.Template.Visuals.TryGetValue(listed.Visual, out var templated)) continue;
+            var (command, visual) = DressedCompanion(companion, listed, templated) ?? (listed, templated);
+            yield return new(companion.Entity, companion.Template, command, visual);
+        }
     }
 
     /// <summary>ARC-SCRIPT-4864: a dead or knocked-out NPC of another main-map window standing here with a body of its home map's data: its template, and its stand body at the cell the session recorded it on.</summary>

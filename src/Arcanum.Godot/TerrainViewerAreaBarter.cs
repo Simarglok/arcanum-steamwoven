@@ -419,10 +419,11 @@ public partial class TerrainViewerApp
     /// mode 1 among its modes), which first describes the item for the window's holder, the PC (0x57CCF0: the item's examine script, then the item
     /// window in the message mode, <see cref="DescribeItem"/>), and only then, in mode 1, makes the quote; an examine that answers skip default leaves
     /// no description and the quote is made all the same.</summary>
-    private void BarterPointerStill(string? item)
+    private protected void BarterPointerStill(string? item)
     {
         if (!BarterOpen || _barterPanel?.View is not { } view || item is null) return;
-        if (_areaSession is { } session && InterfaceBarsOn)
+        if (_barterInShop) ShopDescribeItem(item);
+        else if (_areaSession is { } session && InterfaceBarsOn)
         {
             // The viewer hides the bars while the window is open (PROJECT: its message window is not there), so the examine script runs and the window
             // is drawn only when the bars show (known gap: the bars are normally hidden under the barter window, so only the script runs); the script's effects
