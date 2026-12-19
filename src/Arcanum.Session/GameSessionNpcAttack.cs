@@ -688,11 +688,19 @@ public sealed partial class GameSessionOwner
         // ARC-MAGIC-056 (MA-9): the speed change of Tempus Fugit, from the spell flags held now.
         npc = npc.WithSpeedShift(TempusFugitShiftOf(npc.Entity, npc.DataSpellFlags));
         // ARC-WORLD-3975 (AQ3, AQ5): the aptitude adjustment of the sector it stands in.
-        npc = npc.WithSectorAptitude(NpcSectorAptitude?.Invoke(npc.Entity) ?? 0);
+        npc = WithNpcSector(npc);
         // No session list and no host rules for the loaded one: its entries have no changes, nothing to apply (the common case, kept cheap).
         if (!_effects.Critters.ContainsKey(npc.Entity) && NpcEffectRules is null) return npc;
         if (QueryNpcEffects(npc.Target) is not { Entries.Count: > 0 } view) return npc;
         return npc.WithEffects(view.Entries, view.Definitions.ToDictionary(definition => definition.Number));
+    }
+
+    /// <summary>ARC-WORLD-3975 (AQ3, AQ5): the NPC with the aptitude adjustment of the sector it stands in now (<see cref="NpcSectorAptitude"/>), and no other effect: for the readers that score it without its effect list (the best-items chooser, ARC-WORLD-103).</summary>
+    public SessionCritterCombat WithNpcSector(SessionCritterCombat npc)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(npc);
+        return npc.WithSectorAptitude(NpcSectorAptitude?.Invoke(npc.Entity) ?? 0);
     }
 
     /// <summary>

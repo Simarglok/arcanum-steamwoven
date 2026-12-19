@@ -61,4 +61,14 @@ public sealed class NpcSectorAptitudeTests
         Assert.AreEqual(Math.Clamp(Aptitude(plain) + 9, EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude),
             adjusted.Chooser(LifeState.Unharmed).MagickTechAptitude);
     }
+
+    [TestMethod]
+    public void The_sector_alone_reaches_a_raw_build_without_its_effect_list()
+    {
+        using var owner = Owner();
+        var raw = SessionCritterCombat.From(Here, AttackStateTests.Npc(stats: AttackStateTests.Stats(dexterity: 15, constitution: 3))).Combat!;
+        var plain = Aptitude(raw);
+        owner.NpcSectorAptitude = _ => 6;
+        Assert.AreEqual(plain + 6, Aptitude(owner.WithNpcSector(raw)));
+    }
 }
