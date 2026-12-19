@@ -125,7 +125,7 @@ public sealed class NpcBoomerangStateTests
         var at = text.IndexOf("\"npcArrows\"", StringComparison.Ordinal);
         var mark = text.IndexOf(marks, at, StringComparison.Ordinal);
         Assert.IsTrue(mark > 0);
-        var old = text.Remove(mark, marks.Length).Replace("\"schemaVersion\":108", "\"schemaVersion\":107", StringComparison.Ordinal);
+        var old = text.Remove(mark, marks.Length).Replace("\"schemaVersion\":109", "\"schemaVersion\":107", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal);
 
         var capture = Decode(old);
 

@@ -51,6 +51,8 @@ public static partial class GameSessionSnapshotCodec
                 AddField(row, at, "returning", false);
             }
         },
+        // ARC-RENDER-4176 (schema 109): the NPCs whose body art the wield hooks wrote; an older save holds none (it kept no history of the slot, the map art stood).
+        [108] = root => AddField(Section(root, "inventory"), "$.inventory", "npcBodyArt", new JsonArray()),
     };
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from

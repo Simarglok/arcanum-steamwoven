@@ -101,7 +101,24 @@ public sealed partial class GameSessionOwner
             now = worn.TryGetValue(EquipmentSlot.Armor, out var item) && (_inventory.NpcOf(item) == npc || SeedListing(npc, item) is not null) ? item : null;
         else now = data is not null && !_inventory.Taken.Contains(data) && DroppedCell(map, seed, data) is null ? data : null;
         if (now is not null && _durability.Records.TryGetValue(now, out var condition) && condition.Broken) now = null;
-        return string.Equals(data, now, StringComparison.Ordinal) ? null : new(now);
+        // ARC-RENDER-4176: a slot a record changed once stays what the hooks wrote, so the art is derived even where it now holds the map data's item again (or none in both).
+        return string.Equals(data, now, StringComparison.Ordinal) && !_inventory.NpcBodyArt.Contains(npc) ? null : new(now);
+    }
+
+    /// <summary>
+    /// ARC-RENDER-4176 (ledger BA1, BA10): writes the NPC's worn record and notes the NPC when the record puts another item (or none) in its body-armour slot than the slot held before
+    /// (the record's, else the map data's): the wield hooks then rewrote its body art, which no later restore of the data's slot undoes. A record that keeps the slot as it was runs no hook for it.
+    /// </summary>
+    private void SetNpcWorn(string npc, SortedDictionary<EquipmentSlot, string> record)
+    {
+        string? before = null;
+        if (_inventory.NpcWorn.TryGetValue(npc, out var old)) old.TryGetValue(EquipmentSlot.Armor, out before);
+        else if (NpcHolderSeed(npc, out _, out var seed, out var row))
+            foreach (var entity in row.Items)
+                if (seed.Items[entity].Facts.InventoryLocation == (int)EquipmentSlot.Armor) { before = entity; break; }
+        record.TryGetValue(EquipmentSlot.Armor, out var after);
+        if (!string.Equals(before, after, StringComparison.Ordinal) && _inventory.NpcBodyArt.Count < SessionInventoryState.MaxNpcWorn) _inventory.NpcBodyArt.Add(npc);
+        _inventory.NpcWorn[npc] = record;
     }
 
     // ARC-WORLD-103: whether an item of the NPC's list is worn, as the session's lists show it (a dressed NPC's record, else the map data).
@@ -126,7 +143,7 @@ public sealed partial class GameSessionOwner
         }
         var planned = PlanNpcWield(world, map, seed, npc, Enum.GetValues<EquipmentSlot>());
         if (planned.Failure != GameSessionFailure.None) return new(planned.Failure, []);
-        _inventory.NpcWorn[npc] = planned.Record!;
+        SetNpcWorn(npc, planned.Record!);
         foreach (var worn in planned.Record!.Values) _inventory.ForgetSlot(worn);
         return new(GameSessionFailure.None, planned.Steps);
     }
@@ -159,7 +176,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectBest(GameSessionFailure.RevisionExhausted);
         // A first record for an NPC the session never dressed counts against the saved budget (a save holds at most MaxNpcWorn, as the restock's wield checks).
         if (!_inventory.NpcWorn.ContainsKey(npc) && _inventory.NpcWorn.Count >= SessionInventoryState.MaxNpcWorn) return RejectBest(GameSessionFailure.BudgetExceeded);
-        _inventory.NpcWorn[npc] = planned.Record!;
+        SetNpcWorn(npc, planned.Record!);
         foreach (var worn in planned.Record!.Values) _inventory.ForgetSlot(worn);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, planned.Steps, Version);
