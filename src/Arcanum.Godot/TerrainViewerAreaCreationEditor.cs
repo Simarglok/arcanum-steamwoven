@@ -47,6 +47,7 @@ public partial class TerrainViewerApp
             // ARC-UI-147: only with the strips and buttons it shares with the shop (an editor whose strips did not read keeps the diagnostic panel).
             if (CharacterEditorArtReady) AttachSheetArt(_editorPanel);
             SyncShopKit(); // ARC-UI-3041: the editor's sheet follows the screen's kit body from its first draw on
+            _editorPanel.SpellEntry = EditorSpellEntry;
             _editorPanel.SoundRequested += id => PlayBarSound(id, "editor button");
             // ARC-UI-3120: the sheet's hover texts and refusals are posts to the menu's bottom message window, as the in-game sheet's are posts to the game's (CHW8, ML2).
             _editorPanel.HoverTextRequested += text => MenuHover(text is null ? null : AreaMessageEntry.Text(AreaMessageKind.Hover, text));
@@ -118,6 +119,29 @@ public partial class TerrainViewerApp
         if (button is not { } hovered || _mainMenu is not { } menu) { MenuHover(null); return; }
         if (menu.Texts.Original(AreaMainMenuTexts.ButtonHintTitle) is not { } title || menu.Texts.Original(AreaShopArtLayout.Hint(hovered)) is not { } hint) return;
         MenuPost(AreaMessageEntry.Text(AreaMessageKind.Hover, title + "\n" + hint), "menu button hint");
+    }
+
+    private AreaGameBarTexts? _editorBarTexts;
+    private string? _editorBarTextsModule;
+    private readonly Dictionary<int, AreaMessageEntry> _editorSpellEntries = [];
+    private (GameSessionOwner? Draft, long Revision, AreaSpellDataLoad? Data) _editorSpellEntryKey;
+
+    /// <summary>ARC-UI-3231 (the in-game spell hint, SG2, ledger CHW22): the editor's spells page hover is the spell hint of the game (the college's icon, the name, the minimum willpower,
+    /// the cost with the maintenance, the description) over the draft hero; the texts are <c>intgame.mes</c> read without the bars' art (once a module). Null without
+    /// the original look or the draft: the page then writes the spell's name.</summary>
+    private AreaMessageEntry? EditorSpellEntry(int spell)
+    {
+        if (_mainMenu is not { Editor: { Disposed: false } editor } || _editorPanel is not { ArtMode: true }) return null;
+        var module = _arguments?.ModulePath;
+        if (module is null || SelfTestBootstrap) return null;
+        if (_editorBarTexts is null || module != _editorBarTextsModule) { _editorBarTexts = AreaGameBarTexts.LoadModule(module); _editorBarTextsModule = module; }
+        if (!_editorBarTexts.FromGame) return null;
+        AdoptSpellData();
+        var key = ((GameSessionOwner?)editor.Draft, editor.Draft.Version.Revision, _spellData); // a new draft starts at the same revision
+        if (_editorSpellEntryKey != key) { _editorSpellEntries.Clear(); _editorSpellEntryKey = key; }
+        if (_editorSpellEntries.TryGetValue(spell, out var known)) return known;
+        var data = _spellData?.Data;
+        return _editorSpellEntries[spell] = AreaHoverDescriptions.SpellHint(spell, AreaHoverDescriptions.SpellRow(editor.Draft, data, spell), data, _editorBarTexts);
     }
 
     private void CloseCharacterEditor()
