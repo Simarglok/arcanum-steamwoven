@@ -345,6 +345,20 @@ public sealed class AreaAiThrowTests
         Assert.AreEqual(0, session.QueryShotsInFlight().Count);
     }
 
+    // ARC-RENDER-2013 (ledger RH8, exe 0x4B2210): the weapon the strike asks for its own hit effect is the one the shot was made with, not what the thrower wields at the strike.
+    [TestMethod]
+    public void A_flying_throws_strike_asks_the_thrown_weapon_and_a_non_weapon_asks_none()
+    {
+        var (_, host, npc, dagger) = OpenThrowing(hit: true, (_, _, _, _) => true);
+        Assert.IsTrue(host.ThrowItem(npc, dagger, HeroCell), host.TraceOf(npc)?.Throw);
+        var shot = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw).Throw!.Shots.Single();
+        Assert.AreEqual(DaggerPrototype, host.ShotWeapon(npc, shot), "the thrown dagger, though the thrower wields nothing at the strike");
+        var (_, grenadeHost, grenadier, _) = OpenGrenadeThrow(outcome => outcome == AttackOutcome.Miss, (_, _, _, _) => true);
+        Assert.IsTrue(grenadeHost.ThrowItem(grenadier, Entity(2), HeroCell), grenadeHost.TraceOf(grenadier)?.Throw);
+        var generic = grenadeHost.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw).Throw!.Shots.Single();
+        Assert.IsNull(grenadeHost.ShotWeapon(grenadier, generic), "a thrown item that is no weapon object (type 5) asks no weapon");
+    }
+
     // ARC-COMBAT-2725 (ledger PF15, exe 0x4B2870, 0x4B2210, 0x4B4390, 0x45DA20): the original's stray strike never asks whether the thrower lives, and a death does not end its flights.
     [TestMethod]
     public void A_flight_whose_thrower_died_in_the_air_still_strikes_the_critter_it_meets()

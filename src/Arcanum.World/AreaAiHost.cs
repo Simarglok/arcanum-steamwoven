@@ -2910,13 +2910,35 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         try
         {
             foreach (var shot in result.Shots)
+            {
+                RegisterShotWeapon(shot, weapon);
                 if (Tile(id) is not { } from || Tile(target) is not { } to || _scene.LaunchShot?.Invoke(id, target, shot, from, to) != true)
                 {
                     LandShot(id, shot, target);
                     _session.EndShot(shot);
                 }
+            }
         }
         finally { LaunchingWeapon = null; }
+    }
+
+    /// <summary>The weapon the strike of <paramref name="shot"/> asks for its own hit effect: the one registered at the shot, else the shooter's wielded weapon now.</summary>
+    internal int? ShotWeapon(string shooter, SessionShot shot) => _shotWeapons.TryGetValue(shot.Id, out var atShot) ? atShot : WieldedPrototype(shooter);
+
+    private const int WeaponObjectType = 5;
+
+    /// <summary>ARC-RENDER-2013 (RH8): the weapon an NPC's shots were made with, by shot id (the projectile's field 0x50 of the original, which the session's shot facts do not keep: no save schema change); null for a shot made with no weapon object. Not saved: a flight restored from a save reads the wielded weapon at the strike.</summary>
+    private readonly Dictionary<long, int?> _shotWeapons = [];
+
+    private void RegisterShotWeapon(SessionShot shot, int? weapon)
+    {
+        if (_shotWeapons.Count > 64)
+        {
+            // Entries of shots that ended without a strike (a miss that landed, a flight given up) are dropped; shots still in the air keep theirs.
+            var flying = _session.QueryShotsInFlight().Select(flight => flight.Id).ToHashSet();
+            foreach (var gone in _shotWeapons.Keys.Where(id => !flying.Contains(id)).ToList()) _shotWeapons.Remove(gone);
+        }
+        _shotWeapons[shot.Id] = weapon;
     }
 
     /// <summary>ARC-RENDER-2035 (PF4): while an NPC's arrows are being launched, the shooter and the prototype number of the weapon it wielded before the strike (a critical may have dropped or broken it since); the scene's launch reads it for the flight's
@@ -2969,11 +2991,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var shotFacts = _session.QueryNpcShot(shot);
         var aimed = shotFacts is { } facts ? facts.Target == SessionNpcShotFacts.HeroTarget ? Pc : facts.Target : null;
         // ARC-COMBAT-2693: a grenade's stray strike is the grenade's (no weapon of its own): the wielded weapon's hit effect does not play on the victim.
-        var strikeWeapon = shotFacts is { Generic: true } ? null : WieldedPrototype(shooter);
+        // ARC-RENDER-2013 (RH8): the weapon asked is the one the shot was made with (the projectile's field 0x50, set at the shot: the launcher of an arrow, the thrown item of a throw when it is a weapon object); a shot the host
+        // did not register (a flight restored from a save, which keeps no weapon) reads the shooter's wielded weapon as it stands at the strike.
+        var strikeWeapon = shotFacts is { Generic: true } ? null : ShotWeapon(shooter, shot);
         if (NpcAttackOf(shooter, struck, flight: false) is not { } attack) { EndStruckShot(shot); return null; }
         // The strike is a distance-1 hit with no line of its own (the carried check holds the cover); the shooter's worn items are what it wears now.
         var result = _session.LandNpcShot(_session.Version, shot, attack with { Distance = 1, LineOfFire = null });
         EndStruckShot(shot);
+        if (_session.QueryNpcShot(shot) is null) _shotWeapons.Remove(shot.Id);
         Trace(shooter).Hit = $"shot {result.Disposition} {result.Failure} {result.Resolution?.Outcome} {result.Life?.HitPointDamage}";
         if (result.Disposition == GameSessionDisposition.Rejected) return result;
         _notices.Add(new(AreaAiNoticeKind.Hit, shooter, struck) { Result = result });
@@ -3883,6 +3908,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         };
         var result = _session.ThrowByNpc(_session.Version, request);
         var attack = result.Attack;
+        var thrownWeapon = fields.Object.Type == WeaponObjectType ? (int?)fields.Object.Prototype : null;
         Trace(id).Throw = $"throw {item} at {tile.X},{tile.Y} struck={struck?.Who ?? "-"} {result.Disposition} {result.Failure} {attack?.Resolution?.Outcome}"
             + $" landed={(result.Landed is { } at ? $"{at.X},{at.Y}" : "-")}";
         if (result.ScriptDeclined) Trace(id).Throw += " script-declined";
@@ -3896,15 +3922,16 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             // ARC-COMBAT-1930 (0x4B3170, PF1, PF5, VCG9): a thrown item flies and sends no event at the throw; only a throw decided a hit raises it here (the strike's alert, at the shot: deviation A), with the loudness of the thrown item
             // as a weapon (0x4B2810); a throw decided a miss alerts nobody it does not strike. A throw that does not fly (no shot) keeps its event.
             if (result.Shots.Count == 0 || attack!.Resolution!.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit)
-                AttackEvent(id, victim, loudness: AwarenessRules.WeaponLoudness(fields.Weapon is { } thrownWeapon ? (uint)thrownWeapon.Flags : null));
+                AttackEvent(id, victim, loudness: AwarenessRules.WeaponLoudness(fields.Weapon is { } thrownFields ? (uint)thrownFields.Flags : null));
             // ARC-DEV-292: the thrown item's hit on the struck critter is a damage step on it (the session applied it above).
-            // ARC-RENDER-1990: the context's weapon is the thrown item (0x4B2210).
-            HitEffect(victim, attack, fields.Object.Prototype);
+            // ARC-RENDER-1990: the context's weapon is the thrown item (0x4B2210); ARC-RENDER-2013 (RH8): the weapon list is asked only for a weapon object (type 5).
+            HitEffect(victim, attack, thrownWeapon);
             if (VictimReached(attack)) Struck(victim);
         }
         // ARC-DEV-258: a thrown generic item (a grenade) flies as a projectile; without a viewer to fly it, it lands on the location at once.
         foreach (var shot in result.Shots)
         {
+            RegisterShotWeapon(shot, thrownWeapon);
             // ARC-COMBAT-1717: a thrown weapon flies to the struck critter (a hit) or the scatter tile (a miss); a generic item or an unstruck weapon, to the location.
             var destination = result.Destination ?? tile;
             var flies = _scene.LaunchThrown?.Invoke(id, shot, from, destination) == true;

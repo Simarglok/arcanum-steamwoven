@@ -788,7 +788,7 @@ public partial class TerrainViewerApp
 
     /// <summary>What follows an attack on an NPC (at once, or when a projectile struck it): the sounds, the status line, a stun's
     /// end, the followers' levels, the death pose and the drawn bodies and inventory.</summary>
-    private void FinishCritterHit(AreaHeroAttackGoal struck, SessionAttackResult result, bool aimed = true, bool selfHitReachesTaunt = false, string? thrownItem = null)
+    private void FinishCritterHit(AreaHeroAttackGoal struck, SessionAttackResult result, bool aimed = true, bool selfHitReachesTaunt = false, ValueTuple<int?>? weapon = null)
     {
         var owner = _areaSession!;
         _lastCritterAttackForSelfTest = result;
@@ -800,7 +800,7 @@ public partial class TerrainViewerApp
         // ARC-DEV-303 (RS10): the hit effect (0x4B6930 → 0x459A30): a hit that reached an entangled NPC asks its save again, before its pass.
         // ARC-RENDER-1794: and the damage effect of a hit with damage plays the blood of the hit (0x433020) before that.
         // ARC-RENDER-1990: the weapon's own hit effect (0x4377C0) comes first and, when it plays, replaces both: the context's weapon is the thrown item for a throw, else the wielded weapon.
-        if (AreaAiHost.HitReached(result)) AreaAiHost.AttackEnd(SpellCasterNow(), struck.Entity, result, HeroWeaponPrototype(owner, thrownItem));
+        if (AreaAiHost.HitReached(result)) AreaAiHost.AttackEnd(SpellCasterNow(), struck.Entity, result, weapon is { } atShot ? atShot.Item1 : HeroWeaponPrototype(owner, null));
         if (AreaAiHost.VictimReached(result)) _aiHost?.Struck(struck.Entity);
         PlayAttackResultSounds(result, struck.Row, struck.Entity);
         var life = owner.QueryLife(struck.Combat!.Target).View;

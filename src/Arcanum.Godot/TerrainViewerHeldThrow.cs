@@ -498,7 +498,7 @@ public partial class TerrainViewerApp
         var hit = thrown.Hit;
         Flights.LaunchHeroThrow(ask, thrown, art, unfaced, thrownWeapon);
         SetHeldThrowNotice($"{held.Name} thrown at {tile.X},{tile.Y}" + (aimed is null ? (result.Attack?.Resolution is null ? "" : hit ? ": it lands there" : result.Destination is { } scattered ? $": it missed and flies to {scattered.X},{scattered.Y}" : ": it missed") : hit ? $": it will hit {aimed.Entity}" : ": it missed"));
-        Flights.ResolveHeroThrow(ask, thrown);
+        Flights.ResolveHeroThrow(ask, thrown, thrownWeapon);
         SyncAreaInventory(); RefreshAreaStatus();
         return result;
     }
