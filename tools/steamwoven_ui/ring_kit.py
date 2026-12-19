@@ -21,6 +21,7 @@ Every ring is brought to the accepted brass (`BRASS`, #3259 and #3260, `hardware
     python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                                       (the inbox of batch B-BUTTONS-RING: prompt and references)
     python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             (the owner's Codex subscription: one sheet)
     python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   (the parts -> masters/ and provenance/rule/)
+    python3 -B tools/steamwoven_ui/ring_kit.py steps [--only NAME,...] [--masters DIR] [--dry-run]   (the cycle arrows' own per-size pictures, STEP_REFLECTION_GAIN, into DIR/steps/)
     python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           (every input of every state is there; the circles lie in the arts)
     python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  (original | new with the shadow; --real: all buttons at their size on a 2560 x 1440 screen; English labels)
     python3 -B tools/steamwoven_ui/ring_kit.py self-test
@@ -53,10 +54,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import button_kit, hardware_build, marker_kit, pngio, prompt_library, school_kit
+    from . import bake, button_kit, hardware_build, marker_kit, pngio, prompt_library, school_kit
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE.parents[1]))
-    from tools.steamwoven_ui import button_kit, hardware_build, marker_kit, pngio, prompt_library, school_kit  # type: ignore
+    from tools.steamwoven_ui import bake, button_kit, hardware_build, marker_kit, pngio, prompt_library, school_kit  # type: ignore
 
 Image = pngio.Image
 TOOL_VERSION = 2            # 1 was the pack-first build of all sixteen (superseded by the owner on 2026-11-26)
@@ -468,6 +469,34 @@ def scale_reflection(face: Image, ring: Ring, gain: float) -> None:
             face.data[o + k] = max(0, min(255, int(round(face.data[o + k] + (gain - 1.0) * excess[k]))))
 
 
+# Per-size reflection gain of the cycle arrows (ARC-UI-4905). The master carries `REFLECTION_GAIN`, but the brightest pixel of the arc a screen shows also depends on where the baked step's pixels fall on the screen's pixel grid (a
+# thin arc is about one pixel wide), which differs by size and by arrow (the original's own arc is a fixed cell in an art of 23 x 23 units). So the bake takes, for the steps listed here, a picture of the part's own of the step (`bake.STEP_PICTURES`),
+# made from the same face with this gain: STEP_REFLECTION_GAIN[step][arrow name][state]; a step or state not listed keeps the master's gain. Set so that the brightest `round(s)` pixel square of the arc on kit-drawn frames
+# matches the original's on the same screen (s = the screen's pixels per unit: 2560 x 1440 -> step x2-3, 1920 x 1080 -> x1-2, 1024 x 768 -> x1-3; the measure and the numbers are in the ARC-UI-4905 composite).
+STEP_REFLECTION_GAIN: dict[str, dict[str, dict[str, float]]] = {
+    "x2-3": {"mpcycleleftbutton": {"idle": 1.44, "hover": 1.44}, "mpcyclerightbutton": {"idle": 1.41, "hover": 1.41}},
+    "x1-2": {"mpcycleleftbutton": {"idle": 1.47, "hover": 1.47}, "mpcyclerightbutton": {"idle": 1.29, "hover": 1.29}},
+    "x1-3": {"mpcycleleftbutton": {"idle": 1.53, "hover": 1.53, "pressed": 0.26}, "mpcyclerightbutton": {"idle": 1.66, "hover": 1.66, "pressed": 0.30}},
+}
+
+
+def step_gain(step: str, name: str, state: str) -> float:
+    return STEP_REFLECTION_GAIN.get(step, {}).get(name, {}).get(state, REFLECTION_GAIN[state])
+
+
+def step_pictures(local_root: Path, frames: Path, ring: Ring) -> dict[str, dict[str, Image]]:
+    """The cycle arrow's own pictures of the steps that have a gain of their own: step -> part id -> the face of the master drawn with that gain, reduced as the bake reduces (`bake.resample`)."""
+    out: dict[str, dict[str, Image]] = {}
+    for step, by_name in STEP_REFLECTION_GAIN.items():
+        if ring.name not in by_name:
+            continue
+        for ident, state in idents(ring):
+            if state is None:
+                continue
+            out.setdefault(step, {})[ident] = bake.resample(face_of(local_root, frames, ring, state, step_gain(step, ring.name, state)), step)
+    return out
+
+
 def glow_colour(wedge_axis: float, x: float, y: float) -> tuple[int, int, int]:
     """The colour of a lit arrow's cell at (x, y) in the original's cell units: full red, the other channels the glow."""
     d2 = (x - GLOW_CENTRE_X) ** 2 + (y - (wedge_axis + GLOW_CENTRE_DY)) ** 2
@@ -475,10 +504,10 @@ def glow_colour(wedge_axis: float, x: float, y: float) -> tuple[int, int, int]:
     return 255, g, g
 
 
-def wedge_face(local_root: Path, ring: Ring, frame: Image, state: str = "idle") -> Image:
+def wedge_face(local_root: Path, ring: Ring, frame: Image, state: str = "idle", gain: float | None = None) -> Image:
     wedge = fit_wedge(frame)
     face = dome_plate(local_root, ring)
-    scale_reflection(face, ring, REFLECTION_GAIN[state])
+    scale_reflection(face, ring, REFLECTION_GAIN[state] if gain is None else gain)
     dx, dy = symbol_shift(ring)
     lit = state != "idle"
     over(face, drawn(ring, lambda x, y: (glow_colour(wedge.axis, x - dx, y - dy) if lit else wedge.colour) if wedge.holds(x - dx, y - dy) else None))
@@ -614,7 +643,7 @@ def codex_face(local_root: Path, ring: Ring, state: str) -> Image:
     return face
 
 
-def face_of(local_root: Path, frames: Path, ring: Ring, state: str) -> Image:
+def face_of(local_root: Path, frames: Path, ring: Ring, state: str, gain: float | None = None) -> Image:
     if ring.method == "codex":
         return codex_face(local_root, ring, state)
     if ring.method == "pack":
@@ -623,7 +652,7 @@ def face_of(local_root: Path, frames: Path, ring: Ring, state: str) -> Image:
         return marker_face(local_root, ring, state)
     frame = original_frame(frames, ring, state)
     if ring.method == "wedge":
-        return wedge_face(local_root, ring, frame, state)
+        return wedge_face(local_root, ring, frame, state, gain)
     return arrow_face(local_root, ring, frame, original_frame(frames, ring, "idle"), state != "idle")
 
 
@@ -875,6 +904,27 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
+def cmd_steps(args: argparse.Namespace) -> int:
+    """Writes the steps' own pictures of the cycle arrows (`STEP_REFLECTION_GAIN`) under `--masters`/steps/; the master of each part there must be the one `build` writes."""
+    local_root = args.local_root
+    frames = args.frames or local_root / "census" / "frames"
+    masters = args.masters or local_root / "masters"
+    total = 0
+    for ring in selected(args):
+        parts = ring_parts(local_root, frames, ring)
+        for step, pictures in step_pictures(local_root, frames, ring).items():
+            for ident, picture in pictures.items():
+                master = masters / f"{ident}.png"
+                if not master.is_file() or master.read_bytes() != pngio.encode(parts[ident]):
+                    raise RingError(f"{ident}: the master {master} is not the one this tool builds; build it first")
+                print(f"{ident:34s} {step:5s} {picture.w} x {picture.h}")
+                if not args.dry_run:
+                    bake.write_step_picture(masters, step, ident, picture, bake.sha256(master.read_bytes()))
+                total += 1
+    print(f"RING KIT steps PASS ({total} step pictures" + (", dry run, nothing written)" if args.dry_run else ")"))
+    return 0
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     local_root = args.local_root
     frames = args.frames or local_root / "census" / "frames"
@@ -1035,7 +1085,7 @@ def self_test() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("build", "check", "sheet", "codex-inbox", "self-test"):
+    for name in ("build", "check", "sheet", "codex-inbox", "steps", "self-test"):
         p = sub.add_parser(name)
         if name == "self-test":
             continue
@@ -1045,6 +1095,9 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--only", help="button names, comma separated")
         if name == "build":
             p.add_argument("--out", type=Path)
+            p.add_argument("--dry-run", action="store_true")
+        if name == "steps":
+            p.add_argument("--masters", type=Path, help="the masters folder whose steps/ folder is written (default: the local root's masters)")
             p.add_argument("--dry-run", action="store_true")
         if name == "sheet":
             p.add_argument("--out", type=Path, required=True)
@@ -1056,7 +1109,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.local_root is None:
         args.local_root = prompt_library.default_local_root()
     try:
-        return {"build": cmd_build, "check": cmd_check, "sheet": cmd_sheet, "codex-inbox": cmd_codex_inbox}[args.command](args)
+        return {"build": cmd_build, "check": cmd_check, "sheet": cmd_sheet, "codex-inbox": cmd_codex_inbox, "steps": cmd_steps}[args.command](args)
     except (RingError, school_kit.SchoolError, OSError, pngio.PngError, subprocess.CalledProcessError) as error:
         print(f"RING KIT {args.command} ERROR: {error}", file=sys.stderr)
         return 2
