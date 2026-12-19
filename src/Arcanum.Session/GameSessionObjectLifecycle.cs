@@ -174,6 +174,7 @@ public sealed partial class GameSessionOwner
                 try { foreach (var held in _inventory.AddedTo(entity).Select(item => item.Entity).ToArray()) Discard(held); }
                 finally { _destroyingHolder = false; }
                 _inventory.NpcWorn.Remove(entity);
+                _inventory.NpcBodyArt.Remove(entity);
                 _inventory.HolderSlots.Remove(entity);
                 foreach (var seed in _inventory.Seeds.Values) if (seed.RemoveCreatedHolder(entity)) _inventory.SeedGeneration++;
                 _inventory.Objects.RemoveCreated(entity);

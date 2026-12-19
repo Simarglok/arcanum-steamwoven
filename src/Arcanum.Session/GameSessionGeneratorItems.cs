@@ -40,7 +40,9 @@ public sealed partial class GameSessionOwner
             if (facts.Worn && Enum.IsDefined((EquipmentSlot)facts.InventoryLocation)) worn[(EquipmentSlot)facts.InventoryLocation] = made.Entity;
             copied++;
         }
-        if (worn.Count > 0 && (_inventory.NpcWorn.Count < SessionInventoryState.MaxNpcWorn)) _inventory.NpcWorn[copy] = worn;
+        // ARC-RENDER-4176: the copy carries the generator's object whole, its body art too: a marked generator's copy is marked (and holds a worn record, possibly empty, as a marked NPC does).
+        var marked = _inventory.NpcBodyArt.Contains(generator);
+        if ((worn.Count > 0 || marked) && (_inventory.NpcWorn.Count < SessionInventoryState.MaxNpcWorn)) { _inventory.NpcWorn[copy] = worn; if (marked) _inventory.NpcBodyArt.Add(copy); }
         return copied;
     }
 

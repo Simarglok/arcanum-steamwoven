@@ -2852,6 +2852,16 @@ public sealed partial class GameSessionOwner : IDisposable
                     !record.TryAdd(worn.Slot, worn.Item) || record.Keys.Last() != worn.Slot) return GameSessionFailure.InvalidSnapshot;
             inventory.NpcWorn.Add(npc.Npc, record);
         }
+        // ARC-RENDER-4176: the NPCs whose body art the hooks wrote name a holder, in ascending order, within the dressed NPCs' bound.
+        if (saved.NpcBodyArt.Count > SessionInventoryState.MaxNpcWorn) return GameSessionFailure.BudgetExceeded;
+        string? lastBodyArt = null;
+        foreach (var npc in saved.NpcBodyArt)
+        {
+            // The session marks only an NPC it holds a worn record for (the record can be empty), so a mark without one is no save of this session.
+            if (!SessionEventKinds.RestockHolder(npc) || !inventory.NpcWorn.ContainsKey(npc) || lastBodyArt is not null && string.CompareOrdinal(lastBodyArt, npc) >= 0) return GameSessionFailure.InvalidSnapshot;
+            lastBodyArt = npc;
+            inventory.NpcBodyArt.Add(npc);
+        }
         // ARC-SCRIPT-042: the kept item script slots by entity in ordinal order and then by point, within the bound; a slot of an object
         // point (not the dialog-override one) of an item that was not deleted, with a script number 0..99999.
         if (saved.ScriptSlots.Count > SessionItemScripts.MaxStoredSlots) return GameSessionFailure.BudgetExceeded;
