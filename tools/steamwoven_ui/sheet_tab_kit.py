@@ -601,12 +601,66 @@ def soften_angle(table: list[list[float]]) -> list[list[float]]:
     return [[(row[(j - 1) % m] + 2 * row[j] + row[(j + 1) % m]) / 4.0 if row[j] > 0 else 0.0 for j in range(m)] for row in table]
 
 
-def ring(pre: pngio.Image, tgt: dict[str, float], factor: float = 0.86, gap_darken: float = 0.7, polar: list[list[float]] | None = None, colour: list[list[list[float]]] | None = None, boost: float | None = None) -> pngio.Image:
-    """The strips' retone (`ring_retone.retone`), the brass edge and the opening brought to one centre, and the radial brightness brought to the target again about that centre."""
+SEAM_RADIUS = 22.8              # units from the opening: the dark seam between the ring's inner and outer pieces (the original's minimum stands at 22.7 to 22.9 units at -60 and 120 to 150 degrees; its half depth width is 1.3 to 1.5 units)
+SEAM_GLARE_SHIFT = 0.55         # units: the seam lies this much farther out at the glare's middle, on the glare's outer flank, so it does not cut the glare's peak (22.25 units) and the white arc keeps its colour
+SEAM_LIFT = 0.08               # the seam's neighbourhood (a gauss of `SEAM_LIFT_SIGMA` units about the glare's peak, 22.25 units) is lifted by this share of the depth, so the glare's peak and the white arc's colour stay the original's within 2 %: the dip alone took 1 % off the peak in the master and 3 to 4 luma more in the render
+SEAM_LIFT_SIGMA = 0.9
+SEAM_SIGMA = 0.40              # units: the seam's radial width as a gauss
+SEAM_DEPTH = 0.35              # the share of the brass the seam takes at the sector's full depth (ARC-UI-4956 v3); the original's own seam takes 0.15 at -60 degrees and 0.3 to 0.7 on the shadow side
+SEAM_CORE = 0.28               # the same at the glare's middle (-135 degrees): the glare lies over the seam, so it takes less there
+SEAM_SPAN = (190.0, 255.0)      # degrees (y down, 0 = right, turning to +y; 190 = -170, 255 = -105): full depth between these two
+SEAM_FADE = 22.0               # degrees: the depth rises from 0 to full over this many degrees before the span and falls the same after it, so the top arc (-90 degrees) keeps its colour (the original's seam is there up to -62 and from 155 degrees)
+SEAM_GLARE_MIDDLE, SEAM_GLARE_HALF = 225.0, 55.0   # degrees: the glare's middle (-135) and half width
+
+
+def _glare(a: float) -> float:
+    return max(0.0, 0.5 + 0.5 * math.cos(math.pi * min(1.0, abs((a - SEAM_GLARE_MIDDLE) / SEAM_GLARE_HALF))))
+
+
+def seam_depth(angle: float) -> float:
+    """The seam's depth (share of the brass taken) at `angle` degrees about the opening: 0 where the original has its own seam, `SEAM_DEPTH` in the span, `SEAM_CORE` at the glare's middle."""
+    a = angle % 360.0
+    lo, hi = SEAM_SPAN
+    if a < lo - SEAM_FADE or a > hi + SEAM_FADE:
+        return 0.0
+    edge = 1.0 if lo <= a <= hi else (a - (lo - SEAM_FADE)) / SEAM_FADE if a < lo else ((hi + SEAM_FADE) - a) / SEAM_FADE
+    edge = 0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, edge)))
+    return edge * (SEAM_DEPTH - (SEAM_DEPTH - SEAM_CORE) * _glare(a))
+
+
+def seam_radius(angle: float) -> float:
+    return SEAM_RADIUS + SEAM_GLARE_SHIFT * _glare(angle % 360.0)
+
+
+def seam(image: pngio.Image) -> pngio.Image:
+    """The ring with the seam between its two pieces drawn where the original's glare covers it (ARC-UI-4956 v3): the brass is scaled by 1 - depth(angle) * gauss(radius - seam_radius(angle)) about the opening, colours and alpha otherwise kept."""
+    out = pngio.Image(image.w, image.h, bytearray(image.data), image.source_alpha)
+    for y in range(image.h):
+        for x in range(image.w):
+            i = (y * image.w + x) * 4
+            if image.data[i + 3] == 0:
+                continue
+            dx, dy = x + 0.5 - ring_retone.OPENING[0], y + 0.5 - ring_retone.OPENING[1]
+            u = math.hypot(dx, dy) / ring_retone.PER_UNIT
+            if abs(u - SEAM_RADIUS) > 4 * SEAM_LIFT_SIGMA:
+                continue
+            angle = math.degrees(math.atan2(dy, dx))
+            depth = seam_depth(angle)
+            if depth <= 0.0:
+                continue
+            factor = (1.0 - depth * math.exp(-0.5 * ((u - seam_radius(angle)) / SEAM_SIGMA) ** 2)) * (1.0 + SEAM_LIFT * depth * math.exp(-0.5 * ((u - 22.25) / SEAM_LIFT_SIGMA) ** 2))
+            for c in range(3):
+                out.data[i + c] = max(0, min(255, int(round(image.data[i + c] * factor))))
+    return out
+
+
+def ring(pre: pngio.Image, tgt: dict[str, float], factor: float = 0.86, gap_darken: float = 0.7, polar: list[list[float]] | None = None, colour: list[list[list[float]]] | None = None, boost: float | None = None, with_seam: bool = False) -> pngio.Image:
+    """The strips' retone (`ring_retone.retone`), the brass edge and the opening brought to one centre, and the radial brightness brought to the target again about that centre; `with_seam` (default off, version v2) draws the seam where the original's glare covers it."""
     first = ring_retone.retone(pre, tgt, factor, gap_darken, ring_retone.BLUR)
     out = ring_retone.retone(concentric(first), tgt, 1.0, 0.0, 0.0)
     out = angular(out, polar) if polar else out
-    return (chroma(out, colour) if boost is None else chroma(out, colour, boost)) if colour else out
+    out = (chroma(out, colour) if boost is None else chroma(out, colour, boost)) if colour else out
+    return seam(out) if with_seam else out
 
 
 def brass_opening(image: pngio.Image) -> tuple[float, float, float] | None:
@@ -662,6 +716,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--polar", type=Path, default=None)
     r.add_argument("--arc-boost", type=float, default=None, help=f"the white arc's luma over the target's (default {ARC_BOOST})")
     r.add_argument("--colour", type=Path, default=None, help="the polar tables of red, green and blue from `target --colour-out`")
+    r.add_argument("--seam", action="store_true", help="draw the seam between the ring's two pieces in the glare sector (ARC-UI-4956 v3; default off = v2)")
     p = sub.add_parser("plates")
     p.add_argument("--masters", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
@@ -689,7 +744,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.colour_out.write_text(json.dumps([polar_target(local, c, COLOUR_POWER, args.colour_sectors) for c in range(3)]))
             print(f"SHEET TAB target written {args.out}")
         elif args.command == "ring":
-            pngio.write(args.out, ring(pngio.read(args.pre), json.loads(args.target.read_text()), args.factor, args.gap_darken, json.loads(args.polar.read_text()) if args.polar else None, json.loads(args.colour.read_text()) if args.colour else None, args.arc_boost))
+            pngio.write(args.out, ring(pngio.read(args.pre), json.loads(args.target.read_text()), args.factor, args.gap_darken, json.loads(args.polar.read_text()) if args.polar else None, json.loads(args.colour.read_text()) if args.colour else None, args.arc_boost, args.seam))
             print(f"SHEET TAB ring written {args.out}")
         elif args.command == "plates":
             local = args.local_root or prompt_library.default_local_root()

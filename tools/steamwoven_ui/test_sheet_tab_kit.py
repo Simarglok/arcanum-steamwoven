@@ -95,6 +95,30 @@ class SheetTabKitTests(unittest.TestCase):
         for k in (215, 235):
             self.assertAlmostEqual(target[str(k)], mean[k], delta=12.0, msg=str(k))
 
+    def test_the_seam_is_drawn_only_in_the_glare_sector_and_off_by_default(self) -> None:
+        self.assertEqual(0.0, stk.seam_depth(0.0))
+        self.assertEqual(0.0, stk.seam_depth(100.0))
+        self.assertEqual(0.0, stk.seam_depth(-62.0))
+        self.assertAlmostEqual(stk.SEAM_CORE, stk.seam_depth(-135.0), places=6)
+        self.assertEqual(0.0, stk.seam_depth(-75.0))
+        self.assertGreater(stk.seam_depth(-165.0), stk.SEAM_CORE)
+        self.assertLessEqual(stk.seam_depth(-165.0), stk.SEAM_DEPTH)
+        self.assertLess(stk.seam_depth(-90.0), stk.SEAM_CORE)
+        pre = synthetic()
+        target = {str(k): 140.0 - abs(k - 215) for k in range(186, 270)}
+        plain = stk.ring(pre, target)
+        seamed = stk.ring(pre, target, with_seam=True)
+        self.assertEqual(plain.data[3::4], seamed.data[3::4])
+        self.assertEqual(plain.data, stk.ring(pre, target, with_seam=False).data)
+        self.assertNotEqual(plain.data, seamed.data)
+        mid = stk.seam(plain)
+        cx, cy = ring_retone.OPENING
+        for angle, radius, dark in ((-135.0, stk.SEAM_RADIUS, True), (-135.0, stk.SEAM_RADIUS + 3.0, False), (0.0, stk.SEAM_RADIUS, False)):
+            x = int(cx + radius * ring_retone.PER_UNIT * math.cos(math.radians(angle)))
+            y = int(cy + radius * ring_retone.PER_UNIT * math.sin(math.radians(angle)))
+            if 0 <= x < plain.w and 0 <= y < plain.h and plain.pixel(x, y)[3] > 0:
+                self.assertEqual(dark, mid.pixel(x, y)[:3] != plain.pixel(x, y)[:3] and sum(mid.pixel(x, y)[:3]) < sum(plain.pixel(x, y)[:3]))
+
     def test_masters_of_the_three_tabs_are_measured(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
