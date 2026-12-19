@@ -14,15 +14,15 @@ build, a shared machine), so they are listed only as a rough guide.
 
 | span | before | after |
 | --- | ---: | ---: |
-| `load.worker` (whole) | 700.8 (701.7 / 700.1 / 700.7) | FINAL_TOTAL |
-| `open` | 145.1 | 26.0 |
-| `actor` | 25.4 | 6.6 |
+| `load.worker` (whole) | 700.8 (701.7 / 700.1 / 700.7) | 563.1 (562.7 / 563.8 / 562.8) |
+| `open` | 145.1 | 26.3 |
+| `actor` | 25.4 | 6.4 |
 | `read` (strict + scene + copy) | 256.6 | 256.8 |
 | `plan` | 113.5 | 113.5 |
 | `lighting` | 105.9 | 105.9 |
 | `transitions` | 12.1 | 12.0 (one run 19.7: the first load) |
 
-Total: -135 MiB per load (-19 %). `read.strict` and `read.scene` trade about 18 MiB between them (the strict read now builds lazily the names the
+Total: -138 MiB per load (-19.6 %). `read.strict` and `read.scene` trade about 18 MiB between them (the strict read now builds lazily the names the
 index no longer builds in `open`); their sum is unchanged.
 
 ## Cause and change
