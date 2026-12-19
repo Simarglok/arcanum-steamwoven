@@ -115,7 +115,7 @@ public sealed class AreaWindowTests
     }
 
     /// <summary>A prototype of <paramref name="type"/> whose every integer field is 0 (the art id: none, so no body is drawn) and every other field null.</summary>
-    private static byte[] TypedPrototype(int number, int type)
+    internal static byte[] TypedPrototype(int number, int type)
     {
         using var s = new MemoryStream(); I32(s, 119); s.Write(Id(-1)); s.Write(Id(1, number)); I32(s, type);
         for (var word = 0; word < StaticObjectLoader.MaskWords(type); word++) I32(s, 0);
@@ -128,28 +128,35 @@ public sealed class AreaWindowTests
         return s.ToArray();
     }
 
-    private static byte[] Critter(int own, long location, params int[] listed)
+    /// <summary>An object ID of kind 2 (a GUID, which a map patch line names) whose payload carries <paramref name="n"/>.</summary>
+    internal static byte[] GuidId(int n) { var id = Id(2); BitConverter.GetBytes(n).CopyTo(id, 8); BitConverter.GetBytes(~n).CopyTo(id, 20); return id; }
+
+    internal static byte[] Critter(int own, long location, params int[] listed) => Critter(false, own, location, listed);
+
+    internal static byte[] Critter(bool guid, int own, long location, params int[] listed)
     {
-        using var s = new MemoryStream(); I32(s, 119); s.Write(Id(1, 7001)); s.Write(Id(1, own)); I32(s, 16);
+        byte[] Ref(int n) => guid ? GuidId(n) : Id(1, n);
+        using var s = new MemoryStream(); I32(s, 119); s.Write(Id(1, 7001)); s.Write(Ref(own)); I32(s, 16);
         // Mask words 0..4: the location (slot 1) and, when it lists items, the critter's inventory list (slot 56: word 2, bit 20).
         s.Write(new byte[] { (byte)(listed.Length > 0 ? 2 : 1), 0 }); I32(s, 2); I32(s, 0); I32(s, listed.Length > 0 ? 1 << 20 : 0); I32(s, 0); I32(s, 0);
         s.WriteByte(1); I64(s, location);
         if (listed.Length > 0)
         {
             s.WriteByte(1); I32(s, 24); I32(s, listed.Length); I32(s, 0);
-            foreach (var item in listed) s.Write(Id(1, item));
+            foreach (var item in listed) s.Write(Ref(item));
             I32(s, 1); I32(s, (1 << listed.Length) - 1);
         }
         return s.ToArray();
     }
 
     /// <summary>An item (type 5) with a location, the inventory object flag when <paramref name="flagged"/> and, when <paramref name="holder"/> is given, a parent handle (slot 37) naming that object.</summary>
-    private static byte[] Item(int own, long location, int? holder, bool flagged = true)
+    internal static byte[] Item(int own, long location, int? holder, bool flagged = true, bool guid = false, int prototype = 7002)
     {
-        using var s = new MemoryStream(); I32(s, 119); s.Write(Id(1, 7002)); s.Write(Id(1, own)); I32(s, 5);
+        byte[] Ref(int n) => guid ? GuidId(n) : Id(1, n);
+        using var s = new MemoryStream(); I32(s, 119); s.Write(Id(1, prototype)); s.Write(Ref(own)); I32(s, 5);
         s.Write(new byte[] { 3, 0 }); I32(s, 0x40002); I32(s, 0); I32(s, 2); I32(s, 0);
         s.WriteByte(1); I64(s, location); I32(s, flagged ? 0x1000 : 0);
-        if (holder is { } parent) { s.WriteByte(1); s.Write(Id(1, parent)); } else s.WriteByte(0);
+        if (holder is { } parent) { s.WriteByte(1); s.Write(Ref(parent)); } else s.WriteByte(0);
         return s.ToArray();
     }
 
