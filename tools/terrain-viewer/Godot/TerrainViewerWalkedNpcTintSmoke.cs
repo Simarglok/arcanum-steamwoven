@@ -75,7 +75,7 @@ public partial class ViewerToolsApp
                 var (moved, drawn) = await StandAt(away, "lit");
                 if (moved is null || !lighting.Channels.TryGetValue(moved.Visual, out var channel))
                 { GD.Print("ARC-RENDER-4188 walked-npc-tint smoke FAIL: no moving command"); throw new InvalidOperationException("AREA_WALKED_TINT_SMOKE_FAILED"); }
-                var expected = (LightsNow(all, driver) ?? all).Body(moved, channel, pair).Left;
+                var expected = (_canvas._areaCarriedNow ?? LightsNow(all, driver) ?? all).Body(moved, channel, pair).Left;
                 var want = new Color(expected.R / 255f, expected.G / 255f, expected.B / 255f);
                 var close = Math.Abs(drawn.R - want.R) < 0.01f && Math.Abs(drawn.G - want.G) < 0.01f && Math.Abs(drawn.B - want.B) < 0.01f;
                 GD.Print($"ARC-RENDER-4188 walked-npc-tint drawn=({drawn.R:0.000},{drawn.G:0.000},{drawn.B:0.000}) presentCell=({want.R:0.000},{want.G:0.000},{want.B:0.000}) darkLevel={all.LightLevel(home.X, home.Y, pair)} litLevel={all.LightLevel(away.X, away.Y, pair)}");
