@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from . import bake
 from . import marker_kit as mk
 from . import pngio
 from . import ring_kit as rk
@@ -253,6 +254,35 @@ class PartTests(unittest.TestCase):
             self.assertEqual(pixel(copy, 42, 42)[0], 40, gain)
         self.assertEqual(rk.REFLECTION_GAIN.keys(), {"idle", "hover", "pressed"})
         self.assertGreater(rk.REFLECTION_GAIN["hover"], rk.REFLECTION_GAIN["pressed"])   # hover shines brighter than pressed, as the original's does
+
+    def test_the_cycle_arrows_take_a_gain_per_size_and_the_master_keeps_its_own(self):
+        self.assertEqual(rk.step_gain("x1", "mpcycleleftbutton", "idle"), rk.REFLECTION_GAIN["idle"])         # a step without an entry keeps the master's gain
+        self.assertEqual(rk.step_gain("x1-3", "sm_rightarrow", "pressed"), rk.REFLECTION_GAIN["pressed"])
+        for step, by_name in rk.STEP_REFLECTION_GAIN.items():
+            self.assertIn(step, bake.STEPS)
+            for name, by_state in by_name.items():
+                self.assertEqual(rk.ring_named(name).method, "wedge", name)
+                self.assertTrue(set(by_state) <= set(rk.REFLECTION_GAIN), (step, name))
+                self.assertEqual(by_state["idle"], by_state["hover"], (step, name))   # the original's idle frame shines as its hover frame
+                self.assertGreater(by_state["hover"], by_state.get("pressed", 0.0))
+
+    def test_an_arrows_step_pictures_are_the_masters_face_with_the_steps_gain(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(folder)
+            ring = rk.ring_named("mpcycleleftbutton")
+            frames = root / "census" / "frames"
+            saved = rk.STEP_REFLECTION_GAIN
+            rk.STEP_REFLECTION_GAIN = {"x1-3": {"mpcycleleftbutton": {"idle": 1.0, "hover": 1.0, "pressed": 1.0}}}
+            try:
+                pictures = rk.step_pictures(root, frames, ring)
+                master = rk.face_of(root, frames, ring, "idle", 1.0)
+            finally:
+                rk.STEP_REFLECTION_GAIN = saved
+        self.assertEqual(set(pictures), {"x1-3"})
+        self.assertEqual(set(pictures["x1-3"]), {"plate.mpcycleleftbutton", "plate.mpcycleleftbutton_hover", "plate.mpcycleleftbutton_pressed"})
+        reduced = bake.resample(master, "x1-3")
+        self.assertEqual((pictures["x1-3"]["plate.mpcycleleftbutton"].w, pictures["x1-3"]["plate.mpcycleleftbutton"].h), (reduced.w, reduced.h))
+        self.assertEqual(bytes(pictures["x1-3"]["plate.mpcycleleftbutton"].data), bytes(reduced.data))
 
     def test_an_arrow_is_a_shaft_and_a_head(self):
         arrow = rk.fit_arrow(ARROW_CELLS)
