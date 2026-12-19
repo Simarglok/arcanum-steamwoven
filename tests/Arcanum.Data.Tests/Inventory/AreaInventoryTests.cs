@@ -278,6 +278,26 @@ public sealed class AreaInventoryTests
     }
 
     [TestMethod]
+    public void A_gold_handle_naming_the_stack_of_another_holder_or_held_by_the_pc_reads_like_any_other_critter_handle()
+    {
+        // ARC-WORLD-2098: the installed Ashbury case is a handle that names a gold stack another NPC of the same window lists; the two cases the first synthetic test left out.
+        // NPC 41 (id 8) lists its own gold 14 (id 10); NPC 10's handle names that stack, and the PC 40 (id 6) first names the gold of NPC 10 (id 4), then its own (id 11).
+        List<AreaObjectRecord> Window(AreaObjectRecord pc) => [.. With(0, Critter(10, 1, [2, 4, 3], gold: 10)).Where(o => o.Key.SourceIndex != 40), pc,
+            Critter(41, 8, [10], gold: 10), Item(14, 10, Gold, 8, 3201, quantity: 5)];
+        var other = Read(Window(Critter(40, 6, [], type: Pc, gold: 4)));
+        var npc = other.Holders.Single(h => h.SourceIndex == 10);
+        Assert.IsNull(npc.GoldItem); Assert.AreEqual(14, npc.StaleGoldHandle!.SourceIndex, "the stack of another NPC");
+        CollectionAssert.AreEqual(new[] { 11, 13, 12 }, npc.Items.ToArray(), "the list stays the holder's own");
+        var owner = other.Holders.Single(h => h.SourceIndex == 41);
+        Assert.AreEqual(14, owner.GoldItem); Assert.IsNull(owner.StaleGoldHandle, "the stack's own holder keeps it as its gold");
+        var pcOther = other.Holders.Single(h => h.SourceIndex == 40);
+        Assert.AreEqual(AreaInventoryHolderType.Pc, pcOther.Type);
+        Assert.IsNull(pcOther.GoldItem); Assert.AreEqual(13, pcOther.StaleGoldHandle!.SourceIndex, "a PC's handle on another holder's stack is stale, not refused");
+        var pcOwn = Read([.. Window(Critter(40, 6, [11], type: Pc, gold: 11)), Item(15, 11, Gold, 6, 3202, quantity: 2)]).Holders.Single(h => h.SourceIndex == 40);
+        Assert.AreEqual(15, pcOwn.GoldItem); Assert.IsNull(pcOwn.StaleGoldHandle, "a PC's handle on a stack of its own list is its gold item");
+    }
+
+    [TestMethod]
     public void Handles_shapes_and_unadmitted_objects_are_typed_refusals()
     {
         Refused(AreaInventoryFailure.DuplicateIdentity, 60, World().Append(Row(60, 7, 3, [Value(18, 0)])));
