@@ -14,6 +14,7 @@ namespace Arcanum.TerrainViewer;
 // the first call saves the baseline into a private save folder (the production save path) and every later call loads it back through the production
 // quick-load path (hero, combat mode, NPCs and their life, party, doors, containers, clocks), so no stage inherits a killed or wounded NPC, a companion
 // a stage took into the party, a used door or a looted container; then the session's roll position is put back too (a load does not restore it).
+// ARC-DEV-5001: after the reset the session's game time must equal the baseline's (the load restores it); a stage that left the clock moved and could not be put back fails the run.
 // ARC_SMOKE_STAGE_RESET=narrow is the older narrow reset (the hero's combat mode, the hero's cell when it is on the shown map, the party's members a stage took
 // in, the roll position; ARC-DEV-408) and also the fallback when the load is not possible (a stage left the shown map, the quick-load is busy, the baseline
 // could not be saved). =0 switches the reset off, to tell a leak from a stage's own failure.
@@ -23,6 +24,8 @@ public partial class ViewerToolsApp
 {
     private string? _smokeBaselineName;
     private (int Map, AreaStepCell Hero, SessionRandomState Random, IReadOnlySet<string> Party)? _smokeBaseline;
+    // ARC-DEV-5001: the session's game time at the baseline; a stage that advances the ambient clock must leave it where it found it.
+    private long _smokeBaselineGameMs;
     private GameSaveLibrary? _smokeBaselineLibrary;
 
     private void SmokeStageBoundary(string? previous, string next)
@@ -42,6 +45,7 @@ public partial class ViewerToolsApp
             RevealWalkedTownMapCell();
             var saved = full && SmokeSaveBaseline();
             _smokeBaseline = (CurrentAreaMap, hero, session.QueryRandom(), PartyLedByPc(session));
+            _smokeBaselineGameMs = session.QueryClockSnapshot().GameTimestampMs;
             GD.Print($"ARC-DEV-408 stage-baseline before {next}: map={CurrentAreaMap} hero={hero.X},{hero.Y} draws={session.QueryRandom().Draws} saved={saved}");
             return;
         }
@@ -105,6 +109,11 @@ public partial class ViewerToolsApp
         }
         var random = session.QueryRandom();
         if (random != baseline.Random && session.RestoreRandom(baseline.Random)) reset.Add($"random({random.Draws}->{baseline.Random.Draws})");
+        // ARC-DEV-5001: there is no clock setter; the baseline load puts the clock back (reset above). A clock still moved here (a narrow reset, a stage that left the
+        // shown map) would give the next stage another time and a day of hour events: the run fails, naming the stage that moved it.
+        var gameMs = session.QueryClockSnapshot().GameTimestampMs;
+        if (gameMs != _smokeBaselineGameMs)
+            throw new InvalidOperationException($"SMOKE_STAGE_RESET_CLOCK_MOVED after {previous ?? "-"}: game time {gameMs} ms, baseline {_smokeBaselineGameMs} ms");
         if (reset.Count > 0) GD.Print($"ARC-DEV-408 stage-reset {previous ?? "-"} -> {next}: {string.Join(", ", reset)}");
     }
 

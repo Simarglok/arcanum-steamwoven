@@ -282,7 +282,7 @@ history held about 500 runs of such copies of one template).
   before it is saved and every load repeats it at once (`RevealWalkedTownMapCell`; it needs the town files open, which is not certain at the very first boundary). A new kind of leak outside the session is one more line in `SmokeStageBoundary`, not a
   change to one stage. `placement-census` also leaves out an NPC that follows the hero (a companion body is not an NPC the host places).
   `ARC_SMOKE_STAGE_RESET=0` (as `--env`) switches the reset off, to tell a leak from a stage's own failure; `=narrow` selects the narrow
-  reset only. A process stops at its first failing stage, so a leak fixed here can show the next one that was hidden behind it.
+  reset only. The boundary also compares the session's game time with the baseline's (ARC-DEV-5001): the baseline load puts the clock back, and a clock still moved fails the run with `SMOKE_STAGE_RESET_CLOCK_MOVED after STAGE` (a stage that advances the ambient clock has no setter and does not restore it itself). A process stops at its first failing stage, so a leak fixed here can show the next one that was hidden behind it.
   **The test clock (ARC-DEV-2259).** The reset does not clear the test clock (`_worldTestTime`): a stage that runs frames itself (`life` and others) leaves it set, and
   while it is set a native smoke's `ProcessWorld` returns at once, so no per-frame step runs between a stage's own frames (the scenery step, which builds the
   loaded session's host and reads the art fields, among them). `object-art` failed only in the `stages-main-alone` chain for that reason (`the view draws
