@@ -140,6 +140,25 @@ public partial class ViewerToolsApp
         await Click(art.PointForSelfTest(spellsTab.X + 5, spellsTab.Y + 5));
         await Frames(2);
         require(art.Tab == AreaSheetTab.Spells && (!editor._spellsReady || art.Spells.Visible), $"the spells tab: {art.Tab} spells art={editor._spellsReady}");
+        if (editor._spellsReady)
+        {
+            // ARC-UI-3231 (0x5529C0 case 8): the pointer over a spell row writes the spell hint (the college's icon from the menu's message art, the name, the minimum
+            // willpower, the cost, the description) to the bottom message window; the first college's first row, the log's 3 s rule passed.
+            _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
+            var (spx, spy) = AreaCharacterSheetSpellsLayout.Icon(0);
+            Motion(art.Spells.PointForSelfTest(spx + 5, spy + 5));
+            await Frames(2);
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } hintCapture2)
+            {
+                using var spellHintImage = GetViewport().GetTexture().GetImage();
+                require(spellHintImage.SavePng(System.IO.Path.ChangeExtension(hintCapture2, null) + "-spellhint.png") == Error.Ok, "the spell hint capture saved");
+            }
+            require(messageLog.Shown is { Kind: AreaMessageKind.SpellHint, Title.Length: > 0, Line.Length: > 0, Icon: { } spellIcon } && spellIcon == Arcanum.Presentation.Hud.HotkeyBarRules.CollegeIcon(0)
+                && messageView.IconForSelfTest() == spellIcon && messageView.ShownTextForSelfTest().Length > 0
+                && _arguments?.ModulePath is { } smokeModule && AreaGameBarTexts.LoadModule(smokeModule) is { } barTexts && messageLog.Shown == AreaHoverDescriptions.SpellHint(0, AreaHoverDescriptions.SpellRow(_mainMenu!.Editor!.Draft, _spellData?.Data, 0), _spellData?.Data, barTexts),
+                $"the editor's spell hover writes the spell hint: {messageLog.Shown?.Kind} icon={messageLog.Shown?.Icon} view icon={messageView.IconForSelfTest()}");
+            Motion(leaveAt);
+        }
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } capture2)
         {
             using var image = GetViewport().GetTexture().GetImage();
