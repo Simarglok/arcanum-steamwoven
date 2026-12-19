@@ -671,6 +671,41 @@ public sealed class ExecutorRulesTests
         Assert.AreEqual(AiExecutorReason.FollowInRange, steps[^1].Reason, "then it stands in range");
     }
 
+    // ---- a retargeted walk plans again (ARC-WORLD-4162, 0x425430) ----
+
+    [TestMethod]
+    public void ARetargetedNpcWalkDropsItsSegmentAndPlansAgainAtTheNextStep()
+    {
+        var world = new World();
+        world.At[Npc] = new(5, 5);
+        world.Movers[Npc] = new(Fatigue: 20, MaxFatigue: 20);
+        var run = new GoalRun(Npc, default, new GoalFrame(GoalType.RunToTile, tile: new CellCoord(12, 5)));
+        // The first step starts: the run stands on the walk goal with the planned segment.
+        var step = AiExecutorRules.Step(run, world, Rolls, Steamwoven);
+        Assert.AreEqual(AiRunEnd.Running, step.End);
+        CollectionAssert.AreEqual(new[] { "plan ToTile", "step 6,5" }, world.Calls.Take(2).ToArray());
+        world.Calls.Clear();
+        // A script retargets the walk in place: the bottom destination changes and the replan flag is set (GS14).
+        var retargeted = step.Run!.WithFrames(step.Run.Frames.SetItem(0, step.Run.Frames[0] with { Tile = new CellCoord(5, 12) })) with { PathFlags = GoalPathFlags.Replan };
+        var next = AiExecutorRules.Step(retargeted, world, Rolls, Steamwoven);
+        Assert.AreEqual(AiRunEnd.Running, next.End);
+        Assert.AreEqual("plan ToTile", world.Calls[0], "the walk plans again at once, before it takes another step toward the old tile");
+        Assert.AreEqual(GoalPathFlags.None, next.Run!.PathFlags, "the flag is consumed");
+        Assert.AreNotEqual("step 7,5", world.Calls.Skip(1).FirstOrDefault(), "no step of the old segment");
+    }
+
+    [TestMethod]
+    public void AWalkWithNoRetargetKeepsItsSegment()
+    {
+        var world = new World();
+        world.At[Npc] = new(5, 5);
+        world.Movers[Npc] = new(Fatigue: 20, MaxFatigue: 20);
+        var steps = Drive(new GoalRun(Npc, default, new GoalFrame(GoalType.RunToTile, tile: new CellCoord(8, 5))), world, Steamwoven);
+        Assert.AreEqual(1, world.Calls.Count(c => c.StartsWith("plan", StringComparison.Ordinal)));
+        Assert.AreEqual(new CellCoord(8, 5), world.At[Npc]);
+        Assert.AreEqual(AiRunEnd.Finished, steps[^1].End);
+    }
+
     // ---- the back-off run and following ----
 
     [TestMethod]
