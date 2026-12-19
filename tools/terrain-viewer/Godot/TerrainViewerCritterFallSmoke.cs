@@ -158,6 +158,11 @@ public partial class ViewerToolsApp
             bool BloodShows() => ShownEyeCandyHost?.Shown().Any(o => EyeCandyEntryRef.ListOf(o.Eye.Entry) == EyeCandyList.Anim && o.Eye.Entry == gore[0].Value) == true;
             Require(cellsRun.Count >= 2, $"the animal ran over at least two cells before it died ({cellsRun.Count})");
             Require(steppingAtDeath, "the animal was in the middle of a step when the session said it was dead (the stage needs a running animal)");
+            // ARC-RENDER-4181: the animal that ran away from its T0 cell lies where it fell (its walked command), not on its T0 cell.
+            Frame();
+            var t0Body = commands[target.Row.Key];
+            var lyingBody = AreaMovingCommands()?.FirstOrDefault(c => c.Identity == target.Row.Key);
+            Require(lyingBody is not null && (lyingBody.MapX != t0Body.MapX || lyingBody.MapY != t0Body.MapY), "a fallen animal that ran from its T0 cell is drawn where it fell, not on its T0 cell");
 
             // The blood runs as an overlay run of the animation list and its parts are drawn (it may have begun while the animal fell, so the frames since the click count).
             var bloodFrames = 0;
