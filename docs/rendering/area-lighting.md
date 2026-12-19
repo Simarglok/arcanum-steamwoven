@@ -466,14 +466,16 @@ street (images in the local archive under `ARC-RENDER-4653`).
 Owner reports of 2026-12-06 (package 4dbc2cd7e, map `bessietoonesmine-fixed`, runtime map 2, hours 09): the mine lit like
 day and the space beyond the walls grey stone instead of black. **Verdict: reconstruction slip, already fixed by
 ARC-RENDER-4653** ([#4653](https://github.com/Simarglok/arcanum-steamwoven/issues/4653), merged 2026-12-16, after that
-package); this task found no further difference. Confidence: high for the rule and for the current picture (captured on
-`origin/main` 2026-12-19), medium for the cause of the reports (the mechanism fits and the package predates the fix; the
-owner's save was not replayed in a window, it needs the viewer's F8).
+package); this task found no further difference inside the map (outside it, see the last paragraph; the [#3180](https://github.com/Simarglok/arcanum-steamwoven/issues/3180)
+row for this map predates the fix, below). Confidence: high for the rule and for the current picture (captured on
+`origin/main` 2026-12-19), high for the cause of the reports (control A below reproduces the report's picture from today's
+code with the ambient switched off). The owner's save itself was not replayed in a window (it needs the viewer's F8); the
+view was matched to the report's screenshot by its lanterns and the mine-cart row instead.
 
-Original rule (source reading, F1 for 0x4A7DD0, 0x4A7EB0, 0x4A8060, 0x4115D0, 0x4DE0B0, 0x5038C0; 0x4F2330 for the scheme
-branch only): every map has an hourly scheme and no "dark" or "no daylight" flag exists. 0x4115D0 reads the map's
+Original rule (source reading, F1 for 0x4A7DA0, 0x4A7DD0, 0x4A7EB0, 0x4A8060, 0x4115D0, 0x4DE0B0, 0x5038C0, 0x57D6C0; 0x4F2330 for the
+scheme branch only): every map has an hourly scheme and no "dark" or "no daylight" flag exists. 0x4115D0 reads the map's
 `LightScheme:` key, 0x4A7DA0 keeps it as the map default when it is 1 or more, sector entry 0x4F2330 takes the sector's
-word 0 as the map default, 0x4A7DD0 and 0x4A8060 load the scheme's 24 hour keys (empty hours are filled by linear steps),
+scheme value 0 (sector offset 0x4648) as the map default, 0x4A7DD0 and 0x4A8060 load the scheme's 24 hour keys (empty hours are filled by linear steps),
 0x4A7EB0 applies the hour and 0x57D6C0 repeats it each game hour. The colour callback 0x4DE0B0 gives a tile or facade
 whose outdoor bit is 0 (0x5038C0) the indoor colour; walls, critters, portals, scenery, containers, roofs, ground items
 and outdoor tiles get the outdoor colour; lights and eye candy are not tinted.
@@ -492,12 +494,33 @@ Why the reports looked wrong: the mine's map (as the main map window in ARC-REND
 showed its source pixels, which is the grey rock and the day-bright floor of the screenshots. `area-map-mode.md` already
 listed this map as drawn unlit for sectors without the metadata section.
 
-Current picture (`./arcanum smoke map bessietoonesmine-fixed --stages relight` and the shots mode at cell (95,119), hour
-09, hero present): the floor is dim, only the objects and the lantern-reached ground show, the rock beyond the walls and
-the Black tiles are pure black. Images stay in the local archive under `ARC-RENDER-4189`.
+Current picture, same view as the owner's report (hero at cell (95,119), hour 09, window 2560 wide, camera set so the report's
+lanterns and mine-cart row fall on the same pixels, within about 60 px; `./arcanum smoke map bessietoonesmine-fixed --stages
+relight` in the shots mode with a temporary camera and window-size hook that is not committed). Four frames, in the local
+archive under `ARC-RENDER-4189/final/composite2.png`: BEFORE (the report), control A (ambient switched off, today's code),
+control B (ambient on, stationary lights removed) and AFTER (ambient on, lights on).
+- Control A reproduces BEFORE: bright floor, grey stone beyond the walls, the same speckle at the shaft supports. So the
+  report's picture is the unlit picture.
+- Control B is black except the sprites' own edges: the outdoor ambient (0,0,0) leaves every tile black, floor included;
+  the indoor floor colour (74,80,98) applies to a single sector's indoor tiles, none of them in this view.
+- AFTER shows the pools of the three lanterns that fall in the frame (BEFORE shows a fourth at its left edge, just outside
+  our frame) on floor, rock faces and objects, and pure black elsewhere, rock beyond the walls included. The dim floor in
+  AFTER is therefore light, not the indoor colour.
+
+The grain-like speckle round the shaft supports (the dust-like dots at the right of the frame) is in all four frames,
+BEFORE and control A included, so it is neither lighting nor this task's picture: it is the shaft sprites' own dithered
+edge (a stippled see-through fringe in the art), drawn as the art holds it. That the original shows the same fringe is
+not read (no capture of the original was compared); nothing in the lighting path produces it.
+
+Bessie Toones in the HD town-map table ([hd-world-town-map-all-towns.md](hd-world-town-map-all-towns.md), "light differs
+from the original (#3180)", error 22.2): measured 2026-11-24, when this map was drawn unlit. It is not re-measured here
+(`tools/hd_pack/town_render.py` needs numpy and the player's town-map tiles); the row should be read as measured on the
+unlit picture and re-measured on a current build before it counts against the light scheme.
 
 NOT READ: the light-add function 0x4DE900, the tile draw routine and what is drawn outside the map's 192x192 limits;
-whether a 0,0,0 ambient buffer gives exactly black pixels follows from the multiply but its combine step is unread.
+whether a 0,0,0 ambient buffer gives exactly black pixels follows from the multiply but its combine step is unread. Open
+possible difference: our viewer fills an area with nothing to draw with void grey (76,76,76) ([hd-world-town-map.md](hd-world-town-map.md)); what
+the original draws outside the map's own cells is unread, so "ours matches" holds inside the map only.
 
 ## Open reads (F0)
 
