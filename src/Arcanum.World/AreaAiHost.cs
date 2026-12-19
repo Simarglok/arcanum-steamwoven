@@ -2922,17 +2922,22 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         finally { LaunchingWeapon = null; }
     }
 
-    /// <summary>ARC-RENDER-2013 (RH8): the weapon an NPC's shots were made with, by shot id (the projectile's field 0x50 of the original, which the session's shot facts do not keep: no save schema change); null for a shot made with no weapon object. Not saved: a flight restored from a save reads the wielded weapon at the strike.</summary>
     /// <summary>The weapon the strike of <paramref name="shot"/> asks for its own hit effect: the one registered at the shot, else the shooter's wielded weapon now.</summary>
     internal int? ShotWeapon(string shooter, SessionShot shot) => _shotWeapons.TryGetValue(shot.Id, out var atShot) ? atShot : WieldedPrototype(shooter);
 
     private const int WeaponObjectType = 5;
 
+    /// <summary>ARC-RENDER-2013 (RH8): the weapon an NPC's shots were made with, by shot id (the projectile's field 0x50 of the original, which the session's shot facts do not keep: no save schema change); null for a shot made with no weapon object. Not saved: a flight restored from a save reads the wielded weapon at the strike.</summary>
     private readonly Dictionary<long, int?> _shotWeapons = [];
 
     private void RegisterShotWeapon(SessionShot shot, int? weapon)
     {
-        if (_shotWeapons.Count > 256) _shotWeapons.Clear();
+        if (_shotWeapons.Count > 64)
+        {
+            // Entries of shots that ended without a strike (a miss that landed, a flight given up) are dropped; shots still in the air keep theirs.
+            var flying = _session.QueryShotsInFlight().Select(flight => flight.Id).ToHashSet();
+            foreach (var gone in _shotWeapons.Keys.Where(id => !flying.Contains(id)).ToList()) _shotWeapons.Remove(gone);
+        }
         _shotWeapons[shot.Id] = weapon;
     }
 

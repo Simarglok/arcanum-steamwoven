@@ -222,7 +222,9 @@ public sealed partial class AreaProjectileFlights
             // ARC-DEV-292: the attack event of the aimed NPC was raised at the shot; an NPC the arrow met on the way gets its own at the strike (as an NPC's stray shot does, AreaAiHost.LandShot), before its pass.
             // ARC-AI-1516 (EX14): the stray strike's event carries the accidental bit.
             if (result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Refusal == AttackRefusal.None && aimedCritter is null) live.AiBuilt?.HeroStrayAttacked(entity);
-            if (result.Disposition != GameSessionDisposition.Rejected) live.CritterHit(goal.Target, result, aimedCritter is not null, false, projectile.Weapon);
+            if (result.Disposition != GameSessionDisposition.Rejected) live.CritterHit(goal.Target, result, aimedCritter is not null, false,
+                // A flight restored from a save keeps no weapon: a thrown item is read again (the original keeps it on the projectile), a shot reads the wielded weapon.
+                projectile.Weapon ?? (projectile.Thrown is { } restored ? ValueTuple.Create(ThrownWeaponPrototype(owner, restored.Item)) : null));
             return end;
         }
         if (!live.IsCompanion(struck.Key) && (struck.Key == projectile.Target.Key && projectile.Object is { } aimedObject ? aimedObject
