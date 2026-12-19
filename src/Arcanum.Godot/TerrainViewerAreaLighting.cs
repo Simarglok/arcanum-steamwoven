@@ -292,9 +292,20 @@ public partial class TerrainViewerApp
             Moving = _companionLight ??= (command, carried) => _areaAmbient is { Enabled: true } current && _readyArea?.Lighting is { } shown
                 ? _areaCompanions?.Light(command, current.Effective, carried ?? LightsNow(shown.Local, current))
                     // ARC-RENDER-033: a body drawn from extra art is lit where it lies, by its own art.
-                    ?? GroundLight(command, current.Effective, carried ?? LightsNow(shown.Local, current)) : null,
+                    ?? GroundLight(command, current.Effective, carried ?? LightsNow(shown.Local, current))
+                    // ARC-RENDER-4188: an NPC the AI walked is lit where it stands now, not by the cell of its T0 body (a map's cached body colour).
+                    ?? WalkedNpcLight(command, current.Effective, carried ?? LightsNow(shown.Local, current), shown.Channels) : null,
         } : null);
     private Func<AreaDrawCommand, AreaLocalLighting?, AreaLitColors?>? _companionLight;
+
+    // ARC-RENDER-4188: the map's cached body colour is sampled at each NPC's T0 cell, so an NPC that walked out of a house (an indoor-class tile) into the open kept the
+    // indoor colour. A walked NPC (a moving command of an NPC row, only read when the view is rebuilt) takes the colour at its present cell, by the same rule.
+    private AreaLitColors? WalkedNpcLight(AreaDrawCommand command, AmbientPair pair, AreaLocalLighting? local, IReadOnlyDictionary<AreaVisualKey, AreaAmbientChannel> channels)
+    {
+        if (local is null || command.Identity is not { } key || !channels.TryGetValue(command.Visual, out var channel)) return null;
+        if (HoverIndex() is not { } index || !index.Contains(key) || index.Row(key).Type != AreaHoverIndex.NpcType) return null;
+        return local.Body(command, command.Unlit ? AreaAmbientChannel.Unlit : channel, pair);
+    }
 
     // ARC-DEV-335 (V7d, ledger EQ12, LT12): the hero's carried light. Each frame the session's worn light is read; what the canvas draws
     // changes only with it, with the shown map's lighting and with the lighting toggle. The light follows the hero because the canvas makes
