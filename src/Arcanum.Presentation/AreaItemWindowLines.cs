@@ -35,8 +35,8 @@ public sealed record AreaItemWindowInput(CombatFields Fields, bool Identified, S
 /// an ammunition's or gold's quantity, a key ring's keys, a generic item's usage bonus); for an identified weapon, armour or scroll its
 /// magick or tech line; the charges, uses or the ammunition per shot at the right; the weight; the hit points of a weapon, armour or
 /// generic item that has them. Numbers use the formats of the executable (<c>%s: %d</c> and the others); the labels are
-/// <c>intgame.mes</c>'s. NOT READY: the examine script (0x441980), the turn-based action-point preview (0x557370, which also moves the
-/// window while a preview is up) and an item worn by a holder other than the PC (the observer is always the PC).
+/// <c>intgame.mes</c>'s. The action-point preview (0x557370) draws nothing in this window and moves
+/// none (it only sets the pending cost the lamps show, ARC-UI-1114; ARC-UI-1116 read it, ledger CH15). NOT READY: the examine script (0x441980) and an item worn by a holder other than the PC (the observer is always the PC).
 /// </summary>
 public static class AreaItemWindowLines
 {
