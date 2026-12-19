@@ -402,7 +402,7 @@ then counts as dark like the ground round it, not as already lit by its own torc
 light-channel layers of a mixed chunk (ARC-RENDER-3438): each chunk and layer texture is padded and holds the ground it does not draw at alpha 0 (ARC-RENDER-3451;
 the program is told by `relight_apron`, so no sprite reads the colour under its transparent texels). The chunks and layers give, byte for byte, the relit pixels of the same ground as one
 texture (the seam check of the owner self-test, zoom 1 and the first decimated level). Where terrain is drawn per command (a plan that admits no chunks, or textures over the cap) the
-neighbourhood is still the tile frame, and an HD pack terrain chunk, which has no apron, is flat at its own edge (dormant: no world frames are packed); the channel layers of a mixed chunk share its one HD texture (ARC-RENDER-3452), so they add no edge of their own. A companion body drawn from another map's plan (the moving-body path) keeps the weight it had: that path does not split out its carried light. The hero's carried light and the map's
+neighbourhood is still the tile frame, and an HD pack terrain chunk, which has no apron, is flat at its own edge (dormant: no world frames are packed); the channel layers of a mixed chunk share its one HD texture (ARC-RENDER-3452), so they add no edge of their own. A companion body drawn from another map's plan (the moving-body path) takes the weight of the same body without the carried lights when the view has any (ARC-RENDER-4188; before it kept no weight, so its own light counted as already lit), The hero's carried light and the map's
 lights are one list with the view-culling rule above (32 nearest the view's centre). The environment's `ARC_RELIGHT` modes stay as a developer override (when set they win over the look and use
 `ARC_RELIGHT_STRENGTH`). No gameplay luminance, clock or RNG is read or changed (FR-LIGHT-009 and FR-LIGHT-011 untouched).
 
@@ -526,3 +526,28 @@ the original draws outside the map's own cells is unread, so "ours matches" hold
 ## Open reads (F0)
 
 Not read in the executable yet (from the lights-on-all-maps research, ARC-RES-069, now ledger LT1-LT15): the lighter and darker buffers and their arithmetic (0x4DE900, which stay as the [time and lighting contract](../world/time-lighting-contract.md) reads them); what `OF_DONTLIGHT` (object flag 0x100000, carried by 3,152 sector objects) does in the object renderer; the shadow builder (0x4D9B20) and `art\light\shadowmap.bmp` (0x4DE5D0), read by the slice that draws shadows; whether a light listed twice (A2) is drawn twice; the light ART loading time.
+
+## NPCs the AI walked are lit where they stand (ARC-RENDER-4188)
+
+Owner reports of 2026-12-06 (package 4dbc2cd7e, main map, hour 09): an NPC near the hero looked shaded in open daylight. **The report does not
+reproduce on current main**: both saves, reloaded in a window at the report's view (hero centred, daylight), show the NPCs in the same daylight
+tone as the ground (the captures stay in the local archive under `ARC-RENDER-4188`; their zoom differs from the report's). The likely cause of the
+reports is the unlit-sector bug fixed by ARC-RENDER-4653 (as for ARC-RENDER-4189), after that package.
+
+A different defect was found by code reading and is fixed here: the map's cached body colours (`AreaLocalLightView.Bodies`) are sampled at each body's
+T0 cell, and only companions and ground bodies were re-sampled when moved. An NPC the AI walked kept the colour of its T0 cell (a house floor or a
+shaded cell stayed dark in the open). `TerrainViewerApp.WalkedNpcLight` re-samples a walked NPC at its present cell with the same body rule
+(`AreaLocalLighting.Body`, tile-class ambient plus the lights at the anchor); it runs when the view is rebuilt, one sample per walked NPC (about
+0.03 ms per rebuild, the same on base and branch, a smoke window run). With carried lights in the view the relit look's weight is the same body
+without them (`AreaItemLight`, ARC-RENDER-2298), as for the cached bodies.
+
+Original rule (source reading, F1, no code recorded): the object-colour function 0x4DC210 reads the object's location (field 2) and offsets (fields
+3 and 4) when it is called, takes the tile class under that cell (0x5038C0) plus the lights at the anchor (0x4D89E0); its caller 0x442520 is in the
+object-draw path. So the original lights an object at its present cell at draw time, and this fix goes the same way. NOT VERIFIED: that 0x442520 runs
+every frame. A remaining difference (also for companions): `AreaLocalLighting.Body` anchors at the visual's T0 object offsets, not the mover's
+current pixel shift, so mid-step the sample point can be off by up to a tile (matters near a light edge only).
+
+Check: stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell
+near it is stood on that cell; the colour the canvas draws must equal the body rule there, be lighter than the cached T0 colour, and carry the
+carried-light-free weight. On main it fails, on this branch it passes. `ARC_WALKED_TINT_CAPTURE` keeps the two frames, `ARC_WALKED_TINT_TIMING=1` the
+timing.
