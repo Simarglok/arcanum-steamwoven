@@ -45,6 +45,23 @@ public sealed class BloodPoolStateTests
     }
 
     [TestMethod]
+    public void ARaiseTakesOnlyThePoolOfTheLatestDeath()
+    {
+        using var owner = Owner();
+        var target = SessionLifeTarget.Critter(Wolf, new LifeFacts(), default);
+        Kill(owner, Wolf);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Heal(owner.Version, target, new LifeHeal { Full = true, Resurrect = true }).Disposition);
+        // The dying goal ended after the raise (BP11): the first death's pool stays.
+        var first = Leave(owner, Wolf).Pool!;
+        Advance(owner, 1000);
+        Kill(owner, Wolf);
+        var second = Leave(owner, Wolf).Pool!;
+        Assert.AreNotEqual(first.DeathTimeMs, second.DeathTimeMs);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Heal(owner.Version, target, new LifeHeal { Full = true, Resurrect = true }).Disposition);
+        CollectionAssert.AreEqual(new[] { first }, owner.QueryBloodPools(Map).ToArray());
+    }
+
+    [TestMethod]
     public void ARaisedHeroLosesItsPool()
     {
         using var owner = Owner();
