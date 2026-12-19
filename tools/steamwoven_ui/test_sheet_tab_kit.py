@@ -150,5 +150,70 @@ class PolarRetoneTests(unittest.TestCase):
         self.assertEqual(bytes(over.data), bytes(bright.data))
 
 
+class RimAndSocketTests(unittest.TestCase):
+    def test_the_original_rim_table_reads_a_ridge_at_the_upper_left_only(self) -> None:
+        """ARC-UI-4851: three synthetic 39 px frames, a lit ridge 1 px wide at 17.5 units over the angles of the upper left, nothing at the top."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for folder in stk.FRAMES:
+                frame = pngio.Image.blank(39, 39)
+                for y in range(39):
+                    for x in range(39):
+                        dx, dy = x + 0.5 - stk.ORIGINAL_CENTRE[0], y + 0.5 - stk.ORIGINAL_CENTRE[1]
+                        r, angle = math.hypot(dx, dy), math.degrees(math.atan2(dy, dx))
+                        value = 200 if abs(r - 17.5) < 0.6 and abs(angle + 135) < 25 else 40
+                        frame.data[(y * 39 + x) * 4:(y * 39 + x) * 4 + 4] = bytes((value, value, value, 255))
+                (Path(tmp) / folder).mkdir()
+                pngio.write(Path(tmp) / folder / "f0.png", frame)
+            table = stk.original_rim_polar(Path(tmp))
+        ridge = int((17.5 - stk.RIM_POLAR_FROM) / stk.RIM_POLAR_STEP)
+        upper_left, top = 3, 5      # the sectors centred at -127.5 and -97.5 degrees from the left turning with y down: indices from the left
+        self.assertGreater(table[ridge][upper_left], 120.0)
+        self.assertLess(table[ridge][top + 4], 60.0)
+
+    def test_the_polar_match_brings_each_sector_to_the_goal(self) -> None:
+        plate_image = stk.clip_circle(plate(size=70))
+        goal = [[60.0 + (80.0 if j < 6 else 0.0) for j in range(stk.RIM_POLAR_SECTORS)] for _ in range(stk.RIM_POLAR_BINS)]
+        matched = stk.match_rim_polar(plate_image, goal)
+        have = stk.plate_rim_table(matched)
+        k = int((17.6 - stk.RIM_POLAR_FROM) / stk.RIM_POLAR_STEP)   # the synthetic plate's lit rim stands at 17.5 to 18.5 units
+        self.assertAlmostEqual(have[k][2], 140.0, delta=20.0)
+        self.assertAlmostEqual(have[k][15], 60.0, delta=12.0)
+        self.assertEqual(bytes(plate_image.data[3::4]), bytes(matched.data[3::4]))
+
+    def test_a_plate_is_moved_so_that_its_visible_dome_stands_on_the_middle(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in stk.NAMES:
+                for suffix in ("", "_hover", "_pressed"):
+                    pngio.write(root / f"plate.{name}{suffix}.png", stk.clip_circle(plate(offset=0.8, size=70), 34.6))
+            moved, move = stk.to_socket(root)
+        self.assertGreater(move[0], 0.3)      # the dome stands right of the middle
+        self.assertAlmostEqual(0.0, move[1], delta=0.3)
+        for name in stk.NAMES:
+            dome = centring_check.visible_dome(moved[f"plate.{name}"])
+            assert dome is not None
+            self.assertLess(math.hypot(dome[0] - 35.0, dome[1] - 35.0), 0.3)
+        self.assertEqual(9, len(moved))
+
+    def test_the_white_arc_takes_the_targets_colour_and_leaves_the_rest(self) -> None:
+        image = pngio.Image.blank(198, 192)
+        for y in range(192):
+            for x in range(198):
+                r = math.hypot(x + 0.5 - ring_retone.OPENING[0], y + 0.5 - ring_retone.OPENING[1]) / ring_retone.PER_UNIT
+                if 18.6 <= r <= 25.0:
+                    image.data[(y * 198 + x) * 4:(y * 198 + x) * 4 + 4] = bytes((240, 208, 140, 255))
+        warm_white = (235.0, 232.0, 201.0)
+        tables = [[[warm_white[c] if 22.0 < 18.0 + 0.25 * k < 22.8 else 60.0 for j in range(stk.POLAR_SECTORS)] for k in range(stk.POLAR_RINGS)] for c in range(3)]
+        made = stk.chroma(image, tables, 1.0)
+        k = int(round((22.4 * ring_retone.PER_UNIT)))
+        x, y = int(ring_retone.OPENING[0] + k), int(ring_retone.OPENING[1])
+        r, g, b, _ = made.pixel(x, y)
+        self.assertGreater(b, 175)      # bluer: 140 before, the target's ratio of blue to luma at the pixel's own luma
+        self.assertGreaterEqual(g, 208)
+        self.assertLess(r, 240)
+        self.assertEqual(image.pixel(197, 96), made.pixel(197, 96))
+        self.assertEqual(image.pixel(int(ring_retone.OPENING[0]) + int(20.0 * ring_retone.PER_UNIT), int(ring_retone.OPENING[1])), made.pixel(int(ring_retone.OPENING[0]) + int(20.0 * ring_retone.PER_UNIT), int(ring_retone.OPENING[1])))
+
+
 if __name__ == "__main__":
     unittest.main()

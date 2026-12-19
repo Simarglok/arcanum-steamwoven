@@ -165,5 +165,28 @@ class FolderTests(unittest.TestCase):
         self.assertEqual(self.run_main(socket_check, ["--masters", str(self.folder), "--ground", "1,2"])[0], 2)
 
 
+class DomePlateTests(unittest.TestCase):
+    def test_the_sheet_tab_plates_are_judged_by_their_visible_dome_not_their_alpha(self) -> None:
+        """ARC-UI-4944 (option A): a tab plate whose dome stands on the canvas' middle passes with its alpha circle off the middle; one whose alpha is centred and whose dome is off fails."""
+        from tools.steamwoven_ui.test_sheet_tab_kit import plate
+        from tools.steamwoven_ui import sheet_tab_kit
+
+        def folder_of(image: pngio.Image) -> Path:
+            root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+            for name in sheet_tab_kit.NAMES:
+                pngio.write(root / f"plate.{name}.png", image)
+            return root
+
+        centred_alpha = sheet_tab_kit.clip_circle(plate(offset=0.8, size=70), 34.6)
+        ids = {f"plate.{n}" for n in sheet_tab_kit.NAMES}
+        before = [f.value for f in socket_check.check_folder(folder_of(centred_alpha), ids).findings if f.check == "centre"]
+        from tools.steamwoven_ui import round_kit
+        dx = sheet_tab_kit.dome_offset(centred_alpha)
+        moved = round_kit.translated(centred_alpha, -dx[0], -dx[1])
+        after = [f.value for f in socket_check.check_folder(folder_of(moved), ids).findings if f.check == "centre"]
+        self.assertEqual(3, len(before))     # three plates, the idle face each
+        self.assertLess(max(after, default=0.0), 0.5 * max(before))
+
+
 if __name__ == "__main__":
     unittest.main()
