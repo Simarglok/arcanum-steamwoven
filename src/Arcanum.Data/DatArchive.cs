@@ -51,34 +51,36 @@ public sealed class DatArchive : IDisposable
         }
     }
 
-    /// <summary>ARC-WORLD-3459: opens a file like <see cref="Open(string, DatReaderOptions?)"/>, but a file whose length and last write time
-    /// are the ones of an earlier shared open (same limits) reuses that open's parsed directory instead of parsing the index again; the
-    /// entries are immutable and the payload is still read from this archive's own handle. A changed file is parsed afresh.</summary>
+    /// <summary>ARC-WORLD-3459: opens a file like <see cref="Open(string, DatReaderOptions?)"/>, but a file whose platform identity (the
+    /// <see cref="Area.FileStamp"/> read from the open handle: device, inode, size, modification and change times) is the one of an earlier
+    /// shared open, and whose parsed directory the given limits admit, reuses that directory instead of parsing the index again. The entries
+    /// are immutable and the payload is still read from this archive's own handle. A file that was written, replaced or renamed over since
+    /// has another stamp and is parsed afresh; where the system gives no stamp nothing is shared.</summary>
     public static DatArchive OpenShared(string path, DatReaderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        options ??= new DatReaderOptions();
-        var info = new FileInfo(path);
-        var key = DatDirectory.Key(Path.GetFullPath(path), info.Length, info.LastWriteTimeUtc.Ticks, options);
         var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        try { return OpenCore(stream, true, options, DatDirectory.Shared(key)); }
+        try
+        {
+            var key = Area.AreaPathStream.TryStamp(stream.SafeFileHandle, out var stamp) ? DatDirectory.Key(Path.GetFullPath(path), stamp) : null;
+            return OpenCore(stream, true, options ?? new DatReaderOptions(), key);
+        }
         catch { stream.Dispose(); throw; }
     }
 
-    /// <summary>Drops every shared directory, so the next open parses again (a smoke that compares a cold load with a reload; a host that changed what is mounted).</summary>
-    public static void ForgetSharedDirectories() => DatDirectory.Forget();
-
-    /// <summary>The same for a stream whose whole content the caller has authenticated: <paramref name="contentKey"/> names that content
-    /// (for instance its SHA-256 and role), and the limits are part of the key.</summary>
-    internal static DatArchive OpenKnown(Stream stream, DatReaderOptions options, bool leaveOpen, string contentKey)
+    /// <summary>The same for a stream the caller holds on a bound file: <paramref name="path"/> and <paramref name="stamp"/> are its binding.</summary>
+    internal static DatArchive OpenBound(Stream stream, DatReaderOptions options, bool leaveOpen, string path, Area.FileStamp stamp)
     {
         try
         {
             if (!stream.CanRead || !stream.CanSeek) throw new ArgumentException("The DAT stream must be readable and seekable.", nameof(stream));
-            return OpenCore(stream, !leaveOpen, options, DatDirectory.Shared(DatDirectory.Key(contentKey, stream.Length, 0, options)));
+            return OpenCore(stream, !leaveOpen, options, DatDirectory.Key(Path.GetFullPath(path), stamp));
         }
         catch { if (!leaveOpen) stream.Dispose(); throw; }
     }
+
+    /// <summary>Drops every shared directory, so the next open parses again (a smoke that compares a cold load with a reload; a host that changed what is mounted).</summary>
+    public static void ForgetSharedDirectories() => DatDirectory.Forget();
 
     public static DatArchive Open(Stream stream, DatReaderOptions? options = null, bool leaveOpen = false)
     {
@@ -172,12 +174,13 @@ public sealed class DatArchive : IDisposable
     }
 
     // A shared slot holds the directory once some open has parsed it; a later open of the same file takes it without reading the index.
-    private static DatArchive OpenCore(Stream stream, bool ownsStream, DatReaderOptions options, DatDirectory.Slot? slot)
+    private static DatArchive OpenCore(Stream stream, bool ownsStream, DatReaderOptions options, string? sharedKey)
     {
         options.Validate();
-        if (slot?.Directory is { } known && known.FileLength == stream.Length) return new(stream, ownsStream, options, known);
+        if (sharedKey is not null && DatDirectory.Find(sharedKey) is { } known && known.FileLength == stream.Length && known.Admits(options))
+            return new(stream, ownsStream, options, known);
         var directory = ParseDirectory(stream, options);
-        if (slot is not null) slot.Directory = directory;
+        if (sharedKey is not null) DatDirectory.Add(sharedKey, directory);
         return new(stream, ownsStream, options, directory);
     }
 
@@ -236,7 +239,7 @@ public sealed class DatArchive : IDisposable
 
         var footer = new DatFooter(opaque, marker, nameBytesHint, tailBytes, indexStart);
         var entries = new List<DatEntry>();
-        long totalNameBytes = 0;
+        long totalNameBytes = 0; uint longestName = 0;
         Span<byte> fixedBytes = stackalloc byte[EntryFixedSize];
         for (var ordinal = 0; ordinal < (int)count; ordinal++)
         {
@@ -248,7 +251,7 @@ public sealed class DatArchive : IDisposable
                 throw new DatFormatException("Entry name has zero length.");
             }
             CheckLimit(nameLength, options.MaxNameBytes, "Entry name size");
-            totalNameBytes = checked(totalNameBytes + nameLength);
+            totalNameBytes = checked(totalNameBytes + nameLength); if (nameLength > longestName) longestName = nameLength;
             if (totalNameBytes > options.MaxTotalNameBytes)
             {
                 throw new DatLimitExceededException("Total entry-name bytes exceed MaxTotalNameBytes.");
@@ -285,7 +288,7 @@ public sealed class DatArchive : IDisposable
             throw new DatFormatException("DAT index has trailing bytes.");
         }
 
-        var directory = new DatDirectory(footer, entries.AsReadOnly(), fileLength);
+        var directory = new DatDirectory(footer, entries.AsReadOnly(), fileLength, indexBytes, (int)count, longestName, totalNameBytes);
         foreach (var entry in entries)
         {
             entry.Owner = directory;

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Arcanum.Data.StaticObjects;
@@ -15,7 +16,7 @@ public sealed partial class AreaDataOwner : IDisposable
     private readonly AreaBudget _budget;
     private readonly Dictionary<AreaInputKey, BudgetStream> _streams = [];
     private readonly Dictionary<AreaInputKey, DatArchive> _archives = [];
-    private readonly Dictionary<AreaInputKey, Dictionary<string, DatEntry[]>> _indexes = [];
+    private readonly Dictionary<AreaInputKey, IReadOnlyDictionary<string, DatEntry[]>> _indexes = [];
     private readonly Dictionary<(AreaInputKey, int), AreaEntryIdentity> _entryIdentities = [];
     private readonly Dictionary<AreaInputKey, AreaEntryIdentity[]> _archiveIdentities = [];
     private readonly Dictionary<DatEntry, string> _names = [];
@@ -112,14 +113,17 @@ public sealed partial class AreaDataOwner : IDisposable
                 if (identity.Key.Role is AreaSourceRole.Module or AreaSourceRole.Resource1 or AreaSourceRole.Resource2 or AreaSourceRole.Archive)
                 {
                     owner.ReserveArchive(stream);
-                    // ARC-WORLD-3459: the input is authenticated above, so an earlier open of the same content (its SHA-256) lends its parsed
-                    // directory, name index and entry identities instead of parsing and hashing the whole index for every window.
-                    var archive = DatArchive.OpenKnown(stream, new DatReaderOptions
+                    // ARC-WORLD-3459: the input is authenticated above and its stream is bound to the file by path and stamp, so an earlier open of
+                    // the same unchanged file lends its parsed directory, name index and entry identities instead of parsing and hashing the whole
+                    // index for every window. An archive member held in memory has no file identity and is parsed as before.
+                    var archiveOptions = new DatReaderOptions
                     {
                         MaxArchiveBytes = 536870912, MaxIndexBytes = 67108864, MaxEntryCount = 131072,
                         MaxStoredEntryBytes = (uint)EntryCap(plan), MaxDecodedEntryBytes = (uint)EntryCap(plan),
                         MaxNameBytes = 4096, MaxTotalNameBytes = 67108864
-                    }, leaveOpen: true, identity.Sha256);
+                    };
+                    var archive = input.Stream is AreaPathStream bound ? DatArchive.OpenBound(stream, archiveOptions, leaveOpen: true, bound.BoundPath, bound.Stamp)
+                        : DatArchive.Open(stream, archiveOptions, leaveOpen: true);
                     owner._archives.Add(identity.Key, archive);
                     var derived = (ArchiveDerived)archive.Directory.Derived.GetOrAdd(identity.Key, _ => owner.Derive(identity.Key, archive));
                     owner._indexes.Add(identity.Key, derived.Index);
@@ -484,14 +488,14 @@ public sealed partial class AreaDataOwner : IDisposable
     }
     /// <summary>ARC-WORLD-3459: what one archive's directory yields for every owner that opens the same content: the lower-cased name index and
     /// the identity of each entry by ordinal. Immutable once built; it hangs on the shared directory.</summary>
-    internal sealed record ArchiveDerived(Dictionary<string, DatEntry[]> Index, AreaEntryIdentity[] Identities);
+    internal sealed record ArchiveDerived(System.Collections.Frozen.FrozenDictionary<string, DatEntry[]> Index, AreaEntryIdentity[] Identities);
     private ArchiveDerived Derive(AreaInputKey key, DatArchive archive)
     {
         var entries = archive.Entries;
         var identities = new AreaEntryIdentity[entries.Count];
         foreach (var entry in entries)
             identities[entry.Ordinal] = new(key, entry.Ordinal, entry.Flags, entry.StoredSize, entry.DeclaredOutputSize, entry.Offset, Objects.ObjectWireReader.Hash(entry.RawNameBytes.ToArray()));
-        return new(entries.GroupBy(Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal), identities);
+        return new(entries.GroupBy(Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal).ToFrozenDictionary(StringComparer.Ordinal), identities);
     }
     /// <summary>The identity of an archive entry or a loose input (ordinal 0), or null when the source has none such.</summary>
     internal AreaEntryIdentity? ArchiveIdentity(AreaInputKey source, int ordinal) =>

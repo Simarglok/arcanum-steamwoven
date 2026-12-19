@@ -199,7 +199,7 @@ public sealed partial class AreaDataOwner
                     if (entries.Any(e => (e.Flags & (DirectoryRecord | IgnoredRecord)) == 0)) held.Add(name);
             return _artHolders = held;
         }
-        var indexes = new[] { AreaSourceRole.Resource1, AreaSourceRole.Resource2 }.Select(role => _indexes.TryGetValue(new(role), out var index) ? index : null).OfType<Dictionary<string, DatEntry[]>>().ToArray();
+        var indexes = new[] { AreaSourceRole.Resource1, AreaSourceRole.Resource2 }.Select(role => _indexes.TryGetValue(new(role), out var index) ? index : null).OfType<IReadOnlyDictionary<string, DatEntry[]>>().ToArray();
         _budget.Reserve(checked(indexes.Sum(index => (long)index.Count) * 64 + 65536));
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var index in indexes) names.UnionWith(index.Keys);

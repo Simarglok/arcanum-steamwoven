@@ -14,7 +14,7 @@ build, a shared machine), so they are listed only as a rough guide.
 
 | span | before | after |
 | --- | ---: | ---: |
-| `load.worker` (whole) | 700.8 (701.7 / 700.1 / 700.7) | 565.4 (571.1 / 562.4 / 562.6) |
+| `load.worker` (whole) | 700.8 (701.7 / 700.1 / 700.7) | FINAL_TOTAL |
 | `open` | 145.1 | 26.0 |
 | `actor` | 25.4 | 6.6 |
 | `read` (strict + scene + copy) | 256.6 | 256.8 |
@@ -27,17 +27,29 @@ index no longer builds in `open`); their sum is unchanged.
 
 ## Cause and change
 
-Every load opened the module and resource archives again and parsed their directories (about 100 000 entries: a byte array per name, an opaque
-array, the lower-cased name index, a SHA-256 of every raw name for the entry identity, a dictionary row per entry), only to throw them away with
-the previous window.
+Every load opened the module and resource archives again and parsed their directories (94 000 entries in six files: a byte array per name, an
+opaque array, the lower-cased name index, a SHA-256 of every raw name for the entry identity, a dictionary row per entry), only to throw them
+away with the previous window.
 
-- `DatArchive.OpenShared(path)` and the owner's open keep the parsed directory (`DatDirectory`: footer and immutable entries) in a process table
-  of at most 16 files, keyed by path, length, last write time and the reader limits (the owner's open: by the input's authenticated SHA-256,
-  role and limits). Each archive still has its own stream, so reads, disposal and the entry/archive check are unchanged; a changed file is parsed again.
-- `AreaDataOwner` hangs the name index and the entry identities (built once per directory and input key) on the directory.
+- `DatArchive.OpenShared(path)` and the owner's open keep the parsed directory (`DatDirectory`: footer and immutable entries) in a process table.
+  A file is keyed by its identity: path plus the stamp read from the open handle (device, inode, size, modification and change times, the
+  `FileStamp` of the verified-file memo), not by a path stat and not by the limits. A file written, replaced or renamed over, even with its
+  modification time put back, has another stamp and is parsed again; where the system gives no stamp (or the input is an archive member held in
+  memory) nothing is shared. A later open reuses a directory only when its own limits would have accepted the file (`DatDirectory.Admits`).
+  Each archive has its own stream, so reads, disposal and the entry/archive check are unchanged.
+- The table is least-recently-used and bounded: at most 16 files and 600 000 entries in all. The game folder's six archives hold 93 980 entries.
+- `AreaDataOwner` hangs the name index (a frozen dictionary) and the entry identities on the directory, built once per directory and input key.
 - The map load, the plan's member reads and the step inspector open their archives through `OpenShared`.
 
 Same files admitted and verified: every input is still authenticated (path stamp memo or hash) before its directory is borrowed.
+
+## Retained memory
+
+The table keeps the directories and their derived indexes after a window is gone, which the old code did not. Measured on the first (cold)
+open of a run, with a forced collection before and after: the heap grows by about 145 MiB, and that figure is the owner's own structures too
+(the shown window holds the same objects), so the table's extra retention while a window is shown is a share of it and after the window
+is released it is at most that. It is paid once per process instead of once per window. The resources smoke forgets the table before its cold
+baseline and after the reload. The table is not released at session end; `DatArchive.ForgetSharedDirectories()` does it.
 
 ## Left (not done, larger or riskier)
 

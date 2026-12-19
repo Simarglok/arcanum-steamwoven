@@ -91,36 +91,60 @@ public sealed class DatEntry
 }
 
 /// <summary>The parsed index of one archive file: immutable entries shared by every <see cref="DatArchive"/> opened from the same unchanged
-/// file through <see cref="DatArchive.OpenShared"/> (ARC-WORLD-3459). A bounded process-wide table keeps the latest directories; what
-/// callers derive from a directory (name indexes, entry identities) hangs on <see cref="Derived"/> and goes with it.</summary>
+/// file through <see cref="DatArchive.OpenShared"/> (ARC-WORLD-3459). A process-wide table keeps the most recently used directories, at most
+/// <see cref="MaxShared"/> files and <see cref="MaxEntries"/> entries in all (about the main archives of a game folder), and evicts the least
+/// recently used; what callers derive from a directory (name indexes, entry identities) hangs on <see cref="Derived"/> and goes with it.
+/// A file is keyed by its identity (path and the handle's stamp), never by the limits it was opened with: a later open shares the
+/// directory only when <see cref="Admits"/> says its limits would have accepted the same file.</summary>
 internal sealed class DatDirectory
 {
-    internal sealed class Slot { public volatile DatDirectory? Directory; }
     private const int MaxShared = 16;
+    private const long MaxEntries = 600_000;
     private static readonly object Gate = new();
-    private static readonly Dictionary<string, Slot> Slots = [];
-    private static readonly Queue<string> Order = new();
+    private static readonly Dictionary<string, LinkedListNode<(string Key, DatDirectory Directory)>> Nodes = new(StringComparer.Ordinal);
+    private static readonly LinkedList<(string Key, DatDirectory Directory)> Recent = new();
+    private static long _held;
 
-    internal DatDirectory(DatFooter footer, IReadOnlyList<DatEntry> entries, long fileLength) { Footer = footer; Entries = entries; FileLength = fileLength; }
+    private readonly long _indexBytes; private readonly int _count; private readonly uint _longestName; private readonly long _totalNameBytes;
+    internal DatDirectory(DatFooter footer, IReadOnlyList<DatEntry> entries, long fileLength, long indexBytes, int count, uint longestName, long totalNameBytes)
+    { Footer = footer; Entries = entries; FileLength = fileLength; _indexBytes = indexBytes; _count = count; _longestName = longestName; _totalNameBytes = totalNameBytes; }
     public DatFooter Footer { get; }
     public IReadOnlyList<DatEntry> Entries { get; }
     public long FileLength { get; }
-    /// <summary>Values other layers derived from this directory, by their own key.</summary>
+    /// <summary>Values other layers derived from this directory, by their own key. Each value must be immutable once published.</summary>
     internal System.Collections.Concurrent.ConcurrentDictionary<object, object> Derived { get; } = new();
 
-    internal static string Key(string content, long length, long stamp, DatReaderOptions o) =>
-        $"{content}|{length}|{stamp}|{o.MaxArchiveBytes}/{o.MaxIndexBytes}/{o.MaxEntryCount}/{o.MaxNameBytes}/{o.MaxTotalNameBytes}/{o.MaxStoredEntryBytes}/{o.MaxDecodedEntryBytes}";
+    /// <summary>True when these limits would have accepted the file this directory was parsed from.</summary>
+    internal bool Admits(DatReaderOptions o) =>
+        FileLength <= o.MaxArchiveBytes && _indexBytes <= o.MaxIndexBytes && _count <= o.MaxEntryCount && _longestName <= o.MaxNameBytes && _totalNameBytes <= o.MaxTotalNameBytes;
 
-    internal static void Forget() { lock (Gate) { Slots.Clear(); Order.Clear(); } }
+    internal static string Key(string fullPath, Area.FileStamp stamp) => $"{fullPath}|{stamp}";
 
-    internal static Slot Shared(string key)
+    internal static DatDirectory? Find(string key)
     {
         lock (Gate)
         {
-            if (Slots.TryGetValue(key, out var slot)) return slot;
-            if (Order.Count >= MaxShared) Slots.Remove(Order.Dequeue());
-            Slots[key] = slot = new(); Order.Enqueue(key);
-            return slot;
+            if (!Nodes.TryGetValue(key, out var node)) return null;
+            Recent.Remove(node); Recent.AddFirst(node);
+            return node.Value.Directory;
         }
     }
+
+    internal static void Add(string key, DatDirectory directory)
+    {
+        lock (Gate)
+        {
+            if (Nodes.Remove(key, out var old)) { Recent.Remove(old); _held -= old.Value.Directory._count; }
+            Nodes[key] = Recent.AddFirst((key, directory)); _held += directory._count;
+            while (Recent.Count > 1 && (Recent.Count > MaxShared || _held > MaxEntries))
+            {
+                var last = Recent.Last!; Recent.RemoveLast(); Nodes.Remove(last.Value.Key); _held -= last.Value.Directory._count;
+            }
+        }
+    }
+
+    internal static void Forget() { lock (Gate) { Nodes.Clear(); Recent.Clear(); _held = 0; } }
+
+    /// <summary>Entries and files held now (tests, the probe).</summary>
+    internal static (int Files, long Entries) Held() { lock (Gate) return (Recent.Count, _held); }
 }
