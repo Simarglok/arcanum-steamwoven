@@ -39,6 +39,45 @@ public partial class TerrainViewerApp
 
     private void ReleaseShopContent() { _shopContent?.Content?.Dispose(); _shopContent = null; }
 
+    // ARC-UI-3230: the item window's texts (intgame.mes) for the shop's hover, read once a module (the menu has not built the game bar that holds them).
+    private AreaGameBarTexts? _shopItemTexts;
+    private string? _shopItemTextsModule;
+
+    private AreaGameBarTexts? ShopItemTexts()
+    {
+        var module = (_launchArguments ?? _arguments)?.ModulePath;
+        if (SelfTestBootstrap || module is null) return null;
+        if (_shopItemTexts is not null && _shopItemTextsModule == module) return _shopItemTexts;
+        var found = AreaContentRoot.Discover(module);
+        if (found.Status != AreaContentRootStatus.Ready) return null;
+        var opened = Arcanum.Data.Content.ContentStack.OpenShared(found.Plan!);
+        if (opened.Status != Arcanum.Data.Content.ContentStackStatus.Ready) return null;
+        using var stack = opened.Stack!;
+        (_shopItemTexts, _shopItemTextsModule) = (AreaGameBarTexts.Load(stack), module);
+        return _shopItemTexts;
+    }
+
+    /// <summary>ARC-UI-3230 (ledger MW32 F1): the pointer resting on an item of the opening shop's barter window writes the item window (icon, name, lines) to the
+    /// menu's bottom message window, as the in-game barter's still-pointer handler does (the shop is the same inventory window in barter mode 1). Leaving an item
+    /// posts and clears nothing, so the text stays. Known gap: the item's examine script is not run (the shop has no running area to host it).</summary>
+    // Exe: 0x545E80 opens the shop as the inventory in mode 1; 0x573C74 describes the item (0x57CCF0, 0x553BE0 to 0x554F10); 0x573850 never calls 0x550720.
+    private void ShopDescribeItem(string item)
+    {
+        if (_shopInventorySession is not { } session || _shopInventoryHost is not { } host) return;
+        var kind = InventoryItemKind(session, item) ?? session.QueryPrototypeItemKind(item);
+        Arcanum.Data.Area.AreaObjectRecord? row = null;
+        foreach (var map in host.Maps) if (map.TryGetRow(item, out var found)) { row = found; break; }
+        if (kind is null && row is null) return;
+        var catalog = _hoverNames?.Catalog;
+        var fallback = row is not null ? host.Name(item, catalog) : AreaInventoryHost.KindName(kind!.Value, catalog);
+        var window = session.QueryItemViewer() is { } viewer && ShopItemTexts() is { } texts
+            ? new AreaItemWindowContext(viewer, texts, session, item) { GoldCoins = _barterPanel?.ArtView?.LootGrid.FirstOrDefault(entry => entry.Entity == item)?.Quantity } : null;
+        var described = InventoryItemIcons()?.Describe(kind ?? default, row, session.QueryItemIdentified(item), catalog, fallback, window)
+            ?? new AreaItemDescription(null, fallback, AreaMessageColour.White);
+        if (_mainMenuPanel is not { MessageWindowShownForSelfTest: true } panel || !panel.MessageLog.ShowItem(AreaHoverDescriptions.ItemWindow(described))) return;
+        panel.RenderMessageWindow();
+    }
+
     private Task<AreaShopMapLoad>? _shopMapTask;
     private protected string? _shopMapModule;
     private protected AreaShopMapLoad? _shopMap;
