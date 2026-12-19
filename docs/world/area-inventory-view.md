@@ -69,6 +69,14 @@ Two data facts of the main map's city windows refused the whole view, and with i
 Real data (opt-in `RealData`, `CityWindowInventoryRealDataTests`): the windows 504..506,975..977 (Ashbury) and 969,1026 and 970,1026 (Tarant) read, with the stale handles above; the synthetic
 tests are `AreaInventoryTests.A_gold_handle_outside_the_holders_list_is_kept_apart_not_refused` and `AreaWindowTests.A_window_admits_the_items_its_holder_lists_wherever_they_lie_and_no_other_outside_record`.
 
+**Held items without a usable location (ARC-WORLD-2098).** A listed item with no location field, or with a location that reads negative as a 32-bit tile (bit 31 of
+either half), is not admitted by a window: the builder files it as `UnknownLocation` (as for a whole map) and the view refuses with `ListedObjectUnresolved`, which is the answer
+for data that is broken at the record. The installed game carries none (census in [HW1](../research/ledger/items.md#held-items-without-a-usable-location-in-a-window-arc-world-2098)),
+so no repair was built. The plan used to count a bit-31 location as a held item outside the window although the builder never admits it; it now counts none of these,
+so the plan's object and prototype counts equal what the builder admits (an upper bound only for items an admitted holder does not list, ARC-DATA-4019). Synthetic tests:
+`AreaWindowHeldItemPlanTests` (plan counts against the loaded window, a template window, a map patch on a held item, items without a usable location) and
+`AreaInventoryTests.A_gold_handle_naming_the_stack_of_another_holder_or_held_by_the_pc_reads_like_any_other_critter_handle`.
+
 ## Detached items (ARC-DEV-085, MIG6b)
 
 An item that carries the inventory object flag (`OF_INVENTORY`, 0x1000) but that no holder of the loaded area lists is **not** a refusal any more
