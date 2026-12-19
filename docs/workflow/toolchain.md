@@ -2272,4 +2272,13 @@ Where the viewer draws each socketed kit part against the original art's socket 
 python3 -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --out <table.md>
 ```
 
+The follower's barter cycle arrows (`plate.mpcycle*`, arts 757/758, ARC-UI-4953) are not in those captures; their centre and their dome's reflection are read from the frames of the `bar` stage with `ARC_STEAMWOVEN_CYCLE_STATES=1` and `ARC_STEAMWOVEN_VARIANTS=legacy,kit` (`ARC_AREA_BAR_CAPTURE=<dir>/c`, one run per size, kit folder step of that size in `ARC_STEAMWOVEN_KIT_LOOK`; the frames of all sizes go into one folder, their names carry the size):
+
+```sh
+python3 -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --cycle-frames <frames dir>     # adds the arrows' rows to the centring check
+python3 -B tools/steamwoven_ui/reflection_meter.py --frames <frames dir>                           # the dome's reflection, kit against original, limit 8 luma
+```
+
+The metric (brightest n x n pixel square of the arc, Rec. 601 luma) and its limits are in the header of `tools/steamwoven_ui/reflection_meter.py`.
+
 The first run captures the play screen, the inventory, loot and barter windows, the sheet's four pages, the logbook, the schematics, and the quantity pane, map note entry and dialog box (those three as views bound with the original's arts and stood at the bars' scale); the second the new character screen. The world map has a kit background but draws no socketed part and is not captured. Each window is read twice through the source overlay's walk: over the kit (`<kit>`'s parts, flat stand-ins for the parts it lacks, in a temporary folder the smoke removes) and with no kit. The table has a second section for the rings laid over buttons (`hardware.hud_ring`, `hud_top_ring`, `menu_ring`, ARC-DEV-4295: opening centre against the button and its socket, `grid` = the half-pixel exception). Exit 0 = pass, 1 = a part or a ring failed, a socketed art had no kit part over it or a window or size is missing, 2 = an input could not be used. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_centring_check`. The character sheet's three tab plates (arts 34 to 36, ARC-UI-4853) stand on the socket of the ring in art 22, half a unit right of their art's middle, and are measured against that socket by the dome the eye sees (the idle face's visible dome, the dark disc rule; the hover and pressed layers only add a glow). Three sizes are read: 2560x1440, 1920x1080 and 1024x768.
