@@ -124,7 +124,7 @@ public partial class TerrainViewerApp
     private AreaGameBarTexts? _editorBarTexts;
     private string? _editorBarTextsModule;
     private readonly Dictionary<int, AreaMessageEntry> _editorSpellEntries = [];
-    private (long Revision, AreaSpellDataLoad? Data) _editorSpellEntryKey;
+    private (GameSessionOwner? Draft, long Revision, AreaSpellDataLoad? Data) _editorSpellEntryKey;
 
     /// <summary>ARC-UI-3231 (the in-game spell hint, SG2, ledger CHW22): the editor's spells page hover is the spell hint of the game (the college's icon, the name, the minimum willpower,
     /// the cost with the maintenance, the description) over the draft hero; the texts are <c>intgame.mes</c> read without the bars' art (once a module). Null without
@@ -137,7 +137,7 @@ public partial class TerrainViewerApp
         if (_editorBarTexts is null || module != _editorBarTextsModule) { _editorBarTexts = AreaGameBarTexts.LoadModule(module); _editorBarTextsModule = module; }
         if (!_editorBarTexts.FromGame) return null;
         AdoptSpellData();
-        var key = (editor.Draft.Version.Revision, _spellData);
+        var key = ((GameSessionOwner?)editor.Draft, editor.Draft.Version.Revision, _spellData); // a new draft starts at the same revision
         if (_editorSpellEntryKey != key) { _editorSpellEntries.Clear(); _editorSpellEntryKey = key; }
         if (_editorSpellEntries.TryGetValue(spell, out var known)) return known;
         var data = _spellData?.Data;

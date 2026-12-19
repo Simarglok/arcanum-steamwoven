@@ -154,7 +154,8 @@ public partial class ViewerToolsApp
                 require(spellHintImage.SavePng(System.IO.Path.ChangeExtension(hintCapture2, null) + "-spellhint.png") == Error.Ok, "the spell hint capture saved");
             }
             require(messageLog.Shown is { Kind: AreaMessageKind.SpellHint, Title.Length: > 0, Line.Length: > 0, Icon: { } spellIcon } && spellIcon == Arcanum.Presentation.Hud.HotkeyBarRules.CollegeIcon(0)
-                && messageView.IconForSelfTest() == spellIcon && messageView.ShownTextForSelfTest().Length > 0,
+                && messageView.IconForSelfTest() == spellIcon && messageView.ShownTextForSelfTest().Length > 0
+                && _arguments?.ModulePath is { } smokeModule && AreaGameBarTexts.LoadModule(smokeModule) is { } barTexts && messageLog.Shown == AreaHoverDescriptions.SpellHint(0, AreaHoverDescriptions.SpellRow(_mainMenu!.Editor!.Draft, _spellData?.Data, 0), _spellData?.Data, barTexts),
                 $"the editor's spell hover writes the spell hint: {messageLog.Shown?.Kind} icon={messageLog.Shown?.Icon} view icon={messageView.IconForSelfTest()}");
             Motion(leaveAt);
         }
