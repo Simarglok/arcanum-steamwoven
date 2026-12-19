@@ -103,6 +103,9 @@ public sealed class AreaHeroRunsHostTests
         public CellCoord? ApproachTile(string target, int range) => ApproachOnTarget && range == 0 ? Npc : new(Npc.X - 1, Npc.Y);
         public void OpenDialog(string target) => Dialogs.Add(target);
         public readonly List<string> Uses = [];
+        public bool UsePaid = true;
+        public readonly List<string> UseCharges = [];
+        public bool ChargeUse(string target) { UseCharges.Add(target); return UsePaid; }
         public void UseObject(string target) => Uses.Add(target);
         public readonly List<string> Pickups = [];
         public void PickUpObject(string target) => Pickups.Add(target);
@@ -1072,6 +1075,24 @@ public sealed class AreaHeroRunsHostTests
     }
 
     // ARC-DEV-174 (MIG13 S11b): the hero's use as a run of the table.
+
+    // ARC-WORLD-3987 (GT125): the use node pays its 2 action points first; a refusal ends the run with no use.
+    [TestMethod]
+    public void TheUseNodeChargesBeforeTheUseAndAnUnpaidUseEndsTheRunWithoutIt()
+    {
+        using var f = new Fixture();
+        f.Host.Use("obj:1", container: false, run: true);
+        f.Run(5_000);
+        CollectionAssert.AreEqual(new[] { "obj:1" }, f.Feet.UseCharges, "paid: charged once");
+        CollectionAssert.AreEqual(new[] { "obj:1" }, f.Feet.Uses, "paid: the use goes on");
+        using var g = new Fixture();
+        g.Feet.UsePaid = false;
+        g.Host.Use("obj:1", container: false, run: true);
+        g.Run(5_000);
+        CollectionAssert.AreEqual(new[] { "obj:1" }, g.Feet.UseCharges);
+        Assert.AreEqual(0, g.Feet.Uses.Count, "unpaid: no use");
+        Assert.IsNull(g.Host.UseRun, "unpaid: the run ended");
+    }
 
     [TestMethod]
     public void AUseStartsGoalThirtyEightOfThePcAtPriorityThree()

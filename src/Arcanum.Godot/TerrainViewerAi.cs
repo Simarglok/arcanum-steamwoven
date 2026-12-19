@@ -370,6 +370,8 @@ public partial class TerrainViewerApp
         var ground = new AreaHeroGround(() => _readyArea is { } area && area.Snapshot.RuntimeMap == session.QueryActor().Map.RuntimeMap ? area.Snapshot : null,
             () => _worldActor.Session is AreaGridSession grid ? (grid.Chart, grid.State.CommittedCell) : null, () => CueContent().Tiles);
         session.HeroGround = ground.Read;
+        // ARC-WORLD-3975 (AQ3, AQ5): an NPC's aptitude adds the adjustment of the sector it stands in (where the AI host holds it now, a carried companion where the party holds it); 0 for an NPC of no known place.
+        session.NpcSectorAptitude = NpcSectorAptitude;
         // ARC-SKILLS-4006: the light at the hero's cell, asked only for a hero with background 68, when its stats are read. The edge scroll reads the stats at every step, so the answer is kept
         // per hero cell, carried-light size and half second of game time (the ambient follows the hour, the lights are posed by time) and recomputed only when one of them changes.
         session.HeroLight = () =>
@@ -460,6 +462,14 @@ public partial class TerrainViewerApp
     /// <summary>ARC-SCRIPT-3894: what get stat reads of an NPC, by identity (a follower the party brought too): its life target and stored stats from the combat host; null without combat values.</summary>
     private AreaScriptNpcStats? ScriptNpcStats(string npc) =>
         _combatHost?.Critter(npc)?.Target is { } target && _combatHost.StoredStats(npc) is { } stats ? new(target, stats) : null;
+
+    /// <summary>ARC-WORLD-3975 (AQ3, AQ5): the aptitude adjustment of the sector an NPC stands in now: where the AI host holds it, else where the party holds a carried companion; 0 for an NPC of no known place.</summary>
+    private int NpcSectorAptitude(string npc)
+    {
+        var cell = _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai.NpcCell(npc) : null;
+        cell ??= ScriptCritterCell(new(CurrentAreaMap, npc));
+        return cell is { } place ? ScriptSectorAptitude(place) : 0;
+    }
 
     /// <summary>ARC-SCRIPT-3894 (AQ3): the aptitude adjustment of the sector of a world cell on the shown area (0 while no area of the session's map is shown, as for a sector the snapshot does not hold).</summary>
     private int ScriptSectorAptitude(CellCoord cell) =>
