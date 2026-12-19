@@ -419,6 +419,17 @@ public sealed partial class GameSessionOwner
         return null;
     }
 
+    /// <summary>ARC-SCRIPT-4077: the budget refusal of <see cref="DestroyLyingItem"/> asked before it runs, for a run that destroys a lying or thrown item: <see cref="GameSessionFailure.BudgetExceeded"/> when the destroy would need
+    /// a new durability record and the budget is full, else null; an item already destroyed is left as it is (null). Changes nothing; a use script run checks it before it applies any effect. The other refusals of the destroy
+    /// (the item not on the ground yet, as a thrown item in flight) are the destroy's own.</summary>
+    public GameSessionFailure? LyingItemDestructionRefusal(string entity)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(entity)) return GameSessionFailure.InvalidItem;
+        if (_durability.Destroyed.Contains(entity)) return null;
+        return NewDurabilityRecord(entity, destroyed: true) && _durability.Count >= _limits.MaxDurabilityRecords ? GameSessionFailure.BudgetExceeded : null;
+    }
+
     /// <summary>
     /// ARC-DEV-259 (B14): the destruction of an item lying on the ground, which the hero placed (thrown, dropped, made, kit) or an NPC's seed item
     /// lying where it was dropped or thrown (ARC-DEV-262, <see cref="QueryDroppedItem"/>), by a spell's

@@ -201,10 +201,10 @@ public sealed class AreaThrownItemScriptsTests
         }
     }
 
-    private static T WithRig<T>(int script, Func<GameSessionOwner, Rig, T> test, SessionItemKind? kind = null, int destroyScript = 0) =>
+    private static T WithRig<T>(int script, Func<GameSessionOwner, Rig, T> test, SessionItemKind? kind = null, int destroyScript = 0, GameSessionLimits? limits = null) =>
         WithContent(content =>
         {
-            using var session = script == WorldScript ? ConversationSessionFixture.CreateWithHero(Map) : ConversationSessionFixture.Create(Map);
+            using var session = script == WorldScript ? ConversationSessionFixture.CreateWithHero(Map) : limits is not null ? ConversationSessionFixture.Create(Map, limits) : ConversationSessionFixture.Create(Map);
             session.AttachItemScripts(prototype => prototype != Gadget.Prototype ? null
                 : destroyScript == 0 ? [new(ScrPoint.Hit, script, 0, 0), new(ScrPoint.Miss, script, 0, 0)] : [new(ScrPoint.Destroy, destroyScript, 0, 0), new(ScrPoint.Hit, script, 0, 0)]);
             var created = session.CreateGroundItem(session.Version, kind ?? Gadget, new(Map), new(300, 400), new OpenMap());
@@ -878,6 +878,26 @@ public sealed class AreaThrownItemScriptsTests
             Assert.AreEqual(new ScrObjectRef(Map, placed.Entity), rig.Use.TakeEyeCandies().Single().Object);
             return 0;
         });
+    }
+
+    [TestMethod]
+    public void An_item_that_destroys_itself_with_a_full_durability_budget_refuses_the_run_before_any_effect_applies()
+    {
+        // ARC-SCRIPT-4077: one durability record is the whole budget, and another item's destroy has taken it.
+        WithRig(SelfDestroyScript, (session, rig) =>
+        {
+            var placed = session.QueryPlacedItems().Single();
+            var other = session.CreateGroundItem(session.Version, Gadget, new(Map), new(301, 400), new OpenMap()).Item!;
+            Assert.AreEqual(GameSessionDisposition.Changed, session.DestroyLyingItem(session.Version, other).Disposition);
+            Assert.AreEqual(GameSessionFailure.BudgetExceeded, session.LyingItemDestructionRefusal(placed.Entity));
+            var before = session.Version;
+            var ran = rig.Run();
+            Assert.AreNotEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.AreEqual(before, session.Version, "nothing the run did was written");
+            Assert.IsFalse(session.IsItemDestroyed(placed.Entity));
+            Assert.AreEqual(1, session.QueryPlacedItems().Count, "the item still lies where it landed");
+            return 0;
+        }, limits: new GameSessionLimits(maxDurabilityRecords: 1));
     }
 
     [TestMethod]
