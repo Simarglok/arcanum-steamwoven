@@ -109,6 +109,7 @@ public partial class ViewerToolsApp
                         if (only?.Contains("weapon-hit") == true) await RunAreaWeaponHitStageAsync(result);
                         // ARC-DEV-353 (V7d second part): only when named, an NPC's light is carried with the NPC (AI on, a lit map with an NPC that carries a light).
                         if (only?.Contains("critter-light") == true) await RunAreaCritterLightSmokeAsync();
+                        if (only?.Contains("critter-light") == true) await RunWalkedNpcTintSmokeAsync();
                         // ARC-DEV-362 (technology audit T-a): only when named, degrees bought on the sheet, a Herbology heal and a Gun Smithy gun assembled, used and loaded again (--hero, best on the map "crash site cave").
                         if (only?.Contains("tech-craft") == true) await RunAreaTechCraftSmokeAsync();
                         // ARC-DEV-365 (technology audit T-g): only when named, the item cursor from the use icon, a press on a tile (goal 41) and on an NPC (goal 39) with a trap device (--hero, a map with a living NPC).
