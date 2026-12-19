@@ -1361,10 +1361,11 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     public void The_sheet_tab_glyphs_keep_the_originals_place_against_the_dome()
     {
-        // the plate's dome is in the middle of its 39-unit canvas, the original's alpha circle's centre at 19.83 by 19.78: the glyph moves by the difference
+        // the plate's alpha circle is the middle of its 39-unit canvas plus the plate's move (the visible dome is on the middle, ARC-UI-4944), the original's alpha circle's centre at 19.83 by 19.78: the glyph moves by the difference
         double[] shift = [SteamwovenKitTable.SheetTabGlyphShiftX, SteamwovenKitTable.SheetTabGlyphShiftY];
+        double[] move = [SteamwovenKitTable.SheetTabPlateMoveX, SteamwovenKitTable.SheetTabPlateMoveY];
         double[] original = [19.83, 19.78];
-        for (var k = 0; k < 2; k++) Assert.AreEqual(SteamwovenKitTable.SheetTabUnits / 2.0 - original[k], shift[k], 0.01);
+        for (var k = 0; k < 2; k++) Assert.AreEqual(SteamwovenKitTable.SheetTabUnits / 2.0 + move[k] - original[k], shift[k], 0.01);
     }
 
     [TestMethod]
