@@ -243,8 +243,8 @@ public partial class TerrainViewerApp
         public ISessionItemTriggers? ItemTriggers() => app.ItemTriggersNow();
         public AreaLineOfFire? HeroLineOfFire() => app.AreaLineOfFireNow();
         public AreaCombatTarget? TargetOf(AreaObjectKey key) => app.AreaTargetOf(key);
-        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, string? thrownItem) =>
-            app.FinishCritterHit(new(target, target.Build.Combat!, null), result, aimed, selfHitReachesTaunt, thrownItem);
+        public void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon) =>
+            app.FinishCritterHit(new(target, target.Build.Combat!, null), result, aimed, selfHitReachesTaunt, weapon);
         public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result) => app.FinishObjectHit(target, result, true);
         public void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result)
         {

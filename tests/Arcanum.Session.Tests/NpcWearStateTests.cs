@@ -189,6 +189,8 @@ public sealed class NpcWearStateTests
         // The coat left with the clear, so the armour slot is empty; the bow wins the weapon slot.
         CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helmet"), (EquipmentSlot.Ring1, "ring"), (EquipmentSlot.Weapon, "made:4") }, Worn(owner));
         Assert.AreEqual(3, owner.Capture().Inventory.LastDiscardedMade, "the sword, coat and pile were discarded");
+        // ARC-RENDER-4176: the first dressing changed the body-armour slot; the slot is bare again, and the hooks' body art (not the map art) stands for it.
+        Assert.IsNull(owner.QueryNpcBodyArmorChange("guard")!.Item);
         CollectionAssert.AreEqual(new[] { ("ring", 1001), ("helmet", 1000), ("made:4", 1004) }, Locations(owner));
 
         // An unreachable set clears and generates nothing, and the NPC still wields what stayed (the call follows the lines, RK15).
@@ -196,6 +198,19 @@ public sealed class NpcWearStateTests
         var cleared = Fire(owner, world).Regenerations.Single();
         Assert.AreEqual((SessionRestockOutcome.Cleared, GameSessionFailure.None), (cleared.Outcome, cleared.Wield!.Failure));
         CollectionAssert.AreEqual(new[] { (EquipmentSlot.Helmet, "helmet"), (EquipmentSlot.Ring1, "ring") }, Worn(owner));
+    }
+
+    // ARC-RENDER-4176: a wield that puts nothing in the body-armour slot runs no hook for it: the NPC is dressed (a record) but not noted.
+    [TestMethod]
+    public void A_wield_that_leaves_the_body_armour_slot_alone_notes_no_body_art()
+    {
+        using var owner = Owner();
+        var world = new World();
+        world.Sets[GuardSource] = new(SessionRestockSetStatus.Read, new(0, 0, [new(100, 3)]));
+        Assert.AreEqual(GameSessionFailure.None, Fire(owner, world).Regenerations.Single().Wield!.Failure);
+        Assert.IsTrue(Worn(owner).Any(worn => worn.Item1 == EquipmentSlot.Weapon), "the bow is wielded");
+        Assert.AreEqual(0, owner.Capture().Inventory.NpcBodyArt.Count);
+        Assert.IsNull(owner.QueryNpcBodyArmorChange("guard"), "the map art stands");
     }
 
     [TestMethod]
@@ -270,8 +285,8 @@ public sealed class NpcWearStateTests
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
         const string Saved = "\"npcWorn\":[{\"npc\":\"guard\",\"worn\":[{\"slot\":1000,\"item\":\"helmet\"},{\"slot\":1001,\"item\":\"ring\"}," +
             "{\"slot\":1004,\"item\":\"made:2\"},{\"slot\":1006,\"item\":\"made:3\"}]}]";
-        StringAssert.Contains(text, ",\"generated\":[]," + Saved + ",\"itemFields\":[],\"holderSlots\":[],\"lastDrops\":[]},\"objects\":{\"junkPiles\":[],\"bloodPools\":[],\"lastJunkNumber\":0,\"lastPoolNumber\":0,\"state\":[],\"links\":[],\"created\":[],\"lastCreatedNumber\":0}");
-        StringAssert.Contains(text, "\"schemaVersion\":109");
+        StringAssert.Contains(text, ",\"generated\":[]," + Saved + ",\"itemFields\":[],\"holderSlots\":[],\"lastDrops\":[],\"npcBodyArt\":[\"guard\"]},\"objects\":{\"junkPiles\":[],\"bloodPools\":[],\"lastJunkNumber\":0,\"lastPoolNumber\":0,\"state\":[],\"links\":[],\"created\":[],\"lastCreatedNumber\":0}");
+        StringAssert.Contains(text, "\"schemaVersion\":110");
         using (var restored = Restore(Decode(text)))
         {
             Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
@@ -279,6 +294,18 @@ public sealed class NpcWearStateTests
             CollectionAssert.AreEqual(Worn(owner), Worn(restored));
             CollectionAssert.AreEqual(Locations(owner), Locations(restored));
         }
+        // ARC-RENDER-4176: the dressing changed the guard's body-armour slot, so its body art is the hooks' result; the mark is saved and restored.
+        CollectionAssert.AreEqual(new[] { "guard" }, owner.Capture().Inventory.NpcBodyArt.ToArray());
+        using (var restored = Restore(Decode(text))) CollectionAssert.AreEqual(new[] { "guard" }, restored.Capture().Inventory.NpcBodyArt.ToArray());
+        // A save of schema 109 holds no mark (the map art stood): it loads with none and writes the field.
+        var older = text.Replace("\"schemaVersion\":110", "\"schemaVersion\":109", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[\"guard\"]", "", StringComparison.Ordinal);
+        Assert.AreEqual(0, Decode(older).Inventory.NpcBodyArt.Count);
+        Assert.AreEqual(text.Replace(",\"npcBodyArt\":[\"guard\"]", ",\"npcBodyArt\":[]", StringComparison.Ordinal), GameSessionSnapshotCodec.Encode(Decode(older)));
+        // A mark of an NPC the session holds no worn record for is no save of this session: refused.
+        Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(text.Replace("[\"guard\"]}", "[\"chest\"]}", StringComparison.Ordinal)), RestoreOptions()).Failure);
+        // Marks repeated or naming no holder are refused.
+        Assert.AreEqual(SnapshotDecodeFailure.NotCanonical, GameSessionSnapshotCodec.TryDecode(text.Replace("[\"guard\"]", "[\"guard\",\"guard\"]", StringComparison.Ordinal)).Failure);
+        Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(text.Replace("[\"guard\"]}", "[\"made:7\"]}", StringComparison.Ordinal)), RestoreOptions()).Failure);
         // Slots out of order or outside 1000..1008, an item worn twice, an NPC that is no map object, NPCs out of order.
         foreach (var (damaged, decodes) in new[]
         {

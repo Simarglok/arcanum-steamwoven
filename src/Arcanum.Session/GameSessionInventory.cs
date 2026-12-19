@@ -298,6 +298,10 @@ public sealed class SessionInventoryState
     /// <summary>ARC-SCRIPT-2594 (schema 105, ledger IV8): the tile of each item the session put on the ground and a pickup took up again, by entity in ordinal order (its location field in the original).</summary>
     public IReadOnlyList<SessionItemDrop> LastDrops { get; init; } = [];
 
+    /// <summary>ARC-RENDER-4176 (schema 110, ledger BA1, BA2, BA10): the NPCs whose body-armour slot the session changed (a record gave it another item than it held), by entity in ordinal
+    /// order: the wield hooks wrote their body art then, so it stays what the worn item (or none) gives even once the slot holds again what the map data lists. An older save holds none.</summary>
+    public IReadOnlyList<string> NpcBodyArt { get; init; } = [];
+
     /// <summary>ARC-RES-1441 (schema 95): the slots the arrangement at the open of a loot, steal or See Contents window gave the items of seed holders, by holder entity in ordinal order
     /// (<c>InventoryDomain.HolderSlots</c>); no row is empty.</summary>
     public IReadOnlyList<SessionHolderSlots> HolderSlots { get; init; } = [];
@@ -378,6 +382,10 @@ public readonly record struct InventoryMutationResult(GameSessionDisposition Dis
     /// <see cref="SessionScriptPoint.Transfer"/>), so the item did not move; <see cref="Item"/> is null then, and the disposition is
     /// Changed only when that run wrote global flags.</summary>
     public int? DeclinedBy { get; init; }
+
+    /// <summary>ARC-SCRIPT-3232 (ledger NT1, NT2): the move made a new pile or stack that its recipient refused (the get script skipped the default, <see cref="DeclinedBy"/>, or the insert check answered <see cref="Verdict"/>) and left on the tile where it was made (the hero's for the hero's
+    /// stack); the call still reports success (<see cref="Item"/> names it, the source is changed, a payment stands).</summary>
+    public bool OnTile { get; init; }
 
     /// <summary>ARC-WORLD-1283 (ledger NT2, VP5): the item message number the original shows to the PC when a transfer refuses at the item's remove check
     /// (0x466DA0: the no-drop flag, code 11; the message is item.mes 100 + code, <see cref="GameSessionOwner.NoDropMessage"/>, through 0x4673F0), set on that refusal
@@ -671,6 +679,9 @@ internal sealed class InventoryDomain
     /// nothing). For such an NPC an item is worn only in the slot its record names, whatever its map data's inventory location.</summary>
     internal SortedDictionary<string, SortedDictionary<EquipmentSlot, string>> NpcWorn { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>ARC-RENDER-4176: the NPCs whose body-armour slot a record changed (<see cref="SessionInventoryState.NpcBodyArt"/>).</summary>
+    internal SortedSet<string> NpcBodyArt { get; } = new(StringComparer.Ordinal);
+
     /// <summary>ARC-RES-1410 (ledger XR16 (g), IW39): the slots the arrangement at the open of a loot, steal or See Contents window gave the items of a
     /// map holder's list (a container or an NPC of the map's seed), by holder entity and item entity (the arranged items only: the worn and quick-slot
     /// items stay out of it). The original writes them into the items' inventory locations (0x4670A0), which are saved; here the holder's list answers with
@@ -814,6 +825,7 @@ internal sealed class InventoryDomain
         {
             ItemFields = ItemFields.Select(pair => new SessionItemFieldRecord(pair.Key, pair.Value)).ToArray(),
             LastDrops = Hero.LastDrops.Select(pair => new SessionItemDrop(pair.Key, pair.Value)).ToArray(),
+            NpcBodyArt = NpcBodyArt.ToArray(),
             HolderSlots = HolderSlots.Where(pair => pair.Value.Count > 0)
                 .Select(pair => new SessionHolderSlots(pair.Key, Array.AsReadOnly(pair.Value.Select(slot => new SessionHolderSlot(slot.Key, slot.Value)).ToArray()))).ToArray(),
         };
