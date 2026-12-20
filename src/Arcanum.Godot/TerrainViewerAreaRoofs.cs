@@ -91,13 +91,9 @@ public partial class TerrainViewerApp
     {
         _areaRoofArea = area; _areaRoofCell = null; _areaRoofDeparture = null; _areaRoofWalls = new(); _areaRoofRevision = -1; _areaRoofCompanionCells = null; _areaRoofMoverCells = null; _areaRoofPublishedMoverCells = null; _areaRoofMoverStamp = null;
         _areaRoofGrid = area.Plan.Roofs.Count == 0 ? null : new AreaRoofGrid(area.Plan.Roofs.Select(roof => roof.Roof));
-        _areaRoofDraws = area.Plan.Roofs.ToDictionary(roof => (roof.Roof.BlockX >> 2, roof.Roof.BlockY >> 2));
-        _areaRoofTileCommands = area.Plan.Commands.Where(command => command.Identity is null).GroupBy(command => ((long)command.MapX, (long)command.MapY))
-            .ToDictionary(group => group.Key, group => group.ToArray());
-        _areaRoofBodies = area.Snapshot.Objects.Where(row => row.WorldX is not null && row.WorldY is not null)
-            .GroupBy(row => (row.WorldX!.Value, row.WorldY!.Value)).ToDictionary(group => group.Key, group => group.Select(row => row.Key).ToArray());
-        _areaRoofTileArt = area.Snapshot.Terrain.Where(tile => tile.Scope == AreaScope.Core).ToDictionary(tile => (tile.WorldX, tile.WorldY), tile => tile.RawArt);
-        _areaRoofObjects = area.Snapshot.Objects.ToDictionary(row => row.Key);
+        // ARC-RENDER-3458: a map window's lookups come built from the load worker.
+        var index = area.RoofIndex ?? AreaRoofIndex.Build(area.Snapshot, area.Plan);
+        (_areaRoofDraws, _areaRoofTileCommands, _areaRoofBodies, _areaRoofTileArt, _areaRoofObjects) = (index.Draws, index.TileCommands, index.Bodies, index.TileArt, index.Objects);
         _canvas?.SetAreaRoofs(null, null, null);
     }
 

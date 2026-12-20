@@ -149,6 +149,7 @@ internal static class AreaMapLoadOperation
         var elapsed = Environment.TickCount64 - started;
         area = area with { ArtSources = mapPlan.Files.Where(f => f.Member is null && f.Key.Role is not (AreaSourceRole.Loose or AreaSourceRole.Module or AreaSourceRole.Prototype or AreaSourceRole.NormalGameMobile))
                 .GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Path),
+            RoofIndex = AreaRoofIndex.Build(area.Snapshot, area.Plan),
             Lighting = lit, UnlitReason = lit is null ? lighting.Failure : null,
             // ARC-DEV-118 (MIG9 S5b): a window's map is read whole once for its residency (the session opens it from the first host on).
             WholeMobile = centre is null ? null : AreaWholeMobileCache.Get(stack, catalog, mapPlan.Map, data),
