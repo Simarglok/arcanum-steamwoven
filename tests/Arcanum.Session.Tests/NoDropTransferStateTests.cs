@@ -111,6 +111,7 @@ public sealed class NoDropTransferStateTests
         Assert.AreEqual("relic", owner.QueryPlacedItems().Single().Entity);
         Assert.IsFalse(owner.QueryPcInventory().Any(item => item.Entity == "relic"));
         Assert.AreEqual(1L, owner.Version.Revision, "one revision for the removal and the placement");
+        CollectionAssert.AreEqual(new[] { GameSessionOwner.NoDropMessage }, owner.TakeItemRefusalReceipts().Select(r => r.Message).ToArray(), "ARC-SCRIPT-3995: message 111 for the message window");
     }
 
     [TestMethod]

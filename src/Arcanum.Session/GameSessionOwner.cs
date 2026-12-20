@@ -1367,7 +1367,7 @@ public sealed partial class GameSessionOwner : IDisposable
     /// </summary>
     public InventoryMutationResult GiveItemToPc(GameSessionVersion expected, string npc, int name, SessionInsertCheck insertCheck,
         ISessionItemScriptHost? scripts = null, ISessionItemTriggers? triggers = null, SessionNpcWieldScripts? npcWearer = null) =>
-        PickedUp(GiveToPc(expected, npc, name, insertCheck, scripts, npcWearer), triggers);
+        PickedUp(NoteHeroTransferRefusal(GiveToPc(expected, npc, name, insertCheck, scripts, npcWearer)), triggers);
 
     private InventoryMutationResult GiveToPc(GameSessionVersion expected, string npc, int name, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts,
         SessionNpcWieldScripts? npcWearer = null)
