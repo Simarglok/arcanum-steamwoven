@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import hashlib
 import json
 import math
@@ -246,17 +247,16 @@ def nearest_opaque(data: bytearray, w: int, h: int, x: int, y: int, opaque_min: 
     return None
 
 
-def ramp_distance(colour: tuple[float, float, float], anchors: list[tuple[float, float, float]], steps: int = 24) -> float:
-    """ARC-DEV-5158: the smallest CIE76 distance from `colour` to the shade ramp (anchor to black) or the tint ramp (anchor to white) of any anchor."""
+@functools.lru_cache(maxsize=4096)
+def ramp_labs(anchor: tuple[int, int, int], steps: int = 24) -> tuple[tuple[float, float, float], ...]:
+    """The Lab points of the shade ramp (anchor to black) and the tint ramp (anchor to white) of an anchor colour, cached per rounded anchor."""
+    return tuple(lab_of(tuple(a + (end - a) * k / steps for a in anchor)) for end in (0.0, 255.0) for k in range(steps + 1))
+
+
+def ramp_distance(colour: tuple[float, float, float], anchor: tuple[float, float, float]) -> float:
+    """ARC-DEV-5158: the smallest CIE76 distance from `colour` to the shade or tint ramp of the anchor colour."""
     target = lab_of(colour)
-    best = math.inf
-    for anchor in anchors:
-        for end in (0.0, 255.0):
-            for k in range(steps + 1):
-                t = k / steps
-                point = tuple(a + (end - a) * t for a in anchor)
-                best = min(best, delta_e(target, lab_of(point)))
-    return best
+    return min(delta_e(target, point) for point in ramp_labs((round(anchor[0]), round(anchor[1]), round(anchor[2]))))
 
 
 def border_ring(image: pngio.Image) -> list[tuple[int, int, int]]:
@@ -426,12 +426,12 @@ def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool =
             # rim shading is darker or lighter than the interior by design, in the interior's own hue: the colour lies on a shade or tint ramp of the interior colour
             # a few px inside; a fringe of another colour (a dark matte line, a grey fringe) does not and is gated whole (ARC-DEV-5158)
             deep = nearest_opaque(data, w, h, x, y, 255, RIM_DEEP + radius, RIM_DEEP)
-            off = ramp_distance((data[o], data[o + 1], data[o + 2]), [deep if deep is not None else inner])
+            off = ramp_distance((data[o], data[o + 1], data[o + 2]), deep if deep is not None else inner)
             if off <= RIM_PALETTE_DE:
                 rim += 1 if d > HALO_MEAN_DE else 0
                 d = 0.0
             else:
-                d = off
+                d = max(d, off)
         diffs.append(d)
     return {"band_pixels": len(diffs) + orphans, "measured": len(diffs), "orphans": orphans, "shadow_pixels": shadow,
             "mean_de": round(sum(diffs) / len(diffs), 3) if diffs else 0.0, "p95_de": round(percentile(diffs, 0.95), 3),
