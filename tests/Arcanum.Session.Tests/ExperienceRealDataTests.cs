@@ -50,7 +50,10 @@ public sealed class ExperienceRealDataTests
         Assert.IsTrue(questLevels.Values!.Values.All(level => quest.Values.ContainsKey(level)), "every quest level has quest experience");
         var rules = SessionExperienceRules.Create(table, quest.Values, questLevels.Values);
         Assert.IsNotNull(rules);
-        Console.WriteLine(JsonSerializer.Serialize(new { quests = questLevels.Values.Count }));
+        var alignments = ExperienceTables.ReadQuestAlignments(Table("rules/gamequest.mes"));
+        Assert.AreEqual(ExperienceTableStatus.Read, alignments.Status);
+        Assert.IsTrue(alignments.Values!.Count(p => p.Value != 0) > 50 && alignments.Values!.Values.All(v => Math.Abs(v) <= 1000), "the installed quests carry alignment changes (SQ17)");
+        Console.WriteLine(JsonSerializer.Serialize(new { quests = questLevels.Values.Count, alignmentQuests = alignments.Values!.Count(p => p.Value != 0), up = alignments.Values!.Count(p => p.Value > 0), down = alignments.Values!.Count(p => p.Value < 0), min = alignments.Values!.Values.Min(), max = alignments.Values!.Values.Max() }));
 
         using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf(), Experience = rules }).Owner!;
         var awards = 0;
