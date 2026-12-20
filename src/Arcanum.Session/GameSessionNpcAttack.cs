@@ -685,6 +685,9 @@ public sealed partial class GameSessionOwner
         // ARC-COMBAT-1832: the invulnerable flag a script's toggle wrote (the written object flags over the data's) reaches the combatant the damage step reads.
         if (QueryObjectFlags(npc.Entity) is { IsEmpty: false } written)
             npc = npc.WithInvulnerable((written.Object(npc.Facts.Traits.HasFlag(LifeTraits.Invulnerable) ? InvulnerableObjectFlag : 0) & InvulnerableObjectFlag) != 0);
+        // ARC-MAGIC-1323: the undead bit (and so the monstrous test) a spell wrote over the data's critter flags.
+        if (QueryObjectFlags(npc.Entity) is { IsEmpty: false } writtenCritter)
+            npc = npc.WithWrittenMonstrousBits(unchecked((uint)writtenCritter.Critter(unchecked((int)npc.MonstrousBits))));
         // ARC-MAGIC-056 (MA-9): the speed change of Tempus Fugit, from the spell flags held now.
         npc = npc.WithSpeedShift(TempusFugitShiftOf(npc.Entity, npc.DataSpellFlags));
         // ARC-WORLD-3975 (AQ3, AQ5): the aptitude adjustment of the sector it stands in.

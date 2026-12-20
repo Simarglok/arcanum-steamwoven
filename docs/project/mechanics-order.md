@@ -130,7 +130,7 @@ adjustment and, for the PC, the background. In Steamwoven every reader builds it
 - the combat values passed a sector adjustment of 0 (#3975, now the sector of the NPC's place through `GameSessionOwner.NpcSectorAptitude`);
 - the best-items chooser read the stored stats without the effect list (#4045, now built under the list);
 - a summon copies the summoner's base alignment, not its effective one (#2746);
-- the undead bit is read from the data flags when the life row is built (#1323);
+- the undead bit was read from the data flags when the life row was built (#1323, now laid over by the session's written critter flags);
 - companion facts are captured once (#1642);
 - the PC backgrounds 66-68 are missing (#4006).
 
