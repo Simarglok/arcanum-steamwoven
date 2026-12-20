@@ -324,8 +324,7 @@ public sealed class AreaMapTransfers
     /// <summary>
     /// ARC-SCRIPT-2957 (ledger TQ7, TQ33): whether the hero's entered tile runs the followers' new-sector script (point 27), which the sector entry (addresses in the ledger) runs for the local PC's mode-2 location change only: a step that crosses a sector
     /// border, and an arrival (<paramref name="from"/> equal to <paramref name="to"/>: map change, same-map teleport landing, push and path-walk relocation); a step inside one sector (mode 1) and a tile of the spell path walk
-    /// (<paramref name="tileScriptOnly"/>, no sector entry) run none. A game load (no location-change call for the PC at all), a window move of the shown map (not a location change) and the new-game placement (no followers; the sector script
-    /// there is #2850) never queue a step, so they run none.
+    /// (<paramref name="tileScriptOnly"/>, no sector entry) run none. A game load (no location-change call for the PC at all) and a window move of the shown map (not a location change) never queue a step, so they run none; the new-game placement queues the arrival step too (ARC-SCRIPT-2850, ledger TQ40) and runs the start sector's script, with no follower to run point 27 for.
     /// </summary>
     public static bool RunsFollowerNewSector(AreaStepCell from, AreaStepCell to, bool tileScriptOnly) =>
         !tileScriptOnly && (from == to || CrossesSector(from, to));
