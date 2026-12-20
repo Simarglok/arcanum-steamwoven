@@ -98,6 +98,7 @@ public partial class TerrainViewerApp
         public GameSessionOwner? Session => app._areaSession;
         public bool Active => app.CombatModeActive;
         public AreaGridSession? Grid => app._worldActor.Session as AreaGridSession;
+        public AreaRouteSource? HoverRouteSource(AreaGridSession grid) => app.RouteSourceFor(grid);
         public bool HasCombat => app._combatHost is not null;
         public int Map => app.CurrentAreaMap;
         public IEnumerable<(string Entity, CellCoord World)> Companions() => app._worldActor.Session is AreaGridSession grid
