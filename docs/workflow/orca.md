@@ -541,7 +541,9 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   The `jq` guard prints nothing, so nothing is released, unless the list is scoped
   to the bound Run (an unbound terminal lists every Run: pass `--run ID` and use
   `.result.scope.source=="flag"`). A released worker leaves the `retained` filter,
-  so when a page of 100 was full, run the command again until it prints nothing.
+  so when a page of 100 was full, run the command again until it prints nothing and
+  the same list (without `jq`) shows no `nextCursor`; follow `--cursor` past a page
+  of unsettled workers.
   Without the `xargs` part it only lists the dispatch IDs (selection checked
   2026-12-20; on an unbound terminal the unguarded list printed scope `all`). An
   unreleased review
