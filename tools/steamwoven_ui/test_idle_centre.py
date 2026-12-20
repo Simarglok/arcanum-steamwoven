@@ -1,6 +1,7 @@
 """ARC-UI-5008: tests of the idle-state centre estimator of the schematic page arrows (`idle_centre`): the planted-shift bound, the crop and table helpers."""
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,6 +65,33 @@ class FrameTests(unittest.TestCase):
         lines = text.splitlines()
         self.assertIn("over", lines[2])
         self.assertNotIn("over", lines[3])
+
+    def test_shift_luma_moves_a_ramp_and_repeats_the_edge(self) -> None:
+        ramp = [[float(x) for x in range(6)] for _ in range(3)]
+        moved = ic.shift_luma(ramp, 1.5, 0.0)
+        self.assertAlmostEqual(moved[1][3], 1.5)
+        self.assertAlmostEqual(moved[1][0], 0.0)
+
+    def test_planted_table_flags_a_cell_over_the_limit(self) -> None:
+        row = {"size": "1024x768", "side": "previous", "state": "idle", "planted": 0.2}
+        text = ic.planted_table([{**row, "read": (0.118, 0.143)}, {**row, "read": (0.19, 0.21)}, {**row, "error": "no frame"}])
+        lines = text.splitlines()
+        self.assertIn("over", lines[2])
+        self.assertNotIn("over", lines[3])
+        self.assertIn("no frame", lines[4])
+
+
+@unittest.skipUnless(os.environ.get("ARC_IDLE_FRAMES"), "opt-in: ARC_IDLE_FRAMES = folder of the kit smoke's faces frames (not in git)")
+class RealFramePlantedShiftTests(unittest.TestCase):
+    """ARC-DEV-5068, AC1: a shift of 0.2 unit planted into the kit's crop of real frames reads back within `REAL_FRAME_BOUND` of its size at each size (the documented bound of the module doc)."""
+
+    def test_planted_shift_reads_back_within_the_documented_bound(self) -> None:
+        rows = ic.planted_measure(Path(os.environ["ARC_IDLE_FRAMES"]))
+        self.assertTrue(rows)
+        for r in rows:
+            self.assertNotIn("error", r, r)
+            err = max(abs(r["read"][0] - r["planted"]), abs(r["read"][1] - r["planted"]))
+            self.assertLessEqual(err, ic.REAL_FRAME_BOUND[r["size"]], f"{r['size']} {r['side']} {r['state']}: read {r['read']}")
 
 
 if __name__ == "__main__":
