@@ -1659,6 +1659,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// then let the pass run mid-approach (a technical slip of the host, fixed in both modes).</summary>
     // The AI pre-check (0x4A8570, GS20) reads the priority of the main run's bottom goal (0x4233D0: the first run that is not an overlay; 0 with none).
     public int AnimationPriority(string npc) => _session.QueryGoals().MainRunPriority(npc);
+    /// <summary>The line sink of the host's refusals (ARC-WORLD-4179); standard output by default.</summary>
+    public Action<string> Log { get; set; } = Console.WriteLine;
     // GT35: the gate asks whether the NPC's first run is the stun (goal 57); the stun's own animation keeps its stunned bit.
     public bool StunAnimationRunning(string npc) => RunOf(npc) is { Bottom.Goal: GoalType.AnimateStunned };
     // ARC-DEV-143: an overlay (an eye candy or the hover) is beside the NPC's own runs and is not its animation here: a spell's eye candy on a companion or on the NPC whose subturn starts changes none of these answers (the original's own test of the animation list is not read).
@@ -1667,10 +1669,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// ARC-AI-1139 (0x4A8570 steps CHECK_WIELD and CHECK_WEAPON): the gate's re-wield of the NPC's best items, every slot (0x4654F0) or the weapon slot alone
     /// (0x465170 with 1004), over its list and ammunition stacks (<see cref="GameSessionOwner.RewieldNpc"/>), so a companion whose bow ran dry takes it off
     /// and fights with the best weapon it can use, fists when none. The session's answer is traced; a refusal (no wielder for the NPC, no restock world) leaves the NPC as it was.
+    /// ARC-WORLD-4179: the gate clears the re-wield flag after this call as the original does (0x4A8570, where the wield cannot fail), so a refusal is reported once, here, to <see cref="Log"/>.
     /// </summary>
     public void ReWield(string npc, bool allSlots)
     {
         var result = _session.RewieldNpc(_session.Version, npc, allSlots, _events as ISessionRestockWorld);
+        if (result.Failure != GameSessionFailure.None) Log($"ARC-WORLD-4179 rewield refused npc={npc} slots={(allSlots ? "all" : "weapon")} failure={result.Failure}");
         Trace(npc).Item = $"rewield {(allSlots ? "all" : "weapon")} {result.Disposition} {result.Failure} " + string.Join(", ", result.Steps.Select(step => $"{step.Slot} off={step.TakenOff ?? "-"} on={step.Wielded ?? "-"}"));
         // ARC-RENDER-1485: a changed worn item changes the weapon part and shield bit the NPC's body shows (0x465020, ShownWeapon); the viewer draws its body again.
         // ARC-MAGIC-1684: the lines the moved items' scripts printed go to the message window with the notice.
@@ -5000,7 +5004,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         : _session.QueryMapChange(new SessionMapId(_scene.RuntimeMap), MapChangeKey.ForEntity(id, AreaUseScriptHost.FactionProperty)) is { } set ? unchecked((int)set) : loaded;
 
     // The NPC's build as the map data gives it: enough for readers of its target, life status and life state (no list applied).
-    private SessionCritterCombat? RawBuild(string id) => id == Pc ? null : _scene.Combat.Build(_session, id).Combat;
+    private SessionCritterCombat? RawBuild(string id) => id == Pc ? null : _scene.Combat.Build(_session, id).Combat is { } raw ? _session.WithNpcSector(raw) : null;
 
     // ARC-MAGIC-027: the NPC's combat values under its effect list (speed, strength and the rest, resistances), for the readers of its combat values.
     private SessionCritterCombat? Build(string id) => RawBuild(id) is { } combat ? _session.WithNpcEffects(combat) : null;
