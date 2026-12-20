@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 
 namespace Arcanum.TerrainViewer.Core;
 
@@ -11,12 +12,45 @@ public sealed record AreaHdTextRoleReport(string Role, int Width, int Rows, int 
 /// <see cref="AreaHdText.Source"/>.</summary>
 public static class AreaHdTextCheck
 {
+    /// <summary>ARC-UI-4340: how a role breaks a text into lines with a font: the lines (each with its glyphs placed from its own left) and whether the whole text was placed. The roles pass the code their window uses.</summary>
+    public delegate (IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>> Lines, bool Complete) LineLayout(AreaArtFont font, string text);
+
+    /// <summary>The premade browser's wrap (the dialog replies, the logbook's and the schematic's texts).</summary>
+    public static (IReadOnlyList<IReadOnlyList<(int X, AreaArtGlyph Glyph)>> Lines, bool Complete) WrapLayout(AreaArtFont font, string text, int width)
+    {
+        var lines = AreaPremadeBrowserArtLayout.Wrap(font, text, width, out var complete);
+        return (lines, complete);
+    }
+
+    /// <summary>ARC-UI-4340: the message window's body text as the window places it, <see cref="AreaTextFontLayout.Place"/> in a rectangle of <paramref name="width"/> × <paramref name="height"/>; the text is complete when it fits.</summary>
+    public static LineLayout MessageLayout(int lineHeight, int width, int height) => (font, text) =>
+    {
+        var placed = AreaTextFontLayout.Place(font, lineHeight, (0, 0, width, height), text);
+        return (placed.Lines.Select(line => line.Glyphs).ToArray(), placed.Fits);
+    };
+
+    /// <summary>ARC-UI-4340: a text bubble's lines as the layer breaks them, <see cref="TextBubbleRules.Layout"/> with the original's glyph widths for both fonts, and draws them, each line laid out in
+    /// the box (<see cref="TextBubbleRules.BoxSize"/>, the HD line squeezed into it); complete when no word was cut away (lines past the box height) and no line is wider than the box in the original's metrics.</summary>
+    public static LineLayout BubbleLayout(int lineHeight) => (font, text) =>
+    {
+        var layout = TextBubbleRules.Layout(text, lineHeight, line => font.Measure(line, true).Width);
+        var kept = layout.Lines.SelectMany(line => line.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Count();
+        var all = text.Split([' ', '\n'], StringSplitOptions.RemoveEmptyEntries).Length;
+        var complete = kept == all && layout.Lines.All(line => font.Measure(line.Text, true).Width <= TextBubbleRules.BoxSize);
+        return (layout.Lines.Select(line => font.Layout(line.Text, TextBubbleRules.BoxSize)).ToArray(), complete);
+    };
+
     /// <summary>One text laid out in <paramref name="width"/> with <paramref name="font"/>: its lines, whether it leaves the rectangle (<paramref name="rows"/> 0: no height limit), the widest line's right end and whether a line starts left of it.</summary>
-    public static (int Lines, bool Leaves, int Widest, bool Overhang, double InkOver, int Squeezed, double MinScale) Layout(AreaArtFont font, string text, int width, int rows)
+    public static (int Lines, bool Leaves, int Widest, bool Overhang, double InkOver, int Squeezed, double MinScale) Layout(AreaArtFont font, string text, int width, int rows) =>
+        Layout(font, text, width, rows, (f, t) => WrapLayout(f, t, width));
+
+    /// <summary>The same with the lines of <paramref name="layout"/> (ARC-UI-4340: the code the role's window uses).</summary>
+    public static (int Lines, bool Leaves, int Widest, bool Overhang, double InkOver, int Squeezed, double MinScale) Layout(AreaArtFont font, string text, int width, int rows, LineLayout layout)
     {
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(text);
-        var lines = AreaPremadeBrowserArtLayout.Wrap(font, text, width, out var complete);
+        ArgumentNullException.ThrowIfNull(layout);
+        var (lines, complete) = layout(font, text);
         var (widest, pen, ink) = (0, 0, 0);
         var overhang = false;
         var (squeezed, minScale) = (0, 1.0);
@@ -43,7 +77,11 @@ public static class AreaHdTextCheck
     }
 
     /// <summary>The report for <paramref name="texts"/> in a rectangle <paramref name="width"/> wide that holds <paramref name="rows"/> lines (0: any number); at most <paramref name="samples"/> texts that newly leave it are named.</summary>
-    public static AreaHdTextRoleReport Role(string role, IEnumerable<string> texts, AreaArtFont original, AreaArtFont hd, int width, int rows, int samples = 5)
+    public static AreaHdTextRoleReport Role(string role, IEnumerable<string> texts, AreaArtFont original, AreaArtFont hd, int width, int rows, int samples = 5) =>
+        Role(role, texts, original, hd, width, rows, (f, t) => WrapLayout(f, t, width), samples);
+
+    /// <summary>The report with the lines of <paramref name="layout"/> (ARC-UI-4340).</summary>
+    public static AreaHdTextRoleReport Role(string role, IEnumerable<string> texts, AreaArtFont original, AreaArtFont hd, int width, int rows, LineLayout layout, int samples = 5)
     {
         ArgumentNullException.ThrowIfNull(texts);
         int count = 0, originalLeaving = 0, leaving = 0, newly = 0, no = 0, originalLines = 0, lines = 0, overhangs = 0, widest = 0, inkOver = 0, squeezed = 0;
@@ -54,8 +92,8 @@ public static class AreaHdTextCheck
         {
             if (string.IsNullOrEmpty(text)) continue;
             count++;
-            var before = Layout(original, text, width, rows);
-            var after = Layout(hd, text, width, rows);
+            var before = Layout(original, text, width, rows, layout);
+            var after = Layout(hd, text, width, rows, layout);
             originalLines += before.Lines; lines += after.Lines;
             if (before.Leaves) originalLeaving++;
             if (after.Leaves) leaving++;

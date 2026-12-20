@@ -499,11 +499,13 @@ public static class AreaStartingHero
         var thresholds = ExperienceTables.ReadLevels(levels);
         var quest = ExperienceTables.ReadValues(questExperience);
         var questLevel = ExperienceTables.ReadQuestLevels(questLevels);
+        var questAlignment = ExperienceTables.ReadQuestAlignments(questLevels);
         detail = thresholds.Status != ExperienceTableStatus.Read ? $"{LevelsPath} {thresholds.Status} {thresholds.Number}"
             : quest.Status != ExperienceTableStatus.Read ? $"{QuestExperiencePath} {quest.Status} {quest.Number}"
-            : questLevel.Status != ExperienceTableStatus.Read ? $"{QuestLevelsPath} {questLevel.Status} {questLevel.Number}" : null;
+            : questLevel.Status != ExperienceTableStatus.Read ? $"{QuestLevelsPath} {questLevel.Status} {questLevel.Number}"
+            : questAlignment.Status != ExperienceTableStatus.Read ? $"{QuestLevelsPath} {questAlignment.Status} {questAlignment.Number}" : null;
         if (detail is not null) return null;
-        var rules = SessionExperienceRules.Create(ExperienceTable.Create(thresholds.Thresholds), quest.Values, questLevel.Values);
+        var rules = SessionExperienceRules.Create(ExperienceTable.Create(thresholds.Thresholds), quest.Values, questLevel.Values, questAlignment.Values);
         if (rules is null) detail = $"{LevelsPath} not strictly increasing from 0, or a quest value or number out of range";
         return rules;
     }

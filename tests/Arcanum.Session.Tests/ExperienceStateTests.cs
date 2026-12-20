@@ -218,6 +218,56 @@ public sealed class ExperienceStateTests
         SessionFixtures.Changed(noHero.SetQuestState(noHero.Version, 1003, SessionQuestState.Completed), noHero, 2);
     }
 
+    private static GameSessionOwner AlignmentOwner(int start = 0)
+    {
+        var rules = SessionExperienceRules.Create(ExperienceTable.Create(Enumerable.Range(1, 51).Select(T).ToArray()),
+            new Dictionary<int, int> { [1] = 100 }, new Dictionary<int, int>(), new Dictionary<int, int> { [1003] = -300, [1004] = 900, [1005] = 0 })!;
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf(), Experience = rules }).Owner!;
+        if (start != 0) Assert.AreEqual(GameSessionDisposition.Changed, owner.ChangeHeroAlignment(owner.Version, start).Disposition);
+        return owner;
+    }
+
+    /// <summary>ARC-SCRIPT-2956 (0x4C4E60): completing a quest adds its alignment change once, in the quest's revision, clamped to the stat's range; the other states and a completion the shared state turned into OtherCompleted add none.</summary>
+    [TestMethod]
+    public void QuestCompletionAddsTheQuestAlignment()
+    {
+        using var owner = AlignmentOwner(100);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetQuestState(owner.Version, 1003, SessionQuestState.Accepted).Disposition);
+        Assert.AreEqual(100, owner.QueryHero()!.Alignment, "accepting changes no alignment");
+        var before = owner.Version.Revision;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetQuestState(owner.Version, 1003, SessionQuestState.Completed).Disposition);
+        Assert.AreEqual(-200, owner.QueryHero()!.Alignment);
+        Assert.AreEqual(before + 1, owner.Version.Revision, "one revision for the state and the alignment");
+        Assert.AreEqual(GameSessionDisposition.NoChange, owner.SetQuestState(owner.Version, 1003, SessionQuestState.Completed).Disposition);
+        Assert.AreEqual(-200, owner.QueryHero()!.Alignment, "a repeated request gives nothing again");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetQuestState(owner.Version, 1004, SessionQuestState.Completed).Disposition);
+        Assert.AreEqual(700, owner.QueryHero()!.Alignment);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetQuestState(owner.Version, 1005, SessionQuestState.Completed).Disposition);
+        Assert.AreEqual(700, owner.QueryHero()!.Alignment, "a zero change writes nothing");
+    }
+
+    [TestMethod]
+    public void QuestAlignmentClampsAndSkipsOtherCompletedAndBotched()
+    {
+        using var high = AlignmentOwner(500);
+        high.SetQuestState(high.Version, 1004, SessionQuestState.Completed);
+        Assert.AreEqual(1000, high.QueryHero()!.Alignment, "the stat setter's clamp");
+
+        using var other = AlignmentOwner();
+        Assert.AreEqual(GameSessionDisposition.Changed, other.SetGlobalQuestState(other.Version, 1004, SessionQuestState.Completed).Disposition);
+        other.SetQuestState(other.Version, 1004, SessionQuestState.Completed);
+        Assert.AreEqual(SessionQuestState.OtherCompleted, other.QueryQuest(1004)!.Value.Effective);
+        Assert.AreEqual(0, other.QueryHero()!.Alignment, "someone else completed it: no change");
+
+        using var botched = AlignmentOwner();
+        botched.SetQuestState(botched.Version, 1003, SessionQuestState.Botched);
+        Assert.AreEqual(0, botched.QueryHero()!.Alignment);
+
+        using var none = Owner(rules: false);
+        none.SetQuestState(none.Version, 1003, SessionQuestState.Completed);
+        Assert.AreEqual(0, none.QueryHero()!.Alignment, "no quest data, no change");
+    }
+
     [TestMethod]
     public void QuestExperienceComesFromTheQuestTables()
     {
