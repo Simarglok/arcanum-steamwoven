@@ -1085,9 +1085,10 @@ def run_fit(args: argparse.Namespace) -> dict:
 
 def describe(report: dict) -> str:
     halo = report["halo"]
+    rim_note = f", rim shading {halo['rim_pixels']} px (undirected mean {halo['raw_mean_de']}, p95 {halo['raw_p95_de']})" if halo.get('rim_pixels') else ''
     lines = [f"{'DRY-RUN ' if report.get('dry_run') else ''}fit {report['part']} -> {report['size'][0]}x{report['size'][1]}  {report['gates']}",
              f"  alpha: {report['alpha']}  crop {report['crop']}  specks removed {report['specks_removed_px']} px  alpha crushed {report['alpha_crushed']}",
-             f"  halo: {halo['measured']} edge pixels, mean dE {halo['mean_de']} (limit {HALO_MEAN_DE}), p95 {halo['p95_de']} (limit {HALO_P95_DE}), orphans {halo['orphans']}{f", rim shading {halo['rim_pixels']} px (undirected mean {halo['raw_mean_de']}, p95 {halo['raw_p95_de']})" if halo.get('rim_pixels') else ''}; after the safety net p95 {report['halo_final']['p95_de']}"
+             f"  halo: {halo['measured']} edge pixels, mean dE {halo['mean_de']} (limit {HALO_MEAN_DE}), p95 {halo['p95_de']} (limit {HALO_P95_DE}), orphans {halo['orphans']}{rim_note}; after the safety net p95 {report['halo_final']['p95_de']}"
              + (f" (dE not gated: --despill; orphans of the master {report['halo_final']['orphans']})" if "spill" in report else "")]
     if "spill" in report:
         spill = report["spill"]
