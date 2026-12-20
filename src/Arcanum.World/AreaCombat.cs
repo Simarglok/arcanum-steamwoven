@@ -252,6 +252,8 @@ public sealed class AreaCombatHost : IAreaEventObjects
             if (HolderIndex(session, map.RuntimeMap).NpcItems.ContainsKey(item)) return NpcItemSpells(session, map.RuntimeMap, item);
         // ARC-DEV-262: an item its NPC threw or a critical dropped lies loose and has left the NPC's list, but its spells stay its own (a thrown
         // grenade's explosion at the end of its flight): the holder is the NPC that held it.
+        // ARC-MAGIC-2556: an item that has gone into a junk pile is the pile's (ContainerItemSpells), not its dropper's.
+        if (session.QueryJunkPiles().Any(pile => pile.Items.Any(inPile => inPile.Entity == item))) return null;
         return session.QueryDroppedItem(item) is { } dropped && Held(dropped.Map.RuntimeMap, out var lying) && ItemFields(lying, dropped.Item) is { } fields
             ? SessionItemSpells.FromCombatFields(item, dropped.Holder, fields) : null;
     }
@@ -270,7 +272,13 @@ public sealed class AreaCombatHost : IAreaEventObjects
         if (session.IsItemDestroyed(item)) return null;
         foreach (var map in _resolver.Maps)
         {
-            if (!ContainerItemIndex(session, map.RuntimeMap).TryGetValue(item, out var container) || !Held(map.RuntimeMap, out var held)) continue;
+            if (!Held(map.RuntimeMap, out var held)) continue;
+            // ARC-MAGIC-2556: a junk pile the session made is a container object on its cell (0x466E50, JP1) the map's seed does not list: its items are the pile's list, the pile their holder.
+            if (session.QueryMapInventory(new(map.RuntimeMap))?.JunkPiles is { Count: > 0 } piles)
+                foreach (var pile in piles)
+                    if (pile.Items.FirstOrDefault(listed => listed.Entity == item) is { Entity: not null } inPile && ItemFields(held, inPile) is { } pileFields)
+                        return SessionItemSpells.FromCombatFields(item, pile.Entity, pileFields);
+            if (!ContainerItemIndex(session, map.RuntimeMap).TryGetValue(item, out var container)) continue;
             var (holders, _) = HolderIndex(session, map.RuntimeMap);
             if (holders[container].Items.FirstOrDefault(listed => listed.Entity == item) is { Entity: not null } found && ItemFields(held, found) is { } fields)
                 return SessionItemSpells.FromCombatFields(item, container, fields);
