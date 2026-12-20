@@ -557,7 +557,7 @@ ARC_BOOST = 1.0                    # the arc's luma over the target's mean by bi
 
 def chroma(image: pngio.Image, tables: list[list[list[float]]], boost: float = ARC_BOOST) -> pngio.Image:
     """ARC-UI-4852: the white arc's colour and strength. The ring's highlight is orange where the original's is a warm white (240, 208, 140 against 235, 232, 201 in the render) and a tenth dimmer. Where the target's bin is bright (`ARC_FROM` to `ARC_FULL`
-    luma) each pixel takes the colour ratio of the target's bin (`tables`: `polar_target` with `channel` 0, 1, 2 and `COLOUR_POWER`) at its own luma times `boost` (blended in over the two limits); elsewhere the ring is untouched."""
+    luma) each pixel takes the colour ratio of the target's bin (`tables`: `polar_target` with `channel` 0, 1, 2 and `COLOUR_POWER`) at its own luma times `boost` (blended in over the two limits); below `ARC_LOW_FROM` the ring is untouched, between it and `ARC_LOW_FULL` the brass takes the original's colour as well (`ARC_LOW_SATURATE`, ARC-UI-4957)."""
     sectors = len(tables[0][0])    # the colour tables may be finer round the angle than the luma table (`target --colour-sectors`)
     out = pngio.Image(image.w, image.h, bytearray(image.data), image.source_alpha)
     for y in range(image.h):

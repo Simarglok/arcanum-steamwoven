@@ -113,11 +113,14 @@ class SheetTabKitTests(unittest.TestCase):
         self.assertNotEqual(plain.data, seamed.data)
         mid = stk.seam(plain)
         cx, cy = ring_retone.OPENING
+        probed = 0
         for angle, radius, dark in ((-135.0, stk.SEAM_RADIUS, True), (-135.0, stk.SEAM_RADIUS + 3.0, False), (0.0, stk.SEAM_RADIUS, False)):
             x = int(cx + radius * ring_retone.PER_UNIT * math.cos(math.radians(angle)))
             y = int(cy + radius * ring_retone.PER_UNIT * math.sin(math.radians(angle)))
             if 0 <= x < plain.w and 0 <= y < plain.h and plain.pixel(x, y)[3] > 0:
                 self.assertEqual(dark, mid.pixel(x, y)[:3] != plain.pixel(x, y)[:3] and sum(mid.pixel(x, y)[:3]) < sum(plain.pixel(x, y)[:3]))
+                probed += 1
+        self.assertGreater(probed, 0)
 
     def test_masters_of_the_three_tabs_are_measured(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
