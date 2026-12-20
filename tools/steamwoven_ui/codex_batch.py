@@ -46,6 +46,7 @@ except ImportError:  # run as a script from its own folder
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 REAL_REFUSAL = re.compile(r"polic|refus|moderat|safety|not allowed|disallow|forbidden|violat", re.I)  # ARC-DEV-3351: a reason that says Codex declined to generate
+ASPECT_REMARK = re.compile(r"aspect|ratio|proportion|canvas|dimension|pixel|size|\d\s*[x×:]\s*\d", re.I)  # ARC-DEV-3351: the reason is about the size, not about a missing image
 ASPECT_TOLERANCE = 0.01  # TRD SWI-GEN-8: the result's aspect is within 1 % of the asked one
 # Owner decision 2026-11-20 (#3043): the model of the good #2455 trial; newer models are not used without the owner's approval.
 DEFAULT_MODEL = "gpt-6.1-sol"
@@ -357,10 +358,10 @@ def judge(item: Item, workdir: Path, result_file: Path, exit_code: int | None, t
     if parsed.get("ok") is not True:
         reason = str(parsed.get("error") or "Codex reported ok false without a reason")
         # ARC-DEV-3351: ok false with a usable PNG (its aspect is checked below) and a reason that is no refusal to generate is the runner's call, not Codex's
-        if REAL_REFUSAL.search(reason) or not (workdir / f"{item.id}.png").is_file():
+        if REAL_REFUSAL.search(reason) or not ASPECT_REMARK.search(reason) or not (workdir / f"{item.id}.png").is_file():
             result.outcome, result.detail = "refused", reason
             return result
-        remark = reason
+        remark = result.remark = reason
     image = workdir / f"{item.id}.png"
     if not image.is_file():
         result.outcome, result.detail = "missing-file", f"the result JSON says ok but {image.name} is not in the working directory"
@@ -369,9 +370,7 @@ def judge(item: Item, workdir: Path, result_file: Path, exit_code: int | None, t
         size = png_size(image)
     except ValueError:
         result.outcome, result.detail = "not-png", f"{image.name} is not a PNG"
-        result.remark = remark
         return result
-    result.remark = remark
     result.pixel_size = list(size)
     want = asked_aspect(item)
     if want and not aspect_within(size, want):

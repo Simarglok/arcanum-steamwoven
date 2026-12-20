@@ -254,7 +254,7 @@ class FailuresDoNotStopTheBatch(RunnerCase):
         self.assertFalse(cb.aspect_within((1920, 1000), [16, 9]))
 
     def test_ok_false_about_an_aspect_within_tolerance_is_judged_by_the_runner(self) -> None:
-        code, results, _ = self.outcomes("remark", size=[64, 48])
+        code, results, _ = self.outcomes("remark", size=[64, 48])  # exact; the near miss is the next test
         self.assertEqual("ok", results["a"].outcome)
         self.assertEqual(0, code)
         outbox = self.local / "outbox" / "t-batch"
@@ -262,6 +262,13 @@ class FailuresDoNotStopTheBatch(RunnerCase):
         record = json.loads((outbox / "a.provenance.json").read_text())
         self.assertEqual("ok", record["outcome"])
         self.assertIn("off the asked aspect", record["codex_remark"])
+
+    def test_ok_false_about_near_miss_aspects(self) -> None:
+        code, results, _ = self.outcomes("remark", size=[1605, 1180])  # 4:3 is 1605 x 1203.75; this is 2 % off
+        self.assertEqual("wrong-aspect", results["a"].outcome)
+        code, results, _ = self.outcomes("remark", size=[64, 48 + 0])
+        self.assertEqual("ok", results["a"].outcome)
+        self.assertTrue(cb.aspect_within((1605, 1204), [4, 3]))
 
     def test_ok_false_with_an_aspect_outside_tolerance_stays_wrong_aspect(self) -> None:
         code, results, _ = self.outcomes("remark", size=[64, 64])
