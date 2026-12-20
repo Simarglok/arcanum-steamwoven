@@ -411,6 +411,8 @@ public static partial class AiExecutorRules
         if (state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
         var block = world.StepBlocked(from, next, lastOfSegment: index == goal.Path.Length - 1);
         // ARC-DEV-302 (GT148, D8): a held hero takes no step; the walk asks again in a frame and goes on to its destination when the hold ends.
+        // ARC-COMBAT-2633 (0x42E9B0, one reader): the step start tests run flag 0x100 before the held test (a door or window on the step is handled before both, which StepBlocked covers), so a no-walk run with a held hero ends at once instead of waiting.
+        if (block == AiStepBlock.Held && (state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
         if (block == AiStepBlock.Held) return new(Move.Restart, Delay: HeroRoutePollMs, Reason: AiExecutorReason.StepHeld);
         if (block != AiStepBlock.Clear) return BlockedWalk(goal, state);
         // ARC-COMBAT-2561 (GT148, GT213): the step start 0x42E9B0 answers false at once while run flag 0x100 (no-walk, a Shift click) is set, and a refusal ends the whole run (a click that added the flag to a walk run in a round stops it at its next step).
