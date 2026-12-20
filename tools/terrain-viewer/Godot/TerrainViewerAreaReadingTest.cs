@@ -296,6 +296,7 @@ public partial class ViewerToolsApp
             var textFactor = AreaGameBarPanel.ScreenFactor(_readingPanel.GetViewport().GetVisibleRect().Size);
             Require(shownLook.ShownFontNumber(482) == (textFactor == 1 ? AreaReadingText.SubstituteFont : 482) && shownLook.ShownFontNumber(481) == 481
                 && shownLook.ShownFontNumber(483) == 483 && shownLook.ShownFontNumber(480) == 480 && shownLook.ShownFontNumber(485) == 485, $"the small fonts at screen factor {textFactor}: {shownLook.ShownFontNumber(482)}");
+            Require(shownLook.DrawsFont(AreaReadingArtLayout.NoteFont) && !shownLook.DrawsFont(9999), "a markup font the game lacks draws nothing, the note font draws (ARC-UI-2805)");
             var artSpreads = shownLook.Spreads;
             if (shownLook.HasNext) { InventoryKey(Key.Right); Require(shownLook.SpreadIndex == 1 && _readingSounds.Last() == BookPageSound, "Right turned a spread (3010)"); InventoryKey(Key.Left); Require(shownLook.SpreadIndex == 0, "Left turned back"); }
             else Require(view!.Subtype != WrittenSubtype.Book || artSpreads == 1, "a book with no next button has one spread");

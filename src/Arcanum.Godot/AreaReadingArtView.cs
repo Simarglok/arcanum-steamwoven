@@ -137,9 +137,12 @@ public partial class AreaReadingArtView : Control
         return shown != number && _faces.ContainsKey(shown) ? shown : number;
     }
 
-    /// <summary>A font's face; a font art that did not read (a markup font the installed game does not hold) draws in the note's font.</summary>
+    /// <summary>A font's face for the layout; a font art that did not read (a markup font the installed game does not hold) is measured in the note's font (the original's metrics fail there and nothing is drawn: the line is skipped at the draw, ARC-UI-2805).</summary>
     private AreaArtFontFace Face(int number) =>
         _faces.TryGetValue(ShownFontNumber(number), out var face) ? face : _faces.TryGetValue(AreaReadingArtLayout.NoteFont, out var fallback) ? fallback : _faces.Values.First();
+
+    /// <summary>Whether a line of font <paramref name="number"/> is drawn: false for a markup font the installed game does not hold (the original draws nothing there, ARC-UI-2805).</summary>
+    internal bool DrawsFont(int number) => _faces.ContainsKey(ShownFontNumber(number));
 
     public void CloseView()
     {
@@ -227,7 +230,9 @@ public partial class AreaReadingArtView : Control
         if (HasNext && Texture(AreaReadingArtLayout.NextArt, PageFrame(1, AreaReadingArtLayout.NextArt)) is { } next)
             DrawTextureRect(next, new Rect2(AreaReadingArtLayout.NextCorner.X, AreaReadingArtLayout.NextCorner.Y, next.GetWidth(), next.GetHeight()), false);
         var colour = AreaReadingArtLayout.Colour(document.Subtype);
-        foreach (var line in Lines()) AreaArtTextDraw.Glyphs(this, Face(line.Font), line.Glyphs, line.X, line.Y, colour, scale: line.Scale);
+        // ARC-UI-2805 (WR23, exe 0x56C630/0x56C750/0x56C800/0x56C9F0): a markup font whose art is not installed draws nothing in the original, so its lines are skipped, not drawn in 497.
+        foreach (var line in Lines())
+            if (DrawsFont(line.Font)) AreaArtTextDraw.Glyphs(this, Face(line.Font), line.Glyphs, line.X, line.Y, colour, scale: line.Scale);
     }
 
     // The frame art; with the round view under it the lens's square is left out.
