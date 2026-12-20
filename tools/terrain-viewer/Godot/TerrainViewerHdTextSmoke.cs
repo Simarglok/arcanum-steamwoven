@@ -131,11 +131,11 @@ public partial class ViewerToolsApp
             AreaHdTextRoleReport[] Roles(AreaArtFont hdFont) =>
             [
                 AreaHdTextCheck.Role("dialog replies (band row)", corpus.Replies, original, hdFont, DialogReplyBand.MinWidth - DialogReplyBand.Margins, 1),
-                AreaHdTextCheck.Role("dialog NPC lines (bubble)", corpus.NpcLines, original, hdFont, FloaterRules.BoxWidth, FloaterRules.BoxLines),
+                AreaHdTextCheck.Role("dialog NPC lines (bubble)", corpus.NpcLines, original, hdFont, FloaterRules.BoxWidth, 0, AreaHdTextCheck.BubbleLayout(line)),
                 AreaHdTextCheck.Role("logbook entries (book column)", corpus.Logbook, original, hdFont, column.Width, Rows(column.Height)),
                 AreaHdTextCheck.Role("schematic descriptions", corpus.Schematics, original, hdFont, description.Width, Rows(description.Height)),
-                AreaHdTextCheck.Role("message skill texts", corpus.SkillTexts, original, hdFont, 291, Rows(54)),
-                AreaHdTextCheck.Role("message spell texts", corpus.SpellTexts, original, hdFont, 291, Rows(36)),
+                AreaHdTextCheck.Role("message skill texts", corpus.SkillTexts, original, hdFont, 291, 0, AreaHdTextCheck.MessageLayout(line, 291, 54)),
+                AreaHdTextCheck.Role("message spell texts", corpus.SpellTexts, original, hdFont, 291, 0, AreaHdTextCheck.MessageLayout(line, 291, 36)),
             ];
             var reports = Roles(hd);
             foreach (var report in reports) GD.Print($"{HdTextCode} hd-text layout {System.Text.Json.JsonSerializer.Serialize(report)}");
@@ -225,11 +225,11 @@ public partial class ViewerToolsApp
             finally { AreaHdText.Source = chosenSource; }
             var spells = reports.Single(report => report.Role.Contains("spell"));
             // The message window's two capture texts are chosen here, with the HD text font on, so every look of a capture run shows the same two: a skill description (the longest that fits its three rows in the original) and the first spell description that needs a third line.
-            skillPick = corpus.SkillTexts.Where(text => AreaHdTextCheck.Layout(original, text, 291, 3) is { Leaves: false }).OrderByDescending(text => text.Length).FirstOrDefault();
-            spellPick = corpus.SpellTexts.Where(text => !AreaHdTextCheck.Layout(original, text, 291, 2).Leaves).OrderBy(text => AreaHdTextCheck.Layout(hd, text, 291, 2).MinScale).First();
+            skillPick = corpus.SkillTexts.Where(text => AreaHdTextCheck.Layout(original, text, 291, 0, AreaHdTextCheck.MessageLayout(line, 291, 54)) is { Leaves: false }).OrderByDescending(text => text.Length).FirstOrDefault();
+            spellPick = corpus.SpellTexts.Where(text => !AreaHdTextCheck.Layout(original, text, 291, 0, AreaHdTextCheck.MessageLayout(line, 291, 36)).Leaves).OrderBy(text => AreaHdTextCheck.Layout(hd, text, 291, 0, AreaHdTextCheck.MessageLayout(line, 291, 36)).MinScale).First();
             // The bubble line the HD advances squeeze most among those that keep the original's five lines (its smallest scale is the capture's worst case).
-            bubblePick = corpus.NpcLines.Where(text => !AreaHdTextCheck.Layout(original, text, FloaterRules.BoxWidth, FloaterRules.BoxLines).Leaves)
-                .OrderBy(text => AreaHdTextCheck.Layout(hd, text, FloaterRules.BoxWidth, FloaterRules.BoxLines).MinScale).First();
+            bubblePick = corpus.NpcLines.Where(text => !AreaHdTextCheck.Layout(original, text, FloaterRules.BoxWidth, 0, AreaHdTextCheck.BubbleLayout(line)).Leaves)
+                .OrderBy(text => AreaHdTextCheck.Layout(hd, text, FloaterRules.BoxWidth, 0, AreaHdTextCheck.BubbleLayout(line)).MinScale).First();
             if (captureTo is { Length: > 0 })
             {
                 var picked = (System.Environment.GetEnvironmentVariable("ARC_AREA_HD_TEXT_PICKS") ?? "").Split(',').Select(part => int.TryParse(part, out var at) ? at : -1).ToArray();
