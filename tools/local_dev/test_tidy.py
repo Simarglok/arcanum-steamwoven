@@ -261,6 +261,39 @@ class TaskAndScratchTests(unittest.TestCase):
         self.task(apply=True)
         self.assertTrue((self.base / "elsewhere/f.txt").exists())
 
+    def test_task_refuses_symlinked_work_parent(self):
+        elsewhere = self.base / "elsewhere"
+        put(elsewhere / "T1/f.txt")
+        (self.main / "local/steamwoven-ui").mkdir(parents=True)
+        (self.main / "local/steamwoven-ui/work").symlink_to(elsewhere)
+        code, lines = self.task(apply=True, strict=True)
+        self.assertEqual(code, 1)
+        self.assertTrue((elsewhere / "T1/f.txt").exists())
+
+    def test_task_refuses_archive_symlinked_back_to_work(self):
+        put(self.work / "T1/cap/a.png")
+        self.archive.mkdir(parents=True)
+        (self.archive / "T1").symlink_to(self.work / "T1")
+        self.assertEqual(self.task(apply=True, strict=True)[0], 1)
+        self.assertTrue((self.work / "T1/cap/a.png").exists())
+
+    def test_task_refuses_archive_without_any_image(self):
+        put(self.work / "T1/cap/a.png")
+        put(self.archive / "T1/notes.txt")
+        self.assertEqual(self.task(apply=True, strict=True)[0], 1)
+        self.assertTrue((self.work / "T1/cap/a.png").exists())
+
+    def test_lsof_failure_gives_none(self):
+        from unittest import mock
+        failed = subprocess.CompletedProcess([], 2, stdout="n/x\n", stderr="")
+        with mock.patch("subprocess.run", return_value=failed):
+            self.assertIsNone(tidy.open_paths())
+
+    def test_scratch_skips_folder_not_named_after_a_path(self):
+        shots = self.make("shots")
+        self.scratch(apply=True)
+        self.assertTrue(shots.exists())
+
     # scratch -------------------------------------------------------------------------------------------------------
     def scratch(self, apply=False, held=None, now=None):
         root = self.base / "claude-501"

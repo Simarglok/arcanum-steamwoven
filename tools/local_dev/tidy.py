@@ -259,7 +259,7 @@ def open_paths() -> set[str] | None:
         done = subprocess.run(["lsof", "-n", "-w", "-Fn"], capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.SubprocessError):
         return None
-    if not done.stdout:
+    if done.returncode > 1 or not done.stdout:  # 1 = some entries unreadable, normal; anything else is a failed run
         return None
     return {line[1:] for line in done.stdout.splitlines() if line.startswith("n")}
 
@@ -278,6 +278,16 @@ def _walk_files(path: Path):
             yield Path(base) / name
 
 
+def _archive_holds_image(main: Path, archive: Path, target: Path) -> bool:
+    """archive/<TASK>/ is a plain folder outside the folder to delete and holds a regular image file."""
+    if any(item.is_symlink() for item in (main / ARCHIVE_REL, archive)) or not archive.is_dir():
+        return False
+    real = archive.resolve()
+    if real == target.resolve() or target.resolve() in real.parents or real in target.resolve().parents:
+        return False
+    return any(f.suffix.lower() in IMAGE_SUFFIXES and f.is_file() and not f.is_symlink() for f in _walk_files(archive))
+
+
 def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: set[str] | None | bool = False) -> tuple[int, list[str]]:
     """T1: remove the main checkout's local/steamwoven-ui/work/<TASK>/ of a finished task. Refuses when a file is open, a
     backup*/masters*/baked* folder is inside, or images are inside and archive/<TASK>/ is missing or empty."""
@@ -288,8 +298,10 @@ def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: s
     target = work / task
     if not target.exists() and not target.is_symlink():
         return 0, [f"TIDY task {task}: no {WORK_REL}/{task}/, nothing to remove"]
-    if target.is_symlink() or not target.is_dir() or target.resolve().parent != work.resolve():
-        return 1 if strict else 0, [f"REFUSED task {task}: {WORK_REL}/{task} is not a plain folder of work/"]
+    # every step down from the main checkout is a real folder, so the resolved path is the plain one
+    chain = [main / "local", main / "local/steamwoven-ui", work, target]
+    if any(item.is_symlink() for item in chain) or not target.is_dir() or target.resolve() != main.resolve() / WORK_REL / task:
+        return 1 if strict else 0, [f"REFUSED task {task}: {WORK_REL}/{task} is not a plain folder of work/ (a symlink on the way or no folder)"]
     refusals: list[str] = []
     keep = sorted(
         Path(base, d).relative_to(target).as_posix()
@@ -298,8 +310,8 @@ def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: s
         refusals.append(f"holds {rel}/ (backup/masters/baked): move it to local/steamwoven-ui/backup-pre-{task}/ or the kit first")
     has_images = any(f.suffix.lower() in IMAGE_SUFFIXES for f in _walk_files(target))
     archive = main / ARCHIVE_REL / task
-    if has_images and not (archive.is_dir() and any(archive.iterdir())):
-        refusals.append(f"holds images and {ARCHIVE_REL}/{task}/ is missing or empty: archive them first (tools/steamwoven_ui/image_archive.py)")
+    if has_images and not _archive_holds_image(main, archive, target):
+        refusals.append(f"holds images and {ARCHIVE_REL}/{task}/ is missing or holds no image of its own: archive them first (tools/steamwoven_ui/image_archive.py)")
     open_set = open_paths() if held is False else held
     if open_set is None:
         refusals.append("lsof cannot say which files are open: not removed")
@@ -328,7 +340,7 @@ def scratch_name(path: str) -> str:
 def live_scratch_names(start: Path) -> set[str]:
     """Names of every existing worktree of this repository, every Orca workspace beside it and the current directory."""
     root = worktree_root(start)
-    paths = {str(start.resolve()), str(Path.cwd().resolve()), str(root)}
+    paths = {str(start.resolve()), str(Path.cwd().resolve()), str(root), str(main_checkout_of(root))}
     for line in _git(root, "worktree", "list", "--porcelain").splitlines():
         if line.startswith("worktree "):
             paths.add(line[len("worktree "):])
@@ -336,16 +348,30 @@ def live_scratch_names(start: Path) -> set[str]:
     if root.parent.is_dir():
         paths.update(str(p) for p in root.parent.iterdir() if p.is_dir())
     # ... and so are the workspaces of the other repositories Orca keeps beside this one (<workspaces>/<repo>/<workspace>)
-    if root.parent.parent.is_dir() and root.parent.parent.name == "workspaces":
-        for repo in root.parent.parent.iterdir():
-            if repo.is_dir():
-                paths.update(str(p) for p in repo.iterdir() if p.is_dir())
+    for workspaces in {root.parent.parent, Path.home() / "orca" / "workspaces"}:
+        if workspaces.name == "workspaces" and workspaces.is_dir():
+            for repo in workspaces.iterdir():
+                if repo.is_dir():
+                    paths.update(str(p) for p in repo.iterdir() if p.is_dir())
     return {scratch_name(p) for p in paths if Path(p).is_dir()}
 
 
 def _is_live(name: str, live: set[str]) -> bool:
     # a session started in a subfolder of a live workspace has the workspace name plus the subfolder
     return any(name == item or name.startswith(item + "-") for item in live)
+
+
+def _scratch_hold(entry: Path, now: float, open_set: set[str]) -> str:
+    """Why a scratch folder must stay ('' when nothing holds it)."""
+    newest = 0.0
+    for f in _walk_files(entry):
+        try:
+            newest = max(newest, os.lstat(f).st_mtime)
+        except OSError:
+            pass
+    if newest and now - newest < RECENT_SECONDS:
+        return "a file changed in the last 24 hours"
+    return "a file is open" if _held(entry, open_set) else ""
 
 
 def tidy_scratch(start: Path, apply: bool, base: Path | None = None, now: float | None = None,
@@ -365,29 +391,33 @@ def tidy_scratch(start: Path, apply: bool, base: Path | None = None, now: float 
     for entry in sorted(base.iterdir()):
         if entry.is_symlink() or not entry.is_dir():
             continue
+        if not entry.name.startswith("-"):  # a session folder is a path with '-' for '/'; anything else is not ours
+            lines.append(f"skipped {entry.name} (not named after a workspace path: not a session folder, left for the owner)")
+            continue
         if _is_live(entry.name, live):
             continue
-        newest = 0.0
-        for f in _walk_files(entry):
-            try:
-                newest = max(newest, os.lstat(f).st_mtime)
-            except OSError:
-                pass
-        if now - newest < RECENT_SECONDS and newest:
-            lines.append(f"skipped {entry.name} (a file changed in the last 24 hours)")
-        elif _held(entry, open_set):
-            lines.append(f"skipped {entry.name} (a file is open)")
+        reason = _scratch_hold(entry, now, open_set)
+        if reason:
+            lines.append(f"skipped {entry.name} ({reason})")
         else:
             size = size_of(entry)
             total += size
             orphans.append(entry)
             lines.append(f"{'removed' if apply else 'would remove'} {entry.name}/ ({size / 1e6:.1f} MB)")
+    gone = 0
     if apply:
         try:
             for entry in orphans:
+                # the state may have changed since the listing: look again, with a fresh lsof, right before deleting
+                fresh = open_paths() if held is False else held
+                reason = "lsof failed" if fresh is None else _scratch_hold(entry, time.time() if now is None else now, fresh)
+                if reason:
+                    lines.append(f"kept {entry.name} ({reason} just before removal)")
+                    continue
                 shutil.rmtree(entry)
+                gone += 1
         except OSError as error:
             raise TidyError(f"removal failed: {error}") from error
     verb = "removed" if apply else "would remove"
-    lines.append(f"TIDY scratch {verb} {len(orphans)} folders, {total / 1e6:.1f} MB" + ("" if apply else " (dry run; --apply removes)"))
+    lines.append(f"TIDY scratch {verb} {gone if apply else len(orphans)} folders, {total / 1e6:.1f} MB" + ("" if apply else " (dry run; --apply removes)"))
     return 0, lines

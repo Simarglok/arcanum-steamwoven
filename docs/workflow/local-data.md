@@ -206,7 +206,7 @@ Backups stay: `backup-pre-*` and `hd-pack-backups` are never touched by these ru
 `./arcanum tidy --task TASK` (dry run; `--apply` deletes; runs from any worktree and acts on the main checkout's
 `local/`) refuses, and with `--strict` exits 1, when a file under the folder is open (`lsof`, a working directory
 counts; `lsof` failing also refuses), when it holds a `backup*`, `masters*` or `baked*` folder (named: move it to
-`backup-pre-<TASK>/` or the kit first), or when it holds images and `archive/<TASK>/` is missing or empty. It prints
+`backup-pre-<TASK>/` or the kit first), or when it holds images and `archive/<TASK>/` is no plain folder outside it holding an image file of its own. A symlink on the way to `work/<TASK>` also refuses. It prints
 the size freed.
 
 `./arcanum tidy --scratch` (dry run; `--apply` deletes) lists the folders of `/private/tmp/claude-<uid>/` whose name
@@ -214,8 +214,9 @@ is not the name of an existing worktree of this repository, of any Orca workspac
 repositories under the same `workspaces/` folder) or of a subfolder of one (the name is computed from each existing
 path with the same character rule, one `-` per UTF-16 unit, so non-ASCII workspace names match). A folder with a file
 modified in the last 24 hours or held open is skipped and named, and the folder of the running session always matches.
-Folders that are no workspace name at all (hand-made `/private/tmp/claude-<uid>/shots`) are orphans too, which is
-what T2 forbids. It prints the count and size. Either mode changes nothing else and takes neither
+Only a folder named after a path (starting with `-`) is a candidate; a hand-made `/private/tmp/claude-<uid>/shots`
+is named as skipped and left for the owner (it breaks T2). Before each removal the 24 hour and open-file checks run
+again; `lsof` failing (exit above 1) refuses the whole sweep. It prints the count and size. Either mode changes nothing else and takes neither
 `artifacts/` nor the rest of `local/`.
 
 ## Owner questions
