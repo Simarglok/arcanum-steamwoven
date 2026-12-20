@@ -90,7 +90,7 @@ public sealed partial class GameSessionOwner
     private int? NpcScriptStat(NpcWearer npc, int stat, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions, int? sectorAptitude = null)
     {
         if (stat is ScriptStatLevel or ScriptStatAlignment or ScriptStatRace)
-            return npc.Stored.Count == SessionCritterIndexedWrites.StatCount ? ClampStoredScriptStat(stat, npc.Stored[stat], EffectDomain.StatChanges(entries, definitions, stat)) : null;
+            return npc.Stored.Count == SessionCritterIndexedWrites.StatCount ? NpcStoredStatUnder(stat, npc.Stored[stat], entries, definitions) : null;
         if (EffectiveScriptStat(stat) is not { } effective) return null;
         return NpcScriptSnapshot(npc, entries, definitions, sectorAptitude)?.GetEffective(effective);
     }

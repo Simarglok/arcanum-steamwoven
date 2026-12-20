@@ -40,6 +40,10 @@ public sealed partial class GameSessionOwner
     // The stats the getter gives as the stored value with the effect list's changes, clamped: no situational branch (GS5, AP5).
     private static bool IsStoredScriptStat(int stat) => stat is ScriptStatLevel or ScriptStatAlignment or ScriptStatGender or ScriptStatRace;
 
+    // ARC-WORLD-5079: an NPC's stored level, alignment or race under its effect list (the getter's path for the stats with no case of their own, GS5, AP5): shared by the NPC script stat and the kill log.
+    private static int NpcStoredStatUnder(int stat, int stored, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions) =>
+        ClampStoredScriptStat(stat, stored, EffectDomain.StatChanges(entries, definitions, stat));
+
     // The stored value with the changes of the stat laid over it, clamped to the stat's range.
     private static int ClampStoredScriptStat(int stat, int stored, IReadOnlyList<EffectModifier> changes)
     {
