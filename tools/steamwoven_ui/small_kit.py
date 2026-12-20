@@ -534,7 +534,10 @@ INK_PATH_MIRROR = ("schm_rarrow",)
 INK_PATH_SUPER = 4      # samples per master px side for the stroke's coverage
 # ARC-UI-4993: the right arrow is drawn by the same rule (its mirror image, INK_PATH_MIRROR) and the shifts of both arrows are refitted in the game with the correlation's parabolic vertex (a quadratic fit of the correlation within 0.4 unit of its peak, kit capture minus the original art drawn in the same capture): the idle
 # correlation of the faint rest ink is flat-topped (the peak's top varies by 0.004 over 0.3 unit), so its argmax jumps by 0.15 unit between neighbouring shifts, while the vertex follows a shift of the kit part by 0.04 unit to within 0.01 at all three sizes. Left idle y is a balance: 1920 x 1080 and 1024 x 768 draw the same baked step (x1-2) and read 0.1 apart.
-INK_SHIFT = {"schm_larrow": {"idle": (0.15, 0.195), "hot": (0.11, 0.04)}, "schm_rarrow": {"idle": (0.037, 0.013), "hot": (-0.019, 0.054)}}
+# ARC-UI-5021: the left arrow's idle y 0.195 -> 0.090 (kit minus original by idle_centre.py --frames, the stable gradient fit of ARC-UI-5008: y +0.111 / +0.103 / +0.126 -> +0.012 / -0.003 / +0.008 at 2560 x 1440, 1920 x 1080, 1024 x 768; x and the other states and the right arrow unchanged).
+# The reading depends on the fit weights (the original's idle ink has an inner hatch the kit lacks): at the defaults (reach 1.2, blur 0.7) it is within 0.05 at every size; with a wider blur (1.4) the kit still reads 0.10 to 0.25 low. The left idle x at 1024 (+0.115) is a size-wide
+# offset shared by both arrows in every state there (+0.05 to +0.11, 1920 x 1080 shares the baked step), not an idle-shift error.
+INK_SHIFT = {"schm_larrow": {"idle": (0.15, 0.09), "hot": (0.11, 0.04)}, "schm_rarrow": {"idle": (0.037, 0.013), "hot": (-0.019, 0.054)}}
 
 
 def path_vertices(q: dict, mirror_width: float | None = None) -> tuple[list[tuple[float, float]], tuple[tuple[float, float], tuple[float, float]]]:
