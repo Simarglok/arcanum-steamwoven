@@ -538,6 +538,19 @@ INK_PATH_SUPER = 4      # samples per master px side for the stroke's coverage
 # The reading depends on the fit weights (the original's idle ink has an inner hatch the kit lacks): at the defaults (reach 1.2, blur 0.7) it is within 0.05 at every size; with a wider blur (1.4) the kit still reads 0.10 to 0.25 low. The left idle x at 1024 (+0.115) is a size-wide
 # offset shared by both arrows in every state there (+0.05 to +0.11, 1920 x 1080 shares the baked step), not an idle-shift error.
 INK_SHIFT = {"schm_larrow": {"idle": (0.15, 0.09), "hot": (0.11, 0.04)}, "schm_rarrow": {"idle": (0.037, 0.013), "hot": (-0.019, 0.054)}}
+# ARC-UI-5042: the idle ink of the arrows has an inner hatch and a double, uneven stroke in the original (the HD pack's frame 0: a dark thick upper-left diagonal, pale thin edges elsewhere, a second line inside the head's step), which the one
+# stroked outline above does not have, so the idle reading of the left arrow moved with the fit weights of `idle_centre.py`. INK_IDLE names the idle drawing: `path` (the stroked outline, INK_REST) or a variant that repeats the pack frame's ink
+# (rule P and rule E): the frame's darkness below its local paper level (the closing of its luma: maximum over INK_PACK_CLOSE px, then a box mean over INK_PACK_BOX px), the part within INK_PACK_REACH units of the outline (falling to nothing over INK_PACK_FALL),
+# less INK_PACK_FLOOR luma levels (the paper's own texture), laid down as the alpha of one dark colour, `ink / (paper - luma of the colour)` times the variant's gain.
+INK_IDLE = "path"
+INK_IDLE_VARIANTS = {"path": None, "pack": 1.0, "pack-dark": 1.35}
+INK_PACK_COLOUR = (60, 36, 12)
+INK_PACK_CLOSE = 5
+INK_PACK_BOX = 4
+INK_PACK_REACH = 1.4
+INK_PACK_FALL = 0.4
+INK_PACK_FLOOR = 30.0
+INK_PACK_SHIFT = {"schm_larrow": (0.0, 0.01), "schm_rarrow": (0.034, -0.054)}      # the idle shift of the pack variants, units (the frame is in the art's own box: refitted in the game)
 
 
 def path_vertices(q: dict, mirror_width: float | None = None) -> tuple[list[tuple[float, float]], tuple[tuple[float, float], tuple[float, float]]]:
@@ -849,7 +862,43 @@ def grown(image: Image, radius: float, gain: float, colour: tuple[int, int, int]
     return out
 
 
-def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tuple[int, int, int] = INK_REST, shifts: dict | None = None) -> dict[str, Image]:
+def pack_ink_alpha(frame: Image, b: Small, colour: tuple[int, int, int], gain: float) -> Image:
+    """The ink of the pack's idle frame as a layer of one colour at the master's size (the `INK_IDLE` variants): its darkness below the local paper level, within reach of the outline, less the paper's texture."""
+    w, h = frame.w, frame.h
+    luma = [[luminance(frame.pixel(x, y)) for x in range(w)] for y in range(h)]
+    r, k = INK_PACK_CLOSE, INK_PACK_BOX
+
+    def spread(a: list[list[float]], radius: int, pick) -> list[list[float]]:
+        rows = [[pick(row[max(0, x - radius):x + radius + 1]) for x in range(w)] for row in a]
+        return [[pick([rows[j][x] for j in range(max(0, y - radius), min(h, y + radius + 1))]) for x in range(w)] for y in range(h)]
+
+    paper = spread(spread(luma, r, max), k, lambda v: sum(v) / len(v))
+    outline, bar = path_vertices(INK_PATH[b.name], b.units[0] if b.name in INK_PATH_MIRROR else None)
+    segments = [(outline[i], outline[(i + 1) % len(outline)]) for i in range(len(outline))] + [bar]
+    scale = w / b.units[0]
+    lc = luminance(colour)
+    out = Image.blank(w, h)
+    for y in range(h):
+        for x in range(w):
+            px, py = (x + 0.5) / scale, (y + 0.5) / scale
+            d = min(seg_distance(sg, px, py) for sg in segments)
+            reach = 1.0 if d <= INK_PACK_REACH else max(0.0, 1.0 - (d - INK_PACK_REACH) / INK_PACK_FALL)
+            ink = max(0.0, (paper[y][x] - luma[y][x]) * reach - INK_PACK_FLOOR)
+            a = min(1.0, gain * ink / max(1.0, paper[y][x] - lc))
+            if a > 0:
+                out.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((*colour, round(255 * a)))
+    return resample(out, *b.master)
+
+
+def seg_distance(seg: tuple[tuple[float, float], tuple[float, float]], px: float, py: float) -> float:
+    """The distance of a point from a segment."""
+    (ax, ay), (bx, by) = seg
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+
+
+def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tuple[int, int, int] = INK_REST, shifts: dict | None = None, idle_art: Image | None = None) -> dict[str, Image]:
     """A page arrow as ink alone, an outline with alpha and no paper: one shape from the sheet in the place of the original's ink, in `rest` (INK_REST, ARC-UI-4330) in the idle state, and black and a little wider when pointed at or pressed (ARC-UI-4386)."""
     pressed = read_frame(frames, b, b.frames["pressed"])
     box = cells_box(pressed, lambda p: luminance(p) < INK_DARK)
@@ -857,9 +906,11 @@ def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tu
     cell = (trimmed(sheet, trim) if trim else sheet).crop(sheet.w - sheet.w // 2 if right else 0, 0, sheet.w // 2, sheet.h)
     parts = {}
     for state in b.frames:
-        colour = rest if state == "idle" else INK_HOT
-        shift = (shifts or INK_SHIFT)[b.name]["idle" if state == "idle" else "hot"]
-        shape = path_alpha(INK_PATH[b.name], b.units, b.master, colour, mirror=b.name in INK_PATH_MIRROR) if b.name in INK_PATH else placed(ink_alpha(cell, colour), box, b.units, b.master)
+        gain = INK_IDLE_VARIANTS[INK_IDLE]
+        packed = state == "idle" and gain is not None and idle_art is not None
+        colour = INK_PACK_COLOUR if packed else rest if state == "idle" else INK_HOT
+        shift = INK_PACK_SHIFT[b.name] if packed and shifts is None else (shifts or INK_SHIFT)[b.name]["idle" if state == "idle" else "hot"]
+        shape = pack_ink_alpha(idle_art, b, colour, gain) if packed else path_alpha(INK_PATH[b.name], b.units, b.master, colour, mirror=b.name in INK_PATH_MIRROR) if b.name in INK_PATH else placed(ink_alpha(cell, colour), box, b.units, b.master)
         ink = moved(shape, *(shift[k] * b.master[k] / b.units[k] for k in (0, 1)), colour, INK_MOVE_LOSS)
         parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = ink if state == "idle" else grown(ink, INK_HOT_GROW, INK_HOT_GAIN, colour)
     parts[f"glyph.{b.name}"] = Image.blank(*b.master)
@@ -990,7 +1041,13 @@ def build_parts(args: argparse.Namespace, buttons: list[Small]) -> tuple[dict[st
             if b.family == "paper":
                 p = paper_parts(frames, sheet_image, *(pngio.read(sheet_path(sheets, n)) for n in (PAPER_PIECE, PAPER_SLAB)), b)
             else:
-                p = ink_parts(frames, sheet_image, b, ink_trim(path, b.name))
+                art = None
+                if INK_IDLE_VARIANTS[INK_IDLE] is not None:
+                    found = pack_frame(args.pack, pack_index(args.pack), b, 0)
+                    if found is None:
+                        raise SmallError(f"INK_IDLE {INK_IDLE}: the pack has no idle frame of {b.name}")
+                    art = found[0]
+                p = ink_parts(frames, sheet_image, b, ink_trim(path, b.name), idle_art=art)
         parts.update(p)
         sources.update({ident: None if ident.startswith("glyph.") else path for ident in p})
     codex = [b for b in buttons if b.family == "codex"]
