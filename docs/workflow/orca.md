@@ -535,10 +535,15 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   retained), after each relayed report and before it ends (ARC-DEV-5035):
 
   ```sh
-  orca orchestration worker-list --json | jq -r '.result.workers[] | select((.state=="succeeded" or .state=="failed") and .terminalState=="retained") | .dispatchId' | xargs -n1 orca orchestration worker-release --dispatch
+  orca orchestration worker-list --terminal-state retained --limit 100 --json > sweep.json
+  jq -r '.result | .scope.source, (.nextCursor // "no-more")' sweep.json
+  jq -r '.result.workers[] | select(.state=="succeeded" or .state=="failed") | .dispatchId' sweep.json | xargs -n1 orca orchestration worker-release --dispatch
   ```
 
-  Without the `xargs` part it only lists the dispatch IDs. An unreleased review
+  Run the first two lines and release only when they print `bound` and `no-more`:
+  an unbound terminal lists every Run (`all`), and a longer list is paged with
+  `--cursor`. Pass `--run ID` to name the Run. Without the last line it only lists
+  the dispatch IDs (checked 2026-12-20 on a worker's own Run). An unreleased review
   worker outlives its removed parent and then stays forever (cause
   `bot-work-active`; ARC-DEV-5019 found about 30 such workspaces).
 - **No bytecode** (ARC-DEV-5019): `./arcanum` sets `sys.dont_write_bytecode`, so a
