@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Data.Terrain;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -243,6 +244,31 @@ public sealed class AreaBodyMoveTests
             Assert.AreEqual((3, 5, "art/critter/hmm/hmmuwsdu.art"), (pose.Key.Frame, pose.Key.Group, low.Art.Name));
             Assert.AreEqual((command.Destination.X + visual.HotX - 2, pose.Key), (posed.Destination.X, posed.Frame));
             Assert.IsNull(AreaBodyMoveArt.Pose(command with { Visual = visual.Key with { SourceIndex = 99 } }, body, visual, low.Art, 5, 0));
+        });
+    }
+
+    private static uint ItemArt(int part) => (6u << 28) | ((uint)part << 6);
+
+    // ARC-COMBAT-2800: a companion (an NPC) wielding a reach weapon (the installed spear case, part 2) or a ranged one (bow 8, firearms 6, 10, 13) asks for the attack (20) with its weapon part, and the
+    // load names that part's ART; a returning throw (14) draws no weapon (WA1, WA4, MA2, MA3). The installed parts and bodies are pinned by CompanionWeaponAttackArtCensusRealDataTests.
+    [TestMethod]
+    public void AReachOrRangedWeaponAttackWantsAndLoadsItsOwnPartsAttackArt()
+    {
+        WithArchive([("art/critter/hmm/hmmuwxaa.art", Art(1, 10, 6, 2)), ("art/critter/hmm/hmmuwxcu.art", Art(5, 9, 6, 2, action: 2)), ("art/critter/hmm/hmmuwxgu.art", Art(5, 9, 6, 2, action: 3)),
+            ("art/critter/hmm/hmmuwxiu.art", Art(6, 9, 6, 2, action: 3)), ("art/critter/hmm/hmmuwxku.art", Art(7, 9, 6, 2, action: 4)), ("art/critter/hmm/hmmuwxnu.art", Art(8, 9, 6, 2, action: 5))], (path, identity) =>
+        {
+            var visual = Visual(identity(0));
+            var critter = 2u << 28;
+            foreach (var (part, letter, frames) in new[] { (2, 'c', 5), (6, 'g', 5), (8, 'i', 6), (10, 'k', 7), (13, 'n', 8) })
+            {
+                var request = AreaAiAttackArtRules.Request(critter, ItemArt(part), 0, null, 0, 0, critter);
+                Assert.AreEqual(new AreaAiAttackArtRequest(WeaponArtRules.AttackAnimation, part, 0), request, $"part {part}");
+                var load = AreaBodyMoveArt.LoadArmed(visual, path, request.Animation, request.Weapon, request.Shield);
+                Assert.AreEqual(AreaBodyMoveStatus.Ready, load.Status, load.Detail);
+                Assert.AreEqual(($"art/critter/hmm/hmmuwx{letter}u.art", WeaponArtRules.AttackAnimation, part, frames), (load.Art!.Name, load.Animation, load.Weapon, load.Art.FramesPerGroup));
+            }
+            var thrown = AreaAiAttackArtRules.Request(critter, ItemArt(1), WeaponArtRules.ReturningWeaponFlag, null, 0, 0, critter);
+            Assert.AreEqual(new AreaAiAttackArtRequest(WeaponArtRules.ThrowAnimation, 1, 0), thrown, "a returning weapon throws");
         });
     }
 
