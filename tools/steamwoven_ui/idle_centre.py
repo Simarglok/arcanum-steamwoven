@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""Idle-state centre of the schematic page arrows (`plate.schm_larrow` / `plate.schm_rarrow`, arts 372 and 373), kit against original (ARC-UI-5008).
+
+**Why.** The rest ("idle") layer of these arrows is faint ink, and the correlation of its map with the original's is flat-topped: ARC-UI-4993 saw the right arrow's peak stay at 0.909 to 0.913 for x from -0.20 to +0.20, so the *argmax*
+jumped 0.17 unit for a 0.02 unit shift, and a parabola's vertex followed the shift but was off by up to 0.09 in a planted-shift test. A position read from the top of a flat peak is the wrong tool.
+
+**Method (`ink_shift`).** No peak is searched. The kit's arrow and the original's (`...-faces-previous|next-STATE-kit|own.png`, the same window, the same place) are cut out at the same pixels. Ink is read only within `REACH` units of the arrow's
+outline (`outline_mask`, the original's fitted drawing `small_kit.INK_PATH`: the paper's dark patches and texture away from the arrow stay out), as the darkness below the page level (the `PAGE_RANK` share of the masked luma). The reading is
+the shift d that makes the original's ink map, moved by d, match the kit's, by Gauss-Newton on the sum of squared differences of the two maps blurred by `BLUR` units (Lucas-Kanade): a *gradient* fit, linear in a small shift of the ink, with no grid
+and no peak to flatten. A reading of the ink-weighted centroids was tried first and fails on the real frames (it reads 0.5 to 1.5 units where the fit reads 0.0 to 0.1: the paper's texture inside the mask outweighs the faint ink), so it is not offered.
+
+**Bound (`python3 -B tools/steamwoven_ui/idle_centre.py --self-test`).** Arrows of both sides are drawn from the kit's own outline as faint 8-bit ink (45 luma levels on a flat page; jittered 32 x 32 supersampling, no grid bias) at 2560 x 1440,
+1920 x 1080 and 1024 x 768 scale (2.4, 1.8 and 1.28 px per unit), planted shifts of 0.1 to 0.2 unit in x, y and both, five pixel phases; the fit returns the planted shift within `SIZE_BOUND`: 0.03 unit (the AC of ARC-UI-5008) at 2560 and 1920,
+**0.07 unit at 1024 x 768** (measured worst 0.061): the stroke there is 1.28 px wide and the sampling alone limits the reading (a stronger ink, 120 levels, reads within 0.015). This is the measured limit of the method, not of the kit. What the method cannot see: when the kit's
+ink and the original's differ in *shape* the fit settles between them, and *where* depends on the weighting. Measured on the real frames of the installed kit (ARC-UI-5008, left arrow idle at 2560, `REACH` 0.6 to 1.2 and `BLUR` 0.7 to 1.4):
+x +0.02 to +0.53 and y +0.13 to +0.47, the right arrow's x -0.04 to +0.10 and y -0.01 to +0.21. The original's idle ink has an inner hatch the kit's drawing has not, so the left arrow's reading moves by up to 0.5 unit with the weighting while the planted
+test, where the shapes are equal, does not. The defaults (`REACH` 1.2, `BLUR` 0.7) are the widest reach and the tightest blur, the fit of #4882 and #4993; a reading of one cell is therefore good for *comparing* two kits of the same shape against
+the same original (the change of the reading is what the planted test bounds), and for judging a 0.05 unit target only on the arrow whose ink shape the kit matches (the right arrow). The left arrow's tip touches the box edge, so ink pushed past it is lost from the kit's map.
+
+**Frames.** The kit smoke's `bar` stage with `ARC_STEAMWOVEN_VARIANTS=kit,own` and the faces page writes `PREFIX-hud-steamwoven-kit-WxH-faces-(previous|next)-(idle|hover|pressed)-(kit|own).png`; `--frames DIR` is the folder of one size (or its
+parent holding `TAG-WxH` folders). The box of arrow `previous` stands at unit x 204, `next` at 687, y 16 of the 800 x 600 window, which is `(W - 800 s) / 2` px from the left and 41 s from the top; the box is 18 x 22 units.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import random
+import sys
+from pathlib import Path
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import pngio
+    import small_kit
+else:
+    from . import pngio, small_kit
+
+SIZES = {"2560x1440": 2.4, "1920x1080": 1.8, "1024x768": 1.28}
+BOX_UNITS = (18, 22)
+WINDOW_BOX = {"previous": (204, 16), "next": (687, 16)}       # the arrow's box in the 800 x 600 window, units
+ARROW_NAME = {"previous": "schm_larrow", "next": "schm_rarrow"}
+STATES = ("idle", "hover", "pressed")
+REACH = 1.2           # units from the outline where ink is read
+PAGE_RANK = 0.8        # share of the masked luma that is page (the ink is the darker rest)
+MARGIN = 1.0           # units of the crop kept round the box
+INK_FLOOR = 0.0        # luma below which the page's own texture is not ink (a floor clips the faint edge pixels unevenly: 2 luma cost the planted-shift test up to 0.03 unit, so none)
+BLUR = 0.7             # units: the blur of the fit's maps, the sigma of the #4882 and #4993 fits (1.4 reads the planted shift 0.01 better at 1024 x 768 but moves the real left arrow by 0.1 to 0.3 unit: see the sensitivity table in the doc)
+SIZE_BOUND = {"2560x1440": 0.03, "1920x1080": 0.03, "1024x768": 0.07}   # units: AC1 of ARC-UI-5008, and the measured limit at 1024
+LIMIT = 0.05           # units: the target of ARC-UI-4993 for a cell
+
+Luma = list[list[float]]
+
+
+class IdleError(ValueError):
+    """A frame that cannot be read (no ink in the box, a crop outside the picture)."""
+
+
+def luma_crop(image: pngio.Image, x0: int, y0: int, w: int, h: int) -> Luma:
+    """Rec. 601 luma of a crop of `image`."""
+    if x0 < 0 or y0 < 0 or x0 + w > image.w or y0 + h > image.h:
+        raise IdleError(f"crop {x0},{y0} {w}x{h} lies outside the {image.w}x{image.h} frame")
+    d = image.data
+    out = []
+    for y in range(y0, y0 + h):
+        row = []
+        for x in range(x0, x0 + w):
+            i = (y * image.w + x) * 4
+            row.append(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2])
+        out.append(row)
+    return out
+
+
+def segments_of(arrow: str, shift: tuple[float, float] = (0.0, 0.0)) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """The arrow's `INK_PATH` outline and head bar as segments in box units, moved by `shift`."""
+    q = small_kit.INK_PATH[arrow]
+    outline, bar = small_kit.path_vertices(q, BOX_UNITS[0] if arrow in small_kit.INK_PATH_MIRROR else None)
+    pts = outline + [outline[0]]
+    segs = [(pts[i], pts[i + 1]) for i in range(len(outline))] + [bar]
+    return [((ax + shift[0], ay + shift[1]), (bx + shift[0], by + shift[1])) for (ax, ay), (bx, by) in segs]
+
+
+def seg_dist(seg, px: float, py: float) -> float:
+    (ax, ay), (bx, by) = seg
+    ddx, ddy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((px - ax) * ddx + (py - ay) * ddy) / (ddx * ddx + ddy * ddy)))
+    return math.hypot(px - ax - t * ddx, py - ay - t * ddy)
+
+
+def outline_mask(arrow: str, scale: float, size: tuple[int, int], phase: tuple[float, float]) -> list[list[bool]]:
+    """The pixels of a crop (`size` = w, h; the box's corner `MARGIN` units and `phase` px in) within `REACH` units of the arrow's outline: where the arrow's ink may stand, the same for the kit's reading and the original's. The page's own
+    dark patches and the paper's texture away from the arrow stay out of the reading."""
+    segs = segments_of(arrow)
+    w, h = size
+    return [[min(seg_dist(sg, (x + 0.5 - phase[0]) / scale - MARGIN, (y + 0.5 - phase[1]) / scale - MARGIN) for sg in segs) <= REACH for x in range(w)] for y in range(h)]
+
+
+def ink_map(luma: Luma, mask: list[list[bool]]) -> Luma:
+    """Ink, in luma levels: inside `mask`, the page's bright level (the `PAGE_RANK` share of the masked luma) minus the luma, never below `INK_FLOOR`; outside it nothing."""
+    vals = sorted(v for row, mrow in zip(luma, mask) for v, m in zip(row, mrow) if m)
+    if not vals:
+        raise IdleError("empty mask")
+    page = vals[int(PAGE_RANK * (len(vals) - 1))]
+    return [[max(0.0, page - v - INK_FLOOR) if m else 0.0 for v, m in zip(row, mrow)] for row, mrow in zip(luma, mask)]
+
+
+def _blur(a: Luma, sigma: float) -> Luma:
+    r = max(1, math.ceil(3 * sigma))
+    k = [math.exp(-i * i / (2 * sigma * sigma)) for i in range(-r, r + 1)]
+    s = sum(k)
+    k = [v / s for v in k]
+    h, w = len(a), len(a[0])
+    t = [[sum(k[i + r] * row[x + i] for i in range(-r, r + 1) if 0 <= x + i < w) for x in range(w)] for row in a]
+    return [[sum(k[i + r] * t[y + i][x] for i in range(-r, r + 1) if 0 <= y + i < h) for x in range(w)] for y in range(h)]
+
+
+def _bilinear(a: Luma, x: float, y: float) -> float:
+    h, w = len(a), len(a[0])
+    x0, y0 = math.floor(x), math.floor(y)
+    fx, fy = x - x0, y - y0
+
+    def at(i: int, j: int) -> float:
+        return a[j][i] if 0 <= i < w and 0 <= j < h else 0.0
+    return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy
+
+
+def ink_shift(kit: Luma, own: Luma, scale: float, mask: list[list[bool]], rounds: int = 12) -> tuple[float, float]:
+    """Kit minus original, in units, by a gradient fit (Lucas-Kanade): the shift d that makes the original's blurred ink map, moved by d, match the kit's, found by Gauss-Newton on the sum of squared differences."""
+    k = _blur(ink_map(kit, mask), BLUR * scale)
+    o = _blur(ink_map(own, mask), BLUR * scale)
+    h, w = len(k), len(k[0])
+    dx = dy = 0.0
+    for _ in range(rounds):
+        sxx = sxy = syy = bx = by = 0.0
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                cx, cy = x + 0.5 - dx, y + 0.5 - dy
+                gx = (_bilinear(o, cx + 0.5 - 0.5, cy - 0.5) - _bilinear(o, cx - 1.5, cy - 0.5)) / 2
+                gy = (_bilinear(o, cx - 0.5, cy + 0.5 - 0.5) - _bilinear(o, cx - 0.5, cy - 1.5)) / 2
+                e = k[y][x] - _bilinear(o, cx - 0.5, cy - 0.5)
+                sxx += gx * gx
+                sxy += gx * gy
+                syy += gy * gy
+                bx += gx * e
+                by += gy * e
+        det = sxx * syy - sxy * sxy
+        if det <= 1e-9:
+            raise IdleError("no gradient in the box")
+        ddx, ddy = (syy * bx - sxy * by) / det, (sxx * by - sxy * bx) / det
+        dx, dy = dx - ddx, dy - ddy
+        if abs(ddx) < 1e-4 and abs(ddy) < 1e-4:
+            break
+    return dx / scale, dy / scale
+
+
+# ---- the planted-shift test: faint 8-bit ink drawn by the kit's own outline ---------------------------------------------------------------------------
+
+def render_luma(arrow: str, scale: float, shift: tuple[float, float] = (0.0, 0.0), phase: tuple[float, float] = (0.0, 0.0), ink: float = 45.0, page: float = 170.0, sub: int = 32) -> Luma:
+    """The arrow's `INK_PATH` outline (stroked at `INK_PATH_WIDTH`) as faint ink of `ink` luma levels on a flat page of `page`, 8-bit, drawn into a crop of the box plus `MARGIN` units at `scale` px per unit,
+    the box's corner `phase` px (0..1) off the pixel grid and the whole drawing moved by `shift` units."""
+    segments = segments_of(arrow, shift)
+    w = round((BOX_UNITS[0] + 2 * MARGIN) * scale) + 1
+    h = round((BOX_UNITS[1] + 2 * MARGIN) * scale) + 1
+    half = small_kit.INK_PATH_WIDTH / 2
+    r = 0.75 / scale        # more than half the pixel's diagonal, units
+    rng = random.Random(5008)
+
+    dist = seg_dist
+
+    out: Luma = []
+    for y in range(h):
+        row = []
+        for x in range(w):
+            cx, cy = (x + 0.5 - phase[0]) / scale - MARGIN, (y + 0.5 - phase[1]) / scale - MARGIN
+            ds = [(dist(sg, cx, cy), sg) for sg in segments]
+            d = min(v for v, _ in ds)
+            if d > half + r:
+                hit = 0.0
+            elif d < half - r:
+                hit = 1.0
+            else:
+                near = [sg for v, sg in ds if v <= half + r]
+                # jittered supersampling (a fixed sequence): a regular grid locks to the vertical and horizontal edges and biases the coverage, which the test would then read as a shift
+                n = 0
+                for k in range(sub * sub):
+                    px = (x + ((k % sub) + rng.random()) / sub - phase[0]) / scale - MARGIN
+                    py = (y + ((k // sub) + rng.random()) / sub - phase[1]) / scale - MARGIN
+                    if any(dist(sg, px, py) <= half for sg in near):
+                        n += 1
+                hit = n / (sub * sub)
+            row.append(float(round(page - ink * hit)))
+        out.append(row)
+    return out
+
+
+PLANTED = ((0.1, 0.0), (0.0, 0.1), (0.2, 0.0), (0.0, 0.2), (0.15, 0.15), (-0.2, 0.1))
+PHASES = ((0.0, 0.0), (0.25, 0.5), (0.5, 0.25), (0.75, 0.75), (0.4, 0.9))
+
+
+def planted_errors(scale: float, arrow: str, reader=ink_shift, planted=PLANTED, phases=PHASES) -> list[tuple[tuple[float, float], tuple[float, float], float]]:
+    """(planted shift, phase, worst axis error in units) for every pair: the original drawn at the phase, the kit's the same drawing moved by the planted shift."""
+    rows = []
+    for ph in phases:
+        base = render_luma(arrow, scale, (0.0, 0.0), ph)
+        mask = outline_mask(arrow, scale, (len(base[0]), len(base)), ph)
+        for p in planted:
+            got = reader(render_luma(arrow, scale, p, ph), base, scale, mask)
+            rows.append((p, ph, max(abs(got[0] - p[0]), abs(got[1] - p[1]))))
+    return rows
+
+
+def self_test(reader=ink_shift) -> tuple[bool, list[str]]:
+    """(every size within its `SIZE_BOUND`, one line per size and arrow naming its worst case)."""
+    ok, lines = True, []
+    for size, scale in SIZES.items():
+        for arrow in ("schm_larrow", "schm_rarrow"):
+            rows = planted_errors(scale, arrow, reader)
+            top = max(rows, key=lambda r: r[2])
+            good = top[2] <= SIZE_BOUND[size]
+            ok = ok and good
+            lines.append(f"{size} {arrow}: worst error {top[2]:.4f} unit (planted {top[0]}, phase {top[1]}), {len(rows)} pairs, bound {SIZE_BOUND[size]}: {'ok' if good else 'OVER'}")
+    return ok, lines
+
+
+# ---- frames of the kit smoke -----------------------------------------------------------------------------------------------------------------------
+
+def frame_path(folder: Path, size: str, side: str, state: str, variant: str) -> Path:
+    """`folder/TAG-WxH/c-hud-steamwoven-kit-WxH-faces-SIDE-STATE-VARIANT.png` (the smoke's folder layout), or the same file straight in `folder` when it holds one size."""
+    name = f"c-hud-steamwoven-kit-{size}-faces-{side}-{state}-{variant}.png"
+    for candidate in (folder / name, *sorted(folder.glob(f"*{size}/{name}"))):
+        if candidate.is_file():
+            return candidate
+    return folder / name
+
+
+def crops(kit: pngio.Image, own: pngio.Image, size: str, side: str) -> tuple[Luma, Luma, float, tuple[float, float]]:
+    """The same crop of the kit's frame and the original's: the arrow's box and `MARGIN` units round it."""
+    s = SIZES[size]
+    width = int(size.split("x")[0])
+    x0 = (width - 800 * s) / 2 + WINDOW_BOX[side][0] * s - MARGIN * s
+    y0 = 41 * s + WINDOW_BOX[side][1] * s - MARGIN * s
+    w = round((BOX_UNITS[0] + 2 * MARGIN) * s) + 1
+    h = round((BOX_UNITS[1] + 2 * MARGIN) * s) + 1
+    return luma_crop(kit, int(x0), int(y0), w, h), luma_crop(own, int(x0), int(y0), w, h), s, (x0 - int(x0), y0 - int(y0))
+
+
+def measure(folder: Path, sizes=tuple(SIZES), states=STATES) -> list[dict]:
+    """One row per (size, arrow side, state): both readings of kit minus original, in units."""
+    rows = []
+    for size in sizes:
+        for side in ("previous", "next"):
+            for state in states:
+                row = {"size": size, "side": side, "state": state}
+                try:
+                    kit = pngio.read(frame_path(folder, size, side, state, "kit"))
+                    own = pngio.read(frame_path(folder, size, side, state, "own"))
+                    kc, oc, s, ph = crops(kit, own, size, side)
+                    mask = outline_mask(ARROW_NAME[side], s, (len(kc[0]), len(kc)), ph)
+                    row["shift"] = ink_shift(kc, oc, s, mask)
+                except (OSError, pngio.PngError, IdleError) as e:
+                    row["error"] = str(e)
+                rows.append(row)
+    return rows
+
+
+def table(rows: list[dict]) -> str:
+    lines = ["| size | arrow | state | x | y | note |", "| --- | --- | --- | ---: | ---: | --- |"]
+    for r in rows:
+        if "error" in r:
+            lines.append(f"| {r['size']} | {r['side']} | {r['state']} | | | {r['error']} |")
+            continue
+        x, y = r["shift"]
+        note = f"over {LIMIT}" if max(abs(x), abs(y)) > LIMIT else ""
+        lines.append(f"| {r['size']} | {r['side']} | {r['state']} | {x:+.3f} | {y:+.3f} | {note} |")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--self-test", action="store_true", help="planted-shift test of the estimator")
+    p.add_argument("--frames", type=Path, help="folder of the kit smoke's faces frames")
+    p.add_argument("--states", default=",".join(STATES))
+    a = p.parse_args(argv)
+    if a.self_test:
+        ok, lines = self_test()
+        print("\n".join(lines))
+        print(f"idle_centre self-test: {'PASS' if ok else 'FAIL'}")
+        return 0 if ok else 1
+    if a.frames:
+        rows = measure(a.frames, states=tuple(a.states.split(",")))
+        print(table(rows))
+        return 1 if any("error" in r for r in rows) else 0
+    p.error("give --self-test or --frames DIR")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
