@@ -175,7 +175,7 @@ runs the Teleported events, the sector light and sound and the sector script in 
 - the unwear executor before point 25 (#4286);
 - the miss script after the sound and the AI reaction (#4259);
 - the nesting of points 15 and 16 (#2852);
-- the arrival order (#2987, #2989 and #2970 are readings that feed #2850), and a held talk against a journey's map change (#3240).
+- the arrival order (#2987 and #2970 are readings that feed #2850; #2989 found no new-game party, ledger TQ38), and a held talk against a journey's map change (#3240).
 
 The item moves of layer 5 run their remove-item and insert-item scripts inside these run sets, so the order is settled before them.
 
@@ -199,9 +199,9 @@ Lane C, in work order:
 | # | Issue | Short title | Blocked by |
 | --- | --- | --- | --- |
 | 1 | [#2987](https://github.com/Simarglok/arcanum-steamwoven/issues/2987) | Read what a pending Teleported event does across a save, and the entry precheck 0x4BCB70 | none |
-| 2 | [#2989](https://github.com/Simarglok/arcanum-steamwoven/issues/2989) | Do the PC's new-game placement or a pre-made character give it followers? | none |
+| 2 | [#2989](https://github.com/Simarglok/arcanum-steamwoven/issues/2989) | Do the PC's new-game placement or a pre-made character give it followers? | none (answered: no party; parked in #4718, ledger TQ38) |
 | 3 | [#2970](https://github.com/Simarglok/arcanum-steamwoven/issues/2970) | Oracle check: run-time order of Teleported events of the PC and its followers on another-map... | none |
-| 4 | [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | Sector light and sound schemes at the hero's arrival, and sector script at new-game placement | [#2987](https://github.com/Simarglok/arcanum-steamwoven/issues/2987), [#2989](https://github.com/Simarglok/arcanum-steamwoven/issues/2989) |
+| 4 | [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | Sector light and sound schemes at the hero's arrival, and sector script at new-game placement | [#2987](https://github.com/Simarglok/arcanum-steamwoven/issues/2987) |
 | 5 | [#3240](https://github.com/Simarglok/arcanum-steamwoven/issues/3240) | A call's talk held behind a world-map journey is lost when the journey's map change applies... | none |
 
 ## Layer 5: item move core
@@ -382,7 +382,6 @@ Each row is a GitHub "blocked by" relation on the first issue. The graph has no 
 | [#2583](https://github.com/Simarglok/arcanum-steamwoven/issues/2583) | [#2948](https://github.com/Simarglok/arcanum-steamwoven/issues/2948) | #2948 replaces the summon end's drop with the full inventory walk; the refused-drop policy is settled on that walk |
 | [#2974](https://github.com/Simarglok/arcanum-steamwoven/issues/2974) | [#2948](https://github.com/Simarglok/arcanum-steamwoven/issues/2948) | the encounter-creature destroy refusal by a 28 sits in the same created-critter destroy walk #2948 rewrites |
 | [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | [#2987](https://github.com/Simarglok/arcanum-steamwoven/issues/2987) | whether a pending Teleported event replays at a load decides #2850's 'a load does not run the sector script' |
-| [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | [#2989](https://github.com/Simarglok/arcanum-steamwoven/issues/2989) | if a new-game party exists, #2850 must also run the followers' sector entry at the new-game placement |
 | [#4013](https://github.com/Simarglok/arcanum-steamwoven/issues/4013) | [#4024](https://github.com/Simarglok/arcanum-steamwoven/issues/4024) | a reachability order, not a model change: PR #4025 found no built NPC pickup reaches the junk-pile take, and the owner rule builds reached cases first; #4024 builds the 1 in 100 pickup that reaches it |
 | [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) | Kept (set before this pass): the attempt's item exists only in the plant, item and ammo variants #2624 builds (gold has no object) |
 | [#2948](https://github.com/Simarglok/arcanum-steamwoven/issues/2948) | [#1834](https://github.com/Simarglok/arcanum-steamwoven/issues/1834) | Kept (set before this pass): the summon's end destroys the items the summon marked; #1834 writes that mark |
