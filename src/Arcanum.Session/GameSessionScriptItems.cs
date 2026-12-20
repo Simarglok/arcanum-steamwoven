@@ -246,7 +246,7 @@ public sealed partial class GameSessionOwner
         if (itemScripts is not null)
         {
             var dry = DryRunTransfer(from, to, item.Entity, itemScripts, insertCheck);
-            if (dry.Disposition == GameSessionDisposition.Rejected && dry.Failure is not (GameSessionFailure.BudgetExceeded or GameSessionFailure.InsertRefused))
+            if (dry.Disposition == GameSessionDisposition.Rejected && dry.Failure is not (GameSessionFailure.BudgetExceeded or GameSessionFailure.InsertRefused or GameSessionFailure.ItemNotDroppable))
                 return new(item, $"transfer item of {item.Entity}: its move cannot be applied ({dry.Failure})", dry.Failure);
         }
         return new(item, null);

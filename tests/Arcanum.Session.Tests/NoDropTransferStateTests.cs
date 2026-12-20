@@ -1,3 +1,4 @@
+using Arcanum.Scripting.Scr;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
@@ -112,6 +113,39 @@ public sealed class NoDropTransferStateTests
         Assert.IsFalse(owner.QueryPcInventory().Any(item => item.Entity == "relic"));
         Assert.AreEqual(1L, owner.Version.Revision, "one revision for the removal and the placement");
         CollectionAssert.AreEqual(new[] { GameSessionOwner.NoDropMessage }, owner.TakeItemRefusalReceipts().Select(r => r.Message).ToArray(), "ARC-SCRIPT-3995: message 111 for the message window");
+    }
+
+    private sealed class QuietHost(GameSessionOwner session) : ISessionItemScriptHost
+    {
+        public ScrSlot? Slot(ScrObjectRef attachee, int point) => null;
+        public ScrScriptLookup Script(int number) => ScrScriptLookup.Missing;
+        public bool GlobalFlag(int index) => false;
+        public int StoryState() => throw new InvalidOperationException("not admitted");
+        public bool IsMonsterGenerator(ScrObjectRef attachee) => false;
+        public ScrDialogState DialogState(ScrObjectRef attachee) => ScrDialogState.Normal;
+        public ScrTrapCheck CheckTrapBeforeUse(ScrObjectRef triggerer, ScrObjectRef attachee) => ScrTrapCheck.NoTrap;
+        public bool IsTrapObject(ScrObjectRef attachee) => false;
+        public ScrObjectRef? Player() => new ScrObjectRef(session.QueryActor().Map.RuntimeMap, SessionEventKinds.PlayerEntity);
+        public ScrObjectRef? Leader(ScrObjectRef critter) => null;
+        public bool IsJilted(ScrObjectRef critter) => false;
+        public bool IsPc(ScrObjectRef critter) => critter.Code == SessionEventKinds.PlayerEntity;
+        public SessionPrintedLine PrintedLine(int script, int line) => new(SessionPrintedLineStatus.Shown, "line", "test");
+    }
+
+    // ARC-SCRIPT-3995 (CIM6): the script's transfer item (action 41) of a no-drop item to the hero over a script host: the plan does not refuse the run (the original's 0x4617F0 returns 0 and the run goes on), the
+    // dry run posts nothing and the move leaves the item with the NPC and one message 111.
+    [TestMethod]
+    public void A_transfer_item_of_a_no_drop_item_to_the_hero_plans_cleanly_and_posts_111_once_when_made()
+    {
+        using var owner = Hero();
+        var host = new QuietHost(owner);
+        var plan = owner.QueryNamedItemTransfer("virgil", null, 5702, host, Accept);
+        Assert.IsNull(plan.Refusal, "the plan lets the run go on");
+        Assert.AreEqual(0, owner.TakeItemRefusalReceipts().Count, "planning posts nothing");
+        var moved = owner.TransferNamedItem(owner.Version, "virgil", null, 5702, Accept, host);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemNotDroppable), (moved.Disposition, moved.Failure));
+        CollectionAssert.AreEqual(new[] { GameSessionOwner.NoDropMessage }, owner.TakeItemRefusalReceipts().Select(r => r.Message).ToArray());
+        CollectionAssert.Contains(List(owner, "virgil"), "relic");
     }
 
     [TestMethod]
