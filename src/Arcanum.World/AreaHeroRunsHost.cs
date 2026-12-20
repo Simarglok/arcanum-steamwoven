@@ -177,7 +177,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public const string Hero = AiSchedulerRules.Pc;
 
     /// <summary>ARC-COMBAT-2560: whether the last start through this host was refused by its level-3 interrupt (0x424070: a run whose top goal has priority 4 or 5), as against the gate, a duplicate or a full table; the click's start tail tells them apart (0x54F6C2 against 0x54F76B).</summary>
-    public bool LastStartInterruptRefused { get; private set; }
+    public bool LastStartInterruptRefused { get; set; }
 
     private SessionGoalStartResult StartHeroGoal(GoalStartRequest request, IGoalStartPorts ports)
     {
