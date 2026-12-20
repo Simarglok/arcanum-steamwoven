@@ -2,6 +2,7 @@
 
 Status: **census, 2026-11-19** (work item ARC-RES-2946, [#2946](https://github.com/Simarglok/arcanum-steamwoven/issues/2946)). Docs only; the
 installed pack and the installation were read, nothing was written to them.
+**Update 2026-12-21 (ARC-DEV-3076, [#3076](https://github.com/Simarglok/arcanum-steamwoven/issues/3076)): the census matches by the pack's key, not by file name.** Several ART files hold the same bytes and share one pack entry ([below](#duplicate-arts-share-one-pack-entry)), so the by-name join listed 18 false gaps (36 frames). The counts, the table of real gaps and the appendix are recounted with `tools/hd_pack/gap_census.py` on the pack installed on 2026-12-21; the drawn and by-design breakdown is the one of 2026-11-19 minus the arts the pack covers now.
 **Update 2026-11-20 (ARC-UI-2917, [#2917](https://github.com/Simarglok/arcanum-steamwoven/issues/2917)): art 787 `ScrllSlideM1` now has its pack frame** (a 44x4
 crop of the HD `scrllslidem` frame, owner option B), so the counts below are the census's and art 787 is no longer a gap (one frame fewer missing, one drawn gap fewer). Requirements touched (status unchanged):
 [FR-UI-007](../requirements/ui-media-lifecycle.md#fr-ui-007), [FR-PRODUCT-001](../requirements/content-product.md#fr-product-001).
@@ -17,33 +18,33 @@ that they draw Legacy in HD mode. No image, hash or pixel of the game is in this
 | --- | ---: |
 | Interface ART files under `art/interface` (installed) | 815 (33 bitmap fonts, 782 other) |
 | Frames of those files | 8,734 (7,425 font frames, 1,309 other) |
-| Frames the pack holds for them | 6,949 (5,807 font, 1,142 other); every one matches the installed file (0 stale) |
-| Non-font files complete in the pack | 668 of 782 |
-| Non-font files with at least one missing frame | 114 (167 frames) |
-| of which **drawn by the viewer through the HD path with a frame that is missing** | 76 files, 80 drawn frames (13 single arts, 61 schematic record pictures, art 787 (since added, #2917), art 329) |
-| of which Legacy by design (cursors, the hover ring) | 8 files |
-| of which not drawn by the viewer at all (dead art, frames never read) | 22 files |
-| of which network play | 4 files |
+| Frames the pack holds for them (by content key) | 6,995 (5,807 font, 1,188 other) |
+| Non-font files complete in the pack | 696 of 782 |
+| Non-font files with at least one missing frame | 86 (121 frames); a join by file name would list 104 (157), 18 of them false gaps |
+| of which **drawn by the viewer through the HD path with a frame that is missing** | 59 files, 59 drawn frames (7 single arts, 52 schematic record pictures) |
+| of which Legacy by design (cursors) | 7 files |
+| of which not drawn by the viewer at all (dead art, frames never read) | 13 files |
+| of which network play | 3 files |
 | of which only frames the viewer never draws (vial frames 1 to 14, marker frame 1) | 4 files |
 | Fonts the viewer draws, with HD glyph frames | 26 of 26 (221 to 223 of 225 frames each, 24 with 223; the missing frames carry no ink, except possibly one glyph of font 497, see Fonts) |
 | Portrait bitmaps (`portrait\`), with an HD frame | 126 of 126 |
 | Bitmaps outside `art/interface` that the pack cannot hold (no entry kind) | 57,635 (45 slides, 65 world-map bitmaps, 3 splash, 57,522 town-map tiles; the 6,677 tiles of the Vormantown module come on top, see [below](#bitmaps-outside-artinterface)); decided 2026-11-21 and 2026-11-24 ([#2952](https://github.com/Simarglok/arcanum-steamwoven/issues/2952)): the map bitmaps get entry kinds, the 45 slides and 3 splash stay out of HD for now |
 | Lighting arts needed | 0 (the relit look is computed; it reads no pack art) |
 
-The gap that matters for the owner is small: **13 single arts (four of them, the thin bars, are drawn by code under the HD option since ARC-UI-3060, [below](#drawn-by-code-under-the-hd-option); nine remain in the table) and 61 schematic pictures** (plus art 787 at the census, added since by [#2917](https://github.com/Simarglok/arcanum-steamwoven/issues/2917)).
-Fonts, portraits and 668 of the 782 interface arts are complete.
+The gap that matters for the owner is small: **7 single arts (four of them, the thin bars, are drawn by code under the HD option since ARC-UI-3060, [below](#drawn-by-code-under-the-hd-option); three remain in the table) and 52 schematic pictures** (art 787 was added by [#2917](https://github.com/Simarglok/arcanum-steamwoven/issues/2917); the other arts of the 2026-11-19 list are covered by an entry they share with another art, see [below](#duplicate-arts-share-one-pack-entry)).
+Fonts, portraits and 696 of the 782 interface arts are complete.
 
 ## Method
 
 1. **Installed side.** A throwaway local tool (not committed) opened the player's installation through the project's content stack, listed every
    `art/interface/*.art` file the stack's winner holds (815), decoded every frame with the project's ART reader and computed the same identity that the pack
    key uses ([`HdInterfaceKey`](../../src/Arcanum.Data/Hd/HdInterfaceKey.cs): SHA-256 of the lowercase path `art/interface/<file>`, SHA-256 of the file,
-   the frame number, SHA-256 of the Legacy RGBA). Art numbers and names come from `art/interface/interface.mes` (the 25 files without a message have no number).
+   the frame number, SHA-256 of the Legacy RGBA); the entry is found by the file hash, the frame and the Legacy RGBA, and the name hash only flags a changed art. Art numbers and names come from `art/interface/interface.mes` (the 25 files without a message have no number).
    The bitmaps outside `art/interface` were listed by extension and header size only.
 2. **Pack side.** `manifest.json` of the installed pack (`~/Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x`, read only): 7,075
    entries, 6,949 `sprite` and 126 `portrait`.
-3. **Join.** A frame is **covered** when the pack has a `sprite` entry with the same name hash and frame number and the file hash and Legacy RGBA hash agree
-   (exactly what the viewer checks); **missing** when there is no entry; **stale** when the entry exists but a hash differs. Result: 6,949 covered, 1,785 missing,
+3. **Join.** A frame is **covered** when the pack has a `sprite` entry with the same file hash and frame number and the Legacy RGBA hash agrees
+   (exactly what the viewer checks; since ARC-DEV-3076 the join is by this key, never by file name, and `tools/hd_pack/gap_census.py` runs it); **missing** when there is no entry; **stale** when the entry exists but a hash differs. Result: 6,949 covered, 1,785 missing,
    0 stale. Fonts and the other arts were then separated by the 225-frame font layout.
 4. **Where it is drawn.** The window ids are those of the [Steamwoven interface census](../ui/steamwoven-interface-census.md); the draw sites and whether a frame goes through
    the HD path (`InterfaceHd.Texture`, falls back to Legacy only when the pack lacks the frame) were read in the viewer code on 2026-11-19. This is a code reading, not a run:
@@ -62,17 +63,10 @@ Every one goes through the HD frame path, so a delivered frame is used without a
 
 | Art | Name | Frames missing / total | Size (Legacy) | Where it is drawn | Priority |
 | ---: | --- | ---: | --- | --- | :-: |
-| 471 | `Schematics_Button` | 3 / 3 | 39x39 | Bottom strip: the Schematics button (idle, pressed, hover) | P1 |
 | 826 | `FollwerComandMenu` | 1 / 1 | 136x148 | Follower order menu (right click on a follower) | P2 |
-| 36 | `Char_Spells_Skills` | 3 / 3 | 39x39 | Character sheet: the Spells tab button | P2 |
-| 845 | `BlockedShot` | 1 / 1 | 37x20 | Message window: to-hit penalty icon of the combat panel, when its flag is set | P2 |
-| 231 | `Lns_Bart` | 1 / 1 | 89x89 | Lens ring of the barter window, the schematic round view and the reading window | P2 |
-| 247 | `CVR_Ring2` | 1 / 1 | 32x32 | Inventory, loot and barter windows: cover of the empty Ring2 slot | P2 |
 | 204 | `MM_Cross` | 2 / 2 (only frame 0, 11x11, is drawn) | 11x11, 13x13 | World map and town map: the party marker | P2 |
-| 627 | `Saltys_Map` | 1 / 1 | 668x400 | Reading window: picture of the written object that names it | P3 |
 | 803 | `MazzerinsMystery` | 1 / 1 | 668x400 | Reading window: same | P3 |
-| 329 | `MainMenuBack` | 1 / 1 | 800x600 | Main menus. Legacy in HD when the generated interface is off (the whole-factor plate; with HD on the pack's `main-menu-16x9.png` covers these menus, ARC-UI-3483); with a Steamwoven full-screen plan the plate is the layout zone's backdrop | P3 |
-| 61 arts | schematic record pictures, [appendix](#appendix-schematic-record-pictures-without-a-pack-frame) | 61 / 61 | 295x225 | Schematic window: the picture of the selected record; 72 of 133 pictures are in the pack | P2 |
+| 52 arts | schematic record pictures, [appendix](#appendix-schematic-record-pictures-without-a-pack-frame) | 52 / 52 | 295x225 | Schematic window: the picture of the selected record; 81 of 133 pictures are in the pack | P2 |
 
 ## Drawn by code under the HD option
 
@@ -93,12 +87,20 @@ The colours are the dominant colour of each row of the installed Legacy frame (r
 is pure blue, the art's colour key, so the Legacy art leaves it transparent and the frame's black channel shows through; the code keeps that row structure (an owner question if a
 solid middle row is wanted instead). Without a pack, or with the HD option off, nothing changes.
 
+## Duplicate arts share one pack entry
+
+The pack key is the content hash of the ART file, the group, the frame and the Legacy RGBA ([`HdInterfaceKey`](../../src/Arcanum.Data/Hd/HdInterfaceKey.cs)); the file name only flags a changed art. So two ART files with the same bytes
+are one key: they share one pack entry, an HD frame delivered for one is drawn for the other, and replacing the entry changes all of them. Examples (same bytes): `Schematics_Button` and `Char_Tech_Skills`, `Char_Spells_Skills` and `Spells_Button`,
+`MainMenuBack`, `MultiPlayerBack` and `SinglePlayerBack`, `Lns_Bart` and `Lns_Loot`, `HoverOver` and `HoverUnder`, nine schematic pictures that are one image. A join by file name reports each duplicate as a gap; the census joins by the key. On the pack of 2026-12-21 the by-name join
+would list these 18 files (36 frames) that the pack covers: `BlockedShot`, `Char_Spells_Skills`, `Char_Tech_Skills`, `Crude_Flintlock_schem`, `CVR_Ring2`, `HoverOver`, `Lns_Bart`, `MainMenuBack`, `MultiPlayerBack`,
+`S_Automaton_Gunner`, `S_Charged_Sword`, `S_Charges`, `S_Clockwork_Physician`, `S_Explosive_Decoy`, `S_Eye_Gear`, `S_Illuminated_Decoy`, `S_Medical_Arachnid`, `Saltys_Map`.
+They are removed from the lists below. The hover ring `HoverOver` (art 468) is in the pack under this rule but stays a world sprite and so Legacy under HD.
+
 ## Legacy by design
 
 | Art | Name | Size | Why |
 | ---: | --- | --- | --- |
 | 0, 21, 352, 353, 818, 819, 820 | `cursor`, `spellcur` (7 frames), `skillcur`, `battlecur`, `Cursor-Called-Head`, `Cursor-Called-Leg`, `Cursor-Called-Arm` | 24x27 to 32x37 | Mouse cursors are Godot OS cursors set from the Legacy RGBA, never from an HD frame (`TerrainViewerCursor`). Owner recommendation of 2026-11-07 (U3 section of [HD interface art](hd-interface-art.md)): cursors stay Legacy nearest; the soft alpha fails the silhouette gate (0.904 against 0.937) |
-| 468 | `hoverover` (15 frames) | 39x27 to 41x28 | The hover ring over a critter is a world-canvas sprite, and world frames stay 1x under HD ([decision of 2026-11-15](../architecture/decisions.md)) |
 
 ## Not drawn by the viewer
 
@@ -109,8 +111,6 @@ Frames that no code reads. They need no HD frame unless a window starts to draw 
 | 140, 199 | `wp_main`, `WP_Cover` | 130x152 | Not in the world map's art list; [viewer status](../project/status/viewer.md) says drawn by no window |
 | 257, 258 | `SP_Minus`, `SP_Plus` | 22x13 (2 frames) | The sheet draws 23/24, 624/625 and 647/648 instead |
 | 463 | `MesHealthBar_Full` | 235x11 | The hovered critter's bar is a coloured rectangle and a code comment says arts 463-466, 665, 666 are not drawn (the [census](../ui/steamwoven-interface-census-arts.tsv) lists 463 as drawn by H21; the code reading of 2026-11-19 overrides it) |
-| 678 | `scroll_not` | 25x26 | No reader |
-| 679 to 686 | `scroll-0` to `scroll-7` | 21x20 to 26x27 | No reader |
 | 1 | `cur_del` | 16x22 | Not in the cursor art list |
 | 620 | `TechCur` | 24x28 | Same |
 | 498, 499 | `Cursor_UP`, `Cursor_DWN` | 17x17 | Not built (ledger CU6) |
@@ -124,7 +124,7 @@ Art 18 `redvial` and 19 `bluvial` (15 frames each) and 205 `mm_loc`, 206 `mm_way
 
 ## Network play
 
-Out of scope ([census](../ui/steamwoven-interface-census.md)): 330 `MultiPlayerBack` (800x600), 640 `MPly_PlaqueA` and 643 `MPly_PlaqueB` (234x40), 759 `MPMainMenu` (800x600).
+Out of scope ([census](../ui/steamwoven-interface-census.md)): 330 `MultiPlayerBack` (800x600; it has the content of `MainMenuBack`, so the pack covers it), 640 `MPly_PlaqueA` and 643 `MPly_PlaqueB` (234x40), 759 `MPMainMenu` (800x600).
 The font 841 `MPIconsFont` is in the font table below.
 
 ## Fonts
@@ -206,13 +206,13 @@ lighting, not HD art. **Missing lighting images: 0.**
 | Issue | Group | Owner action |
 | --- | --- | --- |
 | [#2950](https://github.com/Simarglok/arcanum-steamwoven/issues/2950) | The 13 single arts of the table above | Decide A (redraw and add) or B (accept Legacy) per priority; owner decision of 2026-11-20: the four thin bars are drawn by code ([#3060](https://github.com/Simarglok/arcanum-steamwoven/issues/3060)), the others stay open |
-| [#2951](https://github.com/Simarglok/arcanum-steamwoven/issues/2951) | 61 schematic record pictures | Same |
+| [#2951](https://github.com/Simarglok/arcanum-steamwoven/issues/2951) | 52 schematic record pictures | Same |
 | [#2917](https://github.com/Simarglok/arcanum-steamwoven/issues/2917) | Art 787 | Done (ARC-UI-2917): added as a crop of art 239's HD frame |
 | [#2952](https://github.com/Simarglok/arcanum-steamwoven/issues/2952) | Slides, world-map tiles and `Map_Zoomed`, town-map tiles, splash | Decided: the map bitmaps are in (2026-11-21), the slides and splash are out for now (2026-11-24); see [decisions](../architecture/decisions.md) |
 | [#2983](https://github.com/Simarglok/arcanum-steamwoven/issues/2983) | This section (census correction) | None |
 
 No art is made by a thread; frames reach the pack by the owner's pipeline and `hd_pack.py plan/apply --add-new` with the game closed ([HD pack workflow](../workflow/hd-pack.md)).
-Re-run the census after a pack change by repeating the join of the method above; the numbers of this note are of the pack installed on 2026-11-19 (7,075 entries, the redraw build of 2026-11-08 with the traced and Codex fonts and the portraits added since).
+Re-run the census after a pack change with `python3 -B tools/hd_pack/gap_census.py --dat-root <installation> --pack <pack folder>` (read only; it prints the counts, the false gaps of a by-name join and the missing files); the numbers of this note are of the pack installed on 2026-12-21 (the font and portrait counts of 2026-11-19: 7,075 entries, the redraw build of 2026-11-08 with the traced and Codex fonts and the portraits added since).
 
 ## Appendix: font ARTs
 
@@ -265,17 +265,14 @@ All 295x225, one frame each, drawn in the schematic window (priority P2). Art nu
 | 548 | `stun_grenade_scheme` | 549 | `sword_of_balance_scheme` | 550 | `telsa_rod_scheme` |
 | 551 | `ultralite_axe_scheme` | 552 | `ultralite_axe_scheme_2` | 553 | `ultralite_chain_mail_scheme` |
 | 554 | `wonder_drug_scheme` | 591 | `fuel_scheme` | 593 | `S_Auto_Skeleton_Key` |
-| 594 | `S_bear_trap` | 598 | `S_eye_gear` | 599 | `S_spike_trap` |
-| 600 | `S_trap_springer` | 618 | `hushed_revolver_schem` | 622 | `Crude_Flintlock_schem` |
-| 691 | `S_Reanimator` | 692 | `S_Clockwork_Physician` | 695 | `S_Necromizer` |
+| 594 | `S_bear_trap` | 599 | `S_spike_trap` | 600 | `S_trap_springer` |
+| 618 | `hushed_revolver_schem` | 691 | `S_Reanimator` | 695 | `S_Necromizer` |
 | 696 | `S_Fortifier` | 697 | `S_Sleep_Aid` | 698 | `S_Potion_of_Paralysis` |
-| 699 | `S_Charged_Sword` | 700 | `S_Flow_Disruptor` | 701 | `S_Tesla_Gun` |
-| 702 | `S_Bellringer` | 704 | `S_Pyrotechnic_Bow` | 706 | `S_Hallucination_Grenade` |
-| 709 | `S_Time_Bomb` | 711 | `S_Paralysis_Grenade` | 712 | `S_Mustard_Gas_Grenade` |
-| 713 | `S_Plastique` | 717 | `S_Pyrotechnic_Gun` | 718 | `S_Blade_Launcher` |
-| 719 | `S_High_Velocity_Pistol` | 720 | `S_Schrecks_Pistol` | 723 | `S_Tranquilizer_Gun` |
-| 725 | `S_Compound_Bow` | 727 | `S_Medical_Arachnid` | 728 | `S_Illuminated_Decoy` |
-| 729 | `S_Explosive_Decoy` | 730 | `S_Automaton_Gunner` | 735 | `S_Pyrotechnic_Axe` |
-| 736 | `S_Rifled_Cannon` | 739 | `S_Brain_Builder` | 740 | `S_Muscle_Maker` |
-| 742 | `S_Charges` | 743 | `s_hand_cannon` | 769 | `s_Vendigrothian_War_Guantlets` |
+| 700 | `S_Flow_Disruptor` | 701 | `S_Tesla_Gun` | 702 | `S_Bellringer` |
+| 704 | `S_Pyrotechnic_Bow` | 706 | `S_Hallucination_Grenade` | 709 | `S_Time_Bomb` |
+| 711 | `S_Paralysis_Grenade` | 712 | `S_Mustard_Gas_Grenade` | 713 | `S_Plastique` |
+| 717 | `S_Pyrotechnic_Gun` | 718 | `S_Blade_Launcher` | 719 | `S_High_Velocity_Pistol` |
+| 720 | `S_Schrecks_Pistol` | 723 | `S_Tranquilizer_Gun` | 725 | `S_Compound_Bow` |
+| 735 | `S_Pyrotechnic_Axe` | 736 | `S_Rifled_Cannon` | 739 | `S_Brain_Builder` |
+| 740 | `S_Muscle_Maker` | 743 | `s_hand_cannon` | 769 | `s_Vendigrothian_War_Guantlets` |
 | 790 | `S_noise_maker_decoy` |  |  |  |  |
