@@ -128,7 +128,7 @@ An NPC's effective stat is one value in the original: the stat getter (0x4B0490)
 adjustment and, for the PC, the background. In Steamwoven every reader builds its own context:
 
 - the combat values passed a sector adjustment of 0 (#3975, now the sector of the NPC's place through `GameSessionOwner.NpcSectorAptitude`);
-- the best-items chooser reads the stored stats without the effect list (#4045);
+- the best-items chooser read the stored stats without the effect list (#4045, now built under the list);
 - a summon copies the summoner's base alignment, not its effective one (#2746);
 - the undead bit is read from the data flags when the life row is built (#1323);
 - companion facts are captured once (#1642);
@@ -429,6 +429,7 @@ reachability as the first step of the issue and parks a confirmed case under #47
   alignment by TraitIdx).
 - **Only a future script would show the order:** #4286 (two placed armour objects, and neither script reads what its spell changes)
   and #3256 (needs a scripted emptied source and a scripted new pile together).
+- **No built case gives a party member an attack run on the party:** #2545 (the portrait release and the request port need one; ledger VCG21 names the open edges).
 - **Tiny reach:** #2583 and #2974 (only an item with flag 0x400000 that the hero gave the critter).
 - **Reachability not checked yet, by their own text:** #3720, #3722, #3972, #4037, #4076 and #4259.
 - **A refusal needs a get script that skips the default, which no installed object has (ledger IV91), so only the insert-check

@@ -195,6 +195,13 @@ public sealed record CombatAnomalyProfile
     public bool NpcBoomerangEndsDialog { get; init; }
 
     /// <summary>
+    /// VCG12 (ARC-COMBAT-1933; ledger VC40, VC43; 0x42F6A0, a gameplay bug of the original, class proposed under the rule of 2026-10-28): when a flight's line restarts the original sets the destination to the tile under the
+    /// projectile stepped by the first sample's pixel byte read as a rotation, from the next tick (<see cref="ProjectileRules.RestartDestination"/>), so a scattered throw, a missed shot's free flight and a returning
+    /// boomerang may not end where they should. Steamwoven keeps the launch destination for the whole flight.
+    /// </summary>
+    public bool FlightRestartMovesDestination { get; init; }
+
+    /// <summary>
     /// WG5 (ARC-AI-1313; ledger VA19, SWB21; classed a gameplay bug of the original, proposed to the owner under the rule of 2026-10-28): the standpoint step's wander start tests the sleeping bit it read at entry, so a wanderer that the
     /// step has just put to bed (NPC flag 0x200 clear, a bed on the standpoint tile) still starts its wander goal in the same step and walks off its bed while marked asleep. Steamwoven starts no wander for an NPC that is asleep after the bed look-up.
     /// </summary>
@@ -295,6 +302,7 @@ public sealed record CombatAnomalyProfile
         TimedFidgetChainNeverRestarts = true,
         AutoAnimatorNeverWanders = true,
         NpcBoomerangEndsDialog = true,
+        FlightRestartMovesDestination = true,
     };
 
     /// <summary>Both settings, default first.</summary>

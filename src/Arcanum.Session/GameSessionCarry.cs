@@ -53,6 +53,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         _itemWeights = weights;
+        if (weights is not null) BackfillMadeWeights();
     }
 
     /// <summary>ARC-SCRIPT-4040: whether a prototype weight source is attached.</summary>

@@ -275,6 +275,8 @@ public sealed class AreaProjectileHost : IAiProjectileWorld, IGoalStepHost
         if (_viewer.LineMap(p) is not { } contains) { GiveUp(p, "the map or session changed"); return ProjectileTickAnswer.Ended; }
         p.Ticks++;
         var turned = false;
+        // ARC-COMBAT-1933 (VC40): the line's restart moves the destination, but the crossings of this tick read it as the tick began.
+        CellCoord? restart = null;
         for (var i = 0; i < p.StepsPerTick && Owns(p); i++)
         {
             var (next, crossing) = ProjectileRules.Step(p.Flight, contains);
@@ -288,7 +290,9 @@ public sealed class AreaProjectileHost : IAiProjectileWorld, IGoalStepHost
                 if (crossed == ProjectileCrossResult.Turned) { turned = true; break; }
             }
             p.Flight = next;
+            if (_session.Rules.Combat.FlightRestartMovesDestination && ProjectileRules.RestartDestination(next, contains) is { } moved) restart = moved;
         }
+        if (restart is { } to && !turned && Owns(p)) p.Destination = to;
         if (Owns(p)) Place(p);
         return turned && Owns(p) ? new(ProjectileTickResult.Turned, p.Destination) : ProjectileTickAnswer.Continue;
     }

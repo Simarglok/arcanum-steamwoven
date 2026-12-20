@@ -278,6 +278,18 @@ class RingTest(unittest.TestCase):
         self.assertEqual(["FAIL", "pass"], sorted(row.result for row in rows))
         self.assertIn("missing", next(row.note for row in rows if row.art == 471))
 
+    def test_the_new_character_cycle_buttons_are_named_as_having_no_ring_and_other_windows_are_not(self):
+        # ARC-UI-5018: the screen's sockets are the original backdrop's, so art 757 and 758 there are named, not failed; the same art elsewhere has no such reason.
+        for window, art, result in (("new-character", 757, "named"), ("new-character", 758, "named"), ("barter", 757, "FAIL"), ("play", 471, "FAIL")):
+            capture = {"schema": 1, "window": window, "size": [2560, 1440], "step": "x1", "kit": [], "art": [{"label": f"art {art}", "x": 100.0, "y": 50.0, "w": 55.2, "h": 55.2}]}
+            (self.root / "captures" / "play.json").write_text(json.dumps(capture))
+            rows, _ = self.rows()
+            (row,) = rows
+            self.assertEqual(result, row.result, (window, art))
+            self.assertEqual(result == "named", row.passed)
+            if result == "named":
+                self.assertIn("art 765", row.note)
+
     def test_a_second_button_of_the_same_art_with_no_ring_is_not_hidden_by_the_first(self):
         self.capture(1.0)
         path = self.root / "captures" / "play.json"

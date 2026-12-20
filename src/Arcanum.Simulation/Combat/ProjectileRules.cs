@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Navigation;
 using Arcanum.Simulation.Movement;
 
 namespace Arcanum.Simulation.Combat;
@@ -225,6 +226,22 @@ public static class ProjectileRules
             return (null, null);
         var next = flight with { Next = index + 1, X = x, Y = y, Tile = tile, Steps = flight.Steps + 1 };
         return tile == flight.Tile ? (next, null) : (next, new ProjectileCrossing(flight.Tile, tile, Distance(flight.Start, flight.Tile)));
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-1933 (VC40, gap VCG12): the flight tick's line restart (the restart of <see cref="Step"/>). When a step used the last sample (<see cref="ProjectileFlight.Next"/>
+    /// at the line's length) the original sets the goal's destination to the tile under the projectile stepped once by the neighbour step in the rotation
+    /// given by the first sample's signed x byte (a pixel delta, not a rotation: an original bug). Only 0..7 moves the tile; any other value leaves
+    /// it, and so does a step off the map. Returns the new destination, or null when the flight is not at the restart. The crossing of the same
+    /// tick still reads the destination as the tick began, so the host applies the result when the tick ends.
+    /// </summary>
+    public static CellCoord? RestartDestination(ProjectileFlight flight, Func<CellCoord, bool> contains)
+    {
+        ArgumentNullException.ThrowIfNull(flight);
+        ArgumentNullException.ThrowIfNull(contains);
+        if (flight.Next < flight.Samples.Count) return null;
+        var moved = OriginalPathRequest.Neighbor(flight.Tile, unchecked((sbyte)flight.Samples[0].Dx));
+        return contains(moved) ? moved : flight.Tile;
     }
 
     /// <summary>
