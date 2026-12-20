@@ -61,6 +61,9 @@ public sealed partial class GameSessionOwner
         if (kind is not { } holderKind) return RejectItem(GameSessionFailure.UnknownHolder);
         if (_hero is null) return RejectItem(GameSessionFailure.GoldUnavailable);
         var piles = HolderPiles(npc, holderKind).ToArray();
+        // ARC-DEV-4901 (GH1): a stack named by the caller is used as given (0x464830 with the source stack passed), so a pile of the NPC's own list (the loot window, Take all) is
+        // taken even when the handle reads another stack.
+        if (pile is not null && !piles.Any(found => found.Entity == pile)) piles = HolderPiles(npc, holderKind, ownList: true).ToArray();
         if (pile is not null && !piles.Any(found => found.Entity == pile)) return RejectItem(GameSessionFailure.ItemNotAvailable);
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         var chosen = pile is null ? piles.Select(found => ((string Entity, int Quantity, SessionItemFacts? Facts)?)found).FirstOrDefault() : piles.First(found => found.Entity == pile);
@@ -208,6 +211,8 @@ public sealed partial class GameSessionOwner
         if (NpcPile(from) is not { } source || source.Quantity < count) return RejectItem(GameSessionFailure.GoldShort);
         var emptied = source.Quantity == count;
         var target = NpcPile(to);
+        // ARC-DEV-4901: both NPCs read one shared stack: the original spends from it and adds to it again (0x464830), so it keeps its coins and nothing is made from nothing.
+        if (target is { } same && same.Entity == source.Entity) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (target is { } grown && (long)grown.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         // The pile records after the move: the source's goes when it is destroyed or stays when it keeps coins, the target's is added unless held.
@@ -959,11 +964,11 @@ public sealed partial class GameSessionOwner
 
     // The holder's gold piles in its list order (ARC-WORLD-101: a container's too, when it did not spill, with the piles a barter or a
     // regeneration added to it).
-    private IEnumerable<(string Entity, int Quantity, SessionItemFacts? Facts)> HolderPiles(string holder, SessionHolderKind kind)
+    private IEnumerable<(string Entity, int Quantity, SessionItemFacts? Facts)> HolderPiles(string holder, SessionHolderKind kind, bool ownList = false)
     {
         // ARC-DEV-4901 (ledger GH1..GH4, Original): the critter's gold is the stack its handle names, whoever lists it; its own list is not looked at.
-        if (kind == SessionHolderKind.Npc && SharedGoldPile(holder) is { } named) { yield return named.Pile; yield break; }
-        if (kind == SessionHolderKind.Npc && SharedGoldHandleActive(holder, out _)) yield break;
+        if (!ownList && kind == SessionHolderKind.Npc && SharedGoldPile(holder) is { } named) { yield return named.Pile; yield break; }
+        if (!ownList && kind == SessionHolderKind.Npc && SharedGoldHandleActive(holder, out _)) yield break;
         foreach (var (map, seed) in _inventory.Seeds)
             if (seed.Holders.TryGetValue(holder, out var row) && row.Kind == kind && (kind == SessionHolderKind.Npc || SpillCell(map, seed, holder) is null))
                 foreach (var entity in row.Items)

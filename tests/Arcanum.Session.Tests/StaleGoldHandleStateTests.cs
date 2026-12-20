@@ -15,17 +15,17 @@ public sealed class StaleGoldHandleStateTests
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
     private static readonly SessionItemKind GoldPile = new(SessionItemType.Gold, 9056, 3200, 33200);
 
-    private static GameSessionOwner Owner(RuleMode mode)
+    private static GameSessionOwner Owner(RuleMode mode, bool ownPile = false)
     {
         var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
         owner.SelectRules(mode);
         var seed = new SessionMapInventorySeed(
             [
                 new("stack-owner", SessionHolderKind.Npc, false, false, [], ["stack"]),
-                new("sharer", SessionHolderKind.Npc, false, false, [], []) { StaleGoldHandle = "stack" },
+                new("sharer", SessionHolderKind.Npc, false, false, [], ownPile ? ["own"] : []) { StaleGoldHandle = "stack" },
                 new("thief", SessionHolderKind.Npc, false, false, [], []),
             ],
-            [new("stack", Facts(SessionItemType.Gold, 3200, quantity: 150), null)]);
+            [new("stack", Facts(SessionItemType.Gold, 3200, quantity: 150), null), .. ownPile ? [new SessionSeedItem("own", Facts(SessionItemType.Gold, 3200, quantity: 60), null)] : Array.Empty<SessionSeedItem>()]);
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, seed).Failure);
         return owner;
     }
@@ -61,6 +61,25 @@ public sealed class StaleGoldHandleStateTests
         Assert.AreEqual(GameSessionFailure.GoldShort, owner.TakeGoldFromNpc(owner.Version, "sharer", 1).Failure);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveGoldToNpc(owner.Version, "sharer", 25, GoldPile, Accept).Disposition);
         Assert.AreEqual((150, 25), (owner.QueryNpcGold("stack-owner"), owner.QueryNpcGold("sharer")));
+    }
+
+    [TestMethod]
+    public void OriginalALootTakesAPileNamedFromTheSharersOwnList()
+    {
+        using var owner = Owner(RuleMode.Original, ownPile: true);
+        Assert.AreEqual(150, owner.QueryNpcGold("sharer"), "the handle wins the read");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TakeGoldFromNpc(owner.Version, "sharer", 10, "own").Disposition, "a named pile of its own list is taken as given");
+        Assert.AreEqual((150, 150), (owner.QueryNpcGold("stack-owner"), owner.QueryNpcGold("sharer")));
+        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.TakeGoldFromNpc(owner.Version, "sharer", 1, "elsewhere").Failure);
+    }
+
+    [TestMethod]
+    public void OriginalAMoveBetweenTwoNpcsOfOneSharedStackCreatesNoCoins()
+    {
+        using var owner = Owner(RuleMode.Original);
+        var moved = owner.MoveGoldBetweenNpcs(owner.Version, "stack-owner", "sharer", 40, GoldPile, Accept);
+        Assert.AreEqual(GameSessionDisposition.NoChange, moved.Disposition);
+        Assert.AreEqual((150, 150), (owner.QueryNpcGold("stack-owner"), owner.QueryNpcGold("sharer")));
     }
 
     private static SessionNpcPickPocket Steal(string victim)
