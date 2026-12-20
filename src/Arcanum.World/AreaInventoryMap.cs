@@ -116,7 +116,8 @@ public sealed class AreaInventoryMap
         var seed = new SessionMapInventorySeed(
             inventory.Holders.Select(holder => new SessionSeedHolder(Id(holder.Key), (SessionHolderKind)holder.Type, dead.Contains(holder.SourceIndex),
                 holder.SubstituteInventory is not null, holder.Scripts.Select(script => script.Sap).ToArray(),
-                inventory.ListOf(holder.SourceIndex).Select(item => Id(item.Key)).ToArray())).ToArray(),
+                inventory.ListOf(holder.SourceIndex).Select(item => Id(item.Key)).ToArray())
+                { StaleGoldHandle = StaleGoldStack(inventory, holder) is { } stack ? Id(stack.Key) : null }).ToArray(),
             inventory.Items.Select(item => new SessionSeedItem(Id(item.Key),
                 new(new((SessionItemType)item.Type, item.Prototype, item.Name, item.Description), item.Weight, item.Complexity,
                     item.InventoryLocation, item.Quantity, item.Scripts.Select(script => script.Sap).ToArray())
@@ -146,6 +147,10 @@ public sealed class AreaInventoryMap
             (detached.Length > 0 ? $", {detached.Length} held but unlisted (detached)" : "") +
             (staleGold > 0 ? $", {staleGold} gold handles outside their holder's list (stale)" : ""));
     }
+
+    // ARC-DEV-4901: the gold item a critter's stale gold handle names, when that item is a record of the area (a stack that is not loaded cannot be shared).
+    private static AreaInventoryItem? StaleGoldStack(AreaInventory inventory, AreaInventoryHolder holder) =>
+        holder.StaleGoldHandle?.SourceIndex is { } index && inventory.TryGetItem(index, out var item) && item.Type == AreaItemType.Gold ? item : null;
 
     /// <summary>Life from the step rules: the NPC's own evidence as the destination of a step into its cell. True for
     /// <c>CRITTER_DEAD</c>, false for other evidence or an NPC off the admitted cells (outside the core, never reached),
