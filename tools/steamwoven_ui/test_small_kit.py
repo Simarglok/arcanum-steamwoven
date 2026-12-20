@@ -524,6 +524,37 @@ class CutOutTest(unittest.TestCase):
         self.assertIn(rows(moved[f"plate.{b.name}"])[0] - rows(still[f"plate.{b.name}"])[0], (3, 4), "the rest ink moved by its own shift (one unit is 3.5 master px)")
         self.assertEqual(moved[f"plate.{b.name}_hover"].data, still[f"plate.{b.name}_hover"].data, "the hot ink did not")
 
+    def test_hot_ink_rim_is_off_by_default_and_draws_a_warm_rim_round_a_darker_core(self):
+        """ARC-UI-5087: `INK_HOT_RIM` None leaves the hot ink as it was; set, the hot ink is a core layer over a wider rim layer, the rest ink does not change."""
+        b = sk.button_named("schm_larrow")
+        sheet = flat_frame(1600, 980, (255, 255, 255))
+        self.block(sheet, 100, 200, 700, 800, (30, 5, 0))
+        rim = {"core_width": 0.9, "core_colour": (14, 7, 5), "rim_width": 2.4, "rim_colour": (142, 88, 42), "rim_alpha": 1.0}
+        with tempfile.TemporaryDirectory() as tmp:
+            self.frames(Path(tmp), b, lambda state: self.block(flat_frame(18, 22, (170, 150, 110)), 2, 3, 16, 20, (120, 85, 30) if state == "idle" else (30, 5, 0)))
+            before = sk.ink_parts(Path(tmp), sheet, b, None)
+            self.assertIsNone(sk.INK_HOT_RIM)
+            sk.INK_HOT_RIM = rim
+            try:
+                after = sk.ink_parts(Path(tmp), sheet, b, None)
+            finally:
+                sk.INK_HOT_RIM = None
+        self.assertEqual(after[f"plate.{b.name}"].data, before[f"plate.{b.name}"].data, "idle unchanged")
+        hot = after[f"plate.{b.name}_hover"]
+        self.assertEqual(hot.data, after[f"plate.{b.name}_pressed"].data)
+        colours = {hot.pixel(x, y)[:3] for y in range(hot.h) for x in range(hot.w) if hot.pixel(x, y)[3] == 255}
+        self.assertIn((14, 7, 5), colours, "the core in its own colour")
+        rim_only = {hot.pixel(x, y)[:3] for y in range(hot.h) for x in range(hot.w) if hot.pixel(x, y)[3] > 200 and hot.pixel(x, y)[:3] != (14, 7, 5)}
+        self.assertTrue(any(c[0] > 100 for c in rim_only), "a warm rim outside the core")
+
+    def test_over_layer_puts_the_top_layer_on_the_bottom_one(self):
+        top, bottom = sk.Image.blank(2, 1), sk.Image.blank(2, 1)
+        top.data[:] = bytes((10, 20, 30, 255, 0, 0, 0, 0))
+        bottom.data[:] = bytes((200, 100, 50, 255, 200, 100, 50, 128))
+        out = sk.over_layer(top, bottom)
+        self.assertEqual(out.pixel(0, 0), (10, 20, 30, 255))
+        self.assertEqual(out.pixel(1, 0), (200, 100, 50, 128))
+
     def test_a_shift_may_clip_a_little_ink_but_not_a_lot(self):
         image = sk.Image.blank(10, 10)
         for y in range(10):
