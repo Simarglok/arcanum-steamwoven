@@ -259,7 +259,7 @@ public partial class TerrainViewerApp
     {
         TakeDialogBarter();
         if (!BarterOpen) { AdoptBarterData(); return; }
-        if (!BarterActive || !_barterInShop && !ReferenceEquals(_barterSession, _areaSession) || !AreaBarter.HeroCanTrade(_barterSession!)) { EndBarter(); return; }
+        if (!BarterActive || !_barterInShop && !ReferenceEquals(_barterSession, _areaSession) || !AreaBarter.HeroCanTrade(_barterSession!) || !_barterInShop && _barter!.MerchantRemoved(CurrentAreaMap)) { EndBarter(); return; }
         var revision = _barterSession!.Version.Revision;
         if (!force && revision == _barterRevision) return;
         _barterRevision = revision;
