@@ -956,6 +956,13 @@ def gates(report: dict, want: tuple[int, int], halo_limits: tuple[float, float] 
     return failures
 
 
+def batch_provenance_path(local_root: Path, batch: str, prompt: str) -> Path:
+    """ARC-DEV-3072: the record of an outbox image is the runner's `outbox/<batch>/<id>.provenance.json` (codex_batch) or, for an outbox filled by hand,
+    `provenance/<batch>/<id>.json` (prompt_library.py provenance); the runner's record is taken first, the hand-made layout is the fallback and the error's path."""
+    runner = local_root / "outbox" / batch / f"{prompt}.provenance.json"
+    return runner if runner.is_file() else local_root / "provenance" / batch / f"{prompt}.json"
+
+
 def load_source(args: argparse.Namespace, local_root: Path) -> tuple[Path, pngio.Image, dict | None]:
     if args.source:
         path = Path(args.source)
@@ -964,7 +971,7 @@ def load_source(args: argparse.Namespace, local_root: Path) -> tuple[Path, pngio
         if not args.batch or not args.prompt:
             raise FitError("give --source FILE, or --batch B --prompt ID for an outbox image")
         path = local_root / "outbox" / args.batch / f"{args.prompt}.png"
-        provenance_path = Path(args.provenance) if args.provenance else local_root / "provenance" / args.batch / f"{args.prompt}.json"
+        provenance_path = Path(args.provenance) if args.provenance else batch_provenance_path(local_root, args.batch, args.prompt)
     if not path.is_file():
         raise FitError(f"source image {path} not found")
     try:

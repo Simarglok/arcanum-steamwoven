@@ -673,6 +673,28 @@ class CliTest(unittest.TestCase):
         blob = (self.local / "masters" / "plate.round.png").read_bytes()
         self.assertEqual(blob[25], 6)  # colour type RGBA
 
+    def test_batch_finds_the_runner_record_or_the_hand_made_one(self) -> None:
+        """ARC-DEV-3072: `--batch B --prompt ID` reads outbox/B/ID.provenance.json (codex_batch) or provenance/B/ID.json (prompt_library.py provenance)."""
+        outbox = self.local / "outbox" / "b1"
+        outbox.mkdir(parents=True)
+        (outbox / "p1.png").write_bytes(self.source.read_bytes())
+        args = ("plate.round", "--batch", "b1", "--prompt", "p1", "--key", "border", "--dry-run")
+        code, _, err = self.run_cli(*args)
+        self.assertEqual(code, 2)
+        self.assertIn("provenance/b1/p1.json", err.replace("\\", "/"))
+        hand = self.local / "provenance" / "b1"
+        hand.mkdir(parents=True)
+        (hand / "p1.json").write_text(self.record.read_text(), encoding="utf-8")
+        self.assertEqual(self.run_cli(*args)[0], 0)
+        (hand / "p1.json").unlink()
+        (outbox / "p1.provenance.json").write_text(self.record.read_text(), encoding="utf-8")
+        code, _, err = self.run_cli(*args)
+        self.assertEqual(code, 0, err)
+        (outbox / "p1.provenance.json").write_text(json.dumps({"image_sha256": "0" * 64}), encoding="utf-8")
+        code, _, err = self.run_cli(*args)
+        self.assertEqual(code, 2)
+        self.assertIn("hash mismatch", err)
+
     def test_provenance_is_required_and_checked(self) -> None:
         code, _, err = self.run_cli("plate.round", "--source", str(self.source), "--key", "border")
         self.assertEqual(code, 2)
