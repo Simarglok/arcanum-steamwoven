@@ -176,6 +176,16 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// <summary>The hero's owner string on the table.</summary>
     public const string Hero = AiSchedulerRules.Pc;
 
+    /// <summary>ARC-COMBAT-2560: whether the last start through this host was refused by its level-3 interrupt (0x424070: a run whose top goal has priority 4 or 5), as against the gate, a duplicate or a full table; the click's start tail tells them apart (0x54F6C2 against 0x54F76B).</summary>
+    public bool LastStartInterruptRefused { get; private set; }
+
+    private SessionGoalStartResult StartHeroGoal(GoalStartRequest request, IGoalStartPorts ports)
+    {
+        var started = _session.StartGoal(request, ports);
+        LastStartInterruptRefused = started.Outcome == GoalStartOutcome.Interrupt;
+        return started;
+    }
+
     /// <summary>ARC-DEV-189: the milliseconds between the steps of a knock-down or a get-up run waiting for the viewer's animation.</summary>
     public const int DownStepMs = 50;
 
@@ -366,7 +376,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         _requesting = true;
         try
         {
-            started = _session.StartGoal(request, _ports);
+            started = StartHeroGoal(request, _ports);
             foreach (var end in started.Ended) EndNodes(end);
         }
         finally { _requesting = false; }
@@ -405,7 +415,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         if (!MayTalk) return false;
         var request = new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.Talk, target), (run ? GoalRunFlags.Running : GoalRunFlags.None) | (noWalk ? GoalRunFlags.NoWalk : GoalRunFlags.None));
-        var started = _session.StartGoal(request, _ports);
+        var started = StartHeroGoal(request, _ports);
         // A walk, an approach or a turn this start interrupted is over: its end node stops the route (the talk's own approach sets its own).
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_TALK");
         return started.Started;
@@ -471,7 +481,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (!MayTalk) return false;
         // ARC-COMBAT-1948 (0x436ED0, 0x436C50): the click's use goals always carry run flag 0x4000, and Shift adds the no-walk flag 0x100 (no running then).
         var request = new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(container ? GoalType.UseContainer : GoalType.UseObject, target), GoalRunFlags.NearOccupied | (run ? GoalRunFlags.Running : GoalRunFlags.None) | (noWalk ? GoalRunFlags.NoWalk : GoalRunFlags.None));
-        var started = _session.StartGoal(request, _ports);
+        var started = StartHeroGoal(request, _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_USE");
         return started.Started;
     }
@@ -484,7 +494,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         if (!MayTalk) return false;
         var request = new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.PickupItem, target), (run ? GoalRunFlags.Running : GoalRunFlags.None) | (noWalk ? GoalRunFlags.NoWalk : GoalRunFlags.None));
-        var started = _session.StartGoal(request, _ports);
+        var started = StartHeroGoal(request, _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_PICKUP");
         return started.Started;
     }
@@ -497,7 +507,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         if (!MayTalk) return false;
         var request = new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.Attack, target), run ? GoalRunFlags.Running : GoalRunFlags.None);
-        var started = _session.StartGoal(request, _ports);
+        var started = StartHeroGoal(request, _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_ATTACK");
         return started.Started;
     }
@@ -510,7 +520,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         if (!MayTalk) return false;
         var request = new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.AttemptAttack, target), GoalRunFlags.NoWalk);
-        var started = _session.StartGoal(request, _ports);
+        var started = StartHeroGoal(request, _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_ATTACK");
         return started.Started;
     }
@@ -524,7 +534,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (!MayTalk) return false;
         // ARC-DEV-317 (MIG14 S9b): the units of a lifted stack (the cursor's count) ride in the frame's count (0: not a stack), so a save keeps a partial lift; the throw's nodes do not read it.
         var request = new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.ThrowItem, tile: tile) { Item = item, Count = count is > 0 ? count.Value : 0 });
-        var started = _session.StartGoal(request, _ports);
+        var started = StartHeroGoal(request, _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_THROW");
         return started.Started;
     }
@@ -535,7 +545,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public bool Cast(int run, string? target)
     {
         var request = new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.CastSpell, target) { SpellRun = run });
-        var started = _session.StartGoal(request, _ports);
+        var started = StartHeroGoal(request, _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_CAST");
         return started.Started;
     }
@@ -561,7 +571,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         if (!MayTalk) return false;
         var frame = new GoalFrame(GoalType.UseSkill, victim) { Item = item, Skill = AiExecutorRules.PickpocketSkill, Flags = plant ? GoalFrameFlags.Plant : GoalFrameFlags.None };
-        var started = _session.StartGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_SKILL");
         return started.Started;
     }
@@ -571,7 +581,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         if (!MayTalk) return false;
         var frame = new GoalFrame(GoalType.UseSkill, portal) { Item = item, Skill = AiExecutorRules.PickLocksSkill };
-        var started = _session.StartGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_SKILL");
         return started.Started;
     }
@@ -584,7 +594,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         if (!MayTalk) return false;
         var flags = GoalRunFlags.NearOccupied | (run ? GoalRunFlags.Running : GoalRunFlags.None) | (noWalk ? GoalRunFlags.NoWalk : GoalRunFlags.None);
-        var started = _session.StartGoal(new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.UseItem, target) { Item = item }, flags), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.UseItem, target) { Item = item }, flags), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_ITEM_USE");
         return started.Started;
     }
@@ -593,7 +603,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public bool UseItemOnTile(string item, CellCoord tile)
     {
         if (!MayTalk) return false;
-        var started = _session.StartGoal(new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.UseItemOnTile, tile: tile) { Item = item }), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.UseItemOnTile, tile: tile) { Item = item }), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_ITEM_USE");
         return started.Started;
     }
@@ -703,7 +713,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public bool Turn(int rotation)
     {
         var request = new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.Rotate) { Rotation = rotation & 7 });
-        var started = _session.StartGoal(request, _ports);
+        var started = StartHeroGoal(request, _ports);
         // A walk this start interrupted is over (the turn asks nothing of the route's goal): its end node stops the route.
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_STOPPED_BY_TURN");
         return started.Started;

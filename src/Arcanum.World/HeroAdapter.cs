@@ -352,6 +352,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool QueueGoal(HeroClickGoal goal, string target) => Runs?.QueueGoal(goal, target) == true;
     public void ApplyClickFlags(bool shift, bool nearOccupied) => Runs?.ApplyClickFlags(shift, nearOccupied);
 
+    public bool StartInterruptRefused => Runs?.LastStartInterruptRefused ?? false;
+
     public bool SetWalkTarget(CellCoord tile, bool run, bool held)
     {
         if (Grid is not { } grid || _live.RouteOf(grid) is not { } route) return false;

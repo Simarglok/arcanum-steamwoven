@@ -43,6 +43,8 @@ public sealed class HeroRequestsTests
         public HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null) => Context;
         public bool QueueGoal(HeroClickGoal goal, string target) { Calls.Add($"queue {goal} {target}"); return Queues; }
         public void ApplyClickFlags(bool shift, bool nearOccupied) => Calls.Add($"flags shift={shift} near={nearOccupied}");
+        public bool InterruptRefused;
+        public bool StartInterruptRefused => InterruptRefused;
         public bool StartThrow(string item, CellCoord tile) { Calls.Add($"throw {item} {tile.X},{tile.Y}"); return TalkStarts; }
         public bool StartUseItem(string item, string target, bool run, bool noWalk) { Calls.Add($"use-item {item} {target} run={run} nowalk={noWalk}"); return TalkStarts; }
         public bool StartUseItemOnTile(string item, CellCoord tile) { Calls.Add($"use-item-tile {item} {tile.X},{tile.Y}"); return TalkStarts; }
@@ -398,6 +400,30 @@ public sealed class HeroRequestsTests
         Assert.AreEqual(HeroRequestOutcome.Ignored, result.Outcome);
         Assert.AreEqual(HeroClickStart.Ignored, result.Start);
         Assert.AreEqual(0, hero.Calls.Count, "no start, no flag");
+    }
+
+    // ARC-COMBAT-2560 (0x54F6B8 to 0x54FB19): a refused level-3 interrupt gives the click's flags to the main run with the option off, and nothing with it on (0x54F433).
+    [TestMethod]
+    public void ARefusedInterruptGivesTheClicksFlagsToTheMainRunWithTheOptionOffAndNothingWithItOn()
+    {
+        foreach (var autoAttack in new[] { false, true })
+        {
+            var hero = new Hero { Input = new(false, false, autoAttack), InterruptRefused = true, TalkStarts = false };
+            hero.State = hero.State with { HighestRunPriority = 4 };
+            var result = new HeroRequestHost(hero).Apply(new ObjectClickRequest("npc:1", Shift: true));
+            Assert.AreEqual(HeroRequestOutcome.Refused, result.Outcome);
+            Assert.AreEqual(HeroClickStart.InterruptAndStart, result.Start);
+            Assert.AreEqual(autoAttack ? 0 : 1, hero.Calls.Count(c => c == "flags shift=True near=False"), "auto attack " + autoAttack);
+        }
+    }
+
+    [TestMethod]
+    public void AGateRefusalAddsNoFlagsEvenWithTheOptionOff()
+    {
+        var hero = new Hero { TalkStarts = false };
+        hero.State = hero.State with { HighestRunPriority = 3 };
+        Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(hero).Apply(new ObjectClickRequest("npc:1")).Outcome);
+        Assert.IsFalse(hero.Calls.Any(c => c.StartsWith("flags")));
     }
 
     [TestMethod]
