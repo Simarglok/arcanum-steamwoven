@@ -169,6 +169,21 @@ public sealed class SpotTrapItemAndNpcTests
     }
 
     [TestMethod]
+    public void The_npc_spot_modifier_reads_the_aptitude_with_the_sector_adjustment()
+    {
+        using var owner = NpcOwner(true, true);
+        var spotter = Spotter(5, SkillTraining.Expert, tech: 5, led: true);
+        int Difficulty() => owner.RollNpcSpotTrap(owner.Version, spotter, Chest, TrappedChest).Check!.Check.Difficulty;
+        var plain = Difficulty();
+        owner.NpcSectorAptitude = entity => entity == "guard" ? 12 : -50;
+        Assert.AreEqual(plain + 12, Difficulty(), "the powered shield's modifier is the aptitude of the sector the NPC stands in");
+        owner.NpcSectorAptitude = _ => -7;
+        Assert.AreEqual(plain - 7, Difficulty());
+        owner.NpcSectorAptitude = null;
+        Assert.AreEqual(plain, Difficulty());
+    }
+
+    [TestMethod]
     public void The_npc_gate_follows_who_knows_the_trap_and_the_players_detect_flag()
     {
         using var owner = NpcOwner(false, false);
