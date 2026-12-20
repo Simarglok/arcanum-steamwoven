@@ -211,7 +211,7 @@ public sealed partial class GameSessionOwner
         if (NpcPile(from) is not { } source || source.Quantity < count) return RejectItem(GameSessionFailure.GoldShort);
         var emptied = source.Quantity == count;
         var target = NpcPile(to);
-        // ARC-DEV-4901: both NPCs read one shared stack: the original spends from it and adds to it again (0x464830), so it keeps its coins and nothing is made from nothing.
+        // ARC-DEV-4901: both NPCs read one shared stack: the original spends from it and adds to it again (0x464830), so it keeps its coins (a move of the whole stack would destroy it in the original and lose the coins; stated limit, GH9) and nothing is made from nothing.
         if (target is { } same && same.Entity == source.Entity) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (target is { } grown && (long)grown.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
