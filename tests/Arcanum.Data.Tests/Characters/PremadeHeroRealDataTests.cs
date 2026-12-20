@@ -102,8 +102,8 @@ public sealed class PremadeHeroRealDataTests
             Assert.IsTrue(!record.Fields.TryGetValue(FollowerSlot, out var value) || value.Elements.Count == 0, $"prototype {number} stores followers");
         }
         Assert.IsTrue(pcs >= 13, $"PC prototypes found: {pcs}");
-        // The twelve pre-made heroes (basic 16067..16078, prototype +20) were each read and checked, not skipped.
-        for (var number = 16087; number <= 16098; number++) Assert.IsTrue(checkedNumbers.Contains(number), $"pre-made prototype {number} not checked");
+        // The default PC (16086) and the twelve pre-made heroes (basic 16067..16078, prototype +20) were each read and checked, not skipped.
+        for (var number = 16086; number <= 16098; number++) Assert.IsTrue(checkedNumbers.Contains(number), $"PC prototype {number} not checked");
     }
 
     internal static PremadeHeroSources Sources(string root)
