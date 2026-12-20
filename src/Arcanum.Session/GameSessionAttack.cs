@@ -162,9 +162,23 @@ public sealed class SessionCritterCombat
 
     private const uint MonstrousMask = Undead | Animal | Monster | Mechanical;
 
-    internal SessionCritterCombat WithSectorAptitude(int adjustment) => adjustment == SectorAptitude ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
-        _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, Level,
-        _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = adjustment, MonstrousBits = MonstrousBits };
+    /// <summary>
+    /// ARC-WORLD-3975, ARC-WORLD-5002 (AQ3, AQ5): the same NPC with the aptitude adjustment of the sector it stands in. The build fixes the worn equipment's resistances and the kill-log aptitude with
+    /// adjustment 0 (<see cref="From"/>); the original's stat getter reads the aptitude at every use, so a changed adjustment works both out again from the stats here (the equipment's aptitude test
+    /// of the getter's value, then the resistance sum), once per change and never per frame. A build under an effect list (<see cref="WithEffects"/>) is not re-read: the session sets the sector first.
+    /// </summary>
+    internal SessionCritterCombat WithSectorAptitude(int adjustment)
+    {
+        if (adjustment == SectorAptitude) return this;
+        var snapshot = _stats.Query(new(Math.Clamp(adjustment, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment))).Snapshot!;
+        var effectiveAptitude = snapshot.GetEffective(CharacterStat.MagickTechAptitude);
+        var equipment = EquipmentRules.Evaluate(_worn, Math.Clamp(effectiveAptitude, EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude), SkillTraining.None);
+        var resistances = CombatantRules.Resistances(_storedResistances, equipment.Resistances, snapshot.GetEffective(CharacterStat.Constitution), Monstrous);
+        var facts = Facts with { NormalResistance = resistances.Normal, NormalResistanceBase = _storedResistances.Normal + equipment.Resistances.Normal };
+        return new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
+            _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, facts, Loaded, Experience, Monstrous, Level,
+            _natural, KillFacts with { Aptitude = effectiveAptitude }, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = adjustment, MonstrousBits = MonstrousBits };
+    }
 
     internal SessionCritterCombat WithSpeedShift(int shift) => shift == SpeedShift ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, Level,
