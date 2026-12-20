@@ -30,13 +30,4 @@ public sealed class AreaAiPartnerRulesTests
         Assert.AreEqual("npc:s", AreaAiPartnerRules.Partner(null, null, false, "npc:s"));
         Assert.IsNull(AreaAiPartnerRules.Partner(null, null, false, null));
     }
-
-    [TestMethod]
-    public void Original_mode_holds_no_merchant_of_a_barter_and_steamwoven_holds_it()
-    {
-        Assert.AreEqual("npc:m", AreaAiPartnerRules.Partner(null, "npc:m", false, null, false));
-        Assert.IsNull(AreaAiPartnerRules.Partner(null, "npc:m", false, null, true));
-        // A dialog's own speaker is held in both modes; the switch concerns the barter's merchant only.
-        Assert.AreEqual("npc:d", AreaAiPartnerRules.Partner("npc:d", "npc:m", false, null, true));
-    }
 }

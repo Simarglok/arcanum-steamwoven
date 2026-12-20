@@ -79,8 +79,6 @@ public sealed class RuleModeTests
         Assert.AreSame(Arcanum.Scripting.Dialog.DialogRuleProfile.Original, GameRules.Original.Dialog);
         Assert.IsTrue(GameRules.Original.Dialog.GeneratedLinePickSpansGaps);
         Assert.IsFalse(GameRules.Steamwoven.Dialog.GeneratedLinePickSpansGaps);
-        Assert.IsTrue(GameRules.Original.Dialog.BarterHoldsNoPartner);
-        Assert.IsFalse(GameRules.Steamwoven.Dialog.BarterHoldsNoPartner);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Steamwoven, GameRules.Steamwoven.Written);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Original, GameRules.Original.Written);
         // ARC-WORLD-072: LR4/LR7, a far click does not move under Original.

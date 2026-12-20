@@ -288,8 +288,7 @@ public partial class TerrainViewerApp
         // ARC-WORLD-4183 (FG6, FG9): a follower's exchange window holds nobody, so the follower wields what it is given while the window is open.
         var speaker = ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null;
         var merchant = BarterOpen && _barter is { } barter ? barter.Merchant : null;
-        return AreaAiPartnerRules.Partner(speaker, merchant?.Entity, merchant?.Follower == true, ItemServiceOpen && _itemService is { } service ? service.Merchant.Entity : null,
-            _areaSession?.Rules.Dialog.BarterHoldsNoPartner == true);
+        return AreaAiPartnerRules.Partner(speaker, merchant?.Entity, merchant?.Follower == true, ItemServiceOpen && _itemService is { } service ? service.Merchant.Entity : null);
     }
 
     // ARC-DEV-4746: the thief, will-KOS, item, damage, armour, hit, raise, use and leader-killing script hooks are the shared AreaScriptHooks (Arcanum.World).
