@@ -321,7 +321,7 @@ SMALL_FAMILY_TEXT = {  # family -> (provenance prefix, the idle plate's note, th
     "paper": ("codex", "art {art}: Codex stone, parchment and symbol (small_kit.py, ARC-UI-3272)",
               "EMPTY: the symbol of art {art} is in the plate", "art {art}'s {state} face by rule, a full opaque frame"),
     "ink": ("codex", "art {art}: the arrow as an outline with alpha, no paper; rest ink INK_REST (3.1:1 on tone A), moved to the original's ink (INK_SHIFT); small_kit.py, ARC-UI-3272, ARC-UI-4330",
-            "EMPTY: the arrow of art {art} is the plate", "art {art}'s {state} ink: the same shape, black and a little wider (ARC-UI-4386)"),
+            "EMPTY: the arrow of art {art} is the plate", "art {art}'s {state} ink: the same shape, a dark core in a warm rim (ARC-UI-5087)"),
     "wedge": ("rule", "art {art}: the olive plate of #3323 and a triangle by rule (small_kit.py, ARC-UI-3272)",
               "EMPTY: the triangle of art {art} is in the plate", "art {art}'s {state} face by the same rule"),
     "dome": ("rule", "the round face of the bottom strip's buttons (#3202) with the brass ring of the sockets (#2481), 102 x 108 px, no shadow (a runtime layer, #3249); symbol and states by rule E from art {art}'s own frames (small_kit.py, ARC-UI-3323)",

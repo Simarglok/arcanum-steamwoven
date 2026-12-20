@@ -20,6 +20,9 @@ public sealed class AreaInsertDestroyOriginalTests
         "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
         "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", "arcanum1-024-fixed", "--area-map-sector", $"{x >> 6},{y >> 6}"]), default);
 
+    // ARC-DEV-4901: the window of the main map around a sector.
+    internal static TerrainLoadResult LoadAtSector(string root, int sectorX, int sectorY) => LoadAt(root, sectorX * 64L, sectorY * 64L);
+
     internal static Func<int, EffectRule?> InstalledEffects(string root)
     {
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root, "Arcanum").Plan!).Stack!;

@@ -1,4 +1,6 @@
+using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
@@ -66,6 +68,25 @@ public sealed class KillAlignmentStateTests
             Assert.AreEqual((GameSessionFailure.None, GameSessionFailure.None), (result.Failure, result.StepFailure));
         }
         Assert.IsTrue(owner.QueryNpcKilled(rat.Entity));
+    }
+
+    // ARC-WORLD-5086: 0x45DC90 reads the victim's alignment through the getter 0x4B0490, as the kill log does: a script-written stored value, under the effect list, clamped.
+    [TestMethod]
+    public void TheVictimsAlignmentIsTheScriptWrittenOneUnderItsEffects()
+    {
+        using var owner = Owner();
+        var rat = Combat(-40);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteCritterStat(owner.Version, owner.QueryActor().Map, Rat, 19, 200).Disposition);
+        KillByHero(owner, rat);
+        Assert.AreEqual(-10, Alignment(owner), "the written 200 moves the hero as a built 200 does, not the build's -40");
+
+        using var shifted = Owner();
+        var other = Combat(-40);
+        Assert.AreEqual(GameSessionDisposition.Changed, shifted.WriteCritterStat(shifted.Version, shifted.QueryActor().Map, Rat, 19, 100).Disposition);
+        var lighter = new SessionEffectDefinition(157, [new(EffectAttributeKind.Stat, 19, EffectChangeOperator.Add, 100)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, shifted.AddNpcEffect(shifted.Version, other.Target, lighter, EffectCause.Spell).Disposition);
+        KillByHero(shifted, other);
+        Assert.AreEqual(-10, Alignment(shifted), "100 written + 100 effect = 200");
     }
 
     [TestMethod]

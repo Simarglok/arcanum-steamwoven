@@ -99,15 +99,21 @@ public sealed partial class GameSessionOwner
         // ARC-WORLD-5083: the getter's base is the stored field, so a script's write of the stat (WriteCritterStat) stands under the effects, not the build's number; one set lookup when nothing is written.
         // A follower with an advancement record keeps its level on the sheet (NpcStatsOverSheet, ledger RM3c): victim.Level stands for it.
         var level = QueryNpcAdvancement(victim.Entity) is null ? WrittenCritterStat(victim.Entity, ScriptStatLevel, victim.Level) : victim.Level;
-        var alignment = WrittenCritterStat(victim.Entity, ScriptStatAlignment, facts.Alignment);
+        var alignment = KillAlignment(victim);
         if ((_effects.Critters.ContainsKey(victim.Entity) || NpcEffectRules is not null) && QueryNpcEffects(victim.Target) is { Entries.Count: > 0 } list)
-        {
-            var definitions = list.Definitions.ToDictionary(rule => rule.Number);
-            level = NpcStoredStatUnder(ScriptStatLevel, level, list.Entries, definitions);
-            alignment = NpcStoredStatUnder(ScriptStatAlignment, alignment, list.Entries, definitions);
-        }
+            level = NpcStoredStatUnder(ScriptStatLevel, level, list.Entries, list.Definitions.ToDictionary(rule => rule.Number));
         var recorded = RecordHeroKill(Version, Math.Max(0, name), level, alignment, aptitude);
         return recorded.Disposition == GameSessionDisposition.Rejected ? recorded.Failure : GameSessionFailure.None;
+    }
+
+    // ARC-WORLD-5086: the victim's alignment as the stat getter (0x4B0490) reads it at a kill (the alignment step 0x45DC90 and the kill log both read stat 19 through it):
+    // the stored field (a script's write, else the build's number) under the effect list, clamped. Computed at the kill only; one set lookup when nothing is written and no list stands.
+    internal int KillAlignment(SessionCritterCombat victim)
+    {
+        var alignment = WrittenCritterStat(victim.Entity, ScriptStatAlignment, victim.KillFacts.Alignment);
+        if ((_effects.Critters.ContainsKey(victim.Entity) || NpcEffectRules is not null) && QueryNpcEffects(victim.Target) is { Entries.Count: > 0 } list)
+            alignment = NpcStoredStatUnder(ScriptStatAlignment, alignment, list.Entries, list.Definitions.ToDictionary(rule => rule.Number));
+        return alignment;
     }
 
     // The stored base stat a script wrote into the NPC, else <paramref name="built"/>: clamped as the getter does (one set lookup when nothing is written).
