@@ -428,6 +428,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private readonly HashSet<string> _striking = new(StringComparer.Ordinal);
     // ARC-DEV-292: the NPCs whose own goal step is running (StepGoal): a hit on one of them inside its step (a critical miss that turned on it, a spell its step cast) does not start a pass in the middle of that step (a project choice: the original's call stack has no such guard).
     private readonly HashSet<string> _stepping = new(StringComparer.Ordinal);
+    // ARC-COMBAT-4970: the NPC whose own immediate pass (after its critical miss) waits for the end of its goal step; one slot, no allocation.
+    // One slot: when the slot is held by an outer NPC's step, a nested step of another NPC that critically misses has its pass swallowed by the recursion guard (rare, accepted).
+    private string? _pendingSelfPass;
+    internal string? PendingSelfPass => _pendingSelfPass;
+    /// <summary>The immediate passes started here (<see cref="Struck"/> past its guards); the tests count them.</summary>
+    internal int PassesRun { get; private set; }
     private AiListCache _listCache = AiListCache.Empty;
     // ARC-WORLD-108: the items each NPC used or cast from, until they are gone (the list cache's drops, List).
     private readonly Dictionary<string, HashSet<string>> _usedItems = new(StringComparer.Ordinal);
@@ -791,8 +797,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         GoalStepperResult stepped;
         _ending = run.Handle;
         var outermost = _stepping.Add(npc);
+        var owed = false;
         try { stepped = GoalStepper.Step(run, this, _session.AiRolls, _session.Rules.Combat, new StepHooks(this), TraceOf(npc)?.Reason ?? AiExecutorReason.None); }
-        finally { _ending = null; if (outermost) _stepping.Remove(npc); }
+        finally { _ending = null; if (outermost) { _stepping.Remove(npc); owed = _pendingSelfPass == npc; if (owed) _pendingSelfPass = null; } }
+        // ARC-COMBAT-4970: the pass a critical miss owes the stepping NPC itself runs now that its step is over (the recursion guard would swallow it inside); the slot is emptied even when the step threw, and Struck itself ends for an NPC that died or left.
+        if (owed) Struck(npc);
         _steps++;
         var step = stepped.Step;
         Trace(npc).Step = step is null ? $"{stepped.End}" : $"{step.End} {step.Reason} nodes={step.Nodes} delay={step.DelayMs}";
@@ -882,6 +891,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (victim == Pc || !TryNpc(victim, out _) || Life(victim) is null || _stepping.Contains(victim) || !_striking.Add(victim)) return false;
         try
         {
+            PassesRun++;
             var result = _session.RunAiPass(_session.Version, victim, this);
             Trace(victim).Struck = $"{result.Failure} gate={result.Pass?.Gate?.Stop} performed={result.Pass?.Performed}";
             return result.Failure == GameSessionFailure.None;
@@ -948,7 +958,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>
     /// ARC-DEV-292: whether an attack result is one that reached the victim's hit or miss path (<see cref="Struck"/>): the attack was resolved (not refused), no shot is still in flight (its strike is the damage step), the victim's
     /// taking-damage script did not cancel the victim's damage step, the session's steps did not fail, and the damage to the victim was not prevented (an invulnerable one or a wall ends the damage step before the pass). A miss
-    /// has no damage and always reaches it; a critical miss that hit the attacker reaches the victim's miss path whatever became of the attacker's own damage (its veto or failure concerns the attacker's damage step).
+    /// has no damage and always reaches it. A critical miss strikes the attacker, not the victim (ledger BP3): its pass is <see cref="SelfHitReached"/>'s, and this answer for it only tells whether the attack was resolved.
     /// </summary>
     public static bool VictimReached(SessionAttackResult? result) =>
         result is { Disposition: not GameSessionDisposition.Rejected, Resolution: { Refusal: AttackRefusal.None } resolution } && result.Shots.Count == 0
@@ -2907,7 +2917,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             WeaponAttackEffect(id, WeaponHitEffectRules.Swing, weapon, Tile(target));
             // ARC-DEV-292: a hit or a miss on an NPC that did not fly (a shot's damage is LandShot's) gives the victim its immediate pass (0x4B52FC, 0x4B3948, the ranged miss 0x4B30F5).
             HitEffect(target, result, WieldedPrototype(id));
-            if (VictimReached(result)) Struck(target);
+            PassAfterHit(id, target, result);
         }
         // ARC-DEV-282: the arrows leave the shooter's tile for the target's; one the viewer cannot fly strikes at once (a hit lands, a miss ends).
         LaunchingWeapon = (id, weapon);
@@ -2925,6 +2935,27 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         }
         finally { LaunchingWeapon = null; }
     }
+
+    /// <summary>
+    /// ARC-COMBAT-4970 (ledger BP3): the immediate pass after an NPC's attack. A critical miss makes the attacker the struck object (its weapon damage falls on itself), so neither the aimed target nor a line-of-fire
+    /// blocker is struck and the pass (it reads only the NPC's own state) goes to the attacker, when its own damage step was not refused (script veto, failure, prevention) and it lives (<see cref="Struck"/>); any other outcome gives it to the victim.
+    /// </summary>
+    internal void PassAfterHit(string attacker, string victim, SessionAttackResult result)
+    {
+        if (result.Resolution?.Outcome == AttackOutcome.CriticalMiss)
+        {
+            if (!SelfHitReached(result)) return;
+            // The attacker's own step is running: its pass waits for the step's end (the state between the hit and the end of the step is the only difference from the original, which runs it at the hit).
+            if (_stepping.Contains(attacker) && _pendingSelfPass is null) _pendingSelfPass = attacker;
+            else Struck(attacker);
+        }
+        else if (VictimReached(result)) Struck(victim);
+    }
+
+    /// <summary>ARC-COMBAT-4970: whether a critical miss's damage step on the attacker itself reached the pass (the damage procedure did not exit early: no veto, no step failure, the damage not prevented; an attack with no damage step reaches none).</summary>
+    public static bool SelfHitReached(SessionAttackResult? result) =>
+        result is { Disposition: not GameSessionDisposition.Rejected, Resolution: { Refusal: AttackRefusal.None, Outcome: AttackOutcome.CriticalMiss, Damage: { Recipient: DamageRecipient.Attacker } damage } } && result.Shots.Count == 0
+        && !result.Vetoed && result.StepFailure == GameSessionFailure.None && damage.Prevented == DamagePrevention.None;
 
     /// <summary>The weapon the strike of <paramref name="shot"/> asks for its own hit effect: the one registered at the shot, else the shooter's wielded weapon now.</summary>
     internal int? ShotWeapon(string shooter, SessionShot shot) => _shotWeapons.TryGetValue(shot.Id, out var atShot) ? atShot : WieldedPrototype(shooter);
@@ -3015,7 +3046,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             // ARC-DEV-292: the strike is the damage step (or the miss path) of the shot: the struck NPC's immediate pass, after its attack event.
             // ARC-RENDER-1990: the weapon asked is the shooter's wielded one as it stands at the strike (the original reads the projectile's field 0x50 set at the shot; an NPC's thrown item is not told apart here, issue 2013).
             HitEffect(struck, result, strikeWeapon);
-            if (VictimReached(result)) Struck(struck);
+            PassAfterHit(shooter, struck, result);
         }
         return result;
     }
@@ -3932,7 +3963,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             // ARC-DEV-292: the thrown item's hit on the struck critter is a damage step on it (the session applied it above).
             // ARC-RENDER-1990: the context's weapon is the thrown item (0x4B2210); ARC-RENDER-2013 (RH8): the weapon list is asked only for a weapon object (type 5).
             HitEffect(victim, attack, thrownWeapon);
-            if (VictimReached(attack)) Struck(victim);
+            PassAfterHit(id, victim, attack!);
         }
         // ARC-DEV-258: a thrown generic item (a grenade) flies as a projectile; without a viewer to fly it, it lands on the location at once.
         foreach (var shot in result.Shots)
@@ -3951,7 +3982,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
                     // ARC-COMBAT-1717 (PF1: no art, the hit resolves at once): a thrown weapon decided a hit strikes where the flight would have met it, then the item lands there.
                     if (_session.QueryNpcShot(shot) is { Hit: true, Target: not SessionNpcShotFacts.LocationTarget } decided) LandShot(id, shot, decided.Target == SessionNpcShotFacts.HeroTarget ? Pc : decided.Target);
                     // A decided miss that resolves at once gives the victim its miss-path pass, as an unflown throw's did (ARC-DEV-292).
-                    else if (attackedVictim is { } missed && _session.QueryNpcShot(shot) is not null) Struck(missed);
+                    else if (attackedVictim is { } missed && attack!.Resolution!.Outcome != AttackOutcome.CriticalMiss && _session.QueryNpcShot(shot) is not null) Struck(missed);
                     if (_session.LandThrownItem(_session.Version, shot, destination).Disposition == GameSessionDisposition.Rejected) { _session.EndShot(shot); outcome = "given up"; }
                     else outcome = "lands at once";
                 }

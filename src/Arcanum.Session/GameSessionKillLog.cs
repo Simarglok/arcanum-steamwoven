@@ -94,7 +94,17 @@ public sealed partial class GameSessionOwner
         var name = _reactions.Get(victim.Entity).MetBefore ? facts.Description : facts.UnknownDescription;
         // ARC-WORLD-5056 (ledger AQ9): the log reads the aptitude through the stat getter (0x4B0490) at the kill: under the victim's effect list and its sector's adjustment, not the build's fixed number.
         var aptitude = victim.EffectiveStat(CharacterStat.MagickTechAptitude, LifeState.Unharmed);
-        var recorded = RecordHeroKill(Version, Math.Max(0, name), victim.Level, facts.Alignment, aptitude);
+        // ARC-WORLD-5079 (AQ9, AP5): the level (17) and the alignment (19) are read through the getter too: the stored value under the effect list's changes, clamped.
+        // Four installed effect rules change the alignment, none the level (EffectRealDataTests); read at the kill only, and only for an NPC that has a list.
+        var level = victim.Level;
+        var alignment = facts.Alignment;
+        if ((_effects.Critters.ContainsKey(victim.Entity) || NpcEffectRules is not null) && QueryNpcEffects(victim.Target) is { Entries.Count: > 0 } list)
+        {
+            var definitions = list.Definitions.ToDictionary(rule => rule.Number);
+            level = NpcStoredStatUnder(ScriptStatLevel, level, list.Entries, definitions);
+            alignment = NpcStoredStatUnder(ScriptStatAlignment, alignment, list.Entries, definitions);
+        }
+        var recorded = RecordHeroKill(Version, Math.Max(0, name), level, alignment, aptitude);
         return recorded.Disposition == GameSessionDisposition.Rejected ? recorded.Failure : GameSessionFailure.None;
     }
 
