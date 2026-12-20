@@ -28,6 +28,11 @@ class PlantedShiftTests(unittest.TestCase):
         ok, lines = ic.self_test()
         self.assertTrue(ok, lines)
 
+    def test_window_origin_is_rounded_like_the_view(self) -> None:
+        # SteamwovenWindowZone.Body rounds half away from zero: y 98, 74, 52 (41 s = 98.4, 73.8, 52.48), x 320, 240, 0.
+        for size, want in (("2560x1440", (320, 98)), ("1920x1080", (240, 74)), ("1024x768", (0, 52))):
+            self.assertEqual(ic.window_origin(int(size.split("x")[0]), ic.SIZES[size]), want, size)
+
     def test_zero_shift_reads_zero(self) -> None:
         s = ic.SIZES["2560x1440"]
         base = ic.render_luma("schm_larrow", s, phase=(0.3, 0.6), sub=8)
