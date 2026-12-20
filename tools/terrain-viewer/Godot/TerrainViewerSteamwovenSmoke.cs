@@ -88,7 +88,11 @@ public partial class ViewerToolsApp
                 if (variant == "kit")
                 {
                     // ARC-UI-2461: the kit runtime on a synthetic kit, at the same sizes.
-                    await CaptureSteamwovenKitAsync(panel, window, frames, Require);
+                    // ARC-UI-4406: the diagnostic text of the automated run is hidden for the whole kit smoke, so no look capture shows it over the world or inside a window's lens; restored for the other stages.
+                    var hudWasShown = _hud?.Visible ?? false;
+                    if (_hud is not null) _hud.Visible = false;
+                    try { await CaptureSteamwovenKitAsync(panel, window, frames, Require); }
+                    finally { if (_hud is not null) _hud.Visible = hudWasShown; }
                     SteamwovenHud.Options = options;
                     continue;
                 }
