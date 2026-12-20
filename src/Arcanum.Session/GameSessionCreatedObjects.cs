@@ -206,7 +206,8 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // ARC-WORLD-2503: a critter's invulnerable items are taken out and dropped first (planned before anything changes, so a refusal destroys nothing).
         var drops = PlanCreatedCritterDrops([held], cell);
-        if (drops.Refusal != GameSessionFailure.None) return Reject(drops.Refusal);
+        // ARC-WORLD-2583 (DD14): the original has no refusal here, so a drop the budgets or the tile refuse is not laid down and the critter goes with its list.
+        if (drops.Refusal != GameSessionFailure.None) drops = ([], GameSessionFailure.None);
         // ARC-SCRIPT-2903 (IE3), ARC-SCRIPT-4627: a removal script of a dropped item that cannot run refuses before anything changes.
         var (linePlans, scriptFailure) = CreatedWalkAtLinePlans(drops.Drops, scripts);
         if (scriptFailure != GameSessionFailure.None) return Reject(scriptFailure);
@@ -233,7 +234,7 @@ public sealed partial class GameSessionOwner
         if (_inventory.Objects.CreatedObject(entity) is not { } held || _walkingHolders.Contains(entity)) return null;
         if (_revision >= long.MaxValue - 2) return GameSessionFailure.RevisionExhausted;
         var drops = PlanCreatedCritterDrops([held], cell);
-        if (drops.Refusal != GameSessionFailure.None) return drops.Refusal;
+        if (drops.Refusal != GameSessionFailure.None) drops = ([], GameSessionFailure.None); // ARC-WORLD-2583 (DD14): a refused drop is not a refusal of the destroy.
         return CreatedWalkAtLinePlans(drops.Drops, scripts).Failure is var failure and not GameSessionFailure.None ? failure : null;
     }
 
@@ -255,7 +256,8 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         // ARC-WORLD-2503: the critters' invulnerable items are dropped first, all planned before anything changes (the budgets count the whole list's drops).
         var drops = PlanCreatedCritterDrops(held, null);
-        if (drops.Refusal != GameSessionFailure.None) return Reject(drops.Refusal);
+        // ARC-WORLD-2583 (DD14): the original has no refusal here, so a drop the budgets or the tile refuse is not laid down and the critter goes with its list.
+        if (drops.Refusal != GameSessionFailure.None) drops = ([], GameSessionFailure.None);
         // ARC-SCRIPT-2903 (IE3), ARC-SCRIPT-4627: the same for all the dropped items.
         var (linePlans, scriptFailure) = CreatedWalkAtLinePlans(drops.Drops, scripts);
         if (scriptFailure != GameSessionFailure.None) return Reject(scriptFailure);

@@ -86,15 +86,18 @@ public sealed class CreatedCritterDestroyDropTests
     }
 
     [TestMethod]
-    public void ARefusedDropDestroysNothing()
+    public void ARefusedDropDoesNotKeepTheCritterAndTheItemsAreLostWithIt()
     {
+        // ARC-WORLD-2583 (DD14): the original has no refusal at this step, so a tile that cannot take the drop only loses the items.
         var (owner, critter) = WithGiven();
         using var _ = owner;
+        Assert.IsNull(owner.DestroyCreatedObjectRefusal(critter.Entity, new CellCoord(-1, -1)), "no refusal for the script run's check either");
         var result = owner.DestroyCreatedObject(owner.Version, critter.Entity, new CellCoord(-1, -1));
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.DropTileUnfit), (result.Disposition, result.Failure));
-        Assert.IsNotNull(owner.QueryCreatedObject(critter.Entity), "the critter stands");
-        Assert.IsFalse(owner.IsItemDestroyed("dull"));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
+        Assert.IsNull(owner.QueryCreatedObject(critter.Entity), "the critter is gone");
+        Assert.IsTrue(owner.IsItemDestroyed("dull") && owner.IsItemDestroyed("gem"));
         Assert.AreEqual(0, owner.QueryPlacedItems().Count);
+        Assert.AreEqual(0, owner.QueryItemDecays().Count);
     }
 
     [TestMethod]
