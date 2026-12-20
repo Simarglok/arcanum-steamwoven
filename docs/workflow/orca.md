@@ -151,7 +151,7 @@ orca orchestration worker-start --environment local --spec-file FILE \
 - A review passes the candidate branch as `--base-branch` and its name ends in
   `-review`; its agent and model are [below](#review-worker).
 - `MODEL` follows the [token rules](tasks.md#token-rules).
-- `--keep-open` leaves the chat open for the owner after the worker reports.
+- `--keep-open` (task workers only) leaves the chat open for the owner after the worker reports.
 - At most four workers at once; Godot runs and builds of all of them go through
   the one [launch queue](toolchain.md#launch-queue-arc-dev-033).
 - After the starts, end the turn: Orca wakes the coordinator. No polling, no
