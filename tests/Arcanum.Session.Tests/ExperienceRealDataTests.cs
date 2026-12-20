@@ -52,7 +52,8 @@ public sealed class ExperienceRealDataTests
         Assert.IsNotNull(rules);
         var alignments = ExperienceTables.ReadQuestAlignments(Table("rules/gamequest.mes"));
         Assert.AreEqual(ExperienceTableStatus.Read, alignments.Status);
-        Assert.IsTrue(alignments.Values!.Count(p => p.Value != 0) > 50 && alignments.Values!.Values.All(v => Math.Abs(v) <= 1000), "the installed quests carry alignment changes (SQ17)");
+        Assert.AreEqual((162, 98, 65, 33, -500, 500), (alignments.Values!.Count, alignments.Values.Count(p => p.Value != 0), alignments.Values.Count(p => p.Value > 0),
+            alignments.Values.Count(p => p.Value < 0), alignments.Values.Values.Min(), alignments.Values.Values.Max()), "the installed quests' alignment changes (SQ17)");
         Console.WriteLine(JsonSerializer.Serialize(new { quests = questLevels.Values.Count, alignmentQuests = alignments.Values!.Count(p => p.Value != 0), up = alignments.Values!.Count(p => p.Value > 0), down = alignments.Values!.Count(p => p.Value < 0), min = alignments.Values!.Values.Min(), max = alignments.Values!.Values.Max() }));
 
         using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf(), Experience = rules }).Owner!;

@@ -100,7 +100,7 @@ public static class ExperienceTables
     /// <summary>
     /// ARC-SCRIPT-2956: the alignment change of each quest 1000..1999 that <c>rules\gamequest.mes</c> lists: the second space-separated
     /// number of its entry (cell 1 of the quest's block, added to the PC's alignment when the quest is completed). An entry
-    /// with no second number gives 0 (the original reads a null token there, as for <see cref="ReadQuestLevels"/>); a second token that is not a number refuses the table.
+    /// with no second number gives 0 (the original crashes there, as for <see cref="ReadQuestLevels"/>); a second token that is not a number refuses the table.
     /// </summary>
     public static ExperienceTableRead ReadQuestAlignments(MesFile file)
     {
