@@ -172,5 +172,168 @@ class TidyTests(unittest.TestCase):
         self.assertTrue((self.wt / ".claude/settings.json").exists())  # main has none
 
 
+class TaskAndScratchTests(unittest.TestCase):
+    """ARC-DEV-5128: synthetic folders in a temporary directory only."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name).resolve()
+        self.main = self.base / "main"
+        self.main.mkdir()
+        git(self.main, "init", "-q", "-b", "main")
+        put(self.main / ".gitignore", "local/\n")
+        put(self.main / "a.txt")
+        git(self.main, "add", "-A")
+        git(self.main, "commit", "-q", "-m", "init")
+        self.wt = self.base / "wt"
+        git(self.main, "worktree", "add", "-q", "-b", "task", str(self.wt))
+        self.work = self.main / "local/steamwoven-ui/work"
+        self.archive = self.main / "local/steamwoven-ui/archive"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def task(self, name="T1", apply=False, strict=False, held=None):
+        return tidy.tidy_task(self.wt, name, apply, strict, set() if held is None else held)
+
+    def test_task_dry_run_then_apply(self):
+        put(self.work / "T1/log.txt", "x" * 1000)
+        code, lines = self.task()
+        self.assertEqual(code, 0)
+        self.assertIn("would remove", lines[0])
+        self.assertTrue((self.work / "T1").exists())
+        code, lines = self.task(apply=True)
+        self.assertIn("removed", lines[0])
+        self.assertIn("MB freed", lines[0])
+        self.assertFalse((self.work / "T1").exists())
+
+    def test_task_missing_is_fine(self):
+        self.assertEqual(self.task("nothing")[0], 0)
+
+    def test_task_refuses_keep_folders(self):
+        for name in ["backup-x", "masters", "baked-1"]:
+            put(self.work / "T1" / name / "f.txt")
+            code, lines = self.task(strict=True)
+            self.assertEqual(code, 1, name)
+            self.assertIn(name, "\n".join(lines))
+            code, _ = self.task(apply=True)
+            self.assertTrue((self.work / "T1" / name).exists())
+            shutil_rm(self.work / "T1" / name)
+
+    def test_task_refuses_images_without_archive(self):
+        put(self.work / "T1/cap1/a.png")
+        code, lines = self.task(strict=True)
+        self.assertEqual(code, 1)
+        self.assertIn("archive", lines[0])
+        self.assertEqual(self.task()[0], 0)  # without --strict only reported
+        self.task(apply=True)
+        self.assertTrue((self.work / "T1/cap1/a.png").exists())
+        put(self.archive / "T1/a.png")
+        self.assertEqual(self.task(strict=True)[0], 0)
+        self.task(apply=True)
+        self.assertFalse((self.work / "T1").exists())
+
+    def test_task_without_images_needs_no_archive(self):
+        put(self.work / "T1/log.txt")
+        self.task(apply=True)
+        self.assertFalse((self.work / "T1").exists())
+
+    def test_task_refuses_open_file(self):
+        put(self.work / "T1/log.txt")
+        held = {str(self.work / "T1/log.txt")}
+        code, lines = self.task(strict=True, held=held)
+        self.assertEqual(code, 1)
+        self.assertIn("open", lines[0])
+        self.task(apply=True, held=held)
+        self.assertTrue((self.work / "T1").exists())
+
+    def test_task_refuses_when_lsof_unknown(self):
+        put(self.work / "T1/log.txt")
+        code, _ = tidy.tidy_task(self.wt, "T1", True, True, None)
+        self.assertEqual(code, 1)
+        self.assertTrue((self.work / "T1").exists())
+
+    def test_task_refuses_bad_name_and_symlink(self):
+        self.assertEqual(self.task("../x")[0], 2)
+        put(self.base / "elsewhere/f.txt")
+        self.work.mkdir(parents=True)
+        (self.work / "T1").symlink_to(self.base / "elsewhere")
+        self.task(apply=True)
+        self.assertTrue((self.base / "elsewhere/f.txt").exists())
+
+    # scratch -------------------------------------------------------------------------------------------------------
+    def scratch(self, apply=False, held=None, now=None):
+        root = self.base / "claude-501"
+        return tidy.tidy_scratch(self.wt, apply, root, now, set() if held is None else held)
+
+    def make(self, name, age_hours=48):
+        f = self.base / "claude-501" / name / "s/scratchpad/f.txt"
+        put(f, "x" * 100)
+        import os, time
+        stamp = time.time() - age_hours * 3600
+        os.utime(f, (stamp, stamp))
+        return f.parents[2]
+
+    def test_scratch_name_rule(self):
+        self.assertEqual(tidy.scratch_name("/a/b c.d"), "-a-b-c-d")
+        self.assertEqual(tidy.scratch_name("/\u0420\u0430"), "-" * 3)
+        self.assertEqual(tidy.scratch_name("/\U0001F600"), "-" * 3)
+
+    def test_scratch_removes_orphan_keeps_live_and_session(self):
+        orphan = self.make("-gone-workspace")
+        live = self.make(tidy.scratch_name(str(self.wt)))
+        sub = self.make(tidy.scratch_name(str(self.wt)) + "-tools-local-dev")
+        main = self.make(tidy.scratch_name(str(self.main)))
+        code, lines = self.scratch()
+        self.assertEqual(code, 0)
+        self.assertTrue(orphan.exists())
+        self.assertIn("would remove 1 folders", lines[-1])
+        self.scratch(apply=True)
+        self.assertFalse(orphan.exists())
+        for kept in (live, sub, main):
+            self.assertTrue(kept.exists())
+
+    def test_scratch_non_ascii_workspace_matches(self):
+        ws = self.base / "\u0420\u0430\u0437\u0431\u043e\u0440-\u0431\u0430\u0433"
+        ws.mkdir()
+        mine = self.make(tidy.scratch_name(str(ws)))
+        gone = self.make(tidy.scratch_name(str(self.base / "\u0423\u0434\u0430\u043b\u0451\u043d")))
+        self.scratch(apply=True)
+        self.assertTrue(mine.exists())
+        self.assertFalse(gone.exists())
+
+    def test_scratch_skips_recent_and_open(self):
+        recent = self.make("-recent-gone", age_hours=1)
+        opened = self.make("-open-gone")
+        code, lines = self.scratch(apply=True, held={str(opened / "s/scratchpad/f.txt")})
+        self.assertTrue(recent.exists())
+        self.assertTrue(opened.exists())
+        text = "\n".join(lines)
+        self.assertIn("24 hours", text)
+        self.assertIn("is open", text)
+        self.assertIn("removed 0 folders", lines[-1])
+
+    def test_scratch_refuses_without_lsof_and_bad_root(self):
+        orphan = self.make("-gone")
+        code, _ = tidy.tidy_scratch(self.wt, True, self.base / "claude-501", None, None)
+        self.assertEqual(code, 1)
+        self.assertTrue(orphan.exists())
+        self.assertEqual(tidy.tidy_scratch(self.wt, True, self.base / "other", None, set())[0], 2)
+
+    def test_scratch_ignores_loose_files_and_symlinks(self):
+        put(self.base / "claude-501/loose.txt")
+        target = self.base / "outside"
+        put(target / "f.txt")
+        (self.base / "claude-501/-link").symlink_to(target)
+        self.scratch(apply=True)
+        self.assertTrue((target / "f.txt").exists())
+        self.assertTrue((self.base / "claude-501/loose.txt").exists())
+
+
+def shutil_rm(path):
+    import shutil
+    shutil.rmtree(path)
+
+
 if __name__ == "__main__":
     unittest.main()
