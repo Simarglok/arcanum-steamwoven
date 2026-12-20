@@ -615,6 +615,23 @@ public sealed class SessionItemSpellTests
         CollectionAssert.AreEqual(new[] { 170, 170, 170, 170 }, firings, "every step names the coat's spell");
     }
 
+    [TestMethod]
+    public void A_paid_sale_of_a_pack_item_with_spells_runs_the_removal_and_the_merchants_steps_without_an_unwear()
+    {
+        var record = Use(170, 0x4, Pickup | Drop | Wear | Unwear);
+        var owner = CreateWith(HalfElf());
+        using var _ = owner;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(SessionFixtures.Exterior, InventoryStateTests.Seed()).Failure);
+        var caster = new SessionSpellCaster(owner, n => n == 170 ? record : null, new Map(owner), new Events(),
+            id => id == Coat ? new SessionItemSpells(Coat, owner.QueryNpcWorn("merchant")?.Worn.Any(w => w.Item == Coat) == true ? "merchant" : SessionSpellCaster.Hero, 7, [170, 10000, 10000, 10000, 10000], -1, 10) : null);
+        var triggers = new SessionItemTriggers(caster, new NoCombat());
+        var gold = owner.QueryGold();
+        var sold = owner.BarterSellWorn(owner.Version, "merchant", Coat, EquipmentSlot.Armor, Offer(), 5, default, Accept, triggers: triggers);
+        Assert.AreEqual(GameSessionDisposition.Changed, sold.Disposition, $"{sold.Failure}");
+        Assert.AreEqual(gold + 5, owner.QueryGold(), "the price is paid");
+        Assert.AreEqual(3, sold.ItemSpells.Count, "remove, pickup and wear: a pack item has no unwear");
+    }
+
     // ---- ARC-MAGIC-022: pickup and drop through the session's inventory moves (IU9, IU10) ----
 
     [TestMethod]

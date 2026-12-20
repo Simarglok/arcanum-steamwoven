@@ -401,8 +401,9 @@ public sealed partial class GameSessionOwner
         var points = EquipmentDomain.MovePoints(wearable.ScriptPoints);
         if (points.Count > 0 && (scripts is null || npcWearer is null)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // ARC-UI-2570 (IW35, IT8): an item with item spells is worn by the merchant through the item trigger host (the hero's unwear and remove steps, the merchant's pickup and wear); without a host that knows it the sale is refused.
-        if (wearable.HasItemSpells && triggers?.Supports(item) != true) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         var heroWorn = _equipment.SlotOf(item) is not null;
+        var heroMarked = _equipment.SlotOf(item) is { } markedSlot && _equipment.Worn[markedSlot].ItemSpells;
+        if ((wearable.HasItemSpells || heroMarked) && triggers?.Supports(item) != true) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         var spelled = triggers is not null && (wearable.HasItemSpells || HasItemRuns(item));
         if (QueryHolderItems(npc) is not { } listed) return RejectItem(GameSessionFailure.UnknownHolder);
         var record = new SortedDictionary<EquipmentSlot, string>();
@@ -427,13 +428,15 @@ public sealed partial class GameSessionOwner
             { if (had) _inventory.NpcWorn[npc] = before!; else _inventory.NpcWorn.Remove(npc); if (!hadBodyArt) _inventory.NpcBodyArt.Remove(npc); }
             throw;
         }
-        if (spelled && result.Disposition == GameSessionDisposition.Changed && result.DeclinedBy is null)
+        // A payment that failed after the move leaves the item on the slot and its spell steps still run (the move happened).
+        var onMerchant = _inventory.NpcOf(item) == npc;
+        if (spelled && (onMerchant || result.Disposition == GameSessionDisposition.Changed && result.DeclinedBy is null))
         {
             // ARC-UI-2570 (0x467CB0, 0x4CC130 on the hero's side; 0x4CBAA0 and the wield hook's 0x4CB7D0 on the merchant's, IT8): the spell steps follow the move and the scripts, the hero's first. The merchant's steps run only while it still holds the item.
             var steps = new List<SessionItemTriggerResult>();
             if (heroWorn) steps.Add(triggers!.Unwear(item, SessionEventKinds.PlayerEntity));
             steps.Add(triggers!.Remove(item, SessionSpellCaster.Hero));
-            if (_inventory.NpcOf(item) == npc)
+            if (onMerchant)
             {
                 steps.Add(triggers.Fire(ItemSpellTriggerRules.Pickup, item, npc));
                 steps.Add(triggers.Fire(ItemSpellTriggerRules.Wear, item, npc));
