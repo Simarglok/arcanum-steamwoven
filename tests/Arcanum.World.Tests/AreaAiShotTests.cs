@@ -312,6 +312,25 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(0, session.QueryShotsInFlight().Count);
     }
 
+    // ARC-COMBAT-4970 (ledger BP3): a critical miss strikes the attacker, so the critter that stops the line of fire gets no immediate pass; an ordinary hit or miss through it still does.
+    [TestMethod]
+    public void A_critical_miss_through_a_blocker_gives_the_blocker_no_pass()
+    {
+        var (_, host, npc, _) = Open(null, bystander: true);
+        var (critical, passes, selfPasses) = (0, 0, 0);
+        for (var attempt = 0; attempt < 800 && (critical < 2 || passes == 0); attempt++)
+        {
+            var before = host.TraceOf(Entity(3))?.Struck;
+            host.Hit(npc, AiSchedulerRules.Pc);
+            var result = host.DrainNotices().LastOrDefault(n => n.Kind == AreaAiNoticeKind.Hit)?.Result;
+            var outcome = result?.Resolution?.Outcome;
+            if (outcome == AttackOutcome.CriticalMiss) { critical++; if (AreaAiHost.SelfHitReached(result)) { selfPasses++; Assert.IsNotNull(host.TraceOf(npc)?.Struck, "the self-hit reached the shooter's own pass"); } Assert.AreEqual(before, host.TraceOf(Entity(3))?.Struck, "a critical miss struck the shooter: the blocker got no pass"); }
+            else if (outcome is not null && host.TraceOf(Entity(3))?.Struck is not null) passes++;
+        }
+        Assert.IsTrue(critical > 0, "some roll turned on the shooter: " + host.TraceOf(npc)?.Hit);
+        Assert.IsTrue(passes > 0, "an ordinary hit or miss through the blocker still passes to it");
+    }
+
     [TestMethod]
     public void A_critter_in_the_line_of_fire_is_struck_instead_of_the_target()
     {

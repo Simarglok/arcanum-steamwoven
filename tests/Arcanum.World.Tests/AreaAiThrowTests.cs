@@ -416,6 +416,25 @@ public sealed class AreaAiThrowTests
         Assert.AreEqual(1, session.QueryShotsInFlight().Count, "the grenade still flies");
     }
 
+    // ARC-COMBAT-4970 (ledger BP3): a critical miss strikes the thrower, so the critter the throw was aimed at (the line's blocker) gets no immediate pass, as an ordinary miss's victim does.
+    [TestMethod]
+    public void A_critical_miss_of_a_thrown_dagger_gives_the_blocking_victim_no_pass_and_an_ordinary_miss_does()
+    {
+        var withPass = 0;
+        var critical = 0;
+        for (ulong seed = 1; seed <= 600 && critical < 3; seed++)
+        {
+            var scene = Open(launch: (_, _, _, _) => false, seed: seed, weight: ThrowRules.MaxWeight, victim: true);
+            Assert.IsTrue(scene.Host.ThrowItem(scene.Npc, scene.Item, HeroCell), scene.Host.TraceOf(scene.Npc)?.Throw);
+            var outcome = scene.Host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw).Throw!.Attack?.Resolution?.Outcome;
+            var passed = scene.Host.TraceOf(Entity(3))?.Struck is not null;
+            if (outcome == AttackOutcome.CriticalMiss) { critical++; Assert.IsFalse(passed, $"seed {seed}: a critical miss strikes the thrower, not the blocking victim"); }
+            else if (outcome == AttackOutcome.Miss && passed) withPass++;
+        }
+        Assert.IsTrue(critical > 0, "some seed gave a critical miss");
+        Assert.IsTrue(withPass > 0, "an ordinary miss still gives the victim its pass");
+    }
+
     [TestMethod]
     public void A_thrown_dagger_that_misses_flies_free_to_the_scatter_tile()
     {
