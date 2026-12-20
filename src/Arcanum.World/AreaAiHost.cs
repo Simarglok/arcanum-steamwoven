@@ -2939,7 +2939,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// ARC-COMBAT-4970 (ledger BP3): the immediate pass after an NPC's attack. A critical miss makes the attacker the struck object (its weapon damage falls on itself), so neither the aimed target nor a line-of-fire
     /// blocker is struck and the pass (it reads only the NPC's own state) goes to the attacker, when its own damage step was not refused (script veto, failure, prevention) and it lives (<see cref="Struck"/>); any other outcome gives it to the victim.
     /// </summary>
-    private void PassAfterHit(string attacker, string victim, SessionAttackResult result)
+    internal void PassAfterHit(string attacker, string victim, SessionAttackResult result)
     {
         if (result.Resolution?.Outcome == AttackOutcome.CriticalMiss)
         {

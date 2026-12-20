@@ -331,29 +331,37 @@ public sealed class AreaAiShotTests
         Assert.IsTrue(passes > 0, "an ordinary hit or miss through the blocker still passes to it");
     }
 
-    // ARC-COMBAT-4970 (F1 of the review): the same through the real goal step (AttemptAttack node 2 inside StepGoal): the shooter's own pass is deferred to the step's end, runs once, and leaves the slot empty.
+    // ARC-COMBAT-4970 (F1 of the review): the pass a critical miss owes the shooter, asked while its goal step is running (from the launch callback of the real step, AttemptAttack node 2 inside StepGoal), is deferred to the
+    // step's end, runs once however often it is asked, and leaves the slot empty. The result is synthetic: the session's ranged critical miss has no damage step (ARC-COMBAT-2979), a melee one is not reachable in this fixture.
     [TestMethod]
-    public void A_critical_miss_inside_a_goal_step_defers_the_shooters_pass_to_the_steps_end_and_runs_it_once()
+    public void A_pass_owed_to_the_shooter_inside_its_goal_step_waits_for_the_steps_end_and_runs_once()
     {
-        var (session, host, npc, _) = Open(null, bowToHit: -90); // a to-hit so low that the rolls miss and turn on the shooter often
-        var (critical, ordinary, ran) = (0, 0, 0);
-        for (var frame = 0; frame < 6000 && (critical < 3 || ordinary == 0); frame++)
+        AreaAiHost? host = null;
+        string npcId = "";
+        var asked = 0;
+        var (inside, slotInside) = (-1, (string?)null);
+        var self = new AttackDamage(DamageRecipient.Attacker, DamageByType.Zero, DamageByType.Zero, 0, 0, 0, default, false, CriticalHitEffects.None, CriticalMissEffects.None, false, DamagePrevention.None);
+        var resolution = new AttackResolution(AttackRefusal.None, AttackOutcome.CriticalMiss, AttackMissCause.None, HitLocation.Torso, false, false, null, null, null, FateUse.None, true, self, []);
+        var critical = new SessionAttackResult(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, default!);
+        var scene = Open((who, _, _, _, _) =>
         {
-            session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = -200 }); // the hero stays the target
-            if (frame % 4 == 0) host.PerformAttack(npc, AiSchedulerRules.Pc);
-            var passesBefore = host.PassesRun;
-            host.Frames().AdvanceHost(50);
-            var hits = host.DrainNotices().Where(n => n.Kind == AreaAiNoticeKind.Hit && n.Result is not null).Select(n => n.Result!).ToList();
-            Assert.IsNull(host.PendingSelfPass, "the slot is empty once the step is over");
-            if (hits.Count == 0) continue;
-            var owed = hits.Count(r => r.Resolution?.Outcome == AttackOutcome.CriticalMiss && AreaAiHost.SelfHitReached(r));
-            if (hits.Any(r => r.Resolution?.Outcome == AttackOutcome.CriticalMiss)) critical++; else ordinary++;
-            // The only pass this attacker can owe in a frame is its own (the target is the hero, who gets none): one per step however many hits the frame held, at the step's end.
-            if (owed > 0) ran++;
-            Assert.AreEqual(owed > 0 ? 1 : 0, host.PassesRun - passesBefore, "the shooter's own pass runs once after the step that rolled a critical miss, and only then");
-        }
-        Assert.IsTrue(ran > 0, "a critical miss reached the shooter's own pass at least once");
-        Assert.IsTrue(critical > 0, $"some step rolled a critical miss: ordinary={ordinary} hit={host.TraceOf(npc)?.Hit} step={host.TraceOf(npc)?.Step}");
+            if (asked++ > 0) return true;
+            var before = host!.PassesRun;
+            host.PassAfterHit(who, AiSchedulerRules.Pc, critical);
+            host.PassAfterHit(who, AiSchedulerRules.Pc, critical); // a second attack of the same tick does not double it
+            (inside, slotInside) = (host.PassesRun - before, host.PendingSelfPass);
+            return true;
+        });
+        (host, npcId) = (scene.Host, scene.Npc);
+        for (var attempt = 0; attempt < 60 && asked == 0; attempt++) { host.PerformAttack(npcId, AiSchedulerRules.Pc); Run(host, npcId); }
+        Assert.IsTrue(asked > 0, host.TraceOf(npcId)?.Hit);
+        Assert.AreEqual((0, npcId), (inside, slotInside), "inside the step the pass waits in the slot and none ran");
+        Assert.IsNull(host.PendingSelfPass, "the slot is empty after the step");
+        Assert.AreEqual(1, host.PassesRun, "the pass ran once, after the step, though it was asked twice");
+        // Outside any step the same ask runs at once and leaves no slot.
+        host.PassAfterHit(npcId, AiSchedulerRules.Pc, critical);
+        Assert.IsNull(host.PendingSelfPass);
+        Assert.AreEqual(2, host.PassesRun);
     }
 
     [TestMethod]
