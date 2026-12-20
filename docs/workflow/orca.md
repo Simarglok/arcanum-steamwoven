@@ -127,6 +127,9 @@ worker's coordinator and waits for the review's report before sending its own. A
 re-review after fixes goes to the same review worker with `orchestration send`,
 unless the [review worker](#review-worker) rule moves it to a new one.
 
+Coordinator only (a task worker never runs `run-create` or `run-use`, see the
+[review worker](#review-worker)):
+
 ```text
 git fetch origin main
 orca orchestration run-create --environment local --objective "..." --json
@@ -135,7 +138,7 @@ orca orchestration worker-start --environment local --spec-file FILE \
   --base-branch origin/main --agent claude --model MODEL --keep-open --json
 ```
 
-- `run-create` once per coordinator session; a restarted coordinator takes its
+- `run-create` is for the coordinator only, once per coordinator session; a restarted coordinator takes its
   Run back instead ([after a coordinator restart](#after-a-coordinator-restart)).
 - Check the usage limits before `worker-start`:
 
@@ -174,6 +177,15 @@ Run the usage check above before every start and before sending a re-review to a
 Codex worker; when the answer is by then Sonnet, release the Codex worker
 (`orca orchestration worker-release --dispatch ID`) and start a new Sonnet worker
 for the re-review.
+
+**A task worker starting its review worker never runs `orca orchestration
+run-create` or `run-use`.** Its review then joins the coordinator's Run, where
+the coordinator's sweep (Cleanup, Release) finds and releases it. A review
+started after its own `run-create` lives in a separate Run that nobody sweeps
+(ARC-DEV-5110: lane-a-2633 and lane-e-2184 did it, their reviews stayed
+`succeeded/retained` after their workspaces were removed). After the usage
+check, start it directly with `worker-start` (model options above; Codex example
+below), with no `run-create` or `run-use` before it:
 
 ```text
 orca orchestration worker-start --environment local --spec-file FILE \
@@ -549,6 +561,14 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   unreleased review
   worker outlives its removed parent and then stays forever (cause
   `bot-work-active`; ARC-DEV-5019 found about 30 such workspaces).
+- **Review without a parent is usually transient** (ARC-DEV-5110): the hourly
+  cleanup removes a merged task workspace while its review is still recently
+  active or released later, so for up to an hour the review shows at the top
+  level of the sidebar; the next hourly run removes it. Expected, no action. A
+  review that stays longer sits in a separate Run (its task worker ran
+  `run-create`): the coordinator lists `orca orchestration run-list` entries
+  whose objective ends in "review", then `orca orchestration worker-list --run ID
+  --terminal-state retained` and releases the settled ones.
 - **No bytecode** (ARC-DEV-5019): `./arcanum` sets `sys.dont_write_bytecode`, so a
   command run after `tidy --apply` leaves no `__pycache__` to keep the workspace.
 - **Review worker tidy** (ARC-DEV-4562): a review worker that built or ran
