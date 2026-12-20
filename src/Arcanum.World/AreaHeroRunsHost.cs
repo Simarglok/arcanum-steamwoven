@@ -861,6 +861,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         _restartAfterStep = stepped.End is not (GoalStepperEnd.NodeLimit or GoalStepperEnd.Overflow or GoalStepperEnd.UnknownGoal);
         if (stepped.Answer.NextDelayMs is null && stepped.End is not GoalStepperEnd.Finished) RouteEnds++;
         if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null) LastAttackEnd = $"{stepped.End} {stepped.Step?.Reason}";
+        // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at its next step; the viewer's status line gets the reason as the attack goal's own refusals give it.
+        if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.NoWalkStep && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, AiExecutorReason.NoWalkStep);
         // ARC-COMBAT-2736: a Shift use, loot or pickup out of reach ends silently in the original; the status line of the viewer must not keep saying the goal started.
         if ((IsHeroUse(run) || IsHeroPickup(run)) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.NoWalkStep && run.Bottom.Target is { } clicked) _viewer.HeroClickNoWalkEnds(run.Bottom.Goal, clicked);
         return stepped.Answer;

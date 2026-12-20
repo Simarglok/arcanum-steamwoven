@@ -236,6 +236,16 @@ public sealed class HeroWalkGoalsTests
     }
 
     [TestMethod]
+    public void NoWalkFlagOnAHeldHeroEndsTheRunAtOnceInsteadOfWaiting()
+    {
+        // ARC-COMBAT-2633 (0x42E9B0, one reader): run flag 0x100 is tested before the held test.
+        var w = new World { Facing = 5, Held = true };
+        var steps = Drive(Run(new(14, 10)) with { Flags = GoalRunFlags.NoWalk }, w);
+        Assert.AreEqual(AiExecutorReason.NoWalkStep, steps[^1].Step.Reason);
+        Assert.AreEqual(AiRunEnd.EndStep, steps[^1].Step.End);
+    }
+
+    [TestMethod]
     public void ARefusedStepEndsTheRunAndAHeroLeftBehindEndsItAtTheNextStep()
     {
         var w = new World { Facing = 5, RefuseStep = true };
