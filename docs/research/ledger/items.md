@@ -473,10 +473,12 @@ gate 0x4A8570 and the callers of 0x465AE0.
 
 Question: when the body-armour art 0x465AE0 refuses the worn item's armour part (BA2), what does the critter show: what the removal
 before it wrote, or an earlier hook's art? Read on 2026-12-20 by this task alone (one reading, F1) from the exports of the same
-executable, 19 functions: the insert 0x466640 and its callers (wear 0x464AE0, best-items 0x4654F0 and its per-slot 0x465170, the
-generator 0x463E20, the inventory window's drop 0x573850 with 0x575200, 0x575360, 0x575770, 0x575930, the transfers 0x461810,
-0x461CA0, 0x4617F0, 0x5761D0, the same-holder move 0x465760, the starting kit 0x460FF0, 0x42B440, 0x466EF0), the take-off 0x464C50
-and 0x464C80, and the destroy 0x43CCA0 over 0x466E00. No oracle run.
+executable: the insert 0x466640 and its callers (wear 0x464AE0, the best-items per-slot wield 0x465170, the inventory
+window's drop 0x573850 with 0x575200, 0x575360, 0x575770, 0x575930, its cursor move 0x5788C0 and that move's callers 0x579770,
+0x579B60 and 0x573740, the transfers 0x461810, 0x461CA0, 0x4617F0, 0x5761D0, the same-holder move 0x465760, the multiplayer replays
+0x466C40 and 0x49D690, the starting kit 0x460FF0, 0x42B440, 0x466EF0), the best-items wield 0x4654F0 and the generator 0x463E20,
+which reaches the insert only through it (0x4654F0, 0x465170, 0x464AE0), the take-off 0x464C50 and 0x464C80, and the destroy
+0x43CCA0 over 0x466E00. No oracle run.
 
 | ID | Function (address) | Original 1.0.7.4 | Verdict |
 | --- | --- | --- | --- |
