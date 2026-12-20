@@ -31,10 +31,10 @@ public static class AreaGameBarRules
     public static bool BarsOn(bool sessionOnMap, bool hiddenByPlayer, bool automated, bool askedBySmoke) =>
         sessionOnMap && !hiddenByPlayer && (!automated || askedBySmoke);
 
-    /// <summary>ARC-UI-2576: the bars are shown: not under the main menu, the save list or the palette; outside the Steamwoven layout not
-    /// under barter, the identify and repair windows or a reading either.</summary>
-    public static bool Shown(bool barsOn, AreaBarSurfaces surfaces, bool steamwovenLayout) => barsOn && !surfaces.MainMenu && !surfaces.SaveList
-        && !surfaces.Palette && (steamwovenLayout || !surfaces.Barter && !surfaces.ItemService && !surfaces.Reading);
+    /// <summary>ARC-UI-3344: the bars are shown: not under the main menu, the save list or the palette. The barter, identify and repair
+    /// windows and a reading keep them in both looks: those windows cover only the view between the strips and their
+    /// enter code shows the bar (ledger IB20).</summary>
+    public static bool Shown(bool barsOn, AreaBarSurfaces surfaces) => barsOn && !surfaces.MainMenu && !surfaces.SaveList && !surfaces.Palette;
 
     /// <summary>A window button: closes its window when it is open; otherwise opens it over the others, unless the dialog (its modal hook
     /// swallows the buttons) or a panel outside the stack owns the input, or the opener refuses for the hero.</summary>
