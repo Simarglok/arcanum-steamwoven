@@ -184,6 +184,46 @@ public sealed class AreaBarterTests
         Assert.AreEqual("chest-axe", barter.View().Wares.Single().Entity, "the container's list is untouched");
     }
 
+    // ARC-WORLD-5059 (0x573590): the window also closes when its shown object, the substitute container, is removed (a script's destroy or a break that destroyed it).
+    [TestMethod]
+    public void The_barter_closes_on_the_removal_of_its_shown_substitute_container()
+    {
+        AreaBarter WithChest(GameSessionOwner session, string container = "chest")
+        {
+            var data = Data();
+            return new AreaBarter(session, new AreaInventoryHost([]), data,
+                new AreaBarterMerchant("merchant", "Smith", 100, false, false, data.BuyList(1), false) { Container = container, ContainerBuyList = data.BuyList(1) },
+                () => 50, _ => true, (entity, _) => entity);
+        }
+        using var scripted = Session(chest: true);
+        var shown = WithChest(scripted);
+        Assert.IsFalse(shown.ShownRemoved(1), "a whole container stays");
+        Assert.AreEqual(GameSessionDisposition.Changed, scripted.ApplyChanges(scripted.Version, null,
+            [new(new SessionMapId(1), MapChangeKey.ForEntity("chest", AreaUseScriptHost.DestroyedProperty), 1)]).Disposition);
+        Assert.IsTrue(shown.ContainerRemoved(1), "a script destroyed the container");
+        Assert.IsFalse(shown.MerchantRemoved(1), "the merchant is still there");
+        Assert.IsTrue(shown.ShownRemoved(1));
+
+        using var broken = Session(chest: true);
+        var spilled = WithChest(broken);
+        Assert.AreEqual(GameSessionDisposition.Changed, broken.ApplyChanges(broken.Version, null,
+            [new(new SessionMapId(1), MapChangeKey.ForEntity("chest", GameSessionOwner.ObjectConditionProperty), (long)SessionObjectCondition.Destroyed)]).Disposition);
+        Assert.IsTrue(spilled.ContainerRemoved(1), "a break destroyed or spilled the container");
+
+        using var busted = Session(chest: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, busted.ApplyChanges(busted.Version, null,
+            [new(new SessionMapId(1), MapChangeKey.ForEntity("chest", GameSessionOwner.ObjectConditionProperty), (long)SessionObjectCondition.Busted)]).Disposition);
+        Assert.IsFalse(WithChest(busted).ContainerRemoved(1), "a busted container is still there");
+
+        using var plain = Session();
+        var own = Barter(plain, Data(), []);
+        Assert.IsFalse(own.ContainerRemoved(1), "a merchant with no substitute container has nothing to test");
+        Assert.IsFalse(own.ShownRemoved(1));
+        Assert.AreEqual(GameSessionDisposition.Changed, plain.ApplyChanges(plain.Version, null,
+            [new(new SessionMapId(1), MapChangeKey.ForEntity("chest", AreaUseScriptHost.DestroyedProperty), 1)]).Disposition);
+        Assert.IsFalse(own.ShownRemoved(1), "another object's removal closes nothing");
+    }
+
     [TestMethod]
     public void A_followers_worn_item_is_taken_for_nothing_and_leaves_its_slot()
     {
@@ -428,7 +468,7 @@ public sealed class AreaBarterTests
         Assert.AreEqual(570, barter.View().Wares.Single().Quote.Price, "not identified: the chain reaches the PC");
     }
 
-    // ARC-WORLD-4184: the open barter closes on the removal of the merchant's object, not on distance, death or combat (the substitute container's removal is #5059).
+    // ARC-WORLD-4184: the open barter closes on the removal of the merchant's object, not on distance, death or combat (the substitute container's is tested by ContainerRemoved).
     [TestMethod]
     public void The_barter_closes_on_the_removal_of_its_merchant_only()
     {
