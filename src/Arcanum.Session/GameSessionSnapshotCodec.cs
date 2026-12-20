@@ -2214,8 +2214,8 @@ public static partial class GameSessionSnapshotCodec
             scriptSlots[i] = new(entity, point, Int(row["script"], path + ".script", 0, Arcanum.Data.Scripts.ScrCatalogue.MaxScriptNumber),
                 UInt(row["localFlags"], path + ".localFlags"), UInt(row["counters"], path + ".counters"));
         }
-        // ARC-WORLD-085: the weight rows by entity in strictly ascending ordinal order, at most one an object the inventory can hold.
-        var weightRows = Array(f["weights"], p + ".weights", GameSessionLimits.PolicyMaxPcItems + GameSessionLimits.PolicyMaxNpcItems);
+        // ARC-WORLD-085: the weight rows by entity in strictly ascending ordinal order, at most one an object the inventory can hold: the hero's, an NPC's and (ARC-SCRIPT-4047) a created ground item (a weighted one has a row too).
+        var weightRows = Array(f["weights"], p + ".weights", GameSessionLimits.PolicyMaxPcItems + GameSessionLimits.PolicyMaxNpcItems + GameSessionLimits.PolicyMaxCreatedItems);
         var weights = new SessionItemWeightRecord[weightRows.Length];
         string? lastWeight = null;
         for (var i = 0; i < weightRows.Length; i++)
