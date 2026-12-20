@@ -314,7 +314,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 if (npcAtHero.Alive != heroCast.Alive || npcAtHero.Maintained != heroCast.Maintained) differences.Add($"after the cast alive npc={npcAtHero.Alive} hero={heroCast.Alive}, maintained npc={npcAtHero.Maintained} hero={heroCast.Maintained}");
             }
             // ARC-MAGIC-2675 (ledger AP6): a Summon pair's hero cast is comparable: it casts at an empty tile and meets the spell's willpower minimum, so its run is not freed at the re-check or the BEGIN stage with nothing done.
-            if (lists.Contains("Summon", StringComparison.Ordinal) && npcAtHero.Started) Require(heroCast.Started && heroComponents, $"the hero's cast of Summon spell {spell} does something: {Show(heroCast)} ({heroCastWhy})");
+            if (lists.Contains("Summon", StringComparison.Ordinal)) Require(npcAtHero.Started && heroCast.Started && heroComponents, $"the hero's cast of Summon spell {spell} does something: {Show(heroCast)} ({heroCastWhy})");
             ran++;
             if (differences.Count > 0) { differs++; differing.Add(spell); }
             Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} npc: {Show(npc)}" + (ReferenceEquals(npc, npcAtHero) ? "" : " | npc at the hero: " + Show(npcAtHero))
