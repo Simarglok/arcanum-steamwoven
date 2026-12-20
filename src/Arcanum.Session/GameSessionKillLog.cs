@@ -7,7 +7,7 @@ namespace Arcanum.Session;
 /// <summary>
 /// ARC-UI-097 (ledger LB21): what the PC's kill and injury log reads of an NPC: its description number (<c>OBJ_F_DESCRIPTION</c>, the name the PC
 /// knows once the NPC has met it), its not-yet-met description number (<c>OBJ_F_CRITTER_DESCRIPTION_UNKNOWN</c>), its alignment (stat 0x13, the
-/// stored one clamped to the stat's range; its effects are not read). The aptitude (stat 0x10) is not kept here: the log reads it through the stat getter at the kill (ARC-WORLD-5056).
+/// stored one clamped to the stat's range, as built; the kill reads the level and alignment again under a script's write and the effect list, ARC-WORLD-5083). The aptitude (stat 0x10) is not kept here: the log reads it through the stat getter at the kill (ARC-WORLD-5056).
 /// </summary>
 public readonly record struct SessionKillFacts(int Description, int UnknownDescription, int Alignment);
 
@@ -96,8 +96,10 @@ public sealed partial class GameSessionOwner
         var aptitude = victim.EffectiveStat(CharacterStat.MagickTechAptitude, LifeState.Unharmed);
         // ARC-WORLD-5079 (AQ9, AP5): the level (17) and the alignment (19) are read through the getter too: the stored value under the effect list's changes, clamped.
         // Four installed effect rules change the alignment, none the level (EffectRealDataTests); read at the kill only, and only for an NPC that has a list.
-        var level = victim.Level;
-        var alignment = facts.Alignment;
+        // ARC-WORLD-5083: the getter's base is the stored field, so a script's write of the stat (WriteCritterStat) stands under the effects, not the build's number; one set lookup when nothing is written.
+        // A follower with an advancement record keeps its level on the sheet (NpcStatsOverSheet, ledger RM3c): victim.Level stands for it.
+        var level = QueryNpcAdvancement(victim.Entity) is null ? WrittenCritterStat(victim.Entity, ScriptStatLevel, victim.Level) : victim.Level;
+        var alignment = WrittenCritterStat(victim.Entity, ScriptStatAlignment, facts.Alignment);
         if ((_effects.Critters.ContainsKey(victim.Entity) || NpcEffectRules is not null) && QueryNpcEffects(victim.Target) is { Entries.Count: > 0 } list)
         {
             var definitions = list.Definitions.ToDictionary(rule => rule.Number);
@@ -107,6 +109,10 @@ public sealed partial class GameSessionOwner
         var recorded = RecordHeroKill(Version, Math.Max(0, name), level, alignment, aptitude);
         return recorded.Disposition == GameSessionDisposition.Rejected ? recorded.Failure : GameSessionFailure.None;
     }
+
+    // The stored base stat a script wrote into the NPC, else <paramref name="built"/>: clamped as the getter does (one set lookup when nothing is written).
+    private int WrittenCritterStat(string entity, int stat, int built) =>
+        QueryCritterIndexedWrites(entity).Stats.TryGetValue(stat, out var written) ? ClampStoredScriptStat(stat, written, []) : built;
 
     /// <summary>
     /// ARC-UI-097: the injury records a hit left on the hero (the damage function 0x4B4390 calls 0x4F5690 for each, in this order): a scar every
