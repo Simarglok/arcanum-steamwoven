@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -217,5 +218,66 @@ public sealed class AreaHdTextTests
         Assert.IsTrue(AreaHdText.IsTargetArt(0, "art/Flare12Font.art"));
         Assert.IsFalse(AreaHdText.IsTargetArt(230, "flare14font.art"));
         Assert.IsFalse(AreaHdText.IsTargetArt(27, null));
+    }
+
+    [TestMethod]
+    public void ACentredReadingLineIsCentredByItsDrawnHdWidth()
+    {
+        var frames = Frames();
+        AreaHdText.Mark(frames);
+        var rect = new AreaReadingRect(10, 0, 100, 60);
+        var original = AreaReadingFlow.Draw(new AreaArtFont(frames, allowHd: false), 1, "abcd", rect, true).Single();
+        // The original's four glyphs end at 15 + 6 = 21 (break width 20): (100 - 20) / 2.
+        Assert.AreEqual(10 + 40, original.X);
+        With(new FakeSource(), () =>
+        {
+            // The HD pen is 4.5 pixels a glyph: the line draws 18 pixels wide, so it starts at (100 - 18) / 2, not at the original's 40.
+            var hd = AreaReadingFlow.Draw(new AreaArtFont(frames), 1, "abcd", rect, true).Single();
+            Assert.AreEqual(10 + 41, hd.X);
+            Assert.AreEqual(10, AreaReadingFlow.Draw(new AreaArtFont(frames), 1, "abcd", rect, false).Single().X);
+        });
+    }
+
+    [TestMethod]
+    public void ASqueezedCentredLineIsCentredByTheSqueezedWidth()
+    {
+        var frames = Frames();
+        AreaHdText.Mark(frames);
+        With(new SourceWider(), () =>
+        {
+            var rect = new AreaReadingRect(0, 0, 60, 30);
+            var line = AreaReadingFlow.Draw(new AreaArtFont(frames), 1, new string('x', 11), rect, true).Single();
+            var last = line.Glyphs[^1];
+            var pen = (last.X * AreaArtGlyph.Fine + last.Glyph.Sub + last.Glyph.AdvanceU) / AreaArtGlyph.Fine;
+            Assert.AreEqual((60 - pen) / 2, line.X);
+        });
+    }
+
+    [TestMethod]
+    public void TheBubbleAndMessageRolesRunThroughTheCodeTheirWindowsUse()
+    {
+        var frames = Frames();
+        AreaHdText.Mark(frames);
+        With(new FakeSource(), () =>
+        {
+            var (original, hd) = (new AreaArtFont(frames, allowHd: false), new AreaArtFont(frames));
+            var text = string.Join(' ', Enumerable.Repeat("abcdefgh", 12));
+            // A bubble: the layout's own lines (the original's break), each as a line laid out in the box.
+            var bubble = TextBubbleRules.Layout(text, 15, line => hd.Measure(line, true).Width);
+            var viaCheck = AreaHdTextCheck.BubbleLayout(15)(hd, text);
+            CollectionAssert.AreEqual(bubble.Lines.Select(line => hd.Layout(line.Text, TextBubbleRules.BoxSize).Count).ToArray(), viaCheck.Lines.Select(line => line.Count).ToArray());
+            Assert.AreEqual(viaCheck.Lines.Count, AreaHdTextCheck.WrapLayout(original, text, 200).Lines.Count);
+            // More than the box's thirteen lines: the layer cuts the rest, so the role must report the text as leaving.
+            var long2 = string.Join(' ', Enumerable.Repeat("abcdefgh", 400));
+            Assert.IsFalse(AreaHdTextCheck.BubbleLayout(15)(hd, long2).Complete);
+            // A message text: the window's own placement; the rectangle's height cuts it.
+            var rect = (0, 0, 100, 30);
+            var placed = AreaTextFontLayout.Place(hd, 15, rect, text);
+            var viaMessage = AreaHdTextCheck.MessageLayout(15, 100, 30)(hd, text);
+            Assert.AreEqual(placed.Lines.Count, viaMessage.Lines.Count);
+            Assert.AreEqual(placed.Fits, viaMessage.Complete);
+            Assert.IsFalse(viaMessage.Complete);
+            Assert.AreEqual(1, AreaHdTextCheck.Role("m", [text], original, hd, 100, 0, AreaHdTextCheck.MessageLayout(15, 100, 30)).Leaving);
+        });
     }
 }
