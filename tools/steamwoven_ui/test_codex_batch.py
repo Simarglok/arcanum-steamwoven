@@ -78,17 +78,17 @@ elif args[:1] == ["exec"]:
     if mode == "exit1":
         print("boom", file=sys.stderr)
         sys.exit(3)
-    if mode in ("ok", "nofile_ok", "aspect", "notpng", "badjson", "truncated", "padded"):
+    if mode in ("remark", "ok", "nofile_ok", "aspect", "notpng", "badjson", "truncated", "padded"):
         if mode == "padded":
             open(item + ".png", "wb").write(padded_png(420, 153, 64, tuple(spec.get("bar", [255, 255, 255, 255]))))
-        if mode == "ok" or mode == "aspect":
+        if mode in ("ok", "aspect", "remark"):
             w, h = spec.get("size", [64, 48])
             open(item + ".png", "wb").write(png(w, h))
         if mode == "truncated":
             open(item + ".png", "wb").write(png(64, 48)[:-20])
         if mode == "notpng":
             open(item + ".png", "wb").write(b"not a png at all")
-        message = "I made it." if mode == "badjson" else json.dumps({"ok": True, "path": item + ".png", "error": None})
+        message = "I made it." if mode == "badjson" else json.dumps({"ok": False, "path": item + ".png", "error": "the canvas came back a hair off the asked aspect"}) if mode == "remark" else json.dumps({"ok": True, "path": item + ".png", "error": None})
     elif mode == "nofile":
         message = json.dumps({"ok": True, "path": item + ".png", "error": None})
     else:
@@ -252,6 +252,25 @@ class FailuresDoNotStopTheBatch(RunnerCase):
         self.assertTrue(cb.aspect_within((3840, 2160), [16, 9]))
         self.assertTrue(cb.aspect_within((1920, 1088), [16, 9]))
         self.assertFalse(cb.aspect_within((1920, 1000), [16, 9]))
+
+    def test_ok_false_about_an_aspect_within_tolerance_is_judged_by_the_runner(self) -> None:
+        code, results, _ = self.outcomes("remark", size=[64, 48])
+        self.assertEqual("ok", results["a"].outcome)
+        self.assertEqual(0, code)
+        outbox = self.local / "outbox" / "t-batch"
+        self.assertTrue((outbox / "a.png").exists())
+        record = json.loads((outbox / "a.provenance.json").read_text())
+        self.assertEqual("ok", record["outcome"])
+        self.assertIn("off the asked aspect", record["codex_remark"])
+
+    def test_ok_false_with_an_aspect_outside_tolerance_stays_wrong_aspect(self) -> None:
+        code, results, _ = self.outcomes("remark", size=[64, 64])
+        self.assertEqual("wrong-aspect", results["a"].outcome)
+        self.assertFalse((self.local / "outbox" / "t-batch" / "a.png").exists())
+
+    def test_ok_false_without_an_image_stays_refused(self) -> None:
+        code, results, _ = self.outcomes("refuse")
+        self.assertEqual("refused", results["a"].outcome)
 
     def test_exit_code_and_bad_json_are_failures(self) -> None:
         code, results, _ = self.outcomes("exit1")
