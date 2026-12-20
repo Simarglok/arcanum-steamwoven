@@ -42,9 +42,9 @@ Fonts, portraits and 696 of the 782 interface arts are complete.
    the frame number, SHA-256 of the Legacy RGBA); the entry is found by the file hash, the frame and the Legacy RGBA, and the name hash only flags a changed art. Art numbers and names come from `art/interface/interface.mes` (the 25 files without a message have no number).
    The bitmaps outside `art/interface` were listed by extension and header size only.
 2. **Pack side.** `manifest.json` of the installed pack (`~/Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x`, read only): 7,075
-   entries, 6,949 `sprite` and 126 `portrait`.
+   entries, 6,949 `sprite` and 126 `portrait` (the pack of 2026-11-19; the pack of 2026-12-21 holds 7,182 entries and gives the counts of the summary).
 3. **Join.** A frame is **covered** when the pack has a `sprite` entry with the same file hash and frame number and the Legacy RGBA hash agrees
-   (exactly what the viewer checks; since ARC-DEV-3076 the join is by this key, never by file name, and `tools/hd_pack/gap_census.py` runs it); **missing** when there is no entry; **stale** when the entry exists but a hash differs. Result: 6,949 covered, 1,785 missing,
+   (what the viewer checks; the tool checks the file hash and the frame only and does not detect a stale entry, the 0 stale of 2026-11-19 stands; since ARC-DEV-3076 the join is by this key, never by file name, and `tools/hd_pack/gap_census.py` runs it); **missing** when there is no entry; **stale** when the entry exists but a hash differs. Result (2026-11-19): 6,949 covered, 1,785 missing,
    0 stale. Fonts and the other arts were then separated by the 225-frame font layout.
 4. **Where it is drawn.** The window ids are those of the [Steamwoven interface census](../ui/steamwoven-interface-census.md); the draw sites and whether a frame goes through
    the HD path (`InterfaceHd.Texture`, falls back to Legacy only when the pack lacks the frame) were read in the viewer code on 2026-11-19. This is a code reading, not a run:
@@ -205,7 +205,7 @@ lighting, not HD art. **Missing lighting images: 0.**
 
 | Issue | Group | Owner action |
 | --- | --- | --- |
-| [#2950](https://github.com/Simarglok/arcanum-steamwoven/issues/2950) | The 13 single arts of the table above | Decide A (redraw and add) or B (accept Legacy) per priority; owner decision of 2026-11-20: the four thin bars are drawn by code ([#3060](https://github.com/Simarglok/arcanum-steamwoven/issues/3060)), the others stay open |
+| [#2950](https://github.com/Simarglok/arcanum-steamwoven/issues/2950) | The 3 single arts of the table above (the thin bars are done) | Decide A (redraw and add) or B (accept Legacy) per priority; owner decision of 2026-11-20: the four thin bars are drawn by code ([#3060](https://github.com/Simarglok/arcanum-steamwoven/issues/3060)), the others stay open |
 | [#2951](https://github.com/Simarglok/arcanum-steamwoven/issues/2951) | 52 schematic record pictures | Same |
 | [#2917](https://github.com/Simarglok/arcanum-steamwoven/issues/2917) | Art 787 | Done (ARC-UI-2917): added as a crop of art 239's HD frame |
 | [#2952](https://github.com/Simarglok/arcanum-steamwoven/issues/2952) | Slides, world-map tiles and `Map_Zoomed`, town-map tiles, splash | Decided: the map bitmaps are in (2026-11-21), the slides and splash are out for now (2026-11-24); see [decisions](../architecture/decisions.md) |
