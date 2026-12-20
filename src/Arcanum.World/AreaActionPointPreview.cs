@@ -17,7 +17,7 @@ public static class AreaActionPointPreview
 {
     /// <summary>
     /// ARC-UI-1950 (VC51 to VC54): the most steps the original's path request (0x41F3C0) returns, so the most the preview's move part
-    /// counts for a far target (16 points walking, 8 running). The failed-path 0 is not mirrored: no search runs here.
+    /// counts for a far target (16 points walking, 8 running). A failed path adds 0 (<see cref="PathSteps"/>).
     /// </summary>
     public const int PathRequestMaxSteps = 8;
 
