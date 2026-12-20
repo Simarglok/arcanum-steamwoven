@@ -3761,13 +3761,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// ARC-DEV-246 (MIG13 S14l, GT204–GT209): an NPC's pick pocket of gold at the attempt's action frame (goal 86 node 4 → the shared check and the pick-pocket case of 0x4C7160; only a script's steal, action 115, starts it: the AI
     /// starts no pick pocket). The session's <see cref="GameSessionOwner.PickPocketByNpc"/> with the thief's sheet and the victim's measured facts (its effective perception, its state, whether it is unaware of the thief); the victim is the PC
     /// or an NPC of the map. A noticed failure runs the victim's catching-thief script with the thief as the triggerer (<see cref="AreaAiScene.CatchingThief"/>; any answer but run default stops there) and then the attack event of the thief on the
-    /// victim (loudness 1). Answers the check's success (run flag 0x40000). The thief's own caught-thief script (point 33, ARC-SCRIPT-2858) runs first (<see cref="AreaAiScene.CaughtThief"/>). NOT READY: the thief's alignment change and the victim's "item stolen" mark (the session keeps no NPC alignment or
+    /// victim (loudness 1). Answers the check's success (run flag 0x40000). The thief's own caught-thief script (point 33, ARC-SCRIPT-2858) runs first (<see cref="AreaAiScene.CaughtThief"/>). NOT READY: the victim's "item stolen" mark (the session keeps no NPC alignment or
     /// critter flags 2), the follower-of-the-thief stop (only the PC leads here), the gold pile's art size (1 × 1) and an insert check for a thief with no pile (accepted).
     /// </summary>
     private bool PickPocketAttempt(string id, string target)
     {
         string? refusal = null;
         SessionNpcPickPocket? steal = null;
+        int? victimAlignment = null;
         if (Build(id) is not { } thief || _scene.NpcSheet?.Invoke(id) is not { } sheet) refusal = "no sheet";
         else if (Find(target) is not { } victim) refusal = "no victim";
         else if (victim.Destroyed || victim.Off) refusal = "the victim is destroyed or off";
@@ -3775,6 +3776,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         {
             var conditions = (victim.Unconscious ? SkillTargetConditions.Unconscious : 0) | (victim.Asleep ? SkillTargetConditions.Sleeping : 0) | (victim.Stunned ? SkillTargetConditions.Stunned : 0);
             var unaware = !victim.InCombatMode && See(target, id).Excess != 0 && Hear(target, id, Loudness.Normal).Excess != 0;
+            victimAlignment = victim.Alignment;
             steal = new SessionNpcPickPocket(thief.Target, sheet.Loaded, sheet.Modifiers, target == Pc ? SessionSpellCaster.Hero : target,
                 new(SessionItemType.Gold, AreaBarterData.GoldPrototype, 0, 0), _ => SessionInsertVerdict.Accepted)
             {
@@ -3791,6 +3793,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         var result = _session.PickPocketByNpc(_session.Version, steal);
         Trace(id).Skill = $"pick pocket {target} {result.Disposition} {result.Failure} success={result.Check?.Success} critical={result.Check?.Critical} moved={result.Moved} noticed={result.Noticed}";
         _notices.Add(new(AreaAiNoticeKind.Skill, id, target) { Skill = AiExecutorRules.PickpocketSkill, PickPocket = result });
+        // PP5/PP13: a steal that moved coins lowers the thief's base alignment as it does the hero's (only a script's steal of gold starts an NPC's pick pocket).
+        if (result.Moved > 0 && result.Check?.Success == true && victimAlignment is { } stolenFrom) LowerThiefAlignment(id, stolenFrom);
         // PP7: a noticed failure's thief script (point 33, answer ignored), then the victim's script (point 11) and (unless it stopped them) the attack event of the thief on the victim (0x4C7160).
         if (result.Noticed)
         {
@@ -3798,6 +3802,21 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             if (_scene.CatchingThief?.Invoke(target, id) ?? true) AttackEvent(id, target);
         }
         return result.Check?.Success == true && result.Disposition == GameSessionDisposition.Changed;
+    }
+
+    /// <summary>
+    /// ARC-AI-2624 (0x45DC90 with flag 0, ledger PP5 and PP13): after a steal that moved something, the NPC thief's base alignment (stat 19) changes as the hero's does
+    /// (<see cref="Arcanum.Simulation.Skills.PickPocketRules.AlignmentAfterTheft"/> over the victim's effective alignment, the thief's effective and stored one), written as the NPC's base stat through the session's critter stat
+    /// write (the entry the stat setter 0x4B0980 makes; no follower is notified for an NPC). NOT READY: the victim summoned by the thief (the original skips it; the host knows no summoner link, and no installed script lets a
+    /// summoned critter be robbed by its summoner).
+    /// </summary>
+    internal void LowerThiefAlignment(string thief, int victimAlignment)
+    {
+        if (Fields(thief)?.Critter is not { } critter || critter.BaseStats.Count <= AreaCompanionData.AlignmentStat || AlignmentOf(thief) is not { } effective) return;
+        var stored = critter.BaseStats[AreaCompanionData.AlignmentStat];
+        if (Arcanum.Simulation.Skills.PickPocketRules.AlignmentAfterTheft(victimAlignment, effective, stored) is not { } next) return;
+        next = Math.Clamp(next, AreaCompanionData.MinAlignment, AreaCompanionData.MaxAlignment);
+        if (next != stored) _session.WriteCritterStat(_session.Version, new SessionMapId(_scene.RuntimeMap), thief, AreaCompanionData.AlignmentStat, next);
     }
 
     /// <summary>

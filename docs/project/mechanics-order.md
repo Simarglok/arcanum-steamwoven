@@ -282,7 +282,7 @@ Lane A, in work order:
 | 23 | [#3987](https://github.com/Simarglok/arcanum-steamwoven/issues/3987) | Use of a trigger object charges no action points in a turn-based round | none |
 | 24 | [#2605](https://github.com/Simarglok/arcanum-steamwoven/issues/2605) | NPC throw: insert-item script of the give-back when a throw script refuses (0x4617F0) | [#2606](https://github.com/Simarglok/arcanum-steamwoven/issues/2606) (L5, lane B) |
 | 25 | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) | AI skill attempt (0x4C7160): pick pocket plant, item and ammo variants, and the thief's caug... | none |
-| 26 | [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | Pass the attempt's item as the extra object to points 33 and 11 of an NPC pick pocket | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) |
+| 26 | [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | Pass the attempt's item as the extra object to points 33 and 11 of an NPC pick pocket | none |
 | 27 | [#2666](https://github.com/Simarglok/arcanum-steamwoven/issues/2666) | Exe check of 0x4C7160 spot trap and dodge: operand signs and the null-target read of 0x4BBDD0 | none |
 | 28 | [#2751](https://github.com/Simarglok/arcanum-steamwoven/issues/2751) | Follower lock pick: lockpicks with charges, a magical flag or no-ranged-use go to the item-u... | none |
 | 29 | [#2888](https://github.com/Simarglok/arcanum-steamwoven/issues/2888) | Portal step test: skip the unlock script and block for walkers that cannot handle portals | none |
@@ -384,7 +384,7 @@ Each row is a GitHub "blocked by" relation on the first issue. The graph has no 
 | [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | [#2987](https://github.com/Simarglok/arcanum-steamwoven/issues/2987) | whether a pending Teleported event replays at a load decides #2850's 'a load does not run the sector script' |
 | [#2850](https://github.com/Simarglok/arcanum-steamwoven/issues/2850) | [#2989](https://github.com/Simarglok/arcanum-steamwoven/issues/2989) | if a new-game party exists, #2850 must also run the followers' sector entry at the new-game placement |
 | [#4013](https://github.com/Simarglok/arcanum-steamwoven/issues/4013) | [#4024](https://github.com/Simarglok/arcanum-steamwoven/issues/4024) | a reachability order, not a model change: PR #4025 found no built NPC pickup reaches the junk-pile take, and the owner rule builds reached cases first; #4024 builds the 1 in 100 pickup that reaches it |
-| [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) | Kept (set before this pass): the attempt's item exists only in the plant, item and ammo variants #2624 builds (gold has no object) |
+| [#2869](https://github.com/Simarglok/arcanum-steamwoven/issues/2869) | [#2624](https://github.com/Simarglok/arcanum-steamwoven/issues/2624) | Removed by ARC-AI-2624: the plant, item and ammo variants are not reached (script action 115 steals gold only, ledger PP15), so #2624 builds no item; the relation was false |
 | [#2948](https://github.com/Simarglok/arcanum-steamwoven/issues/2948) | [#1834](https://github.com/Simarglok/arcanum-steamwoven/issues/1834) | Kept (set before this pass): the summon's end destroys the items the summon marked; #1834 writes that mark |
 
 Removed:
