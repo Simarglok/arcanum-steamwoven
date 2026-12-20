@@ -248,6 +248,28 @@ public sealed class AreaProjectileHostTests
         Assert.AreEqual(0, f.Session.QueryGoals().InUseCount);
     }
 
+    // ARC-COMBAT-2184 (PF9): the turning tick still enters the next tile and finishes its sub-steps on the old line in the Original setting only; the return line starts there.
+    [TestMethod]
+    public void ABoomerangsTurningTickKeepsSteppingOutwardInTheOriginalSettingOnly()
+    {
+        foreach (var original in new[] { false, true })
+        {
+            using var f = new Fixture();
+            if (original) Assert.AreEqual(GameSessionDisposition.Changed, f.Session.SelectRules(RuleMode.Original));
+            var back = new CellCoord(101, 100);
+            f.Viewer.TurnAt = Near;
+            f.Viewer.TurnTo = back;
+            f.Viewer.EndAt = back;
+            f.Launch(returns: true);
+            for (var i = 0; i < 600 && f.Host.Count > 0; i++) f.Step.AdvanceHost(20);
+            var turn = f.Viewer.Left.IndexOf(Near);
+            Assert.IsTrue(turn >= 0 && turn + 1 < f.Viewer.Left.Count, string.Join(" ", f.Viewer.Left));
+            // The first tile the return line leaves: the tile turned on, or the one the turning tick entered.
+            Assert.AreEqual(original, f.Viewer.Left[turn + 1] != Near, string.Join(" ", f.Viewer.Left));
+            Assert.IsTrue(f.Viewer.Calls.Contains("end " + back));
+        }
+    }
+
     [TestMethod]
     public void LoseAllGivesEveryFlightUpAndClearsTheObjectsAndRuns()
     {
