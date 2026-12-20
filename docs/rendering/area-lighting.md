@@ -544,8 +544,9 @@ without them (`AreaItemLight`, ARC-RENDER-2298), as for the cached bodies.
 Original rule (source reading, F1, no code recorded): the object-colour function 0x4DC210 reads the object's location (field 2) and offsets (fields
 3 and 4) when it is called, takes the tile class under that cell (0x5038C0) plus the lights at the anchor (0x4D89E0); its caller 0x442520 is in the
 object-draw path. So the original lights an object at its present cell at draw time, and this fix goes the same way. NOT VERIFIED: that 0x442520 runs
-every frame. A remaining difference (also for companions): `AreaLocalLighting.Body` anchors at the visual's T0 object offsets, not the mover's
-current pixel shift, so mid-step the sample point can be off by up to a tile (matters near a light edge only).
+every frame. ARC-RENDER-4992 exe reading (F1, decompiled C): for every object type but wall and portal 0x4DC210 reads field 2 and the current fields 3 and 4 (generic getter 0x406CA0; the walk's location writer 0x43E770 rewrites them) and 0x4D89E0 anchors at tile screen point + (40, 20) + those offsets; whether the original re-samples at every step depends on how often the colour-valid bit 0x2000000 is cleared (not read). ARC-RENDER-4992: the moved body's command carries the offset its walk has left inside the present cell (`AreaDrawCommand.StepOffsetX/Y`, the original's current
+fields 3 and 4, `AreaCritterLights.StepOffset`), and `AreaLocalLighting.Body` / `AddCarried` anchor at the visual's offsets plus it, so mid-step the sample
+follows the shift (companions and AI-walked NPCs; a body at its T0 place carries 0). The sample is still taken only when the view is rebuilt.
 
 Check: stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell
 near it is stood on that cell; the colour the canvas draws must equal the body rule there, be lighter than the cached T0 colour, and carry the
