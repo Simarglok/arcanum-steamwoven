@@ -1,3 +1,4 @@
+using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
@@ -48,10 +49,26 @@ public sealed class KillLogFeedStateTests
     public void AnNpcsKillFactsComeFromItsFields()
     {
         var facts = Combat(Named(alignment: -40, level: 7)).KillFacts;
-        Assert.AreEqual(new SessionKillFacts(Known, Unknown, -40, 0), facts, "level 7 is the Level property; aptitude 0 from no magick or tech points");
+        Assert.AreEqual(new SessionKillFacts(Known, Unknown, -40), facts, "level 7 is the Level property; the aptitude is read at the kill");
         Assert.AreEqual(1000, Combat(Named(alignment: 5000)).KillFacts.Alignment, "clamped to the stat's range");
         Assert.AreEqual(-1000, Combat(Named(alignment: -5000)).KillFacts.Alignment);
         Assert.AreEqual(0, Combat(Npc()).KillFacts.UnknownDescription, "a record without the field names nobody");
+    }
+
+    // ARC-WORLD-5056 (ledger AQ9): the original's log reads the victim's aptitude through the stat getter, so the effect list's aptitude change and the sector's adjustment are in it.
+    private static readonly SessionEffectDefinition Aptly = new(155, [new(EffectAttributeKind.Stat, 16, EffectChangeOperator.Add, 30)]);
+
+    [TestMethod]
+    public void TheKillLogAptitudeIsTheEffectiveOneUnderTheEffectListAndTheSector()
+    {
+        using var owner = Owner();
+        owner.NpcSectorAptitude = _ => 20;
+        var rat = Combat(Named(alignment: -40, level: 1));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, rat.Target, Aptly, EffectCause.Spell).Disposition);
+        for (var attempt = 0; attempt < 400 && !owner.QueryNpcKilled(Rat); attempt++)
+            Assert.AreEqual(GameSessionFailure.None, owner.AttackCritter(owner.Version, new(rat)).StepFailure);
+        Assert.IsTrue(owner.QueryNpcKilled(Rat));
+        Assert.AreEqual(new SessionKillRecord(Unknown, 50), owner.QueryHeroKillLog()!.HighestAptitude, "0 base + 30 effect + 20 sector");
     }
 
     [TestMethod]
