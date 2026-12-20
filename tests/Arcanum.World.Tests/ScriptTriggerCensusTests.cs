@@ -124,7 +124,7 @@ public sealed class ScriptTriggerCensusTests
         // monster generator (110), set PC quest state (16), get story state (42) and the scenery and critter vicinity kinds (15, 8), one each.
         // ARC-SCRIPT-2374 (ledger IV21): set PC quest state (16) and give quest experience (63) free the row that stopped on action 16: 24 of the 28; the 4 left stop on toggle monster generator (110), get story state (42) and the scenery and critter vicinity kinds (15, 8), one row each.
         // ARC-SCRIPT-2376 (ledger IV25): with the scenery and critter vicinity kinds (15, 8) the item set admits 26 of the 28 (24 before: the two rows that stopped on those kinds join); the 2 left stop on toggle monster generator (110) and get story state (42), one row each.
-        // The set only admits: the session still refuses the toggle state of script 1239 on the looped scenery (it flips the off flag of an item of the move only).
+        // The set only admits: the toggle state of script 1239 on the looped scenery is handed to the world host and applied at its line (ARC-SCRIPT-3597, 4396, 4671; see the closing comment of #2420).
         // ARC-SCRIPT-2375 (ledger IV31): and get and set story state (42, 43) free the row that stopped on get story state (1094): 27 of the 28; the one left stops on toggle monster generator (110). The set rumor and rename scripts (1103, 1566, 1573)
         // have no placed row on these maps (they are prototype scripts); the next test reads them whole.
         // ARC-SCRIPT-2378 (ledger IV34): toggle monster generator (110) is admitted too, but the count stayed 27: the one row left (script 2103: everyone in the vicinity, condition 46, 110, call script in) stops on distance between (71) now.
