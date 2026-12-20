@@ -16,6 +16,43 @@ namespace Arcanum.Session.Tests;
 [TestClass]
 public sealed class EffectRealDataTests
 {
+    /// <summary>ARC-WORLD-5079: of the 310 installed effect rules none changes the level (stat 17) and 4 change the alignment (stat 19), so
+    /// the kill log (0x4F5330, ledger AQ9) reads the alignment through the getter and the level needs no effect read. Counts only.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void No_installed_effect_rule_changes_level_or_alignment()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        var discovery = ContentMountPlan.Discover(root);
+        Assert.AreEqual(ContentMountStatus.Ready, discovery.Status, discovery.Detail);
+        var opened = ContentStack.Open(discovery.Plan!);
+        Assert.AreEqual(ContentStackStatus.Ready, opened.Status, opened.Detail);
+        using var stack = opened.Stack!;
+        MesFile Table(string path)
+        {
+            var resolution = stack.Resolve(path);
+            Assert.AreEqual(ContentResolutionStatus.Resolved, resolution.Status, path);
+            var bytes = stack.Read(resolution.Candidates[0]);
+            Assert.AreEqual(ContentReadStatus.Read, bytes.Status, path);
+            var parsed = MesFile.Parse(bytes.Bytes);
+            Assert.AreEqual(MesParseStatus.Parsed, parsed.Status, path);
+            return parsed.File!;
+        }
+        var effects = Table("rules/effect.mes");
+        var module = Table("rules/gameeffect.mes");
+        int rules = 0, level = 0, alignment = 0;
+        for (var number = 0; number <= SessionEffectLimits.LastNumber; number++)
+        {
+            var rule = EffectRules.ReadLoaded(effects, module, number);
+            if (rule is not { Defined: true }) continue;
+            rules++;
+            if (rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute == 17)) level++;
+            if (rule.Changes.Any(c => c.Kind == EffectAttributeKind.Stat && c.Attribute == 19)) alignment++;
+        }
+        Console.WriteLine($"effect rules {rules}, changing level {level}, changing alignment {alignment}");
+        Assert.AreEqual((310, 0, 4), (rules, level, alignment));
+    }
+
     [TestMethod, TestCategory("RealData")]
     public void Installed_effect_rules_become_hero_effects()
     {

@@ -71,6 +71,21 @@ public sealed class KillLogFeedStateTests
         Assert.AreEqual(new SessionKillRecord(Unknown, 50), owner.QueryHeroKillLog()!.HighestAptitude, "0 base + 30 effect + 20 sector");
     }
 
+    // ARC-WORLD-5079 (ledger AQ9): the alignment the log keeps is the getter's too, effects included and clamped to -1000..1000.
+    private static readonly SessionEffectDefinition Darkened = new(156, [new(EffectAttributeKind.Stat, 19, EffectChangeOperator.Add, -1500)]);
+
+    [TestMethod]
+    public void TheKillLogAlignmentIsTheEffectiveOneUnderTheEffectList()
+    {
+        using var owner = Owner();
+        var rat = Combat(Named(alignment: -40, level: 1));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, rat.Target, Darkened, EffectCause.Spell).Disposition);
+        for (var attempt = 0; attempt < 400 && !owner.QueryNpcKilled(Rat); attempt++)
+            Assert.AreEqual(GameSessionFailure.None, owner.AttackCritter(owner.Version, new(rat)).StepFailure);
+        Assert.IsTrue(owner.QueryNpcKilled(Rat));
+        Assert.AreEqual(new SessionKillRecord(Unknown, -1000), owner.QueryHeroKillLog()!.MostNegativeAlignment, "-40 base - 1500 effect, clamped");
+    }
+
     [TestMethod]
     public void TheHeroKillsAnNpcAndTheLogNamesItByTheDescriptionTheHeroKnows()
     {
