@@ -590,6 +590,31 @@ public sealed class SessionItemSpellTests
         Assert.AreEqual((SessionItemUseCast.InventoryTarget, true), (notReady.Cast, notReady.Spent), "the scroll is still spent, as in the original");
     }
 
+    // ---- ARC-UI-2570 (IW35, IT8): a sale onto a slot of the merchant's doll wears an item with item spells ----
+
+    [TestMethod]
+    public void A_sale_onto_the_merchants_slot_runs_the_item_spells_of_both_sides()
+    {
+        var record = Use(170, 0x4, Pickup | Drop | Wear | Unwear);
+        var owner = CreateWith(HalfElf());
+        using var _ = owner;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(SessionFixtures.Exterior, InventoryStateTests.Seed()).Failure);
+        var caster = new SessionSpellCaster(owner, n => n == 170 ? record : null, new Map(owner), new Events(),
+            id => id == Coat ? new SessionItemSpells(Coat, owner.QueryNpcWorn("merchant")?.Worn.Any(w => w.Item == Coat) == true ? "merchant" : SessionSpellCaster.Hero, 7, [170, 10000, 10000, 10000, 10000], -1, 10) : null);
+        var triggers = new SessionItemTriggers(caster, new NoCombat());
+        var refused = owner.BarterSellWorn(owner.Version, "merchant", Coat, EquipmentSlot.Armor, Offer(), 0, default, Accept);
+        Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, refused.Failure, "without a trigger host that knows the item the sale is refused");
+
+        var worn = owner.Equip(owner.Version, Coat, EquipmentSlot.Armor, Offer(), (_, _) => true, Accept, null, triggers);
+        Assert.AreEqual(GameSessionDisposition.Changed, worn.Disposition, $"{worn.Failure}");
+        var sold = owner.BarterSellWorn(owner.Version, "merchant", Coat, EquipmentSlot.Armor, Offer(), 0, default, Accept, triggers: triggers);
+        Assert.AreEqual(GameSessionDisposition.Changed, sold.Disposition, $"{sold.Failure}");
+        Assert.AreEqual(4, sold.ItemSpells.Count, "the hero's unwear and remove, the merchant's pickup and wear");
+        Assert.AreEqual(Coat, owner.QueryNpcWorn("merchant")!.Worn.Single(w => w.Slot == EquipmentSlot.Armor).Item);
+        var firings = sold.ItemSpells.SelectMany(step => step.Spells).Select(spell => spell.Firing.Spell).ToArray();
+        CollectionAssert.AreEqual(new[] { 170, 170, 170, 170 }, firings, "every step names the coat's spell");
+    }
+
     // ---- ARC-MAGIC-022: pickup and drop through the session's inventory moves (IU9, IU10) ----
 
     [TestMethod]
