@@ -106,10 +106,8 @@ public sealed partial class GameSessionOwner
         return recorded.Disposition == GameSessionDisposition.Rejected ? recorded.Failure : GameSessionFailure.None;
     }
 
-    /// <summary>
-    /// ARC-WORLD-5086: the victim's alignment as the getter 0x4B0490 reads it at a kill (0x45DC90 and the kill log both read stat 0x13 through it): the stored field (a script's write, else the build's number) under the effect list, clamped.
-    /// Computed at the kill only; one set lookup when nothing is written and no list stands.
-    /// </summary>
+    // ARC-WORLD-5086: the victim's alignment as the stat getter (0x4B0490) reads it at a kill (the alignment step 0x45DC90 and the kill log both read stat 19 through it):
+    // the stored field (a script's write, else the build's number) under the effect list, clamped. Computed at the kill only; one set lookup when nothing is written and no list stands.
     internal int KillAlignment(SessionCritterCombat victim)
     {
         var alignment = WrittenCritterStat(victim.Entity, ScriptStatAlignment, victim.KillFacts.Alignment);
