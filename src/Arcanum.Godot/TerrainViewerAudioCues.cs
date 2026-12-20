@@ -220,7 +220,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// ARC-COMBAT-2710 (0x4B3170 → 0x4F0BF0 code 3): the hero's ordinary attack (critter, object or wall, melee or ranged) the ammunition check refused plays the wielded weapon's out-of-ammunition sound on the hero, beside the use sound
+    /// ARC-COMBAT-2710 (the attack dispatcher's no-ammunition branch, ledger TW8): the hero's ordinary attack (critter, object or wall, melee or ranged) the ammunition check refused plays the wielded weapon's out-of-ammunition sound on the hero, beside the use sound
     /// the swing's start already played. Call it before the auto switch (<see cref="HeroOutOfAmmunition"/>) changes the wielded weapon; any other refusal or outcome plays nothing.
     /// </summary>
     private void PlayHeroAmmunitionRefusalSound(AttackRefusal? refusal)

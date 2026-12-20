@@ -95,7 +95,7 @@ public static class SessionSoundCues
     }
 
     /// <summary>
-    /// ARC-COMBAT-2710 (0x4B3170 → 0x4F0BF0 code 3): the sound an attack the ammunition check refused (<see cref="AttackRefusal.OutOfAmmunition"/>) plays on the attacker, the weapon's sound base + 7
+    /// ARC-COMBAT-2710 (the attack dispatcher's no-ammunition branch, ledger TW8): the sound an attack the ammunition check refused (<see cref="AttackRefusal.OutOfAmmunition"/>) plays on the attacker, the weapon's sound base + 7
     /// (<see cref="ItemSoundAction.OutOfAmmo"/>), nothing for a weapon without a sound base or for any other refusal or none; the use sound of the swing's start is not replaced.
     /// </summary>
     public static PlacedSoundCue? AmmunitionRefusal(AttackRefusal? refusal, ObjectSoundFields? weapon, int? attackerAptitude = null) =>
