@@ -160,8 +160,9 @@ public sealed class AreaRestockHost
     public SessionNpcWielder? Wielder(SessionMapId map, string npc, SessionCritterCombat? combat)
     {
         if (combat is null || Holder(map.RuntimeMap, npc) is not { Holder.Kind: SessionHolderKind.Npc } found) return null;
-        // ARC-WORLD-3975: the chooser reads the aptitude with the adjustment of the sector the NPC stands in.
-        combat = _session.WithNpcSector(combat);
+        // ARC-WORLD-3975: the chooser reads the aptitude with the adjustment of the sector the NPC stands in. ARC-SCRIPT-4045 (IV104): and every stat it scores with under the NPC's effect list
+        // (the session's, else the loaded one), as the original's getters read the wearer live.
+        combat = _session.WithNpcEffects(combat);
         var state = _session.QueryLife(combat.Target).View?.Record.State ?? combat.Loaded;
         var inventoryMap = found.Map;
         SessionWearableItem? Item(SessionInventoryItem item)
