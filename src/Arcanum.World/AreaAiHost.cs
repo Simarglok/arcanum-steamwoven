@@ -429,6 +429,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-DEV-292: the NPCs whose own goal step is running (StepGoal): a hit on one of them inside its step (a critical miss that turned on it, a spell its step cast) does not start a pass in the middle of that step (a project choice: the original's call stack has no such guard).
     private readonly HashSet<string> _stepping = new(StringComparer.Ordinal);
     // ARC-COMBAT-4970: the NPC whose own immediate pass (after its critical miss) waits for the end of its goal step; one slot, no allocation.
+    // One slot: when the slot is held by an outer NPC's step, a nested step of another NPC that critically misses has its pass swallowed by the recursion guard (rare, accepted).
     private string? _pendingSelfPass;
     internal string? PendingSelfPass => _pendingSelfPass;
     /// <summary>The immediate passes started here (<see cref="Struck"/> past its guards); the tests count them.</summary>
