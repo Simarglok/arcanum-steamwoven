@@ -442,6 +442,45 @@ public sealed class HeroWalkGoalsTests
         Assert.AreEqual(AiRunEnd.Finished, replanned[^1].Step.End);
     }
 
+    // ARC-WORLD-5041: a far walk (a route follower, no goal 5 on the stack) pays the retarget's one step cost the planned walk pays (0x425430 node 5).
+    private static (World World, GoalRun Retargeted) FarRetarget(bool running, bool load = false, bool refuse = false)
+    {
+        var w = new World { Far = true, RefuseReplan = refuse };
+        var farRun = AiExecutorRules.StepHeroWalk(Run(new(70, 10), running), w).Run!;
+        var flags = farRun.PathFlags | GoalPathFlags.Replan | (load ? GoalPathFlags.LoadReplan : GoalPathFlags.None);
+        return (w, farRun.WithFrames([farRun.Frames[0] with { Tile = new(13, 10) }]) with { PathFlags = flags });
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ARetargetedFarWalkChargesOneStepCostAtTheHeroCell(bool running)
+    {
+        var (w, retargeted) = FarRetarget(running);
+        w.Far = false;
+        var after = AiExecutorRules.StepHeroWalk(retargeted, w);
+        Assert.AreEqual(1, w.Replans.Count, "one charge");
+        Assert.AreEqual(running, w.Replans[0].Running);
+        Assert.AreEqual(Start, w.Replans[0].At);
+        Assert.AreEqual(2, w.Plans.Count, "paid: the walk plans again");
+        Assert.IsFalse(after.Run!.PathFlags.HasFlag(GoalPathFlags.Replan));
+    }
+
+    [TestMethod]
+    public void ALoadsReplanOfAFarWalkChargesNothingAndARefusedChargeEndsItUnpaid()
+    {
+        var (loadW, loaded) = FarRetarget(false, load: true, refuse: true);
+        loadW.Far = false;
+        var after = AiExecutorRules.StepHeroWalk(loaded, loadW);
+        Assert.AreEqual(0, loadW.Replans.Count, "a load charges nothing");
+        Assert.AreNotEqual(AiExecutorReason.Unpaid, after.Reason);
+
+        var (w, retargeted) = FarRetarget(false, refuse: true);
+        var refused = AiExecutorRules.StepHeroWalk(retargeted, w);
+        Assert.AreEqual(AiExecutorReason.Unpaid, refused.Reason);
+        Assert.AreEqual(1, w.Plans.Count, "no new plan");
+    }
+
     [TestMethod]
     public void AStraightRetryPlanSetsTheRunsFlagAndEveryLaterPlanAsksTheStraightLine()
     {
