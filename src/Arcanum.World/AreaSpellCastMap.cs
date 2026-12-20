@@ -175,6 +175,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     {
         ArgumentNullException.ThrowIfNull(id);
         if (id == SessionSpellCaster.Hero) return HeroObject();
+        // ARC-MAGIC-2556: an item in a junk pile of this map is in the pile's inventory, whatever its ground record says (a hero's drop stays placed, an NPC's critical drop lies): no map object, so the item lookup places it at the pile.
+        if (InPile(id)) return null;
         if (LyingItem(id) is { } lying) return lying;
         SyncVisitors();
         // ARC-UI-031: a carried item (object flag 0x1000) is no map object either: the cast host's item lookup places it at its holder.
@@ -184,6 +186,18 @@ public sealed class AreaSpellCastMap : ISpellCastMap
 
     // ARC-MAGIC-2556: a junk pile the session made is a container object on its cell (JP1: created from prototype 3043 on the tile), no row of the map's data: the cast host's item lookup
     // places an item of its loot window at it (the item is an object in its holder's inventory, at the holder's location).
+    private (long Revision, HashSet<string> Items)? _pileItemsAt;
+
+    private bool InPile(string id)
+    {
+        if (_pileItemsAt is not { } known || known.Revision != _session.Version.Revision)
+        {
+            var items = _session.QueryJunkPiles().Where(pile => pile.Map.RuntimeMap == _map).SelectMany(pile => pile.Items).Select(item => item.Entity).ToHashSet(StringComparer.Ordinal);
+            _pileItemsAt = known = (_session.Version.Revision, items);
+        }
+        return known.Items.Contains(id);
+    }
+
     private SpellTargetObject? JunkPile(string id)
     {
         if (SessionJunkPile.Number(id) is null) return null;

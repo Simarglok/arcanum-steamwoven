@@ -252,6 +252,8 @@ public sealed class AreaCombatHost : IAreaEventObjects
             if (HolderIndex(session, map.RuntimeMap).NpcItems.ContainsKey(item)) return NpcItemSpells(session, map.RuntimeMap, item);
         // ARC-DEV-262: an item its NPC threw or a critical dropped lies loose and has left the NPC's list, but its spells stay its own (a thrown
         // grenade's explosion at the end of its flight): the holder is the NPC that held it.
+        // ARC-MAGIC-2556: an item that has gone into a junk pile is the pile's (ContainerItemSpells), not its dropper's.
+        if (session.QueryJunkPiles().Any(pile => pile.Items.Any(inPile => inPile.Entity == item))) return null;
         return session.QueryDroppedItem(item) is { } dropped && Held(dropped.Map.RuntimeMap, out var lying) && ItemFields(lying, dropped.Item) is { } fields
             ? SessionItemSpells.FromCombatFields(item, dropped.Holder, fields) : null;
     }

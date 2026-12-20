@@ -176,4 +176,25 @@ public sealed class AreaNpcItemSpellsTests
         Assert.AreEqual((new SpellLocation(11, 21), SpellTargetObject.Inventory), (facts.Location, facts.ObjectFlags & SpellTargetObject.Inventory),
             "the item stands at its pile, in an inventory");
     }
+
+    // ARC-MAGIC-2556: an item its NPC dropped keeps its ground record when a junk pile takes it; the pile's list wins over the dropped lookup and the map's lying items.
+    [TestMethod]
+    public void An_item_an_npc_dropped_into_a_junk_pile_is_the_pile_s_not_its_npc_s()
+    {
+        using var made = ConversationSessionFixture.Create();
+        var text = GameSessionSnapshotCodec.Encode(made.Capture()).Replace("\"junkPiles\":[]",
+            "\"junkPiles\":[{\"entity\":\"junk:1\",\"map\":1,\"x\":12,\"y\":22,\"items\":[{\"entity\":\"" + Entity(1) + "\",\"slot\":0,\"width\":1,\"height\":1}]}]");
+        var snapshot = GameSessionSnapshotCodec.TryDecode(text).Snapshot!;
+        using var session = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner!;
+        var (combat, inventory, rows) = Host();
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, new SessionMapId(1),
+            MapChangeKey.ForEntity(Entity(1), GameSessionOwner.ItemDroppedProperty), GameSessionOwner.ItemDroppedValue(new(12, 22))).Disposition);
+        var map = new AreaSpellCastMap(session, 1, Steps(), rows, combat, () => null, () => null);
+        Assert.IsNull(map.Object(Entity(1)), "in the pile, the item is no lying object");
+        var caster = new SessionSpellCaster(session, _ => null, map, new NoEvents(), id => combat.NpcItemSpells(session, id) ?? combat.ContainerItemSpells(session, id));
+        Assert.AreEqual("junk:1", caster.Item(Entity(1))!.Holder);
+        var facts = caster.Facts(Entity(1))!;
+        Assert.AreEqual((new SpellLocation(12, 22), SpellTargetObject.Inventory), (facts.Location, facts.ObjectFlags & SpellTargetObject.Inventory));
+    }
 }
