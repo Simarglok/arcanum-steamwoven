@@ -595,6 +595,10 @@ public partial class TerrainViewerApp
                         + $" animation={notice.Play?.Wanted.Animation} weapon={notice.Play?.Wanted.Weapon} shield={notice.Play?.Wanted.Shield}"
                         + $" art={(notice.Play?.Art is { } art ? $"{art.Animation}/{art.Weapon}/{art.Shield} frames={art.Frames} actionFrame={art.ActionFrame}" : "fixed")}");
                     break;
+                case AreaAiNoticeKind.AmmunitionRefused:
+                    // ARC-COMBAT-2710: an ordinary attack (critter, object or wall) the ammunition check refused.
+                    PlayNpcAmmunitionRefusalSound(notice.Npc, AttackRefusal.OutOfAmmunition);
+                    break;
                 case AreaAiNoticeKind.Hit:
                     AiHit(notice);
                     redraw = true;
@@ -736,8 +740,6 @@ public partial class TerrainViewerApp
             + AreaCombatHost.Describe(result, life?.Status.HitPoints, life?.Status.MaxHitPoints);
         // ARC-COMBAT-1738 (0x4B4390 → 0x4B83E0): a hero whose weapon the strike took (dropped, destroyed or broken by a critical) wields the best weapon it still holds, before anything reads its equipment.
         if (hero) HeroWeaponLostToStrike(result, EntityRow(notice.Npc), false);
-        // ARC-COMBAT-2710 (0x4B3170 → 0x4F0BF0 code 3): an ordinary attack the ammunition check refused plays the weapon's out-of-ammunition sound on the attacker.
-        PlayNpcAmmunitionRefusalSound(notice.Npc, result.Resolution?.Refusal);
         FloatCritterAttack(result, notice.Npc, hero ? HeroFloater : notice.Target!);
         // ARC-AI-1527 (0x4AEAB0): a follower of the PC an NPC's hit brought below a fifth of its hit points says its near-death line.
         FollowerAttackComments(result, notice.Npc, hero ? HeroFloater : notice.Target!);
