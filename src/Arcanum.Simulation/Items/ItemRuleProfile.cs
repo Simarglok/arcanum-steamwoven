@@ -37,6 +37,14 @@ public sealed record ItemRuleProfile
     public bool EncumbranceLagsOnStackMerge { get; init; }
 
     /// <summary>
+    /// Ledger GH1..GH4 (GH8, ARC-DEV-4901): a critter's gold is the stack its field 0xE8 names, with no look in its own list and no parent check
+    /// (the finder 0x4647D0, the amount 0x464780, the spend and add 0x464830), so two NPCs whose handle names one stack share it for every amount,
+    /// pay and receive path. The installed data holds six such NPCs (Ashbury five, Tarant one); the handle is repaired only by a real gold insert
+    /// into the critter. Steamwoven reads each NPC's own list (a gameplay quirk fixed in Steamwoven, owner rule 2026-10-28).
+    /// </summary>
+    public bool StaleGoldHandleSharesStack { get; init; }
+
+    /// <summary>
     /// Ledger IWA1 (IW13): a worn item moved to another wear slot (a ring between the two ring slots) passes the insert check of the
     /// same-holder move (0x5788C0 → 0x466510), which asks for a free slot in the grid although the item never enters it, so with a full
     /// grid the ring silently stays where it was, as the retail executable does. Steamwoven moves it without the room test (a gameplay
@@ -67,7 +75,7 @@ public sealed record ItemRuleProfile
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly ItemRuleProfile Original = new() { Name = "original", RepairQuoteCountsDamageTwice = true, ContainerStackLookupFails = true,
-        EncumbranceLagsOnStackMerge = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true };
+        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ItemRuleProfile> All { get; } = new[] { Steamwoven, Original };
