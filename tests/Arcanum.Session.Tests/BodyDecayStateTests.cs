@@ -105,12 +105,11 @@ public sealed class BodyDecayStateTests
         var first = MarkedFor(owner, critter);
         var second = MarkedFor(owner, critter);
         var later = MadeFor(owner, critter);
-        // ARC-SCRIPT-2948 (0x45DA20 → 0x459740 → 0x463860): a summoned critter's death runs the walk at once, so the decay a day later finds an empty list.
+        // ARC-SCRIPT-2948: a kill outside an event pass leaves the walk to the body decay (SummonedCritterEndWalkTests has the in-pass kill).
         owner.Kill(owner.Version, Target(critter));
-        Assert.IsTrue(owner.IsItemDestroyed(first) && owner.IsItemDestroyed(second), "destroyed at the death");
         Advance(owner, BloodPoolRules.CritterDecayDelayMs);
         var fired = owner.ProcessEvents(new World(Body)).BodyDecays.Single();
-        Assert.AreEqual((SessionBodyDecayOutcome.Removed, 0, 0), (fired.Outcome, fired.Dropped, fired.Destroyed));
+        Assert.AreEqual((SessionBodyDecayOutcome.Removed, 1, 2), (fired.Outcome, fired.Dropped, fired.Destroyed));
         CollectionAssert.AreEqual(new[] { later }, owner.QueryPlacedItems().Select(item => item.Entity).ToArray());
         Assert.IsTrue(owner.IsItemDestroyed(first) && owner.IsItemDestroyed(second));
     }

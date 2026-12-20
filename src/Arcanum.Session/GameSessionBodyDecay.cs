@@ -188,13 +188,19 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-SCRIPT-2948 (0x45DA20 at 0x45DA96 → 0x459740 → 0x463860 with mode 1): the death of a created critter with spell flag 0x4000 (a summoned one) empties its inventory at once, as the body decay's walk does (destroyed or laid on its
-    /// cell, the removal scripts of the pass world's host); the corpse's later destroy then finds nothing. Nothing happens when the body's cell is unknown or unfit, or a budget would refuse: the items stay for the destroy's walk.
+    /// cell, the removal scripts of the pass world's host); the corpse's later destroy then finds nothing. Nothing happens outside an event pass (no live cell, no script host), when the body's cell is unfit or a budget would refuse: the items stay for the destroy's walk.
     /// </summary>
     private void EmptySummonedAtDeath(string entity, SessionMapId map)
     {
         if (_inventory.Objects.CreatedObject(entity) is not { } made || (made.SpellFlags & SessionCreatedObject.SummonedFlag) == 0 || made.Kind != SessionCreatedKind.Critter) return;
-        var cell = PassWorldAs<ISessionBodyWorld>()?.BodyCell(map, entity) ?? (made.Map == map ? made.Cell : null);
-        if (cell is not { } where) return;
+        // Only inside a pass, where the host knows the body's cell and the removal scripts' host: outside one the items wait for the destroy's walk, which has the live cell and the script host.
+        if (PassWorldAs<ISessionBodyWorld>()?.BodyCell(map, entity) is not { } where || !_walkingHolders.Add(entity)) return;
+        try { WalkSummonedAtDeath(entity, map, where); }
+        finally { _walkingHolders.Remove(entity); }
+    }
+
+    private void WalkSummonedAtDeath(string entity, SessionMapId map, CellCoord where)
+    {
         var walk = FullBodyWalk(map, entity, where);
         if (walk.Count == 0) return;
         var droppedCreated = walk.Count(item => item.Placed is { Source: SessionPlacedSource.Created });

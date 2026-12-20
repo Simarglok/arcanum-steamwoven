@@ -12,7 +12,7 @@ using static Arcanum.Session.Tests.SessionFixtures;
 
 namespace Arcanum.Session.Tests;
 
-// ARC-SCRIPT-2948 (ledger SW1-SW3; exe 0x43CCA0 at 0x43CE11 and the kill 0x45DA20 at 0x45DA96 → 0x459740 → 0x463860 with mode 1): a created critter with spell flag 0x4000 (a summoned one) runs the whole body walk at its end and at its death:
+// ARC-SCRIPT-2948 (ledger DD12, DD13; exe 0x43CCA0 at 0x43CE11 and the kill 0x45DA20 at 0x45DA96 → 0x459740 → 0x463860 with mode 1): a created critter with spell flag 0x4000 (a summoned one) runs the whole body walk at its end and at its death:
 // the items its summon marked (spell flag 0x4000) are destroyed, every other one lies on the critter's cell with its decay, each through the removal (25, 28). A critter without the flag takes only the 0x4639E0 walk. Invented numbers.
 [TestClass]
 public sealed class SummonedCritterEndWalkTests
@@ -70,19 +70,49 @@ public sealed class SummonedCritterEndWalkTests
         Assert.IsFalse(owner.IsItemDestroyed(item), "and it is not destroyed by a walk either (the critter's records go with it)");
     }
 
+    // Inside an event pass (the field a ProcessEvents sets) the host knows the body's cell; the test sets it by hand for the one kill.
+    private sealed class PassWorld(CellCoord cell) : ISessionBodyWorld
+    {
+        public LifeFacts? CritterFacts(SessionMapId map, string entity) => Plain;
+        public CellCoord? BodyCell(SessionMapId map, string entity) => cell;
+        public bool BodyMayDestroy(SessionMapId map, string entity) => true;
+    }
+
+    private static void KillInPass(GameSessionOwner owner, string critter, CellCoord cell)
+    {
+        var field = typeof(GameSessionOwner).GetField("_passWorld", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        field.SetValue(owner, new PassWorld(cell));
+        try { Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(critter, Plain, LifeState.Unharmed)).Disposition); }
+        finally { field.SetValue(owner, null); }
+    }
+
     [TestMethod]
-    public void TheDeathOfASummonEmptiesItsInventoryAtOnceAndItsLaterDestroyFindsNothing()
+    public void TheDeathOfASummonInAPassEmptiesItsInventoryOnTheBodyAndItsLaterDestroyFindsNothing()
     {
         using var owner = Create();
         var critter = Summoned(owner);
         var marked = MadeFor(owner, critter, true);
         var later = MadeFor(owner, critter, false);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(critter, Plain, LifeState.Unharmed)).Disposition);
+        var moved = new CellCoord(104, 205);
+        KillInPass(owner, critter, moved);
         Assert.IsTrue(owner.IsItemDestroyed(marked));
         CollectionAssert.AreEqual(new[] { later }, owner.QueryPlacedItems().Select(item => item.Entity).ToArray(), "dead, the critter's list is already empty");
+        Assert.AreEqual(moved, owner.QueryPlacedItems().Single().Cell, "on the body's cell, not the creation cell");
         Assert.IsNotNull(owner.QueryCreatedObject(critter), "the corpse stays until its destroy");
         Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyCreatedObject(owner.Version, critter).Disposition);
         Assert.AreEqual(1, owner.QueryPlacedItems().Count, "the destroy walks an empty list");
+    }
+
+    [TestMethod]
+    public void TheDeathOfASummonOutsideAPassLeavesItsItemsForTheDestroyWalk()
+    {
+        using var owner = Create();
+        var critter = Summoned(owner);
+        var marked = MadeFor(owner, critter, true);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(critter, Plain, LifeState.Unharmed)).Disposition);
+        Assert.IsFalse(owner.IsItemDestroyed(marked), "no live cell here: the destroy's walk takes it");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyCreatedObject(owner.Version, critter, new CellCoord(104, 205)).Disposition);
+        Assert.IsTrue(owner.IsItemDestroyed(marked));
     }
 
     [TestMethod]
