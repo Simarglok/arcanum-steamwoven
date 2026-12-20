@@ -181,4 +181,22 @@ public sealed class ObjectArtCensusRealDataTests
         // the extra object is a container (2) or a scenery (3), never an NPC (16)
         CollectionAssert.AreEqual(new[] { 2, 3 }, namedTypes.ToArray(), "the names the extra-object uses test sit on another kind of object");
     }
+
+    /// <summary>ARC-SCRIPT-1897 (ledger AN19): script 2205, the only art script that tests for items (names 5650-5656), is named by no installed script (no call, no attach), so no installed run changes the art of an item.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void No_installed_change_art_number_run_calls_the_item_testing_script()
+    {
+        var (stack, _) = Open();
+        using var _ = stack;
+        var content = ScriptContent.Over(stack);
+        var programs = content.Names.Names.Select(n => (n.Number, Program: content.Script(n.Number).Program)).Where(p => p.Program is not null).ToDictionary(p => p.Number, p => p.Program!);
+        Assert.IsTrue(programs.ContainsKey(2205), "script 2205 is gone");
+        var named = new List<string>();
+        foreach (var (number, program) in programs)
+            foreach (var line in program.Lines)
+                foreach (var clause in new[] { line.OnTrue, line.OnFalse })
+                    for (var k = 0; k < 4; k++)
+                        if (clause.Kind(k) == 3 && clause.Value(k) == 2205 && !(number == 2205)) named.Add($"{number}:{line.Number}:{clause.Type}");
+        CollectionAssert.AreEqual(Array.Empty<string>(), named, "an installed script names 2205");
+    }
 }

@@ -500,7 +500,11 @@ class CutOutTest(unittest.TestCase):
         self.block(sheet, 100, 200, 700, 800, (30, 5, 0))
         with tempfile.TemporaryDirectory() as tmp:
             self.frames(Path(tmp), b, lambda state: self.block(flat_frame(18, 22, (170, 150, 110)), 2, 3, 16, 20, (120, 85, 30) if state == "idle" else (30, 5, 0)))
-            parts = sk.ink_parts(Path(tmp), sheet, b, None, shifts={b.name: {"idle": (0.0, 0.0), "hot": (0.0, 0.0)}})  # the same shift: the growth alone (the shifts have their own test)
+            keep, sk.INK_HOT_RIM = sk.INK_HOT_RIM, None   # the black stroke of ARC-UI-4386 (the rim has its own test)
+            try:
+                parts = sk.ink_parts(Path(tmp), sheet, b, None, shifts={b.name: {"idle": (0.0, 0.0), "hot": (0.0, 0.0)}})  # the same shift: the growth alone (the shifts have their own test)
+            finally:
+                sk.INK_HOT_RIM = keep
         idle, pressed = parts[f"plate.{b.name}"], parts[f"plate.{b.name}_pressed"]
         self.assertEqual(pressed.data, parts[f"plate.{b.name}_hover"].data)
         self.assertTrue(all(p >= i for i, p in zip(idle.data[3::4], pressed.data[3::4])), "the hot ink covers the rest ink (ARC-UI-4386)")
@@ -523,6 +527,37 @@ class CutOutTest(unittest.TestCase):
         rows = lambda part: [y for y in range(part.h) if any(part.pixel(x, y)[3] for x in range(part.w))]
         self.assertIn(rows(moved[f"plate.{b.name}"])[0] - rows(still[f"plate.{b.name}"])[0], (3, 4), "the rest ink moved by its own shift (one unit is 3.5 master px)")
         self.assertEqual(moved[f"plate.{b.name}_hover"].data, still[f"plate.{b.name}_hover"].data, "the hot ink did not")
+
+    def test_hot_ink_is_a_dark_core_in_a_warm_rim_and_none_gives_the_black_stroke(self):
+        """ARC-UI-5087: the installed `INK_HOT_RIM` (the owner's C) draws the hot ink as a core layer over a wider rim layer; None gives the black stroke of ARC-UI-4386; the rest ink does not change."""
+        b = sk.button_named("schm_larrow")
+        sheet = flat_frame(1600, 980, (255, 255, 255))
+        self.block(sheet, 100, 200, 700, 800, (30, 5, 0))
+        rim = sk.INK_HOT_RIM
+        self.assertEqual((rim["core_colour"], rim["rim_colour"], rim["core_width"], rim["rim_width"]), ((3, 2, 1), (142, 88, 42), 0.9, 1.5))
+        with tempfile.TemporaryDirectory() as tmp:
+            self.frames(Path(tmp), b, lambda state: self.block(flat_frame(18, 22, (170, 150, 110)), 2, 3, 16, 20, (120, 85, 30) if state == "idle" else (30, 5, 0)))
+            after = sk.ink_parts(Path(tmp), sheet, b, None)
+            sk.INK_HOT_RIM = None
+            try:
+                before = sk.ink_parts(Path(tmp), sheet, b, None)
+            finally:
+                sk.INK_HOT_RIM = rim
+        self.assertEqual(after[f"plate.{b.name}"].data, before[f"plate.{b.name}"].data, "idle unchanged")
+        hot = after[f"plate.{b.name}_hover"]
+        self.assertEqual(hot.data, after[f"plate.{b.name}_pressed"].data)
+        self.assertNotEqual(hot.data, before[f"plate.{b.name}_hover"].data)
+        colours = {hot.pixel(x, y)[:3] for y in range(hot.h) for x in range(hot.w) if hot.pixel(x, y)[3] == 255}
+        self.assertIn((3, 2, 1), colours, "the core in its own colour")
+        self.assertTrue(any(c[0] >= 90 and c[0] - c[2] >= 60 for c in colours), "a warm rim outside the core (the 0.3 unit band either side is mixed with the core's edge)")
+
+    def test_over_layer_puts_the_top_layer_on_the_bottom_one(self):
+        top, bottom = sk.Image.blank(2, 1), sk.Image.blank(2, 1)
+        top.data[:] = bytes((10, 20, 30, 255, 0, 0, 0, 0))
+        bottom.data[:] = bytes((200, 100, 50, 255, 200, 100, 50, 128))
+        out = sk.over_layer(top, bottom)
+        self.assertEqual(out.pixel(0, 0), (10, 20, 30, 255))
+        self.assertEqual(out.pixel(1, 0), (200, 100, 50, 128))
 
     def test_a_shift_may_clip_a_little_ink_but_not_a_lot(self):
         image = sk.Image.blank(10, 10)
