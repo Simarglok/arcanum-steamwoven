@@ -550,8 +550,8 @@ INK_PACK_BOX = 4
 INK_PACK_REACH = 1.4
 INK_PACK_FALL = 0.4
 INK_PACK_FLOOR = 30.0
-INK_PACK_SHIFT = {"pack": {"schm_larrow": (0.0, 0.003), "schm_rarrow": (0.024, -0.044)},      # the idle shift of each pack variant, units (the frame is in the art's own box; refitted in the game: kit minus original by idle_centre.py --frames over reach 0.6..1.2 and blur 0.7..1.4 centred on zero at 2560 x 1440 and 1920 x 1080)
-                  "pack-dark": {"schm_larrow": (-0.044, -0.054), "schm_rarrow": (0.0, -0.103)}}
+INK_PACK_SHIFT = {"pack": {"schm_larrow": (-0.049, 0.028), "schm_rarrow": (0.065, 0.026)},      # the idle shift of each pack variant, units. Refitted in the game (ARC-UI-5042): the kit minus the original by two measures (idle_centre.py --frames at its default weights and a normalised cross-correlation of the same blurred ink maps),
+                  "pack-dark": {"schm_larrow": (-0.070, -0.008), "schm_rarrow": (0.060, -0.014)}}     # each reading divided by its own planted-shift gain (0.4 to 0.9: the hatch makes the gradient fit read low), averaged over the sizes (the left x over 2560 and 1920 only: 1024 keeps its own x offset)
 
 
 def path_vertices(q: dict, mirror_width: float | None = None) -> tuple[list[tuple[float, float]], tuple[tuple[float, float], tuple[float, float]]]:
