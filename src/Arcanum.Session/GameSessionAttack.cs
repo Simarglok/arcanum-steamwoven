@@ -106,7 +106,7 @@ public sealed class SessionCritterCombat
     public bool Monstrous { get; }
     public int Level { get; }
 
-    /// <summary>ARC-UI-097: what the PC's kill and injury log reads of this NPC (description numbers, stored alignment, aptitude).</summary>
+    /// <summary>ARC-UI-097: what the PC's kill and injury log reads of this NPC (description numbers, stored alignment; the aptitude is read through the stat getter at the kill, ARC-WORLD-5056).</summary>
     public SessionKillFacts KillFacts { get; }
 
     /// <summary>The same NPC defending with the dodge and backstab of the sheet the session levelled it to (ARC-SKILLS-002, a
@@ -163,7 +163,7 @@ public sealed class SessionCritterCombat
     private const uint MonstrousMask = Undead | Animal | Monster | Mechanical;
 
     /// <summary>
-    /// ARC-WORLD-3975, ARC-WORLD-5002 (AQ3, AQ5): the same NPC with the aptitude adjustment of the sector it stands in. The build fixes the worn equipment's resistances and the kill-log aptitude
+    /// ARC-WORLD-3975, ARC-WORLD-5002 (AQ3, AQ5): the same NPC with the aptitude adjustment of the sector it stands in. The build fixes the worn equipment's resistances
     /// with adjustment 0 (<see cref="From"/>); the original's stat getter reads the aptitude at every use, so a changed adjustment works both out again from the NPC's stored stats (its aptitude
     /// without the effect list, the equipment's resistance sum under it, the normal resistance clamped as the build clamps it). The result is kept on the build it came from, and the numbers per
     /// worn set, stats and adjustment, so a host that asks for the same sector again (every AI tick) does no stat query and no equipment evaluation, and no allocation for the same build object (a levelled copy, <see cref="WithSheet"/>, still allocates one variant per call). Call it before
@@ -177,7 +177,7 @@ public sealed class SessionCritterCombat
         var facts = Facts with { NormalResistance = values.Normal, NormalResistanceBase = values.NormalBase };
         var made = new SessionCritterCombat(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
             _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, facts, Loaded, Experience, Monstrous, Level,
-            _natural, KillFacts with { Aptitude = values.Aptitude }, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = adjustment, MonstrousBits = MonstrousBits };
+            _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = adjustment, MonstrousBits = MonstrousBits };
         _sectorVariant = (adjustment, made);
         return made;
     }
@@ -392,8 +392,7 @@ public sealed class SessionCritterCombat
         return new(SessionCritterCombatFailure.None, new(entity, owner, worn, critter.BasicSkills, Array.AsReadOnly(tech), fields.Object.ArmorClass,
             StoredResistances(fields.Object.Resistances), lightEmission, combatFlags, Material(fields.Object.Material), critter.CriticalHitChart,
             race, gender, facts, loaded, experience, monstrous, level, Natural(npc.Damage),
-            new(fields.Object.Description, npc.UnknownDescription, Math.Clamp(stats[AlignmentStat], SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment),
-                effectiveAptitude), sheetSkills: null,
+            new(fields.Object.Description, npc.UnknownDescription, Math.Clamp(stats[AlignmentStat], SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment)), sheetSkills: null,
             storedEffects: Array.AsReadOnly((critter.Effects ?? []).Select(e => new SessionEffect(e.Number, (EffectCause)e.Cause)).ToArray())) { DataSpellFlags = unchecked((int)spell), MonstrousBits = flags & MonstrousMask });
 
         static SessionCritterCombatBuild Fail(SessionCritterCombatFailure failure) => new(failure, null);

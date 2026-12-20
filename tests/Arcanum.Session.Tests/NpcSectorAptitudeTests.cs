@@ -92,9 +92,6 @@ public sealed class NpcSectorAptitudeTests
         var plain = Mailed(owner);
         owner.NpcSectorAptitude = _ => 40;
         var adjusted = Mailed(owner);
-        var aptitude = Aptitude(plain);
-        Assert.AreEqual(aptitude, plain.KillFacts.Aptitude);
-        Assert.AreEqual(aptitude + 40, adjusted.KillFacts.Aptitude, "the kill log records the aptitude of the stats and the sector");
         Assert.IsTrue(adjusted.Facts.NormalResistance > plain.Facts.NormalResistance, "a stronger aptitude makes the armour's magic resistance count for more");
         Assert.IsTrue(adjusted.Facts.NormalResistanceBase > plain.Facts.NormalResistanceBase, "the poison tick's base follows");
         // The sector read at use: back in a zero-adjustment sector the values are the build's again.

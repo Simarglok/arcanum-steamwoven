@@ -49,7 +49,7 @@ public sealed class KillLogFeedStateTests
     public void AnNpcsKillFactsComeFromItsFields()
     {
         var facts = Combat(Named(alignment: -40, level: 7)).KillFacts;
-        Assert.AreEqual(new SessionKillFacts(Known, Unknown, -40, 0), facts, "level 7 is the Level property; aptitude 0 from no magick or tech points");
+        Assert.AreEqual(new SessionKillFacts(Known, Unknown, -40), facts, "level 7 is the Level property; the aptitude is read at the kill");
         Assert.AreEqual(1000, Combat(Named(alignment: 5000)).KillFacts.Alignment, "clamped to the stat's range");
         Assert.AreEqual(-1000, Combat(Named(alignment: -5000)).KillFacts.Alignment);
         Assert.AreEqual(0, Combat(Npc()).KillFacts.UnknownDescription, "a record without the field names nobody");
