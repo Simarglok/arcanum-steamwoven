@@ -84,8 +84,10 @@ public sealed partial class GameSessionOwner
         var (freshRefusal, fresh) = BeginFreshHeroGold(scripts, salePayment);
         if (freshRefusal is { } refusedFresh) return insert.Refused(refusedFresh);
         // ARC-WORLD-1132: a hero with no gold pile and no free grid place for one gets no coins, the new pile stays on the ground (so it does when the get script skipped the default).
+        // ARC-SCRIPT-4998 (CIM3): the insert check answers the weight first (0x466510): an already overloaded hero's first pile is refused as too heavy (101) and stays on the hero's tile.
+        var overloaded = _inventory.Gold == 0 && HeroOverloaded();
         GoldGround? ground = null;
-        if (HeroGoldNeedsGround() || fresh is { Declined: true })
+        if (overloaded || HeroGoldNeedsGround() || fresh is { Declined: true })
         {
             var failure = PlanGoldGround(pile.Facts?.Kind ?? SessionHeroGrid.GoldKind, out var planned, !emptied && !_inventory.Piles.ContainsKey(pile.Entity) ? 1 : 0);
             if (failure != GameSessionFailure.None) return insert.Refused(FreshRefused(fresh, RejectItem(failure)));
@@ -100,6 +102,7 @@ public sealed partial class GameSessionOwner
         if (ground is { } onGround) LeaveGoldOnGround(onGround, count);
         else _inventory.Gold = (int)Math.Min(int.MaxValue, (long)_inventory.Gold + count);
         Revise();
+        if (overloaded && ground is not null && fresh is not { Declined: true }) NoteItemRefused(SessionInsertVerdict.TooHeavy);
         return EndFreshHeroGold(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, pile.Entity, null, Version)), fresh, ground is null);
     }
 
