@@ -184,6 +184,12 @@ class SyntheticManifestTests(unittest.TestCase):
         self.assertFails(self.edit(2, size=[600, 150], size_basis="units"), "new part (no source art)")
         self.assertFails(self.edit(0, size_basis="provisional"), "only the strips' heights are provisional")
 
+    def test_rule_size_is_for_a_part_without_source_art(self) -> None:
+        manifest = valid()
+        manifest["parts"].append(part("glyph.mm_x_lit", "glyph", size_basis="rule", size=[42, 42], batch="B-BUTTONS"))
+        self.assertEqual(self.check(manifest, census=False), [])
+        self.assertFails(self.edit(0, size_basis="rule"), "from original art")
+
     def test_placed_size_is_for_a_grid_or_a_fixture_without_source_art(self) -> None:
         """ARC-UI-3098: a fixture takes the size of its place in the original; nothing else does."""
         manifest = valid()
@@ -377,6 +383,18 @@ class MasterGroundTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("gauge.b", errors[0])
         self.assertIn("1,0", errors[0])
+
+    def test_a_wrong_size_rule_master_fails(self) -> None:
+        """ARC-UI-3350: a part of a rule size (a highlighted map marker) has its master file checked against that size."""
+        manifest = {"parts": [{"id": "glyph.mm_x_lit", "status": "master", "size": [2, 2], "size_basis": "rule"}]}
+        with tempfile.TemporaryDirectory() as t:
+            folder = Path(t)
+            self._write(folder, "glyph.mm_x_lit", [(40, 40, 40, 255)] * 6, 3)    # 3 x 2
+            errors, _, _ = kit_check.check_masters(manifest, folder)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("rule size", errors[0])
+            self._write(folder, "glyph.mm_x_lit", [(40, 40, 40, 255)] * 4, 2)    # 2 x 2
+            self.assertEqual(kit_check.check_masters(manifest, folder)[0], [])
 
     def test_a_dark_violet_blend_counts_on_the_rim_only_and_a_mauve_of_the_art_never_does(self) -> None:
         pixels = [(90, 59, 89, 255)] * 36                      # a mauve: art
