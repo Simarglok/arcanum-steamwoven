@@ -227,7 +227,7 @@ public partial class ViewerToolsApp
             // The message window's two capture texts are chosen here, with the HD text font on, so every look of a capture run shows the same two: a skill description (the longest that fits its three rows in the original) and the first spell description that needs a third line.
             skillPick = corpus.SkillTexts.Where(text => AreaHdTextCheck.Layout(original, text, 291, 0, AreaHdTextCheck.MessageLayout(line, 291, 54)) is { Leaves: false }).OrderByDescending(text => text.Length).FirstOrDefault();
             spellPick = corpus.SpellTexts.Where(text => !AreaHdTextCheck.Layout(original, text, 291, 0, AreaHdTextCheck.MessageLayout(line, 291, 36)).Leaves).OrderBy(text => AreaHdTextCheck.Layout(hd, text, 291, 0, AreaHdTextCheck.MessageLayout(line, 291, 36)).MinScale).First();
-            // The bubble line the HD advances squeeze most among those that keep the original's five lines (its smallest scale is the capture's worst case).
+            // The bubble line the HD advances squeeze most among those that the layer's bubble layout holds whole in the original (its smallest scale is the capture's worst case).
             bubblePick = corpus.NpcLines.Where(text => !AreaHdTextCheck.Layout(original, text, FloaterRules.BoxWidth, 0, AreaHdTextCheck.BubbleLayout(line)).Leaves)
                 .OrderBy(text => AreaHdTextCheck.Layout(hd, text, FloaterRules.BoxWidth, 0, AreaHdTextCheck.BubbleLayout(line)).MinScale).First();
             if (captureTo is { Length: > 0 })
