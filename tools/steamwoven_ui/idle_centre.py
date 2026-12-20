@@ -30,7 +30,7 @@ method's error, not evidence of a displaced part. The estimator takes the window
 states): worst error 0.048 at 2560, 0.054 at 1920, **0.082 at 1024 x 768** (left arrow idle reads 0.118 of 0.2 in x; hover and pressed 0.15, the right arrow 0.15 to 0.19); the tests of the opt-in class (`ARC_IDLE_FRAMES=DIR`) hold `REAL_FRAME_BOUND` (0.055, 0.06, 0.09). So the
 0.05 unit target holds on real frames at 2560 only, and at 1024 the documented bound is **0.09 unit** for a 0.2 unit shift (a reading is 0.6 to 1.0 of the shift, hence the table's `over 0.05` marks are estimator error up to there). No gain correction is offered: the gain differs with the arrow, state and weighting
 (left idle 0.2 to 0.6, right 0.8 to 1.0 over `REACH` 0.6 to 1.2 and `BLUR` 0.4 to 1.0; trimming the 10 to 30 % largest residuals does not stabilise it), so one factor would fit one cell. The cause is the original's inner hatch (above), which the kit's drawing lacks and which does not move with the kit.
-A gradient-free method (the kit master's composite against the frame) needs the background under the face and alpha 0.23 per window and is not built here; issue filed for it.
+A gradient-free method (the kit master's composite against the frame) needs the background under the face and alpha 0.23 per window and is not built here; #5073.
 The planted runs behind these numbers were temporary local patches on the owner's Mac (reverted, not in git); #5067 and #5068 hold the follow-ups.
 """
 
