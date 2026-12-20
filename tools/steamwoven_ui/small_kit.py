@@ -529,7 +529,7 @@ INK_MOVE_LOSS = 0.02    # the share of the ink a shift may push past the canvas 
 INK_PATH_WIDTH = 1.0
 INK_PATH = {"schm_larrow": {"a": 7.206, "b": 11.445, "c": 17.3, "step": 5.115, "bar": 10.883, "drop": 4.675, "up": 8.343, "down": 7.029, "foot": 20.5, "notch": 2.6},
             "schm_rarrow": {"a": 7.406, "b": 11.445, "c": 17.45, "step": 4.915, "bar": 10.808, "drop": 4.675, "up": 8.543, "down": 6.804, "foot": 20.4, "notch": 2.6}}
-# ARC-UI-4993: the right arrow is the left one's mirror image (x -> the box width - x, the same keys), its values fitted on the original's right frames by the same blurred ink correlation with the footprint kept inside the box (the ribbon's right edge c at most 17.5).
+# ARC-UI-4993: the right arrow is the left one's mirror image (x -> the box width - x, the same keys), its values fitted on the original's right frames by the same blurred ink correlation with the footprint kept inside the box (in the unmirrored frame the ribbon's right edge c is at most 17.5).
 INK_PATH_MIRROR = ("schm_rarrow",)
 INK_PATH_SUPER = 4      # samples per master px side for the stroke's coverage
 # ARC-UI-4993: the right arrow is drawn by the same rule (its mirror image, INK_PATH_MIRROR) and the shifts of both arrows are refitted in the game with the correlation's parabolic vertex (a quadratic fit of the correlation within 0.4 unit of its peak, kit capture minus the original art drawn in the same capture): the idle
