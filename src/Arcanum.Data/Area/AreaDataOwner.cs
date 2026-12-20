@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Frozen;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
@@ -383,15 +384,25 @@ public sealed partial class AreaDataOwner : IDisposable
     private static string HashInput(Stream stream, long length, CancellationToken token)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer = new byte[65536]; stream.Position = 0; long read = 0;
-        while (read < length)
-        {
-            token.ThrowIfCancellationRequested();
-            var size = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, length - read));
-            if (size == 0) throw Fail(AreaErrorCode.InputChangedDuringRead, AreaStage.Input);
-            read = checked(read + size); hash.AppendData(buffer, 0, size);
-        }
+        HashTo(hash, stream, length, token);
         return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+    }
+    // The first length bytes of the stream into the hash, 64 KiB at a time. ARC-WORLD-4984: the read buffer is pooled (every load authenticates each
+    // of about 200 inputs twice, at I0 and I7; a buffer each was about 25 MiB a main-map window); the budget still admits it per input as before.
+    private static void HashTo(IncrementalHash hash, Stream stream, long length, CancellationToken token)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(65536); stream.Position = 0; long read = 0;
+        try
+        {
+            while (read < length)
+            {
+                token.ThrowIfCancellationRequested();
+                var size = stream.Read(buffer, 0, (int)Math.Min(65536, length - read));
+                if (size == 0) throw Fail(AreaErrorCode.InputChangedDuringRead, AreaStage.Input);
+                read = checked(read + size); hash.AppendData(buffer, 0, size);
+            }
+        }
+        finally { ArrayPool<byte>.Shared.Return(buffer); }
     }
     private void Authenticate(AreaInputIdentity identity, CancellationToken token)
     {
@@ -412,14 +423,7 @@ public sealed partial class AreaDataOwner : IDisposable
             return;
         }
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer = new byte[65536]; stream.Position = 0; long read = 0;
-        while (read < identity.Length)
-        {
-            token.ThrowIfCancellationRequested();
-            var size = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, identity.Length - read));
-            if (size == 0) throw Fail(AreaErrorCode.InputChangedDuringRead, AreaStage.Input);
-            read = checked(read + size); hash.AppendData(buffer, 0, size);
-        }
+        HashTo(hash, stream, identity.Length, token);
         var actual = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
         if (stream.Length != identity.Length || actual != identity.Sha256)
             throw Fail(AreaErrorCode.InputIdentityMismatch, AreaStage.Input);

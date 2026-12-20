@@ -23,6 +23,9 @@ public sealed class WorldCatalog
     private readonly ContentStack _stack;
     private readonly WorldLoaderOptions _options;
     private readonly IReadOnlyDictionary<string, WorldMap> _byName;
+    /// <summary>ARC-WORLD-4984: true when the catalogue reads under the default <see cref="WorldLoaderOptions"/> (none were given), so a read of
+    /// the same bytes by another such catalogue gives the same result.</summary>
+    internal bool DefaultOptions { get; private init; }
 
     private WorldCatalog(ContentStack stack, WorldLoaderOptions options, IReadOnlyList<WorldMap> maps, ContentPrototypes prototypes, IReadOnlyList<WorldIssue> issues,
         TerrainTypeLoad terrainTypes)
@@ -54,6 +57,7 @@ public sealed class WorldCatalog
     public static WorldCatalog Open(ContentStack stack, WorldLoaderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(stack);
+        var defaults = options is null;
         options ??= new(); options.Validate();
         var issues = new List<WorldIssue>();
         var keys = stack.Keys("maps/");
@@ -79,7 +83,7 @@ public sealed class WorldCatalog
         foreach (var key in prototypes.AmbiguousKeys)
             issues.Add(new(WorldIssueCode.Malformed, key, TryPrototypeNumber(key[6..], out var number) ? number : null, "duplicate prototype number"));
         foreach (var key in prototypes.IgnoredModuleKeys) issues.Add(new(WorldIssueCode.IgnoredModuleCopy, key));
-        return new(stack, options, maps.AsReadOnly(), prototypes, issues.AsReadOnly(), TerrainTypeTable.Open(stack));
+        return new(stack, options, maps.AsReadOnly(), prototypes, issues.AsReadOnly(), TerrainTypeTable.Open(stack)) { DefaultOptions = defaults };
     }
 
     /// <summary>
@@ -123,6 +127,36 @@ public sealed class WorldCatalog
             _ => new(WorldSectorStatus.NoFile, null, null),
         };
     }
+
+    /// <summary>ARC-WORLD-4984: what a map plan counts of a sector read from <paramref name="source"/> (<see cref="ReadResolvedSector"/>): its
+    /// object count and the distinct prototype numbers of its objects, or null when the sector is not read (no file, refused). A sector read from an
+    /// archive member by a catalogue under the default options is remembered against that member of the stack's index (<see cref="SectorFacts"/>),
+    /// so a window move that plans the same sector again does not parse it again.</summary>
+    internal (int Objects, IReadOnlyList<int> Prototypes)? ReadSectorFacts(WorldMap map, WorldSectorSource source)
+    {
+        ArgumentNullException.ThrowIfNull(map); ArgumentNullException.ThrowIfNull(source);
+        var path = source.Kind switch
+        {
+            WorldSectorSourceKind.Own when map.HasSectorFile(source.Coordinate) => $"{map.Folder}/{source.Coordinate.Id.ToString(CultureInfo.InvariantCulture)}.sec",
+            WorldSectorSourceKind.Template when source.Path is { } template && template.StartsWith("terrain/", StringComparison.Ordinal) => template,
+            _ => null,
+        };
+        var member = DefaultOptions && path is not null ? _stack.Resolve(path).Winner?.Entry : null;
+        if (member is not null && SectorFacts.TryGetValue(member, out var known)) return (known.Objects, known.Prototypes);
+        if (ReadResolvedSector(map, source).Sector is not { } sector) return null;
+        var prototypes = new SortedSet<int>();
+        foreach (var item in sector.Objects) if (item.PrototypeNumber is { } number) prototypes.Add(number);
+        var facts = new SectorFactsEntry(sector.Objects.Count, Array.AsReadOnly(prototypes.ToArray()));
+        if (member is not null) SectorFacts.AddOrUpdate(member, facts);
+        return (facts.Objects, facts.Prototypes);
+    }
+
+    // ARC-WORLD-4984: a sector's plan facts per archive member of a stack's index. The table holds an entry only while its member (so the index
+    // that read it) is alive: a shared stack keeps its index across window loads until an archive changes size or time, the host resets the
+    // sharing or the plan is evicted (ContentStack.OpenShared); then the members and their facts go with it. Retained: an object count and the
+    // distinct prototype numbers (a few dozen ints) per sector member planned. Thread-safe (ConditionalWeakTable); an entry is immutable.
+    private sealed record SectorFactsEntry(int Objects, IReadOnlyList<int> Prototypes);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DatEntry, SectorFactsEntry> SectorFacts = new();
 
     /// <summary>Reads one sector file. A sector without a file is <see cref="WorldSectorStatus.NoFile"/>;
     /// the original generates such sectors from the terrain grid.</summary>

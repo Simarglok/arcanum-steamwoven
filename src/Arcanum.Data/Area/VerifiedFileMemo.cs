@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 
@@ -85,14 +86,19 @@ public static class VerifiedFileMemo
     private static (long Read, string Sha256) Hash(Stream stream, CancellationToken token)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer = new byte[65536]; stream.Position = 0; long read = 0;
-        while (true)
+        // ARC-WORLD-4984: a pooled buffer (a window plan hashes about 200 small prototype files, 64 KiB each was 12 MiB a window).
+        var buffer = ArrayPool<byte>.Shared.Rent(65536); stream.Position = 0; long read = 0;
+        try
         {
-            token.ThrowIfCancellationRequested();
-            var size = stream.Read(buffer, 0, buffer.Length);
-            if (size == 0) break;
-            read += size; hash.AppendData(buffer, 0, size);
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                var size = stream.Read(buffer, 0, 65536);
+                if (size == 0) break;
+                read += size; hash.AppendData(buffer, 0, size);
+            }
         }
+        finally { ArrayPool<byte>.Shared.Return(buffer); }
         return (read, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant());
     }
 }
