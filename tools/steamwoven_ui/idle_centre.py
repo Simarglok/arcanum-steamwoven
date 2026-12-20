@@ -362,6 +362,8 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(lines))
         print(f"idle_centre self-test: {'PASS' if ok else 'FAIL'}")
         return 0 if ok else 1
+    if a.planted and not a.frames:
+        p.error("--planted needs --frames DIR")
     if a.frames and a.planted:
         rows = planted_measure(a.frames, states=tuple(a.states.split(",")))
         print(planted_table(rows))
