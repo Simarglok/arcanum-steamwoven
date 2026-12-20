@@ -516,6 +516,11 @@ INK_REST = (100, 66, 24)
 INK_HOT = (0, 0, 0)
 INK_HOT_GROW = 0.4
 INK_HOT_GAIN = 1.25
+# ARC-UI-5087 (owner chose C, 2026-12-20): the original's hover and pressed ink is a black-brown core with a warm orange-brown rim on both sides, so the black stroke above (INK_HOT, INK_HOT_GROW, INK_HOT_GAIN: the ARC-UI-4386 look, still used
+# when `INK_HOT_RIM` is None) is replaced by two layers on the same path: a rim layer `rim_width` units wide in `rim_colour` at alpha `rim_alpha` (0..1) under a core layer `core_width` units wide in `core_colour`; the hot shifts, no grow and no gain.
+# The values were fitted on proxy renders to the original's pixel classes (core 3,2,1; rim 142,88,42) and measured in the game at 2560 x 1440, 1920 x 1080 and 1024 x 768: core and rim mean RGB within 4 to 15 and 3 to 24 levels of the original's
+# (the black stroke: 16 to 39 and 30 to 41); ink mass 0.90 to 1.08 of the original's (the black stroke: 1.12 to 1.38). At 2560 x 1440 it reads a little paler than the original (mass 0.90 and 0.92); the rim is one warm brown on both sides, where the original's is dark red outside and orange-yellow on the lit inside.
+INK_HOT_RIM: dict | None = {"core_width": 0.9, "core_colour": (3, 2, 1), "rim_width": 1.5, "rim_colour": (142, 88, 42), "rim_alpha": 1.0}
 # ARC-UI-4330: the arrows' place, in units of the art's box. Fitted in the game: the arrow's rendered alpha against the original art's frame drawn in the same capture (the window view's pixel snap is common to both), normalised correlation of ink darkness over
 # pixel offsets with a parabolic refinement, idle, hover and pressed, at 2560 x 1440, 1920 x 1080 and 1024 x 768. The box-placed ink stood 0.8 to 0.9 above (left) and 0.33 left of and 0.2 above (right) the original's; after the shift the residuals are 0.1 and under
 # for the left arrow and 0.2 and under for the right one (the fit's noise between states is 0.1). The left arrow's tip touches the canvas edge, so its x stays.
@@ -853,6 +858,37 @@ def grown(image: Image, radius: float, gain: float, colour: tuple[int, int, int]
     return out
 
 
+def over_layer(top: Image, bottom: Image) -> Image:
+    """The layer `top` over the layer `bottom` (straight alpha, same size): the colour of each pixel is the alpha-weighted mix, the alpha the usual union."""
+    out = Image.blank(top.w, top.h)
+    for i in range(0, len(top.data), 4):
+        ta, ba = top.data[i + 3] / 255.0, bottom.data[i + 3] / 255.0
+        a = ta + ba * (1 - ta)
+        if a <= 0:
+            continue
+        out.data[i:i + 4] = bytes([min(255, round((top.data[i + k] * ta + bottom.data[i + k] * ba * (1 - ta)) / a)) for k in range(3)] + [round(255 * a)])
+    return out
+
+
+def scaled_alpha(image: Image, gain: float) -> Image:
+    """The layer with its alpha times `gain` (colour as it is)."""
+    out = Image.blank(image.w, image.h)
+    out.data[:] = image.data
+    for i in range(3, len(out.data), 4):
+        out.data[i] = min(255, round(out.data[i] * gain))
+    return out
+
+
+def hot_ink(b: Small, shift: tuple[float, float], rim: dict) -> Image:
+    """The hover and pressed ink of `INK_HOT_RIM`: the rim layer under the core layer, both on the arrow's path, moved by `shift` (units)."""
+    mirror = b.name in INK_PATH_MIRROR
+    dx, dy = (shift[k] * b.master[k] / b.units[k] for k in (0, 1))
+    layers = []
+    for width, colour in ((rim["core_width"], rim["core_colour"]), (rim["rim_width"], rim["rim_colour"])):
+        layers.append(moved(path_alpha(INK_PATH[b.name], b.units, b.master, colour, width, mirror), dx, dy, colour, INK_MOVE_LOSS))
+    return over_layer(layers[0], scaled_alpha(layers[1], rim["rim_alpha"]))
+
+
 def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tuple[int, int, int] = INK_REST, shifts: dict | None = None) -> dict[str, Image]:
     """A page arrow as ink alone, an outline with alpha and no paper: one shape from the sheet in the place of the original's ink, in `rest` (INK_REST, ARC-UI-4330) in the idle state, and black and a little wider when pointed at or pressed (ARC-UI-4386)."""
     pressed = read_frame(frames, b, b.frames["pressed"])
@@ -865,6 +901,9 @@ def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tu
         shift = (shifts or INK_SHIFT)[b.name]["idle" if state == "idle" else "hot"]
         shape = path_alpha(INK_PATH[b.name], b.units, b.master, colour, mirror=b.name in INK_PATH_MIRROR) if b.name in INK_PATH else placed(ink_alpha(cell, colour), box, b.units, b.master)
         ink = moved(shape, *(shift[k] * b.master[k] / b.units[k] for k in (0, 1)), colour, INK_MOVE_LOSS)
+        if state != "idle" and INK_HOT_RIM and b.name in INK_PATH:
+            parts[f"plate.{b.name}_{state}"] = hot_ink(b, shift, INK_HOT_RIM)
+            continue
         parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = ink if state == "idle" else grown(ink, INK_HOT_GROW, INK_HOT_GAIN, colour)
     parts[f"glyph.{b.name}"] = Image.blank(*b.master)
     return parts

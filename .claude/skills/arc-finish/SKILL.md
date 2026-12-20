@@ -20,7 +20,8 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    ([review model](../../../docs/workflow/tasks.md#review-model)): in Orca a
    [review worker](../../../docs/workflow/orca.md#review-worker), Codex
    `gpt-6.3-astra` effort `medium`; Claude Opus for the big or risky cases; Claude
-   Sonnet when the Codex weekly window is more than 80 % used or unknown. Without
+   Sonnet when the Codex weekly window is more than 80 % used or unknown; never
+   `run-create` or `run-use` for it (the review joins the coordinator's Run). Without
    Orca the `arc-reviewer` subagent on Sonnet or Opus. Fix the findings; one not
    fixed becomes an issue.
 5. **PR** from the branch as `Simarglok`, body with `Closes #N`, the checks and,
