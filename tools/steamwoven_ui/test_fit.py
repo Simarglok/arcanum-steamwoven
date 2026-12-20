@@ -545,6 +545,34 @@ class LockTest(unittest.TestCase):
             for got, want in zip(mean_lab(part), ref["materials"][material]["lab"]):
                 self.assertAlmostEqual(got, want, delta=2.5)
 
+    def test_reach_leaves_a_dome_of_its_own_colour_alone(self) -> None:
+        w = h = 120
+        source = pngio.Image(w, h, bytearray(w * h * 4))
+        for y in range(h):
+            for x in range(w):
+                dome = math.hypot(x - 60, y - 60) < 30
+                base = (92, 100, 40) if dome else (150, 112, 56)  # olive dome in a brass-ish rim
+                n = ((x * 7 + y * 13) % 11 - 5) * 3
+                source.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((base[0] + n, base[1] + n, base[2] + n, 255))
+        ref = fit.sheet_reference(self.local, ["brass"])
+        dome_before = mean_lab(source.crop(50, 50, 20, 20))
+        _, plain = fit.fit_image(source, (w, h), reference=ref, force_lock=True)
+        master, kept = fit.fit_image(source, (w, h), reference=ref, lock_reach=14.0)
+        self.assertEqual(plain["lock"]["free_blocks"], 0)
+        self.assertGreater(kept["lock"]["free_blocks"], 0)
+        for got, want in zip(mean_lab(master.crop(50, 50, 20, 20)), dome_before):
+            self.assertAlmostEqual(got, want, delta=1.0)  # the dome keeps its colour
+        for got, want in zip(mean_lab(master.crop(0, 0, 12, 12)), ref["materials"]["brass"]["lab"]):
+            self.assertAlmostEqual(got, want, delta=3.0)  # the rim is locked
+        self.assertTrue(kept["hf"]["within_tolerance"])
+        self.assertEqual(fit.gates(kept, (w, h)), [])
+
+    def test_reach_refuses_a_part_that_is_mostly_unlocked(self) -> None:
+        ref = fit.sheet_reference(self.local, ["wood"])
+        with self.assertRaises(fit.FitError) as caught:
+            fit.fit_image(textured(60, 60, (30, 90, 200)), (60, 60), reference=ref, lock_reach=20.0)
+        self.assertIn("off-tone", str(caught.exception))
+
     def test_lock_on_a_cutout_with_edges_keeps_the_halo_gate(self) -> None:
         source = fit.synthetic_disc(96, None)
         ref = fit.sheet_reference(self.local, ["bronze"])
