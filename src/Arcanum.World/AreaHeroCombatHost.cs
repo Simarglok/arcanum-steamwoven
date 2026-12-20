@@ -302,7 +302,7 @@ public sealed class AreaHeroCombatHost
     public string? StepCharge(AdmissionKey key, MovementGait gait) => StepChargeAt(key.From, key.To, gait);
 
     /// <summary>
-    /// ARC-WORLD-4965 (0x425430 node 5 → 0x430FC0): a retargeted walk's replan charge, the cost of one step at the cell the hero stands on, paid the way a step's own charge is
+    /// ARC-WORLD-4965 (goal 5 node 5, ledger RW1): a retargeted walk's replan charge, the cost of one step at the cell the hero stands on, paid the way a step's own charge is
     /// (<see cref="StepChargeAt"/>); false when a round refuses it (the run is over, the unpaid flag is set).
     /// </summary>
     public bool ChargeReplanStep(CellCoord at, bool running) => StepChargeAt(at, at, running ? MovementGait.Run : MovementGait.Walk) is null;
