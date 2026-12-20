@@ -169,7 +169,7 @@ public sealed partial class GameSessionOwner
             return new(0, null, null);
         var sheet = _advancement.Npcs.TryGetValue(entity, out var levelled) ? levelled.Sheet : prowler.Loaded.Sheet;
         var skill = QueryNpcSkills(prowler.Loaded, prowler.Modifiers)[Skill.Prowling];
-        var aptitude = Math.Clamp(AutoLevelRules.DerivedStat(sheet, prowler.Modifiers, CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
+        var aptitude = Math.Clamp(AutoLevelRules.DerivedStat(sheet, prowler.Modifiers, CharacterStat.MagickTechAptitude, sectorAptitude: NpcSectorAptitude?.Invoke(entity) ?? 0), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
         var request = new SkillCheckRequest
         {
             Skill = Skill.Prowling,
