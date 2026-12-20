@@ -183,8 +183,9 @@ run-create` or `run-use`.** Its review then joins the coordinator's Run, where
 the coordinator's sweep (Cleanup, Release) finds and releases it. A review
 started after its own `run-create` lives in a separate Run that nobody sweeps
 (ARC-DEV-5110: lane-a-2633 and lane-e-2184 did it, their reviews stayed
-`succeeded/retained` after their workspaces were removed). Start it with exactly
-this, nothing before it:
+`succeeded/retained` after their workspaces were removed). After the usage
+check, start it directly with `worker-start` (model options above; Codex example
+below), with no `run-create` or `run-use` before it:
 
 ```text
 orca orchestration worker-start --environment local --spec-file FILE \
