@@ -381,6 +381,27 @@ class AlphaTest(unittest.TestCase):
         self.assertGreater(pulled["mean_de"], fit.HALO_MEAN_DE * 3)  # the matte pull is counted whole
         self.assertEqual(pulled["rim_pixels"], 0)
 
+    def test_a_grey_fringe_off_the_key_is_gated_but_a_bevel_is_not(self) -> None:
+        """ARC-DEV-5158: a 1-2 px dark grey fringe is not toward the key, yet it lies on no shade or tint ramp of the interior colour: the halo gate refuses it."""
+        magenta = (255, 0, 255)
+
+        def disc(fringe_px: float) -> pngio.Image:
+            size, centre, radius = 384, 191.5, 384 * 0.36
+            image = pngio.Image(size, size, bytearray(size * size * 4), source_alpha=False)
+            for y in range(size):
+                for x in range(size):
+                    d = math.hypot(x - centre, y - centre)
+                    cover = max(0.0, min(1.0, radius + 0.5 - d))
+                    fg = (90, 90, 90) if d > radius - fringe_px * 4 else (170, 135, 80)
+                    image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((*(round(cover * f + (1 - cover) * b) for f, b in zip(fg, magenta)), 255))
+            return image
+
+        for fringe in (1.0, 2.0):  # px of the 96 px master
+            _, report = fit.fit_image(disc(fringe), (96, 96), key="border")
+            self.assertTrue(any("edge halo" in f for f in fit.gates(report, (96, 96))), (fringe, report["halo"]))
+        _, clean = fit.fit_image(disc(0.0), (96, 96), key="border")
+        self.assertEqual(fit.gates(clean, (96, 96)), [], clean["halo"])
+
     def test_a_halo_override_raises_the_gate_on_the_pipeline_edge_only(self) -> None:
         """ARC-UI-2483: `halo_limits` raises the halo limits on what the pipeline made; the other gates are untouched."""
         source = fit.synthetic_disc(96, None)
