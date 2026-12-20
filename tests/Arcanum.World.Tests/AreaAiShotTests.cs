@@ -642,6 +642,35 @@ public sealed class AreaAiShotTests
         Assert.AreEqual((weapon, 0), host.ShownWeapon(npc));
     }
 
+    // ARC-WORLD-4179 (AC2): the gate's re-wield (CHECK_WIELD and CHECK_WEAPON both call ReWield; the gate's own steps and the flag clearing are the scheduler's, SchedulerRulesTests) of a companion whose
+    // list is on its home map's seed, outside the shown window, finds its wielder: no refusal line, and the empty bow goes to the pack as it does in the shown window.
+    [TestMethod]
+    public void The_gates_rewield_of_a_follower_outside_the_shown_window_is_not_refused()
+    {
+        var (session, host, npc, bow) = Open(null, npcHome2: true);
+        var lines = new List<string>();
+        host.Log = lines.Add;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition);
+        host.ReWield(npc, allSlots: true);
+        host.ReWield(npc, allSlots: false);
+        Assert.AreEqual(0, lines.Count, string.Join("; ", lines));
+        Assert.IsTrue(host.TraceOf(npc)!.Item!.StartsWith("rewield weapon ", StringComparison.Ordinal), host.TraceOf(npc)?.Item);
+        Assert.IsNotNull(session.QueryNpcWorn(npc), "the follower was dressed from its home map's list");
+    }
+
+    // ARC-WORLD-4179 (AC1): a refused re-wield (no wielder for the NPC) prints one line with the NPC and the failure.
+    [TestMethod]
+    public void A_refused_rewield_prints_one_line_with_the_npc_and_the_failure()
+    {
+        var (_, host, _, _) = Open(null);
+        var lines = new List<string>();
+        host.Log = lines.Add;
+        host.ReWield(Entity(9), allSlots: true);
+        var line = lines.Single();
+        StringAssert.Contains(line, Entity(9));
+        StringAssert.Contains(line, "failure=");
+    }
+
     [TestMethod]
     public void The_hosts_item_search_clears_each_look_for_bit_and_starts_no_pickup_and_a_full_rewield_is_traced()
     {
