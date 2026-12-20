@@ -92,14 +92,18 @@ public sealed class PremadeHeroRealDataTests
         var directory = Path.Combine(root, "data", "proto");
         var lookup = PrototypeDirectoryFixture.Lookup(directory);
         var pcs = 0;
+        var checkedNumbers = new HashSet<int>();
         foreach (var path in Directory.EnumerateFiles(directory, "*.pro"))
         {
             if (!int.TryParse(Path.GetFileName(path).AsSpan(0, 6), out var number)) continue;
             if (PrototypeRecords.Read(lookup, number, out var record) != PrototypeFileStatus.Found || record!.Type != PremadeHeroReader.PcType) continue;
             pcs++;
+            checkedNumbers.Add(number);
             Assert.IsTrue(!record.Fields.TryGetValue(FollowerSlot, out var value) || value.Elements.Count == 0, $"prototype {number} stores followers");
         }
         Assert.IsTrue(pcs >= 13, $"PC prototypes found: {pcs}");
+        // The twelve pre-made heroes (basic 16067..16078, prototype +20) were each read and checked, not skipped.
+        for (var number = 16087; number <= 16098; number++) Assert.IsTrue(checkedNumbers.Contains(number), $"pre-made prototype {number} not checked");
     }
 
     internal static PremadeHeroSources Sources(string root)
