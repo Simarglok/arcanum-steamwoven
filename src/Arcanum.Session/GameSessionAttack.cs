@@ -146,7 +146,7 @@ public sealed class SessionCritterCombat
     /// <summary>
     /// ARC-MAGIC-1323 (VC24, VC26): the same NPC as the critter flags the session holds now (the written flags over the data's) make it: the undead trait (flag 0x4: never unconscious, poison and heal
     /// refusals, the undead hit effects) and the monstrous test (any of 0x2000800C) are read from <paramref name="layered"/>, the layered <see cref="MonstrousBits"/>, not from the flags the life row was built with.
-    /// The normal resistance a build already holds keeps its clamp; the effect-list rule reads <see cref="LifeFacts.NormalResistanceUnclamped"/> afresh.
+    /// ARC-MAGIC-5047: when the test flips, the normal resistance (no effects laid yet) is rebuilt from its base under the new clamp, and the effect-list rule reads <see cref="LifeFacts.NormalResistanceUnclamped"/> afresh.
     /// </summary>
     internal SessionCritterCombat WithWrittenMonstrousBits(uint layered)
     {
@@ -156,7 +156,7 @@ public sealed class SessionCritterCombat
         if (undead == Facts.Traits.HasFlag(LifeTraits.Undead) && monstrous == Monstrous) return this;
         var traits = undead ? Facts.Traits | LifeTraits.Undead : Facts.Traits & ~LifeTraits.Undead;
         return new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
-            _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts with { Traits = traits, NormalResistanceUnclamped = monstrous }, Loaded, Experience, monstrous, Level,
+            _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts with { Traits = traits, NormalResistanceUnclamped = monstrous, MonstrousBits = layered, NormalResistance = Facts.NormalResistanceBase is { } baseResistance ? CombatantRules.NormalResistance(baseResistance, monstrous, []) : Facts.NormalResistance }, Loaded, Experience, monstrous, Level,
             _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = layered };
     }
 
@@ -380,6 +380,7 @@ public sealed class SessionCritterCombat
             // ARC-UI-1145: the sum before the effects, so a list the session holds for the NPC reaches what its poison tick meets (WithCritterEffects).
             NormalResistanceBase = StoredResistances(fields.Object.Resistances).Normal + equipment.Resistances.Normal,
             NormalResistanceUnclamped = monstrous,
+            MonstrousBits = flags & MonstrousMask,
             Traits = traits,
             Race = race,
         };

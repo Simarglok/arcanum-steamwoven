@@ -116,6 +116,6 @@ public sealed class NpcSectorAptitudeTests
         Assert.IsTrue(sectorFirst.Facts.NormalResistance <= 95, "a person's normal resistance stays clamped in a sector with an adjustment");
         Assert.AreEqual(raw.Facts.NormalResistanceUnclamped, sectorFirst.Facts.NormalResistanceUnclamped);
         var written = sectorFirst.WithWrittenMonstrousBits(0x8);
-        Assert.AreEqual(sectorFirst.Facts.NormalResistance, written.Facts.NormalResistance, "the held clamp stays when a monstrous bit is written later");
+        Assert.AreEqual(sectorFirst.Facts.NormalResistanceBase, written.Facts.NormalResistance, "ARC-MAGIC-5047: the clamp is rebuilt when a monstrous bit is written later: no cut at 95 for a monster");
     }
 }
