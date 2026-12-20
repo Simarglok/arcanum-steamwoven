@@ -573,6 +573,18 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(AttackRefusal.OutOfAmmunition, notice.Result!.Resolution!.Refusal);
     }
 
+    // ARC-COMBAT-2710: a refused ordinary attack gives exactly one AmmunitionRefused notice (the viewer's out-of-ammunition sound), after the hit's own notice; a served one gives none.
+    [TestMethod]
+    public void A_refused_ordinary_attack_notices_the_ammunition_refusal_once()
+    {
+        var (session, host, npc, _) = Open(null);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition);
+        host.Hit(npc, AiSchedulerRules.Pc);
+        var notices = host.DrainNotices();
+        Assert.AreEqual(1, notices.Count(n => n.Kind == AreaAiNoticeKind.AmmunitionRefused));
+        Assert.AreEqual(npc, notices.Single(n => n.Kind == AreaAiNoticeKind.AmmunitionRefused).Npc);
+    }
+
     [TestMethod]
     public void An_npc_without_a_pc_leader_is_never_marked_as_needing_ammunition()
     {
