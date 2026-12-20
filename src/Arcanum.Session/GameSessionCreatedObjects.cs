@@ -193,7 +193,7 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-DEV-347 (E1-a, TM4): destroys a created scenery or eye-candy object (the one destroy path, <see cref="DestroyObject"/>; the number stays used). NoChange for an entity the
     /// session holds no such object under; Rejected for a stale version. One revision. The run that created it (a spell's END, a dispel) calls this. ARC-WORLD-2503 (the inventory-on-destroy, ledger DD10): a critter's items with object flag 0x400000 are taken out and dropped first
-    /// on <paramref name="cell"/> (the cell it stands on now, when the caller knows it; else the cell it was made on) with their decay, planned before anything changes: a refused drop (<see cref="GameSessionFailure.DropTileUnfit"/>, <see cref="GameSessionFailure.BudgetExceeded"/>) destroys nothing.
+    /// on <paramref name="cell"/> (the cell it stands on now, when the caller knows it; else the cell it was made on) with their decay, planned before anything changes: a drop the tile or the budgets refuse is not laid down: the items are discarded with the critter (ARC-WORLD-2583, DD14), and only a removal script the session cannot run still refuses the destroy.
     /// </summary>
     public SessionCreatedObjectResult DestroyCreatedObject(GameSessionVersion expected, string entity, CellCoord? cell = null, ISessionItemScriptHost? scripts = null)
     {
@@ -204,10 +204,11 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-4500: a line of the critter's own walk that destroys it again does nothing (the outer destroy ends it).
         if (_inventory.Objects.CreatedObject(entity) is not { } held || _walkingHolders.Contains(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, new(_identity, _revision));
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        // ARC-WORLD-2503: a critter's invulnerable items are taken out and dropped first (planned before anything changes, so a refusal destroys nothing).
+        // ARC-WORLD-2503: a critter's invulnerable items are taken out and dropped first (planned before anything changes; a drop the budgets or the tile refuse is not laid down and the items go with the critter, ARC-WORLD-2583, DD14).
         var drops = PlanCreatedCritterDrops([held], cell);
         // ARC-WORLD-2583 (DD14): the original has no refusal here, so a drop the budgets or the tile refuse is not laid down and the critter goes with its list.
-        if (drops.Refusal != GameSessionFailure.None) drops = ([], GameSessionFailure.None);
+        if (drops.Refusal is GameSessionFailure.DropTileUnfit or GameSessionFailure.BudgetExceeded) drops = ([], GameSessionFailure.None);
+        if (drops.Refusal != GameSessionFailure.None) return Reject(drops.Refusal);
         // ARC-SCRIPT-2903 (IE3), ARC-SCRIPT-4627: a removal script of a dropped item that cannot run refuses before anything changes.
         var (linePlans, scriptFailure) = CreatedWalkAtLinePlans(drops.Drops, scripts);
         if (scriptFailure != GameSessionFailure.None) return Reject(scriptFailure);
@@ -234,7 +235,8 @@ public sealed partial class GameSessionOwner
         if (_inventory.Objects.CreatedObject(entity) is not { } held || _walkingHolders.Contains(entity)) return null;
         if (_revision >= long.MaxValue - 2) return GameSessionFailure.RevisionExhausted;
         var drops = PlanCreatedCritterDrops([held], cell);
-        if (drops.Refusal != GameSessionFailure.None) drops = ([], GameSessionFailure.None); // ARC-WORLD-2583 (DD14): a refused drop is not a refusal of the destroy.
+        if (drops.Refusal is GameSessionFailure.DropTileUnfit or GameSessionFailure.BudgetExceeded) drops = ([], GameSessionFailure.None); // ARC-WORLD-2583 (DD14): a refused drop is not a refusal of the destroy.
+        if (drops.Refusal != GameSessionFailure.None) return drops.Refusal;
         return CreatedWalkAtLinePlans(drops.Drops, scripts).Failure is var failure and not GameSessionFailure.None ? failure : null;
     }
 
@@ -257,7 +259,8 @@ public sealed partial class GameSessionOwner
         // ARC-WORLD-2503: the critters' invulnerable items are dropped first, all planned before anything changes (the budgets count the whole list's drops).
         var drops = PlanCreatedCritterDrops(held, null);
         // ARC-WORLD-2583 (DD14): the original has no refusal here, so a drop the budgets or the tile refuse is not laid down and the critter goes with its list.
-        if (drops.Refusal != GameSessionFailure.None) drops = ([], GameSessionFailure.None);
+        if (drops.Refusal is GameSessionFailure.DropTileUnfit or GameSessionFailure.BudgetExceeded) drops = ([], GameSessionFailure.None);
+        if (drops.Refusal != GameSessionFailure.None) return Reject(drops.Refusal);
         // ARC-SCRIPT-2903 (IE3), ARC-SCRIPT-4627: the same for all the dropped items.
         var (linePlans, scriptFailure) = CreatedWalkAtLinePlans(drops.Drops, scripts);
         if (scriptFailure != GameSessionFailure.None) return Reject(scriptFailure);
