@@ -595,6 +595,10 @@ public partial class TerrainViewerApp
                         + $" animation={notice.Play?.Wanted.Animation} weapon={notice.Play?.Wanted.Weapon} shield={notice.Play?.Wanted.Shield}"
                         + $" art={(notice.Play?.Art is { } art ? $"{art.Animation}/{art.Weapon}/{art.Shield} frames={art.Frames} actionFrame={art.ActionFrame}" : "fixed")}");
                     break;
+                case AreaAiNoticeKind.AmmunitionRefused:
+                    // ARC-COMBAT-2710: an ordinary attack (critter, object or wall) the ammunition check refused.
+                    PlayNpcAmmunitionRefusalSound(notice.Npc, AttackRefusal.OutOfAmmunition);
+                    break;
                 case AreaAiNoticeKind.Hit:
                     AiHit(notice);
                     redraw = true;
