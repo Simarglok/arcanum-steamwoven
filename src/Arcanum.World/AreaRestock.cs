@@ -1,7 +1,9 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
 using Arcanum.Simulation;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 using GamepadLab.Core;
@@ -154,8 +156,7 @@ public sealed class AreaRestockHost
     /// ARC-WORLD-103: the facts of an NPC's best-items wield after its regeneration (0x4654F0, RK15): the NPC as a wearer and as the choice
     /// scores it from its combat values (<paramref name="combat"/>, its fields on that map) in its session life state (the map data's when
     /// the session has none); an item's wear facts from its object row on that map, or (an item the session made, a kit item the hero gave)
-    /// from its prototype's stored fields. The viewer has one diagnostic body art, so it answers the art lookup with yes, as at the hero's
-    /// start. Null for an object that is no NPC of that map's seed or without combat values.
+    /// from its prototype's stored fields. The art lookup is the NPC's own art against the armour's part (<see cref="ArmorPartHolds"/>, ARC-RENDER-5123). Null for an object that is no NPC of that map's seed or without combat values.
     /// </summary>
     public SessionNpcWielder? Wielder(SessionMapId map, string npc, SessionCritterCombat? combat)
     {
@@ -171,8 +172,27 @@ public sealed class AreaRestockHost
                 return _rowFields.GetValue(row, static data => CombatFieldReader.Read(data)).Fields is { } fields ? SessionEquipmentFacts.Wearable(item.Facts.Kind, fields) : null;
             return _data?.Prototype(item.Facts.Kind.Prototype) is { } prototype ? SessionEquipmentFacts.Wearable(item.Facts.Kind, prototype) : null;
         }
-        return new(combat.Wearer(state.Conditions), combat.Chooser(state), Item, (_, _) => true);
+        // ARC-RENDER-5123 (ledger BA6, BA11, BA12): the wear check's art test against the NPC's current art, read once here (a wield is rare; nothing runs per frame).
+        uint? currentArt = null, baseArt = null;
+        if (inventoryMap.TryGetRow(npc, out var npcRow) && _session.QueryTraitArt(npc) is null)
+        {
+            currentArt = FieldNumber(npcRow, 0);
+            baseArt = FieldNumber(npcRow, 23) ?? currentArt;
+        }
+        return new(combat.Wearer(state.Conditions), combat.Chooser(state), Item, (slot, item) => ArmorPartHolds(slot, item, currentArt, baseArt));
     }
+
+    /// <summary>
+    /// ARC-RENDER-5123: the wear check's art test of a body armour (0x464D20 → 0x465AE0, BA6): false when the armour part of the item's use art does not stand in the
+    /// NPC's art (<see cref="BodyArmorArtRules.WornArt"/> returns null), so the wield refuses it (BA11, BA12: a worn armour that now fails is taken off, a pack one is
+    /// no candidate). The art's type decides, and no hook changes it, so the art stored on the NPC's row answers for the derived one (<see cref="AreaNpcWornArt"/>). Yes for
+    /// another slot, an NPC without a stored art (not read) and a transformed one (its monster body: no wearing at all, EQ1).
+    /// </summary>
+    public static bool ArmorPartHolds(EquipmentSlot slot, SessionWearableItem item, uint? currentArt, uint? baseArt) =>
+        slot != EquipmentSlot.Armor || currentArt is not { } art || BodyArmorArtRules.WornArt(art, baseArt ?? art, item.UseArt) is not null;
+
+    private static uint? FieldNumber(AreaObjectRecord row, int slot) =>
+        row.EffectiveFields.FirstOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number is { } value ? unchecked((uint)value) : null;
 
     /// <summary>
     /// ARC-MAGIC-1561 (ledger RM3c, IE5, EQ12): the carried light of an NPC whose worn items the session recalculated, as the light recalculation 0x467E80 leaves it: the largest size of its worn items' light flags, each shrunk by its power ratio against the
