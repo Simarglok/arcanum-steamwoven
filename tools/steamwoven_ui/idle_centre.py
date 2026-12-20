@@ -30,8 +30,17 @@ method's error, not evidence of a displaced part. The estimator takes the window
 states): worst error 0.048 at 2560, 0.054 at 1920, **0.082 at 1024 x 768** (left arrow idle reads 0.118 of 0.2 in x; hover and pressed 0.15, the right arrow 0.15 to 0.19); the tests of the opt-in class (`ARC_IDLE_FRAMES=DIR`) hold `REAL_FRAME_BOUND` (0.055, 0.06, 0.09). So the
 0.05 unit target holds on real frames at 2560 only, and at 1024 the documented bound is **0.09 unit** for a 0.2 unit shift (a reading is 0.6 to 1.0 of the shift, hence the table's `over 0.05` marks are estimator error up to there). No gain correction is offered: the gain differs with the arrow, state and weighting
 (left idle 0.2 to 0.6, right 0.8 to 1.0 over `REACH` 0.6 to 1.2 and `BLUR` 0.4 to 1.0; trimming the 10 to 30 % largest residuals does not stabilise it), so one factor would fit one cell. The cause is the original's inner hatch (above), which the kit's drawing lacks and which does not move with the kit.
-A gradient-free method (the kit master's composite against the frame) needs the background under the face and alpha 0.23 per window and is not built here; #5073.
+The gradient-free method is below (ARC-DEV-5073).
 The planted runs behind these numbers were temporary local patches on the owner's Mac (reverted, not in git); #5067 and #5068 hold the follow-ups.
+**Absolute reading (ARC-DEV-5073, `--absolute --masters DIR`).** No gradient and no ink map: the kit master's alpha (`plate.schm_larrow|rarrow[_hover|_pressed].png`, 66 x 78 px for the 18 x 22 unit box, a local folder like the frames) is laid over the window background
+at the face's own opacity (`FACE_GAIN`: 0.23 for the rest ink, 1 for hover and pressed) and compared with the frame pixel by pixel (`face_residual`); the reading is the master's place that minimises the sum of squared differences (`face_shift`: a 5 x 5 look, then a pattern search
+down to 0.002 unit). The background under the face is the kit frame's own, with the face taken out (`face_background`: bg = (frame - g a c) / (1 - g a); pixels the face covers over 0.9 are left out); it belongs to the window and stays where it is when the face moves. The plant is
+therefore the face alone moved over the unmoved window (`move_face`), not the whole crop (`shift_luma` moves the paper's texture with it, which no displaced part does; read that way the fit reads 0.7 of a 0.2 shift, as the paper's texture outweighs the faint ink).
+Planted 0.2 unit on the installed kit's frames (ARC-UI-5042 `now`), worst error over both arrows and all states: **0.002 at 2560, 0.001 at 1920, 0.006 at 1024 x 768** (the gradient fit: 0.048, 0.054, 0.082), so AC1 (0.05 at 1024) holds with a margin of eight;
+`ABSOLUTE_BOUND` is 0.02. Planted and read, x / y, worst cell of each size: old 1024 left idle 0.118 / 0.143, new 0.199 / 0.206. What the number is: the kit's face against its own composite model on a real frame (texture, rounding of the draw and the frame's noise
+stay in the residual and do not move the reading), an error of the *reading* of the kit's place. What it does not do: the same reading of the *original's* frame (`measure` rows, the `own` columns) is not usable at rest, the original's ink has the inner hatch and a paper tint inside the box that the master does not
+(idle own: x and y -0.39 to +0.82 unit at the three sizes, hover and pressed 0.000 to 0.016 where the original's black outline is the master's shape); the kit's own reading there is zero by construction (the background is taken from its frame at the nominal place), so for the kit against the original at rest the
+difference of two gradient fits stays the tool, with its documented bound. The model needs the kit's masters and the window's face opacity; both are those of ARC-UI-4330 and ARC-UI-4842 and change with the kit.
 """
 
 from __future__ import annotations
@@ -350,13 +359,168 @@ def table(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
+# ---- the absolute reading: the kit master composited over the window background (ARC-DEV-5073) ---------------------------------------------------------
+
+FACE_GAIN = {"idle": 0.23, "hover": 1.0, "pressed": 1.0}                 # the face's opacity as drawn: the rest ink at alpha 0.23, the pointed and pressed black at full
+FACE_LUMA = {"idle": 0.299 * 100 + 0.587 * 66 + 0.114 * 24, "hover": 0.0, "pressed": 0.0}   # luma of the ink colour (`small_kit.INK_REST` at rest, black when pointed at or pressed)
+MASTER_UNITS = (18, 22)    # the box the 66 x 78 px masters of both arrows cover
+OPAQUE = 0.9              # a pixel the face covers more than this is left out: the window under it cannot be read from the frame (bg = (frame - g a c) / (1 - g a))
+SEARCH_STEP = 0.15         # units: grid step of the first look of `face_shift`, 5 x 5 round the start
+SEARCH_END = 0.002         # units: the pattern search stops at this step
+ABSOLUTE_BOUND = {"2560x1440": 0.02, "1920x1080": 0.02, "1024x768": 0.02}   # units: worst read-back error of a planted 0.2 unit by the absolute reading on the real frames (ARC-DEV-5073, measured 0.002, 0.001, 0.006; the AC is 0.05)
+
+
+def master_alpha(folder: Path, arrow: str, state: str) -> Luma:
+    """The alpha plane (0..1) of the kit master `plate.ARROW[_STATE]` in `folder` (the kit smoke's masters, a local folder, never in git)."""
+    name = f"plate.{arrow}" + ("" if state == "idle" else f"_{state}")
+    try:
+        img = pngio.read(folder / f"{name}.png")
+    except (OSError, pngio.PngError) as e:
+        raise IdleError(f"master {name}: {e}") from e
+    return [[img.data[(y * img.w + x) * 4 + 3] / 255.0 for x in range(img.w)] for y in range(img.h)]
+
+
+def face_coverage(al: Luma, scale: float, size: tuple[int, int], phase: tuple[float, float], d: tuple[float, float], pts: list[tuple[int, int]], n: int = 3) -> dict[tuple[int, int], float]:
+    """The master's alpha averaged over each listed pixel (`n` x `n` samples), the master laid over the box moved by `d` units; the crop's corner is `MARGIN` units and `phase` px before the box, as in `outline_mask`."""
+    mh, mw = len(al), len(al[0])
+    kx, ky = mw / MASTER_UNITS[0], mh / MASTER_UNITS[1]
+    out = {}
+    for x, y in pts:
+        t = 0.0
+        for j in range(n):
+            v = (y + (j + 0.5) / n - phase[1]) / scale - MARGIN - d[1]
+            my = int(math.floor(v * ky))
+            if not 0 <= my < mh:
+                continue
+            row = al[my]
+            for i in range(n):
+                u = (x + (i + 0.5) / n - phase[0]) / scale - MARGIN - d[0]
+                mx = int(math.floor(u * kx))
+                if 0 <= mx < mw:
+                    t += row[mx]
+        out[(x, y)] = t / (n * n)
+    return out
+
+
+def face_background(frame: Luma, cover: dict[tuple[int, int], float], state: str) -> dict[tuple[int, int], float]:
+    """The window background under the face: the frame's luma with the face taken out, bg = (frame - g a c) / (1 - g a) at each pixel of `cover` (a = the face's coverage there, g = `FACE_GAIN`). It belongs to the window, not to the face:
+    the reading below holds it where it stands while the face moves."""
+    g, c = FACE_GAIN[state], FACE_LUMA[state]
+    return {p: (frame[p[1]][p[0]] - g * a * c) / (1.0 - g * a) for p, a in cover.items()}
+
+
+def face_residual(frame: Luma, bg: dict[tuple[int, int], float], al: Luma, scale: float, size: tuple[int, int], phase: tuple[float, float], state: str, d: tuple[float, float]) -> float:
+    """Sum of squared differences between the frame and the background with the master composited over it at `d`: the absolute comparison, no gradient."""
+    g, c = FACE_GAIN[state], FACE_LUMA[state]
+    cov = face_coverage(al, scale, size, phase, d, list(bg))
+    return sum((frame[y][x] - (b * (1.0 - g * cov[(x, y)]) + g * cov[(x, y)] * c)) ** 2 for (x, y), b in bg.items())
+
+
+def face_shift(frame: Luma, bg: dict[tuple[int, int], float], al: Luma, scale: float, size: tuple[int, int], phase: tuple[float, float], state: str) -> tuple[float, float]:
+    """Where the master stands in `frame`, in units from the nominal place: the d that minimises `face_residual`. A 5 x 5 look round zero (so a flat residual does not start the search in a side valley), then a pattern
+    search on x and y with a halving step down to `SEARCH_END`."""
+    def f(d):
+        return face_residual(frame, bg, al, scale, size, phase, state, d)
+    best, bd = None, (0.0, 0.0)
+    for i in range(-2, 3):
+        for j in range(-2, 3):
+            d = (i * SEARCH_STEP, j * SEARCH_STEP)
+            v = f(d)
+            if best is None or v < best:
+                best, bd = v, d
+    step = SEARCH_STEP / 2
+    while step >= SEARCH_END:
+        moved = False
+        for d in ((bd[0] + step, bd[1]), (bd[0] - step, bd[1]), (bd[0], bd[1] + step), (bd[0], bd[1] - step)):
+            v = f(d)
+            if v < best:
+                best, bd, moved = v, d, True
+        if not moved:
+            step /= 2
+    return bd
+
+
+def move_face(frame: Luma, bg: dict[tuple[int, int], float], al: Luma, scale: float, size: tuple[int, int], phase: tuple[float, float], state: str, d: tuple[float, float]) -> Luma:
+    """`frame` with the face moved by `d` units over the window that stays: each pixel of `bg` gets the difference of the face's composite at `d` and at zero added, so what the real frame holds beyond the model (the paper's texture, the
+    draw's own rounding) stays in place. The background does not move with the face: shifting the whole crop (`shift_luma`) would move the paper's texture too, which a displaced part does not."""
+    g, c = FACE_GAIN[state], FACE_LUMA[state]
+    pts = list(bg)
+    a0 = face_coverage(al, scale, size, phase, (0.0, 0.0), pts)
+    a1 = face_coverage(al, scale, size, phase, d, pts)
+    out = [row[:] for row in frame]
+    for (x, y), b in bg.items():
+        out[y][x] += g * (c - b) * (a1[(x, y)] - a0[(x, y)])
+    return out
+
+
+def absolute_cell(folder: Path, masters: Path, size: str, side: str, state: str, planted: float | None = None) -> dict:
+    """One cell of the absolute reading. Without `planted`: the kit's face and the original's read against the same background (taken from the kit's frame), both in units from the nominal place, `shift` = kit minus original. With `planted`:
+    the kit's face moved by `planted` units along x and along y over the unmoved window (`move_face`) read against the background of the unmoved crop, the reading of the unmoved crop subtracted as in `planted_measure`."""
+    kit = pngio.read(frame_path(folder, size, side, state, "kit"))
+    own = pngio.read(frame_path(folder, size, side, state, "own"))
+    kc, oc, s, ph = crops(kit, own, size, side)
+    dims = (len(kc[0]), len(kc[0]) and len(kc))
+    mask = outline_mask(ARROW_NAME[side], s, (dims[0], dims[1]), ph)
+    pts = [(x, y) for y, row in enumerate(mask) for x, m in enumerate(row) if m]
+    if not pts:
+        raise IdleError("empty mask")
+    al = master_alpha(masters, ARROW_NAME[side], state)
+    cover = face_coverage(al, s, dims, ph, (0.0, 0.0), pts)
+    bg = face_background(kc, {p: a for p, a in cover.items() if FACE_GAIN[state] * a <= OPAQUE}, state)
+    if not bg:
+        raise IdleError("the face covers the whole mask")
+    read = lambda frame: face_shift(frame, bg, al, s, dims, ph, state)
+    if planted is None:
+        k, o = read(kc), read(oc)
+        return {"size": size, "side": side, "state": state, "kit": k, "own": o, "shift": (k[0] - o[0], k[1] - o[1])}
+    base = read(kc)
+    gx = read(move_face(kc, bg, al, s, dims, ph, state, (planted, 0.0)))
+    gy = read(move_face(kc, bg, al, s, dims, ph, state, (0.0, planted)))
+    return {"size": size, "side": side, "state": state, "planted": planted, "read": (gx[0] - base[0], gy[1] - base[1]), "cross": (gx[1] - base[1], gy[0] - base[0])}
+
+
+def absolute_measure(folder: Path, masters: Path, planted: float | None = None, sizes=tuple(SIZES), states=STATES) -> list[dict]:
+    """`absolute_cell` for every (size, arrow side, state); a cell that cannot be read is a row with an `error`."""
+    rows = []
+    for size in sizes:
+        for side in ("previous", "next"):
+            for state in states:
+                try:
+                    rows.append(absolute_cell(folder, masters, size, side, state, planted))
+                except (OSError, pngio.PngError, IdleError) as e:
+                    rows.append({"size": size, "side": side, "state": state, "error": str(e)})
+    return rows
+
+
+def absolute_table(rows: list[dict]) -> str:
+    """The measure rows as `table`, with the two readings (kit, original) beside their difference; the planted rows as `planted_table`."""
+    if rows and all("planted" in r or "error" in r for r in rows):
+        return planted_table(rows)
+    lines = ["| size | arrow | state | kit x | kit y | own x | own y | x | y | note |", "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+    for r in rows:
+        if "error" in r:
+            lines.append(f"| {r['size']} | {r['side']} | {r['state']} | | | | | | | {r['error']} |")
+            continue
+        (kx, ky), (ox, oy), (x, y) = r["kit"], r["own"], r["shift"]
+        lines.append(f"| {r['size']} | {r['side']} | {r['state']} | {kx:+.3f} | {ky:+.3f} | {ox:+.3f} | {oy:+.3f} | {x:+.3f} | {y:+.3f} | {'over ' + str(LIMIT) if max(abs(x), abs(y)) > LIMIT else ''} |")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--self-test", action="store_true", help="planted-shift test of the estimator")
     p.add_argument("--frames", type=Path, help="folder of the kit smoke's faces frames")
     p.add_argument("--states", default=",".join(STATES))
     p.add_argument("--planted", action="store_true", help="with --frames: plant a shift of PLANTED_UNITS into the kit crops and print planted against read (ARC-DEV-5068)")
+    p.add_argument("--absolute", action="store_true", help="with --frames and --masters: the gradient-free reading, the kit master composited over the window background against the frame (ARC-DEV-5073); with --planted the planted table")
+    p.add_argument("--masters", type=Path, help="folder of the kit masters (plate.schm_larrow*.png), for --absolute")
     a = p.parse_args(argv)
+    if a.absolute and not (a.frames and a.masters):
+        p.error("--absolute needs --frames DIR and --masters DIR")
+    if a.absolute:
+        rows = absolute_measure(a.frames, a.masters, PLANTED_UNITS if a.planted else None, states=tuple(a.states.split(",")))
+        print(absolute_table(rows))
+        return 1 if any("error" in r for r in rows) else 0
     if a.self_test:
         ok, lines = self_test()
         print("\n".join(lines))
