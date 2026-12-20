@@ -162,9 +162,44 @@ public sealed class SessionCritterCombat
 
     private const uint MonstrousMask = Undead | Animal | Monster | Mechanical;
 
-    internal SessionCritterCombat WithSectorAptitude(int adjustment) => adjustment == SectorAptitude ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
-        _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, Level,
-        _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = adjustment, MonstrousBits = MonstrousBits };
+    /// <summary>
+    /// ARC-WORLD-3975, ARC-WORLD-5002 (AQ3, AQ5): the same NPC with the aptitude adjustment of the sector it stands in. The build fixes the worn equipment's resistances and the kill-log aptitude
+    /// with adjustment 0 (<see cref="From"/>); the original's stat getter reads the aptitude at every use, so a changed adjustment works both out again from the NPC's stored stats (its aptitude
+    /// without the effect list, the equipment's resistance sum under it, the normal resistance clamped as the build clamps it). The result is kept on the build it came from, and the numbers per
+    /// worn set, stats and adjustment, so a host that asks for the same sector again (every AI tick) does no stat query and no equipment evaluation, and no allocation for the same build object (a levelled copy, <see cref="WithSheet"/>, still allocates one variant per call). Call it before
+    /// <see cref="WithEffects"/> and <see cref="WithWrittenMonstrousBits"/>: the build's own monstrous test then gives the clamp in every sector.
+    /// </summary>
+    internal SessionCritterCombat WithSectorAptitude(int adjustment)
+    {
+        if (adjustment == SectorAptitude) return this;
+        if (_sectorVariant is { } kept && kept.Adjustment == adjustment) return kept.Npc;
+        var values = SectorValues(adjustment);
+        var facts = Facts with { NormalResistance = values.Normal, NormalResistanceBase = values.NormalBase };
+        var made = new SessionCritterCombat(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
+            _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, facts, Loaded, Experience, Monstrous, Level,
+            _natural, KillFacts with { Aptitude = values.Aptitude }, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = adjustment, MonstrousBits = MonstrousBits };
+        _sectorVariant = (adjustment, made);
+        return made;
+    }
+
+    private (int Adjustment, SessionCritterCombat Npc)? _sectorVariant;
+
+    // The numbers a sector adjustment changes, kept per worn set (shared by every copy of a build) for the stats and monstrous test they were worked out from.
+    private sealed record SectorNumbers(CharacterStatsOwner Stats, int Adjustment, bool Monstrous, int Aptitude, int Normal, int NormalBase);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyDictionary<EquipmentSlot, EquipmentItem>, SectorNumbers> SectorNumbersByWorn = new();
+
+    private SectorNumbers SectorValues(int adjustment)
+    {
+        if (SectorNumbersByWorn.TryGetValue(_worn, out var kept) && ReferenceEquals(kept.Stats, _stats) && kept.Adjustment == adjustment && kept.Monstrous == Monstrous) return kept;
+        var snapshot = _stats.Query(new(Math.Clamp(adjustment, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment))).Snapshot!;
+        var aptitude = snapshot.GetEffective(CharacterStat.MagickTechAptitude);
+        var equipment = EquipmentRules.Evaluate(_worn, Math.Clamp(aptitude, EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude), SkillTraining.None);
+        var resistances = CombatantRules.Resistances(_storedResistances, equipment.Resistances, snapshot.GetEffective(CharacterStat.Constitution), Monstrous);
+        var made = new SectorNumbers(_stats, adjustment, Monstrous, aptitude, resistances.Normal, _storedResistances.Normal + equipment.Resistances.Normal);
+        SectorNumbersByWorn.AddOrUpdate(_worn, made);
+        return made;
+    }
 
     internal SessionCritterCombat WithSpeedShift(int shift) => shift == SpeedShift ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, Level,
