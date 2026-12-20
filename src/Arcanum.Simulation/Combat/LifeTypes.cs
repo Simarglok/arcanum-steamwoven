@@ -126,6 +126,9 @@ public sealed record LifeFacts
     public int? NormalResistanceBase { get; init; }
     /// <summary>ARC-UI-1145: the clamp <see cref="NormalResistanceBase"/> takes when the effects are laid over it (a monstrous NPC's resistance is not cut to 0..95).</summary>
     public bool NormalResistanceUnclamped { get; init; }
+    /// <summary>ARC-MAGIC-5047: the stored critter flags the monstrous test reads (0x2000800C, 0x45F730) that the host's <see cref="NormalResistanceUnclamped"/> came from, so the session can lay its written critter
+    /// flags over them and rebuild the clamp when the test flips. 0 for a host that gives none (then the clamp is not rebuilt).</summary>
+    public uint MonstrousBits { get; init; }
     public LifeTraits Traits { get; init; }
     public ImmutableArray<EffectModifier> MaxHitPointEffects { get; init; } = ImmutableArray<EffectModifier>.Empty;
     public ImmutableArray<EffectModifier> MaxFatigueEffects { get; init; } = ImmutableArray<EffectModifier>.Empty;

@@ -32,6 +32,9 @@ public sealed class WrittenUndeadTests
     private static void Write(GameSessionOwner owner, bool on, bool dataHas) =>
         Assert.AreNotEqual(GameSessionDisposition.Rejected, owner.WriteObjectFlag(owner.Version, Wolf, SessionObjectFlagField.Critter, Flag, on, dataHas).Disposition);
 
+    private static void WriteBit(GameSessionOwner owner, int bit, bool on) =>
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, owner.WriteObjectFlag(owner.Version, Wolf, SessionObjectFlagField.Critter, bit, on, dataHas: false).Disposition);
+
     private static bool Undead(GameSessionOwner owner, SessionCritterCombat built)
     {
         var npc = owner.WithNpcEffects(built);
@@ -89,5 +92,25 @@ public sealed class WrittenUndeadTests
         Assert.IsFalse(Unconscious(), "made undead after the row was built: never unconscious (0x45D800)");
         Write(owner, false, dataHas: false);
         Assert.IsTrue(Unconscious());
+    }
+
+    /// <summary>ARC-MAGIC-5047 (0x45F730, 0x43D6D0): a flag written over data that is not monstrous flips the clamp of the normal resistance a poison tick meets, with or without an effect list.</summary>
+    [TestMethod]
+    public void The_normal_resistance_clamp_of_the_life_row_follows_the_written_undead_bit()
+    {
+        using var owner = Owner();
+        var wolf = SessionLifeTarget.Critter(Wolf, new LifeFacts { NormalResistance = 95, NormalResistanceBase = 120 }, new LifeState(0, 0, 550, LifeConditions.None, 0), []);
+        int Tick()
+        {
+            var before = owner.QueryLife(wolf).View!.Status.HitPoints;
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, owner.PoisonDamageTick(owner.Version, wolf).Disposition);
+            return before - owner.QueryLife(wolf).View!.Status.HitPoints;
+        }
+        var living = Tick();
+        Assert.AreEqual(1, living, "a living critter: the sum 120 is cut at 95, 3 - 2");
+        WriteBit(owner, 0x8, true);
+        Assert.AreEqual(0, Tick(), "a written animal bit (monstrous; an undead refuses poison altogether): the sum 120 is not cut, 3 - 3");
+        WriteBit(owner, 0x8, false);
+        Assert.AreEqual(living, Tick(), "written off again: clamped again");
     }
 }
