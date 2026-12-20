@@ -202,6 +202,12 @@ public sealed record CombatAnomalyProfile
     public bool FlightRestartMovesDestination { get; init; }
 
     /// <summary>
+    /// PF9 (ARC-COMBAT-2184; ledger PF9; 0x42F6A0, a gameplay bug of the original, class proposed under the rule of 2026-10-28): the flight tick tests the path flag once before its sub-step loop, so the tick in which a boomerang turns back
+    /// still enters the tile it was leaving and finishes its sub-steps on the old line; the return line is built from the tile the tick ends on, one tile (or more) further out. Steamwoven builds the return line from the tile the boomerang turned on.
+    /// </summary>
+    public bool TurningTickKeepsStepping { get; init; }
+
+    /// <summary>
     /// WG5 (ARC-AI-1313; ledger VA19, SWB21; classed a gameplay bug of the original, proposed to the owner under the rule of 2026-10-28): the standpoint step's wander start tests the sleeping bit it read at entry, so a wanderer that the
     /// step has just put to bed (NPC flag 0x200 clear, a bed on the standpoint tile) still starts its wander goal in the same step and walks off its bed while marked asleep. Steamwoven starts no wander for an NPC that is asleep after the bed look-up.
     /// </summary>
@@ -303,6 +309,7 @@ public sealed record CombatAnomalyProfile
         AutoAnimatorNeverWanders = true,
         NpcBoomerangEndsDialog = true,
         FlightRestartMovesDestination = true,
+        TurningTickKeepsStepping = true,
     };
 
     /// <summary>Both settings, default first.</summary>
