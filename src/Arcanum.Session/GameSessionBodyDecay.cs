@@ -115,8 +115,11 @@ public sealed partial class GameSessionOwner
         if (_inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(at.Code, out var holder) && holder.Kind == SessionHolderKind.Npc)
             foreach (var item in _inventory.Current(seed, holder, entity => DroppedCell(map, seed, entity), added: false))
                 held2.Add(new(item.Entity, null, true, seed.Items[item.Entity].Facts is { Summoned: true } or { NoDisplay: true }));
+        // ARC-MAGIC-1834 (ledger SUM3, RK13, VP24): the Summon effect marks every item the summoned critter carries with spell flag 0x4000 (0x463630), so the corpse walk destroys it. The session keeps no per-item flags
+        // of a made item (a save schema step), so every made item of a critter that carries the summoned spell flag counts as marked: it differs from the original only for an item the critter was given after it was made.
+        var summonedHolder = created is { } summoned && (summoned.SpellFlags & SessionCreatedObject.SummonedFlag) != 0;
         foreach (var made in _inventory.AddedTo(at.Code))
-            held2.Add(AddedBodyItem(made, map, where));
+            held2.Add(summonedHolder ? new(made.Entity, null, false, true) : AddedBodyItem(made, map, where));
         held2.Reverse();
 
         // The budgets first, so the event either does all of it or waits: the deleted-item records of the destroyed items, the created items' bound of the dropped made items, the hero's items' bound of the other placed ones.

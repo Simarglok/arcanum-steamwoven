@@ -88,6 +88,23 @@ public sealed class BodyDecayStateTests
         Assert.IsTrue(owner.QueryItemDecays().Count >= 2 || owner.QueryJunkPiles().Count > 0, "the dropped items decay as any drop");
     }
 
+    // ARC-MAGIC-1834 (SUM3, RK13, VP24): the Summon effect marks the items the summoned critter carries with spell flag 0x4000, so the corpse walk destroys them and drops none.
+    [TestMethod]
+    public void ADeadSummonedCritterDestroysItsMadeItemsAndDropsNone()
+    {
+        using var owner = Create();
+        var critter = owner.CreateSummonedCritter(owner.Version, Prototype, Exterior, Body, null, null).Object!.Entity;
+        var first = MadeFor(owner, critter);
+        var second = MadeFor(owner, critter);
+        owner.Kill(owner.Version, Target(critter));
+        Advance(owner, BloodPoolRules.CritterDecayDelayMs);
+        var fired = owner.ProcessEvents(new World(Body)).BodyDecays.Single();
+        Assert.AreEqual((SessionBodyDecayOutcome.Removed, 0, 2), (fired.Outcome, fired.Dropped, fired.Destroyed));
+        Assert.IsNull(owner.QueryCreatedObject(critter));
+        Assert.AreEqual(0, owner.QueryPlacedItems().Count, "nothing lies on the ground");
+        Assert.IsFalse(new[] { first, second }.Any(item => owner.QueryPlacedItems().Any(placed => placed.Entity == item)));
+    }
+
     // ARC-WORLD-1299 (VP24, VPG4): the walk destroys exactly an item with spell flag 0x4000 or item flag 0x10; a no-drop item (0x20) lies down like any other.
     [TestMethod]
     public void AMapNpcsSeedItemsLieOnTheGroundExceptTheSummonedAndTheHiddenOnesAndANoDropItemIsNotLost()
