@@ -516,9 +516,11 @@ INK_REST = (100, 66, 24)
 INK_HOT = (0, 0, 0)
 INK_HOT_GROW = 0.4
 INK_HOT_GAIN = 1.25
-# ARC-UI-5087: the original's hover and pressed ink is a black-brown core with a warm orange-brown rim on both sides of it; the stroke above is one black layer. `INK_HOT_RIM` (None = as above) draws the hot ink in two layers on the same path:
-# a rim layer `rim_width` units wide in `rim_colour` at alpha `rim_alpha` (0..1) under a core layer `core_width` units wide in `core_colour`; the shifts are the hot ones, no grow and no gain.
-INK_HOT_RIM: dict | None = None
+# ARC-UI-5087 (owner chose C, 2026-12-20): the original's hover and pressed ink is a black-brown core with a warm orange-brown rim on both sides, so the black stroke above (INK_HOT, INK_HOT_GROW, INK_HOT_GAIN: the ARC-UI-4386 look, still used
+# when `INK_HOT_RIM` is None) is replaced by two layers on the same path: a rim layer `rim_width` units wide in `rim_colour` at alpha `rim_alpha` (0..1) under a core layer `core_width` units wide in `core_colour`; the hot shifts, no grow and no gain.
+# The values were fitted on proxy renders to the original's pixel classes (core 3,2,1; rim 142,88,42) and measured in the game at 2560 x 1440, 1920 x 1080 and 1024 x 768: core and rim mean RGB within 4 to 15 and 3 to 24 levels of the original's
+# (the black stroke: 16 to 39 and 30 to 41); ink mass 0.90 to 1.08 of the original's (the black stroke: 1.12 to 1.38). At 2560 x 1440 it reads a little paler than the original (mass 0.90 and 0.92); the rim is one warm brown on both sides, where the original's is dark red outside and orange-yellow on the lit inside.
+INK_HOT_RIM: dict | None = {"core_width": 0.9, "core_colour": (3, 2, 1), "rim_width": 1.5, "rim_colour": (142, 88, 42), "rim_alpha": 1.0}
 # ARC-UI-4330: the arrows' place, in units of the art's box. Fitted in the game: the arrow's rendered alpha against the original art's frame drawn in the same capture (the window view's pixel snap is common to both), normalised correlation of ink darkness over
 # pixel offsets with a parabolic refinement, idle, hover and pressed, at 2560 x 1440, 1920 x 1080 and 1024 x 768. The box-placed ink stood 0.8 to 0.9 above (left) and 0.33 left of and 0.2 above (right) the original's; after the shift the residuals are 0.1 and under
 # for the left arrow and 0.2 and under for the right one (the fit's noise between states is 0.1). The left arrow's tip touches the canvas edge, so its x stays.
