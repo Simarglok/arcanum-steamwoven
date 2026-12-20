@@ -236,6 +236,71 @@ public sealed class AreaCombatRoundTests
         Assert.AreEqual(clock + TurnBasedRules.RoundGameTimeMs, owner.QueryClockSnapshot().GameTimestampMs, "one game second per round");
     }
 
+    // ARC-WORLD-4965 (0x425430 node 5): the hero's replan charge is one step's cost through the round host, as a step's own charge is.
+    private sealed class ReplanLive(GameSessionOwner owner, AreaCombatWorld world, AreaGridSession grid) : IHeroCombatLive
+    {
+        public bool Stopped;
+        public GameSessionOwner? Session => owner;
+        public bool Active => true;
+        public AreaGridSession? Grid => grid;
+        public bool HasCombat => true;
+        public int Map => 1;
+        public IEnumerable<(string Entity, CellCoord World)> Companions() => [];
+        public AreaCompanionGroup? CompanionGroup => null;
+        public AreaAiHost? BuiltAi => null;
+        public bool TurnBasedSetting { get; set; }
+        public void SaveTurnBasedSetting(bool value) { }
+        public ISessionCombatWorld World() => world;
+        public AreaAiHost? Ai() => null;
+        public SessionCombatExit CombatExit() => throw new NotSupportedException();
+        public AreaHeroActionFacts Action() => throw new NotSupportedException();
+        public bool AttackPlaying => false;
+        public bool Casting => false;
+        public bool Lying => false;
+        public bool Fidgeting => false;
+        public bool HasFrameSource => false;
+        public bool FramePending => false;
+        public void CancelAttack(string why) { }
+        public void InterruptForRound() { }
+        public void StopRoute(string reason) => Stopped = true;
+        public void WriteHeroLocation(CellCoord cell) { }
+        public void Charged(string what, int cost, AreaHeroCharge charge) { }
+        public void TurnBasedNotice(string text) { }
+        public void CombatModeNotice(string text) { }
+        public void OutOfFatigue() { }
+        public void ConcealmentLeft(GameSessionFailure? failure) { }
+        public HeroRequestResult StopHero(CellCoord? pointer) => throw new NotSupportedException();
+        public void Refresh() { }
+        public void Log(string line) { }
+        public void LogRound(IReadOnlyList<SessionCombatEvent> events) { }
+    }
+
+    [TestMethod]
+    public void The_replan_charge_pays_a_walk_or_a_running_step_in_a_round_is_free_outside_one_and_a_refusal_sets_the_unpaid_flag()
+    {
+        using var owner = Owner();
+        var world = Fight(owner);
+        var grid = new AreaGridSession(AreaCritterPassTests.Steps(), SimulationTime.At(0), StepDuration.Of(1), chart: AreaCritterPassTests.Chart, start: new(10, 10));
+        var live = new ReplanLive(owner, world, grid);
+        var host = new AreaHeroCombatHost(live);
+        Assert.IsTrue(host.ChargeReplanStep(new(10, 10), false), "no round: free");
+        owner.StartCombatRound(owner.Version, world);
+        AreaTurnBased.Step(owner, world, true);
+        var points = owner.QueryCombatRound()!.ActionPoints;
+        Assert.IsTrue(host.ChargeReplanStep(new(10, 10), false));
+        Assert.AreEqual(points - 2, owner.QueryCombatRound()!.ActionPoints, "a walk pays 2");
+        var fatigue = owner.QueryHeroLife()!.Status.Fatigue;
+        Assert.IsTrue(fatigue > 0);
+        Assert.IsTrue(host.ChargeReplanStep(new(10, 10), true));
+        Assert.AreEqual(points - 3, owner.QueryCombatRound()!.ActionPoints, "a run with fatigue pays 1");
+        Assert.IsFalse(host.StepUnpaid);
+        while (owner.QueryCombatRound()!.ActionPoints >= 2) Assert.IsTrue(host.ChargeReplanStep(new(10, 10), false));
+        Assert.IsTrue(host.ChargeReplanStep(new(10, 10), false), "the overexertion goes ahead once");
+        Assert.IsFalse(host.ChargeReplanStep(new(10, 10), false), "then the round refuses");
+        Assert.IsTrue(host.StepUnpaid);
+        Assert.IsTrue(live.Stopped, "the route stops");
+    }
+
     [TestMethod]
     public void A_frame_stops_after_a_new_round_began_so_the_event_pump_runs_between_rounds()
     {

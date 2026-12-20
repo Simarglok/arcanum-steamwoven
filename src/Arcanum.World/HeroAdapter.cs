@@ -75,6 +75,8 @@ public interface IHeroLive
     bool SpellGoal { get; }
     /// <summary>The last step given was refused by the round's action points.</summary>
     bool StepUnpaid { get; set; }
+    /// <summary>ARC-WORLD-4965: the replan charge of a retargeted walk (<see cref="AreaHeroCombatHost.ChargeReplanStep"/>); true outside a round and for a live without one.</summary>
+    bool ChargeReplanStep(CellCoord at, bool running) => true;
     /// <summary>The click's settings (always run, num lock, auto attack).</summary>
     HeroInputOptions Options();
     /// <summary>One line of the run's log (the viewer prints it).</summary>
@@ -507,6 +509,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     }
 
     public bool StepUnpaid => _live.StepUnpaid;
+
+    public bool ChargeReplanStep(CellCoord at, bool running) => _live.ChargeReplanStep(at, running);
 
     // A far goal beyond the planner's reach: the route follower (its corridor) walks the whole goal, as before the table walked the hero.
     public bool FollowRoute(CellCoord destination)

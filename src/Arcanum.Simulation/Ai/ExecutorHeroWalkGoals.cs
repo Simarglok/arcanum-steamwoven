@@ -53,6 +53,9 @@ public interface IAiHeroWalkWorld
     bool StepPending(CellCoord from, CellCoord to);
     /// <summary>ARC-WORLD-3899 (ledger LR13): the last step given was refused because the round's action points did not pay it: the original ends the whole run then, so an approach does not plan again.</summary>
     bool StepUnpaid => false;
+    /// <summary>ARC-WORLD-4965 (goal 5 node 5, ledger RW1): the step cost a retargeted walk pays on the replan flag at the cell <paramref name="at"/> the hero stands on (in a round for the hero whose turn
+    /// it is: 2 action points, 1 running with fatigue, <c>TurnBasedRules.StepCost</c>); false when the round refuses it (the run is over).</summary>
+    bool ChargeReplanStep(CellCoord at, bool running) => true;
     /// <summary>Hands the walk to <paramref name="destination"/> to the host's route follower (a far goal): false when it refuses it.</summary>
     bool FollowRoute(CellCoord destination);
     /// <summary>The route follower still follows <paramref name="destination"/> (or the far goal handed on across a window move).</summary>
@@ -358,21 +361,21 @@ public static partial class AiExecutorRules
                 switch (plan.Outcome)
                 {
                     case AiHeroPlanOutcome.Found when !plan.Steps.IsDefaultOrEmpty:
-                        state.PathFlags &= ~GoalPathFlags.Replan;
+                        state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
                         if (plan.Straight) state.Flags |= GoalRunFlags.Flight;
                         var steps = plan.Steps.Length > SegmentSteps ? plan.Steps[..SegmentSteps] : plan.Steps;
                         return new(Move.Next, goal.Goal == GoalType.RunToTile ? 7 : 6, Top: goal with { Path = steps, PathIndex = 0 });
                     // ARC-COMBAT-2736 (0x427990, 0x42E9B0): the original's planner runs before the no-walk test and has no far outcome (it plans or fails), and the step start then refuses at once, so a run with run flag 0x100 (a Shift click)
                     // never walks; Steamwoven's route follower is a walk too, so an approach (not the hero's own walk goals) is not handed the far goal: the run ends as a refused step does.
                     case AiHeroPlanOutcome.Far when state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0:
-                        state.PathFlags &= ~GoalPathFlags.Replan;
+                        state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
                         return End(AiExecutorReason.NoWalkStep);
                     case AiHeroPlanOutcome.Far when world.FollowRoute(tile):
-                        state.PathFlags &= ~GoalPathFlags.Replan;
+                        state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
                         return new(Move.Restart, Delay: HeroRoutePollMs, Top: goal with { Flags = goal.Flags | GoalFrameFlags.RouteFollow, PlannedTargetTile = at });
                     default:
                         // The common no-path node: the pause goal 6 in real time (a second, then the run ends), the end at once in a round.
-                        state.PathFlags &= ~GoalPathFlags.Replan;
+                        state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
                         return world.InRound ? End(AiExecutorReason.NoPath) : new(Move.Push, Frame: new GoalFrame(GoalType.MoveToPause), Reason: AiExecutorReason.NoPath);
                 }
             // 6: the turn toward the path's first rotation (a hero that faces it already, or is not standing, does not turn); goal 5 follows (node 4).
@@ -390,7 +393,10 @@ public static partial class AiExecutorRules
         if (world.Down && !world.HeldOnly || world.Tile() is not { } at) return End(AiExecutorReason.ObjectGone);
         var index = goal.PathIndex;
         // A retarget (the replan flag): back to goal 3, which plans again from where the hero is (a step the retarget dropped before it began leaves the hero behind, which is no refusal).
-        if ((state.PathFlags & GoalPathFlags.Replan) != 0) return new(Move.Pop);
+        // ARC-WORLD-4965 (0x425430 node 5, as the NPC walk's WalkNode, ledger RW1): the node first charges one step's cost; a refusal kills the run as an unpaid step does.
+        // A load's replan (GoalPathFlags.LoadReplan) is no retarget: the original saved no flag, so a load charges nothing.
+        if ((state.PathFlags & GoalPathFlags.Replan) != 0)
+            return (state.PathFlags & GoalPathFlags.LoadReplan) != 0 || world.ChargeReplanStep(at, HeroRunning(state, world)) ? new(Move.Pop) : new(Move.Kill, Reason: AiExecutorReason.Unpaid);
         // The last step must have entered its cell (its refusal leaves the hero behind: a refused step ends the walk of a PC, nothing re-routes it).
         // A step the body only queued (it begins at the end of the step under way) is no refusal: the goal looks again in a frame (ARC-DEV-163).
         if (index > 0 && index <= goal.Path.Length && goal.Path[index - 1] != at)
