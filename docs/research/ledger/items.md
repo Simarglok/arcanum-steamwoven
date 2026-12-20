@@ -470,6 +470,23 @@ gate 0x4A8570 and the callers of 0x465AE0.
 | BA9 | death 0x45DA20, AI gate 0x4A8570 | Death neither takes off nor redresses armour (it writes weapon part 0, WA11). The remove sets the NPC's check-wield bit, but the gate that acts on it returns for a dead NPC before the best-items wield 0x4654F0. | Original |
 | BA10 | callers of 0x465AE0 | Only the wield-on hook, the wield-off hook and the wear check: nothing at load or first sight rebuilds the current art from the worn items, so the map data's art stands until a wear change. | Original |
 
+### A refused armour part (ARC-RENDER-4977)
+
+Question: when the body-armour art 0x465AE0 refuses the worn item's armour part (BA2), what does the critter show: what the removal
+before it wrote, or an earlier hook's art? Read on 2026-12-20 by this task alone (one reading, F1) from the exports of the same
+executable: the insert 0x466640 and its callers (wear 0x464AE0, the best-items per-slot wield 0x465170, the inventory
+window's drop 0x573850 with 0x575200, 0x575360, 0x575770, 0x575930, its cursor move 0x5788C0 and that move's callers 0x579770,
+0x579B60 and 0x573740, the transfers 0x461810, 0x461CA0, 0x4617F0, 0x5761D0, the same-holder move 0x465760, the multiplayer replays
+0x466C40 and 0x49D690, the starting kit 0x460FF0, 0x42B440, 0x466EF0), the best-items wield 0x4654F0 and the generator 0x463E20,
+which reaches the insert only through it (0x4654F0, 0x465170, 0x464AE0), the take-off 0x464C50 and 0x464C80, and the destroy
+0x43CCA0 over 0x466E00. No oracle run.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| BA11 | insert 0x466640 and its callers | The insert checks neither the item nor a free location; its callers do. Every way the game puts an item into 1006 runs the wear check 0x464D20 (so 0x465AE0, BA6) first: wear 0x464AE0 (the window, 0x550000, 0x54FCF0, best-items), the best-items wield (each candidate, then 0x464AE0 again) and the window's drop onto a worn slot (0x573850, before both drop helpers and the swap). The transfers take a worn location only when it is empty and reach one only through that checked drop; script actions and the starting kit fill the pack. The unchecked inserts are the window's put-back of the cursor item into its own empty location, 0x464AE0's roll-back of the previous item when the pack has no room, and the multiplayer replay of an insert already checked; each follows a removal of that slot whose wield-off wrote bare. The same-holder move 0x465760 is reached only through a function without callers. Load inserts nothing (BA10). | Original |
+| BA12 | best-items wield 0x4654F0, 0x465170, take-off 0x464C50, 0x464C80 | A current 1006 item that now fails the wear check is taken off (the remove, wield-off: bare) and is no candidate; a refused pack item is skipped; the best item that passes goes on through 0x464AE0 (off bare, on with its art); a current item that passes and is not beaten stays and nothing is written. When the pack has no room the take-off returns without removing, so a refused item stays in 1006 and the art is untouched. | Original |
+| BA13 | a refused wield-on; destroy 0x43CCA0 | A refused item still enters the location and the wield-on hook writes nothing (BA1, BA2), so field 1 keeps what its last writer left: during play that is always the bare art the removal before it wrote (BA11), never an earlier hook's art. A refused item worn from map or save data, or one whose wearer's art changed while worn, keeps the stored or changed art (no hook runs, BA10). No way out of 1006 skips the wield-off hook: the destroy of a held item goes through 0x466E00 to the remove, and steal, give, script remove and the window go through the remove (BA7). Not read: a polymorph restore's re-wear, and whether a break removes an item another way. Steamwoven's drawing (`AreaNpcWornArt`) shows bare for a refused part, which is right; its NPC wield answers the art lookup with yes (`AreaRestock.Wielder`), so it can dress an NPC in an armour BA11 and BA12 refuse: port defect, [#5123](https://github.com/Simarglok/arcanum-steamwoven/issues/5123). | Original (the drawing); port defect in the wield, #5123 |
+
 ## Weapon art (ARC-RENDER-037)
 
 Source: [hero attack runtime](../../world/hero-attack-runtime.md#weapon-art-arc-render-037). Question: which weapon does a critter show,
