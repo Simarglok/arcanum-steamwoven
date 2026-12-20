@@ -1,3 +1,5 @@
+using Arcanum.Data.Characters;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.HeroStateTests;
@@ -112,5 +114,27 @@ public sealed class WrittenUndeadTests
         Assert.AreEqual(0, Tick(), "a written animal bit (monstrous; an undead refuses poison altogether): the sum 120 is not cut, 3 - 3");
         WriteBit(owner, 0x8, false);
         Assert.AreEqual(living, Tick(), "written off again: clamped again");
+    }
+
+    /// <summary>ARC-MAGIC-5047: the effect list the session holds is laid once over the rebuilt resistance: base 60 plus a resistnormal change of 50 is 110, cut to 95 for a person, not cut once a monstrous bit is written.</summary>
+    [TestMethod]
+    public void The_written_monstrous_bit_flips_the_clamp_under_a_held_effect_list_and_applies_it_once()
+    {
+        using var owner = Owner();
+        var wolf = SessionLifeTarget.Critter(Wolf, new LifeFacts { NormalResistance = 60, NormalResistanceBase = 60 }, new LifeState(0, 0, 550, LifeConditions.None, 0), []);
+        var armoured = new SessionEffectDefinition(160, [new(EffectAttributeKind.Resistance, 0, EffectChangeOperator.Add, 50)]);
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, owner.AddNpcEffect(owner.Version, wolf, armoured, EffectCause.Spell).Disposition);
+        int Tick()
+        {
+            var before = owner.QueryLife(wolf).View!.Status.HitPoints;
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, owner.PoisonDamageTick(owner.Version, wolf).Disposition);
+            return before - owner.QueryLife(wolf).View!.Status.HitPoints;
+        }
+        Assert.AreEqual(1, Tick(), "110 cut at 95: 3 - 2");
+        WriteBit(owner, 0x8, true);
+        Assert.AreEqual(0, Tick(), "110 not cut: 3 - 3 (the 50 laid once, not twice)");
+        Assert.AreEqual(0, Tick(), "asked again: the same");
+        WriteBit(owner, 0x8, false);
+        Assert.AreEqual(1, Tick());
     }
 }
