@@ -52,6 +52,15 @@ public sealed class ExperienceTablesTests
     }
 
     [TestMethod]
+    public void QuestAlignmentsAreTheSecondNumberOfEachQuestEntry()
+    {
+        var read = ExperienceTables.ReadQuestAlignments(Mes("{1}{not a quest}\n{1000}{5 -10 1 2 3}\n{1001}{  3   +20 }\n{1002}{4}\n{1999}{1 0}\n{2000}{x}\n"));
+        Assert.AreEqual(ExperienceTableStatus.Read, read.Status);
+        CollectionAssert.AreEquivalent(new Dictionary<int, int> { [1000] = -10, [1001] = 20, [1999] = 0 }.ToArray(), read.Values!.ToArray(), "an entry without a second number lists none");
+        Assert.AreEqual((ExperienceTableStatus.InvalidNumber, 1500), (ExperienceTables.ReadQuestAlignments(Mes("{1500}{5 x}\n")).Status, ExperienceTables.ReadQuestAlignments(Mes("{1500}{5 x}\n")).Number));
+    }
+
+    [TestMethod]
     public void QuestLevelsAreTheFirstNumberOfEachQuestEntry()
     {
         var read = ExperienceTables.ReadQuestLevels(Mes("{1}{not a quest}\n{1000}{5 -10 1 2 3}\n{1999}{  12  0}\n{2000}{x}\n"));

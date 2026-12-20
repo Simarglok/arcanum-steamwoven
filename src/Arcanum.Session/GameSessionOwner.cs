@@ -761,8 +761,10 @@ public sealed partial class GameSessionOwner : IDisposable
     /// left Accepted, the request becomes OtherCompleted (shared Completed) or Botched. Botched keeps the stored
     /// state and marks it. The change is stamped with the current session game time. A Completed request that passes these
     /// checks first gives the hero the quest's experience (ARC-WORLD-030, as 0x4C4D20 does; see
-    /// <see cref="AwardQuestExperience"/>) when the session has experience data and a hero, in the same revision. Alignment
-    /// and reaction effects of the source belong to their own owners and are not applied here.
+    /// <see cref="AwardQuestExperience"/>) when the session has experience data and a hero, in the same revision. ARC-SCRIPT-2956 (the internal setter): a
+    /// request that completes the quest for the PC (not OtherCompleted, not Botched) also adds the quest's alignment change
+    /// (<see cref="SessionExperienceRules.QuestAlignment"/>) to the hero's alignment, clamped and arming the followers as every alignment change does, in the
+    /// same revision. The giver's reaction change belongs to the host that knows the giver.
     /// </summary>
     public GameSessionMutationResult SetQuestState(GameSessionVersion expected, int quest, SessionQuestState requested) =>
         SetQuestState(expected, quest, requested, out _);
@@ -770,6 +772,7 @@ public sealed partial class GameSessionOwner : IDisposable
     /// <summary><see cref="SetQuestState(GameSessionVersion, int, SessionQuestState)"/>, also returning the experience the
     /// completion gave (null when it gave none or the request changed nothing).</summary>
     [OriginalFunction(0x4C4D20, OriginalFunctionScope.Partial)]
+    [OriginalFunction(0x4C4E60, OriginalFunctionScope.Partial)]
     public GameSessionMutationResult SetQuestState(GameSessionVersion expected, int quest, SessionQuestState requested,
         out SessionExperienceAward? experience)
     {
@@ -796,6 +799,10 @@ public sealed partial class GameSessionOwner : IDisposable
             experience = award.Award;
             RewieldHeroPointWrites(award.PointWrites);
         }
+        // 0x4C4E60: the alignment change of a completion the PC itself made (the stored state Completed, not the shared OtherCompleted), the stat setter's clamp.
+        if (next.State == SessionQuestState.Completed && !next.Botched && _hero is not null && _experience.Rules is { } alignmentRules
+            && alignmentRules.QuestAlignment(quest) is var change and not 0)
+            SetHeroAlignment((int)Math.Clamp((long)_hero.State.Alignment + change, SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment));
         return Changed();
     }
 

@@ -375,13 +375,24 @@ def cleanup(args: argparse.Namespace) -> int:
 
 def tidy_command(args: argparse.Namespace) -> int:
     """ARC-DEV-4427, ARC-DEV-4541: the regenerable ignored caches of this worktree; removes only with --apply, never in the main checkout."""
+    code = 0
     try:
-        code, lines = tidy.tidy(Path.cwd(), args.apply, args.strict)
+        if args.task or args.scratch:  # ARC-DEV-5128: shared data of a finished task and orphan scratch, instead of the caches
+            runs = []
+            if args.task:
+                runs.append(lambda: tidy.tidy_task(Path.cwd(), args.task, args.apply, args.strict))
+            if args.scratch:
+                runs.append(lambda: tidy.tidy_scratch(Path.cwd(), args.apply))
+        else:
+            runs = [lambda: tidy.tidy(Path.cwd(), args.apply, args.strict)]
+        for run in runs:
+            run_code, lines = run()
+            code = max(code, run_code)
+            for line in lines:
+                print(line)
     except tidy.TidyError as error:
         print(f"TIDY FAIL: {error}")
         return 1
-    for line in lines:
-        print(line)
     return code
 
 
@@ -466,6 +477,8 @@ def parser() -> argparse.ArgumentParser:
     command = commands.add_parser("tidy", help="list the regenerable git-ignored caches of this worktree (bin/obj, .godot, __pycache__, tool venvs, a copied .claude/settings.json) as a dry run; --apply removes only those and reports every other ignored path as blocking Orca cleanup; refuses in the main checkout (ARC-DEV-4427, ARC-DEV-4541)")
     command.add_argument("--apply", action="store_true", help="remove the listed paths")
     command.add_argument("--strict", action="store_true", help="exit 1 when an ignored path stays that tidy does not remove")
+    command.add_argument("--task", metavar="TASK", help="remove the main checkout's local/steamwoven-ui/work/TASK/ of a finished task (dry run without --apply); refuses when a file is open, backup*/masters*/baked* is inside or images lack archive/TASK/ (exit 1 with --strict) (ARC-DEV-5128)")
+    command.add_argument("--scratch", action="store_true", help="remove the Claude scratch folders under /private/tmp/claude-<uid>/ of workspaces that no longer exist; skips a folder changed in the last 24 hours or held open (ARC-DEV-5128)")
     command.set_defaults(func=tidy_command)
     command = commands.add_parser("clean", help="show which builds and player packages are protected and which are disposable (dry run); --apply removes only the disposable payloads and outdated packages")
     command.add_argument("--apply", action="store_true", help="retire superseded builds, remove the disposable .app payloads and the outdated player packages (previous/)")

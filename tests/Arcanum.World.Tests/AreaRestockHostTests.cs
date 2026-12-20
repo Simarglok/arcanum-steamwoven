@@ -25,7 +25,9 @@ public sealed class AreaRestockHostTests
     private static string Entity(int index) => "oid:" + Key(index).ObjectIdSha256;
 
     private static AreaObjectRecord Row(int index, int type, long x, long y) =>
-        new(Key(index), 0, type, 0, "p", "p", "r", "s", AreaScope.Core, null, x, y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
+        new(Key(index), 0, type, 0, "p", "p", "r", "s", AreaScope.Core, null, x, y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
+            // The merchant (row 0) wears a critter art (type 2, base art equal): ARC-RENDER-5123's art test reads it.
+            index == 0 ? [new AreaFieldValue(0, AreaPresence.Value, AreaValueOrigin.Instance, (2L << 28) | (1L << 4), [], null)] : [], true, true, true);
 
     private static SessionItemFacts Facts(SessionItemType type, int prototype, int? quantity = null) => new(new(type, prototype, 4200, 34200), 10, 0, 0, quantity, []);
 
@@ -285,7 +287,13 @@ public sealed class AreaRestockHostTests
         var wielder = host.Wielder(map, Entity(0), combat)!;
         Assert.AreEqual(combat.Wearer(Arcanum.Simulation.Combat.LifeConditions.CrippledArmOne), wielder.Wearer, "its crippled arm from the map data's life state");
         Assert.AreEqual((false, combat.Chooser(combat.Loaded).MeleeLevel), (wielder.Chooser.IsPc, wielder.Chooser.MeleeLevel));
-        Assert.IsTrue(wielder.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, null!), "one diagnostic body art");
+        Assert.IsTrue(wielder.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, null!), "the art test is for the body armour slot only");
+        // ARC-RENDER-5123: the body armour's part against the NPC's own art (row field 0); a part a critter art cannot hold (9) is refused.
+        SessionWearableItem Part(int part) => new(new(SessionItemType.Armor, 2805, 4200, 34200), [], false,
+            new Arcanum.Simulation.Equipment.EquipmentItem { Kind = Arcanum.Simulation.Equipment.EquipmentItemKind.Armor }) { UseArt = (6u << 28) | ((uint)part << 6) };
+        Assert.IsTrue(wielder.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Armor, Part(8)));
+        Assert.IsFalse(wielder.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Armor, Part(9)));
+        Assert.IsTrue(host.Wielder(map, Entity(4), combat)!.ArtCheck(Arcanum.Simulation.Equipment.EquipmentSlot.Armor, Part(9)), "an NPC row without a stored art answers yes");
         var axe = new SessionItemKind(SessionItemType.Weapon, Axe, 3005, 33005);
         Assert.AreEqual(SessionEquipmentFacts.Wearable(axe, Data().Prototype(Axe)!), wielder.Items(new("made:1", Facts(SessionItemType.Weapon, Axe) with { Kind = axe })),
             "an item without a row reads its prototype");
