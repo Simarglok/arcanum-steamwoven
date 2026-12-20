@@ -74,6 +74,7 @@ public partial class ViewerToolsApp
             await Frames(3);
             Require(InventoryOpen && InventoryActive && _inventoryPanel is not null, "I opened the inventory");
             Require(!session.QueryHeroItemStolen(), "the open cleared the item stolen mark (PP6)");
+            Require(_messageLog.Shown is { Kind: AreaMessageKind.Message } stolenLine && stolenLine.Title == (_inventoryArtContent?.Texts ?? AreaInventoryTexts.Project("none")).Line(AreaInventoryTexts.StolenLine), "the open posted inventory line 7 as the newest message");
             await Shot("after-open");
             var area = _inventoryPanel!._area;
             Vector2 CellAt(SessionHeroGridItem item) => area.ScreenPointForSelfTest(AreaInventoryGridArea.CellCentre(item.Slot));

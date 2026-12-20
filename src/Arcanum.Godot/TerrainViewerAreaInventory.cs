@@ -373,13 +373,19 @@ public partial class TerrainViewerApp
             _junkPileSession = null; _contentsHolder = null;
             return;
         }
-        // ARC-AI-5088 (ledger PP6, 0x5727B0): after the window is built the open clears the PC's "item stolen" mark and, only when it was set, prints inven_ui line 7 as a message (type 4).
-        if (_areaSession is { } robbed && robbed.QueryHeroItemStolen() && robbed.ClearHeroItemStolen(robbed.Version).Disposition == GameSessionDisposition.Changed)
-            PostMessage(AreaMessageEntry.Text(AreaMessageKind.Message, (_inventoryArtContent?.Texts ?? AreaInventoryTexts.Project("no inventory texts")).Line(AreaInventoryTexts.StolenLine)), "item stolen mark");
+        ClearItemStolenAtOpen();
         // ARC-WORLD-096: a loot open schedules the looted holder's restock (RK2; a junk pile is no seed holder and has none).
         if (holder is not null) ScheduleRestock(holder, "loot");
         GD.Print($"ARC-UI-004 inventory open holder={(holder is null ? "none" : SessionJunkPile.Number(holder) is not null ? "junk-pile" : ReferenceEquals(_containerLootSession, _areaSession) ? "container" : holder == _pickPocketVictim ? "steal" : "dead-npc")} pc={_areaSession!.QueryPcInventory().Count} loot={_inventoryPanel.ViewForSelfTest!.Loot.Count}");
         RefreshReadyStatus();
+    }
+
+    /// <summary>ARC-AI-5088 (ledger PP6, PP17): the end of the original's inventory window open, which the barter and the item service windows go through as well, clears the PC's "item stolen" mark and, only when it was set,
+    /// posts line 7 of the inventory message file as a message (type 4). Called after the window is built, before the caller takes the session's revision.</summary>
+    private protected void ClearItemStolenAtOpen()
+    {
+        if (_areaSession is not { } robbed || !robbed.QueryHeroItemStolen() || robbed.ClearHeroItemStolen(robbed.Version).Disposition != GameSessionDisposition.Changed) return;
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Message, (_inventoryArtContent?.Texts ?? AreaInventoryTexts.Project("no inventory texts")).Line(AreaInventoryTexts.StolenLine)), "item stolen mark");
     }
 
     /// <summary>ARC-UI-054, ARC-UI-098: a window with a round view (the inventory, the barter window, the logbook, IW33, LB23) centres the game view on its
