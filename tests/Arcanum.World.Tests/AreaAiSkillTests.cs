@@ -370,12 +370,16 @@ public sealed class AreaAiSkillTests
         for (var attempt = 0; attempt < 300 && moved == 0; attempt++)
         {
             var before = (session.QueryGold(), session.QueryNpcGold(npc));
+            var (thiefBefore, victimAlignment) = (host.AlignmentOf(npc)!.Value, host.Find(AiSchedulerRules.Pc)!.Alignment);
             var success = host.AttemptSkill(npc, AiSchedulerRules.Pc, AiExecutorRules.PickpocketSkill, null);
             var notice = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Skill);
             Assert.AreEqual(GameSessionDisposition.Changed, notice.PickPocket!.Disposition, $"{notice.PickPocket.Failure}: {host.TraceOf(npc)?.Skill}");
             Assert.AreEqual(success, notice.PickPocket.Check!.Success, "the answer is the check's success (run flag 0x40000)");
             moved = notice.PickPocket.Moved;
             Assert.AreEqual((before.Item1 - moved, before.Item2 + moved), (session.QueryGold(), session.QueryNpcGold(npc)), "the coins moved exactly as the result says");
+            // ARC-AI-2624 (PP5, PP13): the thief's base alignment takes the theft's step after a moved steal, and stays when nothing moved.
+            var expected = moved > 0 ? Arcanum.Simulation.Skills.PickPocketRules.AlignmentAfterTheft(victimAlignment, thiefBefore, thiefBefore) ?? thiefBefore : thiefBefore;
+            Assert.AreEqual(expected, host.AlignmentOf(npc), $"the thief's alignment after moved={moved}, victim {victimAlignment}, thief {thiefBefore}");
         }
         Assert.AreEqual(100, moved, $"a success moved 100 coins within 300 attempts: {host.TraceOf(npc)?.Skill}");
     }
