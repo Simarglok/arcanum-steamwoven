@@ -68,6 +68,7 @@ public sealed partial class QuestWorld
         private AreaGridSession Cells => (AreaGridSession)world.Hero.Session!;
         public GameSessionOwner? Session => world.Session;
         public bool Active => true;
+        public AreaRouteSource? HoverRouteSource(AreaGridSession grid) => world.Actions.RouteSource(grid);
         public AreaGridSession? Grid => world.Hero.Session as AreaGridSession;
         public bool HasCombat => true;
         public int Map => world.MapNumber;

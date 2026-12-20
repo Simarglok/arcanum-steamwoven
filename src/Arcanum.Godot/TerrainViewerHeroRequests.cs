@@ -67,6 +67,7 @@ public partial class TerrainViewerApp
         public bool Attacking => app._attack is not null;
         public bool SpellGoal => app._spellGoal is not null;
         public bool StepUnpaid { get => app.HeroCombat.StepUnpaid; set => app.HeroCombat.StepUnpaid = value; }
+        public bool ChargeReplanStep(CellCoord at, bool running) => app.HeroCombat.ChargeReplanStep(at, running);
         public HeroInputOptions Options() => new(app._alwaysRunOption, app._numLockRun, app._gameSettings.AutoAttack);
         public void Log(string line) => GD.Print(line);
 
