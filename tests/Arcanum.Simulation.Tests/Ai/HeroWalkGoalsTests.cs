@@ -23,6 +23,9 @@ public sealed class HeroWalkGoalsTests
         public readonly List<(CellCoord Destination, bool Running, bool Straight)> Plans = [];
 
         public CellCoord? Tile() => At;
+        public bool RefuseReplan;
+        public readonly List<(CellCoord At, bool Running)> Replans = [];
+        public bool ChargeReplanStep(CellCoord at, bool running) { Replans.Add((at, running)); return !RefuseReplan; }
         int IAiHeroWalkWorld.Encumbrance => Encumbrance;
         bool IAiHeroWalkWorld.Down => Down;
         bool IAiHeroWalkWorld.HeldOnly => HeldOnly;
@@ -213,6 +216,33 @@ public sealed class HeroWalkGoalsTests
         Assert.AreEqual(2, w.Plans.Count, "goal 3 planned again");
         Assert.AreEqual(new CellCoord(10, 16), w.Plans[1].Destination);
         Assert.IsFalse(after.Run!.PathFlags.HasFlag(GoalPathFlags.Replan), "the plan cleared the flag");
+    }
+
+    // ARC-WORLD-4965 (0x425430 node 5, 0x430FC0, ledger RW1): the hero's step node charges one step's cost on the replan flag before it pops, as the NPC walk does.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheReplanFlagChargesOneStepAtTheHeroCellBeforeThePop(bool running)
+    {
+        var w = new World { Facing = 5 };
+        var step = AiExecutorRules.StepHeroWalk(Run(new(30, 10), running), w);
+        var retargeted = step.Run!.WithFrames([step.Run.Frames[0] with { Tile = new(10, 16) }, step.Run.Frames[1]]) with { PathFlags = step.Run.PathFlags | GoalPathFlags.Replan };
+        AiExecutorRules.StepHeroWalk(retargeted, w);
+        Assert.AreEqual(1, w.Replans.Count, "one charge");
+        Assert.AreEqual(running, w.Replans[0].Running);
+        Assert.AreEqual(w.At, w.Replans[0].At);
+        Assert.AreEqual(2, w.Plans.Count, "paid: the plan goal plans again");
+    }
+
+    [TestMethod]
+    public void ARefusedReplanChargeEndsTheRunAsAnUnpaidStepDoes()
+    {
+        var w = new World { Facing = 5, RefuseReplan = true };
+        var step = AiExecutorRules.StepHeroWalk(Run(new(30, 10)), w);
+        var retargeted = step.Run!.WithFrames([step.Run.Frames[0] with { Tile = new(10, 16) }, step.Run.Frames[1]]) with { PathFlags = step.Run.PathFlags | GoalPathFlags.Replan };
+        var after = AiExecutorRules.StepHeroWalk(retargeted, w);
+        Assert.AreEqual(AiExecutorReason.Unpaid, after.Reason);
+        Assert.AreEqual(1, w.Plans.Count, "no new plan");
     }
 
     [TestMethod]

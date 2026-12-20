@@ -53,6 +53,9 @@ public interface IAiHeroWalkWorld
     bool StepPending(CellCoord from, CellCoord to);
     /// <summary>ARC-WORLD-3899 (ledger LR13): the last step given was refused because the round's action points did not pay it: the original ends the whole run then, so an approach does not plan again.</summary>
     bool StepUnpaid => false;
+    /// <summary>ARC-WORLD-4965 (0x425430 node 5, 0x430FC0): the step cost a retargeted walk pays on the replan flag at the cell <paramref name="at"/> the hero stands on (in a round for the hero whose turn
+    /// it is: 2 action points, 1 running with fatigue, <c>TurnBasedRules.StepCost</c>); false when the round refuses it (the run is over).</summary>
+    bool ChargeReplanStep(CellCoord at, bool running) => true;
     /// <summary>Hands the walk to <paramref name="destination"/> to the host's route follower (a far goal): false when it refuses it.</summary>
     bool FollowRoute(CellCoord destination);
     /// <summary>The route follower still follows <paramref name="destination"/> (or the far goal handed on across a window move).</summary>
@@ -390,7 +393,9 @@ public static partial class AiExecutorRules
         if (world.Down && !world.HeldOnly || world.Tile() is not { } at) return End(AiExecutorReason.ObjectGone);
         var index = goal.PathIndex;
         // A retarget (the replan flag): back to goal 3, which plans again from where the hero is (a step the retarget dropped before it began leaves the hero behind, which is no refusal).
-        if ((state.PathFlags & GoalPathFlags.Replan) != 0) return new(Move.Pop);
+        // ARC-WORLD-4965 (0x425430 node 5, as the NPC walk's WalkNode, ledger RW1): the node first charges one step's cost; a refusal kills the run as an unpaid step does.
+        if ((state.PathFlags & GoalPathFlags.Replan) != 0)
+            return world.ChargeReplanStep(at, HeroRunning(state, world)) ? new(Move.Pop) : new(Move.Kill, Reason: AiExecutorReason.Unpaid);
         // The last step must have entered its cell (its refusal leaves the hero behind: a refused step ends the walk of a PC, nothing re-routes it).
         // A step the body only queued (it begins at the end of the step under way) is no refusal: the goal looks again in a frame (ARC-DEV-163).
         if (index > 0 && index <= goal.Path.Length && goal.Path[index - 1] != at)

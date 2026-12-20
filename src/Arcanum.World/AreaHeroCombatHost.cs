@@ -299,16 +299,24 @@ public sealed class AreaHeroCombatHost
     /// The PC's step charge (<see cref="AreaGridSession.StepCharge"/>): free outside a round; in one, the step's action points (walk 2,
     /// run 1) through the session; a refused charge, another participant's subturn or an inactive hero refuses the step.
     /// </summary>
-    public string? StepCharge(AdmissionKey key, MovementGait gait)
+    public string? StepCharge(AdmissionKey key, MovementGait gait) => StepChargeAt(key.From, key.To, gait);
+
+    /// <summary>
+    /// ARC-WORLD-4965 (0x425430 node 5 → 0x430FC0): a retargeted walk's replan charge, the cost of one step at the cell the hero stands on, paid the way a step's own charge is
+    /// (<see cref="StepChargeAt"/>); false when a round refuses it (the run is over, the unpaid flag is set).
+    /// </summary>
+    public bool ChargeReplanStep(CellCoord at, bool running) => StepChargeAt(at, at, running ? MovementGait.Run : MovementGait.Walk) is null;
+
+    private string? StepChargeAt(CellCoord from, CellCoord to, MovementGait gait)
     {
         if (!InRound || !_live.HasCombat || _live.Grid is null) return null;
         var session = _live.Session!;
         // The charge asks inside an advance, before the advance's end writes the location; a step that follows another in one advance starts from the cell
         // the first one entered, so the location is written for the step's own start cell (the original charges when the step starts, 0x430FC0).
-        _live.WriteHeroLocation(key.From);
+        _live.WriteHeroLocation(from);
         var cost = AreaTurnBased.StepCost(gait, session.QueryHeroLife()?.Status.Fatigue ?? 0);
         var charge = Charge(session, "step", cost);
-        _live.Log($"ARC-COMBAT-020 step-charge cost={cost} charge={charge} ap={session.QueryCombatRound()?.ActionPoints} {key.From.X},{key.From.Y}->{key.To.X},{key.To.Y}");
+        _live.Log($"ARC-COMBAT-020 step-charge cost={cost} charge={charge} ap={session.QueryCombatRound()?.ActionPoints} {from.X},{from.Y}->{to.X},{to.Y}");
         if (AreaTurnBased.Proceeds(charge)) { _live.Refresh(); return null; }
         _live.TurnBasedNotice("step refused: " + AreaTurnBased.Refusal(charge));
         StepUnpaid = true; // ARC-WORLD-3899: an unpaid step ends the hero's run; its approach does not plan again
