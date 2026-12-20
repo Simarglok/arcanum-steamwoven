@@ -242,6 +242,20 @@ public sealed class AreaBarterTests
         Weapon = new EquipmentWeapon { Skill = Arcanum.Simulation.Combat.CombatSkill.Melee, SpeedFactor = 15 },
     });
 
+    // ARC-UI-2570 (BA1, RM3d): the merchant's wear of a body armour is the art and light hooks' input: the worn record names the armour, so the NPC's body art is derived from it and its carried light is recalculated.
+    [TestMethod]
+    public void A_body_armour_sold_onto_the_merchants_slot_changes_its_body_art()
+    {
+        using var session = Session(vest: false);
+        var barter = Barter(session, Data(), [], wearer: true);
+        var armor = new SessionWearableItem(Sword.Kind, [], false, new EquipmentItem { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium } });
+        Assert.IsNull(session.QueryNpcBodyArmorChange("merchant"), "the map data's art stands before the sale");
+        var sold = barter.SellOnSlot("kit:1", EquipmentSlot.Armor, armor);
+        Assert.IsTrue(sold.Moved, $"{sold.Text} {barter.MerchantWearRefusal(armor, EquipmentSlot.Armor)} {sold.Result.Failure}");
+        Assert.AreEqual("kit:1", session.QueryNpcWorn("merchant")!.Worn.Single(worn => worn.Slot == EquipmentSlot.Armor).Item);
+        Assert.IsNotNull(session.QueryNpcBodyArmorChange("merchant"), "the wield-on hook rewrote the merchant's body art");
+    }
+
     // ARC-UI-2138 (0x574BC1..0x574BF7, 0x575360 with 1000 + slot): the hero's item released on an empty fitting slot of the merchant's doll is sold and worn by the merchant.
     [TestMethod]
     public void A_hero_item_sold_onto_an_empty_slot_of_the_merchants_doll_is_paid_for_and_worn_by_the_merchant()

@@ -457,8 +457,8 @@ public sealed partial class GameSessionOwner
         if (scripts is null && (wornPoints.Count > 0 || wieldOff || removeOwn || insertOwn || wieldOn)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // The script host answers for the shown map's rows, so the scripts of an item whose row is another map's seed row are not run: refused, never moved with a script skipped.
         if (held.Origin is { } rowMap && rowMap != _actor.Map && carried is null && (wieldOff || removeOwn || insertOwn || wieldOn)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
-        // ARC-MAGIC-022: a worn item with the item spells mark would leave without its unwear (0x4CBFC0).
-        if (_equipment.SlotOf(item) is { } markedIn && _equipment.Worn[markedIn].ItemSpells) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
+        // ARC-MAGIC-022: a worn item with the item spells mark would leave without its unwear (0x4CBFC0). ARC-UI-2570: the sale onto a merchant's slot gives the host (its unwear step).
+        if (_equipment.SlotOf(item) is { } markedIn && _equipment.Worn[markedIn].ItemSpells && !(slotPoints is not null && triggers is not null)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         // ARC-MAGIC-022: the removal ends the item's runs and runs its drop (IU9) only through an item trigger host.
         if (triggers is null && HasItemRuns(item)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         // ARC-WORLD-085: the host's insert check for the NPC sees the item's weight facts.
