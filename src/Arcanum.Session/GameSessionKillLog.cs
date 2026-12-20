@@ -101,8 +101,8 @@ public sealed partial class GameSessionOwner
         if ((_effects.Critters.ContainsKey(victim.Entity) || NpcEffectRules is not null) && QueryNpcEffects(victim.Target) is { Entries.Count: > 0 } list)
         {
             var definitions = list.Definitions.ToDictionary(rule => rule.Number);
-            level = ClampStoredScriptStat(ScriptStatLevel, level, EffectDomain.StatChanges(list.Entries, definitions, ScriptStatLevel));
-            alignment = ClampStoredScriptStat(ScriptStatAlignment, alignment, EffectDomain.StatChanges(list.Entries, definitions, ScriptStatAlignment));
+            level = NpcStoredStatUnder(ScriptStatLevel, level, list.Entries, definitions);
+            alignment = NpcStoredStatUnder(ScriptStatAlignment, alignment, list.Entries, definitions);
         }
         var recorded = RecordHeroKill(Version, Math.Max(0, name), level, alignment, aptitude);
         return recorded.Disposition == GameSessionDisposition.Rejected ? recorded.Failure : GameSessionFailure.None;

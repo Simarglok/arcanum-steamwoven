@@ -19,7 +19,7 @@ public sealed class EffectRealDataTests
     /// <summary>ARC-WORLD-5079: of the 310 installed effect rules none changes the level (stat 17) and 4 change the alignment (stat 19), so
     /// the kill log (0x4F5330, ledger AQ9) reads the alignment through the getter and the level needs no effect read. Counts only.</summary>
     [TestMethod, TestCategory("RealData")]
-    public void No_installed_effect_rule_changes_level_or_alignment()
+    public void Installed_effect_rules_on_level_and_alignment_are_counted()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
