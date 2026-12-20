@@ -96,8 +96,9 @@ public sealed partial class GameSessionOwner
         var aptitude = victim.EffectiveStat(CharacterStat.MagickTechAptitude, LifeState.Unharmed);
         // ARC-WORLD-5079 (AQ9, AP5): the level (17) and the alignment (19) are read through the getter too: the stored value under the effect list's changes, clamped.
         // Four installed effect rules change the alignment, none the level (EffectRealDataTests); read at the kill only, and only for an NPC that has a list.
-        var level = victim.Level;
-        var alignment = facts.Alignment;
+        // ARC-WORLD-5083: the getter's base is the stored field, so a script's write of the stat (WriteCritterStat) stands under the effects, not the build's number; one set lookup when nothing is written.
+        var level = WrittenCritterStat(victim.Entity, ScriptStatLevel, victim.Level);
+        var alignment = WrittenCritterStat(victim.Entity, ScriptStatAlignment, facts.Alignment);
         if ((_effects.Critters.ContainsKey(victim.Entity) || NpcEffectRules is not null) && QueryNpcEffects(victim.Target) is { Entries.Count: > 0 } list)
         {
             var definitions = list.Definitions.ToDictionary(rule => rule.Number);
@@ -106,6 +107,16 @@ public sealed partial class GameSessionOwner
         }
         var recorded = RecordHeroKill(Version, Math.Max(0, name), level, alignment, aptitude);
         return recorded.Disposition == GameSessionDisposition.Rejected ? recorded.Failure : GameSessionFailure.None;
+    }
+
+    // The stored base stat a script wrote into the NPC (the last change of its property), else <paramref name="built"/>.
+    private int WrittenCritterStat(string entity, int stat, int built)
+    {
+        if (!_maps.MayHaveIndexedWrites(entity)) return built;
+        var value = built;
+        var any = false;
+        foreach (var (_, written) in QueryEntityChanges(entity, SessionCritterIndexedWrites.StatProperty(stat))) { value = unchecked((int)written); any = true; }
+        return any ? ClampStoredScriptStat(stat, value, []) : built;
     }
 
     /// <summary>
