@@ -30,6 +30,10 @@ class ArchiveTests(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
+    def test_no_public_unlocked_write(self) -> None:
+        # ARC-DEV-3500: `writing()` is the only way to write; no public method saves a stale load unlocked
+        self.assertFalse(hasattr(ia.Registry, "save"))
+
     def image(self, name: str, tag: int = 0) -> Path:
         path = self.tmp / "src" / name
         path.parent.mkdir(exist_ok=True)
@@ -47,7 +51,7 @@ class ArchiveTests(unittest.TestCase):
         src = self.image("a.png")
         before = src.read_bytes()
         row = ia.add_file(self.reg, "ARC-UI-3040", src, kind="composite", note="n")
-        self.reg.save()
+        self.reg._write()
         self.assertEqual(before, src.read_bytes())
         self.assertEqual(before, (self.root / "ARC-UI-3040" / "composite" / "a.png").read_bytes())
         self.assertEqual([40, 30], row["size"])
@@ -105,9 +109,9 @@ class ArchiveTests(unittest.TestCase):
         src = self.image("m.png")
         row = ia.add_file(self.reg, "ARC-UI-2", src, kind="master", status="final")
         self.assertEqual(["m.png"], self.finals("ARC-UI-2"))  # `add --status final` copies like `mark` does
-        self.reg.save()  # the copy row is on disk: the next save must not read it back
+        self.reg._write()  # the copy row is on disk: the next save must not read it back
         ia.mark(self.reg, "ARC-UI-2", row["file"], "intermediate", "superseded by ARC-UI-3")
-        self.reg.save()
+        self.reg._write()
         self.assertEqual([], self.finals("ARC-UI-2"))
         self.assertEqual(src.read_bytes(), (self.root / "ARC-UI-2" / "superseded" / "m.png").read_bytes())
         again = ia.Registry(self.root)
@@ -227,15 +231,15 @@ class ArchiveTests(unittest.TestCase):
     def test_save_keeps_rows_another_writer_added(self) -> None:
         other = ia.Registry(self.root)
         ia.add_file(other, "ARC-UI-4", self.image("x.png", 5), kind="composite")
-        other.save()
+        other._write()
         ia.add_file(self.reg, "ARC-UI-5", self.image("y.png", 6), kind="composite")
-        self.reg.save()
+        self.reg._write()
         self.assertEqual(2, len(ia.Registry(self.root).rows))
 
     def stale_pair(self, status: str = "unknown") -> tuple[dict, ia.Registry]:
         """One saved row, then a second session that loaded the registry at that moment (`self.reg` is its stale peer)."""
         row = ia.add_file(self.reg, "ARC-UI-6", self.image("m.png"), kind="master", status=status)
-        self.reg.save()
+        self.reg._write()
         return row, ia.Registry(self.root)
 
     def row(self, rel: str) -> dict | None:
@@ -244,9 +248,9 @@ class ArchiveTests(unittest.TestCase):
     def test_a_stale_save_keeps_another_sessions_mark(self) -> None:
         row, other = self.stale_pair()
         ia.mark(other, "ARC-UI-6", row["file"], "final", "accepted")
-        other.save()
+        other._write()
         ia.add_file(self.reg, "ARC-UI-6", self.image("n.png", 1), kind="master")
-        self.reg.save()
+        self.reg._write()
         self.assertEqual("final", self.row(row["file"])["status"])
         self.assertEqual("final", self.row("final/m.png")["status"])
         self.assertIsNotNone(self.row("master/n.png"))
@@ -255,26 +259,26 @@ class ArchiveTests(unittest.TestCase):
     def test_a_stale_save_does_not_bring_back_a_row_another_session_removed(self) -> None:
         row, other = self.stale_pair("final")
         ia.mark(other, "ARC-UI-6", row["file"], "rejected")
-        other.save()
+        other._write()
         ia.add_file(self.reg, "ARC-UI-6", self.image("n.png", 1), kind="master")
-        self.reg.save()
+        self.reg._write()
         self.assertIsNone(self.row("final/m.png"))
         self.assertEqual("rejected", self.row("superseded/m.png")["status"])
 
     def test_a_row_another_session_removed_is_not_put_back_without_its_file(self) -> None:
         row, other = self.stale_pair("final")
         ia.mark(other, "ARC-UI-6", row["file"], "rejected")
-        other.save()
+        other._write()
         self.reg.put(self.reg.rows[("archive", "ARC-UI-6", "final/m.png")])
-        self.reg.save()
+        self.reg._write()
         self.assertIsNone(self.row("final/m.png"))
 
     def test_a_row_both_sessions_changed_keeps_both_changes(self) -> None:
         row, other = self.stale_pair()
         ia.mark(other, "ARC-UI-6", row["file"], "rejected", "owner")
-        other.save()
+        other._write()
         ia.add_file(self.reg, "ARC-UI-6", self.image("again.png"), kind="master")  # same bytes: only a source is added
-        self.reg.save()
+        self.reg._write()
         held = self.row(row["file"])
         self.assertEqual(("rejected", "owner", 2), (held["status"], held["note"], len(held["sources"])))
 
@@ -283,41 +287,41 @@ class ArchiveTests(unittest.TestCase):
         other = ia.Registry(self.root)
         ia.scan(other)
         ia.mark(other, "ARC-UI-6", "master/m.png", "final")
-        other.save()
-        self.reg.save()
+        other._write()
+        self.reg._write()
         self.assertEqual("final", self.row("master/m.png")["status"])
 
     def test_a_second_save_does_not_repeat_the_first_one(self) -> None:
         row, _ = self.stale_pair()
         ia.mark(self.reg, "ARC-UI-6", row["file"], "intermediate")
-        self.reg.save()
+        self.reg._write()
         other = ia.Registry(self.root)
         ia.mark(other, "ARC-UI-6", row["file"], "rejected")
-        other.save()
-        self.reg.save()
+        other._write()
+        self.reg._write()
         self.assertEqual("rejected", self.row(row["file"])["status"])
 
     def test_a_row_another_session_removed_comes_back_when_put_with_its_file(self) -> None:
         row, other = self.stale_pair("final")
         ia.mark(other, "ARC-UI-6", row["file"], "rejected")
-        other.save()
+        other._write()
         (self.root / "ARC-UI-6" / "final" / "m.png").write_bytes((self.root / "ARC-UI-6" / row["file"]).read_bytes())
         self.reg.put(self.reg.rows[("archive", "ARC-UI-6", "final/m.png")])
-        self.reg.save()
+        self.reg._write()
         self.assertIsNotNone(self.row("final/m.png"))
 
     def test_sources_both_sessions_added_are_kept(self) -> None:
         row, other = self.stale_pair()
         for reg, name in ((other, "b.png"), (self.reg, "c.png")):
             ia.add_file(reg, "ARC-UI-6", self.image(name), kind="master")
-            reg.save()
+            reg._write()
         self.assertEqual(3, len(self.row(row["file"])["sources"]))
 
     def test_a_replaced_row_takes_no_sources_of_the_old_content(self) -> None:
         row, _ = self.stale_pair()
         (self.root / "ARC-UI-6" / row["file"]).unlink()
         ia.add_file(self.reg, "ARC-UI-6", self.image("new.png", 3), kind="master", name="m.png")
-        self.reg.save()
+        self.reg._write()
         self.assertEqual([str(self.tmp / "src" / "new.png")], self.row(row["file"])["sources"])
 
     def test_a_status_marked_on_disk_beats_a_stale_sessions_status(self) -> None:
@@ -329,19 +333,19 @@ class ArchiveTests(unittest.TestCase):
                     other = ia.Registry(self.root)
                     ia.scan(other, task)
                 else:
-                    self.reg.save()
+                    self.reg._write()
                     other = ia.Registry(self.root)
                     ia.add_file(self.reg, task, src, kind="master", status="intermediate")
                 ia.mark(other, task, row["file"], "final", "accepted")
-                other.save()
-                self.reg.save()
+                other._write()
+                self.reg._write()
                 held = ia.Registry(self.root).rows[("archive", task, row["file"])]
                 self.assertEqual(("final", "accepted"), (held["status"], held["note"]))
 
     def test_a_save_without_a_registry_file_keeps_the_loaded_rows(self) -> None:
         row, _ = self.stale_pair()
         (self.root / "registry.jsonl").unlink()
-        self.reg.save()
+        self.reg._write()
         self.assertIsNotNone(self.row(row["file"]))
 
     def locked(self, root: Path | None = None) -> bool:
@@ -475,12 +479,12 @@ class PipelineTests(unittest.TestCase):
         master = self.image("masters/a.png", 1)
         self.fit("a", master)
         self.register("masters/a.png")
-        self.reg.save()
+        self.reg._write()
         before = (self.ui / "archive/registry.jsonl").read_text(encoding="utf-8")
         master.write_bytes(fake_png(40, 30, 2))
         for task in ("ARC-UI-7", "ARC-UI-8"):
             self.assertEqual(([], 1), ia.register_pipeline(self.reg, task, [master], status="rejected", note="again"))
-        self.reg.save()
+        self.reg._write()
         self.assertEqual(before, (self.ui / "archive/registry.jsonl").read_text(encoding="utf-8"))
 
     def test_a_given_status_and_note_apply_to_the_new_rows(self) -> None:
@@ -502,7 +506,7 @@ class PipelineTests(unittest.TestCase):
     def test_mark_changes_the_status_and_note_of_a_pipeline_row_and_touches_no_file(self) -> None:
         self.image("masters/a.png", 1)
         self.register("masters/a.png", note="registered before the fit record")
-        self.reg.save()
+        self.reg._write()
         before, files = dict(self.reg.rows[("pipeline", "ARC-UI-7", "masters/a.png")]), self.files()
         with ia.writing(self.reg.root) as reg:
             ia.mark_pipeline(reg, "ARC-UI-7", "masters/a.png", "final")
@@ -538,7 +542,7 @@ class PipelineTests(unittest.TestCase):
     def test_a_pipeline_row_cannot_be_marked_unknown(self) -> None:
         self.image("masters/a.png")
         self.register("masters/a.png")
-        self.reg.save()
+        self.reg._write()
         before = (self.reg.root / "registry.jsonl").read_text(encoding="utf-8")
         with self.assertRaises(ValueError):
             ia.mark_pipeline(self.reg, "ARC-UI-7", "masters/a.png", "unknown", "x")
@@ -551,7 +555,7 @@ class PipelineTests(unittest.TestCase):
     def test_mark_takes_a_pipeline_row_only_with_the_flag_and_only_of_its_task(self) -> None:
         self.image("masters/a.png")
         self.register("masters/a.png")
-        self.reg.save()
+        self.reg._write()
         before = (self.reg.root / "registry.jsonl").read_text(encoding="utf-8")
         err, out = io.StringIO(), io.StringIO()
         with mock.patch.object(ia, "archive_root", lambda *_: self.reg.root), redirect_stderr(err), redirect_stdout(out):
@@ -592,13 +596,13 @@ class RepairTests(unittest.TestCase):
         return sorted(p.relative_to(self.root).as_posix() for p in self.root.rglob("*.png"))
 
     def keys(self) -> list[str]:
-        self.reg.save()
+        self.reg._write()
         return sorted(f"{t}/{f}" for _, t, f in ia.Registry(self.root).rows)
 
     def test_remove_takes_the_row_its_file_and_final_copy_and_leaves_the_other_task(self) -> None:
         self.add("ARC-UI-1", status="final")
         self.add("ARC-UI-2", status="final")
-        self.reg.save()
+        self.reg._write()
         doomed, holder = ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])[0]
         self.assertEqual(["composite/a.png", "final/a.png"], [r["file"] for r in doomed])
         self.assertEqual("ARC-UI-1", holder["task"])
@@ -632,7 +636,7 @@ class RepairTests(unittest.TestCase):
         moved = self.root / "ARC-UI-2" / "composite" / "old"
         moved.mkdir()
         (self.root / "ARC-UI-2" / "composite" / "a.png").rename(moved / "a.png")
-        self.reg.save()
+        self.reg._write()
         self.assertEqual(1, ia.scan(self.reg, "ARC-UI-2"))
         before = self.files()
         plan = ia.forget(self.reg, "ARC-UI-2", ["composite/a.png"])
@@ -645,7 +649,7 @@ class RepairTests(unittest.TestCase):
     def test_forget_refuses_a_live_row_a_final_row_and_bytes_held_nowhere(self) -> None:
         self.add("ARC-UI-1")
         self.add("ARC-UI-2", "b.png", 3)
-        self.reg.save()
+        self.reg._write()
         with self.assertRaisesRegex(ValueError, "not stale"):
             ia.forget(self.reg, "ARC-UI-1", ["composite/a.png"])
         (self.root / "ARC-UI-2" / "composite" / "b.png").unlink()
@@ -661,7 +665,7 @@ class RepairTests(unittest.TestCase):
         self.add("ARC-UI-1")
         self.add("ARC-UI-2")
         (self.root / "ARC-UI-2" / "composite" / "a.png").write_bytes(fake_png(40, 30, 9))
-        self.reg.save()
+        self.reg._write()
         ia.forget(self.reg, "ARC-UI-2", ["composite/a.png"])
         self.assertNotIn("ARC-UI-2/composite/a.png", self.keys())
         self.assertTrue((self.root / "ARC-UI-2" / "composite" / "a.png").is_file())
@@ -748,7 +752,7 @@ class RepairTests(unittest.TestCase):
     def test_the_registry_is_written_after_each_named_file(self) -> None:
         self.add("ARC-UI-1")
         self.add("ARC-UI-1", "b.png", 2)
-        self.reg.save()
+        self.reg._write()
         real, calls = ia.os.replace, []
 
         def second_move_dies(src, dst):
@@ -797,7 +801,7 @@ class RepairTests(unittest.TestCase):
     def stopped_retask(self, rels: list[str], at: int, error: type[BaseException], *, moved: bool = False) -> None:
         """A `retask` of `rels` stopped at move number `at` (from 0), which happens only when `moved`: an error, or a kill
         that saves nothing more."""
-        self.reg.save()
+        self.reg._write()
         real, moves = ia.os.replace, []
 
         def replace(src, dst):
@@ -917,7 +921,7 @@ class RepairTests(unittest.TestCase):
 
     def test_a_retask_stopped_after_its_moves_saves_every_row_of_the_file(self) -> None:
         self.add("ARC-UI-1", status="final")
-        self.reg.save()
+        self.reg._write()
         with mock.patch.object(ia, "_prune", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             with ia.writing(self.root) as reg:
                 ia.retask(reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
@@ -960,7 +964,7 @@ class RepairTests(unittest.TestCase):
     def test_retask_moves_the_row_and_its_copy_and_changes_only_the_task(self) -> None:
         old = dict(self.add("ARC-UI-1", status="final", note="why"))
         self.add("ARC-UI-1", "b.png", 2)
-        self.reg.save()
+        self.reg._write()
         ia.retask(self.reg, "ARC-UI-1", ["composite/a.png"], "ARC-UI-2")
         self.assertEqual(["ARC-UI-1/composite/b.png", "ARC-UI-2/composite/a.png", "ARC-UI-2/final/a.png"], self.keys())
         self.assertEqual(self.keys(), self.files())
