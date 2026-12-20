@@ -25,6 +25,12 @@ arrows' face rect (`AreaSchematicWindowView.DrawPageArrow`, x 261.12 and 879.36 
 (mean pixel difference 1.2, 2.4, 3.5, 4.6 for the kit's 0.25 px steps), with no step at whole pixels, so the project's `snap_2d_transforms_to_pixel` does not move a rect inside an item. What the readings do show is the estimator's own error on
 real frames: the same planted shifts read back 0.54 to 1.0 of their size (left idle worst) and with a scatter of 0.05 to 0.1 unit, more than the 0.035 of the synthetic bound. A reading at 1024 x 768 below 0.12 unit is therefore within the
 method's error, not evidence of a displaced part. The estimator takes the window's origin rounded like the view (52 px at 1024, not 41 s = 52.48; ARC-DEV-5067).
+
+**Planted shift on real frames (ARC-DEV-5068).** `--frames DIR --planted` moves the kit's crop by 0.2 unit (bilinear resampling, x and y in turn) and prints planted against read, the reading of the unmoved crop subtracted. Measured on the installed kit's frames (ARC-UI-5042 `now`, all
+states): worst error 0.048 at 2560, 0.054 at 1920, **0.082 at 1024 x 768** (left arrow idle reads 0.118 of 0.2 in x; hover and pressed 0.15, the right arrow 0.15 to 0.19); the tests of the opt-in class (`ARC_IDLE_FRAMES=DIR`) hold `REAL_FRAME_BOUND` (0.055, 0.06, 0.09). So the
+0.05 unit target holds on real frames at 2560 only, and at 1024 the documented bound is **0.09 unit** for a 0.2 unit shift (a reading is 0.6 to 1.0 of the shift, hence the table's `over 0.05` marks are estimator error up to there). No gain correction is offered: the gain differs with the arrow, state and weighting
+(left idle 0.2 to 0.6, right 0.8 to 1.0 over `REACH` 0.6 to 1.2 and `BLUR` 0.4 to 1.0; trimming the 10 to 30 % largest residuals does not stabilise it), so one factor would fit one cell. The cause is the original's inner hatch (above), which the kit's drawing lacks and which does not move with the kit.
+A gradient-free method (the kit master's composite against the frame) needs the background under the face and alpha 0.23 per window and is not built here; issue filed for it.
 The planted runs behind these numbers were temporary local patches on the owner's Mac (reverted, not in git); #5067 and #5068 hold the follow-ups.
 """
 
@@ -54,6 +60,8 @@ MARGIN = 1.0           # units of the crop kept round the box
 INK_FLOOR = 0.0        # luma below which the page's own texture is not ink (a floor clips the faint edge pixels unevenly: 2 luma cost the planted-shift test up to 0.03 unit, so none)
 BLUR = 0.7             # units: the blur of the fit's maps, the sigma of the #4882 and #4993 fits (1.4 moves the real left arrow by 0.1 to 0.3 unit: see the module doc)
 SIZE_BOUND = {"2560x1440": 0.03, "1920x1080": 0.03, "1024x768": 0.035}   # units: AC1 of ARC-UI-5008, and the measured limit at 1024
+PLANTED_UNITS = 0.2    # units: the shift planted into real frames (AC1 of ARC-DEV-5068)
+REAL_FRAME_BOUND = {"2560x1440": 0.055, "1920x1080": 0.06, "1024x768": 0.09}   # units: worst read-back error of a planted 0.2 unit on the real frames (ARC-DEV-5068, measured 0.048, 0.054, 0.082)
 LIMIT = 0.05           # units: the target of ARC-UI-4993 for a cell
 
 Luma = list[list[float]]
@@ -277,6 +285,59 @@ def measure(folder: Path, sizes=tuple(SIZES), states=STATES) -> list[dict]:
     return rows
 
 
+def shift_luma(luma: Luma, dx: float, dy: float) -> Luma:
+    """`luma` moved by (dx, dy) px: bilinear resampling, the edge pixels repeated. Planting a shift into a real frame's kit crop (it also blurs the picture a little, which the readings below include)."""
+    h, w = len(luma), len(luma[0])
+
+    def at(i: int, j: int) -> float:
+        return luma[min(h - 1, max(0, j))][min(w - 1, max(0, i))]
+    out = []
+    for y in range(h):
+        row = []
+        for x in range(w):
+            sx, sy = x - dx, y - dy
+            x0, y0 = math.floor(sx), math.floor(sy)
+            fx, fy = sx - x0, sy - y0
+            row.append((at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy)
+        out.append(row)
+    return out
+
+
+def planted_measure(folder: Path, planted: float = PLANTED_UNITS, sizes=tuple(SIZES), states=STATES) -> list[dict]:
+    """One row per (size, arrow side, state, axis): the reading of the kit crop moved by `planted` units along the axis minus the reading of the unmoved crop, in units (ARC-DEV-5068; the real frames' own error, the unmoved reading is the base)."""
+    rows = []
+    for size in sizes:
+        for side in ("previous", "next"):
+            for state in states:
+                row = {"size": size, "side": side, "state": state}
+                try:
+                    kit = pngio.read(frame_path(folder, size, side, state, "kit"))
+                    own = pngio.read(frame_path(folder, size, side, state, "own"))
+                    kc, oc, s, ph = crops(kit, own, size, side)
+                    mask = outline_mask(ARROW_NAME[side], s, (len(kc[0]), len(kc)), ph)
+                    base = ink_shift(kc, oc, s, mask)
+                    gx = ink_shift(shift_luma(kc, planted * s, 0.0), oc, s, mask)
+                    gy = ink_shift(shift_luma(kc, 0.0, planted * s), oc, s, mask)
+                    row["planted"] = planted
+                    row["read"] = (gx[0] - base[0], gy[1] - base[1])
+                    row["cross"] = (gx[1] - base[1], gy[0] - base[0])
+                except (OSError, pngio.PngError, IdleError) as e:
+                    row["error"] = str(e)
+                rows.append(row)
+    return rows
+
+
+def planted_table(rows: list[dict]) -> str:
+    lines = ["| size | arrow | state | planted | read x | read y | worst error | note |", "| --- | --- | --- | ---: | ---: | ---: | ---: | --- |"]
+    for r in rows:
+        if "error" in r:
+            lines.append(f"| {r['size']} | {r['side']} | {r['state']} | | | | | {r['error']} |")
+            continue
+        err = max(abs(r["read"][0] - r["planted"]), abs(r["read"][1] - r["planted"]))
+        lines.append(f"| {r['size']} | {r['side']} | {r['state']} | {r['planted']:.2f} | {r['read'][0]:+.3f} | {r['read'][1]:+.3f} | {err:.3f} | {'over ' + str(LIMIT) if err > LIMIT else ''} |")
+    return "\n".join(lines)
+
+
 def table(rows: list[dict]) -> str:
     lines = ["| size | arrow | state | x | y | note |", "| --- | --- | --- | ---: | ---: | --- |"]
     for r in rows:
@@ -294,12 +355,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--self-test", action="store_true", help="planted-shift test of the estimator")
     p.add_argument("--frames", type=Path, help="folder of the kit smoke's faces frames")
     p.add_argument("--states", default=",".join(STATES))
+    p.add_argument("--planted", action="store_true", help="with --frames: plant a shift of PLANTED_UNITS into the kit crops and print planted against read (ARC-DEV-5068)")
     a = p.parse_args(argv)
     if a.self_test:
         ok, lines = self_test()
         print("\n".join(lines))
         print(f"idle_centre self-test: {'PASS' if ok else 'FAIL'}")
         return 0 if ok else 1
+    if a.frames and a.planted:
+        rows = planted_measure(a.frames, states=tuple(a.states.split(",")))
+        print(planted_table(rows))
+        return 1 if any("error" in r for r in rows) else 0
     if a.frames:
         rows = measure(a.frames, states=tuple(a.states.split(",")))
         print(table(rows))
