@@ -155,4 +155,22 @@ public sealed class CreatedCritterInventoryTests
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, MapSeed()).Failure);
         CollectionAssert.AreEqual(new[] { "smith" }, Holders(owner));
     }
+
+    // ARC-MAGIC-1834 (SUM3, RK13): the Summon effect's whole-inventory mark gives every item of a summoned critter spell flag 0x4000 and item flag 0x20, kept per item and saved (schema 111).
+    [TestMethod]
+    public void The_goods_of_a_summoned_critter_are_marked_and_the_mark_survives_a_save_while_a_plain_critters_are_not()
+    {
+        using var owner = Owner();
+        var plain = Make(owner);
+        var summoned = owner.CreateSummonedCritter(owner.Version, Prototype, Exterior, new(100, 202), null, null).Object!;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RegenerateInventory(owner.Version, plain.Entity, new World()).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RegenerateInventory(owner.Version, summoned.Entity, new World()).Disposition);
+        var plainItems = owner.QueryMapInventory(Exterior)!.Holders.Single(holder => holder.Entity == plain.Entity).Items.Select(item => item.Entity).ToArray();
+        var items = owner.QueryMapInventory(Exterior)!.Holders.Single(holder => holder.Entity == summoned.Entity).Items.Select(item => item.Entity).ToArray();
+        Assert.AreEqual(3, items.Length, "the coin pile and the two swords");
+        Assert.IsTrue(plainItems.All(item => owner.QueryItemWeight(item) is null or { SpellFlags: 0, ItemFlags: 0 }), "a plain critter's goods carry no mark");
+        Assert.IsTrue(items.All(item => owner.QueryItemWeight(item) is { Summoned: true, NoDrop: true }), "every item of the summoned critter is marked");
+        using var back = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.IsTrue(items.All(item => back.QueryItemWeight(item) is { SpellFlags: SessionItemWeight.SummonedSpellFlag, ItemFlags: SessionItemWeight.NoDropItemFlag }), "the mark is saved");
+    }
 }

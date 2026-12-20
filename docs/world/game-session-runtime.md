@@ -362,7 +362,7 @@ floor, and newer schemas, are `UnsupportedSchema` ("written by an incompatible v
 not rewritten by a load; the next save of the loaded session writes the current schema. `GameSaveLibrary` and
 `GameSessionSaveSlot` are unchanged: they read through the codec.
 
-**The floor is schema 106** (ARC-DEV-3409). The current schema is 110 (ARC-RENDER-4176: the step from 109 gives the inventory an empty `npcBodyArt` list; ARC-WORLD-4191: the step from 108 gives every saved weight row the hexed mark `false` and the unknown description number 0; ARC-COMBAT-3848: the step from 107 marks every saved NPC shot as no boomerang; ARC-DEV-3605: the step from 106 drops the pending
+**The floor is schema 106** (ARC-DEV-3409). The current schema is 111 (ARC-MAGIC-1834: the step from 110 gives every saved weight row the spell flags 0 and the item flags 0, which the summon's mark sets; ARC-RENDER-4176: the step from 109 gives the inventory an empty `npcBodyArt` list; ARC-WORLD-4191: the step from 108 gives every saved weight row the hexed mark `false` and the unknown description number 0; ARC-COMBAT-3848: the step from 107 marks every saved NPC shot as no boomerang; ARC-DEV-3605: the step from 106 drops the pending
 `effect.hero.end` events of the removed timed-effect kind; the effect entries stay). Saves of
 schemas 56 (the first packaged build, ARC-DEV-047) to 105 are incompatible. Statements in this and other documents that an
 older save of one of those schemas loads or is upgraded describe the build of their time.

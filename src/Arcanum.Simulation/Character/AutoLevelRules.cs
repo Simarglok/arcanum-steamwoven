@@ -215,9 +215,9 @@ public static class AutoLevelRules
     /// <summary>
     /// A derived stat of a critter (carry weight, damage bonus, AC adjustment, speed, heal rate, poison recovery, reaction modifier, maximum
     /// followers, magick-tech aptitude) from the sheet's effective primary and point stats (<see cref="EffectiveStat"/>), then the effects'
-    /// changes of that stat (the sheet of an NPC that has no stat object, ARC-UI-088). The sector's aptitude adjustment is 0.
+    /// changes of that stat (the sheet of an NPC that has no stat object, ARC-UI-088). The sector's aptitude adjustment is <paramref name="sectorAptitude"/> (ARC-WORLD-5002; 0 by default), clamped to its limit.
     /// </summary>
-    public static int DerivedStat(AdvancementSheet sheet, AdvancementModifiers modifiers, CharacterStat stat, int speedShift = 0)
+    public static int DerivedStat(AdvancementSheet sheet, AdvancementModifiers modifiers, CharacterStat stat, int speedShift = 0, int sectorAptitude = 0)
     {
         ArgumentNullException.ThrowIfNull(sheet);
         ArgumentNullException.ThrowIfNull(modifiers);
@@ -225,7 +225,7 @@ public static class AutoLevelRules
         var work = new Work(sheet, modifiers, DefaultSpellWillpower);
         // ARC-MAGIC-1190 (TF2): the speed change of Tempus Fugit goes in before the effects, as the stat getter (0x4B0490) does; the stat range clamps a shifted speed.
         var shift = stat == CharacterStat.Speed ? speedShift : 0;
-        var value = CharacterStatRules.DerivedBase(stat, input => work.Effective(input), new CharacterStatContext(0));
+        var value = CharacterStatRules.DerivedBase(stat, input => work.Effective(input), new CharacterStatContext(Math.Clamp(sectorAptitude, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment)));
         if (shift != 0) value += shift;
         var applied = EffectModifiers.Apply(value, modifiers.Stats.Where(m => m.Stat == stat).Select(m => new EffectModifier(m.Operator, m.Value)).ToArray());
         if (shift == 0) return applied;

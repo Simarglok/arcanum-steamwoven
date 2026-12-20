@@ -17,7 +17,7 @@ x +0.01 to +0.34 and y +0.11 to +0.34, the right arrow's x -0.05 to +0.03 and y 
 test, where the shapes are equal, does not. The defaults (`REACH` 1.2, `BLUR` 0.7) are the widest reach and the tightest blur, the fit of #4882 and #4993; a reading of one cell is therefore good for *comparing* two kits of the same shape against
 the same original (the change of the reading is what the planted test bounds), and for judging a 0.05 unit target only on the arrow whose ink shape the kit matches (the right arrow). The left arrow's tip touches the box edge, so ink pushed past it is lost from the kit's map.
 
-**Frames.** The kit smoke's `bar` stage with `ARC_STEAMWOVEN_VARIANTS=kit,own` and the faces page writes `PREFIX-hud-steamwoven-kit-WxH-faces-(previous|next)-(idle|hover|pressed)-(kit|own).png`; `--frames DIR` is the folder of one size (or its
+**Frames.** `idle_frames.py` makes them for a baked kit and prints this table (ARC-UI-5044). The kit smoke's `bar` stage with `ARC_STEAMWOVEN_VARIANTS=kit,own` and the faces page writes `PREFIX-hud-steamwoven-kit-WxH-faces-(previous|next)-(idle|hover|pressed)-(kit|own).png`; `--frames DIR` is the folder of one size (or its
 parent holding `TAG-WxH` folders). The box of arrow `previous` stands at unit x 204, `next` at 687, y 16 of the 800 x 600 window, which is `(W - 800 s) / 2` px from the left and 41 s from the top; the box is 18 x 22 units.
 """
 
