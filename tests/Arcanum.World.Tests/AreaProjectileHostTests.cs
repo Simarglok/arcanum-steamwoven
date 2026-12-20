@@ -129,6 +129,28 @@ public sealed class AreaProjectileHostTests
         Assert.AreEqual(p.Ticks * p.StepsPerTick, p.Flight.Steps);
     }
 
+    // ARC-COMBAT-1933 (VC40, VCG12): the line's restart moves the destination in the Original setting only, once the tick that restarted it has ended.
+    [TestMethod]
+    public void TheLinesRestartMovesTheDestinationInTheOriginalSettingOnly()
+    {
+        foreach (var original in new[] { false, true })
+        {
+            using var f = new Fixture();
+            if (original) Assert.AreEqual(GameSessionDisposition.Changed, f.Session.SelectRules(RuleMode.Original));
+            var from = new CellCoord(20, 20);
+            var to = new CellCoord(21, 22);
+            var p = new AreaProjectile
+            {
+                Shot = new(1), Owner = f.Session, Map = 1, Target = Row, Destination = to, Art = null, Targetless = true,
+                Flight = ProjectileRules.Launch(from, to)!, State = new(false, true, 60),
+            };
+            Assert.IsTrue(f.Host.Launch(p, from, "oid:struck"));
+            f.Run(35 * 12);
+            Assert.IsTrue(p.Flight.Steps > p.Flight.Samples.Count, "the line restarted");
+            Assert.AreEqual(original, p.Destination != to);
+        }
+    }
+
     [TestMethod]
     public void AProjectileStartedOnItsDestinationPopsAtOnceAndOnlyTheGoalsEndNodeSpeaks()
     {
