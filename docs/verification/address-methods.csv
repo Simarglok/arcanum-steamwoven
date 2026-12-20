@@ -856,6 +856,7 @@ src/Arcanum.World/AreaAiHost.cs,LineOfFire,pending,
 src/Arcanum.World/AreaAiHost.cs,LineOfFireBlocker,pending,
 src/Arcanum.World/AreaAiHost.cs,LineOfFireStruck,pending,
 src/Arcanum.World/AreaAiHost.cs,List,pending,
+src/Arcanum.World/AreaAiHost.cs,LowerThiefAlignment,exempt,host
 src/Arcanum.World/AreaAiHost.cs,ManaStoreEmptied,exempt,host
 src/Arcanum.World/AreaAiHost.cs,MindControlAcceptance,exempt,host
 src/Arcanum.World/AreaAiHost.cs,MindController,exempt,host
