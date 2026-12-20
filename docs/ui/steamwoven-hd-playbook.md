@@ -183,7 +183,8 @@ steps, minus the card) that runs `steamwoven-hd`
   `local/steamwoven-ui/baked` by themselves is stated in
   [TRD SWI-PRV-4](steamwoven-interface-trd.md#the-kit-runtime-arc-ui-2461); a run
   that does not would silently draw the pack. Pass `ARC_STEAMWOVEN_KIT` to every
-  smoke run and every run from the workspace's source (the main checkout's
+  smoke run (the bar smoke's `column` variant sets its own empty kit, so it passes
+  with any value, ARC-DEV-4257) and every run from the workspace's source (the main checkout's
   folder for accepted masters), and to any run, a launcher run included, that
   shows masters the owner has not accepted: the task's own
   `local/steamwoven-ui/work/<TASK>/baked`, baked with
