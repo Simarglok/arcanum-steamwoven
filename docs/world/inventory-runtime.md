@@ -164,6 +164,7 @@ transfer through `ScrDispatcher.RunObject`, in the executable's order ([ledger I
 - ARC-SCRIPT-4042 ([IV117–IV118](../research/ledger/scripts.md)): an NPC's weapon choice reads a skill level standing at its cap under the cap the item scripts of the same call raised, so the ring 8077 is worn by such an NPC.
 - ARC-SCRIPT-4039 ([IV110–IV112](../research/ledger/scripts.md)): a best-items wield keeps a weapon that still passes the wear check on; chosen again it runs no move script, and with no weapon chosen it is taken off at the end.
 - ARC-SCRIPT-4040 ([IV113–IV114](../research/ledger/scripts.md)): an NPC's rewield reads a made item's magick or tech complexity as its best-items wield does, the prototype's.
+- ARC-SCRIPT-4047 ([IV127](../research/ledger/scripts.md)): a made item recorded with no weight source (a save from before ARC-SCRIPT-4040) gets its prototype's weight and complexity when a source is attached, so every reader of the item agrees.
 - Every run uses `SessionItemScripts.Admission` (S6 without the dialog action, story state and deferred calls) and the effect rules
   of the insert-item script above (global flags and printed lines only; a changed attachment, a dialog, story state, a deferred call
   or a trap destruction refuses the transfer). Since ARC-SCRIPT-042 the set also holds the item-effect commands, and a transfer

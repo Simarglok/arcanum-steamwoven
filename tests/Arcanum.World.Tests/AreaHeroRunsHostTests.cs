@@ -1307,6 +1307,20 @@ public sealed class AreaHeroRunsHostTests
         Assert.AreEqual(0, f.Feet.NoWalkEnds.Count);
     }
 
+    // ARC-COMBAT-2560: a priority-4 run (the attempt spell 27) refuses the click's level-3 interrupt; the click's Shift then sets 0x100 on that run.
+    [TestMethod]
+    public void APriorityFourRunRefusesTheClicksInterruptAndTheClicksShiftSetsNoWalkOnIt()
+    {
+        using var f = new Fixture();
+        Assert.IsTrue(f.Host.Cast(7, "npc:1"));
+        f.Run(100);
+        Assert.AreEqual(GoalType.AttemptSpell, f.Host.CastRun!.Bottom.Goal);
+        Assert.IsFalse(f.Host.Use("obj:1", container: false, run: false));
+        Assert.IsTrue(f.Host.LastStartInterruptRefused);
+        f.Host.ApplyClickFlags(shift: true, nearOccupied: true);
+        Assert.AreEqual(GoalRunFlags.NoWalk | GoalRunFlags.NearOccupied, f.Host.CastRun!.Flags & (GoalRunFlags.NoWalk | GoalRunFlags.NearOccupied));
+    }
+
     [TestMethod]
     public void TheClicksRunningFlagIsRefusedAtEncumbranceFour()
     {
