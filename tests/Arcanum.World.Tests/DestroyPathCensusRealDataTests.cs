@@ -228,18 +228,22 @@ public sealed class DestroyPathCensusRealDataTests
                     Assert.IsFalse(held.Lines.Any(l => l.OnTrue.Type == ScrCatalogue.Action.Destroy || l.OnFalse.Type == ScrCatalogue.Action.Destroy), $"script {slot.Words[2]} of an item carrier destroys");
 
         // ARC-SCRIPT-4906 (IDD8, counts only): the three callers of the object destroy that still skip point 2 reach no installed carrier.
-        // Assembly 0x56E720 takes components by prototype (base + 20) from the crafter's own inventory: no carrier's prototype is a component alternative of any schematic.
+        // Assembly 0x56E720 takes a component by prototype (base + 20, ledger PG8) from the crafter's own inventory (0x462540, flag 4 skips an item whose description differs from its own prototype's);
+        // the census matches a carrier by prototype and, as a union, by item name against the names of the component prototypes.
         var componentPrototypes = SchematicCatalog.Open(stack).Catalog!.Records
             .SelectMany(r => r.Component1.Prototypes.Concat(r.Component2.Prototypes)).ToHashSet();
+        var componentNames = componentPrototypes.Select(n => Prototype(n)?.Fields.GetValueOrDefault(NameField)?.Number).Where(n => n is not null).Select(n => (int)n!.Value).ToHashSet();
         var carrierItems = carriers.Where(c => c.Object.Type is >= FirstItemType and <= LastItemType).Select(c => c.Object).ToArray();
-        Assert.IsTrue(componentPrototypes.Count > 0);
-        var asComponent = carrierItems.Count(i => i.PrototypeNumber is { } n && componentPrototypes.Contains((int)n));
+        Assert.IsTrue(componentPrototypes.Count > 0 && componentNames.Count > 0);
+        // The prototype scale is right when some other placed item's prototype is a component's (the walk would find none with a wrong offset).
+        Assert.IsTrue(items.Any(i => i.PrototypeNumber is { } n && componentPrototypes.Contains((int)n)), "no placed item has a component prototype: the base + 20 scale is wrong");
+        var asComponent = carrierItems.Count(i => (i.PrototypeNumber is { } n && componentPrototypes.Contains((int)n)) || (Field(i, NameField)?.Number is { } name && componentNames.Contains((int)name)));
         // Drop-all 0x463860 runs only for a container or critter with spell flag 0x4000 (a made one) and destroys only items with spell flag 0x4000 or item flag 0x10.
-        var summonedHolders = holders.Count(h => ((Field(h, SpellFlagsField)?.Number ?? 0) & SummonedFlag) != 0);
+        var summonedCarrierHolders = holders.Count(h => ((Field(h, SpellFlagsField)?.Number ?? 0) & SummonedFlag) != 0);
         var flaggedCarriers = carrierItems.Count(i => (((Field(i, SpellFlagsField)?.Number ?? 0) & SummonedFlag) != 0) || (((Field(i, ItemFlagsField)?.Number ?? 0) & ItemDestroyOnDropFlag) != 0));
-        Console.WriteLine($"DESTROY-PATH-CENSUS|IDD8 carriers {carrierItems.Length}, schematic component prototypes {componentPrototypes.Count}, carriers that are one {asComponent}; placed holders with the summoned flag {summonedHolders}; carriers with a drop-all flag {flaggedCarriers}");
+        Console.WriteLine($"DESTROY-PATH-CENSUS|IDD8 carriers {carrierItems.Length}, schematic component prototypes {componentPrototypes.Count}, carriers that are one by prototype or name {asComponent}; carrier containers and NPCs with the summoned flag {summonedCarrierHolders}; carrier items with a drop-all flag {flaggedCarriers}");
         Assert.AreEqual(0, asComponent);
-        Assert.AreEqual(0, summonedHolders);
+        Assert.AreEqual(0, summonedCarrierHolders);
         Assert.AreEqual(0, flaggedCarriers);
 
         // DPP4: reading destroys a schematic document only (written subtype 5), and none carries the point.
