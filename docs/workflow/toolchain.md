@@ -1663,7 +1663,7 @@ python3 -B tools/steamwoven_ui/fit.py self-test                                 
 python3 -B -m unittest tools.steamwoven_ui.test_fit                                     # task check (also in the batched run_tests.py set)
 ```
 
-- **Inputs:** `--batch/--prompt` read `outbox/<batch>/<prompt>.png` and its generator record `provenance/<batch>/<prompt>.json` (the record's `image_sha256` must match the file, SWI-GEN-6); `--source` takes any PNG with `--provenance FILE`.
+- **Inputs:** `--batch/--prompt` read `outbox/<batch>/<prompt>.png` and its generator record: the runner's `outbox/<batch>/<prompt>.provenance.json` (`codex_batch`), else `provenance/<batch>/<prompt>.json` (`prompt_library.py provenance`, for an outbox filled by hand) (the record's `image_sha256` must match the file, SWI-GEN-6); `--source` takes any PNG with `--provenance FILE`.
   The part must be a manifest row; its `size` is the master size (a part with an open size takes `--size`, a different `--size` for a sized part is refused); sides are multiples of 6 px. The source has the master's aspect within 1 % (SWI-GEN-8) or `--crop X,Y,W,H` (source pixels) says what to take.
 - **Alpha:** a source with real alpha keeps it (the requested form, TRD common rule 7). `--key border` keys a flat background (colour = median of the border, refused when the border is not flat) and `--key #RRGGBB` a given colour; without either an alpha-less source stays opaque.
   The keyed edge zone takes the colour of the nearest interior pixels and an alpha from its mix with the background; edge pixels of any source take the colour of the nearest opaque pixels when they are farther than 3 dE from it, so no colour of the generator's matte stays;
