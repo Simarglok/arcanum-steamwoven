@@ -18,21 +18,21 @@ public sealed class AreaRestockArmorPartTests
     [TestMethod]
     public void A_part_the_critter_art_holds_passes_and_one_it_cannot_hold_is_refused()
     {
-        Assert.IsTrue(AreaRestock.ArmorPartHolds(EquipmentSlot.Armor, Armour(8), Critter, Critter));
-        Assert.IsFalse(AreaRestock.ArmorPartHolds(EquipmentSlot.Armor, Armour(9), Critter, Critter));
+        Assert.IsTrue(AreaRestockHost.ArmorPartHolds(EquipmentSlot.Armor, Armour(8), Critter, Critter));
+        Assert.IsFalse(AreaRestockHost.ArmorPartHolds(EquipmentSlot.Armor, Armour(9), Critter, Critter));
     }
 
     [TestMethod]
     public void A_monster_art_holds_eight_parts()
     {
-        Assert.IsTrue(AreaRestock.ArmorPartHolds(EquipmentSlot.Armor, Armour(7), Monster, Monster));
-        Assert.IsFalse(AreaRestock.ArmorPartHolds(EquipmentSlot.Armor, Armour(8), Monster, Monster));
+        Assert.IsTrue(AreaRestockHost.ArmorPartHolds(EquipmentSlot.Armor, Armour(7), Monster, Monster));
+        Assert.IsFalse(AreaRestockHost.ArmorPartHolds(EquipmentSlot.Armor, Armour(8), Monster, Monster));
     }
 
     [TestMethod]
     public void Another_slot_or_an_unread_art_answers_yes()
     {
-        Assert.IsTrue(AreaRestock.ArmorPartHolds(EquipmentSlot.Helmet, Armour(9), Critter, Critter));
-        Assert.IsTrue(AreaRestock.ArmorPartHolds(EquipmentSlot.Armor, Armour(9), null, null));
+        Assert.IsTrue(AreaRestockHost.ArmorPartHolds(EquipmentSlot.Helmet, Armour(9), Critter, Critter));
+        Assert.IsTrue(AreaRestockHost.ArmorPartHolds(EquipmentSlot.Armor, Armour(9), null, null));
     }
 }
