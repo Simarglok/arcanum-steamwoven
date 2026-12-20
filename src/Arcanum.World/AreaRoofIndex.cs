@@ -22,6 +22,15 @@ public sealed class AreaRoofIndex
     /// <summary>Every object row by key.</summary>
     public Dictionary<AreaObjectKey, AreaObjectRecord> Objects { get; }
 
+    /// <summary>The five tables of a map, or null when a key repeats: the viewer then builds them itself and fails where it always did (on the
+    /// main thread after the load), so a duplicate key never fails the load on the worker. Rows are unique by construction (an object by its key,
+    /// a core tile by its cell), so null is not expected.</summary>
+    public static AreaRoofIndex? TryBuild(AreaSnapshot snapshot, AreaScenePlan plan)
+    {
+        try { return Build(snapshot, plan); }
+        catch (ArgumentException) { return null; }
+    }
+
     public static AreaRoofIndex Build(AreaSnapshot snapshot, AreaScenePlan plan) => new(
         plan.Roofs.ToDictionary(roof => (roof.Roof.BlockX >> 2, roof.Roof.BlockY >> 2)),
         plan.Commands.Where(command => command.Identity is null).GroupBy(command => ((long)command.MapX, (long)command.MapY))

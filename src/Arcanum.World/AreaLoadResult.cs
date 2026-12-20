@@ -22,6 +22,6 @@ public sealed record AreaLoadResult(long Generation, AreaSnapshot Snapshot, Area
     /// <summary>ARC-DEV-118 (MIG9 S5b): a window's map read whole (its mobile rows and its size in sectors), which the session opens the map's residency
     /// and sector cache from; null for a whole map (its snapshot already holds the rows) and for a fixture.</summary>
     public AreaWholeMobile? WholeMobile { get; init; }
-    /// <summary>ARC-RENDER-3458: the roof cover's lookups, built on the load worker for a map window; null elsewhere (the viewer builds them then).</summary>
+    /// <summary>ARC-RENDER-3458: the roof cover's lookups, built on the load worker by every <see cref="AreaMapLoadOperation"/> result (a window or a whole map); null for the exterior and cave loads and fixtures (the viewer builds them then).</summary>
     public AreaRoofIndex? RoofIndex { get; init; }
 }

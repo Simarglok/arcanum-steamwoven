@@ -149,13 +149,14 @@ internal static class AreaMapLoadOperation
         var elapsed = Environment.TickCount64 - started;
         area = area with { ArtSources = mapPlan.Files.Where(f => f.Member is null && f.Key.Role is not (AreaSourceRole.Loose or AreaSourceRole.Module or AreaSourceRole.Prototype or AreaSourceRole.NormalGameMobile))
                 .GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Path),
-            RoofIndex = AreaRoofIndex.Build(area.Snapshot, area.Plan),
             Lighting = lit, UnlitReason = lit is null ? lighting.Failure : null,
             // ARC-DEV-118 (MIG9 S5b): a window's map is read whole once for its residency (the session opens it from the first host on).
             WholeMobile = centre is null ? null : AreaWholeMobileCache.Get(stack, catalog, mapPlan.Map, data),
             UnlitLightsReason = lit is not null && lightsFailure != LightingFailure.None ? lightsFailure : null, FinalUsage = owner.Usage, ElapsedMilliseconds = elapsed };
         var mf = new InputFingerprint(moduleIdentity.Length, moduleIdentity.Sha256); var rf = new InputFingerprint(resourceIdentity.Length, resourceIdentity.Sha256);
         token.ThrowIfCancellationRequested();
+        // ARC-RENDER-3458: the roof cover's lookups, built here on the worker (after the last cancellation point) for the window swap.
+        area = area with { RoofIndex = AreaRoofIndex.TryBuild(area.Snapshot, area.Plan) };
         return new(generation, terrain, new Dictionary<TerrainTextureKey, DecodedTerrainTexture>(), terrainCommands.Length,
             terrainCommands.Count(command => command.Phase == 0), terrainCommands.Count(command => command.Phase == 1), 0, 0,
             mf, rf, mf, rf, area.CpuRgbaBytes + actor.CheckedRgbaBytes, elapsed, 1)

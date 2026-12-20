@@ -91,7 +91,7 @@ public partial class TerrainViewerApp
     {
         _areaRoofArea = area; _areaRoofCell = null; _areaRoofDeparture = null; _areaRoofWalls = new(); _areaRoofRevision = -1; _areaRoofCompanionCells = null; _areaRoofMoverCells = null; _areaRoofPublishedMoverCells = null; _areaRoofMoverStamp = null;
         _areaRoofGrid = area.Plan.Roofs.Count == 0 ? null : new AreaRoofGrid(area.Plan.Roofs.Select(roof => roof.Roof));
-        // ARC-RENDER-3458: a map window's lookups come built from the load worker.
+        // ARC-RENDER-3458: a map load's lookups come built from the load worker; the other loads build them here.
         var index = area.RoofIndex ?? AreaRoofIndex.Build(area.Snapshot, area.Plan);
         (_areaRoofDraws, _areaRoofTileCommands, _areaRoofBodies, _areaRoofTileArt, _areaRoofObjects) = (index.Draws, index.TileCommands, index.Bodies, index.TileArt, index.Objects);
         _canvas?.SetAreaRoofs(null, null, null);
