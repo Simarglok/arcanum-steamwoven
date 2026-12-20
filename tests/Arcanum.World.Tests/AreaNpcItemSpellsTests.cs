@@ -1,7 +1,9 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
+using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Magic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World;
@@ -143,5 +145,35 @@ public sealed class AreaNpcItemSpellsTests
             "the item stands at its holder, in an inventory");
         Assert.IsNull(caster.Item(Entity(3)));
         Assert.IsNull(caster.Facts(Entity(3)), "a container's item the lookup does not know is no object either");
+    }
+
+    // ARC-MAGIC-2556 (ledger IW44, JP1): an item of a junk pile the session made is a target too: the pile is a container object on its cell the map's seed does not list, so the
+    // cast host knows it as a holder at that cell and places the item there.
+    [TestMethod]
+    public void An_item_of_a_session_made_junk_pile_is_placed_at_the_pile_s_cell()
+    {
+        using var made = ConversationSessionFixture.Create();
+        var text = GameSessionSnapshotCodec.Encode(made.Capture()).Replace("\"junkPiles\":[]",
+            "\"junkPiles\":[{\"entity\":\"junk:1\",\"map\":1,\"x\":11,\"y\":21,\"items\":[{\"entity\":\"" + Entity(4) + "\",\"slot\":0,\"width\":1,\"height\":1}]}]");
+        var snapshot = GameSessionSnapshotCodec.TryDecode(text).Snapshot!;
+        using var session = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner!;
+        AreaObjectRecord[] rows = [Holder(2, 2, 12, 20), Item(3, 172, 1), Item(4, 173, 2)];
+        var seed = new AreaInventoryMap(1, new([new(Entity(2), SessionHolderKind.Container, false, false, [], [Entity(3)])], [new SessionSeedItem(Entity(3), Facts(), null), new SessionSeedItem(Entity(4), Facts(), new CellCoord(11, 21))]),
+            rows.ToDictionary(row => Entity(row.Key.SourceIndex)));
+        var inventory = new AreaInventoryHost([seed]);
+        var combat = new AreaCombatHost(inventory);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        var charm = combat.ContainerItemSpells(session, Entity(4))!;
+        Assert.AreEqual((Entity(4), "junk:1", 173, 2), (charm.Entity, charm.Holder, charm.Spells[0], charm.Charges));
+        Assert.AreEqual(Entity(2), combat.ContainerItemSpells(session, Entity(3))!.Holder, "a seed container's item is still its container's");
+
+        var map = new AreaSpellCastMap(session, 1, Steps(), rows, combat, () => null, () => null);
+        Assert.IsNull(map.Object(Entity(4)), "a pile's item is no map object");
+        Assert.AreEqual((SpellTargetObject.Container, new SpellLocation(11, 21)), (map.Object("junk:1")!.Type, map.Object("junk:1")!.Location));
+        Assert.IsNull(map.Object("junk:2"), "no such pile");
+        var caster = new SessionSpellCaster(session, _ => null, map, new NoEvents(), id => combat.NpcItemSpells(session, id) ?? combat.ContainerItemSpells(session, id));
+        var facts = caster.Facts(Entity(4))!;
+        Assert.AreEqual((new SpellLocation(11, 21), SpellTargetObject.Inventory), (facts.Location, facts.ObjectFlags & SpellTargetObject.Inventory),
+            "the item stands at its pile, in an inventory");
     }
 }

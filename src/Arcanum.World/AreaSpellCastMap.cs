@@ -179,7 +179,18 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         SyncVisitors();
         // ARC-UI-031: a carried item (object flag 0x1000) is no map object either: the cast host's item lookup places it at its holder.
         return !_held(id) && _rows.TryGetValue(id, out var row) && (Flags(row, ObjectFlagsSlot) & SpellTargetObject.Inventory) == 0
-            && Cell(row, _placed()) is { } cell ? RowObject(id, row, cell) : DroppedItem(id);
+            && Cell(row, _placed()) is { } cell ? RowObject(id, row, cell) : DroppedItem(id) ?? JunkPile(id);
+    }
+
+    // ARC-MAGIC-2556: a junk pile the session made is a container object on its cell (JP1: created from prototype 3043 on the tile), no row of the map's data: the cast host's item lookup
+    // places an item of its loot window at it (the item is an object in its holder's inventory, at the holder's location).
+    private SpellTargetObject? JunkPile(string id)
+    {
+        if (SessionJunkPile.Number(id) is null) return null;
+        foreach (var pile in _session.QueryJunkPiles())
+            if (pile.Entity == id)
+                return pile.Map.RuntimeMap == _map ? new(id, SpellTargetObject.Container, Location(pile.Cell), HitPoints: 1) : null;
+        return null;
     }
 
     // ARC-DEV-262: an NPC's seed item that lies on this map where it was dropped or thrown (its row still carries the carried flag the NPC's list

@@ -270,7 +270,13 @@ public sealed class AreaCombatHost : IAreaEventObjects
         if (session.IsItemDestroyed(item)) return null;
         foreach (var map in _resolver.Maps)
         {
-            if (!ContainerItemIndex(session, map.RuntimeMap).TryGetValue(item, out var container) || !Held(map.RuntimeMap, out var held)) continue;
+            if (!Held(map.RuntimeMap, out var held)) continue;
+            // ARC-MAGIC-2556: a junk pile the session made is a container object on its cell (0x466E50, JP1) the map's seed does not list: its items are the pile's list, the pile their holder.
+            if (session.QueryMapInventory(new(map.RuntimeMap))?.JunkPiles is { Count: > 0 } piles)
+                foreach (var pile in piles)
+                    if (pile.Items.FirstOrDefault(listed => listed.Entity == item) is { Entity: not null } inPile && ItemFields(held, inPile) is { } pileFields)
+                        return SessionItemSpells.FromCombatFields(item, pile.Entity, pileFields);
+            if (!ContainerItemIndex(session, map.RuntimeMap).TryGetValue(item, out var container)) continue;
             var (holders, _) = HolderIndex(session, map.RuntimeMap);
             if (holders[container].Items.FirstOrDefault(listed => listed.Entity == item) is { Entity: not null } found && ItemFields(held, found) is { } fields)
                 return SessionItemSpells.FromCombatFields(item, container, fields);
