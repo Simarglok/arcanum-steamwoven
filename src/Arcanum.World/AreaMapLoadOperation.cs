@@ -155,6 +155,8 @@ internal static class AreaMapLoadOperation
             UnlitLightsReason = lit is not null && lightsFailure != LightingFailure.None ? lightsFailure : null, FinalUsage = owner.Usage, ElapsedMilliseconds = elapsed };
         var mf = new InputFingerprint(moduleIdentity.Length, moduleIdentity.Sha256); var rf = new InputFingerprint(resourceIdentity.Length, resourceIdentity.Sha256);
         token.ThrowIfCancellationRequested();
+        // ARC-RENDER-3458: the roof cover's lookups, built here on the worker (after the last cancellation point) for the window swap.
+        area = area with { RoofIndex = AreaRoofIndex.TryBuild(area.Snapshot, area.Plan) };
         return new(generation, terrain, new Dictionary<TerrainTextureKey, DecodedTerrainTexture>(), terrainCommands.Length,
             terrainCommands.Count(command => command.Phase == 0), terrainCommands.Count(command => command.Phase == 1), 0, 0,
             mf, rf, mf, rf, area.CpuRgbaBytes + actor.CheckedRgbaBytes, elapsed, 1)
