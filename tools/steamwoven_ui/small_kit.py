@@ -544,13 +544,14 @@ INK_SHIFT = {"schm_larrow": {"idle": (0.15, 0.09), "hot": (0.11, 0.04)}, "schm_r
 # less INK_PACK_FLOOR luma levels (the paper's own texture), laid down as the alpha of one dark colour, `ink / (paper - luma of the colour)` times the variant's gain.
 INK_IDLE = "path"
 INK_IDLE_VARIANTS = {"path": None, "pack": 1.0, "pack-dark": 1.35}
-INK_PACK_COLOUR = (60, 36, 12)
+INK_PACK_COLOUR = (70, 36, 0)
 INK_PACK_CLOSE = 5
 INK_PACK_BOX = 4
 INK_PACK_REACH = 1.4
 INK_PACK_FALL = 0.4
 INK_PACK_FLOOR = 30.0
-INK_PACK_SHIFT = {"schm_larrow": (0.0, 0.01), "schm_rarrow": (0.034, -0.054)}      # the idle shift of the pack variants, units (the frame is in the art's own box: refitted in the game)
+INK_PACK_SHIFT = {"pack": {"schm_larrow": (0.0, 0.003), "schm_rarrow": (0.024, -0.044)},      # the idle shift of each pack variant, units (the frame is in the art's own box; refitted in the game: kit minus original by idle_centre.py --frames over reach 0.6..1.2 and blur 0.7..1.4 centred on zero at 2560 x 1440 and 1920 x 1080)
+                  "pack-dark": {"schm_larrow": (-0.044, -0.054), "schm_rarrow": (0.0, -0.103)}}
 
 
 def path_vertices(q: dict, mirror_width: float | None = None) -> tuple[list[tuple[float, float]], tuple[tuple[float, float], tuple[float, float]]]:
@@ -909,7 +910,7 @@ def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tu
         gain = INK_IDLE_VARIANTS[INK_IDLE]
         packed = state == "idle" and gain is not None and idle_art is not None
         colour = INK_PACK_COLOUR if packed else rest if state == "idle" else INK_HOT
-        shift = INK_PACK_SHIFT[b.name] if packed and shifts is None else (shifts or INK_SHIFT)[b.name]["idle" if state == "idle" else "hot"]
+        shift = INK_PACK_SHIFT[INK_IDLE][b.name] if packed and shifts is None else (shifts or INK_SHIFT)[b.name]["idle" if state == "idle" else "hot"]
         shape = pack_ink_alpha(idle_art, b, colour, gain) if packed else path_alpha(INK_PATH[b.name], b.units, b.master, colour, mirror=b.name in INK_PATH_MIRROR) if b.name in INK_PATH else placed(ink_alpha(cell, colour), box, b.units, b.master)
         ink = moved(shape, *(shift[k] * b.master[k] / b.units[k] for k in (0, 1)), colour, INK_MOVE_LOSS)
         parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = ink if state == "idle" else grown(ink, INK_HOT_GROW, INK_HOT_GAIN, colour)
