@@ -89,7 +89,10 @@ public sealed class AreaCombatHost : IAreaEventObjects
     /// session's NPC wears (its normal resistance counts its armour) when the host was given the session; the map data's when that build
     /// fails (only the normal resistance depends on the worn items, and a null answer would drop the NPC's life timers).</summary>
     public LifeFacts? Facts(int runtimeMap, string entity) =>
-        (_session?.Invoke() is { } session ? Build(session, runtimeMap, entity).Combat?.Facts : null) ?? Build(runtimeMap, entity).Combat?.Facts;
+        (_session?.Invoke() is { } session ? Sector(session, Build(session, runtimeMap, entity).Combat)?.Facts : null) ?? Build(runtimeMap, entity).Combat?.Facts;
+
+    // ARC-WORLD-5002 (AQ3, AQ5): the build with the aptitude adjustment of the sector the NPC stands in now (the poison tick's normal resistance counts the worn armour's aptitude-bound part).
+    private static SessionCritterCombat? Sector(GameSessionOwner session, SessionCritterCombat? build) => build is null ? null : session.WithNpcSector(build);
 
     /// <summary>ARC-DEV-076 (MIG3): <see cref="Facts(int, string)"/> by identity: the NPC's life facts wherever it stands (a companion on a
     /// map other than its home map answers as on its home map), or null without a record. ARC-SCRIPT-4145: they are read from the rows of the
@@ -97,7 +100,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
     /// its one-row map) have no row in the map held under that number, and a null answer drops their AI tick and life timers.</summary>
     public LifeFacts? Facts(string entity) =>
         Record(entity ?? throw new ArgumentNullException(nameof(entity))) is { } found
-            ? (_session?.Invoke() is { } session ? Build(session, found.Map, entity).Combat?.Facts : null) ?? Build(found.Map, entity).Combat?.Facts
+            ? (_session?.Invoke() is { } session ? Sector(session, Build(session, found.Map, entity).Combat)?.Facts : null) ?? Build(found.Map, entity).Combat?.Facts
             : null;
 
     /// <summary>ARC-DEV-076 (MIG3): whether any reachable map's stored objects hold this entity (a deferred call's role), wherever the

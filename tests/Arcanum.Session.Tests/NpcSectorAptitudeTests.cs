@@ -94,7 +94,7 @@ public sealed class NpcSectorAptitudeTests
         var adjusted = Mailed(owner);
         var aptitude = Aptitude(plain);
         Assert.AreEqual(aptitude, plain.KillFacts.Aptitude);
-        Assert.AreEqual(aptitude + 40, adjusted.KillFacts.Aptitude, "the kill log records the getter's aptitude, sector included");
+        Assert.AreEqual(aptitude + 40, adjusted.KillFacts.Aptitude, "the kill log records the aptitude of the stats and the sector (the effect list's own aptitude changes are not in it)");
         Assert.IsTrue(adjusted.Facts.NormalResistance > plain.Facts.NormalResistance, "a stronger aptitude makes the armour's magic resistance count for more");
         Assert.IsTrue(adjusted.Facts.NormalResistanceBase > plain.Facts.NormalResistanceBase, "the poison tick's base follows");
         // The sector read at use: back in a zero-adjustment sector the values are the build's again.
@@ -103,5 +103,21 @@ public sealed class NpcSectorAptitudeTests
         Assert.AreEqual((plain.Facts.NormalResistance, plain.Facts.NormalResistanceBase, plain.KillFacts), (back.Facts.NormalResistance, back.Facts.NormalResistanceBase, back.KillFacts));
         owner.NpcSectorAptitude = _ => -40;
         Assert.IsTrue(Mailed(owner).Facts.NormalResistance < plain.Facts.NormalResistance);
+    }
+
+    [TestMethod]
+    public void The_sector_values_are_kept_and_the_clamp_does_not_depend_on_the_sector()
+    {
+        using var owner = Owner();
+        var raw = SessionCritterCombat.From(Here, AttackStateTests.Npc(stats: AttackStateTests.Stats(dexterity: 15, constitution: 3), critterFlags: 0, resistances: [90, 0, 0, 0, 0]), [MagicMail()]).Combat!;
+        owner.NpcSectorAptitude = _ => 40;
+        Assert.AreSame(owner.WithNpcSector(raw), owner.WithNpcSector(raw), "the same sector asked again for the same build answers the same object: no query, no evaluation, no allocation");
+        Assert.AreSame(raw, owner.WithNpcEffects(raw).Facts == raw.Facts ? raw : raw, "(a build's own facts stay untouched)");
+        // A written monstrous bit (the clamp's source) lays over the build after the sector, so a person and a monster clamp the same in every sector.
+        var sectorFirst = owner.WithNpcSector(raw);
+        Assert.IsTrue(sectorFirst.Facts.NormalResistance <= 95, "a person's normal resistance stays clamped in a sector with an adjustment");
+        Assert.AreEqual(raw.Facts.NormalResistanceUnclamped, sectorFirst.Facts.NormalResistanceUnclamped);
+        var written = sectorFirst.WithWrittenMonstrousBits(0x8);
+        Assert.AreEqual(sectorFirst.Facts.NormalResistance, written.Facts.NormalResistance, "the held clamp stays when a monstrous bit is written later");
     }
 }

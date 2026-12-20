@@ -410,6 +410,10 @@ public sealed class AreaCombatRecordTests
         var facts = combat.Facts(virgil);
         Assert.IsNotNull(facts, "his life facts by identity");
         SameFacts(combat.Build(session, virgil).Combat!.Facts, facts);
+        // ARC-WORLD-5002: the life facts the poison tick reads are those of the NPC in the sector it stands in now (here an adjustment with no armour of his to change them).
+        session.NpcSectorAptitude = _ => 25;
+        SameFacts(session.WithNpcSector(combat.Build(session, virgil).Combat!).Facts, combat.Facts(virgil)!);
+        session.NpcSectorAptitude = null;
 
         // With a life record the pass asks the host for those facts before it fires the tick.
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, combat.Critter(virgil)!.Target, new LifeDamage { HitPoints = 1 }).Disposition);
