@@ -216,7 +216,7 @@ frame step in `Arcanum.World` beside DEV-118's `ISectorTerrain`; the AI host's `
 Most of the original risks closed with the slices; what still holds:
 
 1. **A world behind an open window.** The world runs behind a dialog, inventory or sheet (GQ3 A). The NPC the hero talks with is held by the AI
-   gate's Conversation stop (the open dialog's speaker, and a barter's merchant, whose dialog is suspended under it, GT139; ARC-DEV-177 made the
+   gate's Conversation stop (the open dialog's speaker; a barter's merchant too in Steamwoven mode only, the original's dialog end clears it, GT139, `BarterHoldsNoPartner`; ARC-DEV-177 made the
    callback always set); a pickpocket window has no partner. An item in the hero's hand is put back when a window opens (`HeldThrow`); an open
    window does not stop a projectile in flight, a spell missile or a dying animation. Open, belonging to MIG13's goal work: an attack on the hero
    ends its dialog in the original, and between a dialog's close and the barter it queues the merchant may take one gate step. A native look at an

@@ -28,11 +28,19 @@ public sealed record DialogRuleProfile
     /// </summary>
     public bool ShortPayerPaysNothing { get; init; }
 
+    /// <summary>
+    /// BH1 (ARC-WORLD-4184, ledger FG6, GT139; 0x567E30 → 0x572510 → 0x551A80(0) → 0x5678D0 → 0x4C10A0): a barter opened from a dialog ends the dialog first, which
+    /// clears the merchant's conversation partner slot, and nothing else holds the merchant: it keeps its heartbeat (walks off, follows its schedule, flees, fights) with the
+    /// window open, the window closes only when the merchant object is destroyed and stays usable at any distance. Steamwoven keeps the merchant held by the AI gate
+    /// while its barter is open (decided by the coordinator 2026-12-20 on the recommended option, owner confirmation pending).
+    /// </summary>
+    public bool BarterHoldsNoPartner { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly DialogRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
-    public static readonly DialogRuleProfile Original = new() { Name = "original", GeneratedLinePickSpansGaps = true, ShortPayerPaysNothing = true };
+    public static readonly DialogRuleProfile Original = new() { Name = "original", GeneratedLinePickSpansGaps = true, ShortPayerPaysNothing = true, BarterHoldsNoPartner = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<DialogRuleProfile> All { get; } = new[] { Steamwoven, Original };
