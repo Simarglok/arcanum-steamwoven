@@ -87,6 +87,7 @@ playbook's review checklist and fix what you can.
 - Found needs: what should become an issue (title, labels, parent), for the
   caller to file.
 - What is not done and why.
+- End of task: the caller (or the task worker) runs `./arcanum tidy --task <TASK> --apply --strict` once the PR merged and the images are archived, so `work/<TASK>` goes ([T1](../../docs/workflow/local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)); keep temporary files only in the scratchpad or `work/<TASK>/`, and a kit backup in `backup-pre-<TASK>/`, never inside `work/`.
 
 ## Lessons
 

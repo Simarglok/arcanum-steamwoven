@@ -536,6 +536,16 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   it is printed as `blocks Orca cleanup` with its size and `--strict` then exits
   1. The worker resolves each such path (task data goes to the main checkout's
   archive first) or names it in its report. `tidy` refuses in the main checkout.
+- **Temporary files** (ARC-DEV-5128, rules T1-T5 in
+  [local data](local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)):
+  a task worker that used `local/steamwoven-ui/work/<TASK>/` runs
+  `./arcanum tidy --task <TASK> --apply --strict` before `worker_done` (after the
+  merge and after its images are in the archive) or names in the report why the folder
+  stays; its temporary files live only in the session scratchpad or that folder. The
+  coordinator, after each release and before it ends, checks that `work/<TASK>` is
+  gone and runs `./arcanum tidy --scratch --apply`, which removes the Claude scratch
+  folders of workspaces that no longer exist. Deleting frees no space while Time
+  Machine local snapshots hold the data; thinning them is the owner's call.
 - **Release.** Orca releases no worker on its own here (`keepOpenByDefault`).
   A task worker releases its review worker after the review report and any
   re-review: `orca orchestration worker-release --dispatch <review dispatch>`, and
