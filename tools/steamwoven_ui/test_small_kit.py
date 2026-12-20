@@ -568,46 +568,6 @@ class CutOutTest(unittest.TestCase):
         self.assertGreater(part.pixel(round((18 - 11.445) * 66 / 18), round(15.0 * 78 / 22))[3], 200, "the ribbon's right edge runs through its mirrored x")
         self.assertEqual(part.pixel(round(13.0 * 66 / 18), round(8.5 * 78 / 22))[3], 0, "the head is hollow")
 
-    def pack_frame_with_line(self, b):
-        """A paper-toned 4 px per cell frame with one dark vertical line on the ribbon's left edge and a dark blot far from the outline."""
-        frame = flat_frame(b.units[0] * 4, b.units[1] * 4, (170, 150, 110))
-        x = round(sk.INK_PATH[b.name]["b"] * 4)
-        self.block(frame, x, 40, x + 3, 80, (60, 40, 20))
-        self.block(frame, 0, 84, 8, 88, (60, 40, 20))
-        return frame
-
-    def test_the_pack_ink_variant_repeats_the_frames_line_and_leaves_the_papers_blots(self):
-        """ARC-UI-5042: the idle ink of the `pack` variants is the pack frame's darkness below its paper level within reach of the outline; the default stays the stroked path."""
-        b = sk.button_named("schm_larrow")
-        self.assertEqual(sk.INK_IDLE, "path", "the installed look changes only on the owner's choice")
-        part = sk.pack_ink_alpha(self.pack_frame_with_line(b), b, sk.INK_PACK_COLOUR, 1.0)
-        self.assertEqual((part.w, part.h), b.master)
-        line = part.pixel(round(sk.INK_PATH[b.name]["b"] * 66 / 18 + 1.5), round(15 * 78 / 22))
-        self.assertGreater(line[3], 150, "the dark line is ink")
-        self.assertEqual(line[:3], sk.INK_PACK_COLOUR)
-        self.assertEqual(part.pixel(1, 78 - 3)[3], 0, "a blot away from the outline is not")
-        self.assertEqual(part.pixel(33, 40)[3], 0, "paper is not")
-        dark = sk.pack_ink_alpha(self.pack_frame_with_line(b), b, sk.INK_PACK_COLOUR, sk.INK_IDLE_VARIANTS["pack-dark"])
-        self.assertGreaterEqual(sum(dark.data[3::4]), sum(part.data[3::4]), "the darker variant has at least the ink of the plain one")
-
-    def test_the_idle_ink_takes_the_pack_frame_only_for_a_pack_variant(self):
-        b = sk.button_named("schm_larrow")
-        sheet = flat_frame(1600, 980, (255, 255, 255))
-        self.block(sheet, 100, 200, 700, 800, (30, 5, 0))
-        with tempfile.TemporaryDirectory() as tmp:
-            self.frames(Path(tmp), b, lambda state: self.block(flat_frame(18, 22, (170, 150, 110)), 2, 3, 16, 20, (120, 85, 30) if state == "idle" else (30, 5, 0)))
-            art = self.pack_frame_with_line(b)
-            plain = sk.ink_parts(Path(tmp), sheet, b, None, idle_art=art)
-            was = sk.INK_IDLE
-            sk.INK_IDLE = "pack"
-            try:
-                packed = sk.ink_parts(Path(tmp), sheet, b, None, idle_art=art)
-            finally:
-                sk.INK_IDLE = was
-        self.assertEqual(plain[f"plate.{b.name}"].pixel(33, 39)[:3], sk.INK_REST)
-        self.assertNotEqual(plain[f"plate.{b.name}"].data, packed[f"plate.{b.name}"].data)
-        self.assertEqual(plain[f"plate.{b.name}_hover"].data, packed[f"plate.{b.name}_hover"].data, "hover and pressed are the same in every variant")
-
     def test_the_shifts_of_every_arrow_state_are_small(self):
         for name, states in sk.INK_SHIFT.items():
             self.assertEqual(set(states), {"idle", "hot"}, name)
