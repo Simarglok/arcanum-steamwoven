@@ -306,7 +306,7 @@ public sealed class EffectStateTests
         var end = $"{{\"sequence\":2,\"kind\":\"effect.hero.end\",\"deadlineMs\":{T0 + 8000},\"entities\":[],\"values\":[{T0},8000,120,1]}}";
         var at = current.IndexOf('}', current.IndexOf("\"values\":", current.IndexOf("\"kind\":\"scr.call\"", StringComparison.Ordinal), StringComparison.Ordinal)) + 1;
         var withEnd = current.Insert(at, "," + end);
-        var old = withEnd.Replace("\"schemaVersion\":110", "\"schemaVersion\":106", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal);
+        var old = withEnd.Replace("\"schemaVersion\":111", "\"schemaVersion\":106", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal);
 
         var decoded = Decode(old);
         Assert.AreEqual(current, GameSessionSnapshotCodec.Encode(decoded));

@@ -56,6 +56,8 @@ public interface IAreaHeroRunsViewer
     int BeginStep(CellCoord from, CellCoord next, bool running);
     /// <summary>ARC-WORLD-3899: the last step given was refused by the round's action points (<see cref="IAiHeroWalkWorld.StepUnpaid"/>).</summary>
     bool StepUnpaid => false;
+    /// <summary>ARC-WORLD-4965: <see cref="IAiHeroWalkWorld.ChargeReplanStep"/>.</summary>
+    bool ChargeReplanStep(CellCoord at, bool running) => true;
     /// <summary>ARC-WORLD-3897: <see cref="BeginStep"/> for a step the original's check tests no living critter on (<see cref="IAiHeroWalkWorld.BeginCritterUntestedStep"/>); the Original rule switch gives it to pass them.</summary>
     int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) => BeginStep(from, next, running);
     /// <summary>ARC-DEV-163: the step <paramref name="from"/> → <paramref name="to"/> the walk gave is queued on the hero's body and has not begun (the route follower issues it at the exact end of the step under way); false once taken, refused or lost.</summary>
@@ -861,6 +863,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         _restartAfterStep = stepped.End is not (GoalStepperEnd.NodeLimit or GoalStepperEnd.Overflow or GoalStepperEnd.UnknownGoal);
         if (stepped.Answer.NextDelayMs is null && stepped.End is not GoalStepperEnd.Finished) RouteEnds++;
         if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null) LastAttackEnd = $"{stepped.End} {stepped.Step?.Reason}";
+        // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at its next step; the viewer's status line gets the reason as the attack goal's own refusals give it.
+        if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.NoWalkStep && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, AiExecutorReason.NoWalkStep);
         // ARC-COMBAT-2736: a Shift use, loot or pickup out of reach ends silently in the original; the status line of the viewer must not keep saying the goal started.
         if ((IsHeroUse(run) || IsHeroPickup(run)) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.NoWalkStep && run.Bottom.Target is { } clicked) _viewer.HeroClickNoWalkEnds(run.Bottom.Goal, clicked);
         return stepped.Answer;
@@ -901,6 +905,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight) => host._viewer.PlanWalk(destination, running, straight);
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => host._viewer.StepBlocked(from, next, lastOfSegment);
         public bool StepUnpaid => host._viewer.StepUnpaid;
+        public bool ChargeReplanStep(CellCoord at, bool running) => host._viewer.ChargeReplanStep(at, running);
 
         public int BeginStep(CellCoord from, CellCoord next, bool running)
         {
