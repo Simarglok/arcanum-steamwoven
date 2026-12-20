@@ -144,6 +144,9 @@ public sealed class AreaInventory
 
     public bool TryGetHolder(int sourceIndex, out AreaInventoryHolder holder) => _holders.TryGetValue(sourceIndex, out holder!);
 
+    /// <summary>ARC-DEV-4901: the item record of a source index.</summary>
+    public bool TryGetItem(int sourceIndex, out AreaInventoryItem item) => _items.TryGetValue(sourceIndex, out item!);
+
     /// <summary>The holder's items in list order; empty for an unknown holder.</summary>
     public IReadOnlyList<AreaInventoryItem> ListOf(int holderSourceIndex) =>
         _holders.TryGetValue(holderSourceIndex, out var holder) ? Array.AsReadOnly(holder.Items.Select(i => _items[i]).ToArray()) : Array.Empty<AreaInventoryItem>();
