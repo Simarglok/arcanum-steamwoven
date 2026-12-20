@@ -557,6 +557,9 @@ public partial class TerrainViewerApp
         // ARC-DEV-332: the new game's teleport to the start map is a map open: every sound stops, the map's default pair plays and then the
         // start sector's pair (the adopted session starts without sound state; a load keeps the saved one).
         if (_readyArea is { } started) EnterAreaMapSound(started.Snapshot.CatalogueMap);
+        // ARC-SCRIPT-2850 (ledger TQ40): the start's teleport lands the hero on the start map as another map's arrival (0x5412E0 → 0x4D3380 → Teleported 0x43EAC0 → mode 2): the start sector's
+        // script and the tile script of the start cell run once, as at a map change (a load places nobody, so it queues nothing).
+        if (_mapTransfers is not null) _mapEntered.Enqueue(new(recipe.Spawn, recipe.Spawn));
         SetQuickStatus("new game as " + name);
         GD.Print("ARC-UI-011 new game " + System.Text.Json.JsonSerializer.Serialize(new {
             Name = name, hero.Definition!.Prototype, hero.Flag, Race = hero.Definition.Race.ToString(), Gender = hero.Definition.Gender.ToString(),
