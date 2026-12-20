@@ -25,6 +25,7 @@ arrows' face rect (`AreaSchematicWindowView.DrawPageArrow`, x 261.12 and 879.36 
 (mean pixel difference 1.2, 2.4, 3.5, 4.6 for the kit's 0.25 px steps), with no step at whole pixels, so the project's `snap_2d_transforms_to_pixel` does not move a rect inside an item. What the readings do show is the estimator's own error on
 real frames: the same planted shifts read back 0.54 to 1.0 of their size (left idle worst) and with a scatter of 0.05 to 0.1 unit, more than the 0.035 of the synthetic bound. A reading at 1024 x 768 below 0.12 unit is therefore within the
 method's error, not evidence of a displaced part. The estimator also takes the window's y origin as 41 s (52.48 px at 1024) where the view draws it rounded (52); with the rounded value the readings change by 0.01 unit or less.
+The planted runs behind these numbers were temporary local patches on the owner's Mac (reverted, not in git); #5067 and #5068 hold the follow-ups.
 """
 
 from __future__ import annotations
