@@ -6,13 +6,19 @@ __pycache__/ and .pytest_cache/, the two worktree-local tool virtual environment
 .claude/settings.json when byte-identical to the main checkout's copy. Every other ignored path is reported with its size
 as "blocks Orca cleanup" (--strict: exit 1). Never the main checkout; never artifacts/, research-private/, toolkit/,
 .worktrees/ or the rest of local/.
+
+ARC-DEV-5128 adds two modes that act on shared data and run from any worktree (rules T1-T5 in docs/workflow/local-data.md):
+tidy_task removes the main checkout's local/steamwoven-ui/work/<TASK>/ of a finished task and tidy_scratch removes the Claude
+scratch folders of workspaces that no longer exist. Both are dry runs without apply, and both refuse instead of guessing.
 """
 from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import time
 
 TARGET_NAMES = {"bin", "obj"}
 PROTECTED_TOP = {"artifacts", "local", "research-private", "toolkit", ".worktrees", ".git", ".claude"}
@@ -235,3 +241,183 @@ def tidy(start: Path, apply: bool, strict: bool = False) -> tuple[int, list[str]
     for rel, size in left:
         lines.append(f"blocks Orca cleanup: {rel} ({size / 1e6:.1f} MB) git-ignored, not regenerable by tidy; resolve or name it in the report")
     return (1 if strict and left else 0), lines
+
+
+# ---- ARC-DEV-5128: a finished task's work folder and orphan Claude scratch folders -------------------------------------
+
+WORK_REL = "local/steamwoven-ui/work"
+ARCHIVE_REL = "local/steamwoven-ui/archive"
+KEEP_PREFIXES = ("backup", "masters", "baked")
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
+TASK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+RECENT_SECONDS = 24 * 3600
+
+
+def open_paths() -> set[str] | None:
+    """Every path any process holds open (files, cwd, mmaps), from one lsof run; None when lsof cannot answer."""
+    try:
+        done = subprocess.run(["lsof", "-n", "-w", "-Fn"], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode > 1 or not done.stdout:  # 1 = some entries unreadable, normal; anything else is a failed run
+        return None
+    return {line[1:] for line in done.stdout.splitlines() if line.startswith("n")}
+
+
+def _held(path: Path, held: set[str]) -> str | None:
+    prefix = str(path)
+    for name in held:
+        if name == prefix or name.startswith(prefix + os.sep):
+            return name
+    return None
+
+
+def _walk_files(path: Path):
+    for base, dirs, files in os.walk(path):
+        for name in files:
+            yield Path(base) / name
+
+
+def _archive_holds_image(main: Path, archive: Path, target: Path) -> bool:
+    """archive/<TASK>/ is a plain folder outside the folder to delete and holds a regular image file."""
+    if any(item.is_symlink() for item in (main / ARCHIVE_REL, archive)) or not archive.is_dir():
+        return False
+    real = archive.resolve()
+    if real == target.resolve() or target.resolve() in real.parents or real in target.resolve().parents:
+        return False
+    return any(f.suffix.lower() in IMAGE_SUFFIXES and f.is_file() and not f.is_symlink() for f in _walk_files(archive))
+
+
+def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: set[str] | None | bool = False) -> tuple[int, list[str]]:
+    """T1: remove the main checkout's local/steamwoven-ui/work/<TASK>/ of a finished task. Refuses when a file is open, a
+    backup*/masters*/baked* folder is inside, or images are inside and archive/<TASK>/ is missing or empty."""
+    if not TASK_NAME.fullmatch(task):
+        return 2, [f"REFUSED: {task!r} is not a task folder name"]
+    main = main_checkout_of(worktree_root(start))
+    work = main / WORK_REL
+    target = work / task
+    if not target.exists() and not target.is_symlink():
+        return 0, [f"TIDY task {task}: no {WORK_REL}/{task}/, nothing to remove"]
+    # every step down from the main checkout is a real folder, so the resolved path is the plain one
+    chain = [main / "local", main / "local/steamwoven-ui", work, target]
+    if any(item.is_symlink() for item in chain) or not target.is_dir() or target.resolve() != main.resolve() / WORK_REL / task:
+        return 1 if strict else 0, [f"REFUSED task {task}: {WORK_REL}/{task} is not a plain folder of work/ (a symlink on the way or no folder)"]
+    refusals: list[str] = []
+    keep = sorted(
+        Path(base, d).relative_to(target).as_posix()
+        for base, dirs, _ in os.walk(target) for d in dirs if d.lower().startswith(KEEP_PREFIXES))
+    for rel in keep:
+        refusals.append(f"holds {rel}/ (backup/masters/baked): move it to local/steamwoven-ui/backup-pre-{task}/ or the kit first")
+    has_images = any(f.suffix.lower() in IMAGE_SUFFIXES for f in _walk_files(target))
+    archive = main / ARCHIVE_REL / task
+    if has_images and not _archive_holds_image(main, archive, target):
+        refusals.append(f"holds images and {ARCHIVE_REL}/{task}/ is missing or holds no image of its own: archive them first (tools/steamwoven_ui/image_archive.py)")
+    open_set = open_paths() if held is False else held
+    if open_set is None:
+        refusals.append("lsof cannot say which files are open: not removed")
+    else:
+        hit = _held(target, open_set)
+        if hit:
+            refusals.append(f"a file is open: {Path(hit).relative_to(target).as_posix() if hit != str(target) else '.'}")
+    size = size_of(target)
+    if refusals:
+        lines = [f"REFUSED task {task} ({size / 1e6:.1f} MB stays): {item}" for item in refusals]
+        return (1 if strict else 0), lines
+    if apply:
+        try:
+            shutil.rmtree(target)
+        except OSError as error:
+            raise TidyError(f"removal failed: {error}") from error
+    verb = "removed" if apply else "would remove"
+    return 0, [f"TIDY task {task} {verb} {WORK_REL}/{task}/, {size / 1e6:.1f} MB freed" + ("" if apply else " (dry run; --apply removes)")]
+
+
+def scratch_name(path: str) -> str:
+    """The Claude scratch folder name of a working directory: every non-alphanumeric UTF-16 unit becomes '-'."""
+    return "".join(c if (c.isascii() and c.isalnum()) else "-" * (2 if ord(c) > 0xFFFF else 1) for c in path)
+
+
+def live_scratch_names(start: Path) -> set[str]:
+    """Names of every existing worktree of this repository, every Orca workspace beside it and the current directory."""
+    root = worktree_root(start)
+    paths = {str(start.resolve()), str(Path.cwd().resolve()), str(root), str(main_checkout_of(root))}
+    for line in _git(root, "worktree", "list", "--porcelain").splitlines():
+        if line.startswith("worktree "):
+            paths.add(line[len("worktree "):])
+    # Orca keeps the workspaces of one repository side by side: a live sibling is a live session
+    if root.parent.is_dir():
+        paths.update(str(p) for p in root.parent.iterdir() if p.is_dir())
+    # ... and so are the workspaces of the other repositories Orca keeps beside this one (<workspaces>/<repo>/<workspace>)
+    for workspaces in {root.parent.parent, Path.home() / "orca" / "workspaces"}:
+        if workspaces.name == "workspaces" and workspaces.is_dir():
+            for repo in workspaces.iterdir():
+                if repo.is_dir():
+                    paths.update(str(p) for p in repo.iterdir() if p.is_dir())
+    return {scratch_name(p) for p in paths if Path(p).is_dir()}
+
+
+def _is_live(name: str, live: set[str]) -> bool:
+    # a session started in a subfolder of a live workspace has the workspace name plus the subfolder
+    return any(name == item or name.startswith(item + "-") for item in live)
+
+
+def _scratch_hold(entry: Path, now: float, open_set: set[str]) -> str:
+    """Why a scratch folder must stay ('' when nothing holds it)."""
+    newest = 0.0
+    for f in _walk_files(entry):
+        try:
+            newest = max(newest, os.lstat(f).st_mtime)
+        except OSError:
+            pass
+    if newest and now - newest < RECENT_SECONDS:
+        return "a file changed in the last 24 hours"
+    return "a file is open" if _held(entry, open_set) else ""
+
+
+def tidy_scratch(start: Path, apply: bool, base: Path | None = None, now: float | None = None,
+                 held: set[str] | None | bool = False) -> tuple[int, list[str]]:
+    """T3: the Claude scratch folders under /private/tmp/claude-<uid>/ of workspaces that no longer exist."""
+    base = base if base is not None else Path("/private/tmp") / f"claude-{os.getuid()}"
+    if not re.fullmatch(r"claude-\d+", base.name):
+        return 2, [f"REFUSED: {base} is not a claude-<uid> scratch root"]
+    if not base.is_dir() or base.is_symlink():
+        return 0, [f"TIDY scratch: no {base.name}/, nothing to remove"]
+    now = time.time() if now is None else now
+    live = live_scratch_names(start)
+    open_set = open_paths() if held is False else held
+    lines, orphans, total = [], [], 0
+    if open_set is None:
+        return 1, ["REFUSED scratch: lsof cannot say which files are open: nothing removed"]
+    for entry in sorted(base.iterdir()):
+        if entry.is_symlink() or not entry.is_dir():
+            continue
+        if not entry.name.startswith("-"):  # a session folder is a path with '-' for '/'; anything else is not ours
+            lines.append(f"skipped {entry.name} (not named after a workspace path: not a session folder, left for the owner)")
+            continue
+        if _is_live(entry.name, live):
+            continue
+        reason = _scratch_hold(entry, now, open_set)
+        if reason:
+            lines.append(f"skipped {entry.name} ({reason})")
+        else:
+            size = size_of(entry)
+            total += size
+            orphans.append(entry)
+            lines.append(f"{'removed' if apply else 'would remove'} {entry.name}/ ({size / 1e6:.1f} MB)")
+    gone = 0
+    if apply:
+        try:
+            for entry in orphans:
+                # the state may have changed since the listing: look again, with a fresh lsof, right before deleting
+                fresh = open_paths() if held is False else held
+                reason = "lsof failed" if fresh is None else _scratch_hold(entry, time.time() if now is None else now, fresh)
+                if reason:
+                    lines.append(f"kept {entry.name} ({reason} just before removal)")
+                    continue
+                shutil.rmtree(entry)
+                gone += 1
+        except OSError as error:
+            raise TidyError(f"removal failed: {error}") from error
+    verb = "removed" if apply else "would remove"
+    lines.append(f"TIDY scratch {verb} {gone if apply else len(orphans)} folders, {total / 1e6:.1f} MB" + ("" if apply else " (dry run; --apply removes)"))
+    return 0, lines

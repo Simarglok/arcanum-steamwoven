@@ -57,6 +57,7 @@ public sealed class NpcWearStateTests
         };
         public bool Wields { get; set; } = true;
         public int Lookups { get; private set; }
+        public Func<EquipmentSlot, SessionWearableItem, bool> ArtCheck { get; set; } = (_, _) => true;
         public SessionInsertCheck Insert { get; set; } = _ => SessionInsertVerdict.Accepted;
 
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
@@ -73,7 +74,7 @@ public sealed class NpcWearStateTests
                 Lookups++;
                 var key = SessionMadeItem.Number(item.Entity) is null ? item.Entity : item.Facts.Kind.Prototype.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 return Wear.GetValueOrDefault(key);
-            }, (_, _) => true);
+            }, (slot, item) => ArtCheck(slot, item));
     }
 
     // ARC-MAGIC-1684: a world that also gives the item script context of the guard's wield.
@@ -118,6 +119,49 @@ public sealed class NpcWearStateTests
     // The inventory locations the session's list shows, in list order.
     private static (string, int)[] Locations(GameSessionOwner owner, string holder = "guard") =>
         owner.QueryMapInventory(Exterior)!.Holders.Single(h => h.Entity == holder).Items.Select(item => (item.Entity, item.Facts.InventoryLocation)).ToArray();
+
+    // ARC-RENDER-5123 (ledger BA11, BA12): the host's art test refuses a body armour the NPC's art cannot hold.
+    [TestMethod]
+    public void A_body_armour_the_art_refuses_is_not_worn_by_the_regeneration()
+    {
+        using var owner = Owner();
+        var world = new World { ArtCheck = (slot, _) => slot != EquipmentSlot.Armor };
+        var done = Fire(owner, world).Regenerations.Single();
+        Assert.AreEqual(GameSessionFailure.None, done.Wield!.Failure);
+        Assert.IsFalse(Worn(owner).Any(worn => worn.Item1 == EquipmentSlot.Armor), "the refused coat stays in the pack");
+        Assert.IsTrue(Worn(owner).Contains((EquipmentSlot.Weapon, "made:2")), "other slots are not touched");
+    }
+
+    [TestMethod]
+    public void A_worn_body_armour_the_art_now_refuses_is_taken_off_into_the_pack()
+    {
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() }).Owner!;
+        var seed = new SessionMapInventorySeed(
+            [new("guard", SessionHolderKind.Npc, false, true, [], ["mail"]), new("chest", SessionHolderKind.Container, false, false, [], [])],
+            [new("mail", Facts(SessionItemType.Armor, 2807, location: 1006), null)]);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, seed).Failure);
+        var world = new World { ArtCheck = (slot, _) => slot != EquipmentSlot.Armor };
+        world.Kept.Add("mail");
+        world.Wear["mail"] = new(new(SessionItemType.Armor, 1000 + 2807, 2807, 32807), [], false, Armour(ArmorCoverage.Torso)) { Worth = 500 };
+        Fire(owner, world);
+        Assert.IsFalse(Worn(owner).Any(worn => worn.Item1 == EquipmentSlot.Armor), "the failing armour is off, nothing replaces it");
+        Assert.IsTrue(Locations(owner).Any(pair => pair.Item1 == "mail" && pair.Item2 != 1006));
+    }
+
+    [TestMethod]
+    public void A_worn_body_armour_the_art_refuses_stays_when_the_pack_has_no_room()
+    {
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() }).Owner!;
+        var seed = new SessionMapInventorySeed(
+            [new("guard", SessionHolderKind.Npc, false, true, [], ["mail"]), new("chest", SessionHolderKind.Container, false, false, [], [])],
+            [new("mail", Facts(SessionItemType.Armor, 2807, location: 1006), null)]);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, seed).Failure);
+        var world = new World { ArtCheck = (slot, _) => slot != EquipmentSlot.Armor, Insert = _ => SessionInsertVerdict.NoRoom };
+        world.Kept.Add("mail");
+        world.Wear["mail"] = new(new(SessionItemType.Armor, 1000 + 2807, 2807, 32807), [], false, Armour(ArmorCoverage.Torso)) { Worth = 500 };
+        Fire(owner, world);
+        Assert.IsTrue(Locations(owner).Any(pair => pair.Item1 == "mail" && pair.Item2 == 1006), "BA12: no room, the item stays");
+    }
 
     [TestMethod]
     public void A_regenerated_npc_wields_its_best_items_in_the_same_revision()
