@@ -356,6 +356,24 @@ def live_scratch_names(start: Path) -> set[str]:
     return {scratch_name(p) for p in paths if Path(p).is_dir()}
 
 
+def scratch_scope(start: Path) -> set[str]:
+    """Dashed names of the paths a scratch folder of THIS repository can start with: its Orca workspace root
+    (<workspaces>/<repo name>/), every worktree of it and its main checkout. Any other name belongs to someone else."""
+    root = worktree_root(start)
+    main = main_checkout_of(root)
+    paths = {str(root), str(main), str(Path.home() / "orca" / "workspaces" / main.name)}
+    for line in _git(root, "worktree", "list", "--porcelain").splitlines():
+        if line.startswith("worktree "):
+            paths.add(line[len("worktree "):])
+    if root.parent.parent.name == "workspaces":
+        paths.add(str(root.parent))
+    return {scratch_name(p) for p in paths}
+
+
+def _in_scope(name: str, scope: set[str]) -> bool:
+    return any(name == item or name.startswith(item + "-") for item in scope)
+
+
 def _is_live(name: str, live: set[str]) -> bool:
     # a session started in a subfolder of a live workspace has the workspace name plus the subfolder
     return any(name == item or name.startswith(item + "-") for item in live)
@@ -376,7 +394,7 @@ def _scratch_hold(entry: Path, now: float, open_set: set[str]) -> str:
 
 def tidy_scratch(start: Path, apply: bool, base: Path | None = None, now: float | None = None,
                  held: set[str] | None | bool = False) -> tuple[int, list[str]]:
-    """T3: the Claude scratch folders under /private/tmp/claude-<uid>/ of workspaces that no longer exist."""
+    """T3: the Claude scratch folders under /private/tmp/claude-<uid>/ of this repository's workspaces that no longer exist."""
     base = base if base is not None else Path("/private/tmp") / f"claude-{os.getuid()}"
     if not re.fullmatch(r"claude-\d+", base.name):
         return 2, [f"REFUSED: {base} is not a claude-<uid> scratch root"]
@@ -384,6 +402,7 @@ def tidy_scratch(start: Path, apply: bool, base: Path | None = None, now: float 
         return 0, [f"TIDY scratch: no {base.name}/, nothing to remove"]
     now = time.time() if now is None else now
     live = live_scratch_names(start)
+    scope = scratch_scope(start)
     open_set = open_paths() if held is False else held
     lines, orphans, total = [], [], 0
     if open_set is None:
@@ -393,6 +412,9 @@ def tidy_scratch(start: Path, apply: bool, base: Path | None = None, now: float 
             continue
         if not entry.name.startswith("-"):  # a session folder is a path with '-' for '/'; anything else is not ours
             lines.append(f"skipped {entry.name} (not named after a workspace path: not a session folder, left for the owner)")
+            continue
+        if not _in_scope(entry.name, scope):  # another project's workspace, Orca's own folder, any other path (ARC-DEV-5137)
+            lines.append(f"skipped {entry.name} (not a workspace or worktree path of this repository)")
             continue
         if _is_live(entry.name, live):
             continue

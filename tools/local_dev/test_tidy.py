@@ -185,7 +185,9 @@ class TaskAndScratchTests(unittest.TestCase):
         put(self.main / "a.txt")
         git(self.main, "add", "-A")
         git(self.main, "commit", "-q", "-m", "init")
-        self.wt = self.base / "wt"
+        self.ws = self.base / "workspaces" / "main"  # Orca layout <workspaces>/<repo>/<workspace>
+        self.ws.mkdir(parents=True)
+        self.wt = self.ws / "wt"
         git(self.main, "worktree", "add", "-q", "-b", "task", str(self.wt))
         self.work = self.main / "local/steamwoven-ui/work"
         self.archive = self.main / "local/steamwoven-ui/archive"
@@ -313,7 +315,7 @@ class TaskAndScratchTests(unittest.TestCase):
         self.assertEqual(tidy.scratch_name("/\U0001F600"), "-" * 3)
 
     def test_scratch_removes_orphan_keeps_live_and_session(self):
-        orphan = self.make("-gone-workspace")
+        orphan = self.make(tidy.scratch_name(str(self.ws / "removed-worktree")))
         live = self.make(tidy.scratch_name(str(self.wt)))
         sub = self.make(tidy.scratch_name(str(self.wt)) + "-tools-local-dev")
         main = self.make(tidy.scratch_name(str(self.main)))
@@ -327,17 +329,36 @@ class TaskAndScratchTests(unittest.TestCase):
             self.assertTrue(kept.exists())
 
     def test_scratch_non_ascii_workspace_matches(self):
-        ws = self.base / "\u0420\u0430\u0437\u0431\u043e\u0440-\u0431\u0430\u0433"
+        ws = self.ws / "\u0420\u0430\u0437\u0431\u043e\u0440-\u0431\u0430\u0433"
         ws.mkdir()
         mine = self.make(tidy.scratch_name(str(ws)))
-        gone = self.make(tidy.scratch_name(str(self.base / "\u0423\u0434\u0430\u043b\u0451\u043d")))
+        gone = self.make(tidy.scratch_name(str(self.ws / "\u0423\u0434\u0430\u043b\u0451\u043d")))
         self.scratch(apply=True)
         self.assertTrue(mine.exists())
         self.assertFalse(gone.exists())
 
+    def test_scratch_offers_only_this_repository(self):
+        ws, wt = self.ws, self.wt
+        mine = self.make(tidy.scratch_name(str(ws / "removed-ws")))
+        mine_sub = self.make(tidy.scratch_name(str(ws / "removed-ws" / "tools")))
+        other_project = self.make(tidy.scratch_name(str(ws.parent / "BookSplice" / "old-ws")))
+        orca_own = self.make(tidy.scratch_name("/Users/x/Library/Application Support/orca/rate-limit-pty-cwd"))
+        nested = self.make(tidy.scratch_name("/private/tmp/claude-501/" + str(ws.parent / "BookSplice" / "scratchpad")))
+        sibling_prefix = self.make(tidy.scratch_name(str(ws)) + "x-other")  # same characters, no dash after the root
+        code, lines = tidy.tidy_scratch(wt, True, self.base / "claude-501", None, set())
+        self.assertEqual(code, 0)
+        self.assertFalse(mine.exists())
+        self.assertFalse(mine_sub.exists())
+        for kept in (other_project, orca_own, nested, sibling_prefix):
+            self.assertTrue(kept.exists(), kept.name)
+        text = "\n".join(lines)
+        for kept in (other_project, orca_own, nested, sibling_prefix):
+            self.assertIn(f"skipped {kept.name} (not a workspace or worktree path of this repository)", text)
+        self.assertIn("removed 2 folders", lines[-1])
+
     def test_scratch_skips_recent_and_open(self):
-        recent = self.make("-recent-gone", age_hours=1)
-        opened = self.make("-open-gone")
+        recent = self.make(tidy.scratch_name(str(self.ws / "recent-gone")), age_hours=1)
+        opened = self.make(tidy.scratch_name(str(self.ws / "open-gone")))
         code, lines = self.scratch(apply=True, held={str(opened / "s/scratchpad/f.txt")})
         self.assertTrue(recent.exists())
         self.assertTrue(opened.exists())
@@ -347,7 +368,7 @@ class TaskAndScratchTests(unittest.TestCase):
         self.assertIn("removed 0 folders", lines[-1])
 
     def test_scratch_refuses_without_lsof_and_bad_root(self):
-        orphan = self.make("-gone")
+        orphan = self.make(tidy.scratch_name(str(self.ws / "removed-worktree")))
         code, _ = tidy.tidy_scratch(self.wt, True, self.base / "claude-501", None, None)
         self.assertEqual(code, 1)
         self.assertTrue(orphan.exists())
