@@ -41,7 +41,9 @@ calls `despill(image, colour)` and then `spill_failures(key_spill(image, colour)
 
 The halo metric (`edge_halo`): in the semi-transparent edge band (alpha 1..254) the mean CIE76 colour difference to the mean of the nearest opaque pixels (the first
 ring, up to `EDGE_RADIUS`, that holds any) must be at most `HALO_MEAN_DE` and its 95th percentile at most `HALO_P95_DE`; a band pixel with no opaque pixel in reach is an
-orphan and is counted and reported, not measured. The high-frequency energy (`hf_energy`) is the standard deviation of a plane minus its 7 x 7 box blur over the interior opaque
+orphan and is counted and reported, not measured. For a keyed source (ARC-DEV-3073) only the part of the difference that points to the key colour counts: a band
+pixel whose colour moved less than `MATTE_DIRECTION` of its difference toward the key is rim shading (a bevelled rim, a thin light edge: darker or lighter by design),
+reported as `rim_pixels` and counted as 0; the undirected numbers stay in `raw_mean_de` / `raw_p95_de`. A source with real alpha has no key colour and is judged undirected. The high-frequency energy (`hf_energy`) is the standard deviation of a plane minus its 7 x 7 box blur over the interior opaque
 pixels, for L*, a* and b* (an additive shift of the means, which is what the lock is, leaves it unchanged; the sRGB bytes would change its size with the brightness), on the whole image up to 1.5 MP and on four 512 x 512 windows beyond.
 
 Outputs: the master `<masters>/<part id>.png` (default `local/steamwoven-ui/masters`, the one the bake reads) and the provenance record
@@ -84,6 +86,7 @@ SOURCE_EDGE_RADIUS = 6           # px: the same at the source
 KEEP_DE = 3.0                    # a band pixel closer than this to the interior colour keeps its colour
 HALO_MEAN_DE = 3.0               # gate: mean CIE76 of the edge band
 HALO_P95_DE = 6.0                # gate: 95th percentile
+MATTE_DIRECTION = 0.7            # a band pixel counts as matte halo when at least this share of its colour difference points to the matte (key) colour
 HALO_OVERRIDE_MAX = (20.0, 45.0)   # the largest halo override --halo-limits accepts (MEAN, P95)
 HF_TOLERANCE = 0.10              # gate: high-frequency energy kept within 10 %
 HF_FLOOR = 0.25                  # grey levels: a change below this is no change (a flat part has no energy to compare by ratio)
@@ -370,14 +373,22 @@ def decontaminate(image: pngio.Image, opaque_min: int, radius: int, keep_de: flo
     return changed
 
 
-def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool = False) -> dict:
+def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool = False, matte: tuple[int, int, int] | None = None) -> dict:
     """SWI-VER-3: the colour difference of the semi-transparent edge band to the nearest opaque interior (see the module text).
 
     `soft_shadow` (ARC-UI-2927, `--soft-shadow`): the part carries a designed soft shadow (an end cap, whose art is an opaque bar): every semi-transparent pixel is the
     shadow, counted as `shadow_pixels`, neither measured nor an orphan (its colour is the shadow's by design, not a contamination of the art's edge). The edge
-    decontamination is skipped for such a part too (it would recolour the shadow to the art's colour)."""
+    decontamination is skipped for such a part too (it would recolour the shadow to the art's colour).
+
+    `matte` (ARC-DEV-3073): the colour of the generator background the cut-out was keyed from. A matte halo is the band pulled to that colour; a bevelled rim or a thin
+    light edge is darker or lighter than the interior by design, in any direction. With `matte` a band pixel counts as halo (its whole difference) only when at least
+    `MATTE_DIRECTION` of the difference points to the matte (the interior is that much farther from the matte than the pixel is), else as rim shading (`rim_pixels`, counted
+    as 0). `raw_mean_de` / `raw_p95_de` keep the undirected numbers. Without `matte` every difference counts, as before."""
     data, w, h = image.data, image.w, image.h
+    matte_lab = lab_of(matte) if matte is not None else None
     diffs: list[float] = []
+    raw: list[float] = []
+    rim = 0
     orphans = 0
     shadow = 0
     for i, a in enumerate(data[3::4]):
@@ -392,10 +403,17 @@ def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool =
             orphans += 1
             continue
         o = i * 4
-        diffs.append(delta_e(lab_of((data[o], data[o + 1], data[o + 2])), lab_of(inner)))
+        pixel_lab, inner_lab = lab_of((data[o], data[o + 1], data[o + 2])), lab_of(inner)
+        d = delta_e(pixel_lab, inner_lab)
+        raw.append(d)
+        if matte_lab is not None and d > 0 and delta_e(inner_lab, matte_lab) - delta_e(pixel_lab, matte_lab) < MATTE_DIRECTION * d:
+            rim += 1 if d > HALO_MEAN_DE else 0
+            d = 0.0
+        diffs.append(d)
     return {"band_pixels": len(diffs) + orphans, "measured": len(diffs), "orphans": orphans, "shadow_pixels": shadow,
             "mean_de": round(sum(diffs) / len(diffs), 3) if diffs else 0.0, "p95_de": round(percentile(diffs, 0.95), 3),
-            "max_de": round(max(diffs), 3) if diffs else 0.0}
+            "max_de": round(max(diffs), 3) if diffs else 0.0,
+            "raw_mean_de": round(sum(raw) / len(raw), 3) if raw else 0.0, "raw_p95_de": round(percentile(raw, 0.95), 3), "rim_pixels": rim}
 
 
 # --- despill and the spill gate (ARC-UI-4223) ---------------------------------------------------------------------------------------------
@@ -919,11 +937,12 @@ def fit_image(source: pngio.Image, want: tuple[int, int], crop: tuple[int, int, 
         before = hf_energy(master)
         report["lock"] = colour_lock(master, reference, strength, force_lock)
         report["hf"] = hf_check(before, hf_energy(master))
-    report["halo"] = edge_halo(master, soft_shadow=soft_shadow)  # what the pipeline made: the gate (the safety net below can only make the final edge better)
+    matte = tuple(report["key"]["colour"]) if "key" in report else None  # a keyed source: the background colour tells a matte halo from a rim shading
+    report["halo"] = edge_halo(master, soft_shadow=soft_shadow, matte=matte)  # what the pipeline made: the gate (the safety net below can only make the final edge better)
     report["master_decontaminated"] = 0 if soft_shadow else decontaminate(master, 255, EDGE_RADIUS)
     if spill_colour is not None:
         report["despill"] = despill(master, spill_colour)  # last: the safety net takes its colours from opaque art that may still carry the key
-    report["halo_final"] = edge_halo(master, soft_shadow=soft_shadow)
+    report["halo_final"] = edge_halo(master, soft_shadow=soft_shadow, matte=matte)
     if spill_colour is not None:
         report["spill"] = key_spill(master, spill_colour)  # of the master as written
     report["opaque_share"] = round(sum(1 for a in master.data[3::4] if a == 255) / (master.w * master.h), 5)
@@ -1066,9 +1085,10 @@ def run_fit(args: argparse.Namespace) -> dict:
 
 def describe(report: dict) -> str:
     halo = report["halo"]
+    rim_note = f", rim shading {halo['rim_pixels']} px (undirected mean {halo['raw_mean_de']}, p95 {halo['raw_p95_de']})" if halo.get('rim_pixels') else ''
     lines = [f"{'DRY-RUN ' if report.get('dry_run') else ''}fit {report['part']} -> {report['size'][0]}x{report['size'][1]}  {report['gates']}",
              f"  alpha: {report['alpha']}  crop {report['crop']}  specks removed {report['specks_removed_px']} px  alpha crushed {report['alpha_crushed']}",
-             f"  halo: {halo['measured']} edge pixels, mean dE {halo['mean_de']} (limit {HALO_MEAN_DE}), p95 {halo['p95_de']} (limit {HALO_P95_DE}), orphans {halo['orphans']}; after the safety net p95 {report['halo_final']['p95_de']}"
+             f"  halo: {halo['measured']} edge pixels, mean dE {halo['mean_de']} (limit {HALO_MEAN_DE}), p95 {halo['p95_de']} (limit {HALO_P95_DE}), orphans {halo['orphans']}{rim_note}; after the safety net p95 {report['halo_final']['p95_de']}"
              + (f" (dE not gated: --despill; orphans of the master {report['halo_final']['orphans']})" if "spill" in report else "")]
     if "spill" in report:
         spill = report["spill"]
