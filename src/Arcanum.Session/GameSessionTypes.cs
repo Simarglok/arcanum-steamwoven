@@ -702,8 +702,9 @@ public sealed class GameSessionSnapshot
     /// Schemas 1..55 are refused, not migrated; schemas 56 to 105 are below the floor (ARC-DEV-3409); schemas 106 to 109 are upgraded on decode (ARC-UI-037).
     /// Schema 108 adds the boomerang and returning marks of an NPC's shot in flight (ARC-COMBAT-3848).
     /// Schema 109 adds the hexed mark and the unknown description number of an item to its weight row (ARC-WORLD-4191).
-    /// Schema 110 adds the NPCs whose body art the wield hooks wrote (<see cref="SessionInventoryState.NpcBodyArt"/>, ARC-RENDER-4176).</summary>
-    public const int CurrentSchemaVersion = 110;
+    /// Schema 110 adds the NPCs whose body art the wield hooks wrote (<see cref="SessionInventoryState.NpcBodyArt"/>, ARC-RENDER-4176).
+    /// Schema 111 adds the spell flags and item flags of an item to its weight row (the summon's mark, ARC-MAGIC-1834).</summary>
+    public const int CurrentSchemaVersion = 111;
 
     internal GameSessionSnapshot(int schemaVersion, GlobalFlagIdentity identity, long revision,
         SessionClockState clock, SessionFlagState flags, ActorPlacement actor, SessionMapState[] maps, SessionStoryState story,

@@ -115,11 +115,8 @@ public sealed partial class GameSessionOwner
         if (_inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(at.Code, out var holder) && holder.Kind == SessionHolderKind.Npc)
             foreach (var item in _inventory.Current(seed, holder, entity => DroppedCell(map, seed, entity), added: false))
                 held2.Add(new(item.Entity, null, true, seed.Items[item.Entity].Facts is { Summoned: true } or { NoDisplay: true }));
-        // ARC-MAGIC-1834 (ledger SUM3, RK13, VP24): the Summon effect marks every item the summoned critter carries with spell flag 0x4000 (0x463630), so the corpse walk destroys it. The session keeps no per-item flags
-        // of a made item (a save schema step), so every item of a critter that carries the summoned spell flag counts as marked except one the hero gave it (a kit or taken item, which is never made by the summon): it differs from the original only for another made item the critter received after its creation.
-        var summonedHolder = created is { } summoned && (summoned.SpellFlags & SessionCreatedObject.SummonedFlag) != 0;
         foreach (var made in _inventory.AddedTo(at.Code))
-            held2.Add(summonedHolder && _inventory.Hero.GivenOf(made.Entity) is null ? new(made.Entity, null, false, true) : AddedBodyItem(made, map, where));
+            held2.Add(AddedBodyItem(made, map, where));
         held2.Reverse();
 
         // The budgets first, so the event either does all of it or waits: the deleted-item records of the destroyed items, the created items' bound of the dropped made items, the hero's items' bound of the other placed ones.
@@ -204,7 +201,8 @@ public sealed partial class GameSessionOwner
     {
         var given = _inventory.Hero.GivenOf(item.Entity);
         var facts = AddedItemFacts(item);
-        if (facts is { Summoned: true } or { NoDisplay: true }) return new(item.Entity, null, false, true);
+        // ARC-MAGIC-1834 (SUM3, RK13): a made item the summon's mark flagged 0x4000 is destroyed, as a seed item with the flag is.
+        if (facts is { Summoned: true } or { NoDisplay: true } || _inventory.Weights.TryGetValue(item.Entity, out var marked) && marked.Summoned) return new(item.Entity, null, false, true);
         if (given is { } record)
         {
             // Only a hero's drops place a kit, taken or made item (a save of such an item restores only with a hero).

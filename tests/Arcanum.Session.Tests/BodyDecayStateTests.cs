@@ -88,37 +88,29 @@ public sealed class BodyDecayStateTests
         Assert.IsTrue(owner.QueryItemDecays().Count >= 2 || owner.QueryJunkPiles().Count > 0, "the dropped items decay as any drop");
     }
 
-    // ARC-MAGIC-1834 (SUM3, RK13, VP24): the Summon effect marks the items the summoned critter carries with spell flag 0x4000, so the corpse walk destroys them and drops none.
+    private static string MarkedFor(GameSessionOwner owner, string holder, int itemFlags = SessionItemWeight.NoDropItemFlag)
+    {
+        var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
+        owner.CreateMadeItem(new(entity, new(SessionItemType.Food, 1000, 1, 30001), SessionCreatePlace.NpcList,
+            new SessionItemWeight(5, 0, 0, SpellFlags: SessionItemWeight.SummonedSpellFlag, ItemFlags: itemFlags), 0, holder));
+        return entity;
+    }
+
+    // ARC-MAGIC-1834 (SUM3, RK13, VP24; schema 111): an item the summon's mark flagged 0x4000 is destroyed by the corpse walk, and an item given to the critter later (no mark) is dropped.
     [TestMethod]
-    public void ADeadSummonedCritterDestroysItsMadeItemsAndDropsNone()
+    public void AMadeItemWithTheSummonedFlagIsDestroyedWithTheBodyAndAnUnmarkedOneDrops()
     {
         using var owner = Create();
         var critter = owner.CreateSummonedCritter(owner.Version, Prototype, Exterior, Body, null, null).Object!.Entity;
-        var first = MadeFor(owner, critter);
-        var second = MadeFor(owner, critter);
+        var first = MarkedFor(owner, critter);
+        var second = MarkedFor(owner, critter);
+        var later = MadeFor(owner, critter);
         owner.Kill(owner.Version, Target(critter));
         Advance(owner, BloodPoolRules.CritterDecayDelayMs);
         var fired = owner.ProcessEvents(new World(Body)).BodyDecays.Single();
-        Assert.AreEqual((SessionBodyDecayOutcome.Removed, 0, 2), (fired.Outcome, fired.Dropped, fired.Destroyed));
-        Assert.IsNull(owner.QueryCreatedObject(critter));
-        Assert.AreEqual(0, owner.QueryPlacedItems().Count, "nothing lies on the ground");
-        Assert.IsFalse(new[] { first, second }.Any(item => owner.QueryPlacedItems().Any(placed => placed.Entity == item)));
-    }
-
-    // ARC-MAGIC-1834 (review): an item the hero gave a summoned critter was not marked by the summon, so it lies down while the critter's made items are destroyed.
-    [TestMethod]
-    public void AKitItemGivenToASummonedCritterDropsWhileItsMadeItemIsDestroyed()
-    {
-        using var owner = HeroWithNpc();
-        var critter = owner.CreateSummonedCritter(owner.Version, Prototype, Exterior, Body, null, null).Object!.Entity;
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveItemToNpc(owner.Version, critter, "kit:2", _ => SessionInsertVerdict.Accepted).Disposition);
-        var made = MadeFor(owner, critter);
-        owner.Kill(owner.Version, Target(critter));
-        Advance(owner, BloodPoolRules.CritterDecayDelayMs);
-        var fired = owner.ProcessEvents(new World(Body)).BodyDecays.Single();
-        Assert.AreEqual((SessionBodyDecayOutcome.Removed, 1, 1), (fired.Outcome, fired.Dropped, fired.Destroyed));
-        CollectionAssert.AreEqual(new[] { "kit:2" }, owner.QueryPlacedItems().Select(item => item.Entity).ToArray());
-        Assert.IsTrue(owner.IsItemDestroyed(made));
+        Assert.AreEqual((SessionBodyDecayOutcome.Removed, 1, 2), (fired.Outcome, fired.Dropped, fired.Destroyed));
+        CollectionAssert.AreEqual(new[] { later }, owner.QueryPlacedItems().Select(item => item.Entity).ToArray());
+        Assert.IsTrue(owner.IsItemDestroyed(first) && owner.IsItemDestroyed(second));
     }
 
     // ARC-WORLD-1299 (VP24, VPG4): the walk destroys exactly an item with spell flag 0x4000 or item flag 0x10; a no-drop item (0x20) lies down like any other.

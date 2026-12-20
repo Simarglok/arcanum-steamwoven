@@ -34,15 +34,18 @@ public sealed partial class GameSessionOwner
     // (a seed row's, or the flag the facts carry), else, when no seed row holds it (a made item), its prototype's. A worn item is refused too (the flag is tested
     // first; the worn-slot check 0x465010 answers 0 for the items the session lets leave).
     private bool HolderItemNoDrop(InventoryDomain.Seed seed, SessionInventoryItem item) =>
-        item.Facts.NoDrop || (seed.Items.TryGetValue(item.Entity, out var row) ? row.Facts.NoDrop : PrototypeNoDrop(item.Facts.Kind));
+        item.Facts.NoDrop || MarkedNoDrop(item.Entity) || (seed.Items.TryGetValue(item.Entity, out var row) ? row.Facts.NoDrop : PrototypeNoDrop(item.Facts.Kind));
 
     // ARC-WORLD-1283: the same for one of the hero's held items (not placed): the worn record's flag, the attached origin seed row's, else its prototype's.
     private bool HeroItemNoDrop(string item, SessionItemKind kind, SessionMapId? origin)
     {
-        if (_equipment.SlotOf(item) is { } slot && _equipment.Worn[slot].Item.NoDrop) return true;
+        if (_equipment.SlotOf(item) is { } slot && _equipment.Worn[slot].Item.NoDrop || MarkedNoDrop(item)) return true;
         if (origin is { } map && _inventory.Seeds.TryGetValue(map, out var seed) && seed.Items.TryGetValue(item, out var row)) return row.Facts.NoDrop;
         return PrototypeNoDrop(kind);
     }
+
+    // ARC-MAGIC-1834 (SUM3, RK13): the item flag 0x20 the summon's mark wrote on the item (its weight row keeps it, schema 111).
+    private bool MarkedNoDrop(string item) => _inventory.Weights.TryGetValue(item, out var row) && row.NoDrop;
 
     // The refusal of a transfer at the remove check: the failure and the PC's message number.
     private InventoryMutationResult NoDropRefusal(IReadOnlyList<SessionItemScriptRun>? scripts = null) =>

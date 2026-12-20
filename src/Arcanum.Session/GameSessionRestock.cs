@@ -204,8 +204,23 @@ public sealed partial class GameSessionOwner
         var done = Regenerate(world, map, plan);
         // RK15: only a regeneration that read a set dresses the NPC; a source of 0 ends after the clear.
         if (plan.Kind == SessionHolderKind.Npc && RestockRules.InventorySource(facts) != 0) done = done with { Wield = WieldNpcBest(world, map, seed, holder) };
+        MarkSummonedItems(holder);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, done, Version);
+    }
+
+    /// <summary>
+    /// ARC-MAGIC-1834 (ledger SUM3, RK13): the Summon effect ends with the whole-inventory mark (the original function of RK13): every item a summoned critter carries gets spell flag 0x4000 and item flag 0x20, kept in the item's weight row
+    /// (schema 111). The creation's restock has made the critter's items by then, so the mark follows the regeneration of a created critter that carries spell flag 0x4000; an item the critter gets later is not marked.
+    /// </summary>
+    private void MarkSummonedItems(string holder)
+    {
+        if (_inventory.Objects.CreatedObject(holder) is not { } made || (made.SpellFlags & SessionCreatedObject.SummonedFlag) == 0) return;
+        foreach (var item in _inventory.AddedTo(holder))
+        {
+            var row = _inventory.Weights.TryGetValue(item.Entity, out var tracked) ? tracked : default;
+            _inventory.SetWeight(item.Entity, row with { SpellFlags = row.SpellFlags | SessionItemWeight.SummonedSpellFlag, ItemFlags = row.ItemFlags | SessionItemWeight.NoDropItemFlag });
+        }
     }
 
     // The holder's restock event replaced by a new one: after a restock.delay roll, or after the given delay (the retry). The rolled draw
