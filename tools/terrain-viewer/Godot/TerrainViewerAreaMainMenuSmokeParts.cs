@@ -104,6 +104,15 @@ public partial class ViewerToolsApp
                 Require(session.QuerySound().State.Slot0 == startMusic, $"the new game plays the start map's scheme {startMusic}: slots {session.QuerySound().State.Slot0}/{session.QuerySound().State.Slot1}");
                 GD.Print($"ARC-DEV-332 native-smoke new-game-sound PASS music={startMusic}");
             }
+            // ARC-SCRIPT-2850 (TQ40): the start's landing is an arrival, so the start sector's script (when the map has one) runs once, in the frame after the start.
+            if (_mapTransfers is { } startTransfers && _worldActor.Session is AreaGridSession startGrid && startGrid.Chart.ToWorld(startGrid.State.CommittedCell) is var startCell
+                && startTransfers.SectorScript(Arcanum.Data.Maps.WorldSectorCoordinate.Containing(new(startCell.X, startCell.Y))) is not null)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(startTransfers.LastScripted is not null, "the new game's start sector script ran at the landing");
+                GD.Print("ARC-SCRIPT-2850 native-smoke new-game-sector-script PASS");
+            }
             // ARC-UI-069: and its player name (field 0x10E, MW21), the save info's name.
             Require(session.QueryHero()!.PlayerName.Length > 0 && session.QueryHero()!.PlayerName.SequenceEqual(first.Read!.Hero!.PlayerName),
                 $"the started hero keeps its player name: {AreaStartingHero.Name(session.QueryHero()!)}");
