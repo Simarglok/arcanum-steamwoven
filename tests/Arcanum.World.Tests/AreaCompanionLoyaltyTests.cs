@@ -41,6 +41,49 @@ public sealed class AreaCompanionLoyaltyTests
     private static PartyConsentFacts? Facts(AreaCompanion companion) => AreaCompanionRoster.Facts(companion.Facts, 0, 50);
 
     [TestMethod]
+    public void A_written_level_or_alignment_changes_the_loyalty_facts_of_a_companion_already_in_the_group()
+    {
+        // ARC-MAGIC-1642 (AC1, AC2): the template's facts were built once; a later stat write (a TraitIdx or adjust stat 137) is read at each use.
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var group = AreaCompanionGroup.Create([f.Template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var companion = group.Companions.Single();
+        var state = new AreaConversationState(session, new(1), [companion.Entity], 50);
+        var before = AreaCompanionLoyalty.Facts(session, companion, state)!;
+        Assert.AreEqual((companion.Facts.Alignment, companion.Facts.Level), (before.NpcAlignment, before.NpcLevel));
+
+        var map = new SessionMapId(1);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, map, companion.Entity, AreaCompanionData.AlignmentStat, -321).Disposition);
+        var after = AreaCompanionLoyalty.Facts(session, companion, state)!;
+        Assert.AreEqual((-321, before.NpcLevel), (after.NpcAlignment, after.NpcLevel));
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, map, companion.Entity, AreaCompanionData.LevelStat, 17).Disposition);
+        var both = AreaCompanionLoyalty.Facts(session, companion, state)!;
+        Assert.AreEqual((-321, 17), (both.NpcAlignment, both.NpcLevel));
+        Assert.AreEqual(before.NpcAlignment, companion.Facts.Alignment, "the template itself is unchanged");
+    }
+
+    [TestMethod]
+    public void Written_stats_go_under_the_effect_modifiers_and_the_clamp_of_the_facts()
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var row = f.Template.Speaker.Row;
+        var entity = AreaConversationState.EntityId(row);
+        var facts = f.Template.Facts with
+        {
+            Level = 5, Alignment = 100,
+            LevelModifiers = [new(Arcanum.Simulation.Character.StatModifierOperator.Add, 2)],
+            AlignmentModifiers = [new(Arcanum.Simulation.Character.StatModifierOperator.Add, 50)],
+        };
+        Assert.AreSame(facts, AreaWrittenCritterFields.Refresh(session, row, facts), "nothing written: the facts themselves");
+        Assert.AreSame(facts, AreaWrittenCritterFields.Refresh(null, row, facts), "no session: the facts themselves");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, new SessionMapId(1), entity, AreaCompanionData.AlignmentStat, 980).Disposition);
+        var read = AreaWrittenCritterFields.Refresh(session, row, facts);
+        Assert.AreEqual((5, AreaCompanionData.MaxAlignment), (read.Level, read.Alignment), "level not written: kept; alignment 980 + 50 clamped");
+    }
+
+    [TestMethod]
     public void The_ai_tick_delay_grows_with_the_distance_to_the_pc()
     {
         Assert.AreEqual(250, AreaCompanionLoyalty.AiTickDelayMs(0));
