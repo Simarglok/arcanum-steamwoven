@@ -282,13 +282,11 @@ public partial class TerrainViewerApp
         };
     }
 
-    /// <summary>ARC-DEV-126: the entity of the NPC the hero is talking or bartering with, or null. The port keeps the merchant of a merchant's barter as a partner (the original's barter holds none, ledger FG6, FG13); a follower's exchange window holds nobody (ARC-WORLD-4183).</summary>
+    /// <summary>ARC-DEV-126: the entity of the NPC the hero is talking with, or null. ARC-WORLD-4184: a barter or item service window holds nobody, as in the original.</summary>
     private protected string? ConversationPartnerEntity()
     {
-        // ARC-WORLD-4183 (FG6, FG9): a follower's exchange window holds nobody, so the follower wields what it is given while the window is open.
-        var speaker = ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null;
-        var merchant = BarterOpen && _barter is { } barter ? barter.Merchant : null;
-        return AreaAiPartnerRules.Partner(speaker, merchant?.Entity, merchant?.Follower == true, ItemServiceOpen && _itemService is { } service ? service.Merchant.Entity : null);
+        // ARC-WORLD-4184 (FG6, FG9, FG13, GT139): only a dialog holds its speaker; the barter and item service windows hold nobody (the dialog ended before they opened).
+        return AreaAiPartnerRules.Partner(ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null);
     }
 
     // ARC-DEV-4746: the thief, will-KOS, item, damage, armour, hit, raise, use and leader-killing script hooks are the shared AreaScriptHooks (Arcanum.World).

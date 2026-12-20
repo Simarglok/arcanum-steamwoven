@@ -135,12 +135,24 @@ public sealed partial class GameSessionOwner
             var at = critters.Count == 1 && cell is { } live ? live : critter.Cell;
             var (walk, refusal) = PlanHolderDestroyDrop(critter.Map, critter.Entity, at, SessionHolderKind.Npc);
             if (refusal != GameSessionFailure.None) return (drops, refusal);
+            // ARC-SCRIPT-2948 (0x43CCA0 at 0x43CE11, 0x459740 → 0x463860): a critter with spell flag 0x4000 then runs the whole body walk over what the invulnerable walk left.
+            if ((critter.SpellFlags & SessionCreatedObject.SummonedFlag) != 0)
+            {
+                var rest = FullBodyWalk(critter.Map, critter.Entity, at).Where(item => walk.All(done => done.Entity != item.Entity)).ToList();
+                if (rest.Any(item => !item.Destroy) && !DropCellFits(at)) return (drops, GameSessionFailure.DropTileUnfit);
+                walk.AddRange(rest);
+            }
             if (walk.Count > 0) drops.Add((critter.Map, at, walk, critter.Entity));
         }
         var created = drops.Sum(drop => drop.Walk.Count(item => item.Placed is { Source: SessionPlacedSource.Created }));
         var held = drops.Sum(drop => drop.Walk.Count(item => item.Placed is { } placed && placed.Source != SessionPlacedSource.Created));
-        return (drops, (long)_inventory.Created + created > _limits.MaxCreatedItems || (long)_inventory.Held + held > _limits.MaxPcItems ? GameSessionFailure.BudgetExceeded : GameSessionFailure.None);
+        var destroyed = drops.Sum(drop => drop.Walk.Count(item => item.Destroy));
+        return (drops, (long)_inventory.Created + created > _limits.MaxCreatedItems || (long)_inventory.Held + held > _limits.MaxPcItems || _durability.Count + destroyed > _limits.MaxDurabilityRecords
+            ? GameSessionFailure.BudgetExceeded : GameSessionFailure.None);
     }
+
+    // ARC-SCRIPT-2948: a created critter that carries spell flag 0x4000 (a summoned one).
+    private bool SummonedCreated(string holder) => _inventory.Objects.CreatedObject(holder) is { } made && (made.SpellFlags & SessionCreatedObject.SummonedFlag) != 0;
 
     // The planned drops laid down, each critter's walk in its order (the critter's destroy follows and discards what is left of its list).
     private void DropCreatedCritterItems((List<(SessionMapId Map, CellCoord Cell, List<BodyItem> Walk, string Holder)> Drops, GameSessionFailure Refusal) plan)
@@ -152,9 +164,10 @@ public sealed partial class GameSessionOwner
     private void DropWalk(List<BodyItem> walk, SessionMapId map, CellCoord cell, bool worn)
     {
         var later = walk.Select(item => item.Entity).ToHashSet(StringComparer.Ordinal);
-        foreach (var (item, placed, seed, _) in walk)
+        foreach (var (item, placed, seed, destroy) in walk)
         {
             later.Remove(item);
+            if (destroy) { DestroyObject(item); continue; }
             if (placed is not null)
             {
                 // ARC-SCRIPT-4119: a seed item laid on another map than its holder's leaves the holder's list as a taken item does.

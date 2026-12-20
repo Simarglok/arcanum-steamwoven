@@ -26,6 +26,26 @@ public static class AreaWrittenCritterFields
         return session is null || fields is null ? fields : session.QueryCritterIndexedWrites(AreaConversationState.EntityId(row)).Apply(fields);
     }
 
+    /// <summary>
+    /// ARC-MAGIC-1642: <paramref name="facts"/> (follow facts built once, for a companion template or an admitted visitor) with the level and alignment a later TraitIdx write or a script's adjust stat
+    /// (action 137, the alignment of an NPC) put into the row's NPC: the written base value takes the place of the stored one under the same effect modifiers and clamp as
+    /// <see cref="AreaCompanionData.Facts"/>. The facts themselves when nothing is written for those two stats or there is no session.
+    /// </summary>
+    public static AreaCompanionFacts Refresh(GameSessionOwner? session, AreaObjectRecord row, AreaCompanionFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(facts);
+        if (session is null) return facts;
+        var written = session.QueryCritterIndexedWrites(AreaConversationState.EntityId(row)).Stats;
+        if (!written.ContainsKey(AreaCompanionData.LevelStat) && !written.ContainsKey(AreaCompanionData.AlignmentStat)) return facts;
+        return facts with
+        {
+            Level = written.TryGetValue(AreaCompanionData.LevelStat, out var level)
+                ? Math.Clamp(Arcanum.Simulation.Character.EffectModifiers.Apply(level, facts.LevelModifiers), AreaCompanionData.MinLevel, AreaCompanionData.MaxLevel) : facts.Level,
+            Alignment = written.TryGetValue(AreaCompanionData.AlignmentStat, out var alignment)
+                ? Math.Clamp(Arcanum.Simulation.Character.EffectModifiers.Apply(alignment, facts.AlignmentModifiers), AreaCompanionData.MinAlignment, AreaCompanionData.MaxAlignment) : facts.Alignment,
+        };
+    }
+
     /// <summary>A key that names the entries written into the row's NPC (empty without a session or when none is written), for a cache of values built from them.</summary>
     public static string Signature(GameSessionOwner? session, AreaObjectRecord row)
     {
