@@ -547,7 +547,7 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   retained), after each relayed report and before it ends (ARC-DEV-5035):
 
   ```sh
-  orca orchestration worker-list --terminal-state retained --limit 100 --json | jq -r 'select(.result.scope.source=="bound") | .result.workers[] | select(.state=="succeeded" or .state=="failed") | .dispatchId' | xargs -n1 orca orchestration worker-release --dispatch
+  orca orchestration worker-list --terminal-state retained --limit 100 --json | jq -r 'select(.result.scope.source=="bound") | .result.workers[] | select(.state=="succeeded" or .state=="failed" or (.state=="stopped" and .liveness=="exited")) | .dispatchId' | xargs -n1 orca orchestration worker-release --dispatch
   ```
 
   The `jq` guard prints nothing, so nothing is released, unless the list is scoped
@@ -557,7 +557,8 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   the same list (without `jq`) shows no `nextCursor`; follow `--cursor` past a page
   of unsettled workers.
   Without the `xargs` part it only lists the dispatch IDs (selection checked
-  2026-12-20; on an unbound terminal the unguarded list printed scope `all`). An
+  2026-12-20; on an unbound terminal the unguarded list printed scope `all`).
+  A stopped worker still `live` is left alone (ARC-DEV-5113). An
   unreleased review
   worker outlives its removed parent and then stays forever (cause
   `bot-work-active`; ARC-DEV-5019 found about 30 such workspaces).
