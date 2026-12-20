@@ -105,6 +105,22 @@ public sealed class BodyDecayStateTests
         Assert.IsFalse(new[] { first, second }.Any(item => owner.QueryPlacedItems().Any(placed => placed.Entity == item)));
     }
 
+    // ARC-MAGIC-1834 (review): an item the hero gave a summoned critter was not marked by the summon, so it lies down while the critter's made items are destroyed.
+    [TestMethod]
+    public void AKitItemGivenToASummonedCritterDropsWhileItsMadeItemIsDestroyed()
+    {
+        using var owner = HeroWithNpc();
+        var critter = owner.CreateSummonedCritter(owner.Version, Prototype, Exterior, Body, null, null).Object!.Entity;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveItemToNpc(owner.Version, critter, "kit:2", _ => SessionInsertVerdict.Accepted).Disposition);
+        var made = MadeFor(owner, critter);
+        owner.Kill(owner.Version, Target(critter));
+        Advance(owner, BloodPoolRules.CritterDecayDelayMs);
+        var fired = owner.ProcessEvents(new World(Body)).BodyDecays.Single();
+        Assert.AreEqual((SessionBodyDecayOutcome.Removed, 1, 1), (fired.Outcome, fired.Dropped, fired.Destroyed));
+        CollectionAssert.AreEqual(new[] { "kit:2" }, owner.QueryPlacedItems().Select(item => item.Entity).ToArray());
+        Assert.IsTrue(owner.IsItemDestroyed(made));
+    }
+
     // ARC-WORLD-1299 (VP24, VPG4): the walk destroys exactly an item with spell flag 0x4000 or item flag 0x10; a no-drop item (0x20) lies down like any other.
     [TestMethod]
     public void AMapNpcsSeedItemsLieOnTheGroundExceptTheSummonedAndTheHiddenOnesAndANoDropItemIsNotLost()
