@@ -367,6 +367,19 @@ public partial class ViewerToolsApp
                 CheckTwoStripHits(tag, layout, spots, hovered, require);
                 // ARC-UI-3041: with the synthetic kit the editor and the shop draw their two strips and their window's kit background.
                 if (syntheticKit is not null && kitView is not null) { await CheckKitWindowScreenAsync(tag, layout, kitView(), kitCases == 0, syntheticKit, frames, require); kitCases++; }
+                // ARC-UI-4995: the creation editor's four sheet pages are read for the centring measure, like the play screen's sheet (window names creation-skills, -tech, -spells, -schemes).
+                if (CentringFolder is not null && name == "editor" && _editorPanel is { } centringEditor)
+                {
+                    foreach (var (page, window4) in new[] { (AreaSheetTab.Skills, "creation-skills"), (AreaSheetTab.Tech, "creation-tech"), (AreaSheetTab.Spells, "creation-spells"), (AreaSheetTab.Schemes, "creation-schemes") })
+                    {
+                        centringEditor.SelectTabForSelfTest(page);
+                        await frames(4);
+                        await DumpKitCentringAsync(window4, size, layout.Layout.Step, centringEditor._artView!.QueueRedraw,
+                            () => { if (syntheticKit is null) SteamwovenKitStore.ClearOverride(); else SteamwovenKitStore.UseRoot(syntheticKit); }, frames, require);
+                    }
+                    centringEditor.SelectTabForSelfTest(AreaSheetTab.Skills);
+                    await frames(3);
+                }
                 if (capture is not null)
                 {
                     await frames(2);
