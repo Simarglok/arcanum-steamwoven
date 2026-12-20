@@ -108,6 +108,20 @@ public sealed class HeroFirstGoldPileStateTests
         Assert.AreEqual((30, Start.Cell, SessionHeroGrid.GoldKind), (lying.Item.Facts.Quantity, lying.Cell, lying.Item.Facts.Kind), "a pile the session made has no seed row: the neutral gold kind");
     }
 
+    // ARC-SCRIPT-4998 (ledger CIM3): the same weight test for coins an NPC hands to the hero (0x466510 answers 101 before the room test).
+    [TestMethod]
+    public void Coins_taken_from_an_npc_by_an_overloaded_hero_lie_on_the_ground_with_the_weight_message()
+    {
+        using var owner = Hero(0, full: false, overloaded: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveGoldToNpcFromNothing(owner.Version, "virgil", 30, GoldPile, Accept).Disposition);
+        var taken = owner.TakeGoldFromNpc(owner.Version, "virgil", 30);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure));
+        Assert.AreEqual(0, owner.QueryGold());
+        Assert.IsFalse(HasPile(owner));
+        CollectionAssert.AreEqual(new[] { new SessionItemRefusalReceipt(GameSessionOwner.TooHeavyMessage) }, owner.TakeItemRefusalReceipts().ToArray());
+        Assert.AreEqual(30, owner.QueryMapInventory(Exterior)!.Ground.Single(ground => ground.Item.Facts.Kind.Type == SessionItemType.Gold).Item.Facts.Quantity);
+    }
+
     [TestMethod]
     public void A_pickup_of_a_ground_pile_with_no_free_place_is_refused_and_the_pile_stays()
     {
