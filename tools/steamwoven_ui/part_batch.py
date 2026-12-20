@@ -109,11 +109,13 @@ def validate(description: dict, library: dict) -> list[str]:
             if ident in seen:
                 raise PartBatchError(f"{where}: duplicate id")
             seen.add(ident)
-            prompt_id = part.get("prompt") or f"kind-{part.get('kind')}"
+            if not part.get("kind"):
+                raise PartBatchError(f"{where}: `kind` is required")
+            prompt_id = part.get("prompt") or f"kind-{part['kind']}"
             entry = prompts.get(prompt_id)
             if entry is None or entry.get("group") != "kind":
                 raise PartBatchError(f"{where}: `{prompt_id}` is no kind prompt of the library")
-            if part.get("kind") and part["kind"] != entry["kind"]:
+            if part["kind"] != entry["kind"]:
                 raise PartBatchError(f"{where}: kind {part['kind']} does not match prompt {prompt_id} (kind {entry['kind']})")
             if not isinstance(part.get("note"), str) or not part["note"].strip():
                 raise PartBatchError(f"{where}: `note` is required")
@@ -162,12 +164,12 @@ def cut_cell(local_root: Path, cell: dict, where: str) -> pngio.Image:
             raise PartBatchError(f"{where}: crop {cell['crop']} lies outside {cell['file']} ({image.w} x {image.h})")
         image = image.crop(x, y, w, h)
     if "scale" in cell:
-        image = nearest(image, image.w * cell["scale"], image.h * cell["scale"])
-    elif "to" in cell:
-        image = nearest(image, *cell["to"])
-    if max(image.w, image.h) > MAX_SIDE:
-        raise PartBatchError(f"{where}: the cell is {image.w} x {image.h}, over {MAX_SIDE}")
-    return image
+        size = (image.w * cell["scale"], image.h * cell["scale"])
+    else:
+        size = tuple(cell.get("to", (image.w, image.h)))
+    if max(size) > MAX_SIDE:  # checked before the output is allocated
+        raise PartBatchError(f"{where}: the cell would be {size[0]} x {size[1]}, over {MAX_SIDE}")
+    return nearest(image, *size) if size != (image.w, image.h) else image
 
 
 def lay_out(cells: list[pngio.Image], gap: int) -> pngio.Image:
@@ -222,6 +224,7 @@ def build(description: dict, local_root: Path, library: dict | None = None, prom
         lib.write_batch_files(stage, batch, description.get("after"), items, local_root)
         if inbox.exists():
             shutil.rmtree(inbox)
+        stage.chmod(0o755)  # mkdtemp makes it owner-only; the inboxes of prompt_library are not
         stage.rename(inbox)
     except BaseException:
         shutil.rmtree(stage, ignore_errors=True)

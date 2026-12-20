@@ -110,6 +110,20 @@ class PartBatchTests(unittest.TestCase):
             with self.assertRaises(pb.PartBatchError):
                 pb.build(bad, self.root)
 
+    def test_oversize_cell_is_refused_before_allocation(self) -> None:
+        bad = copy.deepcopy(DESC)
+        bad["parts"][1]["references"][0] = {"slot": "original", "name": "o", "cells": [{"file": "frames/a/f0.png", "scale": 64}, ]}
+        bad["parts"][1]["references"][0]["cells"][0]["scale"] = 64
+        self.assertEqual([], pb.check(bad, self.root))  # 5 x 64 is small
+        bad["parts"][1]["references"][0]["cells"][0] = {"file": "frames/a/f0.png", "to": [20000, 4]}
+        self.assertTrue(pb.check(bad, self.root))
+
+    def test_kind_is_required_even_with_a_prompt_id(self) -> None:
+        bad = copy.deepcopy(DESC)
+        del bad["parts"][1]["kind"]
+        bad["parts"][1]["prompt"] = "kind-glyph"
+        self.assertTrue(pb.validate(bad, lib.load()))
+
     def test_crop_outside_the_frame_is_refused(self) -> None:
         bad = copy.deepcopy(DESC)
         bad["parts"][1]["references"][0] = {"slot": "original", "name": "o", "cells": [{"file": "frames/a/f0.png", "crop": [3, 0, 4, 4]}]}
