@@ -95,7 +95,7 @@ class SheetTabKitTests(unittest.TestCase):
         for k in (215, 235):
             self.assertAlmostEqual(target[str(k)], mean[k], delta=12.0, msg=str(k))
 
-    def test_the_seam_is_drawn_only_in_the_glare_sector_and_off_by_default(self) -> None:
+    def test_the_seam_is_drawn_only_in_the_glare_sector_and_on_by_default(self) -> None:
         self.assertEqual(0.0, stk.seam_depth(0.0))
         self.assertEqual(0.0, stk.seam_depth(100.0))
         self.assertEqual(0.0, stk.seam_depth(-62.0))
@@ -106,10 +106,10 @@ class SheetTabKitTests(unittest.TestCase):
         self.assertLess(stk.seam_depth(-90.0), stk.SEAM_CORE)
         pre = synthetic()
         target = {str(k): 140.0 - abs(k - 215) for k in range(186, 270)}
-        plain = stk.ring(pre, target)
-        seamed = stk.ring(pre, target, with_seam=True)
+        plain = stk.ring(pre, target, with_seam=False)
+        seamed = stk.ring(pre, target)
         self.assertEqual(plain.data[3::4], seamed.data[3::4])
-        self.assertEqual(plain.data, stk.ring(pre, target, with_seam=False).data)
+        self.assertEqual(seamed.data, stk.ring(pre, target, with_seam=True).data)
         self.assertNotEqual(plain.data, seamed.data)
         mid = stk.seam(plain)
         cx, cy = ring_retone.OPENING

@@ -654,8 +654,8 @@ def seam(image: pngio.Image) -> pngio.Image:
     return out
 
 
-def ring(pre: pngio.Image, tgt: dict[str, float], factor: float = 0.86, gap_darken: float = 0.7, polar: list[list[float]] | None = None, colour: list[list[list[float]]] | None = None, boost: float | None = None, with_seam: bool = False) -> pngio.Image:
-    """The strips' retone (`ring_retone.retone`), the brass edge and the opening brought to one centre, and the radial brightness brought to the target again about that centre; `with_seam` (default off, version v2) draws the seam where the original's glare covers it."""
+def ring(pre: pngio.Image, tgt: dict[str, float], factor: float = 0.86, gap_darken: float = 0.7, polar: list[list[float]] | None = None, colour: list[list[list[float]]] | None = None, boost: float | None = None, with_seam: bool = True) -> pngio.Image:
+    """The strips' retone (`ring_retone.retone`), the brass edge and the opening brought to one centre, and the radial brightness brought to the target again about that centre; `with_seam` (default on, version v3, owner OK 2026-12-20; off = v2) draws the seam where the original's glare covers it."""
     first = ring_retone.retone(pre, tgt, factor, gap_darken, ring_retone.BLUR)
     out = ring_retone.retone(concentric(first), tgt, 1.0, 0.0, 0.0)
     out = angular(out, polar) if polar else out
@@ -716,7 +716,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--polar", type=Path, default=None)
     r.add_argument("--arc-boost", type=float, default=None, help=f"the white arc's luma over the target's (default {ARC_BOOST})")
     r.add_argument("--colour", type=Path, default=None, help="the polar tables of red, green and blue from `target --colour-out`")
-    r.add_argument("--seam", action="store_true", help="draw the seam between the ring's two pieces in the glare sector (ARC-UI-4956 v3; default off = v2)")
+    r.add_argument("--no-seam", dest="seam", action="store_false", help="leave out the seam between the ring's two pieces in the glare sector (ARC-UI-4956 v2; default: the seam is drawn, v3)")
     p = sub.add_parser("plates")
     p.add_argument("--masters", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
