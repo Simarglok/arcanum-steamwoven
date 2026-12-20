@@ -60,6 +60,8 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    (and any re-review) of a review worker you started: Orca closes it itself
    (started without `--keep-open`); release it with
    `orca orchestration worker-release --dispatch <review dispatch>` only if it was
-   kept open, and name the result in the report
+   kept open or you stopped it (`worker-stop` leaves it retained), and name the
+   result in the report; a task worker is released by its own coordinator after
+   it relays the report
    ([release](../../../docs/workflow/orca.md#cleanup)).
    Then stop.
