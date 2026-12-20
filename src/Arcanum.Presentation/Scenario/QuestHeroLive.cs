@@ -167,6 +167,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
         get => Round?.Invoke()?.StepUnpaid ?? _stepUnpaid;
         set { if (Round?.Invoke() is { } round) round.StepUnpaid = value; else _stepUnpaid = value; }
     }
+    public bool ChargeReplanStep(CellCoord at, bool running) => Round?.Invoke()?.ChargeReplanStep(at, running) ?? true;
     public HeroInputOptions Options() => new(false, false);
     public void Log(string line) { }
     public void CancelApproaches(string why) { }

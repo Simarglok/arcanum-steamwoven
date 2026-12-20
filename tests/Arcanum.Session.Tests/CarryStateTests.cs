@@ -98,9 +98,9 @@ public sealed class CarryStateTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "cells", Accept).Disposition);
 
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        StringAssert.Contains(text, ",\"weights\":[{\"entity\":\"cells\",\"weight\":8,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0}," +
-            "{\"entity\":\"charm\",\"weight\":100,\"magicWeight\":-40,\"complexity\":50,\"hexed\":false,\"unknownDescription\":0}," +
-            "{\"entity\":\"kit:1\",\"weight\":1000,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0},{\"entity\":\"kit:2\",\"weight\":500,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0}],\"identified\":[],\"lastDiscardedMade\":0,\"grid\":[");
+        StringAssert.Contains(text, ",\"weights\":[{\"entity\":\"cells\",\"weight\":8,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0,\"spellFlags\":0,\"itemFlags\":0}," +
+            "{\"entity\":\"charm\",\"weight\":100,\"magicWeight\":-40,\"complexity\":50,\"hexed\":false,\"unknownDescription\":0,\"spellFlags\":0,\"itemFlags\":0}," +
+            "{\"entity\":\"kit:1\",\"weight\":1000,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0,\"spellFlags\":0,\"itemFlags\":0},{\"entity\":\"kit:2\",\"weight\":500,\"magicWeight\":0,\"complexity\":0,\"hexed\":false,\"unknownDescription\":0,\"spellFlags\":0,\"itemFlags\":0}],\"identified\":[],\"lastDiscardedMade\":0,\"grid\":[");
         using var restored = Restore(Decode(text));
         Assert.AreEqual(owner.QueryHeroCarry(), restored.QueryHeroCarry());
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
@@ -122,13 +122,13 @@ public sealed class CarryStateTests
         var traits = new SessionItemWeight(20, 0, 20, true, 30688);
         Assert.AreEqual(traits, owner.QueryItemWeight("hexed"));
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        StringAssert.Contains(text, "{\"entity\":\"hexed\",\"weight\":20,\"magicWeight\":0,\"complexity\":20,\"hexed\":true,\"unknownDescription\":30688}");
+        StringAssert.Contains(text, "{\"entity\":\"hexed\",\"weight\":20,\"magicWeight\":0,\"complexity\":20,\"hexed\":true,\"unknownDescription\":30688,\"spellFlags\":0,\"itemFlags\":0}");
         using var restored = Restore(Decode(text));
         Assert.AreEqual(traits, restored.QueryItemWeight("hexed"));
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
         // Schema 108 had neither field: an older save reads as an item that is not hexed, with no unknown description of its own.
-        var old = text.Replace(",\"hexed\":true,\"unknownDescription\":30688", "").Replace(",\"hexed\":false,\"unknownDescription\":0", "")
-            .Replace("\"schemaVersion\":110", "\"schemaVersion\":108", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal);
+        var old = text.Replace(",\"hexed\":true,\"unknownDescription\":30688", "").Replace(",\"hexed\":false,\"unknownDescription\":0", "").Replace(",\"spellFlags\":0,\"itemFlags\":0", "")
+            .Replace("\"schemaVersion\":111", "\"schemaVersion\":108", StringComparison.Ordinal).Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal);
         using var upgraded = Restore(Decode(old));
         Assert.AreEqual(new SessionItemWeight(20, 0, 20), upgraded.QueryItemWeight("hexed"));
         Assert.AreEqual(new SessionItemWeight(100, -40, 50), upgraded.QueryItemWeight("charm") ?? new(100, -40, 50), "a row of no traits is as it was");

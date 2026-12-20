@@ -532,6 +532,18 @@ public sealed class GoalRunTableTests
     }
 
     [TestMethod]
+    public void ARealRetargetClearsALoadsReplanMarkSoItIsCharged()
+    {
+        var allocation = GoalRunTable.Empty.Allocate(A, new GoalFrame(GoalType.MoveToTile, tile: new CellCoord(3, 4)));
+        var handle = allocation.Handle!.Value;
+        Assert.IsTrue(allocation.Table.TryGet(handle, out var run));
+        var loaded = GoalRunTable.Restore(allocation.Table.NextRunId, [run with { PathFlags = GoalPathFlags.Replan | GoalPathFlags.LoadReplan }])!;
+        var moved = loaded.RetargetDestination(handle, new CellCoord(9, 1));
+        Assert.IsTrue(moved.Table.TryGet(handle, out var after));
+        Assert.AreEqual(GoalPathFlags.Replan, after.PathFlags);
+    }
+
+    [TestMethod]
     public void ARetargetOverwritesTheBottomDestinationAndSetsTheReplanFlag()
     {
         var table = GoalRunTable.Empty;

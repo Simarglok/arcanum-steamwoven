@@ -201,7 +201,8 @@ public sealed partial class GameSessionOwner
     {
         var given = _inventory.Hero.GivenOf(item.Entity);
         var facts = AddedItemFacts(item);
-        if (facts is { Summoned: true } or { NoDisplay: true }) return new(item.Entity, null, false, true);
+        // ARC-MAGIC-1834 (SUM3, RK13): a made item the summon's mark flagged 0x4000 is destroyed, as a seed item with the flag is.
+        if (facts is { Summoned: true } or { NoDisplay: true } || _inventory.Weights.TryGetValue(item.Entity, out var marked) && marked.Summoned) return new(item.Entity, null, false, true);
         if (given is { } record)
         {
             // Only a hero's drops place a kit, taken or made item (a save of such an item restores only with a hero).
