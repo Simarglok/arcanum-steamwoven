@@ -86,6 +86,33 @@ public sealed class KillLogFeedStateTests
         Assert.AreEqual(new SessionKillRecord(Unknown, -1000), owner.QueryHeroKillLog()!.MostNegativeAlignment, "-40 base - 1500 effect, clamped");
     }
 
+    // ARC-WORLD-5083: the getter's base for stat 19 is the stored field, so a script write of the NPC's alignment (the TraitIdx base stat write) reaches the log, with the effects over it, clamped.
+    [TestMethod]
+    public void TheKillLogAlignmentIsTheOneAScriptWroteUnderTheEffectList()
+    {
+        using var owner = Owner();
+        var rat = Combat(Named(alignment: -40, level: 1));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteCritterStat(owner.Version, owner.QueryActor().Map, Rat, 19, 900).Disposition);
+        var lighter = new SessionEffectDefinition(157, [new(EffectAttributeKind.Stat, 19, EffectChangeOperator.Add, 400)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, rat.Target, lighter, EffectCause.Spell).Disposition);
+        for (var attempt = 0; attempt < 400 && !owner.QueryNpcKilled(Rat); attempt++)
+            Assert.AreEqual(GameSessionFailure.None, owner.AttackCritter(owner.Version, new(rat)).StepFailure);
+        Assert.IsTrue(owner.QueryNpcKilled(Rat));
+        Assert.AreEqual(new SessionKillRecord(Unknown, 1000), owner.QueryHeroKillLog()!.MostPositiveAlignment, "900 written + 400 effect, clamped");
+        Assert.AreEqual(default, owner.QueryHeroKillLog()!.MostNegativeAlignment, "the build's -40 is not what the log reads");
+    }
+
+    [TestMethod]
+    public void TheKillLogClampsAScriptWrittenAlignmentWithoutAnEffectList()
+    {
+        using var owner = Owner();
+        var rat = Combat(Named(alignment: 10, level: 1));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteCritterStat(owner.Version, owner.QueryActor().Map, Rat, 19, -5000).Disposition);
+        for (var attempt = 0; attempt < 400 && !owner.QueryNpcKilled(Rat); attempt++)
+            Assert.AreEqual(GameSessionFailure.None, owner.AttackCritter(owner.Version, new(rat)).StepFailure);
+        Assert.AreEqual(new SessionKillRecord(Unknown, -1000), owner.QueryHeroKillLog()!.MostNegativeAlignment);
+    }
+
     [TestMethod]
     public void TheHeroKillsAnNpcAndTheLogNamesItByTheDescriptionTheHeroKnows()
     {
