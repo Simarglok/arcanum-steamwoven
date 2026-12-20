@@ -151,6 +151,9 @@ public enum GoalPathFlags
     None = 0,
     /// <summary>0x4: the walk re-plans its path (set by a retarget in place, GS14).</summary>
     Replan = 0x4,
+    /// <summary>ARC-WORLD-4965: Steamwoven's own, never saved: the replan flag of a load (the hero's walk is restored planning again, the step under way is not saved), which is no retarget: node 5 of goal 5
+    /// charges no step cost for it, and the plan clears it with <see cref="Replan"/>.</summary>
+    LoadReplan = 0x1000,
 }
 
 /// <summary>A run's handle: its slot and its run id (the original's third word, the change counter, is 0 in single player and not kept). A freed slot's id is cleared, so an old handle never matches (GS1).</summary>

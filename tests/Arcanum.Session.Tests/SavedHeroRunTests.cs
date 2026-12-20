@@ -52,6 +52,10 @@ public sealed class SavedHeroRunTests
         Assert.AreEqual(handle, back.Handle);
         Assert.AreEqual(destination, back.Bottom.Tile);
         Assert.IsTrue(back.PathFlags.HasFlag(GoalPathFlags.Replan));
+        // ARC-WORLD-4965: the load's replan is no retarget (node 5 charges nothing for it) and is never written.
+        Assert.IsTrue(back.PathFlags.HasFlag(GoalPathFlags.LoadReplan));
+        Assert.IsFalse(owner.Capture().Goals.Runs.Single(r => r.Owner == Pc).PathFlags.HasFlag(GoalPathFlags.LoadReplan));
+        Assert.IsFalse(text.Contains("\"pathFlags\":4100", StringComparison.Ordinal), "the load mark is not in the text");
         Assert.AreEqual(Uncounted(text), Uncounted(GameSessionSnapshotCodec.Encode(restored.Capture())));
         Assert.AreEqual(1, restored.QueryEvents().Count(e => e.Kind == SessionEventKinds.GoalStep), "its step is queued");
     }

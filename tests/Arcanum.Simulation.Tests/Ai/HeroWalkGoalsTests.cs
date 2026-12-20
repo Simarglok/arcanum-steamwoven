@@ -235,6 +235,19 @@ public sealed class HeroWalkGoalsTests
     }
 
     [TestMethod]
+    public void ALoadsReplanFlagPopsGoalFiveWithoutAChargeEvenWhenTheRoundWouldRefuseIt()
+    {
+        var w = new World { Facing = 5, RefuseReplan = true };
+        var step = AiExecutorRules.StepHeroWalk(Run(new(30, 10)), w);
+        var loaded = step.Run! with { PathFlags = step.Run.PathFlags | GoalPathFlags.Replan | GoalPathFlags.LoadReplan };
+        var after = AiExecutorRules.StepHeroWalk(loaded, w);
+        Assert.AreEqual(0, w.Replans.Count, "a load charges nothing");
+        Assert.AreEqual(2, w.Plans.Count, "the plan goal plans again");
+        Assert.AreNotEqual(AiExecutorReason.Unpaid, after.Reason);
+        Assert.AreEqual(GoalPathFlags.None, after.Run!.PathFlags & (GoalPathFlags.Replan | GoalPathFlags.LoadReplan), "the plan cleared both");
+    }
+
+    [TestMethod]
     public void ARefusedReplanChargeEndsTheRunAsAnUnpaidStepDoes()
     {
         var w = new World { Facing = 5, RefuseReplan = true };
