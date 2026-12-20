@@ -111,13 +111,7 @@ public sealed partial class GameSessionOwner
 
         // 0x463860 walks the list last first: the seed's items of the critter on this map, then the items the session added to it. An item with spell flag 0x4000 (summoned) or item flag 0x10 (no display) is
         // destroyed, every other one is laid down, an item with the no-drop flag 0x20 included (the remove check's refusal is not asked on this path; ledger VP24, VPG4).
-        var held2 = new List<BodyItem>();
-        if (_inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(at.Code, out var holder) && holder.Kind == SessionHolderKind.Npc)
-            foreach (var item in _inventory.Current(seed, holder, entity => DroppedCell(map, seed, entity), added: false))
-                held2.Add(new(item.Entity, null, true, seed.Items[item.Entity].Facts is { Summoned: true } or { NoDisplay: true }));
-        foreach (var made in _inventory.AddedTo(at.Code))
-            held2.Add(AddedBodyItem(made, map, where));
-        held2.Reverse();
+        var held2 = FullBodyWalk(map, at.Code, where);
 
         // The budgets first, so the event either does all of it or waits: the deleted-item records of the destroyed items, the created items' bound of the dropped made items, the hero's items' bound of the other placed ones.
         var destroyedItems = held2.Where(item => item.Destroy).ToArray();
@@ -143,26 +137,8 @@ public sealed partial class GameSessionOwner
             return GameEventHandlerOutcome.Completed;
         }
 
-        // The items leave their holder in the walk's order (last first); each placement sees the items still to come as not yet dropped (as a container's spill does).
-        var later = held2.Where(item => !item.Destroy).Select(item => item.Entity).ToHashSet(StringComparer.Ordinal);
-        // ARC-SCRIPT-2879 (0x463860 → 0x467860, BD3): every item of the walk, destroyed or dropped, runs its remove-item script (28; ARC-SCRIPT-2885: the wield-off script 25 first when the corpse wore the item) with the corpse as the triggerer after its unlink and before it is destroyed or laid down. Limit: the runs come after the commit of the corpse's destroy and the seed items' drop changes above (the original runs point 28 before its destroy), so a script that reads the corpse or an item's drop state through the host sees them already changed.
         var removals = new PassRemovals(this, _passWorld?.ItemScriptHost, map, npc => PassWorldAs<ISessionRestockWorld>()?.NpcWieldScripts(map, npc));
-        foreach (var (entity, placed, isSeed, destroy) in held2)
-        {
-            removals.Run(at.Code, entity, PassItemPoints(map, entity));
-            if (destroy) { DestroyObject(entity); continue; }
-            later.Remove(entity);
-            if (placed is not null)
-            {
-                _inventory.RemoveFromNpc(entity);
-                // A given item goes back to the hero's side of the books: it is no longer given, it lies on the ground as a placed kit or taken item.
-                _inventory.Hero.TakeGiven(entity);
-                _inventory.Hero.AddPlaced(placed);
-            }
-            else _inventory.Unwear(entity);
-            SettleDrop(entity, map, where, later);
-            ScheduleDecay(entity, map);
-        }
+        RunBodyWalk(held2, map, where, at.Code, removals);
         // ARC-SCRIPT-4203 (0x43CCA0 at 0x43CD0E): the destroy asks the critter's destroy script first; 0 returns before everything, and the handler goes on as if the body were gone (the event is consumed).
         if (PassWorldAs<ISessionBodyWorld>()?.BodyMayDestroy(map, at.Code) == false)
         {
@@ -185,6 +161,63 @@ public sealed partial class GameSessionOwner
         Revise();
         _passBodyDecays?.Add(Report(SessionBodyDecayOutcome.Removed, held2.Count - destroyedItems.Length, destroyedItems.Length) with { Removals = removals.Result });
         return GameEventHandlerOutcome.Completed;
+    }
+
+    // The items leave their holder in the walk's order (last first); each placement sees the items still to come as not yet dropped (as a container's spill does).
+    private void RunBodyWalk(List<BodyItem> walk, SessionMapId map, CellCoord where, string holderEntity, PassRemovals removals)
+    {
+        var later = walk.Where(item => !item.Destroy).Select(item => item.Entity).ToHashSet(StringComparer.Ordinal);
+        // ARC-SCRIPT-2879 (0x463860 → 0x467860, BD3): every item of the walk, destroyed or dropped, runs its remove-item script (28; ARC-SCRIPT-2885: the wield-off script 25 first when the corpse wore the item) with the corpse as the triggerer after its unlink and before it is destroyed or laid down. Limit: the runs come after the commit of the corpse's destroy and the seed items' drop changes above (the original runs point 28 before its destroy), so a script that reads the corpse or an item's drop state through the host sees them already changed.
+        foreach (var (entity, placed, isSeed, destroy) in walk)
+        {
+            removals.Run(holderEntity, entity, PassItemPoints(map, entity));
+            if (destroy) { DestroyObject(entity); continue; }
+            later.Remove(entity);
+            if (placed is not null)
+            {
+                _inventory.RemoveFromNpc(entity);
+                // A given item goes back to the hero's side of the books: it is no longer given, it lies on the ground as a placed kit or taken item.
+                _inventory.Hero.TakeGiven(entity);
+                _inventory.Hero.AddPlaced(placed);
+            }
+            else _inventory.Unwear(entity);
+            SettleDrop(entity, map, where, later);
+            ScheduleDecay(entity, map);
+        }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-2948 (0x45DA20 at 0x45DA96 → 0x459740 → 0x463860 with mode 1): the death of a created critter with spell flag 0x4000 (a summoned one) empties its inventory at once, as the body decay's walk does (destroyed or laid on its
+    /// cell, the removal scripts of the pass world's host); the corpse's later destroy then finds nothing. Nothing happens when the body's cell is unknown or unfit, or a budget would refuse: the items stay for the destroy's walk.
+    /// </summary>
+    private void EmptySummonedAtDeath(string entity, SessionMapId map)
+    {
+        if (_inventory.Objects.CreatedObject(entity) is not { } made || (made.SpellFlags & SessionCreatedObject.SummonedFlag) == 0 || made.Kind != SessionCreatedKind.Critter) return;
+        var cell = PassWorldAs<ISessionBodyWorld>()?.BodyCell(map, entity) ?? (made.Map == map ? made.Cell : null);
+        if (cell is not { } where) return;
+        var walk = FullBodyWalk(map, entity, where);
+        if (walk.Count == 0) return;
+        var droppedCreated = walk.Count(item => item.Placed is { Source: SessionPlacedSource.Created });
+        var droppedHeld = walk.Count(item => item.Placed is { } placed && placed.Source != SessionPlacedSource.Created);
+        if ((walk.Any(item => !item.Destroy) && !DropCellFits(where)) || _durability.Count + walk.Count(item => item.Destroy) > _limits.MaxDurabilityRecords
+            || (long)_inventory.Created + droppedCreated > _limits.MaxCreatedItems || (long)_inventory.Held + droppedHeld > _limits.MaxPcItems) return;
+        // The seed's items lie where they dropped (the item.dropped map change).
+        var edits = walk.Where(item => item.Seed && !item.Destroy).Select(item => new MapChangeEdit(map, MapChangeKey.ForEntity(item.Entity, ItemDroppedProperty), DroppedValue(where))).ToList();
+        if (edits.Count > 0 && ApplyChanges(Version, null, edits).Disposition == GameSessionDisposition.Rejected) return;
+        RunBodyWalk(walk, map, where, entity, new PassRemovals(this, _passWorld?.ItemScriptHost, map, npc => PassWorldAs<ISessionRestockWorld>()?.NpcWieldScripts(map, npc)));
+    }
+
+    /// <summary>ARC-SCRIPT-2948: the whole body walk of 0x463860 as planned (last item first): the seed's items of the critter on <paramref name="map"/>, then the items the session added to it, each laid down or destroyed (<see cref="BodyItem.Destroy"/>).</summary>
+    private List<BodyItem> FullBodyWalk(SessionMapId map, string entity, CellCoord where)
+    {
+        var walk = new List<BodyItem>();
+        if (_inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(entity, out var holder) && holder.Kind == SessionHolderKind.Npc)
+            foreach (var item in _inventory.Current(seed, holder, e => DroppedCell(map, seed, e), added: false))
+                walk.Add(new(item.Entity, null, true, seed.Items[item.Entity].Facts is { Summoned: true } or { NoDisplay: true }));
+        foreach (var made in _inventory.AddedTo(entity))
+            walk.Add(AddedBodyItem(made, map, where));
+        walk.Reverse();
+        return walk;
     }
 
     /// <summary>One item of a body's inventory walk: a seed item (<paramref name="Seed"/>), or an added one with the ground record it becomes (<paramref name="Placed"/>); <paramref name="Destroy"/> when it is destroyed instead.</summary>
