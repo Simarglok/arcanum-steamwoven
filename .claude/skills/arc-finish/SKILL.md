@@ -57,7 +57,10 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    caches; prints each other ignored path as `blocks Orca cleanup`, exit 1: resolve
    it or name it in the report, [cleanup](../../../docs/workflow/orca.md#cleanup)).
    Put its output in the report. Before `worker_done`, after taking the review report
-   (and any re-review) of a review worker you started, release it:
-   `orca orchestration worker-release --dispatch <review dispatch>`, and name
-   the result in the report ([release](../../../docs/workflow/orca.md#cleanup)).
+   (and any re-review) of a review worker you started: release it with
+   `orca orchestration worker-release --dispatch <review dispatch>` (Orca keeps a
+   new-child worker open; `worker-stop` also leaves it retained) and name the
+   result in the report; a task worker is released by its own coordinator after
+   it relays the report, which also sweeps what is left
+   ([release](../../../docs/workflow/orca.md#cleanup)).
    Then stop.

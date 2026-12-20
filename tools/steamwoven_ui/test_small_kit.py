@@ -551,6 +551,23 @@ class CutOutTest(unittest.TestCase):
         inside = part.pixel(round(5.0 * 66 / 18), round(8.5 * 78 / 22))
         self.assertEqual(inside[3], 0, "the head is hollow")
 
+    def test_the_right_arrow_is_the_left_ones_mirror_image_inside_the_art_box(self):
+        """ARC-UI-4993: the right arrow is a stroked outline of its own INK_PATH values mirrored in the box's width: all vertices stay in the 18 x 22 unit box, the head points right, the ribbon is on the left, the head is hollow."""
+        b = sk.button_named("schm_rarrow")
+        self.assertIn(b.name, sk.INK_PATH_MIRROR)
+        outline, bar = sk.path_vertices(sk.INK_PATH[b.name], b.units[0])
+        for x, y in outline + list(bar):
+            self.assertTrue(0.0 <= x <= 18.0 and 0.0 <= y <= 21.0, (x, y))
+        left, _ = sk.path_vertices(sk.INK_PATH[b.name])
+        self.assertEqual([(18.0 - x, y) for x, y in left], outline)
+        part = sk.path_alpha(sk.INK_PATH[b.name], b.units, b.master, sk.INK_REST, mirror=True)
+        cols = [x for x in range(part.w) if any(part.pixel(x, y)[3] for y in range(part.h))]
+        rows = [y for y in range(part.h) if any(part.pixel(x, y)[3] for x in range(part.w))]
+        self.assertLessEqual(max(cols) + 1, b.master[0])
+        self.assertLessEqual(max(rows) + 1, round(21.5 * b.master[1] / b.units[1]), "the ribbon's foot is above the box's bottom edge")
+        self.assertGreater(part.pixel(round((18 - 11.445) * 66 / 18), round(15.0 * 78 / 22))[3], 200, "the ribbon's right edge runs through its mirrored x")
+        self.assertEqual(part.pixel(round(13.0 * 66 / 18), round(8.5 * 78 / 22))[3], 0, "the head is hollow")
+
     def test_the_shifts_of_every_arrow_state_are_small(self):
         for name, states in sk.INK_SHIFT.items():
             self.assertEqual(set(states), {"idle", "hot"}, name)

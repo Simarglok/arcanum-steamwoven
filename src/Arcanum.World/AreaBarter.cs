@@ -208,7 +208,7 @@ public sealed record AreaBarterGambleResult(GambleGate Gate, SessionGambleResult
 /// quote of 0 cancels the trade outside a follower's window, a hero with less gold than a unit price is refused before the move
 /// ("not enough money"), and a sale pays at most the merchant's coins. ARC-WORLD-090: with a substitute container the window shows and
 /// fills the container (<see cref="Open"/> moves its coins onto the merchant and identifies both lists, BT4); an item counts as identified
-/// by its stored flag or the session's. Not modelled: the restock timer, the buy-object script run and the generated quote lines.
+/// by its stored flag or the session's. ARC-WORLD-4184, ARC-WORLD-5059: the open window closes when the merchant or the shown substitute container is removed (<see cref="ShownRemoved"/>), nothing else. Not modelled: the restock timer, the buy-object script run and the generated quote lines.
 /// </summary>
 public sealed class AreaBarter
 {
@@ -247,6 +247,19 @@ public sealed class AreaBarter
     /// <summary>ARC-WORLD-090: the same window for the merchant's own list (its substitute container gone).</summary>
     public AreaBarter WithoutContainer() => new(_session, _inventory, _data, Merchant with { Container = null, ContainerBuyList = null }, _reaction,
         _adjustReaction, _name, _merchantGambling, _npcLine);
+
+    /// <summary>ARC-WORLD-4184 (ledger FG13, GT139): an open barter closes when the object of the PC, of the shown object (the substitute container when there is one) or of the merchant is removed; <see cref="MerchantRemoved"/> tests the merchant's, <see cref="ContainerRemoved"/> the container's. Distance, death, hostility and
+    /// combat close nothing, and the merchant is not held by the AI while the window is open. A follower merchant is not tested here (the group holds it).</summary>
+    public bool MerchantRemoved(int map) => !Merchant.Follower && AreaUseScriptHost.Destroyed(_session, map, Merchant.Entity);
+
+    /// <summary>ARC-WORLD-5059 (ledger FG13, GT139; the original tests the shown object, the substitute container): whether the substitute container the window shows is destroyed: a script's destroy (the removal flag) or a break that destroyed or spilled it
+    /// (the recorded condition). A window with no substitute container has nothing to test. No allocation: two map-change reads.</summary>
+    public bool ContainerRemoved(int map) => Merchant.Container is { } container
+        && (AreaUseScriptHost.Destroyed(_session, map, container)
+            || _session.QueryObjectCondition(new SessionMapId(map), container, DamageableObjectKind.Container) == SessionObjectCondition.Destroyed);
+
+    /// <summary>ARC-WORLD-4184, ARC-WORLD-5059: the window closes when the merchant or the shown substitute container is removed (the viewer's per-frame test).</summary>
+    public bool ShownRemoved(int map) => MerchantRemoved(map) || ContainerRemoved(map);
 
     /// <summary>Whether the window opens: a hero that is alive (the original's open refuses only a dead or missing PC, 0x572370).</summary>
     public static bool HeroCanTrade(GameSessionOwner session) =>

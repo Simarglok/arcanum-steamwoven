@@ -211,7 +211,7 @@ A client is bit 0x1 without bit 0x2.
 | 12 | Unused: no code either way and no pusher | — | — |
 | 13 | Quantity picker | Enter: hide the moved item (item flag 0x10). Leave: show it, bar panel 0 | 0x5788C0, over an inventory mode |
 | 14 | Schematic | Leave: close it | 0x56D130 (T) |
-| 15 | Book or note | Leave: close it | 0x56BB20 |
+| 15 | Book or note | Leave: close it | 0x56BC00 pushes it and builds the window (0x56BCC0); 0x56BB20 only frees the window's handles |
 | 16 | Use item on a target | Leave: close the item target; put a held item back | 0x571AA0 |
 | 17 | Matchmaker (multiplayer) | Nothing | 0x569AF0 (inference from its error text) |
 | 18 | Follower order target | Leave: as mode 0 | 0x56B110 from the follower window 0x56A990 |
@@ -219,7 +219,7 @@ A client is bit 0x1 without bit 0x2.
 
 Window modes 4, 5, 7–11, 14, 15, 19 and 20 also restore the interface bar if F10 had hidden
 it, and hide it again on leave (the destination rules are
-[IB3](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623); the viewer follows them since ARC-UI-3623).
+[IB3](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623); the viewer follows them since ARC-UI-3623). Under barter, identify, repair and a reading both strips stay drawn in the original (windows cover only the view between them, [IB20](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623)); the viewer follows since ARC-UI-3344.
 
 Read again in the executable by ARC-DEV-110 (MIG16 S3), 1.0.7.4: only the leave cases of modes 1 and 2 ask for the second pop (0x551B17,
 0x551B3D; the repeat flag is tested at 0x551E52), so mode 16 pops once and an inventory below it stays open. The held-item put-back at the end of

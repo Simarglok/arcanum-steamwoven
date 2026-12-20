@@ -313,6 +313,7 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(victim);
         ArgumentNullException.ThrowIfNull(outcome);
         if (source is null) return new(null, null, GameSessionFailure.None);
+        // ARC-COMBAT-2874: the kill log (0x4F5330) follows the alignment step and precedes the loop, as on the attack paths.
         // ARC-SCRIPT-2859: the kill step's leader-killing loop follows the award (and runs without experience data, which only leaves the award out).
         bool LeaderKills() => outcome.Events.HasFlag(LifeEvents.Died) && !deathStopped && (source.IsHero || PcLeads(source.Entity!));
         if (_experience.Rules is null)
@@ -321,6 +322,7 @@ public sealed partial class GameSessionOwner
             if (LeaderKills())
             {
                 var failure = RunKillAlignment(victim);
+                if (failure == GameSessionFailure.None) failure = RecordKillLog(Levelled(victim));
                 if (failure != GameSessionFailure.None) return new(null, null, failure);
                 RunLeaderKilling(victim.Entity);
             }
@@ -344,6 +346,7 @@ public sealed partial class GameSessionOwner
             if (LeaderKills())
             {
                 var failure = RunKillAlignment(victim);
+                if (failure == GameSessionFailure.None) failure = RecordKillLog(Levelled(victim));
                 if (failure != GameSessionFailure.None) return new(hitAward, killAward, failure);
                 RunLeaderKilling(victim.Entity);
             }

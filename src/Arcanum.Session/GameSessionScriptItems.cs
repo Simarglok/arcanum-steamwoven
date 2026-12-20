@@ -246,7 +246,7 @@ public sealed partial class GameSessionOwner
         if (itemScripts is not null)
         {
             var dry = DryRunTransfer(from, to, item.Entity, itemScripts, insertCheck);
-            if (dry.Disposition == GameSessionDisposition.Rejected && dry.Failure is not (GameSessionFailure.BudgetExceeded or GameSessionFailure.InsertRefused))
+            if (dry.Disposition == GameSessionDisposition.Rejected && dry.Failure is not (GameSessionFailure.BudgetExceeded or GameSessionFailure.InsertRefused) && !(dry.Failure == GameSessionFailure.ItemNotDroppable && to is null))
                 return new(item, $"transfer item of {item.Entity}: its move cannot be applied ({dry.Failure})", dry.Failure);
         }
         return new(item, null);
@@ -359,7 +359,9 @@ public sealed partial class GameSessionOwner
         var plan = QueryNamedItemTransfer(from, to, name, scripts, insertCheck);
         if (plan.Item is not { } item) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (plan.Refusal is not null) return RejectItem(plan.Failure);
-        return MoveListedItem(expected, from, to, item.Entity, insertCheck, scripts);
+        var moved = MoveListedItem(expected, from, to, item.Entity, insertCheck, scripts);
+        // ARC-SCRIPT-3995 (CIM6): a refused move into the hero's list shows the message of its code (the hero as the new holder, 0x461CA0 → 0x4673F0).
+        return to is null && from is not null ? NoteHeroTransferRefusal(moved) : moved;
     }
 
     // The hero's item into a container's list (the move GiveItemToNpc makes into an NPC's), after the container checks the barter window's sale makes.

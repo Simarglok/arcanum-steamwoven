@@ -1,6 +1,7 @@
 using Arcanum.Data.Characters;
 using Arcanum.Data.Content;
 using Arcanum.Data.Messages;
+using Arcanum.Data.Objects;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Data.Tests.Characters;
@@ -78,6 +79,33 @@ public sealed class PremadeHeroRealDataTests
     }
 
     /// <summary>Prototypes from the loose <c>data/proto</c> folder; the rule tables through the content stack (ARC-DATA-011).</summary>
+    /// <summary>
+    /// ARC-SCRIPT-2989 (ledger TQ38): no installed PC prototype (type 15: the default one and the twelve pre-made heroes) stores a follower
+    /// (slot 241, the leader's follower array), so a new game or a PC rebuild never gives the PC a party. Counts only.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Installed_pc_prototypes_store_no_followers()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        const int FollowerSlot = 241;
+        var directory = Path.Combine(root, "data", "proto");
+        var lookup = PrototypeDirectoryFixture.Lookup(directory);
+        var pcs = 0;
+        var checkedNumbers = new HashSet<int>();
+        foreach (var path in Directory.EnumerateFiles(directory, "*.pro"))
+        {
+            if (!int.TryParse(Path.GetFileName(path).AsSpan(0, 6), out var number)) continue;
+            if (PrototypeRecords.Read(lookup, number, out var record) != PrototypeFileStatus.Found || record!.Type != PremadeHeroReader.PcType) continue;
+            pcs++;
+            checkedNumbers.Add(number);
+            Assert.IsTrue(!record.Fields.TryGetValue(FollowerSlot, out var value) || value.Elements.Count == 0, $"prototype {number} stores followers");
+        }
+        Assert.IsTrue(pcs >= 13, $"PC prototypes found: {pcs}");
+        // The default PC (16086) and the twelve pre-made heroes (basic 16067..16078, prototype +20) were each read and checked, not skipped.
+        for (var number = 16086; number <= 16098; number++) Assert.IsTrue(checkedNumbers.Contains(number), $"PC prototype {number} not checked");
+    }
+
     internal static PremadeHeroSources Sources(string root)
     {
         var discovery = ContentMountPlan.Discover(root);

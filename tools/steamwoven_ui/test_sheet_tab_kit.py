@@ -95,6 +95,33 @@ class SheetTabKitTests(unittest.TestCase):
         for k in (215, 235):
             self.assertAlmostEqual(target[str(k)], mean[k], delta=12.0, msg=str(k))
 
+    def test_the_seam_is_drawn_only_in_the_glare_sector_and_on_by_default(self) -> None:
+        self.assertEqual(0.0, stk.seam_depth(0.0))
+        self.assertEqual(0.0, stk.seam_depth(100.0))
+        self.assertEqual(0.0, stk.seam_depth(-62.0))
+        self.assertAlmostEqual(stk.SEAM_CORE, stk.seam_depth(-135.0), places=6)
+        self.assertEqual(0.0, stk.seam_depth(-75.0))
+        self.assertGreater(stk.seam_depth(-165.0), stk.SEAM_CORE)
+        self.assertLessEqual(stk.seam_depth(-165.0), stk.SEAM_DEPTH)
+        self.assertLess(stk.seam_depth(-90.0), stk.SEAM_CORE)
+        pre = synthetic()
+        target = {str(k): 140.0 - abs(k - 215) for k in range(186, 270)}
+        plain = stk.ring(pre, target, with_seam=False)
+        seamed = stk.ring(pre, target)
+        self.assertEqual(plain.data[3::4], seamed.data[3::4])
+        self.assertEqual(seamed.data, stk.ring(pre, target, with_seam=True).data)
+        self.assertNotEqual(plain.data, seamed.data)
+        mid = stk.seam(plain)
+        cx, cy = ring_retone.OPENING
+        probed = 0
+        for angle, radius, dark in ((-135.0, stk.SEAM_RADIUS, True), (-135.0, stk.SEAM_RADIUS + 3.0, False), (0.0, stk.SEAM_RADIUS, False)):
+            x = int(cx + radius * ring_retone.PER_UNIT * math.cos(math.radians(angle)))
+            y = int(cy + radius * ring_retone.PER_UNIT * math.sin(math.radians(angle)))
+            if 0 <= x < plain.w and 0 <= y < plain.h and plain.pixel(x, y)[3] > 0:
+                self.assertEqual(dark, mid.pixel(x, y)[:3] != plain.pixel(x, y)[:3] and sum(mid.pixel(x, y)[:3]) < sum(plain.pixel(x, y)[:3]))
+                probed += 1
+        self.assertGreater(probed, 0)
+
     def test_masters_of_the_three_tabs_are_measured(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -131,19 +158,19 @@ class PolarRetoneTests(unittest.TestCase):
 
     def test_the_pressed_rim_is_dimmed_to_the_goal_and_never_lightened(self) -> None:
         """ARC-UI-4404: a bright rim under a black overlay reads the goal after the dimming; where the goal is brighter nothing changes; the colour is kept."""
-        idle = plate(size=70)
-        over = pngio.Image.blank(70, 70)
+        idle = plate(size=138)
+        over = pngio.Image.blank(138, 138)
         for i in range(0, len(over.data), 4):
             over.data[i:i + 4] = bytes((0, 0, 0, 40))
-        rings, sectors = 4, stk.PRESSED_SECTORS
+        rings, sectors = int(round((stk.PRESSED_TO - stk.PRESSED_FROM) / stk.PRESSED_STEP)), stk.PRESSED_SECTORS
         goal = [[30.0] * rings for _ in range(sectors)]
         made = stk.pressed_rim(over, idle, goal)
-        composite = pngio.Image(70, 70, bytearray(idle.data), True)
+        composite = pngio.Image(138, 138, bytearray(idle.data), True)
         for i in range(0, len(composite.data), 4):
             a = made.data[i + 3] / 255.0
             composite.data[i:i + 3] = bytes(int(round(idle.data[i + k] * (1 - a))) for k in range(3))
-        own = stk.rim_table(composite, (35.0, 35.0), 70 / stk.TAB_UNITS)
-        self.assertTrue(all(own[s][k] <= 36.0 for s in range(sectors) for k in range(rings) if own[s][k] >= 0))
+        own = stk.rim_table(composite, (69.0, 69.0), 138 / stk.TAB_UNITS)
+        self.assertTrue(all(own[s][k] <= 40.0 for s in range(sectors) for k in range(rings) if own[s][k] >= 0))
         self.assertTrue(all(made.data[i + 3] >= over.data[i + 3] for i in range(0, len(made.data), 4)))
         self.assertTrue(all(made.data[i:i + 3] == over.data[i:i + 3] for i in range(0, len(made.data), 4)))
         bright = stk.pressed_rim(over, idle, [[500.0] * rings for _ in range(sectors)])
@@ -180,6 +207,43 @@ class RimAndSocketTests(unittest.TestCase):
         self.assertAlmostEqual(have[k][15], 60.0, delta=12.0)
         self.assertEqual(bytes(plate_image.data[3::4]), bytes(matched.data[3::4]))
 
+    def test_the_pressed_goal_follows_a_narrow_ridge_by_the_fine_bins(self) -> None:
+        """ARC-UI-4956: three synthetic pressed frames with a lit ridge 1 px wide at 17.5 units at the upper left; the table's fine bin at the ridge reads it, the bins beside it do not."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for folder in stk.FRAMES:
+                frame = pngio.Image.blank(39, 39)
+                for y in range(39):
+                    for x in range(39):
+                        dx, dy = x + 0.5 - stk.ORIGINAL_CENTRE[0], y + 0.5 - stk.ORIGINAL_CENTRE[1]
+                        value = 120 if abs(math.hypot(dx, dy) - 17.5) < 0.5 and abs(math.degrees(math.atan2(dy, dx)) + 135) < 20 else 20
+                        frame.data[(y * 39 + x) * 4:(y * 39 + x) * 4 + 4] = bytes((value, value, value, 255))
+                (Path(tmp) / folder).mkdir()
+                pngio.write(Path(tmp) / folder / f"f{stk.PRESSED_FRAME}.png", frame)
+            table = stk.original_pressed_table(Path(tmp))
+        upper_left = 3     # 15 degree sectors from the left: -135 degrees
+        ridge = int((17.5 - stk.PRESSED_FROM) / stk.PRESSED_STEP)
+        self.assertEqual(24, stk.PRESSED_SECTORS)
+        self.assertGreater(table[upper_left][ridge], 70.0)
+        self.assertLess(table[upper_left][ridge - 8], 40.0)
+        self.assertLess(table[upper_left + 9][ridge], 40.0)
+
+    def test_the_brass_top_arc_takes_the_targets_colour_and_the_white_is_left_to_its_own_blend(self) -> None:
+        """ARC-UI-4956: a bin of luma 111 (below ARC_FROM) with the table's blue at half the red is coloured; a dark bin is not."""
+        image = pngio.Image.blank(198, 192)
+        for y in range(192):
+            for x in range(198):
+                image.data[(y * 198 + x) * 4:(y * 198 + x) * 4 + 4] = bytes((130, 112, 90, 255))
+        brass = (140.0, 106.0, 57.0)
+        tables = [[[brass[c] if 21.0 < 18.0 + 0.25 * k < 23.0 else 20.0 for j in range(6)] for k in range(stk.POLAR_RINGS)] for c in range(3)]
+        made = stk.chroma(image, tables, 1.0)
+        k = int(round(22.0 * ring_retone.PER_UNIT))
+        x, y = int(ring_retone.OPENING[0] + k), int(ring_retone.OPENING[1])
+        r, g, b, _ = made.pixel(x, y)
+        self.assertLess(b, 75)
+        self.assertGreater(r, g)
+        far = int(ring_retone.OPENING[0]) + int(19.5 * ring_retone.PER_UNIT)
+        self.assertEqual(image.pixel(far, int(ring_retone.OPENING[1])), made.pixel(far, int(ring_retone.OPENING[1])))
+
     def test_a_plate_is_moved_so_that_its_visible_dome_stands_on_the_middle(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -213,6 +277,56 @@ class RimAndSocketTests(unittest.TestCase):
         self.assertLess(r, 240)
         self.assertEqual(image.pixel(197, 96), made.pixel(197, 96))
         self.assertEqual(image.pixel(int(ring_retone.OPENING[0]) + int(20.0 * ring_retone.PER_UNIT), int(ring_retone.OPENING[1])), made.pixel(int(ring_retone.OPENING[0]) + int(20.0 * ring_retone.PER_UNIT), int(ring_retone.OPENING[1])))
+
+
+def profile_luma(r: float, floor: float = 12.0) -> float:
+    """A synthetic ring profile by radius in units: a dark gap (10) at 19.5, the inner piece's peak (50) at 21.5, a dip (15) at 23, the outer piece's peak (33) at 24.5 and its fall to `floor` at 26.5 (the half rise stands at 20.5, the half fall at 25.5 for a floor of 13)."""
+    points = [(17.5, 40.0), (19.5, 10.0), (21.5, 50.0), (23.0, 15.0), (24.5, 33.0), (26.5, floor), (30.0, floor)]
+    for (r0, v0), (r1, v1) in zip(points, points[1:]):
+        if r0 <= r <= r1:
+            return v0 + (v1 - v0) * (r - r0) / (r1 - r0)
+    return points[-1][1]
+
+
+def synthetic_ring(k: float = 1.0) -> pngio.Image:
+    """The ring master's size times `k` (198 x 192 px, 3.6 px a unit at k = 1), the profile above as grey over its opening, opaque to 26 units and fading to 26.5; beyond it nothing."""
+    w, h = int(198 * k), int(192 * k)
+    image = pngio.Image.blank(w, h)
+    cx, cy = stk.RING_OPENING[0] * k, stk.RING_OPENING[1] * k
+    for y in range(h):
+        for x in range(w):
+            r = math.hypot(x + 0.5 - cx, y + 0.5 - cy) / (ring_retone.PER_UNIT * k)
+            alpha = 255 if r <= 26.0 else max(0, int(255 * (26.5 - r) / 0.5))
+            v = int(round(profile_luma(r) if alpha else 0))
+            image.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((v, v, v, alpha))
+    return image
+
+
+class RingWidthTests(unittest.TestCase):
+    """#5017: the visible ring width of the part over black, and the render reading that a light floor spoils."""
+
+    def test_edges_of_a_profile_on_a_dark_floor(self) -> None:
+        radii = [17.5 + 0.05 * k for k in range(200)]
+        inner, outer, peak = stk.ring_edges(radii, [profile_luma(r, 13.0) for r in radii])
+        self.assertAlmostEqual(inner, 20.5, delta=0.1)
+        self.assertAlmostEqual(outer, 25.5, delta=0.1)
+        self.assertAlmostEqual(peak, 50.0, delta=2.0)
+
+    def test_a_light_floor_moves_the_render_reading_but_not_the_layer(self) -> None:
+        radii = [17.5 + 0.05 * k for k in range(200)]
+        dark = stk.ring_edges(radii, [profile_luma(r, 13.0) for r in radii])
+        light = stk.ring_edges(radii, [max(profile_luma(r, 13.0), 30.0) for r in radii])   # wood behind the ring that is lighter than the outer piece's fall
+        self.assertGreater(abs(light[1] - dark[1]), 0.5)
+        # the part's own size differs from its drawn rect, so `scale` and the opening scaling are exercised
+        for k, rect, ppu in ((1.0, (198.0, 192.0), ring_retone.PER_UNIT), (2.0, (198.0, 192.0), ring_retone.PER_UNIT), (0.5, (198.0, 192.0), ring_retone.PER_UNIT), (2.0, (99.0, 96.0), ring_retone.PER_UNIT / 2)):
+            part = synthetic_ring(k)
+            inner, outer, width = stk.ring_width_over_black(part, rect, ppu)
+            self.assertAlmostEqual(inner, 20.5, delta=0.15, msg=str((k, rect)))
+            self.assertAlmostEqual(outer, 26.0, delta=0.2, msg=str((k, rect)))   # over black the fade of the alpha (26.0 to 26.5 units) takes the part below the floor of 12, so the half fall stands at 26.0
+            self.assertAlmostEqual(width, 5.5, delta=0.3, msg=str((k, rect)))
+
+    def test_opening_constants_match_the_composer(self) -> None:
+        self.assertEqual(stk.composer_opening(), stk.RING_OPENING)
 
 
 if __name__ == "__main__":

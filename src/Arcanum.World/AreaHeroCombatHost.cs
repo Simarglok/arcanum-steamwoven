@@ -1,3 +1,4 @@
+using Arcanum.Data.Traversal;
 using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
@@ -22,6 +23,8 @@ public interface IHeroCombatLive
     bool Active { get; }
     /// <summary>The hero's AREA grid, or null when the hero is not drawn on one.</summary>
     AreaGridSession? Grid { get; }
+    /// <summary>ARC-UI-1950: the map the hero's click walk plans over (its occupants and terrain), for the hover preview's path request; null without one (the preview counts straight-line steps).</summary>
+    AreaRouteSource? HoverRouteSource(AreaGridSession grid) => null;
     /// <summary>A combat host reads the critters' values.</summary>
     bool HasCombat { get; }
     /// <summary>The shown map's runtime number.</summary>
@@ -153,23 +156,59 @@ public sealed class AreaHeroCombatHost
         if (!InRound || _live.Session is not { } session || session.QueryCombatRound() is not { Actor.IsHero: true } round || _live.Grid is not { } grid) return;
         NoteSubturn(round);
         var distance = 0L;
+        CellCoord? goal = null;
         // A walk goes to the picked cell, even when the pointer is over an object that offers no action of its own.
         if (action != AreaHoverAction.Walk && target is { WorldX: not null, WorldY: not null } row)
         {
             var there = AreaLiveCell.Of(row, _live.CompanionGroup, _live.BuiltAi);
             var actor = grid.Chart.ToWorld(grid.State.CommittedCell);
             distance = Math.Max(Math.Abs(there.X - (long)actor.X), Math.Abs(there.Y - (long)actor.Y));
+            goal = grid.Chart.ToChart(new AreaStepCell(there.X, there.Y));
         }
         else if (action == AreaHoverAction.Walk && pointed is { } cell)
         {
             var from = grid.State.CommittedCell;
             distance = Math.Max(Math.Abs((long)cell.X - from.X), Math.Abs((long)cell.Y - from.Y));
+            goal = cell;
         }
         var hero = session.QueryHeroAttack() is { Supported: true } attack ? attack : null;
+        var steps = goal is { } to ? HoverPathSteps(action, session.Version, grid, to, distance, hero?.Range ?? 0) : null;
         var cost = AreaActionPointPreview.Cost(action, (int)Math.Min(distance, TurnBasedRules.MaxPathSteps),
-            hero is null ? 0 : TurnBasedRules.AttackCost(hero.WeaponSpeed), hero?.Range ?? 0, alwaysRun);
+            hero is null ? 0 : TurnBasedRules.AttackCost(hero.WeaponSpeed), hero?.Range ?? 0, alwaysRun, steps);
         if (cost is { } value) StorePendingCost(round, value);
     }
+
+    // ARC-UI-1950 (VC51-VC54, VC63): the path request the original's preview asks (0x41F3C0 through 0x4B7BA0) over the hero's own map: option 0 to the
+    // tile for a walk and a pick-up, option 1 (the goal's gate skipped, one step short of it) for a use and an attack; at most 8 steps, 0 for a failed
+    // path. Asked only when the action adds a move and the answer is not kept: the answer lasts for one state of the session (a step, a door or a
+    // moved critter revises it) and one pair of cells, so a pointer resting on a cell, or sliding over the same cell, searches once.
+    private int? HoverPathSteps(AreaHoverAction action, GameSessionVersion version, AreaGridSession grid, CellCoord goal, long distance, int weaponRange)
+    {
+        bool approach;
+        switch (action)
+        {
+            case AreaHoverAction.Walk or AreaHoverAction.PickUp or AreaHoverAction.WalkToPickUp: approach = false; break;
+            case AreaHoverAction.Use or AreaHoverAction.WalkToUse or AreaHoverAction.Loot or AreaHoverAction.WalkToLoot: approach = true; break;
+            // A ranged weapon adds no move, a melee blow only beyond one cell (0x4B78D0).
+            case AreaHoverAction.Attack or AreaHoverAction.WalkToAttack when weaponRange <= 1 && distance > 1: approach = true; break;
+            default: return null;
+        }
+        // On the target's cell (or the walk's own): the request answers 0 without a search.
+        if (distance == 0) return 0;
+        if (_live.HoverRouteSource(grid) is not { } source) return null;
+        var from = grid.State.CommittedCell;
+        if (_hoverPathsVersion != version || _hoverPaths.Count >= HoverPathCacheLimit) { _hoverPaths.Clear(); _hoverPathsVersion = version; }
+        var key = new HoverPathKey(from, goal, approach);
+        if (_hoverPaths.TryGetValue(key, out var kept)) return kept;
+        var steps = AreaActionPointPreview.PathSteps(source, from, goal, approach);
+        _hoverPaths[key] = steps;
+        return steps;
+    }
+
+    private const int HoverPathCacheLimit = 64;
+    private readonly record struct HoverPathKey(CellCoord From, CellCoord To, bool Approach);
+    private readonly Dictionary<HoverPathKey, int> _hoverPaths = [];
+    private GameSessionVersion? _hoverPathsVersion;
 
     // ---- the turn-based round ----
 
@@ -299,16 +338,24 @@ public sealed class AreaHeroCombatHost
     /// The PC's step charge (<see cref="AreaGridSession.StepCharge"/>): free outside a round; in one, the step's action points (walk 2,
     /// run 1) through the session; a refused charge, another participant's subturn or an inactive hero refuses the step.
     /// </summary>
-    public string? StepCharge(AdmissionKey key, MovementGait gait)
+    public string? StepCharge(AdmissionKey key, MovementGait gait) => StepChargeAt(key.From, key.To, gait);
+
+    /// <summary>
+    /// ARC-WORLD-4965 (goal 5 node 5, ledger RW1): a retargeted walk's replan charge, the cost of one step at the cell the hero stands on, paid the way a step's own charge is
+    /// (<see cref="StepChargeAt"/>); false when a round refuses it (the run is over, the unpaid flag is set).
+    /// </summary>
+    public bool ChargeReplanStep(CellCoord at, bool running) => StepChargeAt(at, at, running ? MovementGait.Run : MovementGait.Walk) is null;
+
+    private string? StepChargeAt(CellCoord from, CellCoord to, MovementGait gait)
     {
         if (!InRound || !_live.HasCombat || _live.Grid is null) return null;
         var session = _live.Session!;
         // The charge asks inside an advance, before the advance's end writes the location; a step that follows another in one advance starts from the cell
         // the first one entered, so the location is written for the step's own start cell (the original charges when the step starts, 0x430FC0).
-        _live.WriteHeroLocation(key.From);
+        _live.WriteHeroLocation(from);
         var cost = AreaTurnBased.StepCost(gait, session.QueryHeroLife()?.Status.Fatigue ?? 0);
         var charge = Charge(session, "step", cost);
-        _live.Log($"ARC-COMBAT-020 step-charge cost={cost} charge={charge} ap={session.QueryCombatRound()?.ActionPoints} {key.From.X},{key.From.Y}->{key.To.X},{key.To.Y}");
+        _live.Log($"ARC-COMBAT-020 step-charge cost={cost} charge={charge} ap={session.QueryCombatRound()?.ActionPoints} {from.X},{from.Y}->{to.X},{to.Y}");
         if (AreaTurnBased.Proceeds(charge)) { _live.Refresh(); return null; }
         _live.TurnBasedNotice("step refused: " + AreaTurnBased.Refusal(charge));
         StepUnpaid = true; // ARC-WORLD-3899: an unpaid step ends the hero's run; its approach does not plan again

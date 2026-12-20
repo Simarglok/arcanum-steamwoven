@@ -312,6 +312,58 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(0, session.QueryShotsInFlight().Count);
     }
 
+    // ARC-COMBAT-4970 (ledger BP3): a critical miss strikes the attacker, so the critter that stops the line of fire gets no immediate pass; an ordinary hit or miss through it still does.
+    [TestMethod]
+    public void A_critical_miss_through_a_blocker_gives_the_blocker_no_pass()
+    {
+        var (_, host, npc, _) = Open(null, bystander: true);
+        var (critical, passes, selfPasses) = (0, 0, 0);
+        for (var attempt = 0; attempt < 800 && (critical < 2 || passes == 0); attempt++)
+        {
+            var before = host.TraceOf(Entity(3))?.Struck;
+            host.Hit(npc, AiSchedulerRules.Pc);
+            var result = host.DrainNotices().LastOrDefault(n => n.Kind == AreaAiNoticeKind.Hit)?.Result;
+            var outcome = result?.Resolution?.Outcome;
+            if (outcome == AttackOutcome.CriticalMiss) { critical++; if (AreaAiHost.SelfHitReached(result)) { selfPasses++; Assert.IsNotNull(host.TraceOf(npc)?.Struck, "the self-hit reached the shooter's own pass"); } Assert.AreEqual(before, host.TraceOf(Entity(3))?.Struck, "a critical miss struck the shooter: the blocker got no pass"); }
+            else if (outcome is not null && host.TraceOf(Entity(3))?.Struck is not null) passes++;
+        }
+        Assert.IsTrue(critical > 0, "some roll turned on the shooter: " + host.TraceOf(npc)?.Hit);
+        Assert.IsTrue(passes > 0, "an ordinary hit or miss through the blocker still passes to it");
+    }
+
+    // ARC-COMBAT-4970 (F1 of the review): the pass a critical miss owes the shooter, asked while its goal step is running (from the launch callback of the real step, AttemptAttack node 2 inside StepGoal), is deferred to the
+    // step's end, runs once however often it is asked, and leaves the slot empty. The result is synthetic: the session's ranged critical miss has no damage step (ARC-COMBAT-2979), a melee one is not reachable in this fixture.
+    [TestMethod]
+    public void A_pass_owed_to_the_shooter_inside_its_goal_step_waits_for_the_steps_end_and_runs_once()
+    {
+        AreaAiHost? host = null;
+        string npcId = "";
+        var asked = 0;
+        var (inside, slotInside) = (-1, (string?)null);
+        var self = new AttackDamage(DamageRecipient.Attacker, DamageByType.Zero, DamageByType.Zero, 0, 0, 0, default, false, CriticalHitEffects.None, CriticalMissEffects.None, false, DamagePrevention.None);
+        var resolution = new AttackResolution(AttackRefusal.None, AttackOutcome.CriticalMiss, AttackMissCause.None, HitLocation.Torso, false, false, null, null, null, FateUse.None, true, self, []);
+        var critical = new SessionAttackResult(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, default!);
+        var scene = Open((who, _, _, _, _) =>
+        {
+            if (asked++ > 0) return true;
+            var before = host!.PassesRun;
+            host.PassAfterHit(who, AiSchedulerRules.Pc, critical);
+            host.PassAfterHit(who, AiSchedulerRules.Pc, critical); // a second attack of the same tick does not double it
+            (inside, slotInside) = (host.PassesRun - before, host.PendingSelfPass);
+            return true;
+        });
+        (host, npcId) = (scene.Host, scene.Npc);
+        for (var attempt = 0; attempt < 60 && asked == 0; attempt++) { host.PerformAttack(npcId, AiSchedulerRules.Pc); Run(host, npcId); }
+        Assert.IsTrue(asked > 0, host.TraceOf(npcId)?.Hit);
+        Assert.AreEqual((0, npcId), (inside, slotInside), "inside the step the pass waits in the slot and none ran");
+        Assert.IsNull(host.PendingSelfPass, "the slot is empty after the step");
+        Assert.AreEqual(1, host.PassesRun, "the pass ran once, after the step, though it was asked twice");
+        // Outside any step the same ask runs at once and leaves no slot.
+        host.PassAfterHit(npcId, AiSchedulerRules.Pc, critical);
+        Assert.IsNull(host.PendingSelfPass);
+        Assert.AreEqual(2, host.PassesRun);
+    }
+
     [TestMethod]
     public void A_critter_in_the_line_of_fire_is_struck_instead_of_the_target()
     {
@@ -573,6 +625,18 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(AttackRefusal.OutOfAmmunition, notice.Result!.Resolution!.Refusal);
     }
 
+    // ARC-COMBAT-2710: a refused ordinary attack gives exactly one AmmunitionRefused notice (the viewer's out-of-ammunition sound), after the hit's own notice; a served one gives none.
+    [TestMethod]
+    public void A_refused_ordinary_attack_notices_the_ammunition_refusal_once()
+    {
+        var (session, host, npc, _) = Open(null);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition);
+        host.Hit(npc, AiSchedulerRules.Pc);
+        var notices = host.DrainNotices();
+        Assert.AreEqual(1, notices.Count(n => n.Kind == AreaAiNoticeKind.AmmunitionRefused));
+        Assert.AreEqual(npc, notices.Single(n => n.Kind == AreaAiNoticeKind.AmmunitionRefused).Npc);
+    }
+
     [TestMethod]
     public void An_npc_without_a_pc_leader_is_never_marked_as_needing_ammunition()
     {
@@ -628,6 +692,35 @@ public sealed class AreaAiShotTests
         Assert.AreEqual((0, 0), host.ShownWeapon(npc), "none out of combat mode");
         Assert.AreEqual(GameSessionDisposition.Changed, session.SetCombatMode(session.Version, SessionCombatant.Critter(npc), true, new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } }).Disposition);
         Assert.AreEqual((weapon, 0), host.ShownWeapon(npc));
+    }
+
+    // ARC-WORLD-4179 (AC2): the gate's re-wield (CHECK_WIELD and CHECK_WEAPON both call ReWield; the gate's own steps and the flag clearing are the scheduler's, SchedulerRulesTests) of a companion whose
+    // list is on its home map's seed, outside the shown window, finds its wielder: no refusal line, and the empty bow goes to the pack as it does in the shown window.
+    [TestMethod]
+    public void The_gates_rewield_of_a_follower_outside_the_shown_window_is_not_refused()
+    {
+        var (session, host, npc, bow) = Open(null, npcHome2: true);
+        var lines = new List<string>();
+        host.Log = lines.Add;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition);
+        host.ReWield(npc, allSlots: true);
+        host.ReWield(npc, allSlots: false);
+        Assert.AreEqual(0, lines.Count, string.Join("; ", lines));
+        Assert.IsTrue(host.TraceOf(npc)!.Item!.StartsWith("rewield weapon ", StringComparison.Ordinal), host.TraceOf(npc)?.Item);
+        Assert.IsNotNull(session.QueryNpcWorn(npc), "the follower was dressed from its home map's list");
+    }
+
+    // ARC-WORLD-4179 (AC1): a refused re-wield (no wielder for the NPC) prints one line with the NPC and the failure.
+    [TestMethod]
+    public void A_refused_rewield_prints_one_line_with_the_npc_and_the_failure()
+    {
+        var (_, host, _, _) = Open(null);
+        var lines = new List<string>();
+        host.Log = lines.Add;
+        host.ReWield(Entity(9), allSlots: true);
+        var line = lines.Single();
+        StringAssert.Contains(line, Entity(9));
+        StringAssert.Contains(line, "failure=");
     }
 
     [TestMethod]

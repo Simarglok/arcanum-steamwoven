@@ -75,6 +75,8 @@ public interface IHeroLive
     bool SpellGoal { get; }
     /// <summary>The last step given was refused by the round's action points.</summary>
     bool StepUnpaid { get; set; }
+    /// <summary>ARC-WORLD-4965: the replan charge of a retargeted walk (<see cref="AreaHeroCombatHost.ChargeReplanStep"/>); true outside a round and for a live without one.</summary>
+    bool ChargeReplanStep(CellCoord at, bool running) => true;
     /// <summary>The click's settings (always run, num lock, auto attack).</summary>
     HeroInputOptions Options();
     /// <summary>One line of the run's log (the viewer prints it).</summary>
@@ -122,6 +124,7 @@ public interface IHeroPorts
     AiHeroTarget? ObjectTarget(string target) => null;
     CellCoord? ApproachTile(string target, int range) => null;
     void OpenDialog(string target) { }
+    bool ChargeUse(string target) => true;
     void UseObject(string target) { }
     void PickUpObject(string target) { }
     IAiDoorWorld? Doors => null;
@@ -316,6 +319,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     // A movement gate that refuses leaves the walk under way alone; otherwise the route the hero followed (an approach of its own, a far goal) gives way as for any other action, and the table interrupts the runs.
     private bool Begin(string route, Func<AreaHeroRunsHost, bool> start, bool gate = true, bool farGoal = true)
     {
+        // ARC-COMBAT-2560: a gate refusal never reads a refused interrupt left by an earlier start.
+        if (Runs is { } earlier) earlier.LastStartInterruptRefused = false;
         if (Runs is not { } host || gate && !host.MayTalk) return false;
         if (route.Length > 0) _live.StopRoute(route);
         if (farGoal) _live.FarGoal = null;
@@ -350,6 +355,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null) => Runs?.StartContext(goal, target, item) ?? default;
     public bool QueueGoal(HeroClickGoal goal, string target) => Runs?.QueueGoal(goal, target) == true;
     public void ApplyClickFlags(bool shift, bool nearOccupied) => Runs?.ApplyClickFlags(shift, nearOccupied);
+
+    public bool StartInterruptRefused => Runs?.LastStartInterruptRefused ?? false;
 
     public bool SetWalkTarget(CellCoord tile, bool run, bool held)
     {
@@ -503,6 +510,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool StepUnpaid => _live.StepUnpaid;
 
+    public bool ChargeReplanStep(CellCoord at, bool running) => _live.ChargeReplanStep(at, running);
+
     // A far goal beyond the planner's reach: the route follower (its corridor) walks the whole goal, as before the table walked the hero.
     public bool FollowRoute(CellCoord destination)
     {
@@ -530,6 +539,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public AiHeroTarget? ObjectTarget(string target) => Ports.ObjectTarget(target);
     public CellCoord? ApproachTile(string target, int range) => Ports.ApproachTile(target, range);
     public void OpenDialog(string target) => Ports.OpenDialog(target);
+    public bool ChargeUse(string target) => Ports.ChargeUse(target);
     public void UseObject(string target) => Ports.UseObject(target);
     public void PickUpObject(string target) => Ports.PickUpObject(target);
     public IAiDoorWorld? Doors => Ports.Doors;

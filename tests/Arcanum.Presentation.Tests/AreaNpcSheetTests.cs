@@ -55,6 +55,21 @@ public sealed class AreaNpcSheetTests
         Assert.IsNull(view.ToNextLevel, "no experience table in this session");
     }
 
+    /// <summary>ARC-WORLD-5002 (AQ3, AQ5): the aptitude line adds the adjustment of the sector the NPC stands in (the viewer's answer), as the stat getter does.</summary>
+    [TestMethod]
+    public void The_aptitude_line_adds_the_adjustment_of_the_sector_the_npc_stands_in()
+    {
+        using var session = Session();
+        var plain = Build(session, Npc());
+        var plainNet = plain.View.MagickAptitude - plain.View.TechAptitude;
+        session.NpcSectorAptitude = entity => entity == "virgil" ? 15 : 0;
+        var here = Build(session, Npc());
+        Assert.AreEqual(plainNet + 15, here.View.MagickAptitude - here.View.TechAptitude);
+        session.NpcSectorAptitude = _ => -9;
+        var there = Build(session, Npc());
+        Assert.AreEqual(plainNet - 9, there.View.MagickAptitude - there.View.TechAptitude);
+    }
+
     /// <summary>ARC-UI-1742 (ledger ALP7): the NPC sheet names the NPC's own scheme (the stored field's, 62 here); a scheme the session saved for it wins.</summary>
     [TestMethod]
     public void The_sheet_carries_the_npcs_own_scheme_and_the_sessions_saved_one_wins()

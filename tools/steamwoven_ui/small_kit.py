@@ -527,23 +527,39 @@ INK_MOVE_LOSS = 0.02    # the share of the ink a shift may push past the canvas 
 # c its right edge x, step the y of the apex stem's foot, bar the y of the head's bar, drop the diagonal x - y of the head's upper right edge, up the x + y of its upper left edge, down the y - x of its lower left edge,
 # foot the y of the ribbon's lower corners, notch how far the foot's notch rises above them (2.6, a little less than the ribbon's half width: the original's V is flatter than 45 degrees, measured at 8x in the game).
 INK_PATH_WIDTH = 1.0
-INK_PATH = {"schm_larrow": {"a": 7.206, "b": 11.445, "c": 17.3, "step": 5.115, "bar": 10.883, "drop": 4.675, "up": 8.343, "down": 7.029, "foot": 20.5, "notch": 2.6}}
+INK_PATH = {"schm_larrow": {"a": 7.206, "b": 11.445, "c": 17.3, "step": 5.115, "bar": 10.883, "drop": 4.675, "up": 8.343, "down": 7.029, "foot": 20.5, "notch": 2.6},
+            "schm_rarrow": {"a": 7.406, "b": 11.445, "c": 17.45, "step": 4.915, "bar": 10.808, "drop": 4.675, "up": 8.543, "down": 6.804, "foot": 20.4, "notch": 2.6}}
+# ARC-UI-4993: the right arrow is the left one's mirror image (x -> the box width - x, the same keys), its values fitted on the original's right frames by the same blurred ink correlation with the footprint kept inside the box (in the unmirrored frame the ribbon's right edge c is at most 17.5).
+INK_PATH_MIRROR = ("schm_rarrow",)
 INK_PATH_SUPER = 4      # samples per master px side for the stroke's coverage
-INK_SHIFT = {"schm_larrow": {"idle": (0.16, 0.15), "hot": (0.11, 0.06)}, "schm_rarrow": {"idle": (0.524, 0.108), "hot": (0.484, 0.139)}}
+# ARC-UI-4993: the right arrow is drawn by the same rule (its mirror image, INK_PATH_MIRROR) and the shifts of both arrows are refitted in the game with the correlation's parabolic vertex (a quadratic fit of the correlation within 0.4 unit of its peak, kit capture minus the original art drawn in the same capture): the idle
+# correlation of the faint rest ink is flat-topped (the peak's top varies by 0.004 over 0.3 unit), so its argmax jumps by 0.15 unit between neighbouring shifts, while the vertex follows a shift of the kit part by 0.04 unit to within 0.01 at all three sizes. Left idle y is a balance: 1920 x 1080 and 1024 x 768 draw the same baked step (x1-2) and read 0.1 apart.
+# ARC-UI-5021: the left arrow's idle y 0.195 -> 0.090 (kit minus original by idle_centre.py --frames, the stable gradient fit of ARC-UI-5008: y +0.111 / +0.103 / +0.126 -> +0.012 / -0.003 / +0.008 at 2560 x 1440, 1920 x 1080, 1024 x 768; x and the other states and the right arrow unchanged).
+# The reading depends on the fit weights (the original's idle ink has an inner hatch the kit lacks): at the defaults (reach 1.2, blur 0.7) it is within 0.05 at every size; with a wider blur (1.4) the kit still reads 0.10 to 0.25 low. The left idle x at 1024 (+0.115) is a size-wide
+# offset shared by both arrows in every state there (+0.05 to +0.11, 1920 x 1080 shares the baked step), not an idle-shift error.
+# ARC-UI-5042 (owner decision 2026-12-20: "A (now) looks better"): the idle ink stays the one stroked outline; a redrawn idle with the original's hatch (pack frame ink, B tone of the original, C tone x1.35) was built and measured on game renders at three sizes and not installed.
+# Documented limit (AC1): the left idle y spread over the fit weights (reach 0.6..1.2, blur 0.7..1.4) is -0.00 .. +0.21 (2560), -0.02 .. +0.24 (1920), +0.02 .. +0.27 (1024) for this drawing, because the original's hatch is read by the gradient fit with a deficit (a planted 0.20 shift reads back at 0.4..0.9 of itself;
+# `idle_centre.py --frames DIR --planted`, method limit 0.055 / 0.06 / 0.09 unit); the defaults read within 0.03. Hatched variants narrowed the spread to 0.01..0.10 but only 2560 stayed within 0.05 at every weight (right arrow idle y up to 0.17 at 1024). Stroke weight against the original (2560 left, original / this drawing): mass per length 80 / 80,
+# peak ink 103 / 72, equivalent width 0.78 / 1.11 unit (this drawing is about 40 % wider and 30 % paler at the peak; the hatched C came within 0.87..1.10 of the original in peak, 0.93..1.11 in width and 0.93..1.08 in mass).
+INK_SHIFT = {"schm_larrow": {"idle": (0.15, 0.09), "hot": (0.11, 0.04)}, "schm_rarrow": {"idle": (0.037, 0.013), "hot": (-0.019, 0.054)}}
 
 
-def path_vertices(q: dict) -> tuple[list[tuple[float, float]], tuple[tuple[float, float], tuple[float, float]]]:
+def path_vertices(q: dict, mirror_width: float | None = None) -> tuple[list[tuple[float, float]], tuple[tuple[float, float], tuple[float, float]]]:
     """The closed outline of the left arrow (apex, down its stem, the step, the head's upper right edge, the ribbon's right edge, the ribbon's notched foot, its left edge, the head's bar and lower left edge, the tip) and the
-    bar's right half, from the `INK_PATH` values."""
+    bar's right half, from the `INK_PATH` values (mirrored in the box's width when `mirror_width` is given, the right arrow)."""
     a, b, c, y1, yb, d = q["a"], q["b"], q["c"], q["step"], q["bar"], q["drop"]
     up, down, foot = q["up"], q["down"], q["foot"]
     outline = [(a, up - a), (a, y1), (y1 + d, y1), (c, c - d), (c, foot), ((b + c) / 2, foot - q["notch"]), (b, foot), (b, yb), (a, yb), (a, a + down), ((up - down) / 2, (up + down) / 2)]
-    return outline, ((b, yb), (yb + d, yb))
+    bar = ((b, yb), (yb + d, yb))
+    if mirror_width is not None:
+        outline = [(mirror_width - x, y) for x, y in outline]
+        bar = tuple((mirror_width - x, y) for x, y in bar)
+    return outline, bar
 
 
-def path_alpha(q: dict, units: tuple[int, int], master: tuple[int, int], colour: tuple[int, int, int], width: float = INK_PATH_WIDTH) -> Image:
+def path_alpha(q: dict, units: tuple[int, int], master: tuple[int, int], colour: tuple[int, int, int], width: float = INK_PATH_WIDTH, mirror: bool = False) -> Image:
     """The stroked `INK_PATH` outline as a layer of one colour: each master px takes the share of its samples within half the width of the path (round joins and ends)."""
-    outline, bar = path_vertices(q)
+    outline, bar = path_vertices(q, units[0] if mirror else None)
     segments = [(outline[i], outline[(i + 1) % len(outline)]) for i in range(len(outline))] + [bar]
     kx, ky = master[0] / units[0], master[1] / units[1]
     n = INK_PATH_SUPER
@@ -847,7 +863,7 @@ def ink_parts(frames: Path, sheet: Image, b: Small, trim: tuple | None, rest: tu
     for state in b.frames:
         colour = rest if state == "idle" else INK_HOT
         shift = (shifts or INK_SHIFT)[b.name]["idle" if state == "idle" else "hot"]
-        shape = path_alpha(INK_PATH[b.name], b.units, b.master, colour) if b.name in INK_PATH else placed(ink_alpha(cell, colour), box, b.units, b.master)
+        shape = path_alpha(INK_PATH[b.name], b.units, b.master, colour, mirror=b.name in INK_PATH_MIRROR) if b.name in INK_PATH else placed(ink_alpha(cell, colour), box, b.units, b.master)
         ink = moved(shape, *(shift[k] * b.master[k] / b.units[k] for k in (0, 1)), colour, INK_MOVE_LOSS)
         parts[f"plate.{b.name}" if state == "idle" else f"plate.{b.name}_{state}"] = ink if state == "idle" else grown(ink, INK_HOT_GROW, INK_HOT_GAIN, colour)
     parts[f"glyph.{b.name}"] = Image.blank(*b.master)

@@ -14,6 +14,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --apply` (it keeps an Orca workspace)
 sys.path.insert(0, str(ROOT))
 from tools.local_dev import clean, config, daily, launch, log_watchdog, main_smoke, manifests, memory_state, menubar, package, qa, run_queue, smoke, start_check, tidy  # noqa: E402
 

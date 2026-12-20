@@ -106,7 +106,7 @@ public sealed class SessionCritterCombat
     public bool Monstrous { get; }
     public int Level { get; }
 
-    /// <summary>ARC-UI-097: what the PC's kill and injury log reads of this NPC (description numbers, stored alignment, aptitude).</summary>
+    /// <summary>ARC-UI-097: what the PC's kill and injury log reads of this NPC (description numbers, stored alignment; the aptitude is read through the stat getter at the kill, ARC-WORLD-5056).</summary>
     public SessionKillFacts KillFacts { get; }
 
     /// <summary>The same NPC defending with the dodge and backstab of the sheet the session levelled it to (ARC-SKILLS-002, a
@@ -114,7 +114,7 @@ public sealed class SessionCritterCombat
     /// reads it) and that sheet's level; its other values stay the map data's.</summary>
     internal SessionCritterCombat WithSheet(AdvancementSheet sheet) => new(Entity, _stats, _worn, sheet.BasicSkills, sheet.TechSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, sheet.Level,
-        _natural, KillFacts, SessionSkills.Of(sheet, AdvancementModifiers.None), StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift };
+        _natural, KillFacts, SessionSkills.Of(sheet, AdvancementModifiers.None), StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
 
     /// <summary>
     /// ARC-DEV-358 (MA-1): the body spell its unarmed attacks add damage for, read from the spell flags it holds (<see cref="GameSessionOwner.UnarmedBodyOf"/>): Body of Earth, Fire or Water,
@@ -134,22 +134,89 @@ public sealed class SessionCritterCombat
     /// </summary>
     internal int SpeedShift { get; init; }
 
+    /// <summary>
+    /// ARC-WORLD-3975 (AQ3, AQ5): the aptitude adjustment of the sector the NPC stands in, which the stat getter adds to its aptitude (kept within the owner's bound ±100 by <see cref="StatContext"/>);
+    /// the session sets it where it hands the NPC out under its effects (<see cref="GameSessionOwner.WithNpcEffects"/>, from <see cref="GameSessionOwner.NpcSectorAptitude"/>).
+    /// </summary>
+    internal int SectorAptitude { get; init; }
+
+    /// <summary>ARC-MAGIC-1323: the stored critter flags the monstrous test reads (0x2000800C: undead, animal, monster, mechanical; 0x45F730), for the session to lay its written critter flags over (<see cref="WithWrittenMonstrousBits"/>).</summary>
+    internal uint MonstrousBits { get; init; }
+
+    /// <summary>
+    /// ARC-MAGIC-1323 (VC24, VC26): the same NPC as the critter flags the session holds now (the written flags over the data's) make it: the undead trait (flag 0x4: never unconscious, poison and heal
+    /// refusals, the undead hit effects) and the monstrous test (any of 0x2000800C) are read from <paramref name="layered"/>, the layered <see cref="MonstrousBits"/>, not from the flags the life row was built with.
+    /// ARC-MAGIC-5047: when the test flips, the normal resistance (no effects laid yet) is rebuilt from its base under the new clamp, and the effect-list rule reads <see cref="LifeFacts.NormalResistanceUnclamped"/> afresh.
+    /// </summary>
+    internal SessionCritterCombat WithWrittenMonstrousBits(uint layered)
+    {
+        layered &= MonstrousMask;
+        var undead = (layered & Undead) != 0;
+        var monstrous = layered != 0;
+        if (undead == Facts.Traits.HasFlag(LifeTraits.Undead) && monstrous == Monstrous) return this;
+        var traits = undead ? Facts.Traits | LifeTraits.Undead : Facts.Traits & ~LifeTraits.Undead;
+        return new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
+            _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts with { Traits = traits, NormalResistanceUnclamped = monstrous, MonstrousBits = layered, NormalResistance = Facts.NormalResistanceBase is { } baseResistance ? CombatantRules.NormalResistance(baseResistance, monstrous, []) : Facts.NormalResistance }, Loaded, Experience, monstrous, Level,
+            _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = layered };
+    }
+
+    private const uint MonstrousMask = Undead | Animal | Monster | Mechanical;
+
+    /// <summary>
+    /// ARC-WORLD-3975, ARC-WORLD-5002 (AQ3, AQ5): the same NPC with the aptitude adjustment of the sector it stands in. The build fixes the worn equipment's resistances
+    /// with adjustment 0 (<see cref="From"/>); the original's stat getter reads the aptitude at every use, so a changed adjustment works both out again from the NPC's stored stats (its aptitude
+    /// without the effect list, the equipment's resistance sum under it, the normal resistance clamped as the build clamps it). The result is kept on the build it came from, and the numbers per
+    /// worn set, stats and adjustment, so a host that asks for the same sector again (every AI tick) does no stat query and no equipment evaluation, and no allocation for the same build object (a levelled copy, <see cref="WithSheet"/>, still allocates one variant per call). Call it before
+    /// <see cref="WithEffects"/> and <see cref="WithWrittenMonstrousBits"/>: the build's own monstrous test then gives the clamp in every sector.
+    /// </summary>
+    internal SessionCritterCombat WithSectorAptitude(int adjustment)
+    {
+        if (adjustment == SectorAptitude) return this;
+        if (_sectorVariant is { } kept && kept.Adjustment == adjustment) return kept.Npc;
+        var values = SectorValues(adjustment);
+        var facts = Facts with { NormalResistance = values.Normal, NormalResistanceBase = values.NormalBase };
+        var made = new SessionCritterCombat(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
+            _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, facts, Loaded, Experience, Monstrous, Level,
+            _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = adjustment, MonstrousBits = MonstrousBits };
+        _sectorVariant = (adjustment, made);
+        return made;
+    }
+
+    private (int Adjustment, SessionCritterCombat Npc)? _sectorVariant;
+
+    // The numbers a sector adjustment changes, kept per worn set (shared by every copy of a build) for the stats and monstrous test they were worked out from.
+    private sealed record SectorNumbers(CharacterStatsOwner Stats, int Adjustment, bool Monstrous, int Aptitude, int Normal, int NormalBase);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyDictionary<EquipmentSlot, EquipmentItem>, SectorNumbers> SectorNumbersByWorn = new();
+
+    private SectorNumbers SectorValues(int adjustment)
+    {
+        if (SectorNumbersByWorn.TryGetValue(_worn, out var kept) && ReferenceEquals(kept.Stats, _stats) && kept.Adjustment == adjustment && kept.Monstrous == Monstrous) return kept;
+        var snapshot = _stats.Query(new(Math.Clamp(adjustment, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment))).Snapshot!;
+        var aptitude = snapshot.GetEffective(CharacterStat.MagickTechAptitude);
+        var equipment = EquipmentRules.Evaluate(_worn, Math.Clamp(aptitude, EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude), SkillTraining.None);
+        var resistances = CombatantRules.Resistances(_storedResistances, equipment.Resistances, snapshot.GetEffective(CharacterStat.Constitution), Monstrous);
+        var made = new SectorNumbers(_stats, adjustment, Monstrous, aptitude, resistances.Normal, _storedResistances.Normal + equipment.Resistances.Normal);
+        SectorNumbersByWorn.AddOrUpdate(_worn, made);
+        return made;
+    }
+
     internal SessionCritterCombat WithSpeedShift(int shift) => shift == SpeedShift ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, Level,
-        _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = shift };
+        _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = shift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
 
-    // The stat context of a query under this life state: poison, crippled legs and the Tempus Fugit speed change.
-    private CharacterStatContext StatContext(LifeState state) => new(0, Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel),
+    // The stat context of a query under this life state: the sector's aptitude adjustment, poison, crippled legs and the Tempus Fugit speed change.
+    private CharacterStatContext StatContext(LifeState state) => new(Math.Clamp(SectorAptitude, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment), Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel),
         state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth), SpeedShift: SpeedShift);
 
     /// <summary>ARC-COMBAT-1832: the same NPC with the invulnerable trait (object flag 0x400000) set or cleared as the session's written flags have it over the map data's.</summary>
     internal SessionCritterCombat WithInvulnerable(bool on) => on == Facts.Traits.HasFlag(LifeTraits.Invulnerable) ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts with { Traits = on ? Facts.Traits | LifeTraits.Invulnerable : Facts.Traits & ~LifeTraits.Invulnerable },
-        Loaded, Experience, Monstrous, Level, _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift };
+        Loaded, Experience, Monstrous, Level, _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
 
     internal SessionCritterCombat WithUnarmedBody(UnarmedBodySpell body) => body == UnarmedBody ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, Level,
-        _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = body, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift };
+        _natural, KillFacts, _sheetSkills, StoredEffects, _effectResistances) { UnarmedBody = body, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
 
     // A throwaway owner of the same race and gender over the same base values with the entries applied (the shared one is never touched; the cause is of no consequence there,
     // the race and gender causes of a loaded list belong to the owner's setters and are applied as spell entries); null when the owner refuses anything.
@@ -183,7 +250,7 @@ public sealed class SessionCritterCombat
         var stats = _stats;
         if (modifiers.Length > 0 && ClonedStats(modifiers) is { } cloned) stats = cloned;
         return new(Entity, stats, _worn, _basicSkills, _techSkills, _baseArmorClass, _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded,
-            Experience, Monstrous, Level, _natural, KillFacts, _sheetSkills, StoredEffects, resistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift };
+            Experience, Monstrous, Level, _natural, KillFacts, _sheetSkills, StoredEffects, resistances) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
     }
 
     /// <summary>
@@ -313,6 +380,7 @@ public sealed class SessionCritterCombat
             // ARC-UI-1145: the sum before the effects, so a list the session holds for the NPC reaches what its poison tick meets (WithCritterEffects).
             NormalResistanceBase = StoredResistances(fields.Object.Resistances).Normal + equipment.Resistances.Normal,
             NormalResistanceUnclamped = monstrous,
+            MonstrousBits = flags & MonstrousMask,
             Traits = traits,
             Race = race,
         };
@@ -325,9 +393,8 @@ public sealed class SessionCritterCombat
         return new(SessionCritterCombatFailure.None, new(entity, owner, worn, critter.BasicSkills, Array.AsReadOnly(tech), fields.Object.ArmorClass,
             StoredResistances(fields.Object.Resistances), lightEmission, combatFlags, Material(fields.Object.Material), critter.CriticalHitChart,
             race, gender, facts, loaded, experience, monstrous, level, Natural(npc.Damage),
-            new(fields.Object.Description, npc.UnknownDescription, Math.Clamp(stats[AlignmentStat], SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment),
-                effectiveAptitude), sheetSkills: null,
-            storedEffects: Array.AsReadOnly((critter.Effects ?? []).Select(e => new SessionEffect(e.Number, (EffectCause)e.Cause)).ToArray())) { DataSpellFlags = unchecked((int)spell) });
+            new(fields.Object.Description, npc.UnknownDescription, Math.Clamp(stats[AlignmentStat], SessionHeroLimits.MinAlignment, SessionHeroLimits.MaxAlignment)), sheetSkills: null,
+            storedEffects: Array.AsReadOnly((critter.Effects ?? []).Select(e => new SessionEffect(e.Number, (EffectCause)e.Cause)).ToArray())) { DataSpellFlags = unchecked((int)spell), MonstrousBits = flags & MonstrousMask });
 
         static SessionCritterCombatBuild Fail(SessionCritterCombatFailure failure) => new(failure, null);
     }

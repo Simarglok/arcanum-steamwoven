@@ -265,7 +265,7 @@ public partial class TerrainViewerApp
                 GD.Print($"{(starter ? "ARC-COMBAT-3982 default-throw-start" : "ARC-COMBAT-2524 default-throw-click")} item={item} target={targetName} tile={at.X},{at.Y} started={started}");
                 return started;
             },
-            () => _gameCursorItem = null);
+            () => _gameCursorItem = null, HeroSpareScripts());
     }
 
     private readonly AreaDefaultThrow _defaultThrow = new();

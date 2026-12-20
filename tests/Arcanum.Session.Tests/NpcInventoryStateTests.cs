@@ -126,6 +126,28 @@ public sealed class NpcInventoryStateTests
     }
 
     [TestMethod]
+    public void A_refused_negative_in_and_a_refused_transfer_item_to_the_hero_leave_the_message_of_the_code()
+    {
+        // ARC-SCRIPT-3995 (CIM6; 0x461CA0 → 0x4673F0): a refused PC is shown the item message of the refusal code, for the dialog's IN and the script's transfer item alike.
+        using var owner = Attached();
+        Added(owner, "virgil", Gear with { Name = 8888 });
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveItemToPc(owner.Version, "virgil", 8888, _ => SessionInsertVerdict.TooHeavy).Disposition);
+        CollectionAssert.AreEqual(new[] { GameSessionOwner.TooHeavyMessage }, owner.TakeItemRefusalReceipts().Select(r => r.Message).ToArray(), "dialog IN, too heavy");
+        Assert.AreEqual(0, owner.TakeItemRefusalReceipts().Count, "taken once");
+
+        using var script = Attached();
+        Added(script, "virgil", Gear with { Name = 8889 });
+        var refused = script.TransferNamedItem(script.Version, "virgil", null, 8889, _ => SessionInsertVerdict.NoRoom);
+        Assert.AreEqual(GameSessionDisposition.Rejected, refused.Disposition);
+        CollectionAssert.AreEqual(new[] { GameSessionOwner.NoRoomMessage }, script.TakeItemRefusalReceipts().Select(r => r.Message).ToArray(), "script transfer item, no room");
+
+        using var fine = Attached();
+        Added(fine, "virgil", Gear with { Name = 8890 });
+        Assert.AreEqual(GameSessionDisposition.Changed, fine.TransferNamedItem(fine.Version, "virgil", null, 8890, Accept).Disposition);
+        Assert.AreEqual(0, fine.TakeItemRefusalReceipts().Count, "an accepted move leaves no message");
+    }
+
+    [TestMethod]
     public void A_party_record_is_known_without_a_seed()
     {
         using var owner = Create();

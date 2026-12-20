@@ -1367,7 +1367,7 @@ public sealed partial class GameSessionOwner : IDisposable
     /// </summary>
     public InventoryMutationResult GiveItemToPc(GameSessionVersion expected, string npc, int name, SessionInsertCheck insertCheck,
         ISessionItemScriptHost? scripts = null, ISessionItemTriggers? triggers = null, SessionNpcWieldScripts? npcWearer = null) =>
-        PickedUp(GiveToPc(expected, npc, name, insertCheck, scripts, npcWearer), triggers);
+        PickedUp(NoteHeroTransferRefusal(GiveToPc(expected, npc, name, insertCheck, scripts, npcWearer)), triggers);
 
     private InventoryMutationResult GiveToPc(GameSessionVersion expected, string npc, int name, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts,
         SessionNpcWieldScripts? npcWearer = null)
@@ -3035,6 +3035,8 @@ public sealed partial class GameSessionOwner : IDisposable
         if (npcDied) ReleaseGeneratorSlot(target.Entity!);
         // ARC-WORLD-1158 (PO10, 0x45EBE0): the death queues the body's Decay Dead Bodies event one game day on, on the NPC's map.
         if (npcDied) ScheduleBodyDecay(target.Entity!, map, now, facts!);
+        // ARC-SCRIPT-2948 (0x45DA20 → 0x459740 → 0x463860): a summoned critter's death empties its inventory at once.
+        if (npcDied) EmptySummonedAtDeath(target.Entity!, new SessionMapId(map));
         // ARC-MAGIC-1146 (0x45EC80, the callers of the cancel): a body healed back to life no longer decays, so its pending Decay Dead Bodies event goes.
         if (outcome.Events.HasFlag(LifeEvents.Resurrected) && !target.IsHero) CancelBodyDecay(target.Entity!);
         // ARC-COMBAT-3984 (BP10, 0x4B58C0 → 0x4B5E90): the raise removes the pool of blood on the raised critter's tile.

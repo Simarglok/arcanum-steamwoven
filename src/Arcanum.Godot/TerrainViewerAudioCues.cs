@@ -3,6 +3,7 @@ using Arcanum.Data.Audio;
 using Arcanum.Data.Content;
 using Arcanum.Presentation.Audio;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Sound;
 using Arcanum.World;
@@ -216,6 +217,25 @@ public partial class TerrainViewerApp
     {
         if (_audio is null || weapon is null) return;
         if (SoundCueRules.AttackStart(true, SessionSoundCues.Item(weapon)) is { } cue) PlayCueAt(cue.Cue, x, y, PositionalSize.Large, "out of ammunition");
+    }
+
+    /// <summary>
+    /// ARC-COMBAT-2710 (the attack dispatcher's no-ammunition branch, ledger TW8): the hero's ordinary attack (critter, object or wall, melee or ranged) the ammunition check refused plays the wielded weapon's out-of-ammunition sound on the hero, beside the use sound
+    /// the swing's start already played. Call it before the auto switch (<see cref="HeroOutOfAmmunition"/>) changes the wielded weapon; any other refusal or outcome plays nothing.
+    /// </summary>
+    private void PlayHeroAmmunitionRefusalSound(AttackRefusal? refusal)
+    {
+        if (_audio is null || ActorCell() is not { } cell || SessionSoundCues.AmmunitionRefusal(refusal, HeroWeaponSounds()) is not { } cue) return;
+        PlayCueAt(cue.Cue, cell.X, cell.Y, PositionalSize.Large, "out of ammunition");
+    }
+
+    /// <summary>ARC-COMBAT-2710: an NPC's ordinary attack the ammunition check refused plays its wielded weapon's out-of-ammunition sound on the NPC (the weapon is still in its hand: a refusal changes nothing).</summary>
+    private void PlayNpcAmmunitionRefusalSound(string npc, AttackRefusal? refusal)
+    {
+        if (_audio is null || refusal != AttackRefusal.OutOfAmmunition || _areaSession is not { } session || _combatHost?.Worn(session, npc) is not { } worn || EntityRow(npc) is not { WorldX: not null } row) return;
+        if (worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is not { Entity: { } weapon }) return;
+        var (x, y) = LiveWorldCell(row);
+        PlayAmmunitionRefusalSound(EntitySounds(weapon, npc), x, y);
     }
 
     /// <summary>The attack's result sounds (critical bark on the target, hit, critical or miss on the hero) and the target's

@@ -1,4 +1,6 @@
 using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Character;
+using Arcanum.Data.Characters;
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Lighting;
@@ -153,5 +155,23 @@ public sealed class AreaNpcCarriedLightTests
         using var _2 = bare;
         Assert.AreEqual(GameSessionDisposition.Changed, bare.WriteCritterStat(bare.Version, Map, Entity(0), 23, 10).Disposition);
         Assert.IsNull(Light(bare, bareRestock, bareCombat));
+    }
+    // ARC-SCRIPT-4045 (ledger IV104): the chooser the best-items walk scores with reads the NPC under its effect list (the session's, else the loaded one), not from the stored fields alone.
+    [TestMethod]
+    public void The_chooser_reads_the_npc_under_its_effect_list()
+    {
+        var (session, restock, combat) = Setup(0x1 | LargeLight, 0);
+        using var _ = session;
+        EquipmentChooser Chooser() => restock.Wielder(Map, Entity(0), combat.Critter(1, Entity(0)))!.Chooser;
+        var plain = Chooser();
+        var target = combat.Critter(1, Entity(0))!.Target;
+        var rule = new SessionEffectDefinition(150, [new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatDamageBonus, EffectChangeOperator.Add, 3),
+            new(EffectAttributeKind.Stat, GameSessionOwner.ScriptStatAptitude, EffectChangeOperator.Add, 5), new(EffectAttributeKind.Stat, 4, EffectChangeOperator.Add, 12)]);
+        Assert.AreEqual(GameSessionFailure.None, session.AddNpcEffect(session.Version, target, rule, EffectCause.Spell).Failure);
+        var effected = Chooser();
+        Assert.AreEqual((plain.DamageBonus + 3, plain.MagickTechAptitude + 5, false, true), (effected.DamageBonus, effected.MagickTechAptitude, plain.ExtraordinaryIntelligence, effected.ExtraordinaryIntelligence));
+        Assert.AreEqual(GameSessionFailure.None, session.RemoveNpcEffect(session.Version, target, 150).Failure);
+        var back = Chooser();
+        Assert.AreEqual((plain.DamageBonus, plain.MagickTechAptitude, plain.ExtraordinaryIntelligence), (back.DamageBonus, back.MagickTechAptitude, back.ExtraordinaryIntelligence), "the list gone: the stored values again");
     }
 }

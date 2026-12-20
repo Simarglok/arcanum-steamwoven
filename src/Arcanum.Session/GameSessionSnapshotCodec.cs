@@ -102,7 +102,7 @@ public static partial class GameSessionSnapshotCodec
     private static readonly string[] NpcWearFields = ["npc", "worn"];
     private static readonly string[] NpcWornItemFields = ["slot", "item"];
     private static readonly string[] ScriptSlotFields = ["entity", "point", "script", "localFlags", "counters"];
-    private static readonly string[] WeightFields = ["entity", "weight", "magicWeight", "complexity", "hexed", "unknownDescription"];
+    private static readonly string[] WeightFields = ["entity", "weight", "magicWeight", "complexity", "hexed", "unknownDescription", "spellFlags", "itemFlags"];
     private static readonly string[] JunkPileFields = ["entity", "map", "x", "y", "items"];
     private static readonly string[] JunkPileItemFields = ["entity", "slot", "width", "height"];
     private static readonly string[] AmmoFields = ["entity", "ammoType", "units"];
@@ -594,6 +594,8 @@ public static partial class GameSessionSnapshotCodec
                 w.WriteNumber("complexity", row.Facts.Complexity);
                 w.WriteBoolean("hexed", row.Facts.Hexed);
                 w.WriteNumber("unknownDescription", row.Facts.UnknownDescription);
+                w.WriteNumber("spellFlags", row.Facts.SpellFlags);
+                w.WriteNumber("itemFlags", row.Facts.ItemFlags);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -2214,8 +2216,8 @@ public static partial class GameSessionSnapshotCodec
             scriptSlots[i] = new(entity, point, Int(row["script"], path + ".script", 0, Arcanum.Data.Scripts.ScrCatalogue.MaxScriptNumber),
                 UInt(row["localFlags"], path + ".localFlags"), UInt(row["counters"], path + ".counters"));
         }
-        // ARC-WORLD-085: the weight rows by entity in strictly ascending ordinal order, at most one an object the inventory can hold.
-        var weightRows = Array(f["weights"], p + ".weights", GameSessionLimits.PolicyMaxPcItems + GameSessionLimits.PolicyMaxNpcItems);
+        // ARC-WORLD-085: the weight rows by entity in strictly ascending ordinal order, at most one an object the inventory can hold: the hero's, an NPC's and (ARC-SCRIPT-4047) a created ground item (a weighted one has a row too).
+        var weightRows = Array(f["weights"], p + ".weights", GameSessionLimits.PolicyMaxPcItems + GameSessionLimits.PolicyMaxNpcItems + GameSessionLimits.PolicyMaxCreatedItems);
         var weights = new SessionItemWeightRecord[weightRows.Length];
         string? lastWeight = null;
         for (var i = 0; i < weightRows.Length; i++)
@@ -2227,7 +2229,8 @@ public static partial class GameSessionSnapshotCodec
             lastWeight = entity;
             weights[i] = new(entity, new(Int(row["weight"], path + ".weight", -Arcanum.Simulation.Items.CarryLimits.MaxWeight, Arcanum.Simulation.Items.CarryLimits.MaxWeight),
                 Int(row["magicWeight"], path + ".magicWeight", -Arcanum.Simulation.Items.CarryLimits.MaxWeight, Arcanum.Simulation.Items.CarryLimits.MaxWeight),
-                Complexity(row, path), Bool(row["hexed"], path + ".hexed"), Int(row["unknownDescription"], path + ".unknownDescription", 0, int.MaxValue)));
+                Complexity(row, path), Bool(row["hexed"], path + ".hexed"), Int(row["unknownDescription"], path + ".unknownDescription", 0, int.MaxValue),
+                Int(row["spellFlags"], path + ".spellFlags", 0, int.MaxValue), Int(row["itemFlags"], path + ".itemFlags", 0, int.MaxValue)));
         }
         // ARC-WORLD-090: the identified items by entity in strictly ascending ordinal order.
         var identifiedRows = Array(f["identified"], p + ".identified", SessionInventoryState.MaxIdentified);

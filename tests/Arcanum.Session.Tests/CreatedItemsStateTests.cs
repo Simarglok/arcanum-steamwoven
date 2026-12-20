@@ -15,7 +15,7 @@ public sealed class CreatedItemsStateTests
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
 
     // Every step is open: a path of one step a tile.
-    private sealed class OpenMap : IDropMap
+    internal sealed class OpenMap : IDropMap
     {
         private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
         public CellCoord? Step(CellCoord from, int rotation) => rotation == 8 ? from : new(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y);

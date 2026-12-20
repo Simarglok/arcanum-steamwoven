@@ -121,7 +121,7 @@ public partial class ViewerToolsApp
         finally
         {
             if (_hud is not null) _hud.Visible = hudWas;
-            // The ambient clock is not put back: there is no direct setter, and advancing the rest of the day would fire a day of hour events. The stage leaves it up to 23 hours ahead (as critter-light does), so it runs last in its stage.
+            // The ambient clock is not put back here (no setter; advancing the rest of the day would fire a day of hour events): the stage boundary reset loads the baseline back (ARC-DEV-5001) and fails the run if the clock stays moved.
             driver.Enabled = wasEnabled; PushAreaAmbient();
             _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
             _worldFitView = false; _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); PublishWorldSelection();

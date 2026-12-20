@@ -1,6 +1,7 @@
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
@@ -163,6 +164,8 @@ public partial class TerrainViewerApp
         public void OpenDialog(string target) => app.RequestTalkDialog(target);
 
         // The use goal's last node (0x428A10): the use is asked for; the viewer applies it at the frame's next safe point.
+        // ARC-WORLD-3987 (GT125): the 2 action points of the use node; a loot pays in its own act (ActOnInventoryTarget), a portal in its door goal.
+        public bool ChargeUse(string target) => IsInventoryTarget(target) || app.ChargeHeroAction(TurnBasedRules.UseObjectCost, "use");
         public void UseObject(string target) { if (app.UseKeyOf(target) is { } key) { app._useOpenPending = key; app._useOpenInventory = IsInventoryTarget(target); } }
 
         // ARC-DEV-175: the pickup is asked for as the use is, and applied at the same safe point (ApplyUse reads the target's kind).
