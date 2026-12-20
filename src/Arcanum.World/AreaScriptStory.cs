@@ -7,8 +7,8 @@ namespace Arcanum.World;
 /// ARC-SCRIPT-019: the story effects of a viewer script run applied to the session: the raised story-state number (SS1), then the
 /// quest, area, rumor and reputation requests in action order (SS2–SS5), each for a PC only (the original's functions do nothing
 /// for any other object; the viewer's one PC is the local player), then (ARC-DEV-205) the town maps to reveal whole in action order (UF1:
-/// game-wide, no object; a number outside the session's range is skipped). The quest's giver reaction changes of the original (a reaction
-/// raised to 41 at state 2, 10 more at state 4) are not applied. A request the session refuses (a number outside its ranges, where
+/// game-wide, no object; a number outside the session's range is skipped). The quest's alignment change of a completion is the session's (ARC-SCRIPT-2956); the quest giver's reaction changes of the original (a reaction
+/// raised to 41 at state 2, 10 more at state 4) are not applied for a script run. A request the session refuses (a number outside its ranges, where
 /// the original stores it unchecked) stops the later ones; the earlier stay, as the original applies as it goes.
 /// ARC-SCRIPT-1165 (E5-c, SQ7–SQ12): the same list carries set quest global state (game-wide), quell rumor, quest experience, the fate point, set PC quest unbotched and the blessing and curse
 /// changes in action order. A session without a hero (or without experience tables) gives nothing for the PC-only ones and the later requests go on; a blessing or curse needs

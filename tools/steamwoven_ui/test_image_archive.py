@@ -627,6 +627,45 @@ class RepairTests(unittest.TestCase):
             ia.remove(self.reg, "ARC-UI-2", ["composite/a.png"])
         self.assertTrue((self.root / "ARC-UI-2" / "composite" / "a.png").is_file())
 
+    def test_forget_drops_a_row_whose_file_moved_and_keeps_every_file(self) -> None:
+        row = self.add("ARC-UI-2")
+        moved = self.root / "ARC-UI-2" / "composite" / "old"
+        moved.mkdir()
+        (self.root / "ARC-UI-2" / "composite" / "a.png").rename(moved / "a.png")
+        self.reg.save()
+        self.assertEqual(1, ia.scan(self.reg, "ARC-UI-2"))
+        before = self.files()
+        plan = ia.forget(self.reg, "ARC-UI-2", ["composite/a.png"])
+        self.assertEqual(("composite/a.png", "composite/old/a.png"), (plan[0][0]["file"], plan[0][1]["file"]))
+        self.assertNotIn("ARC-UI-2/composite/a.png", self.keys())
+        self.assertIn("ARC-UI-2/composite/old/a.png", self.keys())
+        self.assertEqual(before, self.files())
+        self.assertEqual(row["sha256"], plan[0][0]["sha256"])
+
+    def test_forget_refuses_a_live_row_a_final_row_and_bytes_held_nowhere(self) -> None:
+        self.add("ARC-UI-1")
+        self.add("ARC-UI-2", "b.png", 3)
+        self.reg.save()
+        with self.assertRaisesRegex(ValueError, "not stale"):
+            ia.forget(self.reg, "ARC-UI-1", ["composite/a.png"])
+        (self.root / "ARC-UI-2" / "composite" / "b.png").unlink()
+        with self.assertRaisesRegex(ValueError, "no other archive row"):
+            ia.forget(self.reg, "ARC-UI-2", ["composite/b.png"])
+        self.reg.rows[("archive", "ARC-UI-2", "composite/b.png")]["status"] = "final"
+        with self.assertRaisesRegex(ValueError, "final"):
+            ia.forget(self.reg, "ARC-UI-2", ["composite/b.png"])
+        with self.assertRaises(KeyError):
+            ia.forget(self.reg, "ARC-UI-2", ["composite/none.png"])
+
+    def test_forget_takes_a_rewritten_file_row_when_another_row_holds_the_old_bytes(self) -> None:
+        self.add("ARC-UI-1")
+        self.add("ARC-UI-2")
+        (self.root / "ARC-UI-2" / "composite" / "a.png").write_bytes(fake_png(40, 30, 9))
+        self.reg.save()
+        ia.forget(self.reg, "ARC-UI-2", ["composite/a.png"])
+        self.assertNotIn("ARC-UI-2/composite/a.png", self.keys())
+        self.assertTrue((self.root / "ARC-UI-2" / "composite" / "a.png").is_file())
+
     def test_remove_refuses_a_rewritten_file_and_a_copy_with_an_original(self) -> None:
         self.add("ARC-UI-1", status="final")
         self.add("ARC-UI-2", status="final")
