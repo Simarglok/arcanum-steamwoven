@@ -178,7 +178,7 @@ public sealed partial class GoalRunTable
         var marked = script ? run.Bottom.Flags | GoalFrameFlags.ScriptWalk : run.Bottom.Tile == destination ? run.Bottom.Flags : run.Bottom.Flags & ~GoalFrameFlags.ScriptWalk;
         if (run.Bottom.Tile == destination)
             return new(marked == run.Bottom.Flags ? this : WithRun(run.WithFrames(run.Frames.SetItem(0, run.Bottom with { Flags = marked }))), GoalRetargetOutcome.Unchanged, handle);
-        var changed = run.WithFrames(run.Frames.SetItem(0, run.Bottom with { Tile = destination, Flags = marked })) with { PathFlags = run.PathFlags | GoalPathFlags.Replan };
+        var changed = run.WithFrames(run.Frames.SetItem(0, run.Bottom with { Tile = destination, Flags = marked })) with { PathFlags = (run.PathFlags | GoalPathFlags.Replan) & ~GoalPathFlags.LoadReplan }; // a real retarget is charged, even before a loaded walk's first node
         return new(WithRun(changed), GoalRetargetOutcome.Retargeted, handle);
     }
 
