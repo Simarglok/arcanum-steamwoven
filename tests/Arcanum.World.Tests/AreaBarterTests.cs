@@ -431,6 +431,18 @@ public sealed class AreaBarterTests
     /// <summary>Opt-in (DAT_ROOT = the game folder): the installed buy lists by status, and the
     /// NPCs of every whole map that are merchants (an inventory source that buys something, their own or their substitute container's), with
     /// their price multipliers. Counts only.</summary>
+    // ARC-WORLD-4184: the open barter closes on the removal of the merchant's object only (0x43CCA0 → 0x573590), not on distance, death or combat.
+    [TestMethod]
+    public void The_barter_closes_on_the_removal_of_its_merchant_only()
+    {
+        using var session = Session();
+        var present = Barter(session, Data(), []);
+        Assert.IsFalse(present.MerchantRemoved(1), "a merchant of the map that nothing destroyed stays");
+        var gone = new AreaBarter(session, new AreaInventoryHost([]), Data(), new AreaBarterMerchant("oid:critter:9", "Smith", 100, false, false, Data().BuyList(1), false), () => 50, _ => true, (entity, _) => entity);
+        Assert.IsTrue(gone.MerchantRemoved(1), "a created critter the session no longer holds is removed");
+        Assert.IsFalse(Barter(session, Data(), [], follower: true).MerchantRemoved(1), "a follower's window is not tested here");
+    }
+
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
     public void Original_buy_lists_and_the_merchants_of_the_maps()
     {

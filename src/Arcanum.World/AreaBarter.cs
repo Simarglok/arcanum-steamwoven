@@ -248,6 +248,10 @@ public sealed class AreaBarter
     public AreaBarter WithoutContainer() => new(_session, _inventory, _data, Merchant with { Container = null, ContainerBuyList = null }, _reaction,
         _adjustReaction, _name, _merchantGambling, _npcLine);
 
+    /// <summary>ARC-WORLD-4184 (ledger FG13, GT139): the only thing that closes an open barter on its merchant is the removal of the merchant's object. Distance, death, hostility and
+    /// combat close nothing, and the merchant is not held by the AI while the window is open. A follower merchant is not tested here (the group holds it).</summary>
+    public bool MerchantRemoved(int map) => !Merchant.Follower && AreaUseScriptHost.Destroyed(_session, map, Merchant.Entity);
+
     /// <summary>Whether the window opens: a hero that is alive (the original's open refuses only a dead or missing PC, 0x572370).</summary>
     public static bool HeroCanTrade(GameSessionOwner session) =>
         session.QueryHero() is not null && session.QueryHeroLife() is { Status.IsDead: false };
