@@ -288,8 +288,8 @@ public sealed class AreaConversationHost
     }
 
     // The follow facts of a speaker that can join the party: the ones a carried companion was admitted with, else the host's own rule.
-    private AreaCompanionFacts? FactsOf(AreaSpeaker speaker) =>
-        _visitorFacts.TryGetValue(speaker.Row.Key, out var facts) ? facts : _companions(speaker);
+    internal AreaCompanionFacts? FactsOf(AreaSpeaker speaker) =>
+        _visitorFacts.TryGetValue(speaker.Row.Key, out var facts) ? AreaWrittenCritterFields.Refresh(_session, speaker.Row, facts) : _companions(speaker);
 
     /// <summary>True when roster speakers talk through the session party (ARC-WORLD-016).</summary>
     public bool PartyWired => _party;

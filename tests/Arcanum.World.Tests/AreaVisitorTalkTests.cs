@@ -133,6 +133,20 @@ public sealed class AreaVisitorTalkTests
     }
 
     [TestMethod]
+    public void A_written_level_or_alignment_changes_the_follow_facts_of_an_admitted_visitor()
+    {
+        // ARC-MAGIC-1642: the visitor's facts were captured at admission; a later stat write is read at each use.
+        var (template, area) = Load();
+        using var session = ConversationSessionFixture.Create(Visited.RuntimeMap);
+        var host = new AreaConversationHost(area, Visited, [OwnSpeaker(template)], null, session, party: true);
+        var speaker = host.AdmitVisitor(template, out _)!;
+        Assert.AreEqual((template.Facts.Level, template.Facts.Alignment), (host.FactsOf(speaker)!.Level, host.FactsOf(speaker)!.Alignment));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Home, template.Entity, AreaCompanionData.AlignmentStat, -444).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Home, template.Entity, AreaCompanionData.LevelStat, 23).Disposition);
+        Assert.AreEqual((23, -444), (host.FactsOf(speaker)!.Level, host.FactsOf(speaker)!.Alignment));
+    }
+
+    [TestMethod]
     public void A_host_without_the_party_lists_no_companion()
     {
         var (template, area) = Load();

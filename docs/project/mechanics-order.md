@@ -425,8 +425,8 @@ The issue bodies or the code suggest that no installed script or data reaches th
 reachability as the first step of the issue and parks a confirmed case under #4718:
 
 - **No installed script or record is known:** #1713 (no installed get script), #3218 (no scripted gold prototype), #3627 (no record
-  uses `Parent_Dying`), #4271, #2869 (no known point-11 script reads the extra object) and #1642 (no installed spell writes level or
-  alignment by TraitIdx).
+  uses `Parent_Dying`), #4271, and #2869 (no known point-11 script reads the extra object). (#1642 was checked: no installed spell writes level or
+  alignment by TraitIdx, but installed scripts write an NPC's alignment by adjust stat, so it was built, ledger RM3e.)
 - **Only a future script would show the order:** #4286 (two placed armour objects, and neither script reads what its spell changes)
   and #3256 (needs a scripted emptied source and a scripted new pile together).
 - **No built case gives a party member an attack run on the party:** #2545 (the portrait release and the request port need one; ledger VCG21 names the open edges).
