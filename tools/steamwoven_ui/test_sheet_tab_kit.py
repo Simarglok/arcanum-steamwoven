@@ -279,5 +279,53 @@ class RimAndSocketTests(unittest.TestCase):
         self.assertEqual(image.pixel(int(ring_retone.OPENING[0]) + int(20.0 * ring_retone.PER_UNIT), int(ring_retone.OPENING[1])), made.pixel(int(ring_retone.OPENING[0]) + int(20.0 * ring_retone.PER_UNIT), int(ring_retone.OPENING[1])))
 
 
+def profile_luma(r: float, floor: float = 12.0) -> float:
+    """A synthetic ring profile by radius in units: a dark gap (10) at 19.5, the inner piece's peak (50) at 21.5, a dip (15) at 23, the outer piece's peak (33) at 24.5 and its fall to `floor` at 26.5 (the half rise stands at 20.5, the half fall at 25.5 for a floor of 13)."""
+    points = [(17.5, 40.0), (19.5, 10.0), (21.5, 50.0), (23.0, 15.0), (24.5, 33.0), (26.5, floor), (30.0, floor)]
+    for (r0, v0), (r1, v1) in zip(points, points[1:]):
+        if r0 <= r <= r1:
+            return v0 + (v1 - v0) * (r - r0) / (r1 - r0)
+    return points[-1][1]
+
+
+def synthetic_ring(floor_alpha: bool = True) -> pngio.Image:
+    """The ring master's size (198 x 192 px, 3.6 px a unit), the profile above as grey over its opening, opaque to 26 units and fading to 26.5; beyond it nothing."""
+    image = pngio.Image.blank(198, 192)
+    cx, cy = stk.RING_OPENING
+    for y in range(192):
+        for x in range(198):
+            r = math.hypot(x + 0.5 - cx, y + 0.5 - cy) / ring_retone.PER_UNIT
+            alpha = 255 if r <= 26.0 else max(0, int(255 * (26.5 - r) / 0.5))
+            v = int(round(profile_luma(r) if alpha else 0))
+            image.data[(y * 198 + x) * 4:(y * 198 + x) * 4 + 4] = bytes((v, v, v, alpha))
+    return image
+
+
+class RingWidthTests(unittest.TestCase):
+    """#5017: the visible ring width of the part over black, and the render reading that a light floor spoils."""
+
+    def test_edges_of_a_profile_on_a_dark_floor(self) -> None:
+        radii = [17.5 + 0.05 * k for k in range(200)]
+        inner, outer, peak = stk.ring_edges(radii, [profile_luma(r, 13.0) for r in radii])
+        self.assertAlmostEqual(inner, 20.5, delta=0.1)
+        self.assertAlmostEqual(outer, 25.5, delta=0.1)
+        self.assertAlmostEqual(peak, 50.0, delta=2.0)
+
+    def test_a_light_floor_moves_the_render_reading_but_not_the_layer(self) -> None:
+        radii = [17.5 + 0.05 * k for k in range(200)]
+        dark = stk.ring_edges(radii, [profile_luma(r, 13.0) for r in radii])
+        light = stk.ring_edges(radii, [max(profile_luma(r, 13.0), 30.0) for r in radii])   # wood behind the ring that is lighter than the outer piece's fall
+        self.assertGreater(abs(light[1] - dark[1]), 0.5)
+        part = synthetic_ring()
+        for rect, ppu in (((198.0, 192.0), ring_retone.PER_UNIT), ((99.0, 96.0), ring_retone.PER_UNIT / 2), ((148.5, 144.0), ring_retone.PER_UNIT * 0.75)):
+            inner, outer, width = stk.ring_width_over_black(part, rect, ppu)
+            self.assertAlmostEqual(inner, 20.5, delta=0.15, msg=str(rect))
+            self.assertAlmostEqual(outer, 26.0, delta=0.2, msg=str(rect))   # over black the fade of the alpha (26.0 to 26.5 units) takes the part below the floor of 12, so the half fall stands at 26.0
+            self.assertAlmostEqual(width, 5.5, delta=0.3, msg=str(rect))
+
+    def test_opening_constants_match_the_composer(self) -> None:
+        self.assertEqual(stk.composer_opening(), stk.RING_OPENING)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -679,6 +679,59 @@ def composer_opening() -> tuple[float, float] | None:
     return (float(found["SheetTabRingOpeningX"]), float(found["SheetTabRingOpeningY"])) if len(found) == 2 else None
 
 
+RING_MASTER, RING_OPENING = (198.0, 192.0), (98.62, 96.41)   # the ring master's size in px and its brass opening's centre (`SheetTabRingOpeningX/Y` of the composer)
+WIDTH_INNER_GAP, WIDTH_INNER_PEAK, WIDTH_OUTER_PEAK, WIDTH_FLOOR_END = (18.8, 20.6), (20.4, 22.6), (23.9, 25.4), 27.5   # units from the opening: where the dark gap, the inner piece's peak, the outer piece's peak and the end of the floor search lie
+WIDTH_SMOOTH = 5                # samples (0.05 unit) of the moving mean the edges are read on
+WIDTH_HALF_SPAN = 6.0           # degrees either side of the direction the profile is averaged over
+
+
+def ring_edges(radii: list[float], luma: list[float]) -> tuple[float, float, float]:
+    """(inner edge, outer edge, inner peak luma) of the visible ring in units (ARC-UI-4956, #5017): the inner edge is the half rise from the dark gap to the inner piece's peak, the outer edge the half fall from the outer piece's peak to
+    the lowest luma beyond it (up to `WIDTH_FLOOR_END`). A profile measured in a render is only valid where the floor behind the ring is darker than the ring's outer fall: on a lighter, textured floor there is no fall to find (use `layer_profile`)."""
+    n = WIDTH_SMOOTH
+    padded = [luma[0]] * (n // 2) + list(luma) + [luma[-1]] * (n // 2)
+    ls = [sum(padded[i:i + n]) / n for i in range(len(luma))]
+
+    def within(lo: float, hi: float) -> list[int]:
+        return [i for i, r in enumerate(radii) if lo <= r <= hi]
+    gap = min(within(*WIDTH_INNER_GAP), key=lambda i: ls[i])
+    peak = max(within(*WIDTH_INNER_PEAK), key=lambda i: ls[i])
+    half = ls[gap] + 0.5 * (ls[peak] - ls[gap])
+    i = gap
+    while i < peak and ls[i] < half:
+        i += 1
+    outer = max(within(*WIDTH_OUTER_PEAK), key=lambda j: ls[j])
+    floor = min((j for j in range(outer, len(radii))), key=lambda j: ls[j])
+    half2 = ls[floor] + 0.5 * (ls[outer] - ls[floor])
+    o = outer
+    while o < floor and ls[o] > half2:
+        o += 1
+    return radii[i], radii[o], ls[peak]
+
+
+def layer_profile(part: pngio.Image, opening: tuple[float, float], px_per_unit: float, angle: float = 90.0, lo: float = 17.5, hi: float = WIDTH_FLOOR_END, step: float = 0.05) -> tuple[list[float], list[float]]:
+    """The ring part's own luma by radius over black (alpha-weighted, bilinear, averaged over `WIDTH_HALF_SPAN` degrees either side of `angle`, y down): the opening (x, y) and `px_per_unit` are in the part's pixels, so the
+    reading does not depend on the floor that the game draws it on (#5017: the wood behind the ring lifts the render's floor above the ring's outer fall)."""
+    radii = [lo + k * step for k in range(int(round((hi - lo) / step)))]
+    angles = [math.radians(angle + d) for d in range(-int(WIDTH_HALF_SPAN), int(WIDTH_HALF_SPAN) + 1)]
+    out = []
+    for r in radii:
+        total = 0.0
+        for a in angles:
+            luma, alpha = _bilinear_luma(part, opening[0] + r * px_per_unit * math.cos(a), opening[1] + r * px_per_unit * math.sin(a))
+            total += luma * alpha
+        out.append(total / len(angles))
+    return radii, out
+
+
+def ring_width_over_black(part: pngio.Image, rect: tuple[float, float], px_per_unit: float, angle: float = 90.0) -> tuple[float, float, float]:
+    """(inner edge, outer edge, width) in units of the ring part drawn in a `rect` (w, h px) at `px_per_unit` render px a unit, read over black from its opening (`composer_opening` shares of the 198 x 192 master)."""
+    opening = (RING_OPENING[0] / RING_MASTER[0] * part.w, RING_OPENING[1] / RING_MASTER[1] * part.h)
+    scale = px_per_unit * part.w / rect[0]
+    inner, outer, _ = ring_edges(*layer_profile(part, opening, scale, angle))
+    return inner, outer, outer - inner
+
+
 def measure(masters: Path) -> list[str]:
     lines = []
     for name in NAMES:
@@ -733,6 +786,11 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--local-root", type=Path, default=None)
     m = sub.add_parser("measure")
     m.add_argument("--masters", type=Path, required=True)
+    w = sub.add_parser("width", help="the ring part's visible width over black at a direction (#5017)")
+    w.add_argument("--part", type=Path, required=True)
+    w.add_argument("--rect", type=float, nargs=2, required=True, metavar=("W", "H"), help="the part's drawn size in render px")
+    w.add_argument("--ppu", type=float, required=True, help="render px a unit (min(W/800, H/600))")
+    w.add_argument("--angle", type=float, default=90.0)
     args = parser.parse_args(argv)
     try:
         if args.command == "target":
@@ -755,6 +813,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"SHEET TAB plates written {args.out}")
             if args.report:
                 print("\n".join(measure(args.out)))
+        elif args.command == "width":
+            inner, outer, width = ring_width_over_black(pngio.read(args.part), tuple(args.rect), args.ppu, args.angle)
+            print(f"SHEET TAB ring width at {args.angle:g} degrees: inner {inner:.2f}, outer {outer:.2f}, width {width:.2f} units")
         elif args.command == "to-socket":
             moved, move = to_socket(args.masters, DOME_TRIM)
             args.out.mkdir(parents=True, exist_ok=True)
