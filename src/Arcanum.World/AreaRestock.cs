@@ -186,7 +186,7 @@ public sealed class AreaRestockHost
     /// ARC-RENDER-5123: the wear check's art test of a body armour (0x464D20 → 0x465AE0, BA6): false when the armour part of the item's use art does not stand in the
     /// NPC's art (<see cref="BodyArmorArtRules.WornArt"/> returns null), so the wield refuses it (BA11, BA12: a worn armour that now fails is taken off, a pack one is
     /// no candidate). The art's type decides, and no hook changes it, so the art stored on the NPC's row answers for the derived one (<see cref="AreaNpcWornArt"/>). Yes for
-    /// another slot, an NPC without a stored art (not read) and a transformed one (its monster body: no wearing at all, EQ1).
+    /// another slot, an NPC without a stored art (a created critter has no map row; not read) and one with a Trait body (EQ1 refuses it when the no-wear spell flags are set). Not tested: BA6's file-exists test of the built art (0x502220), which the port still answers yes to.
     /// </summary>
     public static bool ArmorPartHolds(EquipmentSlot slot, SessionWearableItem item, uint? currentArt, uint? baseArt) =>
         slot != EquipmentSlot.Armor || currentArt is not { } art || BodyArmorArtRules.WornArt(art, baseArt ?? art, item.UseArt) is not null;
