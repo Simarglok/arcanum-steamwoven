@@ -29,7 +29,7 @@ public sealed partial class GameSessionOwner
         if (target.IsHero || !NpcEffectEntity(target.Entity) || !_inventory.Seeds.TryGetValue(map, out var seed)) return null;
         if (!seed.Holders.TryGetValue(target.Entity!, out var holder) || holder.Kind != SessionHolderKind.Npc) return null;
         var life = _life.Critters.TryGetValue(target.Entity!, out var record) ? record.State : target.Loaded;
-        var context = new CharacterStatContext(0, Math.Clamp(life.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel), life.Conditions.HasFlag(LifeConditions.CrippledLegsBoth));
+        var context = new CharacterStatContext(Math.Clamp(NpcSectorAptitude?.Invoke(target.Entity!) ?? 0, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment), Math.Clamp(life.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel), life.Conditions.HasFlag(LifeConditions.CrippledLegsBoth));
         if (NpcStats(target, stored, CharacterStat.Strength, strength) is not { } owner || owner.Query(context).Snapshot is not { } snapshot) return null;
         var aptitude = Math.Clamp(snapshot.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
         try

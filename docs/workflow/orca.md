@@ -151,7 +151,7 @@ orca orchestration worker-start --environment local --spec-file FILE \
 - A review passes the candidate branch as `--base-branch` and its name ends in
   `-review`; its agent and model are [below](#review-worker).
 - `MODEL` follows the [token rules](tasks.md#token-rules).
-- `--keep-open` leaves the chat open for the owner after the worker reports.
+- `--keep-open` (task workers only) leaves the chat open for the owner after the worker reports.
 - At most four workers at once; Godot runs and builds of all of them go through
   the one [launch queue](toolchain.md#launch-queue-arc-dev-033).
 - After the starts, end the turn: Orca wakes the coordinator. No polling, no
@@ -179,8 +179,13 @@ for the re-review.
 orca orchestration worker-start --environment local --spec-file FILE \
   --task-title "ARC-TYPE-N review" --worktree new-child --name arc-type-n-slug-review \
   --base-branch arc-type-n-slug --agent codex --model gpt-6.3-astra --effort medium \
-  --keep-open --json
+  --json
 ```
+
+A review worker starts without `--keep-open` (ARC-DEV-5019): Orca closes it on
+its own after `worker_done`, and `orca orchestration send` reopens a closed
+worker, so a re-review still goes to the same worker. Only task workers keep
+`--keep-open`, because the owner reads their chat.
 
 Codex has no Claude subagents and may have no network without an approval, so its
 spec says, besides the worktree and the issue:
@@ -517,17 +522,20 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   it is printed as `blocks Orca cleanup` with its size and `--strict` then exits
   1. The worker resolves each such path (task data goes to the main checkout's
   archive first) or names it in its report. `tidy` refuses in the main checkout.
-- **Release.** Workers start with `--keep-open`, which stops Orca's automatic
-  release after an accepted `worker_done`. The coordinator, after taking and
-  relaying a worker's report, releases it:
+- **Release.** Task workers start with `--keep-open`, which stops Orca's
+  automatic release after an accepted `worker_done`. The coordinator, after
+  taking and relaying a task worker's report, releases it:
   `orca orchestration worker-release --dispatch ID`, so the rule "Delete released
-  orchestration worker workspaces" can apply. `--keep-open` stays so the owner can
-  read the chat until then. A task worker is the coordinator of its own review
-  worker (ARC-DEV-4562): after taking the review report (and any re-review),
-  before its own `worker_done`, it runs
-  `orca orchestration worker-release --dispatch <review dispatch>` and names the
-  result in its report. An unreleased review worker is never removed by the
-  rule: it outlives its removed parent and shows without a parent (see below).
+  orchestration worker workspaces" can apply; `--keep-open` stays so the owner can
+  read the chat until then. A review worker is started without `--keep-open` and
+  Orca releases it itself, so its parent runs `worker-release --dispatch <review
+  dispatch>` only for one kept open (started before ARC-DEV-5019 or with
+  `worker-keep-open`) and names the result in its report. A stopped worker
+  (`worker-stop`) stays retained until it is released. An unreleased review worker
+  outlives its removed parent and then stays forever (cause `bot-work-active`;
+  ARC-DEV-5019 found about 30 such workspaces, all started with `--keep-open`).
+- **No bytecode** (ARC-DEV-5019): `./arcanum` sets `sys.dont_write_bytecode`, so a
+  command run after `tidy --apply` leaves no `__pycache__` to keep the workspace.
 - **Review worker tidy** (ARC-DEV-4562): a review worker that built or ran
   code (`dotnet`, Godot, tests; not the docs check) runs `./arcanum tidy --apply --strict` in its own workspace before
   its report, so bin/obj do not keep the workspace.

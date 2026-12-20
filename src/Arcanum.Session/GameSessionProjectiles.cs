@@ -18,9 +18,9 @@ public sealed record SessionThrow(int Weight)
     /// <see cref="SessionAttack.TargetCell"/>.</summary>
     public Arcanum.Simulation.Movement.CellCoord? Target { get; init; }
 
-    /// <summary>ARC-COMBAT-1947: the item event points (<see cref="SessionWornItem.ScriptPoints"/>) of a spare of the wielded weapon's prototype that is not a kit item, from the host; null: the
+    /// <summary>ARC-COMBAT-1947: the item event points (<see cref="SessionWornItem.ScriptPoints"/>) of a spare of the wielded weapon's prototype that is not a kit item, from the host (null for a spare whose facts do not read); null: the
     /// session cannot judge such a spare and throws the wielded weapon.</summary>
-    public Func<string, IReadOnlyList<int>>? SpareScripts { get; init; }
+    public Func<string, IReadOnlyList<int>?>? SpareScripts { get; init; }
 }
 
 /// <summary>ARC-COMBAT-017: the thrown item of a shot in flight (<see cref="Item"/>, its entity) and the thrown range at which its
@@ -286,14 +286,14 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-COMBAT-1947 (the same-prototype finder of the hero's attack click): the first other item the hero holds with the wielded weapon's prototype, in the hero's list order (kit, taken, made), or null
-    /// (none, or the prototype 15085). NOT READY: the session keeps no script points of a pack item, so a spare that is not a kit item (which carries none) is looked at only when the host
-    /// names its points (<see cref="SessionThrow.SpareScripts"/>); otherwise the wielded weapon is thrown as before.
+    /// (none, or the prototype 15085). The session keeps no script points of a pack item, so a spare that is not a kit item (which carries none) is looked at only when the host
+    /// names its points (ARC-COMBAT-2547: the viewer and the quest kit do) (<see cref="SessionThrow.SpareScripts"/>); otherwise the wielded weapon is thrown as before.
     /// </summary>
     private string? SameKindSpare(string wielded, SessionThrow requested)
     {
         if (HeldKind(wielded) is not { } kind || kind.Prototype == NoSpareLookupPrototype) return null;
         var first = HeroHeld().FirstOrDefault(held => held.Entity != wielded && held.Kind.Prototype == kind.Prototype);
-        return first.Entity is { } spare && (HeroDomain.KitNumber(spare) is not null || requested.SpareScripts is not null) ? spare : null;
+        return first.Entity is { } spare && (HeroDomain.KitNumber(spare) is not null || requested.SpareScripts?.Invoke(spare) is not null) ? spare : null;
     }
 
     /// <summary>

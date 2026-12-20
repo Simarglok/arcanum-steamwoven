@@ -46,7 +46,7 @@ public sealed partial class QuestWorld
     /// <summary>ARC-DEV-4777: the item waiting on the kit's game cursor for its throw goal; null when none.</summary>
     public string? CursorItem => _cursorItem;
 
-    private int? DefaultThrowWeight => LentThrowWeight ?? AreaDefaultThrow.KitWeight(Session, _premade?.KitThrowWeight);
+    private int? DefaultThrowWeight => LentThrowWeight ?? Inventory?.WieldedThrowWeight(Session, _premade?.KitThrowWeight) ?? AreaDefaultThrow.KitWeight(Session, _premade?.KitThrowWeight);
 
     private bool TakesDefaultThrow => AreaDefaultThrow.Takes(Session, DefaultThrowWeight);
 
@@ -55,7 +55,7 @@ public sealed partial class QuestWorld
     {
         if (AreaDefaultThrow.Tile(HeroPorts, Session, row, critter) is not { } tile) return false;
         return _defaultThrow.Try(Session, DefaultThrowWeight, starter, tile, _cursorItem, Actions.Runs.ThrowRun is not null,
-            (item, at) => ThrowItem(item, at), () => _cursorItem = null);
+            (item, at) => ThrowItem(item, at), () => _cursorItem = null, Inventory?.SpareScripts(Session));
     }
 
     /// <summary>The steps per tick of the hero's flights since the world opened, in launch order.</summary>

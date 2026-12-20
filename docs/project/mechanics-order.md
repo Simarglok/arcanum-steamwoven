@@ -127,7 +127,7 @@ Lane C, in work order:
 An NPC's effective stat is one value in the original: the stat getter (0x4B0490) adds the effect list, the sector's aptitude
 adjustment and, for the PC, the background. In Steamwoven every reader builds its own context:
 
-- the combat values pass a sector adjustment of 0 (#3975);
+- the combat values passed a sector adjustment of 0 (#3975, now the sector of the NPC's place through `GameSessionOwner.NpcSectorAptitude`);
 - the best-items chooser reads the stored stats without the effect list (#4045);
 - a summon copies the summoner's base alignment, not its effective one (#2746);
 - the undead bit is read from the data flags when the life row is built (#1323);
