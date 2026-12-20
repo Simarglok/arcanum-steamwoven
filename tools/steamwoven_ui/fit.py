@@ -788,6 +788,8 @@ def colour_lock(image: pngio.Image, reference: dict, strength: float = 1.0, forc
     """Move the low frequencies of the colour of `image` (in place) to the sheet's material means (module text, step 6); returns the report."""
     if not 0.0 <= strength <= 1.0:
         raise FitError(f"--lock-strength {strength} must be between 0 and 1")
+    if reach is not None and not (math.isfinite(reach) and reach > 0):
+        raise FitError(f"--lock-reach {reach} must be a positive number (dE)")
     w, h, data = image.w, image.h, image.data
     names = list(reference["materials"])
     refs = [reference["materials"][n]["lab"] for n in names]
@@ -838,7 +840,7 @@ def colour_lock(image: pngio.Image, reference: dict, strength: float = 1.0, forc
     deltas = []
     for k, name in enumerate(names):
         if not totals[k][3]:
-            raise FitError(f"no part of the image is nearest to material {name!r}; check --material")
+            raise FitError(f"no part of the image is nearest to material {name!r}; check --material (or --lock-reach, which may have freed all its blocks)")
         mean = tuple(totals[k][c] / totals[k][3] for c in range(3))
         full_shift = tuple(refs[k][c] - mean[c] for c in range(3))
         shift_de = math.sqrt(sum(v * v for v in full_shift))
@@ -1057,6 +1059,9 @@ def run_fit(args: argparse.Namespace) -> dict:
         raise FitError("--crop needs X,Y,W,H")
     if not 0.0 <= args.lock_strength <= 1.0:
         raise FitError(f"--lock-strength {args.lock_strength} must be between 0 and 1")
+    lock_reach = getattr(args, "lock_reach", None)
+    if lock_reach is not None and not (math.isfinite(lock_reach) and lock_reach > 0):
+        raise FitError(f"--lock-reach {lock_reach} must be a positive number (dE)")
     materials = [m for m in args.material.split(",") if m] if args.material else []
     reference = sheet_reference(local_root, materials) if materials else None
     remove_spill = getattr(args, "despill", False)

@@ -567,6 +567,12 @@ class LockTest(unittest.TestCase):
         self.assertTrue(kept["hf"]["within_tolerance"])
         self.assertEqual(fit.gates(kept, (w, h)), [])
 
+    def test_reach_must_be_positive_and_finite(self) -> None:
+        ref = fit.sheet_reference(self.local, ["wood"])
+        for bad in (0.0, -1.0, float("nan")):
+            with self.assertRaises(fit.FitError):
+                fit.fit_image(textured(30, 30, (112, 74, 50)), (30, 30), reference=ref, lock_reach=bad)
+
     def test_reach_refuses_a_part_that_is_mostly_unlocked(self) -> None:
         ref = fit.sheet_reference(self.local, ["wood"])
         with self.assertRaises(fit.FitError) as caught:
