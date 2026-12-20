@@ -280,6 +280,19 @@ public sealed class AreaGameBarTexts
 
     public static AreaGameBarTexts Project(string reason) => new(new Dictionary<int, string>(), false, reason ?? throw new ArgumentNullException(nameof(reason)));
 
+    /// <summary>ARC-UI-3231: the texts alone, read from the game folder of <paramref name="modulePath"/> without the bars' art (the menu's editor writes the spell hint
+    /// before any game bar exists); a folder that did not read gives the project's text.</summary>
+    public static AreaGameBarTexts LoadModule(string modulePath)
+    {
+        ArgumentNullException.ThrowIfNull(modulePath);
+        var found = AreaContentRoot.Discover(modulePath);
+        if (found.Status != AreaContentRootStatus.Ready) return Project($"not read ({found.Status} {found.Detail})");
+        var opened = ContentStack.OpenShared(found.Plan!);
+        if (opened.Status != ContentStackStatus.Ready) return Project($"not read (content stack {opened.Status})");
+        using var stack = opened.Stack!;
+        return Load(stack);
+    }
+
     /// <summary>Reads <c>mes\intgame.mes</c> as the original's interface init does (game start); any failure gives the project's text.</summary>
     public static AreaGameBarTexts Load(ContentStack stack)
     {

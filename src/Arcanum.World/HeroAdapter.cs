@@ -122,6 +122,7 @@ public interface IHeroPorts
     AiHeroTarget? ObjectTarget(string target) => null;
     CellCoord? ApproachTile(string target, int range) => null;
     void OpenDialog(string target) { }
+    bool ChargeUse(string target) => true;
     void UseObject(string target) { }
     void PickUpObject(string target) { }
     IAiDoorWorld? Doors => null;
@@ -530,6 +531,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public AiHeroTarget? ObjectTarget(string target) => Ports.ObjectTarget(target);
     public CellCoord? ApproachTile(string target, int range) => Ports.ApproachTile(target, range);
     public void OpenDialog(string target) => Ports.OpenDialog(target);
+    public bool ChargeUse(string target) => Ports.ChargeUse(target);
     public void UseObject(string target) => Ports.UseObject(target);
     public void PickUpObject(string target) => Ports.PickUpObject(target);
     public IAiDoorWorld? Doors => Ports.Doors;
