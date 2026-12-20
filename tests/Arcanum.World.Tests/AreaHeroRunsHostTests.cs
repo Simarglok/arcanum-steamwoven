@@ -1352,6 +1352,21 @@ public sealed class AreaHeroRunsHostTests
     }
 
     [TestMethod]
+    public void AShiftClickThatJoinsAnAttackWalkEndsItAtTheNextStepAndTellsTheViewer()
+    {
+        // ARC-COMBAT-2633 (GT148, GT213): the attack walk's step start refuses run flag 0x100, the run ends, and the viewer hears NoWalkStep (its Shift notice) instead of a bare cleared attack.
+        using var f = new Fixture();
+        f.Feet.Npc = new(130, 100);
+        Assert.IsTrue(f.Host.Attack("atk:npc:1", run: false));
+        f.Run(60);
+        Assert.IsNotNull(f.Host.AttackRun, "the walk toward the target began");
+        f.Host.ApplyClickFlags(shift: true, nearOccupied: false);
+        f.Run(1500);
+        Assert.IsNull(f.Host.AttackRun, "the Shift flag ended the walk");
+        CollectionAssert.Contains(f.Feet.Attacks, "ends NoWalkStep");
+    }
+
+    [TestMethod]
     public void AnAttemptAttackFromOutOfReachWalksNowhereAndEndsBlocked()
     {
         using var f = new Fixture();
