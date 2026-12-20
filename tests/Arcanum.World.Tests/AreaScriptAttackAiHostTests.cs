@@ -116,4 +116,21 @@ public sealed class AreaScriptAttackAiHostTests
             Assert.AreEqual(DangerState.None, s.F.Session.QueryDanger(s.F.B).State);
         });
     }
+
+    // ARC-SCRIPT-1691 (AC2): a companion standing from another map's record is in the scene's companion list and not in its NPC list (the AI host's CompanionCell path of Find), and the script attack reaches it by identity both ways.
+    [TestMethod]
+    public void A_carried_follower_is_an_attacker_and_a_victim_of_the_script_attack_through_the_real_ai_host()
+    {
+        var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), companion: true, led: true);
+        using var session = scene.Session;
+        var companion = scene.Npc;
+        Assert.IsNull(scene.Host.TraceOf(companion)?.Event);
+        // Attacker: the companion's attack on the PC stops at the PC victim, as an NPC of the shown map's does.
+        Assert.AreEqual(AttackEventStop.PcVictim, scene.Host.ScriptAttack(companion, AiSchedulerRules.Pc));
+        Assert.AreEqual(nameof(AttackEventStop.PcVictim), scene.Host.TraceOf(AiSchedulerRules.Pc)?.Event);
+        // Victim: the PC's attack on the companion is not "missing": the host found it through its companion cell and ran the event (a hit on its own follower).
+        var stop = scene.Host.ScriptAttack(AiSchedulerRules.Pc, companion);
+        Assert.AreNotEqual(AttackEventStop.Missing, stop);
+        Assert.AreEqual($"{stop}", scene.Host.TraceOf(companion)?.Event);
+    }
 }

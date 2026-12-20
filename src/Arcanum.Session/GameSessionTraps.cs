@@ -192,7 +192,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectSpot(GameSessionFailure.RevisionExhausted);
         var sheet = _advancement.Npcs.TryGetValue(spot.Loaded.Entity, out var levelled) ? levelled.Sheet : spot.Loaded.Sheet;
         var skill = QueryNpcSkills(spot.Loaded, spot.Modifiers)[Skill.SpotTrap];
-        var aptitude = Math.Clamp(AutoLevelRules.DerivedStat(sheet, spot.Modifiers, CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
+        var aptitude = Math.Clamp(AutoLevelRules.DerivedStat(sheet, spot.Modifiers, CharacterStat.MagickTechAptitude, sectorAptitude: NpcSectorAptitude?.Invoke(spot.Loaded.Entity) ?? 0), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
         var request = new SkillCheckRequest
         {
             Skill = Skill.SpotTrap,

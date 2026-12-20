@@ -1,4 +1,5 @@
 using Arcanum.Simulation;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 
 namespace Arcanum.Session;
@@ -6,9 +7,9 @@ namespace Arcanum.Session;
 /// <summary>
 /// ARC-UI-097 (ledger LB21): what the PC's kill and injury log reads of an NPC: its description number (<c>OBJ_F_DESCRIPTION</c>, the name the PC
 /// knows once the NPC has met it), its not-yet-met description number (<c>OBJ_F_CRITTER_DESCRIPTION_UNKNOWN</c>), its alignment (stat 0x13, the
-/// stored one clamped to the stat's range; its effects are not read) and its magick/tech aptitude (stat 0x10, derived from its stored points).
+/// stored one clamped to the stat's range; its effects are not read). The aptitude (stat 0x10) is not kept here: the log reads it through the stat getter at the kill (ARC-WORLD-5056).
 /// </summary>
-public readonly record struct SessionKillFacts(int Description, int UnknownDescription, int Alignment, int Aptitude);
+public readonly record struct SessionKillFacts(int Description, int UnknownDescription, int Alignment);
 
 /// <summary>
 /// ARC-UI-082 (ledger LB21): the PC's kill statistics and injuries, part of the story domain. The original keeps them in the PC's logbook field 0x10C
@@ -91,7 +92,19 @@ public sealed partial class GameSessionOwner
     {
         var facts = victim.KillFacts;
         var name = _reactions.Get(victim.Entity).MetBefore ? facts.Description : facts.UnknownDescription;
-        var recorded = RecordHeroKill(Version, Math.Max(0, name), victim.Level, facts.Alignment, facts.Aptitude);
+        // ARC-WORLD-5056 (ledger AQ9): the log reads the aptitude through the stat getter (0x4B0490) at the kill: under the victim's effect list and its sector's adjustment, not the build's fixed number.
+        var aptitude = victim.EffectiveStat(CharacterStat.MagickTechAptitude, LifeState.Unharmed);
+        // ARC-WORLD-5079 (AQ9, AP5): the level (17) and the alignment (19) are read through the getter too: the stored value under the effect list's changes, clamped.
+        // Four installed effect rules change the alignment, none the level (EffectRealDataTests); read at the kill only, and only for an NPC that has a list.
+        var level = victim.Level;
+        var alignment = facts.Alignment;
+        if ((_effects.Critters.ContainsKey(victim.Entity) || NpcEffectRules is not null) && QueryNpcEffects(victim.Target) is { Entries.Count: > 0 } list)
+        {
+            var definitions = list.Definitions.ToDictionary(rule => rule.Number);
+            level = NpcStoredStatUnder(ScriptStatLevel, level, list.Entries, definitions);
+            alignment = NpcStoredStatUnder(ScriptStatAlignment, alignment, list.Entries, definitions);
+        }
+        var recorded = RecordHeroKill(Version, Math.Max(0, name), level, alignment, aptitude);
         return recorded.Disposition == GameSessionDisposition.Rejected ? recorded.Failure : GameSessionFailure.None;
     }
 

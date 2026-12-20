@@ -334,7 +334,12 @@ public static partial class AiExecutorRules
         // Steamwoven: a far goal the host's route follower walks; the goal waits while it follows, and plans again after a retarget.
         if ((goal.Flags & GoalFrameFlags.RouteFollow) != 0)
         {
-            if ((state.PathFlags & GoalPathFlags.Replan) != 0) return new(Move.Next, 1, Top: goal with { Flags = goal.Flags & ~GoalFrameFlags.RouteFollow });
+            if ((state.PathFlags & GoalPathFlags.Replan) != 0)
+            {
+                // ARC-WORLD-5041: a far walk has no goal 5 on its stack, so its retarget pays the original's one step cost (0x425430 node 5) here, through the same charge; a load's replan pays nothing.
+                if ((state.PathFlags & GoalPathFlags.LoadReplan) == 0 && !world.ChargeReplanStep(at, HeroRunning(state, world))) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+                return new(Move.Next, 1, Top: goal with { Flags = goal.Flags & ~GoalFrameFlags.RouteFollow });
+            }
             if (at == tile || !world.RouteFollowing(tile)) return new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile);
             return new(Move.Restart, Delay: HeroRoutePollMs);
         }
