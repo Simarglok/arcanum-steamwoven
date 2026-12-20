@@ -37,7 +37,7 @@ public static partial class GameSessionSnapshotCodec
             w.WriteNumber("id", run.Handle.RunId);
             w.WriteString("owner", run.Owner);
             w.WriteNumber("flags", (int)run.Flags);
-            w.WriteNumber("pathFlags", (int)run.PathFlags);
+            w.WriteNumber("pathFlags", (int)(run.PathFlags & ~GoalPathFlags.LoadReplan));
             w.WriteNumber("dueMs", run.DueMs);
             w.WriteNumber("paceMs", run.PaceMs);
             w.WriteStartArray("frames");

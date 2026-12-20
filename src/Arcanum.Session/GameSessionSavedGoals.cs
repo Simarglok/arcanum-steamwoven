@@ -139,6 +139,10 @@ public sealed partial class GameSessionOwner
             ? run.WithFrames([.. run.Frames.Select(f => f with { Flags = f.Flags & ~GoalFrameFlags.RouteFollow })]) with { PathFlags = run.PathFlags | GoalPathFlags.Replan }
             : run;
 
+    // ARC-WORLD-4965: the restored hero walk plans again as a load, which charges no step cost (GoalPathFlags.LoadReplan; the original saved no such flag).
+    private static GoalRun LoadedHeroWalk(GoalRun run) =>
+        SavedHeroWalk(run) is var walk && !ReferenceEquals(walk, run) ? walk with { PathFlags = walk.PathFlags | GoalPathFlags.LoadReplan } : run;
+
     private SessionGoalState CaptureGoals()
     {
         if (_goals.InUseCount == 0) return new(_goals.NextRunId, []);
@@ -171,7 +175,7 @@ public sealed partial class GameSessionOwner
         // ARC-DEV-290: the hero has at most one run of each kind the build saves (the walk starter retargets the one walk; a turn, a stun or a state interrupts the hero's runs before it starts).
         // ARC-MAGIC-1280: its overlay runs (eye candy, hover) are not of these kinds: it may hold several.
         if (saved.Runs.Where(r => string.Equals(r.Owner, AiSchedulerRules.Pc, StringComparison.Ordinal) && !AiExecutorRules.IsOverlayRunGoal(r.Bottom.Goal)).GroupBy(r => HeroRunKind(r.Bottom.Goal)).Any(g => g.Count() > 1)) return GameSessionFailure.InvalidSnapshot;
-        var restored = GoalRunTable.Restore(saved.NextRunId, [.. saved.Runs.Select(SavedHeroWalk)]);
+        var restored = GoalRunTable.Restore(saved.NextRunId, [.. saved.Runs.Select(LoadedHeroWalk)]);
         if (restored is null) return GameSessionFailure.InvalidSnapshot;
         table = restored;
         return GameSessionFailure.None;
