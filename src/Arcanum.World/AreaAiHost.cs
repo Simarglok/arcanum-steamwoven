@@ -261,7 +261,7 @@ public sealed record AreaAiObjectFacts(int Type, CellCoord Cell)
 /// cast's play, its release and its goal's end, (ARC-WORLD-105) a missile launched at the play's action frame, (ARC-WORLD-109) a
 /// skill attempt at its action frame, (ARC-WORLD-113) a throw at its action frame, (ARC-WORLD-108) an item use's magic branch and (ARC-DEV-206, GR12)
 /// the cell an NPC the host moved was placed on (<see cref="AreaAiNotice.Cell"/>), for the tile's script.</summary>
-public enum AreaAiNoticeKind { Swing, Hit, Step, Sound, Fidget, FidgetSound, Cast, Release, CastEnd, Missile, Skill, Throw, ItemUse, Entered, PickUp, Rewield, PickUpDeclined, HeroAttacksBack }
+public enum AreaAiNoticeKind { Swing, Hit, Step, Sound, Fidget, FidgetSound, Cast, Release, CastEnd, Missile, Skill, Throw, ItemUse, Entered, PickUp, Rewield, PickUpDeclined, HeroAttacksBack, AmmunitionRefused }
 
 /// <summary>ARC-WORLD-092: one notice for the viewer (the attack pose, the hit's sounds and status line, the redraw).</summary>
 public sealed record AreaAiNotice(AreaAiNoticeKind Kind, string Npc, string? Target)
@@ -2953,6 +2953,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private void NeedsAmmunition(string npc, AttackResolution? resolution)
     {
         if (resolution?.Refusal != AttackRefusal.OutOfAmmunition) return;
+        // ARC-COMBAT-2710: one notice per refused ordinary attack (critter, object or wall target alike); the viewer plays the weapon's out-of-ammunition sound from it.
+        _notices.Add(new(AreaAiNoticeKind.AmmunitionRefused, npc, null));
         NeedsAmmunition(npc);
     }
 
