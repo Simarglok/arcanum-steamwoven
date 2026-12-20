@@ -331,6 +331,31 @@ public sealed class AreaAiShotTests
         Assert.IsTrue(passes > 0, "an ordinary hit or miss through the blocker still passes to it");
     }
 
+    // ARC-COMBAT-4970 (F1 of the review): the same through the real goal step (AttemptAttack node 2 inside StepGoal): the shooter's own pass is deferred to the step's end, runs once, and leaves the slot empty.
+    [TestMethod]
+    public void A_critical_miss_inside_a_goal_step_defers_the_shooters_pass_to_the_steps_end_and_runs_it_once()
+    {
+        var (session, host, npc, _) = Open(null, bowToHit: -90); // a to-hit so low that the rolls miss and turn on the shooter often
+        var (critical, ordinary, ran) = (0, 0, 0);
+        for (var frame = 0; frame < 6000 && (critical < 3 || ordinary == 0); frame++)
+        {
+            session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = -200 }); // the hero stays the target
+            if (frame % 4 == 0) host.PerformAttack(npc, AiSchedulerRules.Pc);
+            var passesBefore = host.PassesRun;
+            host.Frames().AdvanceHost(50);
+            var hits = host.DrainNotices().Where(n => n.Kind == AreaAiNoticeKind.Hit && n.Result is not null).Select(n => n.Result!).ToList();
+            Assert.IsNull(host.PendingSelfPass, "the slot is empty once the step is over");
+            if (hits.Count == 0) continue;
+            var owed = hits.Count(r => r.Resolution?.Outcome == AttackOutcome.CriticalMiss && AreaAiHost.SelfHitReached(r));
+            if (hits.Any(r => r.Resolution?.Outcome == AttackOutcome.CriticalMiss)) critical++; else ordinary++;
+            // The only pass this attacker can owe in a frame is its own (the target is the hero, who gets none): one per step however many hits the frame held, at the step's end.
+            if (owed > 0) ran++;
+            Assert.AreEqual(owed > 0 ? 1 : 0, host.PassesRun - passesBefore, "the shooter's own pass runs once after the step that rolled a critical miss, and only then");
+        }
+        Assert.IsTrue(ran > 0, "a critical miss reached the shooter's own pass at least once");
+        Assert.IsTrue(critical > 0, $"some step rolled a critical miss: ordinary={ordinary} hit={host.TraceOf(npc)?.Hit} step={host.TraceOf(npc)?.Step}");
+    }
+
     [TestMethod]
     public void A_critter_in_the_line_of_fire_is_struck_instead_of_the_target()
     {

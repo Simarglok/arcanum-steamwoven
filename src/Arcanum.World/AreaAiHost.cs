@@ -430,6 +430,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private readonly HashSet<string> _stepping = new(StringComparer.Ordinal);
     // ARC-COMBAT-4970: the NPC whose own immediate pass (after its critical miss) waits for the end of its goal step; one slot, no allocation.
     private string? _pendingSelfPass;
+    internal string? PendingSelfPass => _pendingSelfPass;
+    /// <summary>The immediate passes started here (<see cref="Struck"/> past its guards); the tests count them.</summary>
+    internal int PassesRun { get; private set; }
     private AiListCache _listCache = AiListCache.Empty;
     // ARC-WORLD-108: the items each NPC used or cast from, until they are gone (the list cache's drops, List).
     private readonly Dictionary<string, HashSet<string>> _usedItems = new(StringComparer.Ordinal);
@@ -793,10 +796,11 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         GoalStepperResult stepped;
         _ending = run.Handle;
         var outermost = _stepping.Add(npc);
+        var owed = false;
         try { stepped = GoalStepper.Step(run, this, _session.AiRolls, _session.Rules.Combat, new StepHooks(this), TraceOf(npc)?.Reason ?? AiExecutorReason.None); }
-        finally { _ending = null; if (outermost) _stepping.Remove(npc); }
-        // ARC-COMBAT-4970: the pass a critical miss owes the stepping NPC itself runs now that its step is over (the recursion guard would swallow it inside).
-        if (outermost && _pendingSelfPass == npc) { _pendingSelfPass = null; Struck(npc); }
+        finally { _ending = null; if (outermost) { _stepping.Remove(npc); owed = _pendingSelfPass == npc; if (owed) _pendingSelfPass = null; } }
+        // ARC-COMBAT-4970: the pass a critical miss owes the stepping NPC itself runs now that its step is over (the recursion guard would swallow it inside); the slot is emptied even when the step threw, and Struck itself ends for an NPC that died or left.
+        if (owed) Struck(npc);
         _steps++;
         var step = stepped.Step;
         Trace(npc).Step = step is null ? $"{stepped.End}" : $"{step.End} {step.Reason} nodes={step.Nodes} delay={step.DelayMs}";
@@ -886,6 +890,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         if (victim == Pc || !TryNpc(victim, out _) || Life(victim) is null || _stepping.Contains(victim) || !_striking.Add(victim)) return false;
         try
         {
+            PassesRun++;
             var result = _session.RunAiPass(_session.Version, victim, this);
             Trace(victim).Struck = $"{result.Failure} gate={result.Pass?.Gate?.Stop} performed={result.Pass?.Performed}";
             return result.Failure == GameSessionFailure.None;
