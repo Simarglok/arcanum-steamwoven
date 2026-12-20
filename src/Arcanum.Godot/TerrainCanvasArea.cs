@@ -298,7 +298,11 @@ public partial class TerrainCanvas
         static Color Lit(AmbientColor color) => new(color.R / 255f, color.G / 255f, color.B / 255f);
         // ARC-WORLD-017: a moved companion body is lit where it stands, by its own visual (it may come from another map).
         if (!isActor && _areaAmbient?.Moving is { } moving && _areaMovingKeys.Contains(command.Identity) && moving(command, _areaCarriedNow) is { } lit)
-            return (Lit(lit.Left), Lit(lit.Right), null, null, null);
+        {
+            // ARC-RENDER-4188 (review): with carried lights in the view the colour holds them, so the relit look's weight is the same body without them (ARC-RENDER-2298).
+            var weight = _areaCarriedNow is not null && moving(command, null) is { } plain ? Lit(plain.Left) : (Color?)null;
+            return (Lit(lit.Left), Lit(lit.Right), null, null, weight);
+        }
         var ambient = AreaAmbientColor(command, isActor);
         if (_areaAmbient?.Local is not { } local) return (ambient, ambient, null, null, null);
         // ARC-DEV-335 (V7d): the carried lights of the critters stand where the critters stand now, so they are added at draw time to
@@ -423,6 +427,8 @@ public partial class TerrainCanvas
         };
         return new Color(color.R / 255f, color.G / 255f, color.B / 255f);
     }
+    /// <summary>ARC-RENDER-4188 smoke seam: the colour the last submission lights a body command with (left end).</summary>
+    internal (Color Left, Color? Weight) AreaBodyColorForSmoke(AreaDrawCommand command) { EnsureAreaView(); var light = AreaItemLight(command, false); return (light.Left, light.Weight); }
     public override void _Process(double delta)
     {
         _areaViewFrame = Engine.GetProcessFrames();

@@ -118,6 +118,9 @@ public partial class ViewerToolsApp
             Require(!ConversationOpen, "his conversation closed");
             // ARC-SCRIPT-2822 (ledger TQ7, 0x4F2330): the hero's entry into another sector runs the new-sector script (point 27) of every direct follower, Virgil's installed 1568 here, whatever the sector's own script is.
             var newSector = place == "wreck" ? NewSectorFollowerCheck(map, line.Value.Pc, template.Entity, Require) : null;
+            // ARC-DEV-4097: Virgil's point-27 run may open a conversation of its own; this stage closes what it provoked, so the next stage starts without it.
+            if (ConversationOpen) { GD.Print("ARC-DEV-4097 wreck: the new-sector run left a conversation open; closed by the stage"); EndConversation(); }
+            Require(!ConversationOpen, "the conversation the new-sector run opened closed");
             GD.Print(passLine + " " + System.Text.Json.JsonSerializer.Serialize(new {
                 Map = _readyMapName, Tile = wreck, Virgil = from, Pc = map.Chart.ToWorld(line.Value.Pc), Frames = frames, Node = node,
                 Script = dialogScript, WorldMapOpened = worldMapOpened, WorldMapStatus = worldMapStatus, NewSector = newSector, Parity = "NOT_VERIFIED" }));

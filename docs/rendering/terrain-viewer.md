@@ -898,8 +898,7 @@ on the pick of ARC-UI-005.
   (`Weight: N stone`) at the left and a weapon's, armour's or flagged generic item's hit points `current/maximum` at the right
   (not for a broken one). The builder is `AreaItemWindowLines` (Godot-free); the local PC's aptitude, weapon training and key count
   come from `GameSessionOwner.QueryItemViewer`, an item's units, charges and condition from the session by its entity (the fields'
-  own for an item no map entry is held by the session for). NOT READY: a key ring's own key count (the PC's is shown for every ring), the turn-based action-point preview (0x557370, which also moves the window while a preview is
-  up) and the observer other than the local PC (an item worn by another holder reads its holder). A line longer than its
+  own for an item no map entry is held by the session for). NOT READY: a key ring's own key count (the PC's is shown for every ring) and the observer other than the local PC (an item worn by another holder reads its holder). A line longer than its
   291 × 18 rectangle is drawn as the original's 0x550A10 does with the original's font art (ARC-UI-1115, OH20; the label stand-in without the game folder is not checked): broken at the rectangle's width, only the lines
   its height holds drawn (one for a font 10 to 18 rows high), the rest not drawn, no cut of characters and no second layout; a
   right-aligned text wider than its rectangle starts at the left.
@@ -2781,12 +2780,18 @@ snapshot every refund stops at, so the five starting points can be spent and tak
   Back writes the button's hint (`MainMenu.mes` 6999 as the title, a new line, 7003 or 7002), and a refused press writes the original's
   `charedit.mes` text (ARC-UI-078) as a stored type-4 message with its sound; the 3 s rule of the log holds (a hover right after a refusal is lost), leaving a
   region or a button shows the scroll position's entry again (the original blanks the window; PROJECT, ML7), and the menu's own log goes with the window.
-  PROJECT: the controller's focus row lights Accept or Back as in the shop. NOT READY: the spell hint's college icon, cost and description on the spells
-  page (they need the game bar's texts, which the menu has not read; the page writes the spell's name; #3231) and the barter window's item hover in the opening shop (#3230). Without the
+  PROJECT: the controller's focus row lights Accept or Back as in the shop. **Spell hint (ARC-UI-3231, exe read F2 2026-12-19):** the creation editor is the
+  ordinary character sheet opened on the hero being created (menu step 0x545DF0 through 0x5597C0), so the sheet's text-bar function 0x55AE70 runs unchanged: the
+  pointer over a spell row posts the type-8 entry through 0x550750 (not a `charedit.mes` text, not the name alone), drawn by 0x5529C0 case 8 under the 3 s rule, with the
+  college's icon, the name, the spell's own minimum willpower, the cost over the draft hero (race and mastered college change it) with the maintenance, and the
+  description. The editor's spells page writes the same `AreaHoverDescriptions.SpellHint` over the draft session, with `intgame.mes` read without the bars' art
+  (`AreaGameBarTexts.LoadModule`, once a module) and the college icon from the menu's message art; without the original look or the text file the page keeps the name
+  (Steamwoven's own fallback, the original has none). Open (F2 by inference, needs the oracle or the owner's look): that the menu's creation object is the one
+  0x40DA50 returns. NOT READY: the barter window's item hover in the opening shop (#3230). Without the
   game's art (the synthetic self-tests, a game folder whose sheet or strips art does not read) the diagnostic panel above is shown as before.
   Native smoke (`menu` stage): `ARC-UI-147 native-smoke character editor art PASS` (the draft's sheet and portrait, the window's place, a refused
   `−` written as the note, the close rectangle that does not close, the spells tab, willpower's `+` by the pointer);
-  `ARC_AREA_EDITOR_CAPTURE=PATH.png` saves readbacks of the skills and spells pages (PATH-skills.png, PATH-spells.png, ignored local paths).
+  `ARC_AREA_EDITOR_CAPTURE=PATH.png` saves readbacks of the skills and spells pages and the spells hover (PATH-skills.png, PATH-spells.png, PATH-spellhint.png, ignored local paths).
 
 Self-test inside `ARC-UI-011 self-test PASS synthetic main menu`: Accept opens the editor on the dwarf's draft, `+` on
 strength, Cancel back to a new human, then Accept again, strength, a hit point, constitution `+` and `−`, the first skill, a
