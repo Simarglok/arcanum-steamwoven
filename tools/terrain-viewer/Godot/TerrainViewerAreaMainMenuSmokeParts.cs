@@ -113,6 +113,7 @@ public partial class ViewerToolsApp
                 Require(startTransfers.LastScripted?.Outcome is AreaScriptedUseOutcome.NoTeleport, "the new game's start sector script ran at the landing: " + startTransfers.LastScripted?.Outcome);
                 GD.Print("ARC-SCRIPT-2850 native-smoke new-game-sector-script PASS");
             }
+            else GD.Print($"ARC-SCRIPT-2850 native-smoke new-game-sector-script none transfers={_mapTransfers is not null} grid={_worldActor.Session is AreaGridSession}");
             // ARC-UI-069: and its player name (field 0x10E, MW21), the save info's name.
             Require(session.QueryHero()!.PlayerName.Length > 0 && session.QueryHero()!.PlayerName.SequenceEqual(first.Read!.Hero!.PlayerName),
                 $"the started hero keeps its player name: {AreaStartingHero.Name(session.QueryHero()!)}");
