@@ -39,8 +39,24 @@ public sealed partial class GameSessionOwner
             SessionInsertVerdict.TechnologyRefused => TechnophobiaMessage,
             _ => null,
         };
-        if (message is not { } number) return;
+        if (message is { } number) NoteItemMessage(number);
+    }
+
+    private void NoteItemMessage(int number)
+    {
         if (_itemRefusals.Count == MaxPendingItemRefusalReceipts) _itemRefusals.RemoveAt(0);
         _itemRefusals.Add(new(number));
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3995 (ledger CIM6): a move of an item that has a parent into the hero's list that was refused or laid at the hero's feet leaves the message of its code, as the original
+    /// shows a refused PC: the remove check's 111 (the no-drop flag, <see cref="InventoryMutationResult.PcMessage"/>) or the insert check's 101, 102 or 115. A dry run or a move that changed nothing leaves none.
+    /// </summary>
+    private InventoryMutationResult NoteHeroTransferRefusal(InventoryMutationResult result)
+    {
+        if (result.Disposition == GameSessionDisposition.NoChange) return result;
+        if (result.PcMessage is { } message) NoteItemMessage(message);
+        else if (result.Verdict is { } verdict) NoteItemRefused(verdict);
+        return result;
     }
 }

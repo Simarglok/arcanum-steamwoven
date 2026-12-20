@@ -155,13 +155,30 @@ public sealed partial class GameSessionOwner
     // ARC-DEV-302: a critter's life facts with the hold flags the session wrote: stoned (spell flag 0x10000) and paralysed (critter flag 0x40) on or off over the traits its data gives, so
     // the life's activity (0x45D790), its damage and its stun read them.
     // ARC-DEV-348: and the maxima of the effect list the session holds for the NPC (WithWrittenEffects), which replace the host's.
-    private LifeFacts WithWrittenHolds(string entity, LifeFacts facts) => WithHoldFlags(entity, WithWrittenEffects(entity, facts));
+    // ARC-MAGIC-5047: the monstrous test's flip comes first, so the effect list is laid over the normal resistance with the clamp the layered critter flags give.
+    private LifeFacts WithWrittenHolds(string entity, LifeFacts facts) => WithHoldFlags(entity, WithWrittenEffects(entity, WithWrittenMonstrous(entity, facts)));
+
+    private const uint MonstrousTestMask = 0x2000800C;
+
+    // ARC-MAGIC-5047 (VC26, 0x45F730): the monstrous test over the critter flags the session holds (the written flags over the data's) rather than the data's alone. When it flips, the normal
+    // resistance a poison tick meets is rebuilt from its base under the new clamp (a monstrous NPC's is not cut at 0); the effect list is laid afterwards over the rebuilt facts. A no-op once
+    // the facts carry the layered test, so it can run on facts that already went through it. Facts with no base or no stored bits (a host that gives none) keep their value.
+    private LifeFacts WithWrittenMonstrous(string entity, LifeFacts facts)
+    {
+        var written = _objectFlags.GetValueOrDefault(entity);
+        if (written.IsEmpty || facts.NormalResistanceBase is not { } baseResistance || facts.MonstrousBits == 0 && facts.NormalResistanceUnclamped) return facts;
+        var layered = unchecked((uint)written.Critter(unchecked((int)facts.MonstrousBits))) & MonstrousTestMask;
+        var monstrous = layered != 0;
+        if (monstrous == facts.NormalResistanceUnclamped) return facts;
+        return facts with { NormalResistanceUnclamped = monstrous, MonstrousBits = layered, NormalResistance = CombatantRules.NormalResistance(baseResistance, monstrous, []) };
+    }
 
     // The hold flags alone, over facts as the host gave them (an effect list's change of an NPC's stats must be laid over those, once: ChangeNpc).
     private LifeFacts WithHoldFlags(string entity, LifeFacts facts)
     {
         var written = _objectFlags.GetValueOrDefault(entity);
         if (written.IsEmpty) return facts;
+        facts = WithWrittenMonstrous(entity, facts);
         var traits = facts.Traits;
         static LifeTraits Trait(LifeTraits traits, LifeTraits trait, int set, int cleared, int bit) =>
             (set & bit) != 0 ? traits | trait : (cleared & bit) != 0 ? traits & ~trait : traits;

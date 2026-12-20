@@ -107,7 +107,12 @@ public sealed record SessionSeedItem(string Entity, SessionItemFacts Facts, Cell
 /// when it knows the NPC is dead); <see cref="HasSubstituteInventory"/> is a non-null substitute-inventory handle.
 /// </summary>
 public sealed record SessionSeedHolder(string Entity, SessionHolderKind Kind, bool Dead, bool HasSubstituteInventory,
-    IReadOnlyList<int> ScriptPoints, IReadOnlyList<string> Items);
+    IReadOnlyList<int> ScriptPoints, IReadOnlyList<string> Items)
+{
+    /// <summary>ARC-DEV-4901 (ledger GH1..GH8): the gold stack the critter's gold handle names when it is not in the critter's own list (the stack of another
+    /// holder of the same seed); null otherwise. Read only by the Original setting <c>ItemRuleProfile.StaleGoldHandleSharesStack</c>.</summary>
+    public string? StaleGoldHandle { get; init; }
+}
 
 /// <summary>
 /// The loaded T0 inventory of one map, built by the host from its data (for the Crash Site, the ARC-DATA-012 Area view
