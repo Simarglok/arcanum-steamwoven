@@ -114,4 +114,19 @@ public sealed class AreaAiStruckTests
         Assert.IsNull(AreaAiHost.AttackEndOf(hit with { Vetoed = true }));
         Assert.IsNull(AreaAiHost.AttackEndOf(Result(Resolution(AttackRefusal.TargetDead, null) with { Outcome = AttackOutcome.Hit })));
     }
+
+    [TestMethod]
+    public void A_critical_miss_gives_the_pass_to_the_attacker_not_to_the_victim_or_blocker()
+    {
+        // ARC-COMBAT-4970 (BP3, 0x4B6410, 0x4B4390, 0x4B52FC): the critical miss's struck object is the attacker; its damage step reaches the pass unless it exited early.
+        var self = Damage(DamageRecipient.Attacker, DamagePrevention.None);
+        var miss = Result(Resolution(AttackRefusal.None, self) with { Outcome = AttackOutcome.CriticalMiss, CriticalSelfHit = true });
+        Assert.IsTrue(AreaAiHost.SelfHitReached(miss));
+        Assert.IsFalse(AreaAiHost.SelfHitReached(miss with { Vetoed = true }), "the attacker's taking-damage script refused");
+        Assert.IsFalse(AreaAiHost.SelfHitReached(miss with { StepFailure = GameSessionFailure.InvalidActor }), "the step failed");
+        Assert.IsFalse(AreaAiHost.SelfHitReached(Result(Resolution(AttackRefusal.None, Damage(DamageRecipient.Attacker, DamagePrevention.Invulnerable)) with { Outcome = AttackOutcome.CriticalMiss })), "damage prevented");
+        Assert.IsFalse(AreaAiHost.SelfHitReached(Result(Resolution(AttackRefusal.None, null) with { Outcome = AttackOutcome.CriticalMiss })), "no damage step");
+        Assert.IsFalse(AreaAiHost.SelfHitReached(Result(Resolution(AttackRefusal.None, self) with { Outcome = AttackOutcome.Miss })), "an ordinary miss is the victim's pass");
+        Assert.IsFalse(AreaAiHost.SelfHitReached(null));
+    }
 }
