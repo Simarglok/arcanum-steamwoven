@@ -28,8 +28,9 @@ public static class AreaCompanionLoyalty
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(companion); ArgumentNullException.ThrowIfNull(state);
         if (session.QueryReaction(companion.Entity, state.NpcFacts(), state.PcFacts).View is not { } reaction) return null;
-        return AreaCompanionRoster.Facts(companion.Facts, state.Alignment, reaction.Effective,
-            AreaAdvancement.Level(session, companion.Entity, companion.Facts.Level), session.QueryHeroPartySide());
+        var facts = AreaWrittenCritterFields.Refresh(session, companion.Speaker.Row, companion.Facts);
+        return AreaCompanionRoster.Facts(facts, state.Alignment, reaction.Effective,
+            AreaAdvancement.Level(session, companion.Entity, facts.Level), session.QueryHeroPartySide());
     }
 
     /// <summary>What a step showed, for the HUD and the log: the refusal line range of a follower that left or the warning line
