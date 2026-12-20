@@ -30,6 +30,12 @@ of them:
   Use the main checkout's baked folder, or, in any run that shows unaccepted
   masters, the task's own `local/steamwoven-ui/work/<TASK>/baked`
   ([playbook](../../docs/ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)).
+- End of task: after the PR merged and the images are in the archive, run
+  `./arcanum tidy --task <TASK> --apply --strict`; it refuses when `work/<TASK>`
+  holds `backup*`, `masters*` or `baked*` or images without `archive/<TASK>/`
+  ([T1-T5](../../docs/workflow/local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)).
+  Temporary files go only to the scratchpad or `work/<TASK>/`; a kit backup to
+  `backup-pre-<TASK>/`.
 - A Codex batch name carries the task number; check that
   `local/steamwoven-ui/inbox/<name>/` does not exist before writing it, since
   all tasks share that folder.
