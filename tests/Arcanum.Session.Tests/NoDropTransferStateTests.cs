@@ -149,6 +149,18 @@ public sealed class NoDropTransferStateTests
     }
 
     [TestMethod]
+    public void A_transfer_item_of_a_no_drop_item_from_the_hero_still_refuses_the_plan_of_the_run()
+    {
+        // ARC-SCRIPT-3995: only a hero destination lets the run go on after the remove check's refusal; the hero's give keeps its plan refusal.
+        using var owner = Hero();
+        var kit = owner.QueryHeroKit().First();
+        owner.AttachItemNoDrop(prototype => prototype == kit.Kind.Prototype);
+        var plan = owner.QueryNamedItemTransfer(null, "virgil", owner.QueryItemName(kit.Entity, kit.Kind.Name), new QuietHost(owner), Accept);
+        Assert.IsNotNull(plan.Refusal);
+        Assert.AreEqual(GameSessionFailure.ItemNotDroppable, plan.Failure);
+    }
+
+    [TestMethod]
     public void The_heros_no_drop_kit_item_is_not_sold_given_or_planted_and_a_taken_one_follows_its_seed_row()
     {
         using var owner = Hero();

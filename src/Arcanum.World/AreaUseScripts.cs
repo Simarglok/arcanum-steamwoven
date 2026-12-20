@@ -3682,7 +3682,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
                 var moved = _session.TransferNamedItem(_session.Version, HolderOf(request.Object), HolderOf(request.Other!.Value), request.Value, InsertCheck ?? AreaInventoryHost.DiagnosticInsertCheck, ItemScripts);
                 LastNamedItem = moved;
                 // A holder's insert check that says no, or a full list, leaves the item where it was and the run goes on (0x461810 returns without moving it). The session's own budgets (its NPC item total, ammunition and durability records, a 32-bit sum) answer the same way: the item stays and the run goes on (ledger WO17).
-                return moved.Disposition != GameSessionDisposition.Rejected || moved.Failure is GameSessionFailure.BudgetExceeded or GameSessionFailure.InsertRefused or GameSessionFailure.ItemNotDroppable;
+                return moved.Disposition != GameSessionDisposition.Rejected || moved.Failure is GameSessionFailure.BudgetExceeded or GameSessionFailure.InsertRefused || moved.Failure == GameSessionFailure.ItemNotDroppable && HolderOf(request.Other!.Value) is null;
             }
             case ScrObjectStateChange.SetWrittenStart:
                 return ItemFieldTarget(request.Object, writtenOnly: true) is not { } written || _session.SetItemWrittenStart(_session.Version, written, request.Value).Disposition != GameSessionDisposition.Rejected;
