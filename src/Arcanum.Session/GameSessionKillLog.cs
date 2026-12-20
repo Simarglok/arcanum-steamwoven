@@ -7,7 +7,7 @@ namespace Arcanum.Session;
 /// <summary>
 /// ARC-UI-097 (ledger LB21): what the PC's kill and injury log reads of an NPC: its description number (<c>OBJ_F_DESCRIPTION</c>, the name the PC
 /// knows once the NPC has met it), its not-yet-met description number (<c>OBJ_F_CRITTER_DESCRIPTION_UNKNOWN</c>), its alignment (stat 0x13, the
-/// stored one clamped to the stat's range; its effects are not read). The aptitude (stat 0x10) is not kept here: the log reads it through the stat getter at the kill (ARC-WORLD-5056).
+/// stored one clamped to the stat's range, as built; the kill reads the level and alignment again under a script's write and the effect list, ARC-WORLD-5083). The aptitude (stat 0x10) is not kept here: the log reads it through the stat getter at the kill (ARC-WORLD-5056).
 /// </summary>
 public readonly record struct SessionKillFacts(int Description, int UnknownDescription, int Alignment);
 
