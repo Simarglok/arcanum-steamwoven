@@ -143,6 +143,24 @@ public sealed class KillAlignmentStateTests
             }
     }
 
+    // ARC-COMBAT-2874: the kill log (0x4F5330) of a spell or trap kill, written like the attack paths' (after the award and the alignment step).
+    [TestMethod]
+    public void ASpellOrTrapKillByTheHeroOrAFollowerWritesTheKillLogAndAStrangersOrAStoppedDeathDoesNot()
+    {
+        foreach (var experience in new[] { true, false })
+            foreach (var (source, stopped, expected) in new[] { ("hero", false, 1), ("hero", true, 0), ("led", false, 1), ("stranger", false, 0) })
+            {
+                using var owner = Owner(experience);
+                var victim = Combat(200, Other);
+                if (source == "led") Assert.AreEqual(GameSessionDisposition.Changed, owner.JoinParty(owner.Version, Rat, PartyStateTests.Facts(maxFollowers: 5), false).Disposition);
+                var died = new LifeOutcome(default, default, LifeEvents.Died, 100, DeathAnimation.Plain);
+                var combatant = source == "hero" ? SessionCombatant.Hero : SessionCombatant.Critter(source == "led" ? Rat : "oid:stranger");
+                var result = owner.RecordDamageExperience(owner.Version, victim, died, 10, combatant, deathStopped: stopped);
+                Assert.AreEqual(GameSessionFailure.None, result.Failure);
+                Assert.AreEqual(expected, owner.QueryHeroKillLog()!.Total, $"{source}, stopped {stopped}, experience {experience}");
+            }
+    }
+
     [TestMethod]
     public void AFollowersKillMovesTheHeroAndAStrangersDoesNot()
     {
