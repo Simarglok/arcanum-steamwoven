@@ -16,7 +16,7 @@ public sealed partial class QuestWorld
 
     // The viewer's ConversationPartnerEntity (ARC-DEV-126): the NPC of the open dialog (the kit holds no barter or item service window).
     private string? ConversationPartner() => Dialog.Open is not null && Dialog.Flow.Speaker is { } talking
-        ? AreaAiPartnerRules.Partner(AreaConversationState.EntityId(talking.Row), null, false, null) : null;
+        ? AreaAiPartnerRules.Partner(AreaConversationState.EntityId(talking.Row)) : null;
 
     private void BindClickFacts()
     {
