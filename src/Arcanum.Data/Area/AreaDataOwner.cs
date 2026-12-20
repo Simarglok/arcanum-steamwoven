@@ -391,9 +391,10 @@ public sealed partial class AreaDataOwner : IDisposable
     // of about 200 inputs twice, at I0 and I7; a buffer each was about 25 MiB a main-map window); the budget still admits it per input as before.
     private static void HashTo(IncrementalHash hash, Stream stream, long length, CancellationToken token)
     {
-        var buffer = ArrayPool<byte>.Shared.Rent(65536); stream.Position = 0; long read = 0;
+        var buffer = ArrayPool<byte>.Shared.Rent(65536); long read = 0;
         try
         {
+            stream.Position = 0;
             while (read < length)
             {
                 token.ThrowIfCancellationRequested();

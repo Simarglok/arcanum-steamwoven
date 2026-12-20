@@ -95,7 +95,7 @@ public sealed class AreaMapPlansTests
         AreaMapMobileDigest Digest(WorldLoaderOptions? options = null)
         {
             using var stack = Stack(); var catalog = WorldCatalog.Open(stack, options);
-            return AreaMapMobileMemo.Read(stack, catalog, catalog.Find("mobs")!);
+            return AreaMapMobileMemo.Read(catalog, catalog.Find("mobs")!);
         }
         var first = Digest();
         Assert.AreEqual((WorldMobileSource.Aggregate, 0), (first.Source, first.Count));

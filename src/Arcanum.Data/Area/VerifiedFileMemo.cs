@@ -87,9 +87,10 @@ public static class VerifiedFileMemo
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         // ARC-WORLD-4984: a pooled buffer (a window plan hashes about 200 small prototype files, 64 KiB each was 12 MiB a window).
-        var buffer = ArrayPool<byte>.Shared.Rent(65536); stream.Position = 0; long read = 0;
+        var buffer = ArrayPool<byte>.Shared.Rent(65536); long read = 0;
         try
         {
+            stream.Position = 0;
             while (true)
             {
                 token.ThrowIfCancellationRequested();

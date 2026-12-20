@@ -26,6 +26,8 @@ public sealed class WorldCatalog
     /// <summary>ARC-WORLD-4984: true when the catalogue reads under the default <see cref="WorldLoaderOptions"/> (none were given), so a read of
     /// the same bytes by another such catalogue gives the same result.</summary>
     internal bool DefaultOptions { get; private init; }
+    /// <summary>The stack this catalogue reads through.</summary>
+    internal ContentStack Stack => _stack;
 
     private WorldCatalog(ContentStack stack, WorldLoaderOptions options, IReadOnlyList<WorldMap> maps, ContentPrototypes prototypes, IReadOnlyList<WorldIssue> issues,
         TerrainTypeLoad terrainTypes)

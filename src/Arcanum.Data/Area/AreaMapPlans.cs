@@ -183,7 +183,7 @@ public static class AreaMapPlans
                 foreach (var number in sector.Prototypes) prototypes.Add(number);
             }
         // ARC-WORLD-4984: the mobile file's digest (its objects' locations, types, prototypes and parent links), from the process's memo when the file is unchanged.
-        var mobiles = AreaMapMobileMemo.Read(stack, catalog, map);
+        var mobiles = AreaMapMobileMemo.Read(catalog, map);
         // A window keeps the mobile objects standing in its sectors; the owner still reads the whole file (ledger SS7).
         var windowSectors = window?.Select(w => w.Source.Coordinate).ToHashSet();
         var standing = new HashSet<int>();

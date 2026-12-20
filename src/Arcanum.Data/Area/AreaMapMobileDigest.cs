@@ -1,4 +1,3 @@
-using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 
 namespace Arcanum.Data.Area;
@@ -39,7 +38,7 @@ internal sealed class AreaMapMobileDigest
 /// the identity the plan records for that input), and is kept only when the file's identity is the same before and after the read it was made
 /// from; a file written, replaced or renamed over has another identity and is read again. Only a catalogue under the default options and a
 /// loose aggregate are memoized; an aggregate in an archive and the editor's <c>.mob</c> files are read every time, as before.
-/// <para>Retained memory: one <see cref="AreaMapMobileDigest.Fact"/> (40 bytes) per mobile object, at most <see cref="MaxEntries"/> files, held
+/// <para>Retained memory: one <see cref="AreaMapMobileDigest.Fact"/> (48 bytes) per mobile object, at most <see cref="MaxEntries"/> files, held
 /// by this static table for the life of the process, the least recently used dropped first; <see cref="AreaMapPlans.ForgetMobileDigests"/>
 /// empties it. Thread-safe: the load worker and any other planner share it under one lock; a digest is immutable.</para>
 /// </summary>
@@ -49,9 +48,11 @@ internal static class AreaMapMobileMemo
     private static readonly object Gate = new();
     private static readonly List<(string Path, long Length, string Sha256, AreaMapMobileDigest Digest)> Held = [];
 
-    internal static AreaMapMobileDigest Read(ContentStack stack, WorldCatalog catalog, WorldMap map)
+    /// <summary>The digest of <paramref name="map"/>'s mobile objects as <paramref name="catalog"/> reads them; the aggregate is resolved in the
+    /// catalogue's own stack, the one its read goes through, so the identity keyed is the file parsed.</summary>
+    internal static AreaMapMobileDigest Read(WorldCatalog catalog, WorldMap map)
     {
-        if (!catalog.DefaultOptions || map.AggregatePath is not { } aggregate || stack.Resolve(aggregate).Winner is not { Entry: null, FilePath: { } file })
+        if (!catalog.DefaultOptions || map.AggregatePath is not { } aggregate || catalog.Stack.Resolve(aggregate).Winner is not { Entry: null, FilePath: { } file })
             return Parse(catalog, map);
         (long Length, string Sha256) before;
         try { before = VerifiedFileMemo.Identity(file); }

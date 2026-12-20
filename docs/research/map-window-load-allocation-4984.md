@@ -62,7 +62,7 @@ Caches (each states what it keeps, who owns it and when it is dropped):
   loose file's path, length and SHA-256 (`VerifiedFileMemo`, the identity the plan records for that input), taken before the read and kept
   only when it is the same after the read; a file written, replaced or renamed over has another identity and is read again. Only a catalogue
   under the default options and a loose aggregate are memoized (an aggregate in an archive and the editor's `.mob` files are read as before).
-  Retained: one 40-byte record per mobile object, at most 4 files, held by a static table for the life of the process, least recently used
+  Retained: one 48-byte record per mobile object, at most 4 files, held by a static table for the life of the process, least recently used
   dropped first; `AreaMapPlans.ForgetMobileDigests()` empties it (the resources smoke does, beside the other process stores). Thread-safe:
   one lock, immutable digests.
 - **Sector plan facts** (`WorldCatalog.ReadSectorFacts`, `plan` -21 MiB). The plan parsed each window sector again for its object count
