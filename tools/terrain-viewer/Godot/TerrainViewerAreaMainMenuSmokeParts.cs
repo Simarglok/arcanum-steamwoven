@@ -110,7 +110,7 @@ public partial class ViewerToolsApp
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(startTransfers.LastScripted is not null, "the new game's start sector script ran at the landing");
+                Require(startTransfers.LastScripted?.Outcome is AreaScriptedUseOutcome.NoTeleport, "the new game's start sector script ran at the landing: " + startTransfers.LastScripted?.Outcome);
                 GD.Print("ARC-SCRIPT-2850 native-smoke new-game-sector-script PASS");
             }
             // ARC-UI-069: and its player name (field 0x10E, MW21), the save info's name.
