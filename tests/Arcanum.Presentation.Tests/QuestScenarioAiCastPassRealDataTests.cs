@@ -1,3 +1,6 @@
+using Arcanum.Data.Characters;
+using Arcanum.Simulation.Character;
+using Arcanum.Data.Traversal;
 using Arcanum.Data.Area;
 using Arcanum.Data.Magic;
 using Arcanum.Presentation.Scenario;
@@ -195,6 +198,10 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             ? $"started frames={s.Frames}{(s.Stuck ? " STUCK" : "")} alive={s.Alive} maintained={s.Maintained} paid={s.Paid} [{string.Join(",", s.Kinds.Select(k => $"{k.Key}:{k.Value}"))}]"
             : "no run (" + s.Why + ")";
 
+        // ARC-MAGIC-2675: the premade hero's willpower is below the minimum of the dear Summon spells (the stage's check, 0x452F20: "you lose your concentration", spell.mes 602), which an NPC of the pass meets, so a made-up
+        // effect (the last effect number the session admits, none of the spells uses it) lifts it for the hero's casts; without it those casts are freed at BEGIN with nothing done and are not comparable.
+        var willpower = session.AddHeroEffect(session.Version, new(399, [new EffectChange(EffectAttributeKind.Stat, (int)CharacterStat.Willpower, EffectChangeOperator.Add, 30)]), EffectCause.Item);
+        Require(willpower.Failure == GameSessionFailure.None, "the willpower effect is added for the hero's casts");
         var maintainedSelf = new HashSet<int> { 10, 15, 20, 25, 30, 40, 45 };
         int ran = 0, differs = 0, notRun = 0, refused = 0, notComparable = 0, foeLegs = 0, ledLegs = 0;
         var differing = new List<int>();
@@ -226,7 +233,21 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             Side npcAtHero = npc;
             if (kind == "self") { Reset(); Hurt(SessionLifeTarget.Hero); npcAtHero = NpcCast(AiSchedulerRules.Pc); }
             Reset(); Kill(); if (kind == "self") Hurt(SessionLifeTarget.Hero);
-            var heroCast = Observe(SessionSpellCaster.Hero, spell, () => heroCastWhy = world.HeroCast(spell, HeroTarget(), SpellLocation.None, byScript: true).Why,
+            var heroCast = Observe(SessionSpellCaster.Hero, spell, () =>
+                {
+                    // ARC-MAGIC-2675: a Summon's BEGIN area asks for an empty tile (Tgt_Tile_Empty, high 0x40000), so its release re-check refuses the hero's own object as a target; the NPC's cast finds the empty tile by
+                    // the invocation check's radius-2 fallback, so the hero casts at an empty tile beside itself, the first of a few that the invocation accepts.
+                    if (kind == "self" && lists.Contains("Summon", StringComparison.Ordinal))
+                        foreach (var (dx, dy) in new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (1, 0), (-1, 0), (0, 1), (0, -1), (3, 0), (-3, 0), (0, 3), (0, -3) }
+                            .OrderByDescending(o => Math.Abs(world.HeroCell.X + o.Item1 - targetCell.X) + Math.Abs(world.HeroCell.Y + o.Item2 - targetCell.Y)))
+                        {
+                            var here = world.HeroCell;
+                            if (world.Steps.Terrain(new(here.X + dx, here.Y + dy))?.Disposition == CardinalTraversalDisposition.Blocked) continue;
+                            heroCastWhy = world.HeroCast(spell, null, new SpellLocation(checked((uint)(here.X + dx)), checked((uint)(here.Y + dy))), byScript: true).Why;
+                            if (heroCastWhy is null) return;
+                        }
+                    else heroCastWhy = world.HeroCast(spell, HeroTarget(), SpellLocation.None, byScript: true).Why;
+                },
                 () => world.HeroCasting, () => heroCastWhy + " | hero " + session.QueryHeroLife()?.Status);
             Reset();
 
@@ -292,6 +313,8 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 }
                 if (npcAtHero.Alive != heroCast.Alive || npcAtHero.Maintained != heroCast.Maintained) differences.Add($"after the cast alive npc={npcAtHero.Alive} hero={heroCast.Alive}, maintained npc={npcAtHero.Maintained} hero={heroCast.Maintained}");
             }
+            // ARC-MAGIC-2675 (ledger AP6): a Summon pair's hero cast is comparable: it casts at an empty tile and meets the spell's willpower minimum, so its run is not freed at the re-check or the BEGIN stage with nothing done.
+            if (lists.Contains("Summon", StringComparison.Ordinal) && npcAtHero.Started) Require(heroCast.Started && heroComponents, $"the hero's cast of Summon spell {spell} does something: {Show(heroCast)} ({heroCastWhy})");
             ran++;
             if (differences.Count > 0) { differs++; differing.Add(spell); }
             Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} npc: {Show(npc)}" + (ReferenceEquals(npc, npcAtHero) ? "" : " | npc at the hero: " + Show(npcAtHero))
