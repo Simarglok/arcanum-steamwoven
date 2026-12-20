@@ -352,6 +352,35 @@ class AlphaTest(unittest.TestCase):
         _, clean = fit.fit_image(source, (96, 96))
         self.assertEqual(fit.gates(clean, (96, 96)), [])
 
+    def test_a_bevelled_rim_is_not_a_matte_halo(self) -> None:
+        """ARC-DEV-3073: a dark or light rim shading of a keyed part fails the undirected gate (raw numbers) but is no halo; a naive key's matte pull still is one."""
+        magenta = (255, 0, 255)
+
+        def bevelled(light: bool) -> pngio.Image:
+            size, centre, radius = 384, 191.5, 384 * 0.36
+            image = pngio.Image(size, size, bytearray(size * size * 4), source_alpha=False)
+            for y in range(size):
+                for x in range(size):
+                    d = math.hypot(x - centre, y - centre)
+                    cover = max(0.0, min(1.0, radius + 0.5 - d))
+                    t = max(0.0, min(1.0, (d - (radius - size * 0.06)) / (size * 0.06)))
+                    base = (170, 135, 80)
+                    fg = tuple(v * (1 - t) + 235 * t for v in base) if light else tuple(v * (1 - t + t * 0.2) for v in base)
+                    image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((*(round(cover * f + (1 - cover) * b) for f, b in zip(fg, magenta)), 255))
+            return image
+
+        for light in (False, True):
+            _, report = fit.fit_image(bevelled(light), (96, 96), key="border")
+            halo = report["halo"]
+            self.assertGreater(halo["raw_mean_de"], fit.HALO_MEAN_DE, halo)  # what the undirected gate saw
+            self.assertEqual(fit.gates(report, (96, 96)), [], halo)
+            self.assertGreater(halo["rim_pixels"], 50)
+        source = fit.synthetic_disc(96, magenta)
+        naive = naive_keyed(source, magenta)
+        pulled = fit.edge_halo(naive, matte=magenta)
+        self.assertGreater(pulled["mean_de"], fit.HALO_MEAN_DE * 3)  # the matte pull is counted whole
+        self.assertEqual(pulled["rim_pixels"], 0)
+
     def test_a_halo_override_raises_the_gate_on_the_pipeline_edge_only(self) -> None:
         """ARC-UI-2483: `halo_limits` raises the halo limits on what the pipeline made; the other gates are untouched."""
         source = fit.synthetic_disc(96, None)
