@@ -881,16 +881,25 @@ public sealed class AreaConversationHost
     // (the session then refuses the facts of an NPC-led speaker, as before).
     private int? OtherLeaderCharismaOf(string entity) => HealerHost?.Invoke()?.OtherLeaderCharisma(entity);
 
+    // The consent facts of a join or unwait of the speaker now (ARC-MAGIC-1642: its written level and alignment, the PC side, the reaction).
+    internal PartyConsentFacts? ConsentFactsOf(AreaSpeaker speaker)
+    {
+        if (FactsOf(speaker) is not { } facts) return null;
+        var entity = AreaConversationState.EntityId(speaker.Row);
+        return AreaCompanionRoster.Facts(facts, State.Alignment, State.Reaction(speaker.Index),
+            AreaAdvancement.Level(_session, entity, facts.Level), _session.QueryHeroPartySide(), OtherLeaderCharismaOf(entity));
+    }
+
     /// <summary>The session party port for a roster speaker when the party is wired; facts are read at each call.</summary>
     private SessionDialogPartyPort? PartyPort(AreaSpeaker speaker)
     {
-        if (!_party || FactsOf(speaker) is not { } facts) return null;
+        if (!_party || FactsOf(speaker) is null) return null;
         var npc = AreaConversationState.Npc(speaker.Index);
         var entity = AreaConversationState.EntityId(speaker.Row);
         return new SessionDialogPartyPort(_session, AreaConversationState.PcParticipant,
             participant => participant == npc ? entity : null,
-            participant => participant == npc ? AreaCompanionRoster.Facts(facts, State.Alignment, State.Reaction(speaker.Index),
-                AreaAdvancement.Level(_session, entity, facts.Level), _session.QueryHeroPartySide(), OtherLeaderCharismaOf(entity)) : null,
+            // ARC-MAGIC-1642: read at each command, so a stat written after the dialog opened counts.
+            participant => participant == npc ? ConsentFactsOf(speaker) : null,
             // ARC-WORLD-2127: a speaker waiting under an NPC leader is unwaited against that leader's side, read by the AI host.
             participant => participant == npc ? HealerHost?.Invoke()?.LeaderUnwaitFacts(entity) : null);
     }

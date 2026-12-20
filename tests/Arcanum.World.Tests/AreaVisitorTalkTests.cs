@@ -144,6 +144,11 @@ public sealed class AreaVisitorTalkTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Home, template.Entity, AreaCompanionData.AlignmentStat, -444).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Home, template.Entity, AreaCompanionData.LevelStat, 23).Disposition);
         Assert.AreEqual((23, -444), (host.FactsOf(speaker)!.Level, host.FactsOf(speaker)!.Alignment));
+        // The consent facts of a join are read at the command, not at the dialog's opening.
+        var consent = host.ConsentFactsOf(speaker)!;
+        Assert.AreEqual((23, -444), (consent.NpcLevel, consent.NpcAlignment));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Home, template.Entity, AreaCompanionData.AlignmentStat, 500).Disposition);
+        Assert.AreEqual(500, host.ConsentFactsOf(speaker)!.NpcAlignment);
     }
 
     [TestMethod]
