@@ -203,7 +203,7 @@ The scripts [#3346](https://github.com/Simarglok/arcanum-steamwoven/issues/3346)
 ## Unknowns
 
 - **U1** Settled by TQ29 (ARC-SCRIPT-2958): the arrival events fire in ascending pool index, which the code does not
-  fix. ARC-RES-2970 (ledger TQ39): the slots come from the free stack, so the order is state-dependent (hero first is guaranteed only if all traveller slots come from one ascending run, the old map's mobile walk or fresh slots); a single-function oracle cannot settle it.
+  fix. ARC-RES-2970 (ledger TQ39): the slots come from the free stack, so the order is state-dependent (hero first is guaranteed if all traveller slots come from one ascending run, the old map's mobile walk or fresh slots); a single-function oracle cannot settle it.
 - **U2** Settled by TQ30 (ARC-SCRIPT-2958): a waiting follower is not in the array; a following member with the WAIT
   bit left on the closed map becomes a null element (modelled by ARC-WORLD-2969: left behind, kept by entity).
 - **U3** The meaning of 0x6017C0 and 0x410270 during a map load, so whether a move while loading drops tile scripts.
