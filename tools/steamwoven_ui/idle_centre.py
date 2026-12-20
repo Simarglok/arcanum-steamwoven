@@ -9,11 +9,11 @@ outline (`outline_mask`, the original's fitted drawing `small_kit.INK_PATH`: the
 the shift d that makes the original's ink map, moved by d, match the kit's, by Gauss-Newton on the sum of squared differences of the two maps blurred by `BLUR` units (Lucas-Kanade): a *gradient* fit, linear in a small shift of the ink, with no grid
 and no peak to flatten. A reading of the ink-weighted centroids was tried first and fails on the real frames (it reads 0.5 to 1.5 units where the fit reads 0.0 to 0.1: the paper's texture inside the mask outweighs the faint ink), so it is not offered.
 
-**Bound (`python3 -B tools/steamwoven_ui/idle_centre.py --self-test`).** Arrows of both sides are drawn from the kit's own outline as faint 8-bit ink (45 luma levels on a flat page; jittered 32 x 32 supersampling, no grid bias) at 2560 x 1440,
+**Bound (`python3 -B tools/steamwoven_ui/idle_centre.py --self-test`).** Arrows of both sides are drawn from the kit's own outline as faint 8-bit ink (45 luma levels on a flat page; jittered 32 x 32 supersampling with a seeded generator: no grid bias, deterministic, but the 0.03 margin at 1920 x 1080 is partly that noise) at 2560 x 1440,
 1920 x 1080 and 1024 x 768 scale (2.4, 1.8 and 1.28 px per unit), planted shifts of 0.1 to 0.2 unit in x, y and both, five pixel phases; the fit returns the planted shift within `SIZE_BOUND`: 0.03 unit (the AC of ARC-UI-5008) at 2560 and 1920,
-**0.07 unit at 1024 x 768** (measured worst 0.061): the stroke there is 1.28 px wide and the sampling alone limits the reading (a stronger ink, 120 levels, reads within 0.015). This is the measured limit of the method, not of the kit. What the method cannot see: when the kit's
+**0.035 unit at 1024 x 768** (measured worst 0.033): the stroke there is 1.28 px wide and the sampling of so thin a stroke limits the reading. This is the measured limit of the method, not of the kit. What the method cannot see: when the kit's
 ink and the original's differ in *shape* the fit settles between them, and *where* depends on the weighting. Measured on the real frames of the installed kit (ARC-UI-5008, left arrow idle at 2560, `REACH` 0.6 to 1.2 and `BLUR` 0.7 to 1.4):
-x +0.02 to +0.53 and y +0.13 to +0.47, the right arrow's x -0.04 to +0.10 and y -0.01 to +0.21. The original's idle ink has an inner hatch the kit's drawing has not, so the left arrow's reading moves by up to 0.5 unit with the weighting while the planted
+x +0.01 to +0.34 and y +0.11 to +0.34, the right arrow's x -0.05 to +0.03 and y -0.05 to +0.13. The original's idle ink has an inner hatch the kit's drawing has not, so the left arrow's reading moves by up to 0.5 unit with the weighting while the planted
 test, where the shapes are equal, does not. The defaults (`REACH` 1.2, `BLUR` 0.7) are the widest reach and the tightest blur, the fit of #4882 and #4993; a reading of one cell is therefore good for *comparing* two kits of the same shape against
 the same original (the change of the reading is what the planted test bounds), and for judging a 0.05 unit target only on the arrow whose ink shape the kit matches (the right arrow). The left arrow's tip touches the box edge, so ink pushed past it is lost from the kit's map.
 
@@ -45,8 +45,8 @@ REACH = 1.2           # units from the outline where ink is read
 PAGE_RANK = 0.8        # share of the masked luma that is page (the ink is the darker rest)
 MARGIN = 1.0           # units of the crop kept round the box
 INK_FLOOR = 0.0        # luma below which the page's own texture is not ink (a floor clips the faint edge pixels unevenly: 2 luma cost the planted-shift test up to 0.03 unit, so none)
-BLUR = 0.7             # units: the blur of the fit's maps, the sigma of the #4882 and #4993 fits (1.4 reads the planted shift 0.01 better at 1024 x 768 but moves the real left arrow by 0.1 to 0.3 unit: see the sensitivity table in the doc)
-SIZE_BOUND = {"2560x1440": 0.03, "1920x1080": 0.03, "1024x768": 0.07}   # units: AC1 of ARC-UI-5008, and the measured limit at 1024
+BLUR = 0.7             # units: the blur of the fit's maps, the sigma of the #4882 and #4993 fits (1.4 moves the real left arrow by 0.1 to 0.3 unit: see the module doc)
+SIZE_BOUND = {"2560x1440": 0.03, "1920x1080": 0.03, "1024x768": 0.035}   # units: AC1 of ARC-UI-5008, and the measured limit at 1024
 LIMIT = 0.05           # units: the target of ARC-UI-4993 for a cell
 
 Luma = list[list[float]]
@@ -135,8 +135,8 @@ def ink_shift(kit: Luma, own: Luma, scale: float, mask: list[list[bool]], rounds
         for y in range(1, h - 1):
             for x in range(1, w - 1):
                 cx, cy = x + 0.5 - dx, y + 0.5 - dy
-                gx = (_bilinear(o, cx + 0.5 - 0.5, cy - 0.5) - _bilinear(o, cx - 1.5, cy - 0.5)) / 2
-                gy = (_bilinear(o, cx - 0.5, cy + 0.5 - 0.5) - _bilinear(o, cx - 0.5, cy - 1.5)) / 2
+                gx = (_bilinear(o, cx + 0.5, cy - 0.5) - _bilinear(o, cx - 1.5, cy - 0.5)) / 2
+                gy = (_bilinear(o, cx - 0.5, cy + 0.5) - _bilinear(o, cx - 0.5, cy - 1.5)) / 2
                 e = k[y][x] - _bilinear(o, cx - 0.5, cy - 0.5)
                 sxx += gx * gx
                 sxy += gx * gy

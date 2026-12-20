@@ -24,6 +24,10 @@ class PlantedShiftTests(unittest.TestCase):
     def test_right_arrow_at_1024_within_its_documented_limit(self) -> None:
         self.check("1024x768", "schm_rarrow")
 
+    def test_whole_self_test_passes(self) -> None:
+        ok, lines = ic.self_test()
+        self.assertTrue(ok, lines)
+
     def test_zero_shift_reads_zero(self) -> None:
         s = ic.SIZES["2560x1440"]
         base = ic.render_luma("schm_larrow", s, phase=(0.3, 0.6), sub=8)
