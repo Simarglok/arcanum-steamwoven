@@ -30,7 +30,7 @@ PROMPTS = HERE / "prompts"
 ROOT = HERE.parents[1]
 TRD = ROOT / "docs" / "ui" / "steamwoven-interface-trd.md"
 
-KINDS = ("material", "board", "backdrop", "cap", "hardware", "plate", "glyph", "state", "sheet", "grid", "picture", "gauge", "decor", "cursor")
+KINDS = ("material", "board", "backdrop", "cap", "hardware", "plate", "glyph", "state", "sheet", "grid", "fixture", "picture", "gauge", "decor", "cursor")
 GROUPS = ("context", "part", "kind", "material")
 PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 MASTER_GRID = 6  # SWI-LAY-7: every master length is a multiple of 6 px
