@@ -1,4 +1,5 @@
 using Arcanum.Simulation;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 
 namespace Arcanum.Session;
@@ -91,7 +92,9 @@ public sealed partial class GameSessionOwner
     {
         var facts = victim.KillFacts;
         var name = _reactions.Get(victim.Entity).MetBefore ? facts.Description : facts.UnknownDescription;
-        var recorded = RecordHeroKill(Version, Math.Max(0, name), victim.Level, facts.Alignment, facts.Aptitude);
+        // ARC-WORLD-5056 (ledger AQ9): the log reads the aptitude through the stat getter (0x4B0490) at the kill: under the victim's effect list and its sector's adjustment, not the build's fixed number.
+        var aptitude = victim.EffectiveStat(CharacterStat.MagickTechAptitude, LifeState.Unharmed);
+        var recorded = RecordHeroKill(Version, Math.Max(0, name), victim.Level, facts.Alignment, aptitude);
         return recorded.Disposition == GameSessionDisposition.Rejected ? recorded.Failure : GameSessionFailure.None;
     }
 
