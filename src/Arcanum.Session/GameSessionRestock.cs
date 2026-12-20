@@ -213,6 +213,7 @@ public sealed partial class GameSessionOwner
     /// ARC-MAGIC-1834 (ledger SUM3, RK13): the Summon effect ends with the whole-inventory mark (the original function of RK13): every item a summoned critter carries gets spell flag 0x4000 and item flag 0x20, kept in the item's weight row
     /// (schema 111). The creation's restock has made the critter's items by then, so the mark follows the regeneration of a created critter that carries spell flag 0x4000; an item the critter gets later is not marked.
     /// </summary>
+    [Arcanum.Simulation.OriginalFunction(0x463630, Arcanum.Simulation.OriginalFunctionScope.Partial)]
     private void MarkSummonedItems(string holder)
     {
         if (_inventory.Objects.CreatedObject(holder) is not { } made || (made.SpellFlags & SessionCreatedObject.SummonedFlag) == 0) return;
