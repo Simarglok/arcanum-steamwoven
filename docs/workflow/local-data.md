@@ -215,10 +215,11 @@ repositories under the same `workspaces/` folder) or of a subfolder of one (the 
 path with the same character rule, one `-` per UTF-16 unit, so non-ASCII workspace names match). A folder with a file
 modified in the last 24 hours or held open is skipped and named, and the folder of the running session always matches.
 Only a folder whose name is the dashed form of a path under this repository's Orca workspace root
-(`~/orca/workspaces/<repo>/`), of one of its worktrees or of its main checkout is a candidate; a folder of another
-project's workspace, Orca's own working folder or any nested `-private-tmp-...` name is named as skipped and left alone
-(ARC-DEV-5137). Beyond that, only a folder named after a path (starting with `-`) is a candidate; a hand-made `/private/tmp/claude-<uid>/shots`
-is named as skipped and left for the owner (it breaks T2). Before each removal the 24 hour and open-file checks run
+(`~/orca/workspaces/<repo>/`), of one of its worktrees or of its main checkout is a candidate. A folder of another
+project's workspace, Orca's own working folder or a nested `-private-tmp-...` name is named as skipped and left alone
+(ARC-DEV-5137); the dashed form is ambiguous, so an existing sibling project folder (`workspaces/<repo>-lab/`) claims
+its names first, while the scratch folders of a removed project cannot be told apart and stay a known limit. A folder
+not named after a path (not starting with `-`), such as a hand-made `/private/tmp/claude-<uid>/shots`, is named as skipped and left for the owner (it breaks T2). Before each removal the 24 hour and open-file checks run
 again; `lsof` failing (exit above 1) refuses the whole sweep. It prints the count and size. Either mode changes nothing else and takes neither
 `artifacts/` nor the rest of `local/`.
 

@@ -344,15 +344,17 @@ class TaskAndScratchTests(unittest.TestCase):
         other_project = self.make(tidy.scratch_name(str(ws.parent / "BookSplice" / "old-ws")))
         orca_own = self.make(tidy.scratch_name("/Users/x/Library/Application Support/orca/rate-limit-pty-cwd"))
         nested = self.make(tidy.scratch_name("/private/tmp/claude-501/" + str(ws.parent / "BookSplice" / "scratchpad")))
+        (ws.parent / "main-lab").mkdir()  # an existing neighbour project: its workspaces are not ours
+        lab = self.make(tidy.scratch_name(str(ws.parent / "main-lab" / "ws1")))
         sibling_prefix = self.make(tidy.scratch_name(str(ws)) + "x-other")  # same characters, no dash after the root
         code, lines = tidy.tidy_scratch(wt, True, self.base / "claude-501", None, set())
         self.assertEqual(code, 0)
         self.assertFalse(mine.exists())
         self.assertFalse(mine_sub.exists())
-        for kept in (other_project, orca_own, nested, sibling_prefix):
+        for kept in (other_project, orca_own, nested, sibling_prefix, lab):
             self.assertTrue(kept.exists(), kept.name)
         text = "\n".join(lines)
-        for kept in (other_project, orca_own, nested, sibling_prefix):
+        for kept in (other_project, orca_own, nested, sibling_prefix, lab):
             self.assertIn(f"skipped {kept.name} (not a workspace or worktree path of this repository)", text)
         self.assertIn("removed 2 folders", lines[-1])
 

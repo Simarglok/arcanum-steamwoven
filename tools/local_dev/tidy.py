@@ -356,22 +356,38 @@ def live_scratch_names(start: Path) -> set[str]:
     return {scratch_name(p) for p in paths if Path(p).is_dir()}
 
 
-def scratch_scope(start: Path) -> set[str]:
-    """Dashed names of the paths a scratch folder of THIS repository can start with: its Orca workspace root
-    (<workspaces>/<repo name>/), every worktree of it and its main checkout. Any other name belongs to someone else."""
+def scratch_scope(start: Path) -> tuple[set[str], set[str]]:
+    """(dashed names a scratch folder of THIS repository can start with, dashed names of existing neighbours that are not).
+
+    The scope is its Orca workspace root (<workspaces>/<repo>/), every worktree of it and its main checkout. The dashed
+    form is ambiguous ('.../arcanum-steamwoven-lab/ws' and '.../arcanum-steamwoven/lab-ws' give one name), so an existing
+    sibling folder of a scope root (another repository's workspace folder) claims its names first. A removed project's
+    folder cannot be told apart and stays a known limit."""
     root = worktree_root(start)
     main = main_checkout_of(root)
-    paths = {str(root), str(main), str(Path.home() / "orca" / "workspaces" / main.name)}
+    roots = {str(root), str(main), str(Path.home() / "orca" / "workspaces" / main.name)}
     for line in _git(root, "worktree", "list", "--porcelain").splitlines():
         if line.startswith("worktree "):
-            paths.add(line[len("worktree "):])
+            roots.add(line[len("worktree "):])
     if root.parent.parent.name == "workspaces":
-        paths.add(str(root.parent))
-    return {scratch_name(p) for p in paths}
+        roots.add(str(root.parent))
+    mine = {scratch_name(p) for p in roots}
+    neighbours = set()
+    for p in roots:
+        parent = Path(p).parent
+        if parent.is_dir() and parent != parent.parent:
+            neighbours.update(scratch_name(str(q)) for q in parent.iterdir() if q.is_dir())
+    return mine, neighbours - mine
 
 
-def _in_scope(name: str, scope: set[str]) -> bool:
-    return any(name == item or name.startswith(item + "-") for item in scope)
+def _in_scope(name: str, scope: tuple[set[str], set[str]]) -> bool:
+    mine, neighbours = scope
+    hit = [item for item in mine if name == item or name.startswith(item + "-")]
+    if not hit:
+        return False
+    longest = max(len(item) for item in hit)
+    # a longer existing neighbour (another repository's folder) that also prefixes the name owns it
+    return not any(name == n or name.startswith(n + "-") and len(n) > longest for n in neighbours)
 
 
 def _is_live(name: str, live: set[str]) -> bool:
