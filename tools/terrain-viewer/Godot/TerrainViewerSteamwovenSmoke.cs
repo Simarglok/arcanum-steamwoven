@@ -102,6 +102,9 @@ public partial class ViewerToolsApp
                     SteamwovenHud.Options = options;
                     continue;
                 }
+                // ARC-DEV-4257: the column checks read the pack's own strips, so this variant runs with no kit whatever ARC_STEAMWOVEN_KIT names (the kit and legacy variants have their own).
+                SteamwovenKitStore.UseRoot(null);
+                panel.Relayout();
                 foreach (var size in SteamwovenSizes())
                 {
                     window.ContentScaleSize = size;
@@ -131,11 +134,13 @@ public partial class ViewerToolsApp
                     checkedSizes++;
                     GD.Print($"ARC-UI-2890 steamwoven {tag} scale={plan.StripScale:F4} step={layout.Step} column={plan.Column.Column} window={plan.WindowZone} worldLeft={plan.Column.WorldLeft} worldRight={plan.Column.WorldRight} bars={layout.Bars}");
                 }
+                SteamwovenKitStore.ClearOverride();
             }
         }
         finally
         {
             // The layout the viewer runs with is back for what runs after this smoke in the process.
+            SteamwovenKitStore.ClearOverride();
             SteamwovenHud.Options = SteamwovenLayoutOptions.Default;
             window.ContentScaleMode = savedMode; window.ContentScaleAspect = savedAspect; window.ContentScaleSize = savedSize; window.ContentScaleFactor = savedFactor;
             window.Size = savedWindowSize;
