@@ -41,9 +41,7 @@ public sealed partial class GameSessionOwner
         {
             if (row.Complexity == 0 && proto.Complexity != 0) _inventory.Weights[entity] = row with { Complexity = proto.Complexity };
         }
-        // A save holds at most as many weight rows as the decoder takes; the rows past that stay absent (the item weighs 0, as before).
-        else if (_inventory.Weights.Count < GameSessionLimits.PolicyMaxPcItems + GameSessionLimits.PolicyMaxNpcItems)
-            _inventory.SetWeight(entity, proto with { Complexity = recordComplexity != 0 ? recordComplexity : proto.Complexity });
+        else _inventory.SetWeight(entity, proto with { Complexity = recordComplexity != 0 ? recordComplexity : proto.Complexity });
         return proto;
     }
 }

@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.InventoryStateTests;
 using static Arcanum.Session.Tests.SessionFixtures;
@@ -55,5 +56,28 @@ public sealed class OldSaveMadeItemWeightTests
         var made = owner.CreateItemForHero(owner.Version, Helm, Accept).Item!;
         owner.AttachItemWeights(Source);
         Assert.AreEqual(new SessionItemWeight(30, 0, 5), owner.QueryItemWeight(made));
+    }
+}
+
+// ARC-SCRIPT-4047: weighted created ground items beyond the hero's and NPCs' budget (a save may hold 8192 created items) still save and restore, and a backfill adds no row the decoder refuses.
+[TestClass]
+public sealed class CreatedItemWeightRowBudgetTests
+{
+    private const int Count = GameSessionLimits.PolicyMaxPcItems + GameSessionLimits.PolicyMaxNpcItems + 5;
+    private static readonly SessionItemKind Herb = new(SessionItemType.Armor, 5701, 3800, 33800);
+
+    [TestMethod]
+    public void More_weight_rows_than_the_hero_and_npc_budget_save_and_restore_after_a_backfill()
+    {
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = null }).Owner!;
+        var open = new CreatedItemsStateTests.OpenMap();
+        for (var i = 0; i < Count; i++)
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.CreateGroundItem(owner.Version, Herb, Exterior, new(10 + i % 70 * 64, 10 + i / 70 * 64), open).Disposition, i.ToString());
+        owner.AttachItemWeights(prototype => prototype == 5701 ? new SessionItemWeight(3) : null);
+        owner.AttachItemWeights(prototype => prototype == 5701 ? new SessionItemWeight(3) : null);
+        Assert.AreEqual(Count, owner.QueryPlacedItems().Count(item => owner.QueryItemWeight(item.Entity) is { Weight: 3 }));
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        using var restored = Restore(Decode(text));
+        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
     }
 }
