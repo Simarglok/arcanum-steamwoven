@@ -429,7 +429,7 @@ public sealed class AreaAiFollowerTests
         }
     }
 
-    // ARC-AI-2624 (0x45DC90 flag 0, ledger PP5, PP13): an NPC thief's base alignment after a steal that moved coins is the hero's step: a good victim lowers it by half the twentieth, truncated, to the bound; an evil
+    // ARC-AI-2624 (0x45DC90 flag 0, ledger PP5, PP13): an NPC thief's base alignment after a steal that moved coins is the hero's step: a good victim lowers it by half the twentieth, truncated; an evil
     // victim lowers an equally evil thief only; the entry the host writes is the stored base the readers see.
     [TestMethod]
     public void A_steal_lowers_the_npc_thiefs_base_alignment_by_the_pick_pocket_step()
