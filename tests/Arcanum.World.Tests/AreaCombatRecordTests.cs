@@ -1,3 +1,5 @@
+using Arcanum.Data.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Scripting.GlobalFlags;
@@ -391,6 +393,41 @@ public sealed class AreaCombatRecordTests
         Assert.IsNotNull(combat.Record(Entity(1, 5)), "the shown window answers its own NPCs");
     }
 
+    private static AreaObjectRecord MagicMail(int map, int index) => new(Key(map, index), 0, 7, 9000, "p", "p", "r", "s",
+        AreaScope.Core, null, null, null, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
+        [
+            Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 10), Field(27, 0), Field(28, 0), Field(29, 4),
+            Array(30), Empty(31),
+            Field(36, 0), Field(38, 1), Field(39, 0), Field(40, 1), Field(41, 0), Field(42, (6L << 28) | ((long)ArmorCoverage.Torso << 14)), Field(43, (int)EquipmentSlot.Armor), Field(44, 0),
+            Field(45, 100), Field(46, 0), Field(49, 10000), Field(50, 10000), Field(51, 10000), Field(52, 10000), Field(53, 10000), Field(54, 0), Field(55, 0),
+            Field(59, (long)(CombatArmorFlags.SizeSmall | CombatArmorFlags.SizeMedium | CombatArmorFlags.SizeLarge)), Field(61, 0), Field(62, 0),
+            Array(63, 0, 0, 0, 0, 0), Array(64, 60, 0, 0, 0, 0), Field(65, 0), Field(66, 0), Field(67, 0),
+        ], true, true, true);
+
+    // ARC-WORLD-5002 (AQ3, AQ5): the poison tick's life facts (AreaCombat.Facts) and the AI host's raw build carry the normal resistance an aptitude-bound armour gives in the sector the NPC stands in now.
+    [TestMethod]
+    public void The_life_facts_and_the_raw_build_carry_the_resistance_of_the_sector_the_npc_stands_in()
+    {
+        var mail = Entity(1, 3);
+        var home = new AreaInventoryMap(1,
+            new([new SessionSeedHolder(Entity(1, 0), SessionHolderKind.Npc, false, false, [], [mail])],
+                [new SessionSeedItem(mail, new(new SessionItemKind(SessionItemType.Armor, 9000, 6000, 6001), 1, 100, (int)EquipmentSlot.Armor, null, []), null)]),
+            new Dictionary<string, AreaObjectRecord> { [Entity(1, 0)] = Npc(1, 0, 30, 5), [mail] = MagicMail(1, 3) });
+        var inventory = new AreaInventoryHost([Shown()], records: new Source(home) { Around = home });
+        var session = Session(inventory);
+        var combat = new AreaCombatHost(inventory, session: () => session);
+        var virgil = Entity(1, 0);
+        Assert.AreEqual(mail, combat.NpcItems(session, virgil).Single().Entity, "his home map's seed is attached before the first build");
+        var plain = combat.Facts(virgil)!.NormalResistance;
+        session.NpcSectorAptitude = _ => 40;
+        var high = combat.Facts(virgil)!.NormalResistance;
+        session.NpcSectorAptitude = _ => -40;
+        var low = combat.Facts(virgil)!.NormalResistance;
+        Assert.IsTrue(high > plain && plain > low, $"a higher aptitude counts the armour's magic resistance for more: {low} < {plain} < {high}");
+        session.NpcSectorAptitude = _ => 40;
+        Assert.AreEqual(high, session.WithNpcSector(combat.Build(session, virgil).Combat!).Facts.NormalResistance, "the AI host's raw build (RawBuild) is the build with the sector applied");
+    }
+
     // ARC-SCRIPT-4145: the event pass asks the same companion whether it exists before it fires its AI tick; a "no" drops the tick, and the follower gets no other until the AI host queues one again.
     [TestMethod]
     public void The_AI_tick_of_a_companion_from_another_window_of_the_shown_map_fires_after_a_miss_by_map_number()
@@ -410,10 +447,6 @@ public sealed class AreaCombatRecordTests
         var facts = combat.Facts(virgil);
         Assert.IsNotNull(facts, "his life facts by identity");
         SameFacts(combat.Build(session, virgil).Combat!.Facts, facts);
-        // ARC-WORLD-5002: the life facts the poison tick reads are those of the NPC in the sector it stands in now (here an adjustment with no armour of his to change them).
-        session.NpcSectorAptitude = _ => 25;
-        SameFacts(session.WithNpcSector(combat.Build(session, virgil).Combat!).Facts, combat.Facts(virgil)!);
-        session.NpcSectorAptitude = null;
 
         // With a life record the pass asks the host for those facts before it fires the tick.
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, combat.Critter(virgil)!.Target, new LifeDamage { HitPoints = 1 }).Disposition);

@@ -112,9 +112,10 @@ public sealed class NpcSectorAptitudeTests
         var raw = SessionCritterCombat.From(Here, AttackStateTests.Npc(stats: AttackStateTests.Stats(dexterity: 15, constitution: 3), critterFlags: 0, resistances: [90, 0, 0, 0, 0]), [MagicMail()]).Combat!;
         owner.NpcSectorAptitude = _ => 40;
         Assert.AreSame(owner.WithNpcSector(raw), owner.WithNpcSector(raw), "the same sector asked again for the same build answers the same object: no query, no evaluation, no allocation");
-        Assert.AreSame(raw, owner.WithNpcEffects(raw).Facts == raw.Facts ? raw : raw, "(a build's own facts stay untouched)");
+        var plainResistance = raw.Facts.NormalResistance;
         // A written monstrous bit (the clamp's source) lays over the build after the sector, so a person and a monster clamp the same in every sector.
         var sectorFirst = owner.WithNpcSector(raw);
+        Assert.AreEqual(plainResistance, raw.Facts.NormalResistance, "the build's own facts stay untouched");
         Assert.IsTrue(sectorFirst.Facts.NormalResistance <= 95, "a person's normal resistance stays clamped in a sector with an adjustment");
         Assert.AreEqual(raw.Facts.NormalResistanceUnclamped, sectorFirst.Facts.NormalResistanceUnclamped);
         var written = sectorFirst.WithWrittenMonstrousBits(0x8);
