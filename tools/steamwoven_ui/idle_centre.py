@@ -18,13 +18,13 @@ test, where the shapes are equal, does not. The defaults (`REACH` 1.2, `BLUR` 0.
 the same original (the change of the reading is what the planted test bounds), and for judging a 0.05 unit target only on the arrow whose ink shape the kit matches (the right arrow). The left arrow's tip touches the box edge, so ink pushed past it is lost from the kit's map.
 
 **Frames.** `idle_frames.py` makes them for a baked kit and prints this table (ARC-UI-5044). The kit smoke's `bar` stage with `ARC_STEAMWOVEN_VARIANTS=kit,own` and the faces page writes `PREFIX-hud-steamwoven-kit-WxH-faces-(previous|next)-(idle|hover|pressed)-(kit|own).png`; `--frames DIR` is the folder of one size (or its
-parent holding `TAG-WxH` folders). The box of arrow `previous` stands at unit x 204, `next` at 687, y 16 of the 800 x 600 window, which is `(W - 800 s) / 2` px from the left and 41 s from the top; the box is 18 x 22 units.
+parent holding `TAG-WxH` folders). The box of arrow `previous` stands at unit x 204, `next` at 687, y 16 of the 800 x 600 window, which is `(W - 800 s) / 2` px from the left and 41 s from the top, both rounded like the view's (`window_origin`); the box is 18 x 22 units.
 
 **Limit at 1024 x 768 (ARC-UI-5043).** The +0.05 to +0.11 unit x reading of the real frames at 1024 x 768 is not a placement offset. The view rounds the window origin to whole pixels (x 0 and y 52 there, `SteamwovenWindowZone.Body`), but the
 arrows' face rect (`AreaSchematicWindowView.DrawPageArrow`, x 261.12 and 879.36 px) is drawn unrounded: with a shift planted in the kit's rect (0.25, 0.5, 0.75 and 1 px) or in the original's (0.25, 0.5, 0.75 px) the frames change in proportion
 (mean pixel difference 1.2, 2.4, 3.5, 4.6 for the kit's 0.25 px steps), with no step at whole pixels, so the project's `snap_2d_transforms_to_pixel` does not move a rect inside an item. What the readings do show is the estimator's own error on
 real frames: the same planted shifts read back 0.54 to 1.0 of their size (left idle worst) and with a scatter of 0.05 to 0.1 unit, more than the 0.035 of the synthetic bound. A reading at 1024 x 768 below 0.12 unit is therefore within the
-method's error, not evidence of a displaced part. The estimator also takes the window's y origin as 41 s (52.48 px at 1024) where the view draws it rounded (52); with the rounded value the readings change by 0.01 unit or less.
+method's error, not evidence of a displaced part. The estimator takes the window's origin rounded like the view (52 px at 1024, not 41 s = 52.48; ARC-DEV-5067).
 The planted runs behind these numbers were temporary local patches on the owner's Mac (reverted, not in git); #5067 and #5068 hold the follow-ups.
 """
 
@@ -240,12 +240,19 @@ def frame_path(folder: Path, size: str, side: str, state: str, variant: str) -> 
     return folder / name
 
 
+def window_origin(width: int, s: float) -> tuple[int, int]:
+    """The 800 x 600 window's top-left in px, rounded like the view (`SteamwovenWindowZone.Body`: `Math.Round(..., AwayFromZero)` on x and y): x from the centred window, y as 41 s
+    (the zone's top plus the free height over two; 52, 74 and 98 px at 1024, 1920 and 2560). Not Python's `round`, which takes halves to even."""
+    return math.floor((width - 800 * s) / 2 + 0.5), math.floor(41 * s + 0.5)
+
+
 def crops(kit: pngio.Image, own: pngio.Image, size: str, side: str) -> tuple[Luma, Luma, float, tuple[float, float]]:
     """The same crop of the kit's frame and the original's: the arrow's box and `MARGIN` units round it."""
     s = SIZES[size]
     width = int(size.split("x")[0])
-    x0 = (width - 800 * s) / 2 + WINDOW_BOX[side][0] * s - MARGIN * s
-    y0 = 41 * s + WINDOW_BOX[side][1] * s - MARGIN * s
+    ox, oy = window_origin(width, s)
+    x0 = ox + WINDOW_BOX[side][0] * s - MARGIN * s
+    y0 = oy + WINDOW_BOX[side][1] * s - MARGIN * s
     w = round((BOX_UNITS[0] + 2 * MARGIN) * s) + 1
     h = round((BOX_UNITS[1] + 2 * MARGIN) * s) + 1
     return luma_crop(kit, int(x0), int(y0), w, h), luma_crop(own, int(x0), int(y0), w, h), s, (x0 - int(x0), y0 - int(y0))
