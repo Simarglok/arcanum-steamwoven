@@ -1,4 +1,6 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
@@ -109,6 +111,33 @@ public sealed class AreaAiHostFollowerSneakTests
         var untrained = Margin(0, SkillTraining.None);
         var skilled = Margin(SkillRules.MaxPoints, SkillTraining.Expert);
         Assert.IsTrue(skilled > untrained, $"the follower's own prowling counts: {skilled} against {untrained}");
+    }
+
+    // ARC-WORLD-5055 (AQ3, AQ5): a magical armour (complexity 100) whose magic silent-move term grows with the wearer's aptitude.
+    private static CombatFields SilentMail() => new(CombatFieldOrigin.AreaObject, new CombatObjectFields(7, 5000, 0, 0, 0, 0, 0, 10, 0, 0, 4, [0, 0, 0, 0, 0], 0),
+        new CombatItemFields(0, 1, 1, 0, 100, 0, (int)EquipmentSlot.Armor, [10000, 10000, 10000, 10000, 10000], 0, 0, CombatItemArt.ItemArtType << 28 | (uint)ArmorCoverage.Torso << 14, 0),
+        null, null, new CombatArmorFields(CombatArmorFlags.SizeSmall | CombatArmorFlags.SizeMedium | CombatArmorFlags.SizeLarge, 0, 0, [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], 0, 60, 0), null, null, null);
+
+    [TestMethod]
+    public void The_prowling_difficulty_reads_the_aptitude_with_the_sector_adjustment()
+    {
+        var (f, _) = Setup(new CellCoord(62 - 5, 10), points: 0, training: SkillTraining.None);
+        using var _ = f;
+        f.Session.ToggleHeroConcealment(f.Session.Version);
+        var sheet = AreaAdvancement.Npc(f.B, f.Combat.Fields(f.B)!, _ => null)!.Value;
+        var critter = SessionCritterCombat.From(f.B, f.Combat.Fields(f.B)!, [SilentMail()]).Combat!;
+        var prowler = new SessionNpcProwler(critter, sheet.Loaded, sheet.Modifiers);
+        var facts = new SkillDifficultyFacts { Light = 255 };
+        int Margin() => f.Session.NpcProwlingMargin(prowler, 8, facts, seeing: false).Difficulty!.Total;
+        var plain = Margin();
+        f.Session.NpcSectorAptitude = _ => 40;
+        var high = Margin();
+        f.Session.NpcSectorAptitude = _ => -40;
+        var low = Margin();
+        f.Session.NpcSectorAptitude = _ => 0;
+        Assert.AreEqual(plain, Margin(), "a zero sector is the plain read");
+        Assert.AreNotEqual(plain, high, "the armour's magic silent-move term follows the sector's adjustment");
+        Assert.IsTrue(high < plain && plain < low, $"a stronger aptitude lowers the difficulty by the silent-move term: {high} < {plain} < {low}");
     }
 
     [TestMethod]
