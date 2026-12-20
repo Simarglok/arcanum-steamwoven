@@ -172,7 +172,7 @@ public static class AreaReadingFlow
         var start = 0;
         while (start < text.Length && lines.Count < rows)
         {
-            var (end, width) = Break(font, text, start, rect.Width);
+            var (end, _) = Break(font, text, start, rect.Width);
             if (end < 0) break;
             var fine = new List<(int FineX, AreaArtGlyph Glyph)>();
             var x = 0;
@@ -183,9 +183,14 @@ public static class AreaReadingFlow
                 fine.Add((x, glyph));
                 x += glyph.AdvanceU;
             }
-            AreaArtGlyphs.Squeeze(fine, rect.Width);
+            // The break's width (0x535C40) leaves out the space the line breaks at.
+            var drawnEnd = end < text.Length && text[end] == ' ' && font.Glyph(' ') is { } space ? x - space.AdvanceU : x;
+            var scale = AreaArtGlyphs.Squeeze(fine, rect.Width);
             var glyphs = fine.Select(placed => AreaArtGlyphs.At(placed.FineX, placed.Glyph)).ToList();
-            lines.Add(new(fontArt, rect.X + (centred ? (rect.Width - width / AreaArtGlyph.Fine) / 2 : 0), rect.Y + lines.Count * height, glyphs));
+            // ARC-UI-4340: the break measures the original's glyphs (width), but the line is drawn with the font's own (the HD text font's are wider and a fitted line is squeezed): a centred
+            // line is centred by its drawn width, the squeezed pen end; for the original font that is the break's width.
+            var drawn = (int)Math.Round(drawnEnd * scale) / AreaArtGlyph.Fine;
+            lines.Add(new(fontArt, rect.X + (centred ? (rect.Width - drawn) / 2 : 0), rect.Y + lines.Count * height, glyphs));
             start = end + 1;
         }
         return lines;

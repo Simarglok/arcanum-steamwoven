@@ -429,6 +429,23 @@ public sealed class AreaAiFollowerTests
         }
     }
 
+    // ARC-AI-2624 (0x45DC90 flag 0, ledger PP5, PP13): an NPC thief's base alignment after a steal that moved coins is the hero's step: a good victim lowers it by half the twentieth, truncated; an evil
+    // victim lowers an equally evil thief only; the entry the host writes is the stored base the readers see.
+    [TestMethod]
+    public void A_steal_lowers_the_npc_thiefs_base_alignment_by_the_pick_pocket_step()
+    {
+        var scene = Open(enemyAt: new(4, 20), companionCharisma: 12, companionAlignment: 40, table: ParameterAt(8, 5));
+        var (host, enemy, companion) = (scene.Host, scene.Enemy, scene.Companion);
+        host.LowerThiefAlignment(companion, 60);
+        Assert.AreEqual(39, host.AlignmentOf(companion), "a = 60: -trunc(trunc(60 / 20) / 2) = -1");
+        host.LowerThiefAlignment(companion, 400);
+        Assert.AreEqual(29, host.AlignmentOf(companion), "a = 400: -10");
+        host.LowerThiefAlignment(companion, 10);
+        Assert.AreEqual(29, host.AlignmentOf(companion), "a = 10: the step truncates to 0, nothing changes");
+        host.LowerThiefAlignment(enemy, -30);
+        Assert.AreEqual(0, host.AlignmentOf(enemy), "an evil victim and a thief at 0, above it: no change");
+    }
+
     // ARC-WORLD-2148 (0x4B0490 for stat 0x13): the alignment the follow check reads is the stat getter's: the stored base, then the changes of stat 19 in the effect list the session holds, clamped. The leader's facts carry
     // its charisma for the dialog's outer check.
     [TestMethod]
