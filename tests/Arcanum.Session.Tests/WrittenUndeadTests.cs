@@ -76,4 +76,18 @@ public sealed class WrittenUndeadTests
         Assert.IsTrue(Undead(owner, Build(Flag)));
         Assert.IsTrue(owner.WithNpcEffects(Build(Flag)).Monstrous);
     }
+
+    [TestMethod]
+    public void The_session_life_row_reads_the_written_undead_bit_for_the_unconscious_test()
+    {
+        using var owner = Owner();
+        var target = owner.WithNpcEffects(Build(0)).Target;
+        bool Unconscious() => owner.QueryLife(target).View!.Status.IsUnconscious;
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, owner.ApplyDamage(owner.Version, target, new LifeDamage { Fatigue = 100000 }).Disposition);
+        Assert.IsTrue(Unconscious(), "a living critter with its fatigue used up");
+        Write(owner, true, dataHas: false);
+        Assert.IsFalse(Unconscious(), "made undead after the row was built: never unconscious (0x45D800)");
+        Write(owner, false, dataHas: false);
+        Assert.IsTrue(Unconscious());
+    }
 }
