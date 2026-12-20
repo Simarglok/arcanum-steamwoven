@@ -3731,7 +3731,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// ARC-SCRIPT-1620 (TI6, VB2-2 gap d), ARC-SCRIPT-1679: why one attack (36) request of a run cannot be applied here, null when it can. The attacker (<see cref="ScrObjectStateRequest.Other"/>) is an object the AI host holds: the PC; an NPC standing on
     /// the shown map, a carried follower named by its home map included (the original keeps one object wherever it stands, FM1, so it is told apart by <see cref="AreaScriptWorld.CritterCell"/> and not by the map of its record); or an object of the shown map
     /// that is no critter and no item (a wall, portal, container, scenery or trap object: 0x447D2F gives 0x4A9650 no type test of either side, and an NPC victim of such an attacker is asked into COMBAT_FOCUS on it, 0x4AABE0, through the AI host's object facts,
-    /// #1619; a victim of another kind does nothing more). Not modelled: an item as the attacker (the AI host describes no item), an object of no loaded row, and an object of another map that no companion stands for.
+    /// #1619; a victim of another kind does nothing more). Not modelled: an item as the attacker (the AI host describes no item; unreached by the installed scripts, ARC-SCRIPT-1691, ledger TI6), an object of no loaded row, and an object of another map that no companion stands for.
     /// </summary>
     public string? AttackRefusal(ScrObjectStateRequest request)
     {
