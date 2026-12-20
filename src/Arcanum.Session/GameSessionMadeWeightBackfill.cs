@@ -33,13 +33,17 @@ public sealed partial class GameSessionOwner
     // Writes the weight row a fresh creation would have and returns the prototype's facts, or null when the source gives none.
     private SessionItemWeight? Backfilled(string entity, SessionItemKind kind, int recordComplexity)
     {
+        // A made pile of gold has no weight facts and no complexity of its own (a restore refuses either).
+        if (kind.Type == SessionItemType.Gold || _inventory.Piles.ContainsKey(entity)) return null;
         var facts = _itemWeights?.Invoke(kind.Prototype);
         if (facts is not { IsValid: true } proto) return null;
         if (_inventory.Weights.TryGetValue(entity, out var row))
         {
             if (row.Complexity == 0 && proto.Complexity != 0) _inventory.Weights[entity] = row with { Complexity = proto.Complexity };
         }
-        else _inventory.SetWeight(entity, proto with { Complexity = recordComplexity != 0 ? recordComplexity : proto.Complexity });
+        // A save holds at most as many weight rows as the decoder takes; the rows past that stay absent (the item weighs 0, as before).
+        else if (_inventory.Weights.Count < GameSessionLimits.PolicyMaxPcItems + GameSessionLimits.PolicyMaxNpcItems)
+            _inventory.SetWeight(entity, proto with { Complexity = recordComplexity != 0 ? recordComplexity : proto.Complexity });
         return proto;
     }
 }
