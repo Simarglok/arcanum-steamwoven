@@ -53,7 +53,7 @@ LIMIT = socket_check.CENTRE_LIMIT
 CORNER_REFERENCE = {770: (23, (19, 19)), 771: (24, (19, 19))}
 
 # What a whole run holds: the windows the two smoke runs capture and the two sizes. A capture that is missing fails the run.
-WINDOWS = ("play", "inventory", "loot", "barter", "sheet-skills", "sheet-tech", "sheet-spells", "sheet-schemes", "logbook", "schematics", "quantity-note", "dialog-box", "new-character")
+WINDOWS = ("play", "inventory", "loot", "barter", "sheet-skills", "sheet-tech", "sheet-spells", "sheet-schemes", "logbook", "schematics", "quantity-note", "dialog-box", "new-character", "creation-skills", "creation-tech", "creation-spells", "creation-schemes")
 SIZES = ("2560x1440", "1920x1080", "1024x768")
 
 # Socketed arts the viewer is known to draw from the original although the kit holds a part, each with its issue.

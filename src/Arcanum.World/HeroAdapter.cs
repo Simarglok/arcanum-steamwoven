@@ -317,6 +317,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     // A movement gate that refuses leaves the walk under way alone; otherwise the route the hero followed (an approach of its own, a far goal) gives way as for any other action, and the table interrupts the runs.
     private bool Begin(string route, Func<AreaHeroRunsHost, bool> start, bool gate = true, bool farGoal = true)
     {
+        // ARC-COMBAT-2560: a gate refusal never reads a refused interrupt left by an earlier start.
+        if (Runs is { } earlier) earlier.LastStartInterruptRefused = false;
         if (Runs is not { } host || gate && !host.MayTalk) return false;
         if (route.Length > 0) _live.StopRoute(route);
         if (farGoal) _live.FarGoal = null;
@@ -351,6 +353,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null) => Runs?.StartContext(goal, target, item) ?? default;
     public bool QueueGoal(HeroClickGoal goal, string target) => Runs?.QueueGoal(goal, target) == true;
     public void ApplyClickFlags(bool shift, bool nearOccupied) => Runs?.ApplyClickFlags(shift, nearOccupied);
+
+    public bool StartInterruptRefused => Runs?.LastStartInterruptRefused ?? false;
 
     public bool SetWalkTarget(CellCoord tile, bool run, bool held)
     {
