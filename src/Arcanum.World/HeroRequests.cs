@@ -166,6 +166,8 @@ public interface IHeroActions
     bool QueueGoal(HeroClickGoal goal, string target) => false;
     /// <summary>ARC-COMBAT-1949: applies the click's run flags to the hero's existing main run (label 0x54FB19): Shift sets the no-walk flag 0x100, otherwise running 0x40 (refused at encumbrance 4); <paramref name="nearOccupied"/> (use 38 and 81) adds 0x4000. No-op with no main run in the table.</summary>
     void ApplyClickFlags(bool shift, bool nearOccupied) { }
+    /// <summary>ARC-COMBAT-2560: whether the last start was refused by the level-3 interrupt of the hero's runs (a run on a priority 4 or 5 goal), not by the gate.</summary>
+    bool StartInterruptRefused => false;
     /// <summary>ARC-DEV-183: starts the hero's casting goal 26 for the magic run <paramref name="run"/>; false when a run's refusal stopped it.</summary>
     bool StartCast(int run, string? target) => false;
     /// <summary>ARC-DEV-184: starts the hero's skill goal 33 for a pick pocket (0x4350F0, skill 5); false when the gate or a run's refusal stopped it.</summary>
@@ -332,6 +334,9 @@ public sealed class HeroRequestHost
             HeroClickGoal.AttemptAttack => _hero.StartAttemptAttack(request.Target),
             _ => _hero.StartUse(request.Target, decision.Goal == HeroClickGoal.UseContainer, run, request.Shift),
         };
+        // ARC-COMBAT-2560 (0x54F6B8/0x54F8FF/0x54F9EC/0x54FADF to 0x54FB19): with the auto attack option off, a refused level-3 interrupt adds nothing and the click's flags go to the existing main run; with it on (0x54F433) the refusal returns with none.
+        if (!started && start == HeroClickStart.InterruptAndStart && !_hero.Options().AutoAttack && _hero.StartInterruptRefused)
+            _hero.ApplyClickFlags(request.Shift, decision.Goal is HeroClickGoal.UseObject or HeroClickGoal.UseContainer);
         return new(started ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run, Click: decision.Goal, Start: start);
     }
 
