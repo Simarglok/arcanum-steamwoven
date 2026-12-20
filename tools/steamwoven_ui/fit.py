@@ -43,7 +43,7 @@ The halo metric (`edge_halo`): in the semi-transparent edge band (alpha 1..254) 
 ring, up to `EDGE_RADIUS`, that holds any) must be at most `HALO_MEAN_DE` and its 95th percentile at most `HALO_P95_DE`; a band pixel with no opaque pixel in reach is an
 orphan and is counted and reported, not measured. For a keyed source (ARC-DEV-3073) only the part of the difference that points to the key colour counts: a band
 pixel whose colour moved less than `MATTE_DIRECTION` of its difference toward the key is rim shading (a bevelled rim, a thin light edge: darker or lighter by design),
-reported as `rim_pixels` and counted as 0; the undirected numbers stay in `raw_mean_de` / `raw_p95_de`. A source with real alpha has no key colour and is judged undirected. The high-frequency energy (`hf_energy`) is the standard deviation of a plane minus its 7 x 7 box blur over the interior opaque
+reported as `rim_pixels` and counted as 0, provided its colour lies within `RIM_PALETTE_DE` of a shade or tint ramp of the interior colour `RIM_DEEP` px inside (ARC-DEV-5158: a fringe of another colour, e.g. dark grey, is counted whole); the undirected numbers stay in `raw_mean_de` / `raw_p95_de`. A source with real alpha has no key colour and is judged undirected. The high-frequency energy (`hf_energy`) is the standard deviation of a plane minus its 7 x 7 box blur over the interior opaque
 pixels, for L*, a* and b* (an additive shift of the means, which is what the lock is, leaves it unchanged; the sRGB bytes would change its size with the brightness), on the whole image up to 1.5 MP and on four 512 x 512 windows beyond.
 
 Outputs: the master `<masters>/<part id>.png` (default `local/steamwoven-ui/masters`, the one the bake reads) and the provenance record
@@ -86,6 +86,8 @@ SOURCE_EDGE_RADIUS = 6           # px: the same at the source
 KEEP_DE = 3.0                    # a band pixel closer than this to the interior colour keeps its colour
 HALO_MEAN_DE = 3.0               # gate: mean CIE76 of the edge band
 HALO_P95_DE = 6.0                # gate: 95th percentile
+RIM_PALETTE_DE = 6.0             # ARC-DEV-5158: a rim-shading band pixel farther than this from the shade/tint ramps of the part's own interior colours is a fringe (counted whole)
+RIM_DEEP = 5                     # px: the first ring radius of the palette anchor (past a 1-2 px fringe and the edge band)
 MATTE_DIRECTION = 0.7            # a band pixel counts as matte halo when at least this share of its colour difference points to the matte (key) colour
 HALO_OVERRIDE_MAX = (20.0, 45.0)   # the largest halo override --halo-limits accepts (MEAN, P95)
 HF_TOLERANCE = 0.10              # gate: high-frequency energy kept within 10 %
@@ -225,9 +227,9 @@ def source_rect(src_w: int, src_h: int, want: tuple[int, int], crop: tuple[int, 
 
 # --- alpha: keying ---------------------------------------------------------------------------------------------------------------------
 
-def nearest_opaque(data: bytearray, w: int, h: int, x: int, y: int, opaque_min: int, rmax: int) -> tuple[float, float, float] | None:
+def nearest_opaque(data: bytearray, w: int, h: int, x: int, y: int, opaque_min: int, rmax: int, rmin: int = 1) -> tuple[float, float, float] | None:
     """The mean colour of the opaque pixels (alpha >= opaque_min) on the first ring around (x, y) that holds any, up to radius `rmax`."""
-    for r in range(1, rmax + 1):
+    for r in range(rmin, rmax + 1):
         sr = sg = sb = n = 0
         for yy in range(max(0, y - r), min(h - 1, y + r) + 1):
             xs = range(max(0, x - r), min(w - 1, x + r) + 1) if yy in (y - r, y + r) else (x - r, x + r)
@@ -242,6 +244,19 @@ def nearest_opaque(data: bytearray, w: int, h: int, x: int, y: int, opaque_min: 
         if n:
             return sr / n, sg / n, sb / n
     return None
+
+
+def ramp_distance(colour: tuple[float, float, float], anchors: list[tuple[float, float, float]], steps: int = 24) -> float:
+    """ARC-DEV-5158: the smallest CIE76 distance from `colour` to the shade ramp (anchor to black) or the tint ramp (anchor to white) of any anchor."""
+    target = lab_of(colour)
+    best = math.inf
+    for anchor in anchors:
+        for end in (0.0, 255.0):
+            for k in range(steps + 1):
+                t = k / steps
+                point = tuple(a + (end - a) * t for a in anchor)
+                best = min(best, delta_e(target, lab_of(point)))
+    return best
 
 
 def border_ring(image: pngio.Image) -> list[tuple[int, int, int]]:
@@ -407,9 +422,16 @@ def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool =
         pixel_lab, inner_lab = lab_of((data[o], data[o + 1], data[o + 2])), lab_of(inner)
         d = delta_e(pixel_lab, inner_lab)
         raw.append(d)
-        if matte_lab is not None and d > 0 and delta_e(inner_lab, matte_lab) - delta_e(pixel_lab, matte_lab) < MATTE_DIRECTION * d:
-            rim += 1 if d > HALO_MEAN_DE else 0
-            d = 0.0
+        if matte_lab is not None and delta_e(inner_lab, matte_lab) - delta_e(pixel_lab, matte_lab) < MATTE_DIRECTION * d:
+            # rim shading is darker or lighter than the interior by design, in the interior's own hue: the colour lies on a shade or tint ramp of the interior colour
+            # a few px inside; a fringe of another colour (a dark matte line, a grey fringe) does not and is gated whole (ARC-DEV-5158)
+            deep = nearest_opaque(data, w, h, x, y, 255, RIM_DEEP + radius, RIM_DEEP)
+            off = ramp_distance((data[o], data[o + 1], data[o + 2]), [deep if deep is not None else inner])
+            if off <= RIM_PALETTE_DE:
+                rim += 1 if d > HALO_MEAN_DE else 0
+                d = 0.0
+            else:
+                d = off
         diffs.append(d)
     return {"band_pixels": len(diffs) + orphans, "measured": len(diffs), "orphans": orphans, "shadow_pixels": shadow,
             "mean_de": round(sum(diffs) / len(diffs), 3) if diffs else 0.0, "p95_de": round(percentile(diffs, 0.95), 3),
