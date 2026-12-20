@@ -539,8 +539,8 @@ INK_PATH_SUPER = 4      # samples per master px side for the stroke's coverage
 # offset shared by both arrows in every state there (+0.05 to +0.11, 1920 x 1080 shares the baked step), not an idle-shift error.
 # ARC-UI-5042 (owner decision 2026-12-20: "A (now) looks better"): the idle ink stays the one stroked outline; a redrawn idle with the original's hatch (pack frame ink, B tone of the original, C tone x1.35) was built and measured on game renders at three sizes and not installed.
 # Documented limit (AC1): the left idle y spread over the fit weights (reach 0.6..1.2, blur 0.7..1.4) is -0.00 .. +0.21 (2560), -0.02 .. +0.24 (1920), +0.02 .. +0.27 (1024) for this drawing, because the original's hatch is read by the gradient fit with a deficit (a planted 0.20 shift reads back at 0.4..0.9 of itself;
-# `idle_centre.py --frames DIR --planted`, method limit 0.055 / 0.06 / 0.09 unit); the defaults read within 0.03. Hatched variants narrowed the spread to 0.01..0.10 but only 2560 stayed within 0.05 at every weight (right arrow idle y up to 0.17 at 1024). Stroke weight against the original (2560 left): mass per length 80 vs 80,
-# peak ink 103 vs 72, equivalent width 0.78 vs 1.11 unit (this drawing is about 40 % wider and 30 % paler at the peak; the hatched C came within 0.87..1.10 of the original in peak, 0.93..1.11 in width and 0.93..1.08 in mass).
+# `idle_centre.py --frames DIR --planted`, method limit 0.055 / 0.06 / 0.09 unit); the defaults read within 0.03. Hatched variants narrowed the spread to 0.01..0.10 but only 2560 stayed within 0.05 at every weight (right arrow idle y up to 0.17 at 1024). Stroke weight against the original (2560 left, original / this drawing): mass per length 80 / 80,
+# peak ink 103 / 72, equivalent width 0.78 / 1.11 unit (this drawing is about 40 % wider and 30 % paler at the peak; the hatched C came within 0.87..1.10 of the original in peak, 0.93..1.11 in width and 0.93..1.08 in mass).
 INK_SHIFT = {"schm_larrow": {"idle": (0.15, 0.09), "hot": (0.11, 0.04)}, "schm_rarrow": {"idle": (0.037, 0.013), "hot": (-0.019, 0.054)}}
 
 
