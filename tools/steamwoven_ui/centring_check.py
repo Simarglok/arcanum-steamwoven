@@ -66,6 +66,10 @@ RINGS = {"hardware.hud_ring": (470, 471, 472, 473), "hardware.hud_top_ring": (13
 # ARC-UI-4488: the ring of the character sheet's tabs is lit from the upper left like the original's, so its lower right brass is dark (red 60 to 80 where the other rings' lowest is above 80): its inner edge is read by the half-rise of each ray's own
 # brightness, not by a fixed brass colour, and it has no fallback to the pocket's centre.
 RELATIVE_RINGS = frozenset({"hardware.sheet_tab_ring"})
+# ARC-UI-5018: screens named as not drawing a ring over buttons of its group: {(window, art): reason}. The new character screen's cycle buttons (757, 758) stand in the sockets that the original's backdrop (art 765) paints; the kit has no
+# `backdrop.createcharacterbase` master yet (status planned), so the viewer draws art 765 with its sockets, and a `hardware.cycle_ring` over them would show a second ring. The capture's kit run stands a flat piece in for the missing backdrop, so it holds the buttons and no socket.
+_NEWCHAR_NO_RING = "the screen's sockets are the original backdrop's (art 765 paints each; the kit has no backdrop.createcharacterbase master yet), so no ring part is drawn"
+NO_RING_SCREENS = {("new-character", 757): _NEWCHAR_NO_RING, ("new-character", 758): _NEWCHAR_NO_RING}
 # The size in original units of each of those buttons' arts (470-473 and 137 are socketed parts' arts; the menu strips' round buttons are 61 x 61: 146.4 px at 2.4 px a unit).
 BUTTON_UNITS = {470: 39, 471: 39, 472: 39, 473: 39, 137: 23, 321: 61, 323: 61, 34: 39, 35: 39, 36: 39, 757: 23, 758: 23}
 # Buttons with no plate in the kit (#4391): the menu strips' two round buttons are the pack's frames, whose visible dome (the olive face and its lit rim, up to the black gap) stands up and left of the art's middle. {art: (the dome's centre minus the art's
@@ -136,6 +140,7 @@ class RingRow:
     note: str = ""
     count: int = 1
     state: str = ""                           # the plate state whose dome the offset is measured to ("" : the button's rectangle, no plate to measure)
+    named: bool = False                       # the screen is named as not drawing this ring (`NO_RING_SCREENS`); `note` holds the reason
 
     @property
     def distance(self) -> float:
@@ -148,11 +153,11 @@ class RingRow:
 
     @property
     def passed(self) -> bool:
-        return self.offset is not None and (self.distance <= LIMIT or self.grid)
+        return self.named or (self.offset is not None and (self.distance <= LIMIT or self.grid))
 
     @property
     def result(self) -> str:
-        return "FAIL" if not self.passed else "grid" if self.grid else "pass"
+        return "named" if self.named else "FAIL" if not self.passed else "grid" if self.grid else "pass"
 
 
 def _rect(element: dict) -> Rect:
@@ -457,9 +462,13 @@ def ring_rows(capture: dict, kit_root: Path, parts: dict[str, socket_check.Socke
             continue
         used.add(_rect(element))
         key = name, int(label[1]), "missing"
+        if (window, int(label[1])) in NO_RING_SCREENS:
+            worst[key] = RingRow(window, name, int(label[1]), size, None, None, None, "not drawn: " + NO_RING_SCREENS[window, int(label[1])], named=True)
+            count[key] = count.get(key, 0) + 1
+            continue
         worst[key] = (RingRow(window, name, int(label[1]), size, None, None, None, f"missing: art {label[1]} is drawn with no kit but no {name} stands over it" + ("" if name in kit_labels else f" ({name} is not drawn at all)")))
         count[key] = count.get(key, 0) + 1
-    return [RingRow(r.window, r.part, r.art, r.size, r.offset, r.pixels, r.socket, r.note, count[key], r.state) for key, r in worst.items()]
+    return [RingRow(r.window, r.part, r.art, r.size, r.offset, r.pixels, r.socket, r.note, count[key], r.state, r.named) for key, r in worst.items()]
 
 
 def lens_rings(capture: dict) -> int:
