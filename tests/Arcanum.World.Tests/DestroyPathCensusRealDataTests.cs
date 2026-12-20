@@ -4,6 +4,7 @@ using Arcanum.Data.Magic;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Messages;
 using Arcanum.Data.Scripts;
+using Arcanum.Data.Technology;
 using Arcanum.Scripting.Scr;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -21,7 +22,7 @@ public sealed class DestroyPathCensusRealDataTests
     // Object fields: spell flags 19 (0x4000 summoned), name 21, scripts 31, an item's holder 37, a container's and a critter's inventory source 41 and 57, a written item's subtype 60, an item's five spell slots 49..53 (10000 = none).
     private const int SpellFlagsField = 19, SummonedFlag = 0x4000, ParentField = 37, ContainerSourceField = 41, CritterSourceField = 57, ContainerType = 2;
     private const int NameField = 21, ScriptsField = 31, WrittenSubtypeField = 60, FirstSpellField = 49, LastSpellField = 53, NoSpell = 10000;
-    private const int FirstItemType = 5, LastItemType = 14, WrittenType = 13, NpcType = 16, SchematicSubtype = 5;
+    private const int FirstItemType = 5, LastItemType = 14, WrittenType = 13, NpcType = 16, SchematicSubtype = 5, ItemFlagsField = 36, ItemDestroyOnDropFlag = 0x10;
     private const ulong TargetSelf = 0x1, TargetSource = 0x2, TargetSummoned = 0x400000000004;
 
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
@@ -225,6 +226,21 @@ public sealed class DestroyPathCensusRealDataTests
             foreach (var slot in Field(item, ScriptsField)!.Elements.Where(e => e.Words.Count == 3 && e.Words[2] > 0))
                 if (content.Script((int)slot.Words[2]) is { Program: { } held })
                     Assert.IsFalse(held.Lines.Any(l => l.OnTrue.Type == ScrCatalogue.Action.Destroy || l.OnFalse.Type == ScrCatalogue.Action.Destroy), $"script {slot.Words[2]} of an item carrier destroys");
+
+        // ARC-SCRIPT-4906 (IDD8, counts only): the three callers of the object destroy that still skip point 2 reach no installed carrier.
+        // Assembly 0x56E720 takes components by prototype (base + 20) from the crafter's own inventory: no carrier's prototype is a component alternative of any schematic.
+        var componentPrototypes = SchematicCatalog.Open(stack).Catalog!.Records
+            .SelectMany(r => r.Component1.Prototypes.Concat(r.Component2.Prototypes)).ToHashSet();
+        var carrierItems = carriers.Where(c => c.Object.Type is >= FirstItemType and <= LastItemType).Select(c => c.Object).ToArray();
+        Assert.IsTrue(componentPrototypes.Count > 0);
+        var asComponent = carrierItems.Count(i => i.PrototypeNumber is { } n && componentPrototypes.Contains((int)n));
+        // Drop-all 0x463860 runs only for a container or critter with spell flag 0x4000 (a made one) and destroys only items with spell flag 0x4000 or item flag 0x10.
+        var summonedHolders = holders.Count(h => ((Field(h, SpellFlagsField)?.Number ?? 0) & SummonedFlag) != 0);
+        var flaggedCarriers = carrierItems.Count(i => (((Field(i, SpellFlagsField)?.Number ?? 0) & SummonedFlag) != 0) || (((Field(i, ItemFlagsField)?.Number ?? 0) & ItemDestroyOnDropFlag) != 0));
+        Console.WriteLine($"DESTROY-PATH-CENSUS|IDD8 carriers {carrierItems.Length}, schematic component prototypes {componentPrototypes.Count}, carriers that are one {asComponent}; placed holders with the summoned flag {summonedHolders}; carriers with a drop-all flag {flaggedCarriers}");
+        Assert.AreEqual(0, asComponent);
+        Assert.AreEqual(0, summonedHolders);
+        Assert.AreEqual(0, flaggedCarriers);
 
         // DPP4: reading destroys a schematic document only (written subtype 5), and none carries the point.
         Assert.IsTrue(schematics > 0);
