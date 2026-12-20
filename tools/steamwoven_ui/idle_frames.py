@@ -82,6 +82,9 @@ def main(argv: list[str] | None = None) -> int:
             if a.dry_run:
                 continue
             cap.mkdir(parents=True, exist_ok=True)
+            for old in cap.glob("*faces-*.png"):      # a failed run must not leave an earlier run's frames to be read
+                old.unlink()
+            shutil.rmtree(frames / f"{a.tag}-{size}", ignore_errors=True)
             failed = subprocess.run(cmd, cwd=REPO).returncode != 0
             if collect(cap, frames / f"{a.tag}-{size}") == 0:
                 print(f"smoke bar {'FAILED' if failed else 'wrote'} at {size} and no faces frames are in {cap}", file=sys.stderr)

@@ -26,6 +26,14 @@ class RecipeTests(unittest.TestCase):
             self.assertEqual(f.collect(cap, out), 2)
             self.assertEqual(sorted(p.name for p in out.iterdir()), ["c-hud-x-faces-next-idle-own.png", "c-hud-x-faces-previous-idle-kit.png"])
 
+    def test_dry_run_runs_no_smoke_and_reads_no_frames(self) -> None:
+        with tempfile.TemporaryDirectory() as t:
+            kit = Path(t, "kit")
+            for step in ("x2-3", "x1-2"):
+                (kit / step).mkdir(parents=True)
+            self.assertEqual(f.main(["--kit", str(kit), "--pack", t, "--out", str(Path(t, "out")), "--dry-run"]), 0)
+            self.assertFalse(Path(t, "out").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
