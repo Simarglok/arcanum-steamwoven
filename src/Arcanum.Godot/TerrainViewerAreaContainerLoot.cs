@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Audio;
 using Arcanum.Session;
 using Arcanum.Simulation.Locks;
@@ -75,6 +76,9 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-WORLD-101 container open entity={target.Entity} outcome={open.Outcome} {open.Detail} " +
             $"removed={done?.Removed ?? 0} coins={done?.Coins ?? 0} created={done?.Created.Count ?? 0} refused={done?.Refused ?? 0} skipped={done?.Skipped ?? 0}");
         if (open.LockedSound) PlayContainerSound(target.Row, OpenableSoundAction.Locked);
+        // ARC-UI-4260 (BU1, 0x57CB10): an empty body opens no window; line 2000 goes to the message bar (text kind 6, 0x557670). A stoned one gets nothing.
+        if (open.Outcome == AreaContainerOpenOutcome.EmptyBody) { ShowEmptyBodyMessage(); return; }
+        if (open.Outcome == AreaContainerOpenOutcome.StonedBody) { _emptyBodyLine = null; return; }
         if (open.Outcome != AreaContainerOpenOutcome.Opened) { ShowLootRefusal(target.Entity, open); return; }
         if (open.Opening) PlayContainerSound(target.Row, OpenableSoundAction.Open);
         if (open.Generation?.Disposition == GameSessionDisposition.Changed) SyncAreaInventory();
@@ -102,13 +106,27 @@ public partial class TerrainViewerApp
     {
         _lastContainerOpen = null;
         _containerLootSession = null;
+        _emptyBodyLine = null;
         if (!InventoryActive || InventoryOpen || !WindowCanOpen(InterfaceMode.Loot)) return;
-        var open = AreaContainerLoot.Body(_areaSession!, CurrentAreaMap, target.Entity, target.Row, LootUseScript);
+        var open = AreaContainerLoot.Body(_areaSession!, CurrentAreaMap, target.Entity, target.Row, LootUseScript,
+            stoned: _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) && ai.Stoned(target.Entity));
         _lastContainerOpen = open;
         NoteLootUseScript("body", open.UseScript);
         GD.Print($"ARC-SCRIPT-4205 body open entity={target.Entity} outcome={open.Outcome} {open.Detail}");
         if (open.Outcome != AreaContainerOpenOutcome.Opened) { ShowLootRefusal(target.Entity, open); return; }
         OpenInventory(target.Entity);
+    }
+
+    /// <summary>The last line 2000 shown for an empty body (the smoke reads it: a hover-kind entry is not stored in the log); null after a stoned body or a window that opened.</summary>
+    private protected string? _emptyBodyLine;
+
+    private void ShowEmptyBodyMessage()
+    {
+        var line = (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.EmptyBodyMessage);
+        _emptyBodyLine = line;
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, line), "empty body");
+        GD.Print($"ARC-UI-4260 empty body no window line=\"{line}\"");
+        RefreshAreaStatus();
     }
 
     /// <summary>What a loot use script leaves behind: its conversation, its log line and a trap it met.</summary>
