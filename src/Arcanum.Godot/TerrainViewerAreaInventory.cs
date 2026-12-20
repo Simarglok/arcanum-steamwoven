@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Data.Area;
 using Arcanum.Input;
 using Arcanum.Session;
@@ -372,6 +373,9 @@ public partial class TerrainViewerApp
             _junkPileSession = null; _contentsHolder = null;
             return;
         }
+        // ARC-AI-5088 (ledger PP6, 0x5727B0): after the window is built the open clears the PC's "item stolen" mark and, only when it was set, prints inven_ui line 7 as a message (type 4).
+        if (_areaSession is { } robbed && robbed.QueryHeroItemStolen() && robbed.ClearHeroItemStolen(robbed.Version).Disposition == GameSessionDisposition.Changed)
+            PostMessage(AreaMessageEntry.Text(AreaMessageKind.Message, (_inventoryArtContent?.Texts ?? AreaInventoryTexts.Project("no inventory texts")).Line(AreaInventoryTexts.StolenLine)), "item stolen mark");
         // ARC-WORLD-096: a loot open schedules the looted holder's restock (RK2; a junk pile is no seed holder and has none).
         if (holder is not null) ScheduleRestock(holder, "loot");
         GD.Print($"ARC-UI-004 inventory open holder={(holder is null ? "none" : SessionJunkPile.Number(holder) is not null ? "junk-pile" : ReferenceEquals(_containerLootSession, _areaSession) ? "container" : holder == _pickPocketVictim ? "steal" : "dead-npc")} pc={_areaSession!.QueryPcInventory().Count} loot={_inventoryPanel.ViewForSelfTest!.Loot.Count}");

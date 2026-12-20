@@ -167,7 +167,7 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         CastOnHero(caster, RaceDwarf);
         CastOnHero(caster, FirePlus);
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        StringAssert.Contains(text, ",\"resistances\":[0,25,0,0,0],\"age\":30}");
+        StringAssert.Contains(text, ",\"resistances\":[0,25,0,0,0],\"age\":30,\"itemStolen\":false}");
         using var restored = Restore(Decode(text));
         var hero = restored.QueryHero()!;
         Assert.AreEqual((CharacterRace.Dwarf, CharacterGender.Female), (hero.Race, hero.Gender));

@@ -2631,7 +2631,7 @@ public sealed partial class GameSessionOwner : IDisposable
         if (saved is null) return GameSessionFailure.None;
         hero = HeroDomain.Build(saved.Prototype, saved.Race, saved.Gender, saved.Stats, saved.Level, saved.UnspentPoints, saved.Alignment,
             saved.RaceEffect, saved.GenderEffect, saved.Experience, saved.Advancement, saved.InnateSkills, saved.Fate, saved.Background,
-            saved.BackgroundDescription, saved.PlayerName, saved.Portrait, saved.Resistances, saved.Age);
+            saved.BackgroundDescription, saved.PlayerName, saved.Portrait, saved.Resistances, saved.Age, saved.ItemStolen);
         return hero is null ? GameSessionFailure.InvalidHero : GameSessionFailure.None;
     }
 
