@@ -1,3 +1,5 @@
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -54,8 +56,59 @@ public sealed class AreaActionPointPreviewTests
     [TestMethod]
     public void A_far_target_counts_as_the_paths_bound_and_a_negative_input_is_refused()
     {
-        Assert.AreEqual(20_000, AreaActionPointPreview.Cost(AreaHoverAction.Walk, int.MaxValue, 3, 1, false), "10 000 steps of 2");
+        Assert.AreEqual(16, AreaActionPointPreview.Cost(AreaHoverAction.Walk, int.MaxValue, 3, 1, false), "the path request's 8 steps of 2");
+        Assert.AreEqual(8, AreaActionPointPreview.Cost(AreaHoverAction.Walk, 30, 3, 1, true), "8 steps running");
+        Assert.AreEqual(16, AreaActionPointPreview.Cost(AreaHoverAction.Walk, 8, 3, 1, false), "8 steps exactly");
+        Assert.AreEqual(2 + 16, AreaActionPointPreview.Cost(AreaHoverAction.WalkToUse, 30, 3, 1, false), "the path request drops the last step, then returns at most 8");
+        Assert.AreEqual(2 + 14, AreaActionPointPreview.Cost(AreaHoverAction.WalkToUse, 8, 3, 1, false), "7 steps next to a target 8 away");
+        Assert.AreEqual(1 + 16, AreaActionPointPreview.Cost(AreaHoverAction.WalkToPickUp, 30, 3, 1, false), "pick up: 8 steps to the tile");
+        Assert.AreEqual(3 + 16, AreaActionPointPreview.Cost(AreaHoverAction.WalkToAttack, 30, 3, 1, false), "attack 3 plus 8 steps");
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AreaActionPointPreview.Cost(AreaHoverAction.Walk, -1, 3, 1, false));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AreaActionPointPreview.Cost(AreaHoverAction.Attack, 1, -1, 1, false));
+    }
+
+    /// <summary>An open strip of cells 0..39 by 0..4; walls are cells no step enters.</summary>
+    private sealed class Strip(params CellCoord[] walls) : IRouteStepSource
+    {
+        private readonly HashSet<CellCoord> _walls = [.. walls];
+        public bool Contains(CellCoord cell) => cell.X is >= 0 and < 40 && cell.Y is >= 0 and < 5;
+        public RouteStepVerdict Assess(CellCoord from, NeighborDirection direction)
+        {
+            var to = RoutePlanner.Neighbor(from, direction);
+            return Contains(to) && !_walls.Contains(to) ? RouteStepVerdict.Open : RouteStepVerdict.Blocked;
+        }
+    }
+
+    [TestMethod]
+    public void The_path_request_counts_real_steps_capped_at_eight_and_option_one_stops_short()
+    {
+        var open = new Strip();
+        Assert.AreEqual(3, AreaActionPointPreview.PathSteps(open, new(0, 2), new(3, 2), approach: false));
+        Assert.AreEqual(8, AreaActionPointPreview.PathSteps(open, new(0, 2), new(20, 2), approach: false), "a far tile: the request returns 8");
+        Assert.AreEqual(2, AreaActionPointPreview.PathSteps(open, new(0, 2), new(3, 2), approach: true), "one step short of the target");
+        Assert.AreEqual(8, AreaActionPointPreview.PathSteps(open, new(0, 2), new(20, 2), approach: true));
+        Assert.AreEqual(0, AreaActionPointPreview.PathSteps(open, new(0, 2), new(1, 2), approach: true), "next to the target: no step");
+    }
+
+    [TestMethod]
+    public void A_failed_path_adds_nothing_and_a_blocked_goal_fails_only_without_the_approach_flag()
+    {
+        var wall = new Strip([.. Enumerable.Range(0, 5).Select(y => new CellCoord(10, y))]);
+        Assert.AreEqual(0, AreaActionPointPreview.PathSteps(wall, new(0, 2), new(15, 2), approach: false), "a wall across the strip");
+        var blockedGoal = new Strip(new CellCoord(5, 2));
+        Assert.AreEqual(0, AreaActionPointPreview.PathSteps(blockedGoal, new(0, 2), new(5, 2), approach: false), "a blocked destination");
+        Assert.IsTrue(AreaActionPointPreview.PathSteps(blockedGoal, new(0, 2), new(5, 2), approach: true) > 0, "option 1 skips the destination's test");
+    }
+
+    [TestMethod]
+    public void The_asked_steps_replace_the_straight_line_ones_and_zero_shows_the_base_only()
+    {
+        Assert.AreEqual(2 + 6, AreaActionPointPreview.Cost(AreaHoverAction.WalkToUse, 20, 3, 1, false, pathSteps: 3));
+        Assert.AreEqual(2, AreaActionPointPreview.Cost(AreaHoverAction.WalkToUse, 20, 3, 1, false, pathSteps: 0), "an unreachable object: the base");
+        Assert.AreEqual(0, AreaActionPointPreview.Cost(AreaHoverAction.Walk, 20, 3, 1, false, pathSteps: 0), "an unreachable tile");
+        Assert.AreEqual(1, AreaActionPointPreview.Cost(AreaHoverAction.WalkToPickUp, 20, 3, 1, false, pathSteps: 0));
+        Assert.AreEqual(3, AreaActionPointPreview.Cost(AreaHoverAction.WalkToAttack, 20, 3, 1, false, pathSteps: 0));
+        Assert.AreEqual(16, AreaActionPointPreview.Cost(AreaHoverAction.Walk, 20, 3, 1, false, pathSteps: 99), "capped at 8 steps");
+        Assert.AreEqual(2, AreaActionPointPreview.Cost(AreaHoverAction.Use, 0, 3, 1, false, pathSteps: 5), "on the object's own cell");
     }
 }
