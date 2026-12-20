@@ -105,6 +105,7 @@ public sealed class BodyDecayStateTests
         var first = MarkedFor(owner, critter);
         var second = MarkedFor(owner, critter);
         var later = MadeFor(owner, critter);
+        // ARC-SCRIPT-2948: a kill outside an event pass leaves the walk to the body decay (SummonedCritterEndWalkTests has the in-pass kill).
         owner.Kill(owner.Version, Target(critter));
         Advance(owner, BloodPoolRules.CritterDecayDelayMs);
         var fired = owner.ProcessEvents(new World(Body)).BodyDecays.Single();

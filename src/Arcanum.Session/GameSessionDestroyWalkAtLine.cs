@@ -98,7 +98,21 @@ public sealed partial class GameSessionOwner
             // The original reads the live list per index: an item an earlier line gave away, moved or destroyed is not this holder's to take out and drop.
             if (IsItemDestroyed(item) || QueryHolderItems(holder)?.Any(listed => listed.Entity == item) != true) continue;
             // ARC-SCRIPT-4540: an item of a broken container that no ground record admits is destroyed with the container (a recorded limit: no script of it runs, the plan keeps the planned run for one that has one).
-            if (line.Item.Destroy) { DestroyObject(item); continue; }
+            // ARC-SCRIPT-2948 (0x463860 → 0x467860, BD3): a summoned critter's walk runs the removal (25, 28) of the items it destroys too, then destroys them.
+            if (line.Item.Destroy && !SummonedCreated(holder)) { DestroyObject(item); continue; }
+            if (line.Item.Destroy)
+            {
+                _inventory.Unwear(item);
+                if (line.Host is not null)
+                {
+                    var destroyRuns = new ItemScriptRuns(this, line.Host, _actor.Map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = line.Complexity }) { RemovedFrom = line.Wearer, NpcTriggerer = line.NpcTriggerer };
+                    var ended = RunDropRemovalAtLine(destroyRuns, item, holder, line.WieldOff, line.Remove);
+                    if (ended != GameSessionFailure.None && failure == GameSessionFailure.None) failure = ended;
+                    messages.AddRange(destroyRuns.Messages);
+                }
+                if (!IsItemDestroyed(item)) DestroyObject(item);
+                continue;
+            }
             if (placed is not null)
             {
                 // ARC-SCRIPT-4119: a seed item laid on another map than its holder's leaves the holder's list as a taken item does.
