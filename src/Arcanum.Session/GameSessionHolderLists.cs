@@ -51,6 +51,17 @@ internal sealed class HolderLists
         if (container) held.Container = true;
     }
 
+    /// <summary>ARC-SCRIPT-4047: replaces a held item's record keeping its place in its list; false when no list holds it.</summary>
+    internal bool Replace(SessionMadeItem item)
+    {
+        if (!_holderOf.TryGetValue(item.Entity, out var holder)) return false;
+        var items = _lists[holder].Items;
+        var at = items.FindIndex(held => held.Entity == item.Entity);
+        if (at < 0) return false;
+        items[at] = item;
+        return true;
+    }
+
     /// <summary>Takes an item out of its holder's list; an emptied list is dropped with its container mark. False when no list held it.</summary>
     internal bool Remove(string entity)
     {

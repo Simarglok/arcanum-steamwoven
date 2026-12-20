@@ -117,6 +117,15 @@ internal sealed class HeroLists
         return true;
     }
 
+    /// <summary>ARC-SCRIPT-4047: replaces a made item's record keeping its place in the order; false when it is not in the made list.</summary>
+    internal bool ReplaceMade(SessionMadeItem item)
+    {
+        var at = PlaceOf(item.Entity) == HeroPlace.Made ? _made.FindIndex(made => made.Entity == item.Entity) : -1;
+        if (at < 0) return false;
+        _made[at] = item;
+        return true;
+    }
+
     /// <summary>Takes an item out of whichever of the hero's lists holds it; the place it left, or null when none held it.</summary>
     internal HeroPlace? Remove(string entity)
     {

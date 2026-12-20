@@ -695,7 +695,7 @@ public sealed partial class GameSessionOwner
         return npc.WithEffects(view.Entries, view.Definitions.ToDictionary(definition => definition.Number));
     }
 
-    /// <summary>ARC-WORLD-3975 (AQ3, AQ5): the NPC with the aptitude adjustment of the sector it stands in now (<see cref="NpcSectorAptitude"/>), and no other effect: for the readers that score it without its effect list (the best-items chooser, ARC-WORLD-103).</summary>
+    /// <summary>ARC-WORLD-3975 (AQ3, AQ5): the NPC with the aptitude adjustment of the sector it stands in now (<see cref="NpcSectorAptitude"/>), and no other effect: for a reader that scores the raw build without its effect list (ARC-SCRIPT-4045: the best-items chooser reads the list through <see cref="WithNpcEffects"/>).</summary>
     public SessionCritterCombat WithNpcSector(SessionCritterCombat npc)
     {
         ThrowIfDisposed();
