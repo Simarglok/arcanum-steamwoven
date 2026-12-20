@@ -182,10 +182,12 @@ orca orchestration worker-start --environment local --spec-file FILE \
   --json
 ```
 
-A review worker starts without `--keep-open` (ARC-DEV-5019): Orca closes it on
-its own after `worker_done`, and `orca orchestration send` reopens a closed
-worker, so a re-review still goes to the same worker. Only task workers keep
-`--keep-open`, because the owner reads their chat.
+A review worker is started in a new child workspace, and Orca keeps such a
+worker open (`worker-start --help`: `keepOpenByDefault` in the receipt), with or
+without `--keep-open`. The live check of ARC-DEV-5019 (#5019) found `keptOpen:true`
+and the review worker still `succeeded/live/retained` after `worker_done`; Orca
+does not close it on its own. `orca orchestration send` still reaches it for a
+re-review. It is released after the review (the Release bullet).
 
 Codex has no Claude subagents and may have no network without an approval, so its
 spec says, besides the worktree and the issue:
@@ -522,18 +524,31 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   it is printed as `blocks Orca cleanup` with its size and `--strict` then exits
   1. The worker resolves each such path (task data goes to the main checkout's
   archive first) or names it in its report. `tidy` refuses in the main checkout.
-- **Release.** Task workers start with `--keep-open`, which stops Orca's
-  automatic release after an accepted `worker_done`. The coordinator, after
-  taking and relaying a task worker's report, releases it:
-  `orca orchestration worker-release --dispatch ID`, so the rule "Delete released
-  orchestration worker workspaces" can apply; `--keep-open` stays so the owner can
-  read the chat until then. A review worker is started without `--keep-open` and
-  Orca releases it itself, so its parent runs `worker-release --dispatch <review
-  dispatch>` only for one kept open (started before ARC-DEV-5019 or with
-  `worker-keep-open`) and names the result in its report. A stopped worker
-  (`worker-stop`) stays retained until it is released. An unreleased review worker
-  outlives its removed parent and then stays forever (cause `bot-work-active`;
-  ARC-DEV-5019 found about 30 such workspaces, all started with `--keep-open`).
+- **Release.** Orca releases no worker on its own here (`keepOpenByDefault`).
+  A task worker releases its review worker after the review report and any
+  re-review: `orca orchestration worker-release --dispatch <review dispatch>`, and
+  names the result in its report. The coordinator, after taking and relaying a task
+  worker's report, releases that worker the same way, so the rule "Delete released
+  orchestration worker workspaces" can apply; the owner reads the chat until then.
+  The coordinator also sweeps every settled worker of its bound Run that is still
+  retained (a missed review worker, a stopped one; `worker-stop` leaves a worker
+  retained), after each relayed report and before it ends (ARC-DEV-5035):
+
+  ```sh
+  orca orchestration worker-list --terminal-state retained --limit 100 --json | jq -r 'select(.result.scope.source=="bound") | .result.workers[] | select(.state=="succeeded" or .state=="failed") | .dispatchId' | xargs -n1 orca orchestration worker-release --dispatch
+  ```
+
+  The `jq` guard prints nothing, so nothing is released, unless the list is scoped
+  to the bound Run (an unbound terminal lists every Run: pass `--run ID` and use
+  `.result.scope.source=="flag"`). A released worker leaves the `retained` filter,
+  so when a page of 100 was full, run the command again until it prints nothing and
+  the same list (without `jq`) shows no `nextCursor`; follow `--cursor` past a page
+  of unsettled workers.
+  Without the `xargs` part it only lists the dispatch IDs (selection checked
+  2026-12-20; on an unbound terminal the unguarded list printed scope `all`). An
+  unreleased review
+  worker outlives its removed parent and then stays forever (cause
+  `bot-work-active`; ARC-DEV-5019 found about 30 such workspaces).
 - **No bytecode** (ARC-DEV-5019): `./arcanum` sets `sys.dont_write_bytecode`, so a
   command run after `tidy --apply` leaves no `__pycache__` to keep the workspace.
 - **Review worker tidy** (ARC-DEV-4562): a review worker that built or ran
@@ -557,5 +572,5 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   has no parent and shows at the top level of the sidebar. A review worker that
   was never released (`succeeded/exited/retained`) stays this way indefinitely:
   15 of them stayed after the cleanup of 2026-12-11 (14:22 UTC), which is why
-  the task worker releases its review worker (the Release bullet). Otherwise this is
+  the review worker is released after its review (the Release bullet). Otherwise this is
   expected: nothing is fixed by hand. `orca workspace cleanup report` shows the last runs.
