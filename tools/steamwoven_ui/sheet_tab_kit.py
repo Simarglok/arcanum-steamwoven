@@ -725,7 +725,7 @@ def layer_profile(part: pngio.Image, opening: tuple[float, float], px_per_unit: 
 
 
 def ring_width_over_black(part: pngio.Image, rect: tuple[float, float], px_per_unit: float, angle: float = 90.0) -> tuple[float, float, float]:
-    """(inner edge, outer edge, width) in units of the ring part drawn in a `rect` (w, h px) at `px_per_unit` render px a unit, read over black from its opening (`composer_opening` shares of the 198 x 192 master)."""
+    """(inner edge, outer edge, width) in units of the ring part drawn in a `rect` (w, h px) at `px_per_unit` render px a unit, read over black from its opening (`composer_opening` shares of the 198 x 192 master). Caveat: over black the floor behind the outer fall is 0, not the dark wood the original is read on, so the outer edge (and the width) can read up to about 0.5 unit larger than the original's same-definition value; compare with the original's width at that tolerance."""
     opening = (RING_OPENING[0] / RING_MASTER[0] * part.w, RING_OPENING[1] / RING_MASTER[1] * part.h)
     scale = px_per_unit * part.w / rect[0]
     inner, outer, _ = ring_edges(*layer_profile(part, opening, scale, angle))

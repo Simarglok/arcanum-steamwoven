@@ -288,16 +288,17 @@ def profile_luma(r: float, floor: float = 12.0) -> float:
     return points[-1][1]
 
 
-def synthetic_ring(floor_alpha: bool = True) -> pngio.Image:
-    """The ring master's size (198 x 192 px, 3.6 px a unit), the profile above as grey over its opening, opaque to 26 units and fading to 26.5; beyond it nothing."""
-    image = pngio.Image.blank(198, 192)
-    cx, cy = stk.RING_OPENING
-    for y in range(192):
-        for x in range(198):
-            r = math.hypot(x + 0.5 - cx, y + 0.5 - cy) / ring_retone.PER_UNIT
+def synthetic_ring(k: float = 1.0) -> pngio.Image:
+    """The ring master's size times `k` (198 x 192 px, 3.6 px a unit at k = 1), the profile above as grey over its opening, opaque to 26 units and fading to 26.5; beyond it nothing."""
+    w, h = int(198 * k), int(192 * k)
+    image = pngio.Image.blank(w, h)
+    cx, cy = stk.RING_OPENING[0] * k, stk.RING_OPENING[1] * k
+    for y in range(h):
+        for x in range(w):
+            r = math.hypot(x + 0.5 - cx, y + 0.5 - cy) / (ring_retone.PER_UNIT * k)
             alpha = 255 if r <= 26.0 else max(0, int(255 * (26.5 - r) / 0.5))
             v = int(round(profile_luma(r) if alpha else 0))
-            image.data[(y * 198 + x) * 4:(y * 198 + x) * 4 + 4] = bytes((v, v, v, alpha))
+            image.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((v, v, v, alpha))
     return image
 
 
@@ -316,12 +317,13 @@ class RingWidthTests(unittest.TestCase):
         dark = stk.ring_edges(radii, [profile_luma(r, 13.0) for r in radii])
         light = stk.ring_edges(radii, [max(profile_luma(r, 13.0), 30.0) for r in radii])   # wood behind the ring that is lighter than the outer piece's fall
         self.assertGreater(abs(light[1] - dark[1]), 0.5)
-        part = synthetic_ring()
-        for rect, ppu in (((198.0, 192.0), ring_retone.PER_UNIT), ((99.0, 96.0), ring_retone.PER_UNIT / 2), ((148.5, 144.0), ring_retone.PER_UNIT * 0.75)):
+        # the part's own size differs from its drawn rect, so `scale` and the opening scaling are exercised
+        for k, rect, ppu in ((1.0, (198.0, 192.0), ring_retone.PER_UNIT), (2.0, (198.0, 192.0), ring_retone.PER_UNIT), (0.5, (198.0, 192.0), ring_retone.PER_UNIT), (2.0, (99.0, 96.0), ring_retone.PER_UNIT / 2)):
+            part = synthetic_ring(k)
             inner, outer, width = stk.ring_width_over_black(part, rect, ppu)
-            self.assertAlmostEqual(inner, 20.5, delta=0.15, msg=str(rect))
-            self.assertAlmostEqual(outer, 26.0, delta=0.2, msg=str(rect))   # over black the fade of the alpha (26.0 to 26.5 units) takes the part below the floor of 12, so the half fall stands at 26.0
-            self.assertAlmostEqual(width, 5.5, delta=0.3, msg=str(rect))
+            self.assertAlmostEqual(inner, 20.5, delta=0.15, msg=str((k, rect)))
+            self.assertAlmostEqual(outer, 26.0, delta=0.2, msg=str((k, rect)))   # over black the fade of the alpha (26.0 to 26.5 units) takes the part below the floor of 12, so the half fall stands at 26.0
+            self.assertAlmostEqual(width, 5.5, delta=0.3, msg=str((k, rect)))
 
     def test_opening_constants_match_the_composer(self) -> None:
         self.assertEqual(stk.composer_opening(), stk.RING_OPENING)
