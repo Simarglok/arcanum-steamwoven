@@ -109,7 +109,8 @@ public sealed class AreaLocalLightingTests
         // The carried-light sample takes the same anchor.
         var frame = AreaStationaryLightSource.Create(5000, [], [Uniform(1, 10, 10, 0, 0, 100)]).Frames[1];
         var carried = Local([visual]).WithCarried(frame, [new CarriedLight(92928, 82560, visual.ObjectOffsetX + 5, visual.ObjectOffsetY + 3, CarriedLightSize.Large)]);
-        Assert.IsTrue(carried.AddCarried(stepped, AreaAmbientChannel.Indoor, Pair, plain).Left.R >= plain.Left.R);
+        Assert.AreEqual(plain, carried.AddCarried(command, AreaAmbientChannel.Indoor, Pair, plain), "at rest the anchor is outside the carried light");
+        Assert.IsTrue(carried.AddCarried(stepped, AreaAmbientChannel.Indoor, Pair, plain).Left.R > plain.Left.R, "stepped into the carried light");
     }
 
     [TestMethod]
