@@ -85,4 +85,30 @@ public sealed class AreaRoofIndexTests
         Assert.IsNull(AreaRoofIndex.TryBuild(snapshot, plan));
         Assert.ThrowsExactly<ArgumentException>(() => AreaRoofIndex.Build(snapshot, plan));
     }
+
+    private static AreaVisualRecord Visual(AreaVisualKey key) => new(key, 0u, 0, new(new(AreaSourceRole.Resource2), 1, 0, 100, 100, 0, new string('a', 64)), new string('a', 64), 100,
+        0, 0, 0, 0, 0, 0, false, 300, 150, -95, 7, 777, -999, 0, 0, 100, 1, 300 * 150 * 4, new string('a', 64), "synthetic");
+
+    [TestMethod]
+    public void A_roof_block_and_a_terrain_command_land_on_their_cells_and_the_tile_art_keeps_the_raw_value()
+    {
+        var digest = new string('a', 64);
+        var sectorKey = new AreaSectorKey(digest, 5051, 100);
+        var tileKey = new AreaVisualKey(AreaSourceKind.Terrain, sectorKey, 0, "");
+        var roofKey = new AreaVisualKey(AreaSourceKind.Terrain, sectorKey, 4096, "", AreaLayerKind.Roof);
+        var roofRecord = new AreaRoofRecord(sectorKey, 0, 92932, 82560, 10u << 28, 9, false, false, roofKey);
+        var tile = new AreaTerrainRecord(tileKey, 0, 0, 92928, 82560, 0x100, 0x777, AreaScope.Core, tileKey);
+        var plan = AreaScenePlan.Create([tile], [], [Visual(tileKey), Visual(roofKey) with { RawArt = 10u << 28 }], null, [roofRecord]);
+        var snapshot = Snapshot([], [tile]);
+
+        var index = AreaRoofIndex.Build(snapshot, plan);
+
+        Assert.AreEqual(1, plan.Roofs.Count);
+        CollectionAssert.AreEqual(new[] { (92932L >> 2, 82560L >> 2) }, index.Draws.Keys.ToArray());
+        Assert.AreSame(plan.Roofs[0], index.Draws[(92932L >> 2, 82560L >> 2)]);
+        var command = plan.Commands.Single(c => c.Identity is null);
+        CollectionAssert.AreEquivalent(new[] { ((long)command.MapX, (long)command.MapY) }, index.TileCommands.Keys.ToArray());
+        CollectionAssert.AreEqual(new[] { command }, index.TileCommands[((long)command.MapX, (long)command.MapY)]);
+        Assert.AreEqual(0x100u, index.TileArt[(92928, 82560)], "the raw art, not the looked-up art");
+    }
 }
