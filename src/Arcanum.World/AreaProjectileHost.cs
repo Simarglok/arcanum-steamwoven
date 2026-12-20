@@ -295,12 +295,19 @@ public sealed class AreaProjectileHost : IAiProjectileWorld, IGoalStepHost
                     turned = true;
                     if (_session.Rules.Combat.TurningTickKeepsStepping)
                     {
+                        // Each sub-step's line restart (VCG12) writes the goal's destination, which the turn has just set to the thrower's tile: the last restart wins.
+                        var restarts = _session.Rules.Combat.FlightRestartMovesDestination;
                         var along = next;
-                        for (var j = i + 1; j < p.StepsPerTick; j++)
+                        for (var j = i; j < p.StepsPerTick; j++)
                         {
-                            var (more, _) = ProjectileRules.Step(along, contains);
-                            if (more is null) break;
-                            along = more;
+                            if (j > i)
+                            {
+                                var (more, _) = ProjectileRules.Step(along, contains);
+                                // A point off the map fails the goal (PF4).
+                                if (more is null) return ProjectileTickAnswer.Ended;
+                                along = more;
+                            }
+                            if (restarts && ProjectileRules.RestartDestination(along, contains) is { } turnDest) p.Destination = turnDest;
                         }
                         p.Flight = along;
                     }
