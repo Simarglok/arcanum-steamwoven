@@ -1,5 +1,6 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -80,5 +81,94 @@ public sealed class AreaAiBackOffTests
 
         Assert.IsNull(host.RunOf(f.A), "no run: no line");
         Assert.IsTrue((f.Session.QueryDanger(f.A).Flags & DangerFlags.BackingOff) == 0, "BACKING_OFF cleared (MR15)");
+    }
+
+    // The table's start gate as the owner's tests give it; the host's own gate is the one Perform asks.
+    private sealed class OpenPorts : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
+    private static GoalHandle OwnRun(AreaAiHost host, string owner, CellCoord tile)
+    {
+        var started = host.Session.StartGoal(new(owner, GoalStarters.Run, new GoalFrame(GoalType.RunToTile, null, tile)), new OpenPorts());
+        Assert.IsTrue(started.Started, $"{started.Failure} {started.Outcome}");
+        return started.Handle!.Value;
+    }
+
+    private static AreaCombatWorld RoundWorld(AreaAiHostRebindTests.Fixture f) => new(1, () =>
+        [new(SessionCombatant.Hero, new CellCoord(58, 12), 0, null), new(SessionCombatant.Critter(f.A), new CellCoord(62, 10), 0, null), new(SessionCombatant.Critter(f.B), new CellCoord(130, 10), 0, null)],
+        entity => new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() });
+
+    [TestMethod]
+    public void A_back_off_retargets_a_run_to_another_tile_in_place_and_marks_it_running()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var host = Fighting(f);
+        var other = new CellCoord(60, 10);
+        var handle = OwnRun(host, f.A, other);
+        Assert.IsTrue(f.Session.StartBackOff(f.Session.Version, f.A).Disposition == GameSessionDisposition.Changed);
+        Assert.AreEqual(1, f.Session.QueryGoals().InUseCount);
+
+        host.Perform(f.A);
+
+        Assert.AreEqual(1, f.Session.QueryGoals().InUseCount, "no second run");
+        var run = host.RunOf(f.A) ?? throw new AssertFailedException("no run: " + host.TraceOf(f.A)?.Perform);
+        Assert.AreEqual(handle, f.Session.QueryGoals().RunRunningGoal(f.A, GoalType.RunToTile)!.Handle, "the same handle");
+        Assert.AreEqual(Away, run.Bottom.Tile, "the new destination");
+        Assert.IsTrue((run.Flags & GoalRunFlags.Running) != 0, "flag running");
+        StringAssert.Contains(host.TraceOf(f.A)!.Perform, "BackOffRun retarget");
+        Assert.IsTrue((f.Session.QueryDanger(f.A).Flags & DangerFlags.BackingOff) != 0);
+    }
+
+    [TestMethod]
+    public void The_pass_that_finds_the_range_reached_clears_the_bit_and_starts_no_run()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        // The NPC already stands at the range from the hero (distance 5): nothing to back off to.
+        var host = f.Build(f.Scene(0, Open(), [new AreaAiNpc(f.A, f.RowA, Away)]));
+        var focus = f.Session.SetDangerState(f.Session.Version, new SessionDangerRequest { Entity = f.A, State = DangerState.CombatFocus, Target = SessionCombatant.Hero, Reaction = Reaction });
+        Assert.AreEqual(GameSessionDisposition.Changed, focus.Disposition, focus.Failure.ToString());
+        Assert.IsTrue(f.Session.StartBackOff(f.Session.Version, f.A).Disposition == GameSessionDisposition.Changed);
+        Assert.IsTrue((f.Session.QueryDanger(f.A).Flags & DangerFlags.BackingOff) != 0);
+
+        host.Perform(f.A);
+
+        Assert.IsNull(host.RunOf(f.A), "no run: the range is reached");
+        Assert.IsTrue((f.Session.QueryDanger(f.A).Flags & DangerFlags.BackingOff) == 0, "BACKING_OFF cleared on the pass that reaches the range");
+        StringAssert.Contains(host.TraceOf(f.A)!.Perform, "BackOffEnded");
+    }
+
+    [TestMethod]
+    public void The_round_gate_keeps_the_back_off_of_an_npc_that_is_not_the_rounds_actor_from_running()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var host = f.Build(f.Scene(0, Open(), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new CellCoord(130, 10))]));
+        var focus = f.Session.SetDangerState(f.Session.Version, new SessionDangerRequest { Entity = f.A, State = DangerState.CombatFocus, Target = SessionCombatant.Hero, Reaction = Reaction });
+        Assert.AreEqual(GameSessionDisposition.Changed, focus.Disposition, focus.Failure.ToString());
+        Assert.IsTrue(f.Session.StartBackOff(f.Session.Version, f.A).Disposition == GameSessionDisposition.Changed);
+        var world = RoundWorld(f);
+        Assert.AreEqual(GameSessionFailure.None, f.Session.StartCombatRound(f.Session.Version, world).Failure);
+        host.ObserveRound();
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.EndCombatTurn(f.Session.Version, SessionCombatant.Critter(f.A), world).Disposition);
+        Assert.AreNotEqual(SessionCombatant.Critter(f.A), f.Session.QueryCombatRound()!.Actor, "A is not the actor");
+
+        // The round's gate (TL41) keeps a non-actor's back-off from starting a run: perform answers NotActor, the bit stays set (the gate inside RetargetRunToTile cannot refuse after this
+        // check: it passes outside a round and for the round's actor, which are the only NPCs perform reaches it for).
+        host.Perform(f.A);
+        Assert.IsNull(host.RunOf(f.A), "no run: " + host.TraceOf(f.A)?.Perform);
+        Assert.AreEqual("NotActor", host.TraceOf(f.A)!.Perform);
+        Assert.IsTrue((f.Session.QueryDanger(f.A).Flags & DangerFlags.BackingOff) != 0, "BACKING_OFF stays set");
+
+        // A run to another tile (started outside the gate) is left alone as well: the destination is kept, not overwritten.
+        var other = new CellCoord(60, 10);
+        var handle = OwnRun(host, f.A, other);
+        host.Perform(f.A);
+        Assert.AreEqual(1, f.Session.QueryGoals().InUseCount);
+        Assert.AreEqual(handle, f.Session.QueryGoals().RunRunningGoal(f.A, GoalType.RunToTile)!.Handle);
+        Assert.AreEqual(other, host.RunOf(f.A)!.Bottom.Tile, "the destination is not overwritten");
+        Assert.IsTrue((f.Session.QueryDanger(f.A).Flags & DangerFlags.BackingOff) != 0);
     }
 }
