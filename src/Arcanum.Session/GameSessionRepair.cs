@@ -98,7 +98,8 @@ public sealed partial class GameSessionOwner
             !AutoLevelRules.IsValid(modifiers))
             return RejectRepair(GameSessionFailure.RepairUnavailable);
         if (!SessionValidation.Entity(entity) || !ItemDurabilityRules.IsValid(baseline)) return RejectRepair(GameSessionFailure.InvalidItem);
-        if (_durability.Destroyed.Contains(entity) || !_inventory.Hero.InPack(entity)) return RejectRepair(GameSessionFailure.ItemNotAvailable);
+        // ARC-UI-1907: the hero's coin pile is no tracked item but the original's invocation runs on it (its two draws are spent; an undamaged pile changes nothing).
+        if (_durability.Destroyed.Contains(entity) || !(entity == SessionHeroGrid.GoldEntity ? _inventory.Gold > 0 : _inventory.Hero.InPack(entity))) return RejectRepair(GameSessionFailure.ItemNotAvailable);
         if (!IsCurrent(expected)) return RejectRepair(GameSessionFailure.StaleVersion);
 
         var sheet = _advancement.Npcs.TryGetValue(loaded.Entity, out var levelled) ? levelled.Sheet : loaded.Sheet;
@@ -123,7 +124,7 @@ public sealed partial class GameSessionOwner
         var current = _durability.Records.TryGetValue(entity, out var recorded) ? recorded : baseline;
         var amount = ItemDurabilityRules.RepairAmount(current, check.Check.Effectiveness, fullRepair: false);
         var outcome = ItemDurabilityRules.Repair(current, amount, ItemDurabilityRules.RepairAdjustmentPercent(training, current.Broken), training);
-        var changed = outcome.Condition != current;
+        var changed = outcome.Condition != current && entity != SessionHeroGrid.GoldEntity; // the coin pile keeps no durability record
         if (changed && !ItemDurabilityRules.IsValid(outcome.Condition)) return RejectRepair(GameSessionFailure.InvalidItem);
         if (changed && !_durability.Records.ContainsKey(entity) && _durability.Count >= _limits.MaxDurabilityRecords)
             return RejectRepair(GameSessionFailure.BudgetExceeded);
