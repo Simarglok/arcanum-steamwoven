@@ -1819,6 +1819,18 @@ python3 -B tools/steamwoven_ui/big_button_kit.py sheet --out FILE               
 python3 -B tools/steamwoven_ui/big_button_kit.py self-test
 ```
 
+## Steamwoven Fate, End Turn and choose-scroll parts (ARC-UI-3311)
+
+The Fate button 293, the End Turn button 297 and the choose scrolls 320, 324 and 325 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*` on the two buttons, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/flat_button_kit.py` pack first, see the [TRD](../ui/steamwoven-interface-trd.md).
+
+```sh
+python3 -B tools/steamwoven_ui/flat_button_kit.py build [--only NAME] [--tone matched|pack] [--dry-run] [--out DIR]   # masters and provenance
+python3 -B tools/steamwoven_ui/flat_button_kit.py check|measure [--only NAME]                                         # inputs, mean colours, outline fit
+python3 -B tools/steamwoven_ui/flat_button_kit.py centres [--masters DIR]                                             # per-state centre offsets, units
+python3 -B tools/steamwoven_ui/flat_button_kit.py sheet --out FILE                                                    # review sheet
+python3 -B tools/steamwoven_ui/flat_button_kit.py self-test
+```
+
 ## Steamwoven schematic discipline tabs as kit parts, pack first (ARC-UI-4331)
 
 The schematic window's eight discipline tabs (arts 355, 356, 361 to 364, 368, 369; 27 x 40 units, frames 0 idle and 1 pressed or selected) are the kit parts `plate.<name>_tab` and `plate.<name>_tab_pressed`, made by `tools/steamwoven_ui/tab_kit.py` from the old HD pack's 4x frames: the paper cut by an analytic outline (top, right and slanted bottom edge, fitted to the original's frames) with a tent-filtered alpha, the last 8 pack px inside each cut edge mirrored from inside (no saw teeth, dark outline or baked wood pixel remains), the wood under the slanted edge transparent with a soft shadow. The face is drawn 0.6 unit wider on the left than the art's rectangle (the kit page's right edge is a dark half-pixel column); `SteamwovenKitTable.WindowFaces` lists the arts and the schematic window view draws the faces over the kit background (the art's own frame otherwise). Output stays under the ignored `local/steamwoven-ui/`.
