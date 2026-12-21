@@ -196,6 +196,8 @@ public partial class ViewerToolsApp
         {
             for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaAiHostNow() is not null, "the AI host is built");
+            // ARC-SCRIPT-3618: the three save paths apply a queued item hand-up before they capture.
+            CheckSaveHandUps(session, Require);
             // Where the map's own snapping-twig tiles are (for the owner's re-check): the nearest ones to the hero.
             var twigs = _mapTransfers.ScriptTiles.Where(cell => _mapTransfers.TileScript(cell) is { Script: SnappingTwigScript })
                 .OrderBy(cell => Math.Abs(cell.X - hero.Cell.X) + Math.Abs(cell.Y - hero.Cell.Y)).ToArray();
