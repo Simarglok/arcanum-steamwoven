@@ -538,6 +538,7 @@ While the interface bars show, the skill pane (`K` or the Skills button) is the 
    (marker `ARC-UI-1113 native-smoke skill-pane PASS`). The `disarm` stage checks the pick pocket button arms the pick pocket cursor over
    an AI host. `ARC_AREA_SKILLPANE_CAPTURE=PREFIX` saves the strip before and after as `PREFIX-before.png`, `-after.png` and `-hover.png` for a
    graphics report (never committed).
+   `ARC_AREA_HELD_ICON_CAPTURE=PREFIX` (ARC-UI-5206) holds one icon button of each bar kind (bar page 1's spell, page 8's weapon-pane slot, the recent action, the four skill buttons of page 2), saves the strip idle and held as `PREFIX-NAME-idle.png` and `-down.png` and requires the held frame to be another texture; with `ARC_HD_PACK` it turns the HD look on for the capture and requires both to be HD frames (`ARC-UI-5206 held-icon NAME PASS`).
 
 ## Endings of a critter's runs (ARC-DEV-301)
 

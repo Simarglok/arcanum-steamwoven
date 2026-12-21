@@ -19,6 +19,8 @@ internal static class AreaHotkeyBarViewProbes
 
     internal static Texture2D? SlotArtForSelfTest(this AreaHotkeyBarView self, int entry) => self._slots[entry].Texture;
 
+    internal static Control RecentControlForSelfTest(this AreaHotkeyBarView self, int index) => self._recent[index];
+
     internal static Texture2D? RecentArtForSelfTest(this AreaHotkeyBarView self, int index) => self._recent[index].Texture;
 
     internal static bool GhostShownForSelfTest(this AreaHotkeyBarView self) => self._ghost.Visible;
