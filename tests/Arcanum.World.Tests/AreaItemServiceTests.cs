@@ -83,6 +83,82 @@ public sealed class AreaItemServiceTests
         Assert.AreEqual(1000, view.HeroGold);
     }
 
+    /// <summary>ARC-UI-1907: the installed coin pile (prototype 9076) and the ammunition prototypes it shares the item list with: the complexity that decides the identify quote (IS4).
+    /// Printed counts only; the first observation is pinned.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_coin_pile_is_quoted_by_its_complexity()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        var loaded = AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat"));
+        Assert.AreEqual(AreaBarterDataStatus.Ready, loaded.Status, loaded.Detail);
+        var gold = loaded.Data!.Prototype(AreaBarterData.GoldPrototype);
+        Assert.IsNotNull(gold, "the coin pile prototype");
+        Console.WriteLine($"gold type={gold.Object.Type} complexity={gold.Item?.MagickTechComplexity} flags={gold.Item?.Flags}");
+        Assert.AreEqual((int)SessionItemType.Gold, gold.Object.Type);
+        Assert.IsTrue(gold.Item!.MagickTechComplexity <= 0 || (gold.Item.Flags & 1) != 0, "identify quotes the coin pile as already identified");
+    }
+
+    [TestMethod]
+    public void A_press_on_the_coin_pile_is_quoted_as_an_item_and_an_unknown_press_is_ignored()
+    {
+        // ARC-UI-1907 (IS4, IS6): gold is type 8, inside 5..14: the original quotes it like any item, with no line of the project's.
+        using var session = Session();
+        var identify = Service(session, ItemServiceKind.Identify).Click(SessionHeroGrid.GoldEntity);
+        Assert.AreEqual((AreaItemServiceAction.Selected, ItemServiceStatus.AlreadyIdentified, 0), (identify.Action, identify.Quote!.Value.Status, identify.Paid), identify.Text);
+        Assert.AreEqual(1000, session.QueryGold());
+        var repair = new AreaItemService(Barter(session, Data()), ItemServiceKind.Repair, () => Repairer(10, SkillTraining.Expert)).Click(SessionHeroGrid.GoldEntity);
+        Assert.AreEqual((AreaItemServiceAction.Selected, ItemServiceStatus.NothingToRepair), (repair.Action, repair.Quote!.Value.Status), repair.Text);
+        var unknown = Service(session, ItemServiceKind.Identify).Click("nothing:1");
+        Assert.AreEqual(AreaItemServiceAction.None, unknown.Action);
+    }
+
+    [TestMethod]
+    [DataRow(ItemServiceKind.Identify, RuleMode.Original, true)]
+    [DataRow(ItemServiceKind.Identify, RuleMode.Steamwoven, false)]
+    [DataRow(ItemServiceKind.Repair, RuleMode.Original, true)]
+    [DataRow(ItemServiceKind.Repair, RuleMode.Steamwoven, false)]
+    public void A_stale_price_confirmed_on_the_coin_pile_pays_in_the_original_setting_only(ItemServiceKind kind, RuleMode rules, bool pays)
+    {
+        // ARC-UI-1907, ledger IS5/IS12: a price kept from an earlier quote is paid on a refused pile; the pile itself is not changed.
+        using var session = Session(rules);
+        if (kind == ItemServiceKind.Repair) Damage(session, "kit:1", 20);
+        var service = Service(session, kind);
+        var quoted = service.Click(kind == ItemServiceKind.Identify ? "kit:2" : "kit:1");
+        Assert.AreEqual(ItemServiceStatus.Quoted, quoted.Quote!.Value.Status, "the first item is quoted");
+        service.Click(SessionHeroGrid.GoldEntity);
+        var draws = session.QueryRandom().Draws;
+        var confirm = service.Click(SessionHeroGrid.GoldEntity);
+        Assert.AreEqual(pays && kind == ItemServiceKind.Repair ? 2 : 0, session.QueryRandom().Draws - draws, "the repairer's invocation spends two draws (IS7)");
+        Assert.AreEqual(pays ? 1000 - quoted.Quote.Value.Price : 1000, session.QueryGold(), $"{kind} {rules}: {confirm.Action} {confirm.Text}");
+        Assert.AreNotEqual(AreaItemServiceAction.Failed, confirm.Action, confirm.Text);
+        Assert.AreEqual(pays ? quoted.Quote.Value.Price : 0, confirm.Paid, confirm.Text);
+    }
+
+    [TestMethod]
+    public void A_repair_of_an_absent_coin_pile_is_refused_and_changes_nothing()
+    {
+        using var session = Session();
+        Assert.AreEqual(GameSessionFailure.None, session.GiveGoldToNpc(session.Version, "merchant", 1000, Data().GoldKind(), AreaInventoryHost.DiagnosticInsertCheck).Failure);
+        Assert.AreEqual(0, session.QueryGold());
+        var npc = Repairer(10, SkillTraining.Expert)!.Value;
+        var (draws, version) = (session.QueryRandom().Draws, session.Version);
+        var result = session.RepairForService(version, "merchant", npc.Item1, npc.Item2, SessionHeroGrid.GoldEntity, default);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemNotAvailable), (result.Disposition, result.Failure));
+        Assert.AreEqual((draws, version), (session.QueryRandom().Draws, session.Version));
+    }
+
+    [TestMethod]
+    public void A_repair_of_the_coin_pile_with_a_damaged_baseline_keeps_no_durability_record()
+    {
+        using var session = Session();
+        var npc = Repairer(10, SkillTraining.Expert)!.Value;
+        var damaged = Stock() with { Damage = 20 };
+        var result = session.RepairForService(session.Version, "merchant", npc.Item1, npc.Item2, SessionHeroGrid.GoldEntity, damaged);
+        Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition, result.Failure.ToString());
+        Assert.AreEqual(damaged, session.QueryItemCondition(SessionHeroGrid.GoldEntity, damaged), "no record is kept for the pile: the baseline is read back");
+    }
+
     [TestMethod]
     public void The_second_click_pays_and_identifies_and_the_item_is_then_refused()
     {
