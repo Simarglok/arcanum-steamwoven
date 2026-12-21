@@ -59,6 +59,8 @@ public static class AreaHeroTeleportInterface
     /// <summary>What the teleport does to <paramref name="surface"/> on the same map or on another one.</summary>
     public static HeroTeleportFate Fate(HeroTeleportSurface surface, bool sameMap) => surface switch
     {
+        // ARC-UI-5101 (ledger FW5): the map change and teleport hooks never reach the Fate window's closer (0x56FC40); it stays on any map.
+        HeroTeleportSurface.Fate => HeroTeleportFate.Stays,
         HeroTeleportSurface.MainMenu or HeroTeleportSurface.SaveList => sameMap ? HeroTeleportFate.Stays : HeroTeleportFate.StaysCarriedAcrossLoad,
         _ => sameMap ? HeroTeleportFate.Stays : HeroTeleportFate.Closes,
     };
@@ -66,7 +68,7 @@ public static class AreaHeroTeleportInterface
     private static readonly HeroTeleportSurface[] Order =
     [
         HeroTeleportSurface.Inventory, HeroTeleportSurface.Barter, HeroTeleportSurface.ItemService, HeroTeleportSurface.Dialog, HeroTeleportSurface.TargetMode, HeroTeleportSurface.WorldMap,
-        HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep, HeroTeleportSurface.Fate,
+        HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep,
     ];
 
     /// <summary>The surfaces an other-map teleport closes, in the order it closes them (each only when open; the target modes are always cancelled). The loot window closes with <see cref="HeroTeleportSurface.Inventory"/>; the same map closes none.</summary>

@@ -3133,9 +3133,14 @@ the session calls and the key). The rules and the session calls exist since ARC-
 - **Opening.** The button and the key `F` call one function: an open window closes; otherwise it opens for a living hero (a dead hero, or none, gets
   a notice in the bar's status line). Neither opens it while another interface window (sheet, inventory, logbook, schematics, sleep), the dialog,
   barter, reading, the world map, the save list, the menu or the palette owns the screen (the key is also ignored while a UI control owns input, as `S`
-  is), and a window opened by its own button or key closes it (the original's interface close paths close it with the others, 0x541710, 0x541D40 and
-  0x542200, F0 for which events call them). Space closes it and goes no further. PROJECT: it also closes when any of those covers the screen, when
-  the hero dies and when the session is replaced.
+  is). PROJECT: the opening refusal stays as it was; the original's open decision (FW5) tests neither, and whether the key filter does is not read.
+- **Closing (ARC-UI-5101, FW5).** It closes on the button, `F` and Space (Space goes no further), when the Options window, a Load or Save screen or the
+  quit question comes up (0x541D40, 0x542200, 0x541710), five seconds after the hero died (the death screen, which is the original's UI event 10 reset
+  0x57D410; a dead hero keeps it until then) and when the session is replaced (load, new game). It stays open when any other interface window, the
+  dialog, barter, loot, reading, the world map, the rest window, the Esc menu, a map change or a teleport comes up (the original's hooks never reach 0x56FC40).
+  PROJECT, stacking: the original's windows stack in creation order, so the window opened last is on top; the Fate window opened over another window is above
+  it and goes under a window opened after it (its layer 3 under the windows' layer 4), where Space is that window's; it is on top again when nothing is open over it. Every load closes it first, a failed one too (0x542200); the quit question closes it when it comes up (the original's quit event closes it at once, 0x401F3A; the viewer's question can be cancelled, which does not bring it back). Owner choice of this look: pending
+  (composite in the PR). Not read in the original: whether the key `F` acts while another window is open (the viewer ignores it then; the button works).
 - **The buttons.** A press flips a button (sound 3000 turning on, 3001 turning off; the release does nothing) and asks the session: on arms the kind
   (`ArmHeroFate`: one point is spent, a kind already armed or no point left is refused; the full heal is applied at once) and off undoes it
   (`UndoHeroFate`: the point comes back, up to 100). After each answer and each frame the buttons are set from the hero's armed kinds, so a refused
@@ -3150,7 +3155,7 @@ Tests `AreaFateWindowTests` (layout, hit areas, the lines, the toggle sounds and
 the open decision). Native smoke, a step of `ARC_AREA_MAP_SMOKE_ONLY=bar` (prints `ARC-UI-1112 native-smoke fate PASS`): after a new game the button
 opens the window at (0, 41), every button starts idle, the pointer lights a button, a press arms critical hit and gambling (points spent, 3000), the full
 heal is used at once and pops up, a press with no point left is refused and pops back, a second press undoes (the point back, 3001), an event's use of
-an armed kind pops its button, Space closes the window and `F` opens and closes it.
+an armed kind pops its button, Space closes the window and `F` opens and closes it. ARC-UI-5101: it then stays open across the inventory, the sheet and the Esc menu (stacking checked) and closes on the Options window and the Load and Save screens.
 
 ### Message log (ARC-UI-023)
 
@@ -3351,7 +3356,7 @@ A conversation reply `b:` ends the talk and opens a diagnostic barter window wit
 effectiveness and training, the merchant's reaction, price multiplier and buy list (`Listed`, `Everything`, `None`, `Emptied`), a fence and
 a buy-object script; the left column has a `Sell:` button per hero item with its sale quote, the right column a `Buy:` button per
 merchant ware (not worn, not coins) with its buy quote; a quote of 0 shows its reason (`NotDealt`, `WontSell`, `Stolen`, ...) and its
-button is disabled; a follower's window is free. A stack trades whole at the unit price × units. A trade runs through the session,
+button is disabled; a follower's window is free. A stack of more than one unit asks the quantity first (ARC-UI-3343) and trades the count asked at the unit price × units. A trade runs through the session,
 prints `sold …`/`bought … for N` with a reaction change, or `not enough money`, `won't buy (…)`, `the merchant cannot pay`, and requests
 the trade sound 8158. Like the schematic window it is modal (gate closed, clock paused, a walk stopped) and owns every key: `Escape`, a
 controller cancel or `Close` closes it. A quick load, a map change or a dead hero closes it. The inventory sources and every item
@@ -3371,7 +3376,7 @@ flags, as the loot window's; the merchant's even when a substitute container is 
 (8, 168) scrolled by the mouse wheel (largest scroll 5, or 89 for a container), the hero's grid, counts and drop and use boxes as in its
 own window, the gamble box 345 at (703, 236), and the round view at (16, 17) with art 231 (the open centres the camera on the PC). A
 merchant's item pressed and released on the hero's grid is bought, a hero's item released on the merchant's grid sold, both through the
-trades above (trade sound, messages on the quote line; PROJECT: a bought item goes to the hero's first free cells, a stack trades whole);
+trades above (trade sound, messages on the quote line; PROJECT: a bought item goes to the hero's first free cells; ARC-UI-3343: an ammunition stack of more than one unit asks the quantity in both directions);
 a right release on an item moves it to the other side the same way (IW36); anything else goes back. A pointer resting on an item puts its quote on the quote line (PROJECT text `Buy NAME: N` / `Sell NAME: N` /
 `… no price (REASON)`; the original prints a generated phrase of the merchant's); the next quote replaces a trade message, as the
 original's hover rewrites its line. A left release in the round view closes the window. ARC-UI-1120 (HK25, BW6): a pointer resting on an item first runs the item's examine script for the hero and draws its window while the bars show (the quote follows either way), and the cycle buttons 757 / 758 of the follower background switch the window to the previous or next follower ([barter runtime](../world/barter-runtime.md#follower-cycle-and-examine-arc-ui-1120)). The debug-only `Diagnostic view` switch below the frame (ARC-UI-2764)

@@ -127,17 +127,28 @@ public sealed class QuestScenarioAiFightRealDataTests
         var near = host.Tile(entity)!.Value;
         var hero = world.HeroCell;
         Assert.AreEqual(GameSessionDisposition.Changed, session.StartBackOff(session.Version, entity).Disposition, "BACKING_OFF was set");
+        // ARC-AI-1607: the line is asked before the pass, so "no line" passes only where the away path is really blocked, and a line that exists must be run (the outcome is in the output line).
+        var step = host.BackOff(entity, null);
+        Assert.AreEqual(BackOffRunStep.Runs, step.Step, "the NPC is short of the range, so the pass asks for an away line: " + Trace());
+        var expected = host.AwayTile(entity, null, step.Range);
+        string backOff;
         host.Perform(entity);
         if (host.RunOf(entity) is not { } run)
+        {
+            Assert.IsNull(expected, "an away line exists, so the back-off pass must run to it: " + Trace());
             Assert.AreEqual(default, session.QueryDanger(entity).Flags & DangerFlags.BackingOff, "with no run the back-off ended: " + Trace());
+            backOff = "no-line";
+        }
         else
         {
-            Assert.IsTrue(run.Bottom.Goal == GoalType.RunToTile && run.Bottom.Tile is { } away && Apart(away, hero) > Apart(near, hero),
-                $"the back-off pass started a run to a tile farther from the hero: {run.Bottom.Goal} {run.Bottom.Tile} from {near}, hero {hero}; {Trace()}");
+            Assert.IsNotNull(expected, "a run started though no away line was clear: " + Trace());
+            Assert.IsTrue(run.Bottom.Goal == GoalType.RunToTile && run.Bottom.Tile == expected && Apart(expected.Value, hero) > Apart(near, hero),
+                $"the back-off pass started a run to the away tile, farther from the hero: {run.Bottom.Goal} {run.Bottom.Tile} expected {expected} from {near}, hero {hero}; {Trace()}");
             Frames(world, 600, () => host.RunOf(entity)?.Bottom.Goal != GoalType.RunToTile);
             Assert.IsTrue(Apart(host.Tile(entity)!.Value, hero) > Apart(near, hero), $"the NPC backed away from the hero: {near} -> {host.Tile(entity)}, hero {hero}; {Trace()}");
+            backOff = $"moved {near.X},{near.Y}->{host.Tile(entity)!.Value.X},{host.Tile(entity)!.Value.Y}";
         }
-        Console.WriteLine($"ai npc={candidates[chosen].Row.PrototypeNumber} max-hp={LifeRules.MaxHitPoints(candidates[chosen].Combat!.Facts, 0)} attacks={goal.Attacks}");
+        Console.WriteLine($"ai back-off={backOff} npc={candidates[chosen].Row.PrototypeNumber} max-hp={LifeRules.MaxHitPoints(candidates[chosen].Combat!.Facts, 0)} attacks={goal.Attacks}");
     }
 
     // ARC-DEV-141 (MIG13 S8c): the NPC pushed from the first free side slides up to four tiles as a goal run of its own.
