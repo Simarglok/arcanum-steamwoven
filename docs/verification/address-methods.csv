@@ -1167,6 +1167,7 @@ src/Arcanum.World/AreaUseScripts.cs,MagickCancelPercent,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,MakeFollowRefusal,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,MetPcBefore,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,OriginOf,exempt,host
+src/Arcanum.World/AreaUseScripts.cs,QuestGiverReaction,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,RaiseRefuses,exempt,reference
 src/Arcanum.World/AreaUseScripts.cs,RunArmourCritical,exempt,host
 src/Arcanum.World/AreaUseScripts.cs,RunBed,exempt,host
