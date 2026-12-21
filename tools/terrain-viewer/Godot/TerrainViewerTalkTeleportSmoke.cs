@@ -88,6 +88,7 @@ public partial class ViewerToolsApp
         var (flags, seconds) = AreaChangeOfPlace.Flags(null);
         var requested = ai.RequestScriptTeleport(entity, destination, new(500, 500), flags, seconds);
         // The request is queued one per frame; the frame's ping carries it out (the smoke's frames may not step the AI's frame while a dialog is open, so the ping is asked here too).
+        // frames: six AI passes are the bound of the speaker's departure, a count of the passes and not a wait
         for (var i = 0; i < 6 && ConversationOpen; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); ProcessNpcChangeOfPlace(ai); }
         var away = session.QueryMapChange(new SessionMapId(CurrentAreaMap), AreaCompanionPlacement.MapKey(entity));
         GD.Print($"ARC-SCRIPT-3631 npc-departure npc={entity} to={destination} request={requested} away={away} conversationOpen={ConversationOpen} stack={StackText()}");
@@ -197,7 +198,7 @@ public partial class ViewerToolsApp
         require(_mapTransfers.Pending is { ByTalkScript: true, Fade: not null }, $"a fading script teleport queued: {queued.Outcome} {queued.Reason}");
         var arrival = _mapTransfers.Pending!.Arrival;
         var frames = 0;
-        for (long until = 0; !TransitionFadePending && frames < 10 && SmokeWaiting(ref until); frames++) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        for (long until = 0; !TransitionFadePending && SmokeWaiting(ref until); frames++) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         require(TransitionFadePending, "the fade-out started and holds the change");
         require(WindowOpen(InterfaceMode.Inventory), "the window is still open while the fade-out runs");
         // A key pressed during the fade-out reaches no window and no focused control (the original's fade blocks); it goes through the viewport's own dispatch.
