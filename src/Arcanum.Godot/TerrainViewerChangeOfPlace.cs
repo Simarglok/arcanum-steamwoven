@@ -110,6 +110,7 @@ public partial class TerrainViewerApp
             case AreaMapChange.NpcChangeKind.DepartedByScript:
                 GD.Print($"ARC-WORLD-2039 script-teleport-departed npc={request!.Entity} map={request.DestinationMap} cell={request.Destination.X},{request.Destination.Y}");
                 if (change.GroupBody) BindAreaCompanions();
+                CloseWindowsOfDeparted(change.Departed ?? [request.Entity]);
                 RefreshAreaStatus();
                 return;
             case AreaMapChange.NpcChangeKind.PlacedByScript:
@@ -122,6 +123,24 @@ public partial class TerrainViewerApp
                 RefreshAreaStatus();
                 return;
         }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3631 (ledger IV60, IV62): an NPC a script moved to another map alone leaves the windows it is a party of: the inventory family (its own list, a loot or steal window of it, its barter and item-service window),
+    /// then the dialog it speaks in (<see cref="AreaNpcDepartureInterface"/>). The Fate window and the other windows stay.
+    /// </summary>
+    private protected void CloseWindowsOfDeparted(IReadOnlyCollection<string> departed)
+    {
+        var open = new NpcDeparturePartiesOpen(
+            InventoryOpen ? _inventoryPanel?.Holder : null,
+            BarterOpen ? _barter?.Merchant.Entity : null,
+            ItemServiceOpen ? _itemService?.Merchant.Entity : null,
+            ConversationOpen && _conversationSpeaker is { } speaker ? TalkTargetOf(speaker) : null);
+        var closing = AreaNpcDepartureInterface.Closing(departed, open);
+        if (closing.Count == 0) return;
+        var had = StackText();
+        foreach (var surface in closing) CloseForHeroTeleport(surface);
+        GD.Print($"ARC-SCRIPT-3631 an NPC left the map alone and closed the windows it is a party of (stack {had} -> {StackText()})");
     }
 
     // Whether the viewer can name a map: the shown one, a map of the transfer table (map mode) or one of the Crash Site's pair.

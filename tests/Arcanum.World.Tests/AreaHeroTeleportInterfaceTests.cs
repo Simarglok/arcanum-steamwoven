@@ -92,4 +92,23 @@ public sealed class AreaHeroTeleportInterfaceTests
         Assert.AreEqual(new HeroTeleportMenuNote(true, true), AreaHeroTeleportInterface.NoteUnderMenu(false, true, true));
         Assert.AreEqual(new HeroTeleportMenuNote(true, false), AreaHeroTeleportInterface.NoteUnderMenu(false, true, false), "a load window has no preview");
     }
+
+    // ARC-SCRIPT-3631 (ledger IV60, IV62): an NPC moved to another map alone closes the windows it is a party of, inventory family first, then the dialog.
+    [TestMethod]
+    public void DepartedNpcClosesTheWindowsItIsAPartyOf()
+    {
+        var all = new NpcDeparturePartiesOpen("npc:a", "npc:a", "npc:a", "npc:a");
+        CollectionAssert.AreEqual(new[] { HeroTeleportSurface.Inventory, HeroTeleportSurface.Barter, HeroTeleportSurface.ItemService, HeroTeleportSurface.Dialog },
+            AreaNpcDepartureInterface.Closing(["npc:a"], all).ToArray());
+        CollectionAssert.AreEqual(new[] { HeroTeleportSurface.Barter }, AreaNpcDepartureInterface.Closing(["npc:a"], new(null, "npc:a", null, null)).ToArray());
+        CollectionAssert.AreEqual(new[] { HeroTeleportSurface.Dialog }, AreaNpcDepartureInterface.Closing(["npc:z", "npc:a"], new(null, null, null, "npc:a")).ToArray());
+    }
+
+    [TestMethod]
+    public void DepartedNpcLeavesWindowsOfOthersAlone()
+    {
+        Assert.AreEqual(0, AreaNpcDepartureInterface.Closing(["npc:a"], new("npc:b", "npc:b", "npc:b", "npc:b")).Count);
+        Assert.AreEqual(0, AreaNpcDepartureInterface.Closing(["npc:a"], new(null, null, null, null)).Count);
+        Assert.AreEqual(0, AreaNpcDepartureInterface.Closing([], new("npc:a", "npc:a", "npc:a", "npc:a")).Count);
+    }
 }

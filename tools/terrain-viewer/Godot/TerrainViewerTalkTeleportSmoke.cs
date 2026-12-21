@@ -51,9 +51,49 @@ public partial class ViewerToolsApp
             var windows = await RunWindowTeleportsAsync(Require);
             // ARC-SCRIPT-3630: under the Esc menu, the options screen and the save and load lists.
             var menus = await RunMenuTeleportsAsync(Require);
-            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows, Menus = menus }));
+            // ARC-SCRIPT-3631 (ledger IV60, IV62): a script's teleport of the speaker alone to another map ends the dialog it is a party of; the hero stays.
+            var departure = await RunNpcDepartureAsync(Require);
+            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows, Menus = menus, NpcDeparture = departure }));
         }
         finally { _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; _smokeTakesScriptedConversations = takesScripted; }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3631: with a conversation open with a free speaker of the town, the speaker's script teleport to a cell of another listed map is requested in the AI host and carried out by the frame's ping: the speaker leaves the shown map, the dialog it is a party of
+    /// ends, and the hero stays where it is with no transfer pending.
+    /// </summary>
+    private async Task<object> RunNpcDepartureAsync(Action<bool, string> require)
+    {
+        var session = _areaSession!;
+        var map = _mapTransfers!.Map;
+        require(!AnyWindowOpen, $"the main map is shown with no window: {StackText()}");
+        // The AI host the script teleport asks is off in a smoke run: on for this step only.
+        _aiForSmoke = true;
+        try { return await RunNpcDepartureWithAiAsync(session, map, require); }
+        finally { _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; }
+    }
+
+    private async Task<object> RunNpcDepartureWithAiAsync(GameSessionOwner session, AreaMapRuntime map, Action<bool, string> require)
+    {
+        for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var template = _companionTemplates.FirstOrDefault(t => t.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(t.Speaker) && session.QueryCompanion(t.Entity).Standing == CompanionStanding.Free);
+        var destination = _mapTransfers!.Destinations.Keys.FirstOrDefault(m => m != CurrentAreaMap);
+        if (template is null || destination == 0 || AreaAiHostNow() is not { } ai) { GD.Print("ARC-SCRIPT-3631 npc-departure NONE (no free speaker, listed map or AI host)"); return new { Skipped = true }; }
+        BeginConversation(template.Speaker);
+        AreaSmokeFramesUntilConversation();
+        require(ConversationOpen, "a conversation with the speaker opened: " + _conversationNotice);
+        var hero = session.QueryActor().Cell;
+        var entity = template.Entity;
+        var (flags, seconds) = AreaChangeOfPlace.Flags(null);
+        var requested = ai.RequestScriptTeleport(entity, destination, new(500, 500), flags, seconds);
+        // The request is queued one per frame; the frame's ping carries it out (the smoke's frames may not step the AI's frame while a dialog is open, so the ping is asked here too).
+        for (var i = 0; i < 6 && ConversationOpen; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); ProcessNpcChangeOfPlace(ai); }
+        var away = session.QueryMapChange(new SessionMapId(CurrentAreaMap), AreaCompanionPlacement.MapKey(entity));
+        GD.Print($"ARC-SCRIPT-3631 npc-departure npc={entity} to={destination} request={requested} away={away} conversationOpen={ConversationOpen} stack={StackText()}");
+        require(away == destination, $"the speaker stands on map {destination} ({away}: {requested})");
+        require(!ConversationOpen && !AnyWindowOpen, $"the dialog of the departed speaker ended ({StackText()})");
+        require(session.QueryActor().Cell == hero && !AreaTransferPending, "the hero stayed and no transfer is pending");
+        return new { Npc = entity, Destination = destination, DialogEnded = true };
     }
 
     /// <summary>Runs <paramref name="script"/> as a deferred call of the hero, requires the script transfer to queue, the next frames to apply it (waiting for the map load) and the hero to stand on its arrival cell.</summary>
