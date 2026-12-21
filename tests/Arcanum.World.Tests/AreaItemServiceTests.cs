@@ -114,6 +114,26 @@ public sealed class AreaItemServiceTests
     }
 
     [TestMethod]
+    [DataRow(ItemServiceKind.Identify, RuleMode.Original, true)]
+    [DataRow(ItemServiceKind.Identify, RuleMode.Steamwoven, false)]
+    [DataRow(ItemServiceKind.Repair, RuleMode.Original, true)]
+    [DataRow(ItemServiceKind.Repair, RuleMode.Steamwoven, false)]
+    public void A_stale_price_confirmed_on_the_coin_pile_pays_in_the_original_setting_only(ItemServiceKind kind, RuleMode rules, bool pays)
+    {
+        // ARC-UI-1907, ledger IS5/IS12: a price kept from an earlier quote is paid on a refused pile; the pile itself is not changed.
+        using var session = Session(rules);
+        if (kind == ItemServiceKind.Repair) Damage(session, "kit:1", 20);
+        var service = Service(session, kind);
+        var quoted = service.Click(kind == ItemServiceKind.Identify ? "kit:2" : "kit:1");
+        Assert.AreEqual(ItemServiceStatus.Quoted, quoted.Quote!.Value.Status, "the first item is quoted");
+        service.Click(SessionHeroGrid.GoldEntity);
+        var confirm = service.Click(SessionHeroGrid.GoldEntity);
+        Assert.AreEqual(pays ? 1000 - quoted.Quote.Value.Price : 1000, session.QueryGold(), $"{kind} {rules}: {confirm.Action} {confirm.Text}");
+        Assert.AreNotEqual(AreaItemServiceAction.Failed, confirm.Action, confirm.Text);
+        Assert.AreEqual(pays ? quoted.Quote.Value.Price : 0, confirm.Paid, confirm.Text);
+    }
+
+    [TestMethod]
     public void The_second_click_pays_and_identifies_and_the_item_is_then_refused()
     {
         using var session = Session();

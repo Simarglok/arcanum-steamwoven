@@ -123,7 +123,10 @@ public sealed class AreaItemService
     {
         var session = _barter.Session;
         ItemCondition? condition = null;
-        if (Kind == ItemServiceKind.Identify)
+        // The coin pile is no tracked item (gold is the coin count): its service changes nothing here (the identified flag of a pile is not stored; an undamaged pile has nothing to mend)
+        // and the stale-price confirmation (IS5) still pays.
+        if (entity == SessionHeroGrid.GoldEntity) { }
+        else if (Kind == ItemServiceKind.Identify)
         {
             var marked = session.MarkItemIdentified(session.Version, entity);
             if (marked.Disposition == GameSessionDisposition.Rejected) return new(AreaItemServiceAction.Failed, quote, 0, null, $"identify refused: {marked.Failure}");
