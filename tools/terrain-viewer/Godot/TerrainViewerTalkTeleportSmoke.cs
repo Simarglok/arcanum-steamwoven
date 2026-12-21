@@ -78,7 +78,9 @@ public partial class ViewerToolsApp
         for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var template = _companionTemplates.FirstOrDefault(t => t.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(t.Speaker) && session.QueryCompanion(t.Entity).Standing == CompanionStanding.Free);
         var destination = _mapTransfers!.Destinations.Keys.FirstOrDefault(m => m != CurrentAreaMap);
-        if (template is null || destination == 0 || AreaAiHostNow() is not { } ai) { GD.Print("ARC-SCRIPT-3631 npc-departure NONE (no free speaker, listed map or AI host)"); return new { Skipped = true }; }
+        require(template is not null && destination != 0 && AreaAiHostNow() is not null, "a free speaker, a listed other map and the AI host for the NPC departure step");
+        var ai = AreaAiHostNow()!;
+        template = template!;
         BeginConversation(template.Speaker);
         AreaSmokeFramesUntilConversation();
         require(ConversationOpen, "a conversation with the speaker opened: " + _conversationNotice);

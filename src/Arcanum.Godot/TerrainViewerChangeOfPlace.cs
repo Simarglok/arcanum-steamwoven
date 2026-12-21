@@ -109,8 +109,9 @@ public partial class TerrainViewerApp
                 return;
             case AreaMapChange.NpcChangeKind.DepartedByScript:
                 GD.Print($"ARC-WORLD-2039 script-teleport-departed npc={request!.Entity} map={request.DestinationMap} cell={request.Destination.X},{request.Destination.Y}");
-                if (change.GroupBody) BindAreaCompanions();
+                // The windows first: a visiting companion's dialog is named through the group the rebind drops it from.
                 CloseWindowsOfDeparted(change.Departed ?? [request.Entity]);
+                if (change.GroupBody) BindAreaCompanions();
                 RefreshAreaStatus();
                 return;
             case AreaMapChange.NpcChangeKind.PlacedByScript:
