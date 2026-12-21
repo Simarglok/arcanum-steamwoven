@@ -201,6 +201,8 @@ public sealed class AreaAiThrowTests
         var thrown = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Throw);
         Assert.AreEqual(((string?)null, (AttackOutcome?)AttackOutcome.Hit, (CellCoord?)tile), (thrown.Target, thrown.Throw!.Attack?.Resolution?.Outcome, thrown.Throw.Landed));
         Assert.IsNull(thrown.Throw.Attack!.Life, "a hit at a location strikes no critter");
+        // ARC-COMBAT-5012: the notice carries the thrown item's prototype read before the throw (a made item that left the list is no longer found by its holder).
+        Assert.IsNotNull(thrown.ThrownPrototype, "the thrown item's prototype is read before the throw");
         Assert.IsTrue(session.QueryRandom().Draws > draws, "the location roll draws from the stream (ARC-COMBAT-2523, TW11)");
         Assert.IsNull(host.ThrowableWeapon(npc));
     }
