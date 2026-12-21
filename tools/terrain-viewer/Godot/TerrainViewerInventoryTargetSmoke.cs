@@ -111,7 +111,7 @@ public partial class ViewerToolsApp
         Require(session.QueryItemIdentified(item), $"the {kind} item {item} is identified: {_spellNotice} log={string.Join(",", log)}");
         Require(log.Contains(SpellCastEventKind.ItemIdentified), "the cast host logged the identification: " + string.Join(",", log));
         Require(_spellTargeting is not null && StackText() == "Game>Loot>SpellTarget", "the cursor and the loot window stay after the cast: " + StackText());
-        _inventoryPanel._area.RightReleaseAt(new(AreaLootArtLayout.GridX + 2, AreaLootArtLayout.GridY + 2));
+        _inventoryPanel._area.RightReleaseAt(new(1, 1)); // ARC-MAGIC-1337: a point on no item (a right release on an item acts as without the cursor, IW44b)
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(_spellTargeting is null && !InventoryOpen && StackText() == "Game" && TargetsMatchStack && WindowPanelsMatchStack && !_inventoryPanel.TargetPicking,
             "a right release cancelled the cursor and closed the loot window: " + StackText());
@@ -235,7 +235,14 @@ public partial class ViewerToolsApp
         }
         if (!viaItem)
         {
-            // A right release in the window cancels the cursor, which takes the window with it (SA38).
+            // ARC-MAGIC-1337 (IW44b): a right release on a worn item does what it does with no cursor (nothing) and the cursor stays.
+            if (_inventoryPanel.ViewForSelfTest?.Doll.FirstOrDefault(slot => slot.Entity is not null) is { } wornSlot)
+            {
+                _inventoryPanel._area.RightReleaseAt(AreaInventoryGridArea.SlotCentre(wornSlot.Slot));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(_spellTargeting is not null && InventoryOpen && _inventoryPanel.TargetPicking, "a right release on a worn item keeps the cursor: " + StackText());
+            }
+            // A right release on no item cancels the cursor, which takes the window with it (SA38; the empty spot is not read, IW44b).
             _inventoryPanel._area.RightReleaseAt(AreaInventoryGridArea.CellCentre(empty));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_spellTargeting is null && !InventoryOpen && StackText() == "Game" && TargetsMatchStack && WindowPanelsMatchStack && !_inventoryPanel.TargetPicking,
