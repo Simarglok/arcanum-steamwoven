@@ -447,12 +447,13 @@ public partial class TerrainViewerApp
         // ARC-WORLD-2261, ARC-SCRIPT-3603 (ledger TT20, IV58, IV63): the original's ping applies a script's teleport at the next frame under every interface mode, so the hero's teleport a script run of the talk, deferred-call and item hosts asked for waits for no window, nor for the Esc menu, the options screen or the save and load lists (ARC-SCRIPT-3630); their confirm boxes and the viewer's own surfaces (palette, report box, covers, movies) still hold it.
         if (_mapTransfers.Pending is not { } transfer || (transfer.ByTalkScript ? ScriptTeleportHeld : WorldModal) || session.State.Phase != MovementPhase.Settled) return false;
         _mapTransfers.Clear();
-        // ARC-SCRIPT-3603 (IV59-IV61): the interface's part of the change of place, while the old host, session and companions are still the windows' own.
-        if (transfer.ByTalkScript) { LeaveInterfaceForHeroTeleport(transfer.SameMap); NoteTeleportUnderSaveList(); }
+        // ARC-SCRIPT-3633 (IV59-IV61, IV63): the interface's part of a script's teleport is not here: the original closes the windows in the preparation, after the request was accepted and, with a fade-out, once the screen is
+        // black (SubmitMapChange, AfterScriptTeleportAccepted); until then they stay open and take no input (InputWorld).
         // A change of map leaves combat mode (ARC-COMBAT-004); a same-map teleport does not: the original's other-map preparation 0x4D3E20 does it, the same-map one 0x4D3D60 does not (ARC-COMBAT-3632, ledger IV59).
         if (!transfer.SameMap) LeaveCombatModeForMapChange();
         // ARC-DEV-113 (MIG11 S2): with a session the transfer is the session's change of place, requested and run by this frame's ping.
         if (_areaSession is { } owner) return RequestMapChange(owner, transfer, session);
+        AfterScriptTeleportAccepted(transfer);   // no session to refuse it: accepted at once
         if (transfer.SameMap) { MoveOnThisMap(transfer, session); return true; }
         BeginMapLoadTransfer(transfer, session);
         return true;

@@ -102,6 +102,7 @@ src/Arcanum.Godot/TerrainViewerBloodPools.cs,LeaveBloodPoolsForNewDeaths,pending
 src/Arcanum.Godot/TerrainViewerBodyMoves.cs,ArmedWalk,exempt,host
 src/Arcanum.Godot/TerrainViewerBodyMoves.cs,UnmovedArmedBodies,exempt,host
 src/Arcanum.Godot/TerrainViewerBodyStyles.cs,SyncAreaBodyStyles,exempt,host
+src/Arcanum.Godot/TerrainViewerChangeOfPlace.cs,AfterScriptTeleportAccepted,exempt,reference
 src/Arcanum.Godot/TerrainViewerCompanionOrders.cs,FollowerAimItem,exempt,reference
 src/Arcanum.Godot/TerrainViewerCompanionOrders.cs,FollowerAimLockpick,exempt,reference
 src/Arcanum.Godot/TerrainViewerCompanionOrders.cs,FollowerAimPickPocket,exempt,reference
