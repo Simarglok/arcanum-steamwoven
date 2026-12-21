@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Presentation.Audio;
 using Arcanum.Session;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Sound;
 using Arcanum.World;
@@ -172,6 +173,21 @@ public partial class TerrainViewerApp
 
     /// <summary>An NPC's attack began and its roll for the attacking bark came up 1 (<see cref="AreaAiNotice.AttackBark"/>, 0x432700).</summary>
     private void PlayNpcAttackBark(AreaAiHost host, string entity) => PlayNpcBark(host, entity, CritterSoundAction.Attacking, "attacking bark");
+
+    /// <summary>
+    /// ARC-COMBAT-5011 (the dispatcher's use sound, action 2): an NPC's attack began: its wielded weapon's use sound on the NPC, then the attacking bark when its roll came up 1 (an NPC's arrow shot starts the same way).
+    /// </summary>
+    private void PlayNpcAttackStartSounds(AreaAiHost host, string entity, bool bark)
+    {
+        if (_audio is not null && _areaSession is { } session && _combatHost?.Worn(session, entity) is { } worn && EntityRow(entity) is { WorldX: not null } row
+            && worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon && item.Entity is not null) is { Entity: { } weapon }
+            && SessionSoundCues.AttackStart(EntitySounds(weapon, entity)) is { } start)
+        {
+            var (x, y) = LiveWorldCell(row);
+            PlayCueAt(start.Cue, x, y, PositionalSize.Large, "attack");
+        }
+        if (bark) PlayNpcAttackBark(host, entity);
+    }
 
     private void PlayNpcBark(AreaAiHost host, string entity, CritterSoundAction action, string kind)
     {
