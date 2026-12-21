@@ -302,7 +302,8 @@ public static partial class AiExecutorRules
     /// <summary>
     /// The follow starter (0x4346A0) of <paramref name="npc"/> toward <paramref name="leader"/>: only for an NPC; no new goal while
     /// the leader is within 4 tiles (7 with "spread out"); an existing follow, walk-near or run-near run is kept; otherwise the
-    /// start gate with cost 0 and the lower-priority animations' interrupt, then goal 24 without running.
+    /// start gate with cost 0 and the lower-priority animations' interrupt, then goal 24 without running. With the leader near and with an equal run kept it asks the step apart
+    /// (<see cref="AiTileSharerRules.StepApart"/>, ARC-AI-1351) before it answers: critters stacked on the follower's tile separate.
     /// </summary>
     [OriginalFunction(0x4346A0, OriginalFunctionScope.Partial)]
     public static AiPerformResult StartFollow(IAiPerformWorld world, string npc, string leader, GoalRun? current)
@@ -313,11 +314,18 @@ public static partial class AiExecutorRules
         var mover = world.Mover(npc);
         if (mover.Pc) return new(AiPerformKind.Follow, current, AiStartRefusal.NotNpc);
         if (world.Tile(npc) is not { } at || world.Tile(leader) is not { } there) return new(AiPerformKind.Follow, current, AiStartRefusal.NoObject);
-        if (Distance(at, there) <= (mover.SpreadOut ? SpreadOutStartRange : FollowStartRange)) return new(AiPerformKind.Follow, current, AiStartRefusal.LeaderNear);
-        if (QueuedRuns(world, npc, current).Any(r => r.Bottom.Goal is GoalType.Follow or GoalType.MoveNear or GoalType.RunNear)) return new(AiPerformKind.Follow, current, AiStartRefusal.AlreadyQueued);
+        if (Distance(at, there) <= (mover.SpreadOut ? SpreadOutStartRange : FollowStartRange)) return StepApartRefusal(world, npc, current, AiStartRefusal.LeaderNear);
+        if (QueuedRuns(world, npc, current).Any(r => r.Bottom.Goal is GoalType.Follow or GoalType.MoveNear or GoalType.RunNear)) return StepApartRefusal(world, npc, current, AiStartRefusal.AlreadyQueued);
         if (!StartGate(world, npc, 0)) return new(AiPerformKind.Follow, current, AiStartRefusal.Gate);
         if (!world.InterruptLowerAnimations(npc)) return new(AiPerformKind.Follow, current, AiStartRefusal.Interrupt);
         return new(AiPerformKind.Follow, new GoalRun(npc, default, new GoalFrame(GoalType.Follow, leader))) { Started = true };
+    }
+
+    // ARC-AI-1351 (TS9, C10, VB1-1): the follow starter calls the step apart (0x4364D0, the follower as source) on its in-range branch and when an equal run is kept; it starts nothing itself.
+    private static AiPerformResult StepApartRefusal(IAiPerformWorld world, string npc, GoalRun? current, AiStartRefusal refusal)
+    {
+        AiTileSharerRules.StepApart(world, npc);
+        return new(AiPerformKind.Follow, current, refusal);
     }
 
     /// <summary>The spread-out goal's starter (0x436960) of <paramref name="npc"/> toward <paramref name="leader"/>: the start gate with
