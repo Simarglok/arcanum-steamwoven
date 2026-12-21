@@ -27,7 +27,7 @@ public sealed class HeroStoredFieldsStateTests
         using var owner = CreateWith(HalfElf() with { Age = 31 });
         Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteHeroResistance(owner.Version, 3, int.MinValue).Disposition);
         var text = GameSessionSnapshotCodec.Encode(owner.Capture());
-        StringAssert.Contains(text, ",\"resistances\":[0,0,0,-2147483648,0],\"age\":31}");
+        StringAssert.Contains(text, ",\"resistances\":[0,0,0,-2147483648,0],\"age\":31,\"itemStolen\":false}");
         using var restored = Restore(Decode(text));
         Assert.AreEqual(int.MinValue, restored.QueryHeroStoredResistance(3));
         Assert.AreEqual(31, restored.QueryHeroStoredAge());
