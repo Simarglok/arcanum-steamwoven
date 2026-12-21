@@ -192,6 +192,8 @@ public partial class ViewerToolsApp
         require(WindowOpen(InterfaceMode.Inventory), $"the inventory window opened: {StackText()}");
         // The polled path (a pad's B is a Cancel pulse, no input event): outside a fade the pulse closes the window (the control), during the fade it does not.
         RawInputFrame Cancel() => new(-1, default) { Keyboard = true, Cancel = true, CompleteObservation = true, FrameObservationId = (long)Time.GetTicksMsec() };
+        RawInputFrame Idle() => new(-1, default) { CompleteObservation = true, FrameObservationId = (long)Time.GetTicksMsec() };
+        for (var frame = 0; frame < 3; frame++) WorldObservation(() => ApplyWorldObservedFrame(.1, true, Idle(), [], "ARC-SCRIPT-3633 smoke: idle"));
         WorldObservation(() => ApplyWorldObservedFrame(.1, true, Cancel(), [], "ARC-SCRIPT-3633 smoke: cancel pulse control"));
         require(!WindowOpen(InterfaceMode.Inventory), "control: a cancel pulse closes the inventory outside a fade");
         OpenInventory();
