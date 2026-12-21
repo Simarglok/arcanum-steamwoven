@@ -240,6 +240,26 @@ public sealed class AreaUnlockScriptTests
         Assert.AreEqual(1, asked.Count);
     }
 
+    // ARC-SCRIPT-5190 (UL3): the original's polymorph test has no type check, so a polymorphed hero meets a closed portal as a wall; Steamwoven keeps the hero able.
+    [TestMethod]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void A_polymorphed_hero_meets_a_closed_portal_as_a_wall_only_in_original_mode(RuleMode mode, bool wall)
+    {
+        var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), rules: mode);
+        var portals = AreaPortals.Of(new(1), [Portal("oid:door", 10, 0)]);
+        var door = portals.All.Single();
+        var asked = 0;
+        portals.UnlockScripts = (_, _) => { asked++; return false; };
+        Assert.AreEqual(AreaPortalPassage.Open, portals.Passages(scene.Session)[door.Key], "an unpolymorphed hero runs the script and passes the unlocked door in both modes");
+        Assert.AreEqual(1, asked);
+        Assert.IsTrue(portals.MayHandle(scene.Session, AreaHeroRunsHost.Hero));
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.WriteObjectFlag(scene.Session.Version, SessionSpellCaster.Hero, SessionObjectFlagField.Spell, 0x20000, true, false).Disposition);
+        Assert.AreEqual(!wall, portals.MayHandle(scene.Session, AreaHeroRunsHost.Hero));
+        Assert.AreEqual(wall ? AreaPortalPassage.Blocked : AreaPortalPassage.Open, portals.Passages(scene.Session)[door.Key]);
+        Assert.AreEqual(wall ? 1 : 2, asked, "Original: the polymorphed hero's step runs no unlock script");
+    }
+
     [TestMethod]
     public void An_open_portal_is_not_asked()
     {

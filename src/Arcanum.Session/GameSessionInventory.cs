@@ -443,6 +443,10 @@ public interface ISessionItemScriptHost : IScrHost
     /// </summary>
     IReadOnlyList<int>? CarriedRowPoints(string item) => null;
 
+    /// <summary>ARC-SCRIPT-3787 (DF5): whether the item's wield-off slot is the installed one that undoes nothing and the data rules fix it (the host reads its slot as empty); the session then takes off
+    /// the entries <see cref="Arcanum.Data.Fixes.ItemWieldOffFix"/> names when the item is taken off.</summary>
+    bool WieldOffTakesEffectsOff(string item) => false;
+
     /// <summary>
     /// ARC-AI-1655 (ledger IS2): the same line for a run whose triggerer is an NPC, not the PC (an NPC's ground pickup runs the item's get and insert-item scripts with the NPC as the triggerer): the original picks the text or the alternate text by
     /// the triggerer's gender when it is a critter. A host that does not know the NPC's gender answers a line whose two texts agree and is otherwise <see cref="SessionPrintedLineStatus.Unsupported"/> (the session then refuses the pickup); the default

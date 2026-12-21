@@ -93,7 +93,7 @@ public partial class TerrainViewerApp
         // Only the combat orders read the combat facts (an invalid one refuses the whole order); without the host an attack order goes
         // without a target, as before ARC-WORLD-117 (a target would lift NO_ATTACK and fail for want of the attack event's world).
         Func<string, SessionPeaceFacts>? combat = ai is not null && (request.Type is CompanionOrderType.Attack or CompanionOrderType.BackOff || request.Addressing == CompanionOrderAddressing.Text) ? ai.OrderFacts : null;
-        var facts = AreaCompanionOrders.Facts(session, group, pc.State.CommittedCell, host.State, CompanionName, combat);
+        var facts = AreaCompanionOrders.Facts(session, group, pc.State.CommittedCell, host.State, CompanionName, combat, ai);
         var (result, noGoal) = AreaCompanionOrders.Issue(session, group, request with { Followers = facts, Target = ai is null ? null : request.Target },
             pc.State.CommittedCell, WorldTime, ai, SayOrderSpeech);
         GD.Print(AreaCompanionOrders.Log(source, request.Type, result) + (noGoal.Count == 0 ? "" : " | goal not started: " + string.Join(", ", noGoal))

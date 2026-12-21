@@ -54,7 +54,7 @@ public static class AreaCompanionFrame
     {
         if (owner.QueryCombatRound() is not null) return [];
         var changed = new List<(AreaCompanion, SessionLoyaltyResult)>();
-        foreach (var (companion, result) in group.Loyalty(owner, pc, now, c => AreaCompanionLoyalty.Facts(owner, c, state)))
+        foreach (var (companion, result) in group.Loyalty(owner, pc, now, c => AreaCompanionLoyalty.Facts(owner, c, state, ai)))
         {
             if (result.Disposition == GameSessionDisposition.NoChange) continue;
             changed.Add((companion, result));

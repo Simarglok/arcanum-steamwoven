@@ -13,7 +13,8 @@ the Original mode keeps them, and the fix mechanism serves later data fixes too.
 map patch applies when a map opens ([map patch](../world/map-patch.md#script-0-arc-data-037))
 rather than a catalogue entry, and DF4 (a spell component line that repeats `Dmg_Flags:`,
 ARC-MAGIC-012), which the spell record reader applies when the spell data is loaded
-([spell damage and heal](../world/spell-damage-heal.md#data-fix-df4)).
+([spell damage and heal](../world/spell-damage-heal.md#data-fix-df4)), and DF5 (item 6050's wield-off slot, ARC-SCRIPT-3787), which the item script host and
+the item script runs apply (`ItemWieldOffFix` names the installed numbers; the row is in the [rule modes](../world/rule-modes.md) registry).
 
 ## Mechanism
 
