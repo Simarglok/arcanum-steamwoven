@@ -177,7 +177,9 @@ public partial class ViewerToolsApp
             Require(!MainMenuOpen && _mainMenu is null && !WorldModal, "a later publish opened no menu");
 
             // Quit again: the reopened main menu's root Escape exits the game (MM6; here only counted).
-            InventoryKey(Key.Escape); Letter('q'); Letter('y');
+            InventoryKey(Key.Escape); Letter('q');
+            // ARC-INPUT-2689: the second quit is answered yes with the keypad Return (the first one with Return), press and release.
+            InventoryKey(Key.KpEnter);
             Require(MainMenuOpen && _mainMenu!.Reopened && _areaSession!.QueryHero() is null, "the second quit reopened the main menu");
             InventoryKey(Key.Escape);
             Require(_mainMenuExitsForSelfTest == 1, "Escape on the reopened root exited");
