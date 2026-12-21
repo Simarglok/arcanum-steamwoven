@@ -1,3 +1,29 @@
 # ARC-SCRIPT-3524 (epic #3523): run contexts of the installed scripts that reach a line their host's set does not run, one row per context: host kind, script, start line, first such command. No context is
 # refused whole (ARC-SCRIPT-3527): that line fails alone. The census (ScriptContextCensus) reads every attachment, dialog return line, resume line and call target; slices of #3523 and #2835 remove rows, never add them.
 # MaxFailingLineContexts in ScriptTriggerCensusTests is the count. The missing commands are #3528's: combat readings built (ARC-SCRIPT-3528), gold and followers built (ARC-SCRIPT-4067), focus kind 22 built (ARC-SCRIPT-2323).
+thrown 7	1175	0	action 33	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run get stat; gone when #3526 admits one set on every host
+thrown 7	1556	0	condition 20	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run is named; gone when #3526 admits one set on every host
+thrown 7	2350	0	condition 20	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run is named; gone when #3526 admits one set on every host
+thrown 7	2351	0	action 18	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run loop for; gone when #3526 admits one set on every host
+thrown 7	28003	0	condition 38	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run is undead; gone when #3526 admits one set on every host
+thrown 7	28006	0	action 37	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run random; gone when #3526 admits one set on every host
+thrown 7	28007	0	condition 37	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run is animal; gone when #3526 admits one set on every host
+thrown 7	29006	0	action 18	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run loop for; gone when #3526 admits one set on every host
+thrown 7	30032	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30041	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30045	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30047	0	action 34	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run get object type; gone when #3526 admits one set on every host
+thrown 7	30049	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30053	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30055	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30056	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30065	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30070	0	action 15	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run assign object; gone when #3526 admits one set on every host
+thrown 7	30074	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30076	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30078	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30252	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 7	30297	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 7 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
+thrown 8	29006	0	action 18	ARC-SCRIPT-3697 (TZ17): a weapon's point 8 script; the thrown-item set does not run loop for; gone when #3526 admits one set on every host
+thrown 8	30071	0	action 18	ARC-SCRIPT-3697 (TZ17): a weapon's point 8 script; the thrown-item set does not run loop for; gone when #3526 admits one set on every host
+thrown 8	30079	0	action 91	ARC-SCRIPT-3697 (TZ17): a weapon's point 8 script; the thrown-item set does not run magick/tech adjustment; gone when #3526 admits one set on every host
