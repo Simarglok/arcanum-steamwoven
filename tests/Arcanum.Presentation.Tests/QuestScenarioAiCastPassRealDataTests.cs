@@ -68,6 +68,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
 
         // The dead ally of the Resurrect list: the nearest other NPC within eight cells of the caster; the foe of the offensive legs: the nearest other NPC of the map.
         (string Entity, SessionLifeTarget Life)? ally = null, foe = null;
+        Npc? standIn = null; var standing = false;
         {
             var best = int.MaxValue; var nearestFoe = int.MaxValue;
             foreach (var other in npcs.Where(c => c.Entity != entity))
@@ -76,6 +77,9 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 if (distance <= 8 && distance < best) { best = distance; ally = (other.Entity, other.Build.Combat!.Target); }
                 if (distance < nearestFoe) { nearestFoe = distance; foe = (other.Entity, other.Build.Combat!.Target); }
             }
+            // ARC-MAGIC-2657: the Crash Site window holds no other NPC within eight cells of the caster; the nearest other NPC is the dead ally and is stood two cells from the caster when the first Resurrect pair comes (below); the Resurrect list is the last of the lists, so every other pair has run before and keeps the crowd it always had.
+            if (ally is null)
+                standIn = npcs.Where(c => c.Entity != entity).OrderBy(c => Math.Max(Math.Abs(c.Row.WorldX!.Value - targetCell.X), Math.Abs(c.Row.WorldY!.Value - targetCell.Y))).FirstOrDefault();
         }
 
         // The pairs: every spell of an AI list with the kind of target the chooser gives it ("self", "foe", "ally": a dead ally); a spell in two lists with the same kind is run once.
@@ -117,6 +121,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             Field(SessionObjectFlagField.Blit, now.BlitSet, now.BlitCleared, was.BlitSet, was.BlitCleared);
             Field(SessionObjectFlagField.Npc, now.NpcSet, now.NpcCleared, was.NpcSet, was.NpcCleared);
         }
+        var inRangeFoeStarts = new SortedSet<int>();
         var touched = new List<string> { entity, SessionSpellCaster.Hero };
         if (ally is { } first) touched.Add(first.Entity);
         if (foe is { } far && !touched.Contains(far.Entity)) touched.Add(far.Entity);
@@ -211,6 +216,12 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         var unexplained = new List<int>();
         foreach (var (spell, kind, lists) in pairs)
         {
+            // ARC-MAGIC-2657: the stand-in ally is placed two cells from the caster (the AI host's placement of a script teleport) at the first ally pair and stays there to the end of the pass.
+            if (standIn is not null)
+            {
+                if (kind == "ally" && !standing && new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2) }.Any(o => host.PlaceTeleported(standIn.Entity, new(targetCell.X + o.Item1, targetCell.Y + o.Item2)).Contains("->")))
+                { standing = true; ally = (standIn.Entity, standIn.Build.Combat!.Target); touched.Add(standIn.Entity); world.Frames(1); }
+            }
             // Resurrect needs a dead ally; without one nearby the pair is not run.
             if (kind == "ally" && ally is null) { notRun++; Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} NOT-RUN (no other NPC within eight cells to be the dead ally)"); continue; }
             string HeroTarget() => kind == "ally" ? ally!.Value.Entity : SessionSpellCaster.Hero;
@@ -232,7 +243,9 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 if (lists.Contains("CurePoison", StringComparison.Ordinal)) session.ApplyDamage(session.Version, life, new LifeDamage { Poison = 5 });
             }
             Reset(); Kill(); if (kind == "self") Hurt(npcLife);
+            bool? deadBefore = kind == "ally" ? session.QueryLife(ally!.Value.Life).View?.Status.IsDead : null;
             var npc = NpcCast(kind == "self" ? entity : kind == "foe" ? AiSchedulerRules.Pc : ally!.Value.Entity);
+            bool? deadAfterNpc = kind == "ally" ? session.QueryLife(ally!.Value.Life).View?.Status.IsDead : null;
             Side npcAtHero = npc;
             if (kind == "self") { Reset(); Hurt(SessionLifeTarget.Hero); npcAtHero = NpcCast(AiSchedulerRules.Pc); }
             Reset(); Kill(); if (kind == "self") Hurt(SessionLifeTarget.Hero);
@@ -274,6 +287,33 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 {
                     // The nearest other NPC of the map is the foe, whatever it is and wherever it stands, so it may still fail the range or an animal bit (the area test's other bits); what the pass pins is that the PC-excluding bit no longer refuses it.
                     Require(atFoeRefusal?.Contains("excludes PCs", StringComparison.Ordinal) != true, $"spell {spell} excludes PCs, which an NPC foe is not: {Show(atFoe)}");
+                    // ARC-MAGIC-2706: the nearest NPC may be out of range or an animal; an NPC foe in range and not an animal must start the cast. Each other NPC is stood two cells from the caster in turn (the AI host's
+                    // placement of a script teleport), the cast is made, and the NPC goes back to its own cell; the first one the cast starts at is the proof, and a refusal by an area bit the foe fails (animal) goes on to the next.
+                    if (firstRefusal.Contains("excludes PCs", StringComparison.Ordinal) && !atFoe.Started)
+                    {
+                        var tried = new List<string>(); var proven = false;
+                        foreach (var other in npcs.Where(c => c.Entity != entity && c.Entity != foeNpc.Entity && c.Entity != standIn?.Entity).OrderBy(c => Math.Max(Math.Abs(c.Row.WorldX!.Value - targetCell.X), Math.Abs(c.Row.WorldY!.Value - targetCell.Y))))
+                        {
+                            var home = new CellCoord(checked((int)other.Row.WorldX!.Value), checked((int)other.Row.WorldY!.Value));
+                            if (!new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2) }.Any(o => host.PlaceTeleported(other.Entity, new(targetCell.X + o.Item1, targetCell.Y + o.Item2)).Contains("->"))) continue;
+                            RestoreFlags(other.Entity); world.Frames(1);
+                            var near = NpcCast(other.Entity); foeLegs++;
+                            Reset();
+                            // The foe is hostile to the caster after a started cast: it is healed, its flags restored and its danger state cleared by hand (the shared calm requires the pass's own critters to calm clean), then it goes home.
+                            session.Heal(session.Version, other.Build.Combat!.Target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+                            if (session.QueryDanger(other.Entity).State != DangerState.None) session.SetDangerState(session.Version, new SessionDangerRequest { Entity = other.Entity, State = DangerState.None });
+                            RestoreFlags(other.Entity);
+                            var back = host.PlaceTeleported(other.Entity, home); world.Frames(1);
+                            Require(back.Contains("->"), $"the foe {other.Entity[^6..]} went home again after spell {spell} (a foe left in the crowd would change the later pairs): {back}");
+                            var nearRefusal = !near.Started && near.Why?.Contains("check NoValidTarget", StringComparison.Ordinal) == true ? ExplainBeginRefusal(near.Why) : null;
+                            tried.Add(other.Entity[^6..] + (near.Started ? " started" : " " + (nearRefusal ?? near.Why)));
+                            Require(!near.Stuck, $"the NPC's cast of spell {spell} at an NPC foe in range never settled: {Show(near)}");
+                            if (near.Started) { proven = true; inRangeFoeStarts.Add(spell); extra += " | npc at an in-range NPC foe: " + Show(near); break; }
+                            Require(nearRefusal?.Contains("excludes PCs", StringComparison.Ordinal) != true, $"spell {spell} excludes PCs, which an NPC foe is not: {Show(near)}");
+                        }
+                        Require(proven, $"spell {spell} excludes PCs and no other NPC of the map, stood in range, let the cast start: {string.Join("; ", tried)}");
+                    }
+                    else if (firstRefusal.Contains("excludes PCs", StringComparison.Ordinal)) inRangeFoeStarts.Add(spell);
                 }
             }
             else if (kind == "self" && firstRefusal?.Contains("party-only", StringComparison.Ordinal) == true)
@@ -330,6 +370,9 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             if (differences.Count > 0) { differs++; differing.Add(spell); }
             Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} npc: {Show(npc)}" + (ReferenceEquals(npc, npcAtHero) ? "" : " | npc at the hero: " + Show(npcAtHero))
                 + " | hero: " + Show(heroCast) + (apart is not null ? " | " + apart : "") + extra + (differences.Count > 0 ? " | npc trace: " + host.TraceOf(entity)?.Cast + " | DIFF " + string.Join("; ", differences) : ""));
+            bool? deadAfterHero = kind == "ally" ? session.QueryLife(ally!.Value.Life).View?.Status.IsDead : null;
+            // ARC-MAGIC-2657 (ledger AP12): the hero's cast raises the dead ally (the pin); the NPC's forced cast does not, because the fighting NPC's next pass starts an attack on the hero over the casting goal and frees the run before its BEGIN.
+            if (kind == "ally") { Console.WriteLine($"ai-cast-pass spell={spell} RAISE dead before={deadBefore} after the NPC's cast={deadAfterNpc} after the hero's cast={deadAfterHero}"); Require(deadBefore == true && deadAfterHero == false, $"the hero's cast of Resurrect spell {spell} raises the dead ally (before {deadBefore}, after {deadAfterHero})"); }
             Require(!npcAtHero.Stuck, $"the NPC's cast of spell {spell} at the hero never settled: {Show(npcAtHero)}");
             Require(!npc.Stuck, $"the NPC's cast of spell {spell} never settled: {Show(npc)}");
             Require(!heroCast.Stuck, $"the hero's cast of spell {spell} never settled: {Show(heroCast)}");
@@ -352,6 +395,9 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         // ARC-WORLD-105: the NPC's and the hero's missiles left the casters' tiles and none is left in flight.
         Assert.IsTrue(world.MissileLaunches.Count > 0, "a missile flew");
         Assert.AreEqual(0, world.MissilesInFlight, "no missile is left in flight");
+        // ARC-MAGIC-2706: the installed data lists Offensive 142 and 39 (area excludes PCs); each must have started at an in-range NPC foe, whatever the nearest NPC is.
+        foreach (var excludesPcs in new[] { 142, 39 }.Where(sp => pairs.Any(pr => pr.Spell == sp)))
+            Require(inRangeFoeStarts.Contains(excludesPcs), $"spell {excludesPcs} never started at an NPC foe in range and not an animal (started: {string.Join(",", inRangeFoeStarts)})");
         Console.WriteLine($"ai-cast-pass caster={entity[^6..]} pairs={pairs.Count} ran={ran} notRun={notRun} refused={refused} foeLegs={foeLegs} ledLegs={ledLegs} notComparable={notComparable} resistedApart={resistedApart} payFailedApart={payFailedApart} reaimApart={reaimApart} differs={differs} spells={string.Join(",", differing.Distinct())} missiles={world.MissileLaunches.Count}");
     }
 

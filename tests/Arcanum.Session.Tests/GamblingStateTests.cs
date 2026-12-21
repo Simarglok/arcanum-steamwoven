@@ -148,6 +148,20 @@ public sealed class GamblingStateTests
         Assert.AreEqual(30, owner.QueryAmmo(stack)!.Value.Units);
     }
 
+    // ARC-UI-2211: a worn item is the merchant's own, so a stake or a buy that names it together with a container is refused as an invalid item, with nothing rerolled or paid.
+    [TestMethod]
+    public void A_worn_stake_with_a_container_is_refused_as_invalid()
+    {
+        using var owner = Gambler(0, inventory: ChestSeed());
+        owner.EnsureGamblingRoll(owner.Version);
+        var guard = (owner.Version, owner.QueryGamblingRoll(), owner.QueryRandom().Draws, owner.QueryGold());
+        var refused = Wager(owner, Bet("gem", level: 20, price: 50) with { Container = "chest", WornItem = true });
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InvalidItem), (refused.Disposition, refused.Failure));
+        var buy = owner.BarterBuy(owner.Version, "virgil", "gem", 1, 0, new(SessionItemType.Ammo, 7059, 3301, 33301), new(SessionItemType.Gold, 9056, 3200, 33200), Accept, Accept, null, "chest", wornItem: true);
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InvalidItem), (buy.Disposition, buy.Failure));
+        Assert.AreEqual(guard, (owner.Version, owner.QueryGamblingRoll(), owner.QueryRandom().Draws, owner.QueryGold()));
+    }
+
     // ARC-UI-2234: the same loss with the shown container as the stake's holder: the item or the stack stays in the container, a stake the container does not list is refused.
     [TestMethod]
     public void A_loss_on_a_container_stake_pays_and_leaves_the_item_in_the_container()
