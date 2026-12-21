@@ -694,6 +694,8 @@ public partial class ViewerToolsApp
             {
                 require(QuantityPaneForSelfTest is not null && Asker().Quantity is { Count: 0 } && _quantityRowHost is { Modulate.A: 0 },
                     $"[{tag}] the {name} quantity is asked by the original's pane at 0, the diagnostic row unseen (pane {QuantityPaneForSelfTest is not null}, count {Asker().Quantity?.Count})");
+                await frames(4);
+                await CaptureHudAsync("steamwoven-" + tag + "-" + name + "-asking", frames);
                 _quantityPaneHiddenForCapture = true;
                 await frames(4);
                 await CaptureHudAsync("steamwoven-" + tag + "-" + name + "-fallback", frames);
