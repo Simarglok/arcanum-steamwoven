@@ -11,7 +11,21 @@ namespace Arcanum.TerrainViewer;
 public static class AreaFallbackLook
 {
     /// <summary>True in a developer run (debug mode, self-test bootstrap, smoke); the app sets it. A run outside the app (a unit test) keeps the default, true.</summary>
-    public static bool Allowed { get; set; } = true;
+    public static bool Allowed
+    {
+        get => _allowed;
+        set
+        {
+            if (_allowed == value) return;
+            _allowed = value;
+            Changed?.Invoke();
+        }
+    }
+
+    private static bool _allowed = true;
+
+    /// <summary>ARC-UI-3174: raised when <see cref="Allowed"/> changes (the debug mode turns on), so a diagnostic window that is already open re-applies its look at once.</summary>
+    public static event Action? Changed;
 
     /// <summary>The app's original text fonts (null without them: no game folder, a self-test, art that did not read); the app sets it.</summary>
     public static Func<AreaTextFonts?>? Fonts { get; set; }
@@ -24,6 +38,10 @@ public static class AreaFallbackLook
 public partial class AreaFallbackBox : PanelContainer
 {
     public override void _Ready() => Apply();
+
+    public override void _EnterTree() => AreaFallbackLook.Changed += Apply;
+
+    public override void _ExitTree() => AreaFallbackLook.Changed -= Apply;
 
     public override void _Notification(int what)
     {

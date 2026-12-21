@@ -226,4 +226,15 @@ public sealed class SteamwovenLayoutTests
         foreach (var r in Table) Assert.AreEqual(Layout(r.W, r.H), Layout(r.W, r.H));
         Assert.AreNotEqual(Layout(1920, 1080), Layout(1920, 1200));
     }
+
+    // ARC-UI-3146: an exact draw is baked pixels = device pixels (SWI-LAY-5); anything else samples linear.
+    [TestMethod]
+    public void IsExactDrawComparesBakedAndDevicePixels()
+    {
+        Assert.IsTrue(SteamwovenGrid.IsExactDraw(120, 120, 1f));
+        Assert.IsTrue(SteamwovenGrid.IsExactDraw(120, 60, 2f));
+        Assert.IsTrue(SteamwovenGrid.IsExactDraw(120, 120.005f, 1f));
+        Assert.IsFalse(SteamwovenGrid.IsExactDraw(120, 120, 1.0667f));
+        Assert.IsFalse(SteamwovenGrid.IsExactDraw(120, 100, 1f));
+    }
 }
