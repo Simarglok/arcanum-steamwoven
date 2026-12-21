@@ -43,6 +43,9 @@ PACK_NAME = "interface-redraw-4x"
 # the tabs in the logbook's list order (the tab index), each: (key, art, pack file stem, the flag's offset in art units: Blesscurse is drawn one unit left by the viewer, its art holds the flag one unit right)
 TABS = (("note", 265, "tab_note", 0), ("quest", 267, "tab_quest", 0), ("rep", 271, "tab_rep", 0), ("blesscurse", 266, "tab_blesscurse", 1),
         ("egoinjure", 270, "tab_egoinjure", 0), ("backgrnd", 268, "tab_backgrnd", 0), ("keys", 269, "tab_keys", 0))
+FRAME_DIRS = {265: "265-Tab_Note", 267: "267-Tab_Quest", 271: "271-Tab_Rep", 266: "266-Tab_BlessCurse", 270: "270-Tab_EgoInjure", 268: "268-Tab_BackGrnd", 269: "269-Tab_Keys"}   # census/frames folders of the originals' frames
+SYMBOL_INK = 100.0             # luminance below which an original pixel is symbol ink (paper 108 to 120)
+SYMBOL_REACH_U = 0.5          # ink of the pack's frame farther than this from the original's ink is the upscaler's invention (ghost arcs, tails, dots) and goes
 PACK_SIZE = (184, 164)         # 46 x 41 units at 4 px
 MASTER = (168, 150)            # the census size on the 6 px grid
 UNITS = (46.0, 41.0)
@@ -163,6 +166,60 @@ def fill_holes(rgb: list[list[list[float]]], holes: list[list[bool]]) -> int:
             holes[y][x] = False
             todo.discard((x, y))
     return count
+
+
+def original_ink(frame: pngio.Image) -> list[tuple[float, float]]:
+    """The centres (original units) of the original idle frame's symbol-ink pixels (inside the flag, right of its rim)."""
+    out = []
+    for y in range(frame.h):
+        for x in range(frame.w):
+            o = (y * frame.w + x) * 4
+            if frame.data[o + 3] == 255 and lum(list(frame.data[o:o + 3])) < SYMBOL_INK:
+                out.append((x + 0.5, y + 0.5))
+    return out
+
+
+def erase_beyond_symbol(rgb: list[list[list[float]]], index: int, ink: list[tuple[float, float]]) -> int:
+    """Ink of the pack's idle frame farther than SYMBOL_REACH_U from every ink pixel of the original's frame (inside the flag, right of its rim) is replaced by the paper around it; returns the pixel count."""
+    off, s = TABS[index][3], slide(index)
+    x_lo = (s + off + LEFT_U + RIM_U + 0.5) * 4
+    h, w = len(rgb), len(rgb[0])
+    near = set()
+    r = int(math.ceil(SYMBOL_REACH_U)) + 1
+    for ux, uy in ink:
+        for dy in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                near.add((int(ux) + dx, int(uy) + dy))
+    ref = sorted(lum(rgb[y][x]) for y in range(0, 12) for x in range(int(x_lo) + 8, int(x_lo) + 40))
+    paper = ref[len(ref) // 2]
+    holes = [[False] * w for _ in range(h)]
+    count = 0
+    for y in range(h):
+        for x in range(int(x_lo), w):
+            u, v = (x + 0.5) / 4, (y + 0.5) / 4
+            if not in_flag(index, False, u - 0.3, v):
+                continue
+            if 0.88 * paper <= lum(rgb[y][x]) <= 1.10 * paper:
+                continue
+            if min(((u - ux) ** 2 + (v - uy) ** 2 for ux, uy in ink if abs(ux - u) < 2.5 and abs(uy - v) < 2.5), default=99.0) > SYMBOL_REACH_U ** 2:
+                holes[y][x] = True
+                count += 1
+    # a hole is filled from the paper next to it: the holes' own neighbours are not paper, so grow outward from the opaque ones
+    fill_holes(rgb, holes)
+    return count
+
+
+def paper_only(rgb: list[list[list[float]]], index: int) -> list[list[list[float]]]:
+    """The frame with every symbol pixel (darker than 0.9 of the paper, right of the rim, inside the flag) filled from the paper around it: what the edge band may mirror (a symbol near an edge would reflect into a ghost)."""
+    off, s = TABS[index][3], slide(index)
+    x_lo = int((s + off + LEFT_U + RIM_U + 0.5) * 4)
+    h, w = len(rgb), len(rgb[0])
+    ref = sorted(lum(rgb[y][x]) for y in range(0, 12) for x in range(x_lo + 8, x_lo + 40))
+    paper = ref[len(ref) // 2]
+    out = [[list(p) for p in row] for row in rgb]
+    holes = [[x >= x_lo and in_flag(index, False, (x + 0.5) / 4 - 0.3, (y + 0.5) / 4) and not 0.9 * paper <= lum(rgb[y][x]) <= 1.10 * paper for x in range(w)] for y in range(h)]
+    fill_holes(out, holes)
+    return out
 
 
 def edge_lines(index: int, lit: bool) -> list[tuple[float, float, float]]:
@@ -311,11 +368,15 @@ def render(arr: list[list[list[float]]], alpha: list[list[float]], nudge_u: tupl
     return pngio.Image(w, h, data)
 
 
-def build_pair(idle_rgba: pngio.Image, index: int) -> tuple[pngio.Image, pngio.Image]:
+def build_pair(idle_rgba: pngio.Image, index: int, original_idle: pngio.Image | None = None) -> tuple[pngio.Image, pngio.Image]:
     """The idle and the lit face of tab `index` from the pack's idle frame (the lit face is made from the idle flag)."""
     rgb, holes = read_rgba(idle_rgba)
     fill_holes(rgb, holes)
-    clean = mirror_band(rgb, edge_lines(index, False))
+    if original_idle is not None:
+        erase_beyond_symbol(rgb, index, original_ink(original_idle))
+    lines = edge_lines(index, False)
+    mirrored = mirror_band(paper_only(rgb, index), lines)     # the band is mirrored from the paper alone, never from a symbol
+    clean = [[mirrored[y][x] if any(a * (x + 0.5) + b * (y + 0.5) + c < BAND for a, b, c in lines) else rgb[y][x] for x in range(len(rgb[0]))] for y in range(len(rgb))]
     lit = lit_from_idle(clean, index)
     idle_face = render(clean, flag_alpha(index, False), NUDGE_U.get((index, False), (0.0, 0.0)))
     lit_face = render(lit, flag_alpha(index, True), NUDGE_U.get((index, True), (0.0, 0.0)))
@@ -339,6 +400,26 @@ def paper_mean(image: pngio.Image, index: int, lit: bool) -> tuple[float, float,
                 for k in range(3):
                     acc[k] += image.data[o + k]
     return (acc[0] / n, acc[1] / n, acc[2] / n) if n else (0.0, 0.0, 0.0)
+
+
+def ink_beyond(image: pngio.Image, index: int, lit: bool, ink: list[tuple[float, float]], factor: float = 0.93) -> int:
+    """The master pixels (opaque, right of the rim) darker than `factor` of the paper and farther than 1 unit from every ink pixel of the original's idle frame (slid to the face's place): the symbol's extent is the original's, so this is 0."""
+    off, s = TABS[index][3], slide(index)
+    shift = -s if lit else 0.0
+    ink = [(x + shift, y) for x, y in ink]
+    x_lo = (0.0 if lit else s + off) + LEFT_U + RIM_U + 1.0 if not lit else LEFT_U + RIM_U + off + 1.0
+    sample = [lum(list(image.data[(y * image.w + x) * 4:(y * image.w + x) * 4 + 3])) for y in range(0, 20) for x in range(int(x_lo * PPU[0]) + 8, int(x_lo * PPU[0]) + 40)]
+    paper = sorted(sample)[len(sample) // 2]
+    count = 0
+    for j in range(image.h):
+        for i in range(int(x_lo * PPU[0]), image.w):
+            o = (j * image.w + i) * 4
+            if image.data[o + 3] < 250 or lum(list(image.data[o:o + 3])) >= factor * paper:
+                continue
+            u, v = (i + 0.5) / PPU[0], (j + 0.5) / PPU[1]
+            if all((u - ux) ** 2 + (v - uy) ** 2 > 1.0 for ux, uy in ink if abs(ux - u) < 1.5 and abs(uy - v) < 1.5):
+                count += 1
+    return count
 
 
 def gates(image: pngio.Image, index: int, lit: bool, alpha: list[list[float]]) -> list[str]:
@@ -382,9 +463,17 @@ def cmd_rule(args: argparse.Namespace) -> int:
         path = pack_frame(args.pack_root, stem, 0)
         if not path.is_file():
             raise KitError(f"{path} is missing: the old HD pack's frame 0 of art {art}")
-        idle_face, lit_face = build_pair(pngio.read(path), index)
+        frame = args.local_root / "census" / "frames" / FRAME_DIRS[art] / "f0.png"
+        if not frame.is_file():
+            raise KitError(f"{frame} is missing: the original's frame 0 of art {art} (the symbol's extent)")
+        original_idle = pngio.read(frame)
+        ink_of_original = original_ink(original_idle)
+        idle_face, lit_face = build_pair(pngio.read(path), index, original_idle)
         for part, lit, image, note in ((part_ids(stem)[0], False, idle_face, "idle frame"), (part_ids(stem)[1], True, lit_face, "lit frame made from the idle flag (the pack's own lit frame carries a ghost symbol)")):
             failures = gates(image, index, lit, flag_alpha(index, lit))
+            beyond = ink_beyond(image, index, lit, ink_of_original, 0.8)
+            if beyond > 4:
+                failures.append(f"{beyond} ink pixels beyond the original's symbol extent (a ghost of the pack's frame)")
             if failures:
                 raise KitError(f"{part}: " + "; ".join(failures))
             blob = pngio.encode(image)

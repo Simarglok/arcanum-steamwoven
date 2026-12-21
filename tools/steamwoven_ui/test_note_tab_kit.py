@@ -117,6 +117,21 @@ class BuildTests(unittest.TestCase):
                         self.assertEqual(over, list(part.data[o:o + 3]))
                     self.assertAlmostEqual(a, alpha[j][i], delta=0.01)
 
+    def test_ghost_beyond_the_original_symbol_is_erased_and_the_band_never_mirrors_a_symbol(self):
+        index = 3
+        w, h = nk.PACK_SIZE
+        pack = synthetic_pack(index)
+        s, off = nk.slide(index), nk.TABS[index][3]
+        # a ghost arc 2 units from the symbol and a symbol close to the right edge (it would reflect into the band)
+        for y in range(80, 100):
+            for x in range(int(4 * (s + off + 17)), int(4 * (s + off + 17)) + 3):
+                pack.data[(y * w + x) * 4:(y * w + x) * 4 + 3] = bytes((45, 35, 25))
+        ink = [((x + 0.5) / 4, (y + 0.5) / 4) for y in range(32, 56) for x in range(int(4 * (s + off + 11)), int(4 * (s + off + 15)))]     # the original's symbol: the square only
+        idle, lit = nk.build_pair(pack, index, pngio.Image(46, 41, bytearray(46 * 41 * 4)))
+        self.assertGreater(nk.ink_beyond(nk.render(nk.read_rgba(pack)[0], nk.flag_alpha(index, False)), index, False, ink), 20, "the ghost is there before")
+        for face, is_lit in ((idle, False), (lit, True)):
+            self.assertLessEqual(nk.ink_beyond(face, index, is_lit, ink), 4, "no ink beyond the symbol's extent")
+
     def test_wrong_pack_size_is_refused(self):
         with self.assertRaises(nk.KitError):
             nk.render([[[0.0, 0.0, 0.0]] * 10] * 10, nk.flag_alpha(0, False))
