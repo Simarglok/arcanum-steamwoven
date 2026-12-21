@@ -1738,7 +1738,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // IAiItemSearchWorld (ARC-AI-1139): the blinded condition (critter flag 0x80) and the interface object test (no window holds an object here); ARC-AI-1309: the ground, the pickup starter and the
     // goal's end are in AreaAiHostGround.cs.
     public bool Blinded(string npc) => LifeState(npc)?.Conditions.HasFlag(LifeConditions.Blinded) ?? false;
-    public bool InterfaceHoldsObject => false;
+    public bool InterfaceHoldsObject => !NpcPickupsOn; // 0x460C20: the loot window the scene reports (ARC-AI-4024), also for the three-kind search 0x4A8E70
     public bool Loading => false;
 
     /// <summary>
@@ -1805,11 +1805,18 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// the host does not hold it (<see cref="Holds"/>), so a follow the perform starts for one is not run here.</summary>
     public void Perform(string npc)
     {
+        if (PerformCore(npc) is AiPerformKind.Routine or AiPerformKind.Follow) RollAnyItemPickup(npc);
+    }
+
+    // The perform and the application of its result; the kind it performed, or null when nothing was (a created critter gone).
+    // ARC-AI-4024 (0x4AC5C7): the non-combat perform's tail roll runs after the routine's or the follow's start has been applied, as the original's tail follows its starters.
+    private AiPerformKind? PerformCore(string npc)
+    {
         // ARC-SCRIPT-3941: the enter-combat or exit-combat script the pass's danger update ran may have destroyed a created critter (a transform, a destroy), so nothing is performed for it.
         if (CreatedGone(npc))
         {
             _passChoices.Remove(npc); _passSounds.Remove(npc);
-            return;
+            return null;
         }
         ObserveLeaves();
         var danger = _session.QueryDanger(npc);
@@ -1828,11 +1835,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             // so a companion's please-move (68) goes on.
             Trace(npc).Perform = $"{result.Kind} by its own walk";
             if (current is not null && result.Refusal is not (AiStartRefusal.LeaderNear or AiStartRefusal.AlreadyQueued)) InterruptRuns(npc, GoalInterruptRules.OrdinaryActions);
-            return;
+            return result.Kind;
         }
         // ARC-AI-1512: the back-off's run starter (0x433C80) changes the destination of a run to a tile the NPC already has instead of starting another one.
-        if (result is { Kind: AiPerformKind.BackOffRun, Run.Bottom.Tile: { } away } && RetargetRunToTile(npc, result.Run.Bottom, result.Run.Flags, away)) return;
+        if (result is { Kind: AiPerformKind.BackOffRun, Run.Bottom.Tile: { } away } && RetargetRunToTile(npc, result.Run.Bottom, result.Run.Flags, away)) return result.Kind;
         Started(npc, current, result);
+        return result.Kind;
     }
 
     // 0x433C80 on an object whose first run already walks or runs to a tile (0x44E830 with goal 4 and its aliases): the movement gate, then the same destination is kept and a new one

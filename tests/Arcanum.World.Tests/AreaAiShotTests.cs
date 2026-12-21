@@ -914,7 +914,7 @@ public sealed class AreaAiShotTests
         Assert.IsFalse(host.SearchItems(npc), "the switch is lowered: the starter refuses");
         Assert.IsNull(host.RunOf(npc));
         open = false;
-        Assert.AreEqual(GameSessionDisposition.Changed, session.SetAiSupportBits(session.Version, npc, DangerFlags.LookForWeapon).Disposition);
+        Assert.IsTrue(session.QueryDanger(npc).Flags.HasFlag(DangerFlags.LookForWeapon), "the open window (0x460C20) stops the search before it clears a bit");
         Assert.IsTrue(host.SearchItems(npc));
         open = true;
         var notices = Run(host, npc);
@@ -960,6 +960,20 @@ public sealed class AreaAiShotTests
         Assert.AreEqual((Arcanum.Simulation.Goals.GoalType.PickupItem, Entity(2)), (host.RunOf(npc)!.Bottom.Goal, host.RunOf(npc)!.Bottom.Item));
         Run(host, npc);
         Assert.IsTrue(session.QueryHolderItems(npc)!.Any(item => item.Entity == Entity(2)));
+    }
+
+    // The roll is the perform's tail (after the follow or the routine was applied), so its pickup run is the one left, for a companion and for a leaderless NPC.
+    [TestMethod]
+    public void The_perform_ends_with_the_roll_and_its_pickup_run_survives_the_follow_start()
+    {
+        foreach (var companion in new[] { false, true })
+        {
+            var (session, host, npc, _) = Open(null, ground: [Loose(2, new(13, 20), type: SessionItemType.Generic)]);
+            if (companion) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition);
+            var performs = 0;
+            while (host.RunOf(npc)?.Bottom.Goal != Arcanum.Simulation.Goals.GoalType.PickupItem && performs < 3000) { host.Perform(npc); performs++; }
+            Assert.AreEqual((Arcanum.Simulation.Goals.GoalType.PickupItem, Entity(2)), (host.RunOf(npc)?.Bottom.Goal, host.RunOf(npc)?.Bottom.Item), $"companion={companion} performs={performs}");
+        }
     }
 
     [TestMethod]

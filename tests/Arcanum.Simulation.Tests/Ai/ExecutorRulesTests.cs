@@ -208,7 +208,6 @@ public sealed class ExecutorRulesTests
         public bool Waiting(string npc) => Waits.Contains(npc);
         public void LoyaltyCheck(string npc, bool followStarted) => Calls.Add(followStarted ? "loyalty started" : "loyalty");
         public void RunRoutine(string npc) => Calls.Add("routine");
-        public void RollAnyItemPickup(string npc) => Calls.Add("any-item roll");
         public bool StartBackOff(string npc, string? target) { Calls.Add("back-off start?"); return BackOffStart; }
         public AiGrenadeResult Grenade(string npc, string target)
         {
@@ -1011,8 +1010,8 @@ public sealed class ExecutorRulesTests
         Assert.AreEqual(AiStartRefusal.LeaderNear, AiExecutorRules.Perform(world, Npc, null, null, null, null).Refusal);
         world.Waits.Add(Npc);
         Assert.AreEqual(AiPerformKind.Waiting, AiExecutorRules.Perform(world, Npc, null, null, null, null).Kind);
-        CollectionAssert.AreEqual(new[] { "leave combat mode", "routine", "any-item roll", "leave combat mode", "loyalty started", "any-item roll", "leave combat mode", "loyalty", "any-item roll",
-            "leave combat mode", "loyalty", "any-item roll", "leave combat mode" }, world.Calls);
+        CollectionAssert.AreEqual(new[] { "leave combat mode", "routine", "leave combat mode", "loyalty started", "leave combat mode", "loyalty",
+            "leave combat mode", "loyalty", "leave combat mode" }, world.Calls);
     }
 
     [TestMethod]

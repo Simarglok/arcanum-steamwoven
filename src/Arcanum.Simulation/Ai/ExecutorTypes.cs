@@ -660,8 +660,6 @@ public interface IAiPerformWorld : IAiGoalWorld
     void LoyaltyCheck(string npc, bool followStarted);
     /// <summary>The routine of an NPC without a leader (S22).</summary>
     void RunRoutine(string npc);
-    /// <summary>ARC-AI-4024 (0x4AC5C7): the any-item pickup roll that ends the non-combat perform of an NPC that is not a waiting follower (<see cref="AiGroundRules.PickUpAnyItem"/>).</summary>
-    void RollAnyItemPickup(string npc);
     /// <summary>Combat perform's back-off start (<see cref="MoraleRules.StartsBackOff"/> and the session's <c>StartBackOff</c>):
     /// true when it started.</summary>
     bool StartBackOff(string npc, string? target);

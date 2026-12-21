@@ -63,13 +63,13 @@ public sealed partial class AreaAiHost
     // ARC-AI-4024: the search kind Any (mask 0x7FE0) admits every item type; in a pile it takes the first listed item (0x462820), the three kinds the first item of the kind (0x4626B0).
     private static bool Matches(AiGroundKind kind, SessionItemType type) => kind == AiGroundKind.Any || KindOf(type) == kind;
 
-    /// <summary>ARC-AI-4024 (0x4AC5C7, <see cref="AiGroundRules.PickUpAnyItem"/>): the non-combat perform's 1 in 100 pickup of any item. The interface callback 0x460C20 (a partner window of the inventory family is open)
+    /// <summary>ARC-AI-4024 (0x4AC5C7, <see cref="AiGroundRules.PickUpAnyItem"/>, called by <see cref="Perform"/> after the routine or the follow was applied): the non-combat perform's 1 in 100 pickup of any item. The interface callback 0x460C20 (a partner window of the inventory family is open)
     /// is read as <see cref="NpcPickupsOn"/>, which the loot window sets. A started pickup is the goal's run (<see cref="StartPickup"/>); the result is dropped, as the original drops the search's answer.</summary>
     public void RollAnyItemPickup(string npc)
     {
         if (((IHostilityWorld)this).Find(npc) is null) return; // a pass for an id the world lists no critter for rolls nothing
         using var ground = HoldGround(npc);
-        var result = AiGroundRules.PickUpAnyItem(this, _session.AiRolls, npc, interfaceBusy: !NpcPickupsOn);
+        var result = AiGroundRules.PickUpAnyItem(this, _session.AiRolls, npc);
         if (result.Stop == AiItemSearchStop.PickupStarted) Trace(npc).Item = $"any-item pickup {result.Item}{(result.Pile is null ? "" : " from " + result.Pile)}";
     }
 
