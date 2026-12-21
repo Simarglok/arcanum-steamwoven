@@ -475,8 +475,10 @@ remove reputation (73), as the original runs them (ledger [SS1–SS5](../researc
   the session refuses (a number outside its ranges, a quest state outside 0..6, where the original stores it unchecked)
   stops the later ones. A completed quest's experience award goes on as a dialog command's does: the dialog host queues it
   with its talk's awards, the use host hands it to the viewer, which levels the followers and shows the level-up messages.
-  Not applied: the quest giver's reaction change (to 41 at state 2, 10 more at state 4) and the alignment and sound of a
-  completion (owned by the reaction and quest domains).
+  The quest giver's reaction change (ARC-SCRIPT-5099, ledger SQ17 step 3, IV18) is the use host's `QuestGiverReaction`, passed to
+  `AreaScriptStory.Apply` as `questGiver` by the use host and the dialog script host: after a quest request changed the quest, an NPC attachee of
+  the shown map is lifted to 41 (a quest now Accepted, when lower) or given 10 (now Completed), through the AI host's script reaction; any other
+  attachee is left as it is. The alignment of a completion is the session's (ARC-SCRIPT-2956) and the sound the viewer's.
 - **Registry**: `QueryStoryState` marks 0x445090 (full) and `RaiseStoryState` 0x4450A0 (partial: single player).
 - **Installed original** (opt-in `AreaUseScriptsOriginalTests`, a new game's state): map mode's tile scripts that run grow
   from 644 to 684 of 3,012; the 21 guarded use sites keep 9 running and 12 refused.
