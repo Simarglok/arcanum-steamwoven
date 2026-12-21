@@ -36,6 +36,8 @@ public partial class TerrainViewerApp
     // ARC-COMBAT-2769: the attack frames drawn per entity (smoke observation), and the companions that stood turned to a target (one that never walked keeps that facing after the swing, not its map art's).
     private protected readonly Dictionary<string, HashSet<AreaFrameKey>> _npcAttackFramesOf = [];
     private readonly HashSet<AreaObjectKey> _swungCompanions = [];
+    // ARC-RENDER-2539: the stealth walk's frames drawn per body (smoke observation; a body without the stealth ART draws its walk's frames for the action).
+    private protected readonly Dictionary<AreaObjectKey, HashSet<AreaFrameKey>> _sneakFramesOf = [];
     // ARC-RENDER-038: what the last AI mover drawing showed armed (a weapon shown or put away is drawn once).
     private long _aiArmedDrawn;
 
@@ -252,7 +254,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Drops the move ARTs and the NPCs' gait clocks with the frame overlay they were drawn into.</summary>
-    private void ResetBodyMoves() { _bodyMoves.Clear(); _bodyCycles.Clear(); _bodyWalkFrames.Clear(); _armedArts.Clear(); _npcAttackFrames.Clear(); _npcAttackFramesOf.Clear(); _swungCompanions.Clear(); }
+    private void ResetBodyMoves() { _bodyMoves.Clear(); _bodyCycles.Clear(); _bodyWalkFrames.Clear(); _armedArts.Clear(); _npcAttackFrames.Clear(); _npcAttackFramesOf.Clear(); _sneakFramesOf.Clear(); _swungCompanions.Clear(); }
 
     /// <summary>The body's move ARTs, read once per standing art.</summary>
     private AreaBodyMoves BodyMovesOf(AreaLoadResult area, AreaVisualRecord visual)
@@ -285,6 +287,7 @@ public partial class TerrainViewerApp
             if (pose is null) return command;
             ((AreaFrameOverlay)AreaFrames()).Add(pose.Key, pose.Frame);
             if (action != ActorDiagnosticAction.Idle) { _bodyWalkDraws++; _bodyWalkFrames.Add(pose.Key); }
+            if (action == ActorDiagnosticAction.Sneak) { if (!_sneakFramesOf.TryGetValue(key, out var sneakFrames)) _sneakFramesOf[key] = sneakFrames = []; sneakFrames.Add(pose.Key); }
             return moved;
         }
         catch (Exception error) when (error is Arcanum.Data.ArtException or ArgumentException or InvalidOperationException)

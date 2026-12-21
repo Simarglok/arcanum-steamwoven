@@ -442,16 +442,42 @@ public partial class ViewerToolsApp
             PublishWorldSelection();
             var host = AreaAiHostNow();
             Require(host is not null && host.RunCompanions.Contains(follower), $"the AI host runs the follower: {host?.RunCompanions.Count}");
+            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            var hostMs = 30_000_000L;
+            TickAreaClock(hostMs);
+            // ARC-RENDER-2539 (#2565): a hero below expert prowling that conceals itself conceals its following companion too; the companion's step after the hero is the stealth walk: its AI step is sneaking, its body draws
+            // the Sneak action (the stealth ART's frames, or its walk's when the body has none) and no footstep sounds for it (0x4305D0 sounds walk and run frames only).
+            var prowling = session.QueryHeroSkills()![Arcanum.Simulation.Skills.Skill.Prowling].Training;
+            var sneakFollowerSteps = 0; var sneakFollowerFrames = 0;
+            if (prowling < Arcanum.Simulation.Combat.SkillTraining.Expert)
+            {
+                PaletteProwlToggle();
+                Require(session.IsConcealed(SessionCombatant.Hero) && session.IsConcealed(SessionCombatant.Critter(follower)), "the hero and its follower are concealed: " + _prowlNotice);
+                var footsteps = _npcFootstepsOf.GetValueOrDefault(companion.Key); _sneakFramesOf.Clear();
+                HeroRequests.Apply(new WalkRequest(AreaSmokeStandable(map, heroAt with { X = heroAt.X + 10 }, 2), Ctrl: false));
+                for (var f = 0; f < 800 && sneakFollowerSteps < 4; f++)
+                {
+                    _areaSmokeTime++;
+                    TickAreaClock(hostMs += 50);
+                    WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+                    if (_areaCompanions!.Companions.Single(c => c.Entity == follower) is { AiSneaking: true } sneaking && sneaking.Grid.State.Phase != Arcanum.Simulation.Movement.MovementPhase.Settled) sneakFollowerSteps++;
+                }
+                sneakFollowerFrames = _sneakFramesOf.TryGetValue(companion.Key, out var sneakDrawn) ? sneakDrawn.Count : 0;
+                PaletteProwlToggle();
+                Require(!session.IsConcealed(SessionCombatant.Hero), "prowl off after the follower's stealth walk");
+                Require(sneakFollowerSteps >= 4, $"the concealed follower's mover is sneaking: {sneakFollowerSteps} frames, {_areaCompanions.Status()}");
+                Require(sneakFollowerFrames >= 1, $"the concealed follower's stealth walk was drawn: {sneakFollowerFrames} frames");
+                Require(_npcFootstepsOf.GetValueOrDefault(companion.Key) == footsteps, $"no footstep sounded for the sneaking follower: {_npcFootstepsOf.GetValueOrDefault(companion.Key) - footsteps}");
+                // The walk may have shown the follower another NPC (a danger state of its own): the fight below starts from a calm follower and the hero's victim as before.
+                CalmNpcsForSmoke(session, candidates.Select(c => c.Holder.Entity).Append(template.Entity));
+            }
             var apart = AiExecutorRules.Distance(host!.Tile(follower)!.Value, host.Tile(enemy)!.Value);
             host.HeroAttacked(enemy);
             var danger = session.QueryDanger(follower);
             Require(danger.State == DangerState.CombatFocus && danger.Source?.Entity == enemy,
-                $"the follower fights the hero's victim: {danger.State} {host.TraceOf(follower)?.Event} {host.TraceOf(follower)?.Reaction} {host.TraceOf(follower)?.Setter}");
+                $"the follower fights the hero's victim: {danger.State} src={danger.Source?.Entity} enemy={enemy} follower={follower} {host.TraceOf(follower)?.Event} {host.TraceOf(follower)?.Reaction} {host.TraceOf(follower)?.Setter}");
 
-            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             var frames = 0;
-            var hostMs = 30_000_000L;
-            TickAreaClock(hostMs);
             // ARC-COMBAT-2769: the follower's swing is drawn with its attack ART frames, as an NPC's is (the viewer drew its stand only). The fight's game state, the heal, the orders, the comment lines, the curse and the led NPC are
             // the headless QuestScenarioAiFollowerRealDataTests (ARC-DEV-4742).
             _npcAttackFramesOf.Clear();
@@ -464,7 +490,7 @@ public partial class ViewerToolsApp
             var followerFrames = _npcAttackFramesOf.TryGetValue(follower, out var drawnFrames) ? drawnFrames.Count : 0;
             Require(followerFrames >= 2, $"the follower's attack was drawn with its attack ART: {followerFrames} distinct frames, after {frames} frames: {host.TraceOf(follower)?.Hit}");
             GD.Print("ARC-WORLD-115 native-smoke ai-follower PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                map.RuntimeMap, Follower = template.Speaker.Row.PrototypeNumber, Target = target.Row.PrototypeNumber, Apart = apart, Frames = frames, AttackFrames = followerFrames,
+                map.RuntimeMap, Follower = template.Speaker.Row.PrototypeNumber, Target = target.Row.PrototypeNumber, Apart = apart, Frames = frames, AttackFrames = followerFrames, SneakSteps = sneakFollowerSteps, SneakFrames = sneakFollowerFrames, Prowling = prowling.ToString(),
                 Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
         finally

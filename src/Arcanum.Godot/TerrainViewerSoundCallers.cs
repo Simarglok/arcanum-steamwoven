@@ -101,6 +101,9 @@ public partial class TerrainViewerApp
 
     // ---- footsteps of NPCs and companions (0x4305D0) ----
 
+    /// <summary>The footsteps that sounded per body (smoke observation).</summary>
+    private protected readonly Dictionary<AreaObjectKey, int> _npcFootstepsOf = [];
+
     /// <summary>
     /// A moving body drew frame <paramref name="frame"/> of its <paramref name="action"/> cycle at the world cell <paramref name="cell"/>: on frames 3 and 8 of a
     /// walk or run its footsteps sound (SN26; the frame number is the cycle's, not the ART's action frame), once per frame change, for a critter that is not
@@ -116,7 +119,7 @@ public partial class TerrainViewerApp
         if (!SoundCueRules.FootstepFrame(frame) || SoundCueRules.IsMonstrous(CritterFlagsOf(row)) || _audio is null) return;
         if (ObjectSoundReader.Read(row).Fields is not { } fields) return;
         var cue = SoundCueRules.Critter(CritterSoundAction.Footsteps, SessionSoundCues.Critter(fields, TileSoundAt(cell.X, cell.Y)), SessionSoundCues.LocalPc(HeroSounds()));
-        if (cue is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "npc footstep").Result?.Started == true) _npcFootsteps++;
+        if (cue is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "npc footstep").Result?.Started == true) { _npcFootsteps++; _npcFootstepsOf[key] = _npcFootstepsOf.GetValueOrDefault(key) + 1; }
     }
 
     private const int CritterFlagsSlot = 218;
