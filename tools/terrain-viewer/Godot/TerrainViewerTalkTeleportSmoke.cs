@@ -80,8 +80,7 @@ public partial class ViewerToolsApp
         var destination = _mapTransfers!.Destinations.Keys.FirstOrDefault(m => m != CurrentAreaMap);
         require(template is not null && destination != 0 && AreaAiHostNow() is not null, "a free speaker, a listed other map and the AI host for the NPC departure step");
         var ai = AreaAiHostNow()!;
-        template = template!;
-        BeginConversation(template.Speaker);
+        BeginConversation(template!.Speaker);
         AreaSmokeFramesUntilConversation();
         require(ConversationOpen, "a conversation with the speaker opened: " + _conversationNotice);
         var hero = session.QueryActor().Cell;
