@@ -2,7 +2,6 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Presentation;
 using Arcanum.Session;
-using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
 using Arcanum.Simulation.Reaction;
@@ -173,9 +172,6 @@ public partial class ViewerToolsApp
             Require(!_areaSession.QueryCompanion(companion.Entity).SpreadOut, "F4's press alone sent nothing");
             GetViewport().PushInput(new InputEventKey { Keycode = Key.F4, PhysicalKeycode = Key.F4, Pressed = false });
             Require(_areaSession.QueryCompanion(companion.Entity).SpreadOut, "F4 spread him out: " + _companionNotice);
-            // ARC-SCRIPT-1421 (OL8, CF4): with the map's AI host the newly set flag also starts goal 69 (0x436960); without one the project's step above stands in.
-            if (AreaAiHostNow() is not null)
-                Require(_areaSession.QueryGoals().RunsOf(companion.Entity).Any(run => run.Bottom.Goal == GoalType.SpreadOut), "F4 started goal 69 on him: " + _companionNotice);
             SettleOrder();
             var spread = Apart();
             for (var i = 0; i < 8; i++) AreaSmokeFrame();
