@@ -37,6 +37,11 @@ public sealed record DataFixProfile
     /// (a full death hit with a 0–0 range).</summary>
     public bool RepeatedDamageFlagsLost { get; init; }
 
+    /// <summary>DF5 (ARC-SCRIPT-3787, owner decision 2026-12-03, ledger TZ30): item prototype 6050's wield-on script adds an effect, but its wield-off
+    /// slot holds a bow's miss script (30077) that removes nothing and now and then damages the wearer, so the effect stays and adds up with every wear.
+    /// Steamwoven leaves that slot empty (no damage) and takes the effect off with the item (<see cref="ItemWieldOffFix"/>).</summary>
+    public bool ItemWieldOffEffectsStay { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly DataFixProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -44,14 +49,14 @@ public sealed record DataFixProfile
     public static readonly DataFixProfile Original = new()
     {
         Name = "original", StoneExamineTextLost = true, NpcLineEffectsInResponseLost = true, ReplyFinalLineInResponseLost = true,
-        MapPatchScriptZeroIgnored = true, RepeatedDamageFlagsLost = true,
+        MapPatchScriptZeroIgnored = true, RepeatedDamageFlagsLost = true, ItemWieldOffEffectsStay = true,
     };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<DataFixProfile> All { get; } = new[] { Steamwoven, Original };
 
     /// <summary>The ledger rows this profile has a switch for; a catalogue refuses a fix for any other row.</summary>
-    public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "MP7" };
+    public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "DF5", "MP7" };
 
     /// <summary>The rows whose fixes are DLG catalogue entries (MP7 is applied by the map patch, not by a catalogue entry).</summary>
     public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3" };
@@ -64,8 +69,23 @@ public sealed record DataFixProfile
         "DF3" => !ReplyFinalLineInResponseLost,
         "MP7" => !MapPatchScriptZeroIgnored,
         "DF4" => !RepeatedDamageFlagsLost,
+        "DF5" => !ItemWieldOffEffectsStay,
         _ => false,
     };
+}
+
+/// <summary>
+/// DF5 (ARC-SCRIPT-3787): the one installed item whose wield-off slot holds a script that does not undo its wield-on. The numbers are the
+/// installed prototype, script and effect numbers (no game text). Under the fix the slot is empty and each wear's <see cref="EffectCount"/>
+/// entries of <see cref="Effect"/> leave the hero's list at the take-off.
+/// </summary>
+public static class ItemWieldOffFix
+{
+    public const int Prototype = 6050;
+    public const int WieldOffScript = 30077;
+    public const int Effect = 222;
+    /// <summary>Entries one wear adds (read on the installed data by the real-data test).</summary>
+    public const int EffectCount = 2;
 }
 
 /// <summary>How a DLG fix edits its file. Operations name fields, never carry game text.</summary>
