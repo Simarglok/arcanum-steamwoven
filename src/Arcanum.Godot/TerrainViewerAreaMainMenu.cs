@@ -768,7 +768,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The in-play menu's start (0x541180), shared by Escape (the in-play window) and the O key (the options window, ARC-UI-2026).</summary>
-    private void OpenInPlayMenuOverWindows(bool optionsWindow)
+    private protected void OpenInPlayMenuOverWindows(bool optionsWindow)
     {
         var limited = AnotherHasTheTurn || ConversationOpen || WorldMapOpen || BarterOpen || ItemServiceOpen;
         // 0x573440 (the menu's start, 0x541180): the inventory window closes, with any overlay over it; barter (the inventory family) too.
