@@ -987,7 +987,7 @@ Read on 2026-11-13. First reading: the existing rows (their reasons and the ledg
 
 | Finding | Issue | Functions | Difference |
 | --- | --- | --- | --- |
-| VBG1 | [#1512](https://github.com/Simarglok/arcanum-steamwoven/issues/1512) | 0x4AC7B0, 0x4AC6E0 | back-off: the host has no away tile, so the NPC never runs away and loses the starting pass (fixed by ARC-AI-1512) |
+| VBG1 | [#1512](https://github.com/Simarglok/arcanum-steamwoven/issues/1512) | 0x4AC7B0, 0x4AC6E0 | back-off: the host has no away tile, so the NPC never runs away and loses the starting pass (fixed by ARC-AI-1512) Tests of the review gaps ([#1607](https://github.com/Simarglok/arcanum-steamwoven/issues/1607)): retarget in place, range reached, the round gate (a non-actor gets NotActor before the back-off; the gate inside the retarget cannot refuse after it), and the Crash Site scenario asks the away line before the pass and prints `moved` or `no-line`. |
 | VBG2 | [#1513](https://github.com/Simarglok/arcanum-steamwoven/issues/1513) | 0x4AF1D0 | set no-flee does not stop fleeing first (FLEE to NONE, flee goals ended) |
 | VBG3 | [#1514](https://github.com/Simarglok/arcanum-steamwoven/issues/1514) | 0x4A9F10 | a neutral witness never flees an attack it sees or hears (fixed by ARC-AI-1514: the host asks the setter for FLEE) |
 | VBG4 | [#1515](https://github.com/Simarglok/arcanum-steamwoven/issues/1515) | 0x4A9650 | the hero's hit on its own follower changes no reaction and runs no follow check (fixed by ARC-AI-1515) |

@@ -344,6 +344,10 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>ARC-UI-029: while the quantity window asks, a press on the doll or grid does nothing (the original's mode 13, QW6).</summary>
     private bool _blocked;
     /// <summary>A modal is open: hover frames drop, so a change redraws.</summary>
+    /// <summary>ARC-UI-3343 (ledger QW2): the item the quantity window asks about is not drawn on its grid while the question is up (item flag 0x10, as the held one); null otherwise.</summary>
+    internal string? HiddenEntity { get => _hiddenEntity; set { if (_hiddenEntity == value) return; _hiddenEntity = value; QueueRedraw(); } }
+    private string? _hiddenEntity;
+
     internal bool Blocked { get => _blocked; set { if (_blocked == value) return; _blocked = value; QueueRedraw(); } }
 
     public override void _GuiInput(InputEvent @event)
@@ -944,7 +948,7 @@ public partial class AreaInventoryGridArea : Control
         foreach (var item in _view.Grid)
         {
             // The held item stays in its place but is not drawn there (the original's item flag 0x10, IW2).
-            if (item.Entity == Held?.Entity) continue;
+            if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             var rect = Item(item).Grow(-2 * _scale);
             DrawRect(rect, new Color(.2f, .3f, .38f));
             DrawRect(rect, new Color(.5f, .65f, .75f), false);
@@ -1066,7 +1070,7 @@ public partial class AreaInventoryGridArea : Control
         foreach (var item in _view.Grid)
         {
             // The held item stays in its place but is not drawn there (the original's item flag 0x10, IW2).
-            if (item.Entity == Held?.Entity) continue;
+            if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels),
                 name: item.Name);
@@ -1219,7 +1223,7 @@ public partial class AreaInventoryGridArea : Control
         // down to fit), the weapon's slot dark red first when its weapon is too heavy (IW43), and a cover, at its own size, on the top-left of every slot with no item or whose item is on the cursor.
         foreach (var item in heroDoll ? [] : view.Grid)
         {
-            if (item.Entity == Held?.Entity) continue;
+            if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels), item.Name);
         }
@@ -1274,7 +1278,7 @@ public partial class AreaInventoryGridArea : Control
         foreach (var item in doll ? [] : view.LootGrid)
         {
             // The held item stays in its place but is not drawn there (item flag 0x10, as in the hero's grid).
-            if (item.Entity == Held?.Entity) continue;
+            if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             if ((barter is not null ? AreaBarterArtLayout.ItemRect(item, _lootScroll) : AreaLootArtLayout.ItemRect(item, _lootScroll)) is null) continue;
             Item(look.ItemArt(item.Entity), barter is not null ? AreaBarterArtLayout.FullRect(item, _lootScroll) : AreaLootArtLayout.FullRect(item, _lootScroll),
                 item.Name, shownTop, shownBottom);
