@@ -1,3 +1,4 @@
+using Arcanum.Data.Fixes;
 using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
@@ -40,6 +41,19 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         var map = _maps.FirstOrDefault(candidate => candidate.RuntimeMap == obj.Map);
         if (map is not null && map.TryGetRow(obj.Code, out var row)) return (row, obj.Map);
         return obj.Map == _session.QueryActor().Map.RuntimeMap && CarriedRows?.Invoke(obj.Code) is { Row.Type: >= FirstItemType and <= LastItemType } carried ? carried : null;
+    }
+
+    // ARC-SCRIPT-3787 (DF5): whether the row is the installed item whose wield-off slot holds the script that undoes nothing and the session's data rules fix it.
+    private bool WieldOffFixed(AreaObjectRecord row, int script) =>
+        row.PrototypeNumber == ItemWieldOffFix.Prototype && script == ItemWieldOffFix.WieldOffScript && _session.Rules.Data.Applies("DF5");
+
+    /// <summary>ARC-SCRIPT-3787 (DF5): the item's wield-off slot is the fixed one, so its take-off removes what its wield-on added.</summary>
+    public bool WieldOffTakesEffectsOff(string item)
+    {
+        var map = _session.QueryActor().Map.RuntimeMap;
+        if (RowOf(new ScrObjectRef(map, item)) is not var (row, _)) return false;
+        var element = row.EffectiveFields.SingleOrDefault(field => field.Slot == 31)?.Elements.SingleOrDefault(e => e.Key == SessionScriptPoint.WieldOff);
+        return element is { Words.Count: 3 } && WieldOffFixed(row, (int)element.Words[2]);
     }
 
     /// <summary>ARC-SCRIPT-4017 (ledger IV94): the script points of a carried item's row (<see cref="ISessionItemScriptHost.CarriedRowPoints"/>).</summary>
@@ -105,6 +119,8 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         if (element is not { Words.Count: 3 } || element.Words[2] is < 0 or > ScrCatalogue.MaxScriptNumber || element.Words[0] is < 0 or > uint.MaxValue
             || element.Words[1] is < 0 or > uint.MaxValue) return null;
         var loaded = new ScrSlot((int)element.Words[2], (uint)element.Words[0], (uint)element.Words[1]);
+        // ARC-SCRIPT-3787 (DF5): under the fix the misattached wield-off slot of item 6050 holds no script.
+        if (point == SessionScriptPoint.WieldOff && WieldOffFixed(row, loaded.Script)) return null;
         // ARC-SCRIPT-3717: a map item's wield-on slot a combat-point run wrote before the session kept one lies over the loaded element as the item's map changes.
         return point == SessionScriptPoint.WieldOn ? AreaUseScriptHost.OverMapChanges(_session, new ScrObjectRef(rowMap, attachee.Code), point, loaded) : loaded;
     }
