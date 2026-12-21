@@ -306,6 +306,8 @@ public sealed record AreaAiNotice(AreaAiNoticeKind Kind, string Npc, string? Tar
     /// <see cref="Target"/>, its attack in <see cref="Result"/>); ARC-WORLD-108: the used item (<see cref="AreaAiNoticeKind.ItemUse"/>).</summary>
     public string? Item { get; init; }
     public SessionNpcThrowResult? Throw { get; init; }
+    /// <summary>ARC-COMBAT-5012: the thrown item's prototype read before the throw (<see cref="AreaAiNoticeKind.Throw"/>): a made item that left the NPC's list is no longer found by its holder, so the refusal's sound fields come from it.</summary>
+    public int? ThrownPrototype { get; init; }
     /// <summary>ARC-WORLD-108: what the item use's magic branch did (<see cref="AreaAiNoticeKind.ItemUse"/>).</summary>
     public SessionItemUseResult? ItemUse { get; init; }
 }
@@ -3983,7 +3985,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             + $" landed={(result.Landed is { } at ? $"{at.X},{at.Y}" : "-")}";
         if (result.ScriptDeclined) Trace(id).Throw += " script-declined";
         if (result.AmmunitionShort) { Trace(id).Throw += " out-of-ammunition"; NeedsAmmunition(id); }
-        _notices.Add(new(AreaAiNoticeKind.Throw, id, struck?.Who) { Item = item, Throw = result, Result = attack, Messages = result.Messages, EyeCandies = result.EyeCandies });
+        _notices.Add(new(AreaAiNoticeKind.Throw, id, struck?.Who) { Item = item, ThrownPrototype = fields.Object.Prototype, Throw = result, Result = attack, Messages = result.Messages, EyeCandies = result.EyeCandies });
         // The attack event on the struck critter comes first (the projectile's end alerts it, PF8), before a flight's strike or the at-once fallback's pass.
         // ARC-COMBAT-2523: a grenade flies to the location whatever the line names, so its roll is the location's and no critter is its victim.
         var attackedVictim = struck?.Who is { } hurt && fields.Object.Type != AreaHealingItems.GenericType && attack is { Disposition: not GameSessionDisposition.Rejected, Resolution.Refusal: AttackRefusal.None } ? hurt : null;

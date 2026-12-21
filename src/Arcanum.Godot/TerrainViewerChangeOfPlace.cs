@@ -46,7 +46,7 @@ public partial class TerrainViewerApp
         if (result.Status == AreaMapChange.SubmitStatus.Refused) return RefuseMapChange(transfer, result.Refusal!);
         if (result.Status == AreaMapChange.SubmitStatus.Awaiting) return true;
         if (!interfaceClosed) AfterScriptTeleportAccepted(transfer);
-        MoveOnThisMap(transfer, grid);
+        MoveOnThisMap(transfer, grid, result.Travelled);
         // The ping gives the draw back after the change (CP2); a fade-in goes on.
         ReleaseTransition();
         return true;

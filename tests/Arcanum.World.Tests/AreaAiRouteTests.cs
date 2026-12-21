@@ -774,6 +774,19 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(scene.Npc, scene.Session.QueryNpcLink(Entity(1))!.Value.Leader, "the link stays");
     }
 
+    // ARC-SCRIPT-2959 (ledger TQ8, TG9): the hero's change of place records the followers its move list took along (a waiting one is left out of the list by the session), so the viewer can run
+    // each one's arrival tile on a same-map move; the host keeps the list the last arrival saw.
+    [TestMethod]
+    public void The_change_host_keeps_the_followers_the_move_list_took_along()
+    {
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)));
+        var host = new AreaMapChange.ChangeHost(new Live(scene.Session, scene.Host), _ => true, NeighborDirection.XPlus, null);
+        Assert.AreEqual(0, host.Travelled.Count);
+        var request = new ChangeOfPlaceRequest(scene.Npc, ChangeOfPlaceCaller.Script, Map, new(5, 5), ChangeOfPlaceFlags.None, 0, false, false);
+        host.Arrive(request, new SessionMapId(Map), new SessionMoveList([], [Entity(1), Entity(2)]));
+        CollectionAssert.AreEqual(new[] { Entity(1), Entity(2) }, host.Travelled.ToArray());
+    }
+
     // ARC-SCRIPT-4281: a follower the host does not run here is named by the refusal (the other refusals of the mover stay).
     [TestMethod]
     public void A_scripts_teleport_is_refused_when_a_follower_of_the_mover_is_not_run_by_the_host()
