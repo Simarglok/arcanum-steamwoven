@@ -431,6 +431,13 @@ class PicFixesTest(unittest.TestCase):
         r, g, b, _ = out.pixel(10, 10)
         self.assertLess(max(r, g, b) - min(r, g, b), 16, "the metal ends neutral like the original's")
 
+    def test_patch_tone_moves_the_patch_mean_and_leaves_the_far_corner(self):
+        def flat(v):
+            return pngio.Image(20, 20, bytearray(b"".join(bytes(v + (255,)) for _ in range(400))))
+        out = sk.patch_tone(flat((110, 90, 60)), flat((90, 75, 55)), (5, 5, 15, 15), feather=2.0)
+        self.assertEqual(out.pixel(10, 10)[:3], (90, 75, 55))
+        self.assertEqual(out.pixel(0, 0)[:3], (110, 90, 60))
+
     def test_the_shifts_are_small_and_named_for_the_pictures(self):
         names = {b.name for b in sk.PICS}
         for key, (dx, dy) in sk.PIC_SHIFT.items():

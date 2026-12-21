@@ -134,11 +134,13 @@ PICS = tuple(Small(b.name, b.art, b.folder, "pic", b.units, b.master, frames=b.f
 PIC_ITEM_SPLIT = ("totalattack", "totaldefens")   # an art whose glow is one colour: the tone is fitted to the object and to the glow separately (a red glow must not tint the metal)
 # the Codex picture's item, moved to the original's place (units; the shift that aligns the picture's edges with the original's, measured by `pic_centre.py` on the master and refined until its residual is within 0.05 units)
 PIC_SHIFT: dict = {
-    "hexedmeleeicon": (0.20, 0.14), "hexedbowicon": (0.17, 0.26), "hexedshieldicon": (-0.10, 0.10), "hexedclothesicon": (-0.09, 1.37),
+    "hexedmeleeicon": (0.20, 0.14), "hexedbowicon": (0.17, 0.26), "hexedshieldicon": (0.06, 0.50), "hexedclothesicon": (-0.09, 1.37),
     "hexedmedalionicon": (0.19, 0.19), "hexedringicon": (0.74, 0.27), "hexedrobesicon": (0.06, 0.17),
     "trap_button": (-0.07, 0.06), ("trap_button", "pressed"): (-0.13, 0.97),   # the original's pressed frame sits one unit lower
     "totalattack": (0.33, 1.16), "totaldefens": (0.03, 0.07), ("totaldefens", "idle"): (-0.01, 0.02),
 }
+# the item patch of an icon whose item colour is judged by the patch's mean colour: (x0, y0, x1, y1) in units; the colour inside moves to the original's patch mean (gain per channel, the edge feathered)
+PIC_PATCH = {"hexedclothesicon": (14, 8, 50, 58), "hexedshieldicon": (14, 8, 50, 58)}
 PIC_CELLS = {"totalattack": {"idle": 0, "pressed": 1, "hover": 1}, "totaldefens": {"idle": 0, "pressed": 1, "hover": 1}}   # state -> cell of the sheet (a lit look serves hover and pressed)
 
 
@@ -1292,6 +1294,40 @@ def tone_match_split(image: Image, original: Image) -> Image:
     return out
 
 
+def patch_mean(image: Image, box: tuple, units: tuple) -> list[float]:
+    x0, y0, x1, y1 = (int(round(box[0] * image.w / units[0])), int(round(box[1] * image.h / units[1])), int(round(box[2] * image.w / units[0])), int(round(box[3] * image.h / units[1])))
+    sums = [0.0, 0.0, 0.0]
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            o = (y * image.w + x) * 4
+            for c in range(3):
+                sums[c] += image.data[o + c]
+    n = max(1, (x1 - x0) * (y1 - y0))
+    return [v / n for v in sums]
+
+
+def patch_tone(image: Image, original: Image, box: tuple, feather: float = 3.0) -> Image:
+    """The mean colour of the item patch moves to the original's by a gain per channel (texture, collar and lapels stay), weighted 1 inside the box and fading to 0 over `feather` units outside."""
+    units = (original.w, original.h)
+    target = patch_mean(original, box, units)
+    now = patch_mean(image, box, units)
+    gain = [target[c] / max(1e-6, now[c]) for c in range(3)]
+    out = Image(image.w, image.h, bytearray(image.data))
+    sx, sy = image.w / units[0], image.h / units[1]
+    for y in range(image.h):
+        uy = (y + 0.5) / sy
+        dy = max(box[1] - uy, uy - box[3], 0.0)
+        for x in range(image.w):
+            ux = (x + 0.5) / sx
+            d = max(max(box[0] - ux, ux - box[2], 0.0), dy)
+            w = 1.0 if d <= 0 else max(0.0, 1.0 - d / feather)
+            if w > 0:
+                o = (y * image.w + x) * 4
+                for c in range(3):
+                    out.data[o + c] = min(255, int(round(out.data[o + c] * (1 + w * (gain[c] - 1)))))
+    return out
+
+
 def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[str, Image], dict[str, Path]]:
     """`plate.<name>[_hover|_pressed]` of every picture button: a cell of its Codex sheet at the master size; a cut-out art (the original's frame has transparent cells) takes the alpha of the original's own cell mask, smoothed. The empty `glyph.<name>`."""
     parts: dict[str, Image] = {}
@@ -1320,6 +1356,8 @@ def pic_parts(sheets: Path, frames: Path, buttons: list[Small]) -> tuple[dict[st
             image = tone_match_split(image, original) if b.name in PIC_ITEM_SPLIT else tone_match(image, original)
             if b.name == "trap_button":
                 image = bevel_fit(image, original)
+            if b.name in PIC_PATCH:
+                image = patch_tone(image, original, PIC_PATCH[b.name])
             parts[ident] = image
             sources[ident] = path
         parts[f"glyph.{b.name}"] = Image.blank(*b.master)
