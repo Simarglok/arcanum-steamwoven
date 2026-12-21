@@ -227,7 +227,7 @@ public sealed partial class GoalRunTable
         FirstRunOf(owner) is { } first && GoalDescriptors.IsSameActivity(goal, first.Bottom.Goal) ? first : null;
 
     /// <summary>
-    /// "An equal goal is queued" (0x44E710, the duplicate test of the attack, throw, follow and spread-out starters): the first of the owner's runs, in slot order,
+    /// "An equal goal is queued" (0x44E710, the duplicate test of the attack, throw and follow starters in the table and of the spread-out starter in the executor): the first of the owner's runs, in slot order,
     /// whose bottom goal is the frame's goal or one of its aliases and whose object parameters are the same. The original compares the five object parameters; the
     /// typed frame holds the target and the item (the owner is the run's own). The starters ask through the forwarder 0x44E6F0, which calls this function with no
     /// out-handle and so only learns whether such a run exists; this method serves both forms (it returns the run).

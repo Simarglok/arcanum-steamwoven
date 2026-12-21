@@ -289,7 +289,8 @@ public sealed class AreaAiHostInterruptTests
         foreach (var goal in new[] { GoalType.MoveToTile, GoalType.RunToTile, GoalType.Follow, GoalType.Attack, GoalType.ThrowItem, GoalType.SpreadOut })
             CollectionAssert.AreEqual(new[] { 3 }, AreaAiHost.StarterPlan(goal).LevelsFor(GoalDescriptors.Of(goal)!).ToArray(), $"goal {goal}: level 3 (GS13)");
         Assert.IsTrue(AreaAiHost.StarterPlan(GoalType.Attack).RefusesDuplicate && AreaAiHost.StarterPlan(GoalType.Follow).RefusesDuplicate
-            && AreaAiHost.StarterPlan(GoalType.ThrowItem).RefusesDuplicate && AreaAiHost.StarterPlan(GoalType.SpreadOut).RefusesDuplicate, "attack, follow, throw and spread out refuse a duplicate");
+            && AreaAiHost.StarterPlan(GoalType.ThrowItem).RefusesDuplicate, "attack, follow and throw refuse a duplicate");
+        Assert.IsFalse(AreaAiHost.StarterPlan(GoalType.SpreadOut).RefusesDuplicate, "the spread-out starter tests an equal run itself (ARC-SCRIPT-1423)");
         Assert.IsFalse(AreaAiHost.StarterPlan(GoalType.MoveToTile).RefusesDuplicate);
         foreach (var goal in new[] { GoalType.CastSpell, GoalType.CastSpellWithAnimation, GoalType.Flee, GoalType.UseSkill, GoalType.UseItem, GoalType.PickupItem })
             CollectionAssert.AreEqual(new[] { GoalDescriptors.Of(goal)!.Priority }, AreaAiHost.StarterPlan(goal).LevelsFor(GoalDescriptors.Of(goal)!).ToArray(), $"goal {goal}: its own priority (GS12)");
