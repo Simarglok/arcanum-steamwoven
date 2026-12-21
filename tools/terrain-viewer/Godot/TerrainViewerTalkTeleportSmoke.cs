@@ -1,6 +1,7 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
+using GamepadLab.Core;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
