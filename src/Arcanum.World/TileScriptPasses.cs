@@ -42,7 +42,7 @@ public interface ITileScriptLive
     /// <summary>Whether an NPC runs no tile script now: a carried companion (<paramref name="carried"/>, its death is the session's) that is dead, or an NPC the AI host has lost or that is dead.</summary>
     bool NpcGoneOrDead(string npc, bool carried);
 
-    /// <summary>ARC-INPUT-2563: whether an NPC whose body was moved (the Alt pull, 0x4445A0) is gone; a dead body still runs the tile script (0x444270 tests the object type only).</summary>
+    /// <summary>ARC-INPUT-2563: whether an NPC whose body was moved (the Alt pull) is gone; a dead body still runs the tile script (the original tests the object type only).</summary>
     bool NpcGone(string npc, bool carried) => NpcGoneOrDead(npc, carried);
 }
 

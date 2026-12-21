@@ -337,6 +337,10 @@ public sealed class AreaGameBarTexts
         table.Find(number) is { } message && MesText.Decode(message, AreaHoverIndex.TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { Length: > 0 and <= MaxText } text }
             ? text : null;
 
+    /// <summary>ARC-INPUT-2563: the line the callback 0x557730 prints for the far Alt pull (entry 3000 + 0 of intgame.mes; the original prints nothing when the file lacks it, here the project's words stand in).</summary>
+    [OriginalFunction(0x557730, OriginalFunctionScope.Partial)]
+    public string FarPullLine() => Text(FarPullMessage);
+
     public string Text(int message) => _game.GetValueOrDefault(message) ?? ProjectText.GetValueOrDefault(message, $"[{message}]");
 
     /// <summary>ARC-UI-035: a skill-bar button's name (<c>skill_ui.mes</c> 100 + button, 0x57A700), else the project's.</summary>
