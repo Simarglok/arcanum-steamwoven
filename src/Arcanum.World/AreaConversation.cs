@@ -840,7 +840,7 @@ public sealed class AreaConversationHost
 
     /// <summary>ARC-WORLD-058: the module's greeting texts, read through the script content's stack at the first conversation
     /// of this host (a <see cref="Rebind"/> keeps them); null before.</summary>
-    public AreaGreetingTexts? GreetingTexts => _greetingTexts;
+    public AreaGreetingTexts? GreetingTexts { get => _greetingTexts; internal set => _greetingTexts = value; }
 
     private AreaGreetingTexts? _greetingTexts;
 
