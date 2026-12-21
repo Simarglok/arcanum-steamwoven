@@ -179,16 +179,19 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             world.Frames(20);
             var kinds = new SortedDictionary<string, int>(StringComparer.Ordinal);
             var paid = 0;
+            var freed = false;
             // Run numbers are reused once a run is freed, so the run's events end with its first Freed.
             foreach (var e in caster.Log.Skip(logAt).Where(e => e.Run == id))
             {
                 kinds[e.Kind.ToString()] = kinds.GetValueOrDefault(e.Kind.ToString()) + 1;
                 if (e.Kind == SpellCastEventKind.FatiguePaid) paid += e.Value;
-                if (e.Kind == SpellCastEventKind.Freed) break;
+                if (e.Kind == SpellCastEventKind.Freed) { freed = true; break; }
             }
             // The hero's maintained run sits on its maintain bar; an NPC's holds one of the maintenance slots its intelligence gives (0x450B40).
-            var held = parent == SessionSpellCaster.Hero ? session.QueryMaintainBar().SlotOf(id) is not null : session.QuerySpellRuns()[id] is not null && caster.AiFreeMaintainSlots(parent) < freeSlotsBefore;
-            return new(true, null, frames, stuck, kinds, paid, session.QuerySpellRuns()[id] is not null, held);
+            // ARC-MAGIC-2656: a run number is reused once its run is freed, so the run is alive only when no Freed event named it and the slot still holds this caster's run of this spell (a later run with the same number is no survivor).
+            var alive = !freed && session.QuerySpellRuns()[id] is { } still && still.Spell == spell && still.Parent?.Id == parent;
+            var held = alive && (parent == SessionSpellCaster.Hero ? session.QueryMaintainBar().SlotOf(id) is not null : caster.AiFreeMaintainSlots(parent) < freeSlotsBefore);
+            return new(true, null, frames, stuck, kinds, paid, alive, held);
         }
         string? heroCastWhy = null;
         // The kinds a difference of caster or target explains by themselves (the payment, the messages for the local player, the hero-only effect and identify events, experience) are set aside; damage and heal are compared by presence.
@@ -203,7 +206,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         var willpower = session.AddHeroEffect(session.Version, new(399, [new EffectChange(EffectAttributeKind.Stat, (int)CharacterStat.Willpower, EffectChangeOperator.Add, 30)]), EffectCause.Item);
         Require(willpower.Failure == GameSessionFailure.None, "the willpower effect is added for the hero's casts");
         var maintainedSelf = new HashSet<int> { 10, 15, 20, 25, 30, 40, 45 };
-        int ran = 0, differs = 0, notRun = 0, refused = 0, notComparable = 0, foeLegs = 0, ledLegs = 0;
+        int ran = 0, differs = 0, notRun = 0, refused = 0, notComparable = 0, resistedApart = 0, payFailedApart = 0, reaimApart = 0, foeLegs = 0, ledLegs = 0;
         var differing = new List<int>();
         var unexplained = new List<int>();
         foreach (var (spell, kind, lists) in pairs)
@@ -303,6 +306,12 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 if (reason is null) unexplained.Add(spell);
             }
             else if (npcAtHero.Started && heroCast.Started && npcComponents && !heroComponents) { apart = "HERO-NOT-COMPARABLE (its run was freed at the release's re-check with nothing done)"; notComparable++; }
+            // ARC-MAGIC-2656 (ledger AP8): the NPC's cast at the hero meets the hero's magic resistance, the hero's cast at itself does not (0x4537B0 rolls only for a PC target other than the caster: RS2, RS3, PT10; FT6 for the fate use), so a resisted NPC run is the original's rule and its early end and what the
+            // resisted target is spared (the run's later eye candy, the effect) are not differences of the cast.
+            else if (npcAtHero.Started && heroCast.Started && npcAtHero.Kinds.GetValueOrDefault("Resisted") > 0 && heroCast.Kinds.GetValueOrDefault("Resisted") == 0) { apart = "RESISTED-BY-THE-HERO (a PC target other than the caster rolls its resistance, the hero's own cast at itself does not)"; resistedApart++; }
+            // ARC-MAGIC-2656 (ledger AP9): an NPC pays its cast (the hero's script cast pays none, AP2) and a payment that leaves an untimed spell's caster below 0 fatigue fails after the money is taken (0x450420, PC7, PC12): BEGIN is refused, the run ends by event with no component and no message
+            // (Familiar 74, cost 60, against the strongest NPC's fatigue). The NPC's run did nothing at all but pay, which no hero-side difference explains.
+            else if (spell == 74 && npcAtHero.Started && heroCast.Started && !npcComponents && heroComponents && npcAtHero.Paid > 0) { apart = "NPC-PAYMENT-FAILED (0x450420: the NPC's fatigue cannot carry the cost, BEGIN refused after the payment)"; payFailedApart++; }
             else if (npcAtHero.Started != heroCast.Started) differences.Add($"started npc={npcAtHero.Started} hero={heroCast.Started}");
             else if (npcAtHero.Started)
             {
@@ -311,6 +320,8 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                     var a = npcAtHero.Kinds.GetValueOrDefault(name); var b = heroCast.Kinds.GetValueOrDefault(name);
                     if (byPresence.Contains(name) ? (a > 0) != (b > 0) : a != b) differences.Add($"{name} npc={a} hero={b}");
                 }
+                // ARC-MAGIC-2656 (ledger AP10): Call Fog (26) lists its eye candy on the summoned and an entry whose Summon is refused re-aims to the previous entry's creature (0x452830, 0x453D40, SUM1); an NPC parent tests the hero's object against the BEGIN tile mask (0x4564E0, IV6) and gets another tile list than the hero's own, so the entries that carry a creature differ by one (16 = 2 x 8 against 18 = 2 x 9) while the Summoned counts agree.
+                if (spell == 26 && differences.Count == 1 && differences[0] == $"EyeCandyAdded npc={heroCast.Kinds.GetValueOrDefault("EyeCandyAdded") - 2} hero={heroCast.Kinds.GetValueOrDefault("EyeCandyAdded")}" && npcAtHero.Kinds.GetValueOrDefault("Summoned") == heroCast.Kinds.GetValueOrDefault("Summoned")) { differences.Clear(); apart = "SUMMON-REAIM (the NPC's tile list differs from the hero's, one entry fewer carries a creature)"; reaimApart++; }
                 if (npcAtHero.Alive != heroCast.Alive || npcAtHero.Maintained != heroCast.Maintained) differences.Add($"after the cast alive npc={npcAtHero.Alive} hero={heroCast.Alive}, maintained npc={npcAtHero.Maintained} hero={heroCast.Maintained}");
             }
             // ARC-MAGIC-2675 (ledger AP6): a Summon pair's hero cast is comparable: it casts at an empty tile and meets the spell's willpower minimum, so its run is not freed at the re-check or the BEGIN stage with nothing done.
@@ -318,7 +329,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             ran++;
             if (differences.Count > 0) { differs++; differing.Add(spell); }
             Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} npc: {Show(npc)}" + (ReferenceEquals(npc, npcAtHero) ? "" : " | npc at the hero: " + Show(npcAtHero))
-                + " | hero: " + Show(heroCast) + (apart is not null ? " | " + apart : "") + extra + (differences.Count > 0 ? " | DIFF " + string.Join("; ", differences) : ""));
+                + " | hero: " + Show(heroCast) + (apart is not null ? " | " + apart : "") + extra + (differences.Count > 0 ? " | npc trace: " + host.TraceOf(entity)?.Cast + " | DIFF " + string.Join("; ", differences) : ""));
             Require(!npcAtHero.Stuck, $"the NPC's cast of spell {spell} at the hero never settled: {Show(npcAtHero)}");
             Require(!npc.Stuck, $"the NPC's cast of spell {spell} never settled: {Show(npc)}");
             Require(!heroCast.Stuck, $"the hero's cast of spell {spell} never settled: {Show(heroCast)}");
@@ -330,6 +341,8 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         var leftOver = session.QuerySpellRuns().Runs.Where(r => !baseline.Contains(r.Id)).Select(r => r.Id).ToArray();
         Require(leftOver.Length == 0, $"no run is left after the pass: {string.Join(",", leftOver)}");
         Require(ran > 0, "at least one pair ran");
+        // ARC-MAGIC-2656 (ledger AP6-AP10): every difference between the NPC's cast and the hero's is classified, so none is left.
+        Require(differing.Count == 0, $"every NPC-against-hero difference is classified (ledger AP6-AP10); left: {string.Join(',', differing)}");
         Require(unexplained.Count == 0, $"every NPC refusal by the BEGIN-area test is explained by an area bit the original tests too (ARC-MAGIC-2655); not explained: {string.Join(",", unexplained)}");
         // ARC-DEV-4421 (#4736): the casting goals that played their cast eye candy popped after it, the release within two 50 ms frames of its action frame.
         Require(world.HeroCastGoalEnds.Count > 0, "a hero casting goal played its cast eye candy to the end");
@@ -339,7 +352,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         // ARC-WORLD-105: the NPC's and the hero's missiles left the casters' tiles and none is left in flight.
         Assert.IsTrue(world.MissileLaunches.Count > 0, "a missile flew");
         Assert.AreEqual(0, world.MissilesInFlight, "no missile is left in flight");
-        Console.WriteLine($"ai-cast-pass caster={entity[^6..]} pairs={pairs.Count} ran={ran} notRun={notRun} refused={refused} foeLegs={foeLegs} ledLegs={ledLegs} notComparable={notComparable} differs={differs} spells={string.Join(",", differing.Distinct())} missiles={world.MissileLaunches.Count}");
+        Console.WriteLine($"ai-cast-pass caster={entity[^6..]} pairs={pairs.Count} ran={ran} notRun={notRun} refused={refused} foeLegs={foeLegs} ledLegs={ledLegs} notComparable={notComparable} resistedApart={resistedApart} payFailedApart={payFailedApart} reaimApart={reaimApart} differs={differs} spells={string.Join(",", differing.Distinct())} missiles={world.MissileLaunches.Count}");
     }
 
     // ARC-MAGIC-2655: the invocation check (0x4564E0) tests a non-PC parent's target against the spell's BEGIN mask (IV6); the refusal note names the mask and the bits whose removal alone lets the target pass. The reasons below are rules of
