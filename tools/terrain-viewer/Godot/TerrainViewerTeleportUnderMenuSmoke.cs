@@ -129,8 +129,8 @@ public partial class ViewerToolsApp
             await RequireQueuedTeleportAppliesAsync(require);
             results.Add("overwrite saves before the waiting teleport");
 
-            // ARC-SCRIPT-3642: the screens put aside for a map load stay while the transfer's load runs, though its handoff is taken (a destination that fails to publish takes it and
-            // the fallback gives it back after the await), come back over the origin map at the fallback's publication, and end only once no load runs and no handoff is held.
+            // ARC-SCRIPT-3642: the viewer wiring only (the flag is set by hand, no publish fails here): the screens put aside stay while a transfer load runs with an empty
+            // handoff, come back at a publication of the same session, and end once no load runs and no handoff is held. A real failed destination is not driven (#5232 holds the open part).
             OpenMainMenu(texts, AreaMenuWindow.InPlay);
             await OpenSaveWindowFromMenuAsync(require);
             var (hadMenu, hadList) = (MainMenuOpen, SaveListOpen);

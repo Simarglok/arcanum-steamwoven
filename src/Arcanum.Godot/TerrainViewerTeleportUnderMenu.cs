@@ -118,7 +118,7 @@ public partial class TerrainViewerApp
         if (listShown) _saveListPanel!.Visible = false;
         try
         {
-            // ARC-SCRIPT-3642: ForceDraw emits FramePostDraw inside this input handler. Nothing is resumed that matters: the save window is open, so no OpenSaveListAfterDraw waits (it waits only before the
+            // ARC-SCRIPT-3642 (gameplay): ForceDraw emits FramePostDraw inside this input handler. Nothing is resumed that matters: the save window is open, so no OpenSaveListAfterDraw waits (it waits only before the
             // window opens), and the other listeners are the one-shot perf mark and the game bar's synchronous down-feedback recorder, which only note a draw that did happen. No await resumes here.
             RenderingServer.ForceDraw(false);
             _saveListThumbnail = CaptureSaveThumbnail() is { } png ? new(png) : null;
