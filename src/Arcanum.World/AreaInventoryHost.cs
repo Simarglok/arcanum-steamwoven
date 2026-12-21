@@ -533,6 +533,8 @@ public sealed class AreaInventoryHost
 
     /// <summary>ARC-UI-2159: the weight test of an item put on a wear slot of an NPC (a merchant's doll in a barter window, 0x466510 of the wear 0x466640), or null when the host cannot say (the sale then takes the diagnostic check).</summary>
     public Func<string, SessionInsertCheck?>? NpcSlotInsertCheck { get; set; }
+    /// <summary>ARC-UI-2571: the NPC's insert check for an item that goes onto a grid location of it (the weight test and the grid room test of 0x466510), or null when the host cannot describe it (the diagnostic check then).</summary>
+    public Func<string, SessionInsertCheck?>? NpcGridInsertCheck { get; set; }
 
     /// <summary>The dialog's negative IN through the session (<see cref="SessionDialogInventoryPort"/>) with this insert check.</summary>
     public SessionDialogInventoryPort DialogPort(GameSessionOwner session, Func<DialogParticipantId, string?> entityOf) =>
