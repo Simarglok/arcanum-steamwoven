@@ -17,6 +17,12 @@ public partial class TerrainViewerApp
     {
         /// <summary>ARC-UI-086: the question is the lift of an ammunition stack onto the game cursor (the map drop, QW1): the count accepted is the units to throw.</summary>
         public bool ToCursor { get; init; }
+
+        /// <summary>ARC-UI-3343: the question is a barter's (QW1: both directions ask): true the hero sells the stack to the merchant, false it buys it; null for every other question.</summary>
+        public bool? BarterSell { get; init; }
+
+        /// <summary>ARC-UI-3343: the ammunition type of a barter's stack (the pane's icon), null for the other questions.</summary>
+        public int? AmmoType { get; init; }
     }
 
     /// <summary>The label the quantity log lines give a move's source.</summary>
@@ -98,6 +104,7 @@ public partial class TerrainViewerApp
     {
         if (_quantityMove is not { } move) return;
         CloseTargetMode(InterfaceMode.QuantityPicker);
+        if (move.BarterSell is { } sell) { FinishBarterQuantity(move, sell, count); return; }
         if (!InventoryOpen || !InventoryActive) return;
         MoveQuantity(move, count);
     }
@@ -106,6 +113,7 @@ public partial class TerrainViewerApp
     {
         if (_quantityMove is not { } move) return;
         CloseTargetMode(InterfaceMode.QuantityPicker);
+        if (move.BarterSell is not null) { CancelBarterQuantity(move); return; }
         if (!InventoryOpen || !InventoryActive) return;
         _inventoryStatus = $"nothing moved: {move.Name} stays";
         GD.Print($"ARC-UI-029 quantity-cancel item={move.Item}");
@@ -169,13 +177,19 @@ public partial class TerrainViewerApp
     {
         if (!key.Pressed) return;
         var routed = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
+        var host = AskingQuantityHost;
+        if (host is null) return;
         var digit = KeypadDigit(key.Keycode) ?? KeypadDigit(key.PhysicalKeycode);
-        if (digit is { } value) _inventoryPanel!.PressQuantity(QuantityAction.Digit, value);
-        else if (routed is Key.Backspace or Key.Delete) _inventoryPanel!.PressQuantity(QuantityAction.Erase);
+        if (digit is { } value) host.PressQuantity(QuantityAction.Digit, value);
+        else if (routed is Key.Backspace or Key.Delete) host.PressQuantity(QuantityAction.Erase);
         else if (key.Echo) return;
-        else if (routed is Key.Enter or Key.KpEnter) _inventoryPanel!.AcceptQuantity();
-        else if (routed == Key.I && !CharacterKeySilenced(key, routed)) _inventoryPanel!.CancelQuantity();
+        else if (routed is Key.Enter or Key.KpEnter) host.AcceptQuantity();
+        else if (routed == Key.I && !CharacterKeySilenced(key, routed)) host.CancelQuantity();
     }
+
+    /// <summary>ARC-UI-3343: the window that holds the quantity question now (the inventory's or the barter's), null when none asks.</summary>
+    private protected IAreaQuantityHost? AskingQuantityHost =>
+        _barterPanel is { Asking: true } barter ? barter : _inventoryPanel is { Asking: true } inventory ? inventory : null;
 
     private static int? KeypadDigit(Key key) => key is >= Key.Kp0 and <= Key.Kp9 ? (int)(key - Key.Kp0) : null;
 }

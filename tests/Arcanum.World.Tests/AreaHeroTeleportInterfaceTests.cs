@@ -10,7 +10,7 @@ public sealed class AreaHeroTeleportInterfaceTests
     private static readonly HeroTeleportSurface[] Windows =
     [
         HeroTeleportSurface.Inventory, HeroTeleportSurface.Loot, HeroTeleportSurface.Barter, HeroTeleportSurface.ItemService, HeroTeleportSurface.Dialog, HeroTeleportSurface.TargetMode,
-        HeroTeleportSurface.WorldMap, HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep, HeroTeleportSurface.Fate,
+        HeroTeleportSurface.WorldMap, HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep,
     ];
 
     [TestMethod]
@@ -25,6 +25,9 @@ public sealed class AreaHeroTeleportInterfaceTests
     public void OtherMapEveryWindowClosesAndMenusAreCarried()
     {
         foreach (var w in Windows) Assert.AreEqual(HeroTeleportFate.Closes, AreaHeroTeleportInterface.Fate(w, sameMap: false), w.ToString());
+        // ARC-UI-5101 (FW5): the Fate Point window is no window of the teleport's order; it stays on any map.
+        Assert.AreEqual(HeroTeleportFate.Stays, AreaHeroTeleportInterface.Fate(HeroTeleportSurface.Fate, sameMap: false));
+        Assert.IsFalse(AreaHeroTeleportInterface.ClosingOrder(sameMap: false).Contains(HeroTeleportSurface.Fate));
         Assert.AreEqual(HeroTeleportFate.StaysCarriedAcrossLoad, AreaHeroTeleportInterface.Fate(HeroTeleportSurface.MainMenu, sameMap: false));
         Assert.AreEqual(HeroTeleportFate.StaysCarriedAcrossLoad, AreaHeroTeleportInterface.Fate(HeroTeleportSurface.SaveList, sameMap: false));
     }
@@ -36,7 +39,7 @@ public sealed class AreaHeroTeleportInterfaceTests
         CollectionAssert.AreEqual(new[]
         {
             HeroTeleportSurface.Inventory, HeroTeleportSurface.Barter, HeroTeleportSurface.ItemService, HeroTeleportSurface.Dialog, HeroTeleportSurface.TargetMode, HeroTeleportSurface.WorldMap,
-            HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep, HeroTeleportSurface.Fate,
+            HeroTeleportSurface.Sheet, HeroTeleportSurface.Logbook, HeroTeleportSurface.Schematics, HeroTeleportSurface.Reading, HeroTeleportSurface.Sleep,
         }, order.ToArray());
         // The loot window closes through the inventory step; every window kind is closed by the order (the loot one by its family).
         foreach (var w in Windows.Where(w => w != HeroTeleportSurface.Loot)) CollectionAssert.Contains(order.ToArray(), w);
