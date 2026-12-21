@@ -1902,7 +1902,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     }
 
     // The interrupt plan of the starter that builds a run with this bottom goal (GS12, GS13): level 3 for the walks, runs, follow, attack, throw and spread out (with the
-    // duplicate refusal for the last four); every other start interrupts at its goal's own priority (the cast, skill, item, pickup and flee goals are 3).
+    // duplicate refusal for the follow, attack and throw starters; spread out tests an equal run in its executor starter); every other start interrupts at its goal's own priority (the cast, skill, item, pickup and flee goals are 3).
     internal static GoalStartPlan StarterPlan(GoalType goal) => goal switch
     {
         GoalType.MoveToTile => GoalStarters.Walk,
@@ -4393,13 +4393,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <summary>
     /// ARC-SCRIPT-1135 (CF4): the dialog <c>so</c> action's goal start (0x436960 right after the flag, ledger OL8/CF4): the spread-out goal (69) on the follower <paramref name="npc"/> toward the hero, through the
-    /// executor's starter (gate with cost 0) and the table's own start (level 3, a duplicate refused). The answer of the starter is never seen by the action. False: not a follower this host runs, one the hero
+    /// executor's starter (gate with cost 0) and the table's own start (level 3; the equal-run test is the starter's, ARC-SCRIPT-1423). The answer of the starter is never seen by the action. False: not a follower this host runs, one the hero
     /// does not lead (no leader: the original's null-leader case is not followed), or a start the gate or the table refused (the text is in the NPC's trace).
     /// </summary>
     public bool StartSpreadOut(string npc)
     {
         ArgumentNullException.ThrowIfNull(npc);
-        if (!_followers.ContainsKey(npc) || !_session.QueryCompanion(npc).LedByPc) return false;
+        // ARC-SCRIPT-1423: a map NPC the hero led after the host was built (join then spread out in one talk) is still in the host's own NPCs until the next regroup; it is led now, so it gets the goal.
+        if (!(_followers.ContainsKey(npc) || _npcs.ContainsKey(npc)) || !_session.QueryCompanion(npc).LedByPc) return false;
         return Started(npc, RunOf(npc), AiExecutorRules.StartSpreadOut(this, npc, Pc));
     }
 

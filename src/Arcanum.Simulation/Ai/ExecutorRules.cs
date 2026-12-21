@@ -85,6 +85,9 @@ public static partial class AiExecutorRules
     /// <summary>The spread-out goal moves away from a leader closer than this (<see cref="SpreadOutAwayNoFlag"/> without the NPC flag).</summary>
     public const int SpreadOutAway = 3;
 
+    /// <summary>ARC-SCRIPT-1423 (0x436960): an equal spread-out run whose top goal is 8 or 61 is restarted when the leader is this many tiles away or farther (Chebyshev, 0x4B96F0).</summary>
+    public const int EqualRunRestartRange = 8;
+
     public const int SpreadOutAwayNoFlag = 1;
 
     // ---- pure tests ----
@@ -330,7 +333,10 @@ public static partial class AiExecutorRules
     }
 
     /// <summary>The spread-out goal's starter (0x436960) of <paramref name="npc"/> toward <paramref name="leader"/>: the start gate with
-    /// cost 0 and goal 69, without the flight's flag. The order that sets the NPC flag "spread out" and calls it is slice I9's.</summary>
+    /// cost 0, the equal-goal test, and goal 69 without the flight's flag. The order that sets the NPC flag "spread out" and calls it is slice I9's.
+    /// ARC-SCRIPT-1423 (ledger VB1-4): an equal run (bottom goal 69 or an alias, 56 or 8, toward the same leader, any of the NPC's runs) is kept and nothing starts when its current top goal
+    /// is 56 or is not 8/61, and when it is 8/61 while the leader is under <see cref="EqualRunRestartRange"/> tiles away; with the leader that far or farther the starter goes on as with no
+    /// equal run (the level-3 interrupt ends the old run, the new one starts). The original reads field 0x118 there and discards it.</summary>
     [OriginalFunction(0x436960, OriginalFunctionScope.Partial)]
     public static AiPerformResult StartSpreadOut(IAiPerformWorld world, string npc, string leader)
     {
@@ -338,7 +344,15 @@ public static partial class AiExecutorRules
         ArgumentNullException.ThrowIfNull(npc);
         ArgumentNullException.ThrowIfNull(leader);
         if (!StartGate(world, npc, 0)) return new(AiPerformKind.Follow, null, AiStartRefusal.Gate);
-        return new(AiPerformKind.Follow, new GoalRun(npc, default, new GoalFrame(GoalType.SpreadOut, leader))) { Started = true };
+        var frame = new GoalFrame(GoalType.SpreadOut, leader);
+        if (QueuedRuns(world, npc, null).FirstOrDefault(r => GoalDescriptors.IsSameActivity(frame.Goal, r.Bottom.Goal)
+                && string.Equals(r.Bottom.Target, frame.Target, StringComparison.Ordinal) && string.Equals(r.Bottom.Item, frame.Item, StringComparison.Ordinal)) is { } equal)
+        {
+            var restart = equal.Top.Goal is GoalType.MoveNear or GoalType.MeleeApproach
+                && world.Tile(npc) is { } at && world.Tile(leader) is { } there && Distance(at, there) >= EqualRunRestartRange;
+            if (!restart) return new(AiPerformKind.Follow, null, AiStartRefusal.AlreadyQueued);
+        }
+        return new(AiPerformKind.Follow, new GoalRun(npc, default, frame)) { Started = true };
     }
 
     // ARC-DEV-136 (MIG13 S5b, GT3): the runs the starters' duplicate and alias tests read. The original's equal-goal test (0x44E710) walks every run of the object; a world that keeps no shared
