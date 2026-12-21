@@ -925,6 +925,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     /// its reaction toward the hero to 41 when it is lower, one now Completed adds 10 (the dialog's QU rule). Any other giver (an item, a tile, an NPC with no AI host here) is left as it is, as the original's type test does.</summary>
     internal bool QuestGiverReaction(ScrObjectRef giver, SessionQuestState now)
     {
+        // A refused reaction write is not a refusal of the run (the quest is already stored; the dialog path reports it as indeterminate): the AI host's answer is the trace only.
         if (_world?.ScriptReaction is not { } react || !StandsHere(giver)) return true;
         if (now == SessionQuestState.Accepted)
         {

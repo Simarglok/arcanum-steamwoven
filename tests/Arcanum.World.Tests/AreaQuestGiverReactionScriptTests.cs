@@ -19,12 +19,9 @@ public sealed class AreaQuestGiverReactionScriptTests
 
     private readonly record struct Clause(int Type, params (byte Kind, int Value)[] Operands);
     private static (byte, int) N(int value) => (Number, value);
-    private static (byte, int) G(int index) => (Global, index);
     private static (Clause, Clause, Clause) Do(Clause action) => (new(0), action, new(0));
     private static readonly Clause Run = new(ScrCatalogue.Action.ReturnRunDefault);
-    private static Clause Adjust(int delta) => new(ScrCatalogue.Action.AdjustReaction, (Attachee, -1), (Player, 0), N(delta));
     private static Clause Quest(int quest, int state) => new(ScrCatalogue.Action.SetPcQuestState, (Player, 0), N(quest), N(state));
-    private static Clause Read(int global) => new(ScrCatalogue.Action.GetReaction, (Attachee, -1), (Player, 0), G(global));
 
     private static byte[] Program(params (Clause Condition, Clause OnTrue, Clause OnFalse)[] lines)
     {
@@ -58,7 +55,7 @@ public sealed class AreaQuestGiverReactionScriptTests
 
     private static void With(int script, Action<GameSessionOwner, AreaUseScriptHost, Reaction, string> test, bool aiHost = true)
     {
-        var root = Directory.CreateTempSubdirectory("arc-script-4090-");
+        var root = Directory.CreateTempSubdirectory("arc-script-5099-");
         try
         {
             void Write(string relative, byte[] bytes)
@@ -69,7 +66,6 @@ public sealed class AreaQuestGiverReactionScriptTests
             }
             Write("tig.dat", AreaOwnerFixture.Dat());
             Write("modules/Syn.dat", AreaOwnerFixture.Dat());
-            // The installed shape (2866 through 1961 line 29): adjust, then read, then branch on the read.
             Write("scr/00830accept.scr", Program(Do(Quest(1005, 2)), Do(Run)));
             Write("scr/00831complete.scr", Program(Do(Quest(1005, 4)), Do(Run)));
             Write("scr/00832both.scr", Program(Do(Quest(1006, 2)), Do(Quest(1006, 4)), Do(Run)));
