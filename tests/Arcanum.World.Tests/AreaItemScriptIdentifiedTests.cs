@@ -207,6 +207,8 @@ public sealed class AreaItemScriptIdentifiedTests
                 var used = flagged ? row with { EffectiveFields = [.. row.EffectiveFields.Select(f => f.Slot == ItemFlagsRowSlot ? f with { Presence = AreaPresence.Value, Number = (f.Number ?? 0) | 1 } : f)] } : row;
                 var map = new AreaInventoryMap(snapshot.RuntimeMap, new([], [new SessionSeedItem(entity, facts, new CellCoord(10, 20))]), new Dictionary<string, AreaObjectRecord> { [entity] = used });
                 using var session = ConversationSessionFixture.CreateWithHero(snapshot.RuntimeMap);
+                // ARC-SCRIPT-3787 (DF5): item 6050's installed wield-off and its effect stay only in the Original rules; the Steamwoven rules are pinned in AreaItemScriptHandUpOrderRealDataTests.
+                session.SelectRules(RuleMode.Original);
                 var inventory = new AreaInventoryHost([map], scripts: content) { EffectRules = number => EffectRules.ReadLoaded(effects, null, number) };
                 Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
                 Assert.AreEqual(flagged || fields.Item.MagickTechComplexity < 1 || (fields.Item.Flags & 0x1) != 0, inventory.ItemScripts(session)!.IsIdentified(new(snapshot.RuntimeMap, entity)), found.ToString());
