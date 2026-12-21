@@ -232,7 +232,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// ARC-UI-3343 (ledger QW1, QW2): the cross-holder move of a barter stores the request and reads the quantity (0x462410): a stack of one unit trades at once, any other ammunition stack asks (the
+    /// ARC-UI-3343 (ledger QW1, QW2): the cross-holder move of a barter stores the request and reads the quantity: a stack of one unit trades at once, any other ammunition stack asks (the
     /// loot window's whole-stack rule does not apply to a barter, so both directions ask). Opens the quantity window (interface mode 13, bar mode 9) over the barter window and returns true; false
     /// when the line is no stack of more than one unit (the trade goes on at once) or the question could not open (nothing moves, the window says so).
     /// </summary>

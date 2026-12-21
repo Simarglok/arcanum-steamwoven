@@ -107,7 +107,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
 
     /// <summary>
     /// ARC-UI-3343 (ledger QW1–QW3, QW6): opens the quantity window over a stack of <paramref name="maximum"/> units of <paramref name="name"/>, in either direction of the barter: the held item goes back
-    /// first (0x575770), the count starts at 0, and the frame, its lines and the buttons do nothing until Accept or Cancel.
+    /// first (the put-back of the ledger), the count starts at 0, and the frame, its lines and the buttons do nothing until Accept or Cancel.
     /// </summary>
     public void AskQuantity(string name, int maximum, string? message = null, string? entity = null)
     {
