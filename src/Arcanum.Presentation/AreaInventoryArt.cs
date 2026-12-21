@@ -13,10 +13,11 @@ namespace Arcanum.Presentation;
 public sealed class AreaInventoryTexts
 {
     public const string InvenUiPath = "mes/inven_ui.mes", CritterPath = "mes/critter.mes";
-    public const int WeightLine = 9, UnitLine = 6, EncumbranceLine = 10, SpeedLine = 11, LevelNameBase = CarryRules.NameLine;
+    public const int WeightLine = 9, UnitLine = 6, EncumbranceLine = 10, SpeedLine = 11, StolenLine = 7, LevelNameBase = CarryRules.NameLine;
     private static readonly IReadOnlyDictionary<int, string> ProjectInvenUi = new Dictionary<int, string>
     {
         [WeightLine] = "Total weight", [UnitLine] = "stone", [EncumbranceLine] = "Encumbrance", [SpeedLine] = "Speed",
+        [StolenLine] = "Something was stolen from you.",
     };
     private readonly IReadOnlyDictionary<int, string> _invenUi;
     private readonly IReadOnlyDictionary<int, string> _levels;
