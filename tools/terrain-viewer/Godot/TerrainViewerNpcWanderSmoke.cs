@@ -49,21 +49,32 @@ public partial class ViewerToolsApp
             Frames(40);
             host = AreaAiHostNow()!;
             // ARC-AI-1443: the real wanderers of the window. The standpoint step starts goal 65/66 itself for an NPC row that carries WANDERS/WANDERS_IN_DARK at its standpoint; nothing is ordered here. Watch the window for 400 frames and
-            // record every table run whose bottom is goal 65 or 66 (kind, tether, radius) and where its NPC stands when the run has ended: each must be within the radius of the tether. No wanderer in the window is a count of 0, not a failure.
+            // follow every table run whose bottom is goal 65 or 66 by its handle. A run counts as ended only when that same run is gone and its NPC stands idle (a goal 65/66 run turns into goal 7, the walk, and ends there); a run
+            // that another run replaced, or whose bottom became any other goal (a fight, a follow), is dropped, not counted. Each ended run must stand within the radius of its tether. No wanderer in the window is a count of 0, not a failure.
             {
-                var seen = new Dictionary<string, (GoalType Goal, CellCoord Tether, int Range)>(); var worst = 0; var ended = 0;
+                var seen = new Dictionary<string, (object Handle, GoalType Goal, CellCoord Tether)>(); var worst = 0; var plainEnded = 0; var darkEnded = 0; var started = 0; var dropped = 0;
                 for (var frame = 0; frame < 400; frame++)
                 {
                     Frames(1);
                     foreach (var npc in host.Scene.Npcs)
                     {
                         var live = host.RunOf(npc.Entity);
-                        if (live is { Bottom.Goal: GoalType.Wander or GoalType.WanderSeekDarkness } && live.Bottom.Tile is { } t) seen[npc.Entity] = (live.Bottom.Goal, t, live.Bottom.Range);
-                        else if (seen.TryGetValue(npc.Entity, out var was) && live is null && host.Tile(npc.Entity) is { } at) { worst = Math.Max(worst, AiDistance(at, was.Tether)); ended++; seen.Remove(npc.Entity); }
+                        if (seen.TryGetValue(npc.Entity, out var was))
+                        {
+                            if (live is null)
+                            {
+                                seen.Remove(npc.Entity);
+                                if (host.Tile(npc.Entity) is not { } at) { dropped++; continue; }
+                                worst = Math.Max(worst, AiDistance(at, was.Tether));
+                                if (was.Goal == GoalType.Wander) plainEnded++; else darkEnded++;
+                            }
+                            else if (!Equals(live.Handle, was.Handle) || live.Bottom.Goal != was.Goal && live.Bottom.Goal != GoalType.MoveNearTile) { seen.Remove(npc.Entity); dropped++; }
+                        }
+                        else if (live is { Bottom.Goal: GoalType.Wander or GoalType.WanderSeekDarkness } && live.Bottom.Tile is { } t) { seen[npc.Entity] = (live.Handle, live.Bottom.Goal, t); started++; }
                     }
                 }
                 host = AreaAiHostNow()!;
-                GD.Print($"ARC-AI-1443 npc-wander real map={_readyMapName} window-npcs={host.Scene.Npcs.Count} wander-runs-seen={ended + seen.Count} plain-in-flight={seen.Values.Count(v => v.Goal == GoalType.Wander)} dark-in-flight={seen.Values.Count(v => v.Goal == GoalType.WanderSeekDarkness)} ended={ended} farthest-end={worst}");
+                GD.Print($"ARC-AI-1443 npc-wander real map={_readyMapName} window-npcs={host.Scene.Npcs.Count} runs-started={started} plain-ended={plainEnded} dark-ended={darkEnded} dropped={dropped} still-running={seen.Count} farthest-end={worst}");
                 Require(worst <= 4, $"a real wanderer ended a run beyond four tiles of its tether: {worst}");
             }
             // The NPC: the first living free NPC with a tile and no run, nearest the hero is not needed; the order of the Npcs list is the window's.
