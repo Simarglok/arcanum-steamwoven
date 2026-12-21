@@ -11,6 +11,9 @@ namespace Arcanum.TerrainViewer;
 // Without the pane's art the diagnostic row of the inventory panel stays the question, on the bottom strip's message window (ARC-UI-2615); without the bars it stays above the window's frame.
 public partial class TerrainViewerApp
 {
+    /// <summary>ARC-UI-3343: both windows that can hold the question; the asking one shows the pane.</summary>
+    private IEnumerable<IAreaQuantityHost> QuantityHosts => new IAreaQuantityHost?[] { _inventoryPanel, _barterPanel }.OfType<IAreaQuantityHost>();
+
     private protected AreaQuantityPaneView? _quantityPaneView;
     private (object? Art, object? Font)? _quantityPaneShown;
     private (object? Move, object? Icons)? _quantityIconKey;
@@ -34,12 +37,13 @@ public partial class TerrainViewerApp
         }
         // The pane takes the question from the diagnostic row only when all of it can be drawn and clicked: the background, the five buttons and the count's font.
         var font = TextFonts()?.Roller;
-        var shown = _inventoryPanel is { Quantity: not null } && font is not null && Art(QuantityPaneRules.BackgroundArt) is not null
+        var asking = AskingQuantityHost;
+        var shown = asking is { Quantity: not null } && font is not null && Art(QuantityPaneRules.BackgroundArt) is not null
             && QuantityPaneRules.Buttons.All(button => Art(button.Art) is { Length: > 0 }) && !_quantityPaneHiddenForCapture;
         if (_quantityPaneView.Visible != shown) _quantityPaneView.Visible = shown;
         SyncQuantityRowHost(shown);
-        _inventoryPanel?.HideQuantityRow(shown);
-        if (!shown || _inventoryPanel?.Quantity is not { } bar) return;
+        foreach (var host in QuantityHosts) host.HideQuantityRow(shown && ReferenceEquals(host, asking));
+        if (!shown || asking?.Quantity is not { } bar) return;
         var stamp = ((object?)_hotkeyBarArt, (object?)font);
         if (_quantityPaneShown != stamp)
         {
@@ -60,12 +64,13 @@ public partial class TerrainViewerApp
             _quantityRowHost.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Colors.Black });
             _gameBarPanel!.AddPart(AreaBarStrip.Bottom, _quantityRowHost);
         }
-        var asking = _inventoryPanel is { IsOpen: true, Quantity: not null };
+        var holder = AskingQuantityHost is { IsOpen: true, Quantity: not null } open ? open : null;
+        var asking = holder is not null;
         // Shown before the row moves in: a focused button takes the focus again only where it is visible.
         _quantityRowHost.Visible = asking;
-        _inventoryPanel?.HostQuantityRow(asking ? _quantityRowHost : null);
+        foreach (var host in QuantityHosts) host.HostQuantityRow(ReferenceEquals(host, holder) ? _quantityRowHost : null);
         // ARC-UI-3136: as the panel it left, the row is unseen in a player's run whose window could only draw the diagnostic look.
-        var unseen = paneShown || _inventoryPanel is { ArtMode: false } && !AreaFallbackLook.Allowed;
+        var unseen = paneShown || holder is AreaInventoryPanel { ArtMode: false } or AreaBarterPanel { ArtMode: false } && !AreaFallbackLook.Allowed;
         _quantityRowHost.Modulate = unseen ? new Color(1, 1, 1, 0) : Colors.White;
         _quantityRowHost.MouseFilter = paneShown ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
     }
@@ -76,10 +81,10 @@ public partial class TerrainViewerApp
         if (_quantityPaneView is not null) _quantityPaneView.Visible = false;
         if (_quantityRowHost is not null)
         {
-            _inventoryPanel?.HostQuantityRow(null);
+            foreach (var host in QuantityHosts) host.HostQuantityRow(null);
             _quantityRowHost.Visible = false;
         }
-        _inventoryPanel?.HideQuantityRow(false);
+        foreach (var host in QuantityHosts) host.HideQuantityRow(false);
     }
 
     // The kind's icon (0x551210): gold, or an ammunition type 0..3 (the type of the stack's line); an item art of place 2 read through the content stack.
@@ -93,11 +98,16 @@ public partial class TerrainViewerApp
         if (move.Kind.Type == SessionItemType.Gold) aid = QuantityPaneRules.IconArtId(true, 0);
         else if (move.Kind.Type == SessionItemType.Ammo)
         {
-            var view = InventoryView(move.Holder);
-            var line = view.Loot.Concat(view.Pc).FirstOrDefault(l => l.Entity == move.Item);
-            // A line that does not read yet is looked for again next frame; a type the pane leaves unset (4, 5) stays unset.
-            if (line is null) return null;
-            if (line.StackAmmoType is { } type) aid = QuantityPaneRules.IconArtId(false, type);
+            int? ammoType = move.AmmoType;
+            if (move.BarterSell is null)
+            {
+                var view = InventoryView(move.Holder);
+                var line = view.Loot.Concat(view.Pc).FirstOrDefault(l => l.Entity == move.Item);
+                // A line that does not read yet is looked for again next frame; a type the pane leaves unset (4, 5) stays unset.
+                if (line is null) return null;
+                ammoType = line.StackAmmoType;
+            }
+            if (ammoType is { } type) aid = QuantityPaneRules.IconArtId(false, type);
         }
         _quantityIconKey = key;
         if (aid is { } id)
@@ -112,7 +122,7 @@ public partial class TerrainViewerApp
     /// <summary>A release over a button (the bar's push buttons act on the release): the window's own step, the same as the diagnostic row's button.</summary>
     private protected void QuantityPaneReleased(QuantityPaneAction action, bool over)
     {
-        if (!over || _inventoryPanel is not { Asking: true } panel) return;
+        if (!over || AskingQuantityHost is not { Asking: true } panel) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "quantity pane button");
         _quantityPanePressesForSelfTest++;
         GD.Print($"ARC-UI-1884 quantity-pane button={action}");
