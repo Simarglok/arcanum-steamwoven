@@ -675,8 +675,16 @@ public partial class TerrainViewerApp
     /// focus, Left and Right change the focused control, and the O key closes the menu from play (OP7).</summary>
     private protected void HandleMainMenuKey(InputEventKey key)
     {
-        if (key.Echo || _mainMenu is null) return;
+        if (_mainMenu is null) return;
         var routed = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
+        // ARC-UI-3343 (QW4): the barter's quantity window in the opening shop owns the keys (Return accepts the count, not the shop under it; Escape cancels the question first).
+        if (_barterInShop && _barterPanel?.Asking == true)
+        {
+            if (routed == Key.Escape) { if (!key.Pressed && !key.Echo) _barterPanel.CancelQuantity(); }
+            else HandleQuantityKey(key);
+            return;
+        }
+        if (key.Echo) return;
         // ARC-INPUT-2647 (menu handler 0x546EE0 and the yes/no box 0x51EBF0 act on a key event only when its key-state byte says
         // released, ledger SF6): the menu's Escape (back, Continue, the root's exit, the quit box's no) acts on the release; the press
         // does nothing, so the release of the press that opened the menu cannot reach it and a press never closes and reopens it.
@@ -730,6 +738,14 @@ public partial class TerrainViewerApp
     private protected void HandleMainMenuPulse(IntentFrame intent)
     {
         if (_mainMenu is null) return;
+        // ARC-UI-3343: the same question in the opening shop takes the pad: cancel closes it, the pad moves over its buttons.
+        if (_barterInShop && _barterPanel is { Asking: true } asking)
+        {
+            if (intent.Cancel) asking.CancelQuantity();
+            else if (intent.MenuPressedDirection != 0) asking.Navigate(intent.MenuPressedDirection);
+            else if (intent.Confirm) asking.Confirm();
+            return;
+        }
         if (intent.Cancel) MainMenuCommand(() => _mainMenu.Escape(), cancels: true);
         else if (intent.Confirm) MainMenuCommand(() => _mainMenu.Confirm());
         else if (intent.MenuPressedDirection != 0)
