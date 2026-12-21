@@ -77,7 +77,8 @@ public sealed partial class GameSessionOwner
                 // The script host answers for the shown map's rows (ARC-DEV-087): an item whose script row is another map's is not run, so it is refused.
                 if (origin != _actor.Map && !ReadsCarriedRow(item, scripts))
                 {
-                    if (HasLiveScript(item, listed.Facts, SessionScriptPoint.Get) || HasLiveScript(item, listed.Facts, SessionScriptPoint.InsertItem))
+                    if (HasLiveScript(item, listed.Facts, SessionScriptPoint.Get) || HasLiveScript(item, listed.Facts, SessionScriptPoint.InsertItem) ||
+                        pile is not null && HasLiveScript(item, listed.Facts, SessionScriptPoint.RemoveItem))
                         return RejectItem(GameSessionFailure.ItemScriptUnsupported);
                 }
                 // The row's live points (out of a junk pile its remove-item script runs, #4013).
