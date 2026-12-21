@@ -91,3 +91,28 @@ public static class AreaHeroTeleportInterface
     /// <summary>After a teleport was taken: the menu and list take no input while its fades run, and an open save window's preview (taken at its open) shows the place left, so it is taken again at the save (MT6).</summary>
     public static HeroTeleportMenuNote NoteUnderMenu(bool mainMenuOpen, bool saveListOpen, bool saveListIsSaveMode) => new(mainMenuOpen || saveListOpen, saveListOpen && saveListIsSaveMode);
 }
+
+/// <summary>The entities the open windows are about, read by the viewer: the holder of the inventory family window (the own list of a follower, a loot or steal victim), the merchants of the barter and of the item-service windows, and the dialog's speaker. Null for a window that is not open.</summary>
+public readonly record struct NpcDeparturePartiesOpen(string? InventoryHolder, string? BarterMerchant, string? ServiceMerchant, string? DialogSpeaker);
+
+/// <summary>
+/// ARC-SCRIPT-3631 (ledger IV60, IV62): what an object moved to another map without the player character does to the windows it is a party of. Its preparation (0x4D3E20 → 0x4601D0 → 0x57CAF0) runs without the map-open callback:
+/// the inventory family window whose viewer or other party it is closes first (0x573590; the quantity question or target over it goes with it), then the dialog record whose party it is ends (0x568830 → 0x5678D0). The original pops mode 3
+/// only for the local PC, so a non-player's dialog ends with the mode left on the stack (a possible stuck dialog, not run: inference); Steamwoven closes the window in both modes (a technical bug, owner rule 2026-10-28: fixed in both modes without a switch).
+/// A same-map move touches no window. Pure; the viewer applies the answer with its own closers. Godot-free.
+/// </summary>
+public static class AreaNpcDepartureInterface
+{
+    /// <summary>The surfaces the departure of <paramref name="departed"/> closes, in the original's order (the inventory family, then the dialog), each only when its party is among them.</summary>
+    public static IReadOnlyList<HeroTeleportSurface> Closing(IReadOnlyCollection<string> departed, NpcDeparturePartiesOpen open)
+    {
+        ArgumentNullException.ThrowIfNull(departed);
+        var closing = new List<HeroTeleportSurface>(3);
+        bool Hit(string? party) => party is not null && departed.Contains(party);
+        if (Hit(open.InventoryHolder)) closing.Add(HeroTeleportSurface.Inventory);
+        if (Hit(open.BarterMerchant)) closing.Add(HeroTeleportSurface.Barter);
+        if (Hit(open.ServiceMerchant)) closing.Add(HeroTeleportSurface.ItemService);
+        if (Hit(open.DialogSpeaker)) closing.Add(HeroTeleportSurface.Dialog);
+        return closing;
+    }
+}
