@@ -77,7 +77,7 @@ public static class AreaCompanionOrders
 
     /// <summary>
     /// Sends the order and runs its goals at <paramref name="at"/>: a walk-here outcome walks the companion to <see cref="CompanionOrderRequest.Tile"/>,
-    /// a spread-out outcome that asks for the step walks it <see cref="SpreadStep"/> cells away from the PC. Returns the session's result
+    /// a spread-out outcome that asks for the step starts goal 69 through the host (<see cref="Send"/>); without a host the project's step walks it <see cref="SpreadStep"/> cells away from the PC. Returns the session's result
     /// and the companions whose goal did not start (its cell is off the map's steps); the group's standings are read again. With
     /// <paramref name="ai"/> the order goes through <see cref="Send"/>; the goals start right after each follower's order, before its AI
     /// pass (ARC-WORLD-117: the original sets them inside 0x4C31A0, before call 0x4C389D).
@@ -92,7 +92,7 @@ public static class AreaCompanionOrders
         {
             if (group.Companions.FirstOrDefault(c => c.Entity == outcome.Entity) is not { } companion) return;
             var started = outcome.Effect == CompanionOrderEffect.WalkRequested && request.Tile is { } tile ? companion.Follow.WalkTo(tile, at)
-                : outcome.StartSpreadGoal ? companion.Follow.WalkTo(Away(companion.Grid.State.CommittedCell, pc), at)
+                : outcome.StartSpreadGoal && ai is null ? companion.Follow.WalkTo(Away(companion.Grid.State.CommittedCell, pc), at)
                 : true;
             if (!started) notStarted.Add(outcome.Entity);
         }
@@ -132,6 +132,8 @@ public static class AreaCompanionOrders
                 if (outcome.Stop is { } stop) ai.ApplyStop(stop);
                 ai.ObserveLeaves();
                 goals?.Invoke(outcome);
+                // ARC-SCRIPT-1421 (OL8, CF4): the flag newly set by the spread-out order starts goal 69 through 0x436960 (0x45F600), as the dialog action does; the starter's answer is never seen by the order.
+                if (outcome.StartSpreadGoal) ai.StartSpreadOut(outcome.Entity);
                 // ARC-UI-2085 (0x4C31A0): the curse says its race line after the leave and before its attack event; the move order says its acknowledgement or its refusal by whether goal 68 started.
                 if (outcome.Insult) speak?.Invoke(outcome, AreaOrderSpeech.CurseRace);
                 else if (outcome.Effect == CompanionOrderEffect.MoveRequested)
