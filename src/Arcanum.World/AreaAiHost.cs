@@ -2335,6 +2335,19 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         return null;
     }
 
+    // ARC-COMBAT-5212 (0x427640 node 6, 0x4288A0 node 11, GT229).
+    /// <summary>ARC-COMBAT-5212: the step from <paramref name="from"/> to the neighbour <paramref name="next"/> jumps a window piece (a cardinal step over a window wall piece, open at T0: a window's portal that
+    /// the open attempt of node 11 does not refuse is part of it; a closed one is opened by <see cref="ClosedDoorBetween(string, CellCoord, CellCoord)"/> first).</summary>
+    public bool WindowBetween(CellCoord from, CellCoord next)
+    {
+        if (AiExecutorRules.Distance(from, next) != 1) return false;
+        var source = new AreaRouteSource(Steps, _scene.Chart, MovedRecords);
+        var chart = ToChart(from);
+        var direction = RoutePlanner.Toward(chart, ToChart(next));
+        var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), null);
+        return assessment.Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open && assessment.WindowJump is not null;
+    }
+
     public AiStepBlock StepBlocked(string id, CellCoord next, bool flight) => StepBlocked(id, next, flight, lastOfPath: true);
 
     /// <inheritdoc />

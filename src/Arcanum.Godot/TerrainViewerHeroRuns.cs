@@ -161,6 +161,7 @@ public partial class TerrainViewerApp
         // ARC-DEV-176: the door goals' ports are the shown map's door host.
         public IAiDoorWorld? Doors => app._areaDoors;
         public string? ClosedDoorOn(CellCoord from, CellCoord next) => app._aiHost?.ClosedDoorBetween(AiSchedulerRules.Pc, from, next);
+        public bool WindowOn(CellCoord from, CellCoord next) => app._aiHost?.WindowBetween(from, next) == true;
 
         public void OpenDialog(string target) => app.RequestTalkDialog(target);
 
