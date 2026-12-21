@@ -880,9 +880,13 @@ public sealed class AreaConversationHost
         if (_session.QueryLeader(entity) is not { } leader || leader == SessionEventKinds.PlayerEntity)
         {
             var wait = AreaCompanionRoster.WaitFacts(facts, _session.QueryHeroPartySide());
-            return HealerHost?.Invoke() is { } ai ? ai.WithMindControl(wait, entity) : wait;
+            return HealerHost?.Invoke() is { } heroAi ? heroAi.WithMindControl(wait, entity) : wait;
         }
-        return HealerHost?.Invoke()?.LeaderWaitFacts(entity) is { } read ? read with { WaitIndex = facts.WaitIndex } : new(facts.WaitIndex, PersuasionTraining.None, 0, false);
+        var ai = HealerHost?.Invoke();
+        if (ai?.LeaderWaitFacts(entity) is { } read) return read with { WaitIndex = facts.WaitIndex };
+        // The leader's stats are not readable here: the index alone, with the NPC's own flag where the AI host reads it.
+        var alone = new PartyWaitFacts(facts.WaitIndex, PersuasionTraining.None, 0, false);
+        return ai is null ? alone : ai.WithMindControl(alone, entity);
     }
 
     // ARC-WORLD-2135 (0x4AD950): a speaker another NPC leads has that leader's effective charisma in the join's facts (the "another leader" step); the AI host reads it. None for any other speaker, and when the host or the leader's stats are not at hand
