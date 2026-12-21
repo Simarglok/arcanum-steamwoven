@@ -264,8 +264,7 @@ public partial class TerrainViewerApp
         if (ItemServiceOpen) EndItemService();
         if (ReadingOpen) CloseReadingByPlayer();
         if (SleepOpen) EndSleep();
-        // ARC-UI-1112: the original's interface close paths close the Fate Point window with the others (0x541710, 0x541D40, 0x542200).
-        if (FateOpen) CloseFate();
+        // ARC-UI-5101 (FW5): the Fate Point window is no interface window: it stays (its closers are CloseFateForScreens, SyncAreaFate and its own key and button).
     }
 
     /// <summary>The Spells toggle changed: on shows the spell pane, off hides it. False when an on press is refused.</summary>
