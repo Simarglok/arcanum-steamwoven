@@ -91,7 +91,7 @@ public sealed class AreaItemService
     /// <remarks>Executable: the handler of the inventory window 0x573850 in its modes 5 and 6 (registered as <c>AreaInventoryDrag.Release</c> for the own window); the "no money" line is the class line generator 0x413910.</remarks>
     public AreaItemServiceStep Click(string entity)
     {
-        var line = _barter.View().Hero.FirstOrDefault(item => item.Entity == entity);
+        var line = _barter.View().Hero.FirstOrDefault(item => item.Entity == entity) ?? CoinPile(entity);
         if (line is null) return Report(new(AreaItemServiceAction.None, null, 0, null, "not one of the hero's items"));
         if (QuoteOf(entity, line.Kind, out var failure) is not { } quote) return Report(new(AreaItemServiceAction.None, null, 0, null, failure ?? "no quote"));
         var profile = _barter.Session.Rules.Items;
@@ -112,11 +112,21 @@ public sealed class AreaItemService
         return Report(done, done.Action == AreaItemServiceAction.Done ? generated : null);
     }
 
+    // ARC-UI-1907 (IS4, IS6): the hero's coin pile is an item of type 8 to the original's picker (0x575FA0 tests no type) and its quote functions (no type filter),
+    // so a press on it is quoted like any item. The pile is not in the barter list (gold is the hero's coin count), so its line is made from the gold kind.
+    private AreaBarterLine? CoinPile(string entity) =>
+        entity == SessionHeroGrid.GoldEntity && _barter.Session.QueryGold() > 0
+            ? new(entity, $"gold ×{_barter.Session.QueryGold()}", 1, new TradeQuote(0, TradeRefusal.None), 0, _barter.GoldPileKind)
+            : null;
+
     private AreaItemServiceStep Perform(string entity, AreaBarterLine line, ItemServiceQuote quote, int price)
     {
         var session = _barter.Session;
         ItemCondition? condition = null;
-        if (Kind == ItemServiceKind.Identify)
+        // The coin pile is no tracked item (gold is the coin count): an identify on it stores nothing (the pile's flag is not kept), a repair on it runs the invocation (two draws)
+        // and mends nothing; the stale-price confirmation (IS5) then pays.
+        if (Kind == ItemServiceKind.Identify && entity == SessionHeroGrid.GoldEntity) { }
+        else if (Kind == ItemServiceKind.Identify)
         {
             var marked = session.MarkItemIdentified(session.Version, entity);
             if (marked.Disposition == GameSessionDisposition.Rejected) return new(AreaItemServiceAction.Failed, quote, 0, null, $"identify refused: {marked.Failure}");
