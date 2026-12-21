@@ -77,10 +77,11 @@ public sealed partial class GameSessionOwner
                 // The script host answers for the shown map's rows (ARC-DEV-087): an item whose script row is another map's is not run, so it is refused.
                 if (origin != _actor.Map && !ReadsCarriedRow(item, scripts))
                 {
-                    if (HasLiveScript(item, listed.Facts, SessionScriptPoint.Get) || HasLiveScript(item, listed.Facts, SessionScriptPoint.InsertItem))
+                    if (HasLiveScript(item, listed.Facts, SessionScriptPoint.Get) || HasLiveScript(item, listed.Facts, SessionScriptPoint.InsertItem) ||
+                        pile is not null && HasLiveScript(item, listed.Facts, SessionScriptPoint.RemoveItem))
                         return RejectItem(GameSessionFailure.ItemScriptUnsupported);
                 }
-                // The row's live points: out of a junk pile its remove-item script keeps the earlier handling (#4013), as a map pile's item does below.
+                // The row's live points (out of a junk pile its remove-item script runs, #4013).
                 else scriptFacts = listed.Facts with { ScriptPoints = [.. listed.Facts.ScriptPoints.Where(point => HasLiveScript(item, listed.Facts, point))] };
             }
         }
@@ -96,13 +97,12 @@ public sealed partial class GameSessionOwner
         if (pile is not null && !pile.Items.Any(entry => entry.Entity == item)) return RejectItem(GameSessionFailure.ItemNotAvailable);
         if (!InventoryDomain.Admitted(facts.Kind.Type)) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
         // ARC-SCRIPT-4002: and the points a made or kit item kept or inherits, run unless the item's row is another map's. Out of a junk pile the take is a transfer from a holder (0x461CA0): the removal's
-        // remove-item script with the pile as the triggerer instead of a known get script (a map row's points keep their earlier handling, #4013).
+        // remove-item script with the pile as the triggerer instead of a get script (a map row's points too, #4013).
         var pileEntity = pile?.Entity ?? mapPile?.Entity;
         var scripted = WithMoveScripts(item, scriptFacts ?? facts, scripts);
-        var hasGet = (pileEntity is null ? scripted : scriptFacts)?.HasScript(SessionScriptPoint.Get) == true;
-        // ARC-SCRIPT-4017: a carried row the host reads is a map row too, also while its seed is not attached.
-        var mapRemove = scriptFacts?.HasScript(SessionScriptPoint.RemoveItem) == true || pileEntity is not null && scripts?.CarriedRowPoints(item)?.Contains(SessionScriptPoint.RemoveItem) == true;
-        var hasRemove = pileEntity is not null && scripted.HasScript(SessionScriptPoint.RemoveItem) && !mapRemove;
+        // ARC-SCRIPT-4013 (JP6, IE2, IE3): out of a pile the take is a transfer (0x461CA0), which runs no get script, a map row's included, and runs the row's remove-item script with the pile as the triggerer.
+        var hasGet = pileEntity is null && scripted.HasScript(SessionScriptPoint.Get);
+        var hasRemove = pileEntity is not null && scripted.HasScript(SessionScriptPoint.RemoveItem);
         var hasInsert = scripted.HasScript(SessionScriptPoint.InsertItem);
         var any = hasGet || hasRemove || hasInsert;
         if (any && ItemRowOfOtherMap(item, scripts)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);

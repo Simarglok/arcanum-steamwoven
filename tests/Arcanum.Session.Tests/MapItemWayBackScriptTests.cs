@@ -173,9 +173,9 @@ public sealed class MapItemWayBackScriptTests
         CollectionAssert.AreEqual(new[] { (SessionScriptPoint.InsertItem, "cog") }, Runs(byNpc));
     }
 
-    // The same item in a junk pile: the map row's remove-item point keeps its earlier handling there (#4013), carried or not.
+    // The same item in a junk pile: an NPC's take is a transfer out of a holder (0x461CA0, JP6): the row's remove-item point runs, carried or not, and no get point (#4013).
     [TestMethod]
-    public void An_npc_that_takes_a_carried_map_item_out_of_a_junk_pile_still_skips_the_row_remove_item_script()
+    public void An_npc_that_takes_a_carried_map_item_out_of_a_junk_pile_runs_the_row_remove_item_script()
     {
         var (owner, host) = Held(removeOnlyCog: true);
         using var session = owner;
@@ -186,7 +186,8 @@ public sealed class MapItemWayBackScriptTests
         Assert.AreEqual(GameSessionFailure.None, owner.DropHeroItem(owner.Version, "cog", Dropping, host).Failure);
         Assert.IsNotNull(owner.QueryJunkPiles().Single().Items.SingleOrDefault(entry => entry.Entity == "cog"), "the cog lies in the pile");
         var picked = owner.PickUpItemByNpc(owner.Version, "troll", "cog", Accept, scripts: host);
-        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 0), (picked.Disposition, picked.Failure, picked.Scripts.Count));
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.RemoveItem, "cog") }, Runs(picked));
     }
 
     // A host that reads no carried row keeps the refusals of another map's row.
@@ -201,9 +202,9 @@ public sealed class MapItemWayBackScriptTests
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemScriptUnsupported, revision), (refused.Disposition, refused.Failure, owner.Version.Revision));
     }
 
-    // The ground "cog" without its insert-item point is a remove-item-only item, so a drop can pile it; an NPC's take out of a pile keeps the row's earlier handling (#4013).
+    // The ground "cog" without its insert-item point is a remove-item-only item, so a drop can pile it; an NPC's take out of a pile runs the row's remove-item point (#4013).
     [TestMethod]
-    public void An_npc_that_takes_a_remove_item_only_map_item_out_of_a_junk_pile_still_runs_no_script()
+    public void An_npc_that_takes_a_remove_item_only_map_item_out_of_a_junk_pile_runs_its_remove_item_script()
     {
         var (owner, host) = Held(removeOnlyCog: true);
         using var session = owner;
@@ -211,8 +212,9 @@ public sealed class MapItemWayBackScriptTests
         Assert.AreEqual(GameSessionFailure.None, owner.DropHeroItem(owner.Version, "apple", new(Facts(SessionItemType.Food, 3600).Kind, false, []), host).Failure);
         Assert.AreEqual(GameSessionFailure.None, owner.DropHeroItem(owner.Version, "cog", Dropping, host).Failure);
         Assert.IsNotNull(owner.QueryJunkPiles().Single().Items.SingleOrDefault(entry => entry.Entity == "cog"), "the cog lies in the pile");
-        var picked = owner.PickUpItemByNpc(owner.Version, "virgil", "cog", Accept);
-        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 0), (picked.Disposition, picked.Failure, picked.Scripts.Count));
+        var picked = owner.PickUpItemByNpc(owner.Version, "virgil", "cog", Accept, scripts: host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
+        CollectionAssert.AreEqual(new[] { (SessionScriptPoint.RemoveItem, "cog") }, Runs(picked));
     }
 
     private sealed class CogHost(GameSessionOwner session) : ISessionItemScriptHost
