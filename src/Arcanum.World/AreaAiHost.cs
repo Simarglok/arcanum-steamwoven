@@ -1740,7 +1740,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // IAiItemSearchWorld (ARC-AI-1139): the blinded condition (critter flag 0x80) and the interface object test (no window holds an object here); ARC-AI-1309: the ground, the pickup starter and the
     // goal's end are in AreaAiHostGround.cs.
     public bool Blinded(string npc) => LifeState(npc)?.Conditions.HasFlag(LifeConditions.Blinded) ?? false;
-    public bool InterfaceHoldsObject => false;
+    public bool InterfaceHoldsObject => !NpcPickupsOn; // 0x460C20: the loot window the scene reports (ARC-AI-4024), also for the three-kind search 0x4A8E70
     public bool Loading => false;
 
     /// <summary>
@@ -1807,11 +1807,18 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// the host does not hold it (<see cref="Holds"/>), so a follow the perform starts for one is not run here.</summary>
     public void Perform(string npc)
     {
+        if (PerformCore(npc) is AiPerformKind.Routine or AiPerformKind.Follow) RollAnyItemPickup(npc);
+    }
+
+    // The perform and the application of its result; the kind it performed, or null when nothing was (a created critter gone).
+    // ARC-AI-4024 (0x4AC5C7): the non-combat perform's tail roll runs after the routine's or the follow's start has been applied, as the original's tail follows its starters.
+    private AiPerformKind? PerformCore(string npc)
+    {
         // ARC-SCRIPT-3941: the enter-combat or exit-combat script the pass's danger update ran may have destroyed a created critter (a transform, a destroy), so nothing is performed for it.
         if (CreatedGone(npc))
         {
             _passChoices.Remove(npc); _passSounds.Remove(npc);
-            return;
+            return null;
         }
         ObserveLeaves();
         var danger = _session.QueryDanger(npc);
@@ -1830,11 +1837,12 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
             // so a companion's please-move (68) goes on.
             Trace(npc).Perform = $"{result.Kind} by its own walk";
             if (current is not null && result.Refusal is not (AiStartRefusal.LeaderNear or AiStartRefusal.AlreadyQueued)) InterruptRuns(npc, GoalInterruptRules.OrdinaryActions);
-            return;
+            return result.Kind;
         }
         // ARC-AI-1512: the back-off's run starter (0x433C80) changes the destination of a run to a tile the NPC already has instead of starting another one.
-        if (result is { Kind: AiPerformKind.BackOffRun, Run.Bottom.Tile: { } away } && RetargetRunToTile(npc, result.Run.Bottom, result.Run.Flags, away)) return;
+        if (result is { Kind: AiPerformKind.BackOffRun, Run.Bottom.Tile: { } away } && RetargetRunToTile(npc, result.Run.Bottom, result.Run.Flags, away)) return result.Kind;
         Started(npc, current, result);
+        return result.Kind;
     }
 
     // 0x433C80 on an object whose first run already walks or runs to a tile (0x44E830 with goal 4 and its aliases): the movement gate, then the same destination is kept and a new one
@@ -4251,7 +4259,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public bool Waiting(string npc) => _session.QueryCompanion(npc).WaitBit;
     /// <summary>ARC-DEV-170 (B06): the routine of a leaderless NPC (the non-combat perform's branch, 0x4AC583): the unforced waypoint step, the unforced standpoint step when it answered 0
     /// (WS11), each starting the walk goal to the waypoint or the standpoint; when both answered 0, an auto-animator's fidget start (0x435CE0, ARC-COMBAT-4061) and then, whether or not a
-    /// fidget started, the step apart (0x4364D0, ARC-AI-1351). Left out (NOT READY): the 1 in 100 item pickup (0x4A8F90, IV92).</summary>
+    /// fidget started, the step apart (0x4364D0, ARC-AI-1351). The tail 1 in 100 pickup of any item (0x4A8F90 with mask 0x7FE0) is not in this routine: the perform makes it after the routine, <see cref="RollAnyItemPickup"/> (ARC-AI-4024, IV92).</summary>
     public void RunRoutine(string npc)
     {
         if (RunRouteStep(npc, NpcRouteRules.UnforcedWaypoints, waypoints: true)) return;

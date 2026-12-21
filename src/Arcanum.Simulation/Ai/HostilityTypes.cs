@@ -164,6 +164,8 @@ public enum AiRollPurpose
     FollowerHitLine,
     /// <summary>ARC-COMBAT-3979 (ATB22, 0x4300D0, 0x4CEF00): the timed random fidget's pick, the index 0..n−1 among the candidates left (no draw for fewer than two).</summary>
     TimedFidgetPick,
+    /// <summary>ARC-AI-4024 (0x4AC5C7, 0x4CEF00(1, 100)): the non-combat perform's any-item pickup goes on only on a 1 of 1..100.</summary>
+    AnyItemPickupRoll,
 }
 
 /// <summary>The AI's random source: one inclusive range draw per call, the original's range draw (0x4CEF00); equal bounds
