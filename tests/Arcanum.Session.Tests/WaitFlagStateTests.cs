@@ -168,6 +168,38 @@ public sealed class WaitFlagStateTests
         Assert.AreEqual(0, owner.QueryParty().Others.Count + owner.QueryParty().Followers.Count);
     }
 
+    // ARC-SCRIPT-1492 (CF10): the unforced leave of a carrier of the bit runs the unwait with force 0 (0x4AA8C0); a refusal of its follow check leaves the bit and the timer, the NPC still leaves.
+    [TestMethod]
+    public void An_unforced_leave_whose_unwait_is_refused_keeps_the_bit_and_the_timer_and_one_that_passes_clears_them()
+    {
+        // The follower that carries the flag, hit by the PC with its reaction low: the follow check refuses, the leave goes through, the bit stays.
+        using var carrier = Flagged(Wait(2));
+        Assert.AreEqual(GameSessionDisposition.Changed, carrier.JoinParty(carrier.Version, Npc, PartyStateTests.Facts(), false).Disposition);
+        Assert.IsTrue(carrier.QueryCompanion(Npc).WaitFlag);
+        var hit = carrier.CheckFollowerAfterHit(carrier.Version, Npc, PartyStateTests.Facts(reaction: -50));
+        Assert.AreEqual((GameSessionDisposition.Changed, true), (hit.Disposition, hit.Left));
+        Assert.AreEqual(new SessionCompanion(Npc, CompanionStanding.Free, false, false, true, CompanionLoyalty.None, true), carrier.QueryCompanion(Npc), "free, jilted, with the bit still set");
+        Assert.AreEqual(0, carrier.QueryParty().Followers.Count);
+
+        // A waiting NPC (outside the array, the PC still its leader) leaves the same way and keeps its timer.
+        using var waiting = Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, waiting.ForceJoinParty(waiting.Version, Npc).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, waiting.WaitParty(waiting.Version, Npc, Wait(2)).Disposition);
+        Assert.AreEqual(CompanionStanding.Waiting, waiting.QueryCompanion(Npc).Standing);
+        var timer = waiting.QueryWaitTimer(Npc);
+        Assert.IsNotNull(timer);
+        Assert.AreEqual(GameSessionDisposition.Changed, waiting.CheckFollowerAfterHit(waiting.Version, Npc, PartyStateTests.Facts(reaction: -50)).Disposition);
+        Assert.AreEqual(new SessionCompanion(Npc, CompanionStanding.Free, false, false, true, CompanionLoyalty.None, true), waiting.QueryCompanion(Npc));
+        Assert.AreEqual(timer, waiting.QueryWaitTimer(Npc), "the refused unwait leaves the pending timer");
+        // An unwait that passes (the leave without a refusal) still clears the bit and the timer.
+        using var passes = Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, passes.ForceJoinParty(passes.Version, Npc).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, passes.WaitParty(passes.Version, Npc, Wait(2)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, passes.LeaveParty(passes.Version, Npc, new PartyLeave(Force: false, LeaderCharisma: 8)).Disposition);
+        Assert.AreEqual(new SessionCompanion(Npc, CompanionStanding.Free, false, false, false), passes.QueryCompanion(Npc));
+        Assert.IsNull(passes.QueryWaitTimer(Npc));
+    }
+
     [TestMethod]
     public void A_free_npc_without_a_record_needs_room_for_one()
     {
