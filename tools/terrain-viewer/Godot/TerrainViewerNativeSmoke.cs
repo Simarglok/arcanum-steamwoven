@@ -118,6 +118,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("tech-products") == true) await RunAreaTechProductsSmokeAsync();
                         // ARC-SKILLS-1156: only when named, the hotkey bar's Disarm traps entry arms the skill cursor and a press disarms a trapped container (--hero, a map with a container in its window).
                         if (only?.Contains("disarm") == true) await RunAreaDisarmSmokeAsync();
+                        // ARC-DEV-1591 (FR-ITEM-009): only when named, the hero eats installed food with the use script 30282 (hit points only, then all three) through the inventory window (--hero).
+                        if (only?.Contains("eat-food") == true) await RunAreaEatFoodSmokeAsync();
                         // ARC-DEV-367 (O10): only when named, the timing probe's tables: the startup marks, six opens of each window, a map change out and back (--hero, a sector with a map exit).
                         if (only?.Contains("perf") == true) await RunAreaPerfSmokeAsync();
                         // ARC-DEV-367 (O10): only when named, the startup marks to the main menu's first frame and a new game from it (--main-menu).
