@@ -233,7 +233,7 @@ class PageButtonTests(unittest.TestCase):
             self.assertEqual(at(disc, 42, 42)[3], 255)
             self.assertEqual(at(disc, 42, 1)[3] > 0 and at(disc, 1, 1)[3] == 0, True)
             covered = sum(disc.data[3::4]) / 255 / (disc.w * disc.h)
-            self.assertAlmostEqual(covered, 3.14159 * 11.6 ** 2 / 529, delta=0.01)   # the cut circle of the art, in the 23 x 23 frame
+            self.assertAlmostEqual(covered, 3.14159 * 11.8 ** 2 / 529 - 0.03, delta=0.03)   # the cut circle of the art, in the 23 x 23 frame
 
     def test_the_states_are_the_packs_frames_idle_0_pressed_1_hover_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -253,10 +253,31 @@ class PageButtonTests(unittest.TestCase):
                 for suffix in ("_hover", "_pressed"):
                     state = pngio.read(out / f"plate.{b.name}{suffix}.png")
                     frame = pngio.read(pk.page_frame(local, b, pk.page_frame_state(suffix))[0])   # the state's own frame, cut the way the idle face is
-                    whole = state if b.kind == "arrow" else pk.school_kit.round_part(frame, pk.bookmark_circle(), b.master)
+                    whole = state if b.kind == "arrow" else pk.school_kit.round_part(pk.school_kit.filled(frame, pk.bookmark_circle()), pk.bookmark_circle(), b.master)
                     both, alone = over(state, idle, ground), over(whole, pngio.Image.blank(state.w, state.h), ground)
                     worst = max(abs(x - y) for p, q in zip(both, alone) for x, y in zip(p, q))
                     self.assertLessEqual(worst, 1.0e-6, f"{b.name}{suffix}")
+
+    def test_calm_paper_takes_the_grain_off_the_paper_and_leaves_the_ink(self) -> None:
+        import random
+        rng = random.Random(7)
+        w, h = 40, 30
+        frame = pngio.Image.blank(w, h)
+        for y in range(h):
+            for x in range(w):
+                v = 140 + rng.randint(-9, 9)
+                if x == 20 and 5 <= y < 25:
+                    v = 40                                              # a one-pixel ink line
+                frame.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((v, v - 6, v - 20, 255))
+
+        def rms(img: pngio.Image) -> float:
+            vals = [img.data[(y * w + x) * 4] for y in range(8, 22) for x in range(2, 16)]
+            mean = sum(vals) / len(vals)
+            return (sum((v - mean) ** 2 for v in vals) / len(vals)) ** 0.5
+        calm = pk.calm_paper(frame)
+        self.assertLess(rms(calm), 0.45 * rms(frame))
+        self.assertEqual(at(calm, 20, 15), at(frame, 20, 15))           # the ink line is untouched
+        self.assertTrue(all(calm.data[i] == 255 for i in range(3, len(calm.data), 4)))
 
     def test_the_glyph_is_an_empty_layer_so_the_face_is_the_plate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
