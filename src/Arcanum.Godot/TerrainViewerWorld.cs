@@ -531,8 +531,10 @@ public partial class TerrainViewerApp
         foreach (var raw in controllers) intents.Add(_worldReducer.Reduce(raw, context with { AdvanceTime = raw.DeviceId == priorActive }, provenance));
         _worldReducer.EndFrame();
         if (priorActive != _worldReducer.ActiveDevice) QuarantineWorld();
-        for (var i = 0; i < intents.Count; i++)
-            HandleWorldPulse(intents[i], i == 0 ? _worldReducer.ActiveDevice is null : controllers[i - 1].DeviceId == _worldReducer.ActiveDevice);
+        // ARC-SCRIPT-3633: the levels above are reduced as ever, but no pad or key pulse acts while a change of place waits for its fade-out (the original's fade blocks).
+        if (!TransitionFadePending)
+            for (var i = 0; i < intents.Count; i++)
+                HandleWorldPulse(intents[i], i == 0 ? _worldReducer.ActiveDevice is null : controllers[i - 1].DeviceId == _worldReducer.ActiveDevice);
         var active = _worldReducer.ActiveDevice;
         complete &= active is null || controllers.Any(raw => raw.DeviceId == active);
         var neutral = !InputStateReducer.HasAnyLevel(keyboard, context)
