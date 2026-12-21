@@ -236,7 +236,7 @@ public sealed class AreaUnlockScriptTests
         Assert.AreEqual(AreaPortalPassage.Blocked, portals.Passages(scene.Session, scene.Npc)[door.Key]);
         Assert.AreEqual(1, asked.Count, "the incapable walker did not ask the script");
         portals.WalkerHandlesPortals = _ => false;
-        Assert.AreEqual(AreaPortalPassage.Blocked, portals.Passages(scene.Session, "oid:animal")[door.Key], "a walker whose AI row has slot 16 = 0 is a wall as well");
+        Assert.AreEqual(AreaPortalPassage.Blocked, portals.Passages(scene.Session, "oid:animal")[door.Key], "a walker the capability hook refuses (an AI row with slot 16 = 0) is a wall as well");
         Assert.AreEqual(1, asked.Count);
     }
 
