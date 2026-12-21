@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
@@ -29,11 +30,27 @@ public sealed class AreaShopMerchantTests
     private static AreaObjectRecord Row(int index, int type, long x, long y) =>
         new(Key(index), 0, type, 0, "p", "p", "r", "s", AreaScope.Core, null, x, y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
 
+    private static AreaFieldValue Field(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
+    private static AreaFieldValue Array(int slot, params long[] values) =>
+        new(slot, AreaPresence.Array, AreaValueOrigin.Instance, null, [.. values.Select((value, key) => new AreaSparseElement(key, [value]))], null);
+    private static AreaFieldValue Empty(int slot) => new(slot, AreaPresence.Empty, AreaValueOrigin.Instance, null, [], null);
+
+    // The stored critter fields the greeting facts read (CombatFieldReader over the row): a male human NPC of intelligence 20 (not dumb), as the plain NPC line files need.
+    private static AreaFieldValue[] MerchantFields() =>
+    [
+        Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 20), Field(27, 0), Field(28, 0), Field(29, 4),
+        Array(30), Empty(31),
+        Field(36, 0), Field(37, 0), Array(38, 20, 20, 20, 20, 20, 20, 20, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 20, 1, 0),
+        Array(39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), Array(40), Array(41), Field(42, 10), Field(43, 0), Field(44, 0), Field(45, 0), Empty(46), Empty(47),
+        Field(57, 0), Field(63, 0), Field(69, 0), Field(71, 0), Field(74, 10), Field(75, 10), Field(81, 0), Field(82, 0), Field(84, 0), Field(85, 0), Field(89, 0),
+        Array(92),
+    ];
+
     private static SessionItemFacts Facts(SessionItemType type, int prototype, int? quantity = null) => new(new(type, prototype, 4200, 34200), 10, 0, 0, quantity, []);
 
     // 4 an NPC switched off (first in the seed), 0 the merchant at (31,25) holding a dagger (2) and a persistent amulet (3), 1 its chest at
     // (33,25) (source 5) holding old coins (5), 6 a clerk after it.
-    private static AreaInventoryMap Map(int runtime = ShopMap) => new(runtime, new SessionMapInventorySeed(
+    private static AreaInventoryMap Map(int runtime = ShopMap, bool readableMerchant = false) => new(runtime, new SessionMapInventorySeed(
             [
                 new(Entity(4), SessionHolderKind.Npc, false, false, [], []),
                 new(Entity(0), SessionHolderKind.Npc, false, true, [], [Entity(2), Entity(3)]),
@@ -42,7 +59,7 @@ public sealed class AreaShopMerchantTests
             ],
             [new(Entity(2), Facts(SessionItemType.Weapon, KitSword), null), new(Entity(3), Facts(SessionItemType.Armor, 2805), null),
              new(Entity(5), Facts(SessionItemType.Gold, AreaBarterData.GoldPrototype, 30), null)]),
-        new[] { Row(0, 16, 31, 25), Row(1, 2, 33, 25), Row(2, 5, 31, 25), Row(3, 6, 31, 25), Row(4, 16, 30, 25), Row(5, 8, 33, 25), Row(6, 16, 35, 25) }
+        new[] { readableMerchant ? Row(0, 16, 31, 25) with { EffectiveFields = MerchantFields() } : Row(0, 16, 31, 25), Row(1, 2, 33, 25), Row(2, 5, 31, 25), Row(3, 6, 31, 25), Row(4, 16, 30, 25), Row(5, 8, 33, 25), Row(6, 16, 35, 25) }
             .ToDictionary(row => Entity(row.Key.SourceIndex)),
         substitutes: new Dictionary<string, AreaSubstituteContainer> { [Entity(0)] = new(Entity(1), 5, new(33, 25)) },
         restock: new Dictionary<string, AreaRestockSeed> { [Entity(1)] = new(5, 0x1) }, persistent: [Entity(3)]);
@@ -180,6 +197,47 @@ public sealed class AreaShopMerchantTests
         Assert.IsNotNull(bet.Bet, "the bet runs on the shop's session");
         Assert.IsTrue(bet.Settled, "the bet settled: " + bet.Bet!.Failure);
         Assert.AreEqual(bet.Won ? gold : gold - bet.Paid, owner.QueryGold(), "a win is free, a loss pays the price");
+    }
+
+    // ARC-SCRIPT-3234 (ledger NM7): the bet lines name the merchant by its recognized description, the window keeps the not-yet-met name. Synthetic greeting texts: every line of the
+    // bet categories (3100..3999) of the plain NPC files reads "@npcname@ says ...", so whichever line is drawn names the merchant.
+    [TestMethod]
+    public void The_shop_bet_lines_print_the_recognized_merchant_description_while_the_window_keeps_the_unmet_name()
+    {
+        var root = Directory.CreateTempSubdirectory("arc-shop-3234-");
+        try
+        {
+            void Write(string relative, byte[] bytes)
+            {
+                var path = Path.Combine(root.FullName, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, bytes);
+            }
+            Write("tig.dat", AreaOwnerFixture.Dat());
+            Write("modules/Syn.dat", AreaOwnerFixture.Dat());
+            var lines = new StringBuilder();
+            for (var number = 3100; number <= 3999; number++) lines.Append(CultureInfo.InvariantCulture, $"{{{number}}}{{@npcname@ says line {number}, price %d.}}\n");
+            foreach (var file in new[] { "m2m", "m2f", "f2f", "f2m" }) Write($"modules/Syn/mes/gd_npc_{file}.mes", Encoding.ASCII.GetBytes(lines.ToString()));
+            Write("modules/Syn/rules/gamerep.mes", Encoding.ASCII.GetBytes("{1000}{0 0 0, 5 0 0}"));
+            Write("modules/Syn/mes/gamereplog.mes", Encoding.ASCII.GetBytes("{1000}{Name}"));
+            Write("modules/Syn/mes/game_rp_npc_m2m.mes", Encoding.ASCII.GetBytes("{1000}{Hero}"));
+            using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
+            var entry = new MapListEntry(5013, "ShopMap", new(31, 29)) { Type = MapListType.Shopping };
+            var map = AreaShopMap.From(entry, Map(readableMerchant: true), row => row.Key.SourceIndex == 0 ? Npc(gambling: 3) : Read(row)).Map!;
+            using var owner = GamblerSession(map);
+            using var shop = AreaShopSession.Open(owner, map, Data(), (entity, _) => entity, "Unmet Smith", out var refused, effects: _ => null, scriptContent: () => content,
+                npcName: _ => "Recognized Smith") ?? throw new AssertFailedException(refused ?? "refused");
+            var ware = shop.Barter.View().Wares.Single(line => line.Kind.Prototype == Axe);
+            var check = shop.Barter.CheckGamble(ware.Entity);
+            Assert.IsTrue(check.Allowed, "the gate lets the bet through: " + check.Gate.Refusal);
+            StringAssert.Contains(check.Text, "Recognized Smith says line", "the confirm line prints the recognized description");
+            Assert.IsFalse(check.Text.Contains("Unmet Smith", StringComparison.Ordinal), "and not the window's name");
+            Assert.AreEqual("Unmet Smith", shop.Barter.Merchant.Name, "the window title keeps the not-yet-met name");
+            var bet = shop.Barter.Gamble(ware.Entity);
+            Assert.IsTrue(bet.Settled, "the bet settled: " + bet.Bet?.Failure);
+            StringAssert.Contains(bet.Text, "Recognized Smith says line", "the result line names the merchant the same way");
+        }
+        finally { root.Delete(true); }
     }
 
     [TestMethod]
