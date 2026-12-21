@@ -339,7 +339,9 @@ public sealed class AreaBarter
         if (line is null) return Refused("not one of the hero's items");
         if (line.Quote.Price == 0 && !Merchant.Follower) return Refused($"won't buy ({line.Quote.Refusal})");
         var price = Merchant.Follower ? 0 : TradeRules.SalePayment(line.Quote.Price, _session.QueryNpcGold(Merchant.Entity) ?? 0);
-        var result = _session.BarterSell(_session.Version, Merchant.Entity, entity, line.Count, price, line.Kind, AreaInventoryHost.DiagnosticInsertCheck,
+        var result = _session.BarterSell(_session.Version, Merchant.Entity, entity, line.Count, price, line.Kind,
+            // ARC-UI-2571: a sale into the merchant itself takes the weight and grid room test of 0x466510 (code 1, code 2); a shown substitute container and a merchant the AI host cannot describe take the diagnostic check.
+            Merchant.Container is null ? _inventory.NpcGridInsertCheck?.Invoke(Merchant.Entity) ?? AreaInventoryHost.DiagnosticInsertCheck : AreaInventoryHost.DiagnosticInsertCheck,
             // The sale's identify step is not read separately from the window's follower flag here: it keeps the follower test (the open's chain read, 0x572640, is the only one read).
             Merchant.Container, identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session));
         return Settle(TradeDirection.PcSells, line with { Quote = line.Quote with { Price = price } }, result);

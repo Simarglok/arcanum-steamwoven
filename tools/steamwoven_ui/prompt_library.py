@@ -30,7 +30,7 @@ PROMPTS = HERE / "prompts"
 ROOT = HERE.parents[1]
 TRD = ROOT / "docs" / "ui" / "steamwoven-interface-trd.md"
 
-KINDS = ("material", "board", "backdrop", "cap", "hardware", "plate", "glyph", "state", "sheet", "grid", "picture", "gauge", "decor", "cursor")
+KINDS = ("material", "board", "backdrop", "cap", "hardware", "plate", "glyph", "state", "sheet", "grid", "fixture", "picture", "gauge", "decor", "cursor")
 GROUPS = ("context", "part", "kind", "material")
 PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 MASTER_GRID = 6  # SWI-LAY-7: every master length is a multiple of 6 px
@@ -199,6 +199,20 @@ def reference_files(local_root: Path, prompt_id: str, slot: str, batches: dict) 
     return []
 
 
+def write_batch_files(inbox: Path, batch: str, after: str | None, items: list[dict], local_root: Path) -> None:
+    """`batch.json` and `README.txt` of an inbox (shared by the library batches and the part batches of part_batch.py, ARC-DEV-3075)."""
+    (inbox / "batch.json").write_text(json.dumps({"batch": batch, "after": after, "items": items}, indent=2) + "\n", encoding="utf-8")
+    lines = [f"Batch {batch}: {len(items)} image(s). Run it with: python3 -B tools/steamwoven_ui/codex_batch.py run {batch} (the owner's Codex subscription, SWI-GEN-7).", "",
+             "By hand instead: for each item give Codex the prompt text and the listed reference images, then save the result as the outbox file name.",
+             f"The results go into {local_root / 'outbox' / batch}/.", ""]
+    for item in items:
+        size = item["size"] or [None, None]
+        shown = " x ".join(str(side) if side else "(see part note)" for side in size)
+        lines.append(f"- {item['id']}: {item['title']}; size {shown}; prompt {item['prompt_file']}; "
+                     f"references {', '.join(r['file'] for r in item['references']) or 'none'}; result outbox/{batch}/{item['id']}.png")
+    (inbox / "README.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def build_inbox(library: dict, batch: str, local_root: Path, prompts_dir: Path = PROMPTS) -> dict:
     spec = library.get("batches", {}).get(batch)
     if spec is None:
@@ -225,16 +239,7 @@ def build_inbox(library: dict, batch: str, local_root: Path, prompts_dir: Path =
                 refs.append({"slot": slot, "file": f"refs/{pid}/{src.name}", "sha256": sha256_file(src)})
         items.append({"id": pid, "title": entry["title"], "prompt_file": f"prompts/{pid}.txt", "prompt_sha256": sha256_text(text),
                       "size": entry.get("size"), "references": refs, "outbox_file": f"outbox/{batch}/{pid}.png"})
-    (inbox / "batch.json").write_text(json.dumps({"batch": batch, "after": spec.get("after"), "items": items}, indent=2) + "\n", encoding="utf-8")
-    lines = [f"Batch {batch}: {len(items)} image(s). Run it with: python3 -B tools/steamwoven_ui/codex_batch.py run {batch} (the owner's Codex subscription, SWI-GEN-7).", "",
-             "By hand instead: for each item give Codex the prompt text and the listed reference images, then save the result as the outbox file name.",
-             f"The results go into {local_root / 'outbox' / batch}/.", ""]
-    for item in items:
-        size = item["size"] or [None, None]
-        shown = " x ".join(str(side) if side else "(see part note)" for side in size)
-        lines.append(f"- {item['id']}: {item['title']}; size {shown}; prompt {item['prompt_file']}; "
-                     f"references {', '.join(r['file'] for r in item['references']) or 'none'}; result outbox/{batch}/{item['id']}.png")
-    (inbox / "README.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_batch_files(inbox, batch, spec.get("after"), items, local_root)
     return {"inbox": str(inbox), "items": len(items)}
 
 

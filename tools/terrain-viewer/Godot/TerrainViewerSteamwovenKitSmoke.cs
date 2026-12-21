@@ -568,6 +568,7 @@ public partial class ViewerToolsApp
             var barterDrawn = new[] { "grid.inventory_cells", "fixture.holder_frame_loot", "fixture.holder_dot_loot", "fixture.count_pit", "fixture.count_icons", "fixture.quote_field", "fixture.panel_divider", "fixture.panel_divider_shade" };
             RequireDividerPlaces(tag, "barter frame", require);
             require(barterDrawn.All(id => AreaKitFixturesProbes.DrawnForSelfTest().Contains(id)), $"[{tag}] the barter frame drew the kit's cell wells, count pits and signs, quote field and divider (drew {string.Join(", ", AreaKitFixturesProbes.DrawnForSelfTest())})");
+            require(ResidentFixtureOrGrid().Count > 0, $"[{tag}] the open barter frame holds its fixture and grid parts resident"); // ARC-UI-3147
         }
     }
 
@@ -679,6 +680,9 @@ public partial class ViewerToolsApp
         }
     }
 
+    /// <summary>ARC-UI-3147: the resident fixture and grid parts (their textures are held only while their window is open).</summary>
+    private static IReadOnlyList<string> ResidentFixtureOrGrid() => [.. SteamwovenKitStoreProbes.ResidentForSelfTest().Select(System.IO.Path.GetFileName).OfType<string>().Where(name => name.StartsWith("fixture.", StringComparison.Ordinal) || name.StartsWith("grid.", StringComparison.Ordinal))];
+
     private static bool Near(Color a, Color b) => Math.Abs(a.R - b.R) < 0.02f && Math.Abs(a.G - b.G) < 0.02f && Math.Abs(a.B - b.B) < 0.02f;
 
     /// <summary>ARC-DEV-3300: a look capture (ARC_STEAMWOVEN_KIT_LOOK) may put a real master in place of any part's flat colour, so under it no check asks a pixel for a synthetic kit colour; the draws, places, residency and black fields are still asked.</summary>
@@ -785,8 +789,31 @@ public partial class ViewerToolsApp
                 require(covers.Contains(349) == area.BodyDoll && covers.Contains(341) == area.HeroDoll, $"[{tag}] the doll covers it draws are the kit's (kit covers {string.Join(",", covers)}, body doll {area.BodyDoll}, hero doll {area.HeroDoll})");
                 RequireOneLensRing(tag, "loot", true, require);
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-open", frames);
+                // ARC-UI-3147: the fixture and grid parts are resident while the loot window is open and gone with it.
+                require(ResidentFixtureOrGrid().Count > 0, $"[{tag}] the open loot window holds its fixture and grid parts resident");
                 EndInventory();
                 await frames(3);
+                require(ResidentFixtureOrGrid().Count == 0, $"[{tag}] closing the loot window releases its fixture and grid parts (still resident {string.Join(",", ResidentFixtureOrGrid())})");
+                // ARC-UI-3147: the steal window is the same pile read as a pocket being picked: the same fixtures and grid are drawn over the kit background.
+                _pickPocketVictim = pile;
+                AreaKitFixturesProbes.ResetForSelfTest();
+                OpenInventory(pile);
+                await frames(4);
+                if (_inventoryPanel?._area is { LootLook: true, Mode: AreaInventoryMode.Steal } stealArea)
+                {
+                    stealArea.SetBodyDoll(false); stealArea.SetHeroDoll(false);
+                    stealArea.QueueRedraw();
+                    await frames(2);
+                    var stealDrawn = AreaKitFixturesProbes.DrawnForSelfTest();
+                    require(stealArea.KitBackgroundShown && lootFields.All(stealDrawn.Contains), $"[{tag}] over the kit background the real steal window draws the pits, grids, count pits and signs and the arrange legend (drew {string.Join(",", stealDrawn)})");
+                    require(ResidentFixtureOrGrid().Count > 0, $"[{tag}] the open steal window holds its fixture and grid parts resident");
+                }
+                else require(false, $"[{tag}] the steal window opens in the original look (mode {_inventoryPanel?._area?.Mode})");
+                EndInventory();
+                await frames(3);
+                _pickPocketVictim = null;
+                require(ResidentFixtureOrGrid().Count == 0, $"[{tag}] closing the steal window releases its fixture and grid parts (still resident {string.Join(",", ResidentFixtureOrGrid())})");
+                GD.Print($"ARC-UI-3147 {tag} loot and steal windows: fixtures drawn, parts resident while open and released on close");
             }
             _smokeKitBackdrop = override_;
             if (InventoryOpen) EndInventory();
@@ -952,6 +979,31 @@ public partial class ViewerToolsApp
                         require(KitLookCapture || Math.Abs(probe.R - kitColour.R) < .12f && Math.Abs(probe.G - kitColour.G) < .12f && Math.Abs(probe.B - kitColour.B) < .12f, $"[{tag}] the sheet's {what} is drawn from the kit part at ({wx}, {wy}) (got {probe})");
                     }
             }
+            // ARC-UI-3368: a sheet button hovered and pressed draws its overlay layer from the kit over its face, at the face's place (one + and one − button, one of each size family).
+            if (kitHere && name == "sheet" && fixtures && _sheetPanel?._artView is { } overlayView)
+            {
+                var saved = (overlayView._hovered, overlayView._pressed);
+                foreach (var hit in new[] { new AreaCharacterSheetArtView.Hit(AreaCharacterSheetArtView.Kind.Plus, 2), new(AreaCharacterSheetArtView.Kind.Minus, 0) })
+                    foreach (var pressed in new[] { false, true })
+                    {
+                        var button = SteamwovenKitTable.SheetButtonName(hit.Index, hit.Kind == AreaCharacterSheetArtView.Kind.Plus);
+                        var layers = SteamwovenKitTable.SheetButtonLayers(button);
+                        var (want, other) = pressed ? (layers.Pressed, layers.Hover) : (layers.Hover, layers.Pressed);
+                        (overlayView._hovered, overlayView._pressed) = (hit, pressed ? hit : null);
+                        AreaKitFixturesProbes.ResetForSelfTest();
+                        overlayView.QueueRedraw();
+                        await frames(3);
+                        // Rows share the button's parts, so the face is laid once for each row; the overlay is laid once, over the hovered row's face.
+                        var faces = AreaKitFixturesProbes.PlacesForSelfTest(layers.Plate);
+                        var overs = AreaKitFixturesProbes.PlacesForSelfTest(want);
+                        require(overs.Count == 1 && faces.Contains(overs.First()), $"[{tag}] the {(pressed ? "pressed" : "hovered")} sheet button {button} draws its overlay {want} over its face {layers.Plate} ({faces.Count} faces, overlay at {string.Join(";", overs)})");
+                        require(AreaKitFixturesProbes.PlaceForSelfTest(other) is null, $"[{tag}] the {(pressed ? "pressed" : "hovered")} sheet button {button} does not draw {other}");
+                    }
+                (overlayView._hovered, overlayView._pressed) = saved;
+                AreaKitFixturesProbes.ResetForSelfTest();
+                overlayView.QueueRedraw();
+                await frames(2);
+            }
             await CaptureHudAsync("steamwoven-" + tag + "-" + name + (!lensRing ? "-kit-lensless" : kit ? (fixtures ? (sheetComplete ? "-kit" : "-kit-incomplete") : "-kit-standin") : "-own"), frames);
             close();
             await frames(4);
@@ -1010,6 +1062,20 @@ public partial class ViewerToolsApp
             var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
             return shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));
         }
+        // ARC-UI-4575: a ruling line is 1 unit wide, 1 to 2 screen pixels at the steps 1920x1080 and 1024x768 use, so the pixel at its centre may be a blend with the paper: the line's own colour is the darkest pixel within two pixels across it.
+        Color ProbeLine(Image shot, float wx, float wy, bool across)
+        {
+            var at = window.GetGlobalTransform() * new Vector2(wx, wy);
+            var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+            int cx = (int)(at.X * ratio.X), cy = (int)(at.Y * ratio.Y);
+            var darkest = shot.GetPixel(Math.Clamp(cx, 0, shot.GetWidth() - 1), Math.Clamp(cy, 0, shot.GetHeight() - 1));
+            for (var d = -2; d <= 2; d++)
+            {
+                var pixel = shot.GetPixel(Math.Clamp(cx + (across ? d : 0), 0, shot.GetWidth() - 1), Math.Clamp(cy + (across ? 0 : d), 0, shot.GetHeight() - 1));
+                if (pixel.R + pixel.G + pixel.B < darkest.R + darkest.G + darkest.B) darkest = pixel;
+            }
+            return darkest;
+        }
         bool Is(Color probe, Color expected) => Math.Abs(probe.R - expected.R) < .06f && Math.Abs(probe.G - expected.G) < .06f && Math.Abs(probe.B - expected.B) < .06f;
         Color Times(Color paper, float by) => new(paper.R * by, paper.G * by, paper.B * by);
         Color Minus(Color paper, float drop) => new(Math.Max(0, paper.R - drop), Math.Max(0, paper.G - drop), Math.Max(0, paper.B - drop));
@@ -1032,14 +1098,14 @@ public partial class ViewerToolsApp
         {
             using var shot = Shot();
             var p = KitPaper;
-            foreach (var (what, wx, wy, expected) in new (string, float, float, Color)[]
+            foreach (var (what, wx, wy, expected, line) in new (string, float, float, Color, int)[]
             {
-                ("paper outside the record", 205, 100, p), ("the record's left half over the paper (multiply)", 307, 198, Times(p, .5f)), ("the record's right half (white multiplies nothing)", 465, 198, p),
-                ("a ruling line over the bare paper (subtract)", 227.5f, 100, Minus(p, .2f)), ("a ruling line over the record's left half (the ruling lies over the ink)", 291.5f, 198, Minus(Times(p, .5f), .2f)),
-                ("a cross line over the record's left half", 307, 182.5f, Minus(Times(p, .5f), .2f)), ("a ruling line over the record's right half", 451.5f, 198, Minus(p, .2f)),
+                ("paper outside the record", 205, 100, p, 0), ("the record's left half over the paper (multiply)", 307, 198, Times(p, .5f), 0), ("the record's right half (white multiplies nothing)", 465, 198, p, 0),
+                ("a ruling line over the bare paper (subtract)", 227.5f, 100, Minus(p, .2f), 1), ("a ruling line over the record's left half (the ruling lies over the ink)", 291.5f, 198, Minus(Times(p, .5f), .2f), 1),
+                ("a cross line over the record's left half", 307, 182.5f, Minus(Times(p, .5f), .2f), 2), ("a ruling line over the record's right half", 451.5f, 198, Minus(p, .2f), 1),
             })
             {
-                var probe = Probe(shot, wx, wy);
+                var probe = line == 0 ? Probe(shot, wx, wy) : ProbeLine(shot, wx, wy, line == 1);
                 require(Is(probe, expected), $"[{tag}] the sheet's {what} reads {expected} (got {probe} at {wx}, {wy})");
             }
         }

@@ -80,7 +80,7 @@ class Table(unittest.TestCase):
         for ident, part in marker_kit.PARTS.items():
             self.assertEqual(rows[ident]["status"], "master", ident)
             self.assertEqual(rows[ident]["provenance"], marker_kit.provenance_of(ident), ident)
-            self.assertEqual(rows[ident]["size"], list(part.size) if part.frame == 0 else None, ident)
+            self.assertEqual(rows[ident]["size"], list(part.size), ident)
 
     def test_the_violet_place_marker_is_not_a_leaked_ground(self) -> None:
         made = marker_kit.round_marker(disc(9, (217, 142, 249, 255), (0, 0, 0, 255), 3.4), (30, 30))
