@@ -287,6 +287,25 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(1, scene.Session.QueryGoals().RunsOf(scene.Companion).Length);
     }
 
+    // ARC-SCRIPT-1421 (OL8, CF4): the follower order Spread out starts goal 69 through the host when the flag is newly set (0x45F600 -> 0x436960); a repeated order only keeps the flag.
+    [TestMethod]
+    public void The_spread_out_order_starts_goal_69_once_when_the_flag_is_newly_set()
+    {
+        var scene = Open();
+        var facts = new CompanionOrderFacts(scene.Companion, "Virgil", 4, false, Consent(50));
+        CompanionOrderRequest Order() => new(CompanionOrderType.SpreadOut, CompanionOrderAddressing.All, [facts]);
+
+        var first = AreaCompanionOrders.Send(scene.Session, Order(), scene.Host);
+        Assert.IsTrue(first.Outcomes.Single().StartSpreadGoal, first.Disposition.ToString());
+        Assert.IsTrue(scene.Session.QueryCompanion(scene.Companion).SpreadOut);
+        var run = scene.Session.QueryGoals().RunsOf(scene.Companion).Single();
+        Assert.AreEqual((GoalType.SpreadOut, Pc), (run.Bottom.Goal, run.Bottom.Target));
+
+        var again = AreaCompanionOrders.Send(scene.Session, Order(), scene.Host);
+        Assert.IsFalse(again.Outcomes.Single().StartSpreadGoal, "the flag was set already");
+        Assert.AreEqual(1, scene.Session.QueryGoals().RunsOf(scene.Companion).Length);
+    }
+
     [TestMethod]
     public void The_spread_out_start_needs_a_leader_so_a_released_follower_gets_no_goal()
     {
