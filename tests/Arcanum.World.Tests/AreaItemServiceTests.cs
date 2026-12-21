@@ -83,6 +83,36 @@ public sealed class AreaItemServiceTests
         Assert.AreEqual(1000, view.HeroGold);
     }
 
+    /// <summary>ARC-UI-1907: the installed coin pile (prototype 9076) and the ammunition prototypes it shares the item list with: the complexity that decides the identify quote (IS4).
+    /// Printed counts only; the first observation is pinned.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_coin_pile_is_quoted_by_its_complexity()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        var loaded = AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat"));
+        Assert.AreEqual(AreaBarterDataStatus.Ready, loaded.Status, loaded.Detail);
+        var gold = loaded.Data!.Prototype(AreaBarterData.GoldPrototype);
+        Assert.IsNotNull(gold, "the coin pile prototype");
+        Console.WriteLine($"gold type={gold.Object.Type} complexity={gold.Item?.MagickTechComplexity} flags={gold.Item?.Flags}");
+        Assert.AreEqual((int)SessionItemType.Gold, gold.Object.Type);
+        Assert.IsTrue(gold.Item!.MagickTechComplexity <= 0 || (gold.Item.Flags & 1) != 0, "identify quotes the coin pile as already identified");
+    }
+
+    [TestMethod]
+    public void A_press_on_the_coin_pile_is_quoted_as_an_item_and_an_unknown_press_is_ignored()
+    {
+        // ARC-UI-1907 (IS4, IS6): gold is type 8, inside 5..14: the original quotes it like any item, with no line of the project's.
+        using var session = Session();
+        var identify = Service(session, ItemServiceKind.Identify).Click(SessionHeroGrid.GoldEntity);
+        Assert.AreEqual((AreaItemServiceAction.Selected, ItemServiceStatus.AlreadyIdentified, 0), (identify.Action, identify.Quote!.Value.Status, identify.Paid), identify.Text);
+        Assert.AreEqual(1000, session.QueryGold());
+        var repair = new AreaItemService(Barter(session, Data()), ItemServiceKind.Repair, () => Repairer(10, SkillTraining.Expert)).Click(SessionHeroGrid.GoldEntity);
+        Assert.AreEqual((AreaItemServiceAction.Selected, ItemServiceStatus.NothingToRepair), (repair.Action, repair.Quote!.Value.Status), repair.Text);
+        var unknown = Service(session, ItemServiceKind.Identify).Click("nothing:1");
+        Assert.AreEqual(AreaItemServiceAction.None, unknown.Action);
+    }
+
     [TestMethod]
     public void The_second_click_pays_and_identifies_and_the_item_is_then_refused()
     {
