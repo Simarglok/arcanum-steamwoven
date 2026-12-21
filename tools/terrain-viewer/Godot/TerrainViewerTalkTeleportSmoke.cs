@@ -191,10 +191,11 @@ public partial class ViewerToolsApp
         OpenInventory();
         require(WindowOpen(InterfaceMode.Inventory), $"the inventory window opened: {StackText()}");
         // The polled path (a pad's B is a Cancel pulse, no input event): outside a fade the pulse closes the window (the control), during the fade it does not.
-        RawInputFrame Cancel() => new(-1, default) { Keyboard = true, Cancel = true, CompleteObservation = true, FrameObservationId = (long)Time.GetTicksMsec() };
-        RawInputFrame Idle() => new(-1, default) { CompleteObservation = true, FrameObservationId = (long)Time.GetTicksMsec() };
-        for (var frame = 0; frame < 3; frame++) WorldObservation(() => ApplyWorldObservedFrame(.1, true, Idle(), [], "ARC-SCRIPT-3633 smoke: idle"));
-        WorldObservation(() => ApplyWorldObservedFrame(.1, true, Cancel(), [], "ARC-SCRIPT-3633 smoke: cancel pulse control"));
+        RawInputFrame Cancel() => new(0, default) { Cancel = true, CompleteObservation = true, FrameObservationId = (long)Time.GetTicksMsec() };
+        RawInputFrame Idle() => new(0, default) { CompleteObservation = true, FrameObservationId = (long)Time.GetTicksMsec() };
+        RawInputFrame Keys() => new(-1, default) { CompleteObservation = true, FrameObservationId = (long)Time.GetTicksMsec() };
+        for (var frame = 0; frame < 3; frame++) WorldObservation(() => ApplyWorldObservedFrame(.1, true, Keys(), [Idle()], "ARC-SCRIPT-3633 smoke: idle pad"));
+        WorldObservation(() => ApplyWorldObservedFrame(.1, true, Keys(), [Cancel()], "ARC-SCRIPT-3633 smoke: cancel pulse control"));
         require(!WindowOpen(InterfaceMode.Inventory), "control: a cancel pulse closes the inventory outside a fade");
         OpenInventory();
         require(WindowOpen(InterfaceMode.Inventory), $"the inventory window opened again: {StackText()}");
@@ -213,7 +214,8 @@ public partial class ViewerToolsApp
         // A key pressed during the fade-out reaches no window and no focused control (the original's fade blocks); it goes through the viewport's own dispatch.
         GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
         GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
-        WorldObservation(() => ApplyWorldObservedFrame(.1, true, Cancel(), [], "ARC-SCRIPT-3633 smoke: cancel pulse in the fade-out"));
+        WorldObservation(() => ApplyWorldObservedFrame(.1, true, Keys(), [Idle()], "ARC-SCRIPT-3633 smoke: idle pad in the fade-out"));
+        WorldObservation(() => ApplyWorldObservedFrame(.1, true, Keys(), [Cancel()], "ARC-SCRIPT-3633 smoke: cancel pulse in the fade-out"));
         require(WindowOpen(InterfaceMode.Inventory) && !MainMenuOpen && StackText() == stack, $"a key during the fade-out reached nothing ({stack} -> {StackText()})");
         for (long until = 0; (_mapTransfers.Pending is not null || AreaTransferPending) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         var after = (AreaGridSession)_worldActor.Session!;
