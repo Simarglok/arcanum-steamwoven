@@ -689,6 +689,7 @@ src/Arcanum.Simulation/Ai/ExecutorTypes.cs,TileCritters,exempt,host
 src/Arcanum.Simulation/Ai/ExecutorTypes.cs,Unconscious,pending,
 src/Arcanum.Simulation/Ai/FollowerRules.cs,HeroAttackTauntFacts,exempt,reference
 src/Arcanum.Simulation/Ai/FollowerRules.cs,NearDeathOfHit,pending,
+src/Arcanum.Simulation/Ai/GroundRules.cs,PickUpAnyItem,exempt,host
 src/Arcanum.Simulation/Ai/HeroAttackBackRules.cs,AttacksBack,exempt,host
 src/Arcanum.Simulation/Ai/HeroAttackBackRules.cs,Start,exempt,host
 src/Arcanum.Simulation/Ai/HeroAttackBackRules.cs,TakesDefaultThrow,exempt,host
@@ -928,6 +929,7 @@ src/Arcanum.World/AreaAiHostGenerators.cs,Spawn,exempt,host
 src/Arcanum.World/AreaAiHostGround.cs,GridInsertCheck,exempt,host
 src/Arcanum.World/AreaAiHostGround.cs,ItemOff,exempt,reference
 src/Arcanum.World/AreaAiHostGround.cs,LooseItems,exempt,host
+src/Arcanum.World/AreaAiHostGround.cs,RollAnyItemPickup,exempt,host
 src/Arcanum.World/AreaAiHostGround.cs,SlotInsertCheck,exempt,host
 src/Arcanum.World/AreaAiHostGround.cs,StartPickup,exempt,host
 src/Arcanum.World/AreaAiHostHealer.cs,HealerCast,exempt,host

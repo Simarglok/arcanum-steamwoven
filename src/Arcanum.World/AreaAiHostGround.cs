@@ -60,6 +60,19 @@ public sealed partial class AreaAiHost
         _ => null,
     };
 
+    // ARC-AI-4024: the search kind Any (mask 0x7FE0) admits every item type; in a pile it takes the first listed item (0x462820), the three kinds the first item of the kind (0x4626B0).
+    private static bool Matches(AiGroundKind kind, SessionItemType type) => kind == AiGroundKind.Any || KindOf(type) == kind;
+
+    /// <summary>ARC-AI-4024 (0x4AC5C7, <see cref="AiGroundRules.PickUpAnyItem"/>): the non-combat perform's 1 in 100 pickup of any item. The interface callback 0x460C20 (a partner window of the inventory family is open)
+    /// is read as <see cref="NpcPickupsOn"/>, which the loot window sets. A started pickup is the goal's run (<see cref="StartPickup"/>); the result is dropped, as the original drops the search's answer.</summary>
+    public void RollAnyItemPickup(string npc)
+    {
+        if (((IHostilityWorld)this).Find(npc) is null) return; // a pass for an id the world lists no critter for rolls nothing
+        using var ground = HoldGround(npc);
+        var result = AiGroundRules.PickUpAnyItem(this, _session.AiRolls, npc, interfaceBusy: !NpcPickupsOn);
+        if (result.Stop == AiItemSearchStop.PickupStarted) Trace(npc).Item = $"any-item pickup {result.Item}{(result.Pile is null ? "" : " from " + result.Pile)}";
+    }
+
     /// <summary>ARC-SCRIPT-2386 (IV15, hide mask 3 of the object lists 0x4407C0 and 0x440B40): whether the item is switched off (a script's toggle, a thrown item in flight, ARC-SCRIPT-2397 IV18: the map data's own bit): the pickup's source lists leave it out.</summary>
     private bool ItemOff(SessionInventoryItem item) => _session.QueryItemOff(new SessionMapId(_scene.RuntimeMap), item.Entity, item.Facts.OffInData);
 
@@ -73,7 +86,7 @@ public sealed partial class AreaAiHost
         if (GroundView() is not { } view || Tile(npc) is not { } at) return [];
         var found = new List<AiGroundItem>();
         foreach (var ground in view.Ground)
-            if (KindOf(ground.Item.Facts.Kind.Type) == kind && InSquare(at, ground.Cell, halfSize) && !ItemOff(ground.Item))
+            if (Matches(kind, ground.Item.Facts.Kind.Type) && InSquare(at, ground.Cell, halfSize) && !ItemOff(ground.Item))
                 found.Add(Describe(npc, view, ground.Item, AiExecutorRules.Distance(at, ground.Cell), off: false));
         return found;
     }
@@ -106,11 +119,11 @@ public sealed partial class AreaAiHost
             if (_scene.Combat.MapJunkPileNamed(_session, _scene.RuntimeMap, pile) is not { } named) return null;
             // Only the seed's items: one a barter sold into the container is not the transfer's (the pile's pickup names seed items).
             foreach (var item in _session.QueryHolderItems(pile) ?? [])
-                if (KindOf(item.Facts.Kind.Type) == kind && named.SeedItems.Contains(item.Entity, StringComparer.Ordinal)) return Describe(_searchNpc, view, item, 0, off: false);
+                if (Matches(kind, item.Facts.Kind.Type) && named.SeedItems.Contains(item.Entity, StringComparer.Ordinal)) return Describe(_searchNpc, view, item, 0, off: false);
             return null;
         }
         foreach (var item in found.Items)
-            if (KindOf(item.Facts.Kind.Type) == kind)
+            if (Matches(kind, item.Facts.Kind.Type))
                 return Describe(_searchNpc, view, item, 0, off: ItemOff(item));
         return null;
     }

@@ -946,6 +946,34 @@ public sealed class AreaAiShotTests
         Assert.IsTrue(session.QueryDanger(npc).Flags.HasFlag(DangerFlags.CheckWield), "the insert asks for a re-wield");
     }
 
+    // ARC-AI-4024 (0x4AC5C7, 0x4A8F90 with mask 0x7FE0): the non-combat perform's 1 in 100 pickup takes a generic item the three-kind search never asks for, with no look-for bit set; a loose
+    // generic item, a pile's first item and the sleeping NPC's refusal.
+    [TestMethod]
+    public void The_roll_of_the_non_combat_perform_picks_up_a_loose_item_of_any_type_one_time_in_a_hundred()
+    {
+        var (session, host, npc, _) = Open(null, ground: [Loose(2, new(13, 20), type: SessionItemType.Generic)]);
+        Assert.IsFalse(host.SearchItems(npc), "the three kinds never take a generic item");
+        var rolls = 0;
+        while (host.RunOf(npc) is null && rolls < 3000) { host.RollAnyItemPickup(npc); rolls++; }
+        Assert.IsNotNull(host.RunOf(npc), $"no pickup in {rolls} rolls");
+        Assert.IsTrue(rolls > 1, "a hit is the rare roll");
+        Assert.AreEqual((Arcanum.Simulation.Goals.GoalType.PickupItem, Entity(2)), (host.RunOf(npc)!.Bottom.Goal, host.RunOf(npc)!.Bottom.Item));
+        Run(host, npc);
+        Assert.IsTrue(session.QueryHolderItems(npc)!.Any(item => item.Entity == Entity(2)));
+    }
+
+    [TestMethod]
+    public void The_roll_of_the_non_combat_perform_takes_a_junk_piles_first_item_of_any_type()
+    {
+        var (session, host, npc, _) = Open(null, mapPile: (9, new(12, 22), [PileItem(10), PileItem(11)]));
+        var rolls = 0;
+        while (host.RunOf(npc) is null && rolls < 3000) { host.RollAnyItemPickup(npc); rolls++; }
+        Assert.IsNotNull(host.RunOf(npc), $"no pickup in {rolls} rolls");
+        Assert.AreEqual(Entity(10), host.RunOf(npc)!.Bottom.Item, "the first item of the pile");
+        Run(host, npc);
+        Assert.IsTrue(session.QueryHolderItems(npc)!.Any(item => item.Entity == Entity(10)));
+    }
+
     // ARC-AI-1655 (0x466640 end, 0x461810): the item's insert-item script (21) runs when the NPC picks the item up, with the NPC as the triggerer; its printed line goes out in the pickup notice, and an item with a script is
     // refused while the scene has no item script host.
     [TestMethod]

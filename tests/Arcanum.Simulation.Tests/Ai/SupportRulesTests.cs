@@ -657,6 +657,40 @@ public sealed class SupportRulesTests
         Assert.AreEqual(AiItemSearchStop.InterfaceBusy, AiGroundRules.SearchItems(w, "mage").Stop);
     }
 
+    [TestMethod]
+    public void AnyItemPickupRollsOneInHundredAndTestsNeitherBlindnessNorBits()
+    {
+        var w = Duel();
+        w.Loose[AiGroundKind.Any] = [new("far", 5), new("hidden", 1, NoDisplay: true), new("near", 2)];
+        // The roll is the third gate: a miss searches nothing, and no look-for bit is read or cleared.
+        w.Bits["mage"] = DangerFlags.Fighting;
+        var miss = new Rolls(2);
+        Assert.AreEqual(AiItemSearchStop.NothingStarted, AiGroundRules.PickUpAnyItem(w, miss, "mage", false).Stop);
+        Assert.AreEqual((AiRollPurpose.AnyItemPickupRoll, 1, 100), (miss.Asked[0].Purpose, miss.Asked[0].Min, miss.Asked[0].Max));
+        Assert.AreEqual(0, w.Queries.Count);
+        // A hit (1) takes the nearest loose item of any type, also while blinded (0x4A8F90 tests no blindness).
+        w.Blind = true;
+        var hit = AiGroundRules.PickUpAnyItem(w, new Rolls(1), "mage", false);
+        Assert.AreEqual((AiItemSearchStop.PickupStarted, "near", AiGroundKind.Any), (hit.Stop, hit.Item, hit.Kind));
+        Assert.AreEqual(DangerFlags.Fighting, w.Bits["mage"]);
+        // No loose item takes: the first item of the first junk pile, whatever its type; an off pile item is skipped.
+        w.RefusedPickups.Add("near");
+        w.Piles.AddRange(["pile1", "pile2"]);
+        w.PileItems[("pile1", AiGroundKind.Any)] = new("lost", 0, Off: true);
+        w.PileItems[("pile2", AiGroundKind.Any)] = new("statue", 0);
+        var pile = AiGroundRules.PickUpAnyItem(w, new Rolls(1), "mage", false);
+        Assert.AreEqual(("statue", "pile2"), (pile.Item, pile.Pile));
+        // Sleeping and the interface callback stop before the roll is drawn; a monstrous NPC draws and finds nothing.
+        var none = new Rolls();
+        w.InterfaceHoldsObject = false;
+        Assert.AreEqual(AiItemSearchStop.InterfaceBusy, AiGroundRules.PickUpAnyItem(w, none, "mage", true).Stop);
+        w.Edit("mage", c => c with { Asleep = true });
+        Assert.AreEqual(AiItemSearchStop.Asleep, AiGroundRules.PickUpAnyItem(w, none, "mage", false).Stop);
+        Assert.AreEqual(0, none.Asked.Count);
+        w.Edit("mage", c => c with { Asleep = false, Monstrous = true });
+        Assert.AreEqual(AiItemSearchStop.NothingStarted, AiGroundRules.PickUpAnyItem(w, new Rolls(1), "mage", false).Stop);
+    }
+
     // ---- grenade ----
 
     [TestMethod]
