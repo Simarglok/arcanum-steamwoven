@@ -41,7 +41,7 @@ public sealed partial class AreaAiHost
     /// (<see cref="MindController"/>) in place of the roster's fixed false. The check accepts a mind-controlled follower whose controller is the proposed leader, the hero, or, with no
     /// controller record, whose chain of leaders reaches a PC (<see cref="MindControlAcceptance"/>: the hero leads it, so the chain does); an NPC's controller (a summon or a dominated NPC
     /// the hero then recruited) accepts nothing here and the ordinary tests follow. Any controller record, whoever it names, refuses an unforced leave (<see cref="PartyConsentFacts.MindControllerFound"/>).
-    /// An NPC that is not mind controlled, or whose fields do not read here, keeps both bits as given.
+    /// An NPC that is not mind controlled has both bits cleared; one whose fields do not read here counts as not mind controlled.
     /// </summary>
     internal PartyConsentFacts WithMindControl(PartyConsentFacts facts, string npc)
     {
