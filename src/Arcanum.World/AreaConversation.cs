@@ -164,9 +164,10 @@ public sealed class AreaConversationHost
     /// a companion carried to another map, with the party wired as the viewer wires it in map mode.</summary>
     internal AreaConversationHost(AreaSnapshot snapshot, SessionMapId shown, IReadOnlyList<AreaSpeaker> speakers, ScriptContent? content, GameSessionOwner session,
         bool party, AreaInventoryHost? inventory = null, Func<string, SessionNpcAdvancement?>? npcAdvancement = null,
-        Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? npcSheet = null)
+        Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? npcSheet = null,
+        Func<AreaSpeaker, AreaCompanionFacts?>? companions = null)
         : this(snapshot ?? throw new ArgumentNullException(nameof(snapshot)), shown, speakers ?? throw new ArgumentNullException(nameof(speakers)), content, session,
-            null, inventory, party, "no script content", null, npcAdvancement, npcSheet)
+            null, inventory, party, "no script content", companions, npcAdvancement, npcSheet)
     {
     }
 
@@ -873,9 +874,14 @@ public sealed class AreaConversationHost
 
     // ARC-WORLD-2127 (0x4AA7A0): the wait timer reads the DIRECT leader's values. A speaker an NPC leads gets that leader's (the AI host reads them); when they cannot be read, the index alone (no leader step), never the
     // hero's side. Any other speaker has the hero (or the diagnostic PC) as leader.
-    private PartyWaitFacts WaitFactsOf(AreaCompanionFacts facts, string entity)
+    internal PartyWaitFacts WaitFactsOf(AreaCompanionFacts facts, string entity)
     {
-        if (_session.QueryLeader(entity) is not { } leader || leader == SessionEventKinds.PlayerEntity) return AreaCompanionRoster.WaitFacts(facts, _session.QueryHeroPartySide());
+        // ARC-WORLD-5233 (0x4AA7A0, ledger NLD3): the mind-controlled test is the spell flag, read by the AI host (the roster's is fixed false).
+        if (_session.QueryLeader(entity) is not { } leader || leader == SessionEventKinds.PlayerEntity)
+        {
+            var wait = AreaCompanionRoster.WaitFacts(facts, _session.QueryHeroPartySide());
+            return HealerHost?.Invoke() is { } ai ? ai.WithMindControl(wait, entity) : wait;
+        }
         return HealerHost?.Invoke()?.LeaderWaitFacts(entity) is { } read ? read with { WaitIndex = facts.WaitIndex } : new(facts.WaitIndex, PersuasionTraining.None, 0, false);
     }
 
@@ -888,8 +894,10 @@ public sealed class AreaConversationHost
     {
         if (FactsOf(speaker) is not { } facts) return null;
         var entity = AreaConversationState.EntityId(speaker.Row);
-        return AreaCompanionRoster.Facts(facts, State.Alignment, State.Reaction(speaker.Index),
+        var consent = AreaCompanionRoster.Facts(facts, State.Alignment, State.Reaction(speaker.Index),
             AreaAdvancement.Level(_session, entity, facts.Level), _session.QueryHeroPartySide(), OtherLeaderCharismaOf(entity));
+        // ARC-WORLD-5233 (0x4AD950, ledger NLD8): the mind-control bits are the controller record's (the roster's are fixed false); without the AI host they stay so.
+        return HealerHost?.Invoke() is { } ai ? ai.WithMindControl(consent, entity) : consent;
     }
 
     /// <summary>The session party port for a roster speaker when the party is wired; facts are read at each call.</summary>

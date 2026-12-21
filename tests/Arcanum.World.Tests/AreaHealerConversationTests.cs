@@ -1,6 +1,7 @@
 using System.Text;
 using Arcanum.Data.Messages;
 using Arcanum.Scripting.Dialog;
+using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -65,5 +66,55 @@ public sealed class AreaHealerConversationTests
         Assert.AreEqual(1, talk.Effects.Count(e => e.Command is HealerSpellCommand), "one cast");
         // A price screen would still offer [HealerStep (yes), Direct (no)]; the done screen offers the way out only.
         CollectionAssert.AreEqual(new[] { DialogOptionTransition.Direct }, talk.Options.Select(o => o.Transition).ToArray(), "no price screen after the pick");
+    }
+}
+
+/// <summary>ARC-WORLD-5233 (0x4AD950 and 0x4AA7A0, ledger NLD8 and NLD3): the dialog's own follow and wait facts of a speaker read the mind-control record through the AI host.</summary>
+[TestClass]
+public sealed class AreaConversationMindControlTests
+{
+    private const int MindControlled = 0x8000000;
+
+    private static (AreaReactionConversationTests.Fixture F, AreaAiHost Ai, AreaAiHost? Unused) Open(bool controlled, bool wire)
+    {
+        var (session, ai, _, key, inventory) = AreaAiFollowerTests.OpenHealerScene();
+        var f = AreaReactionConversationTests.Fixture.Create(null, npc: true, hero: true, shared: session, key: key, inventory: inventory, companions: _ => AreaCompanionRoster.Virgil);
+        if (controlled)
+            Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, f.Entity, SessionObjectFlagField.Spell, MindControlled, true, dataHas: false).Disposition);
+        if (wire) f.Host.HealerHost = () => ai;
+        return (f, ai, null);
+    }
+
+    [TestMethod]
+    public void A_mind_controlled_speaker_the_hero_leads_is_accepted_by_the_follow_check()
+    {
+        var (f, _, _) = Open(controlled: true, wire: true);
+        using (f)
+        {
+            Assert.IsTrue(f.Host.ConsentFactsOf(f.Speaker)!.MindControlledByPc, "the chain from the speaker reaches the hero");
+            Assert.IsFalse(f.Host.ConsentFactsOf(f.Speaker)!.MindControllerFound, "no controller record");
+        }
+    }
+
+    [TestMethod]
+    public void A_speaker_that_is_not_mind_controlled_or_a_host_without_the_ai_host_keeps_the_bits_clear()
+    {
+        var (f, _, _) = Open(controlled: false, wire: true);
+        using (f) Assert.IsFalse(f.Host.ConsentFactsOf(f.Speaker)!.MindControlledByPc);
+        var (g, _, _) = Open(controlled: true, wire: false);
+        using (g) Assert.IsFalse(g.Host.ConsentFactsOf(g.Speaker)!.MindControlledByPc, "without the AI host the roster's fixed false stays");
+    }
+
+    [TestMethod]
+    public void The_wait_timer_of_a_mind_controlled_speaker_is_not_scheduled()
+    {
+        var (f, _, _) = Open(controlled: true, wire: true);
+        using (f)
+        {
+            var facts = f.Host.FactsOf(f.Speaker)!;
+            Assert.IsTrue(f.Host.WaitFactsOf(facts, f.Entity).MindControlled);
+        }
+        var (g, _, _) = Open(controlled: false, wire: true);
+        using (g) Assert.IsFalse(g.Host.WaitFactsOf(g.Host.FactsOf(g.Speaker)!, g.Entity).MindControlled);
     }
 }
