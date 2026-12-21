@@ -3076,7 +3076,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: a conversation with the destroyed {talker.Code} is not modelled");
         // A slot a callee's dialog stored, or (ARC-SCRIPT-047) a call-ex run changed, is kept as the object's map changes of that point, which
         // need its loaded element; a point the host does not keep, or an object without the element (the original writes its sparse
-        // attachment array; the host makes only an NPC's heartbeat element, CreatesElement), leaves the run unapplied, checked before anything applies.
+        // attachment array; the host makes an NPC's element at any kept point, CreatesElement), leaves the run unapplied, checked before anything applies.
         if (effects.SlotWrites.FirstOrDefault(SlotUnkept) is { } unkept && (RefusedRequest = unkept) is not null)
             return new(AreaScriptedUseOutcome.EffectsRejected, null, lines, run, $"script {run.Script}: the point {unkept.Point} slot of {unkept.Attachee?.Code ?? "no object"} a callee or a change script wrote is not kept (no loaded element)");
         // ARC-SCRIPT-2881: the lines the used-up item's remove-item script (28) printed with the deletion follow the run's own, also when a later action of the run was refused (the deletion and its 28 are committed by then).
@@ -4610,7 +4610,7 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
 
     /// <summary>
     /// ARC-SCRIPT-2432 (IV40): the map changes of a change script (99) of a critter of the shown map, for the session's item set, which applies them in its own revision: the same edits a use run writes (<see cref="WriteObjectSlot"/>); null for any
-    /// other object (a scenery, a container, an item, the hero) and for a critter with no loaded element at the point.
+    /// other object (a scenery, a container, an item, the hero) (a critter with no loaded element at the point gets it made, ARC-SCRIPT-3626).
     /// </summary>
     public IReadOnlyList<MapChangeEdit>? PlanCritterSlot(ScrWriteback writeback) =>
         writeback.Attachee is { } attachee && Row(attachee) is { Type: NpcType } ? ObjectSlotEdits(writeback) : null;
