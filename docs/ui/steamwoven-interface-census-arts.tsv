@@ -132,10 +132,10 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 130	comm_sk_small	16x16	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		
 131	hotkeybk	32x32	1	hardware	B-HARDWARE	H02	1	drawn	no		slot or frame housing
 132	empty	48x48	1	picture	B-ICONS			no window row (kind proposed by name and size)	yes	Empty	
-133	intcedit	27x15	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	yes	CeD	
-134	intinven	33x15	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	yes	Inven	
-135	intlog	27x15	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	yes	Log	
-136	intmap	28x15	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	yes	Map	
+133	intcedit	27x15	2	plate				unused	yes	CeD	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
+134	intinven	33x15	2	plate				unused	yes	Inven	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
+135	intlog	27x15	2	plate				unused	yes	Log	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
+136	intmap	28x15	2	plate				unused	yes	Map	old debug button label with the red text baked into the frame: no window row, no reader (F0); baked text cannot be a kit plate (text is drawn live). Excluded from B-BUTTONS (#3307)
 137	lilgrnbut	23x23	2	plate	B-BUTTONS	H01	1	drawn	no		button body (plate + ring + glyph + states)
 138	mapmain	800x400	1	backdrop	BD-E	G12,G13,G14	3	drawn	yes	N E S W	window backdrop layer
 139	navbutton	45x45	2	plate	B-BUTTONS	G12,G14	2	drawn	no		button body (plate + ring + glyph + states)
@@ -218,8 +218,8 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 233	Lns_Papr	89x89	1	hardware	B-HARDWARE	G01,G17,H22	3	drawn	no		lens ring or cover frame
 234	Loot	358x400	1	backdrop	BD-A	G02,G04	2	drawn	no		window backdrop layer
 235	Barter	358x400	1	backdrop	BD-A	G03,M10	2	drawn	no		window backdrop layer
-236	Scrll_UP	17x18	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		unused: no code or window names it (ledger OF7)
-237	Scrll_DWN	17x18	2	plate	B-BUTTONS			no window row (kind proposed by name and size)	no		unused: no code or window names it (ledger OF7)
+236	Scrll_UP	17x18	2	plate				unused	no		unused: no code or window names it (ledger OF7); the scroll bar chain is 317 / 318. Excluded from B-BUTTONS (#3307)
+237	Scrll_DWN	17x18	2	plate				unused	no		unused: no code or window names it (ledger OF7); the scroll bar chain is 317 / 318. Excluded from B-BUTTONS (#3307)
 238	ScrllSlideT	11x5	1	gauge	B-GAUGES	G09,M09	2	drawn	no		gauge or readout parts; scroll thumb top cap; the track has no art, the window background shows (ledger OF5)
 239	ScrllSlideM	11x5	1	gauge	B-GAUGES			no window row (kind proposed by name and size)	no		
 240	ScrllSlideB	11x7	1	gauge	B-GAUGES	G09,M09	2	drawn	no		gauge or readout parts; scroll thumb bottom cap (ledger OF5)
