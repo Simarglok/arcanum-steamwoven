@@ -13,7 +13,7 @@ A pipeline file that stays where the batch pipeline wrote it (outbox, codex-work
 `remove` deletes only what another task holds in an archive file of its own (a pipeline row or a file reached through a link does not count), a `final` row only if held as `final`.
 A `retask` that was stopped or failed part way is completed by running the same command again (ARC-DEV-3653).
 Parallel sessions share the registry: its writers (`add`, `mark`, `scan`, `pipeline`, `remove`, `retask`) take turns
-(`registry.lock`), and a save applies only what its session added, changed or removed to the rows on disk, where
+(`registry.lock`), and a write applies only what its session added, changed or removed to the rows on disk, where
 another session's newer status stays (ARC-DEV-3439).
 
     image_archive.py dir ARC-UI-3040                 # create and print the task folder (use it as --out of any tool)
@@ -138,7 +138,7 @@ def _lock(root: Path):
 @contextlib.contextmanager
 def writing(root: Path | None = None):
     """A freshly loaded registry that no other writer touches until it is saved (also after an error), so a row
-    and the files it moves are read and changed in one step. Do not call `save` inside."""
+    and the files it moves are read and changed in one step. There is no unlocked `save`."""
     root = root or archive_root()
     with _lock(root):
         registry = Registry(root)
@@ -217,12 +217,10 @@ class Registry:
             merged[key] = {**theirs, **changed}
         return merged
 
-    def save(self) -> None:
-        """Under the lock, apply what this session added, changed or removed to the rows now on disk."""
-        with _lock(self.root):
-            self._write()
-
     def _write(self) -> None:
+        """Apply this session's changes to the rows on disk. Only `writing()` calls it, under the lock; there is no
+        public save, so no caller can write unlocked from a stale load (ARC-DEV-3500)."""
+        self.root.mkdir(parents=True, exist_ok=True)
         disk = self._read()
         merged = self._merged(self.loaded if disk is None else disk)
         body = "".join(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n" for _, r in sorted(merged.items()))

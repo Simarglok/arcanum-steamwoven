@@ -979,6 +979,31 @@ public partial class ViewerToolsApp
                         require(KitLookCapture || Math.Abs(probe.R - kitColour.R) < .12f && Math.Abs(probe.G - kitColour.G) < .12f && Math.Abs(probe.B - kitColour.B) < .12f, $"[{tag}] the sheet's {what} is drawn from the kit part at ({wx}, {wy}) (got {probe})");
                     }
             }
+            // ARC-UI-3368: a sheet button hovered and pressed draws its overlay layer from the kit over its face, at the face's place (one + and one − button, one of each size family).
+            if (kitHere && name == "sheet" && fixtures && _sheetPanel?._artView is { } overlayView)
+            {
+                var saved = (overlayView._hovered, overlayView._pressed);
+                foreach (var hit in new[] { new AreaCharacterSheetArtView.Hit(AreaCharacterSheetArtView.Kind.Plus, 2), new(AreaCharacterSheetArtView.Kind.Minus, 0) })
+                    foreach (var pressed in new[] { false, true })
+                    {
+                        var button = SteamwovenKitTable.SheetButtonName(hit.Index, hit.Kind == AreaCharacterSheetArtView.Kind.Plus);
+                        var layers = SteamwovenKitTable.SheetButtonLayers(button);
+                        var (want, other) = pressed ? (layers.Pressed, layers.Hover) : (layers.Hover, layers.Pressed);
+                        (overlayView._hovered, overlayView._pressed) = (hit, pressed ? hit : null);
+                        AreaKitFixturesProbes.ResetForSelfTest();
+                        overlayView.QueueRedraw();
+                        await frames(3);
+                        // Rows share the button's parts, so the face is laid once for each row; the overlay is laid once, over the hovered row's face.
+                        var faces = AreaKitFixturesProbes.PlacesForSelfTest(layers.Plate);
+                        var overs = AreaKitFixturesProbes.PlacesForSelfTest(want);
+                        require(overs.Count == 1 && faces.Contains(overs.First()), $"[{tag}] the {(pressed ? "pressed" : "hovered")} sheet button {button} draws its overlay {want} over its face {layers.Plate} ({faces.Count} faces, overlay at {string.Join(";", overs)})");
+                        require(AreaKitFixturesProbes.PlaceForSelfTest(other) is null, $"[{tag}] the {(pressed ? "pressed" : "hovered")} sheet button {button} does not draw {other}");
+                    }
+                (overlayView._hovered, overlayView._pressed) = saved;
+                AreaKitFixturesProbes.ResetForSelfTest();
+                overlayView.QueueRedraw();
+                await frames(2);
+            }
             await CaptureHudAsync("steamwoven-" + tag + "-" + name + (!lensRing ? "-kit-lensless" : kit ? (fixtures ? (sheetComplete ? "-kit" : "-kit-incomplete") : "-kit-standin") : "-own"), frames);
             close();
             await frames(4);
