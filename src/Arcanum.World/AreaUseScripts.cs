@@ -1461,9 +1461,9 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     private bool Written(AreaObjectRecord row, string entity, int point, string part) =>
         _session.QueryObjectChange(new SessionMapId(row.Key.RuntimeMap), MapChangeKey.ForEntity(entity, SlotProperty(point, part))) is not null;
 
-    // ARC-SCRIPT-3716 (ledger TZ23; case 99 of 0x447220, 0x4E7740): a slot write onto an element the object's attachment array lacks makes it, from zeros. Built for the heartbeat point of an NPC alone (script 2707 writes it onto NPCs
-    // that load none); an element that is there but unreadable is never replaced, and every other point still needs its loaded element.
-    private static bool CreatesElement(AreaObjectRecord row, int point) => point == ScrPoint.Heartbeat && row.Type == NpcType
+    // ARC-SCRIPT-3716 (ledger TZ23; case 99 of 0x447220, 0x4E7740): a slot write onto an element the object's attachment array lacks makes it, from zeros. ARC-SCRIPT-3626 (TZ97): built for every point the host keeps
+    // on an NPC (script 2707 writes the heartbeat point onto NPCs that load none; tile script 2023 writes Virgil's first-heartbeat point); an element that is there but unreadable is never replaced, and another object type still needs its loaded element.
+    private static bool CreatesElement(AreaObjectRecord row, int point) => row.Type == NpcType && KeptAsMapChanges(point)
         && row.EffectiveFields.SingleOrDefault(field => field.Slot == 31)?.Elements.Any(e => e.Key == point) != true;
 
     // The element a slot write is stored against: the loaded or placed one, else the zero element the write itself makes; null where the host cannot keep the write.
