@@ -38,6 +38,8 @@ public partial class TerrainViewerApp
     private readonly HashSet<AreaObjectKey> _swungCompanions = [];
     // ARC-RENDER-2539: the stealth walk's frames drawn per body (smoke observation; a body without the stealth ART draws its walk's frames for the action).
     private protected readonly Dictionary<AreaObjectKey, HashSet<AreaFrameKey>> _sneakFramesOf = [];
+    // Off in play: a smoke sets it for the span it observes, so neither the frames nor the footsteps below grow with the game.
+    private protected bool _observeStealthDraws;
     // ARC-RENDER-038: what the last AI mover drawing showed armed (a weapon shown or put away is drawn once).
     private long _aiArmedDrawn;
 
@@ -287,7 +289,7 @@ public partial class TerrainViewerApp
             if (pose is null) return command;
             ((AreaFrameOverlay)AreaFrames()).Add(pose.Key, pose.Frame);
             if (action != ActorDiagnosticAction.Idle) { _bodyWalkDraws++; _bodyWalkFrames.Add(pose.Key); }
-            if (action == ActorDiagnosticAction.Sneak) { if (!_sneakFramesOf.TryGetValue(key, out var sneakFrames)) _sneakFramesOf[key] = sneakFrames = []; sneakFrames.Add(pose.Key); }
+            if (_observeStealthDraws && action == ActorDiagnosticAction.Sneak && drawnMoves.Sneak is not null) { if (!_sneakFramesOf.TryGetValue(key, out var sneakFrames)) _sneakFramesOf[key] = sneakFrames = []; sneakFrames.Add(pose.Key); }
             return moved;
         }
         catch (Exception error) when (error is Arcanum.Data.ArtException or ArgumentException or InvalidOperationException)

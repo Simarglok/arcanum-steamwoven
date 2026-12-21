@@ -101,7 +101,7 @@ public partial class TerrainViewerApp
 
     // ---- footsteps of NPCs and companions (0x4305D0) ----
 
-    /// <summary>The footsteps that sounded per body (smoke observation).</summary>
+    /// <summary>The footsteps that sounded per body while a smoke observes the stealth walk (<see cref="_observeStealthDraws"/>).</summary>
     private protected readonly Dictionary<AreaObjectKey, int> _npcFootstepsOf = [];
 
     /// <summary>
@@ -119,7 +119,7 @@ public partial class TerrainViewerApp
         if (!SoundCueRules.FootstepFrame(frame) || SoundCueRules.IsMonstrous(CritterFlagsOf(row)) || _audio is null) return;
         if (ObjectSoundReader.Read(row).Fields is not { } fields) return;
         var cue = SoundCueRules.Critter(CritterSoundAction.Footsteps, SessionSoundCues.Critter(fields, TileSoundAt(cell.X, cell.Y)), SessionSoundCues.LocalPc(HeroSounds()));
-        if (cue is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "npc footstep").Result?.Started == true) { _npcFootsteps++; _npcFootstepsOf[key] = _npcFootstepsOf.GetValueOrDefault(key) + 1; }
+        if (cue is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "npc footstep").Result?.Started == true) { _npcFootsteps++; if (_observeStealthDraws) _npcFootstepsOf[key] = _npcFootstepsOf.GetValueOrDefault(key) + 1; }
     }
 
     private const int CritterFlagsSlot = 218;
