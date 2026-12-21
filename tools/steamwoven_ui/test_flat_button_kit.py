@@ -202,6 +202,47 @@ class PartTests(unittest.TestCase):
         self.assertAlmostEqual(dy, 0.0, delta=0.06)
 
 
+class CellTests(unittest.TestCase):
+    def test_smooth_sample_holds_a_cells_colour_and_changes_between_cells(self):
+        original = solid(4, 1, (10, 10, 10))
+        put(original, 2, 0, (200, 100, 50, 255))
+        self.assertEqual([round(v) for v in fk.smooth_sample(original, 2.5, 0.5)], [200, 100, 50])
+        self.assertAlmostEqual(fk.smooth_sample(original, 2.2, 0.5)[0], 200, delta=4)   # inside the cell: (nearly) its own colour
+        middle = fk.smooth_sample(original, 2.0, 0.5)[0]
+        self.assertTrue(10 < middle < 200)
+
+    def test_inpainted_fills_the_mask_from_its_surroundings_only(self):
+        image = solid(9, 9, (40, 50, 10))
+        for y in range(3, 6):
+            for x in range(3, 6):
+                put(image, x, y, (250, 0, 250, 255))
+        out = fk.inpainted(image, [3 <= p % 9 < 6 and 3 <= p // 9 < 6 for p in range(81)], 200)
+        self.assertEqual(at(out, 4, 4)[:3], (40, 50, 10))
+        self.assertEqual(at(out, 0, 0)[:3], (40, 50, 10))
+
+    def test_the_arrow_keeps_the_originals_cells_and_leaves_the_plate_elsewhere(self):
+        b = next(x for x in fk.BUTTONS if x.mode == "arrow")
+        w, h = b.size
+        original = solid(w, h, (30, 30, 8))
+        put(original, 15, 6, (60, 200, 60, 255))
+        plate = solid(b.master[0], b.master[1], (31, 29, 9))
+        out = fk.arrow_part(plate, original, b)
+        mx, my = round((15.5) / w * b.master[0]), round(6.5 / h * b.master[1])
+        self.assertGreater(at(out, mx, my)[1], 150)
+        self.assertEqual(at(out, 2, 2)[:3], (31, 29, 9))
+        self.assertEqual(at(out, b.master[0] - 3, b.master[1] // 2)[:3], (31, 29, 9))
+
+    def test_the_field_is_the_originals_cells_inside_and_the_packs_frame_at_the_edge(self):
+        b = next(x for x in fk.BUTTONS if x.mode == "field")
+        w, h = b.size
+        original = solid(w, h, (42, 39, 10))
+        pack = solid(w * 4, h * 4, (150, 100, 30))
+        out = fk.field_part(pack, original, b)
+        self.assertEqual(at(out, b.master[0] // 2, b.master[1] // 2)[:3], (42, 39, 10))
+        self.assertEqual(at(out, 0, b.master[1] // 2)[:3], (150, 100, 30))
+        self.assertEqual(at(out, 5, 5)[3], 255)
+
+
 class BuildTests(unittest.TestCase):
     def run_tool(self, root: Path, *args: str) -> tuple[int, str]:
         buffer = io.StringIO()

@@ -52,6 +52,7 @@ TOOL_VERSION = 1
 PACK_PX = 4                    # px per unit of the pack's frames
 LABEL_FONT = button_kit.LABEL_FONT
 INSET = 0.6                    # units: the colour beyond this far inside the pill's edge is carried outwards from it (the pack's frame is a staircase of 4 px cells there)
+EDGE = 0.45                    # cells: the width over which one cell of the original blends into the next when enlarged (0.45: crisp, a little soft; 1.0 is plain bilinear)
 SAMPLES = 4                    # coverage samples per axis in a master pixel
 
 
@@ -70,12 +71,14 @@ class Flat:
     pill: tuple[float, float, float, float] | None = None   # corner radii in units: left, right (x), top, bottom (y); None: an opaque rectangle
     glyph: bool = True                             # the button has an (empty) glyph layer
     toned: bool = False                            # the pack's colours are moved onto the original's (`--tone matched`)
+    mode: str = "pack"                             # "pack": the frame as it is; "field": the inside of the brass frame is the original's cells enlarged (Fate); "arrow": the pack's plate with the original's symbol cells laid over it (End Turn)
+    region: tuple[float, float, float, float] | None = None   # units (x0, y0, x1, y1): the symbol's box that `arrow` replaces
     nudge: tuple[float, float] = (0.0, 0.0)        # units: the picture is moved this far right and down (the one shift of the art, from `centres`: the pack's redraw lies a little off the original's cells, so every state moves alike)
 
 
 BUTTONS = (
-    Flat(293, "293-FateBut", "fatebut", (18, 13), (66, 48), {"idle": 0, "pressed": 1}, nudge=(0.04, 0.055)),
-    Flat(297, "297-EndTurn_But", "endturn_but", (31, 15), (114, 54), {"idle": 0, "pressed": 1, "hover": 2}, pill=(6.0, 9.5, 6.0, 8.5), nudge=(0.02, 0.0)),
+    Flat(293, "293-FateBut", "fatebut", (18, 13), (66, 48), {"idle": 0, "pressed": 1}, mode="field", nudge=(0.2, 0.2)),
+    Flat(297, "297-EndTurn_But", "endturn_but", (31, 15), (114, 54), {"idle": 0, "pressed": 1, "hover": 2}, pill=(6.0, 9.5, 6.0, 8.5), mode="arrow", region=(10.5, 1.8, 21.5, 11.2), nudge=(0.02, 0.0)),
     Flat(320, "320-ChoosBack", "choosback", (129, 59), (462, 210), {"idle": 0}, glyph=False, toned=True, nudge=(-0.14, 0.12)),
     Flat(324, "324-ChoosCharRace", "chooscharrace", (129, 59), (462, 210), {"idle": 0}, glyph=False, toned=True, nudge=(-0.14, 0.11)),
     Flat(325, "325-ChoosPortCust", "choosportcust", (129, 59), (462, 210), {"idle": 0}, glyph=False, toned=True, nudge=(-0.13, 0.38)),
@@ -109,7 +112,11 @@ def note_of(ident: str) -> str:
     state = next(s for s in b.frames if ident_of(b, s) == ident)
     what = {"idle": "idle", "pressed": "lit (second)" if len(b.frames) == 2 else "pressed (down)", "hover": "hover (lit)"}[state]
     edge = "analytic pill alpha (own radius per corner)" if b.pill else "opaque rectangle"
-    tone = ", colours moved onto the original's by a quantile map (palette rule)" if b.toned else ""
+    if b.mode == "field":
+        edge += ", inside the brass the original's own cells enlarged (flat olive field, no pack rim)"
+    if b.mode == "arrow":
+        edge += ", the arrow is the original's own cells over the plate"
+    tone = ", colours quantile-mapped onto the original's" if b.toned else ""
     tail = "" if state == "idle" else "; the plate's canvas, size open"
     return f"the old HD pack's {what} frame of art {b.art}, {edge}{tone} (pack-first); flat_button_kit.py, ARC-UI-3311{tail}"
 
@@ -212,13 +219,94 @@ def quantile_lut(source: list[int], reference: list[int]) -> list[int]:
     return [int(round(x)) for x in lut]
 
 
+def _grow(cells: set[tuple[int, int]], r: int, w: int, h: int) -> set[tuple[int, int]]:
+    return {(x + dx, y + dy) for x, y in cells for dx in range(-r, r + 1) for dy in range(-r, r + 1) if 0 <= x + dx < w and 0 <= y + dy < h}
+
+
+def paper_zone(original: Image) -> set[tuple[int, int]]:
+    """The cells of the scrolls: the light cells closed over their ink (dilate by 2, erode by 2)."""
+    grown = _grow(paper_mask(original), 2, original.w, original.h)
+    return {(x, y) for (x, y) in grown if all((x + dx, y + dy) in grown for dx in range(-2, 3) for dy in range(-2, 3) if 0 <= x + dx < original.w and 0 <= y + dy < original.h)}
+
+
 def toned(frame: Image, original: Image) -> Image:
-    """`frame` with each colour channel moved onto the original frame's distribution (a per-channel LUT; the alpha is kept)."""
+    """`frame` with each colour channel moved onto the original's colour distribution, the paper and the wooden ground each on its own (two per-channel quantile maps, blended by the paper zone of the original enlarged to the frame and softened); alpha is kept. The zones are cells of the original: paper = the scrolls, wood = everything at least one cell away from them."""
+    zone = paper_zone(original)
+    wood_cells = {(x, y) for y in range(original.h) for x in range(original.w)} - _grow(zone, 1, original.w, original.h)
+    scale = frame.w / original.w
+    weight = [0.0] * (frame.w * frame.h)
+    for y in range(frame.h):
+        for x in range(frame.w):
+            weight[y * frame.w + x] = 1.0 if (min(int(x / scale), original.w - 1), min(int(y / scale), original.h - 1)) in zone else 0.0
+    soft, radius = [0.0] * len(weight), 3
+    for y in range(frame.h):
+        for x in range(frame.w):
+            acc = n = 0
+            for dy in range(-radius, radius + 1, 1):
+                for dx in range(-radius, radius + 1, 1):
+                    xx, yy = x + dx, y + dy
+                    if 0 <= xx < frame.w and 0 <= yy < frame.h:
+                        acc += weight[yy * frame.w + xx]
+                        n += 1
+            soft[y * frame.w + x] = acc / n
+    luts = {}
+    for name, in_zone in (("paper", True), ("wood", False)):
+        source_px = [p for p in range(len(weight)) if (soft[p] > 0.5) == in_zone]
+        ref_px = [(y * original.w + x) for (x, y) in (zone if in_zone else wood_cells)]
+        luts[name] = [quantile_lut([frame.data[p * 4 + c] for p in source_px], [original.data[q * 4 + c] for q in ref_px]) for c in range(3)]
     out = Image(frame.w, frame.h, bytearray(frame.data))
-    for c in range(3):
-        lut = quantile_lut([frame.data[k] for k in range(c, len(frame.data), 4)], [original.data[k] for k in range(c, len(original.data), 4)])
-        for k in range(c, len(out.data), 4):
-            out.data[k] = lut[frame.data[k]]
+    for p in range(len(weight)):
+        wp = soft[p]
+        for c in range(3):
+            v = frame.data[p * 4 + c]
+            out.data[p * 4 + c] = big_button_kit.clamp8(luts["paper"][c][v] * wp + luts["wood"][c][v] * (1 - wp))
+    return lit_like(out, original, wood_cells, soft)
+
+
+GAIN_GRID = (8, 4)      # blocks across and down: the lighting of the wooden ground is matched at this coarseness (the texture stays the frame's own)
+
+
+def lit_like(frame: Image, original: Image, wood_cells: set[tuple[int, int]], soft: list[float]) -> Image:
+    """The wooden ground of `frame` brought to the original's coarse lighting: per block the ratio of the original's mean wood colour to the frame's, smoothly interpolated between block centres and clamped to 0.8 to 1.25, applied where there is no paper."""
+    gw, gh = GAIN_GRID
+    scale = frame.w / original.w
+    ratios = []
+    for gy in range(gh):
+        row = []
+        for gx in range(gw):
+            ox0, ox1, oy0, oy1 = gx * original.w // gw, (gx + 1) * original.w // gw, gy * original.h // gh, (gy + 1) * original.h // gh
+            o_acc, n_o = [0.0] * 3, 0
+            for y in range(oy0, oy1):
+                for x in range(ox0, ox1):
+                    if (x, y) in wood_cells:
+                        for c in range(3):
+                            o_acc[c] += original.data[(y * original.w + x) * 4 + c]
+                        n_o += 1
+            f_acc, n_f = [0.0] * 3, 0
+            for y in range(int(oy0 * scale), int(oy1 * scale)):
+                for x in range(int(ox0 * scale), int(ox1 * scale)):
+                    if soft[y * frame.w + x] < 0.01 and (min(int(x / scale), original.w - 1), min(int(y / scale), original.h - 1)) in wood_cells:
+                        for c in range(3):
+                            f_acc[c] += frame.data[(y * frame.w + x) * 4 + c]
+                        n_f += 1
+            row.append([min(max((o_acc[c] / n_o) / (f_acc[c] / n_f), 0.8), 1.25) if n_o > 20 and n_f > 20 and f_acc[c] else 1.0 for c in range(3)])
+        ratios.append(row)
+    out = Image(frame.w, frame.h, bytearray(frame.data))
+    for y in range(frame.h):
+        fy = min(max(y / frame.h * gh - 0.5, 0.0), gh - 1.0)
+        j, ty = int(fy), fy - int(fy)
+        j1 = min(j + 1, gh - 1)
+        for x in range(frame.w):
+            p = y * frame.w + x
+            wood = 1.0 - soft[p]
+            if wood <= 0:
+                continue
+            fx = min(max(x / frame.w * gw - 0.5, 0.0), gw - 1.0)
+            i, tx = int(fx), fx - int(fx)
+            i1 = min(i + 1, gw - 1)
+            for c in range(3):
+                g = (ratios[j][i][c] * (1 - tx) + ratios[j][i1][c] * tx) * (1 - ty) + (ratios[j1][i][c] * (1 - tx) + ratios[j1][i1][c] * tx) * ty
+                out.data[p * 4 + c] = big_button_kit.clamp8(frame.data[p * 4 + c] * (1 + (g - 1) * wood))
     return out
 
 
@@ -262,6 +350,91 @@ def pill_part(frame: Image, b: Flat) -> Image:
     return out
 
 
+def smooth_sample(frame: Image, u: float, v: float) -> tuple[float, float, float]:
+    """The original frame's colour at the unit position (u, v) with every cell kept an even square: the blend between two cells' centres confined to the middle EDGE of a cell, so a cell's edge is soft but its colour holds."""
+    x, y = u - 0.5, v - 0.5
+    x0, y0 = math.floor(x), math.floor(y)
+    fx, fy = x - x0, y - y0
+    fx, fy = _ease((fx - 0.5) / EDGE + 0.5), _ease((fy - 0.5) / EDGE + 0.5)
+    acc = [0.0, 0.0, 0.0]
+    for dy, wy in ((0, 1 - fy), (1, fy)):
+        for dx, wx in ((0, 1 - fx), (1, fx)):
+            px, py = min(max(x0 + dx, 0), frame.w - 1), min(max(y0 + dy, 0), frame.h - 1)
+            k = (py * frame.w + px) * 4
+            for c in range(3):
+                acc[c] += wx * wy * frame.data[k + c]
+    return acc[0], acc[1], acc[2]
+
+
+def _ease(t: float) -> float:
+    t = min(max(t, 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def field_part(pack: Image, original: Image, b: Flat) -> Image:
+    """Fate: the pack's brass frame (the outermost unit) round the INSIDE of the original's cells enlarged, so the field is the original's flat olive with its own bevel cells and its window, no rim or bevel of the pack's redraw."""
+    mw, mh = b.master
+    w, h = b.size
+    ux, uy = w / mw, h / mh
+    out = Image(mw, mh, bytearray(mw * mh * 4))
+    for j in range(mh):
+        for i in range(mw):
+            u, v = (i + 0.5) * ux, (j + 0.5) * uy
+            d = min(u, v, w - u, h - v)
+            inner = smooth_sample(original, min(max(u, 1.5), w - 1.5), min(max(v, 1.5), h - 1.5))
+            ring = big_button_kit.sample(pack, (u - b.nudge[0]) * PACK_PX, (v - b.nudge[1]) * PACK_PX)
+            t = _ease((d - 0.8) / 0.4)
+            o = (j * mw + i) * 4
+            for c in range(3):
+                out.data[o + c] = big_button_kit.clamp8(ring[c] * (1 - t) + inner[c] * t)
+            out.data[o + 3] = 255
+    return out
+
+
+def inpainted(image: Image, mask: list[bool], passes: int = 300) -> Image:
+    """`image` with the masked pixels filled by diffusing the colour of the unmasked ones in (the plate under a symbol)."""
+    out = Image(image.w, image.h, bytearray(image.data))
+    cols = [[float(out.data[(p * 4) + c]) for p in range(image.w * image.h)] for c in range(3)]
+    inside = [p for p, m in enumerate(mask) if m]
+    for _ in range(passes):
+        for p in inside:
+            x, y = p % image.w, p // image.w
+            near = [(y + dy) * image.w + x + dx for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= x + dx < image.w and 0 <= y + dy < image.h]
+            for c in range(3):
+                cols[c][p] = sum(cols[c][q] for q in near) / len(near)
+    for p in inside:
+        for c in range(3):
+            out.data[p * 4 + c] = big_button_kit.clamp8(cols[c][p])
+    return out
+
+
+def arrow_part(plate: Image, original: Image, b: Flat) -> Image:
+    """End Turn: the pill plate (pack frame, analytic alpha) with its arrow taken out and the ORIGINAL's arrow cells laid over it: where an original cell differs from the plate colour round the box (the green cells and their dark shade) it is drawn, enlarged with even cells; nowhere else, so no fringe of the pack's redraw is left."""
+    x0, y0, x1, y1 = b.region  # type: ignore[misc]
+    mw, mh = plate.w, plate.h
+    ux, uy = b.size[0] / mw, b.size[1] / mh
+    inside = [x0 <= (p % mw + 0.5) * ux <= x1 and y0 <= (p // mw + 0.5) * uy <= y1 for p in range(mw * mh)]
+    base = inpainted(plate, inside)
+    ring = [original.data[(y * original.w + x) * 4:(y * original.w + x) * 4 + 3] for y in range(original.h) for x in range(original.w)
+            if (x0 - 1 <= x + 0.5 <= x1 + 1 and y0 - 1 <= y + 0.5 <= y1 + 1) and not (x0 <= x + 0.5 <= x1 and y0 <= y + 0.5 <= y1)]
+    plate_colour = [sorted(c[i] for c in ring)[len(ring) // 2] for i in range(3)]
+    out = Image(mw, mh, bytearray(base.data))
+    for j in range(mh):
+        for i in range(mw):
+            u, v = (i + 0.5) * ux, (j + 0.5) * uy
+            if not (x0 - 0.5 <= u <= x1 + 0.5 and y0 - 0.5 <= v <= y1 + 0.5):
+                continue
+            c = smooth_sample(original, u, v)
+            delta = max(abs(c[k] - plate_colour[k]) for k in range(3))
+            a = _ease((delta - 3.0) / 14.0)
+            edge = min(_ease((u - (x0 - 0.5)) / 0.5), _ease(((x1 + 0.5) - u) / 0.5), _ease((v - (y0 - 0.5)) / 0.5), _ease(((y1 + 0.5) - v) / 0.5))
+            a *= edge
+            o = (j * mw + i) * 4
+            for k in range(3):
+                out.data[o + k] = big_button_kit.clamp8(out.data[o + k] * (1 - a) + c[k] * a)
+    return out
+
+
 def button_parts(local_root: Path, b: Flat, tone: str = "matched", frames: Path | None = None) -> dict[str, Image]:
     local = school_kit.pack_local(local_root)
     frames = frames or local_root / "census" / "frames"
@@ -270,7 +443,13 @@ def button_parts(local_root: Path, b: Flat, tone: str = "matched", frames: Path 
         frame = pack_frame(local, b, state)[0]
         if b.toned and tone == "matched":
             frame = toned(frame, original_frame(frames, b, b.frames[state]))
-        parts[ident_of(b, state)] = pill_part(frame, b) if b.pill else opaque_part(moved(frame, b.nudge), b.master)
+        original = original_frame(frames, b, b.frames[state])
+        if b.mode == "field":
+            parts[ident_of(b, state)] = field_part(frame, original, b)
+        elif b.mode == "arrow":
+            parts[ident_of(b, state)] = arrow_part(pill_part(frame, b), original, b)
+        else:
+            parts[ident_of(b, state)] = pill_part(frame, b) if b.pill else opaque_part(moved(frame, b.nudge), b.master)
     if b.glyph:
         parts[f"glyph.{b.name}"] = school_kit.empty_layer(b.master)
     return {ident: parts[ident] for ident in part_ids(b)}
@@ -304,6 +483,28 @@ def region_means(original: Image, other: Image, scale: float, paper: set[tuple[i
         return (min(int(x / scale), original.w - 1), min(int(y / scale), original.h - 1)) in paper
 
     return {"paper": mean_colour(other, inside_paper), "wood": mean_colour(other, lambda x, y: not inside_paper(x, y))}
+
+
+def dark_mean(image: Image, limit: float = 80.0) -> tuple[float, float, float]:
+    """Mean colour of the pixels darker than `limit` (luma): the wooden ground, not the paper."""
+    return mean_colour(image, lambda x, y: 0.3 * image.data[(y * image.w + x) * 4] + 0.59 * image.data[(y * image.w + x) * 4 + 1] + 0.11 * image.data[(y * image.w + x) * 4 + 2] < limit)
+
+
+def dark_share(image: Image, limit: float = 80.0) -> float:
+    n = image.w * image.h
+    return sum(1 for p in range(n) if 0.3 * image.data[p * 4] + 0.59 * image.data[p * 4 + 1] + 0.11 * image.data[p * 4 + 2] < limit) / n
+
+
+def symbol_centroid(image: Image, size: tuple[int, int]) -> tuple[float, float]:
+    """The centre of the green symbol (the colour excess of green over the other channels, above 10), original units."""
+    sx = sy = n = 0.0
+    for p in range(image.w * image.h):
+        k = p * 4
+        w = max(0.0, image.data[k + 1] - max(image.data[k], image.data[k + 2]) - 10.0) * image.data[k + 3] / 255.0
+        sx += w * ((p % image.w) + 0.5)
+        sy += w * ((p // image.w) + 0.5)
+        n += w
+    return (sx / n * size[0] / image.w, sy / n * size[1] / image.h) if n else (float("nan"), float("nan"))
 
 
 def mask_centroid(image: Image) -> tuple[float, float]:
@@ -371,6 +572,8 @@ def cmd_measure(args: argparse.Namespace) -> int:
             else:
                 o, p = mean_colour(original), mean_colour(pack)
                 print(f"{b.name:14s} {state:8s} mean original {tuple(round(x, 1) for x in o)}  pack {tuple(round(x, 1) for x in p)}")
+            if state == "idle" and b.toned:
+                print(f"{b.name:14s} dark ground (luma < 80, {dark_share(original) * 100:.0f} % of cells) original {tuple(round(x, 1) for x in dark_mean(original))}  pack {tuple(round(x, 1) for x in dark_mean(pack))}")
             if b.pill and state == "idle":
                 ox, oy = mask_centroid(original)
                 cells = sum(1 for p_ in range(original.w * original.h) if original.data[p_ * 4 + 3])
@@ -445,6 +648,10 @@ def cmd_centres(args: argparse.Namespace) -> int:
             dx, dy = registration(original, part, b.size)
             line = f"{b.name:14s} {state:8s} picture shift ({dx:+.2f}, {dy:+.2f})"
             worst = max(worst, abs(dx), abs(dy))
+            if b.glyph:
+                so, sm = symbol_centroid(original, b.size), symbol_centroid(part, b.size)
+                line += f"  symbol ({sm[0] - so[0]:+.2f}, {sm[1] - so[1]:+.2f})"
+                worst = max(worst, abs(sm[0] - so[0]), abs(sm[1] - so[1]))
             if b.pill:
                 o, m = mask_centre(original, b.size), mask_centre(part, b.size)
                 line += f"   outline centre original ({o[0]:.2f}, {o[1]:.2f}) part ({m[0]:.2f}, {m[1]:.2f}) offset ({m[0] - o[0]:+.2f}, {m[1] - o[1]:+.2f})"
