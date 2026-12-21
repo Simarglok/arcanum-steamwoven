@@ -123,9 +123,9 @@ public sealed class AreaItemService
     {
         var session = _barter.Session;
         ItemCondition? condition = null;
-        // The coin pile is no tracked item (gold is the coin count): its service changes nothing here (the identified flag of a pile is not stored; an undamaged pile has nothing to mend)
-        // and the stale-price confirmation (IS5) still pays.
-        if (entity == SessionHeroGrid.GoldEntity) { }
+        // The coin pile is no tracked item (gold is the coin count): an identify on it stores nothing (the pile's flag is not kept), a repair on it runs the invocation (two draws)
+        // and mends nothing; the stale-price confirmation (IS5) then pays.
+        if (Kind == ItemServiceKind.Identify && entity == SessionHeroGrid.GoldEntity) { }
         else if (Kind == ItemServiceKind.Identify)
         {
             var marked = session.MarkItemIdentified(session.Version, entity);

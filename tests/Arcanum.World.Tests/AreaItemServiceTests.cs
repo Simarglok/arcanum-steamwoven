@@ -127,7 +127,9 @@ public sealed class AreaItemServiceTests
         var quoted = service.Click(kind == ItemServiceKind.Identify ? "kit:2" : "kit:1");
         Assert.AreEqual(ItemServiceStatus.Quoted, quoted.Quote!.Value.Status, "the first item is quoted");
         service.Click(SessionHeroGrid.GoldEntity);
+        var draws = session.QueryRandom().Draws;
         var confirm = service.Click(SessionHeroGrid.GoldEntity);
+        Assert.AreEqual(pays && kind == ItemServiceKind.Repair ? 2 : 0, session.QueryRandom().Draws - draws, "the repairer's invocation spends two draws (IS7)");
         Assert.AreEqual(pays ? 1000 - quoted.Quote.Value.Price : 1000, session.QueryGold(), $"{kind} {rules}: {confirm.Action} {confirm.Text}");
         Assert.AreNotEqual(AreaItemServiceAction.Failed, confirm.Action, confirm.Text);
         Assert.AreEqual(pays ? quoted.Quote.Value.Price : 0, confirm.Paid, confirm.Text);
