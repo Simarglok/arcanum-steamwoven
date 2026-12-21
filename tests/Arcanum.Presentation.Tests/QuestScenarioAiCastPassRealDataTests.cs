@@ -121,6 +121,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             Field(SessionObjectFlagField.Blit, now.BlitSet, now.BlitCleared, was.BlitSet, was.BlitCleared);
             Field(SessionObjectFlagField.Npc, now.NpcSet, now.NpcCleared, was.NpcSet, was.NpcCleared);
         }
+        var inRangeFoeStarts = new SortedSet<int>();
         var touched = new List<string> { entity, SessionSpellCaster.Hero };
         if (ally is { } first) touched.Add(first.Entity);
         if (foe is { } far && !touched.Contains(far.Entity)) touched.Add(far.Entity);
@@ -302,15 +303,17 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                             session.Heal(session.Version, other.Build.Combat!.Target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
                             if (session.QueryDanger(other.Entity).State != DangerState.None) session.SetDangerState(session.Version, new SessionDangerRequest { Entity = other.Entity, State = DangerState.None });
                             RestoreFlags(other.Entity);
-                            host.PlaceTeleported(other.Entity, home); world.Frames(1);
+                            var back = host.PlaceTeleported(other.Entity, home); world.Frames(1);
+                            Require(back.Contains("->"), $"the foe {other.Entity[^6..]} went home again after spell {spell} (a foe left in the crowd would change the later pairs): {back}");
                             var nearRefusal = !near.Started && near.Why?.Contains("check NoValidTarget", StringComparison.Ordinal) == true ? ExplainBeginRefusal(near.Why) : null;
                             tried.Add(other.Entity[^6..] + (near.Started ? " started" : " " + (nearRefusal ?? near.Why)));
                             Require(!near.Stuck, $"the NPC's cast of spell {spell} at an NPC foe in range never settled: {Show(near)}");
-                            if (near.Started) { proven = true; extra += " | npc at an in-range NPC foe: " + Show(near); break; }
+                            if (near.Started) { proven = true; inRangeFoeStarts.Add(spell); extra += " | npc at an in-range NPC foe: " + Show(near); break; }
                             Require(nearRefusal?.Contains("excludes PCs", StringComparison.Ordinal) != true, $"spell {spell} excludes PCs, which an NPC foe is not: {Show(near)}");
                         }
                         Require(proven, $"spell {spell} excludes PCs and no other NPC of the map, stood in range, let the cast start: {string.Join("; ", tried)}");
                     }
+                    else if (firstRefusal.Contains("excludes PCs", StringComparison.Ordinal)) inRangeFoeStarts.Add(spell);
                 }
             }
             else if (kind == "self" && firstRefusal?.Contains("party-only", StringComparison.Ordinal) == true)
@@ -392,6 +395,9 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         // ARC-WORLD-105: the NPC's and the hero's missiles left the casters' tiles and none is left in flight.
         Assert.IsTrue(world.MissileLaunches.Count > 0, "a missile flew");
         Assert.AreEqual(0, world.MissilesInFlight, "no missile is left in flight");
+        // ARC-MAGIC-2706: the installed data lists Offensive 142 and 39 (area excludes PCs); each must have started at an in-range NPC foe, whatever the nearest NPC is.
+        foreach (var excludesPcs in new[] { 142, 39 }.Where(sp => pairs.Any(pr => pr.Spell == sp)))
+            Require(inRangeFoeStarts.Contains(excludesPcs), $"spell {excludesPcs} never started at an NPC foe in range and not an animal (started: {string.Join(",", inRangeFoeStarts)})");
         Console.WriteLine($"ai-cast-pass caster={entity[^6..]} pairs={pairs.Count} ran={ran} notRun={notRun} refused={refused} foeLegs={foeLegs} ledLegs={ledLegs} notComparable={notComparable} resistedApart={resistedApart} payFailedApart={payFailedApart} reaimApart={reaimApart} differs={differs} spells={string.Join(",", differing.Distinct())} missiles={world.MissileLaunches.Count}");
     }
 
