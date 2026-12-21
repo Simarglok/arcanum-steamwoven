@@ -86,4 +86,14 @@ public sealed class SoundCueTests
         Assert.IsNull(SessionSoundCues.AmmunitionRefusal(null, bow));
         Assert.AreEqual(7300, SessionSoundCues.Attack(Resolution(AttackOutcome.Hit), bow, Object(16, 4500, 4), null, SoundLocalPc.Present)[0].Cue.Id, "the use sound of a served attack stays");
     }
+
+    [TestMethod]
+    public void An_attack_start_plays_the_wielded_weapons_use_sound_on_the_attacker()
+    {
+        // ARC-COMBAT-5011 (0x4B3170 → 0x4F0BF0 action 2): sound base + 0, hero or NPC alike; the bark is a separate cue.
+        var cue = SessionSoundCues.AttackStart(Weapon(7300, 3000));
+        Assert.AreEqual((7300, SoundCueSource.Attacker), (cue!.Cue.Id, cue.Source));
+        Assert.IsNull(SessionSoundCues.AttackStart(Weapon(0, 3000)), "no sound base, no sound");
+        Assert.IsNull(SessionSoundCues.AttackStart(null), "unarmed plays no weapon sound");
+    }
 }
