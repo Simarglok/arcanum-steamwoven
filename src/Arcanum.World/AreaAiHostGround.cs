@@ -145,6 +145,13 @@ public sealed partial class AreaAiHost
     public SessionInsertCheck? SlotInsertCheck(string npc) =>
         Build(npc) is null || LifeState(npc) is null ? null : item => NpcInsertVerdict(npc, null, item, room: false);
 
+    /// <summary>
+    /// ARC-UI-2571 (0x466510 for an item that goes onto a grid location of an NPC, executor 0x461CA0): the insert check of a barter grid sale into the merchant, the weight test (code 1) and then the room test of its 10 x 12 grid (code 2; an ammunition stack of
+    /// the same prototype needs none); null when the host holds no combat build or life state of the merchant (its carry weight is then unknown).
+    /// </summary>
+    public SessionInsertCheck? GridInsertCheck(string npc) =>
+        Build(npc) is null || LifeState(npc) is null ? null : item => NpcInsertVerdict(npc, null, item);
+
     // An item as the weight reads it: the session's tracked weight facts first, else its listed facts; ammunition by its units.
     private CarriedItem CarriedBy(SessionInventoryItem item)
     {

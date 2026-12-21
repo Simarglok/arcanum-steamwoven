@@ -66,8 +66,8 @@ public sealed class AreaBarterTests
     }
 
     private static AreaBarter Barter(GameSessionOwner session, AreaBarterData data, List<int> changes, int reaction = 50, bool follower = false,
-        int set = 1, bool wearer = false, SessionInsertCheck? slotCheck = null) =>
-        new(session, new AreaInventoryHost([]) { NpcWearerFacts = wearer ? (_, _) => new EquipmentWearer() : null, NpcSlotInsertCheck = slotCheck is null ? null : _ => slotCheck }, data, new AreaBarterMerchant("merchant", "Smith", 100, false, false, data.BuyList(set), follower),
+        int set = 1, bool wearer = false, SessionInsertCheck? slotCheck = null, SessionInsertCheck? gridCheck = null) =>
+        new(session, new AreaInventoryHost([]) { NpcWearerFacts = wearer ? (_, _) => new EquipmentWearer() : null, NpcSlotInsertCheck = slotCheck is null ? null : _ => slotCheck, NpcGridInsertCheck = gridCheck is null ? null : _ => gridCheck }, data, new AreaBarterMerchant("merchant", "Smith", 100, false, false, data.BuyList(set), follower),
             () => reaction, change => { changes.Add(change); return true; }, (entity, _) => entity);
 
     [TestMethod]
@@ -304,6 +304,34 @@ public sealed class AreaBarterTests
         var spelled = session.BarterSellWorn(session.Version, "merchant", "kit:1", EquipmentSlot.Weapon, Sword with { HasItemSpells = true }, 55, default, AreaInventoryHost.DiagnosticInsertCheck);
         Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, spelled.Failure);
         Assert.AreEqual(version, session.Version, "still nothing changed");
+    }
+
+    // ARC-UI-2571 (0x466510 in 0x461CA0): a grid sale into the merchant takes the weight test (code 1) and the grid room test (code 2): the item stays with the hero, nothing is paid, the refusal is the insert refusal's text.
+    [TestMethod]
+    public void A_grid_sale_the_merchant_cannot_carry_or_has_no_room_for_is_refused()
+    {
+        using var session = Session(vest: false);
+        var version = session.Version;
+        var heavy = Barter(session, Data(), [], gridCheck: _ => SessionInsertVerdict.TooHeavy).Sell("kit:1");
+        Assert.IsFalse(heavy.Moved, heavy.Text);
+        Assert.AreEqual(GameSessionFailure.InsertRefused, heavy.Result.Failure);
+        Assert.AreEqual(SessionInsertVerdict.TooHeavy, heavy.Result.Verdict);
+        StringAssert.StartsWith(heavy.Text, "refused:");
+        var crowded = Barter(session, Data(), [], gridCheck: _ => SessionInsertVerdict.NoRoom).Sell("kit:1");
+        Assert.IsFalse(crowded.Moved, crowded.Text);
+        Assert.AreEqual(SessionInsertVerdict.NoRoom, crowded.Result.Verdict);
+        StringAssert.Contains(crowded.Text, "no free room in the grid");
+        Assert.AreEqual((version, 1000, 100), (session.Version, session.QueryGold(), session.QueryNpcGold("merchant")));
+        var fits = Barter(session, Data(), [], gridCheck: _ => SessionInsertVerdict.Accepted).Sell("kit:1");
+        Assert.IsTrue(fits.Moved, fits.Text);
+    }
+
+    // ARC-UI-2571: a merchant the AI host cannot describe (no grid check) keeps the diagnostic check.
+    [TestMethod]
+    public void A_grid_sale_into_a_merchant_the_host_cannot_describe_takes_the_diagnostic_check()
+    {
+        using var session = Session(vest: false);
+        Assert.IsTrue(Barter(session, Data(), []).Sell("kit:1").Moved);
     }
 
     // ARC-UI-2159 (0x466510 in 0x466640): the weight test of the merchant's carry weight refuses the sale onto a slot as it refuses a grid sale: the item stays with the hero, nothing is paid and no worn record is made.
