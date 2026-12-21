@@ -43,7 +43,8 @@ public sealed class AreaBodyArmorArtCensusTests
         }
         Console.WriteLine($"ARC-SCRIPT-2351 maps={maps} npc rows={npcs} (no holder {withoutInventory}): art part>0 with data armour {partWithArmour}, art part>0 without {partWithout}, art part 0 with data armour {bareWithArmour}, art part 0 without {bareWithout}");
         // First observation 2026-11-16 (installed 1.0.7.4 data): 80 maps load, 2236 NPC rows with a stored art, 95 of them with no inventory holder (counted in none of the four).
-        Assert.AreEqual((80, 2236, 95), (maps, npcs, withoutInventory), "the installed data's NPC rows changed");
-        Assert.AreEqual((171, 53, 1, 1916), (partWithArmour, partWithout, bareWithArmour, bareWithout), "the census changed: update ledger AR8");
+        // Since ARC-DATA-4019 / ARC-DATA-3761 every row has a holder (ARC-DEV-5235, 2026-12-21): the 95 join the classes (18 to part+armour, 77 to bare+none).
+        Assert.AreEqual((80, 2236, 0), (maps, npcs, withoutInventory), "the installed data's NPC rows changed");
+        Assert.AreEqual((189, 53, 1, 1993), (partWithArmour, partWithout, bareWithArmour, bareWithout), "the census changed: update ledger AR8");
     }
 }

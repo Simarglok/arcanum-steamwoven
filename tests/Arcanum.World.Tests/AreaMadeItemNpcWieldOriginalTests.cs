@@ -22,7 +22,9 @@ public sealed class AreaMadeItemNpcWieldOriginalTests
         public SessionRestockItem? RestockItem(int basicPrototype) => null;
         public SessionItemKind RestockPileKind => restock.PileKind;
         public SessionInsertCheck RestockInsertCheck(SessionMapId map, string holder) => AreaInventoryHost.DiagnosticInsertCheck;
-        public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) => restock.Wielder(map, npc, combat.Critter(npc));
+        // ARC-DEV-5235: since ARC-RENDER-5123 the wield refuses a body armour the wearer's art cannot hold (BA11, BA12), and Percival's art does not hold the armour part of the made items 8068, 8091, 8094 and 8097 (the wield left them unworn);
+        // this test is about their wield scripts, so the art test answers yes here, as it did before; the refusal is pinned by AreaRestockArmorPartTests.
+        public SessionNpcWielder? RestockWielder(SessionMapId map, string npc) => restock.Wielder(map, npc, combat.Critter(npc)) is { } wielder ? wielder with { ArtCheck = (_, _) => true } : null;
         public SessionNpcWieldScripts? NpcWieldScripts(SessionMapId map, string npc) =>
             combat.Critter(npc)?.Target is { } target && combat.StoredStats(npc) is { } stats ? new(scripts(), target, stats) : null;
     }
