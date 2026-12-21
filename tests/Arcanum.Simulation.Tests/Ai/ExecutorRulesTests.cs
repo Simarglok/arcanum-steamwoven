@@ -69,7 +69,7 @@ public sealed class ExecutorRulesTests
 
         public AiPath? PlanPath(string id, AiPathRequest request)
         {
-            Calls.Add($"plan {request.Kind}{(request.Straight ? " straight" : "")}");
+            Calls.Add($"plan {request.Kind}{(request.Straight ? " straight" : "")}{(request.StopsShort ? " stops-short" : "")}");
             if (NoPaths) return null;
             var to = request.Tile ?? At[request.Target!];
             var steps = new List<CellCoord>();
@@ -80,6 +80,8 @@ public sealed class ExecutorRulesTests
                 if (request.Kind is AiPathKind.Near && AiExecutorRules.Distance(cell, to) < request.Range) break;
                 steps.Add(cell);
             }
+            // ARC-AI-1444: the flag 1 request of a walk to a tile ends one step short of it (the host's approach plan).
+            if (request is { Kind: AiPathKind.ToTile, StopsShort: true } && steps.Count > 0) steps.RemoveAt(steps.Count - 1);
             return new([.. steps], StoppedShort);
         }
 

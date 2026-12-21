@@ -509,7 +509,10 @@ public static partial class AiExecutorRules
         // The dark wander keeps to tiles that are not lighter than the NPC's own (0x4D9240 at both, "not lighter" is at most).
         if (goal.Goal == GoalType.WanderSeekDarkness && world.CellLight(destination) > world.CellLight(at))
             return new(Move.Restart, Delay: WanderRetryMs, Reason: AiExecutorReason.WanderRetry);
-        var path = Plan(world, owner, new(AiPathKind.ToTile, null, destination, 0, false, false));
+        var request = new AiPathRequest(AiPathKind.ToTile, null, destination, 0, false, false);
+        var path = Plan(world, owner, request);
+        // ARC-AI-1444 (WG3): the second try, request flag 1 (the tile's gate skipped, the route one step short), follows both a missing path and one longer than the radius.
+        if (path is null || path.Steps.Length > radius) path = Plan(world, owner, request with { StopsShort = true });
         if (path is not null && path.Steps.Length <= radius)
             return new(Move.Replace, Frame: new GoalFrame(GoalType.MoveNearTile, tile: destination, range: radius), Delay: WanderRetryMs, Reason: AiExecutorReason.WanderWalk);
         if (world.InRound && world.RoundActor == owner && !world.Mover(owner).Pc) world.EndSubturn(owner);

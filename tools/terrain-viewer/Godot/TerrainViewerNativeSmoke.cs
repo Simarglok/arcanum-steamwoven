@@ -174,6 +174,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("tile-ghost") == true) await RunAreaGhostTileSmokeAsync();
                         // ARC-DEV-299 (B23): only when named, every container of the window is clicked as the player does (--hero, best on --sector 1409,1314) (SM16).
                         if (only?.Contains("container-click") == true) await RunAreaContainerClickSmokeAsync();
+                        // ARC-AI-2113: only when named, a blow on an object beside a guard: the viewer's witness ask, the witness's line as a bubble (--hero, a whole map with guards).
+                        if (only?.Contains("guard-witness") == true) await RunAreaGuardWitnessSmokeAsync();
                         // ARC-WORLD-114: only when named, the pre-made heroes' heartbeat scripts at the Crash Site (AI on, start map, --hero).
                         if (only?.Contains("premade") == true) await RunAreaPremadeHeroesSmokeAsync(result);
                         // ARC-SKILLS-010: only when named, the pick-pocket skill on a living NPC (AI on for the hero's sight).
