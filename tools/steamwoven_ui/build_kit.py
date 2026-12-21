@@ -37,11 +37,13 @@ from tools.steamwoven_ui import ring_kit  # noqa: E402
 from tools.steamwoven_ui import wide_button_kit  # noqa: E402
 from tools.steamwoven_ui import disc_kit  # noqa: E402
 from tools.steamwoven_ui import parchment_kit  # noqa: E402
+from tools.steamwoven_ui import big_button_kit  # noqa: E402
 from tools.steamwoven_ui import ring_button_kit  # noqa: E402
 from tools.steamwoven_ui import round_kit  # noqa: E402
 from tools.steamwoven_ui import school_kit  # noqa: E402
 from tools.steamwoven_ui import small_kit  # noqa: E402
 from tools.steamwoven_ui import tab_kit  # noqa: E402
+from tools.steamwoven_ui import note_tab_kit  # noqa: E402
 from tools.steamwoven_ui import kit_check  # noqa: E402
 
 MANIFEST = Path(__file__).resolve().parent / "kit.json"
@@ -192,6 +194,7 @@ def new_parts() -> list[dict]:
     parts.extend(cycle_ring_parts())
     parts.append(wide_button_part())
     parts.extend(tab_pressed_parts())
+    parts.extend(note_tab_pressed_parts())
     return parts
 
 
@@ -209,6 +212,15 @@ def tab_pressed_parts() -> list[dict]:
                      f"art {art}'s pressed frame (frame 1, the selected discipline), cut the same way as the idle face; tab_kit.py, a {tab_kit.MASTER[0]} x {tab_kit.MASTER[1]} canvas, so the size is open",
                      states=["pressed"], master=True, provenance=f"rule:tab_kit:{tab_kit.part_ids(name)[1]}")
             for name, art in tab_kit.TABS]
+
+
+def note_tab_pressed_parts() -> list[dict]:
+    """ARC-UI-3309, B-BUTTONS: the lit (selected) face of each of the logbook's seven note tabs, art frame 1, made by `note_tab_kit.py` from the idle flag (the pack's own lit frame carries a ghost symbol)."""
+    return [new_part(note_tab_kit.part_ids(stem)[1], "plate", "zone", ["G11"], None, "B-BUTTONS",
+                     f"art {art}'s lit frame (selected tab): the idle flag slid, left side open to the page, lifted in tone; "
+                     f"note_tab_kit.py, {note_tab_kit.MASTER[0]} x {note_tab_kit.MASTER[1]}, size open",
+                     states=["pressed"], master=True, provenance=f"rule:note_tab_kit:{note_tab_kit.part_ids(stem)[1]}")
+            for _key, art, stem, _off in note_tab_kit.TABS]
 
 
 def hud_hardware_parts() -> list[dict]:
@@ -371,6 +383,25 @@ def ringed_parts(plates: dict[str, dict]) -> list[dict]:
 RINGED_IDLE = frozenset(ring_button_kit.ident_of(b, "idle") for b in ring_button_kit.BUTTONS)
 
 
+def big_button_parts(plates: dict[str, dict]) -> list[dict]:
+    """ARC-UI-3271, slice 3d of B-BUTTONS: the glyph and the hover and pressed plate of the large and special round buttons (`big_button_kit.py`); each sits where its plate sits."""
+    parts = []
+    for b in big_button_kit.BUTTONS:
+        plate = plates.get(f"plate.{b.name}")
+        if plate is None:  # a census without the button
+            continue
+        for ident in big_button_kit.part_ids(b):
+            if ident == plate["id"]:
+                continue
+            states = [next((s for s in b.frames if big_button_kit.ident_of(b, s) == ident), "idle")]
+            parts.append(new_part(ident, "glyph" if ident.startswith("glyph.") else "plate", plate["anchor"], list(plate["used_by"]), None, "B-BUTTONS", big_button_kit.note_of(ident),
+                                  states=states, master=True, provenance=big_button_kit.provenance_of(ident)))
+    return parts
+
+
+BIG_IDLE = frozenset(big_button_kit.ident_of(b, "idle") for b in big_button_kit.BUTTONS)
+
+
 def marker_parts(bases: dict[str, dict]) -> list[dict]:
     """ARC-UI-3207, slice 7 of B-BUTTONS: the second frame (the highlighted look) of a map marker whose art has one, a part of its own (`marker_kit.py`) at the size of that frame."""
     parts = []
@@ -430,6 +461,7 @@ ROUND_HUD_PLATES = {f"plate.{b.name}": b for b in (*round_kit.ROUND_BUTTONS, rou
 SKILL_PLATES = {f"plate.{b.name}": b for b in round_kit.SKILL_BUTTONS}
 DISC_PLATES = {f"plate.{m.name}": (f, m) for f in disc_kit.FAMILIES for m in f.members}
 SCHOOL_PLATES = {f"plate.{t.name}": t for t in school_kit.TABS}
+NOTE_TAB_PLATES = {note_tab_kit.part_ids(stem)[0]: art for _key, art, stem, _off in note_tab_kit.TABS}   # ARC-UI-3309: the logbook's seven note tabs, idle face
 TAB_PLATES = {tab_kit.part_ids(name)[0]: art for name, art in tab_kit.TABS}   # ARC-UI-4331: the schematic window's discipline tabs, idle face
 BOX_PLATES = {f"plate.{b.name}": b for b in parchment_kit.BOXES}
 BOX_STATES = {f"state.{n}": b for b in parchment_kit.BOXES for n in (b.on_name, b.ill_name)}
@@ -506,10 +538,17 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:tab_kit:{ident}"
             part["note"] = (f"the {ident.removeprefix('plate.').removesuffix('_tab')} discipline tab, idle (frame 0): the old HD pack's 4x frame cut by an analytic outline "
                             "(top, right, slanted bottom edge), tent-filtered alpha, soft shadow; tab_kit.py (ARC-UI-4331)")
+        if ident in NOTE_TAB_PLATES:  # ARC-UI-3309: pack first, the old HD pack's idle frame, the flag alone with an analytic outline
+            part["status"], part["provenance"] = "master", f"rule:note_tab_kit:{ident}"
+            part["note"] = (f"the {ident.removeprefix('plate.tab_')} logbook tab, idle (frame 0): the old HD pack's 4x frame, the paper flag alone, analytic outline, tent alpha; "
+                            "cover strip and shadow are the background's; note_tab_kit.py, ARC-UI-3309)")
         if ident in BOX_PLATES or ident in BOX_STATES:  # ARC-UI-3205: pack-first (owner rule 2026-11-25): the old HD pack's frame with an analytic alpha, no Codex
             part["status"], part["provenance"] = "master", f"rule:parchment_kit:{ident}"
             part["note"] = (f"the idle face of art {part['source_arts'][-1]}: the old HD pack's frame (pack-first rule) resampled to the master, the alpha the ring's ellipse united with the four corner triangles (parchment_kit.py, ARC-UI-3205); the symbol is in the frame" if ident in BOX_PLATES else
                             f"the {'lit' if ident.endswith('_on') else 'refused'} face of art {part['source_arts'][-1]}: the old HD pack's frame of that state (green or red corners kept), the same alpha (parchment_kit.py, ARC-UI-3205)")
+        if ident in BIG_IDLE:  # ARC-UI-3271: the large and special round buttons, pack first
+            part["status"], part["provenance"] = "master", big_button_kit.provenance_of(ident)
+            part["note"] = big_button_kit.note_of(ident)
         if ident in RINGED_IDLE:  # ARC-UI-3269: the thick brass-ringed buttons, the wide button's dome and its two wells
             part["status"], part["provenance"] = "master", ring_button_kit.provenance_of(ident)
             part["note"] = ring_button_kit.note_of(ident)
@@ -557,6 +596,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
     parts.extend(dome_hud_parts({p["id"]: p for p in parts if p["id"] in SKILL_PLATES or p["id"] in DISC_PLATES or p["id"] in SCHOOL_PLATES}))
     parts.extend(small_parts({p["id"]: p for p in parts if p["id"] in SMALL_PLATES}))
     parts.extend(ringed_parts({p["id"]: p for p in parts if p["id"] in RINGED_IDLE and p["id"].startswith("plate.")}))
+    parts.extend(big_button_parts({p["id"]: p for p in parts if p["id"] in BIG_IDLE and p["id"].startswith("plate.")}))
     parts.extend(marker_parts({p["id"]: p for p in parts if p["id"] in marker_kit.PARTS}))
     parts.extend(ring_parts({p["id"]: p for p in parts if p["id"] in RING_PLATES}))
     by_art = {s: p for p in parts for s in p["source_arts"]}
