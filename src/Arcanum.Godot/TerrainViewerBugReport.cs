@@ -124,7 +124,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The game saved as F7 saves it, or why there is no save (no game, the main menu, a state F7 refuses).</summary>
-    private (BugReportSave? Save, string? Missing) CaptureBugReportSave(byte[]? thumbnail, DateTime takenLocal)
+    private protected (BugReportSave? Save, string? Missing) CaptureBugReportSave(byte[]? thumbnail, DateTime takenLocal)
     {
         if (!QuickKeysActive) return (null, "no game session (a diagnostic mode)");
         if (_mainMenu is { Root: AreaMenuWindow.Main }) return (null, "the main menu is open before a game");
