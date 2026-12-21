@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ARC-UI-3206 and ARC-UI-3323 (batch B-BUTTONS, slice 6): the small buttons (scroll arrows, plus / minus, round skill and slider buttons, follow scrolls and arrows;
-ARC-UI-3272: the schematics skill button and arrows and the follower cycle arrows) as kit parts, in six families (owner 2026-11-25 and 2026-11-26).
+ARC-UI-3272: the schematics skill button and arrows and the follower cycle arrows; ARC-UI-3305: the two shift lamps of the hot key bar) as kit parts, in seven families (owner 2026-11-25 and 2026-11-26).
 
 * `rect` (the owner kept these from the old HD pack, the installed `interface-redraw-4x`, 4 px per original cell): the stone Add / Remove (647, 648) and the follower arrows (501, 502): the kit part IS the pack's frame of each state at the master size, opaque.
 * `paper` (568, the schematics skill button): three layers, a Codex mottled stone, on it the Codex torn parchment and the Codex symbol, each in the original's place; the lit look has the lit symbol, the pressed look is made by rule.
@@ -8,6 +8,8 @@ ARC-UI-3272: the schematics skill button and arrows and the follower cycle arrow
 * `wedge` (827, 828, the follower cycle arrows): the olive Codex plate of #3323 without its symbol, cut to the button's shape, and a straight-edged triangle by rule, one full face per state.
 * `dome` (624, 625, 667, 668): by rule, no pack and no Codex: the accepted round face of the bottom strip's buttons (#3202) reduced under the brass ring of the sockets (#2481), the symbol (red checkered cells) by rule E from the original's own frames,
   the hover and pressed overlays as in `round_kit.py`; all four buttons share the plate, so every such button looks the same.
+* `lamp` (182, 183, the 14 x 14 unit shift lamps of the hot key bar, ARC-UI-3305): a lens, not a button: no glyph, no hover, no pressed. The unlit lens plate (182) is one Codex item (a dark red octagon on a flat ground, the sheet `lamp`), fitted so that its
+  lattice is exactly the original's 14 x 14 cells, its cell colours are the original's and its octagon is the original's (corner cut 4 cells); the lit lens (183) is the unlit one lit by rule: the original's own gain by the distance from the original's glow middle (rule E, a lamp is a fine lattice).
 * `codex` (804, 805, 317, 318, 506 to 509, 257, 258): generated. One sheet of cells per family (the original frames enlarged and the neighbouring pack frames as the style sample are the input; the sheet is generated large), each cell cut by equal
   division and reduced to the master size; the olive plus and minus, the follow scrolls and the skill-point buttons are opaque, the scroll arrows (a triangle on a flat magenta ground) are cut from the ground.
 
@@ -110,15 +112,22 @@ GENERATED = (
 )
 
 
+# the two shift lamps of the hot key bar (ARC-UI-3305, rule F of #3206): unit lamps, one frame each; the lit one is the unlit plate lit by rule
+LAMPS = (
+    Small("hktshoff", 182, "182-HKTshOFF", "lamp", (14, 14), (48, 48), frames={"idle": 0}),
+    Small("hktshon", 183, "183-HKTshON", "lamp", (14, 14), (48, 48), frames={"idle": 0}),
+)
+
+
 def button_named(name: str) -> Small:
-    for b in (*SMALL, *GENERATED):
+    for b in (*SMALL, *GENERATED, *LAMPS):
         if b.name == name:
             return b
-    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED)]}")
+    raise SmallError(f"no small button {name!r}; the buttons are {[b.name for b in (*SMALL, *GENERATED, *LAMPS)]}")
 
 
 def selected(only: str | None) -> list[Small]:
-    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED]
+    return [button_named(n) for n in only.split(",")] if only else [*SMALL, *GENERATED, *LAMPS]
 
 
 # --- the pack's frames -------------------------------------------------------------------------------------------------------
@@ -1005,6 +1014,175 @@ def codex_parts(sheets: Path, buttons: list[Small], sp_variant: str = SP_VARIANT
     return parts, sources
 
 
+# --- the lamp family (ARC-UI-3305): one Codex lens, fitted to the original's lattice and octagon; the lit lens by the original's own gain ---------------------------------
+
+LAMP_CELLS = 14                          # the original's lattice: 14 x 14 cells of one original pixel each
+LAMP_CUT = 4.0                           # cells: each corner of the octagon is cut by this much (measured on the original's lens: a flat side of 6 cells)
+LAMP_DARK = (38, 10, 11)                 # the original's two cell colours (the dark and the light one), measured on the unlit lens
+LAMP_LIGHT = (58, 10, 13)
+LAMP_GAIN = (6.8, 3.4, 1.5)              # the lit lens = the unlit one times 1 + a * exp(-(r / s) ** p), r in cells from the glow's middle, a channel clamped at 255 (fitted on the original's 183 over 182: rms 0.09)
+LAMP_GLOW = (6.25, 6.75)                 # cells: the middle of the original's glow in its 14 x 14 frame (fitted; it lies 0.75 cell left and 0.25 cell above the frame's middle, the lens's own middle is the frame's)
+LAMP_SUPER = 8                           # the plate is drawn at this many times its size and reduced, so the octagon's edge and the cells' edges are exact
+LAMP_STEP = 10                           # a lattice step of the generated lens counts when the two sums of a pixel differ by more than this
+
+
+def lattice_run(lines: list[float], cells: int) -> list[float]:
+    """The `cells + 1` consecutive boundaries of a lattice among the (collapsed) transition positions of one line: spacings within 8 % of the median spacing."""
+    gaps = sorted(b - a for a, b in zip(lines, lines[1:]))
+    if len(gaps) < cells:
+        raise SmallError(f"the lamp sheet's lattice has {len(lines)} boundaries on a line, {cells + 1} are needed")
+    pitch = gaps[len(gaps) // 2]
+    best: list[float] = []
+    run = [lines[0]]
+    for a, b in zip(lines, lines[1:]):
+        if abs((b - a) - pitch) <= 0.08 * pitch:
+            run.append(b)
+        else:
+            best, run = (run if len(run) > len(best) else best), [b]
+    best = run if len(run) > len(best) else best
+    if len(best) < cells + 1:
+        raise SmallError(f"the lamp sheet's lattice has a run of {len(best)} boundaries, {cells + 1} are needed")
+    return best[:cells + 1]
+
+
+def lattice_lines(sums: list[int]) -> list[float]:
+    """The positions where a line of luminance sums steps (a step of one or two pixels is one boundary, at its middle)."""
+    steps = [i for i in range(1, len(sums)) if abs(sums[i] - sums[i - 1]) > LAMP_STEP]
+    out: list[float] = []
+    for i in steps:
+        if out and i - out[-1][1] <= 2:
+            out[-1][1] = i
+        else:
+            out.append([i, i])
+    return [(a + b) / 2 for a, b in out]
+
+
+def lamp_box(sheet: Image) -> tuple[float, float, float, float]:
+    """The box of the generated lens that holds exactly `LAMP_CELLS` x `LAMP_CELLS` cells: x0, y0, x1, y1 in px, from the steps along the middle row and the middle column."""
+    cx, cy = sheet.w // 2, sheet.h // 2
+    xs = lattice_run(lattice_lines([sum(sheet.pixel(x, cy + 7)[:3]) for x in range(sheet.w)]), LAMP_CELLS)
+    ys = lattice_run(lattice_lines([sum(sheet.pixel(cx + 7, y)[:3]) for y in range(sheet.h)]), LAMP_CELLS)
+    return xs[0], ys[0], xs[-1], ys[-1]
+
+
+def crop_box(image: Image, box: tuple[float, float, float, float], w: int, h: int) -> Image:
+    """The box of the picture (px, fractions allowed) at w x h by area-weighted averaging of the exact box (every source pixel counts by its overlap; the magenta ground does not count)."""
+    x0, y0, x1, y1 = box
+    out = Image(w, h, bytearray(w * h * 4))
+    sx, sy = (x1 - x0) / w, (y1 - y0) / h
+    for y in range(h):
+        ya, yb = y0 + y * sy, y0 + (y + 1) * sy
+        for x in range(w):
+            xa, xb = x0 + x * sx, x0 + (x + 1) * sx
+            acc, wsum = [0.0, 0.0, 0.0], 0.0
+            for iy in range(int(ya), int(math.ceil(yb))):
+                wy = min(yb, iy + 1) - max(ya, iy)
+                for ix in range(int(xa), int(math.ceil(xb))):
+                    wt = wy * (min(xb, ix + 1) - max(xa, ix))
+                    p = image.pixel(ix, iy)
+                    if p[0] - p[1] > 40 and p[2] - p[1] > 40:      # the flat magenta ground and its pink edge are no lens
+                        continue
+                    acc[0] += p[0] * wt
+                    acc[1] += p[1] * wt
+                    acc[2] += p[2] * wt
+                    wsum += wt
+            o = (y * w + x) * 4
+            out.data[o:o + 4] = bytes([*(int(round(a / wsum)) if wsum else 0 for a in acc), 255])
+    return out
+
+
+def lamp_colours(sheet: Image, box: tuple[float, float, float, float]) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    """The two cell colours of the generated lens: the means of a small window at the middle of each cell of its lattice box that lies inside the octagon, the darker class and the lighter class (by the sum of the channels)."""
+    x0, y0, x1, y1 = box
+    classes: list[list[tuple]] = [[], []]
+    for cy in range(LAMP_CELLS):
+        for cx in range(LAMP_CELLS):
+            if abs(cx - (LAMP_CELLS - 1) / 2) + abs(cy - (LAMP_CELLS - 1) / 2) > LAMP_CELLS / 2 - 1:      # the corner cells lie outside the octagon (the ground)
+                continue
+            mx, my = int(x0 + (cx + 0.5) * (x1 - x0) / LAMP_CELLS), int(y0 + (cy + 0.5) * (y1 - y0) / LAMP_CELLS)
+            classes[(cx + cy) % 2].extend(tuple(sheet.pixel(mx + dx, my + dy)[:3]) for dx in range(-3, 4) for dy in range(-3, 4))
+    mean = lambda part: tuple(int(round(sum(p[c] for p in part) / len(part))) for c in range(3))
+    first, second = mean(classes[0]), mean(classes[1])
+    return (first, second) if sum(first) <= sum(second) else (second, first)
+
+
+def recoloured(lens: Image, generated: tuple, dark: tuple[int, int, int], light: tuple[int, int, int]) -> Image:
+    """The lens with the original's two cell colours: each channel is moved so that the generated dark colour becomes `dark` and, where the two generated colours differ in the channel, the light one `light` (rule E, the colours are the original's)."""
+    gd, gl = generated
+    out = Image(lens.w, lens.h, bytearray(lens.data))
+    for c in range(3):
+        k = (light[c] - dark[c]) / (gl[c] - gd[c]) if abs(gl[c] - gd[c]) >= 4 else 1.0
+        for i in range(c, len(out.data), 4):
+            out.data[i] = max(0, min(255, int(round(dark[c] + (out.data[i] - gd[c]) * k))))
+    return out
+
+
+def lamp_octagon(w: int, h: int, cut: float = LAMP_CUT, cells: int = LAMP_CELLS) -> list[float]:
+    """The coverage (0..1) of the regular-ish octagon of the lens (every side touches the plate, each corner cut by `cut` cells) at w x h, by `LAMP_SUPER` x `LAMP_SUPER` samples a pixel."""
+    half = cells / 2
+    out = [0.0] * (w * h)
+    n = LAMP_SUPER
+    for y in range(h):
+        for x in range(w):
+            hit = 0
+            for sy in range(n):
+                dy = abs(((y + (sy + 0.5) / n) / h - 0.5) * cells)
+                for sx in range(n):
+                    dx = abs(((x + (sx + 0.5) / n) / w - 0.5) * cells)
+                    if dx + dy <= 2 * half - cut:
+                        hit += 1
+            out[y * w + x] = hit / (n * n)
+    return out
+
+
+def lamp_off(sheet: Image, frame: Image, master: tuple[int, int]) -> Image:
+    """The unlit lens plate: the generated lens cut to its 14 x 14 cells, reduced to the master size, in the original's two cell colours (the dark cell at the top left as in the original's lattice: even cell sum = dark), the octagon of the original as the alpha."""
+    box = lamp_box(sheet)
+    w, h = master
+    lens = crop_box(sheet, box, w, h)
+    dark, light = (frame.pixel(4, 4)[:3], frame.pixel(5, 4)[:3])        # the original's cells: (x + y) even = dark
+    lens = recoloured(lens, lamp_colours(sheet, box), tuple(dark), tuple(light))
+    cell = [lens.pixel(int(w * (c + 0.5) / LAMP_CELLS), int(h * 6.5 / LAMP_CELLS))[:3] for c in (6, 7)]      # the cells (6, 6) and (7, 6) beside the middle: the original's (6, 6) is even, dark
+    if sum(cell[0]) > sum(cell[1]):                                   # the dark cell must be the even one (the original's (0, 0) is even); mirror otherwise
+        lens = Image(w, h, bytearray(b"".join(bytes(lens.data[(y * w + (w - 1 - x)) * 4:(y * w + (w - 1 - x)) * 4 + 4]) for y in range(h) for x in range(w))))
+    cover = lamp_octagon(w, h)
+    for i, c in enumerate(cover):
+        lens.data[i * 4 + 3] = int(round(255 * c))
+    return lens
+
+
+def lamp_gain(r: float) -> float:
+    a, s, p = LAMP_GAIN
+    return 1 + a * math.exp(-((r / s) ** p))
+
+
+def lamp_on(off: Image, units: tuple[int, int]) -> Image:
+    """The lit lens: the unlit plate times the original's gain by the distance from the middle (in cells), each channel clamped at 255; the alpha is the unlit plate's."""
+    out = Image(off.w, off.h, bytearray(off.data))
+    for y in range(off.h):
+        for x in range(off.w):
+            r = math.hypot((x + 0.5) / off.w * units[0] - LAMP_GLOW[0], (y + 0.5) / off.h * units[1] - LAMP_GLOW[1])
+            g = lamp_gain(r)
+            o = (y * off.w + x) * 4
+            for c in range(3):
+                out.data[o + c] = min(255, int(round(off.data[o + c] * g)))
+    return out
+
+
+def lamp_parts(sheets: Path, frames: Path, lamps: list[Small]) -> tuple[dict[str, Image], dict[str, Path]]:
+    """`plate.hktshoff` (the fitted lens) and `plate.hktshon` (the same lit by rule); a lamp has no glyph, hover or pressed layer."""
+    path = sheet_path(sheets, "lamp")
+    sheet = pngio.read(path)
+    parts: dict[str, Image] = {}
+    sources: dict[str, Path] = {}
+    off_b = button_named("hktshoff")
+    off = lamp_off(sheet, read_frame(frames, off_b, 0), off_b.master)
+    for b in lamps:
+        parts[f"plate.{b.name}"] = off if b.name == "hktshoff" else lamp_on(off, b.units)
+        sources[f"plate.{b.name}"] = path
+    return parts, sources
+
+
 def build_parts(args: argparse.Namespace, buttons: list[Small]) -> tuple[dict[str, Image], dict[str, Path | None]]:
     """All parts of the buttons by family: `rect` from the pack's frames, `paper` and `ink` from their Codex sheets, `wedge` by rule on the plate of the Codex sheet `ol`, `dome` by rule from the round plate of #3202, `codex` from the generated sheets. The source file of each part (None for a part made by rule)."""
     parts: dict[str, Image] = {}
@@ -1036,6 +1214,11 @@ def build_parts(args: argparse.Namespace, buttons: list[Small]) -> tuple[dict[st
                 p = ink_parts(frames, sheet_image, b, ink_trim(path, b.name))
         parts.update(p)
         sources.update({ident: None if ident.startswith("glyph.") else path for ident in p})
+    lamps = [b for b in buttons if b.family == "lamp"]
+    if lamps:
+        p, src = lamp_parts(sheets, args.frames or args.local_root / "census" / "frames", lamps)
+        parts.update(p)
+        sources.update(src)
     codex = [b for b in buttons if b.family == "codex"]
     if codex:
         p, src = codex_parts(sheets, codex, args.sp_variant)
@@ -1048,7 +1231,7 @@ def owner_of(ident: str) -> Small:
     """The button a part id (`plate.<name>`, `plate.<name>_hover`, `plate.<name>_pressed`, `glyph.<name>`) belongs to."""
     name = ident.split(".", 1)[1]
     for suffix in ("_hover", "_pressed"):
-        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED)):
+        if name.endswith(suffix) and any(b.name == name[:-len(suffix)] for b in (*SMALL, *GENERATED, *LAMPS)):
             name = name[:-len(suffix)]
     return button_named(name)
 
@@ -1061,6 +1244,7 @@ RULES = {
     "ink": "Codex and rules (owner 2026-11-26, ARC-UI-3272): the arrow's ink drawn on white, the alpha taken from it, put in the place of the original's ink; each state in the colour of the original's ink cells",
     "wedge": "by rule (owner 2026-11-26, ARC-UI-3272): the olive Codex plate of #3323 without its symbol, cut to the button's shape (pressed in by the original's own darkening), and a straight-edged triangle of the original's red cells",
     "dome": "by rule (owner 2026-11-25): the accepted round face of #3202 + the brass ring of the sockets (#2481) + the symbol by rule E from the original's own frames, states as in #3202",
+    "lamp": "Codex and rules (ARC-UI-3305): the unlit lens plate is one Codex item cut to the original's 14 x 14 lattice, in the original's cell colours and octagon; the lit lens is the unlit one times the original's gain by the distance from the middle",
     "codex": "generated (owner 2026-11-25): a sheet of cells from Codex, original and neighbouring pack frames as input, cut and reduced to the master size",
 }
 
@@ -1093,7 +1277,7 @@ def record_of(ident: str, b: Small, source: Path | None, image_path: Path, args:
         record["source"] = {"pack": args.pack.name, "file": str(source.relative_to(args.pack)), "sha256": button_kit.sha256_file(source)}
     elif source is not None:
         record["source"] = sheet_record(source)
-        if b.family in ("paper", "ink", "wedge"):
+        if b.family in ("paper", "ink", "wedge", "lamp"):
             record["source"]["frames"] = b.folder
         if b.family == "paper":
             for key, name in (("paper", PAPER_PIECE), ("slab", PAPER_SLAB)):
@@ -1113,13 +1297,13 @@ def cmd_plan(args: argparse.Namespace) -> int:
     manifest = {r["id"]: r for r in json.loads(MANIFEST.read_text(encoding="utf-8"))["parts"]}
     rows = pack_index(args.pack) if args.pack.joinpath("index.tsv").is_file() or any(b.family == "rect" for b in SMALL) else {}
     bad = 0
-    for b in (*SMALL, *GENERATED):
+    for b in (*SMALL, *GENERATED, *LAMPS):
         row = manifest.get(f"plate.{b.name}")
         have = [state for state, number in b.frames.items() if (b.name, number) in rows]
         ok = row is not None and row["size"] == list(b.master) and (len(have) == len(b.frames) if b.family == "rect" else True)
         bad += 0 if ok else 1
         print(f"plate.{b.name:24s} art {b.art}  {b.family:6s} {b.units[0]:>2} x {b.units[1]:<2} -> {b.master[0]} x {b.master[1]}  states {','.join(b.frames):22s} {'ok' if ok else 'CHECK'}")
-    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons)")
+    print(f"SMALL KIT plan {'PASS' if not bad else 'FAIL'} ({len(SMALL)} pack, rule and cut-out buttons, {len(GENERATED)} sheet buttons, {len(LAMPS)} lamps)")
     return 0 if not bad else 1
 
 
@@ -1161,7 +1345,8 @@ def face(parts: dict[str, Image], b: Small, state: str) -> Image:
     """The button as the runtime shows it: the plate, the glyph over it, over both the overlay of the state (a full frame of a pack or sheet part replaces the idle plate)."""
     out = Image.blank(*b.master)
     over(out, parts[f"plate.{b.name}"], 0, 0)
-    over(out, parts[f"glyph.{b.name}"], 0, 0)
+    if f"glyph.{b.name}" in parts:                       # a lamp has no glyph layer
+        over(out, parts[f"glyph.{b.name}"], 0, 0)
     if state != "idle":
         over(out, parts[f"plate.{b.name}_{state}"], 0, 0)
     return out
