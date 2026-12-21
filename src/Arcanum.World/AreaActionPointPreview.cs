@@ -74,7 +74,7 @@ public static class AreaActionPointPreview
     {
         AreaHoverAction.PickUp or AreaHoverAction.WalkToPickUp => true,
         AreaHoverAction.Use or AreaHoverAction.WalkToUse => true,
-        AreaHoverAction.Attack or AreaHoverAction.WalkToAttack => targetType == ContainerType,
+        AreaHoverAction.Attack or AreaHoverAction.WalkToAttack or AreaHoverAction.Loot or AreaHoverAction.WalkToLoot => targetType == ContainerType,
         _ => false,
     };
 

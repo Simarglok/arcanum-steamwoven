@@ -120,6 +120,8 @@ public sealed class AreaActionPointPreviewTests
         Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.WalkToUse, 3, 3, 1, false, null, true, 2), "container use");
         Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.Attack, 1, 3, 1, false, null, true, 2), "container with Alt");
         Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.PickUp, 0, 3, 1, false, null, true, 5), "item");
+        Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.Loot, 1, 3, 1, false, null, true, 2), "a container opens as Loot");
+        Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.WalkToLoot, 3, 3, 1, false, null, true, 2), "a container walked to as Loot");
         Assert.AreEqual(3, AreaActionPointPreview.Cost(AreaHoverAction.Attack, 1, 3, 1, false, null, true, 1), "Alt attack on a portal");
         Assert.AreEqual(2, AreaActionPointPreview.Cost(AreaHoverAction.Loot, 1, 3, 1, false, null, true, 16), "a dead body is not tested");
         Assert.AreEqual(8, AreaActionPointPreview.Cost(AreaHoverAction.Walk, 4, 3, 1, false, null, true), "a walk");
