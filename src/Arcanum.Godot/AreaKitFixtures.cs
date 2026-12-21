@@ -116,7 +116,8 @@ internal static class AreaKitFixtures
     /// <summary>ARC-UI-3146: the texture to draw on <paramref name="canvas"/>: itself when the draw is exact (the canvas's own filter, nearest, is then a copy), else a copy that samples linear, so a fixture on a nearest-filtered, node-scaled canvas (the sheet and the schematic) does not alias its ticks and teeth. SWI-LAY-5.</summary>
     internal static Texture2D Sampled(CanvasItem canvas, Texture2D texture, float drawnWidth)
     {
-        var global = canvas.GetGlobalTransformWithCanvas().Scale.X;
+        // The device scale as AreaDeviceScale.Current takes it: the node's canvas scale and the viewport's stretch.
+        var global = canvas.GetGlobalTransformWithCanvas().Scale.X * (canvas.IsInsideTree() ? canvas.GetViewport().GetStretchTransform().Scale.X : 1f);
         if (Arcanum.Presentation.Steamwoven.SteamwovenGrid.IsExactDraw(texture.GetWidth(), drawnWidth, global)) return texture;
         if (!LinearCopies.TryGetValue(texture, out var copy)) LinearCopies.Add(texture, copy = new CanvasTexture { DiffuseTexture = texture, TextureFilter = CanvasItem.TextureFilterEnum.Linear });
         return copy;
