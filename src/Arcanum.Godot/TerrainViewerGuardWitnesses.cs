@@ -40,9 +40,13 @@ public partial class TerrainViewerApp
     /// <summary>The last guard-witness ask (ARC-DEV-4556, for the item-aim stage): its caller, the object, the actor, the mode, the loudness and the witnesses it found.</summary>
     private protected (string Why, string Entity, string Actor, GuardWitnessMode Mode, Loudness Loudness, int Witnesses)? _lastGuardWitnessesForSelfTest;
 
+    /// <summary>The last ask with its witness reports (ARC-AI-2113, for the guard-witness stage).</summary>
+    private protected AreaGuardWitnessAsk? _lastGuardWitnessAskForSelfTest;
+
     private void NoteGuardWitnesses(AreaGuardWitnessAsk? asked)
     {
         if (asked is null) return;
+        _lastGuardWitnessAskForSelfTest = asked;
         _lastGuardWitnessesForSelfTest = (asked.Why, asked.Entity, asked.Actor, asked.Mode, asked.Loudness, asked.Reports.Count);
         if (asked.Reports.Count > 0) GD.Print(asked.Line);
     }
