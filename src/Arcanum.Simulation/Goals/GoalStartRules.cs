@@ -37,7 +37,7 @@ public enum GoalStarterKind
 /// <param name="Kind">The starter family.</param>
 /// <param name="FixedLevels">The fixed levels the starter interrupts at itself: [3] for the walks, runs, follow, attack, throw and spread out; [4] for the stun and projectile; [5] for the knock-down.</param>
 /// <param name="InterruptsAtOwnPriority">The start goes through 0x44D4E0, which interrupts again at the new goal's priority (stun 1, projectile 5, knock-down 3, any generic start its own).</param>
-/// <param name="RefusesDuplicate">An equal goal already queued refuses the start before anything is interrupted (attack, throw, follow, spread out).</param>
+/// <param name="RefusesDuplicate">An equal goal already queued refuses the start before anything is interrupted (attack, throw, follow; the spread-out starter tests it itself).</param>
 /// <param name="StartsOnRefusal">A refused interrupt does not refuse the start: the new run coexists with the one that refused (the variable-goal node 0x424710, the fidget event 0x4300D0, the fire loop 0x433580).</param>
 public sealed record GoalStartPlan(GoalStarterKind Kind, ImmutableArray<int> FixedLevels, bool InterruptsAtOwnPriority, bool RefusesDuplicate, bool StartsOnRefusal)
 {
@@ -61,7 +61,8 @@ public static class GoalStarters
     public static GoalStartPlan Follow { get; } = new(GoalStarterKind.Follow, [Ordinary], false, true, false);
     public static GoalStartPlan Attack { get; } = new(GoalStarterKind.Attack, [Ordinary], false, true, false);
     public static GoalStartPlan Throw { get; } = new(GoalStarterKind.Throw, [Ordinary], false, true, false);
-    public static GoalStartPlan SpreadOut { get; } = new(GoalStarterKind.SpreadOut, [Ordinary], false, true, false);
+    /// <summary>The spread-out starter (0x436960) asks the equal-goal test itself and may restart an equal run (ARC-SCRIPT-1423), so the table refuses no duplicate for it.</summary>
+    public static GoalStartPlan SpreadOut { get; } = new(GoalStarterKind.SpreadOut, [Ordinary], false, false, false);
     public static GoalStartPlan Stun { get; } = new(GoalStarterKind.Stun, [4], true, false, false);
     public static GoalStartPlan Projectile { get; } = new(GoalStarterKind.Projectile, [4], true, false, false);
     public static GoalStartPlan KnockDown { get; } = new(GoalStarterKind.KnockDown, [5], true, false, false);

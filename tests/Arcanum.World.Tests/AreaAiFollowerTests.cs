@@ -306,6 +306,20 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(1, scene.Session.QueryGoals().RunsOf(scene.Companion).Length);
     }
 
+    // ARC-SCRIPT-1423: a map NPC that joined the hero after the host was built (join then spread out in one talk) is the host's own NPC until the next regroup and still gets goal 69.
+    [TestMethod]
+    public void The_spread_out_start_runs_goal_69_on_a_map_npc_that_joined_after_the_host_was_built()
+    {
+        var scene = Open();
+        Assert.IsFalse(scene.Host.StartSpreadOut(scene.Enemy), "not led yet");
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.ForceJoinParty(scene.Session.Version, scene.Enemy).Disposition);
+        Assert.IsTrue(scene.Host.StartSpreadOut(scene.Enemy), scene.Host.TraceOf(scene.Enemy)?.Perform);
+        var run = scene.Session.QueryGoals().RunsOf(scene.Enemy).Single();
+        Assert.AreEqual((GoalType.SpreadOut, Pc), (run.Bottom.Goal, run.Bottom.Target));
+        Assert.IsFalse(scene.Host.StartSpreadOut(scene.Enemy), "the equal run is kept");
+        Assert.AreEqual(1, scene.Session.QueryGoals().RunsOf(scene.Enemy).Length);
+    }
+
     [TestMethod]
     public void The_spread_out_start_needs_a_leader_so_a_released_follower_gets_no_goal()
     {

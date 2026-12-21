@@ -40,6 +40,8 @@ public sealed class ExecutorRulesTests
         public readonly HashSet<string> GoneSet = [], DeadSet = [], Waits = [];
         public readonly Dictionary<string, int> Points = [];
         public readonly Dictionary<string, string> Leaders = [];
+        public readonly List<GoalRun> Queued = [];
+        public IReadOnlyList<GoalRun> RunsOf(string id) => Queued;
         public int Range = 1, Cost = 3, WalkMs = 100, RunMs = 50;
         public bool ViolenceFilter { get; set; }
         public bool Weapon, LineClosed, NoPaths, StoppedShort, Round, Grenades, BackOffStart, Throws, InterruptFails, Boomerang;
@@ -1192,6 +1194,37 @@ public sealed class ExecutorRulesTests
         world.Actor = "oid:a";
         Assert.AreEqual(AiStartRefusal.LeaderNear, AiExecutorRules.StartFollow(world, Npc, Leader, null).Refusal);
         Assert.AreEqual(0, world.Calls.Count(c => c.StartsWith("please", StringComparison.Ordinal)));
+    }
+
+    // ARC-SCRIPT-1423 (0x436960, ledger VB1-4): the equal-run branch. An equal run (goal 69, or its alias 56 or 8, toward the same leader) is kept with nothing started when its top goal is 56
+    // or is not 8/61; one whose top goal is 8/61 is restarted only with the leader 8 or more tiles away (Chebyshev).
+    [TestMethod]
+    public void TheSpreadOutStarterKeepsAnEqualRunExceptATopGoalOfEightOrSixtyOneWithTheLeaderEightAway()
+    {
+        var world = Arena(1);
+        world.At[Leader] = new(10, 10);
+        Assert.IsTrue(AiExecutorRules.StartSpreadOut(world, Npc, Leader).Started, "no equal run");
+        GoalRun Run(GoalType bottom, GoalType? top = null, string target = Leader)
+        {
+            var run = new GoalRun(Npc, default, new GoalFrame(bottom, target));
+            return top is { } t ? run.WithFrames([run.Bottom, new GoalFrame(t, target)]) : run;
+        }
+
+        foreach (var (queued, far, started) in new[]
+            {
+                (Run(GoalType.SpreadOut), 20, false), (Run(GoalType.RunNear), 20, false), (Run(GoalType.SpreadOut, GoalType.RunNear), 20, false),
+                (Run(GoalType.SpreadOut, GoalType.Follow), 20, false), (Run(GoalType.SpreadOut, GoalType.MoveNear), 7, false), (Run(GoalType.SpreadOut, GoalType.MoveNear), 8, true),
+                (Run(GoalType.SpreadOut, GoalType.MeleeApproach), 7, false), (Run(GoalType.SpreadOut, GoalType.MeleeApproach), 8, true),
+                (Run(GoalType.SpreadOut, target: "oid:other"), 20, true),
+            })
+        {
+            world.Queued.Clear();
+            world.Queued.Add(queued);
+            world.At[Leader] = new(10 - far, 10);
+            var result = AiExecutorRules.StartSpreadOut(world, Npc, Leader);
+            Assert.AreEqual(started, result.Started, $"{queued.Bottom.Goal}/{queued.Top.Goal} at {far}");
+            if (!started) Assert.AreEqual(AiStartRefusal.AlreadyQueued, result.Refusal);
+        }
     }
 
     [TestMethod]
