@@ -225,7 +225,7 @@ public sealed class HeroBodyArtTests
                 .First(x => Encoding.ASCII.GetString(x.Entry.RawNameBytes.ToArray()).TrimEnd('\0').Replace('\\', '/').Equals("art/monster/monster.mes", StringComparison.OrdinalIgnoreCase));
             var names = Arcanum.Data.Area.AreaObjectArt.ReadNameTable(holder.ReadEntry(entry)) ?? throw new AssertFailedException("monster.mes did not read");
             string? Name(Arcanum.Data.Area.AreaMappingRole role, int number) => names.TryGetValue(number, out var name) ? name : null;
-            var report = new List<string>(); var failures = new List<string>(); var ownSneak = new SortedSet<int>();
+            var report = new List<string>(); var failures = new List<string>(); var ownSneak = new List<int>();
             for (var species = 0; species < 32; species++)
             foreach (var combat in new[] { false, true })
             foreach (var palette in new[] { 0, 1 })
@@ -250,7 +250,7 @@ public sealed class HeroBodyArtTests
             // The spider queen (30) does not decode in any palette (no installed spell makes it); everything else reads.
             Assert.AreEqual(0, failures.Count(f => !f.StartsWith("species=30 ")), string.Join("; ", failures));
             // ARC-RES-2632 (ledger VBG19): only the earth, fire, water and air elementals have their own stealth walk ART; every other species draws the walk at the stealth rate.
-            CollectionAssert.AreEqual(new[] { 3, 26, 27, 28 }, ownSneak.ToArray());
+            CollectionAssert.AreEqual(new[] { 3, 3, 3, 3, 26, 26, 26, 26, 27, 27, 27, 27, 28, 28, 28, 28 }, ownSneak.ToArray()); // each in all four mode and palette loads
         }
         finally { foreach (var archive in archives) archive.Dispose(); }
     }
