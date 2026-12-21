@@ -92,6 +92,7 @@ public partial class TerrainViewerApp
             _itemService = null; _serviceSession = null; _serviceMode = null;
             return;
         }
+        ClearItemStolenAtOpen();
         _serviceRevision = session.Version.Revision;
         GD.Print($"ARC-UI-1731 item service open kind={service.Kind} npc={service.Merchant.Entity} items={view.Items.Count} gold={view.HeroGold}");
         RefreshReadyStatus();

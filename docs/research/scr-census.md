@@ -510,3 +510,53 @@ starts a conversation, fades or branches.** The reading of what the original doe
 "$DOTNET" run --project tools/research/Arcanum.CrashSiteProbe --no-build -- --door-use-census-self-test
 "$DOTNET" run --project tools/research/Arcanum.CrashSiteProbe --no-build -- --door-use-census --game-root "$GAME"
 ```
+
+## Examine scripts with side effects (ARC-SCRIPT-2837)
+
+Work item ARC-SCRIPT-2837 (issue #2837, script-trigger audit
+[TQ2](script-trigger-conditions.md)). Which installed examine (point 0) scripts change state when they run, so the
+owner knows what the hover, a dialog start (HK25) and a portrait hover (HK26) can write. Read-only; numbers only.
+
+**Reproduction.** `--examine-census --game-root "$GAME"` of the same probe (self-test `--examine-census-self-test`;
+about two seconds). The report on the owner's installation has SHA-256
+`9692a13a9a74a6c81625d84e3def2f199ab6e28eee8adc3cb4a49798b97a2eab`. A script's effect is the strongest effect of the actions
+on the lines a run from line 0 reaches, calls followed (the live set above). **State**: a local or global flag, a counter,
+a global variable, an object, item or line of the world, a quest, a reputation, a map mark, a rumor, a script change; an
+number-store action (assign, arithmetic, get story state, random and the getters) is judged by the store it writes: a counter,
+a global variable or a global flag is state, a local variable is not (it lives for the run only); assign object changes a role or
+an object variable of the run only. A counter read as an input operand is not a write. **Output only**: print line, float line, dialog, sound, animation, window actions and the like. **None**:
+returns, goto, loops, calls, local-variable stores and pure readings. An action the table does not name counts as state (the safe side). Call in,
+call at and call-ex would run a script later or on a computed object and are not followed; no installed examine script uses one.
+
+**Answer (D).** Over the whole installed module, 281 object slots (211 sector objects, 70 editor mobiles) carry an examine
+script, 77 distinct scripts (plus 4 prototype defaults, the 78 of the table above). Of the 281 slots, **44 slots (32 scripts)
+write state**, 234 slots (42 scripts) only show something, 3 slots (3 scripts) do nothing visible or stored. The prototype
+defaults are 3 state and 1 output only. The state writers by action: assign into a global flag (28 scripts), assign into a
+counter (2), add into a global variable (1), set quest state (2), mark map location (2), set rumor (2), change this script (1);
+a script can hold several. Per object type (object types of the viewer: wall 0, portal 1, container 2, scenery 3, ... item types 5-14, PC 15, NPC 16):
+scenery carries 206 of the 281 slots and 30 of the 44 state slots.
+
+| Object type | Slots | Scripts | State slots | State scripts | Output-only slots | None slots |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 portal | 5 | 3 | 0 | 0 | 5 | 0 |
+| 2 container | 9 | 9 | 5 | 5 | 3 | 1 |
+| 3 scenery | 206 | 33 | 30 | 19 | 175 | 1 |
+| 7 armour | 23 | 3 | 1 | 1 | 22 | 0 |
+| 13 written item | 8 | 8 | 1 | 1 | 7 | 0 |
+| 14 generic item | 12 | 10 | 3 | 3 | 9 | 0 |
+| 16 NPC | 18 | 11 | 4 | 3 | 13 | 1 |
+| all | 281 | 77 | 44 | 32 | 234 | 3 |
+
+(The type rows add to 77 scripts and 281 slots: no installed examine script sits on two object types.)
+
+**Reconciling the audit's 54 rows and 31 scripts.** They are not a side-effect count. The first audit
+([script-trigger-audit](script-trigger-audit.md), `ScriptTriggerCensusTests`) counts the entities with an examine attachment in
+the shown windows of the 79 maps map mode opens (the main map's window included), whatever the scripts do; it reproduces today
+at 54 rows and 31 scripts with no missing script. The issue text read them as "with side effects". Over the whole module the
+same attachments are 281 slots and 77 scripts (the SAP 0 row above), and the ones whose reachable lines write state are the 44
+slots and 32 scripts counted here. So 54/31 was a narrower population (the shown windows) of all examine attachments, and the
+side-effect count is a different, larger-population number.
+
+**What follows.** Examine runs on every hover refresh, so a state-writing examine script (44 slots) can change state on hover, at
+dialog start and in the portrait hover when the writing line is reached (the census is static), as the original does (point 0 is called from the description step 0x57CCF0); the hosts
+run it ([TQ2](script-trigger-conditions.md)). The census changes no behaviour.
