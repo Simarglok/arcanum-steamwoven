@@ -13,6 +13,24 @@ public sealed class HeroWalkGoalsTests
 {
     private static readonly CellCoord Start = new(10, 10);
 
+    // The door ports the test never steps (the goal is only pushed); the door goal's own nodes have their tests.
+    private sealed class DoorStub : IAiDoorWorld
+    {
+        public bool DoorValid(string door) => true;
+        public bool DoorOpen(string door) => false;
+        public bool DoorBusy(string door) => false;
+        public bool DoorRefusesOpen(string opener, string door) => false;
+        public bool DoorHeld(string door) => false;
+        public bool DoorStaysOpen(string door) => false;
+        public bool DoorRound => false;
+        public bool DoorwayOccupied(string door) => false;
+        public bool StartDoorRun(string door, GoalType goal, string opener) => true;
+        public bool DoorStep(string door, bool opening) => true;
+        public int DoorStepMs(string door) => 100;
+        public void PlayDoorSound(string door, DoorSound sound) { }
+        public void SnapDoorClosed(string door) { }
+    }
+
     private sealed class World : IAiHeroWalkWorld
     {
         public CellCoord At = Start;
@@ -21,6 +39,7 @@ public sealed class HeroWalkGoalsTests
         public readonly List<string> Log = [];
         public (CellCoord From, CellCoord To)? Pending;
         public string? Door;
+        public IAiDoorWorld? Doors => Door is null ? null : new DoorStub();
         public string? ClosedDoorOn(CellCoord from, CellCoord next) => Door;
         public readonly List<(CellCoord Destination, bool Running, bool Straight)> Plans = [];
 

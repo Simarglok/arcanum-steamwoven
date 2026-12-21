@@ -414,9 +414,9 @@ public static partial class AiExecutorRules
         if (index >= goal.Path.Length) return new(Move.Pop);
         // ARC-DEV-181: an attack's walk ends at the first cell it commits to from which the reach test passes (the step under way has ended: the hero stands on the cell).
         if (index > 0 && goal.Target is { } stop && world.AttackWalkInReach(stop)) return new(Move.Pop);
-        // ARC-COMBAT-5060 (0x42E9B0 nodes 7 and 8, F1): the door nodes run before the 0x100 test of node 9, so a no-walk run (a Shift approach out of reach) opens the closed door on its first step (goal 11, delay 50) and
+        // ARC-COMBAT-5060 (0x42E9B0 nodes 7 and 8, F1): the door nodes run before the 0x100 test of node 9, so a no-walk run (a Shift approach out of reach) opens the closed door on its next step (goal 11, delay 50) and
         // ends at the step start once the door goal pops. The normal walk is untouched: its doors open by the body's crossing (the route follower). The window (node 6, goal 14) is ARC-COMBAT-5060's open tail.
-        if ((state.Flags & GoalRunFlags.NoWalk) != 0 && world.ClosedDoorOn(from, next) is { } door)
+        if ((state.Flags & GoalRunFlags.NoWalk) != 0 && world.Doors is not null && world.ClosedDoorOn(from, next) is { } door)
             return new(Move.Push, Frame: OpenDoorFrame(door), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
         // ARC-COMBAT-2736 (GT148): an approach's step start refuses run flag 0x100 before anything else, so a held or blocked first step ends the same way (the status line hears of it).
         if (state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
