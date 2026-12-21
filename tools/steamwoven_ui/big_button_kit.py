@@ -54,6 +54,9 @@ MANIFEST = HERE / "kit.json"
 PACK_PX = 4                    # px per unit of the pack's frames
 SMOOTH_MEDIAN, SMOOTH_SIGMA = 0.75, 0.5      # units: the median window and the Gaussian of the grain smoothing (the wide button's dome, #3365, `ring_button_kit.py`)
 SMOOTH_FACE = (23.4, 24.4)                  # units: full smoothing inside the first radius, none from the second (the wide button's is (20.8, 22.0) on its 25.0 dome; here the thin ring and the rim dots lie just outside 24)
+GLYPH_FLOOR = 20                             # the sign's weight is its colour excess over this
+GLYPH_GROW = {"olive": 1.5, "ring": 1.0}     # units: the region round a sign that moves with it (its cells, bevel lines and glow)
+GLYPH_TOLERANCE = 0.02                       # units: a sign nearer than this to the original's is left alone
 FACE_PASSES = 2                              # read-back corrections of the dome's shift and scale
 RIM_MEDIAN = 0.5                             # units: the median window that takes the single-pixel dots off the dome's rim
 SIGN_KEEP = 1.5                              # units: a sign's cells and bevel lines are kept this far round the sign's colour
@@ -76,10 +79,17 @@ class Button:
     circle: Circle | None                          # the runtime's cut (None: the pack's own alpha)
     face: tuple[float, float, float] | None = None  # the dome's face circle on the ORIGINAL (cx, cy, radius, units): every pack frame is put onto it (None: the pack frame as it is)
     sign: object = None                            # the test of a sign pixel (r, g, b) -> bool on an olive dome (None: a plain dome); the dome's fine grain is smoothed off outside the sign
+    excess: object = None                          # (r, g, b) -> how far the sign's colour stands over the others (None: no sign); the weight of a pixel in the sign's centre (GLYPH_FLOOR taken off)
+    swap: bool = False                             # the pressed frame's sign is the hover frame's moved to where the original's pressed sign stands (the pack's pressed sign carries a doubled bevel edge)
 
 
 # The circles are measured on the original's frames (`measure`): the olive domes' face up to the black gap (first crossing of luma FACE_GAP, a circle fitted to 120 rays), the rings' outer gold or silver edge (checked on the pack's frames and by overlay).
 OLIVE_FACE = 26.63
+
+
+def _excess(index: int):
+    others = [i for i in range(3) if i != index]
+    return lambda r, g, b: (r, g, b)[index] - max((r, g, b)[others[0]], (r, g, b)[others[1]])
 
 
 def green_sign(r: int, g: int, b: int) -> bool:
@@ -91,12 +101,12 @@ def red_sign(r: int, g: int, b: int) -> bool:
 
 
 BUTTONS = (
-    Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), green_sign),
-    Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), red_sign),
+    Button(321, "321-NextBut", "nextbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), green_sign, _excess(1), True),
+    Button(323, "323-BackBut", "backbut", {"idle": 0, "pressed": 1, "hover": 2}, Circle(61, 61, 28.50, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (28.50, 28.05, OLIVE_FACE), red_sign, _excess(0), True),
     Button(813, "813-MapTravelBut", "maptravelbut", {"idle": 0, "pressed": 1}, Circle(57, 57, 27.51, 28.05, OLIVE_FACE + OUTLINE - 0.4, 0.4), (27.51, 28.05, OLIVE_FACE)),
-    Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4)),
-    Button(563, "563-MagickWeapon_Butt", "magickweapon_butt", {"idle": 0, "pressed": 1, "hover": 2}, Circle(35, 36, 17.60, 17.60, 17.6, 0.4)),
-    Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, None),
+    Button(139, "139-navbutton", "navbutton", {"idle": 0, "pressed": 1}, Circle(45, 45, 21.45, 21.60, 21.1, 0.4), None, None, _excess(0)),
+    Button(563, "563-MagickWeapon_Butt", "magickweapon_butt", {"idle": 0, "pressed": 1, "hover": 2}, Circle(35, 36, 17.60, 17.60, 17.6, 0.4), None, None, _excess(2)),
+    Button(808, "808-TakeAllButt", "takeallbutt", {"idle": 0, "pressed": 1, "hover": 2}, None, None, None, _excess(0)),
 )
 # The glyph of every button is empty (the symbol is in the frame); the order the parts are written in
 _MANIFEST: dict | None = None
@@ -398,7 +408,143 @@ def alpha_part(frame: Image, master: tuple[int, int]) -> Image:
     return out
 
 
-def button_parts(local_root: Path, b: Button) -> dict[str, Image]:
+# --- the sign's place ---------------------------------------------------------------------------------------------------------------
+
+def glyph_centre(image: Image, art: tuple[int, int], excess) -> tuple[float, float, float] | None:
+    """The centre (units) and the weight of the sign: the mean of the pixel positions weighted by the colour excess over GLYPH_FLOOR, on opaque pixels."""
+    sx, sy = art[0] / image.w, art[1] / image.h
+    total = x = y = 0.0
+    for j in range(image.h):
+        for i in range(image.w):
+            k = (j * image.w + i) * 4
+            if image.data[k + 3] >= 128:
+                w = excess(*image.data[k:k + 3]) - GLYPH_FLOOR
+                if w > 0:
+                    total += w
+                    x += w * (i + 0.5) * sx
+                    y += w * (j + 0.5) * sy
+    return (x / total, y / total, total * sx * sy) if total > 0 else None
+
+
+def glyph_region(image: Image, excess, grow: int, soft: int = 2) -> dict[tuple[int, int], float]:
+    """The sign and what moves with it: the pixels of the sign grown by `grow` px, with a feather of `soft` px (weight 1 inside, falling to 0)."""
+    w, h = image.w, image.h
+    region = {(i, j) for j in range(h) for i in range(w) if image.data[(j * w + i) * 4 + 3] >= 128 and excess(*image.data[(j * w + i) * 4:(j * w + i) * 4 + 3]) > GLYPH_FLOOR}
+    for _ in range(grow):
+        region |= {(x + dx, y + dy) for x, y in region for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= x + dx < w and 0 <= y + dy < h}
+    weight = {point: 1.0 for point in region}
+    edge = set(region)
+    for step in range(1, soft + 1):
+        edge = {(x + dx, y + dy) for x, y in edge for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= x + dx < w and 0 <= y + dy < h} - set(weight)
+        for point in edge:
+            weight[point] = 1.0 - step / (soft + 1)
+    return weight
+
+
+def filled(image: Image, region: dict[tuple[int, int], float], passes: int = 80) -> Image:
+    """`image` with the region's colour replaced by what the pixels round it say (a diffusion: the unknown pixels take the mean of their four neighbours, the rest stay fixed)."""
+    out = Image(image.w, image.h, bytearray(image.data))
+    unknown = [point for point, wt in region.items() if wt > 0]
+    known = set(unknown)
+    start = {}
+    for x, y in unknown:
+        near = [(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (x + dx, y + dy) not in known and 0 <= x + dx < image.w and 0 <= y + dy < image.h]
+        start[x, y] = near
+    value = {point: [float(c) for c in out.data[(point[1] * image.w + point[0]) * 4:(point[1] * image.w + point[0]) * 4 + 3]] for point in unknown}
+    # seed: the mean of the known ring, then relax
+    ring = [out.data[(y * image.w + x) * 4:(y * image.w + x) * 4 + 3] for x, y in (q for p in unknown for q in start[p])]
+    mean = [sum(c[i] for c in ring) / len(ring) for i in range(3)] if ring else [0.0, 0.0, 0.0]
+    for point in unknown:
+        value[point] = list(mean)
+    for _ in range(passes):
+        for x, y in unknown:
+            acc, n = [0.0, 0.0, 0.0], 0
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                q = (x + dx, y + dy)
+                if q in value:
+                    c = value[q]
+                elif 0 <= q[0] < image.w and 0 <= q[1] < image.h:
+                    k = (q[1] * image.w + q[0]) * 4
+                    c = image.data[k:k + 3]
+                else:
+                    continue
+                for i in range(3):
+                    acc[i] += c[i]
+                n += 1
+            if n:
+                value[x, y] = [v / n for v in acc]
+    for (x, y), c in value.items():
+        k = (y * image.w + x) * 4
+        wt = region[x, y]
+        for i in range(3):
+            out.data[k + i] = clamp8(image.data[k + i] * (1 - wt) + c[i] * wt)
+    return out
+
+
+def moved_glyph(dst: Image, src: Image, b: Button, shift: tuple[float, float], art: tuple[int, int]) -> Image:
+    """`dst` with its sign taken out (the colour round it carried over the gap) and the sign of `src` (the same image, or another state's) put in, moved by `shift` units as a whole: the sign, its bevel lines and glow keep their shapes, nothing is redrawn."""
+    scale = dst.w / art[0]
+    kind = "olive" if b.face is not None else "ring"
+    grow = round(GLYPH_GROW[kind] * scale)
+    cleared = filled(dst, glyph_region(dst, b.excess, grow))
+    region = glyph_region(src, b.excess, grow)
+    dx, dy = shift[0] * scale, shift[1] * scale
+    out = Image(dst.w, dst.h, bytearray(cleared.data))
+    # inverse mapping over the moved region's bounding pixels
+    xs = [p[0] for p in region]
+    ys = [p[1] for p in region]
+    for y in range(max(0, min(ys) - 3 + math.floor(dy)), min(dst.h, max(ys) + 4 + math.ceil(dy))):
+        for x in range(max(0, min(xs) - 3 + math.floor(dx)), min(dst.w, max(xs) + 4 + math.ceil(dx))):
+            sx, sy = x + 0.5 - dx, y + 0.5 - dy
+            x0, y0 = math.floor(sx - 0.5), math.floor(sy - 0.5)
+            fx, fy = sx - 0.5 - x0, sy - 0.5 - y0
+            total, colour = 0.0, [0.0, 0.0, 0.0]
+            for (i, j, wgt) in ((0, 0, (1 - fx) * (1 - fy)), (1, 0, fx * (1 - fy)), (0, 1, (1 - fx) * fy), (1, 1, fx * fy)):
+                q = (x0 + i, y0 + j)
+                if wgt > 0 and 0 <= q[0] < src.w and 0 <= q[1] < src.h:
+                    wt = region.get(q, 0.0)
+                    k = (q[1] * src.w + q[0]) * 4
+                    total += wgt * wt
+                    for c in range(3):
+                        colour[c] += wgt * wt * src.data[k + c]
+            if total > 0:
+                k = (y * dst.w + x) * 4
+                for c in range(3):
+                    # the sign's own pixels over the cleared face, by the weight of the region
+                    out.data[k + c] = clamp8(cleared.data[k + c] * (1 - total) + colour[c])
+    return out
+
+
+def place_glyphs(local_root: Path, frames: Path, b: Button, parts: dict[str, Image]) -> None:
+    """Put every state's sign where the ORIGINAL's stands (whole-glyph shift, owner remark 2026-12-08 on centring): the pack redrew the sign a little off. NextBut and BackBut: the pressed sign is the hover frame's, moved
+    to the original's pressed place (the pack's pressed sign has a doubled bevel edge)."""
+    art = art_size(b)
+    done: dict[str, Image] = {}
+    for state in sorted(b.frames, key=lambda s: s == "pressed" and b.swap):
+        ident = ident_of(b, state)
+        target = glyph_centre(original_frame(frames, b, b.frames[state]), art, b.excess)
+        part = parts[ident]
+        source = done[ident_of(b, "hover")] if (b.swap and state == "pressed") else part
+        here = glyph_centre(source, art, b.excess)
+        if target is None or here is None:
+            done[ident] = part
+            continue
+        shift = (target[0] - here[0], target[1] - here[1])
+        if source is part and math.hypot(*shift) < GLYPH_TOLERANCE:
+            done[ident] = part
+            continue
+        moved = moved_glyph(part, source, b, shift, art)
+        for _ in range(4):   # read back, move by what is left (a dark sign's weight changes when it is moved)
+            here = glyph_centre(moved, art, b.excess)
+            left = (target[0] - here[0], target[1] - here[1]) if here else (0.0, 0.0)
+            if math.hypot(*left) < GLYPH_TOLERANCE:
+                break
+            moved = moved_glyph(moved, moved, b, left, art)
+        done[ident] = moved
+    parts.update(done)
+
+
+def button_parts(local_root: Path, b: Button, frames: Path | None = None) -> dict[str, Image]:
     local = school_kit.pack_local(local_root)
     master = master_of(b)
     parts: dict[str, Image] = {}
@@ -417,6 +563,10 @@ def button_parts(local_root: Path, b: Button) -> dict[str, Image]:
         if b.face is not None:
             frame = calm_face(frame, pack_face, b.sign)
         parts[ident_of(b, state)] = alpha_part(frame, master) if b.circle is None else round_part(frame, b, master, pack_face)
+    if b.excess is not None:
+        frames = frames or local_root / "census" / "frames"
+        if all((frames / b.folder / f"f{n}.png").is_file() for n in b.frames.values()):
+            place_glyphs(local_root, frames, b, parts)
     parts[f"glyph.{b.name}"] = school_kit.empty_layer(master)
     return {ident: parts[ident] for ident in part_ids(b)}
 
@@ -481,7 +631,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     local_root = args.local_root
     out = args.out or local_root / "masters"
     records = local_root / "provenance" / "rule" if args.out is None else out / "records"
-    built = [(b, button_parts(local_root, b)) for b in selected(args)]
+    built = [(b, button_parts(local_root, b, frames_of(args))) for b in selected(args)]
     for _, parts in built:
         for ident, image in parts.items():
             covered = sum(1 for i in range(3, len(image.data), 4) if image.data[i] > 0) / (image.w * image.h)

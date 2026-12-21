@@ -178,6 +178,32 @@ class PartTests(unittest.TestCase):
         return bk.button_parts(root, b)
 
 
+class GlyphTests(unittest.TestCase):
+    def square(self, x0: int, y0: int, size: int = 6) -> pngio.Image:
+        image = pngio.Image(40, 40, bytearray(b"".join(bytes((50, 60, 20, 255)) for _ in range(1600))))
+        for y in range(y0, y0 + size):
+            for x in range(x0, x0 + size):
+                image.data[(y * 40 + x) * 4:(y * 40 + x) * 4 + 3] = bytes((220, 20, 20))
+        return image
+
+    def test_the_centre_of_a_sign_is_its_weighted_mean(self):
+        b = next(x for x in bk.BUTTONS if x.name == "backbut")
+        cx, cy, weight = bk.glyph_centre(self.square(10, 20), (40, 40), b.excess)
+        self.assertAlmostEqual(cx, 13.0, places=6)
+        self.assertAlmostEqual(cy, 23.0, places=6)
+        self.assertGreater(weight, 0)
+
+    def test_a_sign_moves_as_a_whole_to_the_asked_place_and_leaves_no_ghost(self):
+        b = next(x for x in bk.BUTTONS if x.name == "backbut")
+        image = self.square(10, 20)
+        moved = bk.moved_glyph(image, image, b, (7.0, -3.5), (40, 40))
+        cx, cy, _ = bk.glyph_centre(moved, (40, 40), b.excess)
+        self.assertAlmostEqual(cx, 20.0, delta=0.05)
+        self.assertAlmostEqual(cy, 19.5, delta=0.05)
+        old = at(moved, 12, 22)          # where the sign stood: the face colour again
+        self.assertLess(old[0] - old[1], 30)
+
+
 class CommandTests(unittest.TestCase):
     def test_build_dry_run_writes_nothing_and_check_passes(self):
         by = {b.name: b for b in bk.BUTTONS}
