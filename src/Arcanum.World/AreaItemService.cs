@@ -139,7 +139,7 @@ public sealed class AreaItemService
             if (repaired.Disposition == GameSessionDisposition.Rejected) return new(AreaItemServiceAction.Failed, quote, 0, null, $"repair refused: {repaired.Failure}");
             condition = repaired.Condition;
         }
-        var paid = session.GiveGoldToNpc(session.Version, Merchant.Entity, price, _barter.GoldPileKind, AreaInventoryHost.DiagnosticInsertCheck);
+        var paid = session.GiveGoldToNpc(session.Version, Merchant.Entity, price, _barter.GoldPileKind, _barter.MerchantCoinsInsertCheck);
         var verb = Kind == ItemServiceKind.Identify ? "identified" : condition is null ? "repair run" : "repaired";
         if (paid.Disposition == GameSessionDisposition.Rejected)
             return new(AreaItemServiceAction.Failed, quote, 0, condition, $"{verb}, but the payment was refused: {paid.Failure}");

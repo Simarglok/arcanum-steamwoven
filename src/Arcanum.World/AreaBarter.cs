@@ -261,6 +261,12 @@ public sealed class AreaBarter
     /// <summary>ARC-WORLD-4184, ARC-WORLD-5059: the window closes when the merchant or the shown substitute container is removed (the viewer's per-frame test).</summary>
     public bool ShownRemoved(int map) => MerchantRemoved(map) || ContainerRemoved(map);
 
+    /// <summary>
+    /// ARC-UI-5163 (0x464830 → 0x4617F0 → 0x466510, ledger NT1, NL7): the insert check of the coins that reach the merchant itself as a new pile (the open's pile from the substitute container, a purchase's or a lost bet's payment, a service's fee): the weight and the room of its own 10 x 12 grid.
+    /// A merchant that already holds a pile takes the coins by a plain add and meets no check (NT1). The merchant's own list is meant also in a window with a substitute container (the sold items go there, the coins stay with the merchant); the diagnostic check stands when the AI host holds no combat build or life state of the merchant.
+    /// </summary>
+    internal SessionInsertCheck MerchantCoinsInsertCheck => _inventory.NpcGridInsertCheck?.Invoke(Merchant.Entity) ?? AreaInventoryHost.DiagnosticInsertCheck;
+
     /// <summary>Whether the window opens: a hero that is alive (the original's open refuses only a dead or missing PC, 0x572370).</summary>
     public static bool HeroCanTrade(GameSessionOwner session) =>
         session.QueryHero() is not null && session.QueryHeroLife() is { Status.IsDead: false };
@@ -270,7 +276,7 @@ public sealed class AreaBarter
     public SessionBarterOpenResult Open()
     {
         var opened = _session.OpenBarter(_session.Version, Merchant.Entity, Merchant.Container, identify: !Merchant.Follower && !Merchant.PcLeads, GoldKind(),
-            AreaInventoryHost.DiagnosticInsertCheck, _inventory.ItemScripts(_session));
+            MerchantCoinsInsertCheck, _inventory.ItemScripts(_session));
         // ARC-UI-1740: the skill module's gambling roll is thrown before anyone can bet and saved with the session (SR12).
         if (opened.Disposition != GameSessionDisposition.Rejected) _session.EnsureGamblingRoll(_session.Version);
         return opened with { Version = _session.Version };
@@ -331,7 +337,7 @@ public sealed class AreaBarter
         if (line.Quote.Price == 0 && !Merchant.Follower) return Refused($"won't sell ({line.Quote.Refusal})");
         if (_session.QueryGold() < line.Quote.Price) return Refused("not enough money");
         var result = _session.BarterBuy(_session.Version, Merchant.Entity, entity, line.Count, Merchant.Follower ? 0 : line.Quote.Price, line.Kind,
-            GoldKind(), _inventory.InsertCheck, AreaInventoryHost.DiagnosticInsertCheck, _inventory.ItemScripts(_session), worn is null ? Merchant.Container : null,
+            GoldKind(), _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session), worn is null ? Merchant.Container : null,
             wornItem: worn is not null, npcWearer: worn is null ? null : _inventory.NpcWearer?.Invoke(HolderMap(), Merchant.Entity));
         return Settle(TradeDirection.PcBuys, line, result);
     }
@@ -469,7 +475,7 @@ public sealed class AreaBarter
         var worn = view.WornWares.Any(item => item.Entity == entity);
         var bet = new SessionGambleBet(Merchant.Entity, _merchantGambling?.Invoke()?.Level ?? 0, entity, line.Count, price, line.Kind, GoldKind(), worn ? null : Merchant.Container,
             WornItem: worn, NpcWearer: worn ? _inventory.NpcWearer?.Invoke(HolderMap(), Merchant.Entity) : null);
-        var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, AreaInventoryHost.DiagnosticInsertCheck, _inventory.ItemScripts(_session));
+        var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session));
         if (!result.Settled)
         {
             var text = result.Move is { } move
