@@ -699,12 +699,13 @@ public sealed class GameSessionSnapshot
     /// Schema 100 adds the native traps' shots in flight to the flights section (<see cref="SessionFlightState.TrapShots"/>, ARC-TECHNOLOGY-1635).
     /// Schema 101 adds the saved gambling roll (<see cref="GamblingRoll"/>, ARC-UI-1740). Schema 102 adds the followers of NPC leaders (<see cref="SessionPartyState.NpcLed"/>, ARC-WORLD-1840).
     /// Schema 103 adds the changed mana stores of worn items to the durability section (ARC-MAGIC-2371). Schema 104 gives each pending recharge event (<c>item.recharge</c>) the map it is parked or scheduled on instead of a placeholder (ARC-MAGIC-2400). Schema 105 adds the inventory's last-drop tiles (ARC-SCRIPT-2594). Schema 106 adds the silent-move adjustments of worn armour (ARC-AI-1578). Schema 107 drops the pending <c>effect.hero.end</c> events: the kind is removed (ARC-DEV-3605).
-    /// Schemas 1..55 are refused, not migrated; schemas 56 to 105 are below the floor (ARC-DEV-3409); schemas 106 to 110 are upgraded on decode (ARC-UI-037).
+    /// Schemas 1..55 are refused, not migrated; schemas 56 to 105 are below the floor (ARC-DEV-3409); schemas 106 to 111 are upgraded on decode (ARC-UI-037).
     /// Schema 108 adds the boomerang and returning marks of an NPC's shot in flight (ARC-COMBAT-3848).
     /// Schema 109 adds the hexed mark and the unknown description number of an item to its weight row (ARC-WORLD-4191).
     /// Schema 110 adds the NPCs whose body art the wield hooks wrote (<see cref="SessionInventoryState.NpcBodyArt"/>, ARC-RENDER-4176).
-    /// Schema 111 adds the spell flags and item flags of an item to its weight row (the summon's mark, ARC-MAGIC-1834).</summary>
-    public const int CurrentSchemaVersion = 111;
+    /// Schema 111 adds the spell flags and item flags of an item to its weight row (the summon's mark, ARC-MAGIC-1834).
+    /// Schema 112 adds the hero's "item stolen" mark (critter flags 2 bit 0x01, <see cref="SessionHeroState.ItemStolen"/>, ARC-AI-5088).</summary>
+    public const int CurrentSchemaVersion = 112;
 
     internal GameSessionSnapshot(int schemaVersion, GlobalFlagIdentity identity, long revision,
         SessionClockState clock, SessionFlagState flags, ActorPlacement actor, SessionMapState[] maps, SessionStoryState story,

@@ -259,7 +259,8 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(heroInsert);
         ArgumentNullException.ThrowIfNull(npcInsert);
         if (!SessionValidation.Entity(npc) || npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) || !SessionValidation.Entity(item) ||
-            unitPrice < 0 || count < 1 || pileKind.Type != SessionItemType.Gold || !ValidContainer(container, npc)) return RejectItem(GameSessionFailure.InvalidItem);
+            unitPrice < 0 || count < 1 || pileKind.Type != SessionItemType.Gold || !ValidContainer(container, npc) ||
+            (wornItem && container is not null)) return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
         if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
         if (container is not null && !ShownContainer(container)) return RejectItem(GameSessionFailure.UnknownHolder);
