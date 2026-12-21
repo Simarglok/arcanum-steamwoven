@@ -200,9 +200,9 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 215	Clk_Moon8	128x29	1	gauge	B-GAUGES	H01	1	drawn	no		gauge or readout parts
 216	TimePnts	5x29	1	gauge	B-GAUGES	H01	1	drawn	no		gauge or readout parts
 217	Nav_Cvr	207x35	1	hardware	B-HARDWARE	G12,G13,G14	3	drawn	no		lens ring or cover frame
-218	Slp_Main	800x400	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
-219	Tmp_Day	501x365	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
-220	Tmp_Nght	501x365	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+218	Slp_Main	800x400	1	backdrop				unused	no		unused: the sleep window of an earlier build, no window or code names it (hd-interface-density S-notes); would be a backdrop if ever drawn (#3280)
+219	Tmp_Day	501x365	1	picture				unused	no		unused: no window or code names it (ledger UA2), a landscape picture; would be a picture if ever drawn (#3280)
+220	Tmp_Nght	501x365	1	picture				unused	no		unused: no window or code names it (ledger UA2), a landscape picture; would be a picture if ever drawn (#3280)
 221	Inventor	442x400	1	backdrop	BD-A	G01,G02,G03,G04,G17,M10	6	drawn	no		window backdrop layer
 222	Char_PCC	89x89	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
 223	PDoll	358x400	1	backdrop	BD-A	G01,G17	2	drawn	no		window backdrop layer
@@ -315,7 +315,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 331	SinglePlayerBack	800x600	1	backdrop	BD-H	M02	1	drawn	no		full-screen menu backdrop 800x600
 332	PortSelect	66x66	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
 333	PortName_Base	800x400	1	backdrop	BD-G			no window row (kind proposed by name and size)	no		
-334	CharGears	71x379	7	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+334	CharGears	71x379	7	picture				unused	no		unused: no window or code names it (states doc), a seven-frame chain strip; would be a picture if ever drawn (#3280)
 335	CharCreateBottomBar	800x159	1	board	B-BOARD	M05,M06,M07,M08,M09,M10	6	drawn	no		panel strip board; hardware and controls are separate layers
 336	CharCreateTopBar	800x41	1	board	B-BOARD	M05,M06,M07,M08,M09,M10	6	drawn	no		panel strip board; hardware and controls are separate layers
 337	Barter_PD	358x243	1	backdrop	BD-A	G03,M10	2	drawn	no		window backdrop layer
@@ -536,7 +536,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 554	wonder_drug_scheme	295x225	1	picture	B-SCHEMATIC	G15	1	drawn (family)	no		schematic record picture 295x225 (item art of the record)
 555	hoverattack	44x34	14	picture	B-ICONS	H13	1	drawn	no		icon or item/critter picture
 556	OptionsMenuBack	800x600	1	backdrop	BD-H	M04	1	drawn	no		full-screen menu backdrop 800x600
-557	CreateYourOwn	267x361	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+557	CreateYourOwn	267x361	1	picture				unused	no		unused: no window or code names it (no immediate argument of the art builder 0x504330), a painted card; would be a picture if ever drawn (#3280)
 558	TMap_ON	34x34	2	state	B-BUTTONS	H01	1	drawn	no		lit or on/refused state of a button; lit face of the Map button: replaces the idle art, frame 0 idle and hover, frame 1 pressed (ledger OF10)
 559	Invn_ON	34x34	2	state	B-BUTTONS	H01	1	drawn	no		lit or on/refused state of a button; lit face of the Inventory button: replaces the idle art, frame 0 idle and hover, frame 1 pressed (ledger OF10)
 560	Log_ON	34x34	2	state	B-BUTTONS	H01	1	drawn	no		lit or on/refused state of a button; lit face of the Logbook button: replaces the idle art, frame 0 idle and hover, frame 1 pressed (ledger OF10)
@@ -807,7 +807,7 @@ art_id	name	size	frames	kit_kind	batch	windows	windows_n	status	baked_text	baked
 	cursor-identify-item	22x23	1	cursor	B-CURSORS			no window row (kind proposed by name and size)	no		
 	followerframe_poison	34x3	1	gauge	B-GAUGES			no window row (kind proposed by name and size)	no		
 	hovercompass	114x78	15	picture	B-ICONS			no window row (kind proposed by name and size)	no		
-	mineentrancepiece	166x206	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
+	mineentrancepiece	166x206	1	picture				unused	no		unused: no reader (hd-pack gap census), a piece of the mine entrance; would be a picture if ever drawn (#3280)
 	optionminibackground	213x56	1	hardware	B-HARDWARE			no window row (kind proposed by name and size)	no		
 	racedarkelficon	64x64	1	picture	B-ICONS			no window row (kind proposed by name and size)	no		
 	raceogreicon	64x64	1	picture	B-ICONS			no window row (kind proposed by name and size)	no		
