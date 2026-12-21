@@ -36,10 +36,12 @@ public static class AreaActionPointPreview
     /// <param name="heroPolymorphed">ARC-RES-2599 (VC63): the hero carries spell flag 0x20000 (polymorphed); the preview then runs no check, as the click
     /// refuses, for a container (use or Alt attack alike), an item to pick up, and the plain use of a wall, portal or scenery (an Alt attack on those stays).</param>
     /// <param name="targetType">The object type under the pointer (2 = container), or -1 when none is known; read only with <paramref name="heroPolymorphed"/>.</param>
+    /// <param name="heroHeld">ARC-RES-2599: the hero is stoned (spell flag 0x10000) or stunned or paralysed (critter flags 0x60); the original returns before any check.</param>
     [OriginalFunction(0x557370, OriginalFunctionScope.Partial)]
     public static int? Cost(AreaHoverAction action, int distance, int attackCost, int weaponRange, bool alwaysRun, int? pathSteps = null,
-        bool heroPolymorphed = false, int targetType = -1)
+        bool heroPolymorphed = false, int targetType = -1, bool heroHeld = false)
     {
+        if (heroHeld) return null;
         if (heroPolymorphed && PolymorphRefuses(action, targetType)) return null;
         ArgumentOutOfRangeException.ThrowIfNegative(distance);
         ArgumentOutOfRangeException.ThrowIfNegative(attackCost);

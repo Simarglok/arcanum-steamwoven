@@ -125,4 +125,11 @@ public sealed class AreaActionPointPreviewTests
         Assert.AreEqual(8, AreaActionPointPreview.Cost(AreaHoverAction.Walk, 4, 3, 1, false, null, true), "a walk");
         Assert.AreEqual(2, AreaActionPointPreview.Cost(AreaHoverAction.Use, 1, 3, 1, false, null, false, 2), "not polymorphed");
     }
+
+    [TestMethod]
+    public void A_held_hero_previews_nothing()
+    {
+        Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.Walk, 4, 3, 1, false, null, false, -1, true));
+        Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.CastNoTarget, 0, 3, 1, false, null, false, -1, true));
+    }
 }
