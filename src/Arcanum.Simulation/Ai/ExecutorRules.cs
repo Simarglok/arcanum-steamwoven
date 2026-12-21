@@ -324,7 +324,8 @@ public static partial class AiExecutorRules
     // ARC-AI-1351 (TS9, C10, VB1-1): the follow starter calls the step apart (0x4364D0, the follower as source) on its in-range branch and when an equal run is kept; it starts nothing itself.
     private static AiPerformResult StepApartRefusal(IAiPerformWorld world, string npc, GoalRun? current, AiStartRefusal refusal)
     {
-        AiTileSharerRules.StepApart(world, npc);
+        // The original asks after the start gate (0x4348E0, cost 0): a gate refusal calls nothing.
+        if (StartGate(world, npc, 0)) AiTileSharerRules.StepApart(world, npc);
         return new(AiPerformKind.Follow, current, refusal);
     }
 

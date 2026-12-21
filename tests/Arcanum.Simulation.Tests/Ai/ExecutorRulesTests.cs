@@ -1162,10 +1162,15 @@ public sealed class ExecutorRulesTests
         var follow = AiExecutorRules.Perform(world, Npc, null, null, null, null);
         Assert.IsTrue(follow.Started);
         Assert.AreEqual(0, world.Calls.Count(c => c.StartsWith("please", StringComparison.Ordinal)));
-        // The kept run: the equal run is kept and the critters on the follower's tile are asked (the PC stays).
+        // The kept run: the follower holds its follow run, so it is busy and is not asked; the other critters on its tile are (the PC stays).
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5, busy: true), Critter("oid:a", 2), Critter("pc", 1, pc: true)]);
         var kept = AiExecutorRules.Perform(world, Npc, null, null, null, follow.Run);
         Assert.AreEqual(AiStartRefusal.AlreadyQueued, kept.Refusal);
-        CollectionAssert.AreEqual(new[] { "please move oid:a from pc", "please move " + Npc + " from pc" }, world.Calls.Where(c => c.StartsWith("please", StringComparison.Ordinal)).ToArray());
+        CollectionAssert.AreEqual(new[] { "please move oid:a from pc" }, world.Calls.Where(c => c.StartsWith("please", StringComparison.Ordinal)).ToArray());
+        world.Calls.Clear();
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5), Critter("oid:a", 2), Critter("pc", 1, pc: true)]);
         // In range: the same call.
         world.Calls.Clear();
         world.At[Leader] = new(14, 10);
@@ -1176,6 +1181,14 @@ public sealed class ExecutorRulesTests
         world.Sharers.Clear();
         world.Sharers.AddRange([Critter(Npc, 5, busy: true), Critter("oid:a", 2)]);
         AiExecutorRules.Perform(world, Npc, null, null, null, null);
+        Assert.AreEqual(0, world.Calls.Count(c => c.StartsWith("please", StringComparison.Ordinal)));
+        // A start gate refusal (not the actor in a round) calls nothing, as in the original (the gate comes first).
+        world.Calls.Clear();
+        world.Sharers.Clear();
+        world.Sharers.AddRange([Critter(Npc, 5), Critter("oid:a", 2)]);
+        world.Round = true;
+        world.Actor = "oid:a";
+        Assert.AreEqual(AiStartRefusal.LeaderNear, AiExecutorRules.StartFollow(world, Npc, Leader, null).Refusal);
         Assert.AreEqual(0, world.Calls.Count(c => c.StartsWith("please", StringComparison.Ordinal)));
     }
 
