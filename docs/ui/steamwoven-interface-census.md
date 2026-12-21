@@ -109,14 +109,14 @@ Every art that a window draws, or that the family rows below name, is assigned o
 | Kind | Arts | What the original arts of this kind are |
 | --- | ---: | --- |
 | board | 4 | the four strips (top and bottom of the HUD, top and bottom of the two-strip menus); the id names the strip art of the 4:3 composition (TRD asset kit) |
-| backdrop | 28 | window backgrounds (2880 x 1440) and full-screen plates (2880 x 2160), doll and cover layers of the inventory family, pop-up bases that are full panels |
+| backdrop | 29 | window backgrounds (2880 x 1440) and full-screen plates (2880 x 2160), doll and cover layers of the inventory family, pop-up bases that are full panels |
 | sheet | 28 | reading-window papers, book pages, the iron right panels of the character sheet, script-given pictures (maps, murals) |
-| hardware | 69 | slot and socket housings, lens rings, pop-up and pane frames, option control plates, covers |
+| hardware | 63 | slot and socket housings, lens rings, pop-up and pane frames, option control plates, covers |
 | plate | 157 | button bodies with their frames (the original's idle, pressed and hover frames; no disabled frame): the kit splits each into plate, ring, glyph and states (SWI-KIT-5) |
 | glyph | 17 | map markers and the silhouettes that cover empty worn slots |
 | state | 12 | lit, on and refused overlays of buttons and boxes |
 | gauge | 56 | vials, bars, the clock, pips, scroll thumbs, counters |
-| picture | 384 | icons and pictures on transparent backgrounds: items, spells, skills, critters, status, schematic records, hover rings |
+| picture | 389 | icons and pictures on transparent backgrounds: items, spells, skills, critters, status, schematic records, hover rings |
 | cursor | 12 | the cursor set |
 
 No original art is assigned the kinds `material`, `grid`, `decor` or `cap` (the strips' end caps): those are new parts the kit makes (the material sheet of [#2456](https://github.com/Simarglok/arcanum-steamwoven/issues/2456); the schematic grid is painted into art 365 today and the inventory grids into the pack arts, so each becomes its own `grid` layer when the backdrop is redrawn; the corner and rivet decor has no original art).
@@ -218,7 +218,7 @@ All non-font arts that a window draws (and the extra arts without a window row) 
 | 816 `BloodStone`, 788 `TullaMural` | G16 | in-world script, unreadable (816); rune-like decoration (788, unclear) | picture only |
 | 429 `Note_Icon`, 430 `Telegram_Icon`, 462 `Schematic_Icon`, 586 `Pen_MSR` | H21 | unclear: line pattern or a tiny label at icon size | redrawn as pictures; no text to move |
 
-**Not drawn by any window** (no kit part needed unless a window row is found): 132 `empty` ("Empty"), 133 to 136 `intcedit`, `intinven`, `intlog`, `intmap` (old interface button labels CeD, Inven, Log, Map), 196 `Cmps_Bse` and 197 `CompassN` (N E S W), 672 `wp_iso` (digits), `tempicon` ("TEMP"), `splash2` (the ARCANUM logo).
+**Not drawn by any window** (no kit part needed unless a window row is found): 132 `empty` ("Empty"), 133 to 136 `intcedit`, `intinven`, `intlog`, `intmap` (old interface button labels CeD, Inven, Log, Map, red text baked into the frame; with 236, 237 `Scrll_UP`, `Scrll_DWN` they are census status `unused`, out of B-BUTTONS, no plate rows: [#3307](https://github.com/Simarglok/arcanum-steamwoven/issues/3307)), 196 `Cmps_Bse` and 197 `CompassN` (N E S W), 672 `wp_iso` (digits), `tempicon` ("TEMP"), `splash2` (the ARCANUM logo).
 
 All other arts (the strips, the inventory family, buttons, tabs, icons, the schematic records and their title arts, every sheet except the map pictures) hold no letters or digits. Art 365 (schematic) paints pictures on its list buttons and printed lines to the component boxes, not words. The reading newspaper (487, 817) and telegram (491) arts hold rules and ornaments, not words.
 
@@ -249,8 +249,8 @@ One issue per batch, created by this census ([FR-UI-007](../requirements/ui-medi
 | BD-F | [#2933](https://github.com/Simarglok/arcanum-steamwoven/issues/2933) | schematic parchment window background | 1 |
 | BD-G | [#2934](https://github.com/Simarglok/arcanum-steamwoven/issues/2934) | two-strip menu backgrounds | 5 |
 | BD-H | [#2935](https://github.com/Simarglok/arcanum-steamwoven/issues/2935) | full-screen menu plates | 8 |
-| B-HARDWARE | [#2481](https://github.com/Simarglok/arcanum-steamwoven/issues/2481) | hardware: frames, slots, lens rings, pop-up panels | 69 |
-| B-BUTTONS | [#2482](https://github.com/Simarglok/arcanum-steamwoven/issues/2482) | button plates, glyphs, state overlays | 178 |
+| B-HARDWARE | [#2481](https://github.com/Simarglok/arcanum-steamwoven/issues/2481) | hardware: frames, slots, lens rings, pop-up panels | 63 |
+| B-BUTTONS | [#2482](https://github.com/Simarglok/arcanum-steamwoven/issues/2482) | button plates, glyphs, state overlays | 172 |
 | B-GAUGES | [#2483](https://github.com/Simarglok/arcanum-steamwoven/issues/2483) | gauges and readouts | 56 |
 | B-ICONS-SPELL | [#2484](https://github.com/Simarglok/arcanum-steamwoven/issues/2484) | spell and skill icons | 88 |
 | B-ICONS | [#2485](https://github.com/Simarglok/arcanum-steamwoven/issues/2485) | item, critter, status and other icons | 162 |
@@ -259,7 +259,7 @@ One issue per batch, created by this census ([FR-UI-007](../requirements/ui-medi
 
 Picture sources decided on 2026-11-24 ([#3144](https://github.com/Simarglok/arcanum-steamwoven/issues/3144), [audit](../rendering/hd-pack-picture-quality-audit.md), [TRD](steamwoven-interface-trd.md)): B-ICONS-SPELL pack as it is (#2484 closed); B-ICONS pack with fixes plus kit by rule for the indicators and the 11 frameless arts (#2485 rewritten); B-SCHEMATIC remade as a constructor ([#3152](https://github.com/Simarglok/arcanum-steamwoven/issues/3152), object style C decided on 2026-12-08, [constructor](steamwoven-interface-trd.md#schematic-record-constructor-arc-ui-3152); #2486 rewritten for it, blocked by #4229 and #4223); B-CURSORS Legacy (#2487 closed).
 
-The game window itself (the world, 800 x 400 at (0, 41)) is not a window of the kit, and the hidden-interface message line and combat bar of ARC-RES-093 table A exist only under `-fullscreen` (H14, text only). Fonts (33 bitmap font arts) are the scope of [#2462](https://github.com/Simarglok/arcanum-steamwoven/issues/2462); arts of network play (24) and eight unused tab arts have no batch.
+The game window itself (the world, 800 x 400 at (0, 41)) is not a window of the kit, and the hidden-interface message line and combat bar of ARC-RES-093 table A exist only under `-fullscreen` (H14, text only). Fonts (33 bitmap font arts) are the scope of [#2462](https://github.com/Simarglok/arcanum-steamwoven/issues/2462); arts of network play (24), eight unused tab arts and the six arts that no window draws (218 `Slp_Main`, 219 `Tmp_Day`, 220 `Tmp_Nght`, 334 `CharGears`, 557 `CreateYourOwn`, `mineentrancepiece`; kind kept for the day one is drawn: a backdrop for 218, pictures for the rest; #3280) have no batch.
 
 ## Findings and open points
 
