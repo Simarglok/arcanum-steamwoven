@@ -315,6 +315,7 @@ public partial class ViewerToolsApp
             var vestPoint = SlotCentre(Arcanum.Simulation.Equipment.EquipmentSlot.Armor);
             var gold = owner.QueryGold();
             var bets = 0;
+            // frames: each bet is a counted attempt (a lost bet leaves the vest worn), not a wait on real time
             for (; bets < 30 && panel.ArtView!.BodyDoll.Any(slot => slot.Entity == "vest"); bets++)
             {
                 var sounds = _barterSounds.Count;
