@@ -160,7 +160,7 @@ The original look is the original's frames and rules; the Steamwoven look is the
 | combat interface | action point lamps only (CH6: no turn order list) | the viewer adds a list of the round's participants (Steamwoven rule mode) | not an art; no kit part |
 | Buttons with a hover look | three frames as the original | the three frames, drawn as the original (GB4) | disabled states: **none in the original** |
 | 197, 256, 334, 672, 673, `hovercompass` | never drawn in play (dead or editor only, OF12 to OF14, OF16) | not drawn | no kit part |
-| 601 `loadindicator` | drawn at the top right while a sector loads, one frame per load step (OF15) | drawn over the black veil of every map change and saved-game load at the original place (ARC-DEV-204, ARC-UI-3504, ledger LS1), at the art's own 15 fps; **not drawn** during in-map sector window moves (loaded in the background, no veil) | the same original art is used in both interface modes; a restyled kit part is **an open owner choice** ([#5176](https://github.com/Simarglok/arcanum-steamwoven/issues/5176): drawing it at window moves, a kit part) |
+| 601 `loadindicator` | drawn at the top right while a sector loads, one frame per load step (OF15) | drawn over the black veil of every map change and saved-game load at the original place (ARC-DEV-204, ARC-UI-3504, ledger LS1), at the art's own 15 fps; **not drawn** during in-map sector window moves (loaded in the background, no veil) | the same original art is used in both interface modes; a restyled kit part is **owner decision 2026-12-21 ([#5176](https://github.com/Simarglok/arcanum-steamwoven/issues/5176)): keep as is**, the indicator only at map changes and loads, background sector loading without it, no restyled kit part (the original art serves both interface modes) |
 
 ## Proposal for the kit (AC3)
 
@@ -195,7 +195,7 @@ Kinds of production, from the cheapest to the most special. Every rule keeps the
   over the top part, and **the poisoned yellow is its own liquid layer**; the alignment needle is **one needle rotated by the value
   in code** (21 steps) or one 21-frame sheet generated together; the clock is a strip plus eight moon pictures, the experience strip
   eleven pieces. The 14 unused vial frames are not made.
-- **K7 Hold** (`UNREAD`, `WAYPOINT`, unused arts): no part is made; #2977 confirmed the hold for 672, 673, 256, 334, 197, 196 and `hovercompass` (dead or editor only) and **released it for 601** (drawn in play, OF15). The kit manifest lists them as
+- **K7 Hold** (`UNREAD`, `WAYPOINT`, unused arts): no part is made; #2977 confirmed the hold for 672, 673, 256, 334, 197, 196 and `hovercompass` (dead or editor only) and **released it for 601** (drawn in play, OF15; then closed by the owner decision of 2026-12-21, #5176: no kit part). The kit manifest lists them as
   `status: unused` so a later reading cannot lose them.
 
 Ordering for production (SWI-KIT-7): the buttons and glyphs come before the icons and cursors; this census adds that **the sheet of a
