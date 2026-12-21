@@ -35,15 +35,32 @@ public partial class TerrainViewerApp
     // The request of a settled map-mode transfer and this frame's ping (after the fade-out, when it has one).
     private bool SubmitMapChange(GameSessionOwner owner, AreaMapTransfer transfer, AreaGridSession grid)
     {
+        var interfaceClosed = false;
         var result = AreaMapChange.Submit(owner, transfer, grid.State.Facing, map => _mapTransfers?.Destinations.ContainsKey(map) == true,
-            MapLive((request, destination, moveList) => { BeginMapLoadTransfer(transfer, grid, moveList); return ChangeOfPlaceReadiness.Pending; }, transfer.Fade),
+            MapLive((request, destination, moveList) =>
+            {
+                if (!interfaceClosed) { interfaceClosed = true; AfterScriptTeleportAccepted(transfer); }
+                BeginMapLoadTransfer(transfer, grid, moveList); return ChangeOfPlaceReadiness.Pending;
+            }, transfer.Fade),
             effects => { if ((effects & ChangeOfPlaceRequestEffects.BlankScreen) != 0) { _transitionScreen.Blank(); DrawTransitionScreen(); } }, LogChangeOfPlace);
         if (result.Status == AreaMapChange.SubmitStatus.Refused) return RefuseMapChange(transfer, result.Refusal!);
         if (result.Status == AreaMapChange.SubmitStatus.Awaiting) return true;
+        if (!interfaceClosed) AfterScriptTeleportAccepted(transfer);
         MoveOnThisMap(transfer, grid);
         // The ping gives the draw back after the change (CP2); a fade-in goes on.
         ReleaseTransition();
         return true;
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3633 (ledger IV59-IV63): the interface's part of a script's hero teleport, run once the session accepted the request (a refusal leaves every window as it was) and, with a fade-out, once the screen is black: the
+    /// original's preparation closes the windows there (0x4D3E20 → 0x4601D0), after the fade that blocks. Before the old host, session and companions are replaced by the load.
+    /// </summary>
+    private void AfterScriptTeleportAccepted(AreaMapTransfer transfer)
+    {
+        if (!transfer.ByTalkScript) return;
+        LeaveInterfaceForHeroTeleport(transfer.SameMap);
+        NoteTeleportUnderSaveList();
     }
 
     /// <summary>
@@ -109,6 +126,8 @@ public partial class TerrainViewerApp
                 return;
             case AreaMapChange.NpcChangeKind.DepartedByScript:
                 GD.Print($"ARC-WORLD-2039 script-teleport-departed npc={request!.Entity} map={request.DestinationMap} cell={request.Destination.X},{request.Destination.Y}");
+                // The windows first: a visiting companion's dialog is named through the group the rebind drops it from.
+                CloseWindowsOfDeparted(change.Departed ?? [request.Entity]);
                 if (change.GroupBody) BindAreaCompanions();
                 RefreshAreaStatus();
                 return;
@@ -122,6 +141,24 @@ public partial class TerrainViewerApp
                 RefreshAreaStatus();
                 return;
         }
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3631 (ledger IV60, IV62): an NPC a script moved to another map alone leaves the windows it is a party of: the inventory family (its own list, a loot or steal window of it, its barter and item-service window),
+    /// then the dialog it speaks in (<see cref="AreaNpcDepartureInterface"/>). The Fate window and the other windows stay.
+    /// </summary>
+    private protected void CloseWindowsOfDeparted(IReadOnlyCollection<string> departed)
+    {
+        var open = new NpcDeparturePartiesOpen(
+            InventoryOpen ? _inventoryPanel?.Holder : null,
+            BarterOpen ? _barter?.Merchant.Entity : null,
+            ItemServiceOpen ? _itemService?.Merchant.Entity : null,
+            ConversationOpen && _conversationSpeaker is { } speaker ? TalkTargetOf(speaker) : null);
+        var closing = AreaNpcDepartureInterface.Closing(departed, open);
+        if (closing.Count == 0) return;
+        var had = StackText();
+        foreach (var surface in closing) CloseForHeroTeleport(surface);
+        GD.Print($"ARC-SCRIPT-3631 an NPC left the map alone and closed the windows it is a party of (stack {had} -> {StackText()})");
     }
 
     // Whether the viewer can name a map: the shown one, a map of the transfer table (map mode) or one of the Crash Site's pair.

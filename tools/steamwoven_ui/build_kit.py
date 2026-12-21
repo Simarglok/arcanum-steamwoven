@@ -37,6 +37,7 @@ from tools.steamwoven_ui import ring_kit  # noqa: E402
 from tools.steamwoven_ui import wide_button_kit  # noqa: E402
 from tools.steamwoven_ui import disc_kit  # noqa: E402
 from tools.steamwoven_ui import parchment_kit  # noqa: E402
+from tools.steamwoven_ui import big_button_kit  # noqa: E402
 from tools.steamwoven_ui import ring_button_kit  # noqa: E402
 from tools.steamwoven_ui import round_kit  # noqa: E402
 from tools.steamwoven_ui import school_kit  # noqa: E402
@@ -398,6 +399,25 @@ def ringed_parts(plates: dict[str, dict]) -> list[dict]:
 RINGED_IDLE = frozenset(ring_button_kit.ident_of(b, "idle") for b in ring_button_kit.BUTTONS)
 
 
+def big_button_parts(plates: dict[str, dict]) -> list[dict]:
+    """ARC-UI-3271, slice 3d of B-BUTTONS: the glyph and the hover and pressed plate of the large and special round buttons (`big_button_kit.py`); each sits where its plate sits."""
+    parts = []
+    for b in big_button_kit.BUTTONS:
+        plate = plates.get(f"plate.{b.name}")
+        if plate is None:  # a census without the button
+            continue
+        for ident in big_button_kit.part_ids(b):
+            if ident == plate["id"]:
+                continue
+            states = [next((s for s in b.frames if big_button_kit.ident_of(b, s) == ident), "idle")]
+            parts.append(new_part(ident, "glyph" if ident.startswith("glyph.") else "plate", plate["anchor"], list(plate["used_by"]), None, "B-BUTTONS", big_button_kit.note_of(ident),
+                                  states=states, master=True, provenance=big_button_kit.provenance_of(ident)))
+    return parts
+
+
+BIG_IDLE = frozenset(big_button_kit.ident_of(b, "idle") for b in big_button_kit.BUTTONS)
+
+
 def marker_parts(bases: dict[str, dict]) -> list[dict]:
     """ARC-UI-3207, slice 7 of B-BUTTONS: the second frame (the highlighted look) of a map marker whose art has one, a part of its own (`marker_kit.py`) at the size of that frame."""
     parts = []
@@ -548,6 +568,9 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = (f"the idle face of art {PAGE_PLATES[ident].art}: the old HD pack's frame resampled to the master, an opaque patch of the page with the outline arrow; the states are the pack's frames (parchment_kit.py pages, ARC-UI-3310)"
                             if PAGE_PLATES[ident].kind == "arrow" else
                             f"the idle face of art {PAGE_PLATES[ident].art}: the pack's own frame as it is, cut to the ring's circle by an analytic round alpha; the states are the pack's frames (parchment_kit.py pages, ARC-UI-3310, owner 2026-11-25)")
+        if ident in BIG_IDLE:  # ARC-UI-3271: the large and special round buttons, pack first
+            part["status"], part["provenance"] = "master", big_button_kit.provenance_of(ident)
+            part["note"] = big_button_kit.note_of(ident)
         if ident in RINGED_IDLE:  # ARC-UI-3269: the thick brass-ringed buttons, the wide button's dome and its two wells
             part["status"], part["provenance"] = "master", ring_button_kit.provenance_of(ident)
             part["note"] = ring_button_kit.note_of(ident)
@@ -596,6 +619,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
     parts.extend(page_button_parts({p["id"]: p for p in parts if p["id"] in PAGE_PLATES}))
     parts.extend(small_parts({p["id"]: p for p in parts if p["id"] in SMALL_PLATES}))
     parts.extend(ringed_parts({p["id"]: p for p in parts if p["id"] in RINGED_IDLE and p["id"].startswith("plate.")}))
+    parts.extend(big_button_parts({p["id"]: p for p in parts if p["id"] in BIG_IDLE and p["id"].startswith("plate.")}))
     parts.extend(marker_parts({p["id"]: p for p in parts if p["id"] in marker_kit.PARTS}))
     parts.extend(ring_parts({p["id"]: p for p in parts if p["id"] in RING_PLATES}))
     by_art = {s: p for p in parts for s in p["source_arts"]}

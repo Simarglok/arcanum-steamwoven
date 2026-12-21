@@ -449,6 +449,8 @@ public partial class TerrainViewerApp
     {
         if (_worldInputTraceForSelfTest is not null) TraceWorldInput($"Pulse accepted={intent.Accepted} confirm={intent.Confirm}");
         if (!intent.Accepted) return;
+        // ARC-SCRIPT-3633: no pad or key pulse acts while a change of place waits for its fade-out (the original's fade blocks); the levels were reduced as ever.
+        if (TransitionFadePending) return;
         if (MovieCovering) { HandleMoviePulse(intent); return; }
         if (HeroDeathCovering) { HandleHeroDeathPulse(intent); return; }
         // ARC-DEV-111: the save list and the menu are on top of a window under them.
@@ -1055,6 +1057,9 @@ public partial class TerrainViewerApp
 
     private protected void InputWorld(InputEvent input)
     {
+        // ARC-SCRIPT-3633: a press during a change of place's fade-out is consumed here, so no focused control (a save description's field) takes it either; releases still pass.
+        if (_worldInitialized && !_exiting && TransitionFadePending && input is not (InputEventKey { Pressed: false } or InputEventMouseButton { Pressed: false } or InputEventJoypadButton { Pressed: false } or InputEventScreenTouch { Pressed: false })
+            && input is InputEventKey or InputEventMouseButton or InputEventScreenTouch or InputEventJoypadButton) { GetViewport().SetInputAsHandled(); return; }
         // ARC-UI-1504: a load waits for its screen's first frame; nothing the player presses in between reaches the game it replaces (releases still do, so no held key stays down).
         if (_worldInitialized && !_exiting && (_pendingLoad is null || input is InputEventKey { Pressed: false } or InputEventMouseButton { Pressed: false })) WorldObservation(() => InputWorldObserved(input));
     }
