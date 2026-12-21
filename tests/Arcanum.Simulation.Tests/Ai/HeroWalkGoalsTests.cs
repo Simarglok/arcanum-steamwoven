@@ -20,6 +20,8 @@ public sealed class HeroWalkGoalsTests
         public bool Down, InRound, Settled = true, RefuseStep, Blocked, Far, NoPath, StraightPlan, Following, Queue, Held, HeldOnly;
         public readonly List<string> Log = [];
         public (CellCoord From, CellCoord To)? Pending;
+        public string? Door;
+        public string? ClosedDoorOn(CellCoord from, CellCoord next) => Door;
         public readonly List<(CellCoord Destination, bool Running, bool Straight)> Plans = [];
 
         public CellCoord? Tile() => At;
@@ -276,6 +278,39 @@ public sealed class HeroWalkGoalsTests
         var next = Drive(flagged, live);
         Assert.AreEqual(AiExecutorReason.NoWalkStep, next[^1].Step.Reason);
         Assert.AreEqual(new CellCoord(11, 10), live.At, "no further step");
+    }
+
+    [TestMethod]
+    public void NoWalkRunOpensTheClosedDoorOnItsFirstStepBeforeItEnds()
+    {
+        // ARC-COMBAT-5060 (0x42E9B0 nodes 7 and 8 run before the 0x100 test of node 9): goal 11 is pushed for the door, no step begins.
+        var w = new World { Facing = 5, Door = "door:1" };
+        var run = Run(new(14, 10)) with { Flags = GoalRunFlags.NoWalk };
+        var pushed = false;
+        for (var i = 0; i < 30 && !pushed; i++)
+        {
+            var step = AiExecutorRules.StepHeroWalk(run, w);
+            Assert.IsFalse(step.Ended, "the run does not end before the door goal");
+            pushed = step.Run!.Frames.Any(f => f.Goal == GoalType.OpenDoor && f.Target == "door:1");
+            run = step.Run!;
+        }
+        Assert.IsTrue(pushed, "goal 11 pushed");
+        Assert.IsFalse(w.Log.Any(l => l.StartsWith("walk") || l.StartsWith("run")), "no step began");
+
+        // The door opened (the goal popped): the next step start refuses and the run ends.
+        w.Door = null;
+        run = run.WithFrames([.. run.Frames.Where(f => f.Goal != GoalType.OpenDoor)]);
+        var after = Drive(run, w);
+        Assert.AreEqual(AiExecutorReason.NoWalkStep, after[^1].Step.Reason);
+    }
+
+    [TestMethod]
+    public void AWalkWithoutTheNoWalkFlagIgnoresTheDoorPort()
+    {
+        var w = new World { Facing = 5, Door = "door:1" };
+        var steps = Drive(Run(new(12, 10)), w);
+        Assert.IsFalse(steps.Any(x => x.Step.Run?.Frames.Any(f => f.Goal == GoalType.OpenDoor) == true));
+        Assert.IsTrue(w.Log.Any(l => l.StartsWith("walk")), "the walk steps");
     }
 
     [TestMethod]

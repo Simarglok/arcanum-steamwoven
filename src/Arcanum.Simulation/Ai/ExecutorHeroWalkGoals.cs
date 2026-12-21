@@ -77,6 +77,8 @@ public interface IAiHeroWalkWorld
     void UseObject(string target) { }
     /// <summary>ARC-DEV-176 (MIG13 S11d): the door ports the opener goals 11, 12, 49 and 50 run over (the hero opens and closes doors as any opener); null without a door host (no door goals run).</summary>
     IAiDoorWorld? Doors => null;
+    /// <summary>ARC-COMBAT-5060: the closed, idle door the step <paramref name="from"/> → <paramref name="next"/> crosses (its entity), or null; the door ports (<see cref="Doors"/>) open it.</summary>
+    string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
     /// <summary>ARC-DEV-176: the hero stands settled (no step under way): a door's use waits for it, so a door never closes under the hero's step.</summary>
     bool HeroSettled => true;
     /// <summary>ARC-DEV-175: the act of goal 16 (node 1, 0x42A9B0): the picker takes <paramref name="target"/> (an item on the ground, or one in a junk pile) into its inventory, or is refused (weight, room, a script).</summary>
@@ -402,6 +404,8 @@ public static partial class AiExecutorRules
         // A load's replan (GoalPathFlags.LoadReplan) is no retarget: the original saved no flag, so a load charges nothing.
         if ((state.PathFlags & GoalPathFlags.Replan) != 0)
             return (state.PathFlags & GoalPathFlags.LoadReplan) != 0 || world.ChargeReplanStep(at, HeroRunning(state, world)) ? new(Move.Pop) : new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+        var from = index == 0 ? at : goal.Path[index - 1];
+        var next = index < goal.Path.Length ? goal.Path[index] : from;
         // The last step must have entered its cell (its refusal leaves the hero behind: a refused step ends the walk of a PC, nothing re-routes it).
         // A step the body only queued (it begins at the end of the step under way) is no refusal: the goal looks again in a frame (ARC-DEV-163).
         if (index > 0 && index <= goal.Path.Length && goal.Path[index - 1] != at)
@@ -410,8 +414,10 @@ public static partial class AiExecutorRules
         if (index >= goal.Path.Length) return new(Move.Pop);
         // ARC-DEV-181: an attack's walk ends at the first cell it commits to from which the reach test passes (the step under way has ended: the hero stands on the cell).
         if (index > 0 && goal.Target is { } stop && world.AttackWalkInReach(stop)) return new(Move.Pop);
-        var from = index == 0 ? at : goal.Path[index - 1];
-        var next = goal.Path[index];
+        // ARC-COMBAT-5060 (0x42E9B0 nodes 7 and 8, F1): the door nodes run before the 0x100 test of node 9, so a no-walk run (a Shift approach out of reach) opens the closed door on its first step (goal 11, delay 50) and
+        // ends at the step start once the door goal pops. The normal walk is untouched: its doors open by the body's crossing (the route follower). The window (node 6, goal 14) is ARC-COMBAT-5060's open tail.
+        if ((state.Flags & GoalRunFlags.NoWalk) != 0 && world.ClosedDoorOn(from, next) is { } door)
+            return new(Move.Push, Frame: OpenDoorFrame(door), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
         // ARC-COMBAT-2736 (GT148): an approach's step start refuses run flag 0x100 before anything else, so a held or blocked first step ends the same way (the status line hears of it).
         if (state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
         var block = world.StepBlocked(from, next, lastOfSegment: index == goal.Path.Length - 1);
