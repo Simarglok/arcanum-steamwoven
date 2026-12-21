@@ -22,7 +22,7 @@ internal static partial class Program
     private static readonly Dictionary<int, int[]> ExamineStores = new()
     {
         [10] = [0], [11] = [0], [12] = [0], [13] = [0], [14] = [0], [42] = [0], [37] = [2], [34] = [1], [84] = [1], [47] = [2], [33] = [2], [29] = [2],
-        [80] = [4], [71] = [2], [95] = [1, 2], [108] = [1, 2], [38] = [1], [39] = [1], [89] = [1], [32] = [1], [70] = [1], [111] = [1], [90] = [0],
+        [80] = [4], [71] = [2], [95] = [1, 2], [107] = [1, 2], [108] = [1, 2], [91] = [3], [38] = [1], [39] = [1], [89] = [1], [32] = [1], [70] = [1], [111] = [1], [90] = [0],
         [96] = [0], [97] = [0], [98] = [0], [105] = [0],
     };
 
@@ -129,6 +129,9 @@ internal static partial class Program
         Check(ExamineActionEffect(Clause(37, 4)) == ExamineEffectState && ExamineActionEffect(Clause(34, 1)) == ExamineEffectState && ExamineActionEffect(Clause(34, 2)) == ExamineEffectNone, "getters are judged by the store they write");
         var readCounter = new WorldClause(37, [0, 0, 2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0]);
         Check(ExamineActionEffect(readCounter) == ExamineEffectNone, "a counter read as a bound is not a write");
+        var hpLocals = new WorldClause(107, [0, 2, 2, 0, 0, 0, 0, 0], new int[8]); var hpMixed = new WorldClause(107, [0, 2, 4, 0, 0, 0, 0, 0], new int[8]);
+        Check(ExamineActionEffect(hpLocals) == ExamineEffectNone && ExamineActionEffect(hpMixed) == ExamineEffectState && ExamineActionEffect(new WorldClause(91, [0, 0, 0, 2, 0, 0, 0, 0], new int[8])) == ExamineEffectNone &&
+            ExamineActionEffect(new WorldClause(91, [0, 0, 0, 1, 0, 0, 0, 0], new int[8])) == ExamineEffectState, "get hit points and magick-tech adjustment write local stores only when their slots are locals");
         Check(ExamineActionEffect(Clause(15, 0)) == ExamineEffectNone, "assign object changes a role of the run only");
         Check(ExamineStateKey(Clause(10, 0)) == "10:counter" && ExamineStateKey(Clause(10, 1)) == "10:global_var" && ExamineStateKey(Clause(8, 3)) == "8", "state keys name the written variable kind");
         Check(ExamineActionEffect(Clause(142, 3)) == ExamineEffectState, "an unknown action is counted as state, the safe side");
