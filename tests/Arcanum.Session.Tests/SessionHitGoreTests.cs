@@ -207,7 +207,7 @@ public sealed class SessionHitGoreTests
     }
 
     [TestMethod]
-    public void A_poison_tick_that_hurt_an_npc_asks_the_poison_blood_of_the_event_entity_whatever_the_violence_filter_says()
+    public void A_poison_tick_that_hurt_an_npc_asks_the_poison_blood_of_the_event_entity()
     {
         var (owner, caster) = NpcSetup(AttackStateTests.Npc());
         using var _ = owner;
