@@ -77,7 +77,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                 if (distance <= 8 && distance < best) { best = distance; ally = (other.Entity, other.Build.Combat!.Target); }
                 if (distance < nearestFoe) { nearestFoe = distance; foe = (other.Entity, other.Build.Combat!.Target); }
             }
-            // ARC-MAGIC-2657: the Crash Site window holds no other NPC within eight cells of the caster; the nearest other NPC is the dead ally and stands two cells from the caster only for the Resurrect pairs (below), so the other pairs keep the crowd they always had.
+            // ARC-MAGIC-2657: the Crash Site window holds no other NPC within eight cells of the caster; the nearest other NPC is the dead ally and is stood two cells from the caster when the first Resurrect pair comes (below); the Resurrect list is the last of the lists, so every other pair has run before and keeps the crowd it always had.
             if (ally is null)
                 standIn = npcs.Where(c => c.Entity != entity).OrderBy(c => Math.Max(Math.Abs(c.Row.WorldX!.Value - targetCell.X), Math.Abs(c.Row.WorldY!.Value - targetCell.Y))).FirstOrDefault();
         }
@@ -215,13 +215,11 @@ public sealed class QuestScenarioAiCastPassRealDataTests
         var unexplained = new List<int>();
         foreach (var (spell, kind, lists) in pairs)
         {
-            // ARC-MAGIC-2657: the stand-in ally is placed two cells from the caster (the AI host's placement of a script teleport) for an ally pair and returned to its own cell for any other.
+            // ARC-MAGIC-2657: the stand-in ally is placed two cells from the caster (the AI host's placement of a script teleport) at the first ally pair and stays there to the end of the pass.
             if (standIn is not null)
             {
-                var home = new CellCoord(checked((int)standIn.Row.WorldX!.Value), checked((int)standIn.Row.WorldY!.Value));
                 if (kind == "ally" && !standing && new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2) }.Any(o => host.PlaceTeleported(standIn.Entity, new(targetCell.X + o.Item1, targetCell.Y + o.Item2)).Contains("->")))
                 { standing = true; ally = (standIn.Entity, standIn.Build.Combat!.Target); touched.Add(standIn.Entity); world.Frames(1); }
-                else if (kind != "ally" && standing) { host.PlaceTeleported(standIn.Entity, home); standing = false; ally = null; world.Frames(1); }
             }
             // Resurrect needs a dead ally; without one nearby the pair is not run.
             if (kind == "ally" && ally is null) { notRun++; Console.WriteLine($"ai-cast-pass spell={spell} lists={lists} target={kind} NOT-RUN (no other NPC within eight cells to be the dead ally)"); continue; }
