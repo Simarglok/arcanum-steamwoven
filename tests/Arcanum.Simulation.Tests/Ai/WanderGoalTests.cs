@@ -139,6 +139,17 @@ public sealed class WanderGoalTests
     }
 
     [TestMethod]
+    public void A_path_one_step_over_the_radius_is_accepted_when_the_flag_1_request_stops_one_step_short()
+    {
+        // ARC-AI-1444: five steps to the drawn tile at radius 4; the second request (flag 1) ends one tile short, so the wander is accepted.
+        var world = WorldAt(new CellCoord(50, 69));
+        var step = AiExecutorRules.Step(Run(), world, new OffsetRolls(4, 4), CombatAnomalyProfile.Steamwoven);
+        CollectionAssert.AreEqual(new[] { "plan ToTile", "plan ToTile stops-short" }, world.Calls.Where(c => c.StartsWith("plan ")).ToArray());
+        Assert.AreEqual(AiExecutorReason.WanderWalk, step.Reason);
+        Assert.AreEqual(GoalType.MoveNearTile, step.Run!.Top.Goal);
+    }
+
+    [TestMethod]
     public void The_replacing_walk_takes_the_npc_to_the_drawn_tile_and_the_run_finishes()
     {
         var world = WorldAt(Tether);
