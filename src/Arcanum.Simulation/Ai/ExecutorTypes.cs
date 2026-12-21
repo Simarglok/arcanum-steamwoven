@@ -140,7 +140,7 @@ public sealed record AiPathRequest(AiPathKind Kind, string? Target, CellCoord? T
     /// <summary>ARC-SCRIPT-4159: the walk is a script's (<see cref="GoalFrameFlags.ScriptWalk"/>): the path is planned as the original plans it, in both rule modes.</summary>
     public bool Scripted { get; init; }
     /// <summary>ARC-SCRIPT-4159 (ledger SW3): the second path request of goals 7 and 55 (0x427730, request flag 0x1): the tile's gate is skipped, the step onto it is untested and the route ends on the tile before it;
-    /// a walker already beside the tile gets none. Asked of an <see cref="AiPathKind.ToTile"/> request that found no path.</summary>
+    /// a walker already beside the tile gets none. Asked of an <see cref="AiPathKind.ToTile"/> request that found no path; the wander node (0x425930, ARC-AI-1444) asks it also after a path longer than its radius.</summary>
     public bool StopsShort { get; init; }
 }
 
