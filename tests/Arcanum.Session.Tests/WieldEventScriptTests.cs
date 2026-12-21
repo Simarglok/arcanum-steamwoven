@@ -87,6 +87,10 @@ public sealed class WieldEventScriptTests
         public int? OriginOf(ScrObjectRef obj) => null;
         public SessionObjectArtPlan? ArtPlan(ScrObjectRef obj, int number) => null;
 
+        // ARC-SCRIPT-3787 (DF5): the host reads the wield-off slot as the fixed one.
+        public bool FixedWieldOff { get; init; }
+        public bool WieldOffTakesEffectsOff(string item) => FixedWieldOff;
+
         public Dictionary<(string, int), int> Slots { get; } = [];
         public Dictionary<int, ScrProgram> Programs { get; } = new() { [WieldOn] = Scaled, [WieldOff] = CallOff, [Record] = Plain, [Unsupported] = Refusing };
         public Dictionary<int, SessionEffectDefinition> Effects { get; } = new() { [Charm] = CharmEffect };
@@ -130,6 +134,30 @@ public sealed class WieldEventScriptTests
 
     private static int Charms(GameSessionOwner owner) => owner.QueryHeroEffects()!.Effects.Count(effect => effect == new SessionEffect(Charm, EffectCause.Item));
     private static (int, string)[] Runs(EquipmentMutationResult result) => result.Scripts.Select(run => (run.Point, run.Attachee)).ToArray();
+
+    // ARC-SCRIPT-3787 (DF5, ledger TZ30): a wield-on that adds the fixed item's effect twice with the item cause and a wield-off that removes nothing; the take-off takes the entries off only when the host reads the slot as the fixed one.
+    [TestMethod]
+    public void A_fixed_wield_off_slot_takes_the_item_s_effect_entries_off_and_an_unfixed_one_leaves_them()
+    {
+        foreach (var fixedSlot in new[] { false, true })
+        {
+            var (owner, _) = Owner();
+            using var _ = owner;
+            var host = new Host(owner) { FixedWieldOff = fixedSlot, Slots = { [("kit:3", 24)] = WieldOn, [("kit:3", 25)] = WieldOff } };
+            host.Effects[Arcanum.Data.Fixes.ItemWieldOffFix.Effect] = new(Arcanum.Data.Fixes.ItemWieldOffFix.Effect, [new(EffectAttributeKind.Stat, 0, EffectChangeOperator.Add, 1)]);
+            host.Programs[WieldOn] = Program(Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Arcanum.Data.Fixes.ItemWieldOffFix.Effect), N(5))),
+                Do(C(ScrCatalogue.Action.AddEffect, (Triggerer, 0), N(Arcanum.Data.Fixes.ItemWieldOffFix.Effect), N(5))));
+            host.Programs[WieldOff] = Plain;
+            var ring = Wearable(3, Ring(1), SessionScriptPoint.WieldOn, SessionScriptPoint.WieldOff);
+            for (var wear = 1; wear <= 3; wear++)
+            {
+                Assert.AreEqual(GameSessionFailure.None, owner.Equip(owner.Version, "kit:3", EquipmentSlot.Ring1, ring, Drawn, Accept, host).Failure);
+                Assert.AreEqual(wear * 2 - (fixedSlot ? (wear - 1) * 2 : 0), owner.QueryHeroEffects()!.Effects.Count(e => e.Number == Arcanum.Data.Fixes.ItemWieldOffFix.Effect), "after wear " + wear);
+                Assert.AreEqual(GameSessionFailure.None, owner.Unequip(owner.Version, EquipmentSlot.Ring1, Accept, host).Failure);
+                Assert.AreEqual(fixedSlot ? 0 : wear * 2, owner.QueryHeroEffects()!.Effects.Count(e => e.Number == Arcanum.Data.Fixes.ItemWieldOffFix.Effect), "after take-off " + wear);
+            }
+        }
+    }
 
     [TestMethod]
     public void Wield_on_adds_the_scaled_effects_and_wield_off_takes_them_away_through_call_ex()

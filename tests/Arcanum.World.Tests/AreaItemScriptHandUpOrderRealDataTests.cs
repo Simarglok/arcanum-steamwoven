@@ -1,3 +1,4 @@
+using Arcanum.Data.Fixes;
 using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
@@ -92,6 +93,8 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
         var twin = Twin(item.Row);
         var (session, inventory, shown, damaged) = World(item, twin, item.Facts, content, Effects(root), []);
         using var owned = session;
+        // ARC-SCRIPT-3787 (DF5): the Steamwoven rules leave this wield-off slot empty; the damage is the original's.
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SelectRules(RuleMode.Original));
         var twinEntity = AreaUseScriptHost.EntityId(twin);
         Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, item.Entity).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, twinEntity).Disposition);
@@ -142,6 +145,54 @@ public sealed class AreaItemScriptHandUpOrderRealDataTests
         }
         Assert.AreEqual(2, followed, "moves that followed a damage");
         Assert.IsTrue(damaged.All(amount => amount is >= 1 and <= 10), string.Join(",", damaged));
+    }
+
+    // ARC-SCRIPT-3787 (DF5, ledger TZ30), opt-in (DAT_ROOT): item 6050's wield-on adds effect 222 with the item cause; its wield-off slot holds 30077, which removes nothing and damages the wearer now and then.
+    // Original keeps the effect (it adds up with each wear) and the damage; Steamwoven leaves the slot empty and takes the effect off with the item.
+    private static (int Held, int Damaged, int Failures) WearCycles(RuleMode mode, int cycles)
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT")!;
+        using var content = ConversationSessionFixture.Scripts(root);
+        var item = Find(root, content, 6050, SessionScriptPoint.WieldOff, 30077);
+        Assert.IsNotNull(item);
+        var (session, inventory, _, damaged) = World(item, Twin(item.Row), item.Facts, content, Effects(root), []);
+        using var owned = session;
+        Assert.AreEqual(mode == RuleMode.Original ? GameSessionDisposition.Changed : GameSessionDisposition.NoChange, session.SelectRules(mode));
+        Assert.AreEqual(GameSessionDisposition.Changed, inventory.PickUp(session, item.Entity).Disposition);
+        var slot = AreaInventoryHost.WearSlots(Wearable(session, inventory, item.Entity)).First();
+        var failures = 0;
+        int Held() => session.QueryHeroEffects()!.Effects.Count(e => e.Number == ItemWieldOffFix.Effect && e.Cause == EffectCause.Item);
+        var heldAfterFirstWear = -1;
+        for (var i = 0; i < cycles; i++)
+        {
+            var on = session.Equip(session.Version, item.Entity, slot, Wearable(session, inventory, item.Entity), (_, _) => true, inventory.InsertCheck, inventory.ItemScripts(session));
+            if (on.Failure != GameSessionFailure.None) failures++;
+            if (i == 0) heldAfterFirstWear = Held();
+            var off = session.Unequip(session.Version, slot, inventory.InsertCheck, inventory.ItemScripts(session));
+            if (off.Failure != GameSessionFailure.None) failures++;
+        }
+        Assert.AreEqual(ItemWieldOffFix.EffectCount, heldAfterFirstWear, "entries one wear adds");
+        return (Held(), damaged.Count, failures);
+    }
+
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
+    public void Item_6050_keeps_its_effect_and_its_damage_in_the_original_rules()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 }) { Assert.Inconclusive("DAT_ROOT is required for the opt-in item 6050 check; this is not a synthetic pass."); return; }
+        var (held, damaged, failures) = WearCycles(RuleMode.Original, 40);
+        Assert.AreEqual(0, failures);
+        Assert.AreEqual(40 * ItemWieldOffFix.EffectCount, held, "every wear's entries stay");
+        Assert.IsTrue(damaged > 0, "the take-off damages the wearer now and then");
+    }
+
+    [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
+    public void Item_6050_takes_its_effect_off_and_does_no_damage_in_the_steamwoven_rules()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 }) { Assert.Inconclusive("DAT_ROOT is required for the opt-in item 6050 check; this is not a synthetic pass."); return; }
+        var (held, damaged, failures) = WearCycles(RuleMode.Steamwoven, 40);
+        Assert.AreEqual(0, failures);
+        Assert.AreEqual(0, held, "the take-off removes what the wield-on added");
+        Assert.AreEqual(0, damaged, "the empty slot damages nobody");
     }
 
     [TestMethod, TestCategory("RealData"), TestCategory("WholeInstall")]
