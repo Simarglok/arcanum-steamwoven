@@ -124,7 +124,7 @@ public sealed partial class GameSessionOwner
         var current = _durability.Records.TryGetValue(entity, out var recorded) ? recorded : baseline;
         var amount = ItemDurabilityRules.RepairAmount(current, check.Check.Effectiveness, fullRepair: false);
         var outcome = ItemDurabilityRules.Repair(current, amount, ItemDurabilityRules.RepairAdjustmentPercent(training, current.Broken), training);
-        var changed = outcome.Condition != current;
+        var changed = outcome.Condition != current && entity != SessionHeroGrid.GoldEntity; // the coin pile keeps no durability record
         if (changed && !ItemDurabilityRules.IsValid(outcome.Condition)) return RejectRepair(GameSessionFailure.InvalidItem);
         if (changed && !_durability.Records.ContainsKey(entity) && _durability.Count >= _limits.MaxDurabilityRecords)
             return RejectRepair(GameSessionFailure.BudgetExceeded);

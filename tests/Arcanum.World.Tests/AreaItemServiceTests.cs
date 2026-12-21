@@ -149,6 +149,17 @@ public sealed class AreaItemServiceTests
     }
 
     [TestMethod]
+    public void A_repair_of_the_coin_pile_with_a_damaged_baseline_keeps_no_durability_record()
+    {
+        using var session = Session();
+        var npc = Repairer(10, SkillTraining.Expert)!.Value;
+        var damaged = Stock() with { Damage = 20 };
+        var result = session.RepairForService(session.Version, "merchant", npc.Item1, npc.Item2, SessionHeroGrid.GoldEntity, damaged);
+        Assert.AreEqual(GameSessionDisposition.Changed, result.Disposition, result.Failure.ToString());
+        Assert.AreEqual(damaged, session.QueryItemCondition(SessionHeroGrid.GoldEntity, damaged), "no record is kept for the pile: the baseline is read back");
+    }
+
+    [TestMethod]
     public void The_second_click_pays_and_identifies_and_the_item_is_then_refused()
     {
         using var session = Session();
