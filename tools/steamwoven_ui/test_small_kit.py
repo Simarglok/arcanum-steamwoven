@@ -1,4 +1,4 @@
-"""ARC-UI-3206, ARC-UI-3323: tests of the small button kit tool (pack frames, the parchment, ink and wedge parts, the round dome by rule, Codex sheets) on synthetic pictures (no art)."""
+"""ARC-UI-3206, ARC-UI-3323, ARC-UI-3305: tests of the small button kit tool (pack frames, the parchment, ink and wedge parts, the round dome by rule, Codex sheets, the shift lamps) on synthetic pictures (no art)."""
 from __future__ import annotations
 
 import json
@@ -724,6 +724,110 @@ class TableTest(unittest.TestCase):
 
     def test_self_test_passes(self):
         self.assertEqual(sk.self_test(), 0)
+
+GROUND = (255, 0, 255)
+
+
+def lens_sheet(cell: int = 20, x0: int = 10, y0: int = 5, size: int = 300, dark=(30, 4, 4), light=(52, 5, 6)) -> pngio.Image:
+    """A synthetic Codex lamp sheet: a flat magenta ground and a 14 x 14 checker of two dark reds whose first cell is at (x0, y0), `cell` px each (the first cell dark)."""
+    image = pngio.Image(size, size, bytearray(bytes((*GROUND, 255)) * (size * size)))
+    for cy in range(14):
+        for cx in range(14):
+            if abs(cx + 0.5 - 7) + abs(cy + 0.5 - 7) > 10:                 # the corner cells are the octagon's cut: the ground
+                continue
+            colour = dark if (cx + cy) % 2 == 0 else light
+            for y in range(y0 + cy * cell, y0 + (cy + 1) * cell):
+                for x in range(x0 + cx * cell, x0 + (cx + 1) * cell):
+                    image.data[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((*colour, 255))
+    return image
+
+
+def lamp_frame() -> pngio.Image:
+    """A synthetic original lamp frame 14 x 14: the checker of the original's colours, (x + y) even = dark."""
+    image = pngio.Image(14, 14, bytearray(14 * 14 * 4))
+    for y in range(14):
+        for x in range(14):
+            image.data[(y * 14 + x) * 4:(y * 14 + x) * 4 + 4] = bytes((*(sk.LAMP_DARK if (x + y) % 2 == 0 else sk.LAMP_LIGHT), 255))
+    return image
+
+
+class LampTest(unittest.TestCase):
+    def test_lattice_lines_collapse_a_two_pixel_step_and_the_run_is_the_consistent_part(self):
+        sums = [10] * 5 + [40] * 20 + [10] * 20 + [40] * 20 + [10] * 20 + [60] * 3
+        lines = sk.lattice_lines(sums)
+        self.assertEqual(lines[:3], [5.0, 25.0, 45.0])
+        run = sk.lattice_run([2.0, *lines[:-1], 300.0], 3)           # a stray boundary at each end is not part of the run
+        self.assertEqual(run, [5.0, 25.0, 45.0, 65.0])
+        with self.assertRaises(sk.SmallError):
+            sk.lattice_run([0.0, 20.0, 40.0], 14)
+
+    def test_the_box_holds_exactly_fourteen_cells(self):
+        self.assertEqual(sk.lamp_box(lens_sheet()), (10.0, 5.0, 290.0, 285.0))
+
+    def test_the_cell_colours_are_read_from_cells_inside_the_octagon_only(self):
+        sheet = lens_sheet()
+        self.assertEqual(sk.lamp_colours(sheet, sk.lamp_box(sheet)), ((30, 4, 4), (52, 5, 6)))
+
+    def test_octagon_is_the_originals_cut_symmetric_and_antialiased(self):
+        cover = sk.lamp_octagon(48, 48)
+        at = lambda x, y: cover[y * 48 + x]
+        self.assertEqual((at(0, 0), at(47, 0), at(0, 47), at(47, 47)), (0.0, 0.0, 0.0, 0.0))
+        self.assertEqual(at(24, 24), 1.0)
+        self.assertEqual((at(24, 0), at(0, 24), at(47, 24), at(24, 47)), (1.0, 1.0, 1.0, 1.0))        # the flat sides touch the plate
+        self.assertAlmostEqual(sum(cover) / (48 * 48), (196 - 4 * 0.5 * sk.LAMP_CUT ** 2) / 196, delta=0.003)
+        self.assertTrue(all(cover[y * 48 + x] == cover[y * 48 + 47 - x] == cover[(47 - y) * 48 + x] for y in range(48) for x in range(48)))
+
+    def test_the_lens_takes_the_originals_cell_colours_and_parity_and_hides_the_ground(self):
+        part = sk.lamp_off(lens_sheet(), lamp_frame(), (48, 48))
+        self.assertEqual(part.pixel(24, 24)[3], 255)
+        self.assertEqual(part.pixel(0, 0)[3], 0)
+        first = part.pixel(int(48 * 4.5 / 14), int(48 * 6.5 / 14))        # cell (4, 6), an even sum: the original's dark one
+        second = part.pixel(int(48 * 3.5 / 14), int(48 * 6.5 / 14))      # cell (3, 6), odd: the light one
+        self.assertLess(sum(first[:3]), sum(second[:3]))
+        self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(first[:3], sk.LAMP_DARK)) and all(abs(a - b) <= 2 for a, b in zip(second[:3], sk.LAMP_LIGHT)))
+        self.assertTrue(all(not (p[0] - p[1] > 60 and p[2] - p[1] > 60) for p in (part.pixel(x, y) for x in range(48) for y in range(48) if part.pixel(x, y)[3] > 0)))   # no key colour leaks
+
+    def test_a_lens_whose_first_cell_is_light_is_mirrored(self):
+        part = sk.lamp_off(lens_sheet(dark=(52, 5, 6), light=(30, 4, 4)), lamp_frame(), (48, 48))
+        first = part.pixel(int(48 * 4.5 / 14), int(48 * 6.5 / 14))
+        second = part.pixel(int(48 * 3.5 / 14), int(48 * 6.5 / 14))
+        self.assertLess(sum(first[:3]), sum(second[:3]))
+
+    def test_the_gain_falls_with_the_distance_and_the_lit_lens_is_the_unlit_one_brighter_in_the_glow(self):
+        self.assertGreater(sk.lamp_gain(0.0), sk.lamp_gain(3.0))
+        self.assertGreater(sk.lamp_gain(3.0), sk.lamp_gain(6.0))
+        self.assertGreater(sk.lamp_gain(7.0), 1.0)
+        off = sk.lamp_off(lens_sheet(), lamp_frame(), (48, 48))
+        on = sk.lamp_on(off, (14, 14))
+        self.assertEqual(on.data[3::4], off.data[3::4])                      # the alpha is the unlit plate's
+        mid = (int(48 * sk.LAMP_GLOW[1] / 14) * 48 + int(48 * sk.LAMP_GLOW[0] / 14)) * 4
+        self.assertGreater(on.data[mid], off.data[mid] * 3)
+        self.assertTrue(all(v <= 255 for v in on.data))
+
+    def test_the_lamp_has_two_plates_and_no_glyph(self):
+        names = [b.name for b in sk.LAMPS]
+        self.assertEqual(names, ["hktshoff", "hktshon"])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pngio.write(root / "lamp.png", lens_sheet())
+            frames = root / "frames"
+            for b in sk.LAMPS:
+                (frames / b.folder).mkdir(parents=True)
+                pngio.write(frames / b.folder / "f0.png", lamp_frame())
+            parts, sources = sk.lamp_parts(root, frames, list(sk.LAMPS))
+            self.assertEqual(sorted(parts), ["plate.hktshoff", "plate.hktshon"])
+            self.assertTrue(all((p.w, p.h) == (48, 48) for p in parts.values()))
+            self.assertEqual(sources["plate.hktshon"].name, "lamp.png")
+            self.assertEqual(sk.owner_of("plate.hktshon").name, "hktshon")
+            with self.assertRaises(sk.SmallError):
+                sk.lamp_parts(root / "none", frames, list(sk.LAMPS))
+
+    def test_the_manifest_rows_of_the_lamps_match_the_buttons(self):
+        rows = {r["id"]: r for r in json.loads(sk.MANIFEST.read_text(encoding="utf-8"))["parts"]}
+        for b in sk.LAMPS:
+            row = rows[f"plate.{b.name}"]
+            self.assertEqual((row["size"], row["status"], row["source_arts"]), (list(b.master), "master", [str(b.art)]))
+            self.assertNotIn(f"glyph.{b.name}", rows)
 
 
 if __name__ == "__main__":

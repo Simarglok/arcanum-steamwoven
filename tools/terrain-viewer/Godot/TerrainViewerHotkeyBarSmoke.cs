@@ -91,6 +91,7 @@ public partial class ViewerToolsApp
             await Frames(3);
             var paneButton = _spellBarView!.SpellCentreForSelfTest(spell);
             Require(paneButton is not null && _spellPane!.SpellButtonCentreForSelfTest(spell) is null, $"the strip, not the diagnostic pane, shows spell {spell}");
+            await CaptureHeldIconAsync("spell-pane", _spellBarView!.SpellControlForSelfTest(spell), () => _spellBarView!.SpellArtForSelfTest(spell % SpellPaneRules.Ranks), Frames);
             Button(paneButton!.Value, MouseButton.Right, true);
             Require(_hotkeyDrag is { Kind: HotkeyDragSourceKind.Spell } && view.GhostShownForSelfTest(), "a right press on the pane's spell starts a drag with its icon");
             Button(view.SlotCentreForSelfTest(2), MouseButton.Right, false);
@@ -331,6 +332,7 @@ public partial class ViewerToolsApp
             Require(log.ShownKindForSelfTest() == AreaMessageKind.SpellHint, "entering the recent action shows its hint: " + log.ShownKindForSelfTest());
             hovers.Add("recent spell");
             Hover(away);
+            await CaptureHeldIconAsync("recent-spell", view.RecentControlForSelfTest(0), () => view.RecentArtForSelfTest(0), Frames);
             _gameBarSoundsForSelfTest.Clear();
             activations = _hotkeyActivations;
             await Click(view.RecentCentreForSelfTest(0));

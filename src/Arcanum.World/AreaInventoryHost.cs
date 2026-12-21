@@ -1107,6 +1107,8 @@ public sealed class AreaInventoryHost
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
+        // ARC-MAGIC-5105: an item the hero dropped into a junk pile is the pile's (AreaCombat.ContainerItemSpells), not the hero's: its ground record stays a placed item, which the lookup below would read as a thrown one.
+        if (session.QueryJunkPiles().Any(pile => pile.Items.Any(inPile => inPile.Entity == entity))) return null;
         if (session.QueryHeroKit().Any(item => item.Entity == entity)) return kitItemSpells?.FirstOrDefault(item => item?.Entity == entity);
         // ARC-DEV-140 (B14): a thrown item lies on the map where its projectile ended and the shot's end names it (0x4CBDB0): its own spells fire with the item as their parent (0x450A50: an item on the map is its own parent).
         // ARC-DEV-305: a made item the hero holds is held, not on the map; its spells come from its prototype.
