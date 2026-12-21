@@ -50,7 +50,7 @@ public partial class ViewerToolsApp
             host = AreaAiHostNow()!;
             // ARC-AI-1443: the real wanderers of the window. The standpoint step starts goal 65/66 itself for an NPC row that carries WANDERS/WANDERS_IN_DARK at its standpoint; nothing is ordered here. Watch the window for 400 frames and
             // follow every table run whose bottom is goal 65 or 66 by its handle. A run counts as ended only when that same run is gone and its NPC stands idle (a goal 65/66 run turns into goal 7, the walk, and ends there); a run
-            // that another run replaced, or whose bottom became any other goal (a fight, a follow), is dropped, not counted. Each ended run must stand within the radius of its tether. Known limits: a run interrupted and then idle counts as ended, and a goal 7 retarget on the same handle is not told apart (the radius check would then fail loudly, not pass silently). No wanderer in the window is a count of 0, not a failure.
+            // that another run replaced, or whose bottom became any other goal (a fight, a follow), is dropped, not counted. Each ended run must stand within the radius of its tether. Known limits: a run interrupted and then idle counts as ended, and a goal 7 retarget on the same handle is not told apart (it fails the radius check only when it ends beyond four tiles; a nearer one passes unnoticed). No wanderer in the window is a count of 0, not a failure.
             {
                 var seen = new Dictionary<string, (object Handle, GoalType Goal, CellCoord Tether)>(); var worst = 0; var plainEnded = 0; var darkEnded = 0; var started = 0; var dropped = 0;
                 for (var frame = 0; frame < 400; frame++)
