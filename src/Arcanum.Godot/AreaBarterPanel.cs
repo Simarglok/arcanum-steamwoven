@@ -364,5 +364,11 @@ public partial class AreaBarterPanel : CanvasLayer
         if (IsOpen) ResizePanel();
         UpdateRoundView();
     }
-    public override void _ExitTree() => GetViewport().SizeChanged -= ResizePanel;
+    public override void _EnterTree() => AreaFallbackLook.Changed += ApplyLook;
+
+    public override void _ExitTree()
+    {
+        AreaFallbackLook.Changed -= ApplyLook;
+        GetViewport().SizeChanged -= ResizePanel;
+    }
 }
