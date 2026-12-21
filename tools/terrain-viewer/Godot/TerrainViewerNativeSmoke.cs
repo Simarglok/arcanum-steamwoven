@@ -105,6 +105,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("script-eye-candy") == true) await RunAreaScriptEyeCandyStageAsync(result);
                         // ARC-SCRIPT-3930: only when named, a click on a scenery of the start map that has a use script and no transition walks the hero there, runs it and opens its conversation (--hero).
                         if (only?.Contains("scenery-use") == true) await RunAreaSceneryUseSmokeAsync();
+                        // ARC-SCRIPT-3934: only when named, a click on an installed door of script 1459, 1523 or 1527 walks the hero there, runs the script and opens the conversation it asked for (--hero, the start map's window of those doors).
+                        if (only?.Contains("door-talk") == true) await RunAreaDoorTalkSmokeAsync();
                         // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).
                         if (only?.Contains("weapon-hit") == true) await RunAreaWeaponHitStageAsync(result);
                         // ARC-DEV-353 (V7d second part): only when named, an NPC's light is carried with the NPC (AI on, a lit map with an NPC that carries a light).
