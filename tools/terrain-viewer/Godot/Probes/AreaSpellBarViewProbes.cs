@@ -13,6 +13,8 @@ internal static class AreaSpellBarViewProbes
         self._look?.Spells.Any(button => button.Number == spell) == true && spell % SpellPaneRules.Ranks is var rank && self._spells[rank].Visible
             ? self._spells[rank].GetGlobalRect().GetCenter() : null;
 
+    internal static Control SpellControlForSelfTest(this AreaSpellBarView self, int spell) => self._spells[spell % SpellPaneRules.Ranks];
+
     internal static Texture2D? CollegeArtForSelfTest(this AreaSpellBarView self, int college) => self._colleges[college].Visible ? self._colleges[college].Texture : null;
 
     internal static Texture2D? SpellArtForSelfTest(this AreaSpellBarView self, int rank) => self._spells[rank].Visible ? self._spells[rank].Texture : null;
