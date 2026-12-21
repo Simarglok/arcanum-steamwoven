@@ -96,6 +96,7 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(panel.Asking && panel.Quantity == new QuantityBar(0, 20) && _interfaceWindows.Stack.Contains(InterfaceMode.QuantityPicker) && BarterOpen, "a purchase of a stack asks: " + panel.MessageForSelfTest());
             Require(owner.QueryGold() == gold && MerchantBolts() == 20 && ReferenceEquals(AskingQuantityHostForSelfTest, panel), "nothing moved while it asks");
+            Require(panel._area.HiddenEntity == "bolts", "the requested stack is not drawn on its grid while it asks (QW2)");
             Require(panel.BuyButtonsForSelfTest().All(button => button.Disabled) && panel.SellButtonsForSelfTest().All(button => button.Disabled), "the lines do nothing while it asks");
 
             // Accept with 3 units: three at the unit price; the rest stays with the merchant.
@@ -122,19 +123,37 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!panel.Asking && owner.QueryGold() == afterBuy && MerchantBolts() == 17, "a count of 0 moved nothing (QW5): " + panel.MessageForSelfTest());
 
-            // Sell: the hero's new stack of 3 asks too; 2 of them go to the merchant at the unit sale price.
+            // The keys of the window (QW4): the keypad digit 2 and Enter buy two more; a main-row digit does nothing.
+            panel.BuyButtonsForSelfTest().Single(button => button.Text.StartsWith("Buy: bolts", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            InventoryKey(Key.Key5);
+            Require(panel.Quantity == new QuantityBar(0, 17), "a main-row digit does nothing");
+            InventoryKey(Key.Kp2);
+            Require(panel.Quantity == new QuantityBar(2, 17), "the keypad digit counts");
+            InventoryKey(Key.Enter);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(!panel.Asking && panel._area.HiddenEntity is null && owner.QueryGold() == afterBuy - 2 * unit && MerchantBolts() == 15, "Enter accepted the count of the keys");
+            afterBuy = owner.QueryGold();
+
+            // Sell: the hero's stack of 5 asks too; 2 of them go to the merchant at the unit sale price.
             var heroStack = panel.View!.Hero.Single(line => line.Stack);
-            Require(heroStack.Count == 3, "the hero holds the bought 3");
+            Require(heroStack.Count == 5, "the hero holds the bought 5");
             var sellUnit = heroStack.Quote.Price;
             panel.SellButtonsForSelfTest().Single(button => button.Text.Contains("bolts", StringComparison.OrdinalIgnoreCase) || button.Text.Contains(heroStack.Entity, StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(panel.Asking && panel.Quantity == new QuantityBar(0, 3), "a sale of a stack asks: " + panel.MessageForSelfTest());
+            Require(panel.Asking && panel.Quantity == new QuantityBar(0, 5), "a sale of a stack asks: " + panel.MessageForSelfTest());
             panel.PressQuantity(QuantityAction.Up); panel.PressQuantity(QuantityAction.Up);
             panel.AcceptQuantity();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            Require(!panel.Asking && owner.QueryGold() == afterBuy + 2 * sellUnit && owner.QueryAmmo(heroStack.Entity)!.Value.Units == 1 && MerchantBolts() == 19,
+            Require(!panel.Asking && owner.QueryGold() == afterBuy + 2 * sellUnit && owner.QueryAmmo(heroStack.Entity)!.Value.Units == 3 && MerchantBolts() == 17,
                 $"two units sold for {2 * sellUnit}: gold {owner.QueryGold()}, hero {owner.QueryAmmo(heroStack.Entity)?.Units}, merchant {MerchantBolts()}");
 
+            panel.SellButtonsForSelfTest().Single(button => button.Text.Contains(heroStack.Entity, StringComparison.Ordinal) || button.Text.Contains("bolts", StringComparison.OrdinalIgnoreCase)).EmitSignal(BaseButton.SignalName.Pressed);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(panel.Quantity == new QuantityBar(0, 3), "asks over the 3 left");
+            panel.PressQuantity(QuantityAction.Up); panel.PressQuantity(QuantityAction.Up);
+            panel.AcceptQuantity();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             // The last unit is a stack of one: it trades at once, no question (QW1).
             var last = panel.View!.Hero.Single(line => line.Stack);
             Require(last.Count == 1, "one unit left");

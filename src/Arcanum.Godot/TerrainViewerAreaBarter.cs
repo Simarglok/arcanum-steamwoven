@@ -251,7 +251,7 @@ public partial class TerrainViewerApp
         }
         _quantityMove = new AreaQuantityMove(entity, name, null, line.Kind, line.Count) { BarterSell = sell, AmmoType = _areaSession?.QueryAmmo(entity)?.AmmoType };
         _barterMessage = $"how many of {name}? (0..{line.Count})";
-        _barterPanel.AskQuantity(name, line.Count, _barterMessage);
+        _barterPanel.AskQuantity(name, line.Count, _barterMessage, entity);
         GD.Print($"ARC-UI-3343 quantity-ask item={entity} kind={line.Kind.Type} units={line.Count} from=barter-{(sell ? "sell" : "buy")}");
         RefreshReadyStatus();
         return true;

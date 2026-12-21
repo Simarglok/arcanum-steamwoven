@@ -109,9 +109,10 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
     /// ARC-UI-3343 (ledger QW1–QW3, QW6): opens the quantity window over a stack of <paramref name="maximum"/> units of <paramref name="name"/>, in either direction of the barter: the held item goes back
     /// first (0x575770), the count starts at 0, and the frame, its lines and the buttons do nothing until Accept or Cancel.
     /// </summary>
-    public void AskQuantity(string name, int maximum, string? message = null)
+    public void AskQuantity(string name, int maximum, string? message = null, string? entity = null)
     {
         _area.Hold(null);
+        _area.HiddenEntity = entity;
         _bar = QuantityBar.Open(maximum);
         _quantityName = name;
         _quantity.Show(); _area.Blocked = true;
@@ -150,7 +151,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
     {
         if (_bar is null) return;
         _bar = null;
-        _quantity.Hide(); _area.Blocked = false;
+        _quantity.Hide(); _area.Blocked = false; _area.HiddenEntity = null;
         SetOthersDisabled(false);
         if (View is { } view) Render(view, _message.Text, _art);
     }
@@ -292,7 +293,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
     public void CloseView()
     {
         // ARC-UI-3343: a question still up when the window closes ends with it, nothing moves.
-        if (_bar is not null) { _bar = null; _quantity.Hide(); _area.Blocked = false; SetOthersDisabled(false); }
+        if (_bar is not null) { _bar = null; _quantity.Hide(); _area.Blocked = false; _area.HiddenEntity = null; SetOthersDisabled(false); }
         // ARC-UI-064: an item held on the cursor goes back first (0x575770, IW1): it never left its place.
         _area.Hold(null);
         View = null; _art = null; Hide(); _roundView.Visible = false;
