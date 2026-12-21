@@ -1,4 +1,5 @@
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.NpcThrowStateTests;
@@ -205,6 +206,40 @@ public sealed class NpcThrowLocationTests
             return;
         }
         Assert.Fail("no missed lob within the bounded run");
+    }
+
+    // ARC-COMBAT-3028 (gap 1 of ARC-SCRIPT-2724): the other callers keep their event: a wielded weapon's stray strike is no generic parent, so its critical hit still runs point 34.
+    [TestMethod]
+    public void AThrownWeaponsStrayStrikeKeepsGenericFalse()
+    {
+        var (owner, result) = Thrown(() => Dagger_(flight: true), attack => !Hit(attack) && attack.Resolution!.Outcome != AttackOutcome.CriticalMiss);
+        using var _ = owner;
+        var heard = new List<SessionHitScriptEvent>();
+        var strike = owner.LandNpcShot(owner.Version, result.Shots.Single(), new(Combat()) { AttackerWorn = new Dictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>(), AttackerCell = ThrowerCell, Distance = 1, HitScripts = heard.Add });
+        Assert.AreEqual(GameSessionFailure.None, strike.Failure);
+        var hit = heard.Single();
+        Assert.IsFalse(hit.Generic, "a thrown weapon is not a generic parent item");
+        Assert.IsTrue(hit.Projectile);
+        Assert.IsTrue((hit with { Critical = true }).RunsCriticalHitPoint(parentIsWeapon: true), "a critical stray hit of a weapon still runs point 34");
+    }
+
+    // ARC-COMBAT-3028 (gap 2): a missed grenade's stray strike on an object (GameSessionNpcObjectStrike) names the grenade as a generic parent item and runs no critical-hit point (34).
+    [TestMethod]
+    public void AGrenadesStrayStrikeOnAnObjectSetsGenericAndRunsNoCriticalHitPoint()
+    {
+        var door = new SessionObjectTarget(Exterior, "sector:1:7", new SessionObjectBaseline
+        {
+            Kind = DamageableObjectKind.Portal, Points = 6, Material = ObjectMaterial.Cloth,
+            Openable = new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Portal, 0, 0, 0),
+        });
+        var (owner, result) = Thrown(() => Lob(Tile), attack => !Hit(attack) && attack.Resolution!.Outcome != AttackOutcome.CriticalMiss);
+        using var _ = owner;
+        var heard = new List<SessionHitScriptEvent>();
+        var strike = owner.LandNpcShotOnObject(owner.Version, result.Shots.Single(), new(Combat()) { Target = door, AttackerWorn = new Dictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>(), AttackerCell = ThrowerCell, HitScripts = heard.Add });
+        Assert.AreEqual(GameSessionFailure.None, strike.Failure);
+        var hit = heard.Single();
+        Assert.AreEqual((Grenade, true, true), (hit.Weapon, hit.Projectile, hit.Generic), "the event names the grenade as a projectile's generic parent item");
+        Assert.IsFalse((hit with { Critical = true }).RunsCriticalHitPoint(parentIsWeapon: true), "a critical stray hit of a grenade on an object runs no point 34");
     }
 
     [TestMethod]
