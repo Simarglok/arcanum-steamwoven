@@ -74,16 +74,20 @@ public partial class ViewerToolsApp
     }
 
     // The shared tail of the loot casts: the window of <holder> opens, spell 9 is pressed at the grid cell of <item>, and the item must come out identified.
-    private async Task LootCastAtAsync(GameSessionOwner session, string wand, SessionSpellCaster caster, string holder, string item, string kind)
+    private async Task LootCastAtAsync(GameSessionOwner session, string wand, SessionSpellCaster caster, string holder, string item, string kind, bool required = false)
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-MAGIC-1336 loot-target smoke: " + why); }
         if (InventoryOpen) EndInventory();
         OpenInventory(holder);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (!WindowOpen(InterfaceMode.Loot) || _inventoryPanel is not { ArtMode: true }) { if (InventoryOpen) EndInventory(); GD.Print("ARC-MAGIC-1336 native-smoke loot-target SKIP (the loot window did not open in its original look)"); return; }
+        if (!WindowOpen(InterfaceMode.Loot) || _inventoryPanel is not { ArtMode: true })
+        {
+            Require(!required, $"the {kind} loot window opened in its original look: {StackText()}");
+            if (InventoryOpen) EndInventory(); GD.Print("ARC-MAGIC-1336 native-smoke loot-target SKIP (the loot window did not open in its original look)"); return;
+        }
         var view = _inventoryPanel.ViewForSelfTest!;
         var listed = view.LootGrid.FirstOrDefault(g => g.Entity == item && g.Location < AreaLootArtLayout.Columns * AreaLootArtLayout.ShownRows);
-        if (listed is null) { EndInventory(); GD.Print("ARC-MAGIC-1336 native-smoke loot-target SKIP (the item is not in the shown rows of the grid)"); return; }
+        if (listed is null) { Require(!required, $"the {kind} item {item} is in the shown rows of the grid"); EndInventory(); GD.Print("ARC-MAGIC-1336 native-smoke loot-target SKIP (the item is not in the shown rows of the grid)"); return; }
         session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = 1000 });
         ActivateSpell(9, wand);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -138,7 +142,7 @@ public partial class ViewerToolsApp
         var pick = caster.PickTarget(SessionSpellCaster.Hero, 9, identify.Areas[0].Targets, first, null);
         Require(!session.QueryItemIdentified(first) && pick.Test.Passes,
             $"the cast host resolves the pile's item as a target of spell 9: holder={caster.Item(first)?.Holder} test={pick.Test}");
-        await LootCastAtAsync(session, wand, caster, pile!.Entity, first, "junk-pile");
+        await LootCastAtAsync(session, wand, caster, pile!.Entity, first, "junk-pile", required: true);
     }
 
     private async Task InventoryItemCastPathAsync(GameSessionOwner session, string wand, bool viaItem)
