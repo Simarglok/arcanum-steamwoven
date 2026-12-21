@@ -1062,6 +1062,20 @@ public partial class ViewerToolsApp
             var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
             return shot.GetPixel(Math.Clamp((int)(at.X * ratio.X), 0, shot.GetWidth() - 1), Math.Clamp((int)(at.Y * ratio.Y), 0, shot.GetHeight() - 1));
         }
+        // ARC-UI-4575: a ruling line is 1 unit wide, 1 to 2 screen pixels at the steps 1920x1080 and 1024x768 use, so the pixel at its centre may be a blend with the paper: the line's own colour is the darkest pixel within two pixels across it.
+        Color ProbeLine(Image shot, float wx, float wy, bool across)
+        {
+            var at = window.GetGlobalTransform() * new Vector2(wx, wy);
+            var ratio = new Vector2(shot.GetWidth(), shot.GetHeight()) / GetViewport().GetVisibleRect().Size;
+            int cx = (int)(at.X * ratio.X), cy = (int)(at.Y * ratio.Y);
+            var darkest = shot.GetPixel(Math.Clamp(cx, 0, shot.GetWidth() - 1), Math.Clamp(cy, 0, shot.GetHeight() - 1));
+            for (var d = -2; d <= 2; d++)
+            {
+                var pixel = shot.GetPixel(Math.Clamp(cx + (across ? d : 0), 0, shot.GetWidth() - 1), Math.Clamp(cy + (across ? 0 : d), 0, shot.GetHeight() - 1));
+                if (pixel.R + pixel.G + pixel.B < darkest.R + darkest.G + darkest.B) darkest = pixel;
+            }
+            return darkest;
+        }
         bool Is(Color probe, Color expected) => Math.Abs(probe.R - expected.R) < .06f && Math.Abs(probe.G - expected.G) < .06f && Math.Abs(probe.B - expected.B) < .06f;
         Color Times(Color paper, float by) => new(paper.R * by, paper.G * by, paper.B * by);
         Color Minus(Color paper, float drop) => new(Math.Max(0, paper.R - drop), Math.Max(0, paper.G - drop), Math.Max(0, paper.B - drop));
@@ -1084,14 +1098,14 @@ public partial class ViewerToolsApp
         {
             using var shot = Shot();
             var p = KitPaper;
-            foreach (var (what, wx, wy, expected) in new (string, float, float, Color)[]
+            foreach (var (what, wx, wy, expected, line) in new (string, float, float, Color, int)[]
             {
-                ("paper outside the record", 205, 100, p), ("the record's left half over the paper (multiply)", 307, 198, Times(p, .5f)), ("the record's right half (white multiplies nothing)", 465, 198, p),
-                ("a ruling line over the bare paper (subtract)", 227.5f, 100, Minus(p, .2f)), ("a ruling line over the record's left half (the ruling lies over the ink)", 291.5f, 198, Minus(Times(p, .5f), .2f)),
-                ("a cross line over the record's left half", 307, 182.5f, Minus(Times(p, .5f), .2f)), ("a ruling line over the record's right half", 451.5f, 198, Minus(p, .2f)),
+                ("paper outside the record", 205, 100, p, 0), ("the record's left half over the paper (multiply)", 307, 198, Times(p, .5f), 0), ("the record's right half (white multiplies nothing)", 465, 198, p, 0),
+                ("a ruling line over the bare paper (subtract)", 227.5f, 100, Minus(p, .2f), 1), ("a ruling line over the record's left half (the ruling lies over the ink)", 291.5f, 198, Minus(Times(p, .5f), .2f), 1),
+                ("a cross line over the record's left half", 307, 182.5f, Minus(Times(p, .5f), .2f), 2), ("a ruling line over the record's right half", 451.5f, 198, Minus(p, .2f), 1),
             })
             {
-                var probe = Probe(shot, wx, wy);
+                var probe = line == 0 ? Probe(shot, wx, wy) : ProbeLine(shot, wx, wy, line == 1);
                 require(Is(probe, expected), $"[{tag}] the sheet's {what} reads {expected} (got {probe} at {wx}, {wy})");
             }
         }
