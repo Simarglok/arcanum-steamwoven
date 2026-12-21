@@ -1230,7 +1230,10 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
     }
 
     // The magick-tech complexity of an item the host has a row for (the item in use is a row of its origin map), else of an item the hero wears (a made or kit item has no row, ARC-SCRIPT-1562); null for any other (not modelled).
-    private int? ComplexityOf(ScrObjectRef item) => Row(item) is { } row
+    // ARC-DEV-1591: the item in use that its own run destroyed, with the complexity read just before (a made or kit item owns no row, and the session forgets it at once).
+    private (ScrObjectRef Item, int? Complexity)? _destroyedUseComplexity;
+
+    private int? ComplexityOf(ScrObjectRef item) => _destroyedUseComplexity is { } kept && kept.Item.Equals(item) && _session.IsItemDestroyed(item.Code) ? kept.Complexity : Row(item) is { } row
         ? Arcanum.Data.Combat.CombatFieldReader.Read(row).Fields?.Item is { } fields ? fields.MagickTechComplexity : null
         : _session.QueryWornComplexity(item.Code) ?? PrototypeItemComplexity(item);
 
@@ -3421,6 +3424,8 @@ public sealed class AreaUseScriptHost : IScrHost, IScrWorldService, IScrWorldObj
             if (_itemUse is { } used && used.Equals(request.Object))
             {
                 if (_session.IsItemDestroyed(used.Code)) return true;
+                // ARC-DEV-1591 (VT8, exe read 2026-12-21: 0x43CCA0 only marks the object destroyed and takes it out of the holder, 0x461540 reads its complexity afterwards): the food script reads its power ratio (action 91) after its own destroy, so the complexity is kept for the rest of the run.
+                _destroyedUseComplexity = (used, ComplexityOf(used));
                 // ARC-SCRIPT-1590: an NPC's food leaves its own list (the item destruction 0x43CCA0, as its spent food does).
                 var removed = _itemUser is { } eater ? _session.RemoveItemFromNpc(_session.Version, eater.Code, used.Code, ItemScripts) : _session.DestroyUsedItemWithLines(_session.Version, used.Code, ItemScripts);
                 if (removed.Disposition == GameSessionDisposition.Rejected) return false;
