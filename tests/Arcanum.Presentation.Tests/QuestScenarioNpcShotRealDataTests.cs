@@ -212,7 +212,9 @@ public sealed class QuestScenarioNpcShotRealDataTests
                 if (tried >= 12) Assert.Fail($"{tried} flights over closed portals ended elsewhere");
             }
         }
-        Assert.Inconclusive($"no closed {(shootThrough ? "shoot-through " : "")}portal on an edge with a launch line on this map ({tried} tried)");
+        // No eligible portal on this map is the absence of the fixture; a flight that was launched and ended elsewhere is a failure.
+        if (tried > 0) Assert.Fail($"{tried} flights over closed portals ended elsewhere");
+        Assert.Inconclusive($"no closed {(shootThrough ? "shoot-through " : "")}portal on an edge with a launch line on this map");
     }
 
     // ARC-COMBAT-3848 (ledger BR1-BR10): the archer's weapon takes the fields of an installed boomerang (prototypes 6184-6191) and the AI host's own attack throws it: the projectile flies out, turns at its first end and
