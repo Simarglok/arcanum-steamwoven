@@ -94,7 +94,7 @@ The per-art rows (frame meaning, trigger, timing, windows, ledger rows) are in t
 | `MARK2` | 2 | 0 the marker, 1 the same with a yellow outline (a highlight) | nothing read draws frame 1 | none | 204 to 206, 814 | WM15, WM129 |
 | `VIAL` | 15 | the liquid (frame 0 drawn; 1 to 14 never asked for) | health (poison swaps in 17) and fatigue values set the **fill height**, not the frame | none | 18 `redvial`, 19 `bluvial` | PA1 to PA3, CH7 |
 | `VALUE` | 21 | one needle angle per alignment step (-100 to +100 in tens) | frame = trunc(stat 19 / 10) / 10 + 10 | none | 254 `align` | CHW5 |
-| `ANIM` | 7 / 15 / 14 / 30 | one looping animation | `spellcur` while the target cursor is up; the rings while a creature is under the pointer | 100 ms a frame (10 fps); 66 ms a frame (15 fps) | 21, 467, 468, 555 | CU1, CU5, OH2, OH4, OH21 |
+| `ANIM` | 7 / 15 / 14 / 30 | one looping animation | `spellcur` while the target cursor is up; the rings while a creature is under the pointer | 100 ms a frame (10 fps); 66 ms a frame (15 fps); 601 steps once per sector load step (OF15), no timer | 21, 467, 468, 555 | CU1, CU5, OH2, OH4, OH21 |
 | `WAYPOINT` | 16 | a diamond with the waypoint's index 0 to 15 | frame = the waypoint's index in its object list (capped at the last frame) | none | 672 `wp_iso` | export read F0, below |
 | `UNREAD` | 9 / 7 / 16 / 15 / 8 | art no code draws (dead, OF13 to OF16) | none | none | 256, 334, 197, `hovercompass`, 673 | OF13, OF14, OF16 |
 
@@ -105,10 +105,10 @@ The per-art rows (frame meaning, trigger, timing, windows, ledger rows) are in t
 - **Verdicts of [#2977](https://github.com/Simarglok/arcanum-steamwoven/issues/2977)** (exe read 2026-12-21, F0, ledger [OF12 to OF16](../research/ledger/ui-audio.md#open-facts-of-the-steamwoven-interface-census-arc-res-2490)): **only 601 is drawn in play.**
 - **256 `Item_Dam`** (9 frames, black to red, 31 x 31), **334 `CharGears`** (7 near-identical frames of a 71 x 379 chain),
   **673 `wp_td`** (8 frames of a top-down direction marker): **dead** (OF13). No immediate, no table and no bounded base-plus-index use
-  reaches them (the 93 computed calls of the art builder 0x504330 were bounded; about 60 that read globals or tables stay on UA2).
+  reaches them (the base-plus-index calls of the art builder 0x504330 were bounded; about 60 of the 316 calls pass a global or table value that was not traced and stay on UA2, so medium-high).
 - **601 `loadindicator`** (30 frames, 40 x 50): **drawn in play** (OF15). The load indicator module (not the combat interface copy, which
   stays unpresented) draws it at the window's top right while a sector loads, one frame per load step (not a 15 fps timer), unless the
-  fade-out counter holds it off. This corrects the earlier "nothing draws it" (OF11, CH6).
+  fade-out counter holds it off. This corrects OF11 where it says the load indicator module's buffer is never presented; OF11 and CH6 stay right for the combat interface copy.
 - **197 `CompassN`** (16 frames) and **196 `Cmps_Bse`**: **dead** (OF14). Loaded by the world map init into locals; the compass frame result goes to an empty function.
 - **`hovercompass`** (15 frames, 114 x 78): **dead** (OF16), never loaded (no `interface.mes` row, no string in the exe).
 - **236, 237** (`Scrll_UP`, `Scrll_DWN`): unused (OF7). **The 8 extra logbook tabs** (`tab_*`, no number) and the old labels 133
@@ -187,7 +187,7 @@ Kinds of production, from the cheapest to the most special. Every rule keeps the
   from its own crop; a lamp is one lit and one dim part per colour, the 20 lamps are one part placed 20 times, the schematic slot
   states 830 and 831 are two hardware overlays at the original coordinates (579, 181) and (579, 277), the marker pair is frame 0 only
   (frame 1 is added only if a hover highlight is ever wanted).
-- **K5 Animation sheet** (`ANIM`). One sheet of the frames in order, generated together, played by the same timer:
+- **K5 Animation sheet** (`ANIM`). One sheet of the frames in order, generated together, played by the same timer (601, the load indicator, is stepped by load steps, not by a timer):
   the hover rings (467 and 468 together, plus 555 so the three loops match) at **66 ms a frame**, 15 frames, 14 for `hoverattack`.
   The tint stays in code. The rings and the cursors are Legacy today (AC2); the sheet is only needed if the owner moves them to the kit.
 - **K6 Value layer** (`VIAL`, `VALUE`, table B gauges). The value drives the layer, not a frame sequence (SWI-KIT-6): the vial is
