@@ -77,7 +77,7 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(heroInsert);
         ArgumentNullException.ThrowIfNull(npcInsert);
         if (_hero is null || _life.Hero is null || HeroDead()) return RejectGamble(GameSessionFailure.GamblingUnavailable);
-        if (bet.MerchantLevel is < 0 or > SkillRules.MaxLevel || bet.UnitPrice < 0 || bet.Count < 1) return RejectGamble(GameSessionFailure.InvalidItem);
+        if (bet.MerchantLevel is < 0 or > SkillRules.MaxLevel || bet.UnitPrice < 0 || bet.Count < 1 || (bet.WornItem && bet.Container is not null)) return RejectGamble(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectGamble(GameSessionFailure.StaleVersion);
         if (_revision == long.MaxValue) return RejectGamble(GameSessionFailure.RevisionExhausted);
 
