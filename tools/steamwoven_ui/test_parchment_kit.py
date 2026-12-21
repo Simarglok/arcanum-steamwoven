@@ -1,4 +1,4 @@
-"""ARC-UI-3205: tests of the parchment oval box kit tool (pack-first) on a synthetic HD pack (no art)."""
+"""ARC-UI-3205 and ARC-UI-3310: tests of the parchment kit tool (the oval boxes, the page-turn arrows and the bookmark buttons; pack-first) on a synthetic HD pack (no art)."""
 from __future__ import annotations
 
 import io
@@ -142,6 +142,147 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual([(p["id"], p["x"], p["y"]) for p in spec["kit_parts"]], [("plate.use_box_off", 2530, 1191), ("plate.drop_off", 2530, 1385)])
         for p in spec["kit_parts"]:
             self.assertEqual(p["file"], f"{p['id']}.png")
+
+
+def over(top: pngio.Image, base: pngio.Image, ground: tuple[int, int, int]) -> list[tuple[int, int, int]]:
+    """`top` over `base` over an opaque ground, source-over in straight alpha (what the runtime does with a state overlay)."""
+    out = []
+    for i in range(0, len(base.data), 4):
+        rgb = list(ground)
+        for layer in (base, top):
+            a = layer.data[i + 3] / 255.0
+            rgb = [layer.data[i + c] * a + rgb[c] * (1 - a) for c in range(3)]
+        out.append(tuple(rgb))
+    return out
+
+
+def make_pages_local(root: Path, holes: bool = False, translucent: bool = False) -> Path:
+    """A synthetic pack with the logbook's six buttons, three frames each, and its index. The arrows are flat patches, the bookmark frames a dark disc in a ring of one colour (the same in every state), a symbol dot that differs per state, clear corners."""
+    local = root / "steamwoven-ui"
+    local.mkdir()
+    pack = root / "hd-packs" / "interface-redraw-4x"
+    rows = []
+    for b in pk.PAGE_BUTTONS:
+        arrow = b.kind == "arrow"
+        w, h = (72, 88) if arrow else (92, 92)
+        folder = pack / "interface" / "logbook" / ("panels" if arrow else "buttons")
+        folder.mkdir(parents=True, exist_ok=True)
+        for frame in range(3):
+            img = pngio.Image.blank(w, h)
+            for y in range(h):
+                for x in range(w):
+                    d = pk.math_hypot((x + 0.5) / 4 - 11.55, (y + 0.5) / 4 - 11.55)
+                    if arrow:
+                        rgb, a = (140 + frame * 4, 130, 110), 254 if translucent and x == 3 and y == 3 else 255
+                    elif d > 11.6:
+                        rgb, a = (0, 0, 0), 0
+                    elif d > 10.2:
+                        rgb, a = (110, 80, 30), 255
+                    else:
+                        rgb, a = (20 + frame * 9, 20, 10 + b.art % 7), 0 if holes and x == 46 and y == 46 else 255
+                    img.data[(y * w + x) * 4:(y * w + x) * 4 + 4] = bytes((*rgb, a))
+            path = folder / f"{b.name}-f{frame:03d}.png"
+            pngio.write(path, img)
+            rows.append("\t".join(["logbook", folder.name, b.name, str(frame), str(path.relative_to(pack)), "0", "0", str(w), str(h), "interface", "", "unreviewed", pk.sha256_file(path)[:12]]))
+    (pack / "index.tsv").write_text("screen\tkind\tart\tframe\tpath\tlegacy_w\tlegacy_h\thd_w\thd_h\tslice\talpha\treview\tsha12\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    return local
+
+
+class PageButtonTests(unittest.TestCase):
+    def build(self, root: Path, **kw) -> tuple[Path, Path]:
+        local, out = make_pages_local(root, **kw), root / "out"
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(pk.main(["pages", "--local-root", str(local), "--out", str(out), "--dry-run"]), 0)
+            self.assertFalse(out.exists())
+            self.assertEqual(pk.main(["pages", "--local-root", str(local), "--out", str(out)]), 0)
+        return local, out
+
+    def test_the_part_table_is_six_buttons_of_four_parts(self) -> None:
+        self.assertEqual([b.art for b in pk.PAGE_BUTTONS], [272, 273, 495, 496, 751, 752])
+        self.assertEqual(len(pk.all_page_part_ids()), 24)
+        self.assertEqual([i for i in pk.page_part_ids(pk.PAGE_BUTTONS[0])], ["plate.pageturn_l", "glyph.pageturn_l", "plate.pageturn_l_hover", "plate.pageturn_l_pressed"])
+
+    def test_the_build_writes_the_parts_at_the_master_sizes_with_records(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            local, out = self.build(root)
+            self.assertEqual(len(list(out.glob("*.png"))), 24)
+            for b in pk.PAGE_BUTTONS:
+                for ident in pk.page_part_ids(b):
+                    image = pngio.read(out / f"{ident}.png")
+                    self.assertEqual((image.w, image.h), b.master, ident)
+                    record = json.loads((out / "records" / f"{ident}.json").read_text(encoding="utf-8"))
+                    self.assertEqual((record["rule"], record["method"]), ("parchment_kit", "pack-first"))
+                    self.assertEqual(record["image_sha256"], pk.sha256_file(out / f"{ident}.png"))
+                    if ident.startswith("glyph."):
+                        self.assertTrue(record["empty"] and not record["sources"])
+                        self.assertFalse(any(image.data[3::4]))
+                    else:
+                        (source, entry), = record["sources"].items()
+                        state = pk.page_frame_state(ident)
+                        self.assertTrue(source.endswith(f"{b.name}-f{pk.PAGE_STATE_FRAMES[state]:03d}"), source)
+                        self.assertEqual(entry["sha256"], pk.sha256_file(root / "hd-packs" / "interface-redraw-4x" / "interface" / "logbook" / ("panels" if b.kind == "arrow" else "buttons") / f"{b.name}-f{pk.PAGE_STATE_FRAMES[state]:03d}.png"))
+
+    def test_the_arrows_are_opaque_patches_and_the_bookmarks_round(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _, out = self.build(Path(tmp))
+            arrow = pngio.read(out / "plate.pageturn_r.png")
+            self.assertTrue(all(a == 255 for a in arrow.data[3::4]))
+            disc = pngio.read(out / "plate.bookmarkbutt.png")
+            self.assertEqual(at(disc, 0, 0)[3], 0)                                  # the corner is clear
+            self.assertEqual(at(disc, 42, 42)[3], 255)
+            self.assertEqual(at(disc, 42, 1)[3] > 0 and at(disc, 1, 1)[3] == 0, True)
+            covered = sum(disc.data[3::4]) / 255 / (disc.w * disc.h)
+            self.assertAlmostEqual(covered, 3.14159 * 11.6 ** 2 / 529, delta=0.01)   # the cut circle of the art, in the 23 x 23 frame
+
+    def test_the_states_are_the_packs_frames_idle_0_pressed_1_hover_2(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _, out = self.build(Path(tmp))
+            idle, pressed, hover = (pngio.read(out / f"plate.bookmarkbutt{s}.png") for s in ("", "_pressed", "_hover"))
+            self.assertEqual(at(idle, 42, 42)[:3], (20, 20, 10 + 751 % 7))
+            self.assertEqual(at(pressed, 42, 42)[:3], (29, 20, 10 + 751 % 7))
+            self.assertEqual(at(hover, 42, 42)[:3], (38, 20, 10 + 751 % 7))
+
+    def test_a_state_layer_over_its_base_is_the_state_frame(self) -> None:
+        """The layer-over-base round trip (SWI-KIT-5, AC2 of #3310): the hover or pressed part laid over the idle part and a ground gives what the state part alone gives over that ground (exactly, for an opaque patch and for a round part: the state overlay leaves the base's anti-aliased edge alone, `edge_of_base`)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            local, out = self.build(Path(tmp))
+            ground = (70, 60, 50)
+            for b in pk.PAGE_BUTTONS:
+                idle = pngio.read(out / f"plate.{b.name}.png")
+                for suffix in ("_hover", "_pressed"):
+                    state = pngio.read(out / f"plate.{b.name}{suffix}.png")
+                    frame = pngio.read(pk.page_frame(local, b, pk.page_frame_state(suffix))[0])   # the state's own frame, cut the way the idle face is
+                    whole = state if b.kind == "arrow" else pk.school_kit.round_part(frame, pk.bookmark_circle(), b.master)
+                    both, alone = over(state, idle, ground), over(whole, pngio.Image.blank(state.w, state.h), ground)
+                    worst = max(abs(x - y) for p, q in zip(both, alone) for x, y in zip(p, q))
+                    self.assertLessEqual(worst, 1.0e-6, f"{b.name}{suffix}")
+
+    def test_the_glyph_is_an_empty_layer_so_the_face_is_the_plate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _, out = self.build(Path(tmp))
+            plate, glyph = pngio.read(out / "plate.pageturn_l.png"), pngio.read(out / "glyph.pageturn_l.png")
+            self.assertEqual(over(glyph, plate, (0, 0, 0)), over(pngio.Image.blank(plate.w, plate.h), plate, (0, 0, 0)))
+
+    def test_a_hole_in_a_ring_or_a_translucent_patch_or_a_missing_frame_exits_two(self) -> None:
+        for kw in ({"holes": True}, {"translucent": True}):
+            with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                local = make_pages_local(Path(tmp), **kw)
+                self.assertEqual(pk.main(["pages", "--local-root", str(local), "--dry-run"]), 2, kw)
+        with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            local = make_pages_local(root)
+            self.assertEqual(pk.main(["pages", "--local-root", str(local), "--only", "nobutton", "--dry-run"]), 2)
+            (root / "hd-packs" / "interface-redraw-4x" / "index.tsv").write_text("screen\tkind\n", encoding="utf-8")
+            self.assertEqual(pk.main(["pages", "--local-root", str(local), "--dry-run"]), 2)
+
+    def test_the_manifest_rows_of_the_six_buttons(self) -> None:
+        rows = {p["id"]: p for p in json.loads((pk.HERE / "kit.json").read_text(encoding="utf-8"))["parts"]}
+        for b in pk.PAGE_BUTTONS:
+            for ident in pk.page_part_ids(b):
+                self.assertEqual((rows[ident]["status"], rows[ident]["provenance"]), ("master", f"rule:parchment_kit:{ident}"), ident)
+            self.assertEqual(rows[f"plate.{b.name}"]["size"], list(b.master))
+            self.assertEqual(rows[f"glyph.{b.name}"]["size_basis"], "open")
 
 
 if __name__ == "__main__":
