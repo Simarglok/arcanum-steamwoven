@@ -111,4 +111,18 @@ public sealed class AreaActionPointPreviewTests
         Assert.AreEqual(16, AreaActionPointPreview.Cost(AreaHoverAction.Walk, 20, 3, 1, false, pathSteps: 99), "capped at 8 steps");
         Assert.AreEqual(2, AreaActionPointPreview.Cost(AreaHoverAction.Use, 0, 3, 1, false, pathSteps: 5), "on the object's own cell");
     }
+
+    [TestMethod]
+    public void A_polymorphed_hero_previews_no_cost_where_the_click_refuses()
+    {
+        // ARC-RES-2599 (0x557370 tests spell flag 0x20000 per target type): container, item and plain use; an Alt attack on a non-container stays.
+        Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.Use, 1, 3, 1, false, null, true, 1), "portal use");
+        Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.WalkToUse, 3, 3, 1, false, null, true, 2), "container use");
+        Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.Attack, 1, 3, 1, false, null, true, 2), "container with Alt");
+        Assert.IsNull(AreaActionPointPreview.Cost(AreaHoverAction.PickUp, 0, 3, 1, false, null, true, 5), "item");
+        Assert.AreEqual(3, AreaActionPointPreview.Cost(AreaHoverAction.Attack, 1, 3, 1, false, null, true, 1), "Alt attack on a portal");
+        Assert.AreEqual(2, AreaActionPointPreview.Cost(AreaHoverAction.Loot, 1, 3, 1, false, null, true, 16), "a dead body is not tested");
+        Assert.AreEqual(8, AreaActionPointPreview.Cost(AreaHoverAction.Walk, 4, 3, 1, false, null, true), "a walk");
+        Assert.AreEqual(2, AreaActionPointPreview.Cost(AreaHoverAction.Use, 1, 3, 1, false, null, false, 2), "not polymorphed");
+    }
 }

@@ -174,7 +174,8 @@ public sealed class AreaHeroCombatHost
         var hero = session.QueryHeroAttack() is { Supported: true } attack ? attack : null;
         var steps = goal is { } to ? HoverPathSteps(action, session.Version, grid, to, distance, hero?.Range ?? 0) : null;
         var cost = AreaActionPointPreview.Cost(action, (int)Math.Min(distance, TurnBasedRules.MaxPathSteps),
-            hero is null ? 0 : TurnBasedRules.AttackCost(hero.WeaponSpeed), hero?.Range ?? 0, alwaysRun, steps);
+            hero is null ? 0 : TurnBasedRules.AttackCost(hero.WeaponSpeed), hero?.Range ?? 0, alwaysRun, steps,
+            AreaSpellHolds.HeroForms(session).Polymorphed, target?.Type ?? -1);
         if (cost is { } value) StorePendingCost(round, value);
     }
 
