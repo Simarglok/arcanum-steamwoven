@@ -628,7 +628,11 @@ public partial class ViewerToolsApp
     private async Task CheckWindowRowsAsync(string tag, string name, AreaGameBarPanel panel, Func<int, Task> frames, Func<Task> waitPainted, Action<bool, string> require)
     {
         Action<bool> debug = name switch { "barter" => on => _barterPanel!.DiagnosticSwitch = on, "identify" or "repair" => on => _servicePanel!.DiagnosticSwitch = on, _ => on => _inventoryPanel!.DiagnosticSwitch = on };
-        var asks = name is "inventory" or "loot";
+        var asks = name is "inventory" or "loot" or "barter";
+        // ARC-UI-3343: the barter window holds the question as the inventory's does.
+        IAreaQuantityHost Asker() => name == "barter" ? _barterPanel! : _inventoryPanel!;
+        IReadOnlyList<Button> QuantityButtons() => name == "barter" ? _barterPanel!._quantityButtons : _inventoryPanel!.QuantityButtonsForSelfTest();
+        Control QuantityRow() => name == "barter" ? _barterPanel!._quantity : _inventoryPanel!.QuantityRowForSelfTest();
         AreaDebugBlock Block() => name switch { "barter" => _barterPanel!._debugBlock, "identify" or "repair" => _servicePanel!._debugBlock, _ => _inventoryPanel!._debugBlock };
         bool Art() => name switch { "barter" => _barterPanel!.ArtMode, "identify" or "repair" => _servicePanel!.ArtMode, _ => _inventoryPanel!.ArtMode };
         Rect2 Window() => name switch { "barter" => _barterPanel!.WindowRectForSelfTest(), "identify" or "repair" => _servicePanel!.WindowRectForSelfTest(), _ => _inventoryPanel!.WindowRectForSelfTest() };
@@ -657,6 +661,7 @@ public partial class ViewerToolsApp
         // The inventory window asks by the app's own path (a drop of the hero's gold pile), so the pane shows the kind's icon; the loot window asks the panel alone.
         var coins = _areaSession!.QueryGold();
         if (name == "inventory") DropGoldToGround("Gold");
+        else if (name == "barter") _barterPanel!.AskQuantity("Arrows", 120);
         else if (asks) _inventoryPanel!.AskQuantity("Arrows", 120);
         try
         {
@@ -687,27 +692,29 @@ public partial class ViewerToolsApp
             }
             if (asks)
             {
-                require(QuantityPaneForSelfTest is not null && _inventoryPanel!.Quantity is { Count: 0 } && _quantityRowHost is { Modulate.A: 0 },
-                    $"[{tag}] the {name} quantity is asked by the original's pane at 0, the diagnostic row unseen (pane {QuantityPaneForSelfTest is not null}, count {_inventoryPanel!.Quantity?.Count})");
+                require(QuantityPaneForSelfTest is not null && Asker().Quantity is { Count: 0 } && _quantityRowHost is { Modulate.A: 0 },
+                    $"[{tag}] the {name} quantity is asked by the original's pane at 0, the diagnostic row unseen (pane {QuantityPaneForSelfTest is not null}, count {Asker().Quantity?.Count})");
+                await frames(4);
+                await CaptureHudAsync("steamwoven-" + tag + "-" + name + "-asking", frames);
                 _quantityPaneHiddenForCapture = true;
                 await frames(4);
                 await CaptureHudAsync("steamwoven-" + tag + "-" + name + "-fallback", frames);
                 var window = MessageWindow();
-                foreach (var control in _inventoryPanel!.QuantityButtonsForSelfTest().Cast<Control>().Append(_inventoryPanel.QuantityRowForSelfTest()))
+                foreach (var control in QuantityButtons().Cast<Control>().Append(QuantityRow()))
                 {
                     var rect = control.GetGlobalTransform() * new Rect2(Vector2.Zero, control.Size);
                     require(control.IsVisibleInTree() && window.Encloses(rect), $"[{tag}] the {name} diagnostic quantity row lies in the message window {window}: {control.Name} {rect}");
                 }
-                require(_inventoryPanel.QuantityButtonsForSelfTest()[0].HasFocus(), $"[{tag}] the {name} quantity window's first button keeps the focus on the strip");
+                require(QuantityButtons()[0].HasFocus(), $"[{tag}] the {name} quantity window's first button keeps the focus on the strip");
                 _quantityPaneHiddenForCapture = false;
                 // Accept with the count 0 closes the question and moves nothing, as the original's (0x578B80 returns before any move, ledger QW5).
-                if (name == "inventory") _inventoryPanel.AcceptQuantity();
-                else _inventoryPanel.CancelQuantity();
+                if (name == "inventory") Asker().AcceptQuantity();
+                else Asker().CancelQuantity();
                 await frames(2);
-                require(_inventoryPanel.Quantity is null && !_inventoryPanel.QuantityRowForSelfTest().IsVisibleInTree() && _areaSession!.QueryGold() == coins,
+                require(Asker().Quantity is null && !QuantityRow().IsVisibleInTree() && _areaSession!.QueryGold() == coins,
                     $"[{tag}] the {name} question is gone with its row and nothing moved (gold {_areaSession!.QueryGold()} of {coins})");
                 // The message the diagnostic view's block shows below.
-                if (_inventoryPanel.CurrentView is { } view) _inventoryPanel.Render(view, "took 1 item(s)");
+                if (name != "barter" && _inventoryPanel!.CurrentView is { } view) _inventoryPanel.Render(view, "took 1 item(s)");
             }
             await Key();
             require(!Art(), $"[{tag}] {AreaDebugBlock.KeyName} changes the {name} window to the diagnostic view");
@@ -741,7 +748,7 @@ public partial class ViewerToolsApp
             if (asks)
             {
                 _quantityPaneHiddenForCapture = false;
-                _inventoryPanel!.CancelQuantity();
+                Asker().CancelQuantity();
             }
             debug(false);
             await frames(2);
