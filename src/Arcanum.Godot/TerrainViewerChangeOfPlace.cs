@@ -35,15 +35,32 @@ public partial class TerrainViewerApp
     // The request of a settled map-mode transfer and this frame's ping (after the fade-out, when it has one).
     private bool SubmitMapChange(GameSessionOwner owner, AreaMapTransfer transfer, AreaGridSession grid)
     {
+        var interfaceClosed = false;
         var result = AreaMapChange.Submit(owner, transfer, grid.State.Facing, map => _mapTransfers?.Destinations.ContainsKey(map) == true,
-            MapLive((request, destination, moveList) => { BeginMapLoadTransfer(transfer, grid, moveList); return ChangeOfPlaceReadiness.Pending; }, transfer.Fade),
+            MapLive((request, destination, moveList) =>
+            {
+                if (!interfaceClosed) { interfaceClosed = true; AfterScriptTeleportAccepted(transfer); }
+                BeginMapLoadTransfer(transfer, grid, moveList); return ChangeOfPlaceReadiness.Pending;
+            }, transfer.Fade),
             effects => { if ((effects & ChangeOfPlaceRequestEffects.BlankScreen) != 0) { _transitionScreen.Blank(); DrawTransitionScreen(); } }, LogChangeOfPlace);
         if (result.Status == AreaMapChange.SubmitStatus.Refused) return RefuseMapChange(transfer, result.Refusal!);
         if (result.Status == AreaMapChange.SubmitStatus.Awaiting) return true;
+        if (!interfaceClosed) AfterScriptTeleportAccepted(transfer);
         MoveOnThisMap(transfer, grid);
         // The ping gives the draw back after the change (CP2); a fade-in goes on.
         ReleaseTransition();
         return true;
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-3633 (ledger IV59-IV63): the interface's part of a script's hero teleport, run once the session accepted the request (a refusal leaves every window as it was) and, with a fade-out, once the screen is black: the
+    /// original's preparation closes the windows there (0x4D3E20 → 0x4601D0), after the fade that blocks. Before the old host, session and companions are replaced by the load.
+    /// </summary>
+    private void AfterScriptTeleportAccepted(AreaMapTransfer transfer)
+    {
+        if (!transfer.ByTalkScript) return;
+        LeaveInterfaceForHeroTeleport(transfer.SameMap);
+        NoteTeleportUnderSaveList();
     }
 
     /// <summary>
